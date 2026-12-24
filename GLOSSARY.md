@@ -294,6 +294,9 @@ One of the six places a choice can be set: Arroxy's shipped values, the user's d
 **setting**:
 Something the core or a device keeps between tasks, such as the download speed limit; never a task's.
 
+**Reset Arroxy**:
+What puts Arroxy back as it first was, in the parts a person picks: settings and defaults, own profiles, sign-ins, the downloads list. Never downloaded files or the library.
+
 **theme**:
 The colours a device's windows take, by a name such as Ocean; a device has one for while they are light and one for while they are dark. Whether they are light or dark is a preference of its own, called Light or dark, never the theme. One, Aurora, also has a moving sky behind its windows' glass.
 

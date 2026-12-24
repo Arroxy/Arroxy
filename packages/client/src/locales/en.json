@@ -147,6 +147,8 @@
     "container_replaced": "Made as {used}: the picture can't go into {asked} without re-encoding",
     "manifest_stale": "Arroxy couldn't check for newer tools",
     "database_held": "Another program is holding Arroxy's database; downloads go on when it lets go",
+    "reset_finished": "Arroxy stopped in the middle of a reset and has finished it: {parts}",
+    "reset_not_finished": "Arroxy stopped in the middle of a reset, and this wasn't reset: {parts}. You can still reset it in Settings › About",
     "tool_blocked": "Something on this computer removes {tool} from {path}",
     "tool_changed": "Something on this computer keeps changing {tool} in {path}",
     "tool_check_failed": "{tool} keeps arriving damaged",
@@ -452,6 +454,7 @@
     "use_arroxy_theme": "Use Arroxy's own theme",
     "use_aurora": "Use Aurora",
     "bring_over_everything": "Bring over everything",
+    "reset_arroxy": "Reset Arroxy",
     "choose_sites": "Choose sites that use {browser}",
     "use_browser": "Use {browser}'s sign-ins",
     "use_browser_profile": "Use {browser}'s sign-ins from {label}",
@@ -542,6 +545,9 @@
     "pick_refused": "The answer can't name those items: {why, select, past_listing {a range reaches past what is listed, so list more first} range_reversed {a range counts backwards, such as 3-1, so write it as 1-3} positions_change {this list's positions change at each listing, so name items by id} again_not_kept {Download again names an item the answer doesn't keep} again_list {Download again names a list, so name its items} other {{why}}}",
     "pick_both": "The answer names an item both to leave out and to also keep: name it once",
     "links_unconfirmed": "{count, plural, one {It would send the link of # download} other {It would send the links of # downloads}}: ask the person first",
+    "reset_unconfirmed": "It would reset more than was agreed to: ask the person first",
+    "reset_part_failed": "Couldn't reset all of this: {part}. Try it again",
+    "reset_running": "Arroxy is being reset already",
     "size_unconfirmed": "{paused, select, true {{known, select, true {It adds {count, number} downloads paused} other {It adds many downloads paused, or an unknown number}}} other {{known, select, true {It starts {count, number} downloads} other {It starts many downloads, or an unknown number}}}}: confirm it first",
     "rework_refused": "Can't remake it from the delivered file: {why, select, not_found {the file isn't where Arroxy put it} deleted {its result was removed} changed {the file has changed since} cut {the file is already cut} nothing {there's nothing to remake} other_task {another download made that file} split {it was split into chapters} other {{why}}}",
     "not_settable": "Not settable here",
@@ -572,6 +578,7 @@
     "feedback_never_atomic": "Sending feedback can't be part of an all-or-nothing (atomic) change",
     "vote_never_atomic": "Sending a vote can't be part of an all-or-nothing (atomic) change; send it on its own",
     "import_never_atomic": "Answering the question about your earlier Arroxy can't be part of an all-or-nothing (atomic) change",
+    "reset_never_atomic": "Resetting Arroxy can't be part of an all-or-nothing (atomic) change",
     "open_never_atomic": "Opening a file can't be part of an all-or-nothing (atomic) change",
     "would_delete": "Deletes something that can't come back: use the delete tool",
     "locate_never_atomic": "Find it can't be part of an all-or-nothing (atomic) change: the place it records for a file can't be undone",
@@ -603,6 +610,39 @@
     "site_refused": "Arroxy doesn't download from {site}",
     "not_taken": "No downloader Arroxy has takes this link",
     "nothing_to_change": "These choices leave the file as it is; pick other choices to change it"
+  },
+  "reset": {
+    "row": "Reset Arroxy",
+    "row_hint": "You choose what goes. Downloaded files stay.",
+    "row_button": "Reset…",
+    "title": "Reset Arroxy?",
+    "about": "Pick what to reset. Downloaded files stay, and Arroxy still knows which ones you have.",
+    "part": {
+      "settings": "Settings and defaults",
+      "profiles": "My own profiles ({count, number})",
+      "sign_ins": "Sign-ins ({count, plural, one {# site} other {# sites}})",
+      "downloads": "Downloads list ({count, number})"
+    },
+    "hint": {
+      "settings": "Back to Arroxy's own, with the built-in profiles. Your folders, proxy, usage reports choice and “Open Arroxy when you log in” stay. Can't be undone.",
+      "profiles": "The ones you made. You can restore each one later.",
+      "sign_ins": "{sites, plural, =0 {Your sign-in settings and site keys go.} other {Arroxy signs out of each and forgets it.{settings, plural, =0 {} other { Your sign-in settings and site keys go too.}}}} Can't be undone.",
+      "downloads": "Every row goes.{running, plural, =0 {} one { # running download stops.} other { # running downloads stop.}}{unfinished, plural, =0 {} one { # unfinished file is deleted.} other { # unfinished files are deleted.}} Can't be undone.",
+      "none": "Nothing here to reset."
+    },
+    "name": {
+      "settings": "settings",
+      "profiles": "own profiles",
+      "sign_ins": "sign-ins",
+      "downloads": "downloads list"
+    },
+    "button": "Reset {what}",
+    "button_all": "Reset all four",
+    "button_none": "Reset",
+    "grown": "Something changed meanwhile. Check the numbers and confirm once more.",
+    "going": "Resetting. You can go on using Arroxy.",
+    "done": "Reset: {what}.",
+    "stayed": "Not reset, since something changed meanwhile: {what}."
   },
   "rollback": {
     "kept": "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in {folder} are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again",
@@ -1388,6 +1428,12 @@
       "embed_chapters": "adding chapters it doesn't hold",
       "unsquare_cover": "turning its square cover back to the shape the site served",
       "repack": "repacking it into a container that would re-encode or drop one of its streams"
+    },
+    "ResetPart": {
+      "downloads": "downloads list",
+      "sign_ins": "sign-ins",
+      "profiles": "own profiles",
+      "settings": "settings"
     }
   },
   "choice": {
@@ -2009,6 +2055,10 @@
     "flags": {
       "timeExpected": "a time such as 90, 1:30 or 1:02:05",
       "troubleExpected": "a trouble's code, such as sign_in, cooldown or folder_full, then a colon and the site, tool or folder it is about; arroxy task list --count-by trouble shows each"
+    },
+    "reset": {
+      "commands": "Reset a part with its flag: --settings, --profiles, --sign-ins or --downloads.",
+      "needsYes": "Nothing was reset. Add --yes to reset without being asked"
     },
     "goBack": {
       "noWayBack": "This Arroxy wasn't installed over an earlier one, so there's nothing to go back to.",

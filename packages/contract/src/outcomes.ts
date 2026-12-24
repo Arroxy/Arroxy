@@ -87,6 +87,9 @@ export const Slot = annotate(
         // core pre-writes exactly the rows marked `leftOut`.
         omit: "A subset of the listed choices, those to leave out",
         name: "A name",
+        // Reset Arroxy's `patch`: `parts`, those the person ticked, and
+        // `shown`, the record they were shown (writes.ts, `ResetAnswer`).
+        reset: "The parts to put back, with the person's yes to them as shown",
         // An action on a result: the call's `choices`, the action's own
         // already in it; a dialog fills the rest, after `plan` previews them.
         choices: "The choices the action makes, to add to",

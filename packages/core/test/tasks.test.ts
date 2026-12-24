@@ -1312,6 +1312,11 @@ const setup = Effect.gen(function* () {
   // client dismissed, and its recent tool setups.
   const toolRows: Array<ToolRow> = [];
   const toolNotices: Array<HostNotice> = [];
+  const resetStops: {
+    at?: string | undefined;
+    readonly reached: Queue.Queue<string>;
+    readonly over: Deferred.Deferred<void>;
+  } = { reached: yield* Queue.unbounded<string>(), over: yield* Deferred.make<void>() };
   const dismissed: Array<{ ids: ReadonlyArray<string>; dryRun: boolean }> = [];
   const setupLines: Array<SetupLine> = [];
   // What Host's diagnostics says came over from old Arroxy, if anything.
@@ -1378,6 +1383,7 @@ const setup = Effect.gen(function* () {
     if (remover !== undefined) yield* Fiber.interrupt(remover);
     remover = yield* Effect.forkScoped(t.removeFinished);
     front = makeFront({
+      resetSql: db.sql,
       get unfit() {
         return unfit;
       },
@@ -1431,6 +1437,17 @@ const setup = Effect.gen(function* () {
       releaseNotes: { version: "0.0.0", page: releaseNotes },
       notes: () => Effect.succeed({ language: "en", releases: [] }),
       // Whether the ids name a notice a client may dismiss, as Host answers.
+      // No old Arroxy.  A reset stops at the part `resetStops` says, as a crash there would, until the test ends.
+      upgradeImport: {
+        state: Effect.succeed("not_asked"),
+        question: Effect.succeed(undefined),
+        answer: () => Effect.die("no question"),
+        signInsCopied: () => Effect.succeed(false),
+        leave: (part) =>
+          part === resetStops.at
+            ? Effect.andThen(Queue.offer(resetStops.reached, part), Deferred.await(resetStops.over))
+            : Effect.void,
+      },
       dismiss: (ids, dryRun) =>
         Effect.sync(() => {
           dismissed.push({ ids, dryRun });
@@ -1488,6 +1505,7 @@ const setup = Effect.gen(function* () {
     yield* start;
     yield* real.settleOrphans;
     yield* tasks.resumeAll;
+    yield* front.resumeReset;
   });
   // A core that turns `off` off, as a release's does, from its next start.
   const turnOff = (off: ReadonlyArray<Area>) =>
@@ -1810,6 +1828,7 @@ const setup = Effect.gen(function* () {
     get front() {
       return front;
     },
+    resetStops,
     restart,
     turnOff,
     failingLocks,
@@ -19679,5 +19698,482 @@ it.effect(
       expect(rows[1]!["names"]).toEqual({ pattern: "…/{title}", layer: "defaults" });
       expect(JSON.stringify(rows)).not.toMatch(/secret/i);
       for (const task of [done.id, failed.id, id]) expect(JSON.stringify(rows)).not.toContain(task);
+    }),
+);
+
+// What a yes to Reset Arroxy names: the record as it is now.
+const resetShown = (h: Effect.Success<typeof setup>) =>
+  Effect.map(h.call("get", { ref: { _tag: "reset_arroxy" } }), (r) => r["revision"] as string);
+// Reset Arroxy takes a person's settings, sign-ins and downloads at once, so
+// nothing goes they weren't told of, and what it says stays does.
+it.effect(
+  "Reset Arroxy does nothing without a yes to what each part holds then, nor in a call that must not delete; with it, every download goes, a running one too, and sign-ins, own profiles, settings and defaults are Arroxy's own again, while finished files, results, folders and the proxy stay",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const setting = (key: string) => ({ _tag: "setting", key });
+      const device = { _tag: "device", id: h.device };
+      const site = { _tag: "signin", site: "fake" };
+      const youtube = { _tag: "signin", site: "youtube" };
+      const built = { _tag: "profile", key: "builtin.720p" };
+      const proxy = { _tag: "proxy", url: "http://127.0.0.1:8080" };
+      const kept = path.join(h.dir, "kept");
+      const batch: ReadonlyArray<readonly [Rec, Rec]> = [
+        [setting("speed_limit"), { value: 1_000_000 }],
+        [setting("route"), { value: proxy }],
+        [setting("sign_in_mode"), { value: "off" }],
+        [{ _tag: "defaults" }, { choices: { folder: kept, "embed.cover": false } }],
+        [built, { choices: { folder: kept, "embed.cover": false }, name: "Small" }],
+        [device, { theme: "dark" }],
+        [site, { mode: "off" }],
+        // A sign-in the global Off keeps from use, which Auto would use again.
+        [
+          youtube,
+          {
+            push: {
+              source: "explore",
+              cookies: [{ name: "SID", value: "y", domain: ".youtube.com", path: "/" }],
+            },
+          },
+        ],
+      ];
+      const set = yield* h.call("edit", { batch: batch.map(([ref, patch]) => ({ ref, patch })) });
+      expect(set["results"].map((r: Rec) => r["outcome"])).toEqual(batch.map(() => "changed"));
+      const one = yield* h.add({ choices: { folder: path.join(h.dir, "out") } });
+      yield* h.probe(separate);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(one.id, (x) => x["state"]["_tag"] === "done");
+      const file = done["outputs"][0]["files"][0] as string;
+      yield* h.add({ inputs: [{ _tag: "link", url: "https://fake.test/two" }] });
+      yield* h.probe(separate, "fake", "two");
+      yield* Queue.take(h.fetches);
+
+      const ref = { _tag: "reset_arroxy" };
+      const parts = Effect.map(h.call("get", { ref }), (r) => r["parts"] as ReadonlyArray<Rec>);
+      const { parts: shown, revision } = yield* h.call("get", { ref });
+      expect(shown).toMatchObject([
+        { part: "downloads", count: 2, running: 1, unfinished: 1 },
+        // Two sites and the global Off.
+        { part: "sign_ins", count: 3, settings: 1 },
+        { part: "profiles", count: 1 },
+        // The speed limit, the defaults, the built-in and the device's look.
+        { part: "settings", count: 4 },
+      ]);
+      const reset = (patch: Rec, more: Rec = {}) =>
+        Effect.map(
+          h.call("edit", { batch: [{ ref, patch }], ...more }),
+          (r) => r["results"][0] as Rec,
+        );
+      const every = shown.map((p: Rec) => p["part"]);
+      const asks = { outcome: "refused", skipped: [{ code: "reset_unconfirmed" }] };
+      expect(yield* reset({ parts: every })).toMatchObject(asks);
+      expect(yield* reset({ parts: every, shown: "unknown" })).toMatchObject(asks);
+      expect(
+        yield* Effect.flip(reset({ parts: ["profiles"], shown: revision }, { noDelete: true })),
+      ).toMatchObject({ problems: [{ code: "would_delete" }] });
+      expect(yield* parts).toEqual(shown);
+
+      expect(yield* reset({ parts: every, shown: revision })).toMatchObject({
+        outcome: "changed",
+        changed: every.map((p: string) => ["parts", p]),
+        skipped: [],
+      });
+      expect((yield* parts).map((p) => p["count"])).toEqual([0, 0, 0, 0]);
+      const spec = (r: Rec) => Effect.map(h.call("get", { ref: r }), (x) => x["spec"] as Rec);
+      expect(yield* spec({ _tag: "defaults" })).toEqual({ choices: { folder: kept } });
+      expect(yield* spec(built)).toMatchObject({ choices: { folder: kept } });
+      expect(yield* spec(setting("route"))).toEqual({ value: proxy });
+      expect((yield* spec(device))["theme"]).toBeUndefined();
+      expect(yield* spec(site)).toEqual({});
+      expect((yield* h.call("get", { ref: youtube }))["state"]).toBe("none");
+      // Nothing of a download is left in any table, one a later version adds
+      // included, but the queue's own row.
+      const tables = yield* h.sql<{ name: string }>`SELECT name FROM sqlite_schema
+        WHERE type = 'table' AND name GLOB 'tasks_*' AND name <> 'tasks_queue'`;
+      expect(tables.length).toBeGreaterThan(10);
+      for (const { name } of tables)
+        expect([name, yield* h.sql.unsafe(`SELECT * FROM ${name}`)]).toEqual([name, []]);
+      const results = yield* h.call("find", { of: { _tag: "result", where: {} } });
+      expect(results["records"]).toHaveLength(1);
+      expect(fs.existsSync(file)).toBe(true);
+    }),
+);
+
+// `list`'s next reading, as a page at a time of one video each.
+const readingOf = (h: Effect.Success<typeof setup>, list: string) =>
+  Effect.gen(function* () {
+    let c = yield* Queue.take(h.probes);
+    while (c.step.task !== list) c = yield* Queue.take(h.probes);
+    yield* c.walk!.list(
+      { site: "fake", id: "PL" },
+      { link: "https://fake.test/PL", kind: "playlist", newestFirst: false },
+    );
+    return (id: string, position: number) =>
+      c.walk!.entries(
+        [
+          {
+            leadsTo: { site: "fake", id },
+            isList: false,
+            position,
+            link: `https://fake.test/${id}`,
+          },
+        ],
+        `c${position}`,
+        [],
+        position - 1,
+      );
+  });
+const resetYes = (h: Effect.Success<typeof setup>, part: string, shown: string) =>
+  Effect.map(
+    h.call("edit", {
+      batch: [{ ref: { _tag: "reset_arroxy" }, patch: { parts: [part], shown } }],
+    }),
+    (r) => r["results"][0] as Rec,
+  );
+const RESET_ASKS = { outcome: "refused", skipped: [{ code: "reset_unconfirmed" }] };
+
+it.effect(
+  "a yes to Reset Arroxy is asked again for what someone did since it was shown, though the counts are the same: a link added as another went, a download started again, a list resumed, asked for the rest or for another number of entries, or answered though its Download was pressed before, a profile made as another went, a setting changed again, a site signed in to again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const list = yield* addLink(h, "https://fake.test/PL", path.join(h.dir, "out"));
+      yield* (yield* readingOf(h, list.id))("v1", 1);
+      const add = (id: string) =>
+        h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${id}` }] });
+      const old = yield* add("old");
+      const kept = yield* add("kept");
+      yield* h.write(kept.id, { want: "cancelled" });
+      yield* h.until(kept.id, (r) => r["state"]["_tag"] === "cancelled");
+      yield* h.write(list.id, { want: "paused" });
+      yield* h.until(list.id, (r) => r["state"]["wait"]?.["_tag"] === "paused");
+
+      const swapped = yield* resetShown(h);
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: old.id } }] });
+      yield* add("since");
+      expect(yield* resetYes(h, "downloads", swapped)).toMatchObject(RESET_ASKS);
+
+      const ended = yield* resetShown(h);
+      yield* h.write(kept.id, { retry: true });
+      expect(yield* resetYes(h, "downloads", ended)).toMatchObject(RESET_ASKS);
+
+      const paused = yield* resetShown(h);
+      yield* h.write(list.id, { want: "go" });
+      yield* (yield* readingOf(h, list.id))("v2", 2);
+      expect(yield* resetYes(h, "downloads", paused)).toMatchObject(RESET_ASKS);
+
+      for (const patch of [{ rest: { sizeOk: true as const } }, { choices: { howMany: 5 } }]) {
+        const before = yield* resetShown(h);
+        const wrote = yield* h.write(list.id, patch);
+        expect([patch, wrote.outcome]).toEqual([patch, "changed"]);
+        expect(yield* resetYes(h, "downloads", before)).toMatchObject(RESET_ASKS);
+      }
+
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "defaults" }, patch: { choices: { entries: "ask" } } }],
+      });
+      const { key, id } = yield* paste(h.call, "https://fake.test/PQ");
+      yield* h.call("edit", { batch: [{ ref: { _tag: "add", key }, patch: { accept: {} } }] });
+      let c = yield* Queue.take(h.probes);
+      while (c.step.task !== id) c = yield* Queue.take(h.probes);
+      const header: ListHeader = {
+        link: "https://fake.test/PQ",
+        kind: "playlist",
+        newestFirst: false,
+      };
+      yield* c.walk!.list({ site: "fake", id: "PQ" }, header);
+      yield* c.walk!.entries(
+        [
+          {
+            leadsTo: { site: "fake", id: "w1" },
+            isList: false,
+            position: 1,
+            link: "https://fake.test/w1",
+            title: "One",
+            duration: 60_000,
+          },
+        ],
+        "c1",
+        [],
+        0,
+      );
+      yield* probedAs(
+        c,
+        "PQ",
+        video([], { link: header.link, parts: [], outputs: [], list: header }),
+      );
+      const open = yield* h.until(id, asking);
+      const unanswered = yield* resetShown(h);
+      yield* send(h, actionOf(open, "accept"));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(yield* resetYes(h, "downloads", unanswered)).toMatchObject(RESET_ASKS);
+
+      const profile = (key: string) => ({ _tag: "profile", key });
+      const made = (key: string) =>
+        h.call("edit", { batch: [{ ref: profile(key), patch: { new: true, name: key } }] });
+      yield* made("one");
+      const mine = yield* resetShown(h);
+      yield* h.call("remove", { batch: [{ ref: profile("one") }] });
+      yield* made("two");
+      expect(yield* resetYes(h, "profiles", mine)).toMatchObject(RESET_ASKS);
+
+      const again = (part: string, change: (n: number) => Rec) =>
+        Effect.gen(function* () {
+          yield* h.call("edit", { batch: [change(1)] });
+          const before = yield* resetShown(h);
+          yield* h.call("edit", { batch: [change(2)] });
+          expect([part, yield* resetYes(h, part, before)]).toMatchObject([part, RESET_ASKS]);
+        });
+      yield* again("settings", (n) => ({
+        ref: { _tag: "setting", key: "speed_limit" },
+        patch: { value: n * 1_000_000 },
+      }));
+      for (const [site, name] of [
+        ["youtube", "SID"],
+        ["elsewhere.test", "session"],
+      ] as const)
+        yield* again("sign_ins", (n) => ({
+          ref: { _tag: "signin", site },
+          patch: {
+            push: {
+              source: "explore",
+              cookies: [
+                {
+                  name,
+                  value: `v${n}`,
+                  domain: `.${site === "youtube" ? "youtube.com" : site}`,
+                  path: "/",
+                  httpOnly: true,
+                },
+              ],
+            },
+          },
+        }));
+    }),
+);
+
+// Bug: the pasted link gives way to the download it goes on with, whose row the
+// person was shown as one that had stopped.
+it.effect(
+  "a yes to Reset Arroxy is asked again once a link added since goes on with a download whose own link had stopped working",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.stop;
+      const shown = yield* resetShown(h);
+      const url = "https://fake.test/two";
+      yield* h.call("add", { inputs: [{ _tag: "link", url }] });
+      yield* h.probe(f.offer("os.iso", 10), "fake", "two");
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "yes");
+      const on = yield* Queue.take(h.looks);
+      expect(on).toMatchObject({ link: url, step: { task: f.id } });
+      yield* f.looked(on, f.offer("os.iso", 10), "yes");
+      yield* Queue.take(h.fetches);
+      expect(yield* resetYes(h, "downloads", shown)).toMatchObject(RESET_ASKS);
+    }),
+);
+
+it.effect(
+  "a yes to Reset Arroxy holds for what a list still being read adds by itself since it was shown, and ends the reading",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const list = yield* addLink(h, "https://fake.test/PL", path.join(h.dir, "out"));
+      const page = yield* readingOf(h, list.id);
+      yield* page("v1", 1);
+      const shown = yield* resetShown(h);
+      yield* page("v2", 2);
+      yield* page("v3", 3);
+      expect(yield* resetShown(h)).not.toBe(shown);
+      expect(yield* resetYes(h, "downloads", shown)).toMatchObject({
+        outcome: "changed",
+        skipped: [],
+      });
+      yield* Effect.exit(page("v4", 4));
+      const left = yield* h.call("find", { of: { _tag: "task", where: {} } });
+      expect(left["records"]).toEqual([]);
+    }),
+);
+
+it.effect(
+  "a download Reset Arroxy can't remove holds no other: its part is named in the answer, the other parts go, and it stays at the next start too; a profile made while they go stays, and is asked about; none of it goes in an atomic call",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const ref = { _tag: "reset_arroxy" };
+      const limit = { _tag: "setting", key: "speed_limit" };
+      yield* h.call("edit", { batch: [{ ref: limit, patch: { value: 1_000_000 } }] });
+      const links = ["one", "two", "three"].map((n) => `https://fake.test/${n}`);
+      for (const url of links) yield* h.add({ inputs: [{ _tag: "link", url }] });
+      const parts = Effect.map(h.call("get", { ref }), (r) => r["parts"] as ReadonlyArray<Rec>);
+      const count = Effect.map(parts, (ps) =>
+        Object.fromEntries(ps.map((p) => [p["part"], p["count"]])),
+      );
+      const patch = { parts: ["downloads", "profiles", "settings"], shown: yield* resetShown(h) };
+      expect(
+        yield* Effect.flip(h.call("edit", { atomic: true, batch: [{ ref, patch }] })),
+      ).toMatchObject({ problems: [{ code: "reset_never_atomic" }] });
+      expect(yield* count).toMatchObject({ downloads: 3, profiles: 1, settings: 1 });
+
+      // The second download can't be deleted, as on a disk that fails.
+      const rows = yield* h.sql<{ id: string }>`SELECT id FROM tasks_tasks ORDER BY added`;
+      yield* h.sql.unsafe(`CREATE TRIGGER stuck BEFORE DELETE ON tasks_tasks
+        WHEN OLD.id = '${rows[1]!.id}' BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END`);
+      // Made from a phone, say, while the downloads go.
+      yield* h.sql
+        .unsafe(`CREATE TRIGGER made AFTER DELETE ON tasks_tasks WHEN OLD.id = '${rows[0]!.id}'
+        BEGIN INSERT INTO settings_layers (key, name, ord, revision)
+          VALUES ('profile:new', 'New', 'b', 0); END`);
+      const report = yield* h.call("edit", { batch: [{ ref, patch }] });
+      expect(report["results"][0]).toMatchObject({
+        outcome: "changed",
+        changed: [["parts", "settings"]],
+        skipped: [
+          { code: "reset_part_failed", params: { part: "downloads" } },
+          { code: "reset_unconfirmed", params: { parts: [{ part: "profiles", count: 2 }] } },
+        ],
+      });
+      expect(yield* count).toMatchObject({ downloads: 1, profiles: 2, settings: 0 });
+      yield* h.sql`DROP TRIGGER stuck`;
+      yield* h.restart;
+      expect((yield* count)["downloads"]).toBe(1);
+      yield* resetYes(h, "downloads", yield* resetShown(h));
+      expect((yield* count)["downloads"]).toBe(0);
+    }),
+);
+
+// The person was told which downloads go, never of one they started again or
+// set going while a big list goes, which takes a while.
+it.effect(
+  "a download somebody starts again while Reset Arroxy takes the others stays and goes on, as it does when a crash stops the reset first, and the person is asked about it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const ids: Array<string> = [];
+      for (const n of ["one", "two", "three"]) {
+        const { id } = yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${n}` }] });
+        yield* h.write(id, { want: "cancelled" });
+        yield* h.until(id, (r) => r["state"]["_tag"] === "cancelled");
+        ids.push(id);
+        // The oldest goes first.
+        yield* TestClock.adjust("1 second");
+      }
+      const [first, second, third] = ids as [string, string, string];
+      const ref = { _tag: "reset_arroxy" };
+      const yes = { parts: ["downloads"], shown: yield* resetShown(h) };
+      // What Retry stores, as the first one goes.
+      yield* h.sql.unsafe(`CREATE TRIGGER retried AFTER DELETE ON tasks_tasks
+        WHEN OLD.id = '${first}' BEGIN
+          UPDATE tasks_tasks SET touched = touched + 1 WHERE id = '${second}'; END`);
+      const report = yield* h.call("edit", { batch: [{ ref, patch: yes }] });
+      expect(report["results"][0]).toMatchObject({
+        outcome: "refused",
+        skipped: [
+          { code: "reset_unconfirmed", params: { parts: [{ part: "downloads", count: 1 }] } },
+        ],
+      });
+      expect(yield* presence(h, [second])).toEqual(["task"]);
+      yield* gone(h, first);
+      yield* gone(h, third);
+
+      const other = yield* h.add({ inputs: [{ _tag: "link", url: "https://fake.test/four" }] });
+      h.resetStops.at = "downloads";
+      yield* Effect.forkScoped(
+        h.call("edit", {
+          batch: [{ ref, patch: { parts: ["downloads"], shown: yield* resetShown(h) } }],
+        }),
+      );
+      yield* Effect.addFinalizer(() => Deferred.succeed(h.resetStops.over, undefined));
+      yield* Queue.take(h.resetStops.reached);
+      yield* h.write(second, { retry: true });
+      h.resetStops.at = undefined;
+      yield* h.restart;
+      yield* gone(h, other.id);
+      expect(yield* presence(h, [second])).toEqual(["task"]);
+      const told = (yield* h.call("get", { ref: { _tag: "queue" } }))["notices"];
+      expect(told).toMatchObject([
+        { code: "reset_not_finished", params: { parts: ["downloads"] } },
+      ]);
+      yield* h.probe(separate, "fake", "two");
+    }),
+);
+
+it.effect(
+  "Reset Arroxy cut short is finished at the next start, which says what went, until dismissed: every part said yes to whole, and nothing made since; a paste's link still looked up stays with its paste, and goes in no count, while the one downloaded from it goes; one that ended while the database took no write is never done again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const ref = { _tag: "reset_arroxy" };
+      const queue = { _tag: "queue" };
+      const limit = { _tag: "setting", key: "speed_limit" };
+      yield* h.call("edit", { batch: [{ ref: limit, patch: { value: 1_000_000 } }] });
+      const p = yield* paste(h.call, "https://fake.test/one", "https://fake.test/two");
+      const [started, open] = p.ids as [string, string];
+      yield* probeEach(h, [started]);
+      yield* send(h, actionOf(yield* h.until(started, asking), "accept"));
+      const other = yield* h.add({ inputs: [{ _tag: "link", url: "https://fake.test/three" }] });
+      const record = yield* h.call("get", { ref });
+      expect(record["parts"]).toContainEqual(
+        expect.objectContaining({ part: "downloads", count: 2 }),
+      );
+
+      const stopAt = (part: string, patch: Rec) =>
+        Effect.gen(function* () {
+          h.resetStops.at = part;
+          yield* Effect.forkScoped(h.call("edit", { batch: [{ ref, patch }] }));
+          yield* Effect.addFinalizer(() => Deferred.succeed(h.resetStops.over, undefined));
+          yield* Queue.take(h.resetStops.reached);
+        });
+
+      // Stopped once the downloads are gone.
+      yield* stopAt("settings", { parts: ["downloads", "settings"], shown: record["revision"] });
+      yield* gone(h, started);
+      yield* gone(h, other.id);
+      expect(yield* presence(h, [open])).toEqual(["task"]);
+      expect((yield* h.call("get", { ref: limit }))["spec"]).toEqual({ value: 1_000_000 });
+      const since = yield* h.add({ inputs: [{ _tag: "link", url: "https://fake.test/four" }] });
+
+      h.resetStops.at = undefined;
+      yield* h.restart;
+      expect((yield* h.call("get", { ref: limit }))["spec"]).toEqual({});
+      expect(yield* presence(h, [since.id, open])).toEqual(["task", "task"]);
+      const [told] = (yield* h.call("get", { ref: queue }))["notices"] as ReadonlyArray<Rec>;
+      expect(told).toMatchObject({
+        code: "reset_finished",
+        params: { parts: ["downloads", "settings"] },
+      });
+      yield* send(h, told!["actions"][0]);
+      expect((yield* h.call("get", { ref: queue }))["notices"]).toEqual([]);
+
+      // Stopped before the downloads, and the link still open downloaded meanwhile.
+      const again = yield* paste(h.call, "https://fake.test/five", "https://fake.test/six");
+      const [asked, later] = again.ids as [string, string];
+      yield* probeEach(h, [asked, later]);
+      yield* send(h, actionOf(yield* h.until(asked, asking), "accept"));
+      const both = { parts: ["downloads"], shown: yield* resetShown(h) };
+      yield* stopAt("downloads", both);
+      yield* send(h, actionOf(yield* h.until(later, asking), "accept"));
+      h.resetStops.at = undefined;
+      yield* h.restart;
+      yield* gone(h, asked);
+      yield* h.restart;
+      expect(yield* presence(h, [later])).toEqual(["task"]);
+
+      const set = (value: number) => h.call("edit", { batch: [{ ref: limit, patch: { value } }] });
+      yield* set(1_000_000);
+      yield* h.sql`CREATE TRIGGER full BEFORE INSERT ON front_reset
+        WHEN json_array_length(NEW.job, '$.done') > 0 BEGIN SELECT RAISE(ABORT, 'full'); END`;
+      yield* h.sql`CREATE TRIGGER stuck BEFORE DELETE ON front_reset
+        BEGIN SELECT RAISE(ABORT, 'full'); END`;
+      const one = { parts: ["settings"], shown: yield* resetShown(h) };
+      const report = yield* h.call("edit", { batch: [{ ref, patch: one }] });
+      expect(report["results"][0]).toMatchObject({ outcome: "changed", skipped: [] });
+      yield* set(2_000_000);
+      yield* h.sql`DROP TRIGGER full`;
+      yield* h.sql`DROP TRIGGER stuck`;
+      yield* TestClock.adjust("30 seconds");
+      yield* h.restart;
+      expect((yield* h.call("get", { ref: limit }))["spec"]).toEqual({ value: 2_000_000 });
     }),
 );

@@ -87,6 +87,7 @@ import { ThisComputer, useHotkeyReading } from "./ThisComputer";
 import { APP_LINKS } from "@arroxy/client/appLinks";
 import { codeKey, settingHintText } from "@arroxy/client/text";
 import { Appearance } from "./Appearance";
+import { Reset } from "./Reset";
 import { Tools } from "./Tools";
 import { LibrarySection } from "./Library";
 
@@ -1106,6 +1107,9 @@ function About() {
       </Group>
       <Group title={x.t("settings.privacy")}>
         <SettingRow k="usage_reports" />
+      </Group>
+      <Group title={x.t("settings.resetTitle")}>
+        <Reset />
       </Group>
     </>
   );

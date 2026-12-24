@@ -76,6 +76,7 @@ import {
   VoteField,
   ImportField,
   GoBackField,
+  ResetField,
   NotesField,
 } from "./records.ts";
 import {
@@ -136,6 +137,7 @@ import {
   FeedbackOne,
   ImportOne,
   GoBackOne,
+  ResetOne,
   NotesOne,
 } from "./refs.ts";
 import {
@@ -604,6 +606,7 @@ export const GetPayload = annotate(
     getOf(VoteOne, VoteField),
     getOf(ImportOne, ImportField),
     getOf(GoBackOne, GoBackField),
+    getOf(ResetOne, ResetField),
     getOf(NotesOne, NotesField),
   ]),
   { identifier: "GetPayload" },

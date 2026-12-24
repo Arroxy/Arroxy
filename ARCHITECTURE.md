@@ -177,6 +177,25 @@ A few rules describe features designed but not built yet, such as subscriptions,
   In the Flatpak the core offers only the places its sandbox can write (`host.ts`, "The usual folders a client may offer").
   Any other folder is taken there only where the sandbox shares it with the computer, told by the mount it is on (`host.ts`, `inSandbox`): one it doesn't share can be written too, in memory, and goes with its files when Arroxy closes.
   Why: a profile or default means the same folder on every computer, and the places a client offers are the core's, not its device's.
+- **Reset Arroxy puts back what a person ticks of four parts, and touches nothing its question doesn't name** (`reset.ts`):
+  the settings and defaults, with the built-in profiles and the asking device's look; the user's own profiles; the sign-ins, with where they come from and when they are used; and the downloads list.
+  Kept, whatever is ticked: downloaded files and the library, every folder choice, the proxy, Start at login, the usage reports choice, links still being looked up to choose from, the queue's pause, other devices' looks and followed channels; a device or site that used a profile of the user's own moves off it, as with any profile removed.
+  Settings says for each of its settings which part it belongs to, or that it is kept (`settings.ts`, `resetWith`), so a new one must choose.
+  The `reset_arroxy` record counts what each part would take, and the one edit of it carries the person's yes: the parts, and the `revision` of the record they were shown, whose contents the core remembers.
+  A part with anything in it that record didn't have as it is now, a download somebody wrote to since, a setting set again or another sign-in at the same site among them, resets nothing at all (`reset_unconfirmed`), and the client asks again.
+  So it is while the parts go, which takes seconds with thousands of downloads: of the downloads, each somebody wrote to meanwhile stays and goes on, and any other part that got something new stays whole.
+  A person's every write to a download, or to its add, counts in its row (`touched`), so what the yes covers needs no list of the writes that matter, and still holds after a crash.
+  Why not a yes to the counts: one download gone since would make room for another, or for a whole playlist, that nobody was told of.
+  One thing goes unasked: what a list has added since that the record had, by itself: nobody has written to that list, or paused or resumed the queue, since (`tasks.ts`, `toldOf`); the reset stops its reading.
+  Why: a big list grows for minutes, so the question would come back each time.
+  No client may skip the question, an agent's words are no yes where its host shows forms, and the call counts as a delete whatever its parts.
+  The parts go in one order, whatever order they come in: the downloads, so nothing running is planned again or changes account half way; the sign-ins, their sources first, so a site turned Off is never signed in from one on the way, and a sign-in Off kept from use goes too, since with Off gone it would be back in use; the user's profiles; the settings.
+  What an answered import had still to bring over of a part stays behind with it.
+  Each is an ordinary write of its owner's, so what follows such a write follows here.
+  One that fails is named, and the rest go on; a download that can't go stays until the person resets again.
+  The reset under way is kept in the database with what it was a yes to (`reset.ts`, `ResetJob`), so one that a crash or a Quit cuts short never leaves a part half gone: the next start finishes it, and a notice says which parts went and which stayed.
+  Why: a person whose Arroxy misbehaves, or who hands a computer on, had to undo each setting, profile, sign-in and download one by one, or delete its data folder by hand, the library's memory of their files with it.
+  Ruled out: one button that takes everything, which costs a person their sign-ins to be rid of one setting; a client that sends today's calls itself, whose list of what stays would differ in each client and which leaves it half done when it quits; and an Undo, since cookies and unfinished files can't come back.
 
 ## Questions
 

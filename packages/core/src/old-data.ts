@@ -271,6 +271,17 @@ export const retried = (u: OldData): OldData | undefined =>
     ? { ...u, signIns: { ...u.signIns, state: "waiting" } }
     : undefined;
 
+/**
+ * The record once Reset Arroxy took what `group` would add to: left behind
+ * where it hasn't come over yet; undefined where it has nothing to come.
+ */
+export const leftBehind = (u: OldData, group: "downloads" | "signIns"): OldData | undefined => {
+  const at = u[group];
+  if (at?.state !== "waiting" && at?.state !== "failed") return undefined;
+  const { failed: _, ...rest } = at;
+  return { ...u, [group]: { ...rest, state: "left" } };
+};
+
 /** The record once the person dismissed the groups' own notice. */
 export const dismissed = (u: OldData): OldData => ({
   ...u,

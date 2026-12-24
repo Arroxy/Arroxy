@@ -50,6 +50,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   vote: "The votes sent to Arroxy's makers, for coming features and missing languages",
   import: "What old Arroxy's settings and profiles would become here",
   rollback: "How to go back to old Arroxy from this install",
+  reset_arroxy: "What Reset Arroxy would put back",
   notes: "What changed in the running version and in each release since the one last seen",
   absent: "No record has this key",
   // values

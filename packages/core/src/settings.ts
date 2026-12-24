@@ -238,6 +238,40 @@ export const notBuiltSettings: ReadonlySet<string> = new Set(["incoming_port"]);
 // which only a session of that computer may set; a tool's own file
 // (`tools.<tool>`) is the other.
 const thisDeviceOnly: ReadonlySet<string> = new Set(["browser", "cookies_file"]);
+// What Reset Arroxy does with each setting: puts it back with `settings` or
+// with `sign_ins`, or keeps it, as what another place or an answer given once
+// rests on: where files are, how this computer reaches the internet, whether
+// Arroxy starts with it and what it may report.
+const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" } = {
+  load_limit: "settings",
+  speed_limit: "settings",
+  route: "keep",
+  gentle: "settings",
+  sign_in_mode: "sign_ins",
+  sign_in_use: "sign_ins",
+  cookies_file: "sign_ins",
+  browser: "sign_ins",
+  "slots.network": "settings",
+  "slots.probe": "settings",
+  "slots.cpu": "settings",
+  "slots.gpu": "settings",
+  "slots.upload": "settings",
+  connections: "settings",
+  start_at_login: "keep",
+  remove_done: "settings",
+  related_videos: "settings",
+  incoming_port: "settings",
+  usage_reports: "keep",
+  "tools.yt-dlp": "settings",
+  "tools.gallery-dl": "settings",
+  "tools.ffmpeg": "settings",
+  "site_key.tumblr": "sign_ins",
+  encoder: "settings",
+  encoders: "settings",
+  "library.look_in": "keep",
+  pinned_choices: "settings",
+  app_menu_entry: "settings",
+};
 // What a setting ships as, when it ships set: the one source of these
 // values, which Host reads too.  `usage_reports` ships unset: its value is
 // the user's answer, and the OS's region says what an unanswered one means
@@ -696,6 +730,12 @@ export interface Item {
     readonly undo: (version: number) => ReadonlyArray<Obj>;
   };
   readonly at?: Path;
+}
+/** One thing Reset Arroxy takes, with what it `was`; no `patch` where it goes whole. */
+export interface ResetItem {
+  readonly ref: Obj;
+  readonly patch?: Obj;
+  readonly was: Obj;
 }
 export interface RemoveItem {
   readonly ref: Obj;
@@ -3279,6 +3319,105 @@ export const makeSettings = (
         return yield* runBatch(items, (i, w, c) => writeOne(i, w, c, fileProblems), o);
       });
     },
+    /**
+     * Reset Arroxy's items (writes.ts, `ResetAnswer`), for `write` and
+     * `remove`: `settings`, what puts each changed setting, default,
+     * built-in profile and look of `device` back to Arroxy's own, one a
+     * change with what it `was`, but folders; `signIns`, the settings of sign-ins, the sources
+     * first, so no site turned Off is signed in from one on the way; and
+     * `profiles`, the user's own, those a device downloads with last, so it
+     * moves to one that stays.
+     */
+    resetItems: (device: string) =>
+      Effect.gen(function* () {
+        const unset = (part: "settings" | "sign_ins") =>
+          Effect.map(
+            sql<{
+              key: string;
+              value: string;
+            }>`SELECT key, value FROM settings_values WHERE value <> 'null'`,
+            (rows): ReadonlyArray<ResetItem> =>
+              (Object.keys(resetWith) as Array<SettingKey>)
+                .filter((k) => resetWith[k] === part)
+                .flatMap((k) => {
+                  const value = rows.find((r) => r.key === k)?.value;
+                  return value === undefined
+                    ? []
+                    : [{ ref: settingRef(k), patch: { value: null }, was: { value } }];
+                }),
+          );
+        // Each choice but the folder unset alone: a layer cleared whole
+        // would take it along.
+        const cleared = (choices: Obj) => {
+          const keys = Object.keys(choices);
+          return keys.length === 0
+            ? {}
+            : { choices: Object.fromEntries(keys.map((k) => [k, null])) };
+        };
+        const items: Array<ResetItem> = [...(yield* unset("settings"))];
+        for (const type of [undefined, ...libraryTypes]) {
+          const { folder: _, ...choices } = yield* choicesNow(defaultsLayerKey(type));
+          const patch = cleared(choices);
+          if (Object.keys(patch).length > 0)
+            items.push({ ref: defaultsRef(type), patch, was: { choices } });
+        }
+        const all = (yield* allProfiles).filter((p) => p.removed === undefined);
+        for (const p of all) {
+          if (p.builtIn === undefined) continue;
+          const { folder: _, ...choices } = yield* choicesNow(profileLayerKey(p.key));
+          const patch = {
+            ...cleared(choices),
+            ...(p.name === undefined ? {} : { name: null }),
+            ...(p.icon === undefined ? {} : { icon: null }),
+          };
+          if (Object.keys(patch).length > 0)
+            items.push({
+              ref: profileRef(p.key),
+              patch,
+              was: {
+                choices,
+                ...(p.name === undefined ? {} : { name: p.name }),
+                ...(p.icon === undefined ? {} : { icon: p.icon }),
+              },
+            });
+        }
+        const d = yield* deviceRow(device);
+        const look = Object.fromEntries(
+          devicePrefs.flatMap(([f, column, , how]) =>
+            how === "restore" && d !== undefined && d[column] !== null ? [[f, d[column]]] : [],
+          ),
+        );
+        if (Object.keys(look).length > 0)
+          items.push({
+            ref: deviceRef(device),
+            patch: Object.fromEntries(Object.keys(look).map((k) => [k, null])),
+            was: look,
+          });
+        const used = new Set(
+          (yield* sql<{ active_profile: string }>`SELECT active_profile FROM settings_devices`).map(
+            (r) => r.active_profile,
+          ),
+        );
+        const own = all.filter((p) => p.builtIn === undefined);
+        const profileOf = new Map<string, ResetItem>();
+        for (const p of own)
+          profileOf.set(p.key, {
+            ref: profileRef(p.key),
+            was: { name: p.name, icon: p.icon, choices: yield* choicesNow(profileLayerKey(p.key)) },
+          });
+        const accounts = yield* unset("sign_ins");
+        const source = (i: ResetItem) => ["cookies_file", "browser"].includes(String(i.ref["key"]));
+        return {
+          settings: items as ReadonlyArray<ResetItem>,
+          signIns: {
+            sources: accounts.filter(source),
+            rest: accounts.filter((i) => !source(i)),
+          },
+          profiles: own
+            .toSorted((a, b) => Number(used.has(a.key)) - Number(used.has(b.key)))
+            .map((p) => profileOf.get(p.key)!),
+        };
+      }),
     remove: (items: ReadonlyArray<RemoveItem>, o: WriteOptions) =>
       runBatch(
         items,

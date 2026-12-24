@@ -25,6 +25,7 @@ import { enumWords, payloadWords, shallow } from "./schemas.ts";
 import { RESULT_LIMIT, WAIT_LIMIT_MS } from "./limits.ts";
 import { answerOf, unwrap, wrap, wrapPlanPayload } from "./untrusted.ts";
 import { answeredForGood, forGoodForm, noOwnForGood } from "./forGood.ts";
+import { resets, resetWith } from "./reset.ts";
 import { answeredLinks, linksAmongOthers, linksForm, linksSkip, noOwnYes } from "./links.ts";
 import { Ask, type Host, waitRun } from "./wait.ts";
 
@@ -475,8 +476,20 @@ const composed = (args: Obj, destroys: boolean): { method: string; payload: Obj 
 
 const writes =
   (destroys: boolean): Tool["run"] =>
-  async (args, core, { signal, forms, round }) => {
+  async (args, core, host) => {
+    const { signal, forms, round } = host;
     const { method, payload: given } = composed(args, destroys);
+    // What a reset takes is the person's to say too (reset.ts); `write` is refused one below.
+    if (destroys && method === "edit" && resets(given) && given["dryRun"] !== true) {
+      if ((given["batch"] as ReadonlyArray<Obj>).length > 1)
+        throw new Bad("reset Arroxy in a call of its own");
+      return resetWith(
+        given,
+        host,
+        (ref) => answer(core, "get", { ref }, signal),
+        (payload) => answer(core, "edit", payload, signal),
+      );
+    }
     // Which links a report carries is the person's to say (links.ts).
     if (forms === true && linksAmongOthers(given))
       throw new Bad("send a report with links in a call of its own");

@@ -492,6 +492,10 @@ export const ImportOne = tagged("import", {});
 // takes it, absent unless this core's database was built beside old
 // Arroxy's folder.  Never found, watched or written.
 export const GoBackOne = tagged("rollback", {});
+// What Reset Arroxy would put back, part by part, and the one write that does
+// it: `get` shows it, `edit` resets the parts a person said yes to.  Never
+// found, watched or removed.
+export const ResetOne = tagged("reset_arroxy", {});
 // The release notes of the running version and of those a person has not
 // been told: only `get` takes it.  Never found, watched or written.
 // `language`: the language the client shows, as a BCP 47 tag; the notes come
@@ -562,6 +566,7 @@ export const OneRef = annotate(
     VoteOne,
     ImportOne,
     GoBackOne,
+    ResetOne,
     NotesOne,
   ]),
   { identifier: "OneRef" },
@@ -609,6 +614,7 @@ export const Ref = annotate(
     VoteOne,
     ImportOne,
     GoBackOne,
+    ResetOne,
     NotesOne,
   ]),
   { identifier: "Ref" },

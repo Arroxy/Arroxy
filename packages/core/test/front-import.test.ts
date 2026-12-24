@@ -161,6 +161,7 @@ const harness = (state: {
             state.open = "answered";
             return "done" as const;
           }),
+        leave: () => Effect.void,
         signInsCopied: (failed) =>
           Effect.andThen(
             state.copied ?? Effect.void,

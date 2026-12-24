@@ -48,6 +48,7 @@ export const english = en;
  * and the desktop app's own parts (menus, tray, dialogs) say, which no
  * code of the core names, or `connect_failure`: why a client has no session
  * with a core, by the client's own `ConnectError` code (`connectFailureText`),
+ * or `reset`: Reset Arroxy's question, the same on every client (reset.ts),
  * or `call_failure`: a failure no refusal or connection names, the core's own bug
  * or the OS's, as a client tells them apart (live.ts, `callFailureLines`).
  */
@@ -63,6 +64,7 @@ export type CodeKind =
   | "not_killed"
   | "fileName"
   | "imported"
+  | "reset"
   | "cli"
   | "shell"
   | "connect_failure"

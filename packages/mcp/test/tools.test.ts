@@ -1113,6 +1113,75 @@ describe("a removal of files their drive's trash won't take", () => {
   });
 });
 
+describe("Reset Arroxy", () => {
+  // Hand-written, modeled on the core's reset (reset.ts),
+  // whose downloads list has `downloads` rows.
+  const ref = { _tag: "reset_arroxy" };
+  const asked = (patch: object) => ({ edit: { batch: [{ ref, patch }] } });
+  const list = (downloads: () => number) =>
+    recording(({ method, payload }) => {
+      const parts = [
+        { part: "downloads", count: downloads(), running: 1, unfinished: 0 },
+        { part: "sign_ins", count: 2 },
+        { part: "profiles", count: 0 },
+        { part: "settings", count: 5 },
+      ];
+      const revision = `r${downloads()}`;
+      if (method === "get") return { _tag: "reset_arroxy", ref, revision, parts };
+      const covered = payload.batch[0].patch.shown === revision;
+      const skipped = covered ? [] : [{ code: "reset_unconfirmed", params: { parts } }];
+      return { results: [{ ref, outcome: covered ? "changed" : "refused", skipped }] };
+    });
+  const everything = asked({
+    parts: ["downloads"],
+    shown: "r30",
+  });
+
+  it("puts every part to the person with its count, whatever yes the agent wrote, resets only what they tick, and asks again when that has grown since", async () => {
+    let rows = 30;
+    const { core, sent } = list(() => rows);
+    const ask = await asks(everything, core, forms, "delete");
+    expect(ask.form.message).toMatch(/Downloads list \(30\).*1 running download stops/);
+    expect(ask.form.requestedSchema["properties"]).toMatchObject({
+      settings: { default: false },
+      sign_ins: { default: false },
+      downloads: { default: true },
+    });
+    for (const no of [
+      { action: "accept", content: { downloads: false } },
+      { action: "decline" },
+      { action: "cancel" },
+    ] as const)
+      await run("delete", everything, core, response(ask.state, no));
+    expect(edits(sent)).toEqual([]);
+
+    await run("delete", everything, core, accept(ask.state, { sign_ins: true }));
+    expect(patchOf(sent)).toEqual({
+      parts: ["sign_ins"],
+      shown: "r30",
+    });
+
+    rows = 31;
+    const again = await asks(everything, core, accept(ask.state, { downloads: true }), "delete");
+    expect(again.form.message).toContain("Downloads list (31)");
+  });
+
+  it("tells the agent to ask the person where the host shows no form, and resets nothing until it brings their yes", async () => {
+    const { core, sent } = list(() => 30);
+    const r = await run("delete", asked({ parts: ["downloads"] }), core);
+    expect(r.result.structuredContent.askPerson.reset.revision).toBe("r30");
+    expect(r.result.structuredContent.askPerson.reset.parts).toContainEqual({
+      part: "downloads",
+      count: 30,
+      running: 1,
+      unfinished: 0,
+    });
+    expect(edits(sent)).toEqual([]);
+    await run("delete", asked({ parts: ["downloads"], shown: "r30" }), core);
+    expect(edits(sent)).toHaveLength(1);
+  });
+});
+
 describe("what the adapter tells an agent", () => {
   // The add an agent copies from the instructions or describe's jobs, as JSON
   // after "add ", every one the text shows.

@@ -1495,6 +1495,7 @@
     "notificationsMacAsks": "macOS asks you to allow them the first time; if you said no, allow Arroxy in System Settings.",
     "clipboardWatchHint": "A link you copy in another app is put in the box for new downloads, ready to look up.",
     "privacy": "Privacy",
+    "resetTitle": "Reset",
     "cli": "Command line",
     "closeQuits": "Closing the window quits Arroxy",
     "noTray": "This desktop has no menu bar or notification area icon for Arroxy, so it can't keep running without its window.",

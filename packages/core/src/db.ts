@@ -49,6 +49,7 @@ import { appearance } from "./migrations/appearance.ts";
 import { betterTold } from "./migrations/better-told.ts";
 import { colours } from "./migrations/colours.ts";
 import { first } from "./migrations/first.ts";
+import { reset } from "./migrations/front-reset.ts";
 import { glass } from "./migrations/glass.ts";
 import { links } from "./migrations/links.ts";
 import { offers } from "./migrations/offers.ts";
@@ -80,6 +81,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   offers,
   accountTries,
   betterTold,
+  reset,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

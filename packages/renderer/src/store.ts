@@ -14,6 +14,7 @@ import type {
   VoteRecord,
   ImportRecord,
   GoBackRecord,
+  ResetRecord,
   NotesRecord,
   ListedRecord,
   ProfileGroupRecord,
@@ -60,6 +61,7 @@ export type FeedbackRead = Read<typeof FeedbackRecord>;
 export type VoteRead = Read<typeof VoteRecord>;
 export type ImportRead = Read<typeof ImportRecord>;
 export type GoBackRead = Read<typeof GoBackRecord>;
+export type ResetRead = Read<typeof ResetRecord>;
 /** What changed in the running version and in each release since the one last seen. */
 export type NotesRead = Read<typeof NotesRecord>;
 export type Add = Read<typeof AddRecord>;
@@ -428,6 +430,8 @@ export type Store = {
   importQuestion: () => Promise<ImportRead | undefined>;
   /** How to go back to old Arroxy from this install; undefined where this core found no old Arroxy. */
   goBack: () => Promise<GoBackRead | undefined>;
+  /** What Reset Arroxy would take now, part by part. */
+  resetArroxy: () => Promise<ResetRead>;
   /** What's new in `language`, as the window shows it: what changed since the version last seen. */
   notes: (language: string) => Promise<NotesRead>;
   /** An item's picture as the core serves it, as a URL; undefined while it has none. */

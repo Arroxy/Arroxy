@@ -10375,6 +10375,8 @@ export const makeSites = Effect.fn(function* (deps: {
     attemptOf: (step: StepRef) => attempts.get(stepId(step)),
     // The hold the step tries again to get past, while it does.
     againOf: (step: StepRef) => trying.get(stepId(step))?.hold,
+    // Forgets what is kept of the accounts sites refused.
+    forgetAccounts: accountTries.forget,
     // Whether other downloads wait for how this step's try ends: one that
     // leaves its line stops, so the next has its turn.
     othersWaitOn: (step: StepRef) => trying.has(stepId(step)) || accountTries.tries(stepId(step)),

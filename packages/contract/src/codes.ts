@@ -1041,6 +1041,17 @@ export const FirstStartAsk = enumOf("FirstStartAsk", {
   login: "Whether Arroxy opens when you log in",
 });
 
+// What Reset Arroxy can put back (the `reset_arroxy` record), in the order the core
+// does: the downloads first, so none starts again under other settings or
+// changes account half way.
+export const resetParts = {
+  downloads: "The downloads list, unfinished files with it",
+  sign_ins: "Sign-ins, with where they come from and when they are used",
+  profiles: "The person's own profiles",
+  settings: "Settings and defaults, with the built-in profiles",
+} as const;
+export const ResetPart = enumOf("ResetPart", resetParts);
+
 // Going back to old Arroxy (the `rollback` record), one step each, in the
 // order a person takes them: what stays as it was, what to undo here
 // first, the steps for this install's kind with the file of old Arroxy's
@@ -1526,6 +1537,21 @@ export const notices = {
     "data",
     "Another program is holding Arroxy's database; downloads go on when it lets go",
   ),
+  // The core's record: Arroxy stopped in the middle of a reset (the
+  // `reset_arroxy` record), and the next start ended it: the parts it put
+  // back, and any that stayed, as one that had grown past the person's yes.
+  reset_finished: c(
+    "data",
+    "Arroxy stopped in the middle of a reset and has finished it: {parts}",
+    {
+      parts: Schema.Array(ResetPart.strict),
+    },
+  ), // action dismiss
+  reset_not_finished: c(
+    "data",
+    "Arroxy stopped in the middle of a reset, and this wasn't reset: {parts}",
+    { parts: Schema.Array(ResetPart.strict) },
+  ), // action dismiss
   // The core's record: a tool only a person can get past, told as soon as
   // its setup fails, whether or not a download waits for it.
   tool_blocked: c("tool", toolBlocked.message, toolBlocked.params), // actions retry_tool, show_folder, install_tool
@@ -2250,6 +2276,9 @@ export const actions = {
   // downloaded now, added paused, or looked up to choose from.
   download_list_paused: a("Add the {kind} without starting", listParam),
   choose_list: a("Open the {kind}", listParam),
+  // Reset Arroxy (ResetRecord), offered with no part picked: a client fills its
+  // `reset` slot.
+  reset_arroxy: a("Reset Arroxy"),
   // The import's question (ImportRecord): its Preview, which only a client
   // opens, ticking what comes over; and Start fresh, which brings nothing.
   preview_import: a("Choose what comes over from old Arroxy"),
@@ -2345,6 +2374,7 @@ type OnType =
   | "device"
   | "import"
   | "rollback"
+  | "reset_arroxy"
   | "feedback"
   | "link" // a link's plan (InputPlan), which no record carries, so nothing checks it
   | "paste"; // the plan of a paste's links (PlanAnswer), which no record carries either
@@ -2492,6 +2522,7 @@ export const actionOn = {
   download_ask: ["link"],
   download_paused: ["link"],
   release_notes: ["queue", "queue_notice"],
+  reset_arroxy: ["reset_arroxy"],
   preview_import: ["queue_notice"],
   start_fresh: ["queue_notice", "import"],
   bring_over_everything: ["queue_notice", "import"],
@@ -2677,6 +2708,17 @@ export const skips = {
     known: Schema.Boolean,
     paused: Schema.Boolean,
   }),
+  // Reset Arroxy with a part the person's yes doesn't cover, one with
+  // something new since included: every part it names, as it is now.
+  reset_unconfirmed: e("It would reset more than was agreed to: ask the person first", {
+    parts: Schema.Array(Schema.Struct({ part: ResetPart.strict, count: Tallied })),
+  }),
+  // A part of Reset Arroxy that stayed as it was, or stopped before its end.
+  reset_part_failed: e("Couldn't reset all of this: {part}. Try it again", {
+    part: ResetPart.strict,
+  }),
+  // Another Reset Arroxy is under way.
+  reset_running: e("Arroxy is being reset already"),
   // A report's send whose `links` the person's yes doesn't cover
   // (writes.ts, `FeedbackSend`): each with its title and its link as it
   // would go, for a client to put to the person.
@@ -2853,6 +2895,7 @@ export const problems = {
   import_never_atomic: e(
     "Answering the question about your earlier Arroxy can't be part of an all-or-nothing (atomic) change",
   ),
+  reset_never_atomic: e("Resetting Arroxy can't be part of an all-or-nothing (atomic) change"),
   open_never_atomic: e("Opening a file can't be part of an all-or-nothing (atomic) change"),
   would_delete: e("Deletes something that can't come back: use the delete tool"),
   locate_never_atomic: e(

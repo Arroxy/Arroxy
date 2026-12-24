@@ -497,6 +497,33 @@ it.effect("a quit while old downloads come over brings the rest at the next star
   }),
 );
 
+// Someone who resets the downloads list, as to hand the computer on, would
+// find their old one in it days later.
+it.effect(
+  "old downloads a reset left behind stop coming over, and no later start brings them",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* from100("startFresh");
+      const began = yield* Deferred.make<void>();
+      const stopped = yield* Deferred.make<void>();
+      const bring = () =>
+        Effect.andThen(Deferred.succeed(began, undefined), Effect.never).pipe(
+          Effect.onInterrupt(() => Deferred.succeed(stopped, undefined)),
+        );
+      yield* start(dir, { ...both, downloads: { ...both.downloads, bring } }, (c) =>
+        Effect.gen(function* () {
+          yield* answer(c, { groups: ["old_downloads"], profiles: [] });
+          yield* Deferred.await(began);
+          yield* c.host.leaveOldData("downloads");
+          yield* Deferred.await(stopped);
+          yield* downloadsIn(c, "left");
+        }),
+      );
+      const again = yield* start(dir, both, (c) => downloadsIn(c, "left"));
+      expect(again.came).toBeUndefined();
+    }),
+);
+
 it.effect("old downloads that can't be brought over say why, and the account stays to say so", () =>
   Effect.gen(function* () {
     const brings = (bring: Required<OldDataParts>["downloads"]["bring"]) =>

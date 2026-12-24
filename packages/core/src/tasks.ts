@@ -794,6 +794,46 @@ interface Words {
   readonly title: string | undefined;
   readonly by: string | undefined;
 }
+/** A download as a yes to Reset Arroxy holds it. */
+export interface Removable {
+  readonly id: string;
+  /** Another once it was started again. */
+  readonly epoch: number;
+  /** How often a person wrote to it or its add, an answer and Download the rest included (`touch`). */
+  readonly touched: number;
+  /** When a person last paused or resumed its add or the queue. */
+  readonly paused: number;
+  /**
+   * The link given since in place of its own, maybe by an add: one pasted
+   * goes on with a download whose link stopped working, under that one's id.
+   */
+  readonly link?: string;
+  /** The list that added it, in which epoch of that. */
+  readonly from?: { readonly task: string; readonly epoch: number };
+}
+/** Whether `now` is the download as it was shown: nobody wrote to it since. */
+const asShown = (was: Removable, now: Removable): boolean =>
+  now.epoch === was.epoch && now.touched === was.touched && now.link === was.link;
+/**
+ * Whether a person shown `shown` was told of each of `now`, none of which
+ * anybody wrote to since: it was there; or a list that was there, and still
+ * is, has added it since, at any depth, by itself, the add and the queue it is
+ * in neither paused nor resumed meanwhile.
+ */
+export const toldOf = (shown: ReadonlyArray<Removable>, now: ReadonlyArray<Removable>): boolean => {
+  const then = new Map(shown.map((t) => [t.id, t]));
+  const at = new Map(now.map((t) => [t.id, t]));
+  const told = (t: Removable): boolean => {
+    const itself = then.get(t.id);
+    if (itself !== undefined) return asShown(itself, t);
+    const list = t.from === undefined ? undefined : at.get(t.from.task);
+    if (t.touched > 0 || t.from === undefined || list === undefined) return false;
+    const was = then.get(list.id);
+    if (was === undefined) return told(list);
+    return t.from.epoch === was.epoch && asShown(was, list) && list.paused === was.paused;
+  };
+  return now.every(told);
+};
 // The nearest list task above a task that has a profile of its own, up the
 // chain `lists.parentOf` gives (each task's earliest decision), as the rows
 // stand when read, so valid only for that read.  A list's edit, or its Follow,
@@ -4807,7 +4847,7 @@ export const makeTasks = (
         readonly revision: string;
         readonly patch: TaskPatch;
       };
-      const out = yield* writeItem(item.ref, item.patch, item.revision, mark.by, false);
+      const out = yield* writeItem(item.ref, item.patch, item.revision, mark.by, false, true);
       const o = out.outcomes.get(id);
       if (o?._tag === "skipped") {
         const refused = JSON.stringify({ ...mark, refused: o.code });
@@ -12663,6 +12703,148 @@ export const makeTasks = (
       } satisfies WriteResult as WriteResult;
     });
 
+  // Reset Arroxy's downloads, `t` (SQL): each that has, or stands under a list
+  // that has, a row in Downloads or Done.  A link still looked up in an add
+  // box, here or on another device, has none, so it stays, and so does its add.
+  const resetWhere = `NOT (${quietWhere})`;
+  // Those downloads, all or one (`id`), as a yes holds them.
+  const removables = (id?: string) =>
+    Effect.gen(function* () {
+      const rows = yield* sql.unsafe<{
+        id: string;
+        epoch: number;
+        touched: number;
+        paused: number;
+        link_state: string | null;
+        origin: string | null;
+        counts: number;
+        unfinished: number;
+      }>(
+        `
+        SELECT t.id, t.epoch, t.touched, ifnull(a.want_at, 0) AS paused, t.link_state,
+          (SELECT json_object('task', d.walk_task, 'epoch', d.walk_epoch) FROM tasks_decisions d
+            WHERE d.task = t.id ORDER BY d.at LIMIT 1) AS origin,
+          NOT ${headedWhere} AS counts,
+          t.end_state IS NOT 'done' AND EXISTS (
+            SELECT 1 FROM tasks_work_folders w WHERE w.task = t.id) AS unfinished
+        FROM tasks_tasks t JOIN tasks_adds a ON a.key = t.add_key
+        WHERE ${id === undefined ? "" : "t.id = ? AND "}${resetWhere} ORDER BY t.id`,
+        id === undefined ? [] : [id],
+      );
+      const queued = (yield* queueRow).want_at ?? 0;
+      return rows.map((t) => {
+        const from = parse<Removable["from"]>(t.origin);
+        const state = parse<LinkState>(t.link_state);
+        const link = state?.tries ?? state?.link;
+        return {
+          counts: t.counts === 1,
+          unfinished: t.unfinished === 1,
+          row: {
+            id: t.id,
+            epoch: t.epoch,
+            touched: t.touched,
+            paused: Math.max(t.paused, queued),
+            ...(link === undefined ? {} : { link }),
+            ...(from === undefined || from === null ? {} : { from }),
+          } satisfies Removable as Removable,
+        };
+      });
+    });
+  // The downloads `asked` go, as Remove takes each, with what a list among them
+  // adds until it goes itself.  Each is looked at once more under its lock, so
+  // one that a person wrote to since stays, and goes on.  What waits is out of
+  // line before anything running stops, so no download starts in the place of
+  // one that went, and the links go before what their lists added, so a list
+  // being read stops at once.  Answers `new` where one stayed so, or where a
+  // list somebody removed left some it added since; `failed` where one can't
+  // go, which holds none of the others.
+  const removeAll = (asked: ReadonlyArray<Removable>, session: Session) =>
+    Effect.gen(function* () {
+      const shown = new Map(asked.map((t) => [t.id, t]));
+      const ids = JSON.stringify([...shown.keys()]);
+      const rows = yield* sql.unsafe<{ id: string; ended: number | null }>(
+        `SELECT t.id, t.ended FROM tasks_tasks t
+          WHERE t.id IN (SELECT value FROM json_each(?)) AND ${resetWhere}
+          ORDER BY t.input_index IS NULL, t.added, t.id`,
+        [ids],
+      );
+      for (const t of rows) if (t.ended === null) yield* dispatcher().withdrawTask(t.id);
+      let failed = false;
+      let stayed = false;
+      // Those that went, each with its epoch then.
+      const went = new Map<string, number>();
+      const goes = (id: string, was?: Removable) =>
+        locked(id)(
+          Effect.gen(function* () {
+            const now = (yield* removables(id))[0]?.row;
+            const t = yield* taskRow(id);
+            if (now === undefined || t === undefined) return;
+            if (was === undefined ? now.touched > 0 : !asShown(was, now)) {
+              stayed = true;
+              return yield* advanceU(id);
+            }
+            yield* removeWithAdd(t, session);
+            went.set(id, t.epoch);
+          }),
+        ).pipe(
+          Effect.catchCause((c) => {
+            if (Cause.hasInterruptsOnly(c)) return Effect.failCause(c);
+            failed = true;
+            return Effect.andThen(
+              Effect.logWarning("reset: a download stays", c),
+              Effect.ignore(locked(id)(advanceU(id))),
+            );
+          }),
+        );
+      // What the lists `of` (JSON) names added.
+      const added = (of: Iterable<string>) =>
+        Effect.map(
+          sql.unsafe<{ id: string; list: string; epoch: number }>(
+            `SELECT t.id, d.walk_task AS list, d.walk_epoch AS epoch
+              FROM tasks_decisions d JOIN tasks_tasks t ON t.id = d.task
+              WHERE d.walk_task IN (SELECT value FROM json_each(?))`,
+            [JSON.stringify([...of])],
+          ),
+          (found) => found.filter((t) => !shown.has(t.id)),
+        );
+      yield* toldOnce(
+        Effect.gen(function* () {
+          for (const t of rows) yield* goes(t.id, shown.get(t.id));
+          const tried = new Set<string>();
+          for (;;) {
+            const left = (yield* added(went.keys())).filter(
+              (t) => !tried.has(t.id) && t.epoch === went.get(t.list),
+            );
+            if (left.length === 0) break;
+            for (const t of left) {
+              tried.add(t.id);
+              yield* goes(t.id);
+            }
+          }
+          if ((yield* added(shown.keys())).some((t) => !tried.has(t.id))) stayed = true;
+          // What a signed-in account gets more of is said anew.
+          yield* sql`DELETE FROM tasks_better_told WHERE task NOT IN (SELECT id FROM tasks_tasks)`;
+        }),
+      );
+      return failed ? ("failed" as const) : stayed ? ("new" as const) : ("whole" as const);
+    });
+  // What `removeAll` would take, as Reset Arroxy says it: `rows`, and of them
+  // `count`, a list its own downloads stand for not counted beside them, as
+  // Downloads counts them; `running`, those with a step running now; and
+  // `unfinished`, those with files so far.
+  const removable = Effect.gen(function* () {
+    const rows = yield* removables();
+    const begun = yield* readFacts(
+      `${withFacts} WHERE t.ended IS NULL AND t.started IS NOT NULL AND ${resetWhere}`,
+    );
+    return {
+      rows: rows.map((t) => t.row),
+      count: rows.filter((t) => t.counts).length,
+      running: begun.filter(ownStepRuns).length,
+      unfinished: rows.filter((t) => t.unfinished).length,
+    };
+  });
+
   // The choices an edit changed that a task can't take now: fixed by a
   // started step, by its downloaded part, or by what it delivered.
   const notMadeOf = (state: TaskState, keys: ReadonlyArray<string>, ctx: Ctx) =>
@@ -13443,16 +13625,24 @@ export const makeTasks = (
         };
   };
 
+  // Counts a person's write to a download, or to all of an add's, under their
+  // locks: how a yes to Reset Arroxy knows them as they were (`Removable`).
+  const touch = (of: { readonly id: string } | { readonly add: string }) =>
+    "id" in of
+      ? Effect.asVoid(sql`UPDATE tasks_tasks SET touched = touched + 1 WHERE id = ${of.id}`)
+      : Effect.asVoid(sql`UPDATE tasks_tasks SET touched = touched + 1 WHERE add_key = ${of.add}`);
   // One item of a write: a task, or a set's tasks.  `expected` is the
   // revision the item was read at, for a single task.  Nothing changes when
   // `dry`; the outcomes say what would.  `notBuilt`: the patch's choices
   // this core doesn't act on, skipped once for the item whatever it reached.
+  // `byItself`: a Download pressed before, which no person writes now.
   const writeItem = (
     ref: TaskRef,
     p: TaskPatch,
     expected: string | undefined,
     session: Session,
     dry: boolean,
+    byItself = false,
   ) =>
     Effect.gen(function* () {
       // `ended`: when a member of a `where` had ended as the set was read.
@@ -14113,7 +14303,11 @@ export const makeTasks = (
             ...(refiltered.length === 0 ? {} : { notices: refiltered }),
           } as const;
         });
-      const one = (m: Member) => body(m, asWritten).pipe(locked(m.id));
+      const one = (m: Member) =>
+        Effect.andThen(
+          dry || byItself ? Effect.void : touch({ id: m.id }),
+          body(m, asWritten),
+        ).pipe(locked(m.id));
       yield* toldOnce(
         Effect.gen(function* () {
           for (const m of members) outcomes.set(m.id, yield* one(m));
@@ -14534,6 +14728,7 @@ export const makeTasks = (
         skipped: [{ code, ids: [], ...(path === undefined ? {} : { path }) }],
       });
       if (a === undefined) return refused("not_found");
+      if (!dry) yield* touch({ add: key });
       // A paste set aside offers no Download until its Undo.
       if (p0.accept !== undefined && a.shelved_until !== null)
         return refused("not_settable", ["patch", "accept"], a.revision);
@@ -20712,6 +20907,8 @@ export const makeTasks = (
     writeGroupWant,
     writeAdd,
     removeAdd,
+    removeAll,
+    removable,
     preview,
     copyOf,
     recheckVersions,

@@ -273,6 +273,14 @@ export const makeAccountTries = (deps: {
           drop,
           { discard: true },
         ),
+      /** Forgets every account a site refused, as the person's sign-ins go. */
+      forget: Effect.suspend(() =>
+        Effect.forEach(
+          [...marks.values()].filter((m) => m._tag === "refused"),
+          drop,
+          { discard: true },
+        ),
+      ),
       /** Whether `step` tries an account now. */
       tries: (step: string) =>
         [...marks.values()].some((m) => m._tag === "trying" && m.step === step),

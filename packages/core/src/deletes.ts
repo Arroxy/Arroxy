@@ -59,6 +59,10 @@ const patchDeletes = (ref: Obj, patch: Obj, remakes: boolean): ReadonlyArray<Wri
         // A push replaces the whole jar and drops the cookies it leaves out.
         ...(patch["push"] !== undefined ? [["push"]] : []),
       ];
+    // Whatever its parts: even the profiles, a Restore away each, go as many
+    // at once.
+    case "reset_arroxy":
+      return [["parts"]];
     default:
       return [];
   }

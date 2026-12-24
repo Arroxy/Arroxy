@@ -3773,6 +3773,71 @@ describe("vote", () => {
   });
 });
 
+it("reset says what goes and how many before it asks, resets only with a yes, to what it showed, and says a part it refused as a failure", async () => {
+  // Hand-written, modeled on the core's reset (reset.ts).
+  const ref = { _tag: "reset_arroxy" };
+  const record = {
+    _tag: "reset_arroxy",
+    ref,
+    revision: "r1",
+    message: "Reset Arroxy",
+    notices: [],
+    actions: [],
+    parts: [
+      { part: "downloads", count: 12, running: 1, unfinished: 2 },
+      { part: "sign_ins", count: 3 },
+      { part: "profiles", count: 0 },
+      { part: "settings", count: 5 },
+    ],
+  };
+  const none = { count: 0, of: { _tag: "task", where: {} } };
+  const report = (skipped: ReadonlyArray<Obj>) => ({
+    dryRun: false,
+    results: [
+      {
+        ref,
+        outcome: skipped.length === 0 ? "changed" : "refused",
+        changed: [],
+        skipped,
+        reach: { tasks: none, adds: { count: 0, of: { _tag: "add", where: {} } } },
+        notices: [],
+      },
+    ],
+    notices: [],
+  });
+  const reset = (args: ReadonlyArray<string>, skipped: ReadonlyArray<Obj> = []) =>
+    run(["reset", ...args], (m) => (m === "get" ? record : report(skipped)));
+  const asked = await reset(["--downloads"]);
+  expect(asked.code).toBe(2);
+  expect(asked.calls.map((c) => c.method)).not.toContain("edit");
+  const shown = await reset([]);
+  expect(shown.printed).toMatch(/Downloads list \(12\)\n.*1 running download stops/);
+  expect(shown.calls.map((c) => c.method)).not.toContain("edit");
+  const yes = await reset(["--downloads", "--sign-ins", "--yes"]);
+  expect(yes.code).toBe(0);
+  expect(yes.calls.find((c) => c.method === "edit")?.payload).toMatchObject({
+    batch: [
+      {
+        ref,
+        patch: {
+          parts: ["sign_ins", "downloads"],
+          shown: "r1",
+        },
+      },
+    ],
+  });
+  const grown = {
+    code: "reset_unconfirmed",
+    message: "It would reset more than was agreed to: ask the person first",
+    params: { parts: [{ part: "downloads", count: 13 }] },
+    count: 1,
+    of: ref,
+  };
+  const no = await reset(["--downloads", "--yes"], [grown]);
+  expect(no.code).not.toBe(0);
+  expect(no.printed).not.toContain("Reset: ");
+});
+
 // `--attach` takes WebP files and says how to make one otherwise.
 describe("feedback send", () => {
   // Hand-written: the container's first twelve bytes and a body, which is

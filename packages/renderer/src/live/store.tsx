@@ -19,6 +19,7 @@ import {
   AddRecord,
   FeedbackRecord,
   GoBackRecord,
+  ResetRecord,
   ImportRecord,
   NotesRecord,
   SitePageRecord,
@@ -51,6 +52,7 @@ import type {
   VoteRead,
   ImportRead,
   GoBackRead,
+  ResetRead,
   Listed,
   NotesRead,
   Plan,
@@ -521,6 +523,8 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
         ? undefined
         : (read(GoBackRecord, r) as GoBackRead);
     },
+    resetArroxy: async () =>
+      read(ResetRecord, await call("get", { ref: { _tag: "reset_arroxy" } })) as ResetRead,
     notes: async (language) =>
       read(NotesRecord, await call("get", { ref: { _tag: "notes", language } })) as NotesRead,
     getTask: async (id) =>

@@ -26,7 +26,8 @@ export type Fill = { readonly at: SlotAt; readonly value: unknown };
  * are a feedback send's (the feedback record's `send_report`): `diagnostics`
  * `false` sends none, and a contact of only spaces clears the kept one.
  * `links` (`send_report_with_links`): the tasks whose link goes, which the
- * person was shown and said yes to: giving them is that yes.
+ * person was shown and said yes to: giving them is that yes.  `reset`: Reset
+ * Arroxy's parts and the yes to them (reset.ts, `resetYes`).
  */
 export interface SlotValues {
   readonly to?: string | number;
@@ -44,6 +45,7 @@ export interface SlotValues {
   readonly diagnostics?: boolean;
   readonly images?: ReadonlyArray<string>;
   readonly links?: ReadonlyArray<Obj>;
+  readonly reset?: Obj;
 }
 
 /**
@@ -131,6 +133,8 @@ export const fillSlots = (
           { at, value: values.links },
           { at: [...at.slice(0, -1), "linksOk"], value: values.links },
         );
+    } else if (need === "reset") {
+      if (values.reset !== undefined) fills.push({ at, value: values.reset });
     } else if (need === "choices") {
       // The call's own choices stay, a person's or agent's over them.
       if (values.choices === undefined) continue;

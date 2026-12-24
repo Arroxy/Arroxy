@@ -5288,6 +5288,10 @@
       "text": "Privacy",
       "note": "Heading of the Settings group about privacy, holding the anonymous usage reports option."
     },
+    "resetTitle": {
+      "text": "Reset",
+      "note": "Heading of the last group of the About settings, holding the row that puts the app back as it first was."
+    },
     "cli": {
       "text": "Command line",
       "note": "Heading of the Settings group for the app's terminal command (command line tool)."

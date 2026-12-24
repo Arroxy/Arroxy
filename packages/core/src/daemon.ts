@@ -909,6 +909,8 @@ export const runDaemon = (
       const leftOut = new Set<string>();
       const served = yield* host.homes;
       const front = makeFront({
+        resetSql: sql,
+        forgetAccounts: Effect.suspend(() => sites.forgetAccounts),
         unfit: (left) => {
           const key = JSON.stringify(left);
           if (leftOut.has(key)) return;
@@ -967,6 +969,7 @@ export const runDaemon = (
           question: host.importQuestion,
           answer: host.answerImport,
           signInsCopied: host.signInsCopied,
+          leave: host.leaveOldData,
         },
         diagnostics: host.diagnostics,
         ...(host.feedback === undefined ? {} : { feedback: host.feedback }),
@@ -1012,6 +1015,10 @@ export const runDaemon = (
       // Beside the tasks, never before them: a share's playlist can take
       // seconds.
       yield* Effect.forkIn(library.writeDuePlaylists, core);
+      yield* Effect.forkIn(
+        front.resumeReset.pipe(Effect.catchCause((c) => log("reset_failed", { cause: String(c) }))),
+        core,
+      );
       become({ code: "ready", front, device });
       yield* log("ready");
     });

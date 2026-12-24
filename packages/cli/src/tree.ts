@@ -29,6 +29,7 @@ import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
 import { feedbackSend, feedbackText, noAddress } from "./feedback.ts";
 import { askCommand, voteFeature, voteLanguage, voteText } from "./vote.ts";
+import { resetCommand } from "./reset.ts";
 import { importBring, importedParts, importText, noQuestion } from "./import.ts";
 import { goBackText, noWayBack } from "./go-back.ts";
 import { notesText } from "./notes.ts";
@@ -3111,4 +3112,4 @@ export const headline = (r: Obj, w: Wording) =>
 
 // One command per record type the core serves.
 export const fromSchema = (view: SchemaView): ReadonlyArray<Built> =>
-  view.types.map((t) => commandsFor(view, t));
+  view.types.map((t) => (t.type === "reset_arroxy" ? resetCommand : commandsFor(view, t)));

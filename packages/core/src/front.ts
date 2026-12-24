@@ -12,9 +12,11 @@
 
 import { skipAbout } from "./skip-about.ts";
 import { deletingParts } from "./deletes.ts";
+import { makeReset, type Reset } from "./reset.ts";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { viewOf } from "./db.ts";
+import type { SqlClient } from "effect/sql";
 import { Deferred, Duration, Effect, Exit, Result, Schema, Semaphore, Stream } from "effect";
 import {
   AddReport,
@@ -43,6 +45,7 @@ import {
   ownComputerOnly,
   problems as problemCodes,
   refusals,
+  type ResetPart,
   skips,
 } from "@arroxy/contract/codes";
 import { commandLine } from "@arroxy/os/commandLine";
@@ -426,6 +429,10 @@ export const makeFront = (deps: {
   readonly settings: Settings;
   readonly signIns: SignIns;
   readonly hub: Hub;
+  // The core's database, for the one Reset Arroxy under way (reset.ts).
+  readonly resetSql?: SqlClient.SqlClient;
+  // What Sites keeps of accounts sites refused goes with a reset's sign-ins.
+  readonly forgetAccounts?: Effect.Effect<void>;
   readonly startId: string;
   readonly app: string;
   readonly contract: number;
@@ -529,6 +536,8 @@ export const makeFront = (deps: {
       failed?: typeof ImportFailed.strict.Type,
       spared?: ReadonlyArray<string>,
     ) => Effect.Effect<boolean>;
+    // Reset Arroxy takes `part`: what was still to come over of it stays behind.
+    readonly leave: (part: typeof ResetPart.strict.Type) => Effect.Effect<void>;
   };
   // The newer Arroxy Host's update check found, and how this install takes it.
   readonly update: () => AppUpdate | undefined;
@@ -1001,8 +1010,9 @@ export const makeFront = (deps: {
         Effect.succeed(settings.ownToolActions(deps.found(), deps.installs())),
         deps.encoderNumbers ?? Effect.succeed([] as EncoderNumbers),
         Effect.map(settings.thisDevice, (d) => d === session.device),
+        reset?.notices ?? Effect.succeed([]),
       ]),
-      ([q, told, found, numbers, own]) => {
+      ([q, told, found, numbers, own, ofReset]) => {
         const enc = deps.encoders === undefined ? undefined : encoderView(numbers, q.revision);
         const need = needsYou(q, told);
         return {
@@ -1018,6 +1028,12 @@ export const makeFront = (deps: {
           // computer, the command that installs the user's own, on the
           // notice about it.
           notices: [
+            ...ofReset.map((n) => ({
+              ...n,
+              actions: [
+                { code: "dismiss", message: actions.dismiss.message, call: dismissCall(n.id) },
+              ],
+            })),
             ...told
               // The window's old look is this computer's own business.
               .filter((n) => n.look === undefined || own)
@@ -1783,6 +1799,23 @@ export const makeFront = (deps: {
     };
   });
 
+  // Reset Arroxy (reset.ts).  Absent, the `reset_arroxy` ref is absent.
+  const reset: Reset | undefined =
+    deps.resetSql === undefined
+      ? undefined
+      : makeReset({
+          sql: deps.resetSql,
+          tasks,
+          settings,
+          signIns: deps.signIns,
+          leave: (part) => deps.upgradeImport?.leave(part) ?? Effect.void,
+          forgetAccounts: deps.forgetAccounts ?? Effect.void,
+          write: (payload, session, removing): Effect.Effect<unknown, unknown> =>
+            write(payload, session, removing),
+          skip: (code, params) => skipEntry(code, params, undefined, 1, { _tag: "reset_arroxy" }),
+          changed: Effect.suspend(() => hub.publish({ type: "queue", key: "" })),
+        });
+
   // Going back to old Arroxy: its steps in the catalog's English, and Don't
   // start at login while this Arroxy starts at login; absent where old
   // Arroxy wasn't found.
@@ -1858,6 +1891,7 @@ export const makeFront = (deps: {
     if (tag === "vote") return Effect.map(voteRecord, (r) => r ?? absent(ref, "vote"));
     if (tag === "import") return importRecord(session);
     if (tag === "rollback") return goBackRecord;
+    if (tag === "reset_arroxy") return reset?.record(session) ?? Effect.succeed(absent(ref, tag));
     if (tag === "notes") return notesRecord(ref);
     if (tag === "schema") return Effect.sync(schemaRecord);
     return deps.snapshot(readGot(ref, session));
@@ -2336,6 +2370,8 @@ export const makeFront = (deps: {
     | { readonly _tag: "crash"; readonly item: Item }
     // The import's answer: its patch is what it ticks.
     | { readonly _tag: "import"; readonly item: Item }
+    // Reset Arroxy: its patch is the parts and the person's yes to them.
+    | { readonly _tag: "reset"; readonly item: Item }
     | { readonly _tag: "signin"; readonly site: string; readonly item: Item }
     // A push to a set of sign-ins, or a sign-in's removal.
     | { readonly _tag: "signinPush"; readonly where: Obj; readonly item: Item }
@@ -2997,6 +3033,14 @@ export const makeFront = (deps: {
         return { _tag: "vote", item, skips: [] } as Planned;
       }
       if (tag === "import") return { _tag: "import", item, skips: [] } as Planned;
+      if (tag === "reset_arroxy")
+        return reset === undefined
+          ? ({
+              _tag: "skip",
+              item,
+              skips: [skipEntry("not_built", {}, undefined, 1, item.ref)],
+            } as Planned)
+          : ({ _tag: "reset", item, skips: [] } as Planned);
       if (
         tag === "profile" ||
         tag === "profile_group" ||
@@ -3663,6 +3707,18 @@ export const makeFront = (deps: {
             message: "An atomic call holds no import answer",
             problems: answers,
           });
+        // Nor Reset Arroxy, whose parts are writes of their own.
+        const resets = batch.flatMap((item, n) =>
+          item.ref["_tag"] === "reset_arroxy"
+            ? [{ path: ["batch", n, "ref"], ...said("reset_never_atomic") }]
+            : [],
+        );
+        if (resets.length > 0)
+          return yield* refuse({
+            _tag: "invalid",
+            message: "An atomic call holds no reset",
+            problems: resets,
+          });
         // Nor an Open, which starts a program on this computer that no
         // rollback takes back, while the call holds its task locks.
         const opens = batch.flatMap((item, n) =>
@@ -4065,7 +4121,8 @@ export const makeFront = (deps: {
             continue;
           }
           if (x._tag === "dismiss") {
-            const gone = yield* deps.dismiss(x.ids, dryRun);
+            const mine = (yield* reset?.dismiss(x.ids, dryRun) ?? Effect.succeed(false)) === true;
+            const gone = (yield* deps.dismiss(x.ids, dryRun)) || mine;
             results.push({
               ref: x.item.ref,
               outcome: gone ? "changed" : "unchanged",
@@ -4080,6 +4137,15 @@ export const makeFront = (deps: {
             const r = yield* importItem(x.item, dryRun, own);
             if (r.answer !== undefined) after.push({ n: results.length, run: r.answer });
             results.push({ ...r.report });
+            continue;
+          }
+          if (x._tag === "reset") {
+            const { ref, patch } = x.item;
+            const told = (r: Obj): Obj => ({ ref, ...r, reach: noReach, notices: [] });
+            const r = yield* reset!.answer(patch as never, session, dryRun);
+            if (r.run !== undefined)
+              after.push({ n: results.length, run: Effect.map(r.run, told) });
+            results.push(told(r.report));
             continue;
           }
           if (x._tag === "crash") {
@@ -5527,6 +5593,8 @@ export const makeFront = (deps: {
       return hub.publish({ type: "queue", key: "" });
     }),
     methods: Object.keys(methods),
+    // Finishes a Reset Arroxy the last run was stopped in the middle of.
+    resumeReset: reset?.resume ?? Effect.void,
   };
 };
 export type Front = ReturnType<typeof makeFront>;

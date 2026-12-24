@@ -64,6 +64,7 @@ import {
   SIGN_INS,
   stillLeft,
   undecided,
+  leftBehind,
 } from "./old-data.ts";
 import { lookFor as lookOf, OldLook, type OldLookPart, tells as tellsLook } from "./old-look.ts";
 import { type Feedback, type FeedbackConfig, makeFeedback } from "./feedback.ts";
@@ -1635,6 +1636,8 @@ export const makeHost = (
   const newsUp = Effect.map(toldNow, (t) => t.version === PREDECESSOR && t.version !== version);
   // Open while old downloads may wait to be brought over (`oldData` below).
   const toBring = Latch.makeUnsafe(true);
+  // Opened to stop bringing them, once a reset leaves them behind.
+  const leftBehindNow = Latch.makeUnsafe(false);
   const used: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
   // Of those, the leases taken past the slots (`lease`).
   const past: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
@@ -3193,6 +3196,20 @@ export const makeHost = (
           ),
         );
       }),
+    // Reset Arroxy takes `part`, so what old Arroxy would still add to it
+    // stays behind: old downloads coming over now stop, while a copy of
+    // Explore's sign-ins the desktop app has begun still ends, in moments.
+    leaveOldData: (part: string): Effect.Effect<void> =>
+      Effect.gen(function* () {
+        const group =
+          part === "downloads" ? "downloads" : part === "sign_ins" ? "signIns" : undefined;
+        if (group === undefined) return;
+        const left = yield* changeUpgrade((stored) => {
+          const data = leftBehind(stored.data ?? {}, group);
+          return Effect.succeed(data === undefined ? undefined : { ...stored, data });
+        });
+        if (left && group === "downloads") leftBehindNow.openUnsafe();
+      }),
     // Gives a person who came over before this Arroxy had Aurora their old
     // look back, once, as old-look.ts decides.
     bringOldLook: Effect.gen(function* () {
@@ -3255,31 +3272,37 @@ export const makeHost = (
           !(first && before?.state === "failed" && mayPass(before.failed))
         )
           continue;
-        const r = yield* downloads
-          .bring(place)
-          .pipe(
-            Effect.catchCause((c) =>
-              Effect.as(Effect.logWarning("old_downloads_failed", c), { failed: "error" as const }),
-            ),
-          );
+        leftBehindNow.closeUnsafe();
+        const r = yield* downloads.bring(place).pipe(
+          Effect.catchCause((c) =>
+            Effect.as(Effect.logWarning("old_downloads_failed", c), { failed: "error" as const }),
+          ),
+          Effect.raceFirst(Effect.as(leftBehindNow.await, undefined)),
+        );
+        if (r === undefined) continue;
         const { failed: _, ...kept } = before;
         const news = yield* newsUp;
         yield* changeUpgrade(({ data, ...u }) =>
-          Effect.succeed({
-            ...u,
-            data: ended(
-              data ?? {},
-              {
-                downloads: {
-                  ...kept,
-                  ...("came" in r
-                    ? { state: "done", came: r.came }
-                    : { state: "failed", failed: r.failed }),
+          Effect.succeed(
+            // A reset left them behind just as they ended.
+            data?.downloads?.state === "left"
+              ? undefined
+              : {
+                  ...u,
+                  data: ended(
+                    data ?? {},
+                    {
+                      downloads: {
+                        ...kept,
+                        ...("came" in r
+                          ? { state: "done", came: r.came }
+                          : { state: "failed", failed: r.failed }),
+                      },
+                    },
+                    news,
+                  ),
                 },
-              },
-              news,
-            ),
-          }),
+          ),
         );
       }
     }),

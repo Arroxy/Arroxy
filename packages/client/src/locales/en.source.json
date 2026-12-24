@@ -522,6 +522,14 @@
       "text": "Another program is holding Arroxy's database; downloads go on when it lets go",
       "note": "Notice that another program locks Arroxy's internal database file; downloads resume automatically when it is released."
     },
+    "reset_finished": {
+      "text": "Arroxy stopped in the middle of a reset and has finished it: {parts}",
+      "note": "Notice after a restart: the app was closed or crashed while it reset itself, and has now finished. {parts} is a list of what was reset, such as \"downloads list and sign-ins\"."
+    },
+    "reset_not_finished": {
+      "text": "Arroxy stopped in the middle of a reset, and this wasn't reset: {parts}. You can still reset it in Settings › About",
+      "note": "Notice after a restart: the app was closed or crashed while it reset itself, and these parts stayed as they were. {parts} is a list, such as \"sign-ins\". Settings and About are the names of a screen and its section."
+    },
     "tool_blocked": {
       "text": "Something on this computer removes {tool} from {path}",
       "note": "Notice that antivirus or similar software deletes a helper tool from its folder. {tool} is the tool's name; {path} is the folder."
@@ -1695,6 +1703,10 @@
       "text": "Bring over everything",
       "note": "Button answering the question about the earlier Arroxy version: bring over all of its settings and profiles at once."
     },
+    "reset_arroxy": {
+      "text": "Reset Arroxy",
+      "note": "Action that puts the app back as it first was, a part at a time, after a question that lists the parts. Arroxy is the app's name."
+    },
     "choose_sites": {
       "text": "Choose sites that use {browser}",
       "note": "Button that lets the person pick which sites may use a browser's saved logins. {browser} is a browser name such as Firefox."
@@ -2001,6 +2013,18 @@
       "text": "{count, plural, one {It would send the link of # download} other {It would send the links of # downloads}}: ask the person first",
       "note": "Why a report to the developers wasn't sent: it would carry links of downloads, and the person hasn't said yes to them. {count} is the number of links."
     },
+    "reset_unconfirmed": {
+      "text": "It would reset more than was agreed to: ask the person first",
+      "note": "Why a reset of the app wasn't done: it would take more than the person said yes to, as when a download was added since the question was shown."
+    },
+    "reset_part_failed": {
+      "text": "Couldn't reset all of this: {part}. Try it again",
+      "note": "Why one part of a reset of the app wasn't finished; the other parts were reset. {part} is the part's name, such as \"downloads list\" or \"sign-ins\"."
+    },
+    "reset_running": {
+      "text": "Arroxy is being reset already",
+      "note": "Why a reset of the app was refused: another one, from another window or device, hasn't finished yet."
+    },
     "size_unconfirmed": {
       "text": "{paused, select, true {{known, select, true {It adds {count, number} downloads paused} other {It adds many downloads paused, or an unknown number}}} other {{known, select, true {It starts {count, number} downloads} other {It starts many downloads, or an unknown number}}}}: confirm it first",
       "note": "Warning that an action would start a large batch of downloads, or add them waiting paused without starting, and needs confirmation. {paused} is true when they would be added paused; {known} says whether the count is known; {count} is the number of downloads."
@@ -2113,6 +2137,10 @@
     },
     "import_never_atomic": {
       "text": "Answering the question about your earlier Arroxy can't be part of an all-or-nothing (atomic) change",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
+    },
+    "reset_never_atomic": {
+      "text": "Resetting Arroxy can't be part of an all-or-nothing (atomic) change",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
     },
     "open_never_atomic": {
@@ -2232,6 +2260,115 @@
     "nothing_to_change": {
       "text": "These choices leave the file as it is; pick other choices to change it",
       "note": "Message about an action on a finished download (such as trimming it) that was ignored because none of the choices given changes the file."
+    }
+  },
+  "reset": {
+    "row": {
+      "text": "Reset Arroxy",
+      "note": "Name of the last row of the About settings, whose button opens the question that resets the app."
+    },
+    "row_hint": {
+      "text": "You choose what goes. Downloaded files stay.",
+      "note": "Line under the Reset Arroxy row of the About settings, and the last line of the command line's question: what is reset is picked part by part, and files already downloaded are never deleted."
+    },
+    "row_button": {
+      "text": "Reset…",
+      "note": "Button in the Reset Arroxy row of the About settings. It opens a question and resets nothing by itself, so it ends in an ellipsis.",
+      "limit": 20
+    },
+    "title": {
+      "text": "Reset Arroxy?",
+      "note": "Title of the question that resets the app."
+    },
+    "about": {
+      "text": "Pick what to reset. Downloaded files stay, and Arroxy still knows which ones you have.",
+      "note": "Line under the title of the question that resets the app, above a checkbox for each part. The app keeps its list of finished files, so it can say when a video was already downloaded."
+    },
+    "part": {
+      "settings": {
+        "text": "Settings and defaults",
+        "note": "Checkbox in the question that resets the app: the app's settings and the choices downloads start from."
+      },
+      "profiles": {
+        "text": "My own profiles ({count, number})",
+        "note": "Checkbox in the question that resets the app: the download profiles the person made. {count} is how many there are."
+      },
+      "sign_ins": {
+        "text": "Sign-ins ({count, plural, one {# site} other {# sites}})",
+        "note": "Checkbox in the question that resets the app: the accounts Arroxy is signed in with. {count} is the number of sites."
+      },
+      "downloads": {
+        "text": "Downloads list ({count, number})",
+        "note": "Checkbox in the question that resets the app: every row of the Downloads screen, not the files. {count} is the number of rows."
+      }
+    },
+    "hint": {
+      "settings": {
+        "text": "Back to Arroxy's own, with the built-in profiles. Your folders, proxy, usage reports choice and “Open Arroxy when you log in” stay. Can't be undone.",
+        "note": "Line under the Settings and defaults checkbox in the question that resets the app: settings and built-in profiles return to what the app ships with, and what is kept. Open Arroxy when you log in is a setting's name."
+      },
+      "profiles": {
+        "text": "The ones you made. You can restore each one later.",
+        "note": "Line under the My own profiles checkbox in the question that resets the app: the profiles go, and each can be brought back from the profiles screen."
+      },
+      "sign_ins": {
+        "text": "{sites, plural, =0 {Your sign-in settings and site keys go.} other {Arroxy signs out of each and forgets it.{settings, plural, =0 {} other { Your sign-in settings and site keys go too.}}}} Can't be undone.",
+        "note": "Line under the Sign-ins checkbox in the question that resets the app. {sites} is how many sites it is signed in to; each: every one of them. {settings} is how many settings about sign-ins the person changed, such as the browser or cookies file they come from or a site's own key; that sentence is left out at 0. Keep the space at its start."
+      },
+      "downloads": {
+        "text": "Every row goes.{running, plural, =0 {} one { # running download stops.} other { # running downloads stop.}}{unfinished, plural, =0 {} one { # unfinished file is deleted.} other { # unfinished files are deleted.}} Can't be undone.",
+        "note": "Line under the Downloads list checkbox in the question that resets the app. {running} is how many downloads run now, {unfinished} how many partly downloaded files are deleted; each sentence is left out at 0. Keep the space at the start of each inner sentence."
+      },
+      "none": {
+        "text": "Nothing here to reset.",
+        "note": "Line under a checkbox in the question that resets the app when that part is empty, and the command line's answer when nothing had to be reset."
+      }
+    },
+    "name": {
+      "settings": {
+        "text": "settings",
+        "note": "Name of a part inside the button \"Reset {what}\" and the line \"Reset: {what}.\", joined with the others in a list, as in \"Reset settings and sign-ins\"."
+      },
+      "profiles": {
+        "text": "own profiles",
+        "note": "Name of a part inside the button \"Reset {what}\" and the line \"Reset: {what}.\": the profiles the person made."
+      },
+      "sign_ins": {
+        "text": "sign-ins",
+        "note": "Name of a part inside the button \"Reset {what}\" and the line \"Reset: {what}.\": the accounts the app is signed in with."
+      },
+      "downloads": {
+        "text": "downloads list",
+        "note": "Name of a part inside the button \"Reset {what}\" and the line \"Reset: {what}.\": the rows of the Downloads screen."
+      }
+    },
+    "button": {
+      "text": "Reset {what}",
+      "note": "Button that does the reset. {what} is a list of the ticked parts, as in \"Reset settings and sign-ins\"."
+    },
+    "button_all": {
+      "text": "Reset all four",
+      "note": "Button that does the reset when all four parts are ticked."
+    },
+    "button_none": {
+      "text": "Reset",
+      "note": "The same button while no part is ticked; it is off."
+    },
+    "grown": {
+      "text": "Something changed meanwhile. Check the numbers and confirm once more.",
+      "note": "Line in the question that resets the app, after the person pressed Reset: something was added or started again since they saw the numbers, so nothing was reset yet and the numbers beside the checkboxes are new."
+    },
+    "going": {
+      "text": "Resetting. You can go on using Arroxy.",
+      "note": "Brief pop-up shown while a reset with thousands of downloads runs for some seconds; the app stays usable."
+    },
+    "done": {
+      "text": "Reset: {what}.",
+      "note": "Said after a reset. {what} is a list of the parts that were reset, as in \"settings and sign-ins\"."
+    },
+    "stayed": {
+      "text": "Not reset, since something changed meanwhile: {what}.",
+      "note": "Said after a reset, when the person has left the settings screen: these parts stayed as they were, since something was added to them, or started again, after the person saw the numbers. {what} is a list of parts, as in \"settings and sign-ins\"."
     }
   },
   "rollback": {
@@ -4740,6 +4877,24 @@
         "text": "repacking it into a container that would re-encode or drop one of its streams",
         "note": "Words after the colon in the error printed when an action on a downloaded file would need a change to the file itself that this version can't make yet: what can't be done, in lower case."
       }
+    },
+    "ResetPart": {
+      "downloads": {
+        "text": "downloads list",
+        "note": "Name of a part of a reset inside a notice's sentence, in a list, as in \"downloads list and sign-ins\". The rows of the Downloads screen."
+      },
+      "sign_ins": {
+        "text": "sign-ins",
+        "note": "Name of a part of a reset inside a notice's sentence, in a list, as in \"downloads list and sign-ins\". The accounts the app is signed in with."
+      },
+      "profiles": {
+        "text": "own profiles",
+        "note": "Name of a part of a reset inside a notice's sentence, in a list, as in \"downloads list and sign-ins\". The profiles the person made."
+      },
+      "settings": {
+        "text": "settings",
+        "note": "Name of a part of a reset inside a notice's sentence, in a list, as in \"downloads list and sign-ins\". The app's settings."
+      }
     }
   },
   "choice": {
@@ -6768,6 +6923,16 @@
       "troubleExpected": {
         "text": "a trouble's code, such as sign_in, cooldown or folder_full, then a colon and the site, tool or folder it is about; arroxy task list --count-by trouble shows each",
         "note": "Part of the command line's error when the --trouble flag got a code that names no trouble: what it expects, and the command that lists the troubles the downloads have now. The codes sign_in, cooldown and folder_full and the command stay as they are."
+      }
+    },
+    "reset": {
+      "commands": {
+        "text": "Reset a part with its flag: --settings, --profiles, --sign-ins or --downloads.",
+        "note": "Last line the command line prints for `arroxy reset` with no flag, under the list of parts. The flags stay as they are."
+      },
+      "needsYes": {
+        "text": "Nothing was reset. Add --yes to reset without being asked",
+        "note": "The command line's error when a reset wasn't confirmed: the person said no, or nobody could be asked. The flag --yes stays as it is."
       }
     },
     "goBack": {

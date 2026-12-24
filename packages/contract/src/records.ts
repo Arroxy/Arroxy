@@ -94,6 +94,7 @@ import {
   ImportDownloads,
   ImportFailed,
   ImportGroup,
+  ResetPart,
   ImportLeft,
   ImportLeftLine,
   ImportSignIns,
@@ -123,6 +124,7 @@ import {
   FeedbackOne,
   ImportOne,
   GoBackOne,
+  ResetOne,
   NotesOne,
   VoteOne,
   SignInOne,
@@ -1883,6 +1885,25 @@ export const NotesRecord = record("notes", OwnText, NotesOne, {
   releases: arr(NotesRelease),
 });
 
+// Reset Arroxy: every part it may put back, in the order it does (codes.ts,
+// `resetParts`), each with its `count`: how many go, 0 where nothing would.
+// Of the downloads, `running`, those that would stop, and `unfinished`, those
+// whose files so far would go with them.  Of the sign-ins, `settings`, the
+// settings of theirs that go too, such as where they come from or a site's
+// key; the rest of the count is sites.  Its `revision` stands for exactly what
+// it counts, which a yes names (writes.ts, `ResetAnswer`).
+export const ResetRecord = record("reset_arroxy", OwnText, ResetOne, {
+  parts: arr(
+    struct({
+      part: ResetPart,
+      count: Tallied,
+      running: opt(Tallied),
+      unfinished: opt(Tallied),
+      settings: opt(Tallied),
+    }),
+  ),
+});
+
 export const Absent = tagged("absent", {
   ref: oneOf([Ref, ThumbnailOne]),
   message: OwnText,
@@ -1920,6 +1941,7 @@ const known = [
   VoteRecord,
   ImportRecord,
   GoBackRecord,
+  ResetRecord,
   NotesRecord,
 ] as const;
 export const AnyRecord = annotate(oneOf([...known, Absent]), { identifier: "AnyRecord" });
@@ -1963,6 +1985,7 @@ export const FeedbackField = fieldsOf("FeedbackField", FeedbackRecord);
 export const VoteField = fieldsOf("VoteField", VoteRecord);
 export const ImportField = fieldsOf("ImportField", ImportRecord);
 export const GoBackField = fieldsOf("GoBackField", GoBackRecord);
+export const ResetField = fieldsOf("ResetField", ResetRecord);
 export const NotesField = fieldsOf("NotesField", NotesRecord);
 
 export const recordTypes = {
@@ -1992,6 +2015,7 @@ export const recordTypes = {
   vote: [VoteRecord],
   import: [ImportRecord],
   rollback: [GoBackRecord],
+  reset_arroxy: [ResetRecord],
   notes: [NotesRecord],
 } as const;
 export const RecordType = enumOf("RecordType", {
@@ -2021,6 +2045,7 @@ export const RecordType = enumOf("RecordType", {
   vote: "The votes this core sent",
   import: "What old Arroxy's data would bring over",
   rollback: "How to go back to old Arroxy",
+  reset_arroxy: "What Reset Arroxy would put back",
   notes: "The release notes",
 } satisfies { readonly [K in keyof typeof recordTypes]: string });
 

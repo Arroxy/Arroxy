@@ -47,6 +47,8 @@ A write whose answer has askPerson.sizeOk starts many downloads, or an unknown n
 
 Feedback to Arroxy's developers goes through the feedback record's actions. Links of downloads go with it only on the person's yes: write send_report_with_links with the downloads of the record's links in its links slot, and a host with forms then asks the person itself; send_report asks nothing and sends none. Where an answer has askPerson.links, show the person each title and link and ask, and only on their yes send it again with those downloads as links and linksOk.
 
+Reset Arroxy (get {"ref": {"_tag": "reset_arroxy"}} shows what each part would take) goes through delete: send its action, its slot naming the parts, and a host with forms asks the person itself, whatever yes is in it. Where an answer has askPerson.reset, show the person each of its parts with its count and ask, and only on their yes send it again with the parts they picked as parts and its revision as shown.
+
 A write skipped in_downloads would download again a video another download makes, the task its skip's copy names: write the report's download_again action only when the person wants a second copy.
 
 A look-up of a video the person has, or has in Downloads, offers download_again beside its Download: on its add (of a link naming a video and its list, the video alone) and on its task while its question is open, as its answer with its slots. Its plain Download or answer makes no copy, so write download_again when the person wants another one.

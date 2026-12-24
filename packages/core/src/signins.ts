@@ -664,6 +664,17 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // live clock, so a record changes by time alone only once the look that
   // logs the change has run.
   let lookedAt = yield* now;
+  // Whether `cookies`, a source's for `site`, sign it in: only one of its
+  // session's does, where Sites' rule names them (ARCHITECTURE.md, Sign-ins,
+  // "Explore hands over its whole jar").
+  const signsIn = (site: string, cookies: ReadonlyArray<Cookie>) => {
+    const session = deps.sessionOf(site);
+    return (
+      deps.takesSignIn(site) &&
+      cookies.length > 0 &&
+      (session.length === 0 || cookies.some((c) => session.includes(c.name)))
+    );
+  };
   // A site's sign-in as the view and the database say as of the last look,
   // and the browser's failure to read, when its mode reads it.  Pure: no
   // tool, no write, no event.
@@ -679,19 +690,11 @@ export const makeSignIns = Effect.fn(function* (deps: {
         : {};
       let state: SignInState = { _tag: "none", ...ask };
       let unreadable: Unreadable | undefined;
-      // A source signs a site in only with one of its session's cookies,
-      // where Sites' rule names them (ARCHITECTURE.md, Sign-ins, "Explore
-      // hands over its whole jar").
-      const session = deps.sessionOf(site);
-      const signedIn = (cookies: ReadonlyArray<Cookie>) =>
-        deps.takesSignIn(site) &&
-        cookies.length > 0 &&
-        (session.length === 0 || cookies.some((c) => session.includes(c.name)));
       for (const source of sources) {
         const got = yield* sourceOf(site, source, lookedAt);
         // Why a source's cookies were left out shows only where what it
         // kept doesn't sign the site in.
-        if (!signedIn(got.cookies)) {
+        if (!signsIn(site, got.cookies)) {
           if ("unreadable" in got) unreadable = got.unreadable;
           continue;
         }
@@ -1703,6 +1706,48 @@ export const makeSignIns = Effect.fn(function* (deps: {
       return records.filter((r) => holds(where, r, profiled));
     });
 
+  // What Reset Arroxy takes from the sites: `signedIn`, those with a sign-in,
+  // which `remove` takes, one a mode keeps from use included, since with the
+  // modes gone too it would be in use again; and `set`, those whose mode or
+  // use the user set.
+  const resetSites = Effect.gen(function* () {
+    const records = yield* select({ every: true });
+    const jars = yield* Effect.forEach(PUSHED, jarOf);
+    const held = (site: string) => {
+      const hosts = hostsOf(site);
+      return jars.some((j) =>
+        signsIn(
+          site,
+          j.cookies.filter((c) => forHosts(c, hosts)),
+        ),
+      );
+    };
+    return {
+      signedIn: records
+        .filter((r) => r.state !== "none" || held(r.ref.site))
+        .map((r) => r.ref.site),
+      set: records
+        .filter((r) => r.spec.mode !== undefined || r.spec.use !== undefined)
+        .map((r) => r.ref.site),
+      // What tells a site's sign-in from another there since: its mode and use,
+      // its state, when that last changed, and the session it holds, as cookies
+      // that rotate aside from it say nothing.
+      as: (site: string) => {
+        const r = records.find((x) => x.ref.site === site);
+        const names = deps.sessionOf(site);
+        const hosts = hostsOf(site);
+        const session = jars.flatMap((j) =>
+          j.cookies.filter(
+            (c) =>
+              forHosts(c, hosts) &&
+              (names.length > 0 ? names.includes(c.name) : c.httpOnly === true),
+          ),
+        );
+        return [r?.spec.mode, r?.spec.use, r?.state, r?.changed, hashOf(session)];
+      },
+    };
+  });
+
   // A site's sign-in as an attempt starting now uses it, after a look at
   // its sources: the file's stat, and the browser where its mode reads it
   // and the last read is a minute old.  So it may run the browser's read
@@ -1838,6 +1883,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
         return (yield* stateOf(site)).state._tag === "signed_in";
       }),
     select,
+    resetSites,
     siteKeys,
     // A watch of the set `where` names is open until the scope closes.
     watching: (where: Obj) =>
