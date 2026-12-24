@@ -917,6 +917,8 @@ test("a profile that makes one kind shows only the choices that act on it, names
     0,
   );
   await list.getByRole("row", { name: /^Everything/ }).click();
+  // An audio profile has no section File types to have opened above.
+  await openAll(p);
   await expect(codec).toContainText("Acts when a download is Video");
   await expect(rowOf(p, "Sound quality")).toContainText(
     "Acts when a download is Video or Audio only",
