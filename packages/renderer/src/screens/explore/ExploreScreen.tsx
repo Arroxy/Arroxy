@@ -640,6 +640,9 @@ export function ExploreScreen() {
   // or the page changes.
   const [once, setOnce] = useState<Draft>({});
   const [picked, setPicked] = useState<string>();
+  // Whether the profile picker was opened on this page, and whether it is open now.
+  const [ownDownload, setOwnDownload] = useState(false);
+  const pickerOpen = useRef(false);
   // An add the core left out for a copy already in Downloads, said under the toolbar until the
   // next add or page: that copy, and the add to send again.
   const [repeat, setRepeat] = useState<{
@@ -659,6 +662,7 @@ export function ExploreScreen() {
   useEffect(() => {
     setOnce({});
     setPicked(undefined);
+    setOwnDownload(pickerOpen.current);
     setRepeat(undefined);
   }, [address]);
   // What the page's link names and the adds it offers, with the one-time changes, as the core
@@ -690,17 +694,13 @@ export function ExploreScreen() {
   // On a video's Watch screen the toolbar's one Download is the screen's, of its look-up, once
   // the look-up offers it, so the two never make two downloads; the screen's line under the player
   // then holds the profile and its changes, so the toolbar offers none of its own. An address
-  // that also names a list keeps the toolbar's two adds, the video's alone and the list's.
+  // that also names a list keeps the toolbar's two adds, the video's alone and the list's. A page
+  // whose picker was opened before the offer came keeps the toolbar's own Download, so the picker
+  // neither closes under the pointer nor loses what was picked in it.
   const inList = ["download_item", "download_list"].every((c) =>
     page?.actions.some((a) => a.code === c),
   );
-  const watched = inList ? undefined : offeredByScreen;
-  // What the toolbar's picker held goes once the screen's own line holds the download's choices.
-  useEffect(() => {
-    if (watched === undefined) return;
-    setOnce({});
-    setPicked(undefined);
-  }, [watched]);
+  const watched = inList || ownDownload ? undefined : offeredByScreen;
   if (!explore)
     return (
       <div className="grid flex-1 place-items-center p-6 text-sm text-muted-foreground">
@@ -996,6 +996,10 @@ export function ExploreScreen() {
           )}
           {watched ? null : (
             <ProfileSwitcher
+              onOpenChange={(open) => {
+                pickerOpen.current = open;
+                if (open) setOwnDownload(true);
+              }}
               own={{
                 value: profile?.ref.key ?? "",
                 onPick: setPicked,
