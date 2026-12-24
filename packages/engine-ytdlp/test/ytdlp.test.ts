@@ -326,6 +326,9 @@ describe("a link straight to bytes the site gives no media type", () => {
     ],
     // Bytes nothing names, no video's or sound's.
     ["nightly-build", {}, { name: "nightly-build.bin", sort: "other" }],
+    // Data that begins with a 1, as a raw video does, but no video's byte after it.
+    ["nightly", {}, { name: "nightly.bin", sort: "other" }, "\0\0\0\x01\0\0\0\0"],
+    ["get?id=7", {}, undefined, "\0\0\0\x01\x67\x64"],
     ["get?id=7", { "content-type": "image/jpeg" }, { name: "get.jpg", sort: "other" }],
     // Its first bytes alone say what it is.
     ["get?id=7", {}, { name: "get.zip", sort: "archive" }, "PK\x03\x04\x14"],

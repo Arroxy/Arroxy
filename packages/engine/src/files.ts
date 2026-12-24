@@ -206,6 +206,9 @@ const mayBeMedia = (start: Uint8Array): boolean => {
     // its brand.
     (/^(?:ftyp|moov|mdat|wide|free|skip|pnot)$/.test(text.slice(4, 8)) &&
       !/^ftyp(?:hei|hev|mif1|msf1|avi)/.test(text.slice(4, 12))) ||
+    // MPEG's and H.264's start code, and what a stream has first after it: many
+    // a file of data begins with a plain 1.
+    /^\0{2,3}\x01[\x06\x09\x27\x40\x42\x46\x47\x67\xb0\xb3\xb5\xba]/.test(text) ||
     // An MP3's or an AAC's frame.
     (start[0] === 0xff && (start[1]! & 0xe0) === 0xe0) ||
     // An MPEG transport stream's packets, cut anywhere, a Blu-ray's longer ones
@@ -228,8 +231,6 @@ const mediaBegins = [
   "FLV",
   "#!AMR",
   "0&\xb2u", // ASF
-  "\0\0\x01", // MPEG and H.264
-  "\0\0\0\x01",
   "\x0bw", // AC-3
   "\x7f\xfe\x80\x01", // DTS
   ".RMF",
