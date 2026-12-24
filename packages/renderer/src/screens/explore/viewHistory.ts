@@ -63,6 +63,8 @@ export const arroxyView = {
       opened: undefined,
     });
   },
+  /** Clear Explore's data: the view has been nowhere. */
+  reset: () => (latest++, set({ ...kept, history: noHistory, opened: undefined })),
   /** The person went elsewhere: Back no longer returns to the view. */
   forget: () => kept.opened !== undefined && set({ ...kept, opened: undefined }),
 };

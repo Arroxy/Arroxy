@@ -178,7 +178,11 @@ export const zooms: ReadonlyArray<number> = [50, 67, 80, 90, 100, 110, 125, 150,
  */
 export const settingsToTake = (
   old: OldExploreSettings,
-  kept: { readonly url?: string; readonly adBlock?: boolean; readonly pageZoom?: number },
+  kept: {
+    readonly url?: string | undefined;
+    readonly adBlock?: boolean;
+    readonly pageZoom?: number;
+  },
 ) => {
   const { adBlock, zoom, lastPage: url } = old;
   return {

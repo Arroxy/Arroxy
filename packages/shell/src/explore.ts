@@ -109,7 +109,7 @@ const within = <A>(ms: number, p: Promise<A>) =>
 // computer's app: where it was, its toolbar's settings, and the route last
 // heard, so a page opened before the core answers never goes out direct.
 interface Kept {
-  readonly url?: string;
+  readonly url?: string | undefined;
   readonly adBlock?: boolean;
   readonly pageZoom?: number;
   readonly route?: unknown;
@@ -550,8 +550,12 @@ export const explore = (opts: {
     menu.popup(host === undefined ? {} : { window: host });
   };
 
+  // Explore's open pages: its own and each popup.
+  const pages = new Set<WebContents>();
   // What every page of Explore's, its own or a popup, may and may not do.
   const guard = (wc: WebContents) => {
+    pages.add(wc);
+    wc.once("destroyed", () => pages.delete(wc));
     look.watch(wc);
     // WebRTC's UDP would go around the proxy and show the user's address.
     wc.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
@@ -610,6 +614,14 @@ export const explore = (opts: {
     });
   };
 
+  // Keeps the page the user sees for the next start.  One that goes on out of
+  // sight, as to its next video, is kept once it shows again.
+  const keepShown = () => {
+    const url = view?.webContents.getURL() ?? "";
+    if (placed !== undefined && pageProblem === undefined && web(url) && url !== kept.url)
+      keep({ url });
+  };
+
   // Whether the page gets the keyboard once it opens: one the user asked for
   // does, for its search box or its keys, unless they press something in the
   // window first, such as the address.  A page that goes on by itself, as a
@@ -636,8 +648,8 @@ export const explore = (opts: {
       }
     });
     // A site such as YouTube goes from page to page without loading one.
-    wc.on("did-navigate-in-page", (_e, url, mainFrame) => {
-      if (mainFrame && web(url) && url !== kept.url) keep({ url });
+    wc.on("did-navigate-in-page", () => {
+      keepShown();
       tell();
     });
     wc.on("did-start-loading", tell);
@@ -645,7 +657,7 @@ export const explore = (opts: {
     wc.on("did-navigate", () => {
       // Chromium keeps zoom per host: each host Explore reaches gets its zoom.
       wc.setZoomFactor(pageZoom / 100);
-      if (web(wc.getURL())) keep({ url: wc.getURL() });
+      keepShown();
       // In a window behind another app's, the keyboard would bring it to the front.
       if (givesKeys && v.getVisible() && opts.window()?.isFocused() === true) wc.focus();
       givesKeys = false;
@@ -676,10 +688,19 @@ export const explore = (opts: {
       fill();
       opts.window()?.on("resize", fill);
     });
-    wc.on("leave-html-full-screen", () => {
+    const leaveFullscreen = () => {
       fullscreen = false;
       opts.window()?.off("resize", fill);
+    };
+    wc.on("leave-html-full-screen", () => {
+      leaveFullscreen();
       if (placed !== undefined) v.setBounds(rounded(placed));
+    });
+    // A page closed in full screen leaves the window there, which on Windows
+    // and Linux has no way out of its own.
+    wc.once("destroyed", () => {
+      if (fullscreen && process.platform !== "darwin") opts.window()?.setFullScreen(false);
+      leaveFullscreen();
     });
     wc.on("zoom-changed", (_e, d) => step(d === "in" ? 1 : -1));
     wc.on("before-input-event", (e, input) => {
@@ -701,32 +722,37 @@ export const explore = (opts: {
     return v;
   };
 
-  // No page goes out before the route is known and the session has its
-  // look; of the pages asked for until then, the last opens.
+  // The clear that runs now, or the last one's end.
+  let cleared: Promise<unknown> = Promise.resolve();
+  // No page goes out before the route is known, the session has its look and
+  // a clear has ended, after which it would store something again; of the
+  // pages asked for until then, the last opens.
   let opening: string | undefined;
-  const load = (v: WebContentsView, url: string) => {
+  const load = (url: string) => {
     const first = opening === undefined;
     opening = url;
     if (first)
-      void Promise.all([routeReady, looking]).then(() => {
-        const u = opening!;
-        opening = undefined;
-        void v.webContents.loadURL(u);
-      });
+      void Promise.all([routeReady, looking])
+        .then(() => cleared)
+        .then(() => {
+          const u = opening!;
+          opening = undefined;
+          void view?.webContents.loadURL(u);
+        });
   };
   // The page, made on first use and opened at `first`.
   const viewNow = (first: string) => {
     if (view !== undefined) return view;
     givesKeys = true;
     view = make();
-    load(view, first);
+    load(first);
     return view;
   };
   const go = (url: string) => {
     if (!web(url)) return;
     givesKeys = true;
     if (view === undefined) viewNow(url);
-    else load(view, url);
+    else load(url);
   };
   // Hidden and muted while the Explore screen isn't shown.
   const leave = () => {
@@ -748,6 +774,39 @@ export const explore = (opts: {
       if (key === "Control" || key === "Shift") return;
       if (["rawKeyDown", "keyDown", "mouseDown", "touchStart"].includes(type)) givesKeys = false;
     });
+  };
+  // Closes every page, unasked; the next one shown is made anew.
+  const closePages = async () => {
+    if (view !== undefined) attached?.contentView.removeChildView(view);
+    view = undefined;
+    signingIn = undefined;
+    pageProblem = undefined;
+    const closed = [...pages].map(
+      (wc) => new Promise<void>((done) => (wc.once("destroyed", () => done()), wc.close())),
+    );
+    await Promise.all(closed);
+  };
+  // Everything the session holds; the cookies' removal reaches the core by
+  // the push, which then holds none.  A page still open would keep its
+  // session storage and could store more, so each is closed first.  It takes
+  // both clears: after `clearStorageData` alone, compiled scripts and
+  // Chromium's records of servers and sites still name them, and after
+  // `clearData` alone, the logs of local storage and service workers.
+  const clear = async () => {
+    // Forgotten at once, so no page opened meanwhile opens there; the files
+    // come last, so a write that fails stops nothing else from being cleared.
+    kept = { ...kept, url: undefined };
+    await closePages();
+    tell();
+    await ses.clearStorageData();
+    await ses.clearData();
+    look.forgetHints();
+    await ses.clearAuthCache();
+    await ses.cookies.flushStore();
+    await within(5_000, pushes.now());
+    await write({ url: undefined });
+    await hintsWrite;
+    if (written !== latest) throw new Error("what sites asked for couldn't be cleared");
   };
   const reload = () => {
     const wc = view?.webContents;
@@ -824,14 +883,17 @@ export const explore = (opts: {
         return view?.setVisible(false);
       }
       const v = viewNow(kept.url ?? p.home);
+      // Under the toasts' layer, which is there already when a clear had the
+      // page made anew.
+      if (!w.contentView.children.includes(v)) w.contentView.addChildView(v, 0);
       if (attached !== w) {
-        w.contentView.addChildView(v);
         attached = w;
         follow(w);
       }
       // The renderer measures in its CSS pixels, which the window's zoom
       // scales into the content's.
       placed = scaled(p.bounds, w.webContents.getZoomFactor());
+      keepShown();
       if (!fullscreen) v.setBounds(rounded(placed));
       v.setVisible(true);
       v.webContents.setAudioMuted(false);
@@ -886,15 +948,11 @@ export const explore = (opts: {
           return;
         case "push":
           return void (await within(5_000, pushes.now()));
-        case "clearData":
-          // Everything the session holds; the cookies' removal reaches the
-          // core by the push, which then holds none.
-          await ses.clearStorageData();
-          look.forgetHints();
-          await ses.clearCache();
-          await ses.clearAuthCache();
-          await ses.cookies.flushStore();
-          return void (await within(5_000, pushes.now()));
+        case "clearData": {
+          const ends = clear();
+          cleared = ends.catch(() => {});
+          return ends;
+        }
         case "removeCookies": {
           const gone = removals(await ses.cookies.get({}), verb.cookies);
           for (const r of gone) await ses.cookies.remove(r.url, r.name);

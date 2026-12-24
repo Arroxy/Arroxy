@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import type { ExploreCookie, ExploreCookieId } from "@arroxy/client/explore";
 import { groupCookies } from "@arroxy/client/exploreCookies";
 import { useText } from "@/i18n";
+import { arroxyView } from "@/screens/explore/viewHistory";
 import { type Explore, useStore } from "@/store";
 
 const idOf = ({ name, domain, path }: ExploreCookie): ExploreCookieId => ({ name, domain, path });
@@ -39,6 +40,7 @@ function Buttons({ explore }: { explore: Explore }) {
   const clear = async () => {
     setBusy(true);
     try {
+      arroxyView.reset();
       await explore.do({ _tag: "clearData" });
       s.toast({ key: "signIns.data.cleared" });
     } catch {

@@ -89,8 +89,9 @@ export const ExploreVerb = Schema.Union([
    */
   Schema.TaggedStruct("push", {}),
   /**
-   * Removes everything Explore's session holds, the cookies, storage and
-   * cache; the push that follows empties the core's copy of its cookies.
+   * Closes Explore's pages and removes everything its session holds, the
+   * cookies, storage and cache, and the address it was at; the push that
+   * follows empties the core's copy of its cookies.
    */
   Schema.TaggedStruct("clearData", {}),
   /** Removes these cookies from Explore's session, the core's copy following by the push. */

@@ -61,8 +61,7 @@ export const toastLayer = (opts: {
       giveBack();
       return view.setVisible(false);
     }
-    // Added after the page, which shows before any toast goes over it, so
-    // it lies above it.
+    // Added at the top, over the page, which goes in at the bottom.
     if (attached !== w) {
       w.contentView.addChildView(view);
       attached = w;

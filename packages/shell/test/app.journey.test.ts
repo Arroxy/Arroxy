@@ -980,6 +980,75 @@ it("Explore keeps what a site asked for across a restart, so its first page carr
   );
 });
 
+it("after Clear Explore's data, no file of Explore's names a site it visited once the app has ended", async () => {
+  const r = await build("held-step");
+  const name = "left-behind.localhost";
+  let stored = () => {};
+  const visited = new Promise<void>((done) => (stored = done));
+  const site = http.createServer((req, res) => {
+    if (req.url === "/stored") stored();
+    const script = req.url === "/script.js";
+    res
+      .writeHead(200, {
+        "content-type": script ? "text/javascript" : "text/html",
+        "cache-control": "max-age=3600",
+        "set-cookie": "visitor=1; Max-Age=3600",
+      })
+      // Long enough for Chromium to keep what it compiled of it.
+      .end(
+        script
+          ? `localStorage.at = sessionStorage.at = location.host; fetch("/stored"); /*${"-".repeat(4096)}*/`
+          : '<!doctype html><script src="/script.js"></script>',
+      );
+  });
+  await new Promise<void>((ok) => site.listen(0, "127.0.0.1", ok));
+  onTestFinished(
+    () =>
+      new Promise<void>((ok) => {
+        site.close(() => ok());
+        site.closeAllConnections();
+      }),
+  );
+  const { port } = site.address() as AddressInfo;
+  const folder = path.join(r.scenario.data, "shell");
+  // Chromium writes its files in its own time, and its last process can hold
+  // one a moment after the app has ended.
+  const filesWait = { timeout: 30_000 };
+  // Windows lets no one read some of them while the app runs.
+  const naming = (running = false) =>
+    fs
+      .readdirSync(folder, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => path.join(e.parentPath, e.name))
+      .filter((file) => {
+        try {
+          return file.includes(name) || fs.readFileSync(file, "latin1").includes(name);
+        } catch (e) {
+          if (running) return false;
+          throw e;
+        }
+      })
+      .map((file) => path.relative(folder, file).split(path.sep).join("/"));
+  const { app, proc } = await launch(r);
+  const page = await rendererPage(app);
+  await explore(page, "place", {
+    _tag: "show",
+    bounds: { x: 0, y: 0, width: 400, height: 300 },
+    home: `http://${name}:${port}/`,
+  });
+  await visited;
+  await app.evaluate(({ session }) => session.fromPartition("persist:explore").flushStorageData());
+  await expect
+    .poll(() => naming(true).join("\n"), filesWait)
+    .toMatch(/Code Cache[^]*Session Storage|Session Storage[^]*Code Cache/);
+  await explore(page, "do", { _tag: "clearData" });
+  // Without a Quit, which would drain the core the scenario holds.
+  const gone = ended(proc);
+  await app.evaluate(({ app: a }) => a.exit(0)).catch(() => {});
+  await gone;
+  await expect.poll(() => naming(), filesWait).toEqual([]);
+});
+
 it("with its ad blocker on, Explore still sends the hints a site asked for and repeats a Critical-CH response, and the blocker still stops what its lists name", async () => {
   const r = await build("held-step");
   const { app } = await launch(r);

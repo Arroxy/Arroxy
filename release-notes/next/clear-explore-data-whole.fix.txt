@@ -1,0 +1,1 @@
+Clear Explore's data now removes everything Explore kept: the names of sites you had visited no longer stay behind in its files, and the last page doesn't open again.
