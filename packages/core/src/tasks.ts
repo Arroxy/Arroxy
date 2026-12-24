@@ -15286,7 +15286,9 @@ export const makeTasks = (
   // tasks' counts by state and by section, quiet look-ups left out as the
   // figure leaves them, the tasks that need a person, the one progress figure and the
   // started tasks no pause holds, which a stop interrupts and the next
-  // start resumes; the front adds the rest.
+  // start resumes, but one that waits on a person with no step of its own
+  // running, as a list asking which entries does: a look-up its walk runs is
+  // made again at the next start and loses nothing.  The front adds the rest.
   const queueView = Effect.gen(function* () {
     const q = yield* queueRow;
     const rows = yield* readFacts(withFacts);
@@ -15296,10 +15298,12 @@ export const makeTasks = (
       string,
       { key: { section: TaskSection; trouble: Trouble }; count: number; until?: string }
     >();
+    const idle = new Set<string>();
     for (const t of rows) {
       const s = yield* sectionOfFacts(t);
       if (s === undefined) continue;
       sections.set(s, sections.get(s)! + 1);
+      if (s === "needsYou" && !ownStepRuns(t)) idle.add(t.id);
       const tr = yield* troubleOfFacts(t);
       if (tr === undefined) continue;
       const key = { section: s, trouble: tr.trouble };
@@ -15352,7 +15356,12 @@ export const makeTasks = (
         })),
       running: started.flatMap((t) => {
         const a = adds.get(t.add_key);
-        return a !== undefined && pausedOf(t, a, q) === undefined && !resting(t.id) ? [t.id] : [];
+        return a !== undefined &&
+          pausedOf(t, a, q) === undefined &&
+          !resting(t.id) &&
+          !idle.has(t.id)
+          ? [t.id]
+          : [];
       }),
       ...(progress === undefined ? {} : { progress }),
       ...(unsized === undefined ? {} : { unsized }),

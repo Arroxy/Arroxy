@@ -5091,6 +5091,8 @@ it.effect(
       expect(sections.map((g) => [g["key"]["section"], g["count"]])).toEqual(
         expected.map(([section, ids]) => [section, ids.length]),
       );
+      // Quit asks about those downloading alone: what waits on a person has nothing to stop.
+      expect(queue["ifStopped"]).toMatchObject([{ code: "running", params: { count: 2 } }]);
       // Each count's ref lists what it counted, as `task list --section` does,
       // and several sections list them all.
       const listed = (of: Rec) =>
