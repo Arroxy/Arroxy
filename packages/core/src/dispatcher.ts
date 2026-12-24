@@ -50,11 +50,12 @@
 // as Tasks does while it looks at a step's drive or its task is busy: the
 // step is offered again when a key wakes, or its owner answers for it later
 // through the offer's `reply`, as the offer would have.  Until the step
-// answers otherwise, the keys of the hold it shows stay spent ("kept") and,
+// answers otherwise, the hold it shows stays spent ("kept") and,
 // in the turn lane, its turn key offers none of its steps ordered after it;
 // the keys a pass runs with meanwhile, woken or given back, are kept for
 // that turn key ("missed") and run with once it goes on, as are the kept
-// keys its answer doesn't name again.  Why: the offer never waits on that work, while a
+// keys its answer doesn't name again, or all of them where it names one
+// more.  Why: the offer never waits on that work, while a
 // woken key still lifts one step at a time, no step held on a key misses
 // its wake, and a key's steps still go in order.
 //
@@ -96,6 +97,14 @@ export type Answer =
   | Exclude<Offered, { readonly _tag: "wait" }>
   | { readonly _tag: "again"; readonly found: unknown };
 export type Reply = (a: Answer) => Effect.Effect<void>;
+
+// A hold a step got, by each of its keys and then by all of them: it says a
+// step held on those keys, and maybe others, would get the same hold again.
+interface SpentHold {
+  readonly keys: ReadonlyArray<string>;
+  readonly n: number;
+}
+type HoldsByKey = Map<string, Map<string, SpentHold>>;
 
 interface Entry {
   readonly step: StepRef;
@@ -173,10 +182,11 @@ export const makeDispatcher = Effect.fn(function* (
   const wakes = yield* Queue.unbounded<string | undefined>();
   let seq = 0;
   let turns = 0;
-  // The keys steps that answered `wait` keep spent, each with how many; by
-  // turn key, those steps in the turn lane, which hold back the steps of
-  // theirs ordered after them; and by wait key, the steps waiting on it.
-  const kept = new Map<string, number>();
+  // The holds the steps that answered `wait` show, which stay spent, each
+  // with how many show it; by turn key, those steps in the turn lane, which
+  // hold back the steps of theirs ordered after them; and by wait key, the
+  // steps waiting on it.
+  const kept: HoldsByKey = new Map();
   const waitingIn = new Map<string, Set<Entry>>();
   // By turn key held back, the keys a pass ran with meanwhile, woken or
   // replayed, which its steps held on them couldn't take: a pass runs with
@@ -190,10 +200,14 @@ export const makeDispatcher = Effect.fn(function* (
     }
   };
   const waiters = new Map<string, Set<Entry>>();
-  const count = (k: string, by: number) => {
-    const n = (kept.get(k) ?? 0) + by;
-    if (n > 0) kept.set(k, n);
-    else kept.delete(k);
+  const keep = (h: ReadonlyArray<string>, by: 1 | -1) => {
+    const id = JSON.stringify(h);
+    for (const k of h) {
+      const of = kept.get(k) ?? new Map<string, SpentHold>();
+      const n = (of.get(id)?.n ?? 0) + by;
+      if (n > 0) kept.set(k, of.set(id, { keys: h, n }));
+      else if (of.delete(id) && of.size === 0) kept.delete(k);
+    }
   };
   const inSet = <K>(m: Map<K, Set<Entry>>, k: K, e: Entry, add: boolean) => {
     const s = m.get(k) ?? new Set<Entry>();
@@ -317,7 +331,7 @@ export const makeDispatcher = Effect.fn(function* (
     | (ReturnType<typeof passOrder> & {
         readonly woke: (key: string) => void;
         readonly retry: (e: Entry) => void;
-        readonly spend: (key: string) => void;
+        readonly spend: (keys: ReadonlyArray<string>) => void;
         readonly keys: ReadonlySet<string | undefined>;
       })
     | undefined;
@@ -339,7 +353,7 @@ export const makeDispatcher = Effect.fn(function* (
     if (e.keeps !== undefined) return;
     e.keeps = e.held?.keys ?? [];
     e.keptAt = wakeCount;
-    for (const k of e.keeps) count(k, 1);
+    keep(e.keeps, 1);
     if (e.lane === "turn") {
       // The rest of the pass's keys, which its turn's other steps can't
       // take now; those it keeps it frees when it answers.
@@ -371,7 +385,7 @@ export const makeDispatcher = Effect.fn(function* (
       const keeps = e.keeps;
       if (keeps === undefined) return Effect.void;
       delete e.keeps;
-      for (const k of keeps) count(k, -1);
+      keep(keeps, -1);
       const goesOn: ReadonlyArray<string> = [];
       if (e.lane === "turn") {
         inSet(waitingIn, e.turn, e, false);
@@ -380,8 +394,9 @@ export const makeDispatcher = Effect.fn(function* (
           missed.delete(e.turn);
         }
       }
+      const same = hold?.keys.every((k) => keeps.includes(k)) === true;
       const freed = keeps.filter(
-        (k) => hold?.keys.includes(k) !== true || (keyWoke.get(k) ?? 0) > (e.keptAt ?? 0),
+        (k) => !same || !hold?.keys.includes(k) || (keyWoke.get(k) ?? 0) > (e.keptAt ?? 0),
       );
       return Effect.andThen(
         Effect.forEach(freed, (k) => wake(k), { discard: true }),
@@ -412,8 +427,10 @@ export const makeDispatcher = Effect.fn(function* (
   // One pass: offers every step that isn't held, and every held one whose
   // hold a woken key or the clock lifts, each time the first in order, so a
   // turn taken during the pass moves its key behind the others.  A step
-  // woken by a key is skipped once holds got in this pass came back on
-  // every one of its keys, since it would get the same hold again; holds
+  // woken by a key is skipped once holds got in this pass, each on keys that
+  // are all among its own, came back on every one of them, since it would
+  // get the same hold again; a hold that names a key it lacks, as another
+  // site's cooldown on the route it waits for, says nothing of it.  Holds
   // Try now passes don't count, so a trial that ended offers each step held
   // on its limit.  A step whose own time came is never skipped, since its
   // timer has fired and nothing else may wake it, nor is one with a key no
@@ -430,19 +447,28 @@ export const makeDispatcher = Effect.fn(function* (
       );
       const at = yield* now;
       const tried = new Set<string>();
-      const spent = new Set<string>();
+      // Each key's holds got in this pass, as all the keys each names.
+      const spent: HoldsByKey = new Map();
       // In a pass a step only ever stops being lifted: `at` and `keys`
-      // stay, `spent` only grows and a hold lands only on the step just
-      // offered.  A ready or a reoffer, which may lift one, places it in
-      // `order` again.
-      // A step that waits isn't, until its wait key wakes; a key a waiting
-      // step keeps counts as spent.
+      // stay, `spent` and `kept` lose a hold only as its keys wake, and a
+      // hold lands only on the step just offered.  A ready, a reoffer or a
+      // wake, which may lift one, places it in `order` again.
+      // A step that waits isn't, until its wait key wakes; the hold a
+      // waiting step shows counts as got in this pass.
+      const spentOn = (of: ReadonlyArray<string>) =>
+        of.every((k) =>
+          [kept, spent].some((holds) => {
+            for (const h of holds.get(k)?.values() ?? [])
+              if (h.keys.every((x) => of.includes(x))) return true;
+            return false;
+          }),
+        );
       const lifted = ({ held: h, again, waiting }: Entry) =>
         waiting === undefined &&
         (again === true ||
           h === undefined ||
           (h.until !== undefined && h.until <= at) ||
-          (h.keys.some((k) => keys.has(k)) && !h.keys.every((k) => spent.has(k) || kept.has(k))));
+          (h.keys.some((k) => keys.has(k)) && !spentOn(h.keys)));
       const order = passOrder([...entries.values()], (x) => {
         const id = stepId(x.step);
         return entries.get(id) === x && !tried.has(id) && lifted(x);
@@ -452,7 +478,8 @@ export const makeDispatcher = Effect.fn(function* (
       // next: they are offered again, though already tried or skipped.
       const woke = (key: string) => {
         keys.add(key);
-        spent.delete(key);
+        for (const [id, h] of spent.get(key) ?? [])
+          for (const k of h.keys) spent.get(k)?.delete(id);
         for (const x of entries.values())
           if (x.held?.keys.includes(key) === true) {
             tried.delete(stepId(x.step));
@@ -463,7 +490,12 @@ export const makeDispatcher = Effect.fn(function* (
         tried.delete(stepId(e.step));
         order.place(e);
       };
-      const spend = (k: string) => void spent.add(k);
+      const spend = (h: ReadonlyArray<string>) => {
+        for (const k of h) {
+          const of = spent.get(k) ?? new Map<string, SpentHold>();
+          spent.set(k, of.set(JSON.stringify(h), { keys: h, n: 1 }));
+        }
+      };
       running = Object.assign(order, { woke, retry, spend, keys });
       for (;;) {
         const e = order.first();
@@ -511,7 +543,7 @@ export const makeDispatcher = Effect.fn(function* (
           const lifted = r.hold.keys.filter((k) => (keyWoke.get(k) ?? 0) > wakesBefore);
           // A hold Try now passes doesn't spend its keys: the next step may
           // carry a Try now that passes it, which the Dispatcher can't see.
-          if (!r.hold.tryNow) for (const k of r.hold.keys) if (!lifted.includes(k)) spent.add(k);
+          if (!r.hold.tryNow && lifted.length === 0) spend(r.hold.keys);
           if (current) yield* hold(e, r.hold);
           if (current && r.found !== undefined) e.found = r.found;
           if (current && lifted.length > 0) {
@@ -566,7 +598,7 @@ export const makeDispatcher = Effect.fn(function* (
       const h = a.hold;
       if (a.found !== undefined) e.found = a.found;
       const lifted = h.keys.filter((k) => (keyWoke.get(k) ?? 0) > (e.askedAt ?? 0));
-      if (!h.tryNow) for (const k of h.keys) if (!lifted.includes(k)) running?.spend(k);
+      if (!h.tryNow && lifted.length === 0) running?.spend(h.keys);
       yield* hold(e, h);
       // Lifted before it landed: offered again, still showing it.
       if (lifted.length > 0) {

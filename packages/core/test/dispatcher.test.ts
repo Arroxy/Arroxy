@@ -105,6 +105,32 @@ it.effect(
     }),
 );
 
+// Bug: after a route change, a download whose proxy couldn't be used stayed
+// held for good when another site's cooldown on the new route came first.
+it.effect(
+  "a woken key offers a step held on it alone though another step got a hold on it and a key of its own, and skips one held on the same keys as a hold it saw",
+  () =>
+    Effect.gen(function* () {
+      const cooldown = (site: string) =>
+        hold({ code: "cooldown", params: { site } }, { keys: ["route", `limit:${site}`] });
+      const { d, next } = yield* harness((s) =>
+        s.task.startsWith("a") ? { _tag: "hold", hold: cooldown("a") } : started,
+      );
+      for (const task of ["a1", "a2"])
+        yield* d.ready(step(task), { turn: "A", lane: "turn", hold: cooldown("a") });
+      yield* d.ready(step("b"), { turn: "A", lane: "turn", hold: keyed("route") });
+      yield* d.wake("route");
+      expect(yield* next(2)).toEqual(["a1", "b"]);
+      // The same where the first says so only later, as a fetch does whose
+      // folder is looked at first.
+      const later = yield* scripted({ a: [Effect.succeed(waitAnswer)] });
+      yield* later.d.ready(step("a"), { turn: "A", lane: "turn", hold: cooldown("a") });
+      yield* later.d.ready(step("b"), { turn: "B", lane: "turn", hold: keyed("route") });
+      yield* later.d.wake("route");
+      expect(yield* later.next(2)).toEqual(["a", "b"]);
+    }),
+);
+
 // A Dispatcher whose offers each answer the next of their task's `answers`,
 // running it first, then `started`; each offer is recorded, in the order
 // made, as its step's task, and what it was given as found, by task;
