@@ -133,6 +133,8 @@ interface Tok {
   keep: number; // how many of its graphemes the rendering takes
 }
 
+const oneSpaced = (text: string) => text.replace(/\s+/g, " ").trim();
+
 const levelsOf = (segments: ReadonlyArray<Segment>): Array<Array<Tok>> => {
   const levels: Array<Array<Tok>> = [[]];
   for (const s of segments) {
@@ -145,7 +147,7 @@ const levelsOf = (segments: ReadonlyArray<Segment>): Array<Array<Tok>> => {
       continue;
     }
     // An unknown field fits as a missing one: the shortest it can be.
-    const text = s.typed === true ? s.text : s.text.replace(/\s+/g, " ").trim();
+    const text = s.typed === true ? s.text : oneSpaced(s.text);
     const g = s.state === "present" ? split(clean(text)) : [];
     levels.at(-1)!.push({
       literal: false,
@@ -419,6 +421,6 @@ export const chapterName = (
 ): string => {
   const nn = String(chapter.number).padStart(Math.max(2, String(chapter.of).length), "0");
   const room = Math.min(maxBytes, COMPONENT) - bytes(`${nn} - ${ext}`);
-  const title = room <= 0 ? "" : cut(clean(chapter.title), room, room);
+  const title = room <= 0 ? "" : cut(clean(oneSpaced(chapter.title)), room, room);
   return title === "" ? `${nn}${ext}` : `${nn} - ${title}${ext}`;
 };

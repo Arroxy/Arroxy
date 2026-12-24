@@ -5651,51 +5651,58 @@ export const makeSites = Effect.fn(function* (deps: {
   // earlier one, as one that fetches the same files again and meets the
   // same error, is no answer, so its ladder climbs.  The most is kept
   // while the core runs: after a restart a step's first progress answers.
-  const report = (step: StepRef, answered: Effect.Effect<void>): ProbeReport => ({
-    progress: (p) =>
-      Effect.flatMap(now, (at) => {
-        const id = stepId(step);
-        const most = reached.get(id);
-        const done = p.done ?? 0;
-        const further = done > (most === undefined || most.unit !== p.unit ? 0 : most.done);
-        if (further) {
-          reached.set(id, { unit: p.unit, done });
-          backToSignedOut.delete(id);
-        }
-        const { estimated, ...shown } = p;
-        const estimate = estimated === true ? ({ estimate: true } as const) : {};
-        progress.set(id, { ...shown, ...estimate, ...endsAt(shown, at) });
-        // The most the step had, which a later attempt that goes on from
-        // earlier keeps (`shownMost`); a total below it says the file is
-        // another, and starts it again.
-        const high = shownMost.get(id);
-        if (
-          high === undefined ||
-          high.unit !== shown.unit ||
-          done >= high.done ||
-          (shown.total !== undefined && shown.total < high.done)
-        )
-          shownMost.set(id, { unit: shown.unit, done });
-        if (shown.unit === "bytes")
-          if (shown.total !== undefined) sized.set(id, { bytes: shown.total, ...estimate });
-          else sized.delete(id);
-        return further ? Effect.andThen(answered, onProgress(step)) : onProgress(step);
-      }),
-    notice: () => Effect.void,
-    strategy: (strategy) =>
-      Effect.suspend(() => {
-        const a = attempts.get(stepId(step));
-        if (a === undefined || a.strategy === strategy) return Effect.void;
-        attempts.set(stepId(step), { ...a, strategy });
-        return onProgress(step);
-      }),
-    // A probe given no walk lists nothing (see `probeAttempt`).
-    list: () => Effect.void,
-    entries: () => Effect.succeed("enough"),
-    // Read only for a probe's ceilings (`ceilinged`).
-    requests: () => Effect.void,
-    waiting: () => Effect.void,
-  });
+  const report = (step: StepRef, answered: Effect.Effect<void>): ProbeReport => {
+    // The bytes, or what it counts, this attempt last had.
+    let last: number | undefined;
+    return {
+      progress: (p) =>
+        Effect.flatMap(now, (at) => {
+          const id = stepId(step);
+          const most = reached.get(id);
+          const done = p.done ?? 0;
+          const further = done > (most === undefined || most.unit !== p.unit ? 0 : most.done);
+          if (further) {
+            reached.set(id, { unit: p.unit, done });
+            backToSignedOut.delete(id);
+          }
+          const { estimated, ...shown } = p;
+          const estimate = estimated === true ? ({ estimate: true } as const) : {};
+          progress.set(id, { ...shown, ...estimate, ...endsAt(shown, at) });
+          // The most the step had, which a later attempt that goes on from
+          // earlier keeps (`shownMost`).  What it had is gone, and its own
+          // figure stands, where the total is below it, as another file's,
+          // where this attempt steps back, as when it fetches the file whole
+          // after all, and where it begins below half of it: one that goes on
+          // is short by a piece at most.
+          const high = shownMost.get(id);
+          const had = high !== undefined && high.unit === shown.unit ? high.done : 0;
+          const gone =
+            (shown.total !== undefined && shown.total < had) ||
+            (p.done !== undefined &&
+              (last === undefined ? done > 0 && done * 2 < had : done < last));
+          if (done >= had || gone) shownMost.set(id, { unit: shown.unit, done });
+          if (done > 0) last = done;
+          if (shown.unit === "bytes")
+            if (shown.total !== undefined) sized.set(id, { bytes: shown.total, ...estimate });
+            else sized.delete(id);
+          return further ? Effect.andThen(answered, onProgress(step)) : onProgress(step);
+        }),
+      notice: () => Effect.void,
+      strategy: (strategy) =>
+        Effect.suspend(() => {
+          const a = attempts.get(stepId(step));
+          if (a === undefined || a.strategy === strategy) return Effect.void;
+          attempts.set(stepId(step), { ...a, strategy });
+          return onProgress(step);
+        }),
+      // A probe given no walk lists nothing (see `probeAttempt`).
+      list: () => Effect.void,
+      entries: () => Effect.succeed("enough"),
+      // Read only for a probe's ceilings (`ceilinged`).
+      requests: () => Effect.void,
+      waiting: () => Effect.void,
+    };
+  };
 
   // What an attempt's error becomes outside Sites: a hold, `gone`, a
   // failure, or a reprobe (ARCHITECTURE.md, Failures, "An error's class

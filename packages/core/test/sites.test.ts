@@ -2479,7 +2479,18 @@ it.effect(
       // A total below what it had says the file is another: its own figure.
       yield* second.report.progress({ done: 5, total: 15, unit: "bytes" });
       expect(sites.progressOf(fetchStep)).toEqual({ done: 5, total: 15, unit: "bytes" });
-      yield* finish(second, { ok: [] });
+      // One that starts over fetches it all again: in the attempt that finds
+      // the file changed, and from an attempt's first bytes.
+      yield* second.report.progress({ done: 15, total: 15, unit: "bytes" });
+      yield* second.report.progress({ done: 6, total: 15, unit: "bytes" });
+      expect(sites.progressOf(fetchStep)).toMatchObject({ done: 6, total: 15 });
+      yield* sites.stop(fetchStep);
+      yield* TestClock.adjust("1 second");
+      yield* fetch("f", "example.org", data);
+      const again = yield* call;
+      yield* again.report.progress({ done: 1, total: 15, unit: "bytes" });
+      expect(sites.progressOf(fetchStep)).toMatchObject({ done: 1, total: 15 });
+      yield* finish(again, { ok: [] });
       expect(sites.progressOf(fetchStep)).toBeUndefined();
       // A task that ends stopped, as one cancelled while paused, leaves none.
       const other = step("g", "fetch");
