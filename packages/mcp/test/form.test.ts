@@ -282,4 +282,52 @@ describe("the form's answer", () => {
       { at: at("pick", "keep"), value: { preselected: { but: ["e1"], also: ["e3"] } } },
     ]);
   });
+
+  it("names a choice's languages as every client does, not by the code the core's message gives", () => {
+    const r = roundOf(
+      {
+        prompts: [
+          {
+            _tag: "choice",
+            message: "Sound",
+            choice: "soundTracks",
+            options: [{ value: { _tag: "selected", languages: ["ar"] }, message: "ar" }],
+          },
+          {
+            _tag: "choice",
+            message: "Subtitles",
+            choice: "subtitles.languages",
+            options: [
+              { value: "auto", message: "Add a language" },
+              { value: ["zh-hans"], message: "zh-hans" },
+            ],
+          },
+          {
+            _tag: "choice",
+            message: "Tracks",
+            choice: "subtitles.tracks",
+            options: [
+              {
+                value: ["s1"],
+                message: "de, made automatically",
+                detail: { part: "s1", language: "de", automatic: true },
+              },
+            ],
+          },
+        ],
+        answer: {
+          call: {},
+          slots: [0, 1, 2].map((prompt) => ({ at: at("x"), need: "answer", prompt })),
+        },
+      },
+      [],
+      "it",
+      [],
+      [],
+    );
+    const asked = (r as any).form.requestedSchema.properties;
+    expect(asked.p0.oneOf).toEqual([{ const: "0", title: "Arabic" }]);
+    expect(asked.p1.oneOf[1]).toEqual({ const: "1", title: "Simplified Chinese" });
+    expect(asked.p2.items.anyOf[0].title).toMatch(/^German\b.*automatically$/);
+  });
 });

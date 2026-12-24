@@ -12,7 +12,8 @@
 import { actsUnder, wholeOver } from "@arroxy/client/question";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { answerSlot, type Fill, type SlotAt } from "@arroxy/client/slots";
-import { codeKey, type Coded, skipText, text } from "@arroxy/client/text";
+import { namer, noNames } from "@arroxy/client/names";
+import { choiceValueText, codeKey, type Coded, skipText, text } from "@arroxy/client/text";
 import { english } from "./core.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -113,6 +114,21 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const titled = (values: ReadonlyArray<{ readonly title: string }>) =>
   values.map((v, i) => ({ const: String(i), title: v.title }));
 
+// One option of a prompt in the words every client shares: a subtitle track
+// by its language and whether it is automatic, any other value of a choice
+// by its value; the core's message for a prompt of no choice.
+const optionTitle = (choice: string | undefined, o: Obj): string => {
+  const message = String(o["message"] ?? "");
+  const detail = o["detail"] as Obj | undefined;
+  if (choice === undefined) return message;
+  return choice === "subtitles.tracks" && detail !== undefined
+    ? namer(english, noNames).track({
+        ...(typeof detail["language"] === "string" ? { language: detail["language"] } : {}),
+        automatic: detail["automatic"] === true,
+      })
+    : choiceValueText(english, choice, o["value"], message, "en");
+};
+
 /**
  * The fields for the question's prompts at `indices`.  `entries` are the
  * records the which-entries prompt lists, in listing order.  Every prompt
@@ -196,7 +212,7 @@ const fieldsOf = (
     }
     const options = (p["options"] as ReadonlyArray<Obj>) ?? [];
     const values = options.map((o) => o["value"]);
-    const shown = titled(options.map((o) => ({ title: String(o["message"] ?? "") })));
+    const shown = titled(options.map((o) => ({ title: optionTitle(choice, o) })));
     const many = p["_tag"] === "choice" && values.length > 0 && values.every(Array.isArray);
     const pre = p["_tag"] === "choice" ? p["preselected"] : undefined;
     fields.push({
