@@ -14337,6 +14337,45 @@
       "review": "ok",
       "back": "{identity, select, signed_in {While signed in, {site} provided {engine} with only a preview clip.} other {While not signed in, {site} provided {engine} with only a preview clip.}}",
       "notes": "Use 「已登入：」 and 「未登入：」 as compact status labels."
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Permanently delete"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Could not delete {path}"
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "磁碟機"
+      },
+      "review": "ok",
+      "back": "If you continue, {path} will be deleted permanently: {why, select, no_trash {the drive it is on has no Trash} too_large {the file is too big to fit in the Trash on that drive} other {{why}}}",
+      "notes": "Use 「將遭永久刪除」 for a clearer, more concise warning.",
+      "refused": "read as a different meaning: It says the file WILL be deleted for good, as if that were decided. The person is asked first: say what WOULD happen if they went ahead, conditionally, in the way natural to the language (the text was: {path} 將會永久刪除：{why, select, no_trash {它所在的磁碟機沒有垃圾桶} too_large {檔案太大，所在磁碟機的垃圾桶放不下} other {{why}}})"
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "These rows are for viewing only. To change the downloads in them, use the actions provided on each row",
+      "polished": true
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "Permanently delete {count, plural, =1 {this file} other {these # files}}? The deletion cannot be undone."
     }
   },
   "renderer": {

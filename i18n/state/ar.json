@@ -12021,6 +12021,46 @@
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
       "back": "{identity, select, signed_in {With a login, {site} supplied the tool {engine} with nothing but a preview.} other {Without a login, {site} supplied the tool {engine} with nothing but a preview.}}"
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Delete permanently."
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Unable to delete {path}."
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "If you proceed, {path} will be permanently deleted: {why, select, no_trash {there is no trash on the drive where it is stored} too_large {it is larger than the trash on the drive can hold} other {{why}}}",
+      "notes": "Make the no-trash reason more concise by saying that the drive holding the file has no trash.",
+      "refused": "read as a different meaning: It says the file WILL be deleted for good, as if that were decided. The person is asked first: say what WOULD happen if they went ahead, conditionally, in the way natural to the language (the text was: سيُحذف {path} نهائيًا: {why, select, no_trash {لا توجد سلة مهملات على محرك الأقراص الذي يقع عليه} too_large {حجمه أكبر مما تتسع له سلة المهملات على محرك الأقراص} other {{why}}})"
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "These rows can only be viewed. To change their downloads, one of the actions attached to them must be used.",
+      "notes": "Use “الإجراءات المتاحة لكل صف” for a more natural reference to the actions that go with a row.",
+      "polished": true
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "Permanently delete this file, these two files, or these {count} files? It, the two files, or the files cannot be restored afterward."
     }
   },
   "renderer": {

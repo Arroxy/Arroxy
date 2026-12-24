@@ -12081,6 +12081,46 @@
       "review": "ok",
       "back": "{identity, select, signed_in {With sign-in: {engine} got only a sample excerpt from {site}.} other {Without sign-in: {engine} got only a sample excerpt from {site}.}}",
       "notes": "Use «Після входу» as the signed-in heading for more natural Ukrainian."
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Delete permanently"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Could not delete the file {path}"
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "диск"
+      },
+      "review": "ok",
+      "back": "If you continue, the file {path} will be deleted forever: {why, select, no_trash {there is no trash on its disk} too_large {it is too big for the trash on its own disk} other {{why}}}",
+      "notes": "Refer to the disk the file is stored on directly to avoid the awkward possessives «його» and «своєму».",
+      "refused": "read as a different meaning: It says the file WILL be deleted for good, as if that were decided. The person is asked first: say what WOULD happen if they went ahead, conditionally, in the way natural to the language (the text was: Файл {path} буде видалено назавжди: {why, select, no_trash {на його диску немає кошика} too_large {він завеликий для кошика на своєму диску} other {{why}}})"
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "These rows can only be viewed in a list: to change their downloads, use the action indicated alongside them",
+      "notes": "Use «вивести списком» for what the call can do with these rows.",
+      "polished": true
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "Permanently delete {count, plural, =1 {this file} one {# files} few {these # files} many {these # files} other {these # files}}? {count, plural, =1 {It} one {They} few {They} many {They} other {They}} cannot be restored."
     }
   },
   "renderer": {

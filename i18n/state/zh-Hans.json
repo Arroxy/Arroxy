@@ -13326,6 +13326,43 @@
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
       "back": "{identity, select, signed_in {Logged in: {site} provided {engine} with only a preview clip.} other {Logged out: {site} provided {engine} with only a preview clip.}}"
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Permanently delete"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Could not delete {path}"
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "驱动器"
+      },
+      "review": "ok",
+      "back": "If you continue, {path} will be deleted permanently: {why, select, no_trash {the drive it is on has no Recycle Bin} too_large {the file is too big to fit in the Recycle Bin on that drive} other {{why}}}",
+      "refused": "read as a different meaning: It says the file WILL be deleted for good, as if that were decided. The person is asked first: say what WOULD happen if they went ahead, conditionally, in the way natural to the language (the text was: {path} 将被永久删除：{why, select, no_trash {它所在的驱动器没有回收站} too_large {文件太大，所在驱动器的回收站放不下} other {{why}}})"
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "These rows are view-only: use the actions provided with each row to change the downloads in it"
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "Permanently delete {count, plural, =1 {this file} other {these # files}}? Recovery is impossible after deletion."
     }
   },
   "renderer": {

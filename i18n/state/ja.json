@@ -13239,6 +13239,46 @@
       "review": "ok",
       "back": "{identity, select, signed_in {With login: {engine} was provided only a preview by {site}.} other {Without login: {engine} was provided only a preview by {site}.}}",
       "notes": "Use 「{engine}が{site}から受け取ったのはプレビューだけでした」 for more natural phrasing in both branches."
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Delete permanently"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Could not delete {path}."
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "ドライブ"
+      },
+      "review": "ok",
+      "back": "{path} would end up being permanently deleted: {why, select, no_trash {the drive has no trash} too_large {the file is too big to put in the drive’s trash} other {{why}}}",
+      "notes": "Use a simpler conditional with 「完全に削除されます」 in place of the wordy 「完全に削除されることになります」.",
+      "polished": true
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "These rows can only be shown as a list. To change the downloads, use the actions for each row.",
+      "polished": true
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "Permanently delete the files in question ({count, plural, other {#}})? This cannot be undone.",
+      "polished": true
     }
   },
   "renderer": {

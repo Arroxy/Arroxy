@@ -14306,6 +14306,45 @@
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
       "back": "{identity, select, signed_in {After signing in, {engine} received only a short excerpt from {site}.} other {Without signing in, {engine} received only a short excerpt from {site}.}}"
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Permanently delete"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Couldn’t delete the file {path}"
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "dysk"
+      },
+      "review": "ok",
+      "back": "The file {path} would be permanently deleted for the following reason. {why, select, no_trash {There's no recycle bin on its drive} too_large {It's too big for the recycle bin on that drive} other {{why}}}",
+      "polished": true
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "pobieranie"
+      },
+      "review": "ok",
+      "back": "These rows can only be shown in a list. To change the associated downloads, use an action shown next to those rows",
+      "notes": "Use «użyj jednej z akcji dostępnych przy tych wierszach» for a smoother instruction.",
+      "polished": true
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "Permanently delete {count, plural, one {this file} few {these # files} many {these # files} other {these # files}}? {count, plural, one {It} few {They} many {They} other {They}} can’t be restored."
     }
   },
   "renderer": {

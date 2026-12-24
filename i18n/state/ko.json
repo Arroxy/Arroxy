@@ -13165,6 +13165,44 @@
       "review": "ok",
       "back": "{identity, select, signed_in {When the attempt was made while logged in, {site} provided {engine} with just a preview.} other {When the attempt was made without logging in, {site} provided {engine} with just a preview.}}",
       "notes": "Use «로그인 상태에서» and «로그인하지 않은 상태에서» for a more concise status line."
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Permanent deletion"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Could not delete the file {path}."
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "드라이브"
+      },
+      "review": "ok",
+      "back": "Continuing will permanently delete the file {path}: {why, select, no_trash {the drive has no recycle bin} too_large {it is too big to put in the drive's recycle bin} other {{why}}}",
+      "refused": "read as a different meaning: It says the file WILL be deleted for good, as if that were decided. The person is asked first: say what WOULD happen if they went ahead, conditionally, in the way natural to the language (the text was: {path} 파일은 영구적으로 삭제됩니다: {why, select, no_trash {드라이브에 휴지통이 없습니다} too_large {드라이브의 휴지통에 넣기에는 너무 큽니다} other {{why}}})"
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "You can only view these rows as a list. To change the corresponding downloads, use the actions provided on each row",
+      "polished": true
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "Would you like to permanently delete {count, plural, other {these # files}}? {count, plural, other {Deletion cannot be undone.}}"
     }
   },
   "renderer": {

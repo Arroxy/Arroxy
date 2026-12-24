@@ -13399,6 +13399,46 @@
       "review": "ok",
       "back": "Signed in: {site} gave {engine} only an excerpt. Not signed in: {site} gave {engine} only an excerpt.",
       "refused": "read as a different meaning: The unsigned branch says the attempt was made without an account, which can imply the user has no account. (read back as: {identity, select, signed_in {With your account: {engine} got only an excerpt from {site}.} other {Without an account: {engine}  / The second branch says there was no account, while the English only says the attempt was made without signing in. (read back as: {identity, select, signed_in {With your account: {engine} received only an excerpt from {site}.} other {Without an accoun"
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Delete permanently"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Could not delete {path}"
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "disque"
+      },
+      "review": "ok",
+      "back": "{path} would be permanently deleted: {why, select, no_trash {there is no trash on its drive} too_large {it is too big for the trash on its drive} other {{why}}}"
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "téléchargement"
+      },
+      "review": "ok",
+      "back": "These rows can only be listed. To modify their downloads, use one of the associated actions.",
+      "notes": "Use «les téléchargements correspondants» for a more natural reference to the rows’ downloads.",
+      "polished": true
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "Permanently delete {count, plural, =1 {this file} one {# files} many {these # files} other {these # files}}? {count, plural, =1 {It cannot be recovered.} one {It cannot be recovered.} many {They cannot be recovered.} other {They cannot be recovered.}}",
+      "notes": "Use a pronoun-free warning such as « La suppression est irréversible » so the wording also reads naturally at zero.",
+      "polished": true
     }
   },
   "renderer": {

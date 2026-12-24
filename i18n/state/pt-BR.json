@@ -13411,6 +13411,47 @@
       "review": "ok",
       "back": "{identity, select, signed_in {With a login, {engine} got just a preview from {site}.} other {Without a login, {engine} got just a preview from {site}.}}",
       "notes": "Move «de {site}» after «só uma prévia» for more natural word order."
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Permanently delete"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Unable to delete {path}"
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "unidade"
+      },
+      "review": "ok",
+      "back": "{path} would be permanently deleted for this reason: {why, select, no_trash {the drive that holds the file has no recycle bin} too_large {the file is too large for the drive's recycle bin} other {{why}}}",
+      "polished": true
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "These rows can only be listed. To change their downloads, use an action available on those rows.",
+      "notes": "Use «os downloads correspondentes» in place of «os downloads delas» to avoid the repeated pronouns.",
+      "polished": true
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "Permanently delete this file? It cannot be recovered. In the other count branches, permanently delete these # files? They cannot be recovered.",
+      "notes": "Use «# de arquivos da lista» in the million branch to avoid the awkward «estes» before the count.",
+      "polished": true
     }
   },
   "renderer": {

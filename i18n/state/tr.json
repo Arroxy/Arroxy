@@ -13213,6 +13213,45 @@
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
       "back": "{identity, select, signed_in {While logged in, {engine} could only get a preview from the site {site}.} other {While logged out, {engine} could only get a preview from the site {site}.}}"
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Delete permanently"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Could not delete {path}"
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "Sürücü"
+      },
+      "review": "ok",
+      "back": "If you continue, {path} will be permanently deleted: {why, select, no_trash {there is no trash bin on its drive} too_large {it is too big for its drive's trash bin} other {{why}}}",
+      "notes": "Say «sürücüsündeki çöp kutusuna sığmayacak kadar büyük» to make the size explanation read more naturally.",
+      "refused": "read as a different meaning: It says the file WILL be deleted for good, as if that were decided. The person is asked first: say what WOULD happen if they went ahead, conditionally, in the way natural to the language (the text was: {path} kalıcı olarak silinecek: {why, select, no_trash {sürücüsünde çöp kutusu yok} too_large {sürücüsünün çöp kutusu için çok büyük} other {{why}}})"
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "İndirme"
+      },
+      "review": "ok",
+      "back": "These rows can only be listed. To change their downloads, use one of the actions in the row.",
+      "polished": true
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "{count, plural, one {Permanently delete this file?} other {Permanently delete these # files?}} {count, plural, one {The file can't be recovered.} other {The files can't be recovered.}}"
     }
   },
   "renderer": {

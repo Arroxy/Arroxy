@@ -13722,6 +13722,46 @@
       "review": "ok",
       "back": "{identity, select, signed_in {With sign-in completed, {engine} received only a preview from {site}.} other {Without having signed in, {engine} received only a preview from {site}.}}",
       "notes": "Shorten the status phrases to «Dopo l'accesso» and «Senza accesso» for a more concise activity log."
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Delete permanently"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Unable to delete {path}"
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "unità"
+      },
+      "review": "ok",
+      "back": "{path} would be permanently deleted: {why, select, no_trash {its drive doesn’t have a trash bin} too_large {it’s too big for the trash bin on its drive} other {{why}}}"
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "These rows can only be shown in a list. To modify their downloads, use one of the actions available for these rows",
+      "notes": "Use «i download associati» to avoid the awkward possessive «i loro download».",
+      "polished": true
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "Permanently delete {count, plural, one {this file} many {these # files} other {these # files}}? {count, plural, one {It won’t be recoverable.} many {They won’t be recoverable.} other {They won’t be recoverable.}}",
+      "notes": "For exact millions, use «questi file (# in totale)» to avoid awkward phrasing at one million.",
+      "polished": true
     }
   },
   "renderer": {

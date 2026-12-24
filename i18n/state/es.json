@@ -13413,6 +13413,42 @@
       "meaning": "a417c9c0a3ce380f",
       "review": "ok",
       "back": "{identity, select, signed_in {With the session signed in, {engine} received only a preview from {site}.} other {Without signing in, {engine} received only a preview from {site}.}}"
+    },
+    "action.delete_for_good": {
+      "hash": "562586cff38a47c5",
+      "meaning": "d832e4580b327ac9",
+      "review": "ok",
+      "back": "Delete permanently"
+    },
+    "skip.not_deleted": {
+      "hash": "e3b82a6eecf94145",
+      "meaning": "f57b7ccabed8963f",
+      "review": "ok",
+      "back": "Could not delete {path}"
+    },
+    "skip.goes_for_good": {
+      "hash": "31ed32052d866453",
+      "meaning": "9a77122a4327ea41",
+      "terms": {
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "{path} would be deleted permanently: {why, select, no_trash {its drive has no trash} too_large {it's too big for its drive's trash} other {{why}}}"
+    },
+    "problem.rows_only_read": {
+      "hash": "556733f03fda74c1",
+      "meaning": "5156ff1976c51141",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "These rows can only be listed: to modify their downloads, use one of the actions that go with them"
+    },
+    "cli.tree.forGoodAsk": {
+      "hash": "55a92dbdb2275c13",
+      "meaning": "cd9ea58393e0bcaa",
+      "review": "ok",
+      "back": "Permanently delete {count, plural, one {this file} many {these # files} other {these # files}}? {count, plural, one {It won't be recoverable} many {They won't be recoverable} other {They won't be recoverable}}."
     }
   },
   "renderer": {
