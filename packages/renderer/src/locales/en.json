@@ -767,7 +767,8 @@
     "notSaved": "Not saved",
     "notSavedMany": "Not saved for {count, plural, one {# download} other {# downloads}}",
     "notOpened": "Not opened",
-    "addUnknown": "Arroxy couldn't tell whether these links were added. Check your downloads before adding them again."
+    "addUnknown": "Arroxy couldn't tell whether these links were added. Check your downloads before adding them again.",
+    "profileGone": "The profile you picked was removed. Pick another one."
   },
   "problem": {
     "takes": "{problem} (takes {expected})"

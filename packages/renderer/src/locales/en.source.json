@@ -2800,6 +2800,10 @@
     "addUnknown": {
       "text": "Arroxy couldn't tell whether these links were added. Check your downloads before adding them again.",
       "note": "Longer warning when the app lost contact before confirming if links were added. Asks the person to look at the download list first so as not to add duplicates. Arroxy is the app name."
+    },
+    "profileGone": {
+      "text": "The profile you picked was removed. Pick another one.",
+      "note": "Said when the person downloads a list's videos with a profile, or gives one download a profile, that was removed somewhere else, such as on another device, after they picked it. Stands alone beside the Download button, or as a detail line in a pop-up headed 'Not saved'. A profile is a saved set of download choices."
     }
   },
   "problem": {
