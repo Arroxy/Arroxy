@@ -3381,7 +3381,8 @@ export const makeLibrary = (
           if (st._tag === "Failure") continue;
           const as = sql`result = ${result} AND path = ${f.path} AND not_found IS ${f.not_found}
             AND seen IS ${f.seen} AND file_id IS ${f.file_id}
-            AND result IN (SELECT id FROM library_results WHERE deleted IS NULL)`;
+            AND EXISTS (SELECT 1 FROM library_results r
+              WHERE r.id = library_files.result AND r.deleted IS NULL)`;
           if (st.success === undefined) {
             if (f.not_found === null) gone.add(`${result}\0${f.path}`);
             // Two rows a core before `takePlace` gave the one file there both
