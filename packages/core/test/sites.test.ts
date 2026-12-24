@@ -57,6 +57,7 @@ import {
 } from "effect";
 import { TestClock } from "effect/testing";
 import { openDatabase } from "../src/db.ts";
+import { shiftedClock } from "../src/clock.ts";
 import { type Host, type HostSettings, makeHost } from "../src/host.ts";
 import { makeStampClock } from "../src/clock.ts";
 import { linkHostMissing, type NameAnswer } from "../src/hostNames.ts";
@@ -1285,9 +1286,33 @@ it.effect(
       expect(yield* h.probe("m", mine)).toMatchObject({
         hold: { code: "pacing", until: 82 * 60 * S },
       });
-      // The hour's own times stand when it was the clock now that was behind.
-      yield* TestClock.setTime(DAY_MS + 120_000);
-      expect(yield* h.probe("m", mine)).toMatchObject({
+    }),
+);
+
+it.effect(
+  "an account's full hour stands while the clock falls behind and is set right in steps, to the end it had",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* TestClock.setTime(DAY_MS);
+      h.signInSettings.use = "always";
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      yield* h.sql`INSERT INTO sites_account_starts (site, at)
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
+        SELECT 'example.org', ${DAY_MS * 1000} + i FROM n`;
+      const right = yield* Clock.clockWith(Effect.succeed);
+      const behind = (hours: number) =>
+        h
+          .probe("m", "https://example.org/m")
+          .pipe(Effect.provideService(Clock.Clock, shiftedClock(right, -hours * 3_600_000)));
+      for (const hours of [3, 3, 1, 0]) {
+        yield* TestClock.adjust("1 minute");
+        expect(yield* behind(hours)).toMatchObject({ hold: { code: "pacing" } });
+      }
+      yield* TestClock.adjust("1 minute");
+      expect(yield* behind(0)).toMatchObject({
         hold: { code: "pacing", until: DAY_MS * 1000 + 3_600_000_001 },
       });
     }),

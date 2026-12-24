@@ -44,6 +44,7 @@ import { failures, type SiteReason } from "@arroxy/contract/codes";
 import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
 import {
   Cause,
+  Clock,
   Deferred,
   Duration,
   Effect,
@@ -4845,9 +4846,10 @@ export const makeSites = Effect.fn(function* (deps: {
   // shortest gap.
   const accountLast = new Map<string, { last: Micros; gap: Micros }>();
   // When each site's account was first found to have starts later than now,
-  // made while the clock ran ahead: they count as made then.  The times kept
-  // stay as they are, since it may be the clock now that is behind, and a
-  // rewrite would let the account past its hour once that is set right.
+  // made while the clock ran ahead, on the monotonic clock, which no
+  // correction moves: they count as made then.  The times kept stay as they
+  // are, since it may be the clock now that is behind, and a rewrite would
+  // let the account past its hour once that is set right.
   const accountAhead = new Map<string, Micros>();
   const lastAccountStart = (site: string) =>
     Effect.gen(function* () {
@@ -4894,16 +4896,16 @@ export const makeSites = Effect.fn(function* (deps: {
       let starts = past;
       if (past.length === kept.length) accountAhead.delete(site);
       else {
-        const found = Math.min(accountAhead.get(site) ?? at, at);
+        const mono = Number((yield* Clock.monotonicTimeNanos) / 1000n);
+        const found = Math.min(accountAhead.get(site) ?? mono, mono);
         accountAhead.set(site, found);
-        if (found > at - HOUR)
-          starts = [...past, ...kept.slice(past.length).map(() => ({ at: found }))].toSorted(
+        const since = mono - found;
+        if (since < HOUR)
+          starts = [...past, ...kept.slice(past.length).map(() => ({ at: at - since }))].toSorted(
             (a, b) => a.at - b.at,
           );
         else
-          yield* sql`DELETE FROM sites_account_starts WHERE site = ${site} AND at > ${at}`.pipe(
-            Effect.orDie,
-          );
+          yield* noted(sql`DELETE FROM sites_account_starts WHERE site = ${site} AND at > ${at}`);
       }
       if (starts.length < Math.max(1, Math.floor(accountOf(site).hourly / factor)))
         return undefined;
