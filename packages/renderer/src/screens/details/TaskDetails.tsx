@@ -156,7 +156,7 @@ export function TaskDetails({
     : [];
   const st = counted ? listStatusOf(t, under) : statusOf(t, "pane");
   const q = questionOf(t);
-  const by = fileFacts(x, t)?.join(" · ") ?? byOf(t);
+  const by = byOf(t);
   const run = useAct();
   // What deletes the task leaves nothing here to look at; what deletes its
   // list's downloads leaves the list.
@@ -476,7 +476,13 @@ export function TaskDetails({
           <TaskTitle t={t} title={heading} whole />
         </span>
       }
-      context={context ? <bdi>{context}</bdi> : by || length ? x.joined([by, length]) : undefined}
+      context={
+        context ? (
+          <bdi>{context}</bdi>
+        ) : (
+          x.joined([...(fileFacts(x, t) ?? [by]), length]) || undefined
+        )
+      }
       extra={
         <>
           {stepper}

@@ -158,7 +158,7 @@ export function PasteRow({
   const facts =
     listed === undefined
       ? embedded === undefined
-        ? fileFacts(x, t)?.join(" · ")
+        ? x.joined(fileFacts(x, t) ?? [])
         : x.t("add.embedFacts", { host: embedded.host, word: embedded.entryWord })
       : x.t(entries?.list.changes ? "add.listMixFacts" : "add.listFacts", {
           kind: listed.kind ?? "playlist",
