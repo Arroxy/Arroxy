@@ -1248,6 +1248,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   a task of a link naming both that takes its list or still asks which counts as no copy of the video;
   a paste's look-up, which starts nothing, never asks, and the actions whose point is to add a link again (Download again, Add it again, a list added again under its edited filter) send `again` themselves.
   `again` on a link whose item the verdict calls in Downloads or had sets its task's own duplicates choice to download again, in the layer that task's own edits write, so the add makes another copy, as an entry's Add it again does;
+  a link not known then to repeat one, as one its site leads to another address, is judged again as its look-up finds its item (`copyOnceKnown`), a duplicates choice made since winning and what the same add made left out;
   with `again`, a link naming both whose add sets no item or list is copied while its task's plan takes its item or asks which it takes;
   on a link that repeats nothing it changes nothing, and a list's entries keep their list's duplicates choice, unless the copy's task later takes its list, whose entries you have are then copied too.
   A look-up's add of one link offers its Download again (`download_again`, `download_again_paused`) beside its Download while the verdict calls its item in Downloads or had, of a link naming both that takes its list the switch to its item with it:

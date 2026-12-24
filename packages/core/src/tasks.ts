@@ -479,6 +479,12 @@ const headedWhere = `(t.end_state = 'done' AND EXISTS (SELECT 1 FROM tasks_decis
 const pasteWhere = `t.ended IS NULL AND t.want IS NOT 'cancelled' AND t.covered IS NULL
   AND EXISTS (SELECT 1 FROM tasks_adds a WHERE a.key = t.add_key AND ${livePasteAdd}
     AND a.device = ? AND ${pasteLookingUp})`;
+// A Download again, kept until the task's item is known (`copyOnceKnown`),
+// with the duplicates choice that stood as it was sent: another one by then
+// was chosen since, and wins.
+interface Copies {
+  readonly duplicates: unknown;
+}
 // A task's mark once its add's Download covered it (`tasks_tasks.covered`),
 // which its own deciding answer clears, so a restart keeps it: the yes
 // that Download got, as far as it reaches this task, who pressed it, as
@@ -487,6 +493,7 @@ const pasteWhere = `t.ended IS NULL AND t.want IS NOT 'cancelled' AND t.covered 
 // the Download counted it, or `true`, a yes to any size.
 interface Covered {
   readonly sizeOk?: SizeOk;
+  readonly copies?: Copies;
   readonly by: Session;
   readonly refused?: string;
 }
@@ -1874,15 +1881,17 @@ const howManyAnswered = (a: AddRow, task: string, howMany: unknown) => {
 };
 // The add's facts as a client reads them.  `keepOnly` (the entries an add
 // takes alone, lists.ts, `keepOnlyOf`), `again` (the adds an edit made,
-// by list task, lists.ts, `tookAgain`) and `howManyAnswered` (the how many
+// by list task, lists.ts, `tookAgain`), `howManyAnswered` (the how many
 // each list task's how-many answer wrote, `WalkContext.howManyAnswered`)
-// are the core's own, never a client's: they stay in the core, whose
-// records stay small however many entries a list turned away.
+// and `copies` (its Download again, `Copies`) are the core's own, never a
+// client's: they stay in the core, whose records stay small however many
+// entries a list turned away.
 const factsOfAdd = (a: AddRow) => {
   const {
     keepOnly: _keep,
     again: _again,
     howManyAnswered: _howMany,
+    copies: _copies,
     ...facts
   } = parse<Obj>(a.facts) ?? {};
   return facts;
@@ -2710,6 +2719,49 @@ export const makeTasks = (
       at: own.at,
       ...writeOf(own.layer.values ?? {}, { duplicates: "again" }, own.layer.saved),
     }));
+  // Stores that write as part of making the task or of learning its item,
+  // not as an edit: no revision moves.  Answers which layer it went to.
+  const markCopy = (t: TaskRow, a: AddRow) =>
+    Effect.gen(function* () {
+      const w = yield* copyWrite(t, a);
+      const at = yield* stamp;
+      const json = JSON.stringify(w.after);
+      const marks = w.saved === undefined ? null : JSON.stringify(w.saved);
+      yield* w.at === "add"
+        ? sql`UPDATE tasks_adds SET choices = ${json}, choices_at = ${at}, saved = ${marks}
+            WHERE key = ${a.key}`
+        : sql`UPDATE tasks_tasks SET choices = ${json}, choices_at = ${at}, saved = ${marks}
+            WHERE id = ${t.id}`;
+      return w.at;
+    });
+  // The duplicates choice of the nearer of the layer task `t`'s edits write
+  // and its add's that sets one.
+  const ownDuplicates = (t: TaskRow, a: AddRow) =>
+    Effect.map(
+      ownLayerOf(t, a),
+      (own): unknown =>
+        own.layer.values?.["duplicates"] ?? addLayerOf(a).values?.["duplicates"] ?? null,
+    );
+  // Marks task `t`, whose probe has just found `item`, a copy, where its add
+  // or its Download said Download again and nothing told yet that it would
+  // repeat one, as of a link the site leads elsewhere, and you have that
+  // item or have it in Downloads.  Nothing its own add made counts, such as
+  // an entry of a list added beside it.
+  const copyOnceKnown = (t: TaskFacts, a: AddRow, item: ItemKey) =>
+    Effect.gen(function* () {
+      const asked =
+        parse<Covered>(t.covered)?.copies ??
+        (parse<Obj>(a.facts)?.["copies"] as Copies | undefined);
+      if (asked === undefined || t.input_index === null || t.item_site !== null) return;
+      if ((yield* ownDuplicates(t, a)) !== asked.duplicates) return;
+      const v = (yield* verdictsOf([item], a.key)).verdict(item);
+      if (v === undefined) return;
+      if (v._tag === "had") {
+        const by = yield* library.madeBy(v.result);
+        if (by !== undefined && (yield* taskRow(by))?.add_key === a.key) return;
+      }
+      if ((yield* markCopy(t, a)) === "add") yield* hub.publish({ type: "add", key: a.key });
+    });
   // A task's own layers once `draft` is written to its add's layer
   // (`onAdd`) or its own, the markers of the keys it writes dropped.
   const draftedOwn = (t: TaskRow, a: AddRow, onAdd: boolean, draft: Obj | null | undefined) =>
@@ -6346,6 +6398,7 @@ export const makeTasks = (
           yield* sql.withTransaction(
             Effect.gen(function* () {
               yield* storeProbed(t, item, offer, e.value.fetchData);
+              if (offer.list === undefined) yield* copyOnceKnown(t, a, item);
               // Of a link naming both, which way its probe went: a list it
               // found to be just its video reads as an item's offer, yet a
               // switch to the video and back to the list leads where it went
@@ -13222,15 +13275,19 @@ export const makeTasks = (
             reach.add(t.id);
             continue;
           }
+          const again = p.accept?.again === true;
           const mark: Covered = {
             ...(yes === undefined ? {} : { sizeOk: yes === true ? true : taskSize(c) }),
+            ...(again
+              ? { copies: { duplicates: yield* ownDuplicates(t, (yield* addRow(key)) ?? a) } }
+              : {}),
             by,
           };
           // Download again makes another copy of an item Downloads makes or
           // the library has, as a done task's Download again does, in the
           // layer the task's own edits write.
           // The add's row is read afresh, as this write may have set its layer.
-          if (p.accept?.again === true && (yield* verdictOfLookUp(t, a)) !== undefined) {
+          if (again && (yield* verdictOfLookUp(t, a)) !== undefined) {
             const w = yield* copyWrite(t, (yield* addRow(key)) ?? a);
             yield* writeLayer(w.at === "add" ? { add: key } : { task: t.id }, w.after, w.saved);
           }
@@ -19009,8 +19066,9 @@ export const makeTasks = (
               : "caller";
         // A watch or caller look-up carries the session that holds it, which
         // the core alone sets (no client names it) and ends it with.
+        const copied: Copies = { duplicates: p.choices?.["duplicates"] ?? null };
         const facts = !lookUp
-          ? plainFacts
+          ? { ...plainFacts, ...(p.again === true ? { copies: copied } : {}) }
           : holder === "paste"
             ? { ...plainFacts, lookUp: true }
             : {
@@ -19020,19 +19078,6 @@ export const makeTasks = (
                 ...(session.id === undefined ? {} : { session: session.id }),
               };
         const remembered = new Set<string>();
-        // A copy's duplicates choice `again` (`copyWrite`), stored as part
-        // of making it, so the add's revision stays its first.
-        const markCopy = (t: TaskFacts) =>
-          Effect.gen(function* () {
-            const w = yield* copyWrite(t, (yield* addRow(key))!);
-            const json = JSON.stringify(w.after);
-            const marks = w.saved === undefined ? null : JSON.stringify(w.saved);
-            yield* w.at === "add"
-              ? sql`UPDATE tasks_adds SET choices = ${json}, choices_at = ${at}, saved = ${marks}
-                  WHERE key = ${key}`
-              : sql`UPDATE tasks_tasks SET choices = ${json}, choices_at = ${at}, saved = ${marks}
-                  WHERE id = ${t.id}`;
-          });
         const made = yield* sql
           .withTransaction(
             Effect.gen(function* () {
@@ -19103,7 +19148,7 @@ export const makeTasks = (
                       !takesList(c, "both") ||
                       c["itemOrList"]?.asked !== undefined
                     )
-                      yield* markCopy(made);
+                      yield* markCopy(made, (yield* addRow(key))!);
                   }
                   const item = actions.get(id);
                   if (item !== undefined)

@@ -1521,7 +1521,8 @@ const setup = Effect.gen(function* () {
   // As Add it again: a test adds one link as often as it needs tasks, and
   // only tests of that question leave `again` out (`in_downloads`).  A task
   // whose link the library has or another task in Downloads makes is a
-  // copy, whose own layer holds duplicates `again`.
+  // copy, whose own layer holds duplicates `again`; so is one whose look-up
+  // finds such an item, unless the test adds it with `again` undefined.
   const add = (p: Obj = {}) =>
     Effect.gen(function* () {
       const r = yield* tasks.add(
@@ -5169,7 +5170,7 @@ it.effect(
       };
       yield* h.fetched(yield* Queue.take(h.fetches));
       yield* h.until(first.id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "slot");
-      const second = yield* h.add();
+      const second = yield* h.add({ again: undefined });
       yield* h.probe(separate);
       const held = yield* h.until(
         second.id,
@@ -7853,6 +7854,74 @@ it.effect(
     }),
 );
 
+// Bug: `arroxy add --again` of an archive.org link, which that site sends to
+// another host, ended as already had: what the link leads to was known only
+// after its add had been judged.
+it.effect(
+  "Download again of a link its site leads elsewhere makes another copy of the video its look-up finds, one you have or have in Downloads, whatever duplicates choice came with it, of one link or several, on a paste's Download too, and though its first look-up failed, unless another duplicates choice was made since",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const choices = { folder: h.drive.point, "embed.cover": false };
+      const link = (path: string) => ({ _tag: "link", url: `https://fake.test/${path}` });
+      const add = (paths: ReadonlyArray<string>, p: Rec = { again: true }) =>
+        Effect.map(h.call("add", { inputs: paths.map(link), choices, ...p }), (r) =>
+          (r["tasks"] as ReadonlyArray<Rec>).map((t) => t["ref"]["id"] as string),
+        );
+      const finds = (id: string) => h.probe(rich(), "fake", id);
+      const done = (id: string) => h.until(id, (r) => r["state"]["_tag"] === "done");
+      // Its look-up finds the video, which it downloads once more.
+      const copied = (id: string) =>
+        Effect.gen(function* () {
+          yield* finds("video");
+          const r = yield* done(id);
+          expect(noticeCodes(r)).not.toContain("duplicate");
+          expect(r["spec"]["choices"]["duplicates"]).toBe("again");
+        });
+      const [first] = yield* add(["first"], {});
+      yield* finds("video");
+      const fetching = yield* Queue.take(h.fetches);
+      yield* Effect.forkScoped(
+        Effect.forever(Effect.flatMap(Queue.take(h.fetches), (f) => h.fetched(f))),
+      );
+      // While the first is in Downloads, then once you have it.
+      const [meanwhile] = yield* add(["meanwhile"]);
+      yield* copied(meanwhile!);
+      yield* h.fetched(fetching);
+      yield* done(first!);
+      const [skips] = yield* add(["skips"], {
+        again: true,
+        choices: { ...choices, duplicates: "skip_ever_had" },
+      });
+      yield* copied(skips!);
+
+      const [retried] = yield* add(["retried"]);
+      yield* (yield* Queue.take(h.probes)).end({
+        _tag: "failed",
+        failure: { code: "engine_error", params: { engine: "x", output: "boom" } },
+      } as never);
+      yield* h.until(retried!, (r) => r["state"]["_tag"] === "failed");
+      yield* h.write(retried!, { retry: true });
+      yield* copied(retried!);
+
+      const pasted = yield* paste(h.call, "https://fake.test/pasted");
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "add", key: pasted.key }, patch: { accept: { again: true } } }],
+      });
+      yield* copied(pasted.id);
+
+      const [one, other] = yield* add(["one", "other"]);
+      yield* copied(one!);
+      yield* finds("other");
+      expect((yield* done(other!))["spec"]["choices"]?.["duplicates"]).toBeUndefined();
+
+      const [since] = yield* add(["since"]);
+      yield* h.write(since!, { choices: { duplicates: "skip_present" } });
+      yield* finds("video");
+      expect(noticeCodes(yield* done(since!))).toContain("duplicate");
+    }),
+);
+
 // Whether a pasted link is in Downloads is its add's record's (its
 // Download again), so a watcher of the paste hears another task's.
 it.effect(
@@ -9660,7 +9729,7 @@ it.effect(
         (done["steps"] as ReadonlyArray<Rec>).filter((x) => x.kind === "pass").map((x) => x.state),
       ).toEqual(["done", "done"]);
       // A download of it without Split has it already.
-      const again = yield* h.add({ choices: { folder, "embed.cover": false } });
+      const again = yield* h.add({ again: undefined, choices: { folder, "embed.cover": false } });
       yield* h.probe(rich());
       const dup = yield* h.until(again.id, (r) => r["state"]["_tag"] === "done");
       expect(noticeCodes(dup)).toContain("duplicate");
@@ -9932,7 +10001,10 @@ it.effect(
       }));
       expect(done["result"]).toEqual({ ref, state: "present", size, media });
       expect(codesOf(done)).toContain("show_folder");
-      const again = yield* h.add({ choices: { folder: h.drive.point, "embed.cover": false } });
+      const again = yield* h.add({
+        again: undefined,
+        choices: { folder: h.drive.point, "embed.cover": false },
+      });
       yield* h.probe(rich());
       const duplicate = yield* h.until(again.id, (r) => r["state"]["_tag"] === "done");
       expect(noticeCodes(duplicate)).toContain("duplicate");
@@ -13428,6 +13500,7 @@ it.effect(
       yield* h.until(first.id, (r) => r["state"]["_tag"] === "done");
       h.quiet.add(folder);
       const second = yield* h.add({
+        again: undefined,
         choices: {
           folder: path.join(h.dir, "other"),
           "embed.cover": false,
@@ -14195,7 +14268,11 @@ const probeAs = (h: Effect.Success<typeof setup>, id: string, offer: Offer) =>
 const figure = (h: Effect.Success<typeof setup>) =>
   Effect.map(h.call("get", { ref: { _tag: "queue" } }), (q) => q["progress"]);
 const addLink = (h: Effect.Success<typeof setup>, url: string, folder: string) =>
-  h.add({ inputs: [{ _tag: "link", url }], choices: { folder, "embed.cover": false } });
+  h.add({
+    inputs: [{ _tag: "link", url }],
+    again: undefined,
+    choices: { folder, "embed.cover": false },
+  });
 
 // Bug: the figure said twice a download's size when it needed a merge: the
 // pass's weight was given as bytes.
@@ -15659,7 +15736,7 @@ it.effect("asks nothing `begin` or its fetch read of a task whose item was had",
     yield* h.fetched(yield* Queue.take(h.fetches));
     yield* h.until(first, (r) => r["state"]["_tag"] === "done");
     // A question about its names keeps it unended once `begin` found the file.
-    const { id } = yield* h.add({ choices: { folder, "names.item": "ask" } });
+    const { id } = yield* h.add({ again: undefined, choices: { folder, "names.item": "ask" } });
     yield* h.probe(combined("18", 360));
     yield* h.until(
       id,
