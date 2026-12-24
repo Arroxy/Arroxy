@@ -114,8 +114,11 @@ const setup = (connections = 1, cut: Array<number> = []) => {
     Effect.sync(() => fs.rmSync(marks, { recursive: true, force: true })),
     restart,
   );
+  // A file its downloader gives another name, in place of one there.
+  const named = (from: string, to: string) => fs.renameSync(at(from), at(to));
   return {
     put,
+    named,
     joined,
     running,
     next,
@@ -726,6 +729,78 @@ describe("what a stopped fetch left", () => {
           expect(yield* unanswered.nextOn(files)).toEqual({ "137.mp4": "film" });
           expect(yield* unanswered.nextOn(files)).toEqual({ "137.mp4": "film" });
         }).pipe(Effect.ensuring(Effect.sync(() => void (fileOps.sync = sync))));
+      }),
+  );
+
+  // Bug: a finished file was flushed only when its size wasn't as noted, so a
+  // power cut could leave zeros in one its note called whole.
+  it.effect(
+    "a finished file fetched again at the same size reaches the drive too, and one left alone is flushed once, and not by a later fetch",
+    () =>
+      Effect.gen(function* () {
+        const t = setup();
+        const noted = yield* Queue.unbounded<void>();
+        const flushed: Array<string> = [];
+        const on = notedOn(noted);
+        const files: Files = {
+          ...on,
+          sync: (file) => {
+            if (!path.basename(file).startsWith(".")) flushed.push(path.basename(file));
+            return on.sync(file);
+          },
+        };
+        // A save makes no note unless something new is there: the sound grows.
+        const saved = (sound: string) =>
+          Effect.gen(function* () {
+            t.put({ "140.m4a": sound });
+            yield* TestClock.adjust("4 seconds");
+            yield* Queue.take(noted);
+            return flushed.splice(0).filter((f) => f === "137.mp4").length;
+          });
+        const again = Effect.sync(() => {
+          t.put({ "137.mp4.part": "FILM" });
+          t.named("137.mp4.part", "137.mp4");
+        });
+        const first = yield* t.running({ "137.mp4": "film" }, files);
+        expect([yield* saved("a"), yield* saved("ab")]).toEqual([1, 0]);
+        yield* again;
+        expect([yield* saved("abc"), yield* saved("abcd")]).toEqual([1, 0]);
+        yield* Fiber.interrupt(first);
+        flushed.length = 0;
+        yield* t.running({}, files);
+        expect(yield* saved("abcde")).toBe(0);
+        yield* again;
+        expect(yield* saved("abcdef")).toBe(1);
+      }),
+  );
+
+  it.effect(
+    "a finished file fetched again that its drive couldn't write goes, though it is as long as the one before",
+    () =>
+      Effect.gen(function* () {
+        const t = setup();
+        const noted = yield* Queue.unbounded<void>();
+        const on = notedOn(noted);
+        let broken = false;
+        const files: Files = {
+          ...on,
+          sync: (file) =>
+            broken && file.endsWith("137.mp4") ? Effect.fail(new Error("EIO")) : on.sync(file),
+        };
+        const end = yield* Deferred.make<void>();
+        const fetching = yield* t.running(
+          { "137.mp4": "film", "140.m4a": "sound" },
+          files,
+          Deferred.await(end),
+        );
+        yield* TestClock.adjust("4 seconds");
+        yield* Queue.take(noted);
+        t.put({ "137.mp4.part": "FILM" });
+        t.named("137.mp4.part", "137.mp4");
+        broken = true;
+        yield* Deferred.succeed(end, undefined);
+        expect((yield* Fiber.await(fetching))._tag).toBe("Failure");
+        expect(yield* t.next).toEqual({ "140.m4a": "sound" });
       }),
   );
 

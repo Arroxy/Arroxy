@@ -334,6 +334,9 @@ export interface FileStat {
   // move on its volume, never to another volume, and the OS may give it to
   // another file once this one is deleted.
   readonly id: string;
+  // The system's own time of the file's last change, as exactly as the drive
+  // keeps it, if it does: only to be compared.
+  readonly changed: string;
   // When the file was made, in whole milliseconds, where the drive keeps
   // that; absent where it doesn't.
   readonly birth?: number;
@@ -355,6 +358,7 @@ const statOf = (s: fs.BigIntStats): FileStat => ({
   ino: Number(s.ino),
   dev: Number(s.dev),
   id: `${s.dev}:${s.ino}`,
+  changed: String(s.ctimeNs),
   ...(s.birthtimeNs > 0n ? { birth: msOf(s.birthtimeNs) } : {}),
 });
 

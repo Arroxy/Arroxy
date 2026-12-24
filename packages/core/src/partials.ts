@@ -65,6 +65,7 @@ import type { Leaves, Left } from "@arroxy/engine/downloader";
 import {
   dataFolderFiles,
   type Files,
+  type FileStat,
   type Flushed,
   isOffline,
   LostBytes,
@@ -241,7 +242,9 @@ const mend = (o: Folder, note: Note | undefined) =>
 // the pairs that hold only once their file is longer, and whether a file
 // needs such; the `flushed` lengths of each unfinished file, a new one only
 // when it differs, and whether the drive is `unable` to flush, which makes them
-// only what the OS took, absent until one flush is answered; the last flush
+// only what the OS took, absent until one flush is answered; each finished file
+// as it was flushed (`whole`), since one fetched again may have the same size, and
+// flushing thousands at each save would take too long; the last flush
 // asked for, which goes on when its save is stopped; what the first one that
 // failed said; and the names there when the run began (`first`).
 interface Run {
@@ -249,11 +252,15 @@ interface Run {
   first: ReadonlySet<string>;
   flushing?: Fiber.Fiber<unknown, unknown>;
   readonly flushed: Map<string, ReadonlyArray<number>>;
+  readonly whole: Map<string, string>;
   lost?: { readonly error: unknown };
   unable?: boolean;
   readonly seen: Set<string>;
   readonly unproven: Map<string, Pair>;
 }
+
+// Which file this is, and as it was last written.
+const stampOf = (st: FileStat) => `${st.id} ${st.changed} ${st.mtime}`;
 
 // What a flush said of the drive: once unable, unable for the whole run.
 const answered = (run: Run, flushed: Flushed) => {
@@ -424,6 +431,11 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
     for (const [file, was] of Object.entries(before)) if (names.includes(file)) note[file] = was;
     for (const l of left) {
       const file = path.join(o.folder, l.file);
+      const st = l.state === "whole" ? yield* o.files.stat(file) : undefined;
+      const stamp = st === undefined ? undefined : stampOf(st);
+      // The note tells of the file that was flushed, not of one fetched since.
+      if (stamp !== undefined && when !== "start" && run.whole.get(l.file) !== stamp)
+        delete note[l.file];
       if (l.state === "note") {
         const text = yield* textOf(o, l.file);
         if (text !== undefined) note[l.file] = { text };
@@ -474,7 +486,7 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
       const onceLonger =
         l.beside !== undefined && when !== "start" && (when !== "ended" || l.beside.onceLonger);
       const pair = l.beside === undefined ? undefined : yield* pairOf(l, l.beside);
-      const size = pair?.size ?? (yield* o.files.stat(file))?.size;
+      const size = pair?.size ?? st?.size ?? (yield* o.files.stat(file))?.size;
       if (size === undefined) continue;
       const earlier = onceLonger ? run.unproven.get(l.file) : undefined;
       if (earlier !== undefined && size > earlier.size) note[l.file] = earlier;
@@ -486,6 +498,7 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
       if (was === undefined || !("size" in was) || was.size !== size) {
         const flushed = yield* flush(file);
         if (flushed === "refused" && when === "running") continue;
+        if (flushed !== "refused" && stamp !== undefined) run.whole.set(l.file, stamp);
       }
       if (onceLonger && pair !== undefined) unproven.set(l.file, pair);
       if (!onceLonger || pair === undefined || l.beside!.passed(pair.beside.text, run.first))
@@ -530,6 +543,7 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
         watch: false,
         first: new Set(),
         flushed: new Map(),
+        whole: new Map(),
         seen: new Set(),
         unproven: new Map(),
       };
@@ -560,6 +574,12 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
               // the files as they are now, or stays marked.
               if (unsure || JSON.stringify(note) !== JSON.stringify(read))
                 yield* Effect.ignore(writeNote(o, note, "start", run));
+              // What the note calls whole counts as flushed.
+              for (const l of o.leaves(Object.keys(note))) {
+                if (l.state !== "whole") continue;
+                const st = yield* o.files.stat(path.join(o.folder, l.file));
+                if (st !== undefined) run.whole.set(l.file, stampOf(st));
+              }
             }
             run.first = new Set(yield* o.files.readdir(o.folder));
           }).pipe(Effect.retry({ while: isHeld, ...REFUSED })),
