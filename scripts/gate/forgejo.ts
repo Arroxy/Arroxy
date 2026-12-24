@@ -8,7 +8,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
 import { type ForgejoCall, forgejoCall, type Job, type Run, type Status } from "../ci-wait.ts";
-import { type Dated, runTasks } from "../forgejo-pages.ts";
+import { commitRuns, commitStatuses, type Dated, runTasks } from "../forgejo-pages.ts";
 
 /** A run as `actions/runs` lists it, with when it was made. */
 export interface GateRun extends Run {
@@ -57,21 +57,23 @@ export interface GateForgejo {
 const PAGE = 50;
 
 export const gateForgejo = (cwd: string, call: ForgejoCall = forgejoCall(cwd)): GateForgejo => ({
-  runs: async (sha) =>
-    (
-      await call<{ workflow_runs: ReadonlyArray<GateRun> | null }>(
-        `/actions/runs?head_sha=${sha}&limit=${PAGE}`,
-      )
-    )?.workflow_runs ?? [],
+  runs: (sha) =>
+    commitRuns(
+      sha,
+      async (path) =>
+        (await call<{ workflow_runs: ReadonlyArray<GateRun> | null }>(path))?.workflow_runs,
+    ),
   tasks: (runs) =>
     runTasks(
       runs,
       async (path) =>
         (await call<{ workflow_runs: ReadonlyArray<Job & Dated> | null }>(path))?.workflow_runs,
     ),
-  statuses: async (sha) =>
-    (await call<{ statuses: ReadonlyArray<Status> | null }>(`/commits/${sha}/status?limit=100`))
-      ?.statuses ?? [],
+  statuses: (sha) =>
+    commitStatuses(
+      sha,
+      async (path) => (await call<{ statuses: ReadonlyArray<Status> | null }>(path))?.statuses,
+    ),
   dispatch: async (workflow, commit, inputs) => {
     const run = await call<{ run_number: number }>(`/actions/workflows/${workflow}/dispatches`, {
       method: "POST",

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isReleaseVersion } from "../release-build.ts";
+import type { ForgejoCall } from "../ci-wait.ts";
+import { gateForgejo } from "./forgejo.ts";
 import { parentVersion } from "./gate.ts";
 
 describe("the gate runner", () => {
@@ -14,4 +16,20 @@ describe("the gate runner", () => {
       expect(a?.[below]).toBeLessThan(b?.[below] ?? 0);
     },
   );
+
+  // The answers are hand-written, modeled on Forgejo's `actions/runs` and
+  // `commits/{ref}/status`: at most 50 at once, whatever limit is asked.
+  it("reads a commit's statuses and runs past Forgejo's first 50, where a failure may stand", async () => {
+    const items = Array.from({ length: 51 }, (_, i) => ({ id: i, context: `job ${i}` }));
+    const call = (async (path: string) => {
+      const asked = new URL(path, "https://forgejo.example").searchParams;
+      const size = Math.min(50, Number(asked.get("limit")));
+      const from = (Number(asked.get("page") ?? 1) - 1) * size;
+      const page = items.slice(from, from + size);
+      return { statuses: page, workflow_runs: page };
+    }) as ForgejoCall;
+    const forgejo = gateForgejo(".", call);
+    expect((await forgejo.statuses("abc")).at(-1)).toMatchObject({ context: "job 50" });
+    expect((await forgejo.runs("abc")).at(-1)).toMatchObject({ id: 50 });
+  });
 });
