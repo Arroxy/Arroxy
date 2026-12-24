@@ -5752,10 +5752,34 @@ export const makeTasks = (
       if (offer.streamedOnly === true)
         yield* noticeOnce(t.id, t.epoch, "formats_streamed_only", { site: item.site });
       // An offer made without the sign-in says what a signed-in account
-      // would get beyond it, as the site's downloader told it.
+      // would get beyond it, as the site's downloader told it.  A list says
+      // it once for all its downloads: at some sites it holds for each.
       const gives = offer.signedInGives?.[0];
-      if (gives !== undefined && fetchData.identity === "anonymous")
-        yield* noticeOnce(t.id, t.epoch, "better_signed_in", { site: item.site, what: gives });
+      if (gives !== undefined && fetchData.identity === "anonymous") {
+        const list = yield* lists.parentOf(t.id);
+        const told = list === undefined ? t : yield* taskRow(list);
+        if (told !== undefined)
+          yield* tellBetter(told, item.site, gives, list === undefined ? 0 : 1);
+        if (list !== undefined) yield* hub.publish({ type: "task", key: list });
+      }
+    });
+  // Says on `t` that a signed-in account would get `what` at `site`, once for
+  // each site: at some, such as Bilibili, it holds for nearly every download,
+  // and said on each it would be read on none.  A list says it apart from
+  // single downloads, since only theirs has fixes.  The one that says it goes
+  // on after a Retry, and one that goes before a person had it to read, such
+  // as a link looked up and cleared, leaves it to the next (`removeNow`).
+  const tellBetter = (t: Pick<TaskRow, "id" | "epoch">, site: string, what: string, list: 0 | 1) =>
+    Effect.gen(function* () {
+      yield* sql`INSERT INTO tasks_better_told (site, what, list, task)
+        VALUES (${site}, ${what}, ${list}, ${t.id}) ON CONFLICT DO NOTHING`;
+      const mine = yield* sql`SELECT 1 FROM tasks_better_told
+        WHERE site = ${site} AND what = ${what} AND list = ${list} AND task = ${t.id}`;
+      const said = yield* sql`SELECT 1 FROM tasks_notices
+        WHERE task = ${t.id} AND epoch = ${t.epoch} AND code = 'better_signed_in'
+          AND json_extract(params, '$.site') = ${site} AND json_extract(params, '$.what') = ${what}`;
+      if (mine.length > 0 && said.length === 0)
+        yield* notice(t.id, t.epoch, "better_signed_in", { site, what });
     });
 
   // A task ended `gone`: its item, by its key, the entry it was added for
@@ -12452,6 +12476,9 @@ export const makeTasks = (
         yield* sql`UPDATE tasks_decisions SET profile = ${reads} WHERE walk_task = ${id}`;
       }
       yield* lists.removing(id, made);
+      // Gone before a person had it to read, it leaves what it said to the next.
+      if (t.ended === null || t.quiet === 1)
+        yield* sql`DELETE FROM tasks_better_told WHERE task = ${id}`;
       yield* sql`DELETE FROM tasks_tasks WHERE id = ${id}`;
       lastProgress.delete(id);
       olderKnown.delete(id);
@@ -12479,14 +12506,15 @@ export const makeTasks = (
   // REMOVE_DONE_AFTER after it ended, as its Remove would, if it is one
   // Remove takes (the verb table), not a list's, not a rework epoch (which
   // ends done even when it failed, its notice saying so), carries no
-  // notice of its epoch, and isn't seeding; a failed or cancelled task
-  // stays.  No author is recorded, as for any removal.  One remover, owned
+  // notice of its epoch but "site_proof_missing", and isn't seeding; a
+  // failed or cancelled task stays.  No author is recorded, as for any removal.  One remover, owned
   // by Tasks, sleeps until the earliest one due; the database is its only
   // queue.  A done end, a setting's write and the start nudge it.  `ended`
   // and the setting's time are both the wall clock's (`now`), so only a
   // clock stepped back between turning it on and a task's end could keep
   // that task.  Why: old Arroxy had this switch; a notice is something the
-  // user should see, which a removal would hide; and with the database as
+  // user should see, which a removal would hide, but that one can stand on
+  // every download of a site and asks nothing; and with the database as
   // the queue, a stop or a crash loses no removal.
   const removeVerb = verbs.find((v) => v.code === "remove")!;
   // Seeding isn't built: whoever builds it replaces this, so a task that
@@ -12499,7 +12527,8 @@ export const makeTasks = (
       const a = yield* addRow(t.add_key);
       if (a === undefined || !removeVerb.applies(factsOf(t, a, yield* queueRow))) return false;
       const noted = yield* sql`
-        SELECT 1 FROM tasks_notices WHERE task = ${t.id} AND epoch = ${t.epoch} LIMIT 1`;
+        SELECT 1 FROM tasks_notices WHERE task = ${t.id} AND epoch = ${t.epoch}
+          AND code <> 'site_proof_missing' LIMIT 1`;
       return noted.length === 0;
     });
   const removeDoneNudge = Latch.makeUnsafe(false);
@@ -15310,8 +15339,11 @@ export const makeTasks = (
       // Only once the task has ended, as a Retry applies; a done one is
       // downloaded again, a failed or cancelled one retried.
       // The site's own pick to `better`: its downloads use the sign-in
-      // whenever the site gives signed-in people more.
+      // whenever the site gives signed-in people more.  A list's notice
+      // offers neither: the one would make the list again, and `better`
+      // never spends the account on a list's downloads.
       case "better_signed_in":
+        if (listOffer(t) !== undefined) return [];
         return [
           ...(ended
             ? [

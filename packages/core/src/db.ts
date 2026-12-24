@@ -46,6 +46,7 @@ import type { Connection } from "effect/sql/SqlConnection";
 import { isBusy, isFull } from "@arroxy/os/lock";
 import { accountTries } from "./migrations/account-tries.ts";
 import { appearance } from "./migrations/appearance.ts";
+import { betterTold } from "./migrations/better-told.ts";
 import { colours } from "./migrations/colours.ts";
 import { first } from "./migrations/first.ts";
 import { glass } from "./migrations/glass.ts";
@@ -78,6 +79,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   unkeyed,
   offers,
   accountTries,
+  betterTold,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

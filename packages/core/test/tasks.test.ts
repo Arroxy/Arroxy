@@ -12374,6 +12374,61 @@ it.effect(
     }),
 );
 
+it.effect(
+  "a list whose site would give a signed-in account more of its downloads says each gain once, on the list, with no fix that wouldn't reach them, and a link downloaded alone still says it, with its fix",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const header: ListHeader = {
+        link: "https://fake.test/PL",
+        kind: "playlist",
+        newestFirst: false,
+      };
+      const { id } = yield* h.add({ inputs: [{ _tag: "link", url: header.link }] });
+      const c = yield* Queue.take(h.probes);
+      yield* c.walk!.list({ site: "fake", id: "PL" }, header);
+      yield* c.walk!.entries(
+        [1, 2, 3].map((n) => ({
+          leadsTo: { site: "fake", id: `v${n}` },
+          isList: false,
+          position: n,
+          link: `https://fake.test/v${n}`,
+        })),
+        "c1",
+        [],
+        0,
+      );
+      yield* probedAs(
+        c,
+        "PL",
+        video([], { link: header.link, parts: [], outputs: [], list: header }),
+      );
+      const told = (r: Rec) =>
+        (r["notices"] as ReadonlyArray<Rec>).filter((n) => n["code"] === "better_signed_in");
+      for (const gives of ["original", "original", "quality"] as const) {
+        const probe = yield* Queue.take(h.probes);
+        yield* probedAs(
+          probe,
+          probe.link.split("/").at(-1)!,
+          video(separate.formats, { link: probe.link, signedInGives: [gives] }),
+        );
+        const song = yield* h.until(probe.step.task, (r) => r["item"] !== undefined);
+        expect(told(song)).toEqual([]);
+      }
+      expect(told(yield* h.record(id))).toMatchObject([
+        { params: { site: "fake", what: "original" }, actions: [] },
+        { params: { site: "fake", what: "quality" }, actions: [] },
+      ]);
+      const link = "https://fake.test/alone";
+      const alone = yield* h.add({ inputs: [{ _tag: "link", url: link }] });
+      yield* h.probe({ ...separate, link, signedInGives: ["original"] }, "fake", "alone");
+      const [own] = told(yield* h.until(alone.id, (r) => r["item"] !== undefined));
+      expect((own!["actions"] as ReadonlyArray<Rec>).map((a) => a["code"])).toEqual([
+        "always_for_site",
+      ]);
+    }),
+);
+
 // A request that got no answer heals by itself as a backoff does
 // (ARCHITECTURE.md, Failures, "A task's main output is required"): the pass
 // that embeds the subtitles waits for them, where a cooldown lets the video
@@ -17060,10 +17115,14 @@ const stillListed = (h: Effect.Success<typeof setup>, ids: ReadonlyArray<string>
     (set["records"] as ReadonlyArray<Rec>).map((r) => r["ref"]["id"]).sort(),
   );
 // A download of `name` run to done.
-const downloadDone = (h: Effect.Success<typeof setup>, name: string) =>
+const downloadDone = (
+  h: Effect.Success<typeof setup>,
+  name: string,
+  offer: Partial<typeof separate> = {},
+) =>
   Effect.gen(function* () {
     const { id } = yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${name}` }] });
-    yield* h.probe({ ...separate, link: `https://fake.test/${name}` }, "fake", name);
+    yield* h.probe({ ...separate, link: `https://fake.test/${name}`, ...offer }, "fake", name);
     yield* h.fetched(yield* Queue.take(h.fetches));
     yield* h.until(id, (r) => r["state"]["_tag"] === "done");
     return id;
@@ -17083,6 +17142,31 @@ it.effect(
       yield* h.removed(first);
       yield* TestClock.adjust("5 seconds");
       yield* h.removed(later);
+    }),
+);
+
+// At some sites these hold for nearly every download: each would stay in a
+// list its user had Arroxy clear, saying what the one before it said.
+it.effect(
+  "of a site's downloads a signed-in account would get more of, the first says so, a link only looked up before it or not, and stays past Remove finished downloads; the next go, though some of their formats may be missing",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* removeDone(h, true);
+      const more = { signedInGives: ["quality"], lost: ["formats"] } as const;
+      const url = "https://fake.test/looked";
+      const p = yield* paste(h.call, url);
+      yield* h.probe({ ...separate, link: url, ...more }, "fake", "looked");
+      yield* h.until(p.id, asking);
+      yield* send(h, (yield* addAction(h, p.key, "clear"))!);
+      yield* gone(h, p.id);
+      const first = yield* downloadDone(h, "first", more);
+      const told = (yield* h.record(first))["notices"] as ReadonlyArray<Rec>;
+      expect(told.map((n) => n["code"])).toContain("better_signed_in");
+      const second = yield* downloadDone(h, "second", more);
+      yield* TestClock.adjust("5 seconds");
+      yield* h.removed(second);
+      expect(yield* stillListed(h, [first, second])).toEqual([first]);
     }),
 );
 

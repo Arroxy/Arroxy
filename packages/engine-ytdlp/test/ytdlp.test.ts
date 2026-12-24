@@ -4875,26 +4875,25 @@ describe("what a sign-in would give beyond an offer", () => {
   };
   const unsolvedLine =
     "WARNING: [youtube] aBcDeFgHiJk: n challenge solving failed: Some formats may be missing. Ensure you have a supported JavaScript runtime and challenge solver script distribution installed.";
+  // The same for an item asked for by its id, for a pasted link, looked up with
+  // a walk since it may turn out to be a list, and for a video's link that names
+  // a list too, looked up with neither.
   const givesOf = (stderr: ReadonlyArray<string>, info: object = youtubeVideo) =>
-    Effect.map(
-      probeWith({ stdout: [JSON.stringify(info)], stderr }, { own: "aBcDeFgHiJk" }),
-      ({ result }) =>
-        (result._tag === "Success" && result.value._tag === "probed"
-          ? {
-              ...(result.value.probed.offer.signedInGives === undefined
-                ? {}
-                : { gives: result.value.probed.offer.signedInGives }),
-              ...(result.value.probed.offer.lost === undefined
-                ? {}
-                : { lost: result.value.probed.offer.lost }),
-              ...(result.value.probed.offer.streamedOnly === undefined
-                ? {}
-                : { streamedOnly: result.value.probed.offer.streamedOnly }),
-            }
-          : "no probe") as
-          | { gives?: ReadonlyArray<string>; lost?: ReadonlyArray<string>; streamedOnly?: true }
-          | "no probe",
-    );
+    Effect.gen(function* () {
+      const told = (way: { own?: string; walk?: Walk }) =>
+        Effect.map(probeWith({ stdout: [JSON.stringify(info)], stderr }, way), ({ result }) => {
+          if (result._tag !== "Success" || result.value._tag !== "probed") return "no probe";
+          const { signedInGives, lost, streamedOnly } = result.value.probed.offer;
+          return {
+            ...(signedInGives === undefined ? {} : { gives: signedInGives }),
+            ...(lost === undefined ? {} : { lost }),
+            ...(streamedOnly === undefined ? {} : { streamedOnly }),
+          };
+        });
+      const byId = yield* told({ own: "aBcDeFgHiJk" });
+      for (const way of [{ walk: { filters: [] } }, {}]) expect(yield* told(way)).toEqual(byId);
+      return byId;
+    });
   const cases = [
     [
       "formats of a protocol no other client served were skipped without a site proof",

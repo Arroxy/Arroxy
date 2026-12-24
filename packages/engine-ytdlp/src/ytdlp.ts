@@ -2322,7 +2322,9 @@ const askedItemOf = (info: Obj, own: string): Effect.Effect<Obj, DownloaderError
 // What one -J dump means: an item's offer, a list's own offer with nothing
 // listed, or an error for what this release doesn't download yet.  A live
 // stream is an offer only when `watching` (the probe's), its offer marked
-// live.  `stderr`, what the run said, may tell of a preview alone.
+// live.  `stderr`, what the run said, tells of a preview alone, and of what
+// the offer lacks: what a sign-in would give, what was lost for want of a site
+// proof, and formats this yt-dlp can't read.
 const probedOf = (
   info: Obj,
   link: string,
@@ -2348,11 +2350,16 @@ const probedOf = (
   if (onlyPreview(info, stderr))
     return Effect.fail(engineError("preview_only", { _tag: "wall", reason: "preview" }));
   const { whole: read, section } = unclipped(info);
+  const gives = signedInGivesOf(stderr);
+  const lost = lostOf(stderr, info, route);
   return Effect.map(askedFile(read, link, run), (whole) => {
     const staleAt = staleAtOf(whole, route);
     const offer = {
       ...offerOf(whole, link, route),
       ...(section === undefined ? {} : { section }),
+      ...(gives.length === 0 ? {} : { signedInGives: gives }),
+      ...(lost.length === 0 ? {} : { lost }),
+      ...(streamedOnlyOf(stderr, info) ? { streamedOnly: true as const } : {}),
     };
     return compact<Probed>({
       offer: live === "is_live" ? { ...offer, live: "live" } : offer,
@@ -5407,25 +5414,9 @@ const instance = (
         });
       const spacing = yield* run.spacing.get;
       const requests = requestCount(report);
-      // One -J dump of the link with `more` arguments, and the run's stderr.
-      // What the run's stderr says a sign-in would give beyond the offer.
+      // What the runs said on stderr.
       const told: Array<string> = [];
-      const withGives = (p: Probed, info: Obj): Probed => {
-        const gives = signedInGivesOf(told);
-        const lost = lostOf(told, info, route);
-        const streamedOnly = streamedOnlyOf(told, info);
-        return gives.length === 0 && lost.length === 0 && !streamedOnly
-          ? p
-          : {
-              ...p,
-              offer: {
-                ...p.offer,
-                ...(gives.length === 0 ? {} : { signedInGives: gives }),
-                ...(lost.length === 0 ? {} : { lost }),
-                ...(streamedOnly ? { streamedOnly: true as const } : {}),
-              },
-            };
-      };
+      // One -J dump of the link with `more` arguments, and the run's stderr.
       const ranDump = (more: ReadonlyArray<string>) =>
         Effect.gen(function* () {
           // Verbose also so YouTube's format notes name the player client
@@ -5528,10 +5519,7 @@ const instance = (
         const reason = ready ? undefined : reasonOf(stderr);
         if (reason !== undefined) return yield* Effect.fail(reason);
         const item = ready ? flat : yield* dumpOf([]);
-        const probed = withGives(
-          yield* probedOf(item, link, dump, route, run, watching === true, told),
-          item,
-        );
+        const probed = yield* probedOf(item, link, dump, route, run, watching === true, told);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
       const entries = flat["entries"].filter(isObj);
@@ -5550,10 +5538,7 @@ const instance = (
                 () => Effect.flatMap(dumpOf([]), (all) => askedItemOf(all, own)),
               ),
             );
-      const probed = withGives(
-        yield* probedOf(one, link, dump, route, run, watching === true, told),
-        one,
-      );
+      const probed = yield* probedOf(one, link, dump, route, run, watching === true, told);
       return { _tag: "probed" as const, probed, appliedAtSite: [] };
     }),
 

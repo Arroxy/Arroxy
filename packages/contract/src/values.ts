@@ -1238,8 +1238,9 @@ export const settingFields = {
   // Pieces of one file fetched at once, capped by the site rules.
   connections: Count,
   start_at_login: Schema.Boolean,
-  // Remove finished downloads: while on, a done download without a
-  // notice leaves the list 5 s after it ends.
+  // Remove finished downloads: while on, a done download leaves the list 5 s
+  // after it ends.  A notice keeps it, except `site_proof_missing`, which says
+  // only what may be missing and can stand on every download of a site.
   remove_done: Schema.Boolean,
   // A watch page in the Arroxy view of a site (ARCHITECTURE.md, Site pages)
   // lists the videos the site relates to it.

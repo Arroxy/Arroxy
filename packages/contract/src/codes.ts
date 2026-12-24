@@ -1267,7 +1267,8 @@ export const notices = {
   ),
   // The offer came without the sign-in and the site gives signed-in people
   // more: `what` is the first thing it gives (as the downloader told it),
-  // which the notice names.  Actions get_it_signed_in, always_for_site.
+  // which the notice names.  Actions get_it_signed_in, always_for_site; a
+  // list's notice, said once for all its downloads, has neither.
   better_signed_in: c("site", "{site} gives signed-in people more of this", {
     ...site,
     what: SignedInGives.strict,
