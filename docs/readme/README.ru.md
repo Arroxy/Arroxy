@@ -15,6 +15,7 @@
 <p>
 <a href="#use"><img src="ru/way-paste-dark.webp" alt="Вставьте ссылку: в Arroxy вставлена ссылка на видео из плейлиста. Можно скачать это видео или весь плейлист" width="415"></a>
 <a href="#agent"><img src="ru/way-ask-dark.webp" alt="Попросите агента: просьба скачать три фильма и ответ агента, когда Arroxy их загрузил" width="415"></a>
+<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 </p>
 
 <p>
@@ -645,8 +646,6 @@ Arroxy загружает то, на что вы ему укажете. Вы с�
 ## <a id="licence"></a>⚖ Лицензия
 
 [GNU AGPL версии 3 или новее](../../LICENSE).
-
-<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ История звёзд
 

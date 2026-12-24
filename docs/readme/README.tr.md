@@ -15,6 +15,7 @@ YouTube ve binlerce başka site için ücretsiz ve açık kaynaklı indirici. Ye
 <p>
 <a href="#use"><img src="tr/way-paste-dark.webp" alt="Bağlantı yapıştırın: oynatma listesindeki bir videonun bağlantısı Arroxy'ye yapıştırılmış. Arroxy bu videoyu ya da listenin tamamını indirme seçeneği sunuyor." width="415"></a>
 <a href="#agent"><img src="tr/way-ask-dark.webp" alt="Ajanınızdan isteyin: üç filmi indirme isteği ve Arroxy filmleri indirince ajanın verdiği yanıt" width="415"></a>
+<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 </p>
 
 <p>
@@ -645,8 +646,6 @@ Arroxy, ona gösterdiğiniz şeyi indirir. İndirdiklerinizden, her sitenin koş
 ## <a id="licence"></a>⚖ Lisans
 
 [GNU AGPL v3 veya üstü](../../LICENSE).
-
-<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ Yıldız geçmişi
 

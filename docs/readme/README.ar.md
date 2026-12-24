@@ -15,6 +15,7 @@
 <p>
 <a href="#use"><img src="ar/way-paste-dark.webp" alt="الصق رابطًا: رابط فيديو من قائمة تشغيل في Arroxy، مع خيار تنزيل الفيديو وحده أو قائمة التشغيل كاملة" width="415"></a>
 <a href="#agent"><img src="ar/way-ask-dark.webp" alt="اطلب من وكيلك: طلب لتنزيل ثلاثة أفلام، وردّ الوكيل بعد أن نزّلها Arroxy" width="415"></a>
+<br><sub dir="ltr"><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 </p>
 
 <p>
@@ -854,8 +855,6 @@ tar xzf Arroxy-linux-x64.tar.gz
 ## <a id="licence"></a>⚖ الترخيص
 
 رخصة [GNU AGPL الإصدار 3 أو أي إصدار لاحق](../../LICENSE).
-
-<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ تطوّر عدد النجوم
 

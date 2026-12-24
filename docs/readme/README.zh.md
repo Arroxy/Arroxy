@@ -15,6 +15,7 @@
 <p>
 <a href="#use"><img src="zh-Hans/way-paste-dark.webp" alt="粘贴链接：把播放列表中一个视频的链接粘贴到 Arroxy，可以选择下载这个视频或整个播放列表" width="415"></a>
 <a href="#agent"><img src="zh-Hans/way-ask-dark.webp" alt="交给智能体：一条下载三部影片的请求，以及 Arroxy 下载完成后智能体的答复" width="415"></a>
+<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 </p>
 
 <p>
@@ -645,8 +646,6 @@ Arroxy 只下载你指定的内容。你需要对自己下载的内容负责，�
 ## <a id="licence"></a>⚖ 许可证
 
 [GNU AGPL v3 或更高版本](../../LICENSE)。
-
-<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ Star 历史
 

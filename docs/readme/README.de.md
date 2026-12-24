@@ -15,6 +15,7 @@ Kostenloser Open-Source-Downloader für YouTube und Tausende weitere Websites, m
 <p>
 <a href="#use"><img src="de/way-paste-dark.webp" alt="Link einfügen: In Arroxy ist ein Link zu einem Video aus einer Playlist eingefügt. Zur Wahl stehen das Video und die ganze Playlist." width="415"></a>
 <a href="#agent"><img src="de/way-ask-dark.webp" alt="Agenten beauftragen: die Bitte, drei Filme herunterzuladen, und die Antwort des Agenten, sobald Arroxy sie heruntergeladen hat" width="415"></a>
+<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 </p>
 
 <p>
@@ -645,8 +646,6 @@ Arroxy lädt herunter, was Sie ihm vorgeben. Sie sind selbst dafür verantwortli
 ## <a id="licence"></a>⚖ Lizenz
 
 [GNU AGPL v3 oder neuer](../../LICENSE).
-
-<sub>[Singularity © Blender Studio, CC BY-SA](https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0) · [Spring © Blender Foundation, CC BY](https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95) · [Cosmos Laundromat © Blender Foundation, CC BY](https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96)</sub>
 
 ## <a id="star-history"></a>⭐ Sterne im Zeitverlauf
 
