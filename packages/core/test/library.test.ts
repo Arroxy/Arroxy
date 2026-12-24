@@ -2558,6 +2558,7 @@ it.effect(
       ).toMatchObject(taken);
       yield* s.db.sql`DELETE FROM library_making_files`;
       const st = fs.statSync(picked, { bigint: true });
+      const linked = path.join(s.folder, "Elsewhere.mp4");
       const missing = (yield* s.db.sql<{ path: string }>`
         SELECT path FROM library_files WHERE result = ${one.result} AND output = 'media'`)[0]!.path;
       // Each of the write's other guards, one change at a time while the
@@ -2593,15 +2594,9 @@ it.effect(
           s.db.sql`DELETE FROM library_making_files`,
         ],
         [
-          Effect.andThen(
-            s.db.sql`UPDATE library_results SET deleted = made WHERE id = ${other.result}`,
-            s.db.sql`INSERT INTO library_files (result, output, path, volume, size, hash, mtime)
-              VALUES (${other.result}, 'thumbnail', 'PICKÉD.mp4', 'mount:usb', ${size}, 'h', 1)`,
-          ),
-          Effect.andThen(
-            s.db.sql`DELETE FROM library_files WHERE path = 'PICKÉD.mp4'`,
-            s.db.sql`UPDATE library_results SET deleted = NULL WHERE id = ${other.result}`,
-          ),
+          s.db.sql`INSERT INTO library_files (result, output, path, volume, size, hash, mtime)
+            VALUES (${other.result}, 'thumbnail', 'PICKÉD.mp4', 'mount:usb', ${size}, 'h', 1)`,
+          s.db.sql`DELETE FROM library_files WHERE path = 'PICKÉD.mp4'`,
         ],
         [
           s.db.sql`INSERT INTO library_making_files
@@ -2609,25 +2604,19 @@ it.effect(
             VALUES ('t9', 'w', 'mount:usb', 'Elsewhere.mp4', 'h', ${size}, 0, 'PICKÉD.mp4')`,
           s.db.sql`DELETE FROM library_making_files`,
         ],
-        // A removed result's row, which no check reads, so its file ID stays
-        // unset: only its place holds the file.
+        // The same file under two names, the other one recorded.
         [
           Effect.andThen(
-            s.db.sql`UPDATE library_results SET deleted = made WHERE id = ${other.result}`,
-            s.db.sql`INSERT INTO library_files (result, output, path, volume, size, hash, mtime)
-              VALUES (${other.result}, 'thumbnail', 'Pickéd.mp4', 'mount:usb', ${size}, 'h', 1)`,
+            Effect.sync(() => fs.linkSync(picked, linked)),
+            s.db
+              .sql`INSERT INTO library_files (result, output, path, volume, size, hash, mtime, file_id)
+              VALUES (${other.result}, 'thumbnail', 'Elsewhere.mp4', 'mount:usb', ${size}, 'h', 1,
+                ${`${st.dev}:${st.ino}`})`,
           ),
           Effect.andThen(
-            s.db.sql`DELETE FROM library_files WHERE path = 'Pickéd.mp4'`,
-            s.db.sql`UPDATE library_results SET deleted = NULL WHERE id = ${other.result}`,
+            Effect.sync(() => fs.rmSync(linked)),
+            s.db.sql`DELETE FROM library_files WHERE path = 'Elsewhere.mp4'`,
           ),
-        ],
-        [
-          s.db
-            .sql`INSERT INTO library_files (result, output, path, volume, size, hash, mtime, file_id)
-            VALUES (${other.result}, 'thumbnail', 'Elsewhere.mp4', 'mount:usb', ${size}, 'h', 1,
-              ${`${st.dev}:${st.ino}`})`,
-          s.db.sql`DELETE FROM library_files WHERE path = 'Elsewhere.mp4'`,
         ],
       ] as const) {
         expect(yield* pickWith(meanwhile)).toMatchObject(taken);
@@ -2643,6 +2632,75 @@ it.effect(
       expect(yield* pickWith(Effect.void)).toMatchObject({
         files: [{ _tag: "relocated", to: picked }],
       });
+    }),
+);
+
+// Bug: a removed download kept its place and its file's ID, which Linux
+// gives to the next file made, so the download that got them was "not
+// found" for good once moved, and Find it said its file was taken.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["removed since", true],
+  ["whose file was deleted outside Arroxy", false],
+] as const)(
+  "a moved file is found where it went, and back at its first place, though its file ID is on record for an earlier download, %s",
+  ([, remove]) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1", { item: two }), 1);
+      const old = yield* s.deliver("t1", "One", big("older"));
+      if (remove)
+        expect(
+          (yield* s.library.removeResult(old.result, undefined, false, 9 as Micros))._tag,
+        ).toBe("removed");
+      else {
+        fs.rmSync(old.files[0]!.path);
+        yield* s.library.check([old.result]);
+      }
+      yield* s.library.begin(s.making("t2"), 1);
+      // Only a removed one's place is free again.
+      const d = yield* s.deliver("t2", remove ? "One" : "Other", big("one"));
+      const at = d.files[0]!.path;
+      yield* s.db.sql`UPDATE library_files SET file_id =
+        (SELECT file_id FROM library_files WHERE result = ${d.result}) WHERE result = ${old.result}`;
+      const away = path.join(s.folder, "Moved", "Mine.mp4");
+      for (const [from, to] of [
+        [at, away],
+        [away, at],
+      ] as const) {
+        moveTo(from, to);
+        expect(yield* s.library.locate(d.result, undefined, false)).toMatchObject({
+          files: [{ _tag: "relocated", to }],
+        });
+      }
+    }),
+);
+
+// A check at the older one's path reads the newer one's file, so both have
+// its file ID on record, and each asks for it once it moved.
+it.effect(
+  "a moved file whose name an older download once had is never taken for the older one's, so removing that one leaves it",
+  () =>
+    Effect.gen(function* () {
+      for (const edited of [false, true]) {
+        const s = yield* setup;
+        const { old, newer, at } = yield* nameTakenOver(s);
+        yield* s.library.check([old, newer]);
+        // As a check at this time records it.
+        yield* s.db.sql`UPDATE library_files SET seen = ${(Date.now() + 1000) * 1000}`;
+        if (edited) fs.appendFileSync(at, " edited");
+        const to = path.join(s.folder, "Moved", "Mine.mp4");
+        moveTo(at, to);
+        expect(yield* s.library.locate(old, undefined, false)).toMatchObject({
+          files: [{ _tag: "not_located" }],
+        });
+        // Edited too, nothing tells whose it is.
+        expect(yield* s.library.locate(newer, undefined, false)).toMatchObject({
+          files: [edited ? { _tag: "not_located" } : { _tag: "relocated", to }],
+        });
+        expect(yield* removed(s, old)).toBe("removed");
+        expect(fs.existsSync(to)).toBe(true);
+      }
     }),
 );
 
@@ -2677,18 +2735,24 @@ it.effect.each([
     (_s: Effect.Success<typeof setup>, at: string) =>
       Effect.sync(() => fs.appendFileSync(at, "edit")),
   ],
-  [
-    "moved away, followed, and moved back",
-    (s: Effect.Success<typeof setup>, at: string, newer: string) =>
-      Effect.gen(function* () {
-        const to = path.join(s.folder, "Moved", "Mine.mp4");
-        moveTo(at, to);
-        yield* s.library.locate(newer, undefined, false);
-        const followed = pathOf((yield* s.library.resultRecord(newer))!);
-        if (followed !== to) return yield* Effect.die(`not followed: ${followed}`);
-        moveTo(to, at);
-      }),
-  ],
+  ...[false, true].map(
+    (edited) =>
+      [
+        `moved away, followed${edited ? ", edited there" : ""}, and moved back`,
+        (s: Effect.Success<typeof setup>, at: string, newer: string) =>
+          Effect.gen(function* () {
+            const to = path.join(s.folder, "Moved", "Mine.mp4");
+            moveTo(at, to);
+            yield* s.library.locate(newer, undefined, false);
+            const followed = pathOf((yield* s.library.resultRecord(newer))!);
+            if (followed !== to) return yield* Effect.die(`not followed: ${followed}`);
+            // As a check at this time records it.
+            yield* s.db.sql`UPDATE library_files SET seen = ${(Date.now() + 1000) * 1000}`;
+            if (edited) fs.appendFileSync(to, "edit");
+            moveTo(to, at);
+          }),
+      ] as const,
+  ),
 ] as const)(
   "removing a result whose deleted file's name a newer download took leaves the newer one's file, %s",
   ([, then]) =>

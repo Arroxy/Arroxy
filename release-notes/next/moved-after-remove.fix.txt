@@ -1,0 +1,1 @@
+A download you removed and downloaded again is found when you move its file, also when you move it back.

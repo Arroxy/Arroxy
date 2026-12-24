@@ -2943,8 +2943,9 @@ export const makeLibrary = (
   // later download, and a check takes whatever lies at a path for its own
   // (`check`).  `others`: a delivery is placing one there; or another live
   // result records the place too, and the file has the size and time it
-  // recorded, or not those `id` did; or the file is one another result
-  // recorded at a place now empty.  `unread`: one another may own that can't
+  // recorded, or not those `id` did; or the file isn't as `id` recorded it,
+  // and its ID is one another result recorded at a place now empty, edited
+  // since or not.  `unread`: one another may own that can't
   // be read now.
   const othersFiles = (id: string) =>
     Effect.gen(function* () {
@@ -2954,8 +2955,9 @@ export const makeLibrary = (
         readonly size: number;
         readonly mtime: number;
         readonly file_id: string | null;
+        readonly seen: number | null;
       }
-      const cols = sql.literal("f.path, f.volume, f.size, f.mtime, f.file_id");
+      const cols = sql.literal("f.path, f.volume, f.size, f.mtime, f.file_id, f.seen");
       const own = yield* sql<Row>`SELECT ${cols} FROM library_files f WHERE f.result = ${id}`;
       // Read before the records: a delivery's files go from one to the other
       // in one transaction, so one of the two reads finds them.
@@ -2967,7 +2969,7 @@ export const makeLibrary = (
           AND f.volume IN (SELECT volume FROM library_files WHERE result = ${id})`;
       type Claim = Pick<Row, "volume" | "path"> & { readonly row?: Row };
       const byPlace = new Map<string, Array<Claim>>();
-      const byTime = new Map<number, Array<Row>>();
+      const byIno = new Map<string, Array<Row>>();
       const add = <K, V>(to: Map<K, Array<V>>, key: K, v: V) => {
         const there = to.get(key);
         if (there === undefined) to.set(key, [v]);
@@ -2976,7 +2978,7 @@ export const makeLibrary = (
       for (const p of placing) add(byPlace, pathKey(p.volume, p.path), p);
       for (const row of recorded) {
         add(byPlace, pathKey(row.volume, row.path), { volume: row.volume, path: row.path, row });
-        add(byTime, row.mtime, row);
+        if (row.file_id !== null) add(byIno, inoKey(row.volume, inoOf(row.file_id)), row);
       }
       const out = new Map<string, "others" | "unread">();
       for (const f of own) {
@@ -3002,9 +3004,16 @@ export const makeLibrary = (
           if (c.row === undefined || asRecorded(c.row) || !asRecorded(f)) out.set(file, "others");
         }
         if (asRecorded(f) || out.has(file)) continue;
-        for (const o of byTime.get(st.mtime) ?? []) {
-          if (!asRecorded(o) || o.volume !== f.volume || o.file_id === null) continue;
-          if (inoOf(o.file_id) !== inoOf(st.id)) continue;
+        const sameIds = byIno.get(inoKey(f.volume, inoOf(st.id))) ?? [];
+        if (sameIds.length === 0) continue;
+        // A drive with no file IDs gives its folders that one too: there only
+        // the size and time tell.
+        const folder = yield* Effect.orElseSucceed(disk.stat(path.dirname(file)), () => undefined);
+        const idTells = folder !== undefined && inoOf(folder.id) !== inoOf(st.id);
+        for (const o of sameIds) {
+          // A file made after the other was last seen only got its ID.
+          const reused = st.birth !== undefined && o.seen !== null && st.birth * 1000 > o.seen;
+          if (!asRecorded(o) && (!idTells || reused)) continue;
           // With a file still at its own place, this is a hard link to it.
           const its = yield* Effect.orElseSucceed(
             disk.stat(path.join(mount, o.path)),
@@ -3243,6 +3252,17 @@ export const makeLibrary = (
     readonly birth?: number;
   }
   const inoOf = (id: string) => id.slice(id.indexOf(":") + 1);
+  // Whether a recorded file's last known ID is that of the file at `f`.
+  const sameId = (
+    m: { readonly volume: string; readonly file_id: string | null },
+    f: { readonly volume: string; readonly ino: string },
+  ) => m.file_id !== null && m.volume === f.volume && inoOf(m.file_id) === f.ino;
+  // Whether the file at `f` is a recorded file as it was: its last known ID,
+  // size and time.
+  const unchangedAt = (
+    m: Parameters<typeof sameId>[0] & { readonly size: number; readonly mtime: number },
+    f: Parameters<typeof sameId>[1] & { readonly size: number; readonly mtime: number },
+  ) => sameId(m, f) && m.size === f.size && m.mtime === f.mtime;
   const inoKey = (volume: string, ino: string) => `${volume}\0${ino}`;
   // A path on a volume as a case-blind drive compares it.
   const pathKey = (volume: string, within: string) => `${volume}\0${clashKey(within)}`;
@@ -3462,35 +3482,45 @@ export const makeLibrary = (
     });
 
   // What no search takes: every place a file a result records lies, and
-  // its file ID there, a removed result's too, which errs on the safe
-  // side; and every place a delivery is putting a file before it records
-  // it.  A file's own ID never keeps it from itself.
+  // its file ID there; and every place a delivery is putting a file before
+  // it records it.  A file's own ID never keeps it from itself, and a
+  // removed result keeps nothing.  One file ID can be on record for two
+  // files, since Linux gives a deleted file's ID to the next one made, and
+  // a check reads whatever lies at a result's path: the file is then only
+  // the one's it still matches unchanged (`unchangedAt`), while the other's
+  // isn't found.  With no such proof nobody takes it, since removing a
+  // result that took another's file would trash it.
   const recordedNow = Effect.gen(function* () {
     const paths = new Set<string>();
-    const inos = new Map<string, Set<string>>();
-    for (const r of yield* sql<{
-      result: string;
-      volume: string;
-      path: string;
-      file_id: string | null;
-    }>`SELECT result, volume, path, file_id FROM library_files`) {
+    type Holder = Pick<
+      Missing,
+      "result" | "volume" | "path" | "file_id" | "not_found" | "size" | "mtime"
+    >;
+    const inos = new Map<string, Array<Holder>>();
+    for (const r of yield* sql<Holder>`SELECT f.result, f.volume, f.path, f.file_id, f.not_found, f.size, f.mtime
+      FROM library_files f
+      JOIN library_results r ON r.id = f.result WHERE r.deleted IS NULL`) {
       paths.add(pathKey(r.volume, r.path));
       if (r.file_id === null) continue;
       const k = inoKey(r.volume, inoOf(r.file_id));
-      const owners = inos.get(k) ?? new Set<string>();
-      owners.add(`${r.result}\0${r.path}`);
-      inos.set(k, owners);
+      const there = inos.get(k);
+      if (there === undefined) inos.set(k, [r]);
+      else there.push(r);
     }
     for (const r of yield* sql<{ volume: string; dest: string; was: string | null }>`
       SELECT volume, dest, was FROM library_making_files`) {
       paths.add(pathKey(r.volume, r.dest));
       if (r.was !== null) paths.add(pathKey(r.volume, r.was));
     }
-    return (f: Pick<Spotted, "volume" | "within" | "ino">, own?: Missing) =>
-      paths.has(pathKey(f.volume, f.within)) ||
-      [...(inos.get(inoKey(f.volume, f.ino)) ?? [])].some(
-        (o) => own === undefined || o !== `${own.result}\0${own.path}`,
+    return (f: Spotted, own?: Missing) => {
+      if (paths.has(pathKey(f.volume, f.within))) return true;
+      const mine = own !== undefined && unchangedAt(own, f);
+      return (inos.get(inoKey(f.volume, f.ino)) ?? []).some(
+        (o) =>
+          !(o.result === own?.result && o.path === own?.path) &&
+          !(mine && o.not_found !== null && !unchangedAt(o, f)),
       );
+    };
   });
 
   // A recorded file as an act on it reads its row, and where it was: `at`,
@@ -3886,8 +3916,9 @@ export const makeLibrary = (
   // Writes each relocation in one transaction, each guarded on its row as
   // read, its result not removed nor being reworked, and no other row or
   // delivery holding the place, as a case-blind drive compares it (folded as
-  // the search folds names, `clashKey`), or the file it goes to, a removed
-  // result's included, which closes a delivery's race and another search's:
+  // the search folds names, `clashKey`), or the file it goes to, both as
+  // `recordedNow` holds them, which closes a delivery's race and another
+  // search's:
   // the file's volume and path, size and time, when it
   // was relocated and whether it changed, seen now with its identity, its
   // delivered hash kept.  A media file that isn't a chapter moves its
@@ -3924,7 +3955,9 @@ export const makeLibrary = (
                 places.set(key, [...(places.get(key) ?? []), p]);
               };
               for (const f of yield* sql<{ result: string; path: string }>`
-                SELECT result, path FROM library_files WHERE volume = ${volume}`)
+                SELECT f.result, f.path FROM library_files f
+                JOIN library_results r ON r.id = f.result
+                WHERE f.volume = ${volume} AND r.deleted IS NULL`)
                 add({ result: f.result, at: f.path });
               for (const k of yield* sql<{ dest: string; was: string | null }>`
                 SELECT dest, was FROM library_making_files WHERE volume = ${volume}`) {
@@ -3949,8 +3982,12 @@ export const makeLibrary = (
                 AND size = ${m.size} AND mtime = ${m.mtime} AND not_found IS ${m.not_found}
                 AND file_id IS ${m.file_id} AND changed = ${m.changed}
                 AND result IN (SELECT id FROM library_results WHERE deleted IS NULL)
-                AND NOT EXISTS (SELECT 1 FROM library_files o WHERE o.volume = ${to.volume}
+                AND NOT EXISTS (SELECT 1 FROM library_files o
+                  JOIN library_results x ON x.id = o.result
+                  WHERE o.volume = ${to.volume} AND x.deleted IS NULL
                   AND NOT (o.result = ${m.result} AND o.path = ${m.path})
+                  AND NOT (${unchangedAt(m, to) ? 1 : 0} = 1 AND o.not_found IS NOT NULL
+                    AND (o.size <> ${to.size} OR o.mtime <> ${to.mtime}))
                   AND substr(o.file_id, instr(o.file_id, ':') + 1) = ${to.ino})
                 AND NOT EXISTS (SELECT 1 FROM library_replacing x WHERE x.result = ${m.result})
                 AND NOT EXISTS (SELECT 1 FROM library_making_files k WHERE k.volume = ${m.volume}
@@ -4052,7 +4089,7 @@ export const makeLibrary = (
               added.some(
                 (c) =>
                   c.size === m.size ||
-                  (m.file_id !== null && c.volume === m.volume && c.ino === inoOf(m.file_id)) ||
+                  sameId(m, c) ||
                   clashKey(path.basename(c.at)) === clashKey(path.basename(m.path)) ||
                   mayHoldKey(m, c),
               )),
@@ -6762,7 +6799,7 @@ export const makeLibrary = (
             for (const { result } of yield* sql<{ result: string }>`
             SELECT DISTINCT result FROM library_files
             WHERE volume IN (SELECT value FROM json_each(${JSON.stringify(moved)}))`)
-              yield* publish({ type: "result", key: result });
+              yield* changed({ type: "result", key: result });
             yield* queueOn(now_, moved);
           }).pipe(Effect.ignoreCause({ log: true }));
         }
