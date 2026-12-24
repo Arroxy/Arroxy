@@ -21,7 +21,9 @@ const linesOf = (r: Readable) =>
   Stream.fromAsyncIterable(readline.createInterface({ input: r, crlfDelay: Infinity }), () => {
     throw new Error("unreadable output");
   });
-// A plain spawner for the test: each process lives as long as its scope.
+// A plain spawner for the test: each process lives as long as its scope, which
+// waits for its end, as the core's does, since Windows lets no one remove a
+// file it still has open.
 export const spawner = Layer.succeed(Spawner, {
   spawn: (c) =>
     Effect.acquireRelease(
@@ -37,8 +39,11 @@ export const spawner = Layer.succeed(Spawner, {
         return p;
       }),
       (p) =>
-        Effect.sync(() => {
-          if (p.exitCode === null) p.kill();
+        Effect.callback<void>((resume) => {
+          if (p.pid === undefined || p.exitCode !== null || p.signalCode !== null)
+            return resume(Effect.void);
+          p.once("exit", () => resume(Effect.void));
+          p.kill();
         }),
     ).pipe(
       Effect.map((p) => ({

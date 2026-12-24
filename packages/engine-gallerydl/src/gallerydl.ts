@@ -5,7 +5,13 @@
 // lines (`-j`), one per message, which the offer is mapped from; the fetch
 // runs the link again with the picked files' indexes (`--range`) into the
 // work folder, where gallery-dl resumes a `.part` file and keeps a whole
-// one.
+// one.  It resumes by the file's length alone and compares nothing, so the
+// adapter first compares what is kept with the site's file, at the address
+// the probe read (`engine/src/sameFile.ts`), and deletes a `.part` that
+// can't be compared, which starts that file over.  gallery-dl reads the post
+// again and may be given another address, so a file it went on from is
+// compared once more, whole.  Within a run it never goes on from a file by
+// itself: `--retries 0`.
 //
 // Facts this module depends on, checked against gallery-dl 1.32.19:
 // - `-j -o output.jsonl=true` prints each message on stdout as one JSON
@@ -56,6 +62,7 @@
 
 import { writeFile } from "node:fs/promises";
 import { Duration, Effect, FileSystem, type Scope, Stream } from "effect";
+import { HttpClient } from "effect/http";
 import {
   type Downloader,
   type Left,
@@ -65,6 +72,7 @@ import {
   requestCount,
 } from "@arroxy/engine/downloader";
 import { staleAtOfUrls } from "@arroxy/engine/expiry";
+import { continues } from "@arroxy/engine/sameFile";
 import { unresolvedIn } from "@arroxy/engine/unresolved";
 import { partId } from "@arroxy/engine/media";
 import {
@@ -218,6 +226,7 @@ interface Data {
     readonly index: number;
     readonly ext: string;
     readonly name: string;
+    readonly url?: string; // absent for a link that is a page, and in what an older Arroxy kept
   }>;
 }
 
@@ -498,9 +507,10 @@ export const offerOf = (
       ...(width === undefined ? {} : { width }),
       ...(height === undefined ? {} : { height }),
     });
-    kept.push({ index, ext, name });
     // A `ytdl:` link is a page, not a signed file.
-    if (!m.url!.startsWith("ytdl:")) urls.push(m.url!);
+    const page = m.url!.startsWith("ytdl:");
+    kept.push({ index, ext, name, ...(page ? {} : { url: m.url! }) });
+    if (!page) urls.push(m.url!);
   }
   // The post's own message's: a file's `description` is its alt text, as
   // a Bluesky video's (captured 2026-11-16).
@@ -2125,6 +2135,139 @@ const probeList = (
     };
   });
 
+// Which of `files` the name `n` in a work folder may be, whole or `.part`, as
+// `-f` names it, two of one name both; it writes `_` for what no file name
+// holds.
+const filesAt = (files: Data["files"], n: string) => {
+  const own = n.replace(/^\d+_/, "");
+  return files.filter((f) => {
+    const name = `${f.name.replace(/["*:<>?|/\\]/g, "_")}.`;
+    return [n, own].some((x) => x.replace(/["*:<>?|\\]/g, "_").startsWith(name));
+  });
+};
+
+// Removes a file gallery-dl would go on from, or keep, and may not.  Windows
+// refuses while another program has it open, as antivirus does for a moment:
+// the fetch then waits, since the file is still there.
+const clear = (fs: FileSystem.FileSystem, file: string) =>
+  fs.remove(file, { force: true }).pipe(
+    Effect.andThen(fs.exists(file)),
+    Effect.flatMap((still) => (still ? Effect.fail("still there") : Effect.void)),
+    Effect.mapError((e) => engineError("write", backoff, String(e))),
+  );
+
+const stemOf = (name: string) => name.replace(/\.[^.]*$/, "");
+
+// Compares the file at `path`, whole or not, with the site's at `url`.
+const compared = (fs: FileSystem.FileSystem, run: Run, path: string, url: string | undefined) =>
+  Effect.gen(function* () {
+    if (url === undefined || !/^https?:/i.test(url)) return "cannot";
+    const size = Number((yield* fs.stat(path)).size);
+    if (size === 0) return "yes";
+    const read = (from: number, length: number) =>
+      Stream.runCollect(fs.stream(path, { offset: from, bytesToRead: length })).pipe(
+        Effect.map((chunks) => new Uint8Array(Buffer.concat([...chunks]))),
+      );
+    const headers = { accept: "*/*", "user-agent": run.cookies?.userAgent ?? "Mozilla/5.0" };
+    return (yield* continues({ http: run.http, url, headers }, { size, read })).is;
+  });
+// What the adapter notes in a work folder, in one file.  `tried`: the `.part`
+// files whose last check didn't get through (`goesOn`).  `goneOn`: the files
+// gone on from and not yet compared whole, by their names without the ending,
+// which gallery-dl may put right as it finishes one, with the address each was
+// the same at.  `spent`: the `.part` files whose address serves gallery-dl
+// alone, or a single request: from then on each is gallery-dl's alone to use.
+interface Notes {
+  readonly tried: ReadonlyArray<string>;
+  readonly spent: ReadonlyArray<string>;
+  readonly goneOn: { readonly [stem: string]: string };
+}
+const NOTES = "compared.json";
+const PART = ".part";
+const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
+  Effect.gen(function* () {
+    const file = `${folder}/${NOTES}`;
+    const text = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => ""));
+    let read: Partial<Notes> = {};
+    try {
+      read = JSON.parse(text) as Partial<Notes>;
+    } catch {
+      // None, or one cut off by a crash: as none.
+    }
+    const tried = new Set(read.tried ?? []);
+    const spent = new Set(read.spent ?? []);
+    const goneOn = new Map(Object.entries(read.goneOn ?? {}));
+    const keep = Effect.suspend(() =>
+      tried.size === 0 && spent.size === 0 && goneOn.size === 0
+        ? fs.remove(file, { force: true })
+        : fs.writeFileString(
+            file,
+            JSON.stringify({
+              tried: [...tried],
+              spent: [...spent],
+              goneOn: Object.fromEntries(goneOn),
+            }),
+          ),
+    ).pipe(Effect.ignore);
+    return { tried, spent, goneOn, keep };
+  });
+
+// Whether a refusal is the address's, not a busy site's.
+const usedUp = (status: number) =>
+  status >= 400 && status < 500 && status !== 408 && status !== 429;
+// Whether gallery-dl may go on from the `.part` named `n`.  A check that
+// doesn't get through says nothing of the file, and deletes nothing.  The first
+// time, the post is looked up again, which fails by itself on a network that
+// lets nothing through.  The second time in a row the site serves gallery-dl
+// alone, whose own headers the check doesn't carry, so the file goes on
+// unchecked from then on (`spent`), as does one whose address serves a single
+// request, which the check used up.
+const goesOn = (
+  fs: FileSystem.FileSystem,
+  run: Run,
+  folder: string,
+  { tried, spent, keep }: Effect.Success<ReturnType<typeof notesIn>>,
+  n: string,
+  url: string | undefined,
+): Effect.Effect<boolean, DownloaderError> => {
+  const passing = (error: DownloaderError, then = true) =>
+    Effect.suspend(() => {
+      if (!tried.has(n)) {
+        tried.add(n);
+        return Effect.andThen(keep, Effect.fail(error));
+      }
+      if (then) spent.add(n);
+      return Effect.as(keep, then);
+    });
+  if (spent.has(n)) return Effect.succeed(true);
+  return compared(fs, run, `${folder}/${n}`, url).pipe(
+    Effect.map((is) => {
+      tried.delete(n);
+      return is === "yes";
+    }),
+    // The drive's own error reading it: another program may hold it.
+    Effect.catchTag("PlatformError", (e) => Effect.fail(engineError("write", backoff, String(e)))),
+    Effect.catchTag("NotServed", ({ status, agreed }) => {
+      const refused = engineError(
+        "unavailable",
+        usedUp(status) ? reprobe : backoff,
+        `HTTP ${status}`,
+      );
+      if (agreed !== true) return passing(refused);
+      // All it told was the kept file's, and the address still serves it.
+      if (!usedUp(status)) return Effect.succeed(true);
+      spent.add(n);
+      return Effect.andThen(keep, Effect.fail(refused));
+    }),
+    Effect.catchTag("NoAnswer", ({ reason, reached, packed }) =>
+      reached
+        ? // What a site packs can't be gone on from.
+          passing(engineError("connection", reprobe, reason), packed !== true)
+        : Effect.fail(engineError("connection", { _tag: "backoff", noAnswer: true }, reason)),
+    ),
+  );
+};
+
 // The line a fetch prints as each picked file starts.
 const FILE_MARK = "@@arroxy-file:";
 
@@ -2160,6 +2303,52 @@ const instance = (
           ? undefined
           : engineError("files_changed", reprobe, `${indexes[i]}: ${name} -> ${got ?? "none"}`);
       };
+      const picked = d.files.filter((x) => wanted.includes(String(x.index)));
+      const notes = yield* notesIn(fs, folder);
+      // A folder not made yet holds nothing; one that can't be read isn't empty.
+      const names = fs
+        .readDirectory(folder)
+        .pipe(
+          Effect.catch((e) =>
+            e.reason._tag === "NotFound"
+              ? Effect.succeed<ReadonlyArray<string>>([])
+              : Effect.fail(engineError("write", backoff, String(e))),
+          ),
+        );
+      // What was noted of files the core let go says nothing of the new ones.
+      const there: ReadonlyArray<string> = yield* names;
+      for (const noted of [notes.tried, notes.spent])
+        for (const n of noted) if (!there.includes(n)) noted.delete(n);
+      for (const stem of notes.goneOn.keys())
+        if (!there.some((n) => n.startsWith(`${stem}.`))) notes.goneOn.delete(stem);
+      // Of each `.part` found, its length, and whether its address answered.
+      const had = new Map<string, number>();
+      const answered = new Set<string>();
+      const sizeOf = (file: string) =>
+        fs.stat(file).pipe(
+          Effect.map((i) => Number(i.size)),
+          Effect.orElseSucceed(() => 0),
+        );
+      for (const n of yield* names) {
+        const files = n.endsWith(PART) ? filesAt(picked, n) : [];
+        if (files.length === 0) continue;
+        const name = n.slice(0, -PART.length);
+        const stem = stemOf(name);
+        notes.goneOn.delete(stem);
+        const http = HttpClient.tap(run.http, (res) =>
+          Effect.sync(() => void (res.status < 300 && answered.add(n))),
+        );
+        const size = sizeOf(`${folder}/${n}`);
+        had.set(n, yield* size);
+        for (const { url } of files)
+          if (yield* goesOn(fs, { ...run, http }, folder, notes, n, url)) {
+            notes.goneOn.set(stem, url ?? "");
+            break;
+          }
+        // It goes before its file is fetched again, so nothing can join the two.
+        if (!notes.goneOn.has(stem)) yield* clear(fs, `${folder}/${n}`);
+      }
+      yield* notes.keep;
       const spacing = yield* run.spacing.get;
       const config = yield* keyConfig(run);
       const rate = yield* run.rate.get;
@@ -2211,7 +2400,23 @@ const instance = (
           }),
         run,
       );
-      if (ran.exit !== 0) return yield* Effect.fail(classifyLog(ran.stderr, ran.exit));
+      if (ran.exit !== 0) {
+        const error = classifyLog(ran.stderr, ran.exit);
+        const refused =
+          error._tag === "gone" ||
+          (error._tag === "engine_error" && ["sign_in", "http_status"].includes(error.code));
+        let once = false;
+        for (const n of refused ? answered : [])
+          if ((yield* sizeOf(`${folder}/${n}`)) === had.get(n)) {
+            notes.spent.add(n);
+            once = true;
+          }
+        if (!once) return yield* Effect.fail(error);
+        yield* notes.keep;
+        return yield* Effect.fail(
+          engineError("files_changed", reprobe, "an address that served one request only"),
+        );
+      }
       for (let i = started; i < indexes.length; i++) {
         const e = changed(i, undefined);
         if (e !== undefined) return yield* Effect.fail(e);
@@ -2225,6 +2430,21 @@ const instance = (
       for (const p of paths)
         if (!(yield* fs.exists(p).pipe(Effect.orElseSucceed(() => false))))
           return yield* Effect.fail(engineError("files_missing", unreadable, p));
+      for (const [i, p] of paths.entries()) {
+        const stem = stemOf(p!.split(/[/\\]/).at(-1)!);
+        const url = notes.goneOn.get(stem);
+        if (url === undefined) continue;
+        const is = yield* compared(fs, run, p!, url).pipe(
+          Effect.orElseSucceed(() => "yes" as const),
+        );
+        if (is === "another") yield* clear(fs, p!);
+        notes.goneOn.delete(stem);
+        yield* notes.keep;
+        if (is === "another")
+          return yield* Effect.fail(
+            engineError("files_changed", reprobe, `${indexes[i]}: joined from two addresses`),
+          );
+      }
       return indexes.map((index, i): Fetched => {
         const format = String(index);
         const parts = picks
@@ -2237,21 +2457,18 @@ const instance = (
 
 export const gallerydl: Downloader = {
   id: "gallery-dl",
-  // Each picked file under its number and its own name, as `-f` names them,
-  // `.part` until it is whole; it writes `_` for what no file name holds.
+  // Each picked file under its number and its own name, `.part` until it is whole.
   leaves: ({ data, picks }) => {
     const wanted = new Set(picks.map((p) => ("format" in p ? p.format : "")));
     const files = (data as unknown as Data).files.filter((f) => wanted.has(String(f.index)));
     return (names) =>
-      names.flatMap((n): ReadonlyArray<Left> => {
-        const own = n.replace(/^\d+_/, "");
-        return files.some((f) => {
-          const name = `${f.name.replace(/["*:<>?|/\\]/g, "_")}.`;
-          return [n, own].some((x) => x.replace(/["*:<>?|\\]/g, "_").startsWith(name));
-        })
-          ? [{ file: n, state: n.endsWith(".part") ? "partial" : "whole" }]
-          : [];
-      });
+      names.flatMap((n): ReadonlyArray<Left> =>
+        n === NOTES
+          ? [{ file: n, state: "note" }]
+          : filesAt(files, n).length === 0
+            ? []
+            : [{ file: n, state: n.endsWith(PART) ? "partial" : "whole" }],
+      );
   },
   claims: claimOf,
   routes: ["direct", "http_proxy", "socks_proxy"],

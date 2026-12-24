@@ -173,8 +173,12 @@ export const act = (task: Obj, code: string) =>
     const { _tag, ...payload } = a["call"];
     return yield* call(_tag, payload);
   });
+// What a tool asked for of a file: Arroxy's own requests, which compare what
+// is kept of one with the site's, name the end of what they ask for.
 export const requestsFor = (file: string) =>
-  site.requests.filter((r) => r === `GET ${file}` || r.startsWith(`GET ${file} `));
+  site.requests.filter(
+    (r) => r === `GET ${file}` || (r.startsWith(`GET ${file} `) && !/ bytes=\d+-\d+$/.test(r)),
+  );
 export const streams = (file: string) =>
   (ffprobe(file)["streams"] as ReadonlyArray<Obj>).map((s) => ({
     type: s["codec_type"],

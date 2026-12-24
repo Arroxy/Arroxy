@@ -12,6 +12,7 @@ import * as path from "node:path";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { NodeFileSystem } from "@effect/platform-node";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { describe, expect, it } from "@effect/vitest";
 import { Cause, Effect, type Exit, Fiber, Layer, Sink, Stream } from "effect";
 import { TestClock } from "effect/testing";
@@ -3157,6 +3158,182 @@ describe("a fetch", () => {
         code: "files_missing",
         class: { _tag: "downloader", why: "unreadable" },
       });
+    }),
+  );
+  it.effect(
+    "never keeps a file whose post gave gallery-dl another address than the one it began at",
+    () =>
+      Effect.gen(function* () {
+        const old = Uint8Array.from({ length: 200_000 }, (_, i) => (i * 31 + 5) % 251);
+        const post = { category: "patreon", id: 7, title: "one" };
+        const w = yield* walked(
+          "https://www.patreon.com/posts/harbor-photos-100000000000000001",
+          [
+            [2, post],
+            [
+              3,
+              "https://files.example.org/a1/1.png",
+              { ...post, num: 1, extension: "png", filename: "1" },
+            ],
+          ],
+          undefined,
+          undefined,
+          runOf(),
+          { walk: false },
+        );
+        if (w.probe._tag !== "probed") return expect.unreachable();
+        const { data } = w.probe.probed;
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-gdl-"));
+        const [file, part] = [path.join(dir, "1_1.png"), path.join(dir, "1_1.png.part")];
+        fs.writeFileSync(part, old.subarray(0, 100_000));
+        // The old address still has the old file.
+        const http = HttpClient.make((request) =>
+          Effect.sync(() => {
+            const [, a, b] = /^bytes=(\d+)-(\d+)$/.exec(request.headers["range"] ?? "")!;
+            const headers = { "content-range": `bytes ${a}-${b}/${old.length}` };
+            return HttpClientResponse.fromWeb(
+              request,
+              new Response(old.slice(Number(a), Number(b) + 1), { status: 206, headers }),
+            );
+          }),
+        );
+        const got = yield* Effect.flatMap(
+          gallerydl.open({ identity: { _tag: "anonymous" }, route: { _tag: "direct" } }),
+          (inst) =>
+            inst.fetch({
+              data,
+              picks: [{ format: "1", parts: ["image:1"] }],
+              folder: dir,
+              run: { ...runOf(), http },
+              ending: Effect.never,
+              report: {
+                progress: () => Effect.void,
+                notice: () => Effect.void,
+                strategy: () => Effect.void,
+              },
+            }),
+        ).pipe(
+          Effect.scoped,
+          Effect.provide(
+            Layer.merge(
+              Layer.succeed(Spawner, {
+                spawn: (c) =>
+                  Effect.sync(() => {
+                    // As gallery-dl does: the new file's rest after what is there.
+                    const had = fs.readFileSync(part);
+                    fs.rmSync(part);
+                    fs.writeFileSync(file, Buffer.concat([had, Buffer.alloc(100_000, 1)]));
+                    const mark = c.args[c.args.indexOf("--Print") + 1]!.replace("prepare:", "");
+                    return {
+                      stdin: Sink.drain,
+                      stdout: Stream.make(mark.replace("{filename}", "1"), file),
+                      stderr: Stream.empty,
+                      exit: Effect.succeed(0),
+                    };
+                  }),
+              }),
+              NodeFileSystem.layer,
+            ),
+          ),
+          Effect.flip,
+        );
+        const left = fs.existsSync(file);
+        fs.rmSync(dir, { recursive: true, force: true });
+        expect(got).toMatchObject({ code: "files_changed", class: { _tag: "reprobe" } });
+        expect(left).toBe(false);
+      }),
+  );
+  // Bug: the comparison used up each new address of a site whose addresses
+  // serve one request, so gallery-dl was refused at every try; and where a site
+  // refused the comparison alone, the file started over at each pause.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["whose addresses serve one request", false],
+    ["that refuses only Arroxy's check", true],
+  ] as const)("a stopped file of a site %s goes on at the second try", ([, refusesCheck]) =>
+    Effect.gen(function* () {
+      const whole = Uint8Array.from({ length: 200_000 }, (_, i) => (i * 31 + 5) % 251);
+      const address = "https://files.example.org/a1/1.png";
+      const post = { category: "patreon", id: 7, title: "one" };
+      const w = yield* walked(
+        "https://www.patreon.com/posts/harbor-photos-100000000000000001",
+        [
+          [2, post],
+          [3, address, { ...post, num: 1, extension: "png", filename: "1" }],
+        ],
+        undefined,
+        undefined,
+        runOf(),
+        { walk: false },
+      );
+      if (w.probe._tag !== "probed") return expect.unreachable();
+      const { data } = w.probe.probed;
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-gdl-"));
+      const [file, part] = [path.join(dir, "1_1.png"), path.join(dir, "1_1.png.part")];
+      fs.writeFileSync(part, whole.subarray(0, 100_000));
+      let used = false;
+      const met: Array<boolean> = [];
+      const http = HttpClient.make((request) =>
+        Effect.sync(() => {
+          const [, a, b] = /^bytes=(\d+)-(\d+)$/.exec(request.headers["range"] ?? "")!;
+          const headers = { "content-range": `bytes ${a}-${b}/${whole.length}` };
+          const answer =
+            used || refusesCheck
+              ? new Response(null, { status: 403 })
+              : new Response(whole.slice(Number(a), Number(b) + 1), { status: 206, headers });
+          used = !refusesCheck;
+          return HttpClientResponse.fromWeb(request, answer);
+        }),
+      );
+      const spawner = Layer.succeed(Spawner, {
+        spawn: (c) =>
+          Effect.sync(() => {
+            const mark = c.args[c.args.indexOf("--Print") + 1]!.replace("prepare:", "");
+            const refused = used;
+            met.push(fs.existsSync(part));
+            used = true;
+            if (!refused) fs.writeFileSync(file, whole);
+            return {
+              stdin: Sink.drain,
+              stdout: refused ? Stream.empty : Stream.make(mark.replace("{filename}", "1"), file),
+              stderr: refused
+                ? Stream.make(`[downloader.http][warning] '403 Forbidden' for '${address}'`)
+                : Stream.empty,
+              exit: Effect.succeed(refused ? 4 : 0),
+            };
+          }),
+      });
+      // Each try has an address of its own, from a look-up before it.
+      const attempt = Effect.suspend(() => {
+        used = false;
+        return Effect.flatMap(
+          gallerydl.open({ identity: { _tag: "anonymous" }, route: { _tag: "direct" } }),
+          (inst) =>
+            inst.fetch({
+              data,
+              picks: [{ format: "1", parts: ["image:1"] }],
+              folder: dir,
+              run: { ...runOf(), http },
+              ending: Effect.never,
+              report: {
+                progress: () => Effect.void,
+                notice: () => Effect.void,
+                strategy: () => Effect.void,
+              },
+            }),
+        ).pipe(Effect.scoped, Effect.provide(Layer.merge(spawner, NodeFileSystem.layer)));
+      });
+      const first = yield* Effect.flip(attempt);
+      const kept = fs
+        .readdirSync(dir)
+        .filter((n) => n.startsWith("1_1.png."))
+        .map((n) => fs.statSync(path.join(dir, n)).size);
+      const second = yield* Effect.exit(attempt);
+      fs.rmSync(dir, { recursive: true, force: true });
+      expect(first).toMatchObject({ class: { _tag: "reprobe" } });
+      expect(kept).toEqual([100_000]);
+      expect(second._tag).toBe("Success");
+      expect(met.every(Boolean)).toBe(true);
     }),
   );
   it.effect("stops at the first file that changed since its probe, reading on no further", () =>

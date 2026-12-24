@@ -13,8 +13,10 @@ import * as https from "node:https";
 import * as path from "node:path";
 import { afterAll, beforeAll, expect, it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Effect, Layer, Stream } from "effect";
-import type { HttpClient } from "effect/http";
+import { NodeHttpClient } from "@effect/platform-node";
+import Undici from "@effect/platform-node/Undici";
+import { Deferred, Effect, Fiber, Layer, Stream } from "effect";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import type { ProbeReport, Report } from "@arroxy/engine/downloader";
 import type { Range, Run, ToolRef } from "@arroxy/engine/values";
 import * as fixture from "@arroxy/fixture-site/site";
@@ -454,7 +456,10 @@ const runOf = (): Run => ({
   },
   cacheDir: tempFolder("cache"),
   scratch: tempFolder("scratch"),
-  http: {} as HttpClient.HttpClient, // the adapter makes no request of its own
+  // What a site that serves only yt-dlp answers the adapter's own requests.
+  http: HttpClient.make((request) =>
+    Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 403 }))),
+  ),
   spacing: unset,
   rate: unset,
 });
@@ -509,6 +514,78 @@ it.live("fetches the whole clip, and refuses a part of a file with no index", ()
     expect(lengthOf(whole[0]!.path)).toBeCloseTo(12, 0);
     expect(site.denied).toEqual([]);
   }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
+);
+
+// Every request through the deny proxy, as the step's route would send it.
+const viaProxy = Effect.gen(function* () {
+  return yield* HttpClient.HttpClient;
+}).pipe(
+  Effect.provide(
+    Layer.unwrap(
+      Effect.sync(() =>
+        NodeHttpClient.layerUndiciNoDispatcher.pipe(
+          Layer.provide(
+            Layer.succeed(NodeHttpClient.Dispatcher, new Undici.ProxyAgent(site.proxy)),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+// Another version of the same size, which only its bytes and its version tag
+// tell apart, comes while half of the first is here.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.live.each's Effect.gen
+it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itself"] as const)(
+  "a file that changes at its site while its download is %s comes whole and of one version",
+  (how) =>
+    Effect.gen(function* () {
+      const file = "/media/clip.mp4";
+      const old = fs.readFileSync(path.join(mediaDir, "clip.mp4"));
+      const changed = Uint8Array.from(old, (b) => b ^ 0xff);
+      yield* Effect.addFinalizer(() => Effect.sync(() => site.behave(file)));
+      const inst = yield* ytdlp.open({
+        identity: { _tag: "anonymous" },
+        route: { _tag: "proxy", url: site.proxy },
+      });
+      const asked = yield* Deferred.make<void>();
+      const http = HttpClient.tap(yield* viaProxy, () => Deferred.succeed(asked, undefined));
+      const run = { ...runOf(), http };
+      const probed = yield* inst.probe({ link: fixture.mediaLink("clip.mp4"), run, report: quiet });
+      if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
+      const { offer, data } = probed.probed;
+      // Enough that yt-dlp, which writes in blocks, has some of it in the file.
+      const begun = yield* Deferred.make<void>();
+      const fetch = inst.fetch({
+        data,
+        picks: offer.formats.map((f) => ({ format: f.id, parts: f.carries })),
+        folder: tempFolder("changed"),
+        run,
+        ending: Effect.never,
+        report: {
+          ...quiet,
+          progress: (p) =>
+            (p.done ?? 0) > 65_536 ? Deferred.succeed(begun, undefined) : Effect.void,
+        },
+      });
+      site.misbehave(file, { _tag: "stall", at: old.length >> 1 });
+      const first = yield* Effect.forkChild(Effect.scoped(fetch));
+      yield* Effect.promise(() => site.reached(file));
+      yield* Deferred.await(begun);
+      const change = () => site.misbehave(file, { _tag: "change", bytes: changed });
+      let fetched;
+      if (how === "paused and resumed") {
+        yield* Fiber.interrupt(first);
+        change();
+        fetched = yield* fetch;
+      } else {
+        yield* Deferred.await(asked);
+        change();
+        site.cut(file);
+        fetched = yield* Fiber.join(first);
+      }
+      expect(fs.readFileSync(fetched[0]!.path).equals(changed)).toBe(true);
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
 );
 
 // What a part of 5–8 s of the clip costs: only the pieces that cover it, each

@@ -7,14 +7,20 @@
 // for the subtitle tracks and one for the thumbnail.  yt-dlp resumes on its
 // own from the `.part` and `.ytdl` files a stopped run left in the folder,
 // which count only as far as the core knows them flushed (`leavesOf`);
-// the adapter keeps beside them only `sizes.json`, each unfinished whole
-// file's size as the site first served it, or that it sent none, which
-// every later transfer of it must report, so a file whose size changed at
-// its site between runs is never stitched to its old bytes; a `.part` left
-// before its size was noted, by a run stopped before its first progress
-// line, can't be checked and starts over.  One that changed and kept its
-// size, or came with no length, is stitched: yt-dlp sends no `If-Range` and
-// shows no validator to compare.
+// the adapter keeps beside them only `sizes.json`, what the site said of
+// each unfinished whole file as it was begun: its size, or that it sent
+// none, from yt-dlp's own progress, and its version tag and date, which
+// yt-dlp shows nowhere, from one small request of the adapter's own.  By
+// them a `.part` is compared with the site's file before a run goes on from
+// it, and a finished file once more, since yt-dlp also goes on by itself
+// after a dropped connection (`engine/src/sameFile.ts`).  A file that
+// changed at its site starts over, and so does one the site can't continue
+// or gives nothing to tell by, and a `.part` left before its size was noted,
+// by a run stopped before its first progress line: it is deleted first, and
+// one its drive won't give up keeps the fetch waiting.  Nothing shows a version
+// that came within one run, in a drop yt-dlp went on from, where the site
+// serves yt-dlp and never the adapter or gives neither a word nor a size, or
+// where it came before the adapter's request was answered.
 //
 // Facts this module depends on, checked against yt-dlp 2026.12.12:
 // - `-J` prints the info as one JSON line on stdout, with `_version` set;
@@ -58,8 +64,19 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-import { Deferred, Duration, Effect, Exit, FileSystem, Option, type Scope, Stream } from "effect";
-import { HttpClientRequest } from "effect/http";
+import {
+  Deferred,
+  Duration,
+  Effect,
+  Exit,
+  FiberSet,
+  FileSystem,
+  Option,
+  type Scope,
+  Semaphore,
+  Stream,
+} from "effect";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import {
   type Downloader,
   type Leaves,
@@ -76,6 +93,14 @@ import {
   subtitlePartId,
 } from "@arroxy/engine/downloader";
 import { instantOf, staleAtOfUrls } from "@arroxy/engine/expiry";
+import {
+  type Asked,
+  cameWhole,
+  type Continues,
+  continues,
+  see,
+  type Seen,
+} from "@arroxy/engine/sameFile";
 import { unresolvedIn, unresolvedWords } from "@arroxy/engine/unresolved";
 import { audioCodec, languageNow, languageTag, partId, videoCodec } from "@arroxy/engine/media";
 import {
@@ -2396,6 +2421,242 @@ const inPieces = (info: Obj, ids: ReadonlyArray<string>) =>
 // What `sizes.json` notes for a file whose site sent no length.
 const NO_LENGTH = -1;
 
+// The cookies an info keeps for one format, `name=value` pairs among their
+// attributes, as yt-dlp writes them (its utils' `LenientSimpleCookie`).
+const COOKIE_ATTRIBUTE = /^(?:domain|path|expires|max-age|secure|httponly|samesite|version|port)$/i;
+const cookiesOf = (f: Obj): string | undefined => {
+  const pairs = (str(f, "cookies") ?? "")
+    .split(/;\s*/)
+    .filter((p) => p.includes("=") && !COOKIE_ATTRIBUTE.test(p.slice(0, p.indexOf("=")).trim()));
+  return pairs.length === 0 ? undefined : pairs.join("; ");
+};
+// A format's file, as the adapter asks its site about it: at the address and
+// with the headers yt-dlp fetches it with.
+const askedOf = (run: Run, f: Obj): Asked | undefined => {
+  const url = str(f, "url");
+  if (url === undefined) return undefined;
+  const given = isObj(f["http_headers"]) ? f["http_headers"] : {};
+  const cookie = cookiesOf(f);
+  return {
+    http: run.http,
+    url,
+    headers: {
+      ...Object.fromEntries(
+        Object.entries(given).filter(
+          (e): e is [string, string] =>
+            typeof e[1] === "string" && !/^(?:range|accept-encoding)$/i.test(e[0]),
+        ),
+      ),
+      ...(cookie === undefined ? {} : { cookie }),
+    },
+  };
+};
+
+// What is noted of the unfinished whole files in a work folder, by their
+// format's id, and `keep`, which writes it down.
+const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
+  Effect.gen(function* () {
+    const sizesFile = `${folder}/${SIZES}`;
+    const sizes: Record<string, number> = {};
+    // What the site answered the adapter's own request, of each file it did.
+    const seen: Record<string, Seen> = {};
+    // The files whose last check didn't get through (`goesOn`).
+    const tried = new Set<string>();
+    // The files known to be of two versions, until they are gone: no
+    // comparison is asked of one, since it may miss the seam.  Its length on
+    // disk says nothing: yt-dlp rewrites a finished file, as a DASH `.m4a`.
+    const mixed = new Set<string>();
+    // The files whose link serves yt-dlp alone, or a single request: from then
+    // on each is yt-dlp's alone to use (`goesOn`).
+    const spent = new Set<string>();
+    // The files that their site's word alone called another version, and those
+    // begun again for that: once for each download, since a site whose servers
+    // each give their own word would start it over at every pause.
+    const unsure = new Set<string>();
+    const text = yield* fs.readFileString(sizesFile).pipe(Effect.orElseSucceed(() => "{}"));
+    let noted: Json = {};
+    try {
+      noted = JSON.parse(text) as Json;
+    } catch {
+      // Cut off by a crash: as none.
+    }
+    for (const [id, v] of Object.entries(isObj(noted) ? noted : {})) {
+      // A number is the size alone, as an older Arroxy noted it.
+      const o = isObj(v) ? v : { size: v };
+      const size = num(o, "size");
+      if (size === undefined) continue;
+      sizes[id] = size;
+      if (o["tried"] === true) tried.add(id);
+      if (o["mixed"] === true) mixed.add(id);
+      if (o["spent"] === true) spent.add(id);
+      if (o["unsure"] === true) unsure.add(id);
+      const at = str(o, "at");
+      if (at !== undefined)
+        seen[id] = compact<Seen>({
+          at,
+          size: size === NO_LENGTH ? undefined : size,
+          tag: str(o, "tag"),
+          date: str(o, "date"),
+          page: o["page"] === true ? true : undefined,
+        });
+    }
+    const forget = (id: string) => {
+      delete sizes[id];
+      delete seen[id];
+      tried.delete(id);
+      mixed.delete(id);
+      spent.delete(id);
+      unsure.delete(id);
+    };
+    // Written beside it and renamed over it, so a crash mid-write never
+    // loses a note made before.  A refused rename, as Windows refuses one
+    // while antivirus holds the file just written
+    // (packages/core/src/files.ts), writes it in place instead; a drive with
+    // no room for it leaves the note before.  Best effort: a file is compared
+    // again before it is gone on from, and as it ends.
+    const keep = Effect.suspend(() => {
+      const ids = Object.keys(sizes);
+      if (ids.length === 0) return fs.remove(sizesFile, { force: true }).pipe(Effect.ignore);
+      const text = JSON.stringify(
+        Object.fromEntries(
+          ids.map((id) => [
+            id,
+            {
+              ...seen[id],
+              size: sizes[id],
+              ...(tried.has(id) ? { tried: true } : {}),
+              ...(mixed.has(id) ? { mixed: true } : {}),
+              ...(spent.has(id) ? { spent: true } : {}),
+              ...(unsure.has(id) ? { unsure: true } : {}),
+            },
+          ]),
+        ),
+      );
+      return fs
+        .writeFileString(`${sizesFile}.new`, text)
+        .pipe(
+          Effect.andThen(
+            Effect.catch(fs.rename(`${sizesFile}.new`, sizesFile), () =>
+              fs.writeFileString(sizesFile, text),
+            ),
+          ),
+          Effect.ignore,
+        );
+    }).pipe(Semaphore.makeUnsafe(1).withPermits(1));
+    return { sizes, seen, tried, mixed, spent, unsure, forget, keep };
+  });
+type Notes = Effect.Success<ReturnType<typeof notesIn>>;
+
+const formatIn = (info: Obj, id: string): Obj =>
+  objs(info, "formats").find((x) => str(x, "format_id") === id) ?? {};
+// The files a whole format has in a work folder, of its `names`: finished or
+// not.
+const heldOf = (names: ReadonlyArray<string>, id: string, format: Obj) => {
+  const name = named(`${id}.${str(format, "ext")}`);
+  const at = (end: string) => names.find((n) => named(n) === `${name}${end}`);
+  return compact<{ readonly file?: string; readonly part?: string }>({
+    file: at(""),
+    part: at(".part"),
+  });
+};
+const keptAs = (fs: FileSystem.FileSystem, file: string) =>
+  Effect.map(fs.stat(file), (i) => ({
+    size: Number(i.size),
+    read: (from: number, length: number) =>
+      Stream.runCollect(fs.stream(file, { offset: from, bytesToRead: length })).pipe(
+        Effect.map((chunks) => new Uint8Array(Buffer.concat([...chunks]))),
+      ),
+  }));
+
+// Removes a file yt-dlp would go on from, or keep as finished, and may not.
+// Windows refuses while another program has it open, as antivirus does for a
+// moment: the fetch then waits, since the file is still there.
+const clear = (fs: FileSystem.FileSystem, file: string) =>
+  fs.remove(file, { force: true }).pipe(
+    Effect.andThen(fs.exists(file)),
+    Effect.flatMap((still) => (still ? Effect.fail("still there") : Effect.void)),
+    Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })),
+  );
+
+// Whether the format's unfinished `file` may be gone on from.  A check that
+// doesn't get through says nothing of the file, and deletes nothing.  The first
+// time, the link is looked up again, which fails by itself on a network that
+// lets nothing through.  The second time in a row the site serves yt-dlp alone,
+// or lets nobody ask much, so the file goes on unchecked from then on (`spent`),
+// as does one whose link serves a single request, which the check used up.
+// Then only its size tells of a change, which yt-dlp reports, and the check at
+// its end, where that gets through.
+const goesOn = (
+  c: { readonly fs: FileSystem.FileSystem; readonly run: Run },
+  { sizes, seen, tried, mixed, spent, unsure, keep }: Notes,
+  id: string,
+  format: Obj,
+  file: string,
+): Effect.Effect<Continues, DownloaderError> => {
+  const passing = (error: DownloaderError, then: "yes" | "cannot" = "yes") =>
+    Effect.suspend(() => {
+      if (!tried.has(id)) {
+        tried.add(id);
+        return Effect.andThen(keep, Effect.fail(error));
+      }
+      if (then === "yes") spent.add(id);
+      return Effect.as(keep, then);
+    });
+  return Effect.gen(function* () {
+    if (mixed.has(id)) return "another";
+    if (spent.has(id)) return "yes";
+    const from = askedOf(c.run, format);
+    const kept = yield* keptAs(c.fs, file);
+    if (sizes[id] === undefined || from === undefined) return "cannot";
+    if (kept.size === 0) return "yes";
+    const size = sizes[id] === NO_LENGTH ? undefined : sizes[id];
+    const {
+      is,
+      byWord,
+      seen: now,
+    } = yield* continues(
+      from,
+      kept,
+      (unsure.has(id) ? undefined : seen[id]) ?? compact<Seen>({ at: "", size }),
+    );
+    tried.delete(id);
+    if (byWord === true) unsure.add(id);
+    if (is === "yes" && now !== undefined && seen[id] === undefined) {
+      seen[id] = now;
+      yield* keep;
+    }
+    return is;
+  }).pipe(
+    Effect.catchTag("NotServed", ({ status, agreed }) => {
+      const refused = classify([
+        `ERROR: unable to download video data: HTTP Error ${status}: refused`,
+      ]);
+      if (agreed !== true) return passing(refused);
+      // All it told was the kept file's, and the link still serves it.
+      if (!usedUp(status)) return Effect.succeed("yes" as const);
+      spent.add(id);
+      return Effect.andThen(keep, Effect.fail(refused));
+    }),
+    Effect.catchTag("NoAnswer", ({ reason, reached, packed }) =>
+      reached
+        ? // What a site packs can't be gone on from.
+          passing(
+            engineError("network", reprobe, { raw: reason }),
+            packed === true ? "cannot" : "yes",
+          )
+        : Effect.fail(engineError("network", noAnswer, { raw: reason })),
+    ),
+    // The drive's own error reading it: another program may hold it.
+    Effect.catchTag("PlatformError", (e) =>
+      Effect.fail(engineError("write", backoff, { raw: String(e) })),
+    ),
+  );
+};
+
+// Whether a refusal is the link's, not a busy site's.
+const usedUp = (status: number) =>
+  status >= 400 && status < 500 && status !== 408 && status !== 429;
+
 // The picked media formats, each whole, one file each, `<format_id>.<ext>`.
 const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
   Effect.gen(function* () {
@@ -2407,10 +2668,9 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
     }
     const ids = [...parts.keys()];
 
-    const infoFile = yield* writeInfo(c, c.data);
     const rate = yield* c.run.rate.get;
     const spacing = yield* c.run.spacing.get;
-    const args = [
+    const argsOf = (infoFile: string) => [
       ...fetchArgs(c, infoFile, spacing),
       "-f",
       selector(ids),
@@ -2441,54 +2701,94 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
         return f !== undefined && /^https?$/.test(protocolOf(f) ?? "");
       }),
     );
-    const sizesFile = `${c.folder}/${SIZES}`;
-    const sizes = yield* c.fs.readFileString(sizesFile).pipe(
-      Effect.map((t): Record<string, number> => {
-        try {
-          const j = JSON.parse(t) as Json;
-          return isObj(j)
-            ? Object.fromEntries(
-                Object.entries(j).flatMap(([k, v]) => (typeof v === "number" ? [[k, v]] : [])),
-              )
-            : {};
-        } catch {
-          return {};
+    const notes = yield* notesIn(c.fs, c.folder);
+    const { sizes, seen, mixed, unsure, forget } = notes;
+    const looks = yield* FiberSet.make<void>();
+    const asked = (id: string) => askedOf(c.run, formatIn(c.data, id));
+    const at = (name: string) => `${c.folder}/${name}`;
+    const names = c.fs
+      .readDirectory(c.folder)
+      .pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
+    // Everything of a file that may not be gone on from, or kept as finished,
+    // goes before it is fetched again, whatever comes of that: only so can no
+    // tool join the two.  It is marked first and forgotten last, so a crash in
+    // between, or a file the drive won't give up, is met again.
+    const drop = (id: string) =>
+      Effect.gen(function* () {
+        const there = Object.values(heldOf(yield* names, id, formatIn(c.data, id)));
+        if (there.length > 0) {
+          mixed.add(id);
+          sizes[id] ??= NO_LENGTH;
+          yield* notes.keep;
+          for (const name of there) yield* clear(c.fs, at(name));
         }
-      }),
-      Effect.orElseSucceed((): Record<string, number> => ({})),
-    );
-    // Written beside it and renamed over it, so a crash mid-write never
-    // loses a size noted before.  A refused rename, as Windows refuses one
-    // while antivirus holds the file just written
-    // (packages/core/src/files.ts), writes it in place instead.  Best
-    // effort: a size not kept only goes unchecked.
-    const keepSizes = Effect.suspend(() => {
-      const text = JSON.stringify(sizes);
-      return c.fs.writeFileString(`${sizesFile}.new`, text).pipe(
-        Effect.andThen(c.fs.rename(`${sizesFile}.new`, sizesFile)),
-        Effect.catch(() => c.fs.writeFileString(sizesFile, text)),
-        Effect.ignore,
-      );
-    });
-
-    // A whole file's `.part` with no size noted can't be checked: it goes.
+        const doubt = unsure.has(id);
+        forget(id);
+        if (!doubt) return;
+        unsure.add(id);
+        sizes[id] = NO_LENGTH;
+      });
+    // The files whose link answered the comparison, and those of which this
+    // fetch then brought something.
+    const answered = new Set<string>();
+    const came = new Set<string>();
+    // The lengths gone on from.  What the site says of such a file later is no
+    // word of the version it was begun as.
+    const had = new Map<string, number>();
+    const left = yield* names;
     for (const id of whole) {
-      const ext = str(objs(c.data, "formats").find((x) => str(x, "format_id") === id) ?? {}, "ext");
-      if (sizes[id] === undefined && ext !== undefined)
-        yield* c.fs.remove(`${c.folder}/${id}.${ext}.part`, { force: true }).pipe(Effect.ignore);
+      const format = formatIn(c.data, id);
+      const { file, part } = heldOf(left, id, format);
+      if (part !== undefined && !mixed.has(id)) {
+        const http = HttpClient.tap(c.run.http, (res) =>
+          Effect.sync(() => void (res.status < 300 && answered.add(id))),
+        );
+        const run = { ...c.run, http };
+        const size = yield* c.fs.stat(at(part)).pipe(
+          Effect.map((i) => Number(i.size)),
+          Effect.orElseSucceed(() => 0),
+        );
+        if ((yield* goesOn({ fs: c.fs, run }, notes, id, format, at(part))) === "yes") {
+          had.set(id, size);
+          continue;
+        }
+      } else if (file !== undefined && !mixed.has(id)) continue;
+      yield* drop(id);
     }
+    yield* notes.keep;
 
-    // A file transferred as another size than its download started at was
-    // stitched from two versions of it: it goes, and one more run fetches
-    // it whole.
+    // A file transferred as another size than its download started at, or
+    // whose site says at its end that it is another version, was stitched
+    // from two: one more run fetches it whole.
+    const infoFile = yield* writeInfo(c, c.data);
     for (let run = 0; ; run++) {
       const progress = progressTracker(ids, c.report, offeredSizes(c.data));
       const files = new Map<string, string>();
-      const served = new Map<string, number>();
+      // The site is asked what it says of a file as its transfer begins, once
+      // it is seen to serve it: a link that works once is yt-dlp's to use.
+      const looking = new Set(Object.keys(seen));
+      const look = (id: string, total: number) => {
+        const from = asked(id);
+        if (looking.has(id) || from === undefined || (had.get(id) ?? 0) > 0) return Effect.void;
+        looking.add(id);
+        return see(from).pipe(
+          Effect.flatMap((s) => {
+            // It says nothing of the file yt-dlp was given.
+            if (s.page === true) return Effect.void;
+            // Another size already: another version than the one transferring.
+            if (s.size !== undefined && total !== NO_LENGTH && s.size !== total) return Effect.void;
+            seen[id] = s;
+            return notes.keep;
+          }),
+          Effect.ignore,
+        );
+      };
       const onLine = (l: string): Effect.Effect<void> => {
         const file = fileLine.exec(l);
         if (file !== null) {
-          files.set(JSON.parse(file[1]!) as string, JSON.parse(file[2]!) as string);
+          const id = JSON.parse(file[1]!) as string;
+          files.set(id, JSON.parse(file[2]!) as string);
+          came.add(id);
           return Effect.void;
         }
         const prog = progressLine.exec(l);
@@ -2497,19 +2797,47 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
         if (!isObj(p)) return Effect.void;
         const id = JSON.parse(prog[2]!) as string;
         if (!whole.has(id) || str(p, "status") !== "downloading") return progress(p, id);
+        // The site served it from its start after all: another one is begun,
+        // or a web page in its place.  Its noted size stays, which tells them
+        // apart from the file.
+        if ((num(p, "downloaded_bytes") ?? Infinity) < (had.get(id) ?? 0)) {
+          delete seen[id];
+          looking.delete(id);
+          had.delete(id);
+        }
         // A run that sends no length can't be checked, and a length first
         // sent for a resume's range, as some sites send, is the one noted.
         const total = num(p, "total_bytes") ?? NO_LENGTH;
-        served.set(id, total);
         const noted = sizes[id];
-        const note = noted === undefined || (noted === NO_LENGTH && total !== NO_LENGTH);
-        if (note) sizes[id] = total;
-        return Effect.andThen(note ? keepSizes : Effect.void, progress(p, id));
+        const first = noted === undefined || (noted === NO_LENGTH && total !== NO_LENGTH);
+        const other = !first && total !== NO_LENGTH && total !== noted && !mixed.has(id);
+        if (first) sizes[id] = total;
+        if (other) mixed.add(id);
+        const note = first || other;
+        came.add(id);
+        return (note ? notes.keep : Effect.void).pipe(
+          Effect.andThen(progress(p, id)),
+          Effect.andThen(looking.has(id) ? Effect.void : FiberSet.run(looks, look(id, total))),
+          Effect.asVoid,
+        );
       };
       const ran = yield* Effect.scoped(
-        runYtdlp(c.spawner, commandOf(c.tools, args, c.folder), onLine, c.run),
+        runYtdlp(c.spawner, commandOf(c.tools, argsOf(infoFile), c.folder), onLine, c.run),
       );
-      if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr));
+      // One still waiting would note a file already done with.
+      yield* FiberSet.clear(looks);
+      if (ran.exit !== 0) {
+        // Its formats come in turn, so the first without a file is the one.
+        const at = ids.find((id) => !files.has(id));
+        const error = classify(ran.stderr);
+        // Whatever else went wrong goes first, as a write that failed beside it.
+        const refused = error._tag === "engine_error" && error.code === "media_url_refused";
+        if (refused && at !== undefined && answered.has(at) && !came.has(at)) {
+          notes.spent.add(at);
+          yield* notes.keep;
+        }
+        return yield* Effect.fail(error);
+      }
 
       const missing = ids.filter((id) => !files.has(id));
       if (missing.length > 0)
@@ -2519,31 +2847,43 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
             raw: ran.stderr.slice(-5).join("\n"),
           }),
         );
-      const stitched = ids.filter((id) => {
-        const size = served.get(id);
-        return size !== undefined && size !== NO_LENGTH && size !== sizes[id];
-      });
+      const stitched: Array<string> = [];
+      for (const id of ids) {
+        const from = asked(id);
+        const then = seen[id];
+        const is = mixed.has(id)
+          ? "another"
+          : from === undefined || then === undefined
+            ? "one"
+            : yield* keptAs(c.fs, files.get(id)!).pipe(
+                Effect.flatMap((file) => cameWhole(from, file, then, unsure.has(id))),
+                // Its file can't be read back: whoever takes it next says so.
+                Effect.orElseSucceed(() => "one" as const),
+              );
+        if (is === "unsure") unsure.add(id);
+        if (is !== "one") stitched.push(id);
+      }
       if (stitched.length === 0) {
-        for (const id of ids) delete sizes[id];
-        yield* Object.keys(sizes).length === 0
-          ? c.fs.remove(sizesFile, { force: true }).pipe(Effect.ignore)
-          : keepSizes;
+        ids.forEach(forget);
+        yield* notes.keep;
         return ids.map((id): Fetched => ({
           format: id,
           parts: [...(parts.get(id) ?? [])],
           path: files.get(id)!,
         }));
       }
-      for (const id of stitched) {
-        yield* c.fs.remove(files.get(id)!, { force: true }).pipe(Effect.ignore);
-        delete sizes[id];
-      }
-      yield* keepSizes;
+      for (const id of stitched) mixed.add(id);
+      yield* notes.keep;
       // Changed again while it was fetched whole: try later.
       if (run > 0)
         return yield* Effect.fail(
           engineError("changed_at_site", backoff, { params: { formats: stitched } }),
         );
+      for (const id of stitched) {
+        yield* drop(id);
+        had.delete(id);
+      }
+      yield* notes.keep;
     }
   });
 
@@ -5026,7 +5366,7 @@ const joinedOf = (text: string): number | undefined => {
 // full-width letter or `_` for each.
 const named = (s: string) =>
   s.replace(/["*:<>?|/\\\uff02\uff0a\uff1a\uff1c\uff1e\uff1f\uff5c\u29f8\u29f9]/g, "_");
-// Beside the media: each unfinished whole file's size as the site served it.
+// Beside the media: what the site said of each unfinished whole file.
 const SIZES = "sizes.json";
 
 export const ytdlp: Downloader = {

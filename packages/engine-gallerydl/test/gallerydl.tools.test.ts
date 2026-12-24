@@ -12,9 +12,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as readline from "node:readline";
 import type { Readable } from "node:stream";
-import { NodeFileSystem } from "@effect/platform-node";
+import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
+import Undici from "@effect/platform-node/Undici";
 import { afterAll, beforeAll, expect, it } from "@effect/vitest";
 import { Effect, Layer, Sink, Stream } from "effect";
+import { HttpClient, HttpClientError } from "effect/http";
 import type { ProbeReport } from "@arroxy/engine/downloader";
 import { type Run, Spawner, type ToolRef } from "@arroxy/engine/values";
 import * as fixture from "@arroxy/fixture-site/site";
@@ -25,11 +27,15 @@ import { gallerydl } from "../src/gallerydl.ts";
 let gdlRef: ToolRef;
 let site: fixture.Site;
 const photo = fixture.contentOf("photo", 8192);
+const older = fixture.contentOf("older", 8192);
+// With `.part`, 255 bytes.
+const longest = `${"p".repeat(246)}.jpg`;
 
 beforeAll(async () => {
   gdlRef = await unpackDevTool("gallery-dl", tempFolder("gallery-dl"));
   const media = tempFolder("media");
   fs.writeFileSync(path.join(media, "photo.jpg"), photo);
+  fs.writeFileSync(path.join(media, longest), photo);
   site = await fixture.start([], { media });
 });
 afterAll(() => site?.close());
@@ -145,6 +151,97 @@ it.effect(
         );
       }),
     ),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+it.effect.each([
+  ["goes on from", "its own first half", "photo.jpg", photo, " bytes=4096-"],
+  ["never joins", "the first half of another version", "photo.jpg", older, ""],
+  ["never joins", "the same under the longest name a drive takes", longest, older, ""],
+] as const)("%s a file whose stopped download left %s", ([, , name, before, range]) =>
+  via(
+    Effect.gen(function* () {
+      const inst = yield* gallerydl.open({
+        identity: { _tag: "anonymous" },
+        route: { _tag: "proxy", url: site.proxy },
+      });
+      const http = yield* Effect.gen(function* () {
+        return yield* HttpClient.HttpClient;
+      }).pipe(
+        Effect.provide(
+          NodeHttpClient.layerUndiciNoDispatcher.pipe(
+            Layer.provide(
+              Layer.succeed(NodeHttpClient.Dispatcher, new Undici.ProxyAgent(site.proxy)),
+            ),
+          ),
+        ),
+      );
+      const run = { ...runOf(), http };
+      const probed = yield* inst.probe({ link: fixture.mediaLink(name), run, report });
+      if (probed._tag !== "probed") return expect.unreachable();
+      const folder = tempFolder("work");
+      fs.writeFileSync(path.join(folder, `${name}.part`), before.subarray(0, 4096));
+      const fetched = yield* inst.fetch({
+        data: probed.probed.data,
+        picks: [{ format: "1", parts: ["image:1"] }],
+        folder,
+        run,
+        ending: Effect.never,
+        report,
+      });
+      expect(new Uint8Array(fs.readFileSync(fetched[0]!.path))).toEqual(photo);
+      // The adapter's own requests name the end of what they ask for.
+      const asked = site.requests.filter((r) => !/ bytes=\d+-\d+$/.test(r));
+      expect(asked.at(-1)).toBe(`GET /media/${name}${range}`);
+    }),
+  ),
+);
+
+it.effect("what a stopped download left is kept while its file can't be had", () =>
+  via(
+    Effect.gen(function* () {
+      const inst = yield* gallerydl.open({
+        identity: { _tag: "anonymous" },
+        route: { _tag: "proxy", url: site.proxy },
+      });
+      // As on a network with a sign-in page of its own.
+      const http = HttpClient.make((request) =>
+        Effect.fail(
+          new HttpClientError.HttpClientError({
+            reason: new HttpClientError.TransportError({
+              request,
+              cause: Object.assign(new Error("self-signed certificate"), {
+                code: "DEPTH_ZERO_SELF_SIGNED_CERT",
+              }),
+            }),
+          }),
+        ),
+      );
+      const run = { ...runOf(), http };
+      const probed = yield* inst.probe({ link: fixture.mediaLink("removed.jpg"), run, report });
+      if (probed._tag !== "probed") return expect.unreachable();
+      const folder = tempFolder("work");
+      fs.writeFileSync(path.join(folder, "removed.jpg.part"), photo.subarray(0, 4096));
+      const { data } = probed.probed;
+      const picks = [{ format: "1", parts: ["image:1"] }];
+      const fetch = inst.fetch({
+        data,
+        picks,
+        folder,
+        run,
+        ending: Effect.never,
+        report,
+      });
+      // It is looked up again, which fails by itself on such a network.
+      expect(yield* Effect.flip(fetch)).toMatchObject({
+        code: "connection",
+        class: { _tag: "reprobe" },
+      });
+      expect(new Uint8Array(fs.readFileSync(path.join(folder, "removed.jpg.part")))).toEqual(
+        photo.subarray(0, 4096),
+      );
+    }),
+  ),
 );
 
 it.effect("a file the site no longer has fails its fetch as gone", () =>

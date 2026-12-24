@@ -128,6 +128,9 @@ export interface Instance {
   // Each pick lands as its own file in `folder`; a subtitle track or a
   // thumbnail fails alone in a call of its own, which is how the core runs
   // them, so an extra's failure is never the media's.
+  // A whole file a stopped call left is gone on from only while the site
+  // still serves that very file, and starts over where it doesn't, or gives
+  // nothing to tell by (`sameFile.ts`).
   readonly fetch: (a: {
     readonly data: Json; // from its own probe
     readonly picks: ReadonlyArray<Pick | ThumbnailPick>;
@@ -239,9 +242,10 @@ export type PlayIndex =
 
 /**
  * One file a stopped fetch left in the work folder.  `whole`: a later fetch
- * takes it as finished.  `partial`: it goes on from its length.  `piece`:
- * one piece of a partial file, whole or not, yet to be joined to it.
- * `note`: a small text of the downloader's own, which counts by what it says.
+ * takes it as finished: it grows no more.
+ * `partial`: it goes on from its length.  `piece`: one piece of a partial
+ * file, whole or not, yet to be joined to it.  `note`: a small text of the
+ * downloader's own, which counts by what it says.
  */
 export interface Left {
   readonly file: string;

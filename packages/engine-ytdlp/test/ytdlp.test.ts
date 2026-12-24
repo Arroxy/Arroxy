@@ -3,8 +3,18 @@ import * as fsp from "node:fs/promises";
 import * as path from "node:path";
 import { describe, expect, it, vi } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Cause, Effect, Exit, FileSystem, Layer, Option, Sink, Stream } from "effect";
-import type { HttpClient } from "effect/http";
+import {
+  Cause,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Option,
+  PlatformError,
+  Sink,
+  Stream,
+} from "effect";
+import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import type { DownloaderReport, ProbeReport, Progress } from "@arroxy/engine/downloader";
 import {
   type Command,
@@ -49,6 +59,7 @@ interface Script {
   readonly sized?: ReadonlyArray<readonly [file: string, bytes: number]>; // and of a size
   readonly contents?: ReadonlyArray<readonly [file: string, bytes: Uint8Array]>; // and with these bytes
   readonly started?: () => void; // called as the run starts, before it writes
+  readonly ended?: () => Promise<void>; // when it ends, at once where absent
 }
 // Each run plays the next script, the last one again once they run out.
 const playback = (scripts: Script | ReadonlyArray<Script>) => {
@@ -71,7 +82,10 @@ const playback = (scripts: Script | ReadonlyArray<Script>) => {
             stdin: Sink.forEach((l: string) => Effect.sync(() => void stdin.push(l))),
             stdout: Stream.fromIterable(script.stdout ?? []),
             stderr: Stream.fromIterable(script.stderr ?? []),
-            exit: Effect.succeed(script.exit ?? 0),
+            exit: Effect.as(
+              Effect.promise(() => script.ended?.() ?? Promise.resolve()),
+              script.exit ?? 0,
+            ),
           };
         }),
     }),
@@ -101,11 +115,27 @@ const ffmpegRef: ToolRef = {
 };
 
 const fixed = <A>(a: A) => ({ get: Effect.succeed(a), changes: Stream.empty });
+// A site that answers each of the adapter's own requests, by the range and
+// the address asked, and how many it had before.
+const siteAnswering = (
+  answer: (from: number, to: number, url: string, before: number) => Response,
+) => {
+  let asked = 0;
+  return HttpClient.make((request) =>
+    Effect.sync(() => {
+      const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(request.headers["range"] ?? "")!;
+      return HttpClientResponse.fromWeb(
+        request,
+        answer(Number(from), Number(to), request.url, asked++),
+      );
+    }),
+  );
+};
 const runOf = (rate?: number, connections?: number): Run => ({
   tools: { "yt-dlp": ytdlpRef, "js-runtime": jsRef, ffmpeg: ffmpegRef },
   cacheDir: "/data/cache/yt-dlp",
   scratch: "/data/scratch/call-1",
-  http: {} as HttpClient.HttpClient, // the adapter makes no request of its own
+  http: siteAnswering(() => new Response(null, { status: 403 })),
   spacing: fixed<number | undefined>(undefined),
   rate: fixed<number | undefined>(rate),
   ...(connections === undefined ? {} : { connections }),
@@ -1210,6 +1240,7 @@ const fetchWith = (
     readonly info?: object;
     readonly ytdlp?: ToolRef;
     readonly ffmpeg?: ToolRef;
+    readonly http?: HttpClient.HttpClient;
     readonly fs?: (fs: FileSystem.FileSystem) => Partial<FileSystem.FileSystem>;
   } = {},
 ) => {
@@ -1218,6 +1249,7 @@ const fetchWith = (
   const base = runOf(500_000, opts.connections);
   const run: Run = {
     ...base,
+    ...(opts.http === undefined ? {} : { http: opts.http }),
     tools: { ...base.tools, "yt-dlp": opts.ytdlp ?? ytdlpRef, ffmpeg: opts.ffmpeg ?? ffmpegRef },
   };
   return Effect.gen(function* () {
@@ -1407,26 +1439,28 @@ describe("fetch", () => {
         ],
         sized: [[file, 1]],
       });
-      // A first run met the file at 1000 bytes; the site now serves 1500,
-      // which the resume appended to what it had.
-      yield* Effect.promise(() => fsp.writeFile(`${folder}/sizes.json`, '{"137":1000}'));
+      // It began at 1000 bytes; after a dropped connection the site serves
+      // 1500, which yt-dlp appended to what it had.
       let stitchedLeft: boolean | undefined;
       const { result } = yield* fetchWith(
         folder,
-        [run(1500), { ...run(1500), started: () => (stitchedLeft = nodeFs.existsSync(file)) }],
+        [
+          run(1000, 1500),
+          { ...run(1500), started: () => (stitchedLeft = nodeFs.existsSync(file)) },
+        ],
         [{ format: "137", parts: ["picture"] }],
       );
-      expect(result).toMatchObject({ _tag: "Success", value: [{ format: "137", path: file }] });
+      expect(result).toMatchObject({ _tag: "Success", value: [{ format: "137" }] });
       // The second run starts with none of the stitched file to resume.
       expect(stitchedLeft).toBe(false);
       // A whole file's size goes with its download, so fetching it whole
       // once more, as Retry does, never compares it with an old one.
       expect(nodeFs.existsSync(`${folder}/sizes.json`)).toBe(false);
       // A file that changes again while it is fetched whole is tried later.
-      yield* Effect.promise(() => fsp.writeFile(`${folder}/sizes.json`, '{"137":1500}'));
+      if (result._tag === "Success") nodeFs.rmSync(result.value[0]!.path);
       const again = yield* fetchWith(
         folder,
-        [run(1600), run(1800, 1900)],
+        [run(1500, 1600), run(1800, 1900)],
         [{ format: "137", parts: ["picture"] }],
       );
       expect(errorOf(again.result)).toMatchObject({
@@ -1434,6 +1468,582 @@ describe("fetch", () => {
         class: { _tag: "backoff" },
         params: { formats: ["137"] },
       });
+    }),
+  );
+
+  // Bug: yt-dlp rewrites a DASH `.m4a` to another size once it is whole, so a
+  // track finished before a pause was taken for a mix and fetched without end.
+  it.effect("a track finished before a pause is kept while the others go on", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const [had, other] = [`${folder}/140-en.m4a`, `${folder}/140-de.m4a`];
+      nodeFs.writeFileSync(had, "rewritten");
+      nodeFs.writeFileSync(`${folder}/sizes.json`, '{"140-en":1000,"140-de":1000}');
+      const track = (id: string) => ({
+        format_id: id,
+        ext: "m4a",
+        container: "m4a_dash",
+        protocol: "https",
+        url: `https://rr3---sn-q4fl6n6s.googlevideo.com/videoplayback?id=${id}`,
+        vcodec: "none",
+        acodec: "mp4a.40.2",
+      });
+      const { commands, result } = yield* fetchWith(
+        folder,
+        {
+          stdout: [
+            `ARXFILE "140-en" ${JSON.stringify(had)}`,
+            `ARXPROG {"status": "downloading", "downloaded_bytes": 1000, "total_bytes": 1000} "140-de"`,
+            `ARXFILE "140-de" ${JSON.stringify(other)}`,
+          ],
+          sized: [[other, 900]],
+        },
+        [
+          { format: "140-en", parts: ["sound:en"] },
+          { format: "140-de", parts: ["sound:de"] },
+        ],
+        { info: { ...youtubeVideo, formats: [track("140-en"), track("140-de")] } },
+      );
+      expect(result._tag).toBe("Success");
+      expect(commands).toHaveLength(1);
+      expect(nodeFs.readFileSync(had, "utf8")).toBe("rewritten");
+    }),
+  );
+
+  // Of 400 000 bytes kept of 1 000 000, all the site's own unless a row says
+  // up to which byte they aren't.
+  const whole = Uint8Array.from({ length: 1_000_000 }, (_, i) => (i * 31 + 5) % 251);
+  const kept = whole.subarray(0, 400_000);
+  const says =
+    (headers: { readonly [h: string]: string }, size = "1000000", changedTo = 0) =>
+    (from: number, to: number) =>
+      new Response(
+        whole.slice(from, to + 1).map((b, i) => (from + i < changedTo ? b ^ 1 : b)),
+        { status: 206, headers: { "content-range": `bytes ${from}-${to}/${size}`, ...headers } },
+      );
+  const status = (code: number) => () => new Response(null, { status: code });
+  const page = (code: number) => () =>
+    new Response("<!doctype html><title>Sign in</title>", {
+      status: code,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  const elsewhere = "https://cdn.example.org/137";
+  // Two servers behind one address, each with a tag of its own.
+  const balanced = (from: number, to: number, _: string, n: number) =>
+    says({ etag: n % 2 === 0 ? '"b"' : '"a"' })(from, to);
+  const day = (n: number) => `Thu, 0${n} Jan 2026 00:00:00 GMT`;
+  const goesOn = "goes on";
+  const over = "starts over";
+  const waits = "waits with what it has";
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    [goesOn, "the version tag it gave", { tag: '"a"' }, says({ etag: '"a"' })],
+    [over, "another version tag", { tag: '"a"' }, says({ etag: '"b"' })],
+    [goesOn, "no tag but the same date", { date: day(1) }, says({ "last-modified": day(1) })],
+    [over, "no tag but another date", { date: day(1) }, says({ "last-modified": day(2) })],
+    [goesOn, "neither, with the same bytes", {}, says({})],
+    [over, "neither, with other bytes near its start", {}, says({}, "1000000", 9)],
+    [over, "neither, nor a size", {}, says({}, "*")],
+    [goesOn, "another tag at each request", { tag: '"a"' }, balanced],
+    [
+      goesOn,
+      "the time of its answer for a date",
+      { date: day(1) },
+      says({ "last-modified": day(2), date: day(2) }),
+    ],
+    [
+      goesOn,
+      "another address, which has the file",
+      { tag: '"a"' },
+      (from: number, to: number, url: string) =>
+        url === elsewhere
+          ? says({ etag: '"c"' })(from, to)
+          : new Response(null, { status: 302, headers: { location: elsewhere } }),
+    ],
+    [over, "another size", { tag: '"a"' }, says({ etag: '"a"' }, "1000001")],
+    [over, "the whole file for any part of it", { tag: '"a"' }, status(200)],
+    [waits, "a refusal", undefined, status(403)],
+    [goesOn, "a refusal, again after a look-up", { tag: '"a"', tried: true }, status(403)],
+    [waits, "a refusal, as an expired link does", { tag: '"a"' }, status(403)],
+    [waits, "that it is busy", undefined, status(503)],
+    [goesOn, "that it is busy, again after a look-up", { at: undefined, tried: true }, status(503)],
+    [
+      over,
+      "another version tag, then that it is busy",
+      { tag: '"a"' },
+      (from: number, to: number, _: string, n: number) =>
+        n === 0 ? says({ etag: '"b"' })(from, to) : status(429)(),
+    ],
+    [waits, "a sign-in page", { tag: '"a"' }, page(200)],
+    [
+      goesOn,
+      "the file, called a web page",
+      { tag: '"a"' },
+      says({ etag: '"a"', "content-type": "text/html" }),
+    ],
+    [
+      waits,
+      "it packed, though asked not to",
+      { tag: '"a"' },
+      says({ etag: '"a"', "content-encoding": "gzip" }),
+    ],
+    [
+      over,
+      "it packed, again after a look-up",
+      { tag: '"a"', tried: true },
+      says({ etag: '"a"', "content-encoding": "gzip" }),
+    ],
+  ] as const)("a stopped file %s when its site now gives %s", ([does, , noted, answer]) =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const [file, part] = [`${folder}/137.mp4`, `${folder}/137.mp4.part`];
+      nodeFs.writeFileSync(part, kept);
+      const size = 1_000_000;
+      const at = "https://rr3---sn-q4fl6n6s.googlevideo.com/videoplayback";
+      nodeFs.writeFileSync(
+        `${folder}/sizes.json`,
+        JSON.stringify({ "137": noted === undefined ? size : { size, at, ...noted } }),
+      );
+      let met: string | undefined;
+      yield* fetchWith(
+        folder,
+        {
+          stdout: [`ARXFILE "137" ${JSON.stringify(file)}`],
+          sized: [[file, 1]],
+          started: () => (met = nodeFs.existsSync(part) ? goesOn : over),
+        },
+        [{ format: "137", parts: ["picture"] }],
+        { http: siteAnswering(answer) },
+      );
+      expect(met ?? (nodeFs.existsSync(part) ? waits : "loses it")).toBe(does);
+    }),
+  );
+
+  // Bugs: a computer that started before its network was up lost what it had
+  // at the second try, no site ever reached; and a site that lets yt-dlp in but
+  // refuses the adapter's TLS handshake never got a second look.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["ENOTFOUND", "is kept, however often", { _tag: "backoff", noAnswer: true }, [0, 0, 0]],
+    [
+      "ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION",
+      "is kept until a look-up has gone through, then goes on",
+      { _tag: "reprobe" },
+      [0, 1, 1],
+    ],
+  ] as const)(
+    "a stopped file of an older Arroxy whose site can't be asked for %s %s",
+    ([code, , kind, runs]) =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const file = `${folder}/137.mp4`;
+        const part = `${file}.part`;
+        nodeFs.writeFileSync(part, kept);
+        nodeFs.writeFileSync(`${folder}/sizes.json`, '{"137":1000000}');
+        const http = HttpClient.make((request) =>
+          Effect.fail(
+            new HttpClientError.HttpClientError({
+              reason: new HttpClientError.TransportError({
+                request,
+                cause: Object.assign(new Error("failed"), { code }),
+              }),
+            }),
+          ),
+        );
+        let met = false;
+        const script: Script = {
+          started: () => {
+            met ||= nodeFs.existsSync(part);
+            nodeFs.rmSync(part, { force: true });
+          },
+          stdout: [`ARXFILE "137" ${JSON.stringify(file)}`],
+          sized: [[file, 1]],
+        };
+        const tries = [];
+        for (let i = 0; i < 3; i++)
+          tries.push(
+            yield* fetchWith(folder, script, [{ format: "137", parts: ["picture"] }], { http }),
+          );
+        expect(errorOf(tries[0]!.result)).toMatchObject({ class: kind });
+        expect(tries.map((t) => t.commands.length)).toEqual(runs);
+        // Kept until yt-dlp goes on from it.
+        expect([met, nodeFs.existsSync(part)]).toEqual(
+          code === "ENOTFOUND" ? [false, true] : [true, false],
+        );
+      }),
+  );
+
+  // Bug: the comparison used up each new link of a site whose links serve one
+  // request, so yt-dlp was refused at every try.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    [
+      "one request tells it's the same",
+      { size: 1_000_000, at: "https://cdn.example.org/one", tag: '"a"' },
+    ],
+    ["an older Arroxy noted its size alone", 1_000_000],
+  ] as const)(
+    "a stopped file of a site whose links serve one request goes on at the second try, where %s",
+    ([, noted]) =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const file = `${folder}/0.mp4`;
+        nodeFs.writeFileSync(`${file}.part`, kept);
+        nodeFs.writeFileSync(`${folder}/sizes.json`, JSON.stringify({ "0": noted }));
+        let used = false;
+        const met: Array<boolean> = [];
+        const http = siteAnswering((from, to) => {
+          const answer = used ? status(403)() : says({ etag: '"a"' })(from, to);
+          used = true;
+          return answer;
+        });
+        const run: Script = {
+          started: () => {
+            used = !used;
+            met.push(nodeFs.existsSync(`${file}.part`));
+          },
+          get exit() {
+            return used ? 0 : 1;
+          },
+          get stderr() {
+            return used ? [] : ["ERROR: unable to download video data: HTTP Error 403: Forbidden"];
+          },
+          get stdout() {
+            return used
+              ? [
+                  `ARXPROG {"status": "downloading", "downloaded_bytes": 9, "total_bytes": 1000000} "0"`,
+                  `ARXFILE "0" ${JSON.stringify(file)}`,
+                ]
+              : [];
+          },
+          get contents() {
+            return used ? [[file, whole] as const] : [];
+          },
+        };
+        // Each try has a link of its own, from a look-up before it.
+        const attempt = Effect.suspend(() => {
+          used = false;
+          const format = { format_id: "0", ext: "mp4", protocol: "https" };
+          const info = {
+            ...youtubeVideo,
+            formats: [{ ...format, url: "https://cdn.example.org/one" }],
+          };
+          return fetchWith(folder, run, [{ format: "0", parts: ["picture"] }], { http, info });
+        });
+        const first = yield* attempt;
+        expect(errorOf(first.result)).toMatchObject({ class: { _tag: "reprobe" } });
+        expect(nodeFs.statSync(`${file}.part`).size).toBe(kept.length);
+        expect((yield* attempt).result._tag).toBe("Success");
+        expect(met.every(Boolean)).toBe(true);
+      }),
+  );
+
+  // Bug: a site that let yt-dlp in and refused the adapter's own requests made
+  // a file start over at each pause, or never go on.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["always a refusal", { etag: '"a"' }, 0, status(403)],
+    ["always that it is busy", { etag: '"a"' }, 0, status(429)],
+    ["always a sign-in page", { etag: '"a"' }, 0, page(200)],
+    ["no tag, and that it is busy after 3 requests a try", {}, 3, status(429)],
+  ] as const)(
+    "a file is fetched to its end, each byte once, where the site gives Arroxy's check %s",
+    ([, headers, allowed, refusal]) =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const file = `${folder}/0.mp4`;
+        const part = `${file}.part`;
+        let begun = false;
+        let asked = 0;
+        let told = () => {};
+        const first = new Promise<void>((done) => (told = done));
+        const http = siteAnswering((from, to) => {
+          told();
+          return begun && asked++ >= allowed ? refusal() : says(headers)(from, to);
+        });
+        // Each run goes on from what is there, and its connection drops after
+        // a quarter of the file.
+        let fetched = 0;
+        let had = 0;
+        const run: Script = {
+          started: () => {
+            begun = true;
+            had = nodeFs.existsSync(part) ? nodeFs.statSync(part).size : 0;
+            const upTo = Math.min(had + 250_000, whole.length);
+            fetched += upTo - had;
+            nodeFs.writeFileSync(part, whole.subarray(0, upTo));
+            if (upTo === whole.length) nodeFs.renameSync(part, file);
+          },
+          // The first run lasts until the site was asked of the file, and what
+          // is noted of the answer, if anything, is on the drive.
+          ended: async () => {
+            await first;
+            for (let i = 0; i < 20; i++) await fsp.readdir(folder);
+          },
+          get exit() {
+            return nodeFs.existsSync(file) ? 0 : 1;
+          },
+          get stderr() {
+            return nodeFs.existsSync(file) ? [] : ["ERROR: [download] Got error: timed out"];
+          },
+          get stdout() {
+            return [
+              `ARXPROG {"status": "downloading", "downloaded_bytes": ${had + 1}, "total_bytes": 1000000} "0"`,
+              ...(nodeFs.existsSync(file) ? [`ARXFILE "0" ${JSON.stringify(file)}`] : []),
+            ];
+          },
+        };
+        const format = { format_id: "0", ext: "mp4", protocol: "https" };
+        const info = {
+          ...youtubeVideo,
+          formats: [{ ...format, url: "https://cdn.example.org/0" }],
+        };
+        let done = false;
+        for (let i = 0; i < 9 && !done; i++) {
+          asked = 0;
+          const { result } = yield* fetchWith(folder, run, [{ format: "0", parts: ["picture"] }], {
+            http,
+            info,
+          });
+          done = result._tag === "Success";
+        }
+        expect(done).toBe(true);
+        expect(fetched).toBe(whole.length);
+        expect(Buffer.compare(nodeFs.readFileSync(file), whole)).toBe(0);
+      }),
+  );
+
+  // Bug: a web page yt-dlp was given for the rest of a file was written over
+  // it, and came out as the video.
+  it.effect("a web page yt-dlp is given in the place of a file is never delivered as it", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const file = `${folder}/137.mp4`;
+      const at = "https://rr3---sn-q4fl6n6s.googlevideo.com/videoplayback";
+      nodeFs.writeFileSync(`${file}.part`, kept);
+      nodeFs.writeFileSync(
+        `${folder}/sizes.json`,
+        JSON.stringify({ "137": { size: 1_000_000, at, tag: '"a"' } }),
+      );
+      const run = (bytes: Uint8Array): Script => ({
+        started: () => nodeFs.rmSync(`${file}.part`, { force: true }),
+        stdout: [
+          `ARXPROG {"status": "downloading", "downloaded_bytes": 192, "total_bytes": ${bytes.length}} "137"`,
+          `ARXFILE "137" ${JSON.stringify(file)}`,
+        ],
+        contents: [[file, bytes]],
+      });
+      const { commands, result } = yield* fetchWith(
+        folder,
+        [run(new Uint8Array(192)), run(whole)],
+        [{ format: "137", parts: ["picture"] }],
+        { http: siteAnswering(says({ etag: '"a"' })) },
+      );
+      expect(result._tag).toBe("Success");
+      expect(commands).toHaveLength(2);
+      expect(Buffer.compare(nodeFs.readFileSync(file), whole)).toBe(0);
+    }),
+  );
+
+  // Bug: the link used up by the check hid that the drive was full, and what
+  // the run had half written was trusted.
+  it.effect("a write that failed is told before another file's link that was used up", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const at = "https://rr3---sn-q4fl6n6s.googlevideo.com/videoplayback";
+      nodeFs.writeFileSync(`${folder}/137.mp4.part`, kept);
+      nodeFs.writeFileSync(
+        `${folder}/sizes.json`,
+        JSON.stringify({ "137": { size: 1_000_000, at, tag: '"a"' } }),
+      );
+      const { result } = yield* fetchWith(
+        folder,
+        {
+          stderr: [
+            "ERROR: unable to download video data: HTTP Error 403: Forbidden",
+            "ERROR: unable to write data: [Errno 28] No space left on device",
+          ],
+          exit: 1,
+        },
+        [
+          { format: "137", parts: ["picture"] },
+          { format: "140", parts: ["sound"] },
+        ],
+        { http: siteAnswering(says({ etag: '"a"' })) },
+      );
+      expect(errorOf(result)).toMatchObject({ code: "no_space" });
+    }),
+  );
+
+  // As two servers behind one address that each keep to one client for a while.
+  it.effect("a site's changing word starts a file over once, not at each pause", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const part = `${folder}/137.mp4.part`;
+      const at = "https://rr3---sn-q4fl6n6s.googlevideo.com/videoplayback";
+      const met: Array<boolean> = [];
+      nodeFs.writeFileSync(
+        `${folder}/sizes.json`,
+        JSON.stringify({ "137": { size: 1_000_000, at, tag: '"a"' } }),
+      );
+      for (const tag of ['"b"', '"c"', '"d"']) {
+        nodeFs.writeFileSync(part, kept);
+        yield* fetchWith(
+          folder,
+          {
+            started: () => met.push(nodeFs.existsSync(part)),
+            stdout: [
+              `ARXPROG {"status": "downloading", "downloaded_bytes": 400001, "total_bytes": 1000000} "137"`,
+            ],
+            stderr: ["ERROR: [youtube] 1: HTTP Error 503: busy"],
+            exit: 1,
+          },
+          [{ format: "137", parts: ["picture"] }],
+          { http: siteAnswering(says({ etag: tag })) },
+        );
+      }
+      expect(met).toEqual([false, true, true]);
+    }),
+  );
+
+  // Noted as the download began.  yt-dlp may have gone on by
+  // itself, so a finished file is compared once more.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    [2, "another tag", { tag: '"a"' }, says({ etag: '"b"' })],
+    [1, "another tag at each request", { tag: '"a"' }, balanced],
+    [
+      1,
+      "no size and the time of its answer for a date",
+      { date: day(1) },
+      says({ "last-modified": day(2), date: day(2) }, "*"),
+    ],
+    [1, "a refusal, as a link that works once", { tag: '"a"' }, status(403)],
+    [1, "a sign-in page", { tag: '"a"' }, page(200)],
+    [
+      1,
+      "it packed, though asked not to",
+      { tag: '"a"' },
+      says({ etag: '"b"', "content-encoding": "gzip" }),
+    ],
+  ] as const)(
+    "runs yt-dlp %i time(s) for a file whose site at its end gives %s",
+    ([runs, , noted, atEnd]) =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const file = `${folder}/137.mp4`;
+        nodeFs.writeFileSync(`${file}.part`, kept);
+        const at = "https://rr3---sn-q4fl6n6s.googlevideo.com/videoplayback";
+        nodeFs.writeFileSync(
+          `${folder}/sizes.json`,
+          JSON.stringify({ "137": { size: 1_000_000, at, ...noted } }),
+        );
+        const atStart = says(
+          "tag" in noted ? { etag: noted.tag } : { "last-modified": noted.date },
+        );
+        let begun = false;
+        const { commands, result } = yield* fetchWith(
+          folder,
+          {
+            started: () => {
+              begun = true;
+              nodeFs.rmSync(`${file}.part`, { force: true });
+            },
+            stdout: [`ARXFILE "137" ${JSON.stringify(file)}`],
+            contents: [[file, whole]],
+          },
+          [{ format: "137", parts: ["picture"] }],
+          { http: siteAnswering((...asked) => (begun ? atEnd : atStart)(...asked)) },
+        );
+        expect(result._tag).toBe("Success");
+        expect(commands).toHaveLength(runs);
+      }),
+  );
+
+  // Bug: on Windows, where a program still had the old file open, yt-dlp went
+  // on from it and the two were joined.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["an unfinished", "137.mp4.part", 0, "Busy"],
+    ["a finished", "137.mp4", 1, "Busy"],
+    ["a finished", "137.mp4", 1, "gone only once it is closed"],
+  ] as const)(
+    "waits while the drive keeps %s file of another version, then fetches it whole",
+    ([, name, ran, how]) =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const file = `${folder}/137.mp4`;
+        const old = `${folder}/${name}`;
+        nodeFs.writeFileSync(old, name === "137.mp4" ? whole : kept);
+        const at = "https://rr3---sn-q4fl6n6s.googlevideo.com/videoplayback";
+        nodeFs.writeFileSync(
+          `${folder}/sizes.json`,
+          JSON.stringify({ "137": { size: 1_000_000, at, tag: '"a"' } }),
+        );
+        let met = true;
+        const script = {
+          started: () => (met = nodeFs.existsSync(old)),
+          stdout: [`ARXFILE "137" ${JSON.stringify(file)}`],
+          contents: [[file, whole]] as const,
+        };
+        const http = siteAnswering(says({ etag: '"b"' }));
+        const picks = [{ format: "137", parts: ["picture"] }];
+        const waits = yield* fetchWith(folder, script, picks, {
+          http,
+          fs: (fs) => ({
+            remove: (p, o) =>
+              p === old && how !== "Busy"
+                ? Effect.void
+                : p === old
+                  ? Effect.fail(
+                      PlatformError.systemError({
+                        _tag: "Busy",
+                        module: "FileSystem",
+                        method: "remove",
+                        pathOrDescriptor: p,
+                      }),
+                    )
+                  : fs.remove(p, o),
+          }),
+        });
+        expect(errorOf(waits.result)).toMatchObject({ code: "write", class: { _tag: "backoff" } });
+        expect(waits.commands).toHaveLength(ran);
+        expect((yield* fetchWith(folder, script, picks, { http })).result._tag).toBe("Success");
+        expect(met).toBe(false);
+      }),
+  );
+
+  it.effect("of a video's files, only the one that changed is deleted and starts over", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const at = "https://rr3---sn-q4fl6n6s.googlevideo.com/videoplayback";
+      const note = { size: 1_000_000, at, tag: '"a"' };
+      for (const name of ["137.mp4", "140.m4a", "251-1.webm"])
+        nodeFs.writeFileSync(`${folder}/${name}.part`, kept);
+      nodeFs.writeFileSync(
+        `${folder}/sizes.json`,
+        JSON.stringify({ "137": note, "140": note, "251-1": note }),
+      );
+      yield* fetchWith(
+        folder,
+        { stderr: ["ERROR: [youtube] 1: HTTP Error 503: busy"], exit: 1 },
+        [
+          { format: "137", parts: ["picture"] },
+          { format: "140", parts: ["sound"] },
+          { format: "251-1", parts: ["sound:de"] },
+        ],
+        {
+          http: siteAnswering((from, to, url) =>
+            says({ etag: '"a"' }, url.includes("itag=140") ? "1000001" : "1000000")(from, to),
+          ),
+        },
+      );
+      expect(nodeFs.readdirSync(folder).filter((n) => n.endsWith(".part"))).toEqual([
+        "137.mp4.part",
+        "251-1.webm.part",
+      ]);
+      const noted = JSON.parse(nodeFs.readFileSync(`${folder}/sizes.json`, "utf8")) as object;
+      expect(Object.keys(noted).toSorted()).toEqual(["137", "251-1"]);
     }),
   );
 

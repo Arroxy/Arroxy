@@ -1430,6 +1430,9 @@ export interface Site {
   // Ends a stall on the path: the request stalled there, if it is still open,
   // sends the rest, and one that hasn't come yet meets no stall.
   readonly unstall: (path: string) => void;
+  // Closes the connection of the request stalled on the path, short of the
+  // length it promised.
+  readonly cut: (path: string) => void;
   // Ends what `misbehave` set on the path that is still to come or lasting:
   // its next requests get the file as it is.  A stall already met stays
   // until `unstall`.
@@ -1591,6 +1594,7 @@ interface Shot {
   readonly reached: () => void;
   release?: () => void;
   released?: boolean;
+  cut?: () => void;
 }
 
 // What the site serves besides its items: the folders static files come
@@ -1703,6 +1707,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     if (
       !Number.isInteger(from) ||
       from > body.size ||
+      (ranged && from === body.size) ||
       (ranged && asked?.[2] !== "" && to <= from)
     ) {
       res.writeHead(416, { "content-range": `bytes */${body.size}` }).end();
@@ -1735,6 +1740,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
           shot.reached();
           if (shot._tag === "drop") res.destroy();
           else {
+            shot.cut = () => res.destroy();
             const rest = () => {
               if (!res.destroyed) body.read(shot.at, to).pipe(res);
             };
@@ -2369,6 +2375,10 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       const met = stalls.get(p);
       if (met !== undefined) met.released = true;
       met?.release?.();
+      stalls.delete(p);
+    },
+    cut: (p) => {
+      stalls.get(p)?.cut?.();
       stalls.delete(p);
     },
     editList: (id, edit) => {
