@@ -13755,6 +13755,10 @@ it.effect(
       yield* h.hub.publish({ type: "task", key: "t1", progress: true });
       yield* h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want: "go" } }] });
       expect(yield* queue).toMatchObject({ _tag: "record", record: { want: "go" } });
+      // Nor does a clock set back hold it until the clock catches up.
+      yield* TestClock.setTime((yield* Clock.currentTimeMillis) - 3_600_000);
+      yield* h.hub.publish({ type: "task", key: "t1", progress: true });
+      expect(yield* queue).toMatchObject({ _tag: "record", record: { want: "go" } });
       yield* h.call("edit", {
         batch: [{ ref: { _tag: "device", id: h.device }, patch: { theme: "dark" } }],
       });

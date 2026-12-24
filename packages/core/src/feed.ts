@@ -118,14 +118,17 @@ export const makeFeed = (deps: {
       const newlyGone: Array<ItemKey> = [];
       const checkedAt = (rows_: ReadonlyArray<Cached>) =>
         rows_.reduce((m, r) => Math.max(m, r.checked), 0);
-      const checked = new Map(rows.map((r) => [`${r.site}\0${r.id}`, r.checked]));
+      // A check made while the clock ran ahead says nothing of how long ago
+      // it was: it counts as the oldest.
+      const past = rows.map((r) => (r.checked > at ? { ...r, checked: 0 } : r));
+      const checked = new Map(past.map((r) => [`${r.site}\0${r.id}`, r.checked]));
       const unknown = channels.filter(
         (c) => videosOf(c.item) !== undefined && !checked.has(`${c.item.site}\0${c.item.id}`),
       );
       // Opening checks every channel when the newest check is old, and
       // otherwise only a channel just followed, so it shows at once.
       const stale =
-        refresh === "now" || (refresh === "open" && at - checkedAt(rows) > REFRESH_AFTER);
+        refresh === "now" || (refresh === "open" && at - checkedAt(past) > REFRESH_AFTER);
       if (stale || (refresh === "open" && unknown.length > 0)) {
         // The channels that can have a feed, never checked first, then
         // least recently checked first.

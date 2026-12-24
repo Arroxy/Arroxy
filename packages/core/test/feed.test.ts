@@ -155,6 +155,18 @@ it.effect(
     }),
 );
 
+it.effect("after the clock is set back, opening Following still checks the channels", () =>
+  Effect.gen(function* () {
+    const { feed, asked, clock } = yield* setup((address) =>
+      pageOf(address, [video("a1a1a1a1a1a")]),
+    );
+    yield* feed.read([channel(1)], "open");
+    clock.at -= 24 * 60 * MINUTE;
+    yield* feed.read([channel(1)], "open");
+    expect(asked).toHaveLength(2);
+  }),
+);
+
 it.effect(
   "a followed channel's newest upload is the newest row the site's words date, and a read tells the item changed",
   () =>

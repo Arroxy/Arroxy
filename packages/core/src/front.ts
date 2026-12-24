@@ -4772,13 +4772,15 @@ export const makeFront = (deps: {
           // The queue's record reads every task: any task's or add's change
           // may move it.  A download's progress moves it many times a
           // second, so a progress-only change sends it at most once a
-          // second; any other change sends it at once.
+          // second; any other change sends it at once, and so does one after
+          // the clock was set back.
           let sentAt = -Infinity;
           matches = (c) =>
             c.type !== "queue" && c.type !== "task" && c.type !== "add"
               ? Effect.succeed(undefined)
               : Effect.map(now, (at) => {
-                  if (c.progress === true && at - sentAt < QUEUE_PROGRESS_EVERY) return undefined;
+                  if (c.progress === true && at >= sentAt && at - sentAt < QUEUE_PROGRESS_EVERY)
+                    return undefined;
                   sentAt = at;
                   return { ref: { _tag: "queue" } as const, left: false };
                 });
