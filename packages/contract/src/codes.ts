@@ -574,6 +574,13 @@ export const failures = {
     "A rights holder blocked this at {site} in the country this computer connects from",
     site,
   ),
+  // The network or the account goes through a filter that hides it, as a
+  // school's or an office's does.
+  restricted_here: fl(
+    "site",
+    "This network or account restricts what {site} shows, as at a school or an office; another network or account may show this",
+    site,
+  ),
   drm: fl(
     "site",
     "{site} serves this only with copy protection, which Arroxy can't download",

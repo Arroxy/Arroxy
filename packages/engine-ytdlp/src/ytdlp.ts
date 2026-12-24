@@ -222,6 +222,15 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "geo_restricted",
     outcome: final,
   },
+  // YouTube's Restricted Mode, which a network's or an account's
+  // administrator turns on: it says "Video unavailable" too, but the video
+  // is up elsewhere.  The second is how YouTube's own player words it, not
+  // yet seen from yt-dlp.
+  {
+    match: /network administrator restrictions|Restricted Mode enabled/i,
+    code: "restricted_here",
+    outcome: final,
+  },
   // No request to YouTube's player API got an answer for the video, and a
   // refusal of one is only warned of (`_video.py`, 2026.12.12); or each was
   // answered with another video: it turned this connection away.

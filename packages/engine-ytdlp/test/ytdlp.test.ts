@@ -2333,6 +2333,13 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
     "geo_restricted",
     "final",
   ],
+  // Bug: a video YouTube hides on a school's or an office's network read as
+  // removed there.  Line as quoted in yt-dlp's issue 15168.
+  [
+    "ERROR: [youtube] aBcDeFgHiJk: Video unavailable. This video is restricted. Please check the Google Workspace administrator and/or the network administrator restrictions.",
+    "restricted_here",
+    "final",
+  ],
   [
     "ERROR: Unsupported URL: https://example.com/about",
     "unsupported_url",

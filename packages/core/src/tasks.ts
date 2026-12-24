@@ -13136,6 +13136,7 @@ export const makeTasks = (
     not_live: none, // retry is the task's verb
     geo_restricted: none,
     blocked_in_country: none,
+    restricted_here: none,
     drm: none,
     streamed_only: none, // retry is the task's verb
     token_sign_in_not_supported_yet: none,

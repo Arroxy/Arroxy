@@ -242,6 +242,7 @@
     "live_not_supported_yet": "This is a live stream, which Arroxy can't record yet",
     "geo_restricted": "{site} doesn't show this in the country this computer connects from",
     "blocked_in_country": "A rights holder blocked this at {site} in the country this computer connects from",
+    "restricted_here": "This network or account restricts what {site} shows, as at a school or an office; another network or account may show this",
     "drm": "{site} serves this only with copy protection, which Arroxy can't download",
     "streamed_only": "{site} sent this item only in a form the downloader can't read yet; try again later",
     "token_sign_in_not_supported_yet": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",

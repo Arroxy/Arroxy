@@ -884,6 +884,10 @@
       "text": "A rights holder blocked this at {site} in the country this computer connects from",
       "note": "Error: the owner of the content's rights had the website block it in the country the computer's connection comes from, which may be a VPN's or proxy's country. {site} is the website's name."
     },
+    "restricted_here": {
+      "text": "This network or account restricts what {site} shows, as at a school or an office; another network or account may show this",
+      "note": "Error: the website hides this item because the network, or the account signed in, is set to filter what it shows, as schools, offices and families do. On another network, or with another account, it may be shown. {site} is the website's name."
+    },
     "drm": {
       "text": "{site} serves this only with copy protection, which Arroxy can't download",
       "note": "Error: the website protects this item with DRM copy protection, so Arroxy cannot download it. {site} is the website's name."
