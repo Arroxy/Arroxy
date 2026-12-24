@@ -631,8 +631,8 @@ export const failures = {
     tool: OwnText,
     at: Schema.optionalKey(Schema.Int),
   }),
-  // A pass's file is shorter than asked, which FFmpeg exits 0 on for a
-  // truncated source, so the file's length is the only sign; the source may
+  // A pass's file, or the picture or a sound in it, is shorter than asked,
+  // which FFmpeg exits 0 on for a truncated source; the source may
   // be damaged.  `asked` and `got`: the length in seconds.
   short_output: fl("tool", "{tool} made a shorter file than asked: the source may be damaged", {
     tool: OwnText,

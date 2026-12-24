@@ -101,6 +101,7 @@ interface Probed {
     readonly codec_type?: string;
     readonly codec_name?: string;
     readonly start_time?: string;
+    readonly duration?: string;
     readonly width?: number;
     readonly height?: number;
     readonly avg_frame_rate?: string;
@@ -238,6 +239,16 @@ export const stepOf = (
   return { step, steady: !t.some((x, i) => Math.abs(x - (t[0]! + i * step)) > slack) };
 };
 
+// How long a stream is, in seconds: its own field, or the tag Matroska keeps
+// it in (`00:03:20.500000000`).
+const lengthOf = (s: NonNullable<Probed["streams"]>[number]): number | undefined => {
+  const tag = /^(\d+):(\d+):(\d+(?:\.\d+)?)$/.exec(s.tags?.["DURATION"] ?? "");
+  return (
+    numberOf(s.duration) ??
+    (tag === null ? undefined : Number(tag[1]) * 3600 + Number(tag[2]) * 60 + Number(tag[3]))
+  );
+};
+
 const inspectedOf = (p: Probed): Inspected | undefined => {
   if (!Array.isArray(p.streams)) return undefined;
   const streams = p.streams.flatMap((s): ReadonlyArray<Track> => {
@@ -256,6 +267,7 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
       present<Track>({
         index: s.index,
         kind,
+        duration: lengthOf(s),
         codec:
           kind === "picture"
             ? videoCodec(s.codec_name)
@@ -1464,6 +1476,10 @@ export const ffmpegErrors: ReadonlyArray<{
   },
 ];
 
+// What FFmpeg says of an input that ends before it said it would, MP4's
+// words and Matroska's.
+const endsEarly = /partial file|File ended prematurely/;
+
 // Whether `line` names `path` as a whole name, not as the start of a longer one.
 const names = (line: string, path: string): boolean => {
   for (let at = line.indexOf(path); at >= 0; at = line.indexOf(path, at + 1)) {
@@ -2037,6 +2053,8 @@ const exactPicture = (
   keep: ReadonlyArray<Kept>,
   temps: Array<string>,
   fsys: FileSystem.FileSystem,
+  // Hears what each command said that ended well.
+  heard: (stderr: ReadonlyArray<string>, args: ReadonlyArray<string>) => void,
 ) =>
   Effect.gen(function* () {
     const cwd = folderOf(m.output);
@@ -2134,6 +2152,7 @@ const exactPicture = (
             ];
       const r = yield* execute(spawn, { tool, file: "ffmpeg", args, cwd }, () => Effect.void);
       if (r.exit !== 0) return yield* Effect.fail(classify(r.stderr, m, args));
+      heard(r.stderr, args);
     }
     // A stretch's pieces stand for as long as the stretch does, so each
     // stretch starts in the sound's own step: the time before its first
@@ -2184,6 +2203,17 @@ const make = (
       temps.push(path);
       return fsys.writeFileString(path, text).pipe(Effect.mapError(written));
     };
+    // The inputs that ended early (`MakeDone`): FFmpeg writes what such a
+    // file still holds and exits 0.
+    const early = new Set<string>();
+    const heard = (stderr: ReadonlyArray<string>, args: ReadonlyArray<string>) => {
+      for (const line of stderr) {
+        if (!endsEarly.test(line)) continue;
+        const read = corruptInput([line], inputsOf(args));
+        const path = read === undefined ? undefined : inputOf(m, read);
+        if (path !== undefined) early.add(path);
+      }
+    };
     const c = m.container;
     // Ogg's own chapters are read and written again as its tags, since
     // FFmpeg's own Ogg writer would put each one late (`metadataFile`).
@@ -2213,7 +2243,18 @@ const make = (
       // exactly from its input, and several are cut by that encode.
       const how =
         m.picture === undefined
-          ? yield* exactPicture(spawn, tool, m, run, pic.path, pic.index, pic.keep, temps, fsys)
+          ? yield* exactPicture(
+              spawn,
+              tool,
+              m,
+              run,
+              pic.path,
+              pic.index,
+              pic.keep,
+              temps,
+              fsys,
+              heard,
+            )
           : pic.keep.length === 1
             ? ({
                 _tag: "encode",
@@ -2252,6 +2293,7 @@ const make = (
           () => Effect.void,
         );
         if (r.exit !== 0) return yield* Effect.fail(classify(r.stderr, m, args));
+        heard(r.stderr, args);
       });
     for (const [i, input] of m.inputs.entries()) {
       const keep = input.keep;
@@ -2387,12 +2429,14 @@ const make = (
       progressReader(m.duration, report),
     );
     if (exit !== 0) return yield* Effect.fail(classify(stderr, m, args));
-    const depth: MakeDone =
-      prepared.picture?._tag === "encode" || prepared.picture?._tag === "joined"
-        ? prepared.picture.eightBit === undefined
-          ? {}
-          : { eightBit: eightBitOf(prepared.picture.eightBit) }
-        : {};
+    heard(stderr, args);
+    const depth: MakeDone = {
+      ...(early.size === 0 ? {} : { endedEarly: [...early] }),
+      ...((prepared.picture?._tag === "encode" || prepared.picture?._tag === "joined") &&
+      prepared.picture.eightBit !== undefined
+        ? { eightBit: eightBitOf(prepared.picture.eightBit) }
+        : {}),
+    };
     // An adjusted sound is even already: it takes no tags.
     const loud = typeof m.loudness === "object" ? m.loudness : undefined;
     const tagged =

@@ -838,6 +838,60 @@ describe("Media with the real FFmpeg", () => {
       }),
   );
 
+  // The start of a picture's file, in the container `ext` names: `share` of its bytes.
+  const startOf = (ext: string, share: number) => {
+    const whole = s(`whole.${ext}`);
+    const cut = s(`cut-${share}.${ext}`);
+    run(["-i", s("picture.mp4"), "-c", "copy", "-movflags", "+faststart", whole]);
+    const bytes = fs.readFileSync(whole);
+    fs.writeFileSync(cut, bytes.subarray(0, Math.floor(bytes.length * share)));
+    return cut;
+  };
+  // Bug: FFmpeg exits 0 on a file cut short, so a merge with a whole sound
+  // passed as whole, its picture stopping half way.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
+  it.live.each([
+    ["an MP4", "mp4", {}],
+    ["a Matroska", "mkv", {}],
+    [
+      "an MP4 with a segment cut out",
+      "mp4",
+      {
+        sponsorBlock: {
+          mode: "cut",
+          segments: [{ start: 1_000, end: 2_000, category: "sponsor" }],
+        },
+      } satisfies Partial<PassInput>,
+    ],
+  ] as const)(
+    "ends a merge whose picture's file was cut short as that file's, though the sound is whole: %s",
+    ([, ext, more]) =>
+      Effect.gen(function* () {
+        const cut = startOf(ext, 0.5);
+        const { e } = yield* passEnd({
+          files: [
+            { path: cut, parts: ["picture"] },
+            { path: s("sound.m4a"), parts: ["sound:en"] },
+          ],
+          ...more,
+        });
+        expect(e).toMatchObject({ _tag: "corrupt", path: cut, failure: { code: "short_output" } });
+      }),
+  );
+  it.live("makes a merge whose picture's file lacks its last frame, beside a shorter sound", () =>
+    Effect.gen(function* () {
+      const sound = s("shorter.m4a");
+      run(["-i", s("sound.m4a"), "-t", "8", "-c", "copy", sound]);
+      const { e } = yield* passEnd({
+        files: [
+          { path: startOf("mkv", 0.999), parts: ["picture"] },
+          { path: sound, parts: ["sound:en"] },
+        ],
+      });
+      expect(e._tag).toBe("done");
+    }),
+  );
+
   it.live("keeps a set MP4, dropping the styles of an ASS track", () =>
     Effect.gen(function* () {
       const out = yield* pass({

@@ -14,8 +14,10 @@
 //
 // A pass writes temp files in the work folder and renames its output on
 // success, so a stopped or failed pass leaves nothing; it runs again from
-// its inputs.  A pass fails `short_output` when its file is shorter than
-// asked, since FFmpeg exits 0 on a truncated source.
+// its inputs.  FFmpeg exits 0 on a truncated source, so a pass fails
+// `short_output` when its file is shorter than asked, and names a fetched
+// file to be fetched again when FFmpeg met its end early and what the pass
+// took from it came out short.
 
 import * as os from "node:os";
 import * as path from "node:path";
@@ -450,6 +452,14 @@ export interface Decided {
   readonly make: Omit<Make, "output">;
   // The pass keeps every picture and sound stream of its inputs.
   readonly whole: boolean;
+  // Each picture and sound the pass takes, in the order its file holds each
+  // kind, with its file and the seconds that file says it lasts, less what
+  // the pass cuts; none where the file says nothing or holds a range.
+  readonly taken: ReadonlyArray<{
+    readonly path: string;
+    readonly kind: "picture" | "sound";
+    readonly seconds?: number;
+  }>;
   readonly convert: boolean;
   // In bits/s: a converted picture that came out at a higher rate is made
   // again under it (`encodeOf`).  `soundRate`: the made file's sound, for a
@@ -1195,6 +1205,24 @@ export const decide = (
   return {
     _tag: "make",
     whole,
+    taken: input.files.flatMap((f, file) =>
+      takes
+        .filter((t) => t.file === file)
+        .flatMap(({ stream: { kind, duration } }) => {
+          if (kind !== "picture" && kind !== "sound") return [];
+          // A file's length is its longest stream's, so it stands for one alone.
+          const alone =
+            (inspected[file]?.streams ?? []).filter(
+              (x) => x.kind === "picture" || x.kind === "sound",
+            ).length === 1;
+          const seconds = duration ?? (alone ? inspected[file]?.duration : undefined);
+          if (f.starts !== undefined || seconds === undefined) return [{ path: f.path, kind }];
+          const end = seconds * 1000;
+          const kept = keepOf(file)?.map((k) => ({ ...k, to: Math.min(k.to ?? end, end) }));
+          const lasts = kept === undefined ? end : (keptLength(kept) ?? end);
+          return [{ path: f.path, kind, seconds: lasts / 1000 }];
+        }),
+    ),
     make: {
       inputs: [...inputs, ...subInputs],
       container,
@@ -1250,18 +1278,37 @@ export const decide = (
 
 // How much shorter than the `asked` seconds a pass's file `got` is, when it
 // is more than FFmpeg's rounding and a codec's last frame explain (half a
-// second, or 1%): FFmpeg exits 0 on a source cut short, so the length is the
-// only sign.
+// second, or 1%).
 export const shortBy = (asked: number | undefined, got: number | undefined) =>
   asked !== undefined && got !== undefined && asked - got > Math.max(0.5, asked * 0.01)
     ? { asked, got }
     : undefined;
 
+// How much shorter than it was to be the first picture or sound taken from
+// `path` came out in the pass's file, `out`, if one did.
+const shortFrom = (path: string, taken: Decided["taken"], out: Inspected) => {
+  for (const kind of ["picture", "sound"] as const) {
+    const made = out.streams.filter((s) => s.kind === kind);
+    for (const [i, t] of taken.filter((x) => x.kind === kind).entries()) {
+      const by = t.path === path ? shortBy(t.seconds, made[i]?.duration) : undefined;
+      if (by !== undefined) return by;
+    }
+  }
+  return undefined;
+};
+
 // Why a pass's work stopped short, inside Media.
 export type PassError =
   | ProcessorError
   | SpawnError
-  | { readonly _tag: "corrupt"; readonly path: string; readonly said?: string }
+  // `short`: it was read, but ended early, leaving what it gave that much
+  // shorter than it was to be.
+  | {
+      readonly _tag: "corrupt";
+      readonly path: string;
+      readonly said?: string;
+      readonly short?: { readonly asked: number; readonly got: number };
+    }
   | {
       readonly _tag: "lacks";
       readonly has: ReadonlyArray<string>;
@@ -1677,6 +1724,11 @@ export const makeMedia = Effect.fn(function* (
     };
   };
 
+  const shorter = (by: { readonly asked: number; readonly got: number }): Failed => ({
+    code: "short_output",
+    params: { tool: processor.id, asked: Math.round(by.asked), got: Math.round(by.got) },
+  });
+
   // An error met while the folder is offline or full ends as that hold; in
   // a folder this machine can't use, with its own fix (ARCHITECTURE.md,
   // Failures).  Undefined while the folder is ready with `room` bytes.
@@ -1791,8 +1843,11 @@ export const makeMedia = Effect.fn(function* (
             },
           });
         if (e._tag === "corrupt") {
-          const { said, ...corrupt } = e;
-          return Effect.succeed({ ...corrupt, failure: failed(output, undefined, said).failure });
+          const { said, short, ...corrupt } = e;
+          return Effect.succeed({
+            ...corrupt,
+            failure: short === undefined ? failed(output, undefined, said).failure : shorter(short),
+          });
         }
         if (e._tag === "lacks") return Effect.succeed({ ...e, failure: failed(output).failure });
         if (e._tag === "slot") return Effect.succeed({ _tag: "hold", hold: e.hold });
@@ -1811,14 +1866,7 @@ export const makeMedia = Effect.fn(function* (
                   },
                 } as const),
           );
-        if (e._tag === "short")
-          return Effect.succeed({
-            _tag: "failed",
-            failure: {
-              code: "short_output",
-              params: { tool: processor.id, asked: Math.round(e.asked), got: Math.round(e.got) },
-            },
-          });
+        if (e._tag === "short") return Effect.succeed({ _tag: "failed", failure: shorter(e) });
         if (e._tag === "unmade")
           return Effect.succeed({
             _tag: "failed",
@@ -2223,10 +2271,17 @@ export const makeMedia = Effect.fn(function* (
               done = held;
             } else yield* disk(files.remove(again));
           }
-          yield* rename(temp, final);
-          const out = yield* inst.inspect({ path: final, run });
+          const out = yield* inst.inspect({ path: temp, run });
+          // A file that ended early may lack only its last bytes, so it is
+          // fetched again only where what it gave came out short.
+          for (const early of done.endedEarly ?? []) {
+            const by = shortFrom(early, d.taken, out);
+            if (by !== undefined && input.files.some((f) => f.path === early))
+              return yield* Effect.fail({ _tag: "corrupt", path: early, short: by } as const);
+          }
           const short = d.whole ? shortBy(d.make.duration, out.duration) : undefined;
           if (short !== undefined) return yield* Effect.fail({ _tag: "short", ...short } as const);
+          yield* rename(temp, final);
           const untagged: ReadonlyArray<MediaNotice> =
             unmeasured || done.untagged === true
               ? [{ code: "loudness_not_tagged", params: { container: d.make.container } }]

@@ -26,6 +26,7 @@ export type SubtitleCodec = "srt" | "vtt" | "ass" | "timed_text" | "bitmap" | "o
 // attached as cover art, never the item's picture.
 export interface Stream {
   readonly index: number; // the file's own stream number, which `make` takes
+  readonly duration?: number; // seconds, where the file says it of the stream
   readonly kind: "picture" | "sound" | "subtitle" | "cover" | "other";
   readonly codec?: VideoCodec | AudioCodec | SubtitleCodec;
   readonly width?: number;
@@ -249,8 +250,10 @@ export type EightBit = "hdr" | "retagged" | "sdr";
 
 // What a make answers once its file is written: `untagged`, even
 // loudness's tags couldn't go into the file, which stays as made;
-// `eightBit`, an exact cut's picture came out 8-bit.
+// `eightBit`, an exact cut's picture came out 8-bit; `endedEarly`, the
+// inputs, by path, whose end the tool met before they said it would come.
 export interface MakeDone {
+  readonly endedEarly?: ReadonlyArray<string>;
   readonly untagged?: true;
   readonly eightBit?: EightBit;
 }
