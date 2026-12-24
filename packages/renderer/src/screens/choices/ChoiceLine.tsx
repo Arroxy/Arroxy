@@ -68,7 +68,7 @@ export function ChoiceLine({
       data-found={label}
       data-choice={key}
       data-asked={line.asked ? key : undefined}
-      data-inactive={line.inactive?.code}
+      data-inactive={line.inactive}
       data-guessed={line.guessed}
       className={cn(
         // Positioned, so its hidden source line scrolls with it rather than stretch the page.

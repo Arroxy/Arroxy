@@ -563,7 +563,8 @@ export function EntryList({
   useLayoutEffect(() => v.measure(), [v, rowHeight]);
   // The list takes the room its pane leaves after everything else in it, and
   // scrolls inside it; a shorter list takes only its rows, so what is spare
-  // lies after it, never between it and the choices below.
+  // lies after it, never between it and the choices below. Those are longer
+  // than any pane (`data-long`), so the list leaves room for their top alone.
   const [room, setRoom] = useState<number>();
   const drawn = listed !== undefined;
   useLayoutEffect(() => {
@@ -572,7 +573,10 @@ export function EntryList({
     if (!list || !host) return;
     // What the host holds is as tall as its children together, not as the host.
     const fit = () => {
-      const held = [...host.children].reduce((n, c) => n + (c as HTMLElement).offsetHeight, 0);
+      const long = host.querySelector<HTMLElement>("[data-long]")?.offsetHeight ?? 0;
+      const held =
+        [...host.children].reduce((n, c) => n + (c as HTMLElement).offsetHeight, 0) -
+        Math.max(0, long - rowHeight * 3);
       const next = Math.max(leastRoom, host.clientHeight - (held - list.offsetHeight));
       setRoom((was) => (was === next ? was : next));
     };
@@ -581,7 +585,7 @@ export function EntryList({
     watch.observe(host);
     for (const child of host.children) watch.observe(child);
     return () => watch.disconnect();
-  }, [drawn, leastRoom]);
+  }, [drawn, leastRoom, rowHeight]);
   const of = p.total ?? (restOf ? undefined : listedCount);
   const tickedWords =
     count.total === undefined

@@ -1,5 +1,5 @@
 // A queued download's question answered in the one choices editor, on a real
-// core: each choice it asks is an amber row of "This download's choices",
+// core: each choice it asks is an amber row of the download's choices,
 // filled with the core's suggestion, whose picks wait for Download, while the
 // rows it doesn't ask change the download at once.
 // Shows: choices, details, profiles, settings.
@@ -8,7 +8,7 @@ import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, openDetails, routeCore } from "./journey.ts";
-import { act, openAll, pick, rowOf } from "./rows.ts";
+import { act, openAll, pick, rowOf, sectionOf } from "./rows.ts";
 import { expect, expectFocus, launch } from "./window.ts";
 
 let browser: Browser;
@@ -49,16 +49,31 @@ const editorOf = (details: Locator) =>
 /** Picks a value in a row's menu; the suggested value's option is also tagged Suggested. */
 const choose = (editor: Locator, label: string, value: string) => pick(rowOf(editor, label), value);
 
-test("a download's question shows each choice it asks once, as an amber row of This download's choices, open, with no second Choices list and none open above it, and asks in one line to pick a quality", async () => {
+test("a download's question shows the everyday choices, then a closed section for each group of the others, its heading naming what is asked inside, with none about playlists for one video; each choice it asks is an amber row, shown once, and one line asks to pick a quality", async () => {
   const { page, a11y } = await journey(browser, "item-question");
   const details = await openDetails(page);
   const editor = editorOf(details);
-  await expect(editor.getByRole("button", { name: "This download's choices" })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
   await expect(rowOf(editor, "What to download")).toBeVisible();
+  await expect(editor.locator("[data-choice]")).toHaveCount(4);
+  await expect(editor.getByRole("heading", { level: 3 })).toHaveText([
+    "Basics",
+    "Subtitles",
+    "Where files go",
+    "Picture",
+    "Sound",
+    "File types",
+    "Extras",
+    "SponsorBlock",
+    "Library",
+  ]);
+  await expect(sectionOf(editor, "Where files go")).toHaveAccessibleDescription(
+    /Asked.*List folder, File name pattern/,
+  );
   await openAll(editor);
+  // One video: nothing about lists, and "A video that's in a list" only where its link has one.
+  for (const label of ["How many", "Title contains", "A video that's in a list"])
+    await expect(rowOf(editor, label)).toHaveCount(0);
+  await expect(rowOf(editor, "Already downloaded")).toBeVisible();
   const labels = await details
     .locator("[data-found]")
     .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-found")));
@@ -88,7 +103,7 @@ test("a download's question shows each choice it asks once, as an amber row of T
   await a11y("a download's question in the one editor");
 });
 
-test("the editor's search finds a choice inside All choices by another word for it, mistyped; Enter goes to its row, and Escape clears the search and stays in the download", async () => {
+test("the editor's search finds a choice in a closed section by another word for it, mistyped; Enter goes to its row, and Escape clears the search, the section closed as it was, and stays in the download", async () => {
   const { page, a11y } = await journey(browser, "item-question");
   const editor = editorOf(await openDetails(page));
   const search = editor.getByRole("searchbox", { name: "Search choices" });
@@ -106,6 +121,7 @@ test("the editor's search finds a choice inside All choices by another word for 
   await search.press("Escape");
   await expect(search).toHaveValue("");
   await expect(rowOf(editor, "What to download")).toBeVisible();
+  await expect(sectionOf(editor, "Basics")).toHaveAttribute("aria-expanded", "false");
 });
 
 test("an asked row reads the core's suggestion and says where it comes from", async () => {
@@ -140,7 +156,7 @@ test("720p and Audio only picked in asked rows wait for Download, the height dim
   );
   // Nothing reached the core yet.
   expect((await task(scenario.data)).spec.choices["quality.height"]).toBeUndefined();
-  // No everyday choice of an audio download: its row is among All choices.
+  // No everyday choice of an audio download: its row is in its section.
   await openAll(editor);
   const height = rowOf(editor, "Highest quality");
   await expect(height).toContainText("Not used for audio only");

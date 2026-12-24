@@ -906,17 +906,12 @@
     "keptShow": "Afficher",
     "keptHide": "Masquer",
     "appliesTo": "S'applique quand un téléchargement est de type {kinds}",
-    "allChoices": "Toutes les options",
-    "alsoSet": "Également définies :",
     "alsoMore": "+{count} de plus",
-    "asksMore": "Certaines vous sont aussi demandées, déjà remplies.",
-    "sectionsMore": "{names} et plus encore",
     "moreFor": "Plus d'actions pour {name}",
     "undoThis": "Annuler cette modification",
     "backToSuggestion": "Revenir à la suggestion",
     "exactTracks": "Les pistes choisies",
     "videosOnly": "Vidéos, sans les Shorts",
-    "bySwitches": "D'après les options de sous-titres dans « Toutes les options »",
     "tickInstead": "Actuellement : {value}. Cochez pour choisir plutôt ici.",
     "pickLanguages": "Ou cochez des langues :",
     "panelHint": {
@@ -924,7 +919,6 @@
         "tab": "Cochez ce qu'il faut télécharger d'une chaîne. « Automatique » prend les vidéos et laisse de côté les Shorts, les diffusions en direct et les playlists."
       }
     },
-    "subtitlesWhere": "« Toutes les options » permet de choisir s'ils vont à côté de la vidéo, dedans ou les deux.",
     "tag": {
       "asked": "Question",
       "profile": "Votre modification",
@@ -1168,7 +1162,6 @@
     "changed": "{count, plural, one {# option modifiée} many {# d'options modifiées} other {# options modifiées}}",
     "undoChanges": "Annuler les modifications",
     "changedOne": "Modifiée",
-    "changedCount": "Modifiées : {count}",
     "addPaused": "Ajouter sans démarrer",
     "pickQuality": "Choisissez une qualité, puis cliquez sur Télécharger.",
     "checkChoices": "Vérifiez les options, puis cliquez sur Télécharger.",

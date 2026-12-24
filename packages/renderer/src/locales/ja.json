@@ -906,17 +906,12 @@
     "keptShow": "表示",
     "keptHide": "非表示",
     "appliesTo": "ダウンロードが {kinds} のときに適用されます",
-    "allChoices": "すべての設定項目",
-    "alsoSet": "ほかに設定済み：",
     "alsoMore": "ほか {count} 件",
-    "asksMore": "この中にも質問の対象があり、すでに入力済みです。",
-    "sectionsMore": "{names}など",
     "moreFor": "{name} のその他の操作",
     "undoThis": "この変更を元に戻す",
     "backToSuggestion": "推奨値に戻す",
     "exactTracks": "選択した字幕トラック",
     "videosOnly": "動画（Shorts を除く）",
-    "bySwitches": "「すべての設定項目」にある字幕の設定項目で決まります",
     "tickInstead": "現在：{value}。ここで選ぶにはチェックを入れてください。",
     "pickLanguages": "または言語にチェック：",
     "panelHint": {
@@ -924,7 +919,6 @@
         "tab": "チャンネルから取得するものにチェックを入れてください。「自動」では動画を取得し、Shorts、ライブ配信、再生リストは除外します。"
       }
     },
-    "subtitlesWhere": "動画と別のファイルにするか、動画に埋め込むか、その両方かは「すべての設定項目」で選べます。",
     "tag": {
       "asked": "質問",
       "profile": "あなたの変更",
@@ -1168,7 +1162,6 @@
     "changed": "{count, plural, other {# 件の設定項目を変更済み}}",
     "undoChanges": "変更を元に戻す",
     "changedOne": "変更済み",
-    "changedCount": "{count} 件変更",
     "addPaused": "開始せずに追加",
     "pickQuality": "品質を選んで、「ダウンロード」を押してください。",
     "checkChoices": "設定項目を確認して、「ダウンロード」を押してください。",

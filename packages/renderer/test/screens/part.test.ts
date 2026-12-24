@@ -384,6 +384,8 @@ test("dragging an edge moves it to any second, sticking to a chapter's edge unle
   await page.reload();
   const { part } = await partOf(page, "course");
   await part.getByRole("button", { name: "Pick a part…" }).click();
+  // Opened near the pane's end, it may lie under the footer, where a drag has to scroll first.
+  await part.locator("[data-timeline]").evaluate((bar) => bar.scrollIntoView({ block: "center" }));
   const bar = (await part.locator("[data-timeline]").boundingBox())!;
   const L = 12_170;
   const x = (s: number) => bar.x + (s / L) * bar.width;
@@ -434,6 +436,8 @@ test("on a video with no chapters a drag across the bar marks a part, shown as i
   await page.reload();
   const { part } = await partOf(page, "talk");
   await part.getByRole("button", { name: "Pick a part…" }).click();
+  // Opened near the pane's end, it may lie under the footer, where a drag has to scroll first.
+  await part.locator("[data-timeline]").evaluate((bar) => bar.scrollIntoView({ block: "center" }));
   const bar = (await part.locator("[data-timeline]").boundingBox())!;
   const y = bar.y + bar.height / 2;
   const from = sent.length;

@@ -19,7 +19,7 @@ import {
   layerPatch,
   perInput as aboutOneInput,
   shownFor,
-  namesFolder,
+  leftOutOfPlans,
   shownWherePlanned,
   withSubtitles,
 } from "./choices";
@@ -64,6 +64,12 @@ export type EditorInput = {
   readonly lead?: ReadonlyArray<Key> | undefined;
   /** Show the choices about one input, which a profile can't hold. */
   readonly perInput?: boolean | undefined;
+  /**
+   * The download is one item, so a choice about a list's entries has a row only
+   * where someone set one, which says it does nothing here; one that judges an
+   * item's parts too has one there or where the search finds it.
+   */
+  readonly oneItem?: boolean | undefined;
   /** Choices that can't change any more, or that another part of the pane holds: no row, found nowhere. */
   readonly skip?: ReadonlySet<Key> | undefined;
   /** Show the values a profile keeps for other kinds of download (`Editor.kept`). */
@@ -151,7 +157,8 @@ export type Line = {
     | undefined;
   /** What a person should see without opening anything, under its name. */
   readonly hint: string | undefined;
-  readonly inactive: Inactive | undefined;
+  /** Set while it does nothing now: why, `inactiveText` in words. */
+  readonly inactive: Inactive["code"] | "not_a_list" | undefined;
   readonly inactiveText: string | undefined;
   readonly unapplied: string | undefined;
   readonly note: string | undefined;
@@ -171,13 +178,17 @@ export type Editor = {
   /** Every other choice, by section, in the editor's order. */
   readonly sections: ReadonlyArray<{
     readonly id: string;
-    readonly title: string;
+    readonly name: string;
     readonly lines: ReadonlyArray<Line>;
+    /** The rows its heading names while closed: those the question asks, then those someone set or whose change waits to be applied. */
+    readonly telling: ReadonlyArray<Line>;
+    /**
+     * Opens by itself: the question asks some of its
+     * choices for their own sake. One that asks the everyday choices too asks
+     * them all, each filled in already, and opens none.
+     */
+    readonly opens: boolean;
   }>;
-  /** The rows among the sections someone set, or whose change waits to be applied, which All choices names while closed. */
-  readonly alsoSet: ReadonlyArray<Line>;
-  /** The question asks some of the sections' choices. */
-  readonly asksMore: boolean;
   /** The names of the choices a profile holds values of for other kinds of download, hidden until `showKept`. */
   readonly kept: ReadonlyArray<string>;
   /**
@@ -192,6 +203,18 @@ const subtitles: Key = "subtitles.languages";
 /** Reasons that say no more than Automatic does. */
 const plain: ReadonlySet<string> = new Set(["library_type", "planner_pick", "layer"]);
 const switches: ReadonlySet<Key> = new Set<Key>(["embed.subtitles", "extras.subtitles"]);
+// The choices about a list's entries that judge an item's own parts too: they act on one item.
+const ofParts: ReadonlySet<Key> = new Set<Key>(["filter.media", "filter.size", "filter.language"]);
+const ofLists: ReadonlySet<Key> = new Set(
+  choiceGroups.flatMap((g) => (g.id === "lists" ? g.rows.map((r) => r.key) : [])),
+);
+// Those that act on one item only where it is in a list, or its link names one: the plan holds
+// them there alone.
+const besideList: ReadonlySet<Key> = new Set<Key>([
+  "itemOrList",
+  "extras.playlist",
+  "extras.listFiles",
+]);
 const rows = new Map(choiceGroups.flatMap((g) => g.rows.map((r) => [r.key, r] as const)));
 /** The key of the row that edits a choice: a choice's own, or the subtitles' for exact tracks. */
 export const rowOf = (choice: string): Key =>
@@ -255,6 +278,10 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   };
   // A profile's values for other kinds of download, which act once it makes one of those.
   const keeps = (k: Key) => here === "profile" && idle(k)?.code === "not_for_kind";
+  // Nothing here is a list, so it does nothing.
+  const aboutLists = (k: Key) =>
+    input.oneItem === true &&
+    ((ofLists.has(k) && !ofParts.has(k)) || (besideList.has(k) && below[k] === undefined));
   const canShow = (d: ChoiceRow) =>
     // A choice of a feature this core doesn't ship has no row: the core says it isn't offered.
     below[d.key]?.reason?.code !== "not_built" &&
@@ -271,7 +298,8 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     if (input.led !== undefined && rowOf(input.led) === k) return true;
     if (keeps(k)) return input.showKept === true && (setHere(k) || someones(k));
     if (setHere(k) || waits(k)) return true;
-    if (idle(k) !== undefined) return someones(k) && shownFor(d, valueOf);
+    if (idle(k) !== undefined || aboutLists(k) || (input.oneItem && ofParts.has(k)))
+      return someones(k) && shownFor(d, valueOf);
     return shownWherePlanned(k) ? below[k] !== undefined : shownFor(d, valueOf);
   };
 
@@ -329,8 +357,12 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       def: d,
       label: label(d.key),
       hint: x.t(`choices.rowHint.${d.key}`, { defaultValue: "" }) || undefined,
-      inactive,
-      inactiveText: inactive && x.code("inactive", inactive),
+      inactive: inactive?.code ?? (aboutLists(d.key) ? ("not_a_list" as const) : undefined),
+      inactiveText: inactive
+        ? x.code("inactive", inactive)
+        : aboutLists(d.key)
+          ? x.t("choices.listsOnly")
+          : undefined,
       note: input.notes?.[d.key],
       invalid: below[d.key]?.invalid,
       foundAs: undefined,
@@ -558,9 +590,25 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   const leads = new Set(lead.map((l) => l.key));
   const sections = choiceGroups.flatMap((g) => {
     const lines = g.rows.filter((d) => !leads.has(d.key) && shows(d)).map(line);
-    return lines.length ? [{ id: g.id, title: x.t(`choices.group.${g.id}`), lines }] : [];
+    if (!lines.length) return [];
+    const asks = lines.filter((l) => l.asked);
+    const set = lines.filter(
+      (l) =>
+        !l.asked &&
+        // The Subtitles row above says what its switches come to.
+        !(switches.has(l.key) && leads.has(subtitles)) &&
+        (l.tone !== "automatic" || l.unapplied !== undefined),
+    );
+    return [
+      {
+        id: g.id,
+        name: x.t(`choices.group.${g.id}`),
+        lines,
+        telling: [...asks, ...set],
+        opens: asks.length > 0 && !lead.every((l) => l.asked),
+      },
+    ];
   });
-  const rest = sections.flatMap((s) => s.lines);
   const query = input.query?.trim() ?? "";
   const hits =
     query === ""
@@ -569,10 +617,9 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
           query,
           choiceGroups.flatMap((g) =>
             g.rows
-              // A choice the question asks and that has no row now isn't this layer's to set; a
-              // folder level's name is only its own library type's.
+              // A choice the question asks and that has no row now isn't this layer's to set.
               .filter(
-                (d) => shows(d) || (canShow(d) && !unasked?.has(d.key) && !namesFolder(d.key)),
+                (d) => shows(d) || (canShow(d) && !unasked?.has(d.key) && !leftOutOfPlans(d.key)),
               )
               .map((d) => ({ d, section: x.t(`choices.group.${g.id}`) })),
           ),
@@ -588,15 +635,6 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   return {
     lead,
     sections,
-    alsoSet: rest.filter(
-      (l) =>
-        // The Subtitles row above says what its switches come to.
-        !(switches.has(l.key) && leads.has(subtitles)) &&
-        (l.asked
-          ? asked?.[l.key]?.changed === true
-          : l.tone !== "automatic" || l.unapplied !== undefined),
-    ),
-    asksMore: rest.some((l) => l.asked),
     kept: [...rows.keys()].filter((k) => keeps(k) && own(k) !== undefined).map(label),
     found: hits && {
       guessed: hits[0]?.guessed !== undefined,

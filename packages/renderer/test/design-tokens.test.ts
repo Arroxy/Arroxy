@@ -157,7 +157,7 @@ it.each(themeIds)(
             for (const name of ["warning", "destructive"]) reads(name, everywhere);
             reads("primary", [...everywhere, ...picked]);
             reads("success", panes);
-            // All choices' card is solid while it is pointed at.
+            // A section's heading, which names what is set inside, is solid while it is pointed at.
             for (const name of ["layer-defaults", "layer-profile", "layer-builtin"])
               reads(name, [...panes, over(...drawn(all["accent"]!), page)]);
           }

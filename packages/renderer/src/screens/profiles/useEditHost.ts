@@ -3,7 +3,7 @@
 // row all open it through `useEditLayer`, and a row inside it
 // switches what it edits instead of opening a second pane.
 import { useCallback, useRef, useState } from "react";
-import { reveal } from "@/screens/choices/allOpen";
+import { reveal } from "@/screens/choices/openSections";
 import type { EditTarget } from "@/view/editLayer";
 
 /** What the pane edits now, and the choice it opened at. */

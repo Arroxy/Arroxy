@@ -906,17 +906,12 @@
     "keptShow": "Mostra",
     "keptHide": "Nascondi",
     "appliesTo": "Si applica quando il download è di tipo {kinds}",
-    "allChoices": "Tutte le opzioni",
-    "alsoSet": "Impostate anche:",
     "alsoMore": "+{count} in più",
-    "asksMore": "Anche alcune di queste ti vengono chieste, già compilate.",
-    "sectionsMore": "{names} e altro",
     "moreFor": "Altro per {name}",
     "undoThis": "Annulla questa modifica",
     "backToSuggestion": "Torna al suggerimento",
     "exactTracks": "Le tracce scelte",
     "videosOnly": "Video, senza Shorts",
-    "bySwitches": "Dalle opzioni dei sottotitoli in “Tutte le opzioni”",
     "tickInstead": "Ora: {value}. Spunta le caselle per scegliere qui.",
     "pickLanguages": "Oppure spunta le lingue:",
     "panelHint": {
@@ -924,7 +919,6 @@
         "tab": "Spunta cosa scaricare da un canale. “Automatico” prende i video e lascia fuori Shorts, dirette e playlist."
       }
     },
-    "subtitlesWhere": "In “Tutte le opzioni” scegli se salvarli accanto al video, al suo interno o in entrambi i modi.",
     "tag": {
       "asked": "Domanda",
       "profile": "Tua modifica",
@@ -1168,7 +1162,6 @@
     "changed": "{count, plural, one {# opzione modificata} many {# di opzioni modificate} other {# opzioni modificate}}",
     "undoChanges": "Annulla modifiche",
     "changedOne": "Modificata",
-    "changedCount": "Modificate: {count}",
     "addPaused": "Aggiungi senza avviare",
     "pickQuality": "Scegli una qualità, quindi premi Scarica.",
     "checkChoices": "Controlla le opzioni, quindi premi Scarica.",

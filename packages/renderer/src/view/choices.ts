@@ -157,14 +157,18 @@ export const givenOf = <R extends { readonly inactive?: unknown; readonly source
 
 /**
  * Whether a choice's row shows only where the core plans it or the layer
- * edited sets it: a folder level's name, which only its own library type's
- * downloads read, and Convert's, which the plan says doesn't act under a
+ * edited sets it: one the plan leaves out where it can't matter
+ * (`leftOutOfPlans`), and Convert's, which the plan says doesn't act under a
  * codec Convert never makes, or, for its quality and speed, with Convert off.
  * Planned: acting, or keeping a value someone set that doesn't act.
  */
-export const shownWherePlanned = (k: Key) => namesFolder(k) || k.startsWith("convert.");
-/** Whether a choice names a folder level, which only its own library type has. */
-export const namesFolder = (k: Key) => isNamesKey(k) && k !== "names.item";
+export const shownWherePlanned = (k: Key) => leftOutOfPlans(k) || k.startsWith("convert.");
+/**
+ * Whether the core's plan leaves a choice out where it can't matter, so its row
+ * shows only where the plan holds it: a folder level's name, which only its own
+ * library type has.
+ */
+export const leftOutOfPlans = (k: Key) => isNamesKey(k) && k !== "names.item";
 
 /** The editor's groups, as every client lists them (`@arroxy/client/choices`), each row with its control. */
 export const choiceGroups: ReadonlyArray<ChoiceGroup> = groups.map((g) => ({

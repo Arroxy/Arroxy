@@ -906,17 +906,12 @@
     "keptShow": "顯示",
     "keptHide": "隱藏",
     "appliesTo": "下載類型為{kinds}時生效",
-    "allChoices": "所有選項",
-    "alsoSet": "另已設定：",
     "alsoMore": "另有 {count} 項",
-    "asksMore": "其中也有需要您確認的選項，已預先填好。",
-    "sectionsMore": "{names}等",
     "moreFor": "{name} 的更多操作",
     "undoThis": "復原此變更",
     "backToSuggestion": "恢復建議值",
     "exactTracks": "所選字幕軌",
     "videosOnly": "影片，不含 Shorts",
-    "bySwitches": "由「所有選項」中的字幕選項決定",
     "tickInstead": "目前：{value}。勾選即可改為在此選擇。",
     "pickLanguages": "或勾選語言：",
     "panelHint": {
@@ -924,7 +919,6 @@
         "tab": "勾選要從頻道取得的內容。「自動」會取得影片，不含 Shorts、直播和播放清單。"
       }
     },
-    "subtitlesWhere": "字幕要放在影片旁、嵌入影片或兩者皆要，可在「所有選項」中設定。",
     "tag": {
       "asked": "詢問",
       "profile": "您的變更",
@@ -1168,7 +1162,6 @@
     "changed": "{count, plural, other {已變更 # 個選項}}",
     "undoChanges": "復原變更",
     "changedOne": "已變更",
-    "changedCount": "已變更 {count} 個",
     "addPaused": "新增但不開始",
     "pickQuality": "請選擇品質，然後按「下載」。",
     "checkChoices": "請檢查選項，然後按「下載」。",

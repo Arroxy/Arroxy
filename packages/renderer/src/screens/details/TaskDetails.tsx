@@ -986,6 +986,7 @@ function ChoicesEditor({
         beneath={beneathFrom(answer, resolved, null, layerName)}
         downloads={t.choicesReach === "entries" ? "list" : undefined}
         perInput
+        oneItem={t.choicesReach === "task"}
         profileKey={t.readsProfile}
         skip={fixed}
         applied={base}

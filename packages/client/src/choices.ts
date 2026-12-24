@@ -24,7 +24,10 @@ const names = nameLevels.map((l) => `names.${l}` as const);
 
 export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
   [
-    ["what", ["kind", "quality.height", "quality.formats", "soundTracks", "itemOrList"]],
+    [
+      "what",
+      ["kind", "quality.height", "quality.formats", "soundTracks", "itemOrList", "duplicates"],
+    ],
     [
       "subtitles",
       [
@@ -43,7 +46,6 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
         "entries",
         "howMany",
         "order",
-        "duplicates",
         "filter.position",
         "filter.title",
         "filter.live",

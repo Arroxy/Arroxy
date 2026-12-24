@@ -7,7 +7,7 @@ import { Effect, Fiber, Stream } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, openDetails, pasteRow, routeCore, tabTo, pasteLinks } from "./journey.ts";
-import { openAll, panelOf, rowOf } from "./rows.ts";
+import { openAll, panelOf, rowOf, sectionOf } from "./rows.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -198,9 +198,7 @@ test("a playlist's chooser starts with every video ticked, the rest not listed y
   // question was asked.
   await expect(details).toHaveAccessibleName("Choose from the playlist");
   await expect(details.locator("header p")).toHaveText(/^Playlist.* · 300 videos$/);
-  await expect(
-    details.getByRole("button", { name: "These downloads' choices", expanded: true }),
-  ).toBeVisible();
+  await expect(details.getByRole("region", { name: "These downloads' choices" })).toBeVisible();
   await expect(details.locator("footer")).toContainText(/^Asked /);
   await details.getByRole("button", { name: "More ways to download" }).click();
   await expect(page.getByRole("menuitem", { name: /Add without starting/ })).toContainText(
@@ -390,13 +388,13 @@ test("a find's Invert turns only the videos it shows, the unticked rest's videos
   await expect(await entryOf(details, "Fixture b015")).toHaveAttribute("aria-selected", "false");
 });
 
-// The choices, which open by themselves for the question's rows, folded to leave the list its
-// room, which the list takes once it has measured it.
+// A list's question in a tall window, and how far the pane's view reaches past the choices'
+// search, once the list has measured its room.
 const tallRoom = async (name: string) => {
   const { page } = await journey(browser, name, { width: 1100, height: 1500 });
   const details = await openDetails(page);
   await expect(listOf(details)).toBeVisible();
-  await details.getByRole("button", { name: "These downloads' choices", expanded: true }).click();
+  await expect(sectionOf(details, "Library")).toBeVisible();
   return () =>
     details.evaluate((pane) => {
       const grid = pane.querySelector<HTMLElement>("[role=grid]")!;
@@ -405,17 +403,21 @@ const tallRoom = async (name: string) => {
       const inner = grid.querySelector<HTMLElement>("div[class*=overflow-y-auto]")!;
       return {
         list: grid.getBoundingClientRect().height,
-        paneScrolls: host.scrollHeight - host.clientHeight,
+        choicesIn:
+          host.getBoundingClientRect().bottom -
+          pane.querySelector("[type=search][aria-label='Search choices']")!.getBoundingClientRect()
+            .bottom,
         innerScrolls: inner.scrollHeight - inner.clientHeight,
       };
     });
 };
 
-test("in a tall window a long list fills the room the pane leaves and scrolls inside it, the pane itself not scrolling", async () => {
+test("in a tall window a long list fills the room the pane leaves and scrolls inside it, the top of the choices under it in sight", async () => {
   const longNow = await tallRoom("big-list");
   await expect.poll(async () => (await longNow()).list).toBeGreaterThan(448);
   const long = await longNow();
-  expect(long.paneScrolls).toBeLessThanOrEqual(1);
+  expect(long.choicesIn).toBeGreaterThan(0);
+  expect(long.choicesIn).toBeLessThan(200);
   expect(long.innerScrolls).toBeGreaterThan(0);
 });
 

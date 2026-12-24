@@ -1152,48 +1152,6 @@ export function QuestionView({
           </div>
         ),
       )}
-      {pastedList && !askedAt.length ? null : (
-        <TaskChoices
-          id={keep}
-          asked={askedAt.length ? asked : undefined}
-          unasked={unasked}
-          skip={formatsAt >= 0 ? pickerKeys : undefined}
-          // A row the picks set acts through them, so no line says it doesn't. A failed plan says
-          // nothing of the answer on screen: no row says it doesn't act, and none falls back to
-          // the task layer's own plan, which isn't this answer's either.
-          inactive={
-            planFailed
-              ? {}
-              : inactive &&
-                (Object.fromEntries(
-                  Object.entries(inactive).filter(([k]) => !(k in fromPicks)),
-                ) as typeof inactive)
-          }
-          answer={
-            changed.length
-              ? {
-                  named,
-                  offers: saves,
-                  onBack: undo,
-                  downloads: prompt ? (counted ?? "list") : undefined,
-                }
-              : undefined
-          }
-          downloads={prompt ? (counted ?? "list") : undefined}
-          repicked={repicked}
-          onRepick={repick}
-          overlay={fromPicks}
-          notes={notes}
-        />
-      )}
-      {readsProfile && base !== undefined && !pastedList ? (
-        <p className="text-sm text-muted-foreground">
-          {/* A removed profile's name went with it, as the footer says. */}
-          {s.profiles.some((p) => p.ref.key === base && p.state === "active")
-            ? x.t("chooser.readsProfile", { profile: profileNameOf(x.t, s.profiles, base) })
-            : x.t("chooser.readsGone")}
-        </p>
-      ) : null}
       {leftover.length && !quiet ? (
         <section aria-labelledby={choicesId}>
           <h3 id={choicesId}>
@@ -1238,6 +1196,49 @@ export function QuestionView({
           </ul>
         </section>
       ) : null}
+      {readsProfile && base !== undefined && !pastedList ? (
+        <p className="text-sm text-muted-foreground">
+          {/* A removed profile's name went with it, as the footer says. */}
+          {s.profiles.some((p) => p.ref.key === base && p.state === "active")
+            ? x.t("chooser.readsProfile", { profile: profileNameOf(x.t, s.profiles, base) })
+            : x.t("chooser.readsGone")}
+        </p>
+      ) : null}
+      {/* Last, as it is longer than the rest: nothing else the question asks is pushed out of sight. */}
+      {pastedList && !askedAt.length ? null : (
+        <TaskChoices
+          id={keep}
+          asked={askedAt.length ? asked : undefined}
+          unasked={unasked}
+          skip={formatsAt >= 0 ? pickerKeys : undefined}
+          // A row the picks set acts through them, so no line says it doesn't. A failed plan says
+          // nothing of the answer on screen: no row says it doesn't act, and none falls back to
+          // the task layer's own plan, which isn't this answer's either.
+          inactive={
+            planFailed
+              ? {}
+              : inactive &&
+                (Object.fromEntries(
+                  Object.entries(inactive).filter(([k]) => !(k in fromPicks)),
+                ) as typeof inactive)
+          }
+          answer={
+            changed.length
+              ? {
+                  named,
+                  offers: saves,
+                  onBack: undo,
+                  downloads: prompt ? (counted ?? "list") : undefined,
+                }
+              : undefined
+          }
+          downloads={prompt ? (counted ?? "list") : undefined}
+          repicked={repicked}
+          onRepick={repick}
+          overlay={fromPicks}
+          notes={notes}
+        />
+      )}
     </div>,
     foot,
   );
@@ -1321,8 +1322,7 @@ type TaskChoicesProps = {
  * The download's choices under what the lookup found: the editor the
  * paste's pane shows, over the layer the core writes this task's edits to,
  * each change landing as it is made, and the question composed again. The
- * choices the question asks are its rows too, which answer it instead,
- * and it opens by itself while it holds them.
+ * choices the question asks are its rows too, which answer it instead.
  */
 function TaskChoices({ id, ...rest }: { id: string } & TaskChoicesProps) {
   const task = useStore().tasks.find((t) => t.ref.id === id);
@@ -1356,11 +1356,8 @@ function TaskChoicesOf({
     t.handed,
   );
   const layer = useLiveLayer(t.ref, t.revision, own);
-  const title = useId();
   const makeDefault = useMakeDefault(t.profileActions);
   const act = useAct();
-  const [open, setOpen] = useState(asked !== undefined);
-  const changed = answer ? answer.named.size : changedChoices(t.profileActions ?? []).length;
   // A row the picks set that the question doesn't ask shows the picks' value
   // over the layer's own; asked rows already show them.
   const picked = Object.fromEntries(
@@ -1375,87 +1372,17 @@ function TaskChoicesOf({
     if (own) void act(own);
   };
   return (
-    <section aria-labelledby={title} className="flex flex-col gap-2 border-t pt-3">
-      <h3 className="text-sm font-semibold">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="-ms-2 gap-1.5 px-2 font-semibold"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          <ChevronRight
-            className={cn("size-4 text-muted-foreground rtl:-scale-x-100", open && "rotate-90")}
-            aria-hidden
-          />
-          <span id={title}>
-            {x.t(t.choicesReach === "entries" ? "question.choicesOfMany" : "question.choicesOfOne")}
-          </span>
-          {changed ? (
-            <span className="text-xs font-normal text-muted-foreground">
-              {x.t("question.changedCount", { count: changed })}
-            </span>
-          ) : null}
-        </Button>
-      </h3>
-      {/* After a change the banner stands under the heading, the section open or closed; while
-          the question's answer changes something, its banner under the editor speaks for both. */}
-      {answer ? null : <SaveOffer actions={t.profileActions ?? []} downloads={reach} />}
-      {open ? (
-        <>
-          {repicked ? (
-            <p role="status" className="text-xs text-muted-foreground">
-              {repicked}
-            </p>
-          ) : null}
-          <ChoiceEditor
-            downloads={reach}
-            values={shownValues}
-            onChange={(next) => {
-              const was = shownValues as Record<string, unknown>;
-              const now = next as Record<string, unknown>;
-              const own = layer.values as Record<string, unknown>;
-              // Each row changed here picks again what it steers; one the
-              // picks set goes back to the layer's own value unless edited.
-              onRepick(
-                Object.keys({ ...was, ...now }).flatMap((k) =>
-                  JSON.stringify(was[k]) === JSON.stringify(now[k])
-                    ? []
-                    : [{ key: k as Key, value: now[k] }],
-                ),
-              );
-              layer.onChange(
-                Object.fromEntries(
-                  Object.entries(now).flatMap(([k, v]) =>
-                    k in picked && JSON.stringify(v) === JSON.stringify(picked[k as Key])
-                      ? own[k] === undefined
-                        ? []
-                        : [[k, own[k]]]
-                      : [[k, v]],
-                  ),
-                ) as Draft,
-              );
-            }}
-            beneath={beneathFrom(
-              layer.answer,
-              layer.plan?.choices as never,
-              null,
-              layerName,
-              undefined,
-              t.handed,
-            )}
-            profileKey={t.readsProfile}
-            notes={notes}
-            makeDefault={makeDefault}
-            asked={asked}
-            unasked={unasked}
-            skip={skip}
-            inactive={inactive}
-            level={4}
-          />
-        </>
-      ) : null}
-      {!answer ? null : answer.offers.length ? (
+    <section
+      data-long
+      aria-label={x.t(
+        t.choicesReach === "entries" ? "question.choicesOfMany" : "question.choicesOfOne",
+      )}
+      className="flex flex-col gap-3 border-t pt-3"
+    >
+      {/* What changed stands above the rows; the question's answer, while it changes something, speaks for both. */}
+      {!answer ? (
+        <SaveOffer actions={t.profileActions ?? []} downloads={reach} />
+      ) : answer.offers.length ? (
         <SaveOffer actions={answer.offers} onBack={back} downloads={answer.downloads} />
       ) : (
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -1466,6 +1393,56 @@ function TaskChoicesOf({
           </Button>
         </p>
       )}
+      {repicked ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {repicked}
+        </p>
+      ) : null}
+      <ChoiceEditor
+        downloads={reach}
+        values={shownValues}
+        onChange={(next) => {
+          const was = shownValues as Record<string, unknown>;
+          const now = next as Record<string, unknown>;
+          const own = layer.values as Record<string, unknown>;
+          // Each row changed here picks again what it steers; one the
+          // picks set goes back to the layer's own value unless edited.
+          onRepick(
+            Object.keys({ ...was, ...now }).flatMap((k) =>
+              JSON.stringify(was[k]) === JSON.stringify(now[k])
+                ? []
+                : [{ key: k as Key, value: now[k] }],
+            ),
+          );
+          layer.onChange(
+            Object.fromEntries(
+              Object.entries(now).flatMap(([k, v]) =>
+                k in picked && JSON.stringify(v) === JSON.stringify(picked[k as Key])
+                  ? own[k] === undefined
+                    ? []
+                    : [[k, own[k]]]
+                  : [[k, v]],
+              ),
+            ) as Draft,
+          );
+        }}
+        beneath={beneathFrom(
+          layer.answer,
+          layer.plan?.choices as never,
+          null,
+          layerName,
+          undefined,
+          t.handed,
+        )}
+        profileKey={t.readsProfile}
+        notes={notes}
+        makeDefault={makeDefault}
+        asked={asked}
+        unasked={unasked}
+        skip={skip}
+        inactive={inactive}
+        oneItem={t.choicesReach === "task"}
+      />
     </section>
   );
 }

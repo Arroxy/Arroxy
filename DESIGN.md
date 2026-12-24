@@ -461,11 +461,15 @@ Light amber is dark enough (lightness 0.54) for amber words, such as the Needs y
 `warning-foreground` is the text on an amber fill, such as the Needs you count: white on light amber (5:1), near-black on the dark theme's bright amber (8.9:1).
 Done's count of downloads finished since it was last shown asks nothing of the user, so it is neutral: plain text on an opaque grey fill, never a colour; opaque so the collapsed sidebar's icon doesn't show through it, and ringed there in `muted-foreground`, since its fill alone is hardly told from the sidebar's.
 
-**The choices editor is calm: a few everyday choices, then one door.**
+**The choices editor is calm: a few everyday choices, then sections that fold.**
 It leads with the three or four choices most people change, by what the download makes, one line each: the name, whose value it is, its control, "…".
-Under them stand the line of the layers, lowest first, and All choices, which names what is set inside it.
-It opens to every other choice as one list under its sections' headings; no section folds by itself, so nothing is two doors away.
-All choices stays open or closed as the person left it, in every editor at once.
+Under them stands every other choice in its section, such as Picture or Library, with nothing to open before the sections themselves.
+A section folds, and stays open or closed as the person left it, in every editor at once and over a restart; one never touched is closed.
+Why: all open, some forty rows take too long to scroll past; behind one door, no one saw what lay there.
+Closed, its heading names what is set inside, in the colour of its layer, and what the question asks, in amber.
+A question about some choices opens their sections by itself, whatever the person left closed elsewhere; one that asks them all, each filled in already, opens none.
+A choice that can't matter here has no row: a video's download has no Playlists and channels, unless one of those is set on it, which then reads dimmed with its reason.
+The line of the layers, lowest first, is the key to the rows' colours: it stands under the search, over the rows it explains, and stays there while they scroll or the search narrows them.
 A search stands on top, but where the screen has one of its own, such as Settings: it finds a choice by its name, a value or another word people use for it, one that does nothing now too, and shows the live row.
 A value that takes more than a menu (a range, a name pattern, languages) opens from the value, so every row stays one line high, and every control has one width, so their edges make one column.
 Why: a person who came to change the quality met sixty rows, each with a sentence and links of its own, and couldn't tell which mattered.
@@ -488,7 +492,6 @@ The words always come with it: the chip names the site, and the box beside says 
 **Asked rows are amber.**
 A queued download's question puts each choice it asks in the one choices editor, as a row filled with the core's suggestion.
 That row's stripe, its word ("Asked") and its legend item ("Asked: your answer") take `warning`, the Needs you amber, not a layer colour: an asked row holds no layer's value but the answer to the question that put the download in Needs you, and it waits for Download where every other row changes the download at once, so it must read as part of that question.
-All choices, closed over asked rows, says in amber that some are asked too, already filled in.
 Amber stays a mark here too, never a row's ground.
 
 **A choice that doesn't act reads dimmed.**

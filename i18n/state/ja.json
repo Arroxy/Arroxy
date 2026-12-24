@@ -18032,11 +18032,6 @@
       "review": "ok",
       "meaning": "b36ebda399fa95f3"
     },
-    "question.changedCount": {
-      "hash": "66218a2de685ed69",
-      "review": "ok",
-      "meaning": "5a7f6c9e27696441"
-    },
     "question.addPaused": {
       "hash": "ab2bcea1b3bdd3c9",
       "review": "ok",
@@ -26447,40 +26442,11 @@
       "notes": "The subject shifts midway from the theme acting to the user acting; 「テーマはインターネットから何も読み込めず、ワンクリックでオフにできます」 reads smoothly.",
       "polished": true
     },
-    "choices.allChoices": {
-      "hash": "6ea456fe2cf0e317",
-      "meaning": "049018d10106e11a",
-      "terms": {
-        "choice": "設定項目"
-      },
-      "review": "ok",
-      "back": "All choices"
-    },
-    "choices.alsoSet": {
-      "hash": "38b0e9b7a351c507",
-      "meaning": "65d1987f521deb91",
-      "review": "ok",
-      "back": "Also already set:",
-      "notes": "「ほかに設定済みの項目：」 reads more naturally before a list."
-    },
     "choices.alsoMore": {
       "hash": "62efecc6d72d98b5",
       "meaning": "85a742999e7074cc",
       "review": "ok",
       "back": "{count} more"
-    },
-    "choices.asksMore": {
-      "hash": "403e46d6107148d4",
-      "meaning": "72309f8bc10cd573",
-      "review": "ok",
-      "back": "Some of these are also being asked about and are already filled in.",
-      "notes": "Use 「この中にも、すでに値が入力されている質問項目があります。」 for a smoother sentence."
-    },
-    "choices.sectionsMore": {
-      "hash": "1819e038b58a02a7",
-      "meaning": "edb35862acf33c93",
-      "review": "ok",
-      "back": "{names} and others"
     },
     "choices.moreFor": {
       "hash": "9edd4183a6296b09",
@@ -26518,16 +26484,6 @@
       "review": "ok",
       "back": "Videos (excluding Shorts)"
     },
-    "choices.bySwitches": {
-      "hash": "b318c29b554a045f",
-      "meaning": "5f8de0ffdb4539d4",
-      "terms": {
-        "choice": "設定項目",
-        "subtitles": "字幕"
-      },
-      "review": "ok",
-      "back": "Determined by the subtitle choices in “All choices.”"
-    },
     "choices.tickInstead": {
       "hash": "e3014f99ff36ada1",
       "meaning": "02854909a720f69f",
@@ -26554,16 +26510,6 @@
       },
       "review": "ok",
       "back": "Tick what to get from the channel. “Automatic” takes videos and excludes Shorts, live streams and playlists."
-    },
-    "choices.subtitlesWhere": {
-      "hash": "ae05dd375ad70601",
-      "meaning": "90f0ab4a83ae9317",
-      "terms": {
-        "choice": "設定項目",
-        "video": "動画"
-      },
-      "review": "ok",
-      "back": "In “All choices,” you can choose separate subtitle files, subtitles embedded in the video or both."
     },
     "choices.tag.asked": {
       "hash": "0df0873e915f5382",

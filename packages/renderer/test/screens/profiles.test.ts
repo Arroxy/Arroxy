@@ -5,7 +5,7 @@ import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { allChoices, editPane, journey, openInProfiles, routeCore, tabTo } from "./journey.ts";
-import { act, closePanel, offersOf, openAll, panelOf, pick, rowOf } from "./rows.ts";
+import { act, closePanel, offersOf, openAll, panelOf, pick, rowOf, sectionOf } from "./rows.ts";
 import { expect, expectFocus, launch } from "./window.ts";
 
 let browser: Browser;
@@ -659,7 +659,7 @@ test("a yes/no choice is on, off, asked or Automatic: Off after On stays the use
   await expect(row).not.toContainText("Your change");
 });
 
-test("an editor leads with the everyday choices of what it makes; All choices opens to every other one and stays as a person left it, in every profile and in your defaults, over a restart too", async () => {
+test("an editor leads with the everyday choices of what it makes, every other one in a section, closed until a person opens it, which stays as they left it, in every profile and in your defaults, over a restart too", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   const shown = () =>
     p.locator("[data-choice]").evaluateAll((els) => els.map((e) => e.getAttribute("data-found")));
@@ -667,16 +667,16 @@ test("an editor leads with the everyday choices of what it makes; All choices op
     await (await profiles(p)).getByRole("row", { name }).click();
     await expect(rowOf(p, "What to download")).toBeVisible();
   };
-  const all = p.getByRole("button", { name: "All choices", exact: true });
   await pickProfile(/^1080p video/);
   expect(await shown()).toEqual(["What to download", "Highest quality", "Subtitles", "Folder"]);
   await pickProfile(/^Audio only/);
   expect(await shown()).toEqual(["What to download", "Audio file type", "Folder"]);
-  await openAll(p);
-  await expect(p.getByRole("region", { name: "Extras", exact: true })).toBeVisible();
   await pickProfile(/^1080p video/);
+  await sectionOf(p, "Picture").click();
+  await sectionOf(p, "File types").click();
   await expect(rowOf(p, "Video codec")).toBeVisible();
-  await a11y("a profile's choices, All choices open");
+  await expect(rowOf(p, "Library type")).toHaveCount(0);
+  await a11y("a profile's choices, two sections open");
   await p.reload();
   await p.getByRole("button", { name: "Settings", exact: true }).click();
   await p.getByRole("option", { name: "Downloads" }).click();
@@ -684,20 +684,19 @@ test("an editor leads with the everyday choices of what it makes; All choices op
   // Your defaults reach downloads of every kind, whichever one they make themselves.
   for (const type of ["Video", "Audio", "Image", "Document"])
     await expect(rowOf(p, `${type} file type`)).toBeVisible();
-  await all.click();
+  await sectionOf(p, "Picture").click();
   await expect(rowOf(p, "Video codec")).toHaveCount(0);
   await pickProfile(/^1080p video/);
-  await expect(all).toHaveAttribute("aria-expanded", "false");
+  await expect(sectionOf(p, "Picture")).toHaveAttribute("aria-expanded", "false");
+  await expect(rowOf(p, "Video file type")).toBeVisible();
 });
 
-test("a choice set inside All choices is named on it while it is closed, and a link to it opens the list there, which stays closed everywhere else", async () => {
+test("a choice set in a closed section is named beside its heading, and a link to one opens its section there, which stays closed everywhere else", async () => {
   const { page: p, scenario } = await journey(browser, "fresh");
   await setDefaults(scenario.data, { "container.audio": "mp3", libraryType: "music" });
   await (await profiles(p)).getByRole("row", { name: /^Audio only/ }).click();
-  const all = (within: Page | Locator) =>
-    within.getByRole("button", { name: "All choices", exact: true });
-  await expect(all(p)).toHaveAccessibleDescription(/Library type/);
-  // An everyday choice of an audio profile, which your defaults have inside All choices.
+  await expect(sectionOf(p, "Library")).toHaveAccessibleDescription(/Library type/);
+  // An everyday choice of an audio profile, which your defaults have in File types.
   await act(rowOf(p, "Audio file type"), "Edit your defaults");
   const defaults = editPane(p);
   await expectFocus(
@@ -707,7 +706,8 @@ test("a choice set inside All choices is named on it while it is closed, and a l
   );
   await defaults.getByRole("button", { name: "Done" }).click();
   await expect(defaults).toHaveCount(0);
-  await expect(all(p)).toHaveAttribute("aria-expanded", "false");
+  await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
+  await expect(sectionOf(p, "File types")).toHaveAttribute("aria-expanded", "false");
 });
 
 // The two editors that write a layer of choices as each change is made.

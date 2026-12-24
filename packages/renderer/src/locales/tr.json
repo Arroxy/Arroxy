@@ -906,17 +906,12 @@
     "keptShow": "Göster",
     "keptHide": "Gizle",
     "appliesTo": "İndirme {kinds} olduğunda etkili olur",
-    "allChoices": "Tüm seçenekler",
-    "alsoSet": "Ayrıca ayarlandı:",
     "alsoMore": "ve {count} tane daha",
-    "asksMore": "Bunların bazıları da soruluyor; değerleri önceden dolduruldu.",
-    "sectionsMore": "{names} ve daha fazlası",
     "moreFor": "{name} için diğer işlemler",
     "undoThis": "Bu değişikliği geri al",
     "backToSuggestion": "Önerilen değere dön",
     "exactTracks": "Seçilen altyazı parçaları",
     "videosOnly": "Videolar, Shorts hariç",
-    "bySwitches": "“Tüm seçenekler” altındaki altyazı seçeneklerinden",
     "tickInstead": "Şu an: {value}. Bunun yerine burada seçmek için işaretleyin.",
     "pickLanguages": "Veya dilleri işaretleyin:",
     "panelHint": {
@@ -924,7 +919,6 @@
         "tab": "Kanaldan nelerin indirileceğini işaretleyin. “Otomatik” videoları alır; Shorts, canlı yayın ve oynatma listelerini atlar."
       }
     },
-    "subtitlesWhere": "Videonun yanına mı, içine mi yoksa ikisine birden mi kaydedilecekleri “Tüm seçenekler” altında belirlenir.",
     "tag": {
       "asked": "Sorulur",
       "profile": "Değişikliğiniz",
@@ -1168,7 +1162,6 @@
     "changed": "{count, plural, one {# seçenek değişti} other {# seçenek değişti}}",
     "undoChanges": "Değişiklikleri geri al",
     "changedOne": "Değişti",
-    "changedCount": "{count} değişti",
     "addPaused": "Başlatmadan ekle",
     "pickQuality": "Bir kalite seçin, ardından İndir'e basın.",
     "checkChoices": "Seçenekleri kontrol edin, ardından İndir'e basın.",

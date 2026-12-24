@@ -68,7 +68,7 @@ import { usePick } from "@/view/pick";
 import { usePress } from "@/view/press";
 import { unsaved, type Unsaved } from "@/view/refused";
 import { UnsavedLine } from "@/view/said";
-import { reveal } from "@/screens/choices/allOpen";
+import { reveal } from "@/screens/choices/openSections";
 import { DefaultsEditors } from "@/screens/profiles/EditPane";
 import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
 import { activeProfileOf, profileName } from "@/view/profile";

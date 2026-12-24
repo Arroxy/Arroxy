@@ -1,2 +1,2 @@
 Calmer choices
-The few choices you change often come first, one line each, and All choices opens the rest in one list. Subtitles is one row: turn them off, take the download's language, or pick languages.
+The few choices you change often come first, one line each, and the rest wait in sections that stay open or closed as you left them. Subtitles is one row: turn them off, take the download's language, or pick languages.

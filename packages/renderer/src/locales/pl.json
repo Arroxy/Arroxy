@@ -906,17 +906,12 @@
     "keptShow": "Pokaż",
     "keptHide": "Ukryj",
     "appliesTo": "Działa, gdy rodzaj pobierania to {kinds}",
-    "allChoices": "Wszystkie opcje",
-    "alsoSet": "Ustawiono też:",
     "alsoMore": "i jeszcze {count}",
-    "asksMore": "Pytanie obejmuje też niektóre z nich; są już wypełnione.",
-    "sectionsMore": "{names} i inne",
     "moreFor": "Więcej: {name}",
     "undoThis": "Cofnij tę zmianę",
     "backToSuggestion": "Przywróć sugerowaną wartość",
     "exactTracks": "Wybrane ścieżki",
     "videosOnly": "Filmy bez Shorts",
-    "bySwitches": "Wynika z opcji napisów na liście „Wszystkie opcje”",
     "tickInstead": "Teraz: {value}. Zaznacz, aby zamiast tego wybrać tutaj.",
     "pickLanguages": "Lub zaznacz języki:",
     "panelHint": {
@@ -924,7 +919,6 @@
         "tab": "Zaznacz, co pobierać z kanału. „Automatycznie” pobiera filmy i pomija Shorts, transmisje na żywo oraz playlisty."
       }
     },
-    "subtitlesWhere": "Na liście „Wszystkie opcje” wybierzesz, czy mają trafić obok filmu, do jego pliku, czy w oba miejsca.",
     "tag": {
       "asked": "Pytanie",
       "profile": "Twoja zmiana",
@@ -1168,7 +1162,6 @@
     "changed": "{count, plural, one {Zmieniono # opcję} few {Zmieniono # opcje} many {Zmieniono # opcji} other {Zmieniono # opcji}}",
     "undoChanges": "Cofnij zmiany",
     "changedOne": "Zmieniono",
-    "changedCount": "Zmieniono: {count}",
     "addPaused": "Dodaj bez uruchamiania",
     "pickQuality": "Wybierz jakość, a potem naciśnij Pobierz.",
     "checkChoices": "Sprawdź opcje, a potem naciśnij Pobierz.",

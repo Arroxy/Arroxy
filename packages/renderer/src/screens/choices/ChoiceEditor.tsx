@@ -1,14 +1,15 @@
 // The one editor of choices: a profile's, an add's options, a task's, a
 // question's and the user's defaults all show it. A search on top finds any
-// choice; under it the editor leads with the everyday choices, then the line of the layers its colours name, then All choices, a
-// row that opens to every other one under its section's heading. Which rows
-// those are and what each says is `editorOf`'s (view/choiceEditor.ts).
-import { ChevronRight, Info, Search, SlidersHorizontal, X } from "lucide-react";
+// choice; under it stand the line of the layers its colours name, the
+// everyday choices, then every other one in its section, which folds and stays
+// as the person left it (openSections.ts). Which rows those are and what each
+// says is `editorOf`'s (view/choiceEditor.ts).
+import { ChevronRight, Info, Search, X } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { Hinted } from "@/components/hint";
 import { useFind } from "@/components/find";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { useFittingPlaceholder } from "@/hooks/use-fitting-placeholder";
 import { useText } from "@/i18n";
@@ -20,7 +21,7 @@ import { EditAtCtx, useEditLayer } from "@/view/editLayer";
 import { useWaited } from "@/view/plan";
 import { profileNameOf } from "@/view/profile";
 import { useUnsavedText } from "@/view/refused";
-import { useAllOpen, useReveal } from "./allOpen";
+import { useReveal, useSectionLeft } from "./openSections";
 import { ChoiceLine, SourceTag, WaitLine } from "./ChoiceLine";
 import { kindDot, kindText } from "./layerColors";
 import { SectionIcon, isSection } from "./SectionIcon";
@@ -42,9 +43,9 @@ type Props = Omit<EditorInput, "below" | "edit" | "profile" | "showKept" | "led"
   site?: ReadonlyArray<string> | undefined;
   /** False where the place has a search of its own, which finds these rows too. */
   search?: boolean;
-  /** What the place says between the everyday choices and All choices. */
+  /** What the place says between the everyday choices and the others. */
   between?: ReactNode;
-  /** The level of All choices' heading, one below the heading the editor sits under; its sections' are one below it. */
+  /** The level of the sections' headings, one below the heading the editor sits under. */
   level?: 3 | 4;
 };
 
@@ -63,7 +64,7 @@ export function ChoiceEditor({
   const edit = useEditLayer();
   const unsavedText = useUnsavedText();
   const [showKept, setShowKept] = useState(false);
-  // The choice a link led to, which shows its row until the person closes All choices; that keeps nothing.
+  // The choice a link led to, which shows its row until the person closes its section; that keeps nothing.
   const at = useContext(EditAtCtx);
   const [seenAt, setSeenAt] = useState(at);
   const [led, setLed] = useState(at);
@@ -92,13 +93,17 @@ export function ChoiceEditor({
     row?.querySelector<HTMLElement>("[data-control]")?.focus();
   });
   // A row its own action takes away, such as Undo on a value that does nothing now, hands the
-  // focus it had to All choices, which it was in.
-  const held = useRef<HTMLElement>(null);
+  // focus it had to its section's heading, or to the next one where the section went with it.
+  const held = useRef<{ row: Element; section: string | undefined }>(undefined);
   useEffect(() => {
-    if (!held.current || held.current.isConnected) return;
-    held.current = null;
-    if (document.activeElement === document.body)
-      root.current?.querySelector<HTMLElement>("[data-all]")?.focus();
+    if (!held.current || held.current.row.isConnected) return;
+    const { section } = held.current;
+    held.current = undefined;
+    if (document.activeElement !== document.body) return;
+    const heads = [
+      ...(root.current?.querySelectorAll<HTMLElement>("[data-choices-section]") ?? []),
+    ];
+    (heads.find((h) => h.dataset["choicesSection"] === section) ?? heads[0])?.focus();
   });
   const waiting = beneath._tag === "waiting";
   const cue = useWaited(waiting, 100);
@@ -131,15 +136,6 @@ export function ChoiceEditor({
         ? undefined
         : { key: profileKey, name: profileNameOf(x.t, s.profiles, profileKey) },
   });
-  const layers = (
-    <Layers
-      here={input.here ?? "download"}
-      below={below}
-      givesWay={input.givesWay === true}
-      downloads={input.downloads}
-      asking={input.asked !== undefined && Object.keys(input.asked).length > 0}
-    />
-  );
   const lines = (ls: ReadonlyArray<Line>) =>
     ls.map((l) => <ChoiceLine key={l.key} line={l} name={name} site={site} />);
   if (screen !== "")
@@ -155,7 +151,10 @@ export function ChoiceEditor({
       className="@container/choices flex flex-col gap-3"
       onFocus={(e) => {
         // A menu or panel of a row is drawn outside it.
-        if (e.currentTarget.contains(e.target)) held.current = e.target.closest("[data-choice]");
+        if (!e.currentTarget.contains(e.target)) return;
+        const row = e.target.closest("[data-choice]");
+        const head = row?.closest("section")?.querySelector<HTMLElement>("[data-choices-section]");
+        held.current = row ? { row, section: head?.dataset["choicesSection"] } : undefined;
       }}
     >
       {beneath._tag === "failed" ? (
@@ -182,30 +181,43 @@ export function ChoiceEditor({
           }
         />
       ) : null}
+      {/* The key to the rows' colours stands over the first of them and stays there while they
+          scroll, at the very top of a page that scrolls inside its own padding (`--page-pad`). */}
+      <div
+        data-sticks
+        className="sticky top-[calc(var(--page-pad,0px)*-1)] z-10 -my-1.5 bg-background py-1.5"
+      >
+        <Layers
+          here={input.here ?? "download"}
+          below={below}
+          givesWay={input.givesWay === true}
+          downloads={input.downloads}
+          asking={input.asked !== undefined && Object.keys(input.asked).length > 0}
+        />
+      </div>
       {editor.found ? (
-        <>
-          {layers}
-          <Results query={query.trim()} found={editor.found} lines={lines} />
-        </>
+        <Results query={query.trim()} found={editor.found} lines={lines} />
       ) : (
         <>
           {editor.lead.length ? <Card>{lines(editor.lead)}</Card> : null}
-          <AllChoices
-            editor={editor}
-            level={level}
-            led={led !== undefined && !editor.lead.some((l) => l.key === rowOf(led))}
-            onLeave={() => setLed(undefined)}
-            lines={lines}
-            layers={layers}
-            between={
-              <>
-                {editor.kept.length ? (
-                  <Kept names={editor.kept} shown={showKept} show={setShowKept} />
-                ) : null}
-                {between}
-              </>
-            }
-          />
+          {editor.kept.length ? (
+            <Kept names={editor.kept} shown={showKept} show={setShowKept} />
+          ) : null}
+          {between}
+          {editor.sections.length ? (
+            <div className="flex flex-col gap-1">
+              {editor.sections.map((s) => (
+                <Section
+                  key={s.id}
+                  section={s}
+                  level={level}
+                  led={led !== undefined && s.lines.some((l) => l.key === rowOf(led))}
+                  onLeave={() => setLed(undefined)}
+                  lines={lines}
+                />
+              ))}
+            </div>
+          ) : null}
         </>
       )}
     </div>
@@ -308,142 +320,98 @@ const Card = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * The layers' line, what the place says, and All choices: closed, what is set
- * inside and which sections it holds; open, the sections under their
- * headings, the layers' line staying at the top while they scroll.
+ * A section of the choices past the everyday ones, which folds: closed, its
+ * heading says which of its choices the question asks and which are set.
  */
-function AllChoices({
-  editor,
+function Section({
+  section: s,
   level,
-  lines,
-  layers,
-  between,
   led,
   onLeave,
+  lines,
 }: {
-  editor: Editor;
+  section: Editor["sections"][number];
   level: 3 | 4;
   /** A link leads to a row inside, so it is open whatever the person left it. */
   led: boolean;
   onLeave: () => void;
   lines: (ls: ReadonlyArray<Line>) => ReactNode;
-  layers: ReactNode;
-  between: ReactNode;
 }) {
   const x = useText();
   const id = useId();
-  const [left, leave] = useAllOpen();
-  const { sections, alsoSet } = editor;
-  const open = left || led;
+  const [left, leave] = useSectionLeft(s.id);
+  // A question that opens it does so whatever the person left elsewhere, and what they do here
+  // is about this question alone.
+  const [here, setHere] = useState(true);
+  const open = led || (s.opens ? here : left === true);
   const Heading = level === 4 ? "h4" : "h3";
-  const Section = level === 4 ? "h5" : "h4";
-  const named = alsoSet.slice(0, 5);
-  if (!sections.length)
-    return (
-      <>
-        {layers}
-        {between}
-      </>
-    );
+  const named = s.telling.slice(0, 3);
+  const asked = named.filter((l) => l.asked);
   return (
-    <>
-      <div
-        data-sticks={open ? "" : undefined}
-        className={cn(
-          // At the very top of a page that scrolls inside its own padding (`--page-pad`).
-          open && "sticky top-[calc(var(--page-pad,0px)*-1)] z-10 -my-1.5 bg-background py-1.5",
-        )}
-      >
-        {layers}
-      </div>
-      {between}
-      {/* The button is its name alone, with the whole card to click: what the card says of the
-              list describes it. */}
+    <section aria-labelledby={`${id}-name`}>
       <Collapsible
         open={open}
         onOpenChange={(to) => {
-          onLeave();
-          leave(to);
+          if (led) onLeave();
+          if (s.opens) setHere(to);
+          else leave(to);
         }}
-        data-ground="box"
-        className="relative flex items-center gap-2.5 rounded-lg border bg-background px-3 py-2.5 text-sm hover:bg-accent"
       >
-        <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <Heading>
+        {/* The button is its name alone, with the whole line to press: what the line says of the
+            section describes it. */}
+        <div
+          data-ground="box"
+          className="relative flex min-h-9 flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-md px-1 py-1 hover:bg-accent"
+        >
+          <Heading className="text-sm font-medium">
             <CollapsibleTrigger
-              data-all
-              // The sections it opens follow the card, each under its own heading: no one panel to name.
-              aria-controls={undefined}
-              aria-describedby={open ? undefined : `${id}-inside`}
-              className="block font-medium outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+              data-choices-section={s.id}
+              aria-describedby={open || !named.length ? undefined : `${id}-inside`}
+              className="group flex items-center gap-1.5 text-start outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
             >
-              {x.t("choices.allChoices")}
+              <ChevronRight
+                className="size-4 shrink-0 text-muted-foreground transition-transform group-data-panel-open:rotate-90 rtl:-scale-x-100 rtl:group-data-panel-open:-rotate-90"
+                aria-hidden
+              />
+              {isSection(s.id) ? <SectionIcon id={s.id} className="text-muted-foreground" /> : null}
+              <span id={`${id}-name`}>{s.name}</span>
             </CollapsibleTrigger>
           </Heading>
-          {open ? null : (
-            <div id={`${id}-inside`} className="text-xs text-muted-foreground">
-              {alsoSet.length ? (
-                <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                  <span>{x.t("choices.alsoSet")}</span>
-                  {named.map((l) => (
-                    <SourceTag key={l.key} tone={l.tone}>
-                      {l.label}
-                    </SourceTag>
-                  ))}
-                  {alsoSet.length > named.length ? (
-                    <span>{x.t("choices.alsoMore", { count: alsoSet.length - named.length })}</span>
-                  ) : null}
-                </span>
+          {open || !named.length ? null : (
+            <span
+              id={`${id}-inside`}
+              className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground"
+            >
+              {asked.length ? (
+                <>
+                  <SourceTag tone="asked">{x.t("choices.tag.asked")}</SourceTag>
+                  <span>
+                    {new Intl.ListFormat(x.lang, { type: "unit", style: "short" }).format(
+                      asked.map((l) => l.label),
+                    )}
+                  </span>
+                </>
               ) : null}
-              <span className="mt-0.5 block">
-                {editor.asksMore ? (
-                  <span className="text-warning">{x.t("choices.asksMore")} </span>
-                ) : null}
-                {sectionNames(x, sections)}
-              </span>
-            </div>
+              {named
+                .filter((l) => !l.asked)
+                .map((l) => (
+                  <SourceTag key={l.key} tone={l.tone}>
+                    {l.label}
+                  </SourceTag>
+                ))}
+              {s.telling.length > named.length ? (
+                <span>{x.t("choices.alsoMore", { count: s.telling.length - named.length })}</span>
+              ) : null}
+            </span>
           )}
         </div>
-        <ChevronRight
-          className={cn(
-            "size-4 shrink-0 text-muted-foreground transition-transform rtl:-scale-x-100",
-            open && "rotate-90 rtl:-rotate-90",
-          )}
-          aria-hidden
-        />
+        <CollapsibleContent className="mt-0.5 mb-2">
+          <Card>{lines(s.lines)}</Card>
+        </CollapsibleContent>
       </Collapsible>
-      {open
-        ? sections.map((s) => (
-            <section key={s.id} aria-labelledby={`${id}-${s.id}`} className="flex flex-col gap-1.5">
-              <Section
-                id={`${id}-${s.id}`}
-                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-              >
-                {isSection(s.id) ? <SectionIcon id={s.id} /> : null}
-                {s.title}
-              </Section>
-              <Card>{lines(s.lines)}</Card>
-            </section>
-          ))
-        : null}
-    </>
+    </section>
   );
 }
-
-// The sections All choices holds, the first few by name; those the everyday choices already speak for last.
-const sectionNames = (x: ReturnType<typeof useText>, sections: Editor["sections"]) => {
-  const spoken = (id: string) => id === "what" || id === "subtitles";
-  const names = [
-    ...sections.filter((s) => !spoken(s.id)),
-    ...sections.filter((s) => spoken(s.id)),
-  ].map((s) => s.title);
-  const join = (ns: ReadonlyArray<string>) =>
-    new Intl.ListFormat(x.lang, { type: "unit", style: "short" }).format(ns);
-  return names.length > 4
-    ? x.t("choices.sectionsMore", { names: join(names.slice(0, 4)) })
-    : join(names);
-};
 
 /** The choices a profile holds values of for other kinds of download, and a way to see them. */
 function Kept({

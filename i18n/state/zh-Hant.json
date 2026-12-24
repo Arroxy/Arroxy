@@ -20331,12 +20331,6 @@
       "review": "ok",
       "back": "Changed"
     },
-    "question.changedCount": {
-      "hash": "66218a2de685ed69",
-      "meaning": "5a7f6c9e27696441",
-      "review": "ok",
-      "back": "{count} changed"
-    },
     "question.addPaused": {
       "hash": "ab2bcea1b3bdd3c9",
       "meaning": "f14ca484db1c3f8d",
@@ -28769,39 +28763,11 @@
       "review": "ok",
       "back": "A theme cannot load any content from the internet, and one click turns it off"
     },
-    "choices.allChoices": {
-      "hash": "6ea456fe2cf0e317",
-      "meaning": "049018d10106e11a",
-      "terms": {
-        "choice": "選項"
-      },
-      "review": "ok",
-      "back": "All choices"
-    },
-    "choices.alsoSet": {
-      "hash": "38b0e9b7a351c507",
-      "meaning": "65d1987f521deb91",
-      "review": "ok",
-      "back": "Also already set:",
-      "notes": "「另外設定了：」 sounds more natural before a list."
-    },
     "choices.alsoMore": {
       "hash": "62efecc6d72d98b5",
       "meaning": "85a742999e7074cc",
       "review": "ok",
       "back": "{count} more items"
-    },
-    "choices.asksMore": {
-      "hash": "403e46d6107148d4",
-      "meaning": "72309f8bc10cd573",
-      "review": "ok",
-      "back": "Some of these options also need your confirmation and have been filled in for you."
-    },
-    "choices.sectionsMore": {
-      "hash": "1819e038b58a02a7",
-      "meaning": "edb35862acf33c93",
-      "review": "ok",
-      "back": "{names} and others"
     },
     "choices.moreFor": {
       "hash": "9edd4183a6296b09",
@@ -28840,16 +28806,6 @@
       "review": "ok",
       "back": "Videos, excluding Shorts"
     },
-    "choices.bySwitches": {
-      "hash": "b318c29b554a045f",
-      "meaning": "5f8de0ffdb4539d4",
-      "terms": {
-        "choice": "選項",
-        "subtitles": "字幕"
-      },
-      "review": "ok",
-      "back": "Determined by the subtitle choices in “All choices.”"
-    },
     "choices.tickInstead": {
       "hash": "e3014f99ff36ada1",
       "meaning": "02854909a720f69f",
@@ -28876,16 +28832,6 @@
       },
       "review": "ok",
       "back": "Tick the content to get from the channel. “Automatic” takes videos, excluding Shorts, live streams and playlists."
-    },
-    "choices.subtitlesWhere": {
-      "hash": "ae05dd375ad70601",
-      "meaning": "90f0ab4a83ae9317",
-      "terms": {
-        "choice": "選項",
-        "video": "影片"
-      },
-      "review": "ok",
-      "back": "In “All choices,” you can choose whether subtitles go alongside the video, are embedded in it, or both."
     },
     "choices.tag.asked": {
       "hash": "0df0873e915f5382",

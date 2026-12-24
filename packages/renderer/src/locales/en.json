@@ -909,17 +909,14 @@
     "keptShow": "Show",
     "keptHide": "Hide",
     "appliesTo": "Acts when a download is {kinds}",
-    "allChoices": "All choices",
-    "alsoSet": "Also set:",
     "alsoMore": "+{count} more",
-    "asksMore": "Some of these are asked too, already filled in.",
-    "sectionsMore": "{names} and more",
+    "listsOnly": "Used only for a list, such as a playlist or a channel",
     "moreFor": "More for {name}",
     "undoThis": "Undo this change",
     "backToSuggestion": "Back to the suggestion",
     "exactTracks": "The tracks picked",
     "videosOnly": "Videos, no Shorts",
-    "bySwitches": "From the subtitle choices under All choices",
+    "bySwitches": "From the choices in the Subtitles section",
     "tickInstead": "Now: {value}. Tick to choose here instead.",
     "pickLanguages": "Or tick languages:",
     "panelHint": {
@@ -927,7 +924,7 @@
         "tab": "Tick what to take from a channel. Automatic takes its videos and leaves Shorts, live streams and playlists."
       }
     },
-    "subtitlesWhere": "All choices says whether they go beside the video, inside it or both.",
+    "subtitlesWhere": "The Subtitles section says whether they go beside the video, inside it or both.",
     "tag": {
       "asked": "Asked",
       "profile": "Your change",
@@ -1172,7 +1169,6 @@
     "changed": "{count, plural, one {# choice changed} other {# choices changed}}",
     "undoChanges": "Undo changes",
     "changedOne": "Changed",
-    "changedCount": "{count} changed",
     "addPaused": "Add without starting",
     "pickQuality": "Pick a quality, then Download.",
     "checkChoices": "Check the choices, then Download.",

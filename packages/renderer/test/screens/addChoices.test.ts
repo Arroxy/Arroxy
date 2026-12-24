@@ -24,7 +24,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("All choices… opens the paste's choices in the side pane, its title saying how many downloads they reach: the everyday choices first and All choices under them, with no pick that needs the look-up and a pinned Done that closes it; Escape closes it too, and so does the paste's Download", async () => {
+test("All choices… opens the paste's choices in the side pane, its title saying how many downloads they reach: the everyday choices first and the others in their sections under them, with no pick that needs the look-up and a pinned Done that closes it; Escape closes it too, and so does the paste's Download", async () => {
   const { page } = await journey(browser, "fresh");
   await pasteLinks(page, "http://fixture.test/item/q001 http://fixture.test/item/q002");
   await expect(pasteRow(page, "q002")).toContainText("Looked up, ready to download");
@@ -37,7 +37,7 @@ test("All choices… opens the paste's choices in the side pane, its title sayin
   await expect(page.getByRole("complementary", { name: "Choices for the paste" })).toBeVisible();
   await expect(pane.getByRole("combobox", { name: "Highest quality" })).toBeVisible();
   await expect(rowOf(pane, "Subtitles")).toBeVisible();
-  // Every other choice, but a pick about one link's look-up, is under All choices.
+  // Every other choice, but a pick about one link's look-up, is in a section.
   await openAll(pane);
   await expect(pane.getByRole("heading", { name: "Where files go" })).toBeVisible();
   await expect(pane.getByText("Formats", { exact: true })).toHaveCount(0);

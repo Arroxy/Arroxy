@@ -18448,11 +18448,6 @@
       "review": "ok",
       "meaning": "b36ebda399fa95f3"
     },
-    "question.changedCount": {
-      "hash": "66218a2de685ed69",
-      "review": "ok",
-      "meaning": "5a7f6c9e27696441"
-    },
     "question.addPaused": {
       "hash": "ab2bcea1b3bdd3c9",
       "review": "ok",
@@ -26933,39 +26928,11 @@
       "review": "ok",
       "back": "Saved as your default values: {choices}"
     },
-    "choices.allChoices": {
-      "hash": "6ea456fe2cf0e317",
-      "meaning": "049018d10106e11a",
-      "terms": {
-        "choice": "параметр"
-      },
-      "review": "ok",
-      "back": "All choices"
-    },
-    "choices.alsoSet": {
-      "hash": "38b0e9b7a351c507",
-      "meaning": "65d1987f521deb91",
-      "review": "ok",
-      "back": "Also set:"
-    },
     "choices.alsoMore": {
       "hash": "62efecc6d72d98b5",
       "meaning": "85a742999e7074cc",
       "review": "ok",
       "back": "And {count} more"
-    },
-    "choices.asksMore": {
-      "hash": "403e46d6107148d4",
-      "meaning": "72309f8bc10cd573",
-      "review": "ok",
-      "back": "Some of them are also part of the question, with values already filled in."
-    },
-    "choices.sectionsMore": {
-      "hash": "1819e038b58a02a7",
-      "meaning": "edb35862acf33c93",
-      "review": "ok",
-      "back": "{names} and other things",
-      "notes": "Use «{names} и другие» to make the continuation of the list sound natural."
     },
     "choices.moreFor": {
       "hash": "9edd4183a6296b09",
@@ -27004,16 +26971,6 @@
       "review": "ok",
       "back": "Videos without Shorts"
     },
-    "choices.bySwitches": {
-      "hash": "b318c29b554a045f",
-      "meaning": "5f8de0ffdb4539d4",
-      "terms": {
-        "choice": "параметр",
-        "subtitles": "субтитры"
-      },
-      "review": "ok",
-      "back": "Set by the subtitle choices in the “All choices” list."
-    },
     "choices.tickInstead": {
       "hash": "e3014f99ff36ada1",
       "meaning": "02854909a720f69f",
@@ -27041,16 +26998,6 @@
       },
       "review": "ok",
       "back": "Tick what to download from the channel. “Automatically” takes videos and skips Shorts, live streams and playlists."
-    },
-    "choices.subtitlesWhere": {
-      "hash": "ae05dd375ad70601",
-      "meaning": "90f0ab4a83ae9317",
-      "terms": {
-        "choice": "параметр",
-        "video": "видео"
-      },
-      "review": "ok",
-      "back": "The “All choices” list determines where they go: next to the video, inside it, or both."
     },
     "choices.tag.asked": {
       "hash": "0df0873e915f5382",

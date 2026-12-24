@@ -906,17 +906,12 @@
     "keptShow": "Anzeigen",
     "keptHide": "Ausblenden",
     "appliesTo": "Gilt für Downloads dieser Art: {kinds}",
-    "allChoices": "Alle Optionen",
-    "alsoSet": "Auch festgelegt:",
     "alsoMore": "+{count} weitere",
-    "asksMore": "Auch nach einigen davon wird gefragt, sie sind bereits ausgefüllt.",
-    "sectionsMore": "{names} und mehr",
     "moreFor": "Mehr zu {name}",
     "undoThis": "Diese Änderung rückgängig machen",
     "backToSuggestion": "Zurück zum Vorschlag",
     "exactTracks": "Ausgewählte Spuren",
     "videosOnly": "Videos, keine Shorts",
-    "bySwitches": "Aus den Untertiteloptionen unter „Alle Optionen“",
     "tickInstead": "Jetzt: {value}. Kreuzen Sie an, was stattdessen gelten soll.",
     "pickLanguages": "Oder Sprachen ankreuzen:",
     "panelHint": {
@@ -924,7 +919,6 @@
         "tab": "Kreuzen Sie an, was aus einem Kanal heruntergeladen werden soll. „Automatisch“ nimmt die Videos und lässt Shorts, Livestreams und Playlists aus."
       }
     },
-    "subtitlesWhere": "Unter „Alle Optionen“ legen Sie fest, ob sie neben dem Video, darin oder an beiden Orten gespeichert werden.",
     "tag": {
       "asked": "Frage",
       "profile": "Ihre Änderung",
@@ -1168,7 +1162,6 @@
     "changed": "{count, plural, one {# Option geändert} other {# Optionen geändert}}",
     "undoChanges": "Änderungen rückgängig machen",
     "changedOne": "Geändert",
-    "changedCount": "{count} geändert",
     "addPaused": "Hinzufügen, ohne zu starten",
     "pickQuality": "Wählen Sie eine Qualität und klicken Sie dann auf „Herunterladen“.",
     "checkChoices": "Prüfen Sie die Optionen und klicken Sie dann auf „Herunterladen“.",

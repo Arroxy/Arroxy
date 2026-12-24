@@ -20,7 +20,7 @@ import {
   tabTo,
   pasteLinks,
 } from "./journey.ts";
-import { act, closePanel, offersOf, openAll, panelOf, pick, rowOf } from "./rows.ts";
+import { act, closePanel, offersOf, openAll, panelOf, pick, rowOf, sectionOf } from "./rows.ts";
 import { answer, picks, revealed } from "./shell.ts";
 import { expect, launch, SOON_MS } from "./window.ts";
 
@@ -93,7 +93,7 @@ test("Change for this download opens in the pane on its title, its groups headed
   await expect(details.getByRole("heading", { level: 3 })).toHaveText([
     "Choices for this download",
   ]);
-  await expect(details.getByRole("heading", { name: "All choices", level: 4 })).toBeVisible();
+  await expect(details.getByRole("heading", { name: "Picture", level: 4 })).toBeVisible();
   await expect(details.locator("footer")).toContainText("Only this download");
   // Escape steps back out of the editor, not out of the details, so close's
   // hint doesn't name it; with that hint open, Escape still steps back.
@@ -125,7 +125,7 @@ test("Change for this download opens in the pane on its title, its groups headed
   await expect(changeOnPage).toBeFocused();
 });
 
-test("Apply returns to Change with the new value under the old one, waiting on Retry, and the editor opened again has nothing to apply until a value is undone, which All choices names while it is closed; Clear unsets it, focus going on to Change", async () => {
+test("Apply returns to Change with the new value under the old one, waiting on Retry, and the editor opened again has nothing to apply until a value is undone, which its section names while closed; Clear unsets it, focus going on to Change", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   const { row, details } = await addSubtitled(p);
   // Applies at Retry once it has failed; while it runs a change would apply now.
@@ -164,8 +164,8 @@ test("Apply returns to Change with the new value under the old one, waiting on R
   await expect(editing).toContainText("Not applied yet: Automatic");
   await expect(details.locator("footer")).toContainText("1 change");
   await expect(details.getByRole("button", { name: "Apply" })).toBeEnabled();
-  // Closed, All choices names the change waiting for Apply.
-  const all = details.getByRole("button", { name: "All choices", exact: true });
+  // Closed, the section names the change waiting for Apply.
+  const all = sectionOf(details, "Basics");
   await all.click();
   await expect(all).toHaveAccessibleDescription(/Already downloaded/);
   await p.keyboard.press("Escape");
@@ -796,16 +796,13 @@ test("a download's question keeps the download's own Pause, Start now and Cancel
   ]);
 });
 
-test("a download asking which quality shows its title from the site and its other choices as rows of This download's choices, open, and Download, reached and pressed by keys alone, answers it: the details close and the download no longer waits for choices", async () => {
+test("a download asking which quality shows its title from the site and its other choices as rows, and Download, reached and pressed by keys alone, answers it: the details close and the download no longer waits for choices", async () => {
   const { page, a11y } = await journey(browser, "item-question");
   const row = page.locator("[role=row][data-key]").first();
   await expect(row).toContainText("Waiting for your choices");
   const details = await openDetails(page);
   await expect(details.getByRole("heading", { name: "Fixture video" })).toBeVisible();
   await expect(details.getByText("Choose the quality")).toBeVisible();
-  await expect(
-    details.getByRole("button", { name: "This download's choices", exact: true }),
-  ).toHaveAttribute("aria-expanded", "true");
   await expect(details.locator('[data-found="Highest quality"]')).toHaveAttribute("data-asked");
   await a11y("a download's question");
 

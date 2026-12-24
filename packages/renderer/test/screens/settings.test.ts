@@ -10,7 +10,7 @@ import { connect } from "@arroxy/client/node/connect";
 import { type Mode, themeColours, type Tuning } from "@arroxy/client/themes";
 import type { ThemeId } from "@arroxy/contract/values";
 import { editPane, journey, routeCore, shippedShortcut } from "./journey.ts";
-import { act, openAll, rowOf } from "./rows.ts";
+import { act, openAll, rowOf, sectionOf } from "./rows.ts";
 import { openSettings } from "./settingsPage.ts";
 import { answer, hotkeyAsked, hotkeyPaused, installs, restartedToUpdate } from "./shell.ts";
 import { doubleClickAt, expect, expectFocus, launch, middleOf } from "./window.ts";
@@ -1743,13 +1743,11 @@ test("Settings' picker offers no second way to edit your defaults, and edits a p
   await expect(p.getByRole("heading", { name: "Your defaults" })).toBeVisible();
 });
 
-test("Settings' search reaches a choice of your defaults inside All choices while it is closed, Enter goes to its row, and All choices is closed again the next time", async () => {
+test("Settings' search reaches a choice of your defaults in a closed section, Enter goes to its row, and the section is closed again the next time", async () => {
   const { page: p } = await journey(browser, "fresh");
   await downloads(p);
-  const all = p
-    .locator("[data-defaults]")
-    .getByRole("button", { name: "All choices", exact: true });
-  await expect(all).toHaveAttribute("aria-expanded", "false");
+  const picture = sectionOf(p.locator("[data-defaults]"), "Picture");
+  await expect(picture).toHaveAttribute("aria-expanded", "false");
   await p.getByRole("searchbox", { name: "Find a setting by its name or hint" }).fill("Frame rate");
   const rate = p.getByRole("combobox", { name: "Highest frame rate" });
   await expect(rate).toBeVisible();
@@ -1757,7 +1755,7 @@ test("Settings' search reaches a choice of your defaults inside All choices whil
   await expectFocus(p, rate, "Highest frame rate, after Enter");
   await p.getByRole("button", { name: "Profiles" }).first().click();
   await downloads(p);
-  await expect(all).toHaveAttribute("aria-expanded", "false");
+  await expect(picture).toHaveAttribute("aria-expanded", "false");
 });
 
 test("Enter in Settings' search goes to what it found and brings it into view, however late the core says what your defaults read: a choice in a closed group, and a setting below them", async () => {
@@ -1817,7 +1815,7 @@ test("on Settings' Downloads, a profile editor's From your defaults link closes 
     p.locator('[data-defaults] [data-found="Highest quality"]').getByRole("combobox"),
     "Highest quality in the page's own defaults",
   );
-  // Inside All choices too, which is open in both or in neither.
+  // In a section too, which is open in both or in neither.
   await p.getByRole("button", { name: /^Profile: Mine/ }).click();
   await p.getByRole("button", { name: "Edit Mine" }).click();
   await openAll(mine);

@@ -3251,25 +3251,13 @@
       "text": "Acts when a download is {kinds}",
       "note": "Line under a choice in the editor of a profile that makes Everything: which kinds of download the choice can act on, so the person sees when it applies. {kinds} lists kind names, such as Video or Audio only, joined by or."
     },
-    "allChoices": {
-      "text": "All choices",
-      "note": "Name of the row that opens to every other option, under the few everyday ones. Also a heading."
-    },
-    "alsoSet": {
-      "text": "Also set:",
-      "note": "Words before the names of the options set inside the closed All choices row, such as Also set: HDR, Video codec."
-    },
     "alsoMore": {
       "text": "+{count} more",
-      "note": "Follows the first few names after Also set: how many more options are set. {count} is that number."
+      "note": "On a closed section of options, after the first few names of the options set or asked inside it: how many more there are. {count} is that number."
     },
-    "asksMore": {
-      "text": "Some of these are asked too, already filled in.",
-      "note": "Sentence on the closed All choices row, while a download asks its options: some of the hidden ones are part of the question too, each with a suggested value already."
-    },
-    "sectionsMore": {
-      "text": "{names} and more",
-      "note": "On the closed All choices row: {names} lists the first few section headings inside, such as Where files go, Picture, Sound."
+    "listsOnly": {
+      "text": "Used only for a list, such as a playlist or a channel",
+      "note": "Small line under an option of a download that is a single video, such as How many or Order, where the person set a value: it does nothing for one video. Whole line, wraps."
     },
     "moreFor": {
       "text": "More for {name}",
@@ -3292,8 +3280,8 @@
       "note": "Value of the Channel tabs option when only a channel's ordinary videos are taken. Shorts is YouTube's name for its short vertical videos."
     },
     "bySwitches": {
-      "text": "From the subtitle choices under All choices",
-      "note": "Sentence saying where the Subtitles option's value comes from: from the more detailed subtitle options, which are inside the All choices list. Use the same words as the All choices row."
+      "text": "From the choices in the Subtitles section",
+      "note": "Sentence saying where the Subtitles option's value comes from: from the more detailed subtitle options in the section headed Subtitles on the same screen (choices.group.subtitles). Use the same word as that heading."
     },
     "tickInstead": {
       "text": "Now: {value}. Tick to choose here instead.",
@@ -3312,8 +3300,8 @@
       }
     },
     "subtitlesWhere": {
-      "text": "All choices says whether they go beside the video, inside it or both.",
-      "note": "Line in the Subtitles option saying where to choose where the subtitles go: as files beside the video, inside the video file, or both. All choices is the name of the row with every other option; use the same words."
+      "text": "The Subtitles section says whether they go beside the video, inside it or both.",
+      "note": "Line in the panel of the Subtitles option, saying where to choose where the subtitles go: as files beside the video, inside the video file, or both. Subtitles is the heading of a section of options lower on the same screen (choices.group.subtitles); use the same word."
     },
     "tag": {
       "asked": {
@@ -3802,11 +3790,11 @@
   "question": {
     "choicesOfOne": {
       "text": "This download's choices",
-      "note": "Heading above the list of options (quality, subtitles, folder and so on) that apply to a single download the person is reviewing before it starts."
+      "note": "Name a screen reader gives the list of options (quality, subtitles, folder and so on) of a single download the person is reviewing before it starts."
     },
     "choicesOfMany": {
       "text": "These downloads' choices",
-      "note": "Heading above the options that apply to several downloads at once, when the person reviews a whole list or paste before starting."
+      "note": "Name a screen reader gives the options that apply to several downloads at once, when the person reviews a whole list or paste before starting."
     },
     "overriddenByFormats": {
       "text": "Overridden by the formats you picked",
@@ -4172,10 +4160,6 @@
     "changedOne": {
       "text": "Changed",
       "note": "Small badge on one option showing the person changed it from its suggested value."
-    },
-    "changedCount": {
-      "text": "{count} changed",
-      "note": "Small badge showing how many options were changed from their suggested values. {count} is a number."
     },
     "addPaused": {
       "text": "Add without starting",

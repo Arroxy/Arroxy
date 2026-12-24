@@ -1,5 +1,5 @@
 // The choices editor as a person works it, for every journey that changes a
-// choice: a row by its name, its menu or panel, its "…", and All choices.
+// choice: a row by its name, its menu or panel, its "…", and the sections.
 import type { Locator, Page } from "playwright";
 import { expect } from "./window.ts";
 
@@ -9,11 +9,17 @@ export const rowOf = (within: Page | Locator, name: string) =>
 
 const pageOf = (l: Locator) => l.page();
 
-/** Opens All choices, where it is closed. */
+/** A section's heading button, by the section's name. */
+export const sectionOf = (within: Page | Locator, name: string) =>
+  within.locator("[data-choices-section]").filter({ hasText: name });
+
+/** Opens every section that is closed. */
 export async function openAll(within: Page | Locator) {
-  const all = within.getByRole("button", { name: "All choices", exact: true });
-  if ((await all.getAttribute("aria-expanded")) === "false") await all.click();
-  await expect(all).toHaveAttribute("aria-expanded", "true");
+  const all = within.locator("[data-choices-section]");
+  await expect(all.first()).toBeVisible();
+  for (const section of await all.all())
+    if ((await section.getAttribute("aria-expanded")) === "false") await section.click();
+  await expect(within.locator("[data-choices-section][aria-expanded=false]")).toHaveCount(0);
 }
 
 /** Picks a value in a row's menu by its words, the suggested one's mark aside. */

@@ -906,17 +906,12 @@
     "keptShow": "Mostrar",
     "keptHide": "Ocultar",
     "appliesTo": "Se aplica cuando la descarga es de tipo {kinds}",
-    "allChoices": "Todas las opciones",
-    "alsoSet": "También definidas:",
     "alsoMore": "+{count} más",
-    "asksMore": "Algunas de estas también se preguntan, ya con un valor sugerido.",
-    "sectionsMore": "{names} y más",
     "moreFor": "Más acciones para {name}",
     "undoThis": "Deshacer este cambio",
     "backToSuggestion": "Volver a la sugerencia",
     "exactTracks": "Las pistas elegidas",
     "videosOnly": "Videos, sin Shorts",
-    "bySwitches": "Según las opciones de subtítulos en «Todas las opciones»",
     "tickInstead": "Ahora: {value}. Marca casillas para elegir aquí en su lugar.",
     "pickLanguages": "O marca idiomas:",
     "panelHint": {
@@ -924,7 +919,6 @@
         "tab": "Marca qué descargar de un canal. Automático descarga sus videos y excluye los Shorts, las transmisiones en vivo y las listas de reproducción."
       }
     },
-    "subtitlesWhere": "En «Todas las opciones» se elige si van junto al video, dentro de él o en ambos lugares.",
     "tag": {
       "asked": "Se pregunta",
       "profile": "Tu cambio",
@@ -1168,7 +1162,6 @@
     "changed": "{count, plural, one {# opción cambiada} many {# de opciones cambiadas} other {# opciones cambiadas}}",
     "undoChanges": "Deshacer cambios",
     "changedOne": "Cambiada",
-    "changedCount": "Cambios: {count}",
     "addPaused": "Agregar sin iniciar",
     "pickQuality": "Elige una calidad y haz clic en Descargar.",
     "checkChoices": "Revisa las opciones y haz clic en Descargar.",

@@ -906,17 +906,12 @@
     "keptShow": "표시",
     "keptHide": "숨기기",
     "appliesTo": "다운로드가 {kinds}일 때 적용",
-    "allChoices": "모든 옵션",
-    "alsoSet": "그 밖에 설정됨:",
     "alsoMore": "+{count}개 더",
-    "asksMore": "이 중 일부도 함께 질문하며, 값은 미리 채워져 있습니다.",
-    "sectionsMore": "{names} 등",
     "moreFor": "{name} 추가 작업",
     "undoThis": "이 변경 실행 취소",
     "backToSuggestion": "제안 값으로 되돌리기",
     "exactTracks": "선택한 트랙",
     "videosOnly": "동영상만, Shorts 제외",
-    "bySwitches": "“모든 옵션”의 자막 옵션에 따름",
     "tickInstead": "현재: {value}. 여기서 직접 고르려면 확인란을 선택하세요.",
     "pickLanguages": "또는 언어 선택:",
     "panelHint": {
@@ -924,7 +919,6 @@
         "tab": "채널에서 다운로드할 항목을 선택하세요. “자동”은 동영상만 다운로드하고 Shorts, 라이브 스트림, 재생목록은 제외합니다."
       }
     },
-    "subtitlesWhere": "자막을 동영상 옆에 둘지, 안에 넣을지, 둘 다 할지는 “모든 옵션”에서 선택합니다.",
     "tag": {
       "asked": "질문",
       "profile": "내 변경 사항",
@@ -1168,7 +1162,6 @@
     "changed": "{count, plural, other {옵션 #개 변경됨}}",
     "undoChanges": "변경 취소",
     "changedOne": "변경됨",
-    "changedCount": "{count}개 변경됨",
     "addPaused": "시작하지 않고 추가",
     "pickQuality": "품질을 선택한 다음 다운로드를 누르세요.",
     "checkChoices": "옵션을 확인한 다음 다운로드를 누르세요.",
