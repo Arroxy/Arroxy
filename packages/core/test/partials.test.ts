@@ -5,7 +5,15 @@ import { describe, expect, it, vi } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { ytdlp } from "@arroxy/engine-ytdlp/ytdlp";
-import { dataFolderFiles, type Files, type Flushed } from "../src/files.ts";
+import {
+  dataFolderFiles,
+  fileOps,
+  type Files,
+  type Flushed,
+  LostBytes,
+  makeFiles,
+  Offline,
+} from "../src/files.ts";
 import { fetchInto } from "../src/partials.ts";
 
 // A work folder as yt-dlp fills it, fetching one whole file (137), one
@@ -96,12 +104,28 @@ const setup = (connections = 1, cut: Array<number> = []) => {
   const cutMarks = Effect.sync(() => {
     for (const f of fs.readdirSync(marks)) fs.truncateSync(path.join(marks, f));
   });
+  // As a fetch leaves whose drive never answered a flush.
+  const unanswered = Effect.sync(() => {
+    fs.mkdirSync(marks, { recursive: true });
+    fs.writeFileSync(path.join(marks, `${path.basename(folder)}.fetch`), "unknown");
+  });
   // One started after a crash, which left no mark of the fetch it cut off.
   const afterCrash = Effect.andThen(
     Effect.sync(() => fs.rmSync(marks, { recursive: true, force: true })),
     restart,
   );
-  return { put, joined, running, next, nextOn, backElsewhere, restart, cutMarks, afterCrash };
+  return {
+    put,
+    joined,
+    running,
+    next,
+    nextOn,
+    backElsewhere,
+    restart,
+    cutMarks,
+    unanswered,
+    afterCrash,
+  };
 };
 // The file service, saying each time a running fetch's note was made.
 const notedOn = (noted: Queue.Queue<void>, listed?: Queue.Queue<void>): Files => ({
@@ -646,6 +670,63 @@ describe("what a stopped fetch left", () => {
         left: { "137.mp4.part": "abcde" },
       });
     }),
+  );
+
+  // Bug: the last flush was given up on, and the file counted as whole.
+  it.effect("a download whose drive says after minutes that it couldn't write a file fails", () =>
+    Effect.gen(function* () {
+      const t = setup();
+      let flushes = 0;
+      const files: Files = {
+        ...dataFolderFiles,
+        askAgain: () => (e) => Effect.succeed(e instanceof Offline),
+        sync: (file) =>
+          !file.endsWith("137.mp4")
+            ? dataFolderFiles.sync(file)
+            : Effect.fail(
+                ++flushes === 1
+                  ? new Offline({ path: file })
+                  : Object.assign(new Error("EIO: i/o error, fsync"), { code: "EIO" }),
+              ),
+      };
+      const fetching = yield* t.running({ "137.mp4": "film" }, files, Effect.void);
+      expect((yield* Fiber.await(fetching))._tag).toBe("Failure");
+      expect(yield* t.next).toEqual({});
+    }),
+  );
+
+  // A lost file fails each flush of it, so what no fetch cuts or removes
+  // would fail them all.
+  it.effect(
+    "bytes a drive lost before a fetch began fail that one at most: the next goes on without the file, and with all the others",
+    () =>
+      Effect.gen(function* () {
+        const { sync } = fileOps;
+        const losingOnce = (name: string) => {
+          let lost = false;
+          fileOps.sync = async (file) => {
+            if (lost || !file.endsWith(name)) return sync(file);
+            lost = true;
+            const { dev, ino } = fs.statSync(file, { bigint: true });
+            throw new LostBytes(new Error("EIO"), `${dev}:${ino}`);
+          };
+        };
+        yield* Effect.gen(function* () {
+          const older = setup();
+          older.put({ "137.mp4": "film", "140.m4a.part": "sound" });
+          losingOnce("137.mp4");
+          const files = makeFiles();
+          expect((yield* Effect.exit(older.nextOn(files)))._tag).toBe("Failure");
+          expect(yield* older.nextOn(files)).toEqual({ "140.m4a.part": "sound" });
+
+          const unanswered = setup();
+          yield* Fiber.interrupt(yield* unanswered.running({ "137.mp4": "film" }, files));
+          yield* unanswered.unanswered;
+          losingOnce(".kept.fetch.json");
+          expect(yield* unanswered.nextOn(files)).toEqual({ "137.mp4": "film" });
+          expect(yield* unanswered.nextOn(files)).toEqual({ "137.mp4": "film" });
+        }).pipe(Effect.ensuring(Effect.sync(() => void (fileOps.sync = sync))));
+      }),
   );
 
   it.effect("a folder an older Arroxy left keeps what isn't zeros", () =>

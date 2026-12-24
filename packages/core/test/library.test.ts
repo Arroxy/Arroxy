@@ -7,7 +7,7 @@ import { Effect, Exit, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { openDatabase } from "../src/db.ts";
 import { folderOffline, makeHost } from "../src/host.ts";
-import { Offline, fileOps, makeFiles } from "../src/files.ts";
+import { LostBytes, Offline, fileOps, makeFiles } from "../src/files.ts";
 import type { Change } from "../src/hub.ts";
 import type { Micros } from "../src/time.ts";
 import { fixedMounts } from "./mounts.ts";
@@ -580,6 +580,43 @@ it.effect("a work file gone with no move finished is reported missing, to be mad
     fs.rmSync(work("t1"));
     expect(yield* attempt("t1", "One", "")).toEqual({ _tag: "missing", from: work("t1") });
   }),
+);
+
+// Bug: the next try flushed the file again, which succeeds after a flush that
+// failed, on Linux at least, though the bytes that one lost are gone.
+it.effect(
+  "a work file its drive says after minutes it couldn't write is never delivered but goes, to be made again",
+  () =>
+    Effect.gen(function* () {
+      const { library, folder, making, attempt, work } = yield* setup;
+      yield* library.begin(making("t1"), 1);
+      const timers = manualTimers();
+      const real = fileOps.sync;
+      const began = Promise.withResolvers<void>();
+      const written = Promise.withResolvers<never>();
+      const tick = Effect.promise(() => new Promise((r) => setImmediate(r)));
+      fileOps.sync = () => (began.resolve(), written.promise);
+      try {
+        const first = yield* Effect.forkChild(attempt("t1"));
+        yield* Effect.promise(() => began.promise);
+        yield* tick;
+        timers.pass(10 * 60_000);
+        expect(yield* Fiber.join(first)).toMatchObject({ _tag: "offline" });
+        fileOps.sync = real;
+        const { dev, ino } = fs.statSync(work("t1"), { bigint: true });
+        written.reject(new LostBytes(new Error("EIO: i/o error, fsync"), `${dev}:${ino}`));
+        yield* tick;
+        expect(yield* attempt("t1", "One", "")).toMatchObject({
+          _tag: "missing",
+          from: work("t1"),
+        });
+        expect(fs.existsSync(work("t1"))).toBe(false);
+        expect(fs.existsSync(path.join(folder, "One.mp4"))).toBe(false);
+      } finally {
+        fileOps.sync = real;
+        timers.restore();
+      }
+    }),
 );
 
 // A delivery's record is kept while its drive is away at start, and

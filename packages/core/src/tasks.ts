@@ -9490,7 +9490,10 @@ export const makeTasks = (
     setStepEnd(t.id, t.epoch, `removed:${file}`, "done");
   const removedFailure = (file: string) => ({
     code: "engine_error" as const,
-    params: { engine: "arroxy", output: `Something on this computer removed ${file} twice` },
+    params: {
+      engine: "arroxy",
+      output: `Something on this computer removed ${file} twice, or its drive lost it`,
+    },
   });
 
   // How a rework's replace landed: done with the file in place, the old

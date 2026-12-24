@@ -45,6 +45,21 @@ export const isFull = (e: unknown): boolean => codeOf(e) === "ENOSPC";
 export const refusedByOs = (e: unknown) => ["EPERM", "EACCES", "EROFS"].includes(codeOf(e));
 /** Whether `dir` is a drive's own root, such as `F:\` or `\\server\share`. */
 export const isRoot = (dir: string) => path.resolve(dir) === path.parse(path.resolve(dir)).root;
+/**
+ * A flush failed at the drive, so bytes of its file may be gone though the
+ * file reads whole.  A second flush would succeed, on Linux at least: the OS
+ * tells of it once.  `id`: the file's identity (`FileStat.id`), unless it had
+ * been deleted or its drive gives none.
+ */
+export class LostBytes extends Error {
+  readonly code: string;
+  readonly id: string | undefined;
+  constructor(cause: unknown, id: string | undefined) {
+    super((cause as Errno | undefined)?.message ?? String(cause), { cause });
+    this.code = codeOf(cause);
+    this.id = id;
+  }
+}
 // A call that answers `whenOffline` on a volume that doesn't answer; any
 // other failure is a defect.
 export const orOffline = <A, B>(
@@ -169,18 +184,31 @@ export const fileOps = {
   // can't flush (some shares), `refused` when the file couldn't be opened for
   // it now, as one another program holds on Windows.
   sync: async (file: string): Promise<Flushed> => {
-    let handle: fs.promises.FileHandle | undefined;
+    let handle: fs.promises.FileHandle;
     try {
       handle = await fs.promises.open(file, "r+");
-      await handle.sync();
-      return "flushed";
     } catch (e) {
       if (unsyncable.has(codeOf(e))) return "unable";
       if (closedToFlush.has(codeOf(e))) return "refused";
       throw e;
-    } finally {
-      await handle?.close();
     }
+    try {
+      await handle.sync();
+    } catch (e) {
+      const st = await handle.stat({ bigint: true }).catch(() => undefined);
+      await handle.close().catch(() => undefined);
+      // Windows' "incorrect function", as in `noLinks`.
+      if (unsyncable.has(codeOf(e)) || codeOf(e) === "EISDIR") return "unable";
+      // Not a drive made read-only since it was opened, as Linux makes one
+      // that failed.
+      if (closedToFlush.has(codeOf(e)) && codeOf(e) !== "EROFS") return "refused";
+      throw new LostBytes(
+        e,
+        st === undefined || st.nlink === 0n || st.ino === 0n ? undefined : statOf(st).id,
+      );
+    }
+    await handle.close();
+    return "flushed";
   },
   // Whether two folder paths that differ only in case are one folder, found
   // by asking the drive each folder they differ in is on: both spellings
@@ -501,6 +529,22 @@ export const makeFiles = (
           return yield* again;
         });
   const flushes = Semaphore.makeUnsafe(FLUSHES);
+  // The files whose drive lost some of them, by identity, and where each was
+  // then (`sync`).
+  const lost = new Map<string, { readonly error: LostBytes; readonly file: string }>();
+  const idOf = async (p: string) =>
+    fs.promises.lstat(p, { bigint: true }).then(
+      (s) => statOf(s).id,
+      () => "",
+    );
+  // Runs a call that removes the file at `p`, or leaves in it only bytes that
+  // are written after it or are known to be on the drive.
+  const renewing = async <A>(p: string, call: () => Promise<A>): Promise<A> => {
+    const id = lost.size === 0 ? "" : await idOf(p);
+    const done = await call();
+    lost.delete(id);
+    return done;
+  };
   // For a call whose answer never says nothing was there: only a failure asks.
   const noEmptyAnswer = () => false;
   const stat = (p: string): Effect.Effect<FileStat | undefined, unknown> =>
@@ -799,10 +843,13 @@ export const makeFiles = (
           (found) => !found,
           on(p, async () => {
             try {
-              await fs.promises.rm(p, {
-                recursive: true,
-                ...(platform === "win32" ? { maxRetries: 3 } : {}),
-              });
+              await renewing(p, () =>
+                fs.promises.rm(p, {
+                  recursive: true,
+                  ...(platform === "win32" ? { maxRetries: 3 } : {}),
+                }),
+              );
+              for (const [id, l] of lost) if (l.file.startsWith(p + path.sep)) lost.delete(id);
               return true;
             } catch (e) {
               if (absent.has(codeOf(e))) return false;
@@ -835,7 +882,9 @@ export const makeFiles = (
         [p],
         noEmptyAnswer,
         on(p, () =>
-          noneLeft(p, () => fs.promises.writeFile(p, text, mode === undefined ? {} : { mode })),
+          noneLeft(p, () =>
+            renewing(p, () => fs.promises.writeFile(p, text, mode === undefined ? {} : { mode })),
+          ),
         ),
       ),
     // A file cut to its first `size` bytes, so that a program may add to it.
@@ -847,10 +896,12 @@ export const makeFiles = (
       checked(
         [p],
         noEmptyAnswer,
-        on(p, async () => {
-          if ((await fs.promises.stat(p)).size <= size) await fs.promises.truncate(p, size + 1);
-          await fs.promises.truncate(p, size);
-        }),
+        on(p, () =>
+          renewing(p, async () => {
+            if ((await fs.promises.stat(p)).size <= size) await fs.promises.truncate(p, size + 1);
+            await fs.promises.truncate(p, size);
+          }),
+        ),
       ),
     // How long a file is without the zeros it ends in.
     dataEnd: (p: string): Effect.Effect<number, unknown> =>
@@ -904,16 +955,41 @@ export const makeFiles = (
         () => true,
         on(a, () => fileOps.foldsCase(a, b)),
       ),
-    // Waits its turn (`FLUSHES`) before its own time starts.
+    // Waits its turn (`FLUSHES`) before its own time starts.  Fails
+    // `LostBytes` for a file its drive lost some of, at each flush until the
+    // file is removed, cut or written anew here: though its caller gave up on
+    // the flush that said so, and under any name it got since.  Only this
+    // process knows of it.
     sync: (file: string): Effect.Effect<Flushed, unknown> =>
       flushes.withPermits(1)(
         checked(
           [file],
           noEmptyAnswer,
-          on(file, () => fileOps.sync(file), FLUSH_MS),
+          on(
+            file,
+            async () => {
+              const flushed = await fileOps.sync(file).catch((e: unknown) => {
+                if (e instanceof LostBytes && e.id !== undefined)
+                  lost.set(e.id, { error: e, file });
+                throw e;
+              });
+              // Looked at once this flush is over, since one still out beside
+              // it may have been told of the loss.
+              const loss = lost.size === 0 ? undefined : lost.get(await idOf(file));
+              if (loss !== undefined) throw loss.error;
+              return flushed;
+            },
+            FLUSH_MS,
+          ),
         ),
       ),
+    // Whether its drive is known to have lost some of a file (`sync`).
+    isLost: (file: string): Effect.Effect<boolean, unknown> =>
+      Effect.suspend(() =>
+        lost.size === 0 ? Effect.succeed(false) : on(file, async () => lost.has(await idOf(file))),
+      ),
     answered,
+    askAgain,
     // Gives a finished file its name, on its drive first, so a power cut
     // never leaves that name on one that isn't whole.  A drive that gives no
     // answer meanwhile is waited for, however long: one slow to write what it

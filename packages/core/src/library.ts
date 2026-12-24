@@ -68,7 +68,7 @@ import {
 } from "./names.ts";
 import { fromRfc3339, type Micros, now, rfc3339 } from "./time.ts";
 import { makeTranscripts, type Outcome } from "./transcripts.ts";
-import { type Files, type FileStat, isOffline, Offline } from "./files.ts";
+import { type Files, type FileStat, isOffline, LostBytes, Offline } from "./files.ts";
 import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
 import type { ResultWhere as ResultWhereSchema } from "@arroxy/contract/refs";
 import { Format } from "@arroxy/contract/plan";
@@ -2336,8 +2336,15 @@ export const makeLibrary = (
       }
       const s = yield* disk.stat(f.at);
       if (s === undefined) return undefined;
-      // On the drive before any link or rename makes it the library's.
-      yield* disk.sync(f.at);
+      // On the drive before any link or rename makes it the library's.  One
+      // whose bytes the drive lost goes, and is made again as one gone.
+      const flushed = yield* Effect.result(disk.sync(f.at));
+      if (flushed._tag === "Failure") {
+        if (!(flushed.failure instanceof LostBytes)) return yield* Effect.fail(flushed.failure);
+        yield* Effect.logWarning("a drive lost some of a finished file", flushed.failure);
+        yield* disk.remove(f.at);
+        return undefined;
+      }
       return { at: f.at, placed: false, hash: yield* disk.hash(f.at), size: s.size } as const;
     });
 

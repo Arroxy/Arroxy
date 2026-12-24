@@ -62,7 +62,14 @@
 import * as path from "node:path";
 import { Effect, Exit, Fiber, Option, Schedule } from "effect";
 import type { Leaves, Left } from "@arroxy/engine/downloader";
-import { dataFolderFiles, type Files, type Flushed, isOffline, refusedByOs } from "./files.ts";
+import {
+  dataFolderFiles,
+  type Files,
+  type Flushed,
+  isOffline,
+  LostBytes,
+  refusedByOs,
+} from "./files.ts";
 
 // How often a running fetch's files are flushed and noted.  A failed write, a
 // crash or a power cut costs a whole file up to the last three saves that saw
@@ -192,8 +199,11 @@ const mend = (o: Folder, note: Note | undefined) =>
       const file = path.join(o.folder, l.file);
       const size = (yield* o.files.stat(file))?.size;
       if (size === undefined) continue;
+      const lost = yield* o.files.isLost(file);
       if (note === undefined) {
-        if (l.state === "whole" || l.state === "note") continue;
+        // Which part of it is lost, nothing tells.
+        if (lost) yield* drop(o, l);
+        if (lost || l.state === "whole" || l.state === "note") continue;
         const end = yield* o.files.dataEnd(file);
         if (l.state === "partial" && l.beside === undefined) {
           yield* o.files.truncate(file, end);
@@ -211,6 +221,7 @@ const mend = (o: Folder, note: Note | undefined) =>
       }
       if (
         n === undefined ||
+        (lost && l.state === "whole") ||
         size < n.size ||
         (size > n.size && (l.state === "whole" || size < (n.reached ?? 0)))
       ) {
@@ -309,8 +320,10 @@ const isUnsure = (o: Folder) =>
       marked.set(markOf(o), kept.toString("utf8") === "unable" ? "unable" : "unknown");
     }
     if (marked.get(markOf(o)) === "unable") return true;
-    const flushed = yield* Effect.catchIf(o.files.sync(noteOf(o)), isGone, () =>
-      Effect.succeed("unable" as const),
+    const flushed = yield* Effect.catchIf(
+      o.files.sync(noteOf(o)),
+      (e) => isGone(e) || e instanceof LostBytes,
+      () => Effect.succeed("unable" as const),
     );
     // As one another program holds for a moment: asked again.
     if (flushed === "refused") return yield* Effect.fail({ code: "EBUSY" });
@@ -600,8 +613,9 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
         if (run.lost === undefined) yield* save("ended");
       });
       // A finished fetch's files are recorded as whole next, so it waits
-      // for their flush as a delivery does, unless it is stopped.
-      if (Exit.isSuccess(exit)) yield* restore(Effect.ignore(ended));
+      // for their flush, however long a slow drive takes, unless it is stopped.
+      if (Exit.isSuccess(exit))
+        yield* restore(Effect.ignore(Effect.retry(ended, { while: o.files.askAgain(o.folder) })));
       else if (written && run.lost === undefined)
         // First the lengths of the last save: the flush of the rest may take
         // longer than there is, and no write failed.

@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it, vi } from "@effect/vitest";
 import { Effect, Fiber } from "effect";
-import { fileOps, makeFiles } from "../src/files.ts";
+import { fileOps, LostBytes, makeFiles, Offline } from "../src/files.ts";
 
 // What Windows answers a rename of a file another program holds open, as
 // antivirus and the search indexer do for a moment.  Hand-written, modeled
@@ -40,6 +40,7 @@ const refusing = <A, E>(
       Effect.ensuring(Effect.sync(() => void Object.assign(fileOps, real))),
     );
   });
+const realOps = { ...fileOps };
 // Lets every callback waiting on the event loop run.
 const settled = Effect.promise(() => new Promise((r) => setImmediate(r)));
 
@@ -203,6 +204,50 @@ it.effect(
         make.mockRestore();
       }
     }),
+);
+
+// Bug: a flush given up on that failed later was forgotten, and the next one
+// passed, though the drive had lost some of the file.
+it.effect(
+  "a file whose drive lost some of it after its flush was given up on never counts as flushed, though it is renamed, until it is cut back or goes",
+  () =>
+    Effect.gen(function* () {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-files-"));
+      const at = (name: string) => path.join(dir, name);
+      let silent = false;
+      const files = makeFiles((p, f) =>
+        silent
+          ? Effect.andThen(
+              Effect.sync(() => void f(() => {}).catch(() => {})),
+              Effect.fail(new Offline({ path: p })),
+            )
+          : Effect.tryPromise({ try: () => f(() => {}), catch: (e) => e }),
+      );
+      const lose = Effect.gen(function* () {
+        fs.writeFileSync(at("film.part"), "film");
+        const id = (yield* files.stat(at("film.part")))!.id;
+        const answer = Promise.withResolvers<never>();
+        fileOps.sync = () => answer.promise;
+        silent = true;
+        expect(yield* Effect.flip(files.sync(at("film.part")))).toBeInstanceOf(Offline);
+        silent = false;
+        Object.assign(fileOps, realOps);
+        fs.renameSync(at("film.part"), at("film.mp4"));
+        answer.reject(new LostBytes(Object.assign(new Error("EIO"), { code: "EIO" }), id));
+        yield* settled;
+        for (let i = 0; i < 2; i++)
+          expect(yield* Effect.flip(files.sync(at("film.mp4")))).toBeInstanceOf(LostBytes);
+      });
+      fs.writeFileSync(at("sound.m4a"), "sound");
+      yield* lose;
+      expect(yield* files.sync(at("sound.m4a"))).toBe("flushed");
+      yield* files.truncate(at("film.mp4"), 2);
+      expect(yield* files.sync(at("film.mp4"))).toBe("flushed");
+      yield* lose;
+      yield* files.remove(at("film.mp4"));
+      fs.writeFileSync(at("film.mp4"), "film");
+      expect(yield* files.sync(at("film.mp4"))).toBe("flushed");
+    }).pipe(Effect.ensuring(Effect.sync(() => void Object.assign(fileOps, realOps)))),
 );
 
 // Explorer shows a dot name, which other systems hide, so a download's work
