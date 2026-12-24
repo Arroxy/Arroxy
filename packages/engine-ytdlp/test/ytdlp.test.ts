@@ -2824,6 +2824,21 @@ describe("error table", () => {
       "ERROR: [Bluesky] 3mabcdefghi2x: Unable to download JSON metadata: HTTP Error 400: Bad Request (caused by <HTTPError 400: Bad Request>)",
       "Unable to download JSON metadata: HTTP Error 400: Bad Request",
     ],
+    // Trouble that may pass, which a download tries again for: the site's own
+    // error, and what yt-dlp said on YouTube on 2026-12-22, its retries spent.
+    [
+      "ERROR: [generic] Unable to download webpage: HTTP Error 503: Service Unavailable (caused by <HTTPError 503: Service Unavailable>)",
+      "Unable to download webpage: HTTP Error 503: Service Unavailable",
+    ],
+    [
+      "ERROR: Conflicting range. (start=700 > end=699). Giving up after 3 retries",
+      "Conflicting range. (start=700 > end=699). Giving up after 3 retries",
+    ],
+    // Hand-written, modeled on urllib3's words for a link it couldn't open.
+    [
+      "ERROR: Unable to download video: Max retries exceeded with url: /v/t50/a.mp4?oh=5f3a&oe=68AB (bad handshake)",
+      "Unable to download video: Max retries exceeded with url: /v/t50/a.mp4 (bad handshake)",
+    ],
   ])("passes on why, without its own advice: %s", (line, said) => {
     expect(classify([line])).toMatchObject({ said });
   });

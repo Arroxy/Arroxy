@@ -411,7 +411,7 @@ export const holdHelpText = (
 ): string | undefined => {
   const worded = wordedParams(t, "hold", hold, name);
   if (worded === undefined) return undefined;
-  return t(holdHelpKey(hold), { ...worded, defaultValue: "" }) || undefined;
+  return withSaid(t, t(holdHelpKey(hold), { ...worded, defaultValue: "" }) || undefined, worded);
 };
 /** A hold as the core sends it, with the fixes it offers. */
 type Held = Coded & { readonly actions?: ReadonlyArray<{ readonly code: string }> };
@@ -454,21 +454,26 @@ export const failureHelpText = (
 ): string | undefined => {
   const worded = wordedParams(t, "failure", failure, name);
   if (worded === undefined) return undefined;
-  const ps = failure.params as { readonly said?: unknown } | undefined;
   const help = t(`code.failure_help.${failure.code}`, { ...worded, defaultValue: "" }) || undefined;
-  if (typeof ps?.said !== "string" || ps.said === "") return help;
-  // A failure that names no tool has the site's words or its downloader's,
-  // which nobody can tell apart, so the line says neither spoke.
+  return withSaid(t, help, worded);
+};
+// `help`, then the words the params carry of the tool or the site.  Those
+// with no tool named are the site's or its downloader's, which nobody can
+// tell apart, so the line says neither spoke.
+const withSaid = (
+  t: Translate,
+  help: string | undefined,
+  worded: { readonly [param: string]: unknown },
+): string | undefined => {
+  const words = worded["said"];
+  if (typeof words !== "string" || words === "") return help;
   const said =
     worded["tool"] === undefined
-      ? t("code.failure_answer", {
-          said: ps.said,
-          defaultValue: `What came back: “${ps.said}”`,
-        })
+      ? t("code.failure_answer", { said: words, defaultValue: `What came back: “${words}”` })
       : t("code.failure_said", {
           tool: String(worded["tool"]),
-          said: ps.said,
-          defaultValue: `${String(worded["tool"])} said: “${ps.said}”`,
+          said: words,
+          defaultValue: `${String(worded["tool"])} said: “${words}”`,
         });
   return help === undefined ? said : `${help} ${said}`;
 };

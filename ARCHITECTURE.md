@@ -569,6 +569,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A request got no answer when its engine marks the backoff `noAnswer`: the name didn't resolve, nothing listened, or the connection timed out or was cut, never a site's own answer, such as a 503, which no VPN helps.
   Why: the core can't tell this computer offline from a network that blocks a server, which a user in a country that blocks sites otherwise meets as a retry without end and no reason;
   one passing timeout says nothing, so a step's first backoff stays plain.
+- **A step that keeps ending with the same error says how many times in a row, from the second, with the tool's own words for the latest, while it goes on trying** (`failing`, counted in memory alone).
+  Same means the same downloader and the same error code of its adapter's; another error, a request that got no answer, the site asking to slow down, or progress past any earlier attempt's starts the count over.
+  Why: a download that can't work otherwise reads as about to go on, for good.
 - **A host whose steps get no answer goes quiet on its route, and every step bound there waits on it together, starting no tool, until a check finds it answering and one step's first bytes, or any word of the site's own, wake the rest** (`routes.ts`, host liveness).
   The first step offered once the wait since the last check is over checks the host with one request through the route, and a check that passes lets that step out alone as the host's trial, as does a direct check that fails on a link host the name servers say doesn't exist, whose tool then fails it as not found;
   its silence makes the next wait longer (10 s, 30 s, then each minute), a failed check doesn't, and Try now brings the check forward.

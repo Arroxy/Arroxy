@@ -1049,6 +1049,45 @@ const listening = (port = 0) =>
     (server) => Effect.callback<void>((resume) => void server.close(() => resume(Effect.void))),
   ).pipe(Effect.map((server) => (server.address() as net.AddressInfo).port));
 
+// Bug: a download that ended with the same error on every try said only that
+// Arroxy tries the site again shortly, for as long as it went on.
+it.effect(
+  "a step that ends with the same error twice in a row says how many times, which tool and its words for the latest, while it goes on trying; another error, a request with no answer or a slow-down starts the count over",
+  () =>
+    Effect.gen(function* () {
+      const { probe, call, finish } = yield* setup;
+      // At the fixture site, which spaces nothing.
+      const link = "http://fixture.test/item/f";
+      const ends = (cls: DownloaderClass, code: string, said: string) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("10 minutes");
+          yield* probe("f", link);
+          const { e } = yield* finish(yield* call, {
+            error: { _tag: "engine_error", code, class: cls, said },
+          });
+          return (e as { readonly hold: Hold }).hold;
+        });
+      const passing: DownloaderClass = { _tag: "backoff" };
+      const failed = (times: number, said: string) => ({
+        code: "failing",
+        params: { site: "fixture", tool: "fake", times, said },
+      });
+      const plain = { code: "backoff", params: { site: "fixture" } };
+      expect(yield* ends(passing, "network", "range 1")).toMatchObject(plain);
+      expect(yield* ends(passing, "network", "range 2")).toMatchObject(failed(2, "range 2"));
+      expect(yield* probe("f", link), "offered again").toMatchObject({
+        hold: failed(2, "range 2"),
+      });
+      expect(yield* ends(passing, "network", "range 3")).toMatchObject(failed(3, "range 3"));
+      expect(yield* ends(passing, "unavailable", "503")).toMatchObject(plain);
+      expect(yield* ends(passing, "unavailable", "503")).toMatchObject(failed(2, "503"));
+      yield* ends({ _tag: "backoff", noAnswer: true }, "network", "timed out");
+      expect(yield* ends(passing, "unavailable", "503")).toMatchObject(plain);
+      yield* ends({ _tag: "cooldown", on: "site", after: 60_000 }, "rate_limited", "429");
+      expect(yield* ends(passing, "unavailable", "503")).toMatchObject(plain);
+    }).pipe(Effect.scoped),
+);
+
 // Bug: a backoff carried no route, so a new route, such as a dead proxy
 // cleared, never freed a step backing off on the old one.
 it.effect(
@@ -1063,7 +1102,7 @@ it.effect(
       yield* TestClock.adjust("10 seconds");
       yield* probe("f", link);
       const held = yield* finish(yield* call, { error: failing({ _tag: "backoff" }) });
-      expect(held).toMatchObject({ e: { _tag: "hold", hold: { code: "backoff", until: 40 * S } } });
+      expect(held).toMatchObject({ e: { _tag: "hold", hold: { code: "failing", until: 40 * S } } });
       set.route = { _tag: "proxy", url: `http://127.0.0.1:${yield* listening()}` };
       yield* sites.routeChanged;
       const hold = (held.e as { hold: Hold }).hold;
@@ -1165,7 +1204,7 @@ it.effect(
       // The try gets an error: the backoff it starts says so, each time it is offered.
       const tried = { site: "fixture", tried: [{ identity: "anonymous", answer: "server_error" }] };
       expect(yield* finish(yield* call, { error: failing({ _tag: "backoff" }) })).toMatchObject({
-        e: { hold: { code: "backoff", params: tried } },
+        e: { hold: { code: "failing", params: tried } },
       });
       expect(yield* probe("f", link)).toMatchObject({ hold: { params: tried } });
       // A try that gets no answer says that.
@@ -1227,7 +1266,7 @@ it.effect("a Try now made before the clock stepped back passes no hold begun sin
     });
     expect(yield* h.probe("f", "http://fixture.test/item/f", { tryAt: tried })).toMatchObject({
       _tag: "hold",
-      hold: { code: "backoff" },
+      hold: { code: "failing" },
     });
     // A Try now made since passes each again.
     const again = yield* h.stamp;
@@ -1530,7 +1569,7 @@ it.effect(
       });
       yield* h.fetch("f", "fixture", data);
       expect(yield* h.finish(yield* h.call, { error: stale })).toMatchObject({
-        e: { _tag: "hold", hold: { code: "backoff", until: from + 35 * S } },
+        e: { _tag: "hold", hold: { code: "failing", until: from + 35 * S } },
       });
       yield* TestClock.adjust("30 seconds");
       yield* h.fetch("f", "fixture", data);

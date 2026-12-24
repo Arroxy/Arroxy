@@ -4026,6 +4026,7 @@ export const makeTasks = (
     "tool_retry",
     "no_connection",
     "no_answer",
+    "failing",
   ]);
   const stepRef = (t: TaskRow, name: StepKey): StepRef => refOf(t.id, t.epoch, name);
   // Whether an extra's step stands where the pass, or the task's end,
@@ -14082,6 +14083,7 @@ export const makeTasks = (
     looking_up: none,
     backoff: none,
     no_answer: showRoute,
+    failing: none,
     // A site that refuses whoever isn't signed in may read as one that
     // refuses the network.  Arroxy never tries the account by itself: at a
     // site that did refuse the network, that puts it at risk.
@@ -16413,14 +16415,15 @@ export const makeTasks = (
     );
   // The holds a download with no size yet meets that pass by themselves as
   // other work ends or in moments: a free slot, the site's cap or spacing,
-  // another look-up of the same item, a Try now's trial, a short backoff, a
-  // tool being set up.  Any other hold may last for good.
+  // another look-up of the same item, a Try now's trial, a backoff, a tool
+  // being set up.  Any other hold may last for good.
   const passingHolds: ReadonlySet<string> = new Set([
     "slot",
     "pacing",
     "looking_up",
     "after_trial",
     "backoff",
+    "failing",
     "tool_setup",
     "tool_retry",
   ]);

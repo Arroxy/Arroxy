@@ -192,8 +192,9 @@ export interface EngineError<Class> extends Coded {
   readonly _tag: "engine_error";
   readonly class: Class;
   readonly raw?: string; // the tool's own output, for an error it doesn't recognize or a line the code alone loses
-  // Where a site refused or turned a downloader away, or the downloader
-  // couldn't read its page, the site's or the tool's own words for it as a
+  // Where a site refused or turned a downloader away or answered with an
+  // error, or the downloader couldn't read its page or get its data, the
+  // site's or the tool's own words for it as a
   // person reads them: one line, without the tool's prefixes or its advice
   // about its own flags and tracker.  A site's text,
   // which the core bounds and rids of secrets before any client sees it.

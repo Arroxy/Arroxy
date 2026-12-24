@@ -804,6 +804,10 @@
       "text": "Waiting for another lookup of the same item on {site}",
       "note": "Queue status: the task waits for another task's lookup of the same item to finish. {site} is the website's name."
     },
+    "failing": {
+      "text": "Failed {times, plural, one {# time} other {# times}} in a row; trying {site} again",
+      "note": "Queue status of a waiting download: each of the last {times} attempts (two or more) ended with an error, and Arroxy goes on trying by itself; the time of the next try may follow. {site} is the website's name."
+    },
     "backoff": {
       "text": "Trying {site} again shortly",
       "note": "Queue status: a request to the site failed and Arroxy will retry shortly. {site} is the website's name."
@@ -822,6 +826,10 @@
     }
   },
   "trouble": {
+    "failing": {
+      "text": "{count, plural, =1 {Failed {times, plural, one {# time} other {# times}} in a row; trying {site} again} other {Downloads from {site} keep failing; trying again}}",
+      "note": "Queue status of one row that stands for many downloads, each of which failed several times in a row, while Arroxy goes on trying by itself; the time of the next try may follow. '=1': the row stands for one download, which failed {times} times (two or more); same wording as that download's own status. {site} is the website's name."
+    },
     "after_trial": {
       "text": "{count, plural, one {One download is trying {site}; the other one follows if it gets through} other {One download is trying {site}; the other # follow if it gets through}}",
       "note": "Queue status of one row that stands for many downloads held by a site's slow-down request after the person pressed Try now: one download goes ahead as a test, and these wait for its result. {site} is the website's name. {count} is how many downloads wait, not counting the one being tried. Plural by count."
@@ -3128,6 +3136,10 @@
     "no_connection": {
       "text": "No answer from {tool}'s download server. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
       "note": "Help sentence under a download waiting with the status 'Waiting for an internet connection': the server Arroxy downloads a helper tool from gives no answer. Arroxy can't tell being offline from a network that blocks the server (as in some countries), so the hint stays conditional and never says anything is blocked. 'its system proxy or TUN mode' are the two ways a VPN app can carry other apps' traffic; keep 'TUN' as is. {tool} is the tool's name, such as yt-dlp. A Settings button sits beside it in the app."
+    },
+    "failing": {
+      "text": "Arroxy goes on trying by itself.",
+      "note": "Help sentence under a waiting download whose status says it failed several times in a row. The downloader's own words for the error follow it, as in: yt-dlp said: “…”."
     },
     "blocked_signed_out": {
       "text": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off or change its location.",

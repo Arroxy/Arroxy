@@ -49,7 +49,7 @@ const X = "https://twitter.com/supernaturepics/status/604341487988576256";
 const REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
   [/bot_check/, "a bot check"],
   [/too_many|allowance|cooldown/, "a rate limit"],
-  [/backoff/, "a backoff the core took after the site's refusals"],
+  [/backoff|"code":"failing"/, "a backoff the core took after the site's refusals"],
   [/turned_away/, "a connection the site turned away"],
   [/"(answer|code)":"sign_in"/, "a sign-in wall"],
 ];

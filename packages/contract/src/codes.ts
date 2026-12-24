@@ -450,7 +450,7 @@ export const holds = {
   ),
   // `tried`: the turn of a Try now that didn't get through, which started
   // the hold again, longer (ARCHITECTURE.md, Waits, "Try now is `tryAt`"),
-  // here and on `backoff` and `no_answer`; none after a restart.
+  // here and on `backoff`, `no_answer` and `failing`; none after a restart.
   cooldown: h("site", "arroxy", "{site} asked Arroxy to slow down", { ...site, ...triedMaybe }),
   // The site refused this network rather than asking it to slow down, as a
   // site that turns away VPN, proxy or data-centre addresses does; held as
@@ -509,6 +509,18 @@ export const holds = {
   // site, which the core can't tell apart.  Its help says a VPN or proxy
   // may be needed, its fix shows the route; tried again at `until`.
   no_answer: h("network", "arroxy", "No answer from {site}", { ...site, ...triedMaybe }),
+  // A backoff from the second time in a row that `tool` ended with the same
+  // error, other than no answer: `times` counts them, `said` is the tool's
+  // own words for the latest, a site's text, bounded as `Tried`'s is, which
+  // a client shows as plain text.  Tried again at `until`, for as long as it
+  // goes on.
+  failing: h("site", "arroxy", "Failed {times} times in a row; trying {site} again", {
+    ...site,
+    ...triedMaybe,
+    tool: OwnText,
+    times: Tallied,
+    said: Schema.optionalKey(SiteText),
+  }),
   processor_backoff: h("tool", "arroxy", "Trying {tool} again shortly", { tool: OwnText }),
 };
 

@@ -199,7 +199,11 @@ describe("errors", () => {
       { class: { _tag: "cooldown", on: "site" } },
     ],
     // A site that answered it can't now, unlike a request that got no answer.
-    ["HttpError", "'503 Service Unavailable' for 'https://x'", { class: { _tag: "backoff" } }],
+    [
+      "HttpError",
+      "'503 Service Unavailable' for 'https://x'",
+      { class: { _tag: "backoff" }, said: "503 Service Unavailable" },
+    ],
     [
       "HttpError",
       "ConnectionError: Connection reset by peer",

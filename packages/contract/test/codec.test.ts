@@ -363,6 +363,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "welcome.asks": (r) =>
     Array.from({ length: int(r, 0, 2) }, () => one(r, FirstStartAsk.strict.literals)),
   "section_no_part.reason": (r) => one(r, ["no_index", "unsupported"]),
+  "failing.times": (r) => int(r, 2, 1000),
   "short_output.asked": (r) => int(r, 1, 86_400),
   "short_output.got": (r) => int(r, 0, 86_400),
   "source_not_found.result": (r) => str(r),

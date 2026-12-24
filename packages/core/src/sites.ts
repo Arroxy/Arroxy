@@ -3937,24 +3937,45 @@ interface Retries {
   readonly backoff?: Span & { readonly route: string };
 }
 const noRetries: Retries = { backoffs: 0, reprobes: 0 };
+// A step's attempts in a row that `engine` ended with the same error, one
+// that may pass and isn't a missing answer: how many, and its words for the
+// latest.
+interface Failing {
+  readonly engine: string;
+  readonly code: string;
+  readonly times: number;
+  readonly said?: string;
+}
 // `quiet`: the step's requests in a row that got no answer (`silent`); from
 // the second the backoff holds as `no_answer`.
+// `same`: its attempts in a row that ended the same way (`failing`); from
+// the second the backoff holds as `failing`, which says so and why.
 // `tried`: the turn of the Try now that didn't get through, which started it.
 const backoffHold = (
   site: string,
   b: Span,
   a: Attempt,
   quiet: number,
+  same: Failing | undefined,
   tried?: ReadonlyArray<Tried>,
-): Hold => ({
-  code: quiet >= 2 ? "no_answer" : "backoff",
-  params: { site, ...(tried === undefined ? {} : { tried }) },
-  since: b.since,
-  until: b.until,
-  keys: [ROUTE_KEY],
-  startNow: false,
-  tryNow: a.identity === "anonymous",
-});
+): Hold => {
+  const params = { site, ...(tried === undefined ? {} : { tried }) };
+  const rest = {
+    since: b.since,
+    until: b.until,
+    keys: [ROUTE_KEY],
+    startNow: false,
+    tryNow: a.identity === "anonymous",
+  };
+  if (same === undefined || same.times < 2)
+    return { code: quiet >= 2 ? "no_answer" : "backoff", params, ...rest };
+  const { engine: tool, times, said } = same;
+  return {
+    code: "failing",
+    params: { ...params, tool, times, ...(said === undefined ? {} : { said }) },
+    ...rest,
+  };
+};
 
 // A step waiting on its quiet host (routes.ts, host liveness): `no_answer`
 // until the host's next check, which Try now brings forward, or while
@@ -4724,6 +4745,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 followed.delete(stepId(step));
                 accountChecks.delete(stepId(step));
                 silent.delete(stepId(step));
+                failing.delete(stepId(step));
                 failedTries.delete(stepId(step));
                 reached.delete(stepId(step));
                 backToSignedOut.delete(stepId(step));
@@ -5808,6 +5830,23 @@ export const makeSites = Effect.fn(function* (deps: {
         const quiet = noAnswer === true ? (silent.get(id) ?? 0) + 1 : 0;
         if (quiet === 0) silent.delete(id);
         else silent.set(id, quiet);
+        const last = failing.get(id);
+        const said = saidOf(e._tag === "engine_error" ? e.said : undefined);
+        // Where the last downloader had no reader for the link, its error isn't
+        // what the attempt met.
+        const unread =
+          e._tag === "engine_error" && e.class._tag === "downloader" && e.class.why === "no_reader";
+        const same: Failing | undefined =
+          e._tag !== "engine_error" || noAnswer === true || unread
+            ? undefined
+            : {
+                engine,
+                code: e.code,
+                times: last?.engine === engine && last.code === e.code ? last.times + 1 : 1,
+                ...(said === undefined ? {} : { said }),
+              };
+        if (same === undefined) failing.delete(id);
+        else failing.set(id, same);
         // Once its host is quiet, the step waits on it with every other
         // step bound there, never on a backoff of its own (routes.ts, host
         // liveness).
@@ -5858,7 +5897,7 @@ export const makeSites = Effect.fn(function* (deps: {
         yield* keepRetries(step, { ...retries, backoffs: n + 1, backoff: span }, at);
         return {
           _tag: "hold",
-          hold: backoffHold(site, span, a, quiet, tried),
+          hold: backoffHold(site, span, a, quiet, same, tried),
         } satisfies SiteEnded<never>;
       });
     // When an allowance the downloader said resets, a quarter hour on where it
@@ -6417,6 +6456,7 @@ export const makeSites = Effect.fn(function* (deps: {
       case "cooldown": {
         // The site of the host that gave it, which may not be the step's.
         const on = e.class.on;
+        failing.delete(id);
         return limited(
           {
             site: e.class.host === undefined ? site : siteOfHost(e.class.host),
@@ -6707,13 +6747,21 @@ export const makeSites = Effect.fn(function* (deps: {
           // Its own object: the row stays until bytes come, which drop it.
           retries = { ...noRetries };
           silent.delete(stepId(step));
+          failing.delete(stepId(step));
           failedTries.delete(stepId(step));
         }
         const b = retries.backoff;
         if (b !== undefined && b.until > at && !triesPast(a, tryAt, b))
           return {
             _tag: "hold",
-            hold: backoffHold(site, b, a, silent.get(stepId(step)) ?? 0, triedOn(stepId(step), b)),
+            hold: backoffHold(
+              site,
+              b,
+              a,
+              silent.get(stepId(step)) ?? 0,
+              failing.get(stepId(step)),
+              triedOn(stepId(step), b),
+            ),
           } as const;
         // Try now let it past its backoff, a cooldown's gate or its quiet
         // host below: a trial, until bytes come, or past a cooldown until
@@ -6728,6 +6776,7 @@ export const makeSites = Effect.fn(function* (deps: {
           trying = false;
           accountChecks.delete(stepId(step));
           silent.delete(stepId(step));
+          failing.delete(stepId(step));
           const heard =
             origin === undefined
               ? Effect.void
@@ -7388,6 +7437,9 @@ export const makeSites = Effect.fn(function* (deps: {
   // A step's requests in a row that got no answer, in memory alone: after a
   // restart the step says `no_answer` again from its second such request.
   const silent = new Map<string, number>();
+  // A step's attempts in a row that ended with the same error, in memory
+  // alone too: after a restart its hold is plain until the second.
+  const failing = new Map<string, Failing>();
   // The turn of each step's Try now that didn't get through, which started
   // its backoff again or its wait on the quiet host, in memory alone: after
   // a restart its hold says only that it tries again.  Kept with the start
@@ -9244,6 +9296,7 @@ export const makeSites = Effect.fn(function* (deps: {
             hold.code !== "cooldown" &&
             hold.code !== "backoff" &&
             hold.code !== "no_answer" &&
+            hold.code !== "failing" &&
             hold.code !== "route_down" &&
             hold.code !== "proxy_unusable" &&
             hold.code !== "system_proxy_down"
@@ -9398,6 +9451,7 @@ export const makeSites = Effect.fn(function* (deps: {
             followed,
             accountChecks,
             silent,
+            failing,
             sized,
             versions,
             betterKept,

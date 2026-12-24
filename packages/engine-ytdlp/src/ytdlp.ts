@@ -192,6 +192,8 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     match: /No space left on device|Errno 28\b|WinError 112\b|not enough space on the disk/i,
     code: "no_space",
     outcome: backoff,
+    keepsLine: true,
+    said: true,
   },
   // The OS refusing yt-dlp its own file, as in a folder it may not write to
   // or on a read-only drive: no wait changes that.  Only of a line about a
@@ -736,6 +738,8 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
       /unable to download video data: HTTP Error (?:403|404|410)|Got error: HTTP Error (?:403|404|410)/i,
     code: "media_url_refused",
     outcome: reprobe,
+    keepsLine: true,
+    said: true,
   },
   // The site turning this connection away while it isn't signed in: a 412
   // to its page, which yt-dlp calls "blocked by server" (bilibili.py,
@@ -801,9 +805,21 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     said: true,
   },
   // The site answered that it can't now: no VPN helps.
-  { match: /HTTP Error 5\d\d/i, code: "unavailable", outcome: backoff },
+  {
+    match: /HTTP Error 5\d\d/i,
+    code: "unavailable",
+    outcome: backoff,
+    keepsLine: true,
+    said: true,
+  },
   // Any other status a download got, as a 408 or a manifest's 404.
-  { match: /Unable to download[^:]*: HTTP Error \d{3}/i, code: "network", outcome: backoff },
+  {
+    match: /Unable to download[^:]*: HTTP Error \d{3}/i,
+    code: "network",
+    outcome: backoff,
+    keepsLine: true,
+    said: true,
+  },
   // A name that didn't resolve (`@arroxy/engine/unresolved`): a host that
   // doesn't exist, or no network.
   {
@@ -828,6 +844,8 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     match: /Unable to download|Giving up after|fragment \d+ not found|Did not get any data blocks/i,
     code: "network",
     outcome: backoff,
+    keepsLine: true,
+    said: true,
   },
   // An extractor that read the post and found no video in it, as X's,
   // Reddit's, Tumblr's and Imgur's say of one of text or pictures, which the
@@ -918,6 +936,8 @@ const wordsOf = (line: string): { readonly said?: string } => {
     .replace(/^\S+ (?:API )?sa(?:id|ys): /, "")
     .replace(/[;.]?\s*please report this issue on\s[\s\S]*$/i, "")
     .replace(/\s*\(caused by [\s\S]*$/, "")
+    // A link's query may carry its signature, under any name.
+    .replace(/(\burl: [^\s?]*|\bhttps?:\/\/[^\s?'"]*)\?[^\s'")]*/g, "$1")
     .trim();
   return said === "" ? {} : { said };
 };

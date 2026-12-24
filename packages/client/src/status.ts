@@ -388,12 +388,18 @@ export const troubleStatus = (one: Task, until: string | undefined, count: numbe
     count > 1 && own.coded?.code === "sign_in" && itemWhys.has(rest.why)
       ? { ...rest, why: "sign_in" }
       : rest;
-  const s: typeof own = own.coded === undefined ? own : { ...own, coded: { ...own.coded, params } };
+  const coded: typeof own =
+    own.coded === undefined ? own : { ...own, coded: { ...own.coded, params } };
+  const s: typeof own =
+    coded.key === "status.heldUntil" && until !== undefined
+      ? { ...coded, values: { ...coded.values, until } }
+      : coded;
   const many = s.coded !== undefined && s.coded.code in en.trouble;
   if (many)
     return {
-      tone: s.tone,
-      key: "status.held",
+      ...s,
+      // A trial's end lets the others go, at no time known before.
+      ...(s.coded!.code === "after_trial" ? { key: "status.held", values: {} } : {}),
       coded: {
         kind: "trouble",
         code: s.coded!.code,
@@ -401,9 +407,7 @@ export const troubleStatus = (one: Task, until: string | undefined, count: numbe
         params: { ...(s.coded!.params as object | undefined), count },
       },
     };
-  return s.key === "status.heldUntil" && until !== undefined
-    ? { ...s, values: { ...s.values, until } }
-    : s;
+  return s;
 };
 
 /**

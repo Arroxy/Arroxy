@@ -607,7 +607,7 @@ const byStatus = (status: number, raw: string): DownloaderError =>
       : status === 429
         ? engineError("rate_limited", { _tag: "cooldown", on: "site" }, raw)
         : status >= 500
-          ? engineError("unavailable", backoff, raw)
+          ? engineError("unavailable", backoff, raw, undefined, /'(\d{3} [^']*)'/.exec(raw)?.[1])
           : engineError("http_status", answered, raw, undefined, /'(\d{3} [^']*)'/.exec(raw)?.[1]);
 
 // How long until the time of day Tumblr's daily limit resets at, which

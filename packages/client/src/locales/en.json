@@ -219,12 +219,14 @@
     "pacing": "{cap, select, true {Waiting for another download from {site} to finish} other {Spacing requests to {site}}}",
     "after_trial": "Waiting while one download tries {site}; this one follows if it gets through",
     "looking_up": "Waiting for another lookup of the same item on {site}",
+    "failing": "Failed {times, plural, one {# time} other {# times}} in a row; trying {site} again",
     "backoff": "Trying {site} again shortly",
     "no_answer": "No answer from {site}",
     "processor_backoff": "Trying {tool} again shortly",
     "allowance": "{own, select, true {Your {site} key's allowance is used up until {at}} other {{engine}'s allowance at {site} is used up until {at}}}"
   },
   "trouble": {
+    "failing": "{count, plural, =1 {Failed {times, plural, one {# time} other {# times}} in a row; trying {site} again} other {Downloads from {site} keep failing; trying again}}",
     "after_trial": "{count, plural, one {One download is trying {site}; the other one follows if it gets through} other {One download is trying {site}; the other # follow if it gets through}}"
   },
   "failure": {
@@ -887,6 +889,7 @@
       "own": "The download goes on by itself when it resets."
     },
     "no_connection": "No answer from {tool}'s download server. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
+    "failing": "Arroxy goes on trying by itself.",
     "blocked_signed_out": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off or change its location.",
     "blocked": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off or change its location.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off or change its location; Arroxy tries again by itself.}}",
     "no_answer": "If you're online, a VPN or proxy may be needed to reach {site}: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings."

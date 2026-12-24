@@ -313,7 +313,7 @@ describe("a video's extras up to its pass", () => {
         const kind = (k: string, out?: string) =>
           s.find((x) => x["kind"] === k && (out === undefined || x["outputs"][0] === out));
         return (
-          kind("segments")?.["hold"]?.["code"] === "backoff" &&
+          ["backoff", "failing"].includes(kind("segments")?.["hold"]?.["code"]) &&
           kind("fetch", "subtitles")?.["hold"]?.["code"] === "cooldown" &&
           kind("fetch", "media")?.["state"] === "done"
         );
