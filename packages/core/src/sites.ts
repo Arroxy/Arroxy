@@ -4858,6 +4858,11 @@ export const makeSites = Effect.fn(function* (deps: {
       );
     });
 
+  // Whether the site has no working sign-in, for good as far as Sign-ins
+  // knows: never while a read of the browser is still to say.
+  const withoutSignInNow = (site: string) =>
+    Effect.map(signIns.credential(site), (s) => s._tag !== "signed_in" && s.pending !== true);
+
   // Who a probe goes out as: the identity its task's steps for the item
   // switched to, else signed in where the user chose that for the site or
   // every site, or where the site's rule says so and it has a working
@@ -4878,7 +4883,7 @@ export const makeSites = Effect.fn(function* (deps: {
       if (
         row === "signed_in" &&
         rows[0]?.why?.includes('"upgrade":true') === true &&
-        (yield* signIns.credential(site))._tag !== "signed_in"
+        (yield* withoutSignInNow(site))
       ) {
         yield* keepWho(step, key, "anonymous", yield* now);
         return { key, identity: "anonymous", switched: true } satisfies Who;
@@ -6110,7 +6115,7 @@ export const makeSites = Effect.fn(function* (deps: {
           case "gone":
             return { _tag: "gone" } as const;
           case "sign_in":
-            if (end.orGone === true && (yield* signIns.credential(site))._tag !== "signed_in")
+            if (end.orGone === true && (yield* withoutSignInNow(site)))
               return { _tag: "gone" } as const;
             // With a sign-in there already, the item goes out with it.
             if (waiting !== undefined && (yield* signIns.credential(site))._tag !== "signed_in")
@@ -8606,7 +8611,9 @@ export const makeSites = Effect.fn(function* (deps: {
             // user chose that for the site and it has a working sign-in, the
             // ladder starting at the top of the signed-in order, under the
             // account's pacing.  Only the task's own item: a list's walk and
-            // its entries never each spend the account.
+            // its entries never each spend the account.  With the browser's
+            // read still waiting on the OS's prompt, the offer stands as it is:
+            // a better file is worth no wait on someone who may be away.
             const upgradeOf = (value: Probed, as: Who): GoesOn<Probed> | undefined =>
               as.identity === "anonymous" &&
               !as.switched &&

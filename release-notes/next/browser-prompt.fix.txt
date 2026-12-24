@@ -1,0 +1,1 @@
+While your system asks to unlock a browser's saved sign-ins, downloads and buttons keep working.

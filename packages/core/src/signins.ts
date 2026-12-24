@@ -35,8 +35,14 @@
 // changed.  The browser is read when an attempt asks for a credential,
 // after an edit, behind a read of a record, or each minute while a watch
 // covers a site whose mode reads it, each only once its last read, failed
-// or not, is a minute old; a step waiting for a sign-in only the browser
-// could bring asks again 5 minutes on (`askAgainAt`), since a browser
+// or not, is a minute old.  A look waits 10 seconds for a read and goes on
+// without it, and one that ends later is taken then, as a look of its own:
+// the OS may ask to unlock its key store with nobody there, which would hold
+// every download and every client's write.  The read is never stopped for
+// that, as stopping what an open OS prompt answers to may break the prompt.
+// Until it ends, no sign-in is no last word (`pending`).  A step waiting for
+// a sign-in only the browser could bring asks again 5 minutes on
+// (`askAgainAt`), since a browser
 // tells no one it changed.  A read of a record shows what the last look
 // raised, and itself runs no tool, writes nothing and wakes nothing; when
 // its site reads the browser and the last read no longer answers, it
@@ -70,7 +76,7 @@ import { deletesMark } from "./deletes.ts";
 import { clearsWords, english, fixWords } from "./english.ts";
 import { SignInMode, SignInUse } from "@arroxy/contract/values";
 import type { PushSource as PushSourceSchema } from "@arroxy/contract/writes";
-import { Deferred, Duration, Effect, Exit, Scope, Semaphore } from "effect";
+import { Cause, Deferred, Duration, Effect, Exit, Scope, Semaphore } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { SqlClient } from "effect/sql";
 import { commandLine } from "@arroxy/os/commandLine";
@@ -128,15 +134,17 @@ export interface Credential {
 // best source's cookies are ones it signed out), or none.  `askAgainAt`:
 // its mode reads a source that tells no one when it changes (the browser),
 // so a step waiting for a sign-in asks for its credential again then, which
-// looks at that source afresh; never in the past.
+// looks at that source afresh; never in the past.  `pending`: a read of the
+// browser that may yet bring one is still under way, past what a look waits.
 export type SignInState =
   | { readonly _tag: "signed_in"; readonly credential: Credential }
   | {
       readonly _tag: "expired";
       readonly source: Source;
       readonly askAgainAt?: Micros;
+      readonly pending?: true;
     }
-  | { readonly _tag: "none"; readonly askAgainAt?: Micros };
+  | { readonly _tag: "none"; readonly askAgainAt?: Micros; readonly pending?: true };
 
 // The local browser and its profile, as the `browser` setting names them.
 export interface BrowserSetting {
@@ -198,6 +206,8 @@ const PROFILES_FRESH = 60 * 1_000_000;
 // included: a read runs a tool for about a second (and may raise the OS's
 // key-store prompt), and one read holds every site's cookies.
 const BROWSER_FRESH = 60 * 1_000_000;
+// How long a look waits for a read of the browser.
+const BROWSER_WAIT = 10 * 1_000_000;
 // How long a step waiting for a sign-in only the browser could bring waits
 // before it asks again, since a browser tells no one it changed.
 export const BROWSER_RECHECK = 5 * 60 * 1_000_000;
@@ -532,6 +542,21 @@ export const makeSignIns = Effect.fn(function* (deps: {
     if (b === undefined) return { cookies: [] } satisfies BrowserCookies as BrowserCookies;
     return browserRead?.key === browserKey(b) ? browserRead.read : undefined;
   });
+  // The read of each browser under way, by `browserKey`, which looks wait
+  // for until `until`; `late` once one went on without it, `owed` once what
+  // it brings has no look left to raise it, which it then starts itself.
+  // One that ends once another browser is chosen is dropped.
+  interface Reading {
+    readonly until: Micros;
+    readonly done: Deferred.Deferred<void>;
+    late: boolean;
+    owed: boolean;
+  }
+  const readings = new Map<string, Reading>();
+  const readLate = Effect.map(
+    setting(settings.browser),
+    (b) => b !== undefined && readings.get(browserKey(b))?.late === true,
+  );
   // Whether the view's browser read no longer answers.
   const browserStale = Effect.gen(function* () {
     const b = yield* setting(settings.browser);
@@ -642,7 +667,9 @@ export const makeSignIns = Effect.fn(function* (deps: {
       const sources = candidates(mode);
       const at = yield* now;
       const ask = sources.includes("browser")
-        ? { askAgainAt: Math.max(at, (browserRead?.at ?? at) + BROWSER_RECHECK) }
+        ? (yield* readLate)
+          ? { askAgainAt: at + BROWSER_RECHECK, pending: true as const }
+          : { askAgainAt: Math.max(at, (browserRead?.at ?? at) + BROWSER_RECHECK) }
         : {};
       let state: SignInState = { _tag: "none", ...ask };
       let unreadable: Unreadable | undefined;
@@ -799,6 +826,97 @@ export const makeSignIns = Effect.fn(function* (deps: {
     } catch {}
   };
 
+  // Takes what a read of the browser `b` gave into the view.
+  const takeRead = (b: BrowserSetting, r: BrowserRead) =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      const was = browserRead?.key === browserKey(b) ? browserRead.read : undefined;
+      const since = (reason: string) =>
+        was?.unreadable?.reason === reason ? was.unreadable.since : at;
+      const read: BrowserCookies =
+        r._tag === "unreadable"
+          ? {
+              cookies: [],
+              unreadable: {
+                browser: b.name,
+                reason: r.reason,
+                since: since(r.reason),
+                ...(r.locked === undefined ? {} : { locked: r.locked }),
+                ...(r.flatpak === undefined ? {} : { flatpak: r.flatpak }),
+              },
+            }
+          : {
+              cookies: parseCookiesTxt(r.text),
+              ...(r.undecrypted === undefined
+                ? {}
+                : {
+                    unreadable: {
+                      browser: b.name,
+                      reason: r.undecrypted,
+                      since: since(r.undecrypted),
+                      ...(r.flatpak === undefined ? {} : { flatpak: r.flatpak }),
+                    },
+                  }),
+            };
+      browserRead = { key: browserKey(b), at, read };
+    });
+  // Reads the browser `b`, or waits for the read of it under way: whether
+  // the view holds what it gave, false when it takes longer than a look waits.
+  const readBrowser = (b: BrowserSetting) =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      const key = browserKey(b);
+      let run = readings.get(key);
+      if (run === undefined) {
+        const mine: Reading = {
+          until: at + BROWSER_WAIT,
+          done: Deferred.makeUnsafe<void>(),
+          late: false,
+          owed: false,
+        };
+        run = mine;
+        readings.set(key, mine);
+        yield* deps.readBrowser(b).pipe(
+          Effect.catchCause((c) =>
+            Cause.hasInterruptsOnly(c)
+              ? Effect.interrupt
+              : Effect.as(Effect.logWarning(`reading ${b.name}'s cookies`, c), {
+                  _tag: "unreadable" as const,
+                  reason: `${b.name} couldn't be read`,
+                }),
+          ),
+          Effect.flatMap((r) =>
+            Effect.gen(function* () {
+              const chosen = yield* setting(settings.browser);
+              if (chosen !== undefined && browserKey(chosen) === key) yield* takeRead(b, r);
+            }),
+          ),
+          Effect.ensuring(
+            Effect.suspend(() => {
+              readings.delete(key);
+              return Deferred.succeed(mine.done, undefined);
+            }),
+          ),
+          Effect.andThen(
+            Effect.suspend(() => (mine.owed ? look(undefined, false, true) : Effect.void)),
+          ),
+          Effect.forkIn(scope),
+        );
+      }
+      const waited = run;
+      if (!waited.late) {
+        const wait = Math.min(BROWSER_WAIT, Math.max(0, waited.until - at));
+        yield* Deferred.await(waited.done).pipe(
+          Effect.timeoutOption(Duration.micros(BigInt(wait))),
+          Effect.onInterrupt(() => Effect.sync(() => void (waited.owed = true))),
+        );
+      }
+      if (readings.get(key) !== waited) return true;
+      waited.late = true;
+      waited.owed = true;
+      return false;
+    });
+
   // Looks at the outside sources for `site`, or for every site, and raises
   // what changed: the file's stat always, the browser only where `browser`
   // allows and a site in scope reads it and the last read no longer
@@ -807,7 +925,11 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // site alone.  One look at a time, so two never run the same read or race
   // on what was seen.
   const looks = Semaphore.makeUnsafe(1);
-  const look = (site: string | undefined, browser: boolean, all = false) =>
+  const look = (
+    site: string | undefined,
+    browser: boolean,
+    all = false,
+  ): Effect.Effect<Set<string>> =>
     Effect.gen(function* () {
       lookedAt = yield* now;
       const file = yield* setting(settings.cookiesFile);
@@ -821,38 +943,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
         const reads = yield* Effect.forEach(inScope, readsBrowser);
         const b = yield* setting(settings.browser);
         if (b !== undefined && reads.includes(true)) {
-          const r = yield* deps.readBrowser(b);
-          const at = yield* now;
-          const was = browserRead?.key === browserKey(b) ? browserRead.read : undefined;
-          const since = (reason: string) =>
-            was?.unreadable?.reason === reason ? was.unreadable.since : at;
-          const read: BrowserCookies =
-            r._tag === "unreadable"
-              ? {
-                  cookies: [],
-                  unreadable: {
-                    browser: b.name,
-                    reason: r.reason,
-                    since: since(r.reason),
-                    ...(r.locked === undefined ? {} : { locked: r.locked }),
-                    ...(r.flatpak === undefined ? {} : { flatpak: r.flatpak }),
-                  },
-                }
-              : {
-                  cookies: parseCookiesTxt(r.text),
-                  ...(r.undecrypted === undefined
-                    ? {}
-                    : {
-                        unreadable: {
-                          browser: b.name,
-                          reason: r.undecrypted,
-                          since: since(r.undecrypted),
-                          ...(r.flatpak === undefined ? {} : { flatpak: r.flatpak }),
-                        },
-                      }),
-                };
-          browserRead = { key: browserKey(b), at, read };
-          changed = true;
+          if (yield* readBrowser(b)) changed = true;
         }
       }
       const compared =

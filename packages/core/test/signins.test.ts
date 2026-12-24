@@ -38,7 +38,8 @@ const setup = Effect.gen(function* () {
     browserRevision?: number;
   } = {};
   // `reads`: how many times the browser was read.
-  const browser: { read: BrowserRead; reads: number } = {
+  // `prompt`: the OS's key-store prompt, which a read waits on until it is answered.
+  const browser: { read: BrowserRead; reads: number; prompt?: Effect.Effect<void> } = {
     read: { _tag: "read", text: cookiesTxt([]) },
     reads: 0,
   };
@@ -140,7 +141,7 @@ const setup = Effect.gen(function* () {
       Effect.sync(() => {
         browser.reads++;
         return browser.read;
-      }),
+      }).pipe(Effect.tap(() => browser.prompt ?? Effect.void)),
     browsers: Effect.gen(function* () {
       const found = profiles.found;
       profiles.looks++;
@@ -621,6 +622,38 @@ it.effect(
       const signedIn = yield* signIns.record("youtube");
       expect(signedIn.state).toBe("signed_in");
       expect(signedIn.actions).toMatchObject([{ code: "sign_in_other_account" }, pick, inWindow]);
+    }),
+);
+
+// Bug: while the OS asked to unlock the browser's passwords, no download
+// started and no client could write until somebody answered.
+it.effect(
+  "a browser read waiting on the OS's prompt holds a download and an edit 10 seconds at most, once, has the download ask again 5 minutes on, and its sign-in wakes what waits for it when the prompt is answered",
+  () =>
+    Effect.gen(function* () {
+      const { set, signIns, browser, emitted } = yield* setup;
+      const answered = yield* Deferred.make<void>();
+      // The first read fails, as with the prompt denied, and is made again.
+      set.mode = "browser";
+      set.browser = { name: "chrome" };
+      browser.read = { _tag: "unreadable", reason: "no key" };
+      yield* signIns.credential("youtube");
+      yield* TestClock.adjust("5 minutes");
+      browser.read = { _tag: "read", text: cookiesTxt([yt("SID", "in-browser")]) };
+      const open = yield* Deferred.make<void>();
+      browser.prompt = Effect.andThen(Deferred.succeed(open, undefined), Deferred.await(answered));
+      const asked = yield* Effect.forkChild(signIns.credential("youtube"));
+      yield* Deferred.await(open);
+      yield* TestClock.adjust("10 seconds");
+      const later = { _tag: "none", askAgainAt: (310 + 300) * 1_000_000 };
+      expect(yield* Fiber.join(asked)).toMatchObject(later);
+      expect(yield* signIns.credential("youtube")).toMatchObject(later);
+      yield* signIns.settingsChanged;
+      expect(browser.reads).toBe(2);
+      yield* Deferred.succeed(answered, undefined);
+      yield* emitted(keyOf("youtube"));
+      expect(yield* signIns.credential("youtube")).toMatchObject({ _tag: "signed_in" });
+      expect(browser.reads).toBe(2);
     }),
 );
 
