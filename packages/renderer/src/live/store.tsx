@@ -72,6 +72,7 @@ import type {
   WriteReport,
 } from "../store";
 import { toast as sonner } from "sonner";
+import { AddGone } from "./addGone";
 import { bridge } from "./bridge";
 import { liveExplore } from "./explore";
 import { playBase, reachOf } from "./reach";
@@ -1237,15 +1238,6 @@ export function useAdds(keys: ReadonlyArray<string>): ReadonlyArray<Add> | undef
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `keys`
     [set, name],
   );
-}
-
-/** What `getAdd` rejects with for an add the core doesn't have: removed, or never made. */
-export class AddGone extends Error {
-  readonly key: string;
-  constructor(key: string) {
-    super(`No such add: ${key}`);
-    this.key = key;
-  }
 }
 
 /**

@@ -49,7 +49,6 @@ import {
   unsavedToasts,
 } from "@/view/refused";
 import { emptyDraft, type SeveralDraft, wantsSeveral, withFiles } from "@/view/several";
-import { type Draft } from "@/view/choices";
 import type { PastePane, PasteShows } from "@/screens/queue/pastePane";
 import { looksUp } from "./PasteRow";
 
@@ -376,14 +375,12 @@ export function AddFlowProvider({
   // The link the clipboard watch put in the box, and the box's text around it: still only offered
   // while the box holds that text and nothing looked it up (`watched`).
   const filled = useRef<{ before: string; after: string; link: string } | undefined>(undefined);
-  // The options the next look-up takes; once a paste shows, it holds them, so the draft goes.
-  const [draft, setDraft] = useState<Draft>({});
   const paste = usePaste();
   // The paste now, for what reads it after an await.
   const pasteNow = useRef(paste);
   pasteNow.current = paste;
   const { rows, known, reading } = usePasteTasks(paste);
-  const options = usePasteOptions(paste, draft, setDraft, s);
+  const options = usePasteOptions(paste, s);
   // The options now, for what reads them after an await.
   const optionsNow = useRef(options);
   optionsNow.current = options;
@@ -591,10 +588,12 @@ export function AddFlowProvider({
     /** Lets go of the pane opening and the set-aside toast this send set up, if still its own. */
     readonly forget?: () => void;
   };
-  // The options an add takes, the profile picked on the add it replaces, which those of a paste
-  // leave to it, and how many links the paste held as the look-up began.
+  // The options an add takes, whether they come from beside the bar (`aside`), the profile picked
+  // on the add it replaces, which those of a paste leave to it, and how many links the paste held
+  // as the look-up began.
   type Picks = {
     readonly options: typeof options;
+    readonly aside: boolean;
     readonly profile?: string | undefined;
     readonly had: number;
   };
@@ -626,9 +625,9 @@ export function AddFlowProvider({
       } as PlanPayload);
       if (wantsSeveral(plan.inputs ?? [], ticked)) {
         out = { out: "several" };
-        return [];
+        return undefined;
       }
-      if (!live()) return [];
+      if (!live()) return undefined;
       const look = plan.actions?.find((a) => a.code === "look_up");
       // Set before sending: the watch may show the new paste before the add's answer comes. Each
       // send lets go only of what it set, which a newer one may have replaced.
@@ -657,8 +656,8 @@ export function AddFlowProvider({
         said: sent?.said,
         forget,
       };
-      return added;
-    });
+      return added.length ? sent?.add : undefined;
+    }, by);
     return out;
   };
   /**
@@ -716,8 +715,8 @@ export function AddFlowProvider({
     const rounds = async (): Promise<boolean> => {
       let all = links;
       let text = words;
-      const had = linksNow.current;
-      let by: Picks = { options, had };
+      const from = { had: linksNow.current, aside: asked !== undefined };
+      let by: Picks = { options, ...from };
       for (;;) {
         const one = all.length === 1 ? all[0] : undefined;
         const inBox = asked === undefined ? one : undefined;
@@ -755,9 +754,9 @@ export function AddFlowProvider({
             // Picked meanwhile, on it or before it showed.
             const now = optionsNow.current;
             const shows = pasteNow.current.some((a) => a.ref.key === made);
-            by = { options: now, profile: shows ? now.named : undefined, had };
+            by = { options: now, profile: shows ? now.named : undefined, ...from };
             if (back !== undefined && !on.cleared && (await putBack(made, back))) prior = undefined;
-          } else by = { options: optionsNow.current, had };
+          } else by = { options: optionsNow.current, ...from };
           all = [...all, ...more];
           continue;
         }
@@ -930,7 +929,7 @@ export function AddFlowProvider({
       .getAdd(awaited as never)
       .then(
         (a) => (a.actions as ReadonlyArray<Action>).some((b) => b.code === "clear"),
-        (e: unknown) => !(e instanceof AddGone),
+        (e: unknown) => !(e instanceof AddGone || refusedBy(e)),
       )
       .then((pasted) => {
         const b = boxPasteNow.current;
@@ -1165,6 +1164,18 @@ export function AddFlowProvider({
     repeatToast.current?.();
     repeatToast.current = undefined;
   }, [here, repeat === undefined]);
+  // A press while a change of the options is on its way is taken at once and sent once the paste
+  // holds them all, as that paste then offers it (`latest`). Whether to: not where one wasn't
+  // saved, which a toast says, nor once the paste gave way to another or is gone.
+  const saved = async () => {
+    setBusy(true);
+    const all = await options.saved().finally(() => setBusy(false));
+    const now = pasteNow.current;
+    if (!all || !now.length) return false;
+    if (now.map((a) => a.ref.key).join() === pasteKeys) return true;
+    sayReplaced();
+    return false;
+  };
   // Sends the paste's `code`, under the yes to the size the person saw (`asked`) and a how many;
   // `again`: adds again what is already in Downloads, `adds` only, all of the paste when absent.
   const run = async (
@@ -1176,6 +1187,7 @@ export function AddFlowProvider({
       readonly adds?: ReadonlySet<string>;
     } = {},
   ): Promise<Pressed> => {
+    if (!options.settled) return (await saved()) ? latest.current.run(code, o) : undefined;
     const { asked, howMany } = o;
     // Add it again: by the action the Download was sent as, where the add still offers it, as
     // This video's, whose switch is left out with its Download; else by the add's own Download.
@@ -1369,6 +1381,7 @@ export function AddFlowProvider({
   const choose = async (how: "one" | "item" | "list", at = t): Promise<Pressed> => {
     if (severalPasted && !mine) return void pane({ open: "paste" });
     if (!at) return;
+    if (!options.settled) return (await saved()) ? latest.current.choose(how, at) : undefined;
     const sw = how === "item" ? "choose_item" : how === "list" ? "keep_list" : undefined;
     const a = sw ? pasteActions(paste, sw)[0]?.action : undefined;
     if (a) {
@@ -1385,6 +1398,8 @@ export function AddFlowProvider({
     const ids = rows.filter((r) => r.state._tag !== "failed").map((r) => r.ref.id);
     return { chose: { ids, at: at.ref.id } };
   };
+  const latest = useRef({ run, choose });
+  latest.current = { run, choose };
   const sendNow = (pr: Press): Promise<Pressed> =>
     "choose" in pr ? choose(pr.choose) : run(pr.code, pr);
   // What a send came to, which the bar finishes while Downloads shows: Choose first's tasks open,
@@ -1397,7 +1412,8 @@ export function AddFlowProvider({
   // way, then for the paste the last of them made (`made`), which may hold links pasted after the
   // press, to be the paste: it sends once that paste offers what the tile stands for, never on
   // another paste that shows meanwhile, such as an earlier look-up's.
-  type Soon = { readonly press: Press; readonly made?: Made };
+  // `lost`: the options' as it was pressed. Once one more wasn't saved, the press is dropped.
+  type Soon = { readonly press: Press; readonly lost: number; readonly made?: Made };
   const [soon, setSoon] = useState<Soon>();
   const soonNow = useRef<Soon | undefined>(undefined);
   const setSoonBoth = (to: Soon | undefined) => {
@@ -1437,7 +1453,7 @@ export function AddFlowProvider({
     }
     const empty = !waits && !links.length && cardLink === undefined;
     if (empty && (looking || !copiedNow.current.length)) return;
-    const waiting: Soon = { press: pr };
+    const waiting: Soon = { press: pr, lost: options.lost };
     setSoonBoth(waiting);
     const lookedUp = empty
       ? openCopied().then((added) => (added ? ended.current?.made : undefined))
@@ -1451,8 +1467,8 @@ export function AddFlowProvider({
     const made = soon?.made;
     if (soon === undefined || made === undefined) return;
     // The box holds other links now, as the person changed it: the press was for those it held.
-    if (text !== made.box) return setSoonBoth(undefined);
-    if (looking || busy || !options.settled) return;
+    if (text !== made.box || soon.lost !== options.lost) return setSoonBoth(undefined);
+    if (looking || busy) return;
     // The paste is the add the look-up made, alone, and its own watch's snapshot has come, so
     // its rows are all of that add's tasks the core kept, not the base watch's part of them.
     if (paste.length !== 1 || paste[0]!.ref.key !== made.add || !known) return;
@@ -1478,16 +1494,16 @@ export function AddFlowProvider({
     setSoonBoth(undefined);
     void sendNow(pr).then(after);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once the add offers it
-  }, [soon, text, looking, busy, options.settled, paste, rows, known]);
+  }, [soon, text, looking, busy, options.lost, paste, rows, known]);
   const can = (code: Code) =>
     !busy &&
     t?.state._tag !== "failed" &&
     (mine
-      ? options.settled && pasteActions(paste, code).length > 0
+      ? pasteActions(paste, code).length > 0
       : cardLink !== undefined
         ? true
         : severalPasted && links.length === 0
-          ? pasteActions(paste, code).length > 0 && options.settled
+          ? pasteActions(paste, code).length > 0
           : links.length > 0);
 
   const flow = {

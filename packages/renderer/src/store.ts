@@ -522,9 +522,9 @@ export type Store = {
 export const useExploreState = (e: Explore) => useSyncExternalStore(e.subscribe, e.get);
 
 export type { Paged, Tally } from "./live/store";
+export { AddGone } from "./live/addGone";
 export { useStore } from "./live/onePress";
 export {
-  AddGone,
   LiveStoreProvider as StoreProvider,
   reportCrash,
   useLiveClock as useClock,

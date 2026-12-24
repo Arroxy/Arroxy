@@ -1214,7 +1214,6 @@ function Panel({
           plans={links.length ? [] : plans}
           shown={shown}
           busy={busy}
-          options={options}
           run={flow.sendPaste}
           sizing={sizing !== undefined}
           download={download}
@@ -1245,7 +1244,6 @@ function SeveralPaste({
   plans,
   shown,
   busy,
-  options,
   run,
   sizing,
   download,
@@ -1261,7 +1259,6 @@ function SeveralPaste({
   plans: ReadonlyArray<Planned>;
   shown: string | undefined;
   busy: boolean;
-  options: ReturnType<typeof usePasteOptions>;
   run: (code: Code) => void;
   /** The size question stands in the bar's tiles' place. */
   sizing: boolean;
@@ -1288,7 +1285,7 @@ function SeveralPaste({
   );
   const accepts = pasteActions(paste, "accept");
   const starts = downloadsOf(accepts.map((a) => a.action));
-  const can = accepts.length > 0 && starts !== 0 && options.settled && !busy;
+  const can = accepts.length > 0 && starts !== 0 && !busy;
   // A paste of several's Choose…, which the row of the paste shows once no pane holds it.
   const chooseBtn = useRef<HTMLButtonElement>(null);
   const paneWas = useRef(shown);

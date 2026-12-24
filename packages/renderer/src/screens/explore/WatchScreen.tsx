@@ -359,8 +359,10 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
   const x = useText();
   const statusText = useStatusText();
   const paste = [add];
-  const [draft, setDraft] = useState<Record<string, unknown>>({});
-  const options = usePasteOptions(paste, draft, setDraft, s);
+  // The add now, for what reads it after an await.
+  const addNow = useRef(add);
+  addNow.current = add;
+  const options = usePasteOptions(paste, s);
   const named = options.named;
   const answer = usePlanWait(
     {
@@ -394,12 +396,15 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
   const download = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
   const run = async (code: string, again?: true) => {
-    const sends = pasteActions(paste, code);
-    if (!sends.length || busy) return;
+    if (!pasteActions(paste, code).length || busy) return;
     setBusy(true);
     setRefused(undefined);
     setRepeat(undefined);
     try {
+      // Where a change wasn't saved, which a toast says, nothing downloads without it.
+      if (!(await options.saved())) return;
+      const sends = pasteActions([addNow.current], code);
+      if (!sends.length) return;
       for (const { action } of sends) {
         const report = await s.send(action, again ? againFills(action) : []);
         const of = inDownloadsOf(report)[0];
@@ -452,11 +457,7 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
   // The keys its Download and Add without starting show work inside this part of the screen.
   const area = useArea("paste", section);
   const can = (code: string) =>
-    t.state._tag !== "failed" &&
-    known &&
-    options.settled &&
-    !busy &&
-    pasteActions(paste, code).length > 0;
+    t.state._tag !== "failed" && known && !busy && pasteActions(paste, code).length > 0;
   useCommand("add.now", () => void run(main), { area, enabled: () => can(main) });
   useCommand("add.paused", () => void run(paused), { area, enabled: () => can(paused) });
   useEffect(() => {
@@ -483,7 +484,7 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
             offered={(code) => pasteActions(paste, code).length > 0}
             main={main}
             paused={paused}
-            ready={options.settled && known && !busy}
+            ready={known && !busy}
             run={(code) => void run(code)}
             download={download}
           />

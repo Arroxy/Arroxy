@@ -6,6 +6,7 @@
 import { isPlace } from "@arroxy/contract/base";
 import type { Action, Add, Plan, Store, Task } from "@/store";
 import { useEffect, useRef, useState } from "react";
+import { AddGone } from "../live/addGone";
 import { useLayerWrites } from "./layer";
 import { inputText, titleOf } from "./task";
 import {
@@ -16,6 +17,7 @@ import {
   withoutAccepted,
   withoutHanded,
 } from "./choices";
+import { refusedBy } from "./refused";
 import { profileActions } from "./slots";
 import { type ValueWords, valueText } from "./value";
 
@@ -159,176 +161,249 @@ export const pasteNotes = (
 
 /**
  * A look-up run with the options it sends and the profile it names, if
- * any, saying which tasks it added, none when it added nothing.
+ * any, saying which add it made, none when it added nothing.
  */
-type LookUp = (
-  choices: { readonly [k: string]: unknown },
-  profile: string | undefined,
-) => Promise<ReadonlyArray<string>>;
+type LookUp = (choices: Options, profile: string | undefined) => Promise<string | undefined>;
+
+type Options = { readonly [k: string]: unknown };
+
+/** `was` with `changes` laid over it, a null one unset. */
+const laidOver = (was: Options, changes: Options): Options =>
+  Object.fromEntries(Object.entries({ ...was, ...changes }).filter(([, v]) => v !== null));
 
 /**
- * The bar's options: before a paste, the draft the next look-up takes,
- * which the bar keeps and a look-up then holds; with one, its oldest add's
- * own, so a reload or a second window shows them too, and a change is
- * written to every add of the paste (`useLayerWrites`). `profile` writes
- * the adds' profile, which then covers every link of the paste; before a
- * paste it is held as `picked`, which the next look-up names, and the
- * paste then holds it, a pick made while the look-up was on its way
- * included. `remember` keeps, for each link's site, the profile its
- * download reads once the writes before it land. `named`: the profile the bar's plan and look-up
- * name, the paste's own where its add named one, else `picked`, else none,
- * so each link gets its site's or the device's. `saving` and `settled`
- * are `useLayerWrites`'; `differs`, once
- * settled, `pasteDiffers`. `lookUp` runs a look-up, `run`, with the
- * options it sends, `run` saying which tasks it added; a change made
- * to the draft while it was on its way is written to the paste once that
- * shows, rather than lost with the draft. `coming`: an add went out whose
- * paste hasn't shown yet; it ends when the paste shows, or when the core
- * says the add is no paste (answered or dropped meanwhile), so it never
- * outlives what it waits for.
+ * A look-up sent for the bar, until its paste shows: the draft and the
+ * profile it was sent with, and the add it made, once the core answered.
+ */
+type Sent = {
+  readonly draft: Options;
+  readonly profile: string | undefined;
+  /** The add of the paste that showed as it was sent. */
+  readonly shown: string | undefined;
+  /** Sent from elsewhere than the bar, which goes on showing that paste. */
+  readonly aside: boolean;
+  /** The look-up sent before it whose own paste was still to show. */
+  readonly before: Sent | undefined;
+  add?: string | undefined;
+  /** It made no add, or its add is gone. */
+  failed?: true;
+};
+
+/**
+ * The look-up whose paste the changes are for: `last`, or where it made no add, or its add is gone
+ * (`failed`), the one before it that did or still may; else, as if one had made it, the paste
+ * `showing` now, which holds nothing of the draft.
+ */
+const standing = (last: Sent | undefined, showing: string | undefined): Sent | undefined => {
+  if (last?.failed !== true) return last;
+  if (last.before !== undefined) return standing(last.before, showing);
+  return showing === undefined
+    ? undefined
+    : {
+        draft: {},
+        profile: undefined,
+        shown: undefined,
+        aside: false,
+        before: undefined,
+        add: showing,
+      };
+};
+
+/**
+ * The bar's options: before a paste, a draft, which the next look-up takes;
+ * with one, its oldest add's own, so a reload or a second window shows them
+ * too, and a change is written to every add of the paste
+ * (`useLayerWrites`). `profile` writes the adds' profile, which then covers
+ * every link of the paste; before a paste it is held, and the next look-up
+ * names it. `remember` keeps, for each link's site, the profile its
+ * download reads once the writes before it land.
+ *
+ * `lookUp` runs a look-up, `run`, with the options it sends; `aside`, one
+ * from elsewhere than the bar, such as Several links. A change made while
+ * a look-up is on its way is for the paste that look-up makes, whatever
+ * paste shows meanwhile, and is written to it once it shows; where it
+ * makes none, or another window's replaced it, the paste that shows takes
+ * it. `coming`: an add went out whose paste hasn't shown yet; it ends
+ * when the paste shows, or when the core says the add is no paste
+ * (answered or dropped meanwhile), so it never outlives what it waits
+ * for.
+ *
+ * `named`: the profile the bar's plan and look-up name: one picked, from the
+ * pick on, else the paste's own where its add named one, else none, so each
+ * link gets its site's or the device's; none too while the bar shows links
+ * still being looked up, whose paste names none of its own yet. `saving` is
+ * `useLayerWrites`'; `differs`, once nothing is on its way, `pasteDiffers`.
+ *
+ * A Download takes what the paste's adds hold, so it goes out only while
+ * they hold what the bar shows: `settled`, or once `saved` answers, which
+ * waits for that and says whether every change got there. Where one didn't,
+ * a toast has said so and the Download isn't to go. `lost` counts those, for
+ * a press that waits for more than the options.
  */
 export function usePasteOptions(
   paste: ReadonlyArray<Add>,
-  draft: { readonly [k: string]: unknown },
-  setDraft: (d: Record<string, unknown>) => void,
-  s: Pick<Store, "getAdd" | "getTask">,
+  s: Pick<Store, "getAdd" | "connection">,
 ) {
+  const first = paste[0];
+  // The paste and the draft now, for what reads them after an await.
+  const showing = useRef<string>(undefined);
+  showing.current = first?.ref.key;
   const layer = useLayerWrites(
     paste.map((a) => ({ ref: a.ref, revision: a.revision })),
-    withoutHanded(
-      withoutAccepted((paste[0]?.spec.choices ?? {}) as { readonly [k: string]: unknown }),
-      paste[0]?.handed,
-    ),
+    withoutHanded(withoutAccepted((first?.spec.choices ?? {}) as Options), first?.handed),
   );
-  // What the last look-up sent, the draft and the profile it named, and
-  // the tasks and add it made once known, until its paste shows. One sent
-  // while an earlier one's paste was still to show (`after`) replaces that
-  // add, so only its own paste takes the changes made meanwhile, and until
-  // its add is known the bar stays on the draft; any other hands them to
-  // the first paste that shows, at once, before a Download can race them.
-  const sent = useRef<{
-    readonly draft: { readonly [k: string]: unknown };
-    readonly profile: string | undefined;
-    readonly after?: true;
-    tasks?: ReadonlyArray<string>;
-    add?: string;
-  }>(undefined);
-  // The tasks the last look-up added, until its paste shows or is gone.
-  const [added, setAdded] = useState<ReadonlyArray<string>>();
-  // A profile picked before any paste, until the paste holds it.
+  // What was changed and no add holds yet: the choices, null for one unset
+  // since a look-up went out, and the profile.
+  const [draft, setDraft] = useState<Options>({});
   const [picked, setPicked] = useState<string>();
-  const waiting = added !== undefined && !paste.length;
+  const draftNow = useRef(draft);
+  draftNow.current = draft;
+  // The last look-up whose paste is still to show, if any.
+  const sent = useRef<Sent>(undefined);
+  // Its add, once the core answered.
+  const [awaited, setAwaited] = useState<string>();
+  const last = sent.current;
+  const holds = (key: string | undefined) => paste.some((a) => a.ref.key === key);
+  // Whether the paste is the last look-up's, so its options are the bar's. One sent with no paste
+  // to show or shown takes the first that shows; one sent over a paste, or while an earlier
+  // look-up's was still to show, its own alone.
+  const own =
+    paste.length > 0 &&
+    (last === undefined ||
+      holds(last.add) ||
+      (last.shown === undefined && last.before === undefined));
+  // Whether the bar still shows the paste the last look-up was sent over.
+  const over = !own && holds(last?.shown);
+  // The changes made since the look-up was sent, which its paste is still to be handed.
+  const since = last ? layerPatch(last.draft, draft) : {};
+  const sincePicked = last && picked !== undefined && picked !== last.profile ? picked : undefined;
+  // The profile written last, shown until the paste holds it or the write is lost.
+  const wrote = useRef<{ readonly at: string; readonly profile: string; readonly lost: number }>(
+    undefined,
+  );
+  const writeProfile = (profile: string) => {
+    if (first) wrote.current = { at: first.ref.key, profile, lost: layer.lost };
+    layer.write({ profile });
+  };
+  const writing =
+    layer.saving && wrote.current?.at === first?.ref.key && wrote.current?.lost === layer.lost
+      ? wrote.current?.profile
+      : undefined;
+  const pasteNames = first?.profileNamed === true ? first.spec.profile : undefined;
+  // Once a paste shows that takes them, it is handed the changes, and the draft goes.
   useEffect(() => {
-    if (added === undefined) return;
-    const handoff = sent.current?.tasks === added ? sent.current : undefined;
-    if (paste.length && handoff?.add !== undefined) return void setAdded(undefined);
-    if (paste.length && handoff === undefined) return void setAdded(undefined);
-    // The paste is the add's while the core still offers its Clear; else it is gone.
+    if (!own) return;
+    sent.current = undefined;
+    if (sincePicked !== undefined) writeProfile(sincePicked);
+    if (Object.keys(since).length) layer.onChange(laidOver(layer.values, since));
+    if (picked !== undefined) setPicked(undefined);
+    if (Object.keys(draft).length) setDraft({});
+  });
+  const ready = s.connection._tag === "ready";
+  useEffect(() => {
+    if (awaited === undefined || !ready) return;
+    if (holds(awaited) || (paste.length && sent.current === undefined))
+      return void setAwaited(undefined);
+    // The paste is the add's while the core still offers its Clear; else it is gone. A question
+    // the connection lost says neither, and is asked again once it is back.
     let current = true;
-    s.getTask(added[0]!)
-      .then((t) =>
-        s.getAdd(t.add).then((a) => ({
-          add: t.add as string | undefined,
-          pasted: (a.actions as ReadonlyArray<Action>).some((b) => b.code === "clear"),
-        })),
+    void s
+      .getAdd(awaited)
+      .then(
+        (a) => (a.actions as ReadonlyArray<Action>).some((b) => b.code === "clear"),
+        (e: unknown) => !(e instanceof AddGone || refusedBy(e)),
       )
-      .catch(() => ({ add: undefined, pasted: false }))
-      .then(({ add, pasted }) => {
-        if (!current) return;
-        if (handoff && add !== undefined) handoff.add = add;
-        if (pasted && !paste.length) return;
-        if (!pasted && sent.current === handoff) sent.current = undefined;
-        setAdded(undefined);
+      .then((pasted) => {
+        if (!current || pasted) return;
+        for (let look = sent.current; look; look = look.before)
+          if (look.add === awaited) look.failed = true;
+        sent.current = standing(sent.current, showing.current);
+        setAwaited(sent.current?.add);
       });
     return () => {
       current = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `s` changes each render; only the add and the paste's events matter
-  }, [added, paste]);
-  // A paste that isn't yet known to be the last look-up's, such as an
-  // earlier look-up's that the last one's replaces, takes nothing yet.
-  const matching = (q: ReadonlyArray<Add>) =>
-    sent.current?.after !== true || q.some((a) => a.ref.key === sent.current!.add);
-  // Once the last look-up's paste shows, it holds the options: the draft
-  // goes, and what changed in it since the look-up was sent is written to
-  // the paste.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `s` changes each render; only the add, the paste's events and the connection matter
+  }, [awaited, paste, ready]);
+  // Whether the paste's adds hold what the bar shows: not while it shows the options for links
+  // still being looked up, or the paste may be theirs.
+  const held = own
+    ? sincePicked === undefined && !Object.keys(since).length
+    : over && last!.aside && picked === undefined && !Object.keys(draft).length;
+  const settled = !paste.length || (layer.settled && held);
+  const waiting = useRef<Array<{ readonly lost: number; readonly done: (all: boolean) => void }>>(
+    [],
+  );
   useEffect(() => {
-    const handoff = sent.current;
-    if (paste.length && !matching(paste)) return;
-    if (paste.length && handoff && picked !== undefined && picked !== handoff.profile)
-      layer.write({ profile: picked });
-    if (paste.length && picked !== undefined) setPicked(undefined);
-    if (!paste.length || (!handoff && !Object.keys(draft).length)) return;
-    const since = handoff ? layerPatch(handoff.draft, draft) : {};
-    sent.current = undefined;
-    setDraft({});
-    if (!Object.keys(since).length) return;
-    const next: Record<string, unknown> = { ...layer.values, ...since };
-    for (const [k, v] of Object.entries(since)) if (v === null) delete next[k];
-    layer.onChange(next);
+    if (settled) for (const w of waiting.current.splice(0)) w.done(w.lost === layer.lost);
   });
-  return paste.length && matching(paste)
-    ? {
-        values: layer.values,
-        coming: false,
-        // Read once the writes have landed, so one on its way never shows as a difference.
-        differs: layer.settled ? pasteDiffers(paste) : new Map<never, never>(),
-        saving: layer.saving,
-        settled: layer.settled,
-        change: layer.onChange,
-        profile: (key: string) => layer.write({ profile: key }),
-        remember: () => layer.write({ remember: true }),
-        named: paste[0]?.profileNamed === true ? paste[0].spec.profile : undefined,
-        // A link's item or list is that link's own answer, never the next link's.
-        lookUp: async (run: LookUp) => {
-          // What the paste left as preselected goes on to the next look-up: the core reads it
-          // as an answer, which an unset choice is not.
-          const left = Object.fromEntries(
-            Object.entries(
-              withoutHanded(
-                (paste[0]?.spec.choices ?? {}) as { readonly [k: string]: unknown },
-                paste[0]?.handed,
-              ),
-            ).filter(([, v]) => isAccepted(v)),
-          );
-          const { itemOrList: _own, ...options } = { ...left, ...layer.values };
-          await run(options, undefined);
-        },
-      }
-    : {
-        values: draft,
-        coming: waiting,
-        differs: new Map<never, never>(),
-        saving: false,
-        settled: true,
-        change: setDraft,
-        profile: (key: string) => setPicked(key),
-        remember: () => {},
-        named: picked,
-        lookUp: async (run: LookUp) => {
-          const before = sent.current;
-          const mine: NonNullable<typeof sent.current> = {
-            draft,
-            profile: picked,
-            ...(before === undefined ? {} : { after: true as const }),
-          };
-          sent.current = mine;
-          let tasks: ReadonlyArray<string> = [];
-          try {
-            tasks = await run(draft, picked);
-            mine.tasks = tasks;
-          } finally {
-            // Nothing will show to hand this draft to; an earlier look-up's
-            // paste still takes what it was handed.
-            if (tasks.length) setAdded(tasks);
-            else if (sent.current === mine) {
-              sent.current = before;
-              // Read for again, so a paste already shown takes its changes now.
-              if (before?.tasks?.length) setAdded(before.tasks);
-            }
-          }
-        },
+  useEffect(
+    () => () => {
+      for (const w of waiting.current.splice(0)) w.done(false);
+    },
+    [],
+  );
+  const values = own ? laidOver(layer.values, since) : laidOver(over ? layer.values : {}, draft);
+  return {
+    values,
+    coming: awaited !== undefined && !paste.length,
+    // Read once the writes have landed, so one on its way never shows as a difference.
+    differs: (own ? settled : over && layer.settled)
+      ? pasteDiffers(paste)
+      : new Map<never, never>(),
+    saving: (own || over) && layer.saving,
+    settled,
+    lost: layer.lost,
+    saved: () =>
+      settled
+        ? Promise.resolve(true)
+        : new Promise<boolean>((done) => waiting.current.push({ lost: layer.lost, done })),
+    change: own
+      ? layer.onChange
+      : (next: Options) => setDraft(last ? { ...draft, ...layerPatch(values, next) } : next),
+    profile: own ? writeProfile : (key: string) => setPicked(key),
+    // One picked for links still being looked up is what the box beside it shows.
+    remember: () => {
+      if (own || over)
+        layer.write({
+          ...(over && picked !== undefined ? { profile: picked } : {}),
+          remember: true,
+        });
+    },
+    named: own
+      ? (sincePicked ?? writing ?? pasteNames)
+      : (picked ?? (over && last!.aside ? (writing ?? pasteNames) : undefined)),
+    lookUp: async (run: LookUp, o: { readonly aside: boolean }) => {
+      // What the paste left as preselected goes on to the next look-up: the core reads it
+      // as an answer, which an unset choice is not.
+      const left =
+        own || over
+          ? Object.fromEntries(
+              Object.entries(
+                withoutHanded((first?.spec.choices ?? {}) as Options, first?.handed),
+              ).filter(([, v]) => isAccepted(v)),
+            )
+          : {};
+      // A link's item or list is that link's own answer, never the next link's.
+      const { itemOrList: _own, ...options } = { ...left, ...values };
+      const mine: Sent = {
+        // Handed to an earlier look-up's paste since these options were read, none is left.
+        draft: own || !Object.keys(draftNow.current).length ? {} : draft,
+        profile: own ? undefined : picked,
+        shown: own || over ? first?.ref.key : undefined,
+        aside: o.aside,
+        before: sent.current,
       };
+      sent.current = mine;
+      try {
+        mine.add = await run(own || over ? options : values, mine.profile);
+      } finally {
+        if (mine.add === undefined) mine.failed = true;
+        sent.current = standing(sent.current, showing.current);
+        setAwaited(sent.current?.add);
+      }
+    },
+  };
 }
 
 type Planned = Plan["planned"][number];

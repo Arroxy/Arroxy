@@ -54,7 +54,8 @@ const reachedIds = (of: unknown): ReadonlyArray<string> => {
  * target shows the last write, and every task a write reached shows a newer
  * revision than the window held when it was sent, so an action read from
  * any of them now, such as a pasted list's own Download, isn't refused as
- * changed since.
+ * changed since. `lost`: how many times a toast said a write, or part of
+ * one, wasn't saved.
  */
 export function useLayerWrites<V extends Values>(
   targets: ReadonlyArray<Target>,
@@ -83,6 +84,11 @@ export function useLayerWrites<V extends Values>(
   // with the revision the window held of it when the write was sent, until
   // the window shows another.
   const moved = useRef(new Map<string, string>());
+  const lost = useRef(0);
+  const tell = (told: Omit<Toast, "id">) => {
+    lost.current += 1;
+    s.toast(told);
+  };
   // Bumped as each write starts and ends, so `settled` and held values are read again.
   const [, setTurn] = useState(0);
   const shown: Record<string, unknown> = { ...own, ...mine };
@@ -127,7 +133,7 @@ export function useLayerWrites<V extends Values>(
             ),
           },
     );
-    s.toast(told);
+    tell(told);
   };
   const send = (w: Write) => {
     const l = line.current;
@@ -186,7 +192,7 @@ export function useLayerWrites<V extends Values>(
           inDownloadsToast(r, (task) => go("queue", { task })) ??
           unsavedToast({ lines: skipsOf(skips) });
         drop(w, named.includes(undefined) ? keys : keys.filter((k) => named.includes(k)), told);
-        if (!keys.length && skips.length) s.toast(told);
+        if (!keys.length && skips.length) tell(told);
       })
       .catch((e: unknown) => {
         // A value the core refuses stays where its editor's plan says why,
@@ -208,7 +214,7 @@ export function useLayerWrites<V extends Values>(
         if (named.size) {
           if (!o?.planned) drop(w, [...named], unsavedToast(why));
         } else if (keys.length) drop(w, keys, unsavedToast(why));
-        else s.toast(unsavedToast(why));
+        else tell(unsavedToast(why));
       })
       .finally(() => {
         l.now = undefined;
@@ -243,6 +249,7 @@ export function useLayerWrites<V extends Values>(
     write: (patch: Patch) => send({ at, targets, patch }),
     saving,
     settled,
+    lost: lost.current,
   };
 }
 
