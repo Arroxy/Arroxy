@@ -5937,6 +5937,49 @@ it.effect(
     }),
 );
 
+// Bug: its look-up was made again without end, as the two hosts' routes always differ.
+it.effect(
+  "with one host sent around the proxy, a link there whose item's own link isn't is fetched after its look-up, on its own link's route",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const [asked, own] = ["https://example.org/a", "https://www.example.org/a"];
+      const proxy: Route = { _tag: "proxy", url: "http://proxy.test:1" };
+      h.set.route = proxy;
+      h.set.routeOf = (link) =>
+        new URL(link).host === "example.org" ? { _tag: "direct" } : undefined;
+      yield* h.probe("a", asked);
+      const { e } = yield* h.finish(yield* h.call, { ok: probed(own) });
+      const data = (e as { _tag: "done"; value: Probed }).value.fetchData;
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.fetch("a", "example.org", data)).toEqual({ _tag: "started" });
+      expect((yield* h.call).route).toEqual(proxy);
+    }),
+);
+
+// Bug: as the test before it, for a post whose video goes to the video downloader.
+it.effect(
+  "with one host sent around the proxy, a post there whose video another downloader takes is fetched after its look-up, on its own link's route",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* handOffSetup;
+      const proxy: Route = { _tag: "proxy", url: "http://proxy.test:1" };
+      h.set.route = proxy;
+      h.set.routeOf = (link) =>
+        new URL(link).host === "www.x.com" ? { _tag: "direct" } : undefined;
+      const asked = "https://www.x.com/jo/status/11";
+      yield* h.probe("a", asked);
+      yield* h.finish(yield* h.gdl, { ok: withHandOff(post) });
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("a", asked);
+      const { e } = yield* h.finish(yield* h.ytd, { ok: probed(handOffTo.link) });
+      const data = (e as { _tag: "done"; value: Probed }).value.fetchData;
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.fetch("a", "x", data)).toEqual({ _tag: "started" });
+      expect((yield* h.ytd).route).toEqual(proxy);
+    }),
+);
+
 // The account a fetch was refused is kept with the switch away from it, in
 // the item's row, so the wait the anonymous probe ends on never asks it
 // again, across a restart too.

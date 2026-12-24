@@ -1,0 +1,1 @@
+A download starts when your proxy skips the host of its link but not the one the site sends it to.

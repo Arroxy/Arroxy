@@ -2493,6 +2493,9 @@ export interface FetchData {
   readonly version: string; // of Sites' own envelope
   readonly tool?: string; // the main tool's version that made the data
   readonly route: string; // the route it was made on
+  // The link that route was picked for, where it isn't `link`: with a host
+  // sent around the computer's proxy the two may take different routes.
+  readonly asked?: string;
   readonly staleAt?: string;
   // Who the probe went out as, which every fetch from this data goes out
   // as too, and the key the task keeps the item's identity by (`Who`): the
@@ -6898,13 +6901,14 @@ export const makeSites = Effect.fn(function* (deps: {
   // The downloader that can still fetch from a probe's data from now, or
   // none when the data is stale: made in this envelope's version, by a
   // downloader this core has, by the tool version a fetch would run, on
-  // the route in force, and not past when the downloader said it goes
-  // stale.  Stale data is probed again (Fresh offers, below).
+  // the route in force for the link its probe asked, and not past when the
+  // downloader said it goes stale.  Stale data is probed again (Fresh
+  // offers, below).
   const freshFor = (fetchData: FetchData) =>
     Effect.gen(function* () {
       const d = engines.find((x) => x.id === fetchData.downloader);
       if (d === undefined || fetchData.version !== VERSION) return undefined;
-      const route = yield* settings.routeTo(fetchData.link).pipe(Effect.orDie);
+      const route = yield* settings.routeTo(fetchData.asked ?? fetchData.link).pipe(Effect.orDie);
       if (fetchData.route !== routeKey(route)) return undefined;
       if (fetchData.staleAt !== undefined && Date.parse(fetchData.staleAt) * 1000 <= (yield* now))
         return undefined;
@@ -7891,7 +7895,9 @@ export const makeSites = Effect.fn(function* (deps: {
     lookUp: boolean,
     released: Effect.Effect<void>,
     walk: SitesWalk | undefined,
-    route: Route,
+    // The probe's route and the link it was picked for: `link`, or, handed
+    // to another downloader, the one the offer handed over was asked by.
+    on: { readonly route: Route; readonly link: string },
     who: Who,
     inFiber?: F,
     goesOn?: (value: Probed) => GoesOn<Probed> | undefined,
@@ -7938,6 +7944,8 @@ export const makeSites = Effect.fn(function* (deps: {
               identity: identity._tag,
               who: whoKey,
               link: p.offer.link,
+              // A row's own link is probed by its entry, on its own route.
+              ...(whoKey !== who.key || p.offer.link === on.link ? {} : { asked: on.link }),
               data: p.data,
             },
           });
@@ -8178,7 +8186,7 @@ export const makeSites = Effect.fn(function* (deps: {
         fromList,
         ...(lookUp ? { lookUp: true as const } : {}),
         released,
-        picked: route,
+        picked: on.route,
         who,
         link,
         ...(inFiber === undefined ? {} : { inFiber }),
@@ -8428,7 +8436,7 @@ export const makeSites = Effect.fn(function* (deps: {
                   what.lookUp === true && what.fromList !== true,
                   unled,
                   w,
-                  route,
+                  { route, link },
                   as,
                   inFiber,
                   goesOn(d, as),
