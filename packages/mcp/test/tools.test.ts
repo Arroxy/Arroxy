@@ -1040,10 +1040,20 @@ describe("what the adapter tells an agent", () => {
       }
   });
 
-  it("says what every field of every tool takes, in words, the flags an agent sets included", () => {
+  it("says what every field of every tool takes, its JSON type and in words, the flags an agent sets included", () => {
     for (const t of tools)
-      for (const [key, p] of Object.entries(t.inputSchema["properties"] as object))
+      for (const [key, p] of Object.entries(t.inputSchema["properties"] as object)) {
         expect((p as any).description, `${t.name}.${key}`).toMatch(/\w{3}/);
+        // A field without a type is refused by some hosts and models.
+        expect((p as any).type ?? (p as any).anyOf, `${t.name}.${key}`).toBeDefined();
+      }
+    const typeOf = (name: string, key: string) => {
+      const { description: _, ...type } = (tool(name).inputSchema["properties"] as any)[key];
+      return type;
+    };
+    expect(typeOf("get", "ref")).toEqual({ type: "object" });
+    expect(typeOf("add", "inputs")).toEqual({ type: "array", items: { type: "object" } });
+    expect(typeOf("find", "fields")).toEqual({ type: "array", items: { type: "string" } });
     const said = (name: string, key: string) =>
       String((tool(name).inputSchema["properties"] as any)[key].description);
     expect(said("add", "again")).toMatch(/another copy/);

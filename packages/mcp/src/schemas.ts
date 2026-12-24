@@ -2,9 +2,11 @@
 // Schema is 930 KB, so a tool names its top-level fields and says in words
 // what each takes, one level down.  The core is the validator and refuses
 // a bad payload naming each bad path and what it allows, which is the
-// error an agent learns from; no tool checks a value itself, so a field's
-// values are words, never `enum` or `const`, which a host would check
-// before the core sees the call.  Each field's name, whether it is
+// error an agent learns from; so a field's values are words, never `enum`
+// or `const`, which a host would check before the core sees the call.  Only
+// its JSON type is said, a list's items' too, and refused before the core:
+// some hosts and models refuse a field without one, or write its value as
+// text.  Each field's name, whether it is
 // required, its values and their meanings and the forms a structure takes
 // come from the contract's JSON Schema, so a field or a form the contract
 // adds appears here with no change.
@@ -118,7 +120,7 @@ export const shallow = (
           ? property(nodes[0]!, said)
           : tagged(nodes.flatMap(forms))
             ? structure({ anyOf: nodes }, said ?? (typeof common === "string" ? common : undefined))
-            : differs(members, key, said),
+            : differs(members, key, nodes, said),
       ];
     }),
   );
@@ -248,6 +250,24 @@ const form = (n: Node, notes: Notes): string => {
   return typeof n["type"] === "string" ? `a ${n["type"]}` : "any value";
 };
 
+// The JSON type every form of `raws` has, or `anyOf` those they have; a
+// list's with its items'.  None where a form takes any value.
+const typed = (raws: ReadonlyArray<Node>): Schema => {
+  const items = new Map<string, Array<Node>>();
+  for (const f of raws.flatMap(forms)) {
+    const type = f["type"] ?? (f["properties"] === undefined ? undefined : "object");
+    if (typeof type !== "string") return {};
+    items.set(type, [
+      ...(items.get(type) ?? []),
+      ...(type === "array" ? [(f["items"] as Node | undefined) ?? {}] : []),
+    ]);
+  }
+  const types = [...items].map(([type, of]) =>
+    type === "array" ? { type, items: typed(of) } : { type },
+  );
+  return types.length === 1 ? types[0]! : { anyOf: types };
+};
+
 const sentence = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 
 const structure = (raw: Node, said?: string): Schema => {
@@ -257,13 +277,18 @@ const structure = (raw: Node, said?: string): Schema => {
     sentence(union(forms(raw), notes)) +
     (notes.optional ? OPTIONAL : "") +
     (notes.records ? RECORDS : "");
-  return { description: typeof own === "string" ? `${own}. ${words}` : words };
+  return { ...typed([raw]), description: typeof own === "string" ? `${own}. ${words}` : words };
 };
 
 // A key of a union payload whose forms differ between its shapes and aren't
 // told apart by a tag, as find's `fields` by its `of`: the first shape's,
 // naming the tag that tells that shape.
-const differs = (shapes: ReadonlyArray<Node>, key: string, said?: string): Schema => {
+const differs = (
+  shapes: ReadonlyArray<Node>,
+  key: string,
+  nodes: ReadonlyArray<Node>,
+  said?: string,
+): Schema => {
   const shape = shapes.find((s) => (s["properties"] as Node | undefined)?.[key] !== undefined)!;
   const props = shape["properties"] as Node;
   const by = Object.entries(props).flatMap(([k, v]) => {
@@ -273,6 +298,7 @@ const differs = (shapes: ReadonlyArray<Node>, key: string, said?: string): Schem
   })[0];
   const first = structure(props[key] as Node, said)["description"] as string;
   return {
+    ...typed(nodes),
     description:
       by === undefined ? first : `Depends on \`${by[0]}\`'s _tag. For "${by[1]}": ${first}`,
   };

@@ -315,6 +315,8 @@ const get: Tool = {
     properties: {
       ...(getRead.inputSchema["properties"] as Obj),
       fields: {
+        type: "array",
+        items: { type: "string" },
         description:
           "Only these fields of the record, or parts of them by a dotted path such as state.question.prompts: how an omitted part is read.",
       },
@@ -430,7 +432,11 @@ const FILL = {
   description: `A value for each slot the action named: [{at, value}], \`at\` being the slot's own path. A slot left out keeps what the call holds there. What each slot's need takes: ${enumWords("SlotNeed")}.`,
   items: {
     type: "object",
-    properties: { at: { type: "array", items: { type: ["string", "integer"] } }, value: {} },
+    properties: {
+      at: { type: "array", items: { anyOf: [{ type: "string" }, { type: "integer" }] } },
+      // Any value: what a slot takes is its need's.
+      value: {},
+    },
     required: ["at", "value"],
   },
 } as const;
