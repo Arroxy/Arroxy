@@ -44,10 +44,6 @@ on:
         description: "The feed every package names; empty: the shipping one, and the draft is the release's"
         required: false
         default: ""
-      test_feed:
-        description: "Also build every package naming this feed, for the gate's update answers (optional)"
-        required: false
-        default: ""
       mac:
         description: "The Mac that builds the Mac's packages: another one only when GitHub has none of the first"
         type: choice
@@ -216,7 +212,6 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           FEED: ${{ inputs.feed }}
-          TEST_FEED: ${{ inputs.test_feed }}
           ARROXY_REPORTS_URL: ${{ vars.ARROXY_REPORTS_URL }}
           ARROXY_FEEDBACK_URL: ${{ vars.ARROXY_FEEDBACK_URL }}
           CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}
@@ -227,7 +222,7 @@ jobs:
           FLATPAK_GPG_PRIVATE_KEY: ${{ runner.os == 'Linux' && secrets.FLATPAK_GPG_PRIVATE_KEY || '' }}
         run: |
           node scripts/release-build.ts build --release --tools "$RUNNER_TEMP/tools" --version "$VERSION" \
-            ${FEED:+--feed "$FEED"} ${TEST_FEED:+--test-feed "$TEST_FEED"} \
+            ${FEED:+--feed "$FEED"} \
             ${SESSION:+--session "$SESSION"} --out "$RUNNER_TEMP/release"
       - name: upload
         working-directory: src

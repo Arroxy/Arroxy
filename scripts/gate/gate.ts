@@ -1906,7 +1906,6 @@ export const commands: globalThis.Record<
         inputs: {
           version: header.version,
           feed: values.feed ?? "",
-          test_feed: `${lan}/test-feed/`,
           ...mac,
         },
       },
@@ -1916,7 +1915,6 @@ export const commands: globalThis.Record<
         inputs: {
           version: parentVersion(header.version),
           feed: `${lan}/feed/`,
-          test_feed: "",
           ...mac,
         },
       },

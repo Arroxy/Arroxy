@@ -142,11 +142,11 @@ describe("the release build", () => {
     );
   });
 
-  // Bug: a parent's build has no test feed, so on macOS and Windows its gate
+  // Bug: a macOS or Windows build has no file for the gate alone, so its gate
   // part listed nothing and was a file of no bytes, which GitHub refuses
   // ("422 Validation Failed"), failing the build's upload.
   it.each([
-    ["a parent's macOS build with no test feed, whose gate part lists nothing", "mac", false],
+    ["a macOS build, whose gate part lists nothing", "mac", false],
     ["a Linux build, whose gate part lists its journey", "linux", true],
   ])("writes one OS's sums parts, leaving out a part that lists nothing: %s", (_, os_, gated) => {
     const draft = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-parts-"));
@@ -201,7 +201,7 @@ describe("the release build", () => {
     ] as const) {
       put(file, file);
       put(`SHA256SUMS.${os}`, sum(file));
-      // Only Linux has a gate part: a build with no test feed writes none on macOS or Windows.
+      // Only Linux has a gate part: a build writes none on macOS or Windows.
       if (os === "linux") put(`SHA256SUMS-gate.${os}`, sum("journey.mjs"));
     }
     put("journey.mjs", "journey.mjs");

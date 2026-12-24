@@ -42,7 +42,7 @@ const NOT_ACQUIRED = /was not acquired by Runner/;
 export interface GateGitHub {
   /**
    * Starts `release.yml` on `main` with `inputs` (`commit`, `version`,
-   * `feed`, `test_feed`), answering the run's id.  Refuses, starting
+   * `feed`), answering the run's id.  Refuses, starting
    * nothing, inputs that name a private network's host
    * (`publicInputsProblem`): a run's inputs are public.
    */

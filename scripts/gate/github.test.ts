@@ -37,7 +37,7 @@ const fakeGitHub = () => {
 describe("the gate on GitHub", () => {
   it("dispatches release.yml on main with the commit among its inputs and answers the run GitHub started", async () => {
     const fake = fakeGitHub();
-    const inputs = { commit: "c".repeat(40), version: "1.0.0", feed: "", test_feed: "" };
+    const inputs = { commit: "c".repeat(40), version: "1.0.0", feed: "" };
     expect(await gateGitHub("o/r", "t0ken", fake.fetch).dispatch(inputs)).toBe(4242);
     expect(fake.calls).toEqual([
       {

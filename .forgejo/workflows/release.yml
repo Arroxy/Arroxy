@@ -30,10 +30,6 @@ on:
         description: "The feed every package names; empty: one no one serves"
         required: false
         default: ""
-      test_feed:
-        description: "Also build every package naming this feed, for the gate's update answers (optional)"
-        required: false
-        default: ""
       without_mac:
         description: "yes: a dry run's build with no Mac job, while the Mac's runner is down; the gate records the Mac skipped (optional)"
         required: false
@@ -137,10 +133,9 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           FEED: ${{ inputs.feed }}
-          TEST_FEED: ${{ inputs.test_feed }}
         run: |
           node scripts/release-build.ts build --version "$VERSION" \
-            ${FEED:+--feed "$FEED"} ${TEST_FEED:+--test-feed "$TEST_FEED"} \
+            ${FEED:+--feed "$FEED"} \
             ${SESSION:+--session "$SESSION"} --out "${RUNNER_TEMP:-/tmp}/release"
       - name: upload
         working-directory: src

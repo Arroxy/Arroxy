@@ -25,7 +25,7 @@
 //   node scripts/release-build.ts tools <folder>
 //       writes the tools folder this run's packages carry from the list
 //       on the draft RELEASE_ID names, with `shipped.json`'s key
-//   node scripts/release-build.ts build [--release --tools <folder>] [--session <file>] --version <v> [--feed <url>] [--test-feed <url>] --out <folder>
+//   node scripts/release-build.ts build [--release --tools <folder>] [--session <file>] --version <v> [--feed <url>] --out <folder>
 //       builds this OS's packages (packages/shell/package/packages.ts) for
 //       every architecture the table lists, in one build, naming `--feed` as their feed
 //       (build.ts's default without it), and stages what goes on the draft
@@ -79,9 +79,7 @@
 // Arroxy's Flatpak installs here as `Arroxy-flatpak-redirect.tar`, listed
 // in `SHA256SUMS` as `sha256sum` prints and checks them: the files a
 // release publishes.  Beside them, for the gate
-// only and listed in `SHA256SUMS-gate`: with `--test-feed`, each package
-// built again naming that feed as `test-feed-<file>` (the update answer of
-// a package CI can't read it on, for the release gate's step 2); and, from the Linux job,
+// only and listed in `SHA256SUMS-gate`, from the Linux job:
 // `journey.mjs`, the journey bundle that speaks this commit's contract
 // (packages/journey/build.ts), `packages.json`, this commit's package
 // table, which the gate judges this commit's update answers by, and each
@@ -126,8 +124,7 @@ const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 /**
  * The draft's layout, which the gate runner reads by these names: the
  * draft's tag is `DRAFT` and the run's number; `SUMS` lists the files a
- * release publishes and `GATE_SUMS` the rest; a test-feed build's file is
- * its package's file behind `TEST_FEED`; `JOURNEY` is the journey bundle,
+ * release publishes and `GATE_SUMS` the rest; `JOURNEY` is the journey bundle,
  * `TABLE` the package table as JSON, and `scriptFile` names a package's
  * scripts.
  */
@@ -142,7 +139,6 @@ export const SESSION_MODULE = "session.node";
 export const MUTANTS_DRAFT = "mutants-";
 export const SUMS = "SHA256SUMS";
 export const GATE_SUMS = "SHA256SUMS-gate";
-export const TEST_FEED = "test-feed-";
 export const JOURNEY = "journey.mjs";
 export const TABLE = "packages.json";
 export const TOOLS_LIST = `tools-${tools.LIST}`;
@@ -303,7 +299,6 @@ const build = async (argv: ReadonlyArray<string>) => {
     options: {
       version: { type: "string" },
       feed: { type: "string" },
-      "test-feed": { type: "string" },
       out: { type: "string" },
       tools: { type: "string" },
       session: { type: "string" },
@@ -313,7 +308,7 @@ const build = async (argv: ReadonlyArray<string>) => {
   const { version, out } = values;
   if (version === undefined || !isReleaseVersion(version) || out === undefined)
     throw new Error(
-      "usage: release-build.ts build [--release --tools <folder>] [--session <file>] --version <x.y.z> [--feed <url>] [--test-feed <url>] --out <folder>",
+      "usage: release-build.ts build [--release --tools <folder>] [--session <file>] --version <x.y.z> [--feed <url>] --out <folder>",
     );
   // A runner that sets ARROXY_CI_MIRROR fetches Electron and the
   // packager's tools through it, as scripts/ci-package.sh does; the
@@ -333,29 +328,25 @@ const build = async (argv: ReadonlyArray<string>) => {
   fs.mkdirSync(draft, { recursive: true });
   // One build of every architecture, so a Mac release's one feed file
   // lists both (build.ts).
-  const stage = async (feed: string | undefined, under: string, prefix: string) => {
-    const folder = path.join(out, under);
-    const args = ["packages/shell/package/build.ts", "--platform", os, "--arch", arches.join(",")];
-    args.push(
-      "--version",
-      version,
-      "--out",
-      folder,
-      ...(feed === undefined ? [] : ["--feed", feed]),
-      ...(values.tools === undefined ? [] : ["--tools", path.resolve(values.tools)]),
-      ...(values.session === undefined ? [] : ["--session", path.resolve(values.session)]),
-    );
-    if (values.release) args.push("--release");
-    if (!run(args)) throw new Error(`the ${os} build failed`);
-    const sums = [];
-    for (const name of shipped(mine, fs.readdirSync(folder))) {
-      fs.copyFileSync(path.join(folder, name), path.join(draft, `${prefix}${name}`));
-      sums.push({ name: `${prefix}${name}`, sha256: await sha256Of(path.join(folder, name)) });
-    }
-    return sums;
-  };
-  const sums = await stage(values.feed, "release", "");
-  const repo = path.join(out, "release", FLATPAK_REPO);
+  const folder = path.join(out, "release");
+  const args = ["packages/shell/package/build.ts", "--platform", os, "--arch", arches.join(",")];
+  args.push(
+    "--version",
+    version,
+    "--out",
+    folder,
+    ...(values.feed === undefined ? [] : ["--feed", values.feed]),
+    ...(values.tools === undefined ? [] : ["--tools", path.resolve(values.tools)]),
+    ...(values.session === undefined ? [] : ["--session", path.resolve(values.session)]),
+  );
+  if (values.release) args.push("--release");
+  if (!run(args)) throw new Error(`the ${os} build failed`);
+  const sums = [];
+  for (const name of shipped(mine, fs.readdirSync(folder))) {
+    fs.copyFileSync(path.join(folder, name), path.join(draft, name));
+    sums.push({ name, sha256: await sha256Of(path.join(folder, name)) });
+  }
+  const repo = path.join(folder, FLATPAK_REPO);
   if (os === "linux" && fs.existsSync(repo)) {
     // GNU tar's: the same repo makes the same tar.
     const tar = path.join(draft, FLATPAK_REPO_TAR);
@@ -379,7 +370,7 @@ const build = async (argv: ReadonlyArray<string>) => {
     if (made.status !== 0) throw new Error("the Flatpak repo's tar failed");
     sums.push({ name: FLATPAK_REPO_TAR, sha256: await sha256Of(tar) });
   }
-  const redirect = path.join(out, "release", FLATPAK_REDIRECT);
+  const redirect = path.join(folder, FLATPAK_REDIRECT);
   if (os === "linux" && fs.existsSync(redirect)) {
     const tar = path.join(draft, FLATPAK_REDIRECT_TAR);
     const summaries = fs
@@ -405,10 +396,7 @@ const build = async (argv: ReadonlyArray<string>) => {
     if (made.status !== 0) throw new Error("the Flatpak redirect's tar failed");
     sums.push({ name: FLATPAK_REDIRECT_TAR, sha256: await sha256Of(tar) });
   }
-  const gate =
-    values["test-feed"] === undefined
-      ? []
-      : await stage(values["test-feed"], "test-feed", TEST_FEED);
+  const gate = [];
   if (os === "linux") {
     const journey = path.join(out, "journey");
     if (!run(["packages/journey/build.ts", journey, version]))
@@ -422,8 +410,7 @@ const build = async (argv: ReadonlyArray<string>) => {
  * Writes in `draft` one OS's part of `SUMS` and of `GATE_SUMS`, which
  * `sums` merges (or, on Forgejo, the gate), leaving out a part that would
  * list nothing, since GitHub refuses a file of no bytes: a build with no
- * gate-only files, such as a parent's macOS or Windows build without a test
- * feed, writes no gate part.  A missing part merges as an empty one.
+ * gate-only files, as macOS's and Windows's have none, writes no gate part.  A missing part merges as an empty one.
  */
 export const writeSumsParts = (
   draft: string,
