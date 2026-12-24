@@ -41,6 +41,19 @@ const journeyOnOneDay = async (b: Browser, name: string, o?: Parameters<typeof j
   return j;
 };
 
+/**
+ * Closes the window's toasts once the last one, which has `text`, shows: with a long path in
+ * one they reach over the list's last rows and take the clicks there until they go.
+ */
+const closeToasts = async (page: Page, text: string) => {
+  const toasts = page.locator("[data-sonner-toast]");
+  await expect(toasts.filter({ hasText: text }).first()).toBeVisible();
+  await toasts
+    .getByRole("button", { name: "Dismiss", includeHidden: true })
+    .evaluateAll((all) => all.forEach((b) => (b as HTMLElement).click()));
+  await expect(toasts).toHaveCount(0);
+};
+
 /** Downloads' list, where the app opens. */
 const listOf = (page: Page) => page.getByRole("grid", { name: "Downloads" });
 /** The rows of the finished part, by day: none of what is still to come or needs the person. */
@@ -176,6 +189,7 @@ test("a finished download opens on a double-click and shows in its folder on Cmd
   await opened("Fixture q002", () => files.getByText(file).dblclick());
   await files.getByText(file).dblclick({ modifiers: ["ControlOrMeta"] });
   await expect.poll(() => revealed(page)).toEqual([file]);
+  await closeToasts(page, "isn't there anymore");
 
   // Another row's: its two Cmd/Ctrl-clicks add it and take it back.
   await page.keyboard.down("ControlOrMeta");
@@ -195,6 +209,7 @@ test("a finished download opens on a double-click and shows in its folder on Cmd
   await opened("Fixture q001", () => page.keyboard.press("ControlOrMeta+O"));
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect.poll(() => revealed(page)).toEqual([file, other, other]);
+  await closeToasts(page, "isn't there anymore");
   await expect(picked).toHaveText([/Fixture q002/]);
   const mac = process.platform === "darwin";
   await row("Fixture q001").getByRole("button", { name: "More for Fixture q001" }).click();
