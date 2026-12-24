@@ -4,7 +4,7 @@ How Arroxy is built, and the rules every change follows, whoever makes it.
 
 # How it's built
 
-Ambitious ideas, simple systems: software that feels obvious. Find the real constraint, then the smallest model that makes the correct behavior unsurprising. Design by Ousterhout's _A Philosophy of Software Design_: deep modules, complexity pulled down, errors defined out of existence, no knowledge leaked across modules. Don't keep complexity because it already exists. When asked to "check with the book", weigh the design or change at hand against the book's principles and red flags. Check with the book unasked: each architectural change before you propose it or build on it, and each feature before it merges, reviewed whole by someone who didn't write it.
+Ambitious ideas, simple systems: software that feels obvious. Find the real constraint, then the smallest model that makes the correct behavior unsurprising. Design by Ousterhout's _A Philosophy of Software Design_: deep modules, complexity pulled down, errors defined out of existence, no knowledge leaked across modules. Don't keep complexity because it already exists. When asked to "check with the book", weigh the design or change at hand against the book's principles and red flags. Check with the book when a change is costly to undo or others will build on it, before you build on it; each release is checked whole before it is built.
 
 Every product rule lives in the core: any decision that, made in a client, could disagree with another client or with a newer core. An RPC handler holds no product logic: it decodes input, calls the core and maps errors. A client, the `client` package included, composes contract calls and presents what they return. Its verbs, whether buttons, CLI commands or MCP tools, send the matching action's call. It may pick links out of text; the core says what each one leads to.
 
@@ -111,7 +111,7 @@ Whoever built a surface knows the contract, so it can't see the jargon and gaps 
 
 - Conventional commit titles in plain language: `fix(core): paused tasks resume after an update`.
 - Never create or push a `v*` tag: a tag publishes a release to every install.
-- A branch that changes more than docs and tests is read whole by a fresh reviewer before it lands, and one of its commits carries the review as a `Reviewed: <the review>` trailer: `pnpm land` refuses it without. `pnpm land <branch> --unreviewed "<why>"` lands it anyway, and the queue's log, `pnpm land --status` and the flow's digest count each such landing, `--front` included.
+- A branch's `Reviewed:` trailer says what review it had, or that it is read with the release; whoever writes a change decides whether it needs a fresh reviewer before it lands. `pnpm land` refuses a branch that changes more than docs and tests without the trailer. `pnpm land <branch> --unreviewed "<why>"` lands it anyway, and the queue's log, `pnpm land --status` and the flow's digest count each such landing, `--front` included.
 
 # Pull requests
 
