@@ -2722,6 +2722,63 @@ describe("Media with the real FFmpeg", () => {
       }),
   );
 
+  // Bug: a FLAC taken out of a cut video said it was as long as the whole.
+  it.live("takes FLAC sound out of a cut video into a file as long as it says", () =>
+    Effect.gen(function* () {
+      const whole = path.join(tempFolder("flac"), "whole.mkv");
+      run([
+        "-i",
+        s("clip.mp4"),
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a:0",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "flac",
+        whole,
+      ]);
+      const part = yield* pass({
+        files: [{ path: whole, parts: ["picture", "sound:en"] }],
+        container: { video: "mkv" },
+        section: { from: 4_000, to: 8_000, cut: "keyframes" },
+      });
+      const sound = yield* pass({
+        files: [{ path: part.path, parts: ["sound:en"] }],
+        made: "audio",
+        parts: ["sound:en"],
+        container: { audio: "auto" },
+      });
+      expect(sound.container).toBe("flac");
+      expect(Math.round(seconds(sound.path))).toBe(4);
+    }),
+  );
+
+  // Versions before 1.2.0 cut a FLAC by copying it, header and all.
+  it.live(
+    "cuts a delivered FLAC that says it is longer than it is, to its end, and fails one the site sent so as short",
+    () =>
+      Effect.gen(function* () {
+        const folder = tempFolder("flac");
+        const [whole, old] = [path.join(folder, "whole.flac"), path.join(folder, "old.flac")];
+        run(["-f", "lavfi", "-i", `sine=duration=${SECONDS}`, "-c:a", "flac", whole]);
+        run(["-i", whole, "-ss", "4", "-to", "9", "-c", "copy", old]);
+        expect(Math.round(seconds(old))).toBe(Number(SECONDS));
+        const cut: Partial<PassInput> = {
+          files: [{ path: old, parts: ["sound:en"] }],
+          made: "audio",
+          parts: ["sound:en"],
+          container: { audio: "flac" },
+          section: { from: 1_000, cut: "keyframes" },
+        };
+        const out = yield* pass({ ...cut, own: {} });
+        expect(Math.round(seconds(out.path))).toBe(4);
+        const { e } = yield* passEnd(cut);
+        expect(e).toMatchObject({ _tag: "failed", failure: { code: "short_output" } });
+      }),
+  );
+
   // Bug: a cut FLAC said it was as long as the whole.
   it.live("splits FLAC sound into files as long as they say, no sample lost or changed", () =>
     Effect.gen(function* () {

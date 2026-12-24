@@ -1,1 +1,1 @@
-A FLAC sound cut to a part or split into chapters says its own length, not the whole file's.
+A FLAC sound cut to a part, split into chapters or taken out of a cut video says its own length, not the whole's.

@@ -2556,7 +2556,12 @@ export const makeMedia = Effect.fn(function* (
             if (by !== undefined && input.files.some((f) => f.path === early))
               return yield* Effect.fail({ _tag: "corrupt", path: early, short: by } as const);
           }
-          const short = d.whole ? shortBy(d.make.duration, out.duration) : undefined;
+          // A FLAC cut before 1.2.0, or taken out of a cut video, says the
+          // whole's length, so what a delivered one says of its length proves
+          // nothing: one that gives less is cut from all it has.
+          const delivered = input.own !== undefined;
+          const overstates = delivered && input.files.every((f) => /\.flac$/i.test(f.path));
+          const short = d.whole && !overstates ? shortBy(d.make.duration, out.duration) : undefined;
           if (short !== undefined) return yield* Effect.fail({ _tag: "short", ...short } as const);
           yield* rename(temp, final);
           const untagged: ReadonlyArray<MediaNotice> =

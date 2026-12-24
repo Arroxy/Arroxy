@@ -162,9 +162,10 @@ export interface Encode {
 
 // What one pass makes: the given streams of its inputs, in order, in one
 // file of `container`.  The picture is copied, but for an exact cut or an
-// `Encode`; sound is copied or encoded; a subtitle stream is copied or
-// written in the text format it names.  Written to `output`, which Media
-// names inside the work folder and renames only on success.  Every file the processor writes
+// `Encode`; sound is copied or encoded, and a copy into FLAC may be written
+// again, sample for sample; a subtitle stream is copied or written in the
+// text format it names.  Written to `output`, which Media names inside the
+// work folder and renames only on success.  Every file the processor writes
 // beside it on the way is deleted before `make` ends.
 export interface Make {
   readonly inputs: ReadonlyArray<{

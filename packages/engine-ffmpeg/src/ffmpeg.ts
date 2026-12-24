@@ -1436,9 +1436,13 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
       args.push("-tag:v:0", "hvc1");
   }
   // A FLAC's header says how long its sound is and what it sums to, and a
-  // copy keeps the whole file's: a cut one is written again, which loses
-  // nothing.  FFmpeg calls more than 24 bits a sample experimental.
-  if (make.sound === "copy" && c === "flac" && at.some((x) => x.pieces.sound))
+  // copy keeps the whole file's.  So a cut one is written again, which loses
+  // nothing, and so is one made from a file that isn't a FLAC, such as a
+  // video, whose sound may have been cut before.  An uncut FLAC's own header
+  // is taken at its word.  FFmpeg calls more than 24 bits a sample
+  // experimental.
+  const headed = make.inputs.every((x, i) => /\.flac$/i.test(x.path) && !at[i]!.pieces.sound);
+  if (make.sound === "copy" && c === "flac" && !headed)
     args.push("-c:a", "flac", "-strict:a", "experimental");
   else if (make.sound === "copy") args.push("-c:a", "copy");
   else {
