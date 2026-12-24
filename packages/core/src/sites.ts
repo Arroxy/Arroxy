@@ -140,6 +140,7 @@ import {
   copyFile,
   type Credential,
   keyOf as signInKey,
+  saidKey,
   parseCookiesTxt,
   requestsAs,
   type SignInState,
@@ -3272,6 +3273,10 @@ export interface SignInWhy {
   // signed-out offer, which stands when the sign-in can't give it
   // (`upgradeOf`), as after a restart or once the sign-in is gone.
   readonly upgrade?: true;
+  // Every downloader found the item gone (`LadderEnd`'s `orGone`) while a read
+  // of the browser was still to say whether the site has a sign-in: it ends
+  // gone once that read brought none, and forgets this once it brought one.
+  readonly orGone?: true;
   // The item waits, or waited, as `Waiting` says: `held` until its next try
   // starts or a sign-in lifts it; `tools`, the versions tried for it, on
   // `route`; `rounds`, how many newer ones couldn't read its page either; and
@@ -5001,6 +5006,7 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly why: HeldWhy;
       readonly tried: ReadonlyArray<Tried>;
       readonly refusedSignIn?: string;
+      readonly orGone?: true;
     }> {
       if (st._tag === "expired") return { why: "expired", tried: [] };
       const kept = yield* whyOf(step, who?.key ?? "");
@@ -5033,14 +5039,18 @@ export const makeSites = Effect.fn(function* (deps: {
     site: string,
     at: Micros,
     st: SignInState,
-    why: { readonly why: HeldWhy; readonly tried: ReadonlyArray<Tried> },
+    why: {
+      readonly why: HeldWhy;
+      readonly tried: ReadonlyArray<Tried>;
+      readonly orGone?: true;
+    },
     probing = false,
   ): Hold => ({
     code: "sign_in",
     params: { site, why: why.why, tried: wireTried(why.tried) },
     since: at,
     ...(st._tag !== "signed_in" && st.askAgainAt !== undefined ? { until: st.askAgainAt } : {}),
-    keys: [signInKey(site)],
+    keys: [signInKey(site), ...(why.orGone === true ? [saidKey(site)] : [])],
     startNow: false,
     tryNow: probing && triable.has(why.why),
   });
@@ -6120,7 +6130,13 @@ export const makeSites = Effect.fn(function* (deps: {
             // With a sign-in there already, the item goes out with it.
             if (waiting !== undefined && (yield* signIns.credential(site))._tag !== "signed_in")
               return yield* waits(waiting, "signed_in");
-            return yield* otherwise(client, { why: end.why, tried: turns });
+            return yield* otherwise(client, {
+              why: end.why,
+              tried: turns,
+              ...(end.orGone === true && (yield* signIns.credential(site))._tag !== "signed_in"
+                ? { orGone: true as const }
+                : {}),
+            });
           case "failed":
             if (end.on === "off" && waiting !== undefined)
               return yield* waits(waiting, "signed_in");
@@ -6492,6 +6508,13 @@ export const makeSites = Effect.fn(function* (deps: {
           )
             return { _tag: "hold", hold: signInHold(site, at, st, kept) } as const;
           signInStamps.delete(id);
+          // The read brought a sign-in, which may show an item a site hides:
+          // with it gone again, the item waits for one, never ends gone.
+          if (kept.orGone === true)
+            yield* sql`UPDATE sites_identities SET why = json_remove(why, '$.orGone')
+              WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${who?.key ?? ""}`.pipe(
+              Effect.orDie,
+            );
           credential = st.credential;
         }
         const a: Attempt = {
@@ -8434,6 +8457,17 @@ export const makeSites = Effect.fn(function* (deps: {
                 trailEnded(id);
                 who = { key: who.key, identity: "anonymous", switched: false };
               }
+            }
+            // Found gone while the browser's read was still to say (`orGone`).
+            if (
+              who.identity === "signed_in" &&
+              (yield* whyOf(step, whoKey))?.orGone === true &&
+              (yield* withoutSignInNow(site))
+            ) {
+              const e = { _tag: "gone" } as const;
+              if (inFiber) return { _tag: "end", e } as const;
+              yield* end(e);
+              return { _tag: "ended" } as const;
             }
             // An account's own list, not an item in it, goes out only as the
             // site's sign-in, kept as a switch is, so no identity error or

@@ -290,7 +290,15 @@ const setupWith = (
     // The notices Sites reports, as Tasks' `onNotice` receives them.
     const notices: Array<{ readonly task: string; readonly code: string; readonly params: Json }> =
       [];
-    const onKey = (k: string) => Effect.sync(() => void keys.push(k));
+    // `emitted.next`: completes as the next key does.
+    const emitted: { next?: { readonly key: string; readonly got: Deferred.Deferred<void> } } = {};
+    const onKey = (k: string) =>
+      Effect.suspend(() => {
+        keys.push(k);
+        return emitted.next?.key === k
+          ? Effect.asVoid(Deferred.succeed(emitted.next.got, undefined))
+          : Effect.void;
+      });
     const set: {
       route: Route;
       // The route to one address, where it isn't `route`.
@@ -566,6 +574,7 @@ const setupWith = (
       stamp,
       set,
       keys,
+      emitted,
       dir,
       probe,
       fetch,
@@ -6093,6 +6102,50 @@ it.effect(
       yield* TestClock.adjust("1 minute");
       yield* h.probe("plain", "https://example.org/p");
       expect(yield* h.finish(yield* h.call, gone)).toMatchObject({ e: { _tag: "gone" } });
+    }),
+);
+
+// Bug: it went on waiting for a sign-in after the prompt was answered.
+it.effect(
+  "an item found gone while the system asks to unlock the browser's sign-ins waits until it is answered, then ends gone when they hold none for its site, and goes out with one they hold, waiting for another once that one is gone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.signInSettings.browser = { name: "firefox" };
+      h.signInSettings.mode = "browser";
+      const heldForSignIn = { _tag: "hold", hold: { code: "sign_in" } };
+      // `task`'s item, found gone while the prompt is open, once the browser
+      // it is answered for turns out to hold `cookies`.
+      const answered = (task: string, link: string, cookies: ReadonlyArray<Cookie>) =>
+        Effect.gen(function* () {
+          const gate = { entered: yield* Deferred.make<void>(), go: yield* Deferred.make<void>() };
+          h.browser.gate = gate;
+          h.browser.cookies = cookies;
+          yield* h.probe(task, link);
+          yield* Deferred.fail((yield* h.call).end, { _tag: "gone" });
+          yield* Deferred.await(gate.entered);
+          yield* TestClock.adjust("10 seconds");
+          const { e } = yield* h.end;
+          expect(e).toMatchObject(heldForSignIn);
+          const got = yield* Deferred.make<void>();
+          const [signedIn, said] = (e as { hold: Hold }).hold.keys;
+          h.emitted.next = { key: (cookies.length === 0 ? said : signedIn)!, got };
+          yield* Deferred.succeed(gate.go, undefined);
+          yield* Deferred.await(got);
+          delete h.browser.gate;
+          return yield* h.probe(task, link);
+        });
+      expect(yield* answered("a", watchLink("g"), [])).toEqual({ _tag: "ended" });
+      expect(yield* h.end).toMatchObject({ e: { _tag: "gone" } });
+      yield* TestClock.adjust("2 minutes");
+      const hidden = watchLink("h");
+      expect(yield* answered("b", hidden, [youtubeSid])).toEqual({ _tag: "started" });
+      const c = yield* h.call;
+      expect(c.run.cookies).toBeDefined();
+      yield* h.finish(c, { ok: probed(hidden) });
+      h.browser.cookies = [];
+      yield* TestClock.adjust("2 minutes");
+      expect(yield* h.probe("b", hidden)).toMatchObject(heldForSignIn);
     }),
 );
 

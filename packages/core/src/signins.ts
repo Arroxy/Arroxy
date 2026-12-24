@@ -197,6 +197,11 @@ export type FixSource =
 // The key a site's "site signed in" emits, which a step waiting for its
 // sign-in holds on.
 export const keyOf = (site: string) => `signin:${site}`;
+// The key raised once a read of the browser that was still to say ended with
+// no sign-in for the site: for a step that then goes on without one.  Its own
+// key, since the dispatcher passes over a key's other steps once one of them
+// is held again on it, as one a sign-in alone lets on is.
+export const saidKey = (site: string) => `signin-said:${site}`;
 
 // How long a look at which browser profiles this computer has answers: a
 // read of the `browser` setting's record looks again once the last look is
@@ -721,6 +726,8 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // what "site signed in" compares against; its keys are every site a look
   // has seen, the generic ones a credential was asked for included.
   const seen = new Map<string, string | undefined>();
+  // The sites last seen with a read of the browser still to say (`pending`).
+  const unsaid = new Set<string>();
   // The state and source each site's record last showed, and since when
   // its notice said the browser can't be read.
   const shown = new Map<string, string>();
@@ -961,6 +968,9 @@ export const makeSignIns = Effect.fn(function* (deps: {
       for (const s of compared) {
         const { state, unreadable } = yield* stateOf(s);
         if (yield* noticed(s, state, unreadable?.since)) published.add(s);
+        // One that brought some is raised above.
+        if (state._tag !== "signed_in" && state.pending === true) unsaid.add(s);
+        else if (unsaid.delete(s) && state._tag !== "signed_in") yield* deps.onKey(saidKey(s));
       }
       return published;
     }).pipe(
