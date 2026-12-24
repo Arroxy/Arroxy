@@ -24,13 +24,17 @@
 //
 // This module owns the session's `webRequest` listeners that Explore needs,
 // since Electron keeps one listener per event: the ad blocker's run from here
-// (`Look.ads`), never by its own `enableBlockingInSession`.
+// (`Look.ads`), never by its own `enableBlockingInSession`, and so do the
+// checks that keep sites from local addresses (`localGuard.ts`), always on
+// and first.
 
 import type { ElectronBlocker } from "@ghostery/adblocker-electron";
 import type { App, Session, WebContents, WebFrameMain } from "electron";
+import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
 import { workersSpeak } from "./workerLanguage.ts";
 import { type AskedFrame, frameAnswers } from "./frameAnswers.ts";
+import { loadedAhead, localGuard } from "./localGuard.ts";
 import {
   type Connection,
   type Container,
@@ -176,6 +180,9 @@ const connectionWaitMs = 2_000;
 // own thread is blocked on that request never does (frameAnswers.ts).
 const frameWaitMs = 250;
 
+// How long a request waits to learn whether a name leads to a local address.
+const localNameWaitMs = 2_000;
+
 /**
  * Sets the app-wide parts, which must come before the app is ready, and
  * returns what sets a browsing session up.
@@ -198,6 +205,18 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
     ses.setUserAgent(userAgent, acceptLanguage);
     const hints = clientHints(around.kept);
     let ads: Ads | undefined;
+    const guard = localGuard(
+      {
+        addresses: async (host) =>
+          (await ses.resolveHost(host)).endpoints.map((endpoint) => endpoint.address),
+        direct: async (url) => (await ses.resolveProxy(url)) === "DIRECT",
+        own: () =>
+          Object.values(networkInterfaces()).flatMap((all) =>
+            (all ?? []).map(({ address }) => address),
+          ),
+      },
+      localNameWaitMs,
+    );
     // What `navigator` says is read by the first request that needs it, from
     // a web contents of its own, so no request waits on a page's renderer.
     // The probe stays for the app's run: the network's estimate is read from
@@ -349,6 +368,7 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
     };
 
     ses.webRequest.onBeforeSendHeaders((d, answer) => {
+      if (loadedAhead(d)) return answer({ cancel: true });
       // A worker the debugger told its language writes that bare language
       // (`workerLanguage.ts`); the session's header is the one every request
       // of Chromium's has.  A header a page set itself stays, but for one
@@ -402,29 +422,51 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
       }
     });
 
+    // A request no hook answers waits for ever.
+    const unchecked = (answer: (r: { cancel: boolean }) => void) => (e: unknown) => {
+      console.error("Explore's request checks:", e);
+      answer({ cancel: true });
+    };
+    ses.webRequest.onBeforeRequest((d, answer) => {
+      guard
+        .refusesRequest(d)
+        .then((refused) => {
+          if (refused) answer({ cancel: true });
+          else if (ads !== undefined) ads.onBeforeRequest(d, answer);
+          else answer({});
+        })
+        .catch(unchecked(answer));
+    });
+
     ses.webRequest.onHeadersReceived((d, answer) => {
-      const { again } = hints.heard({
-        id: d.id,
-        url: d.url,
-        method: d.method,
-        resourceType: d.resourceType,
-        headers: d.responseHeaders ?? {},
-      });
-      const pass = () => (ads !== undefined ? ads.onHeadersReceived(d, answer) : answer({}));
-      if (!again) return pass();
-      // A response that lacked what its page needs is answered with a
-      // redirect to the same address, which Electron follows as a new request
-      // that now carries the hints; the page never sees the first response,
-      // but its navigation timing counts the redirect, which Chromium's own
-      // repeat doesn't.
-      void ask().then((n) =>
-        n === undefined
-          ? pass()
-          : answer({
-              statusLine: "HTTP/1.1 307 Internal Redirect",
-              responseHeaders: { Location: [d.url] },
-            }),
-      );
+      const received = () => {
+        const { again } = hints.heard({
+          id: d.id,
+          url: d.url,
+          method: d.method,
+          resourceType: d.resourceType,
+          headers: d.responseHeaders ?? {},
+        });
+        const pass = () => (ads !== undefined ? ads.onHeadersReceived(d, answer) : answer({}));
+        if (!again) return pass();
+        // A response that lacked what its page needs is answered with a
+        // redirect to the same address, which Electron follows as a new request
+        // that now carries the hints; the page never sees the first response,
+        // but its navigation timing counts the redirect, which Chromium's own
+        // repeat doesn't.
+        return ask().then((n) =>
+          n === undefined
+            ? pass()
+            : answer({
+                statusLine: "HTTP/1.1 307 Internal Redirect",
+                responseHeaders: { Location: [d.url] },
+              }),
+        );
+      };
+      guard
+        .refusesAnswer(d)
+        .then((refused) => (refused ? answer({ cancel: true }) : received()))
+        .catch(unchecked(answer));
     });
 
     return {
@@ -433,8 +475,6 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
       forgetHints: hints.forget,
       ads: (blocker) => {
         ads = blocker;
-        if (blocker === undefined) ses.webRequest.onBeforeRequest(null);
-        else ses.webRequest.onBeforeRequest((d, answer) => blocker.onBeforeRequest(d, answer));
       },
     };
   };

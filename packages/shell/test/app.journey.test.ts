@@ -11,6 +11,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
+import * as https from "node:https";
 import type { AddressInfo, Socket } from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -29,6 +30,7 @@ import type { ExploreToasts } from "@arroxy/client/explore";
 import { connect, hello, released, stop } from "@arroxy/client/node/connect";
 import { keepLogs, openScenario, type OpenScenario } from "@arroxy/dev/journey";
 import { reaped } from "@arroxy/dev/reaper";
+import { selfSigned } from "@arroxy/dev/selfSigned";
 import * as fixture from "@arroxy/fixture-site/site";
 import { RENDERER_ORIGIN } from "@arroxy/contract/handshake";
 import { readDiscovery } from "@arroxy/os/discovery";
@@ -534,6 +536,121 @@ it("behind a proxy that asks for an account, Explore's ad blocker asks for its l
   );
   await explore(page, "do", { _tag: "adBlock", on: true });
   expect(await answered).toBe(`Basic ${Buffer.from("ann:s:cret").toString("base64")}`);
+});
+
+// Runs `ask` in a page or a frame: what each address gave, "read" or "refused".
+const asks = (urls: Record<string, string>) =>
+  `const said = {}; for (const [name, url] of Object.entries(${JSON.stringify(urls)})) said[name] = await fetch(url).then((r) => r.text()).then(() => "read", () => "refused");`;
+const closing = (...servers: ReadonlyArray<http.Server>) =>
+  onTestFinished(() => {
+    for (const s of servers) {
+      s.close();
+      s.closeAllConnections();
+    }
+  });
+const listening = async (server: http.Server) => {
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  return (server.address() as AddressInfo).port;
+};
+const anyOrigin = { "access-control-allow-origin": "*" };
+
+// Every answer the site gets comes from the proxy's address, this computer's.
+it("a site open in Explore through a proxy on this computer, as a VPN app's, loads its own files, and its request to a server on this computer never arrives", async () => {
+  const { scenario, page } = await open("held-step");
+  const arrived: Array<string | undefined> = [];
+  const own = http.createServer((req, res) => {
+    arrived.push(req.url);
+    res.writeHead(200, anyOrigin).end("this computer's");
+  });
+  const ownPort = await listening(own);
+  let told: (v: unknown) => void = () => {};
+  const said = new Promise<unknown>((r) => (told = r));
+  // Answers for `site.test` itself, and refuses every other host.
+  const proxy = http.createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://unnamed.test");
+    if (url.host !== "site.test") return res.writeHead(502).end();
+    if (url.pathname === "/said") told(JSON.parse(url.searchParams.get("v") ?? "null"));
+    return res
+      .writeHead(200, { "content-type": "text/html" })
+      .end(
+        url.pathname === "/"
+          ? `<!doctype html><script type="module">${asks({ site: "/file", here: `http://127.0.0.1:${ownPort}/` })} fetch("/said?v=" + encodeURIComponent(JSON.stringify(said)));</script>`
+          : "the site's",
+      );
+  });
+  const proxyPort = await listening(proxy);
+  closing(own, proxy);
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.flatMap(connect(scenario.data, "test"), (s) =>
+        s.call("edit", {
+          batch: [
+            {
+              ref: { _tag: "setting", key: "route" },
+              patch: { value: { _tag: "proxy", url: `http://127.0.0.1:${proxyPort}` } },
+            },
+          ],
+        }),
+      ),
+    ),
+  );
+  await explore(page, "place", {
+    _tag: "show",
+    bounds: { x: 0, y: 0, width: 400, height: 300 },
+    home: "http://site.test/",
+  });
+  expect(await said).toEqual({ site: "read", here: "refused" });
+  expect(arrived).toEqual([]);
+});
+
+// Over https a name isn't looked up before the request, so only the address
+// that answers tells.  The sandboxed frame stands for a site: like one, it is
+// no page of this computer's.
+it("what answers from this computer under a name of its own is kept from a frame that isn't this computer's page, and read by one that is", async () => {
+  const { app, page } = await open("held-step", {
+    env: {
+      JOURNEY_SWITCHES: JSON.stringify({
+        "host-resolver-rules": "MAP player.test 127.0.0.1",
+        "ignore-certificate-errors": "",
+      }),
+    },
+  });
+  const player = https.createServer(selfSigned, (_req, res) =>
+    res.writeHead(200, anyOrigin).end("the player's"),
+  );
+  const urls = { player: `https://player.test:${await listening(player)}/` };
+  let told: (v: unknown) => void = () => {};
+  const said = new Promise<unknown>((r) => (told = r));
+  const frame = `<script type="module">${asks(urls)} parent.postMessage(said, "*");</script>`;
+  // A scenario's route takes every name to its own site, so once the route is
+  // in place, as the first request here shows, Explore reaches the player
+  // without it, and nothing else but this computer.
+  const nearPlayer = () =>
+    app.evaluate(({ session }) =>
+      session.fromPartition("persist:explore").setProxy({
+        mode: "fixed_servers",
+        proxyRules: "127.0.0.1:1",
+        proxyBypassRules: "player.test",
+      }),
+    );
+  const site = http.createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (url.pathname === "/said") told(JSON.parse(url.searchParams.get("v") ?? "null"));
+    else if (url.pathname === "/") await nearPlayer();
+    res
+      .writeHead(200, { "content-type": "text/html" })
+      .end(
+        `<!doctype html><body><script type="module">const framed = new Promise((r) => addEventListener("message", (e) => r(e.data))); const f = document.createElement("iframe"); f.sandbox = "allow-scripts"; f.srcdoc = ${JSON.stringify(frame).replaceAll("</", "<\\/")}; document.body.append(f); ${asks(urls)} fetch("/said?v=" + encodeURIComponent(JSON.stringify({ page: said, frame: await framed })));</script>`,
+      );
+  });
+  const port = await listening(site);
+  closing(site, player);
+  await explore(page, "place", {
+    _tag: "show",
+    bounds: { x: 0, y: 0, width: 400, height: 300 },
+    home: `http://localhost:${port}/`,
+  });
+  expect(await said).toEqual({ page: { player: "read" }, frame: { player: "refused" } });
 });
 
 // A site's own Download button, modeled on a page whose script starts the

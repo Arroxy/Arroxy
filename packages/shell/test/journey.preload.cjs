@@ -24,10 +24,16 @@
 // Each notification the app shows, as `title: body`, in `globalThis.__told`,
 // shown by the OS too; a click on the tray's icon: `globalThis.__clickTray()`.
 //
+// Chromium's own switches, which Electron takes only before the app's path,
+// come from the environment: `JOURNEY_SWITCHES`, an object as JSON.
+//
 // `__dialog()` and `__tooltip()` resolve with the next one not yet taken,
 // once there is one, so a journey waits on the event, never on time.
 
 const { app, BrowserWindow, dialog, Notification, Tray } = require("electron");
+
+for (const [name, value] of Object.entries(JSON.parse(process.env.JOURNEY_SWITCHES ?? "{}")))
+  app.commandLine.appendSwitch(name, value);
 
 // The things of one kind that happened, each taken once, in order.
 const happenings = () => {

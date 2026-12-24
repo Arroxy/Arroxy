@@ -1,0 +1,197 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { loadedAhead, localGuard } from "../src/localGuard.ts";
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+// A home network: a router, a player and a store by name, two sites, what each
+// name leads to (`names`), and this computer's own addresses.
+const home = (over: { readonly direct?: boolean } = {}) => {
+  const names = new Map([
+    ["router.test", ["192.168.1.1"]],
+    ["player.test", ["fd12::7"]],
+    ["store.test", ["2001:db8:1:2::7", "192.168.1.7"]],
+    ["site.test", ["203.0.113.5"]],
+    ["cdn.test", ["2001:db8::9"]],
+    ["both.site.test", ["203.0.113.5", "192.168.1.1"]],
+  ]);
+  const asked: Array<string> = [];
+  const route = { direct: over.direct !== false };
+  const guard = localGuard(
+    {
+      addresses: (host) => {
+        asked.push(host);
+        const found = names.get(host);
+        return found === undefined ? new Promise(() => {}) : Promise.resolve(found);
+      },
+      direct: () => Promise.resolve(route.direct),
+      own: () => [
+        "127.0.0.1",
+        "::1",
+        "192.168.1.20",
+        "198.18.0.1",
+        "fd12::20",
+        "2001:db8:1:2::20",
+        "fe80::20",
+      ],
+    },
+    2_000,
+  );
+  const from = (initiatorOrigin: string | undefined, url: string, resourceType = "xhr") => ({
+    url,
+    resourceType,
+    initiatorOrigin,
+  });
+  // Whether the window gets the page `url`, sent there by the person or by
+  // `initiatorOrigin`, when `ip` answers for it.
+  const opens = async (url: string, ip: string, initiatorOrigin?: string) => {
+    const page = from(initiatorOrigin, url, "mainFrame");
+    return !(await guard.refusesRequest(page)) && !(await guard.refusesAnswer({ ...page, ip }));
+  };
+  return { guard, names, asked, route, from, opens };
+};
+
+it("a site's request for this computer or a device beside it, however its address is written, is refused before it goes; one for a public address goes", async () => {
+  const { guard, from } = home();
+  const refused = (url: string) => guard.refusesRequest(from("http://site.test", url));
+  for (const url of [
+    "http://127.0.0.1:8080/",
+    "https://127.0.0.1/",
+    "ws://127.0.0.1:9222/",
+    "http://2130706433/",
+    "http://0x7f.1/",
+    "http://0.0.0.0/",
+    "http://localhost:3000/",
+    "http://app.localhost./",
+    "http://[::1]/",
+    "http://[::ffff:192.168.1.1]/",
+    "http://[fe80::1]/",
+    "http://[fc00:f853::2]/",
+    "https://192.168.1.1/",
+    "http://10.0.0.8/",
+    "http://172.16.4.4/",
+    "http://100.64.0.1/",
+    "http://169.254.169.254/",
+    "http://router.test/",
+    "ws://player.test/",
+    "wss://player.test/",
+    "http://store.test/",
+    "wss://store.test/",
+    "wss://both.site.test/",
+    "http://[2001:db8:1:2::7]/",
+    "http://198.18.0.1/",
+  ])
+    expect([url, await refused(url)]).toEqual([url, true]);
+  for (const url of [
+    "http://203.0.113.5/",
+    "http://172.32.0.1/",
+    "http://[2001:db8::9]/",
+    "http://cdn.test/",
+    "https://cdn.test/",
+    "wss://cdn.test/",
+  ])
+    expect([url, await refused(url)]).toEqual([url, false]);
+});
+
+it("a device's own page, opened by number or by name, reaches itself and the devices beside it", async () => {
+  const { guard, from, opens } = home();
+  for (const [device, ip] of [
+    ["http://192.168.1.1", "192.168.1.1"],
+    ["http://localhost:3000", "127.0.0.1"],
+    ["http://player.test", "fd12::7"],
+    ["http://[2001:db8:1:2::7]", "2001:db8:1:2::7"],
+  ] as const) {
+    expect(await opens(`${device}/`, ip, "http://site.test")).toBe(true);
+    const style = from(device, "http://router.test/style.css", "stylesheet");
+    expect(await guard.refusesRequest(style)).toBe(false);
+    expect(await guard.refusesAnswer({ ...style, ip: "192.168.1.1" })).toBe(false);
+  }
+});
+
+it("a device with a private and a public address opens, gets its own files and its socket, whichever of the two answers; a site gets nothing from either", async () => {
+  const { guard, from, opens } = home();
+  for (const ip of ["2001:db8:1:2::7", "192.168.1.7", "2001:db8:1:2::7"]) {
+    expect(await opens("http://store.test/", ip)).toBe(true);
+    const style = from("http://store.test", "http://store.test/style.css", "stylesheet");
+    expect(await guard.refusesRequest(style)).toBe(false);
+    expect(await guard.refusesAnswer({ ...style, ip })).toBe(false);
+    const socket = from("http://store.test", "ws://store.test/", "webSocket");
+    expect(await guard.refusesRequest(socket)).toBe(false);
+    const asked = from("https://site.test", "https://store.test/");
+    expect(await guard.refusesAnswer({ ...asked, ip })).toBe(true);
+  }
+});
+
+it("an origin keeps the side that first answered for it: an answer from the other is refused, to a page's request and to the window's own page", async () => {
+  const { guard, names, from, opens } = home();
+  expect(await opens("http://site.test/", "203.0.113.5")).toBe(true);
+  names.set("site.test", ["127.0.0.1"]);
+  const again = from("http://site.test", "https://site.test/secrets");
+  expect(await guard.refusesAnswer({ ...again, ip: "127.0.0.1" })).toBe(true);
+  expect(await opens("http://site.test/admin", "127.0.0.1", "http://site.test")).toBe(false);
+  expect(await guard.refusesRequest(from("http://site.test", "http://192.168.1.1/"))).toBe(true);
+  // The other way round: a device first, then a public address.
+  expect(await opens("http://x.site.test/", "192.168.1.1", "http://site.test")).toBe(true);
+  expect(await opens("http://x.site.test/", "203.0.113.5", "http://site.test")).toBe(false);
+});
+
+// Its page may come from the cache or a service worker, with no answer to tell
+// its side, or through a proxy, whose address says nothing of it.
+it("a page no local address answered for is a site's, whatever its name leads to now", async () => {
+  const { guard, names, route, from, opens } = home({ direct: false });
+  expect(await opens("http://site.test/", "127.0.0.1")).toBe(true);
+  route.direct = true;
+  names.set("site.test", ["127.0.0.1"]);
+  expect(await opens("http://site.test/admin", "127.0.0.1", "http://site.test")).toBe(false);
+  for (const asker of ["http://site.test", "null"])
+    expect(await guard.refusesRequest(from(asker, "http://192.168.1.1/"))).toBe(true);
+});
+
+// `198.18.0.0/15` and `fc00::/18`, as sing-box 1.8's documentation sets them,
+// and `fdfe:dcba:9876::1/64`, as mihomo's does.
+it("with a VPN app that makes up an address for every name, a site's page gets its files, whichever of the made-up ranges answers", async () => {
+  const { guard, names, from, opens } = home();
+  names.set("cdn.test", ["198.18.0.9", "fc00::9", "fdfe:dcba:9876::9"]);
+  expect(await opens("http://site.test/", "198.18.0.5")).toBe(true);
+  for (const ip of ["fc00::9", "fdfe:dcba:9876::9", "198.18.0.9"]) {
+    const file = from("http://site.test", "http://cdn.test/app.js", "script");
+    expect(await guard.refusesRequest(file)).toBe(false);
+    expect(await guard.refusesAnswer({ ...file, ip })).toBe(false);
+  }
+});
+
+it("a name that doesn't resolve holds a request two seconds at most, and a request over https isn't held for a look-up at all; a socket, whose answer tells no address, is then refused", async () => {
+  const { guard, asked, from } = home();
+  const said: Record<string, boolean> = {};
+  for (const url of ["http://gone.test/", "wss://gone.test/"])
+    void guard
+      .refusesRequest(from("http://site.test", url))
+      .then((refused) => (said[url] = refused));
+  await vi.advanceTimersByTimeAsync(1_999);
+  expect(said).toEqual({});
+  await vi.advanceTimersByTimeAsync(1);
+  expect(said).toEqual({ "http://gone.test/": false, "wss://gone.test/": true });
+  expect(await guard.refusesRequest(from("https://site.test", "https://gone.test/"))).toBe(false);
+  expect(asked).toEqual(["gone.test", "gone.test"]);
+});
+
+// A proxy on this computer, as a VPN app's: every answer comes from it.
+it("behind a proxy, a site's own requests go on though the proxy's address is local, no name is looked up from here, and a local address is still refused", async () => {
+  const { guard, asked, from } = home({ direct: false });
+  const own = from("http://site.test", "http://site.test/app.js", "script");
+  expect(await guard.refusesRequest(own)).toBe(false);
+  expect(await guard.refusesAnswer({ ...own, ip: "127.0.0.1" })).toBe(false);
+  expect(asked).toEqual([]);
+  expect(await guard.refusesRequest(from("http://site.test", "http://127.0.0.1/"))).toBe(true);
+});
+
+// As Chromium marks a page that speculation rules load before any click.
+it("a page a site has loaded ahead is told from the window's own page and from a file fetched ahead", () => {
+  const page = { resourceType: "mainFrame", requestHeaders: {} };
+  expect(loadedAhead(page)).toBe(false);
+  for (const purpose of ["prefetch", "prefetch;prerender"]) {
+    const requestHeaders = { "Sec-Purpose": purpose };
+    expect(loadedAhead({ ...page, requestHeaders })).toBe(true);
+    expect(loadedAhead({ resourceType: "other", requestHeaders })).toBe(false);
+  }
+});

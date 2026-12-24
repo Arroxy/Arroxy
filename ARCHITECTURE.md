@@ -1616,3 +1616,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A leaked id plays one video, which may be one the signed-in account can see, to any local process or web page that also knows the port, until its session ends, and reaches nothing else.
   A playback answers at most 12 requests at once and cuts a response that stalls for a minute, so a leaked id cannot flood the site with reads that skip its limits.
   A session may play a task again only every 2 seconds (`play_too_soon`), so one session can't restart the same playback in a loop of index reads outside the site's own request limits.
+- **A site open in Explore gets nothing from a local address:** what its page asks of this computer or a device beside it is refused without a question (`localGuard.ts`).
+  A page the person opens at a local address, such as a router's, works.
+  Why: a site a person downloads from has no business with their devices, and Chromium's own check, which asks the person, isn't one an Electron app can use.
+
+**Ruled out:**
+
+- Asking the person, as Chrome does: the question would only teach them to press Allow.
+  Reopens if Electron lets an app use Chromium's check.
+- Looking up every name before its request goes, over https too: Chromium shares no such look-up with the request, so nearly every request would cost two, and the answer would still be what to check.
