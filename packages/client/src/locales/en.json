@@ -508,7 +508,7 @@
     "play_no_format": "Arroxy has no format of this video that it can play here",
     "play_not_ready": "The video isn't ready to play yet",
     "undo_expired": "Too late to undo: the paste set aside is gone",
-    "changed_since": "Changed since it was read",
+    "changed_since": "Changed since you last saw it; look again",
     "import_answered": "The question about your earlier Arroxy already has its answer",
     "import_failed": "Nothing came over from your earlier Arroxy: {why}. Try again, or choose what else comes over",
     "feedback_not_sent": "The feedback wasn't sent and nothing was kept. {minutes, plural, =0 {Check the connection and try again} one {Wait about # minute before you try again} other {Wait about # minutes before you try again}}",
@@ -2157,7 +2157,7 @@
     "unsupported": "This core doesn't know some names: it is older, or a name is misspelled",
     "invalid": "Some values aren't ones this core accepts",
     "not_built": "This core doesn't serve this yet",
-    "stale": "Changed since it was read"
+    "stale": "Changed since you last saw it; look again"
   },
   "takes": {
     "number": "a number",

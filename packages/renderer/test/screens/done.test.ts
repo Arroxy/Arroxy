@@ -138,7 +138,7 @@ test("a finished download opens on a double-click and shows in its folder on Cmd
     const task = await id(name);
     const r = core.refuse((sent) => /"open":true/.test(sent) && sent.includes(task), {
       _tag: "stale",
-      message: "Changed since it was read",
+      message: "Changed since you last saw it; look again",
       changed: [],
     });
     await act();

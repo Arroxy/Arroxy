@@ -35,7 +35,7 @@ it("a refused call, a lost connection or another failure says why in the person'
       new Error("disk full"),
     ].map((e) => callFailureText(en, e)),
   ).toEqual([
-    "Changed since it was read",
+    "Changed since you last saw it; look again",
     "Some values aren't ones this core accepts\nRequired",
     "The core closed the connection",
     "No desktop session was found to show Arroxy in",

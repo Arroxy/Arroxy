@@ -2506,7 +2506,7 @@ export const skips = {
   // Changed since the call's revision or its set's reach was read: skipped,
   // never applied over a change the caller didn't see.  An `atomic` call is
   // refused whole instead.
-  changed_since: e("Changed since it was read"),
+  changed_since: e("Changed since you last saw it; look again"),
   // A result's file that removing it couldn't take away: on a volume
   // that isn't mounted, so nothing was touched, or that went away while it
   // ran, or one the trash refused, the others already in the trash; or,
@@ -2689,7 +2689,7 @@ export const refusals = {
   unsupported: e("This core doesn't know some names: it is older, or a name is misspelled"),
   invalid: e("Some values aren't ones this core accepts"),
   not_built: e("This core doesn't serve this yet"),
-  stale: e("Changed since it was read"),
+  stale: e("Changed since you last saw it; look again"),
 };
 
 // Why a resolved choice has its value, and why a question asks it.

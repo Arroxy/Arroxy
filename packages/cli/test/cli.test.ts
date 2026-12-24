@@ -1382,7 +1382,7 @@ it("prints what the core names by code in the client catalog's words, a site or 
     undefined,
     view,
   );
-  expect(report.printed).toContain("skipped: Changed since it was read");
+  expect(report.printed).toContain("skipped: Changed since you last saw it; look again");
   expect(report.printed).toContain(`  Retry: ${editLine(polishCall.batch)}`);
   expect(report.printed).toContain("  Sign in: in the Arroxy app");
 });

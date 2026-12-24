@@ -1866,8 +1866,8 @@
       "note": "Reason an Undo was refused: the time to undo a paste passed and the links set aside were discarded."
     },
     "changed_since": {
-      "text": "Changed since it was read",
-      "note": "Reason a change was refused: the item was modified by someone else after the person last saw it, so the change might overwrite it."
+      "text": "Changed since you last saw it; look again",
+      "note": "Reason a change wasn't saved: the download or setting has changed since the person last saw it, so saving could undo that. It may have been changed in another window, by a command or an agent, or by the app itself, as when a download finished. 'Look again' asks the person to check how it is now, then try again if they still want to."
     },
     "import_answered": {
       "text": "The question about your earlier Arroxy already has its answer",
@@ -7365,8 +7365,8 @@
       "note": "The first line of a refusal: why the core refused the whole call. Short statement. Quoted braces and angle brackets in the text are literal characters, kept as written."
     },
     "stale": {
-      "text": "Changed since it was read",
-      "note": "The first line of a refusal: why the core refused the whole call. Short statement."
+      "text": "Changed since you last saw it; look again",
+      "note": "The first line of a refusal, a short statement: nothing was saved, since what it would change has changed since the person last saw it. It may have been changed in another window, by a command or an agent, or by the app itself, as when a download finished. 'Look again' asks the person to check how it is now, then try again if they still want to."
     }
   },
   "takes": {
