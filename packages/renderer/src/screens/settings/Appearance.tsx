@@ -506,7 +506,10 @@ function Accent() {
           }
         >
           {isOwn ? (
-            <span className="size-3.5 rounded-full bg-primary" aria-hidden />
+            <span
+              className="size-3.5 rounded-full bg-primary forced-color-adjust-none"
+              aria-hidden
+            />
           ) : (
             <Palette aria-hidden />
           )}
@@ -527,7 +530,7 @@ function Accent() {
           >
             <SliderControl className="h-8">
               <SliderPrimitive.Track
-                className="h-4 w-full rounded-full"
+                className="h-4 w-full rounded-full forced-color-adjust-none"
                 style={{
                   background: `linear-gradient(to ${x.dir === "rtl" ? "left" : "right"} in oklch, ${strip.join(", ")})`,
                 }}

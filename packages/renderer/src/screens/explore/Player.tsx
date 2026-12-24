@@ -511,15 +511,15 @@ function Seek({
       }}
     >
       <SliderControl className="h-4 data-disabled:opacity-50">
-        <SliderPrimitive.Track className="relative h-1 grow rounded-2xl bg-field select-none">
-          <SliderRange className="rounded-2xl" />
+        <SliderPrimitive.Track className="relative h-1 grow rounded-2xl bg-field select-none forced-colors:outline forced-colors:outline-[CanvasText]">
+          <SliderRange className="rounded-2xl forced-colors:bg-[Highlight]" />
           {chapters
             .filter((c) => c.start > 0 && c.start < max)
             .map((c) => (
               <span
                 key={`${c.start} ${c.title}`}
                 aria-hidden
-                className="absolute top-1/2 h-2 w-0.5 -translate-y-1/2 bg-background"
+                className="absolute top-1/2 h-2 w-0.5 -translate-y-1/2 bg-background forced-colors:bg-[CanvasText]"
                 style={{ insetInlineStart: `${(c.start / max) * 100}%` }}
               />
             ))}
@@ -530,7 +530,7 @@ function Seek({
             valueText?.(v) ??
             x.t("explore.watch.time", { time: x.length(v * 1000), length: x.length(max * 1000) })
           }
-          className="size-3.5 rounded-2xl bg-background shadow-md ring-1 ring-field focus-visible:ring-4 focus-visible:ring-ring/30 focus-visible:outline-hidden"
+          className="size-3.5 rounded-2xl bg-background shadow-md ring-1 ring-field forced-colors:border focus-visible:ring-4 focus-visible:ring-ring/30 focus-visible:outline-hidden"
         />
       </SliderControl>
     </SliderPrimitive.Root>

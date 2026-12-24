@@ -91,6 +91,8 @@ export function FindBox({
               short ? "pe-2" : "pe-10",
               !open &&
                 "@max-lg/bar:cursor-pointer @max-lg/bar:px-0 @max-lg/bar:text-transparent @max-lg/bar:placeholder:text-transparent",
+              // Contrast themes draw transparent words too, so there they stand out of sight.
+              !open && "@max-lg/bar:forced-colors:indent-[100vw]",
             )}
           />
         }
@@ -110,7 +112,7 @@ export function FindBox({
       ) : open ? null : (
         <span
           data-slot="find-mark"
-          className="pointer-events-none absolute end-0.5 top-0.5 hidden size-1.5 rounded-full bg-primary @max-lg/bar:block"
+          className="pointer-events-none absolute end-0.5 top-0.5 hidden size-1.5 rounded-full bg-primary forced-colors:bg-[Highlight] @max-lg/bar:block"
           aria-hidden
         />
       )}

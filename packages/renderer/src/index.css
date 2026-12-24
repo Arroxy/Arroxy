@@ -143,10 +143,32 @@
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }
-  [data-sidebar="menu-button"][data-active] {
+  /* The entry of a menu or list whose page is open, a button on it included. */
+  [data-sidebar="menu-button"][data-active],
+  [aria-multiselectable="false"] [data-key][aria-selected="true"],
+  :is(button, [role="menuitem"])[aria-current="page"] {
     forced-color-adjust: none;
     background: Highlight !important;
-    color: HighlightText !important;
+
+    &,
+    & * {
+      color: HighlightText !important;
+    }
+    & button {
+      background: transparent !important;
+      outline-color: HighlightText !important;
+      outline-offset: -2px;
+    }
+  }
+  /* What is picked, thinner than its focus. */
+  [data-slot="radio-group-card"][data-checked],
+  button[aria-pressed="true"]:not([data-slot^="toggle"]) {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+
+    &:focus-visible {
+      outline-width: 4px !important;
+    }
   }
 }
 

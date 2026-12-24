@@ -911,6 +911,8 @@ Why: a question answered the same way every time teaches people to press yes unr
 
 **Focus** is a 1 px border in the ring colour plus a soft 3 px halo, except on a resize line, whose focus is its 3 px bar (Layout), and on a list's row, whose focus is an outline inside its edge (2 px in the queue), so a marked row's ring and a neighbour or the list's clip never cut it.
 Under Windows' contrast themes, which drop shadows, a solid outline in the system's highlight colour shows instead (`index.css`).
+Those themes drop grounds as well, so there an open page's entry is filled with that colour, and what is picked is outlined in the words' colour.
+What is itself a colour, such as an accent to pick, keeps its own.
 
 **Scrollbars and other native parts stay native**, in the theme's `color-scheme`: their shape and size are the system's.
 Only a scrollbar's colours are ours, and not on macOS, whose scrollbars float over the page: a `field` thumb, which is 3:1 on every theme's page, on no track of its own.
