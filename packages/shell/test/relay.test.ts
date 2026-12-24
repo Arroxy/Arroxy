@@ -26,10 +26,14 @@ const ended = (p: ChildProcess) =>
     p.once("exit", () => done());
     p.kill();
   });
+// Windows refuses for a moment to delete a program that has just run, which
+// `fs.promises.rm` tries again and `rmSync` doesn't.
+const remove = (dir: string) =>
+  fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10 });
 const built = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy relay "));
 const launcher = path.join(built, "arroxy.exe");
 beforeAll(() => (windows ? buildLauncher(launcher) : undefined));
-afterAll(() => fs.rmSync(built, { recursive: true, force: true }));
+afterAll(() => remove(built));
 
 // The adapter's stand-in.  `initialize` and `echo` are answered and a
 // listen acknowledged; `ask` sends the host a question, numbered from 0 in
@@ -143,7 +147,7 @@ const relay = (dir: string) => {
 
 const tempDir = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy relay it's "));
-  cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10 }));
+  cleanups.push(() => remove(dir));
   return dir;
 };
 

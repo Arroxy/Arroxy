@@ -27,10 +27,14 @@ import { buildLauncher } from "../../shell/launcher/build.ts";
 
 const main = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const windows = process.platform === "win32";
+// Windows refuses for a moment to delete a program that has just run, which
+// `fs.promises.rm` tries again and `rmSync` doesn't.
+const remove = (dir: string) =>
+  fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10 });
 const built = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-mcp-launcher-"));
 const launcher = path.join(built, "arroxy.exe");
 beforeAll(() => (windows ? buildLauncher(launcher) : undefined));
-afterAll(() => fs.rmSync(built, { recursive: true, force: true }));
+afterAll(() => remove(built));
 // Undone last first: a process ends before its folder goes, which
 // Windows keeps while a program in it runs.
 const cleanups: Array<() => unknown> = [];
@@ -151,7 +155,7 @@ it.each(Object.keys(eras))(
   async (era) => {
     const { meta, listens } = eras[era as keyof typeof eras];
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-mcp-replace-"));
-    cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10 }));
+    cleanups.push(() => remove(dir));
     await newerCore(dir);
     const adapter = spawn(command(dir), ["mcp"], {
       env: { ...process.env, ARROXY_DATA: dir },

@@ -28,9 +28,13 @@ import {
   userPathJoin,
 } from "../src/command.ts";
 
+// Windows refuses for a moment to delete a program that has just run, which
+// `fs.promises.rm` tries again and `rmSync` doesn't.
+const remove = (dir: string) =>
+  fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10 });
 const dirs: Array<string> = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+afterEach(async () => {
+  for (const d of dirs.splice(0)) await remove(d);
 });
 const windows = process.platform === "win32";
 
@@ -41,7 +45,7 @@ const launcher = path.join(launcherDir, "arroxy.exe");
 beforeAll(() =>
   windows ? buildLauncher(launcher) : fs.writeFileSync(launcher, "a launcher, not run here"),
 );
-afterAll(() => fs.rmSync(launcherDir, { recursive: true, force: true }));
+afterAll(() => remove(launcherDir));
 
 // A folder whose name a shell or cmd.exe would misread unquoted, in a
 // script other than the console's.
