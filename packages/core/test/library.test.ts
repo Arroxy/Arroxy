@@ -2066,6 +2066,27 @@ it.effect(
 );
 
 it.effect(
+  "a remake of a video whose subtitle file is gone begins at the revision its record shows, once",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      const w = path.join(s.folder, ".arroxy-t1");
+      fs.mkdirSync(w, { recursive: true });
+      fs.writeFileSync(path.join(w, "en.srt"), "en");
+      yield* s.library.deliverBeside("t1", d.result, [
+        { output: "subtitles", parts: ["subtitle:en"], from: path.join(w, "en.srt"), tag: "en" },
+      ]);
+      fs.rmSync(path.join(s.folder, "One.en.srt"));
+      yield* s.library.check([d.result]);
+      const shown = (yield* s.library.resultRecord(d.result))!["revision"];
+      expect(yield* s.library.takeAt(d.result, shown, true)).toBe(true);
+      expect(yield* s.library.takeAt(d.result, shown, true)).toBe(false);
+    }),
+);
+
+it.effect(
   "a Remove read before its file was found at a new place removes nothing, and one read since removes it",
   () =>
     Effect.gen(function* () {

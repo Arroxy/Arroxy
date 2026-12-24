@@ -6772,16 +6772,24 @@ export const makeLibrary = (
         };
       }),
 
-    // Whether result `id` is still at the revision `read` (any, when none is
-    // given), moving it on when `move`.  For the caller's transaction, so
-    // the check and the move are one step: a remake begun is a change to
-    // its result, and a button read before it is stale.
+    // Whether result `id` is still at the revision `read`, as its record shows
+    // it (any, when none is given), moving it on when `move`.  One read with
+    // every file there holds while a file is away, so a remake then fails
+    // with its own reason.  For the caller's transaction, so the check and the move
+    // are one step: a remake begun is a change to its result, and a button
+    // read before it is stale.
     takeAt: (id: string, read: string | undefined, move: boolean) =>
       Effect.gen(function* () {
         const row = (yield* sql<{ revision: number }>`
           SELECT revision FROM library_results WHERE id = ${id}`)[0];
-        if (row === undefined || (read !== undefined && read !== String(row.revision)))
-          return false;
+        if (row === undefined) return false;
+        if (read !== undefined && read !== String(row.revision)) {
+          // Where its files are is read from their drives, so only for a
+          // revision that says it and is otherwise the stored one.
+          if (!read.startsWith(`${row.revision}:`)) return false;
+          const v = yield* resultView(id);
+          if (v === undefined || read !== shownRevision(v)) return false;
+        }
         if (move) {
           yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${id}`;
           yield* changed({ type: "result", key: id });

@@ -1,0 +1,1 @@
+Changing a finished video's container, loudness, subtitles or SponsorBlock cut in place works again when one of its other files, such as its subtitles, is gone; it always said the video had changed.
