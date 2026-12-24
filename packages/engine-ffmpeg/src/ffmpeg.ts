@@ -26,10 +26,10 @@ import type {
   Still,
   Stream as Track,
   SubtitleCodec,
-  Tags,
 } from "@arroxy/engine/processor";
 import { LOUDNESS_TARGET, replayGain } from "@arroxy/engine/processor";
-import { boxAt, freeformEdit, freeformTags, type TopBox } from "./mp4-tags.ts";
+import { ARTISTS_TAG, artistsWay, namesOf, packArtists, splitArtists } from "./artists-tag.ts";
+import { boxAt, freeformEdit, type FreeformTag, freeformTags, type TopBox } from "./mp4-tags.ts";
 import {
   Spawner,
   type AudioCodec,
@@ -1130,13 +1130,34 @@ type InputCut = {
 const firstPicture = (m: Pick<Make, "inputs">): number =>
   m.inputs.findIndex((input) => input.streams.some((s) => s.kind === "picture"));
 
+type Tagged = Pick<Make, "tags" | "container" | "cover">;
+// An MP3 with a cover is given ID3v2.3 tags, any other ID3v2.4's.
+const olderId3 = (m: Tagged): boolean => m.cover !== undefined && m.container === "mp3";
+// The artists `m` writes one by one, and how its container holds them; none
+// for a song of one, or in a container that holds only the line.
+const artistsApart = (m: Tagged) => {
+  if (m.tags === undefined || m.tags === "none") return undefined;
+  const names = namesOf(m.tags.artists ?? []);
+  const way = artistsWay(m.container, olderId3(m));
+  return names.length > 1 && way !== undefined ? { names, way } : undefined;
+};
+
 // Each tag as FFmpeg's generic key, which its muxers map to their own
 // (movenc.c, id3v2enc.c, vorbiscomment.c, matroskaenc.c).
-const tagPairs = (t: Tags, c: Container): ReadonlyArray<readonly [string, string]> => {
+const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
+  if (m.tags === undefined || m.tags === "none") return [];
+  const t = m.tags;
+  const c = m.container;
+  const apart = artistsApart(m);
   const mp4 = c === "mp4" || c === "m4a";
   const pairs: Array<readonly [string, string | number | undefined]> = [
     ["title", t.title],
     ["artist", t.artist],
+    // Divided once the file is made (`divideArtists`); MP4's are added then.
+    [
+      ARTISTS_TAG,
+      apart === undefined || apart.way === "mp4" ? undefined : packArtists(apart.names, apart.way),
+    ],
     ["album_artist", t.albumArtist],
     ["album", t.album],
     ["track", t.track],
@@ -1161,10 +1182,8 @@ const tagPairs = (t: Tags, c: Container): ReadonlyArray<readonly [string, string
 // arguments: a Windows command line holds 32,767 characters in all, and an
 // MP4's description is given twice.
 const LONG_TAG = 4_000;
-const longTags = (make: Pick<Make, "tags" | "container">): ReturnType<typeof tagPairs> =>
-  make.tags === undefined || make.tags === "none"
-    ? []
-    : tagPairs(make.tags, make.container).filter(([, v]) => v.length > LONG_TAG);
+const longTags = (make: Tagged): ReturnType<typeof tagPairs> =>
+  tagPairs(make).filter(([, v]) => v.length > LONG_TAG);
 
 // The ReplayGain track tags FFmpeg writes for a sound of loudness `m`, in
 // the container's own form: R128_TRACK_GAIN for Opus (Q7.8 dB to −23 LUFS,
@@ -1413,9 +1432,13 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
       for (const k of ["creation_time", "company_name", "product_name", "product_version"])
         args.push("-metadata", `${k}=`);
   }
-  if (make.tags !== undefined && make.tags !== "none")
-    for (const [k, v] of tagPairs(make.tags, c))
-      if (!long.includes(k)) args.push("-metadata", `${k}=${v}`);
+  for (const [k, v] of tagPairs(make)) if (!long.includes(k)) args.push("-metadata", `${k}=${v}`);
+  // FFmpeg reads several artists as one value or as the first alone, so
+  // those of the file it copies tags from are left out, never written wrong.
+  const apart = artistsApart(make);
+  if (make.tags !== "none" && (apart === undefined || apart.way === "mp4"))
+    args.push("-metadata:g", `${ARTISTS_TAG}=`);
+  for (let n = 0; n < soundTracks(make); n++) args.push(`-metadata:s:a:${n}`, `${ARTISTS_TAG}=`);
   if (make.loudness === "left_out") {
     // An empty value removes a tag, the file's and each sound track's.
     for (const k of loudnessKeys) args.push("-metadata", `${k}=`);
@@ -1445,7 +1468,7 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
         ? String(meta)
         : "-1",
   );
-  if (cover !== undefined && c === "mp3") args.push("-id3v2_version", "3");
+  if (olderId3(make)) args.push("-id3v2_version", "3");
   if (c === "mp4" || c === "m4a") args.push("-movflags", "+faststart");
   if (run.threads !== undefined) args.push("-threads", String(run.threads));
   args.push("-f", muxers[c], `file:${make.output}`);
@@ -2266,7 +2289,44 @@ const exactPicture = (
 
 // ---- make
 
+// Divides the artists FFmpeg wrote as one value in `m`'s file
+// (artists-tag.ts); false where that can't be done, true where there are
+// none to divide.
+const divideArtists = (fsys: FileSystem.FileSystem, m: Make) => {
+  const apart = artistsApart(m);
+  if (apart === undefined || apart.way === "mp4") return Effect.succeed(true);
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const f = yield* fsys.open(m.output, { flag: "r+" });
+      const patches = yield* splitArtists(m.container, (at, n) => readFull(f, at, n));
+      if (patches === undefined) return false;
+      for (const p of patches) {
+        yield* f.seek(BigInt(p.at), "start");
+        yield* f.writeAll(p.bytes);
+      }
+      yield* f.sync;
+      return true;
+    }),
+  ).pipe(Effect.catch(() => Effect.succeed(false)));
+};
+
+// Makes `m`'s file.  One whose artists can't be written one by one is made
+// again with the line alone, never left with a value no player can read.
 const make = (
+  spawn: Spawn,
+  fsys: FileSystem.FileSystem,
+  m: Make,
+  run: ProcessorRun,
+  report: Report,
+) =>
+  Effect.gen(function* () {
+    const done = yield* makeFile(spawn, fsys, m, run, report);
+    if ((yield* divideArtists(fsys, m)) || m.tags === undefined || m.tags === "none") return done;
+    const { artists: _, ...tags } = m.tags;
+    return yield* makeFile(spawn, fsys, { ...m, tags }, run, report);
+  });
+
+const makeFile = (
   spawn: Spawn,
   fsys: FileSystem.FileSystem,
   m: Make,
@@ -2521,20 +2581,33 @@ const make = (
         ? { eightBit: eightBitOf(prepared.picture.eightBit) }
         : {}),
     };
+    // Several artists go in an MP4 with its loudness tags, in one edit; one
+    // that can't be edited keeps the line alone.
+    const apart = artistsApart(m);
+    const artists = apart?.way === "mp4" ? [{ name: ARTISTS_TAG, value: apart.names }] : [];
     // An adjusted sound is even already: it takes no tags.
     const loud = typeof m.loudness === "object" ? m.loudness : undefined;
     const tagged =
       loud !== undefined &&
       !(loud.adjust && m.sound !== "copy") &&
       loud.measured.some((x) => x !== undefined);
-    if (!tagged) return depth;
+    if (!tagged) {
+      if (artists.length > 0) yield* tagFreeform(spawn, fsys, m.output, artists, run, temps);
+      return depth;
+    }
     const tracks = soundTracks(m);
     if (c === "mkv" || c === "webm") return depth;
     // Several sound tracks, which a container that holds tags only for the
     // file can't tell apart.
-    if (tracks > 1 || c === "wav") return { ...depth, untagged: true } satisfies MakeDone;
+    if (tracks > 1 || c === "wav") {
+      if (artists.length > 0) yield* tagFreeform(spawn, fsys, m.output, artists, run, temps);
+      return { ...depth, untagged: true } satisfies MakeDone;
+    }
     if (c !== "mp4" && c !== "m4a") return depth;
-    const tags = replayGain(loud!.measured[0]!).map(([name, value]) => ({ name, value }));
+    const tags = [
+      ...replayGain(loud!.measured[0]!).map(([name, value]) => ({ name, value })),
+      ...artists,
+    ];
     return (yield* tagFreeform(spawn, fsys, m.output, tags, run, temps))
       ? depth
       : ({ ...depth, untagged: true } satisfies MakeDone);
@@ -2588,7 +2661,7 @@ const tagFreeform = (
   spawn: Spawn,
   fsys: FileSystem.FileSystem,
   file: string,
-  tags: ReadonlyArray<{ readonly name: string; readonly value: string }>,
+  tags: ReadonlyArray<FreeformTag>,
   run: ProcessorRun,
   temps: Array<string>,
 ) => {
@@ -2635,7 +2708,11 @@ const tagFreeform = (
     const read = yield* Effect.scoped(
       Effect.map(mp4Of(fsys, copy), (back) => (back === undefined ? [] : freeformTags(back.moov))),
     );
-    if (!tags.every((t) => read.some((r) => r.name === t.name && r.value === t.value)))
+    if (
+      !tags.every((t) =>
+        [t.value].flat().every((v) => read.some((r) => r.name === t.name && r.value === v)),
+      )
+    )
       return false;
     yield* fsys.rename(copy, file);
     return true;

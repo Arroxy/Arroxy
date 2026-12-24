@@ -87,9 +87,13 @@ export interface Chapter {
 // file another app moved and retagged is still known as the item's.  MP4
 // and M4A carry the item only as `link`: a tag of Arroxy's own there would
 // cost a copy of the whole file after the pass.  WAV keeps neither.
+// `artist` is the line a player shows; `artists`, two or more, each by
+// itself, goes beside it where the container has a way to hold several
+// (`artists-tag.ts` in engine-ffmpeg), and is left out elsewhere.
 export interface Tags {
   readonly title?: string;
   readonly artist?: string;
+  readonly artists?: ReadonlyArray<string>;
   readonly albumArtist?: string;
   readonly album?: string;
   readonly track?: number;

@@ -31,6 +31,12 @@ export type FreeformEdit =
   | { readonly _tag: "edit"; readonly pieces: ReadonlyArray<Piece>; readonly moved: boolean }
   | { readonly _tag: "unsupported"; readonly why: "fragmented" | "no_moov" | "malformed" };
 
+/** A freeform item to set: its text, or several, each a `data` box of the one item, as iTunes and Picard store a tag of several values. */
+export interface FreeformTag {
+  readonly name: string;
+  readonly value: string | ReadonlyArray<string>;
+}
+
 const MAX_U32 = 0xffffffff;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("latin1");
@@ -106,7 +112,8 @@ export const boxAt = (header: Uint8Array, at: number, size: number): TopBox | un
 
 /**
  * The freeform items of `moov` (the bytes of a `moov` box), by name and
- * text, in file order: what `freeformEdit` set reads back. None where
+ * text, in file order, an item of several values once for each: what
+ * `freeformEdit` set reads back. None where
  * `moov/udta/meta/ilst` doesn't exist or doesn't fit.
  */
 export const freeformTags = (
@@ -123,10 +130,12 @@ export const freeformTags = (
   return (kids(moov, ilst.start + ilst.head, ilst.end) ?? []).flatMap((item) => {
     if (item.type !== "----") return [];
     const name = itemName(moov, item);
-    const data = kids(moov, item.start + item.head, item.end)?.find((c) => c.type === "data");
-    if (typeof name !== "string" || data === undefined || data.end - data.start < data.head + 8)
-      return [];
-    return [{ name, value: utf8.decode(moov.subarray(data.start + data.head + 8, data.end)) }];
+    if (typeof name !== "string") return [];
+    return (kids(moov, item.start + item.head, item.end) ?? []).flatMap((data) =>
+      data.type !== "data" || data.end - data.start < data.head + 8
+        ? []
+        : [{ name, value: utf8.decode(moov.subarray(data.start + data.head + 8, data.end)) }],
+    );
   });
 };
 
@@ -235,12 +244,12 @@ const hdlr = (): Uint8Array =>
     new Uint8Array(1),
   );
 
-const freeformItem = (name: string, value: string): Uint8Array =>
+const freeformItem = ({ name, value }: FreeformTag): Uint8Array =>
   box(
     "----",
     box("mean", u32(0), encoder.encode("com.apple.iTunes")),
     box("name", u32(0), encoder.encode(name)),
-    box("data", u32(1), u32(0), encoder.encode(value)),
+    ...[value].flat().map((v) => box("data", u32(1), u32(0), encoder.encode(v))),
   );
 
 // The name of a `----` item, or undefined when it has none; `null` when its boxes don't fit.
@@ -256,10 +265,10 @@ const itemName = (buf: Uint8Array, item: Sub): string | undefined | null => {
 const withTags = (
   buf: Uint8Array,
   root: Sub,
-  tags: ReadonlyArray<{ readonly name: string; readonly value: string }>,
+  tags: ReadonlyArray<FreeformTag>,
 ): Uint8Array | undefined => {
   const names = new Set(tags.map((t) => t.name.toLowerCase()));
-  const added = tags.map((t) => freeformItem(t.name, t.value));
+  const added = tags.map(freeformItem);
   const items = (existing: Sub | undefined): Uint8Array | undefined => {
     if (existing === undefined) return box("ilst", ...added);
     return rewrite(buf, existing, 0, (children) => {
@@ -378,7 +387,7 @@ const copy = (start: number, end: number): Piece[] => (start < end ? [{ copy: [s
 export const freeformEdit = (
   top: ReadonlyArray<TopBox>,
   moov: Uint8Array,
-  tags: ReadonlyArray<{ readonly name: string; readonly value: string }>,
+  tags: ReadonlyArray<FreeformTag>,
 ): FreeformEdit => {
   const no = (why: "fragmented" | "no_moov" | "malformed"): FreeformEdit => ({
     _tag: "unsupported",

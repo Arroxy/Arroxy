@@ -725,7 +725,11 @@ export const Input = annotate(
 );
 
 // What an item or a list is, in Arroxy's terms; grows only by addition.
-// A podcast's show is `show`; `category` is the site's own.
+// A podcast's show is `show`; `category` is the site's own.  `date` is the
+// day the site got it, `releaseDate` the day it was released.  `songTitle`
+// is the song the site names, which a music video's `title` says more than;
+// a video that only plays a song may have one too.  These are the fields
+// with one value, which a filter names and a group is counted by.
 export const catalogFields = {
   title: SiteText,
   artist: SiteText,
@@ -738,8 +742,12 @@ export const catalogFields = {
   date: Day,
   uploader: SiteText,
   category: SiteText,
+  albumArtist: SiteText,
+  releaseDate: Day,
+  songTitle: SiteText,
+  genre: SiteText,
 } as const;
-export const Catalog = Schema.Struct({
+const catalogIs = {
   title: Schema.optionalKey(catalogFields.title),
   artist: Schema.optionalKey(catalogFields.artist),
   album: Schema.optionalKey(catalogFields.album),
@@ -751,7 +759,19 @@ export const Catalog = Schema.Struct({
   date: Schema.optionalKey(catalogFields.date),
   uploader: Schema.optionalKey(catalogFields.uploader),
   category: Schema.optionalKey(catalogFields.category),
+  albumArtist: Schema.optionalKey(catalogFields.albumArtist),
+  releaseDate: Schema.optionalKey(catalogFields.releaseDate),
+  songTitle: Schema.optionalKey(catalogFields.songTitle),
+  genre: Schema.optionalKey(catalogFields.genre),
+} as const;
+// `artists`: each artist by itself, only where the site lists several apart;
+// one line that may name several is `artist` alone, never split.
+export const Catalog = Schema.Struct({
+  ...catalogIs,
+  artists: Schema.optionalKey(Schema.Array(SiteText)),
 }).annotate({ identifier: "Catalog" });
+// The catalog fields an entries or items filter names, each matching exactly.
+export const CatalogIs = Schema.Struct(catalogIs).annotate({ identifier: "CatalogIs" });
 // The catalog fields a results filter names: a value matches exactly, and
 // null matches an item that has no value for the field, which a group of
 // results missing that field is narrowed by.
@@ -767,6 +787,10 @@ export const CatalogWhere = Schema.Struct({
   date: Schema.optionalKey(Schema.NullOr(catalogFields.date)),
   uploader: Schema.optionalKey(Schema.NullOr(catalogFields.uploader)),
   category: Schema.optionalKey(Schema.NullOr(catalogFields.category)),
+  albumArtist: Schema.optionalKey(Schema.NullOr(catalogFields.albumArtist)),
+  releaseDate: Schema.optionalKey(Schema.NullOr(catalogFields.releaseDate)),
+  songTitle: Schema.optionalKey(Schema.NullOr(catalogFields.songTitle)),
+  genre: Schema.optionalKey(Schema.NullOr(catalogFields.genre)),
 }).annotate({ identifier: "CatalogWhere" });
 
 export const OutputCode = annotate(

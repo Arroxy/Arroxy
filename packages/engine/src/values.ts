@@ -377,9 +377,16 @@ export interface Catalog {
   readonly season?: number; // an integer
   readonly episode?: number; // an integer
   readonly year?: number; // an integer: the year the item was released
-  readonly date?: string; // RFC 3339 full-date
+  readonly date?: string; // RFC 3339 full-date: the day the site got it
   readonly uploader?: string;
   readonly category?: string; // the site's own
+  // Each artist by itself, only where the site lists several apart; one
+  // line that may name several stays whole, as `artist`.
+  readonly artists?: ReadonlyArray<string>;
+  readonly albumArtist?: string;
+  readonly releaseDate?: string; // RFC 3339 full-date: the day it was released
+  readonly songTitle?: string; // the song the site names, without what `title` adds
+  readonly genre?: string;
 }
 // One of the site's chapters, in ms from the item's start; `end` absent
 // means the next chapter's start, or the item's end.

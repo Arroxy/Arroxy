@@ -19,6 +19,8 @@ import {
   type PassEnded,
   type PassInput,
   shortBy,
+  type TagSource,
+  tagsOf,
 } from "../src/media.ts";
 import type { OutputInput } from "../src/media-outputs.ts";
 import type { Ended, Hold } from "../src/model.ts";
@@ -863,6 +865,123 @@ describe("embedding the cover, chapters and tags", () => {
     );
     expect(cut.make).not.toHaveProperty("chapters");
     expect(cut.embedded).toMatchObject({ chapters: false });
+  });
+});
+
+describe("a song's tags", () => {
+  const song = { title: "Safehouse", artist: "Ana", album: "Winter" };
+  const rows: ReadonlyArray<
+    readonly [name: string, source: TagSource, want: Readonly<Record<string, unknown>>]
+  > = [
+    [
+      "files a compilation's song under the album's artist, not the song's",
+      { catalog: { ...song, albumArtist: "Diskotopia" } },
+      { artist: "Ana", albumArtist: "Diskotopia" },
+    ],
+    [
+      "files a song with a guest under the album's one artist, as the songs without one",
+      { catalog: { ...song, artist: "Ana, Bo", artists: ["Ana", "Bo"] } },
+      { artist: "Ana, Bo", artists: ["Ana", "Bo"], albumArtist: "Ana" },
+    ],
+    [
+      "files a guest's song under an artist with a comma as that artist's own songs are filed",
+      {
+        catalog: {
+          ...song,
+          artist: "Tyler\uff0c The Fox, Bo",
+          artists: ["Tyler, The Fox", "Bo"],
+        },
+      },
+      { albumArtist: tagsOf({ catalog: { ...song, artist: "Tyler\uff0c The Fox" } }).artist },
+    ],
+    [
+      "leaves out a list of artists that misses one the line shown names",
+      { catalog: { ...song, artist: "Ana, Bo, Cy", artists: ["Ana", "Bo"] } },
+      { artist: "Ana, Bo, Cy", artists: undefined },
+    ],
+    [
+      "leaves out a list of artists the line shown no longer names",
+      { catalog: { ...song, artist: "Cy", artists: ["Ana", "Bo"] } },
+      { artist: "Cy", artists: undefined, albumArtist: "Cy" },
+    ],
+    [
+      "dates a song by its release year, not the day it was uploaded",
+      { catalog: { ...song, date: "2018-04-02", year: 1975 } },
+      { date: "1975" },
+    ],
+    [
+      "dates a song by its release day over a reissue's year",
+      { catalog: { ...song, date: "2018-04-02", year: 2023, releaseDate: "2002-05-13" } },
+      { date: "2002-05-13" },
+    ],
+    [
+      "dates a song its site names no artist or album of by its release",
+      {
+        catalog: {
+          title: "Uplifting",
+          songTitle: "Uplifting",
+          uploader: "Ana",
+          date: "2018-04-02",
+          releaseDate: "2002-05-13",
+        },
+      },
+      { date: "2002-05-13" },
+    ],
+    [
+      "dates a premiere that is no song by the day its site got it",
+      { catalog: { title: "Live", date: "2024-05-01", year: 2024, releaseDate: "2024-05-03" } },
+      { date: "2024-05-01" },
+    ],
+    [
+      "gives a music video the song's own title",
+      {
+        catalog: {
+          title: "Ana - SAFEHOUSE (Official Video)",
+          artist: "Ana",
+          uploader: "AnaVEVO",
+          songTitle: "Safehouse",
+        },
+      },
+      { title: "Safehouse" },
+    ],
+    [
+      "keeps the title of another's video about a song",
+      {
+        catalog: {
+          title: "Ana - Safehouse REACTION",
+          artist: "Ana",
+          uploader: "Bo reacts",
+          songTitle: "Safehouse",
+        },
+      },
+      { title: "Ana - Safehouse REACTION" },
+    ],
+    [
+      "keeps a title that holds the song's only inside a word",
+      {
+        catalog: { title: "My phone tour", artist: "Ana", uploader: "Ana", songTitle: "One" },
+      },
+      { title: "My phone tour" },
+    ],
+    [
+      "writes the site's genre over its category",
+      { catalog: { ...song, genre: "Trance", category: "Music" } },
+      { genre: "Trance" },
+    ],
+    [
+      "numbers a song by its place in its album where the site gives no number",
+      { catalog: song, place: 7 },
+      { track: 7 },
+    ],
+    [
+      "keeps the number the site gives over its place",
+      { catalog: { ...song, track: 3 }, place: 7 },
+      { track: 3 },
+    ],
+  ];
+  it.each(rows)("%s", (_, source, want) => {
+    const got: Readonly<Record<string, unknown>> = { ...tagsOf(source) };
+    expect(Object.fromEntries(Object.keys(want).map((k) => [k, got[k]]))).toEqual(want);
   });
 });
 

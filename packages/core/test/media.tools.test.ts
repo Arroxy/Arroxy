@@ -505,6 +505,18 @@ beforeAll(async () => {
     "1",
     at("thumbnail.webp"),
   ]);
+  // A cover of a real one's size, more than an Ogg page holds (65,025 bytes).
+  run([
+    "-f",
+    "lavfi",
+    "-i",
+    "testsrc2=size=1280x1280:duration=1",
+    "-frames:v",
+    "1",
+    "-q:v",
+    "1",
+    at("cover.jpg"),
+  ]);
   fs.writeFileSync(
     at("subtitle.en.vtt"),
     "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n \nhello<00:00:00.500><c> there</c>\n\n00:00:02.000 --> 00:00:02.010\nhello there\n \n\n00:00:02.010 --> 00:00:04.000\nhello there\nhow are you\n",
@@ -1082,6 +1094,84 @@ describe("Media with the real FFmpeg", () => {
         });
         expect(yield* keyIn(out.path, audio === "m4a")).toEqual(item);
         expect(decodeErrors(out.path)).toBe("");
+      }).pipe(Effect.scoped, Effect.runPromise),
+  );
+
+  // FFmpeg reads several values as one or as the first alone, so what a
+  // player finds is checked in the file's own bytes: Vorbis comments one
+  // after another with their lengths, ID3v2.4's NUL between values, and an
+  // MP4 item's `data` boxes.  The cover fills several Ogg pages beside them,
+  // and FFmpeg's decoder says when a page's checksum is wrong.
+  const comment = (name: string) => {
+    const text = Buffer.from(`ARTISTS=${name}`);
+    const length = Buffer.alloc(4);
+    length.writeUInt32LE(text.length);
+    return Buffer.concat([length, text]);
+  };
+  const box = (name: string) => {
+    const text = Buffer.from(name);
+    const head = Buffer.from("\0\0\0\0data\0\0\0\x01\0\0\0\0", "latin1");
+    head.writeUInt32BE(head.length + text.length);
+    return Buffer.concat([head, text]);
+  };
+  const names = ["Ana", "Björk, Jr."];
+  const comments = Buffer.concat(names.map(comment));
+  const song = (audio: string, cover: boolean): Partial<PassInput> => ({
+    files: [{ path: s("sound.webm"), parts: ["sound:en"] }],
+    made: "audio",
+    parts: ["sound:en"],
+    container: { audio },
+    loudness: "tags",
+    embed: {
+      tags: { catalog: { title: "Clip", artist: "Ana, Björk\uff0c Jr.", artists: names } },
+      ...(cover ? { cover: { path: s("cover.jpg") } } : {}),
+    },
+  });
+  it.each([
+    ["flac", true, comments],
+    ["opus", true, comments],
+    ["ogg", true, comments],
+    ["mp3", false, Buffer.from("ARTISTS\0Ana\0Björk, Jr.\0")],
+    ["m4a", true, Buffer.concat(names.map(box))],
+    // ID3v2.3, which a cover brings, can't hold several: the line alone.
+    ["mp3", true, undefined],
+  ] as const)(
+    "writes each artist of a song by itself into %s audio, beside the line shown (with a cover: %s)",
+    (audio, cover, bytes) =>
+      Effect.gen(function* () {
+        const out = yield* pass(song(audio, cover));
+        expect(out.container).toBe(audio);
+        const file = fs.readFileSync(out.path);
+        expect(file.includes(bytes ?? "ARTISTS")).toBe(bytes !== undefined);
+        // Nor as ID3v2.3 writes a name that isn't ASCII, nor still in one value.
+        expect(file.includes(Buffer.from("ARTISTS", "utf16le"))).toBe(false);
+        expect(file.includes("Ana\x1f")).toBe(false);
+        expect(tags(probe(out.path))).toMatchObject({
+          title: "Clip",
+          artist: "Ana, Björk\uff0c Jr.",
+        });
+        expect(decodeErrors(out.path)).toBe("");
+      }).pipe(Effect.scoped, Effect.runPromise),
+  );
+
+  // A chapter's file starts from the whole one's tags, of which FFmpeg reads
+  // several artists as one value or as the first alone.
+  it.each([
+    ["flac", true],
+    ["m4a", true],
+    ["opus", false],
+  ] as const)(
+    "splits %s audio that has each artist by itself into files with the line shown, never with some of the artists (with a cover: %s)",
+    (audio, cover) =>
+      Effect.gen(function* () {
+        const { path: whole } = yield* pass(song(audio, cover));
+        const parts = yield* splitInto({ path: whole, container: audio });
+        expect(
+          parts.files.map((f) => [
+            tags(probe(f.path))["artist"],
+            fs.readFileSync(f.path).includes("ARTISTS"),
+          ]),
+        ).toEqual(chapters.map(() => ["Ana, Björk\uff0c Jr.", false]));
       }).pipe(Effect.scoped, Effect.runPromise),
   );
 

@@ -72,7 +72,7 @@ import {
 } from "./codec.ts";
 import { FailureCode, HoldCode, NoticeCode, TurnedAwayCode, WaitCode } from "./codes.ts";
 import {
-  Catalog,
+  CatalogIs,
   CatalogWhere,
   catalogFields,
   Kind,
@@ -297,7 +297,7 @@ export const EntryWhere = where("Entry", EntryId, {
   counts: optDescribed(Schema.Boolean, "Counts toward its add being complete"),
   kind: ofKind,
   number: opt(Numbered),
-  catalog: optDescribed(Catalog, "Whose catalog field is exactly this, as read from its site"),
+  catalog: optDescribed(CatalogIs, "Whose catalog field is exactly this, as read from its site"),
 });
 
 export const ItemWhere = where("Item", ItemKey, {
@@ -307,7 +307,7 @@ export const ItemWhere = where("Item", ItemKey, {
   following: optDescribed(Schema.Boolean, "Followed by the person, or not"),
   result: filesIn,
   kind: optDescribed(arr(Kind), "Having a result of this kind"),
-  catalog: optDescribed(Catalog, "Whose catalog field is exactly this, as read from its site"),
+  catalog: optDescribed(CatalogIs, "Whose catalog field is exactly this, as read from its site"),
 });
 
 export const ResultWhere = where("Result", ResultId, {

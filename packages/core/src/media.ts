@@ -116,6 +116,9 @@ export interface TagSource {
   readonly description?: string;
   readonly link?: string;
   readonly item?: { readonly site: string; readonly id: string };
+  // Its place in the album it was downloaded from, its number where the
+  // site gives none.
+  readonly place?: number;
 }
 
 // Whether Media makes a main output of kind `made` through a pass: timed
@@ -394,24 +397,68 @@ export const arrivedOf = (i: Inspected): Arrived => {
   };
 };
 
+// A name or a line as yt-dlp writes the line: a name's own commas
+// full-width, so the `, ` between names reads as one.
+const wide = (line: string): string => line.replaceAll(",", "\uff0c");
+// The artists the site lists apart, where the line shown is made of just
+// them: an item asked about again may have a newer line beside an older list.
+const artistsApart = (c: Catalog): ReadonlyArray<string> | undefined =>
+  c.artist !== undefined &&
+  c.artists !== undefined &&
+  c.artists.length > 1 &&
+  wide(c.artist) === wide(c.artists.join(", "))
+    ? c.artists
+    : undefined;
+// The one artist an album is filed under, the same for each of its songs,
+// or players split it: the site's own, else the song's first artist, so a
+// guest on one song changes nothing.  That artist is written as the line of
+// a song of its own writes it.
+export const albumArtistOf = (c: Catalog): string | undefined => {
+  const first = artistsApart(c)?.[0];
+  return c.albumArtist ?? (first === undefined ? (c.artist ?? c.uploader) : wide(first));
+};
+// A song's own title for an item titled more, as a music video is: only on
+// the artist's own channel or page, whose title holds it as whole words.
+// Anywhere else the site may name a song a video only plays, reacts to or
+// covers, and the item's title says so.
+const ownTitle = (c: Catalog): string | undefined => {
+  const plain = (x: string) =>
+    x
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  const squeezed = (x: string) => plain(x).replaceAll(" ", "");
+  const artist = squeezed(artistsApart(c)?.[0] ?? c.artist ?? "");
+  const song = plain(c.songTitle ?? "");
+  return artist !== "" &&
+    song !== "" &&
+    squeezed(c.uploader ?? "").includes(artist) &&
+    ` ${plain(c.title ?? "")} `.includes(` ${song} `)
+    ? c.songTitle
+    : undefined;
+};
+
 // The tags a catalog gives, in the processor's terms: the uploader stands
-// in for an artist, the year for a date.
+// in for an artist, the year for a date.  A song is dated by its release,
+// anything else by the day its site got it, though a premiere has a release
+// day too.
 export const tagsOf = (t: TagSource): Tags => {
   const c = t.catalog;
-  const date = c.date ?? (c.year === undefined ? undefined : String(c.year));
-  const artist = c.artist ?? c.uploader;
+  const song = [c.artist, c.album, c.track, c.songTitle].some((x) => x !== undefined);
+  const year = c.year === undefined ? undefined : String(c.year);
   return Object.fromEntries(
     Object.entries({
-      title: c.title,
-      artist,
-      albumArtist: c.album === undefined ? undefined : artist,
+      title: ownTitle(c) ?? c.title,
+      artist: c.artist ?? c.uploader,
+      artists: artistsApart(c),
+      albumArtist: c.album === undefined ? undefined : albumArtistOf(c),
       album: c.album,
-      track: c.track,
+      track: c.track ?? t.place,
       show: c.show,
       season: c.season,
       episode: c.episode,
-      date,
-      genre: c.category,
+      date: (song ? (c.releaseDate ?? year) : undefined) ?? c.date ?? year,
+      genre: c.genre ?? c.category,
       description: t.description?.trim(),
       link: t.link,
       item: t.item === undefined ? undefined : `${t.item.site}/${t.item.id}`,

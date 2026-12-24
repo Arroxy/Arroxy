@@ -151,6 +151,7 @@ import {
 } from "./containers.ts";
 import { alsoOf, didOf, offAlsoOf, outcomeOf, packagesOnly, rewritesSound } from "./kindUses.ts";
 import {
+  albumArtistOf,
   type Made as MadeFiles,
   type Media,
   type PassEnded,
@@ -6856,6 +6857,7 @@ export const makeTasks = (
       marked?: ReadonlyArray<CutSegment>;
     };
     const c = w.offer.catalog;
+    const albumArtist = albumArtistOf(c);
     const subtitles = passInputOf(w, work)?.embed?.subtitles;
     return {
       path: w.pass.path,
@@ -6871,7 +6873,7 @@ export const makeTasks = (
         ? {
             tracks: {
               ...((c.album ?? c.title) === undefined ? {} : { album: c.album ?? c.title }),
-              ...((c.artist ?? c.uploader) === undefined ? {} : { artist: c.artist ?? c.uploader }),
+              ...(albumArtist === undefined ? {} : { artist: albumArtist }),
             },
           }
         : {}),
@@ -6890,11 +6892,13 @@ export const makeTasks = (
     plan.kind.source !== "automatic" && plan.kind.value !== "as_served";
   // What a pass embeds and cuts, from the plan (or, in a rework, from what
   // the result records plus the change) and what the extras' steps got.
-  // `item`: the task's item, whose key tagging marks the file with.
+  // `item`: the task's item, whose key tagging marks the file with; `place`:
+  // its place in the album it came from (`TagSource`).
   const passInputOf = (
     w: Work,
     work: string,
     item?: { readonly site: string; readonly id: string },
+    place?: number,
   ): Omit<PassInput, "room"> | undefined => {
     const rm = w.remake;
     const made = (w.rework?.kind as Plan["made"]) ?? w.plan.made;
@@ -7006,6 +7010,7 @@ export const makeTasks = (
                         : { description: offer.description }),
                       link: offer.link,
                       ...(item === undefined ? {} : { item }),
+                      ...(place === undefined ? {} : { place }),
                     },
                   }
                 : {}),
@@ -7029,6 +7034,7 @@ export const makeTasks = (
                           : { description: offer.description }),
                         link: offer.link,
                         ...(item === undefined ? {} : { item }),
+                        ...(place === undefined ? {} : { place }),
                       },
                     }
                   : {}),
@@ -7837,12 +7843,16 @@ export const makeTasks = (
             inputs: w.inputs.map((f) => ({ ...f, path: s.path })),
           };
         }
+        // A song's place in an album is its track number, as its name reads
+        // it; its place in any other list says nothing of the song.
+        const from = (yield* originLists(t.id)).at(-1);
         const input = passInputOf(
           reading,
           work,
           t.item_site === null || t.item_id === null
             ? undefined
             : { site: t.item_site, id: t.item_id },
+          from?.kind === "album" ? from.numbers.place : undefined,
         );
         if (input === undefined) return { _tag: "ended" } as const;
         // An action's SponsorBlock that cuts or marks nothing, on a file whose

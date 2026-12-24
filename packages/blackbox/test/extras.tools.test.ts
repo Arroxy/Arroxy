@@ -57,6 +57,17 @@ const itemOf = (id: string, clip: Uint8Array): fixture.Item => ({
   segments: [{ category: "sponsor", segment: [5, 9] }],
 });
 
+// What a YouTube Music song's page says: no track number.
+const song = {
+  artist: "Ana, Bo",
+  artists: ["Ana", "Bo"],
+  album: "Winter",
+  albumArtist: "Ana",
+  releaseDate: "2002-05-13",
+  songTitle: "Safehouse",
+  genre: "Trance",
+};
+
 beforeAll(async () => {
   cache = devToolsCache();
   const ff = await unpackDevTool("ffmpeg", tempFolder("ffmpeg"));
@@ -104,8 +115,21 @@ beforeAll(async () => {
     ) as Obj;
   const bytes = new Uint8Array(fs.readFileSync(clip));
   site = await fixture.start(
-    ["warm", "subbed", "covered", "cut", "section", "late", "acted"].map((id) => itemOf(id, bytes)),
-    { tools: cache },
+    [
+      ...["warm", "subbed", "covered", "cut", "section", "late", "acted"].map((id) =>
+        itemOf(id, bytes),
+      ),
+      ...["first", "second"].map((id) => ({ ...itemOf(id, bytes), catalog: song })),
+    ],
+    {
+      tools: cache,
+      lists: (["album", "playlist"] as const).map((kind) => ({
+        id: kind,
+        kind,
+        title: `Fixture ${kind}`,
+        entries: [{ item: "first" }, { item: "second" }],
+      })),
+    },
   );
   data = tempFolder("data");
   daemon = startDaemon(data, ["--tools", cache]);
@@ -202,6 +226,40 @@ describe("extras with the real tools", () => {
         { type: "video", codec: "mjpeg", cover: true },
       ]);
     }),
+  );
+
+  // Bug: a YouTube Music album's songs had their number in the file's name
+  // and none in its tags.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
+  it.live.each([
+    ["an album's songs by their places in it", "album", ["1", "2"]],
+    ["none of a playlist's songs", "playlist", [undefined, undefined]],
+  ] as const)(
+    "numbers %s in their tags, and keeps what the site says of each",
+    ([, list, numbers]) =>
+      Effect.gen(function* () {
+        const added = yield* call("add", {
+          inputs: [{ _tag: "link", url: fixture.listLink(list) }],
+          choices: { folder: tempFolder("out"), kind: "audio", duplicates: "again" },
+        });
+        const listTask = added["tasks"][0].ref;
+        const of = {
+          _tag: "task",
+          where: { add: [(yield* call("get", { ref: listTask }))["add"]] },
+        };
+        yield* call("wait", { ref: listTask });
+        yield* call("wait", { ref: of });
+        const found = yield* call("find", { of });
+        const files = (found["records"] as ReadonlyArray<Obj>)
+          .flatMap((r) => r["outputs"] ?? [])
+          .filter((o: Obj) => o["output"] === "media")
+          .map((o: Obj) => o["files"][0] as string)
+          .sort();
+        expect(files.map((f) => ffprobe(f)["format"]["tags"]["track"])).toEqual(numbers);
+        const items = yield* call("find", { of: { _tag: "item", where: { isList: false } } });
+        const first = (items["records"] as ReadonlyArray<Obj>).find((i) => i["ref"].id === "first");
+        expect(first?.["catalog"]).toMatchObject(song);
+      }),
   );
 
   it.live("cuts SponsorBlock's segments out, shifting the chapters", () =>

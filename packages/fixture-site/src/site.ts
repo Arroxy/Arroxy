@@ -169,6 +169,11 @@ export const siteKeyOf = (host: string): string | undefined => {
 // maps to Arroxy's catalog fields.
 export interface Catalog {
   readonly artist?: string;
+  readonly artists?: ReadonlyArray<string>;
+  readonly albumArtist?: string;
+  readonly releaseDate?: string;
+  readonly songTitle?: string;
+  readonly genre?: string;
   readonly album?: string;
   readonly track?: number;
   readonly show?: string;

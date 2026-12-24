@@ -291,6 +291,13 @@ const catalogOf = (title: string, c: Obj): Catalog =>
     date: str(c, "date"),
     uploader: str(c, "uploader"),
     category: str(c, "category"),
+    artists: Array.isArray(c["artists"])
+      ? c["artists"].filter((a) => typeof a === "string")
+      : undefined,
+    albumArtist: str(c, "albumArtist"),
+    releaseDate: str(c, "releaseDate"),
+    songTitle: str(c, "songTitle"),
+    genre: str(c, "genre"),
   });
 
 const ms = (seconds: number | undefined) =>

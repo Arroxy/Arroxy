@@ -1383,9 +1383,38 @@ const fetchable = (route: Route) => (f: Obj) =>
   !(f["vcodec"] === "none" && f["acodec"] === "none") &&
   (route._tag === "direct" || OVER_HTTP.has(protocolOf(f) ?? ""));
 
+// The extractors that read each artist from a field or a separator of the
+// site's own.  Any other's `artists` may be a line cut at its commas, by
+// yt-dlp (`_deprecated_multivalue_fields`) or by the extractor, as TikTok's
+// and JioSaavn's.
+const LISTS_ARTISTS: ReadonlySet<string> = new Set([
+  "Youtube",
+  "IdagioTrack",
+  "MonsterSirenHypergryphMusic",
+]);
+// The site's artists one by one, where it lists several and `artist`, the
+// line shown, is made of the same names (yt-dlp joins them with `, `, a
+// name's own commas full-width).
+const artistsOf = (info: Obj): ReadonlyArray<string> | undefined => {
+  const listed = info["artists"];
+  if (!Array.isArray(listed) || !LISTS_ARTISTS.has(str(info, "extractor_key") ?? ""))
+    return undefined;
+  const names = listed.filter((a): a is string => typeof a === "string" && a.trim() !== "");
+  const line = names.map((a) => a.replaceAll(",", "\uff0c")).join(", ");
+  return names.length > 1 && (str(info, "artist") ?? line) === line ? names : undefined;
+};
+// A field yt-dlp gives both as a list and as a line: the one value as the
+// site wrote it, since the line has its commas full-width, else the line.
+const lineOf = (info: Obj, line: string, list: string): string | undefined => {
+  const values = info[list];
+  const only = Array.isArray(values) && values.length === 1 ? values[0] : undefined;
+  return typeof only === "string" && only !== "" ? only : str(info, line);
+};
+
 // The catalog from yt-dlp's own fields: `track` is the track's title, so
 // the number is `track_number`; a show is yt-dlp's `series`; the year is
-// the release's, never the upload's.
+// the release's, never the upload's.  A SoundCloud playlist's rows name its
+// maker as the album's artist, which is no fact of the song's.
 const catalogOf = (info: Obj): Catalog => {
   const artists = info["artists"];
   const category = Array.isArray(info["categories"]) ? info["categories"][0] : undefined;
@@ -1403,6 +1432,12 @@ const catalogOf = (info: Obj): Catalog => {
     episode: int(info, "episode_number"),
     year: int(info, "release_year") ?? yearOf(str(info, "release_date")),
     category: typeof category === "string" && category !== "" ? category : undefined,
+    artists: artistsOf(info),
+    albumArtist:
+      info["album_type"] === "playlist" ? undefined : lineOf(info, "album_artist", "album_artists"),
+    releaseDate: dayOf(str(info, "release_date")),
+    songTitle: str(info, "track"),
+    genre: lineOf(info, "genre", "genres"),
   });
 };
 

@@ -587,6 +587,84 @@ describe("probe", () => {
       }),
   );
 
+  // Hand-written, each modeled on what yt-dlp 2026.12.12 makes of such an
+  // answer: youtube/_video.py's reading of a YouTube Music description and of
+  // a video's Song and Artist rows, bandcamp.py, soundcloud.py's tracks and
+  // sets, and YoutubeDL.py's `_fill_common_fields`, which cuts a line of
+  // artists at its commas into `artists`, and joins a list into the line with
+  // each name's own commas full-width.
+  const facts = ["artists", "albumArtist", "releaseDate", "songTitle", "genre"] as const;
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+  it.effect.each([
+    [
+      "a YouTube Music song's artists one by one, and its release day",
+      {
+        title: "Burn Out",
+        track: "Burn Out",
+        artists: ["Ana", "Earth, Wind & Fire"],
+        artist: "Ana, Earth\uff0c Wind & Fire",
+        album: "Every Day",
+        release_date: "20020513",
+        release_year: 2023,
+      },
+      {
+        artists: ["Ana", "Earth, Wind & Fire"],
+        releaseDate: "2002-05-13",
+        songTitle: "Burn Out",
+      },
+    ],
+    [
+      "a music video's own song title, and no list for its one artist",
+      {
+        title: "Ana - First Light (Official Video)",
+        track: "First Light",
+        artists: ["Ana"],
+        artist: "Ana",
+      },
+      { songTitle: "First Light" },
+    ],
+    [
+      "a Bandcamp compilation's album artist, its line of artists never cut at a comma",
+      {
+        extractor_key: "Bandcamp",
+        title: "Earth, Wind & Fire - Safehouse",
+        track: "Safehouse",
+        artist: "Earth, Wind & Fire",
+        artists: ["Earth", "Wind & Fire"],
+        album: "Winter Compilation",
+        album_artist: "Diskotopia",
+        album_artists: ["Diskotopia"],
+        release_date: "20161207",
+      },
+      { albumArtist: "Diskotopia", releaseDate: "2016-12-07", songTitle: "Safehouse" },
+    ],
+    [
+      "a SoundCloud song's genre as the site writes it, and not a playlist's maker as its album's artist",
+      {
+        extractor_key: "Soundcloud",
+        title: "Uplifting",
+        track: "Uplifting",
+        genres: ["Dance, Trance"],
+        genre: "Dance\uff0c Trance",
+        album: "My favourites",
+        album_type: "playlist",
+        album_artist: "A listener",
+        album_artists: ["A listener"],
+      },
+      { songTitle: "Uplifting", genre: "Dance, Trance" },
+    ],
+    ["nothing of an ordinary video", {}, {}],
+  ] as const)("keeps %s", ([, says, kept]) =>
+    Effect.gen(function* () {
+      const { offer } = yield* probed({ ...youtubeVideo, ...says });
+      expect(
+        Object.fromEntries(
+          facts.flatMap((f) => (offer.catalog[f] === undefined ? [] : [[f, offer.catalog[f]]])),
+        ),
+      ).toEqual(kept);
+    }),
+  );
+
   // Hand-written rows, each modeled on what yt-dlp's YouTube extractor
   // writes for such a stream (its `format_note`, `preference` and
   // `language`), for the watermark on its TikTok extractor, and for the AI
