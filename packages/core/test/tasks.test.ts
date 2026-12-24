@@ -6909,6 +6909,8 @@ it.effect(
         if (wait !== "0 seconds") {
           yield* f.heldOn("backoff");
           yield* TestClock.adjust(wait);
+          // Its link is asked before anything goes: it may have expired since.
+          yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "cannot");
         }
         fetch = yield* Queue.take(h.fetches);
         expect(fetch.more?.own?.fresh).toBe(true);

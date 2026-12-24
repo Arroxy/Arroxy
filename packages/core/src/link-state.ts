@@ -130,13 +130,15 @@ export const cannotGoOn = (
 ): LinkState | "too_often" => {
   if (s.odd !== true)
     return { ...s, asks: true, odd: true, wait: { since: at, until: at + ASK_AGAIN } };
+  // After a wait its link is asked first whether it still leads to a file,
+  // since beginning again deletes what is kept.
   const wait = OVER_WAITS[s.overs ?? 0];
   if (wait === undefined) return "too_often";
   return {
     ...but(goesOn(s), "odd", "asked"),
     fresh: why,
     overs: (s.overs ?? 0) + 1,
-    ...(wait === 0 ? {} : { wait: { since: at, until: at + wait } }),
+    ...(wait === 0 ? {} : { asks: true, wait: { since: at, until: at + wait } }),
   };
 };
 
