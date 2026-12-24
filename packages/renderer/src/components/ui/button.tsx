@@ -41,17 +41,39 @@ const buttonVariants = cva(
   },
 );
 
+/**
+ * `focusableWhenDisabled`: disabled, it keeps the focus and its hint, a
+ * press does nothing, and every key but the press's own is still the
+ * window's, where Base UI's own takes each one but Tab, so no shortcut
+ * would run while the focus rests on it.
+ */
 function Button({
   className,
   variant = "default",
   size = "default",
+  disabled,
+  focusableWhenDisabled,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+  const rests = disabled === true && focusableWhenDisabled === true;
   return (
     <ButtonPrimitive
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
+      {...(rests
+        ? {
+            "aria-disabled": true,
+            // Nor does a submit button's send its form, or one in a row press the row.
+            onClick: (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+            },
+            // The hint around it closes on these.
+            onPointerDown: undefined,
+            onMouseDown: undefined,
+          }
+        : { disabled })}
     />
   );
 }
