@@ -130,6 +130,12 @@ export interface Header {
   readonly parentTree?: string;
   readonly number: number;
   readonly dryRun: boolean;
+  /**
+   * The checks asked of this candidate beyond those of every record: a gate
+   * that learns a new one asks it of the records it opens, so one opened
+   * before never waits for a row it never knew.
+   */
+  readonly asks?: ReadonlyArray<string>;
   /** The gate runner's own commit, so the rules that judged it are known. */
   readonly runner: string;
   readonly opened: string;
@@ -224,6 +230,7 @@ export const newRecord = (h: Header): string =>
         ]),
     `number: ${h.number}`,
     `dry_run: ${h.dryRun}`,
+    ...(h.asks === undefined ? [] : [`asks: ${h.asks.join(", ")}`]),
     ...(h.branch === undefined ? [] : [`branch: ${h.branch}`]),
     `runner: ${h.runner}`,
     `opened: ${h.opened}`,
@@ -278,6 +285,7 @@ export const parseRecord = (text: string): Record => {
     ...(fields.has("branch") ? { branch: field("branch") } : {}),
     number: Number(field("number")),
     dryRun: field("dry_run") === "true",
+    ...(fields.has("asks") ? { asks: field("asks").split(", ") } : {}),
     runner: field("runner"),
     opened: field("opened"),
   };
