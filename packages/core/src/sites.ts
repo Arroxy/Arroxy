@@ -4625,6 +4625,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 silent.delete(stepId(step));
                 failedTries.delete(stepId(step));
                 reached.delete(stepId(step));
+                backToSignedOut.delete(stepId(step));
                 progress.delete(stepId(step));
                 trailEnded(stepId(step));
               }),
@@ -4909,6 +4910,9 @@ export const makeSites = Effect.fn(function* (deps: {
       Effect.orDie,
       Effect.asVoid,
     );
+  // The fetches whose item was looked up again since a probe would go out
+  // signed out, while the core runs and no bytes have come (`attemptAs`).
+  const backToSignedOut = new Set<string>();
   // When each step's sign-in hold began, on the stamp clock Try now's `tryAt`
   // is read on, kept while the daemon runs: a Try now older than it is no
   // answer to this hold.
@@ -5481,7 +5485,10 @@ export const makeSites = Effect.fn(function* (deps: {
         const most = reached.get(id);
         const done = p.done ?? 0;
         const further = done > (most === undefined || most.unit !== p.unit ? 0 : most.done);
-        if (further) reached.set(id, { unit: p.unit, done });
+        if (further) {
+          reached.set(id, { unit: p.unit, done });
+          backToSignedOut.delete(id);
+        }
         const { estimated, ...shown } = p;
         const estimate = estimated === true ? ({ estimate: true } as const) : {};
         progress.set(id, { ...shown, ...estimate, ...endsAt(shown, at) });
@@ -6381,6 +6388,24 @@ export const makeSites = Effect.fn(function* (deps: {
           // No sign-in, the site's turned Off included, which only the
           // user's mode change brings back: the step waits for one.
           if (st._tag !== "signed_in") {
+            // A fetch goes out as its data's probe did, so where a probe
+            // would now go out signed out, as once signed-in downloads are no
+            // longer chosen, its item is probed again.  An extra's would take
+            // its download with it.
+            if (
+              request !== "probe" &&
+              opts.role !== "extra" &&
+              who !== undefined &&
+              (yield* whoFor(step, site, who.key)).identity === "anonymous"
+            ) {
+              // Once until bytes come: a page of another site that embeds the
+              // item is looked up as that site has it, signed in again.
+              if (!backToSignedOut.has(id)) {
+                backToSignedOut.add(id);
+                yield* ended({ _tag: "reprobe" });
+                return { _tag: "ended" } as const;
+              }
+            }
             const held = yield* signInHeld(step, who, st);
             if (!signInStamps.has(id)) signInStamps.set(id, yield* stamped);
             return {
@@ -9025,6 +9050,7 @@ export const makeSites = Effect.fn(function* (deps: {
             betterKept,
             reached,
             progress,
+            backToSignedOut,
           ])
             for (const id of map.keys()) if (id.startsWith(`${task}.`)) map.delete(id);
         }),

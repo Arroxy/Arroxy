@@ -624,6 +624,35 @@ it.effect(
     }),
 );
 
+// Bug: downloads that waited for a sign-in because signed-in downloads were
+// chosen went on waiting once they weren't.
+it.effect(
+  "the downloads waiting for a site's sign-in are woken when its sign-in is turned off, and when signed-in downloads are no longer chosen, for the site or for all",
+  () =>
+    Effect.gen(function* () {
+      const { set, signIns, keys } = yield* setup;
+      set.use = "always";
+      yield* signIns.settingsChanged;
+      // As a step asks before it waits.
+      yield* signIns.credential("youtube");
+      const woken = (change: Effect.Effect<unknown>) =>
+        Effect.gen(function* () {
+          keys.length = 0;
+          yield* change;
+          return keys.includes(keyOf("youtube"));
+        });
+      const write = (patch: Parameters<typeof signIns.write>[1]) =>
+        signIns.write("youtube", patch, undefined, false, () => ({}), true);
+      expect(yield* woken(write({ mode: "off" }))).toBe(true);
+      expect(yield* woken(write({ mode: null }))).toBe(true);
+      expect(yield* woken(write({ use: "needed" }))).toBe(true);
+      expect(yield* woken(write({ use: null }))).toBe(true);
+      set.use = "needed";
+      expect(yield* woken(signIns.settingsChanged)).toBe(true);
+      expect(yield* woken(signIns.settingsChanged)).toBe(false);
+    }),
+);
+
 // A watch opened while a look runs, such as the one a cookie's expiry
 // starts, counts from when that look began: the next look reads the
 // browser a minute on, never a minute after the tick next wakes.

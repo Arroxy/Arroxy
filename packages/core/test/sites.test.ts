@@ -2862,6 +2862,46 @@ it.effect(
     }),
 );
 
+// Bug: such a download went on waiting for a sign-in nobody asked for.
+it.effect(
+  "a fetch whose item was looked up signed in, by choice or for a better file, goes back to a signed-out look-up, once, when the sign-in is gone and not asked for, but waits for one where signed-in downloads are chosen",
+  () =>
+    Effect.gen(function* () {
+      const { h, ig } = yield* betterAt("better");
+      const signedIn = (task: string, link: string) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("10 minutes");
+          expect(yield* h.probe(task, link)).toEqual({ _tag: "started" });
+          return yield* h.finish(yield* h.gdl, { ok: probed(link) });
+        });
+      const better = yield* signedIn("a", ig);
+      const dataOf = (x: typeof better) => (x.e as { value: Probed }).value.fetchData;
+      h.signInSettings.use = "always";
+      const chosen = yield* signedIn("b", "https://www.instagram.com/p/C0deX_2/");
+      yield* h.push("instagram", []);
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* h.fetch("b", "instagram", dataOf(chosen))).toMatchObject({
+        _tag: "hold",
+        hold: { code: "sign_in" },
+      });
+      h.signInSettings.use = "better";
+      for (const [task, x] of [
+        ["a", better],
+        ["b", chosen],
+      ] as const) {
+        expect(dataOf(x).identity).toBe("signed_in");
+        expect(yield* h.fetch(task, "instagram", dataOf(x))).toEqual({ _tag: "ended" });
+        expect(yield* h.end).toMatchObject({ e: { _tag: "reprobe" } });
+        // Looked up signed in again, as on another site's page that embeds
+        // it, it waits: each look-up more would spend the account.
+        expect(yield* h.fetch(task, "instagram", dataOf(x))).toMatchObject({
+          _tag: "hold",
+          hold: { code: "sign_in" },
+        });
+      }
+    }),
+);
+
 it.effect(
   "with Also for a better file chosen, a signed-in attempt that fails after the signed-out offer was lost from memory, as by a restart, reads the item signed out again, and never goes signed in for it twice",
   () =>

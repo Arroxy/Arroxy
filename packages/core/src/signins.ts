@@ -420,6 +420,8 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // The mode every site without its own follows, as the last settings
   // write left it.
   let lastMode = yield* setting(settings.mode);
+  // The use, likewise.
+  let lastUse = yield* setting(settings.use);
 
   // ---- What Sign-ins last saw of its two outside sources (the view).  The
   // database sources are read as they are; the file and the browser only
@@ -1469,14 +1471,14 @@ export const makeSignIns = Effect.fn(function* (deps: {
           // changed.
           const before = seen.get(site);
           const published = yield* look(site, true, push !== undefined || cleared.held);
-          // A mode changed to one other than Off wakes the steps waiting
-          // for the site's sign-in, unless the look already did for a new
-          // one, so a step that waited while it was Off asks again.
+          // A changed mode or use wakes the steps waiting for the site's
+          // sign-in, unless the look already did for a new one: one that
+          // waited while it was Off asks again, and one that waited because
+          // signed-in downloads were chosen goes out signed out.
+          const hash = seen.get(site);
           if (
-            mode !== undefined &&
-            mode !== "off" &&
-            changed.some((c) => c[0] === "mode") &&
-            seen.get(site) === before
+            changed.some((c) => c[0] === "mode" || c[0] === "use") &&
+            (hash === undefined || hash === before)
           )
             yield* deps.onKey(keyOf(site));
           yield* publishRest(
@@ -1660,12 +1662,21 @@ export const makeSignIns = Effect.fn(function* (deps: {
       }),
     // A setting Sign-ins reads may have changed: every site is looked at.
     // A settings write: the sign-ins it moved are looked at, and a change
-    // of the mode every site without its own follows is told (`onMode`).
+    // of the mode every site without its own follows is told (`onMode`).  A
+    // change of that mode or use wakes every step waiting for a sign-in, as a
+    // site's own does (`write`).
     settingsChanged: Effect.gen(function* () {
       wakeTick();
       yield* look(undefined, true);
       const mode = yield* setting(settings.mode);
-      if (mode === lastMode) return;
+      const use = yield* setting(settings.use);
+      const moved = mode !== lastMode;
+      if (moved || use !== lastUse)
+        yield* Effect.forEach([...seen.keys()], (site) => deps.onKey(keyOf(site)), {
+          discard: true,
+        });
+      lastUse = use;
+      if (!moved) return;
       lastMode = mode;
       yield* deps.onMode();
     }),
