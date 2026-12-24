@@ -1,1 +1,1 @@
-On Windows, moving a download's files to the trash from the command line or an AI agent no longer deletes them for good where the drive has no Recycle Bin: they stay, and Arroxy says so.
+On Windows, moving a download's files to the trash from the command line or an AI agent no longer deletes them for good without a word where the drive has no Recycle Bin, as on a USB stick or a network drive: Arroxy keeps them and asks you first.

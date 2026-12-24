@@ -680,6 +680,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
   On a site where a private item can look missing, the task's own probe tries once signed in before it ends `gone` (`sites.ts`, "A private item reads anonymously").
   Why: a subscription decides each entry once, so a private video isn't retried at every check, while a restored channel is one Retry away, and its own code keeps any client from offering it as a fix that should work.
 - Removing a result keeps its record as deleted (`library.ts`, "Removes a result"); an extra that arrives for a removed result isn't made.
+  Its files go to the OS's trash, and one the trash won't take, since its drive has none or it is too large for it, is deleted only on a person's yes to that very file.
+  The removal leaves that result whole and offers `delete_for_good`, the same removal with those files' paths as `forGood`, which each client asks about first; the CLI's `--yes` isn't that yes, and an MCP host that shows forms asks the person itself.
+  Why: a removal is asked for as a move to the trash, which a person can undo, and only once it is tried is it known where it can't be; a drive's bin is too slow to ask for every record.
   A file at its path that is, or may be, another result's by now stays, as when a file deleted outside Arroxy was downloaded again to its name (`library.ts`, `othersFiles`).
 
 - **A person may follow a list's item record (`followingSince`);** Library creates the record of a list they follow from the Follow's link and title when no task found it, and Subscriptions join the same list by its key.

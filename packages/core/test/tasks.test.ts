@@ -231,6 +231,8 @@ const setup = Effect.gen(function* () {
     // On Windows, whether it has a Recycle Bin, which one mounted at a folder
     // hasn't.
     bin: false,
+    // Whether, on any system, it has no trash at all.
+    noTrash: false,
     // Real, as the paths Host matches against its mounts are.
     point: path.join(fs.realpathSync(dir), "drive"),
     plugged: true,
@@ -316,9 +318,17 @@ const setup = Effect.gen(function* () {
         exists: (p: string) => Effect.suspend(() => files.exists(p)),
       },
       trash: (file) =>
-        process.platform === "win32" && drive.bin
-          ? Effect.tryPromise(() => recycle(file))
-          : host.trash(file),
+        drive.noTrash
+          ? Effect.succeed("no_trash")
+          : process.platform === "win32" && drive.bin
+            ? Effect.tryPromise(() => recycle(file))
+            : host.trash(file),
+      trashLook: () => (file, size) =>
+        drive.noTrash
+          ? Effect.succeed("no_trash")
+          : drive.bin
+            ? Effect.succeed("takes")
+            : host.trashLook()(file, size),
       // No folder watch tells of a change: a test's own act or read starts
       // each check.  It watches the folders that are there, as Host does,
       // and `watches` keeps each set.
@@ -10112,6 +10122,28 @@ it.effect.each(["as a set", "each by its id"] as const)(
 );
 
 it.effect(
+  "two results at one path, as after its file was deleted and downloaded again, both go with it when one call removes each by its id",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { file } = yield* doneTask(h, folder);
+      fs.rmSync(file);
+      expect((yield* doneTask(h, folder, { duplicates: "again" })).file).toBe(file);
+      const all = (yield* h.call("find", { of: { _tag: "result", where: {} } }))[
+        "records"
+      ] as ReadonlyArray<Rec>;
+      expect(all).toHaveLength(2);
+      const report = yield* h.call("remove", { batch: all.map((r) => ({ ref: r["ref"] })) });
+      expect((report["results"] as ReadonlyArray<Rec>).map((r) => r["outcome"])).toEqual([
+        "removed",
+        "removed",
+      ]);
+      expect(fs.readdirSync(folder).filter((f) => f.endsWith(".mp4"))).toEqual([]);
+    }),
+);
+
+it.effect(
   "a finished post's record says how many images its result holds from two up, leaving out the file attached to it, which as served also takes",
   () =>
     Effect.gen(function* () {
@@ -10218,6 +10250,49 @@ it.effect(
           "results"
         ][0],
       ).toMatchObject({ outcome: "refused", skipped: [{ code: "not_found" }] });
+    }),
+);
+
+it.effect(
+  "a result's Remove on a drive with no trash leaves its file and offers Delete for good, whose call deletes it, or leaves one changed since Arroxy made it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.noTrash = true;
+      const { file } = yield* doneTask(h, h.drive.point);
+      const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))[
+        "records"
+      ] as ReadonlyArray<Rec>;
+      const ref = result!["ref"];
+      const batch = [{ ref: { _tag: "result", where: {} } }];
+      const asked = (yield* h.call("remove", { batch }))["results"][0];
+      expect(asked).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "goes_for_good", params: { path: file, why: "no_trash" }, of: ref }],
+        actions: [{ code: "delete_for_good", deletes: true, confirm: true }],
+      });
+      expect(fs.existsSync(file)).toBe(true);
+      const { _tag, ...call } = asked["actions"][0]["call"];
+      const made = `${file}.made`;
+      fs.renameSync(file, made);
+      fs.writeFileSync(file, "the person's own");
+      const changed = (yield* h.call(_tag, {
+        batch: [{ ref, forGood: call["batch"][0]["forGood"] }],
+      }))["results"][0];
+      expect(changed).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "not_trashed", params: { path: file, why: "changed" } }],
+      });
+      expect(changed["actions"]).toBeUndefined();
+      expect(fs.existsSync(file)).toBe(true);
+      fs.renameSync(made, file);
+      const again = (yield* h.call("remove", { batch }))["results"][0];
+      const { _tag: method, ...yes } = again["actions"][0]["call"];
+      expect((yield* h.call(method, yes))["results"][0]).toMatchObject({
+        outcome: "removed",
+        skipped: [],
+      });
+      expect(fs.existsSync(file)).toBe(false);
     }),
 );
 

@@ -68,7 +68,7 @@ const harness = (state: {
   // Runs before the tasks are told that settings changed, as reading them again does.
   recheck?: Effect.Effect<unknown>;
   // Library's results, for a removal of some.
-  results?: Pick<Parameters<typeof makeFront>[0]["results"], "removeResult">;
+  results?: Pick<Parameters<typeof makeFront>[0]["results"], "removeResult" | "removing">;
   // The languages the core's votes went for; none where it takes no votes.
   voted?: ReadonlyArray<string>;
   goBack?: { steps: ReadonlyArray<GoBackStep>; startsAtLogin: boolean };
@@ -527,10 +527,11 @@ it.effect(
       const h = yield* harness({
         open: "answered",
         results: {
-          removeResult: (id, _revision, dryRun) =>
+          removing: () => ({ together: new Set(), trashTakes: () => Effect.succeed("takes") }),
+          removeResult: (id, _revision, how) =>
             Effect.gen(function* () {
-              if (id === "a") yield* pass(dryRun ? checking : trashing);
-              gone.push(dryRun ? `${id} checked` : id);
+              if (id === "a" && how !== "look") yield* pass(how === "judge" ? checking : trashing);
+              if (how !== "look") gone.push(how === "judge" ? `${id} checked` : id);
               return { _tag: "removed", revision: "1" } as const;
             }),
         },

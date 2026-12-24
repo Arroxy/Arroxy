@@ -9,6 +9,7 @@
 // part of that would delete something that can't come back, a remake of a
 // downloaded file in place included (ARCHITECTURE.md, Agents).
 
+import { forGoodOf } from "@arroxy/client/forGood";
 import { readSchema, type SchemaView } from "@arroxy/client/schema";
 import { forward } from "@arroxy/contract/decode";
 import { catalog } from "@arroxy/contract/codes";
@@ -22,6 +23,7 @@ import { sizeSkip, sizeWorded } from "./form.ts";
 import { enumWords, payloadWords, shallow } from "./schemas.ts";
 import { RESULT_LIMIT, WAIT_LIMIT_MS } from "./limits.ts";
 import { answerOf, unwrap, wrap, wrapPlanPayload } from "./untrusted.ts";
+import { answeredForGood, forGoodForm, noOwnForGood } from "./forGood.ts";
 import { answeredLinks, linksAmongOthers, linksForm, linksSkip, noOwnYes } from "./links.ts";
 import { Ask, type Host, waitRun } from "./wait.ts";
 
@@ -39,7 +41,7 @@ export interface Tool {
   readonly inputSchema: { readonly [k: string]: unknown };
   /** What the agent does about an answer too big for one result; absent, what it does about a record. */
   readonly smaller?: string;
-  /** Its answer, or a form for the host to show the person (only `wait` asks). */
+  /** Its answer, or a form for the host to show the person (wait.ts, links.ts, forGood.ts). */
   readonly run: (args: Obj, core: Core, host: Host) => Promise<Obj | Ask>;
 }
 
@@ -477,7 +479,13 @@ const writes =
     // Which links a report carries is the person's to say (links.ts).
     if (forms === true && linksAmongOthers(given))
       throw new Bad("send a report with links in a call of its own");
-    const own = forms === true ? noOwnYes(given) : given;
+    const own = forms === true ? noOwnForGood(noOwnYes(given)) : given;
+    if (round !== undefined) {
+      const finished = await answeredForGood(round.state, round.response, (p) =>
+        answer(core, "remove", p, signal),
+      );
+      if (finished !== undefined) return finished;
+    }
     const payload = round === undefined ? own : answeredLinks(own, round.state, round.response);
     if (payload === undefined) return { asked: { outcome: "not_sent" } };
     // The core refuses a whole call, naming each ref, when any part of it
@@ -491,6 +499,12 @@ const writes =
     // time, as the add tool asks.
     const sent = method === "add" ? { ...guarded, page: { limit: PAGE } } : guarded;
     const report = await answer(core, method, sent, signal);
+    // Files the trash won't take (forGood.ts); `write` never deletes them.
+    const forGood = destroys && method === "remove" ? forGoodOf(unwrap(report) as Obj) : undefined;
+    if (forGood !== undefined && payload["dryRun"] !== true)
+      return forms === true
+        ? new Ask(...forGoodForm(forGood, report))
+        : { ...report, askPerson: { forGood: forGood.files.length } };
     // Past 1,000 downloads, or an unknown number, the yes is the person's,
     // never the agent's: the size to put to them, as data.
     const links = linksSkip(report);

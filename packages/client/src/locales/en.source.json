@@ -1418,6 +1418,10 @@
       "text": "Move down",
       "note": "Button or menu item that moves an item one place lower in a list."
     },
+    "delete_for_good": {
+      "text": "Delete for good",
+      "note": "Button that permanently deletes finished downloads' files that the system's trash or recycle bin can't keep. They can't be brought back, and the person is asked first."
+    },
     "remove": {
       "text": "Remove",
       "note": "Button that removes an item or setting. Same English as other Remove buttons; its exact effect depends on what it is applied to."
@@ -1904,6 +1908,14 @@
     "not_trashed": {
       "text": "{path} couldn't go to the trash: {why, select, offline {it's on a drive that isn't connected} refused {the trash refused it} changed {it changed since Arroxy made it, and this drive has no trash} other {{why}}}",
       "note": "Reason a file was not moved to the trash. {path} is the file; {why} is the reason: its drive is not connected, the trash refused it, or it changed and the drive has no trash."
+    },
+    "not_deleted": {
+      "text": "{path} couldn't be deleted",
+      "note": "Reason a file is still there after the person agreed to delete it permanently, as when another app has it open. {path} is the file."
+    },
+    "goes_for_good": {
+      "text": "{path} would be deleted for good: {why, select, no_trash {its drive has no trash} too_large {it's too large for its drive's trash} other {{why}}}",
+      "note": "Reason a file was not moved to the trash yet: the system can't keep it there, so removing it would delete it permanently, and Arroxy asks the person first. {path} is the file; {why} is the reason: its drive has no trash or recycle bin, or the file is larger than that trash can hold."
     },
     "no_longer_applies": {
       "text": "No longer applies",
@@ -5808,6 +5820,10 @@
       "remakeAsk": {
         "text": "{label} remakes the file in place and sends the old one to the trash. Go on?",
         "note": "Question asked on the terminal before an action on a downloaded file that changes the file itself; the answer is typed y or n after it. {label} is the action as the command line names it."
+      },
+      "forGoodAsk": {
+        "text": "Delete {count, plural, one {this file} other {these # files}} for good? {count, plural, one {It} other {They}} can't be brought back.",
+        "note": "Question asked on the terminal, under a list that names the files, when a person moves downloaded files to the trash and the system can't keep some of them there: their drive has no trash or recycle bin, or they are too large for it. The answer is typed y or n after it. {count} is how many files."
       },
       "remakeNotBuilt": {
         "text": "{label} can't change this file in place yet: {why}",

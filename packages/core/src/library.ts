@@ -43,7 +43,7 @@ import type { SqlClient, Statement } from "effect/sql";
 import type { SongTags } from "@arroxy/engine/processor";
 import { type Catalog, counted, type ListKind, type PartKind } from "@arroxy/engine/values";
 import { catalogFields, NameField } from "@arroxy/contract/values";
-import { type FolderState, joinRecorded } from "./host.ts";
+import { type FolderState, joinRecorded, type TrashTakes } from "./host.ts";
 import { type GroupLevel, groupLevelsOf, type LibraryType, libraryTypes } from "./shipped.ts";
 import { randomId } from "./ids.ts";
 import type { Failed, Hold } from "./model.ts";
@@ -128,6 +128,8 @@ export interface LibraryHost {
   // Moves a file to the OS's trash: `no_trash`, the file left in place,
   // when its volume has none; fails when the trash refuses it.
   readonly trash: (file: string) => Effect.Effect<"trashed" | "no_trash", unknown>;
+  // Whether `trash` would take a file of that size, for one removal's files.
+  readonly trashLook: () => (file: string, size: number) => Effect.Effect<TrashTakes>;
   // Marks a delivered file as downloaded from the internet at `link`, as
   // browsers do; never fails.
   readonly markDownloaded: (file: string, link: string) => Effect.Effect<void>;
@@ -841,11 +843,22 @@ export type RemovedResult =
   | {
       readonly _tag: "refused";
       readonly revision: string;
-      readonly files: ReadonlyArray<{
-        readonly path: string;
-        readonly why: "offline" | "refused";
-      }>;
+      readonly files: ReadonlyArray<LeftFile>;
     };
+/**
+ * A file a removal left where it is, and why.  `no_trash` and `too_large`:
+ * the trash won't take it, so it goes for good only on the person's yes.
+ */
+export interface LeftFile {
+  readonly path: string;
+  readonly why: "offline" | "refused" | "changed" | "not_deleted" | Exclude<TrashTakes, "takes">;
+}
+/** What the removals of one call share (`removing`). */
+export interface Removing {
+  /** The results it removes: none keeps a file another of them holds. */
+  readonly together: Set<string>;
+  readonly trashTakes: ReturnType<LibraryHost["trashLook"]>;
+}
 // One result, as `resultView` reads it for its record.
 export interface ResultView {
   readonly id: string;
@@ -7667,40 +7680,56 @@ export const makeLibrary = (
         } as const;
       }),
 
+    // What the removals of one call share.
+    removing: (): Removing => ({ together: new Set(), trashTakes: host.trashLook() }),
+
     // Removes a result: moves its files to the OS's trash, each to its own
-    // volume's trash (`trashFile`), never deleting one for good, and keeps its
-    // record as deleted once every file is gone, a file not found counting as
-    // gone, so "ever had" still sees it.  While
-    // any file's volume isn't mounted it touches nothing; a file that is
-    // or may be another result's by now (`othersFiles`), one of `together`
-    // apart, the results the same call removes, stays, unsaid, but
-    // named, as the trash's refusals are, when it can't be read; a file the trash
-    // refuses, or whose volume has none or goes away meanwhile, stays where it
-    // is, the others already in the trash, so removing again finishes, once the
-    // user has moved or deleted those.  Each file left where it was is
-    // named with why, which the report shows as `not_trashed`: `offline`, its
-    // volume not mounted or gone away meanwhile; `refused`, the trash
-    // refused it or its volume has none.
+    // volume's trash (`trashFile`), and keeps its record as deleted once every
+    // file is gone, a file not found counting as gone, so "ever had" still
+    // sees it.  It judges every file first (`planOf`) and touches none
+    // (`refused`, naming each with why, and what each why is, in `LeftFile`)
+    // while any is on a volume not mounted, changed since Library recorded it
+    // where it would go for good, or would go for good and isn't in `agreed`,
+    // the paths the person said yes to.  Those in `agreed` are deleted for
+    // good last, once every other file went, and only while none of them
+    // changed since Library recorded it, one it can't read counting as
+    // changed.  What fails only as it runs (the trash refuses a file, a volume
+    // goes away, a drive's trash is turned off) leaves that file where it is
+    // and is named the same way, the others already in the trash, so removing
+    // again finishes.
+    // A file that is or may be another result's by now (`othersFiles`), one of
+    // `together` apart, stays, unsaid, but named when it can't be read.
     // `revision`, when given, must be the record's, but a removal takes a
     // file gone missing since as gone: a set's earlier removal may have
-    // trashed the file two results recorded.  A dry run checks the
-    // files (`check`) and changes nothing else; a removal holds the result's
-    // lock, so no replace or extra lands in its folder meanwhile, and once
-    // its verdict passed, first finishes a replace a drive cut short, so the
-    // file it put in place is the one trashed.
+    // trashed the file two results recorded; a `judge` holds it to all of it.
+    // One agreed to that stays because another file did is named again too.
+    // `how`: `look` checks the files (`check`) and judges them, changing
+    // nothing else; `judge` is a look that asks no drive about its trash,
+    // which can take a while, so it names no file for that; `remove` holds the
+    // result's lock, so no replace or extra lands in its folder meanwhile, and
+    // once its verdict passed, first finishes a replace a drive cut short, so
+    // the file it put in place is the one trashed.
     removeResult: (
       id: string,
       revision: string | undefined,
-      dryRun: boolean,
+      how: "judge" | "look" | "remove",
       at: Micros,
-      together: ReadonlySet<string> = new Set(),
+      {
+        agreed = [],
+        together = new Set(),
+        trashTakes = host.trashLook(),
+      }: { readonly agreed?: ReadonlyArray<string> } & Partial<Removing> = {},
     ): Effect.Effect<RemovedResult, unknown> => {
       const verdict = (revision: string | undefined) =>
         Effect.gen(function* () {
           const v = yield* resultView(id);
           if (v === undefined) return { _tag: "not_found" } as const;
           const now = shownRevision(v);
-          if (revision !== undefined && revision !== now && (dryRun || !onlyLostSince(revision, v)))
+          if (
+            revision !== undefined &&
+            revision !== now &&
+            (how === "judge" || !onlyLostSince(revision, v))
+          )
             return { _tag: "changed_since", revision: now } as const;
           if (v.state === "deleted") return { _tag: "unchanged", revision: now } as const;
           const offline = v.files.filter((f) => f.state === "offline");
@@ -7712,11 +7741,76 @@ export const makeLibrary = (
             } as const;
           return { _tag: "removed", revision: now, view: v } as const;
         });
-      // An act checks the files it judges first.
-      if (dryRun)
-        return Effect.map(Effect.andThen(check([id]), verdict(revision)), (c) =>
-          c._tag === "removed" ? ({ _tag: "removed", revision: c.revision } as const) : c,
-        );
+      type Looked = Effect.Success<ReturnType<typeof lookAt>>;
+      const lookAt = (f: ResultFileView) => Effect.result(disk.stat(f.path));
+      // Why a file that would go for good may not, though the person agrees:
+      // none while it is as Library recorded it, or no longer there.
+      const unsafe = (f: ResultFileView, st: Looked): "changed" | "offline" | undefined =>
+        st._tag === "Failure"
+          ? isOffline(st.failure)
+            ? "offline"
+            : "changed"
+          : st.success !== undefined &&
+              (f.changed === true || st.success.size !== f.size || st.success.mtime !== f.mtime)
+            ? "changed"
+            : undefined;
+      // Whether the file at `f`'s place is as another result of this call
+      // recorded it, whose removal then takes it (`othersFiles`).
+      const isPeers = (f: ResultFileView, st: Looked) =>
+        Effect.gen(function* () {
+          if (st._tag === "Failure" || st.success === undefined) return false;
+          const { size, mtime } = st.success;
+          const mount = yield* host.mountOf(f.volume);
+          if (mount === undefined) return false;
+          const rows = yield* sql<{ result: string; path: string }>`
+            SELECT f.result, f.path FROM library_files f JOIN library_results r ON r.id = f.result
+            WHERE f.result <> ${id} AND r.deleted IS NULL
+              AND f.volume = ${f.volume} AND f.size = ${size} AND f.mtime = ${mtime}`;
+          return rows.some((r) => together.has(r.result) && path.join(mount, r.path) === f.path);
+        });
+      // How each file this removal takes would go: to the trash, or for good,
+      // which the person agrees to first; and those that would go for good but
+      // may not.  A file is weighed by its size now, not the one recorded.
+      const planOf = (
+        files: ReadonlyArray<ResultFileView>,
+        others: ReadonlyMap<string, unknown>,
+        takesIt: Removing["trashTakes"] = trashTakes,
+      ) =>
+        Effect.gen(function* () {
+          const trash: Array<ResultFileView> = [];
+          const forGood: Array<{ readonly f: ResultFileView; readonly why: LeftFile["why"] }> = [];
+          const kept: Array<LeftFile> = [];
+          for (const f of files) {
+            if (f.state !== "present" || others.has(f.path)) continue;
+            const st = yield* lookAt(f);
+            const now = st._tag === "Success" ? st.success : f;
+            // Gone since the check: `trash` and a last read of it tell.
+            const takes = now === undefined ? "takes" : yield* takesIt(f.path, now.size);
+            const why = unsafe(f, st);
+            if (takes === "takes") trash.push(f);
+            else if (why === undefined) forGood.push({ f, why: takes });
+            else if (!(yield* isPeers(f, st))) kept.push({ path: f.path, why });
+          }
+          const asks = forGood.map(({ f, why }) => ({ path: f.path, why }));
+          // What keeps the result as it is, agreed to or not.
+          const holds = kept.length > 0 ? kept : asks;
+          const left = holds === asks && asks.every((a) => agreed.includes(a.path)) ? [] : holds;
+          return { trash, forGood: forGood.map(({ f }) => f), asks, holds, left };
+        });
+      if (how !== "remove")
+        return Effect.gen(function* () {
+          yield* check([id]);
+          const c = yield* verdict(revision);
+          if (c._tag !== "removed") return c;
+          const { files } = c.view;
+          // Another result's file is no reason to stay; whose each is takes
+          // reading every record of the drive, so only once one is.
+          let left = how === "judge" ? [] : (yield* planOf(files, new Map())).left;
+          if (left.length > 0) left = (yield* planOf(files, yield* othersFiles(id, together))).left;
+          return left.length > 0
+            ? ({ _tag: "refused", revision: c.revision, files: left } as const)
+            : ({ _tag: "removed", revision: c.revision } as const);
+        });
       // Whether a file of it went, or may have, now or in a removal before.
       let took = false;
       return Effect.gen(function* () {
@@ -7726,30 +7820,47 @@ export const makeLibrary = (
         if (c._tag !== "removed") return c;
         if ((yield* finishJournal(id)) !== undefined) c = yield* verdict(undefined);
         if (c._tag !== "removed") return c;
-        goingAway.add(id);
         const v = c.view;
-        const left: Array<{ path: string; why: "offline" | "refused" }> = [];
+        const others = yield* othersFiles(id, together);
+        const plan = yield* planOf(v.files, others);
+        if (plan.left.length > 0)
+          return { _tag: "refused", revision: c.revision, files: plan.left } as const;
+        goingAway.add(id);
+        const left: Array<LeftFile> = [];
         // Each file is read again after it went: one still there was
         // refused, and one whose volume went away meanwhile is offline
         // (Host's `present`), never counted gone.
-        const look = (f: ResultFileView) =>
+        const look = (f: ResultFileView, why: LeftFile["why"] = "refused") =>
           Effect.gen(function* () {
             const there = yield* host.present(f.path);
             if (there !== "absent")
-              left.push({ path: f.path, why: there === "offline" ? "offline" : "refused" });
+              left.push({ path: f.path, why: there === "offline" ? "offline" : why });
             return there;
           });
-        const gone = (f: ResultFileView) =>
-          Effect.map(look(f), (there) => void (took ||= there !== "present"));
-        const others = yield* othersFiles(id, together);
-        for (const f of v.files) {
-          if (f.state !== "present") continue;
-          const whose = others.get(f.path);
-          if (whose === "unread") yield* look(f);
-          if (whose !== undefined) continue;
-          yield* Effect.ignore(host.trash(f.path));
-          yield* gone(f);
+        const gone = (f: ResultFileView, why?: LeftFile["why"]) =>
+          Effect.map(look(f, why), (there) => void (took ||= there !== "present"));
+        for (const f of v.files)
+          if (f.state === "present" && others.get(f.path) === "unread") yield* look(f);
+        for (const f of plan.trash) {
+          const trashed = yield* Effect.result(host.trash(f.path));
+          if (trashed._tag === "Success" && trashed.success === "no_trash") {
+            // The drive's trash changed since it was looked at.
+            const { holds } = yield* planOf([f], others, host.trashLook());
+            left.push(...(holds.length > 0 ? holds : [{ path: f.path, why: "no_trash" as const }]));
+          } else yield* gone(f);
         }
+        if (left.length === 0)
+          for (const f of plan.forGood) {
+            const why = unsafe(f, yield* lookAt(f));
+            if (why !== undefined) left.push({ path: f.path, why });
+          }
+        if (left.length > 0)
+          left.push(...plan.asks.filter((a) => !left.some((l) => l.path === a.path)));
+        else
+          for (const f of plan.forGood) {
+            yield* Effect.result(disk.remove(f.path));
+            yield* gone(f, "not_deleted");
+          }
         if (left.length > 0) {
           // Files that did go changed what the record shows: the check
           // records them and tells clients to read it again.

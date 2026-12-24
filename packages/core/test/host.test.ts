@@ -1336,6 +1336,47 @@ describe("trash", () => {
       expect(sent).toEqual([[file, "{6f1d3a2c-0000-0000-0000-100000000000}"]]);
     },
   );
+
+  // A person is asked to delete for good by this answer alone.
+  it.skipIf(process.platform !== "win32")(
+    "says which files a drive's Recycle Bin takes by the size it holds, none on a drive with no bin, and any where that can't be told, asking each drive once",
+    async () => {
+      const root = path.parse(tmp()).root.toUpperCase();
+      const file = path.join(root, "One.mp4");
+      const answers = (type: string, limit: () => Promise<number | undefined>) => {
+        let asked = 0;
+        const look = makeHost(() => Effect.void, undefined, {
+          mounts: Effect.succeed([{ point: root, type, source: "test-drive" }]),
+          binLimit: () => {
+            asked++;
+            return limit();
+          },
+        }).trashLook();
+        return Effect.runPromise(
+          Effect.map(
+            Effect.forEach([100, 101], (size) => look(file, size)),
+            (takes) => ({ takes, asked }),
+          ),
+        );
+      };
+      expect(await answers("local", async () => 100)).toEqual({
+        takes: ["takes", "too_large"],
+        asked: 1,
+      });
+      expect(await answers("local", async () => undefined)).toEqual({
+        takes: ["no_trash", "no_trash"],
+        asked: 1,
+      });
+      expect(await answers("smb", async () => 100)).toEqual({
+        takes: ["no_trash", "no_trash"],
+        asked: 0,
+      });
+      expect((await answers("local", () => Promise.reject(new Error("no answer")))).takes).toEqual([
+        "takes",
+        "takes",
+      ]);
+    },
+  );
 });
 
 describe("usage reports", () => {

@@ -1941,6 +1941,10 @@ export const actions = {
   move_up: a("Move up"),
   move_down: a("Move down"),
   remove: a("Remove"),
+  // A removal's report's, for the results it left because the trash wouldn't
+  // take a file of theirs (`goes_for_good`): the same removal of those, with
+  // the person's yes (`forGood`).  A client asks the person before it sends it.
+  delete_for_good: a("Delete for good"),
   // A user-set setting's own; the unmanaged notice's fix on a setting or the
   // defaults; on a device, while any preference the core restores is set,
   // one edit at its revision that unsets them all.
@@ -2285,6 +2289,7 @@ export const actionOn = {
   move_up: ["profile", "profile_group"],
   move_down: ["profile", "profile_group"],
   remove: ["task", "add", "profile", "profile_group", "result", "signin"],
+  delete_for_good: [], // a write report's only
   unset: ["setting", "defaults", "device"],
   add_item_again: ["entry"],
   add_list_again: ["task"],
@@ -2538,9 +2543,8 @@ export const skips = {
   changed_since: e("Changed since you last saw it; look again"),
   // A result's file that removing it couldn't take away: on a volume
   // that isn't mounted, so nothing was touched, or that went away while it
-  // ran, or one the trash refused or whose volume has none, the others
-  // already in the trash.  `changed` is what 1.1.0 and older say of a file on a
-  // volume with no trash, where they delete an unchanged one for good.
+  // ran, or one the trash refused, the others already in the trash; or one
+  // changed since Arroxy made it that would go for good, which it never does.
   not_trashed: e("{path} couldn't go to the trash: {why}", {
     path: SiteText,
     why: enumOf("NotTrashed", {
@@ -2549,6 +2553,20 @@ export const skips = {
       changed: "Changed since Arroxy made it",
     }).strict,
   }),
+  // A result's file that the trash of its drive wouldn't take, so removing the
+  // result would delete it for good: it stays until a person says yes, which
+  // the report's `delete_for_good` sends, and so do the result's other files,
+  // but for those already in the trash when a drive's was turned off midway.
+  goes_for_good: e("{path} would be deleted for good: {why}", {
+    path: SiteText,
+    why: enumOf("NoTrash", {
+      no_trash: "Its drive has no trash",
+      too_large: "It is too large for its drive's trash",
+    }).strict,
+  }), // action delete_for_good
+  // One a person agreed to delete for good that is still there, such as a
+  // file another app holds open.
+  not_deleted: e("{path} couldn't be deleted", { path: SiteText }),
   // In a set's reach, unchanged itself, but what its add or the queue wants
   // changed, so the verb no longer applies to it.
   no_longer_applies: e("No longer applies"),

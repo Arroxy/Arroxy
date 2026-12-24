@@ -156,8 +156,9 @@ export const ChoiceChange = annotate(
 // (`remake_underway`), with the ref that lists them; absent when it leaves out
 // none.  Such an action is listed, `unavailable` as `being_made` and with a
 // `reach` of 0, when every task it would reach is left out.
-// `confirm`: the call deletes and reaches more than one task, so it comes
-// only on an action marked `deletes`.  `deletes`: the call deletes
+// `confirm`: every client asks the person before it sends the call, since it
+// deletes and reaches more than one task, or deletes a person's own files for
+// good (`delete_for_good`); so it comes only on an action marked `deletes`.  `deletes`: the call deletes
 // something that can't come back, such as a download's unfinished files,
 // its record or a sign-in's cookies, so a client sets it apart from the
 // other actions and lists it last.  `changes`: what a profile action

@@ -444,6 +444,8 @@ export interface HostOptions {
   // Sends a file to Windows' Recycle Bin, `recycleBin` by default; a test
   // sets its own; only the test of `recycleBin` itself touches the real one.
   readonly recycle?: (file: string, volume?: string) => Promise<"trashed" | "no_trash">;
+  // What a drive's Recycle Bin takes, `binLimit` by default.
+  readonly binLimit?: (root: string, volume?: string) => Promise<number | undefined>;
   // Whether a site's host answers on a route: a HEAD through it by default
   // (routes.ts); a test gives its own, so no check reaches the network.
   readonly hostAnswers?: (route: Route, origin: string) => Effect.Effect<boolean>;
@@ -732,12 +734,36 @@ export const redact = <T>(
 // goes on past a failed read, to the delete); `Offline` when it gives no
 // answer in a while, as on a drive that stopped answering; PowerShell is
 // stopped then.
-// The call reads the bin's settings through .NET, never with a PowerShell command
+// `binLimit` makes the same checks before a file is sent, for a caller that
+// asks the person first; the call makes them again, since a setting may
+// change in between.
+// Both read the bin's settings through .NET, never with a PowerShell command
 // such as `Get-ItemProperty`: to find one, PowerShell reads the installed
 // modules until one has it, which can take most of a minute where there are
 // very many.
 const RECYCLE_MS = 60_000;
 const NO_RECYCLE_BIN = 3;
+// Leaves in `$cap` the most bytes a file may have for the bin of `$root` to
+// take it, none where that drive has no bin; an error where a setting can't
+// be read.
+// A bin whose size the user never set holds 10% of its drive's first 40 GB
+// and 5% of the rest (Windows Vista on): 5% of the drive is never more.
+const BIN_CAP =
+  "$cap = $null; " +
+  "try { $d = [System.IO.DriveInfo]::new($root) } catch { $d = $null }; " +
+  "$v = $env:ARROXY_VOLUME; " +
+  "if ($null -ne $d -and $d.DriveType -eq 'Fixed') { " +
+  "if (-not $v -and \"$(mountvol $root /L)\" -match '\\{[0-9a-fA-F-]+\\}') { $v = $Matches[0] }; " +
+  "if ($v) { " +
+  "$k = 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\BitBucket\\Volume\\' + $v; " +
+  "$p = '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer'; " +
+  "try { $max = [Microsoft.Win32.Registry]::GetValue($k, 'MaxCapacity', $null); " +
+  "$nuke = [Microsoft.Win32.Registry]::GetValue($k, 'NukeOnDelete', $null); " +
+  "$off = foreach ($h in 'HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE') " +
+  "{ [int][Microsoft.Win32.Registry]::GetValue($h + $p, 'NoRecycleFiles', $null) } } " +
+  "catch { throw }; " +
+  "if ($nuke -ne 1 -and -not ($off -ne 0)) " +
+  "{ $cap = if ($null -ne $max) { [int64]$max * 1MB } else { [int64]($d.TotalSize / 20) } } } }; ";
 // The shell's own `SHFileOperation`: FO_DELETE (3) with FOF_ALLOWUNDO |
 // FOF_NO_UI (0x654); an aborted operation answers ERROR_CANCELLED (1223).
 // Visual Basic's `FileSystem.DeleteFile` would be one line, but it ignores
@@ -764,52 +790,52 @@ const SEND_TO_BIN =
   "$m::WriteInt32($op, 8, 3); $m::WriteIntPtr($op, 16, $m::StringToHGlobalUni($f + [char]0)); " +
   "$m::WriteInt16($op, 32, [int16]0x654); " +
   "$r = $shell::SHFileOperationW($op); if ($r -eq 0 -and $m::ReadInt32($op, 36) -ne 0) { $r = 1223 }; ";
-// A bin whose size the user never set holds 10% of its drive's first 40 GB
-// and 5% of the rest (Windows Vista on): 5% of the drive is never more.
-export const recycleBin = (file: string, volume?: string): Promise<"trashed" | "no_trash"> =>
-  new Promise((resolve, reject) =>
+const inPowerShell = (script: string, env: Readonly<Record<string, string>>, about: string) =>
+  new Promise<{ readonly out: string; readonly noBin: boolean }>((resolve, reject) =>
     execFile(
       "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "$f = [System.IO.Path]::GetFullPath($env:ARROXY_RECYCLE); " +
-          "$root = [System.IO.Path]::GetPathRoot($f); " +
-          "try { $d = [System.IO.DriveInfo]::new($root) } catch { $d = $null }; " +
-          `if ($null -eq $d -or $d.DriveType -ne 'Fixed') { exit ${NO_RECYCLE_BIN} }; ` +
-          "$v = $env:ARROXY_VOLUME; " +
-          "if (-not $v -and \"$(mountvol $root /L)\" -match '\\{[0-9a-fA-F-]+\\}') { $v = $Matches[0] }; " +
-          `if (-not $v) { exit ${NO_RECYCLE_BIN} }; ` +
-          "$k = 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\BitBucket\\Volume\\' + $v; " +
-          "$p = '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer'; " +
-          "try { $max = [Microsoft.Win32.Registry]::GetValue($k, 'MaxCapacity', $null); " +
-          "$nuke = [Microsoft.Win32.Registry]::GetValue($k, 'NukeOnDelete', $null); " +
-          "$off = foreach ($h in 'HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE') " +
-          "{ [int][Microsoft.Win32.Registry]::GetValue($h + $p, 'NoRecycleFiles', $null) } } " +
-          "catch { throw }; " +
-          "$cap = if ($null -ne $max) { [int64]$max * 1MB } else { [int64]($d.TotalSize / 20) }; " +
-          `if ($nuke -eq 1 -or ($off -ne 0) -or [System.IO.FileInfo]::new($f).Length -gt $cap) { exit ${NO_RECYCLE_BIN} }; ` +
-          SEND_TO_BIN +
-          "if ($r -ne 0) { throw ('SHFileOperation: ' + $r) }",
-      ],
-      {
-        env: {
-          ...process.env,
-          ARROXY_RECYCLE: file,
-          ARROXY_VOLUME: volume ?? "",
-        },
-        windowsHide: true,
-        timeout: RECYCLE_MS,
-      },
-      (error) =>
+      ["-NoProfile", "-NonInteractive", "-Command", script],
+      { env: { ...process.env, ...env }, windowsHide: true, timeout: RECYCLE_MS },
+      (error, stdout) =>
         error === null
-          ? resolve("trashed")
+          ? resolve({ out: stdout.trim(), noBin: false })
           : error.code === NO_RECYCLE_BIN
-            ? resolve("no_trash")
-            : reject(error.killed ? new Offline({ path: file }) : error),
+            ? resolve({ out: "", noBin: true })
+            : reject(error.killed ? new Offline({ path: about }) : error),
     ),
   );
+export const recycleBin = async (
+  file: string,
+  volume?: string,
+): Promise<"trashed" | "no_trash"> => {
+  const { noBin } = await inPowerShell(
+    "$f = [System.IO.Path]::GetFullPath($env:ARROXY_RECYCLE); " +
+      "$root = [System.IO.Path]::GetPathRoot($f); " +
+      BIN_CAP +
+      `if ($null -eq $cap -or [System.IO.FileInfo]::new($f).Length -gt $cap) { exit ${NO_RECYCLE_BIN} }; ` +
+      SEND_TO_BIN +
+      "if ($r -ne 0) { throw ('SHFileOperation: ' + $r) }",
+    { ARROXY_RECYCLE: file, ARROXY_VOLUME: volume ?? "" },
+    file,
+  );
+  return noBin ? "no_trash" : "trashed";
+};
+// The most bytes a file may have for the Recycle Bin of the drive `root`
+// (`D:\\`) to take it, none where it has no bin, by the checks `recycleBin`
+// makes; fails as it does where they can't be made.
+export const binLimit = async (root: string, volume?: string): Promise<number | undefined> => {
+  const { out, noBin } = await inPowerShell(
+    `$root = $env:ARROXY_ROOT; ${BIN_CAP}if ($null -eq $cap) { exit ${NO_RECYCLE_BIN} }; "$cap"`,
+    { ARROXY_ROOT: root, ARROXY_VOLUME: volume ?? "" },
+    root,
+  );
+  if (noBin) return undefined;
+  if (!/^\d+$/.test(out)) throw new Error(`the Recycle Bin of ${root}: ${out}`);
+  return Number(out);
+};
+
+/** Whether the OS's trash takes a file, and why not: its drive has none, or it is over what the bin holds. */
+export type TrashTakes = "takes" | "no_trash" | "too_large";
 
 // Moves a file to the OS's trash, where a user can take it back: the
 // Finder's on macOS, Windows' Recycle Bin (`recycle`), and the
@@ -2415,11 +2441,10 @@ export const makeHost = (
       Effect.gen(function* () {
         let recycle = options.recycle ?? recycleBin;
         if (platform === "win32") {
-          const m = mountAt(file, yield* mountTable(), platform);
-          if (!/^[a-z]:\\$/i.test(m.point) || networkTypes.has(m.type)) return "no_trash";
+          const drive = binDrive(file, yield* mountTable());
+          if (drive === undefined) return "no_trash";
           const bin = recycle;
-          const volume = /\{[0-9a-f-]+\}/i.exec(m.source)?.[0];
-          recycle = (f) => bin(f, volume);
+          recycle = (f) => bin(f, drive.volume);
         }
         return yield* options.home !== undefined
           ? trashFile(file, platform, options.home, files, undefined, recycle)
@@ -2432,6 +2457,25 @@ export const makeHost = (
               recycle,
             );
       }),
+    // Answers, for one removal's files, whether `trash` would take a file of
+    // `size` bytes: `no_trash` and `too_large` where it would answer
+    // `no_trash`, and `takes` too where that can't be told, since `trash`
+    // then keeps the file.  Each drive is asked once.
+    trashLook: (): ((file: string, size: number) => Effect.Effect<TrashTakes>) => {
+      const limits = new Map<string, Promise<number | undefined>>();
+      return (file, size) =>
+        platform !== "win32"
+          ? Effect.succeed("takes")
+          : Effect.gen(function* () {
+              const drive = binDrive(file, yield* mountTable());
+              if (drive === undefined) return "no_trash" as const;
+              const limit =
+                limits.get(drive.root) ?? (options.binLimit ?? binLimit)(drive.root, drive.volume);
+              limits.set(drive.root, limit);
+              const most = yield* Effect.tryPromise(() => limit);
+              return most === undefined ? "no_trash" : size > most ? "too_large" : "takes";
+            }).pipe(Effect.orElseSucceed(() => "takes" as const));
+    },
     // Watches `folders` and every folder under them until closed
     // (`watchFolders`); undefined where Host watches no folder.
     watchFolders: watchPlatforms.has(platform)
@@ -3613,6 +3657,17 @@ export const parseNetUse = (text: string): ReadonlyArray<Mount> =>
     return m === null ? [] : [{ point: `${m[1]!.toUpperCase()}\\`, type: "smb", source: m[2]! }];
   });
 
+// The drive whose Recycle Bin a file on Windows goes to, or none where it can
+// have none: only a volume mounted at a drive letter, not a network one, has
+// one.
+const binDrive = (
+  file: string,
+  mounts: ReadonlyArray<Mount>,
+): { readonly root: string; readonly volume: string | undefined } | undefined => {
+  const m = mountAt(file, mounts, "win32");
+  if (!/^[a-z]:\\$/i.test(m.point) || networkTypes.has(m.type)) return undefined;
+  return { root: m.point, volume: /\{[0-9a-f-]+\}/i.exec(m.source)?.[0] };
+};
 const networkTypes = new Set([
   "smb", // a Windows mapped drive (`parseNetUse`)
   "smbfs",

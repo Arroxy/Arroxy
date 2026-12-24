@@ -8,6 +8,7 @@ import * as path from "node:path";
 import { Effect, Option, Schema, Stream } from "effect";
 import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
 import { formatBytes } from "@arroxy/client/bytes";
+import { afterForGood, forGoodOf } from "@arroxy/client/forGood";
 import { typedLink } from "@arroxy/client/links";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
 import type { ActionInfo, Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
@@ -32,7 +33,7 @@ import { importBring, importedParts, importText, noQuestion } from "./import.ts"
 import { goBackText, noWayBack } from "./go-back.ts";
 import { notesText } from "./notes.ts";
 import { exitOf, notFound, reportAdded, settle, timeoutFlag } from "./follow.ts";
-import { confirmed, emit, exact, Exit, exitCodes, Json, secret, stdout } from "./out.ts";
+import { canAsk, confirmed, emit, exact, Exit, exitCodes, Json, secret, stdout } from "./out.ts";
 import {
   actionHelp,
   appOnly,
@@ -400,6 +401,7 @@ const actionFixed = (t: TypeInfo) => [
   "include",
   ...(t.type === "entry" ? entryFlagNames : []),
   ...(t.type === "add" ? ["how-many"] : []),
+  ...(t.type === "result" ? ["for-good"] : []),
 ];
 
 // The flags every `list` command has; the filters' come after them.
@@ -773,6 +775,35 @@ const offeredText = (
   ].join("\n");
 };
 
+// A removal's report, and its question: files the trash won't take stay until
+// the person says yes, here or before with `--for-good`.  What went to the
+// trash is said before the question, so whoever leaves at it knows; where
+// nobody can be asked, the report ends with the command that deletes them.
+const reportRemoval = (sent: Obj, forGood: boolean) =>
+  Effect.gen(function* () {
+    const asked = forGoodOf(sent);
+    const json = yield* Json;
+    if (asked === undefined || !(forGood || (!json && (yield* canAsk))))
+      return yield* reportWrite(sent);
+    const remove = Effect.flatMap(Core, (core) => core.call("remove", asked.payload));
+    if (json)
+      return yield* reportWrite(
+        afterForGood(
+          sent,
+          (yield* remove.pipe(Effect.tapError(() => Effect.exit(reportWrite(sent))))) as Obj,
+        ),
+      );
+    const before = yield* Effect.exit(reportWrite(asked.soFar));
+    const yes = yield* confirmed(say("tree.forGoodAsk", { count: asked.files.length }), forGood);
+    if (!yes) return yield* before;
+    const done = (yield* remove) as Obj;
+    yield* reportWrite(done);
+    // What the first report refused and the yes didn't settle still fails.
+    const results = afterForGood(sent, done)["results"] as ReadonlyArray<Obj>;
+    if (results.some((r) => r["outcome"] === "refused"))
+      return yield* new Exit({ code: exitCodes.failed });
+  });
+
 // Sends the one action that matches the code and the params given.
 const run = (
   noun: string,
@@ -784,6 +815,9 @@ const run = (
   o: {
     readonly yes: boolean;
     readonly at?: { readonly from: string; readonly all: ReadonlyArray<Placed> } | undefined;
+    // A result's Remove: the person's yes to files their drive's trash
+    // won't take, which `--yes` never is.
+    readonly forGood?: boolean;
     // An action that is an add, followed as `arroxy add` follows one.
     readonly noWait?: boolean;
     readonly timeout?: number | undefined;
@@ -935,7 +969,9 @@ const run = (
             ? { noWait: o.noWait === true, timeout: o.timeout }
             : { noWait: true, timeout: undefined },
         )
-      : reportWrite(answer);
+      : method === "remove"
+        ? reportRemoval(answer as Obj, o.forGood === true)
+        : reportWrite(answer);
     // Try now on a set says what it let go: the one trial and those that follow.
     if (code === "try_now" && "where" in ref && !(yield* Json)) yield* triedNow(answer as Obj, w);
   });
@@ -1871,6 +1907,16 @@ const actionCommand = (
         Flag.optional,
       ),
       yes: Flag.Boolean("yes").pipe(Flag.withDescription("Confirm it"), Flag.withDefault(false)),
+      ...(t.type !== "result" || a.code !== "remove"
+        ? {}
+        : {
+            forGood: Flag.Boolean("for-good").pipe(
+              Flag.withDescription(
+                "Delete a file for good where its drive has no trash, without asking",
+              ),
+              Flag.withDefault(false),
+            ),
+          }),
       // An add is followed as `arroxy add` follows one.
       ...(!adds
         ? {}
@@ -1974,6 +2020,7 @@ const actionCommand = (
         }
         const o = {
           yes: i["yes"] as boolean,
+          forGood: i["forGood"] === true,
           ...(!adds
             ? {}
             : {

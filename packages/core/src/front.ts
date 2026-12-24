@@ -82,6 +82,7 @@ import {
   isResultKey,
   type ItemKey,
   type Library,
+  type Removing,
   type ResultKey,
   type ResultPlace,
   type ResultWhere,
@@ -580,6 +581,7 @@ export const makeFront = (deps: {
     | "passages"
     | "resultsTouchedBy"
     | "removeResult"
+    | "removing"
     | "mainFile"
     | "locate"
     | "hadItems"
@@ -2219,6 +2221,7 @@ export const makeFront = (deps: {
     readonly ref: Obj;
     readonly patch?: Obj;
     readonly revision?: string;
+    readonly forGood?: ReadonlyArray<string>; // a removal's
     // A profile action's rows as the caller reviewed them.
     readonly review?: ReadonlyArray<{
       choice: string;
@@ -3366,18 +3369,21 @@ export const makeFront = (deps: {
     );
   // A result's removal, by its id or for every result its `where` names:
   // checked under `writes`, as every write is, against the revision the
-  // caller read, giving its report when it is a dry run; otherwise `trash`,
-  // run once `writes` is released, since a file on a slow drive must not
-  // hold every other client's write, takes the files of each result the
-  // check passed, against the revision its check found: a file may have
-  // been put back, or found at another place, since, which the caller never
-  // saw.
+  // caller read, giving the report of one that ends there.  The rest is
+  // run once `writes` is released, since a file on a slow drive must not hold
+  // every other client's write: `look` looks at the files of each result the
+  // check passed, and `trash`, unless it is a dry run, then takes those of each
+  // the look passed, against the revision found before: a file may have been
+  // put back, or found at another place, since, which the caller never saw.
+  // Every look of a call comes before its first file goes, so a result that
+  // stays is no reason to take a file it shares with one that goes.
   const resultRemoval = (
     x: Extract<Planned, { _tag: "resultRemove" }>,
     dryRun: boolean,
     at: Micros,
-    // Gains each result the check passed, and is read as `trash` runs.
-    together: Set<string>,
+    // Its `together` gains each result the check passed, and is read as
+    // `trash` runs.
+    removing: Removing,
   ) =>
     Effect.gen(function* () {
       const one = typeof x.target === "string";
@@ -3386,17 +3392,21 @@ export const makeFront = (deps: {
         : yield* deps.results.selectResults(x.target as ResultWhere);
       const removeEach = (
         each: ReadonlyArray<{ readonly id: string; readonly revision: string | undefined }>,
-        dry: boolean,
+        how: "judge" | "look" | "remove",
       ) =>
         Effect.gen(function* () {
           const skipped: Array<Obj> = [];
           const passed: Array<{ id: string; revision: string }> = [];
+          const forGoodToo: Array<Obj> = [];
           let revision: string | undefined;
           for (const { id, revision: seen } of each) {
             // A client that goes, as on Ctrl-C, stops `trash` between two
             // results, never within one, and one not reached stays.
-            const removal = deps.results.removeResult(id, seen, dry, at, together);
-            const r = yield* dry ? removal : whole(removal);
+            const removal = deps.results.removeResult(id, seen, how, at, {
+              ...removing,
+              agreed: x.item.forGood ?? [],
+            });
+            const r = yield* how === "remove" ? whole(removal) : removal;
             // A `where` names each result it took by its id.
             const named = one ? x.item.ref : { _tag: "result", id };
             if (r._tag === "not_found")
@@ -3405,24 +3415,40 @@ export const makeFront = (deps: {
             if (r._tag === "removed") passed.push({ id, revision: r.revision });
             if (r._tag === "changed_since") {
               // It stays after all, so its file is not one of those that go.
-              if (!dry) together.delete(id);
+              removing.together.delete(id);
               skipped.push(skipEntry("changed_since", {}, undefined, 1, named));
             }
-            if (r._tag === "refused")
+            const its = { _tag: "result", id };
+            if (r._tag === "refused") {
+              removing.together.delete(id);
+              const asks = r.files.filter((f) => f.why === "no_trash" || f.why === "too_large");
               for (const f of r.files)
                 skipped.push(
-                  skipEntry("not_trashed", { path: f.path, why: f.why }, undefined, 1, {
-                    _tag: "result",
-                    id,
-                  }),
+                  f.why === "not_deleted"
+                    ? skipEntry("not_deleted", { path: f.path }, undefined, 1, its)
+                    : skipEntry(
+                        asks.includes(f) ? "goes_for_good" : "not_trashed",
+                        { path: f.path, why: f.why },
+                        undefined,
+                        1,
+                        its,
+                      ),
                 );
+              if (asks.length > 0)
+                forGoodToo.push({
+                  ref: its,
+                  revision: r.revision,
+                  forGood: asks.map((f) => f.path),
+                });
+            }
           }
-          return { skipped, passed, revision };
+          return { skipped, passed, forGoodToo, revision };
         });
       const removalReport = (
         removed: number,
         skipped: ReadonlyArray<Obj>,
         revision?: string,
+        forGoodToo: ReadonlyArray<Obj> = [],
       ): Obj => ({
         ref: x.item.ref,
         ...(one && revision !== undefined ? { revision } : {}),
@@ -3431,23 +3457,40 @@ export const makeFront = (deps: {
         skipped,
         reach: noReach,
         notices: [],
+        ...(forGoodToo.length === 0
+          ? {}
+          : {
+              actions: [
+                {
+                  code: "delete_for_good",
+                  message: actions.delete_for_good.message,
+                  deletes: true,
+                  confirm: true,
+                  call: { _tag: "remove", batch: forGoodToo },
+                },
+              ],
+            }),
       });
       const seen = one ? x.item.revision : undefined;
       const checked = yield* removeEach(
         ids.map((id) => ({ id, revision: seen })),
-        true,
+        "judge",
       );
-      for (const { id } of checked.passed) together.add(id);
+      for (const { id } of checked.passed) removing.together.add(id);
       const report = removalReport(checked.passed.length, checked.skipped, checked.revision);
-      if (dryRun || checked.passed.length === 0) return { report };
-      const trash = Effect.map(removeEach(checked.passed, false), (done) =>
-        removalReport(
-          done.passed.length,
-          [...checked.skipped, ...done.skipped],
-          done.revision ?? checked.revision,
-        ),
-      );
-      return { report, trash };
+      if (checked.passed.length === 0) return { report };
+      let looked: Effect.Success<ReturnType<typeof removeEach>>;
+      const look = Effect.map(removeEach(checked.passed, "look"), (r) => void (looked = r));
+      const trash = Effect.gen(function* () {
+        const done = dryRun ? undefined : yield* removeEach(looked.passed, "remove");
+        return removalReport(
+          (done ?? looked).passed.length,
+          [...checked.skipped, ...looked.skipped, ...(done?.skipped ?? [])],
+          done?.revision ?? looked.revision ?? checked.revision,
+          [...looked.forGoodToo, ...(done?.forGoodToo ?? [])],
+        );
+      });
+      return { report, trash: { look, run: trash } };
     });
 
   // What goes on to its end though its client goes, as on Ctrl-C: a write
@@ -3475,25 +3518,28 @@ export const makeFront = (deps: {
     Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
         const goesOn = p["dryRun"] === true ? restore : whole;
-        const after: Array<{ readonly n: number; readonly run: Effect.Effect<Obj, unknown> }> = [];
+        const after: Array<After> = [];
         const report = yield* Effect.scoped(
           Effect.andThen(
             restore(writes.takeScoped(1)),
             goesOn(writeLocked(p, session, removing, after)),
           ),
         );
-        for (const a of after)
-          (report.results as Array<unknown>)[a.n] = yield* (removing ? restore : goesOn)(a.run);
+        const goes = removing ? restore : goesOn;
+        for (const a of after) if (a.look !== undefined) yield* goes(a.look);
+        for (const a of after) (report.results as Array<unknown>)[a.n] = yield* goes(a.run);
         return report;
       }),
     );
+  // What a write's item `n` left for once `writes` is released: `run`, whose
+  // report takes the place of its check's, once every `look` ran.
+  interface After {
+    readonly n: number;
+    readonly look?: Effect.Effect<void, unknown>;
+    readonly run: Effect.Effect<Obj, unknown>;
+  }
   // `write`'s part that holds `writes`, which its caller takes.
-  const writeLocked = (
-    p: Obj,
-    session: Session,
-    removing: boolean,
-    after: Array<{ readonly n: number; readonly run: Effect.Effect<Obj, unknown> }>,
-  ) =>
+  const writeLocked = (p: Obj, session: Session, removing: boolean, after: Array<After>) =>
     Effect.gen(function* () {
       const batch = p["batch"] as ReadonlyArray<Item>;
       const dryRun = p["dryRun"] === true;
@@ -3501,9 +3547,9 @@ export const makeFront = (deps: {
       // A layer's new version written by an atomic edit: Tasks' recheck
       // waits until the edit lets its task locks go.
       let recheckAfter = false;
-      // The results whose removal its check passed, all of the call's: known
-      // whole before the first is trashed.
-      const removedTogether = new Set<string>();
+      // What the call's removals of results share, those its checks passed
+      // among it: known whole before the first is trashed.
+      let removals: Removing | undefined;
       if (p["managedBy"] !== undefined)
         return yield* refuse(notBuilt(["managedBy"], "configuration as code"));
       // A call that must not delete is refused whole before anything is
@@ -3748,7 +3794,7 @@ export const makeFront = (deps: {
               if (current !== x.item.revision) changed.push({ ref: x.item.ref, revision: current });
             }
             if (x._tag === "resultRemove" && typeof x.target === "string") {
-              const r = yield* deps.results.removeResult(x.target, x.item.revision, true, at);
+              const r = yield* deps.results.removeResult(x.target, x.item.revision, "judge", at);
               if (r._tag === "changed_since")
                 changed.push({ ref: x.item.ref, revision: r.revision });
             }
@@ -4137,8 +4183,9 @@ export const makeFront = (deps: {
             continue;
           }
           if (x._tag === "resultRemove") {
-            const r = yield* resultRemoval(x, dryRun, at, removedTogether);
-            if (r.trash !== undefined) after.push({ n: results.length, run: r.trash });
+            removals ??= deps.results.removing();
+            const r = yield* resultRemoval(x, dryRun, at, removals);
+            if (r.trash !== undefined) after.push({ n: results.length, ...r.trash });
             results.push(r.report);
             continue;
           }

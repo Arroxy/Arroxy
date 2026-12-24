@@ -2025,6 +2025,102 @@ it("sends nothing for a set's action the core lists with nothing to reach, and s
   );
 });
 
+it("deletes files their drive's trash won't take only on a typed yes or --for-good, never --yes, and reports the whole removal", async () => {
+  // Hand-written, modeled on a set's removal in front.ts (`resultRemoval`):
+  // one of two went to the trash, and the other's drive has none.
+  const noReach = {
+    tasks: { count: 0, of: { _tag: "task", where: { ids: [] } } },
+    adds: { count: 0, of: { _tag: "add", where: { ids: [] } } },
+  };
+  const set = { _tag: "result", where: { site: ["youtube"] } };
+  const its = { _tag: "result", id: "r2" };
+  const forGood = { batch: [{ ref: its, revision: "4", forGood: ["/usb/Two.mp4"] }] };
+  const page = {
+    _tag: "records",
+    records: [],
+    total: 2,
+    actions: [
+      {
+        code: "remove",
+        message: "Remove",
+        deletes: true,
+        reach: { count: 2, of: set },
+        call: { _tag: "remove", batch: [{ ref: set }] },
+      },
+    ],
+  };
+  const some = {
+    results: [
+      {
+        ref: set,
+        outcome: "removed",
+        changed: [],
+        skipped: [
+          {
+            code: "goes_for_good",
+            message: "/usb/Two.mp4 would be deleted for good: Its drive has no trash",
+            params: { path: "/usb/Two.mp4", why: "no_trash" },
+            count: 1,
+            of: its,
+          },
+        ],
+        reach: noReach,
+        notices: [],
+        actions: [
+          {
+            code: "delete_for_good",
+            message: "Delete for good",
+            deletes: true,
+            confirm: true,
+            call: { _tag: "remove", ...forGood },
+          },
+        ],
+      },
+    ],
+    notices: [],
+    dryRun: false,
+  };
+  const gone = {
+    results: [
+      { ref: its, outcome: "removed", changed: [], skipped: [], reach: noReach, notices: [] },
+    ],
+    notices: [],
+    dryRun: false,
+  };
+  const removal = async (flags: ReadonlyArray<string>, typed?: string) => {
+    const r = await run(
+      ["result", "remove", "--set", 'site=["youtube"]', ...flags],
+      (m, p) =>
+        m === "find"
+          ? page
+          : (p["batch"] as ReadonlyArray<Obj>)[0]!["forGood"] !== undefined
+            ? gone
+            : some,
+      [],
+      typed === undefined ? undefined : [["for good?", typed]],
+    );
+    return { ...r, removes: r.calls.filter((c) => c.method === "remove").map((c) => c.payload) };
+  };
+  const first = { batch: [{ ref: set }] };
+  const scripted = await removal(["--yes"]);
+  expect(scripted.removes).toEqual([first]);
+  expect(scripted.printed).toContain("/usb/Two.mp4");
+  expect(scripted.printed).toContain(commandLine(["arroxy", "call", "remove", jsonWord(forGood)]));
+  const no = await removal([], "n");
+  // Said before the question, so whoever leaves at it knows.
+  expect(no.printed.indexOf("/usb/Two.mp4")).toBeLessThan(no.printed.indexOf("[y/N]"));
+  expect(no.removes).toEqual([first]);
+  for (const yes of [await removal([], "y"), await removal(["--for-good", "--json"])]) {
+    expect(yes.removes).toEqual([first, forGood]);
+  }
+  const { printed } = await removal(["--for-good", "--json"]);
+  const { results } = JSON.parse(printed).value;
+  expect(results.map((r: Obj) => [r["ref"], r["outcome"], r["skipped"]])).toEqual([
+    [set, "removed", []],
+    [its, "removed", []],
+  ]);
+});
+
 it("says a verb doesn't apply and lists what a record (what deletes last) or a filtered set offers instead, as commands reaching the same records, and exits 1", async () => {
   // Hand-written: task7 with a Remove the core marks `deletes`, listed first.
   const removable = {

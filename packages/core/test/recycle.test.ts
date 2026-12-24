@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { onTestFinished } from "vitest";
 import { tempFolder } from "@arroxy/dev/temp";
-import { recycleBin } from "../src/host.ts";
+import { binLimit, recycleBin } from "../src/host.ts";
 
 // The Recycle Bin's own record of a file it holds: `$I…` beside the file's
 // `$R…`, in the user's folder under the drive's `$Recycle.Bin`.  Since
@@ -62,6 +62,7 @@ describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
     // a short one (`RUNNER~1`).
     const file = path.join(fs.realpathSync.native(tempFolder("recycle")), "One.mp4");
     fs.writeFileSync(file, "one");
+    expect(await binLimit(path.parse(file).root)).toBeGreaterThan(3);
     expect(await recycleBin(file)).toBe("trashed");
     const held = binned(file);
     onTestFinished(() => {
@@ -85,6 +86,7 @@ describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
       const file = path.join(fs.realpathSync.native(tempFolder("recycle")), "Kept.mp4");
       fs.writeFileSync(file, "kept");
       binOffByPolicy();
+      expect(await binLimit(path.parse(file).root)).toBeUndefined();
       expect(await recycleBin(file)).toBe("no_trash");
       expect(fs.readFileSync(file, "utf8")).toBe("kept");
     },

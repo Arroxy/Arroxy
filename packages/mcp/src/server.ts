@@ -40,7 +40,7 @@ A record too big for one result comes from get, or as find's page of one, withou
 
 describe explains everything else: the record types, their filters, fields and actions, the choices a download takes, and a code's meaning.
 
-Only delete destroys anything: write never does, and refuses what would.
+Only delete destroys anything: write never does, and refuses what would. A removed result's files go to the trash; where an answer has askPerson.forGood, that many can't, each a goes_for_good skip: name them to the person, and only on their yes send the report's delete_for_good action through delete.
 
 A write whose answer has askPerson.sizeOk starts many downloads, or an unknown number, or adds them paused where that size's paused is true: ask the person, and only on their yes send it again with that size in the action's sizeOk slot.
 

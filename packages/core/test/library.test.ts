@@ -169,7 +169,7 @@ const setupOn = () =>
       // A crash as the file named goes to the trash: it never returns.
       hang: undefined as undefined | ((file: string) => boolean),
       // The drive has no trash, as a network share on Windows hasn't.
-      none: false,
+      none: false as boolean | string,
       // The drive refuses to read the size and time of every file, or of
       // each one the predicate picks, as a share's passing error does,
       // while it still deletes.
@@ -268,6 +268,7 @@ const setupOn = () =>
           from,
         ),
     });
+    const hasNone = (file: string) => trash.none === true || trash.none === file;
     // A Library on the database, as each start of the daemon makes one.
     const restart = () => bridged(makeOn());
     const makeOn = () =>
@@ -282,10 +283,11 @@ const setupOn = () =>
               if (trash.hang?.(file) === true) return Effect.never;
               return trash.refuses === true || trash.refuses === file
                 ? Effect.fail(new Error("the trash refused it"))
-                : trash.none
+                : hasNone(file)
                   ? Effect.succeed("no_trash" as const)
                   : host.trash(file);
             }),
+          trashLook: () => (file) => Effect.sync(() => (hasNone(file) ? "no_trash" : "takes")),
           markDownloaded: (file, link) => Effect.sync(() => void trash.marked.push([file, link])),
           // As Media reads a file's tags: here `tag:<site>/<id>` in its
           // contents; each file read goes on `tagged`, after `tagging.on`.
@@ -698,8 +700,8 @@ it.effect(
       expect((yield* library.selectResults({ text: "fox" })).toSorted()).toEqual(
         [d.result, kept.result].toSorted(),
       );
-      yield* library.removeResult(d.result, undefined, false, 10);
-      yield* library.removeResult(none.result, undefined, false, 10);
+      yield* library.removeResult(d.result, undefined, "remove", 10);
+      yield* library.removeResult(none.result, undefined, "remove", 10);
       expect((yield* library.resultRecord(d.result))!["transcripts"]).toEqual([]);
       expect(yield* library.resultRecord(none.result)).not.toHaveProperty("transcriptChecked");
       expect(yield* library.selectResults({ text: "fox" })).toEqual([kept.result]);
@@ -714,34 +716,121 @@ it.effect(
     }),
 );
 
-// Windows' Recycle Bin takes nothing from a network share, say, and a file
-// deleted there couldn't be brought back.
+/** A result of its video and its subtitles beside it, and both files. */
+const withSubtitles = ({
+  library,
+  folder,
+  making,
+  deliver,
+}: Pick<Effect.Success<typeof setup>, "library" | "folder" | "making" | "deliver">) =>
+  Effect.gen(function* () {
+    yield* library.begin(making("t1"), 1);
+    const { result } = yield* deliver("t1");
+    const w = path.join(folder, ".arroxy-t1");
+    fs.mkdirSync(w, { recursive: true });
+    fs.writeFileSync(path.join(w, "en.srt"), "en");
+    yield* library.deliverBeside("t1", result, [
+      { output: "subtitles", parts: ["subtitle:en"], from: path.join(w, "en.srt"), tag: "en" },
+    ]);
+    return {
+      result,
+      media: path.join(folder, "One.mp4"),
+      subs: path.join(folder, "One.en.srt"),
+    };
+  });
+
+// Windows' Recycle Bin takes nothing from a network share, say, nor a file
+// larger than it holds, and a file deleted there can't be brought back.
 it.effect(
-  "removing a result from a drive with no trash deletes nothing and names each file it leaves",
+  "removing a result with files the trash wouldn't take touches none and names those, until the person's yes names every one: then they go for good and the others to the trash",
   () =>
     Effect.gen(function* () {
       const { library, folder, making, deliver, trash } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliver("t1");
-      const w = path.join(folder, ".arroxy-t1");
-      fs.mkdirSync(w, { recursive: true });
-      fs.writeFileSync(path.join(w, "en.srt"), "en");
-      yield* library.deliverBeside("t1", d.result, [
-        { output: "subtitles", parts: ["subtitle:en"], from: path.join(w, "en.srt"), tag: "en" },
-      ]);
-      const media = path.join(folder, "One.mp4");
-      const subs = path.join(folder, "One.en.srt");
+      const { result, media, subs } = yield* withSubtitles({ library, folder, making, deliver });
+      trash.none = media;
+      const remove = (how: "look" | "remove", ...agreed: ReadonlyArray<string>) =>
+        library.removeResult(result, undefined, how, 10, { agreed });
+      const asks = { _tag: "refused", files: [{ path: media, why: "no_trash" }] };
+      expect(yield* remove("look")).toMatchObject(asks);
+      expect(yield* remove("remove")).toMatchObject(asks);
+      // Turned off for the other file too since the person was asked.
       trash.none = true;
-      expect(yield* library.removeResult(d.result, undefined, false, 10)).toMatchObject({
+      const both = [media, subs].map((file) => ({ path: file, why: "no_trash" }));
+      expect(yield* remove("remove", media)).toMatchObject({ _tag: "refused", files: both });
+      // One the trash refuses keeps the others, each named.
+      Object.assign(trash, { none: media, refuses: subs });
+      expect(yield* remove("remove", media)).toMatchObject({
         _tag: "refused",
         files: [
-          { path: media, why: "refused" },
           { path: subs, why: "refused" },
+          { path: media, why: "no_trash" },
         ],
       });
-      expect(fs.readFileSync(media, "utf8")).toBe("fetched");
-      expect(fs.readFileSync(subs, "utf8")).toBe("en");
-      expect(yield* library.resultRecord(d.result)).toMatchObject({ state: "present" });
+      trash.refuses = false;
+      expect([fs.existsSync(media), fs.existsSync(subs)]).toEqual([true, true]);
+      expect(yield* library.resultRecord(result)).toMatchObject({ state: "present" });
+      expect(yield* remove("remove", media)).toMatchObject({ _tag: "removed" });
+      expect([fs.existsSync(media), fs.existsSync(subs)]).toEqual([false, false]);
+      expect(fs.readdirSync(trash.at)).toEqual([path.basename(subs)]);
+      expect(yield* library.resultRecord(result)).toMatchObject({ state: "deleted" });
+    }),
+);
+
+// A setting may change between the look and the trash's own check.
+it.effect("a drive whose trash is turned off as a removal runs still deletes nothing unasked", () =>
+  Effect.gen(function* () {
+    const { library, folder, making, deliver, trash } = yield* setup;
+    const { result, media } = yield* withSubtitles({ library, folder, making, deliver });
+    trash.during = () => void (trash.none = true);
+    expect(yield* library.removeResult(result, undefined, "remove", 10)).toMatchObject({
+      _tag: "refused",
+      files: [{ why: "no_trash" }, { why: "no_trash" }],
+    });
+    expect(fs.existsSync(media)).toBe(true);
+  }),
+);
+
+// The yes was to the file Arroxy made: one the user changed since stays,
+// named, and nothing is deleted.
+it.effect(
+  "a file changed in size or modified time, or that can't be read, never goes for good with its result's others: the person isn't asked, and their yes to it deletes none",
+  () =>
+    Effect.gen(function* () {
+      const { library, folder, making, deliver, trash } = yield* setup;
+      const { result, media, subs } = yield* withSubtitles({ library, folder, making, deliver });
+      const made = fs.statSync(media);
+      trash.none = true;
+      const remove = (how: "look" | "remove", ...agreed: ReadonlyArray<string>) =>
+        library.removeResult(result, undefined, how, 10, { agreed });
+      const forGood = remove("remove", media, subs);
+      const refusedFor = Effect.gen(function* () {
+        for (const how of [remove("look"), forGood])
+          expect(yield* how).toMatchObject({
+            _tag: "refused",
+            files: [{ path: media, why: "changed" }],
+          });
+        expect(fs.existsSync(subs)).toBe(true);
+      });
+      // Its modified time alone changed.
+      fs.utimesSync(media, made.atime, new Date(made.mtimeMs + 60_000));
+      yield* refusedFor;
+      // Its size alone changed.
+      fs.writeFileSync(media, "the user's own edit");
+      fs.utimesSync(media, made.atime, made.mtime);
+      yield* refusedFor;
+      expect(fs.readFileSync(media, "utf8")).toBe("the user's own edit");
+      // A size and time the drive won't read are never taken as unchanged.
+      fs.writeFileSync(media, "fetched");
+      fs.utimesSync(media, made.atime, made.mtime);
+      trash.unreadable = true;
+      expect(yield* forGood).toMatchObject({
+        _tag: "refused",
+        files: [
+          { path: media, why: "changed" },
+          { path: subs, why: "changed" },
+        ],
+      });
+      expect([fs.existsSync(media), fs.existsSync(subs)]).toEqual([true, true]);
     }),
 );
 
@@ -2236,7 +2325,7 @@ it.effect(
       const d = yield* s.deliver("t1", "One", big("one"));
       const read = () => Effect.map(s.library.resultRecord(d.result), (r) => r!["revision"]);
       const remove = (revision: string) =>
-        Effect.map(s.library.removeResult(d.result, revision, false, 10), (r) => r._tag);
+        Effect.map(s.library.removeResult(d.result, revision, "remove", 10), (r) => r._tag);
       const before = yield* read();
       const to = path.join(s.folder, "Show", "Renamed.mp4");
       moveTo(d.files[0]!.path, to);
@@ -2329,7 +2418,7 @@ it.effect(
       expect((yield* record(one.result)).state).toBe("present");
       expect((yield* record(two.result)).state).toBe("present");
       expect(yield* record(three.result)).toEqual({ state: "offline", pick: true });
-      expect(yield* s.library.removeResult(one.result, undefined, false, 10)).toMatchObject({
+      expect(yield* s.library.removeResult(one.result, undefined, "remove", 10)).toMatchObject({
         _tag: "removed",
       });
       expect([fs.existsSync(one.path), fs.existsSync(own)]).toEqual([false, true]);
@@ -2670,7 +2759,7 @@ it.effect.each([
       const old = yield* s.deliver("t1", "One", big("older"));
       if (remove)
         expect(
-          (yield* s.library.removeResult(old.result, undefined, false, 9 as Micros))._tag,
+          (yield* s.library.removeResult(old.result, undefined, "remove", 9 as Micros))._tag,
         ).toBe("removed");
       else {
         fs.rmSync(old.files[0]!.path);
@@ -2742,7 +2831,7 @@ const nameTakenOver = (s: Effect.Success<typeof setup>, named = "Їжак") =>
 const contentOf = (file: string) =>
   fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
 const removed = (s: Effect.Success<typeof setup>, id: string) =>
-  Effect.map(s.library.removeResult(id, undefined, false, 9 as Micros), (r) => r._tag);
+  Effect.map(s.library.removeResult(id, undefined, "remove", 9 as Micros), (r) => r._tag);
 
 // Bug: a check takes whatever lies at a result's path for its file, so
 // removing the old result sent the newer one's only file to the trash.
@@ -2796,7 +2885,7 @@ it.effect("removing the newer of two results at one path sends its file to the t
     expect(fs.existsSync(at)).toBe(false);
     expect(fs.readdirSync(s.trash.at)).toEqual([path.basename(at)]);
     // Read while the file was there, as when one Remove takes both.
-    const older = yield* s.library.removeResult(old, read, false, 9 as Micros);
+    const older = yield* s.library.removeResult(old, read, "remove", 9 as Micros);
     expect(older._tag).toBe("removed");
   }),
 );
@@ -2814,6 +2903,28 @@ it.effect(
         expect(yield* removed(s, made[goes])).toBe("removed");
         expect(fs.existsSync(made.at), goes).toBe(goes === "newer");
       }
+    }),
+);
+
+it.effect(
+  "removing both results at one path on a drive with no trash asks about its file once, for the result whose file it is, and deletes it on the yes",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const { old, newer, at } = yield* nameTakenOver(s);
+      s.trash.none = true;
+      const both = { ...s.library.removing(), together: new Set([old, newer]) };
+      const remove = (id: string, how: "look" | "remove", ...agreed: ReadonlyArray<string>) =>
+        s.library.removeResult(id, undefined, how, 9 as Micros, { ...both, agreed });
+      expect(yield* remove(old, "look")).toMatchObject({ _tag: "removed" });
+      expect(yield* remove(newer, "look")).toMatchObject({
+        _tag: "refused",
+        files: [{ path: at, why: "no_trash" }],
+      });
+      expect(yield* remove(old, "remove")).toMatchObject({ _tag: "removed" });
+      expect(fs.existsSync(at)).toBe(true);
+      expect(yield* remove(newer, "remove", at)).toMatchObject({ _tag: "removed" });
+      expect(fs.existsSync(at)).toBe(false);
     }),
 );
 
@@ -2920,7 +3031,7 @@ it.effect(
       yield* s.library.begin(s.making("t3", { item: three }), 1);
       const alone = yield* s.deliver("t3", "Alone", big("alone"));
       s.trash.unreadable = true;
-      expect(yield* s.library.removeResult(newer, undefined, false, 9 as Micros)).toMatchObject({
+      expect(yield* s.library.removeResult(newer, undefined, "remove", 9 as Micros)).toMatchObject({
         _tag: "refused",
         files: [{ path: at, why: "refused" }],
       });
@@ -3038,7 +3149,7 @@ it.effect.each([
       fs.copyFileSync(d.files[0]!.path, mine);
       const over = hinder(s);
       const remove = Effect.map(
-        lib.removeResult(d.result, undefined, false, 9 as Micros),
+        lib.removeResult(d.result, undefined, "remove", 9 as Micros),
         (r) => r._tag,
       );
       expect(yield* remove).toBe("refused");
@@ -3122,7 +3233,7 @@ it.effect(
       yield* lib.check([old.result, again.result]);
       expect(pathOf(yield* until(old.result, (r) => r["state"] === "present"))).toBe(to);
       expect(yield* stateOfResult(lib, again.result)).toBe("not_found");
-      yield* lib.removeResult(again.result, undefined, false, 9 as Micros);
+      yield* lib.removeResult(again.result, undefined, "remove", 9 as Micros);
       expect(fs.readFileSync(to, "utf8")).toBe(big("old"));
     }),
 );
@@ -3217,7 +3328,7 @@ it.effect.each(["moved", "copied, so its time is new,"] as const)(
       yield* s.library.check([old.result, again.result]);
       if (back === "moved") moveTo(kept, at);
       else fs.writeFileSync(at, fs.readFileSync(kept));
-      yield* s.library.removeResult(again.result, undefined, false, 9 as Micros);
+      yield* s.library.removeResult(again.result, undefined, "remove", 9 as Micros);
       expect(fs.readFileSync(at, "utf8")).toBe(big("old"));
       yield* s.library.check([old.result]);
       expect(yield* stateOfResult(s.library, old.result)).toBe("present");
@@ -3235,7 +3346,7 @@ it.effect(
       fs.rmSync(at);
       yield* s.library.begin(s.making("t2"), 1);
       const newer = yield* s.deliver("t2", "Song", big("newer"));
-      yield* s.library.removeResult(newer.result, undefined, false, 9 as Micros);
+      yield* s.library.removeResult(newer.result, undefined, "remove", 9 as Micros);
       expect(fs.existsSync(at)).toBe(false);
       fs.writeFileSync(at, big("old"));
       expect(yield* s.library.begin(s.making("t3", { item: two }), 1)).toMatchObject({
@@ -3293,7 +3404,7 @@ it.effect(
       const edited = big("too");
       fs.writeFileSync(at, edited);
       yield* s.library.check([old.result, again.result]);
-      yield* s.library.removeResult(old.result, undefined, false, 9 as Micros);
+      yield* s.library.removeResult(old.result, undefined, "remove", 9 as Micros);
       expect(fs.readFileSync(at, "utf8")).toBe(edited);
     }),
 );
@@ -3406,7 +3517,7 @@ it.effect.each(["", ", never read", ", never read and its drive away then"] as c
       fs.rmSync(at, { force: true });
       fs.renameSync(again.files[0]!.path, at);
       yield* s.library.check([old.result]);
-      yield* s.library.removeResult(old.result, undefined, true, 9 as Micros);
+      yield* s.library.removeResult(old.result, undefined, "look", 9 as Micros);
       expect(yield* removed(s, old.result)).toBe("removed");
       expect(fs.existsSync(at)).toBe(true);
       const { until } = yield* startedOn(s);
@@ -3458,7 +3569,7 @@ it.effect(
       expect(yield* stateOfResult(s.library, old.result)).toBe("not_found");
       // Both recorded as holding it, as an older core left them.
       yield* sharedAsBefore(s, again.result, false);
-      yield* s.library.removeResult(old.result, undefined, false, 9 as Micros);
+      yield* s.library.removeResult(old.result, undefined, "remove", 9 as Micros);
       expect(fs.existsSync(at)).toBe(true);
     }),
 );
@@ -3580,7 +3691,7 @@ it.effect.each(["left as it was", "edited", "another file saved where it had bee
       const held = fs.readFileSync(at, "utf8");
       yield* s.library.check([old.result, again.result]);
       expect(yield* stateOfResult(s.library, old.result)).toBe("not_found");
-      yield* s.library.removeResult(old.result, undefined, false, 9 as Micros);
+      yield* s.library.removeResult(old.result, undefined, "remove", 9 as Micros);
       expect(fs.readFileSync(at, "utf8")).toBe(held);
     }),
 );

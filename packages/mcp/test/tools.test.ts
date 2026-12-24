@@ -1034,6 +1034,84 @@ describe("a report that would carry links", () => {
   });
 });
 
+describe("a removal of files their drive's trash won't take", () => {
+  // Hand-written, modeled on the core's removal of two results (front.ts,
+  // `resultRemoval`): the first went to the trash, the second's drive has none.
+  const item = (id: string) => ({ ref: { _tag: "result", id }, revision: "4" });
+  const report = (id: string, outcome: string, more: object = {}) => ({
+    ref: item(id).ref,
+    outcome,
+    skipped: [],
+    ...more,
+  });
+  const agreed = { ...item("two"), forGood: ["/usb/Two.mp4"] };
+  const library = () =>
+    recording(({ payload }) => ({
+      results: (payload.batch as ReadonlyArray<any>).map((i) =>
+        i.ref.id === "one" || i.forGood !== undefined
+          ? report(i.ref.id, "removed")
+          : report(i.ref.id, "skipped", {
+              skipped: [
+                {
+                  code: "goes_for_good",
+                  message: "/usb/Two.mp4 would be deleted for good: Its drive has no trash",
+                  params: { path: "/usb/Two.mp4", why: "no_trash" },
+                  of: i.ref,
+                },
+                // Said of the first try alone: the second takes it too.
+                {
+                  code: "not_trashed",
+                  message: "/usb/Two.srt couldn't go to the trash: The trash refused it",
+                  params: { path: "/usb/Two.srt", why: "refused" },
+                  of: i.ref,
+                },
+              ],
+              actions: [{ code: "delete_for_good", call: { _tag: "remove", batch: [agreed] } }],
+            }),
+      ),
+    }));
+  const args = { remove: { batch: [item("one"), agreed] } };
+
+  it("asks the person in a form that names each, whatever yes the agent wrote, and deletes them only on their yes, answering with the whole removal", async () => {
+    const answered = async (r: Response) => {
+      const { core, sent } = library();
+      const ask = await asks(args, core, forms, "delete");
+      expect(ask.form.message).toContain("/usb/Two.mp4");
+      expect(sent.map((s) => s.payload)).toEqual([{ batch: [item("one"), item("two")] }]);
+      const done = await run("delete", args, core, response(ask.state, r));
+      return {
+        results: done.result.structuredContent.results.map((x: any) => [x.ref.id, x.outcome]),
+        later: sent.slice(1).map((s) => s.payload),
+      };
+    };
+    expect(await answered({ action: "accept", content: { files: "delete" } })).toEqual({
+      results: [
+        ["one", "removed"],
+        ["two", "removed"],
+      ],
+      later: [{ batch: [agreed] }],
+    });
+    for (const no of [
+      { action: "accept", content: { files: "keep" } },
+      { action: "decline" },
+      { action: "cancel" },
+    ] as const)
+      expect(await answered(no)).toEqual({
+        results: [
+          ["one", "removed"],
+          ["two", "skipped"],
+        ],
+        later: [],
+      });
+  });
+
+  it("tells the agent to ask the person where the host shows no form", async () => {
+    const { core } = library();
+    const r = await run("delete", { remove: { batch: [item("one"), item("two")] } }, core);
+    expect(r.result.structuredContent).toMatchObject({ askPerson: { forGood: 1 } });
+  });
+});
+
 describe("what the adapter tells an agent", () => {
   // The add an agent copies from the instructions or describe's jobs, as JSON
   // after "add ", every one the text shows.
