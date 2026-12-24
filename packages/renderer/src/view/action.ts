@@ -172,7 +172,7 @@ export function useAct() {
   // changed under. A size the person is asked to confirm is no refusal
   // to tell: its caller asks.
   // `tell` says why, a toast by default; a caller that sends many together
-  // gathers them (`unsavedToastAll`). `reports` false where the caller words
+  // gathers them (`unsavedToasts`). `reports` false where the caller words
   // a refused report itself, as Open does.
   const said = async (
     sent: Promise<WriteReport | undefined>,

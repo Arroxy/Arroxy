@@ -74,31 +74,62 @@ export const unsavedToast = (u: Unsaved): Omit<Toast, "id"> =>
     ? { key: "toast.notSaved", lines: u.lines }
     : { key: "action.notSaved", values: { reason: u.reason } };
 
-/**
- * The one toast for several writes that weren't saved: the one's own toast;
- * of several, how many, with each reason the core gave once; where none gave a
- * coded one, the reasons they failed for.
- */
-export const unsavedToastAll = (all: ReadonlyArray<Unsaved>): Omit<Toast, "id"> => {
-  if (all.length === 1) return unsavedToast(all[0]!);
-  // The same reason for another row differs only in which row it is about.
+// The lines of a call that failed rather than being refused: no session to
+// the core, or the call failing in it (`callFailureLines`).
+const failureKinds = new Set([
+  "boot_failure",
+  "handshake_refusal",
+  "connect_failure",
+  "call_failure",
+]);
+
+// Whether the core refused the write, rather than the call failing, as one
+// a lost connection kept from the core does: every write with coded lines
+// but those whose lines all say the call failed, so a refusal that names
+// no reason is still said.
+const byCore = (u: Unsaved) =>
+  "lines" in u && !(u.lines.length > 0 && u.lines.every((l) => failureKinds.has(l.kind)));
+
+// Each coded line of `all` once: the same reason for another row differs
+// only in which row it is about.
+const linesOnce = (all: ReadonlyArray<Unsaved>) => {
   const seen = new Set<string>();
-  const lines = all
+  return all
     .flatMap((u) => ("lines" in u ? u.lines : []))
     .filter((l) => {
       const said = JSON.stringify([l.kind, l.code, l.params]);
       return !seen.has(said) && seen.add(said);
     });
-  // Failures with no coded reason, such as one in the core that no refusal names, say their own.
-  if (lines.length === 0) {
-    const reasons = [...new Set(all.flatMap((u) => ("reason" in u ? [u.reason] : [])))];
-    return unsavedToast({ reason: reasons.join("; ") });
-  }
-  return {
-    key: "toast.notSavedMany",
-    values: { count: all.length },
-    ...(lines.length === 0 ? {} : { lines }),
-  };
+};
+
+/**
+ * The toasts for writes that weren't saved: those the core refused in one,
+ * with each reason it gave once; those whose calls failed, such as writes a
+ * lost connection kept from the core, in one of their own beside it, each
+ * reason once, and any failure with no coded reason in another. None for
+ * none. `each`: what one write is about; several refused downloads are
+ * counted, and pastes, each of many links, aren't.
+ */
+export const unsavedToasts = (
+  all: ReadonlyArray<Unsaved>,
+  each: "download" | "paste",
+): ReadonlyArray<Omit<Toast, "id">> => {
+  const refused = all.filter(byCore);
+  const failed = all.filter((u) => !byCore(u));
+  const failedLines = linesOnce(failed);
+  const reasons = [...new Set(failed.flatMap((u) => ("reason" in u ? [u.reason] : [])))];
+  const failures = [
+    ...(failedLines.length === 0 ? [] : [unsavedToast({ lines: failedLines })]),
+    ...(reasons.length === 0 ? [] : [unsavedToast({ reason: reasons.join("; ") })]),
+  ];
+  if (refused.length === 0) return failures;
+  const lines = linesOnce(refused);
+  return [
+    refused.length > 1 && each === "download"
+      ? { key: "toast.notSavedMany", values: { count: refused.length }, lines }
+      : unsavedToast({ lines }),
+    ...failures,
+  ];
 };
 
 /**

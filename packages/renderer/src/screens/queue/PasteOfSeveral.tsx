@@ -35,7 +35,7 @@ import { Pane } from "@/components/pane";
 import { type Action, type Add, type Plan, type PlanPayload, type Task, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { useAct } from "@/view/action";
-import { type Unsaved, unsavedBy, unsavedIn, unsavedToastAll } from "@/view/refused";
+import { type Unsaved, unsavedBy, unsavedIn, unsavedToasts } from "@/view/refused";
 import { usePlan } from "@/view/plan";
 import { questionOf, titleOf, waitOf, triesFirst } from "@/view/task";
 import { listKindOf } from "@/screens/details/paneName";
@@ -146,7 +146,7 @@ export function PastePane({
         (e: unknown) => [unsavedBy(e)],
       )
       .then((no) => {
-        if (no.length > 0) s.toast(unsavedToastAll(no));
+        for (const t of unsavedToasts(no, "download")) s.toast(t);
       });
   const oneForAll = () => {
     setPerRow(false);
@@ -165,7 +165,7 @@ export function PastePane({
   const ticked = rows.filter((t) => !t.unticked);
   const allOn = rows.length > 0 && ticked.length === rows.length;
   // Ticks the rows `want` says, unticking the rest, each by the core's Tick or Untick.
-  // The rows the core refuses are told in one toast, with how many.
+  // The rows not saved are told together (`unsavedToasts`).
   const tickOnly = (want: (t: Task) => boolean) => {
     const refused: Unsaved[] = [];
     void Promise.all(
@@ -176,7 +176,7 @@ export function PastePane({
         return a ? [act(a, [], undefined, (u) => void refused.push(u))] : [];
       }),
     ).then(() => {
-      if (refused.length > 0) s.toast(unsavedToastAll(refused));
+      for (const t of unsavedToasts(refused, "download")) s.toast(t);
     });
   };
   const turnAll = () => tickOnly(() => !allOn);

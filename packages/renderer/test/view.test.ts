@@ -18,7 +18,7 @@ import {
 } from "../src/lib/format.ts";
 import type { Queue, Task } from "../src/store.ts";
 import { downloadingCount } from "../src/view/queueLine.ts";
-import { unsavedBy, unsavedText, unsavedToast, unsavedToastAll } from "../src/view/refused.ts";
+import { unsavedBy, unsavedText, unsavedToast, unsavedToasts } from "../src/view/refused.ts";
 import { retriedBy } from "../src/view/retried.ts";
 import { i18n } from "../src/lib/i18n.ts";
 import {
@@ -384,18 +384,38 @@ describe("a task's status line", () => {
   });
 });
 
-it("several writes that weren't saved make one toast: how many, each coded reason once; failures with no code say what they failed for", () => {
-  const stale = (row: string) => ({
-    lines: [{ kind: "skip" as const, code: "changed_since", message: "Changed", of: row }],
-  });
-  expect(unsavedToastAll([stale("a")])).toMatchObject({ key: "toast.notSaved" });
-  const many = unsavedToastAll([stale("a"), stale("b"), stale("c")]);
-  expect(many).toMatchObject({ key: "toast.notSavedMany", values: { count: 3 } });
-  expect(many.lines).toHaveLength(1);
-  expect(unsavedToastAll([{ reason: "Cut off" }, { reason: "Cut off" }])).toEqual({
-    key: "action.notSaved",
-    values: { reason: "Cut off" },
-  });
+it("writes that weren't saved are said together: each reason the core refused them for once in one toast, saying how many downloads but never counting pastes; those that failed on their way, as for a lost connection, say why in one of their own, beside it or alone, and those that failed with no code in another", () => {
+  // Hand-written, modeled on the core's report of a write refused as
+  // changed since it was read.
+  const stale = {
+    lines: [{ kind: "skip" as const, code: "changed_since", message: "Changed" }],
+  };
+  const cutOff = { reason: "Cut off" };
+  expect(unsavedToasts([stale], "download")).toEqual([
+    { key: "toast.notSaved", lines: stale.lines },
+  ]);
+  expect(unsavedToasts([stale, stale, stale], "download")).toEqual([
+    { key: "toast.notSavedMany", values: { count: 3 }, lines: stale.lines },
+  ]);
+  expect(unsavedToasts([stale, stale], "paste")).toEqual([
+    { key: "toast.notSaved", lines: stale.lines },
+  ]);
+  expect(unsavedToasts([cutOff, cutOff], "download")).toEqual([
+    { key: "action.notSaved", values: { reason: "Cut off" } },
+  ]);
+  // A lost connection kept these from the core, which refused none of them.
+  const lost = unsavedBy(
+    new ConnectError({ code: "closed", message: "Not connected to the core" }),
+  );
+  expect(unsavedToasts([stale, lost, cutOff, stale, lost], "download")).toMatchObject([
+    { key: "toast.notSavedMany", values: { count: 2 }, lines: stale.lines },
+    { key: "toast.notSaved", lines: [{ kind: "connect_failure" }] },
+    { key: "action.notSaved", values: { reason: "Cut off" } },
+  ]);
+  // A write the core refused naming no reason is still said.
+  expect(unsavedToasts([{ lines: [] }], "download")).toEqual([
+    { key: "toast.notSaved", lines: [] },
+  ]);
 });
 
 it("a write the window couldn't send for a lost connection says why in the window's words, never the client's English", () => {

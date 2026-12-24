@@ -2795,7 +2795,7 @@
     },
     "notSaved": {
       "text": "Not saved",
-      "note": "Brief pop-up heading when a change to settings could not be saved. Detail lines about why appear under it."
+      "note": "Brief pop-up heading when a change could not be saved, such as a setting or a Clear of pasted links. Detail lines about why appear under it."
     },
     "notSavedMany": {
       "text": "Not saved for {count, plural, one {# download} other {# downloads}}",

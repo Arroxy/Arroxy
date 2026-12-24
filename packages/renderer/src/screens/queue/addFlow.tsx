@@ -46,7 +46,7 @@ import {
   unsavedBy,
   unsavedIn,
   unsavedToast,
-  unsavedToastAll,
+  unsavedToasts,
 } from "@/view/refused";
 import { emptyDraft, type SeveralDraft, wantsSeveral, withFiles } from "@/view/several";
 import type { Draft } from "@/screens/choices/ChoiceEditor";
@@ -1004,7 +1004,7 @@ export function AddFlowProvider({
       }),
     );
     if (refused.length > 0) {
-      s.toast(unsavedToastAll(refused));
+      for (const t of unsavedToasts(refused, "paste")) s.toast(t);
       setKept((n) => n + 1);
     }
     const cleared = sent.flatMap((x) => (x ? [x] : []));
