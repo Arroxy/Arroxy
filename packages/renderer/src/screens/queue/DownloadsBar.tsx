@@ -3,7 +3,7 @@
 // what the queue offers of every download, and Clear under More.  Under it, a
 // chip for each site and kind and the time picked, which its ✕ takes off, and what the
 // picks hide of what needs the person.
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDownUp, MoreHorizontal, Pause, Play, Rows3, Table2, ListX, X } from "lucide-react";
 import {
   Chips,
@@ -111,11 +111,23 @@ export function DownloadsBar({
   const [ref, short] = useShort(
     `${x.lang} ${picked.chip} ${chips.map((c) => String(counts[c] ?? "").length).join(" ")} ${shows} ${(found ?? actions).map((a) => a.code).join(" ")}`,
   );
+  // In little room the bar takes two lines, and a selection's one. It stays as tall, while the
+  // width does, or the list would move under a second click, which then picks another row.
+  const width = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (bulk === undefined) {
+      width.current = el.offsetWidth;
+      el.style.setProperty("--tall", `${el.offsetHeight}px`);
+    } else if (el.offsetWidth !== width.current) el.style.removeProperty("--tall");
+  });
   return (
     <div
       ref={ref}
       className={cn(
-        "@container/bar relative flex min-h-9 flex-wrap items-center gap-2 pt-2 pb-3 @max-lg/bar:has-data-open:[&>:not(:has([data-slot=find-box]))]:hidden",
+        bulk === undefined ? "min-h-9" : "min-h-(--tall)",
+        "@container/bar relative flex flex-wrap content-end items-center gap-2 pt-2 pb-3 @max-lg/bar:has-data-open:[&>:not(:has([data-slot=find-box]))]:invisible",
         shows === "table" ? "px-4" : column,
       )}
     >
@@ -139,7 +151,7 @@ export function DownloadsBar({
       {bulk === undefined ? (
         <div
           className={cn(
-            "ms-auto flex items-center justify-end gap-2 @max-lg/bar:has-data-open:[&>:not([data-slot=find-box])]:hidden",
+            "ms-auto flex items-center justify-end gap-2 @max-lg/bar:has-data-open:[&>:not([data-slot=find-box])]:invisible",
             short ? "flex-[1_1_16rem]" : "flex-[1_1_22.5rem]",
           )}
         >
@@ -150,8 +162,11 @@ export function DownloadsBar({
             label={x.t("queue.findLabel")}
             className={cn("max-w-48 flex-1", short ? "min-w-24" : "min-w-32")}
             short={short}
-            cover="@max-lg/bar:inset-x-4 @max-lg/bar:inset-y-0"
+            cover="@max-lg/bar:inset-x-4 @max-lg/bar:bottom-3 @max-lg/bar:h-8"
           />
+          {/* Its circle's room while it lies open over the bar, whose lines then stay as they are:
+              a press on a row closes it, and a list that moved before the release would lose the click. */}
+          <span aria-hidden className="hidden size-8 shrink-0 @max-lg/bar:[[data-open]+&]:block" />
           <FilterMenu
             on={picked.sites.length > 0 || picked.kinds.length > 0 || picked.span !== "any"}
             useGroups={() => useFilterGroups(picked, onPick, toCome)}
