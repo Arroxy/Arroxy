@@ -129,7 +129,7 @@ it("a wait a Try now's failed try started again says the try didn't get through 
     "Try now didn't get through: no answer from example.org",
   );
   expect(hold("cooldown")).toBe("example.org asked Arroxy to slow down");
-  expect(triedText(t, "example.org", turn("slow_down"))).toEqual([
+  expect(triedText(t, { params: { site: "example.org", tried: turn("slow_down") } })).toEqual([
     "Not signed in, yt-dlp was told by example.org to slow down again.",
   ]);
   // So does a sign-in's wait, whose turns are the downloaders' before it.
@@ -465,15 +465,20 @@ it("words a sign-in wait's help by why it is asked, a failure's help, and each d
     }),
   ).toBe("ffmpeg said: “embed.0.en.srt: Invalid data found when processing input”");
   expect(
-    triedText(t, "instagram", [
-      { engine: "gallery-dl", identity: "anonymous", answer: "refused" },
-      { engine: "yt-dlp", identity: "signed_in", answer: "unreadable" },
-      {
-        engine: "yt-dlp",
-        identity: "anonymous",
-        answer: { code: "new_answer", message: "It did a new thing" },
+    triedText(t, {
+      params: {
+        site: "instagram",
+        tried: [
+          { engine: "gallery-dl", identity: "anonymous", answer: "refused" },
+          { engine: "yt-dlp", identity: "signed_in", answer: "unreadable" },
+          {
+            engine: "yt-dlp",
+            identity: "anonymous",
+            answer: { code: "new_answer", message: "It did a new thing" },
+          },
+        ],
       },
-    ]),
+    }),
   ).toEqual([
     "Not signed in, gallery-dl was refused.",
     "Signed in, yt-dlp couldn't read instagram's page.",
@@ -499,16 +504,47 @@ it("has words of its own for every value a choice offers", () => {
 it("a turn's line ends with what its downloader said, as it said it", () => {
   const t = translator("en", catalogs);
   expect(
-    triedText(t, "youtube", [
-      {
-        engine: "yt-dlp",
-        identity: "anonymous",
-        answer: "turned_away",
-        said: "Sign in to confirm you’re not a bot. {site} <b>x</b>",
+    triedText(t, {
+      params: {
+        site: "youtube",
+        tried: [
+          {
+            engine: "yt-dlp",
+            identity: "anonymous",
+            answer: "turned_away",
+            said: "Sign in to confirm you’re not a bot. {site} <b>x</b>",
+          },
+        ],
       },
-    ]),
+    }),
   ).toEqual([
     "Not signed in, yt-dlp was turned away by youtube. yt-dlp said: “Sign in to confirm you’re not a bot. {site} <b>x</b>”",
+  ]);
+});
+
+it("words a failure quotes stand again in what Arroxy tried only where its turns' words differ", () => {
+  const t = translator("en", catalogs);
+  const turn = (engine: string, said?: string) => ({
+    engine,
+    identity: "anonymous",
+    answer: said === undefined ? "nothing" : "answered",
+    ...(said === undefined ? {} : { said }),
+  });
+  const lines = (...tried: ReadonlyArray<ReturnType<typeof turn>>) =>
+    triedText(t, { params: { site: "example.org", said: "Followers only", tried } });
+  const answered = (engine: string) =>
+    `Not signed in, ${engine} got an answer from example.org, but no download.`;
+  expect(lines(turn("gallery-dl"), turn("yt-dlp", "Followers only"))).toEqual([
+    "Not signed in, gallery-dl found nothing to download.",
+    answered("yt-dlp"),
+  ]);
+  expect(lines(turn("gallery-dl", "Followers only"), turn("yt-dlp", "Followers only"))).toEqual([
+    answered("gallery-dl"),
+    answered("yt-dlp"),
+  ]);
+  expect(lines(turn("gallery-dl", "No access"), turn("yt-dlp", "Followers only"))).toEqual([
+    `${answered("gallery-dl")} gallery-dl said: “No access”`,
+    `${answered("yt-dlp")} yt-dlp said: “Followers only”`,
   ]);
 });
 

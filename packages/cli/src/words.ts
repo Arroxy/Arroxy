@@ -31,7 +31,6 @@ import {
   holdHelpText,
   failureHelpText,
   triedText,
-  triedOf,
   skipText,
   noticeWhy,
 } from "@arroxy/client/text";
@@ -275,13 +274,7 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
     waitHelp: (wait) =>
       wait.hold === undefined ? undefined : holdHelpText(en, wait.hold, named()),
     failureHelp: (failure) => failureHelpText(en, failure, named()),
-    tried: (reason) =>
-      triedText(
-        en,
-        String((reason.params as { readonly site?: unknown } | undefined)?.site ?? ""),
-        triedOf(reason.params),
-        named(),
-      ),
+    tried: (reason) => triedText(en, reason, named()),
   };
 };
 

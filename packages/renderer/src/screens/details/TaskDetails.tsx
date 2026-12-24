@@ -1,7 +1,7 @@
 // A task's details in the side pane: its status, its open question's
 // pickers, then its files, choices and steps, with what to do about it in the
 // pane's footer. Every button is one of the record's actions, labelled by its code.
-import { codeKey, triedOf } from "@arroxy/client/text";
+import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
@@ -225,7 +225,7 @@ export function TaskDetails({
   // only guessed at lets Try now pass it (Try without a sign-in).
   const failure = t.state._tag === "failed" ? t.state.failure : undefined;
   const reasonOf = hold ?? failure;
-  const tried = turnsOf(x, reasonOf);
+  const tried = x.tried(reasonOf);
   const failureHelp = failure ? x.failureHelp(failure) : undefined;
   const failureCard = failure !== undefined && (failureHelp !== undefined || tried.length > 0);
   const tryOwn =
@@ -1077,16 +1077,6 @@ const stepColor: Record<string, string> = {
   failed: "border-destructive",
 };
 
-// What Arroxy tried, a line for each turn a hold or a failure carries.
-const turnsOf = (
-  x: ReturnType<typeof useText>,
-  reason: { readonly params?: unknown } | undefined,
-) =>
-  x.tried(
-    String((reason?.params as { readonly site?: unknown } | undefined)?.site ?? ""),
-    triedOf(reason?.params),
-  );
-
 function Steps({ t }: { t: Task }) {
   const x = useText();
   return (
@@ -1122,7 +1112,7 @@ function Steps({ t }: { t: Task }) {
             </p>
           ) : null}
           {triesFirst(s.hold)
-            ? turnsOf(x, s.hold).map((line, i) => (
+            ? x.tried(s.hold).map((line, i) => (
                 <p key={i} className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   <bdi>{line}</bdi>
                 </p>

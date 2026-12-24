@@ -474,7 +474,7 @@ export const failureHelpText = (
  * One downloader's turn as the core sent it: who spoke, as whom, what it
  * answered, and its own words for it where it gave some.
  */
-export type TriedTurn = {
+type TriedTurn = {
   readonly engine: string;
   readonly identity: string;
   readonly answer: string | { readonly code: string; readonly message?: string };
@@ -482,19 +482,26 @@ export type TriedTurn = {
 };
 
 /**
- * What Arroxy tried, a line for each downloader's turn at the link, in the
- * order they had them, as a sentence of the `tried` catalog, followed by
- * the downloader's own words where the turn kept them; a value a newer core
- * added reads as its own English.  `site` is the record's site key.  The
- * line is plain text: a caller never reads the words as markup.
+ * What Arroxy tried before a hold or a failure, a line for each downloader's
+ * turn at the link that its params carry, in the order they had them, as a
+ * sentence of the `tried` catalog, followed by the downloader's own words
+ * where the turn kept them; a value a newer core added reads as its own
+ * English.  A failure's quoted words aren't said again, unless some turn's
+ * are others, so a client shows `failureHelpText` above these.  The line is
+ * plain text: a caller never reads the words as markup.
  */
 export const triedText = (
   t: Translate,
-  site: string,
-  tried: ReadonlyArray<TriedTurn>,
+  reason: { readonly params?: unknown } | undefined,
   name: Namer = namer(t, noNames),
-): ReadonlyArray<string> =>
-  tried.map((turn) => {
+): ReadonlyArray<string> => {
+  const tried = triedOf(reason?.params);
+  const { site, said: quoted } = (reason?.params ?? {}) as {
+    readonly site?: unknown;
+    readonly said?: unknown;
+  };
+  const quotedAbove = tried.every((turn) => !turn.said || turn.said === quoted);
+  return tried.map((turn) => {
     const answer = typeof turn.answer === "string" ? turn.answer : turn.answer.code;
     const fallback =
       typeof turn.answer === "string"
@@ -504,10 +511,10 @@ export const triedText = (
     const line = t(`code.tried.${answer}`, {
       identity: turn.identity,
       engine,
-      site: siteInMessage(name, site),
+      site: siteInMessage(name, String(site ?? "")),
       defaultValue: fallback,
     });
-    if (typeof turn.said !== "string" || turn.said === "") return line;
+    if (quotedAbove || typeof turn.said !== "string" || turn.said === "") return line;
     return t("code.tried_said", {
       turn: line,
       engine,
@@ -515,9 +522,10 @@ export const triedText = (
       defaultValue: `${line} ${engine} said: “${turn.said}”`,
     });
   });
+};
 
 /** The turns a record's params carry, if it carries any. */
-export const triedOf = (params: unknown): ReadonlyArray<TriedTurn> => {
+const triedOf = (params: unknown): ReadonlyArray<TriedTurn> => {
   const tried = (params as { readonly tried?: unknown } | undefined)?.tried;
   return Array.isArray(tried) ? (tried as ReadonlyArray<TriedTurn>) : [];
 };

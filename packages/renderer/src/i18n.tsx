@@ -17,7 +17,6 @@ import {
   takesText,
   text,
   triedText,
-  type TriedTurn,
 } from "@arroxy/client/text";
 import {
   formatAge,
@@ -96,7 +95,7 @@ export function useText() {
     /** What a failure says under its sentence, where it has such words. */
     failureHelp: (c: Coded) => failureHelpText(t, c, name),
     /** What Arroxy tried: a line for each downloader's turn at a site's link. */
-    tried: (site: string, turns: ReadonlyArray<TriedTurn>) => triedText(t, site, turns, name),
+    tried: (c: { readonly params?: unknown } | undefined) => triedText(t, c, name),
     /** An action's label, as `actionLabel` words it. */
     action: (a: Parameters<typeof actionLabel>[3], shown?: Record<string, unknown>) =>
       actionLabel(t, lang, now, a, shown, name),

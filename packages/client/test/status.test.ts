@@ -472,7 +472,7 @@ it("a download a site that demands a site proof refused says it refused Arroxy's
     "Try now didn't get through: example refused Arroxy's requests again",
   );
   // What Arroxy tried, under it, never blames the network either.
-  expect(triedText(t, "example", tried)).toEqual([
+  expect(triedText(t, { params: { site: "example", tried } })).toEqual([
     "Not signed in, yt-dlp was refused by example again.",
   ]);
 });
