@@ -532,7 +532,7 @@ function Kept({
         <Button
           variant="link"
           size="xs"
-          className="px-0"
+          className="px-0 underline decoration-primary/50"
           aria-expanded={shown}
           onClick={() => show(!shown)}
         >

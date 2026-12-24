@@ -187,7 +187,7 @@ export function PartPicker({
         <Button
           variant="link"
           size="xs"
-          className="px-0"
+          className="px-0 underline decoration-primary/50"
           onClick={() => {
             setOpen(true);
             if (L === undefined) return typeIn("from", lengthText(start));

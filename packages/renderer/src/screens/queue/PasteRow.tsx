@@ -53,7 +53,7 @@ export function VerdictNote({
           <Button
             variant="link"
             size="xs"
-            className="h-auto min-h-0 p-0 text-xs"
+            className="h-auto min-h-0 p-0 text-xs underline decoration-primary/50"
             aria-label={x.t("add.showInDownloads")}
             onClick={() => show(v.task)}
           >
@@ -64,7 +64,12 @@ export function VerdictNote({
       {again ? (
         <>
           <span aria-hidden>·</span>
-          <Button variant="link" size="xs" className="h-auto min-h-0 p-0 text-xs" onClick={again}>
+          <Button
+            variant="link"
+            size="xs"
+            className="h-auto min-h-0 p-0 text-xs underline decoration-primary/50"
+            onClick={again}
+          >
             {againText ?? x.t("add.addAgain", { count })}
           </Button>
         </>

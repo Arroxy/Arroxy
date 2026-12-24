@@ -810,7 +810,7 @@ function ProfileRow({
             }}
             className={cn(
               "relative flex h-9 w-full cursor-default items-center gap-2 rounded-md ps-2 pe-1 text-sm select-none hover:bg-muted border border-transparent outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 dark:hover:bg-muted/50",
-              shown && "bg-muted text-primary",
+              shown && "bg-muted font-medium text-primary",
               removed && "text-muted-foreground",
             )}
           />

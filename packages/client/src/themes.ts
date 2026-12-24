@@ -5,6 +5,8 @@
 //
 // - Greys are fixed steps of lightness from the page, in its hue.
 // - Red, amber and green mean the same in every theme, so they keep their hue.
+// - A grey accent can't show by colour what is selected, so in light, where
+//   they are faint, the greys raised off the page are a deeper step.
 // - A layer whose hue the accent takes (`LAYERS`) gets another: the blue the
 //   accent left, or where that is taken too, the next of `FREED_HUES`.
 // - A coloured word moves in lightness until it reads on each ground the
@@ -54,8 +56,8 @@ const themes: { readonly [K in ThemeId]: Theme } = {
     dark: { page: [0.125, 0.03, 270], accent: [0.7, 0.15, 252] },
   },
   graphite: {
-    light: { page: [0.955, 0.004, 262], accent: [0.5, 0.15, 262] },
-    dark: { page: [0.245, 0.008, 262], accent: [0.74, 0.13, 259] },
+    light: { page: [0.955, 0.004, 262], accent: [0.3, 0.012, 262] },
+    dark: { page: [0.245, 0.008, 262], accent: [0.92, 0.006, 262] },
   },
   ocean: {
     light: { page: [0.982, 0.012, 215], accent: [0.5, 0.1, 215] },
@@ -109,6 +111,9 @@ const FREED_HUES = [262, 240, 225, 285, 305, 190, 345];
 
 /** How near two meanings may look: a little nearer than the closest two of Arroxy's own theme. */
 const NEAREST = 0.08;
+
+/** An accent with less chroma than this shows as a grey. */
+const GREY_ACCENT = 0.03;
 
 /** What a contrast step sets: lightnesses, a border's strength, and the least contrast asked of what must read. */
 interface Step {
@@ -260,9 +265,10 @@ const build = (
   set(["background"], page);
   set(["card", "popover"], raised);
   set(["sidebar"], light ? grey(0.015, 1.3) : raised);
+  const greyAccent = accent[1] < GREY_ACCENT;
   set(
     ["muted", "secondary", "accent", "sidebar-accent"],
-    light ? grey(0.03, 1.5) : grey(0.124, 1.25),
+    light ? grey(greyAccent ? 0.065 : 0.03, 1.5) : grey(0.124, 1.25),
   );
   const made = glass > 0 ? makeGlass(mode, page, accent[2], sky, glass) : undefined;
   const behind = made?.hardest();
@@ -272,7 +278,7 @@ const build = (
     set(
       ["sidebar-accent", "muted", "accent"],
       light ? [0.25, 0.03, 262] : [1, 0, 0],
-      light ? 0.08 : 0.1,
+      light ? (greyAccent ? 0.13 : 0.08) : 0.1,
     );
   }
   const veil: Colour = [1, Math.min(chroma, 0.02), hue];
@@ -313,7 +319,10 @@ const build = (
   const primary = ([l]: Colour) => {
     set(["primary", "ring", "sidebar-primary", "sidebar-ring"], [l, strength, accentHue]);
     // Away from the page, so the words on it stay readable (DESIGN.md, Primary blue).
-    set(["primary-hover"], [l + away * 0.06, strength - (light ? 0 : 0.02), accentHue]);
+    set(
+      ["primary-hover"],
+      [l + away * 0.06, Math.max(0, strength - (light ? 0 : 0.02)), accentHue],
+    );
   };
   primary(accent);
   set(
@@ -324,8 +333,8 @@ const build = (
   set(
     ["update"],
     light
-      ? [lightness - 0.077, 0.027 + chroma * 0.5, accentHue]
-      : [lightness + 0.171, 0.048, accentHue],
+      ? [lightness - 0.077, Math.min(0.027 + chroma * 0.5, strength), accentHue]
+      : [lightness + 0.171, Math.min(0.048, strength), accentHue],
   );
   for (const m of Object.keys(MEANINGS[mode]) as Array<Meaning>) {
     const hue = freed[m];

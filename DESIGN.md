@@ -382,6 +382,10 @@ Every other token follows from them by one rule (`packages/client/src/themes.ts`
 - The user picks the theme for light and the theme for dark apart, since a warm page by day and a deep one at night is a common wish.
 - Arroxy's own theme is the values above and what a new install opens in. This file describes it: where it says primary blue, another theme has its accent, and where it says white or near-black, its page.
 - Grounds, borders and text take the page's hue at fixed steps of lightness, so every surface keeps its place; light's quiet text alone stays a plain grey, which reads best there.
+- Graphite's accent is a grey, near black in light and near white in dark: with the blue it had, it was hard to tell from Arroxy's own theme.
+  Colour can't show there what is selected or can be pressed, so the greys raised off the page (a selected or pointed-at row, a quiet button, a bar's track) are a deeper step in light than in other themes.
+  In every theme what is selected also has its ring, its weight or a tick, and a link in the accent's colour its underline, at rest too.
+  Glass draws its light from the accent's hue alone, which a grey keeps, so with glass on Graphite has the blue light and the coloured main button of Arroxy's own theme.
 - Red, amber and green keep their hue in every theme, so failed, needs you and done never change colour.
 - A layer's colour (teal, violet, fuchsia) gives way where the accent takes its hue: it takes the blue the accent left, or, for an accent of the user's own, the first of a short list of blues, violets and teals, then rose, that can still be told from the rest.
 - A coloured word gets darker, or lighter in dark, until it reaches 4.5:1 on every ground the screens draw it on, a selected row's tint included; that is why light green (0.515) and light amber (0.54) are a little darker than their fills would need.
@@ -417,7 +421,7 @@ A hovered filled button goes darker in light and lighter in dark (`primary-hover
 - The focus ring is primary blue in both themes, so a focused control is easy to find in dark too, as on macOS, where focus takes the accent colour.
   It stays at 3:1 or more against the page in both themes.
 
-**The update's bar** has a ground of its own (`update`), the page tinted with primary blue, so it reads as Arroxy's own news and not as one more grey line of a list.
+**The update's bar** has a ground of its own (`update`), the page tinted with primary blue (in Graphite, a grey further from the page), so it reads as Arroxy's own news and not as one more grey line of a list.
 It is the one tinted surface of that size: it shows once per version and goes when closed.
 
 **Download states.**

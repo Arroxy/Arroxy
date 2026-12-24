@@ -54,7 +54,7 @@ export function useLanguageHint(setting: string, ask = true): ReactNode | undefi
       <Button
         variant="link"
         size="xs"
-        className="h-auto min-h-0 px-0"
+        className="h-auto min-h-0 px-0 underline decoration-primary/50"
         disabled={trying}
         onClick={retry}
       >

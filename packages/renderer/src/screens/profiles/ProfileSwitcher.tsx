@@ -411,7 +411,7 @@ export function ProfileSwitcher({
                   {" "}
                   <Button
                     variant="link"
-                    className="h-auto min-h-0 p-0 text-xs"
+                    className="h-auto min-h-0 p-0 text-xs underline decoration-primary/50"
                     onClick={() => {
                       setOpen(false);
                       edit("defaults");

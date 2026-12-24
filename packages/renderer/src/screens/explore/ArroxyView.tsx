@@ -301,7 +301,8 @@ function RailEntry({
       onClick={onClick}
       className={cn(
         "h-auto min-h-8 w-full min-w-0 justify-start gap-2 rounded-lg px-2 py-1 text-start whitespace-normal",
-        current && "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary",
+        current &&
+          "bg-primary/10 text-primary ring-1 ring-primary/40 ring-inset hover:bg-primary/10 hover:text-primary",
       )}
     >
       {children}
