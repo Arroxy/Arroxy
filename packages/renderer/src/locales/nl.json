@@ -1342,7 +1342,6 @@
     },
     "themeBoth": "{theme} in de lichte en de donkere modus",
     "colours": "Kleuren",
-    "accentHint": "Knoppen, links, wat geselecteerd is en wat wordt gedownload.",
     "accentTheme": "Die van het thema",
     "accents": {
       "teal": "Turquoise",
@@ -1368,7 +1367,6 @@
       "system": "Voorlopig uit: volgens de instellingen van dit apparaat moeten vensters effen zijn, zonder doorzichtige delen.",
       "contrast": "Uit zolang “Contrast” op “Heel sterk” staat."
     },
-    "contrastHint": "Hoe sterk grijze tekst en lijnen afsteken. Elke stand blijft goed leesbaar.",
     "contrasts": {
       "softest": "Heel zacht",
       "softer": "Zacht",

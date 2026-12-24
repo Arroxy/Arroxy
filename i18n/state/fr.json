@@ -27311,15 +27311,6 @@
       "review": "ok",
       "back": "Colours"
     },
-    "settings.accentHint": {
-      "hash": "5ba813f5465e43ab",
-      "meaning": "fadf18839b1ed48d",
-      "terms": {
-        "link": "lien"
-      },
-      "review": "ok",
-      "back": "Buttons, links, selected items and downloads in progress."
-    },
     "settings.accentTheme": {
       "hash": "08a1fb2d8a0275c9",
       "meaning": "73563da548f98d51",
@@ -27379,15 +27370,6 @@
       "meaning": "daeba8fba00ef6f9",
       "review": "ok",
       "back": "No red, orange or green here: they signal what failed, what needs your attention and what succeeded."
-    },
-    "settings.contrastHint": {
-      "hash": "9ce3c406c13528be",
-      "meaning": "62d907da9526faf5",
-      "terms": {
-        "step": "étape"
-      },
-      "review": "ok",
-      "back": "How much the grey text and the lines stand out. Everything stays readable at each level."
     },
     "settings.contrasts.softest": {
       "hash": "1ab29705d7f89a8c",

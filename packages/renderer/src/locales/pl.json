@@ -1342,7 +1342,6 @@
     },
     "themeBoth": "{theme} w trybie jasnym i ciemnym",
     "colours": "Kolory",
-    "accentHint": "Przyciski, linki, zaznaczone elementy i trwające pobierania.",
     "accentTheme": "Z motywu",
     "accents": {
       "teal": "Morski",
@@ -1368,7 +1367,6 @@
       "system": "Na razie wyłączone: ustawienia tego urządzenia wymagają zwykłych okien, bez przezroczystości.",
       "contrast": "Wyłączone, gdy opcja „Kontrast” jest ustawiona na „Najwyższy”."
     },
-    "contrastHint": "Jak mocno wyróżniają się szary tekst i linie. Na każdym poziomie wszystko pozostaje czytelne.",
     "contrasts": {
       "softest": "Najniższy",
       "softer": "Niski",

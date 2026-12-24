@@ -27322,15 +27322,6 @@
       "review": "ok",
       "back": "Colours"
     },
-    "settings.accentHint": {
-      "hash": "5ba813f5465e43ab",
-      "meaning": "fadf18839b1ed48d",
-      "terms": {
-        "link": "enlace"
-      },
-      "review": "ok",
-      "back": "Buttons, links, what is selected and the downloads in progress."
-    },
     "settings.accentTheme": {
       "hash": "08a1fb2d8a0275c9",
       "meaning": "73563da548f98d51",
@@ -27390,15 +27381,6 @@
       "meaning": "daeba8fba00ef6f9",
       "review": "ok",
       "back": "Red, amber and green are not here: they indicate failures, what requires your attention and what went well."
-    },
-    "settings.contrastHint": {
-      "hash": "9ce3c406c13528be",
-      "meaning": "62d907da9526faf5",
-      "terms": {
-        "step": "paso"
-      },
-      "review": "ok",
-      "back": "How much the grey text and the lines stand out. All levels are readable."
     },
     "settings.contrasts.softest": {
       "hash": "1ab29705d7f89a8c",

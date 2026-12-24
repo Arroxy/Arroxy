@@ -26711,16 +26711,6 @@
       "review": "ok",
       "back": "Colours"
     },
-    "settings.accentHint": {
-      "hash": "5ba813f5465e43ab",
-      "meaning": "fadf18839b1ed48d",
-      "terms": {
-        "link": "Bağlantı"
-      },
-      "review": "ok",
-      "back": "Buttons, links, selected items and downloads in progress.",
-      "polished": true
-    },
     "settings.accentTheme": {
       "hash": "08a1fb2d8a0275c9",
       "meaning": "73563da548f98d51",
@@ -26780,15 +26770,6 @@
       "meaning": "daeba8fba00ef6f9",
       "review": "ok",
       "back": "Red, amber and green are not here: they show what failed, what is waiting for you and what succeeded."
-    },
-    "settings.contrastHint": {
-      "hash": "9ce3c406c13528be",
-      "meaning": "62d907da9526faf5",
-      "terms": {
-        "step": "Adım"
-      },
-      "review": "ok",
-      "back": "How distinct the grey text and lines are. It stays legible at every level."
     },
     "settings.contrasts.softest": {
       "hash": "1ab29705d7f89a8c",

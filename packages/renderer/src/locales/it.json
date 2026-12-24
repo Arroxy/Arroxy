@@ -1342,7 +1342,6 @@
     },
     "themeBoth": "{theme} in modalità chiara e scura",
     "colours": "Colori",
-    "accentHint": "Pulsanti, link, elementi selezionati e download in corso.",
     "accentTheme": "Quello del tema",
     "accents": {
       "teal": "Turchese",
@@ -1368,7 +1367,6 @@
       "system": "Per ora disattivato: le impostazioni di questo dispositivo richiedono finestre semplici, senza trasparenze.",
       "contrast": "Disattivato finché “Contrasto” è su “Molto intenso”."
     },
-    "contrastHint": "Quanto risaltano il testo grigio e le linee. Ogni livello resta leggibile.",
     "contrasts": {
       "softest": "Molto tenue",
       "softer": "Tenue",

@@ -1348,7 +1348,6 @@
     },
     "themeBoth": "{theme} in light and dark",
     "colours": "Colours",
-    "accentHint": "Buttons, links, what is selected and what is downloading.",
     "accentTheme": "The theme's",
     "accents": {
       "teal": "Teal",
@@ -1374,7 +1373,6 @@
       "system": "Off for now: this device's settings ask for plain windows, without see-through parts.",
       "contrast": "Off while Contrast is at Strongest."
     },
-    "contrastHint": "How much grey text and lines stand out. Every step stays readable.",
     "contrasts": {
       "softest": "Softest",
       "softer": "Softer",

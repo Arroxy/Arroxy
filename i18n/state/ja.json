@@ -26701,15 +26701,6 @@
       "review": "ok",
       "back": "Colours"
     },
-    "settings.accentHint": {
-      "hash": "5ba813f5465e43ab",
-      "meaning": "fadf18839b1ed48d",
-      "terms": {
-        "link": "リンク"
-      },
-      "review": "ok",
-      "back": "Used for buttons, links, selected items and tasks being downloaded."
-    },
     "settings.accentTheme": {
       "hash": "08a1fb2d8a0275c9",
       "meaning": "73563da548f98d51",
@@ -26769,15 +26760,6 @@
       "meaning": "daeba8fba00ef6f9",
       "review": "ok",
       "back": "Red, yellow and green can't be chosen, because they are the colours that show failure, action needed and success respectively."
-    },
-    "settings.contrastHint": {
-      "hash": "9ce3c406c13528be",
-      "meaning": "62d907da9526faf5",
-      "terms": {
-        "step": "ステップ"
-      },
-      "review": "ok",
-      "back": "How much grey text and lines stand out. Text stays easy to read at every step."
     },
     "settings.contrasts.softest": {
       "hash": "1ab29705d7f89a8c",

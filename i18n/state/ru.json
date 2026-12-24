@@ -27192,15 +27192,6 @@
       "review": "ok",
       "back": "Colours"
     },
-    "settings.accentHint": {
-      "hash": "5ba813f5465e43ab",
-      "meaning": "fadf18839b1ed48d",
-      "terms": {
-        "link": "ссылка"
-      },
-      "review": "ok",
-      "back": "Buttons, links, everything selected and current downloads."
-    },
     "settings.accentTheme": {
       "hash": "08a1fb2d8a0275c9",
       "meaning": "73563da548f98d51",
@@ -27261,15 +27252,6 @@
       "review": "ok",
       "back": "Red, amber and green are not here: they mark what failed, what requires your attention and what went successfully.",
       "polished": true
-    },
-    "settings.contrastHint": {
-      "hash": "9ce3c406c13528be",
-      "meaning": "62d907da9526faf5",
-      "terms": {
-        "step": "этап"
-      },
-      "review": "ok",
-      "back": "How noticeable the grey text and lines are. At any level everything stays readable."
     },
     "settings.contrasts.softest": {
       "hash": "1ab29705d7f89a8c",

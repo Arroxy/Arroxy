@@ -1342,7 +1342,6 @@
     },
     "themeBoth": "Açık ve koyu modda {theme}",
     "colours": "Renkler",
-    "accentHint": "Düğmeler, bağlantılar, seçili öğeler ve devam eden indirmeler.",
     "accentTheme": "Temanınki",
     "accents": {
       "teal": "Turkuaz",
@@ -1368,7 +1367,6 @@
       "system": "Şimdilik kapalı: bu cihazın ayarlarında saydamlık içermeyen sade pencereler seçili.",
       "contrast": "Kontrast “En yüksek” düzeyindeyken kapalı."
     },
-    "contrastHint": "Gri metnin ve çizgilerin ne kadar belirgin olduğu. Her düzeyde okunaklı kalır.",
     "contrasts": {
       "softest": "En düşük",
       "softer": "Düşük",

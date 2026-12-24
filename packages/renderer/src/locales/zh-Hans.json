@@ -1342,7 +1342,6 @@
     },
     "themeBoth": "浅色和深色模式下均使用“{theme}”",
     "colours": "颜色",
-    "accentHint": "用于按钮、链接、选中的项目和正在下载的任务。",
     "accentTheme": "主题自带颜色",
     "accents": {
       "teal": "蓝绿色",
@@ -1368,7 +1367,6 @@
       "system": "暂时关闭：此设备的设置要求窗口使用不透明的简洁外观。",
       "contrast": "“对比度”设为“最强”时关闭。"
     },
-    "contrastHint": "灰色文字和线条的醒目程度。每一档都清晰可读。",
     "contrasts": {
       "softest": "最弱",
       "softer": "较弱",

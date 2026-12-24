@@ -545,10 +545,13 @@ function Accent() {
   );
 }
 
+/** The sizes Text size offers, in px. */
+const textSizes = { min: 11, max: 24 } as const;
+
 /**
- * What a slider stands at, beside its track: as wide as the longest of
- * Contrast's words in the window's language, so the track keeps its length as
- * the value changes, and the page's sliders line up.
+ * What a slider stands at, beside its track: as wide as the longest value of
+ * the page's sliders in the window's language, so the track keeps its length
+ * as the value changes, and the sliders line up.
  */
 function SliderValue({ children }: { children: string }) {
   const x = useText();
@@ -557,9 +560,13 @@ function SliderValue({ children }: { children: string }) {
       aria-hidden
       className="grid shrink-0 text-end text-sm whitespace-nowrap tabular-nums *:col-start-1 *:row-start-1"
     >
-      {contrasts.map((c) => (
-        <span key={c} className="invisible">
-          {x.t(`settings.contrasts.${c}`)}
+      {[
+        ...contrasts.map((c) => x.t(`settings.contrasts.${c}`)),
+        ...glasses.map((g) => x.t(`settings.glasses.${g}`)),
+        x.t("settings.textSizeAt", { size: textSizes.max }),
+      ].map((word, i) => (
+        <span key={i} className="invisible">
+          {word}
         </span>
       ))}
       <span>{children}</span>
@@ -581,10 +588,10 @@ function Colours() {
   const at = contrasts.indexOf(contrast.value);
   return (
     <Group title={x.t("settings.colours")}>
-      <Row label={accentName} hint={x.t("settings.accentHint")} reset={resets.accent}>
+      <Row label={accentName} reset={resets.accent}>
         <Accent />
       </Row>
-      <Row label={contrastName} hint={x.t("settings.contrastHint")} reset={resets.contrast}>
+      <Row label={contrastName} reset={resets.contrast}>
         <span className="flex w-[calc(16rem*var(--words))] max-w-full items-center gap-3">
           <Slider
             label={contrastName}
@@ -634,7 +641,12 @@ export function GlassRow({
       icon={icon}
       reset={reset}
     >
-      <span className={cn("flex max-w-full items-center gap-3", narrow ? "w-54" : "w-64")}>
+      <span
+        className={cn(
+          "flex max-w-full items-center gap-3",
+          narrow ? "w-[calc(13.5rem*var(--words))]" : "w-[calc(16rem*var(--words))]",
+        )}
+      >
         <Slider
           label={name}
           valueText={step}
@@ -645,9 +657,7 @@ export function GlassRow({
           onValueChange={(v) => glass.move(glasses[v as number] ?? "off")}
           onValueCommitted={(v) => glass.keep(glasses[v as number] ?? "off")}
         />
-        <span aria-hidden className="w-[5.75em] shrink-0 text-end text-sm">
-          {step(at)}
-        </span>
+        <SliderValue>{step(at)}</SliderValue>
       </span>
     </Row>
   );
@@ -763,8 +773,7 @@ function TextGroup() {
             label={textSize}
             valueText={px}
             value={size.value}
-            min={11}
-            max={24}
+            {...textSizes}
             step={1}
             onValueChange={(v) => size.move(v as number)}
             onValueCommitted={(v) => size.keep(v as number)}

@@ -4772,10 +4772,6 @@
       "text": "Colours",
       "note": "Heading of a group in Settings holding the accent color and the contrast."
     },
-    "accentHint": {
-      "text": "Buttons, links, what is selected and what is downloading.",
-      "note": "Line under Accent colour in Settings: what takes that color."
-    },
     "accentTheme": {
       "text": "The theme's",
       "note": "Button that makes the accent color the color theme's own instead of one the person picked. Short for: the theme's own accent color."
@@ -4857,10 +4853,6 @@
         "text": "Off while Contrast is at Strongest.",
         "note": "Shown under the Glass slider while the Contrast slider is at its strongest step. “Contrast” and “Strongest” are the slider's name and its step."
       }
-    },
-    "contrastHint": {
-      "text": "How much grey text and lines stand out. Every step stays readable.",
-      "note": "Line under the Contrast slider in Settings."
     },
     "contrasts": {
       "softest": {

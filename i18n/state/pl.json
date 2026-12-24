@@ -29007,15 +29007,6 @@
       "review": "ok",
       "back": "Colours"
     },
-    "settings.accentHint": {
-      "hash": "5ba813f5465e43ab",
-      "meaning": "fadf18839b1ed48d",
-      "terms": {
-        "link": "link"
-      },
-      "review": "ok",
-      "back": "Buttons, links, selected items and downloads in progress."
-    },
     "settings.accentTheme": {
       "hash": "08a1fb2d8a0275c9",
       "meaning": "73563da548f98d51",
@@ -29075,15 +29066,6 @@
       "meaning": "daeba8fba00ef6f9",
       "review": "ok",
       "back": "There is no red, amber or green here: they mark what did not succeed, what requires your reaction and what succeeded."
-    },
-    "settings.contrastHint": {
-      "hash": "9ce3c406c13528be",
-      "meaning": "62d907da9526faf5",
-      "terms": {
-        "step": "etap"
-      },
-      "review": "ok",
-      "back": "How strongly the grey text and lines stand out. At every level everything stays legible."
     },
     "settings.contrasts.softest": {
       "hash": "1ab29705d7f89a8c",

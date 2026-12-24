@@ -1342,7 +1342,6 @@
     },
     "themeBoth": "{theme} en modo claro y oscuro",
     "colours": "Colores",
-    "accentHint": "Botones, enlaces, lo seleccionado y las descargas en curso.",
     "accentTheme": "El del tema",
     "accents": {
       "teal": "Turquesa",
@@ -1368,7 +1367,6 @@
       "system": "Desactivado por ahora: la configuración de este dispositivo pide ventanas lisas, sin transparencias.",
       "contrast": "Desactivado mientras «Contraste» esté en «Muy intenso»."
     },
-    "contrastHint": "Cuánto resaltan el texto gris y las líneas. Todos los niveles son legibles.",
     "contrasts": {
       "softest": "Muy suave",
       "softer": "Suave",

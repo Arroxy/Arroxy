@@ -1342,7 +1342,6 @@
     },
     "themeBoth": "淺色和深色模式都使用「{theme}」",
     "colours": "顏色",
-    "accentHint": "用於按鈕、連結、選取的項目和正在下載的工作。",
     "accentTheme": "主題內建顏色",
     "accents": {
       "teal": "藍綠色",
@@ -1368,7 +1367,6 @@
       "system": "暫時關閉：此裝置的設定要求視窗使用不透明的簡潔外觀。",
       "contrast": "「對比」設為「最強」時關閉。"
     },
-    "contrastHint": "灰色文字和線條的醒目程度。每個等級都清楚易讀。",
     "contrasts": {
       "softest": "最弱",
       "softer": "較弱",

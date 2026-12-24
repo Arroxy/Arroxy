@@ -28109,15 +28109,6 @@
       "review": "ok",
       "back": "Colours"
     },
-    "settings.accentHint": {
-      "hash": "5ba813f5465e43ab",
-      "meaning": "fadf18839b1ed48d",
-      "terms": {
-        "link": "Link"
-      },
-      "review": "ok",
-      "back": "Buttons, links, selected things and running downloads."
-    },
     "settings.accentTheme": {
       "hash": "08a1fb2d8a0275c9",
       "meaning": "73563da548f98d51",
@@ -28178,15 +28169,6 @@
       "meaning": "daeba8fba00ef6f9",
       "review": "ok",
       "back": "Red, yellow and green are missing here: they show what failed, what needs your attention and what worked."
-    },
-    "settings.contrastHint": {
-      "hash": "9ce3c406c13528be",
-      "meaning": "62d907da9526faf5",
-      "terms": {
-        "step": "Schritt"
-      },
-      "review": "ok",
-      "back": "How clearly grey text and lines stand out. Every step stays easy to read."
     },
     "settings.contrasts.softest": {
       "hash": "1ab29705d7f89a8c",

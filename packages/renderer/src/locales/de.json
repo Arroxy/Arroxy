@@ -1342,7 +1342,6 @@
     },
     "themeBoth": "{theme} im hellen und dunklen Modus",
     "colours": "Farben",
-    "accentHint": "Schaltflächen, Links, Ausgewähltes und laufende Downloads.",
     "accentTheme": "Die des Designs",
     "accents": {
       "teal": "Türkis",
@@ -1368,7 +1367,6 @@
       "system": "Vorerst aus: Laut den Einstellungen dieses Geräts sollen Fenster schlicht und ohne Transparenz sein.",
       "contrast": "Aus, solange „Kontrast“ auf „Sehr stark“ steht."
     },
-    "contrastHint": "Wie deutlich sich grauer Text und Linien abheben. Jede Stufe bleibt gut lesbar.",
     "contrasts": {
       "softest": "Sehr sanft",
       "softer": "Sanft",
