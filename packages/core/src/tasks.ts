@@ -8764,30 +8764,32 @@ export const makeTasks = (
       // A link that doesn't say whether it is an item or a list: one item,
       // the list's first if it is one, beside the Download that takes it as
       // whatever it turns out to be.
-      const ones =
-        link?._tag !== "link" || link.guessed !== true
-          ? []
-          : (["download_one", "download_one_paused"] as const).map((code) => ({
-              code,
-              message: actionMessage(code),
-              call: {
-                _tag: "edit",
-                batch: [
-                  {
-                    ref: { _tag: "add", key: a.key },
-                    revision: String(a.revision),
-                    patch: {
-                      accept: { howMany: 1 },
-                      ...(code === "download_one_paused" ? { want: "paused" } : {}),
-                    },
+      const guessed = link?._tag === "link" && link.guessed === true;
+      const one = guessed ? coveredSize(yield* coverableOf(a, 1)) : undefined;
+      const ones = !guessed
+        ? []
+        : (["download_one", "download_one_paused"] as const).map((code) => ({
+            code,
+            message: actionMessage(code),
+            call: {
+              _tag: "edit",
+              batch: [
+                {
+                  ref: { _tag: "add", key: a.key },
+                  revision: String(a.revision),
+                  patch: {
+                    accept: { howMany: 1 },
+                    ...(code === "download_one_paused" ? { want: "paused" } : {}),
                   },
-                ],
-              },
-              size: pausedSize(
-                sized(1, false),
-                coverAddsPaused(covered, a, code === "download_one_paused"),
-              ),
-            }));
+                },
+              ],
+            },
+            // None where it starts nothing, as over a look-up that failed.
+            size: pausedSize(
+              one?.known === true && one.count === 0 ? one : sized(1, false),
+              coverAddsPaused(covered, a, code === "download_one_paused"),
+            ),
+          }));
       // The same switch alone, with nothing started: the add's Download
       // stays its own, once the person has set the video's choices.
       const choose =
