@@ -1,2 +1,2 @@
 An expired link keeps your download
-When the link to a file stops working halfway, Arroxy keeps what it has and continues once you paste a new link to the same file, in the download or in the add bar.
+When the link to a file stops working halfway, Arroxy keeps what it has and continues once you paste a new link to the same file, in the download or, unless you paused it, in the add bar.
