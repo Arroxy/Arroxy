@@ -19,6 +19,7 @@
   "renderer:confirm.cancel.body",
   "renderer:confirm.remove.title",
   "renderer:confirm.remove.body",
+  "renderer:confirm.remove.bodyFailed",
   "renderer:profiles.removeSitesTitleDelete",
   "renderer:profiles.removeSites",
   "renderer:set.remove"

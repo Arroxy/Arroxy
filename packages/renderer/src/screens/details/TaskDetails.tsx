@@ -140,7 +140,7 @@ export function TaskDetails({
   };
   const runner = useRunner(ran);
   const act = (a: Action) => {
-    if (a.confirm) return void runner.run(a);
+    if (a.confirm) return void runner.run(a, undefined, { tasks: [t, ...under] });
     // Where the fix sits, which words what follows a sign-in fix done elsewhere.
     const on =
       t.state._tag === "failed" && t.state.failure.actions.some((f) => f.code === a.code)

@@ -588,6 +588,7 @@ export function useTaskList({
         !document.activeElement?.closest("[role=dialog]") &&
         (rowOf(grid.current, at.row) ?? true),
     };
+  const pickedTasks = known.filter((t) => sel.picked.has(t.ref.id));
   return {
     selected,
     /** Whether every list's task still there was read, so one missing is gone. */
@@ -597,13 +598,14 @@ export function useTaskList({
     dialog,
     /** Runs an action from the bulk bar, which a selection's end closes. */
     onSet: (a: Action) => {
-      run(a);
+      run(a, undefined, { tasks: pickedTasks });
       if (!a.confirm) deselect();
     },
     groups: shown,
     rows,
     /** The tasks the screen read, and any pick it didn't, by id. */
     known,
+    pickedTasks,
     sel,
     bulk,
     /** What a bulk selection can do; none until the core says. */
@@ -687,14 +689,17 @@ export function TaskGrid({
   useCommand(
     "row.remove",
     () => {
-      const one = sel.picked.size === 1 && list.known.find((t) => sel.picked.has(t.ref.id));
+      const tasks = list.pickedTasks;
       const count = sel.picked.size;
       const hidden = list.hiddenCount;
-      list.runAsking(
-        removal()!,
-        // What no row shown says: the one download's name, or that a filter hides some.
-        one ? titleOf(one) : hidden ? x.t("queue.selectedHidden", { count, hidden }) : undefined,
-      );
+      // What no row shown says: the one download's name, or that a filter hides some.
+      const what =
+        count === 1 && tasks[0]
+          ? titleOf(tasks[0])
+          : hidden
+            ? x.t("queue.selectedHidden", { count, hidden })
+            : undefined;
+      list.runAsking(removal()!, { what, tasks });
     },
     { area, enabled: () => removal() !== undefined },
   );
@@ -1233,6 +1238,7 @@ function ListRow({
         <RowMenu
           rowKey={p.row.key}
           actions={actions}
+          tasks={[...kids, ...(whole ?? [])]}
           label={x.t("queue.moreForList")}
           keys={rowKeys}
           hints={past ? { pause: x.t("queue.keepsPaused") } : undefined}
@@ -1365,6 +1371,7 @@ function TroubleRow({
         <RowMenu
           rowKey={p.row.key}
           actions={trouble.actions}
+          tasks={trouble.tasks}
           label={x.t("queue.moreForTrouble")}
           keys={rowKeys}
           named={Object.fromEntries(trouble.actions.map((a) => [a.code, menuText(a)]))}
@@ -1633,6 +1640,7 @@ export function TaskRow({
         <RowMenu
           rowKey={p.row.key}
           actions={menu}
+          tasks={[t]}
           label={x.t("queue.moreFor", { title })}
           link={link}
           named={past ? { pause: x.t("queue.pauseThisOne") } : undefined}
@@ -1887,6 +1895,7 @@ export function BulkBar({
 function RowMenu({
   rowKey,
   actions,
+  tasks,
   label,
   link,
   named,
@@ -1896,6 +1905,8 @@ function RowMenu({
 }: {
   rowKey: string;
   actions: ReadonlyArray<Action>;
+  /** The downloads its actions reach. */
+  tasks: ReadonlyArray<Task>;
   label: string;
   link?: string | undefined;
   /** Words for actions of this menu in place of their usual ones, by code. */
@@ -1997,7 +2008,7 @@ function RowMenu({
                 : `${named?.[a.code] ?? text(a)}: ${hints[a.code]}`
             }
             aria-keyshortcuts={keys?.[a.code] === undefined ? undefined : ariaKeys(keys[a.code]!)}
-            onClick={() => run(a)}
+            onClick={() => run(a, undefined, { tasks })}
           >
             <ActionIcon code={a.code} />
             {hints?.[a.code] === undefined ? (

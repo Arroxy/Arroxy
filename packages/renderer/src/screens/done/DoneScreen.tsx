@@ -365,7 +365,7 @@ export function DoneScreen({
                 size="sm"
                 disabled={!clear}
                 aria-label={x.t("done.clear")}
-                onClick={() => clear && list.run(clear, undefined, clearing)}
+                onClick={() => clear && list.run(clear, undefined, { what: clearing })}
               />
             }
           >

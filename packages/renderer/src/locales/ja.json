@@ -1219,14 +1219,15 @@
     }
   },
   "confirm": {
-    "keep": "残す",
+    "keep": "{count, plural, other {残す}}",
     "cancel": {
       "title": "{count, plural, other {# 件のダウンロードをキャンセルしますか？}}",
       "body": "未完了のファイルは削除されます。保存先フォルダーにあるファイルはそのまま残ります。"
     },
     "remove": {
       "title": "{count, plural, other {# 件のダウンロードをリストから削除しますか？}}",
-      "body": "ファイルは今の場所にそのまま残ります。"
+      "body": "{count, plural, other {ファイルは今の場所にそのまま残ります。}}",
+      "bodyFailed": "{count, plural, other {失敗したダウンロードの未完了ファイルは削除されます。完了したファイルは今の場所にそのまま残ります。}}"
     }
   },
   "profiles": {

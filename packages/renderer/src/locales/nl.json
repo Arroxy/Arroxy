@@ -1219,14 +1219,15 @@
     }
   },
   "confirm": {
-    "keep": "Behouden",
+    "keep": "{count, plural, one {Behouden} other {Behouden}}",
     "cancel": {
       "title": "{count, plural, one {# download annuleren?} other {# downloads annuleren?}}",
       "body": "Hun onvoltooide bestanden worden verwijderd. Bestanden die al in hun map staan, blijven staan."
     },
     "remove": {
       "title": "{count, plural, one {# download uit de lijst verwijderen?} other {# downloads uit de lijst verwijderen?}}",
-      "body": "Hun bestanden blijven waar ze zijn."
+      "body": "{count, plural, one {De bestanden blijven waar ze zijn.} other {Hun bestanden blijven waar ze zijn.}}",
+      "bodyFailed": "{count, plural, one {De onvoltooide bestanden worden verwijderd.} other {Onvoltooide bestanden van mislukte downloads worden verwijderd. Voltooide bestanden blijven waar ze zijn.}}"
     }
   },
   "profiles": {

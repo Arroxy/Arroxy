@@ -6980,7 +6980,7 @@
       "meaning": "e72d576d6639962b"
     },
     "status.passingLeft": {
-      "hash": "17a2bc62538b3587",
+      "hash": "ce588ecde01bb565",
       "review": "ok",
       "meaning": "17cd5f6c67c093dc"
     },
@@ -8015,7 +8015,7 @@
       "polished": true
     },
     "cli.questions.insteadUnknown": {
-      "hash": "d4d7628fe2942402",
+      "hash": "3c654a6739086c8e",
       "meaning": "3f12c17752b4517f",
       "terms": {
         "task": "Görev",
@@ -9522,7 +9522,7 @@
       "back": "{label}. {after}."
     },
     "notice.formats_streamed_only": {
-      "hash": "9e1a86c3ec3fbf5e",
+      "hash": "8f78176793f80e84",
       "meaning": "a62b3b97e9a4cdec",
       "terms": {
         "format": "Biçim",
@@ -16286,7 +16286,7 @@
       "meaning": "7ef899a7e4679458"
     },
     "toast.notSaved": {
-      "hash": "6d8cf08394ed3d1c",
+      "hash": "4c14098db8d750fb",
       "review": "ok",
       "meaning": "dd968f382c416b10"
     },
@@ -17443,7 +17443,7 @@
       "meaning": "5a31f7e55c54fec8"
     },
     "question.choicesOfOne": {
-      "hash": "3fd77c088add5df7",
+      "hash": "c3c397385eab6035",
       "terms": {
         "download": "İndirme",
         "choice": "Seçenek"
@@ -17452,7 +17452,7 @@
       "meaning": "3fb85d80c17765d2"
     },
     "question.choicesOfMany": {
-      "hash": "fd8585acaa3db612",
+      "hash": "5e54d7c834b31c88",
       "terms": {
         "download": "İndirme",
         "choice": "Seçenek"
@@ -18274,9 +18274,10 @@
       "meaning": "54e3d3a7dd674392"
     },
     "confirm.keep": {
-      "hash": "de722216de48f8d7",
+      "hash": "827a07dc81d61c0f",
+      "meaning": "01ed69fabfd5a0d5",
       "review": "ok",
-      "meaning": "fe695e1c0e0bcf94"
+      "back": "Keep / preserve (any count)."
     },
     "confirm.cancel.title": {
       "hash": "4fe3c40a6b9a0411",
@@ -18304,9 +18305,10 @@
       "meaning": "ea761ddd3fb39028"
     },
     "confirm.remove.body": {
-      "hash": "e490680a188f5bb2",
+      "hash": "21c641c35c8c50e8",
+      "meaning": "f02e161b0fc39237",
       "review": "ok",
-      "meaning": "48bdb6466a9535e9"
+      "back": "1: Its files stay where they are. Several: Their files stay where they are."
     },
     "profiles.title": {
       "hash": "937771f395c82d0f",
@@ -26395,7 +26397,7 @@
       "back": "Only the links are sent, exactly as they appear here; the titles are never sent. Sign-in information and cookies are never sent either."
     },
     "feedback.backToMessage": {
-      "hash": "42c932b975c507e8",
+      "hash": "a7233ae178eb01bc",
       "meaning": "bdd78efddac8c3b8",
       "terms": {
         "message": "Mesaj"
@@ -26404,7 +26406,7 @@
       "back": "Return to your message"
     },
     "feedback.putBack": {
-      "hash": "39e647bfe2c8d3b2",
+      "hash": "6875a4ed1fd12cbc",
       "meaning": "3e0dcd4d5ee9fa01",
       "terms": {
         "link": "Bağlantı"
@@ -26437,7 +26439,7 @@
       "back": "Saved to your defaults: {choices}"
     },
     "choices.alsoMore": {
-      "hash": "62efecc6d72d98b5",
+      "hash": "348e10bf40e9f06f",
       "meaning": "85a742999e7074cc",
       "review": "ok",
       "back": "And {count} more"
@@ -26951,25 +26953,25 @@
       "back": "Maximum"
     },
     "settings.noGlass.no_graphics": {
-      "hash": "b34b5e0821e526ba",
+      "hash": "8f8e08f670e0b0c4",
       "meaning": "462976cbebca1a3e",
       "review": "ok",
       "back": "Off for now: a graphics card is needed, but Arroxy can't use a graphics card here."
     },
     "settings.noGlass.failed": {
-      "hash": "1f97eae1d52e666b",
+      "hash": "62621818335f456c",
       "meaning": "d260ef30872add60",
       "review": "ok",
       "back": "Off for now: this device's graphics driver couldn't draw the effect. Arroxy tries again at the next opening."
     },
     "settings.noGlass.slow": {
-      "hash": "7588273956add456",
+      "hash": "c5a44899a9ecf215",
       "meaning": "6425d820bb227cfd",
       "review": "ok",
       "back": "Off for now: the effect slows this device down. Arroxy tries again at the next opening."
     },
     "settings.noGlass.system": {
-      "hash": "0bdcac5db0894c5f",
+      "hash": "4eb6fe07152af036",
       "meaning": "a17af80f3e4b54a8",
       "terms": {
         "part": "Parça"
@@ -26978,7 +26980,7 @@
       "back": "Off for now: plain windows without transparency are selected in this device's settings."
     },
     "settings.noGlass.contrast": {
-      "hash": "1bb28dbcbdfece45",
+      "hash": "d436c45409d35cdf",
       "meaning": "80b137f7c7ff989e",
       "review": "ok",
       "back": "Off while Contrast is at the \"Highest\" level."
@@ -27061,13 +27063,22 @@
       "back": "Changed (suggested: {value})"
     },
     "choices.unknown": {
-      "hash": "6124860c118d4b53",
+      "hash": "9e30f27f469b4c11",
       "meaning": "d2b011eabb2c7107",
       "terms": {
         "choice": "Seçenek"
       },
       "review": "ok",
       "back": "Arroxy could not determine which values the options you haven't set will take; so what is shown may not be current."
+    },
+    "confirm.remove.bodyFailed": {
+      "hash": "42fb93e0d5ea22f2",
+      "meaning": "2e5dad9afd2a5351",
+      "terms": {
+        "download": "İndirme"
+      },
+      "review": "ok",
+      "back": "1: Its uncompleted files are deleted. Several: The uncompleted files of failed downloads are deleted. Completed files stay where they are."
     }
   },
   "core": {
@@ -27489,7 +27500,7 @@
     }
   },
   "models": {
-    "review": "gpt",
+    "review": "claude-opus",
     "translate": "default"
   },
   "glossary": {

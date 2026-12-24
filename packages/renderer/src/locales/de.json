@@ -1219,14 +1219,15 @@
     }
   },
   "confirm": {
-    "keep": "Behalten",
+    "keep": "{count, plural, one {Behalten} other {Behalten}}",
     "cancel": {
       "title": "{count, plural, one {# Download abbrechen?} other {# Downloads abbrechen?}}",
       "body": "Die unfertigen Dateien werden gelöscht. Dateien, die bereits in ihrem Ordner liegen, bleiben erhalten."
     },
     "remove": {
       "title": "{count, plural, one {# Download aus der Liste entfernen?} other {# Downloads aus der Liste entfernen?}}",
-      "body": "Die Dateien bleiben, wo sie sind."
+      "body": "{count, plural, one {Die Dateien bleiben, wo sie sind.} other {Die Dateien bleiben, wo sie sind.}}",
+      "bodyFailed": "{count, plural, one {Die unvollständigen Dateien werden gelöscht.} other {Unvollständige Dateien fehlgeschlagener Downloads werden gelöscht. Fertige Dateien bleiben, wo sie sind.}}"
     }
   },
   "profiles": {

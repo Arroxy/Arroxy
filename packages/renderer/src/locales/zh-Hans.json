@@ -1219,14 +1219,15 @@
     }
   },
   "confirm": {
-    "keep": "保留",
+    "keep": "{count, plural, other {保留}}",
     "cancel": {
       "title": "{count, plural, other {取消 # 个下载？}}",
       "body": "这些下载未完成的文件会被删除，已在目标文件夹中的文件会保留。"
     },
     "remove": {
       "title": "{count, plural, other {从列表中移除 # 个下载？}}",
-      "body": "文件会保留在原位置。"
+      "body": "{count, plural, other {文件会保留在原位置。}}",
+      "bodyFailed": "{count, plural, other {下载失败后留下的未完成文件会被删除，已完成的文件会保留在原位置。}}"
     }
   },
   "profiles": {

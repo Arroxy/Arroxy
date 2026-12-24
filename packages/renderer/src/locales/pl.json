@@ -1219,14 +1219,15 @@
     }
   },
   "confirm": {
-    "keep": "Zachowaj je",
+    "keep": "{count, plural, one {Zachowaj je} few {Zachowaj je} many {Zachowaj je} other {Zachowaj je}}",
     "cancel": {
       "title": "{count, plural, one {Anulować # pobieranie?} few {Anulować # pobierania?} many {Anulować # pobierań?} other {Anulować # pobierania?}}",
       "body": "Ich nieukończone pliki zostaną usunięte. Pliki, które są już w swoim folderze, pozostaną."
     },
     "remove": {
       "title": "{count, plural, one {Usunąć # pobieranie z listy?} few {Usunąć # pobierania z listy?} many {Usunąć # pobierań z listy?} other {Usunąć # pobierania z listy?}}",
-      "body": "Ich pliki pozostaną na swoim miejscu."
+      "body": "{count, plural, one {Jego pliki pozostaną na swoim miejscu.} few {Ich pliki pozostaną na swoim miejscu.} many {Ich pliki pozostaną na swoim miejscu.} other {Ich pliki pozostaną na swoim miejscu.}}",
+      "bodyFailed": "{count, plural, one {Jego nieukończone pliki zostaną usunięte.} few {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.} many {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.} other {Nieukończone pliki nieudanych pobierań zostaną usunięte. Ukończone pliki pozostaną na swoim miejscu.}}"
     }
   },
   "profiles": {

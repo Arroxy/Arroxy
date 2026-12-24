@@ -1219,14 +1219,15 @@
     }
   },
   "confirm": {
-    "keep": "Koru",
+    "keep": "{count, plural, one {Koru} other {Koru}}",
     "cancel": {
       "title": "{count, plural, one {# indirme iptal edilsin mi?} other {# indirme iptal edilsin mi?}}",
       "body": "Bitmemiş dosyaları silinir. Zaten klasörlerinde olan dosyalar kalır."
     },
     "remove": {
       "title": "{count, plural, one {# indirme listeden kaldırılsın mı?} other {# indirme listeden kaldırılsın mı?}}",
-      "body": "Dosyaları oldukları yerde kalır."
+      "body": "{count, plural, one {Dosyaları oldukları yerde kalır.} other {Dosyaları oldukları yerde kalır.}}",
+      "bodyFailed": "{count, plural, one {Tamamlanmamış dosyaları silinir.} other {Başarısız indirmelerin tamamlanmamış dosyaları silinir. Tamamlanan dosyalar oldukları yerde kalır.}}"
     }
   },
   "profiles": {

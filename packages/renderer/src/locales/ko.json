@@ -1219,14 +1219,15 @@
     }
   },
   "confirm": {
-    "keep": "유지",
+    "keep": "{count, plural, other {유지}}",
     "cancel": {
       "title": "{count, plural, other {다운로드 #개를 취소하시겠습니까?}}",
       "body": "완료되지 않은 파일은 삭제됩니다. 이미 폴더에 있는 파일은 유지됩니다."
     },
     "remove": {
       "title": "{count, plural, other {목록에서 다운로드 #개를 제거하시겠습니까?}}",
-      "body": "파일은 지금 위치에 그대로 유지됩니다."
+      "body": "{count, plural, other {파일은 현재 위치에 그대로 남습니다.}}",
+      "bodyFailed": "{count, plural, other {실패한 다운로드의 완료되지 않은 파일은 삭제됩니다. 완료된 파일은 현재 위치에 그대로 남습니다.}}"
     }
   },
   "profiles": {

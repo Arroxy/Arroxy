@@ -1219,14 +1219,15 @@
     }
   },
   "confirm": {
-    "keep": "Les garder",
+    "keep": "{count, plural, =1 {Le garder} one {Les garder} many {Les garder} other {Les garder}}",
     "cancel": {
       "title": "{count, plural, one {Annuler # téléchargement ?} many {Annuler # de téléchargements ?} other {Annuler # téléchargements ?}}",
       "body": "Leurs fichiers inachevés sont supprimés. Les fichiers déjà dans leur dossier sont conservés."
     },
     "remove": {
       "title": "{count, plural, one {Retirer # téléchargement de la liste ?} many {Retirer # de téléchargements de la liste ?} other {Retirer # téléchargements de la liste ?}}",
-      "body": "Leurs fichiers restent où ils sont."
+      "body": "{count, plural, =1 {Ses fichiers restent là où ils sont.} one {Leurs fichiers restent là où ils sont.} many {Leurs fichiers restent là où ils sont.} other {Leurs fichiers restent là où ils sont.}}",
+      "bodyFailed": "{count, plural, =1 {Ses fichiers incomplets sont supprimés.} one {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.} many {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.} other {Les fichiers incomplets des téléchargements en échec sont supprimés. Les fichiers terminés restent là où ils sont.}}"
     }
   },
   "profiles": {

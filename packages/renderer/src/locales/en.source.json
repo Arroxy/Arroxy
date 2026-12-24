@@ -4348,8 +4348,8 @@
   },
   "confirm": {
     "keep": {
-      "text": "Keep them",
-      "note": "Button in a dialog asking to cancel or remove downloads: do not do it, leave the downloads as they are. 'Them' means those downloads."
+      "text": "{count, plural, one {Keep it} other {Keep them}}",
+      "note": "Button in a dialog asking to cancel or remove downloads: do not do it, leave the downloads as they are. {count} is how many downloads: 'it' means the one download, 'them' those downloads."
     },
     "cancel": {
       "title": {
@@ -4367,8 +4367,12 @@
         "note": "Heading of a confirmation dialog before removing downloads from the list. # is how many downloads would be removed."
       },
       "body": {
-        "text": "Their files stay where they are.",
-        "note": "Explanation in the dialog about removing downloads from the list: the downloaded files are not deleted and stay in their folder."
+        "text": "{count, plural, one {Its files stay where they are.} other {Their files stay where they are.}}",
+        "note": "Explanation in the dialog about removing downloads from the list: the downloaded files are not deleted and stay in their folder. {count} is how many downloads: 'its' means the one download's, which may be one file or several, 'their' those downloads'."
+      },
+      "bodyFailed": {
+        "text": "{count, plural, one {Its unfinished files are deleted.} other {Unfinished files of failed downloads are deleted. Finished files stay where they are.}}",
+        "note": "Explanation in the dialog about removing downloads from the list, shown instead of 'Their files stay where they are.' when at least one of them failed: the partial files a failed download had kept for another try are deleted, while downloaded files are not deleted and stay in their folder. {count} is how many downloads: the first wording is about one download, which failed, and 'its' means that download's, which may be one file or several; the second about several, of which some may have finished."
       }
     }
   },

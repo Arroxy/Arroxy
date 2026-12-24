@@ -1223,14 +1223,15 @@
     }
   },
   "confirm": {
-    "keep": "Keep them",
+    "keep": "{count, plural, one {Keep it} other {Keep them}}",
     "cancel": {
       "title": "{count, plural, one {Cancel # download?} other {Cancel # downloads?}}",
       "body": "Their unfinished files are deleted. Files already in their folder stay."
     },
     "remove": {
       "title": "{count, plural, one {Remove # download from the list?} other {Remove # downloads from the list?}}",
-      "body": "Their files stay where they are."
+      "body": "{count, plural, one {Its files stay where they are.} other {Their files stay where they are.}}",
+      "bodyFailed": "{count, plural, one {Its unfinished files are deleted.} other {Unfinished files of failed downloads are deleted. Finished files stay where they are.}}"
     }
   },
   "profiles": {
