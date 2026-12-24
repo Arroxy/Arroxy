@@ -1112,7 +1112,8 @@ test("the add bar's profile picker, taller than the room below its button, opens
 test("a tooltip is dark in the light theme and in the dark one", async () => {
   const { p, card } = await pickerOpen();
   for (const dark of [false, true]) {
-    await p.evaluate((on) => document.documentElement.classList.toggle("dark", on), dark);
+    await p.emulateMedia({ colorScheme: dark ? "dark" : "light" });
+    await expect(p.locator("html.dark")).toHaveCount(dark ? 1 : 0);
     await card(/^1080p video/).hover();
     // The painted red of the fill, whatever colour syntax the stylesheet uses.
     const red = await tipOpen(p)
