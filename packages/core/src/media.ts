@@ -1294,7 +1294,8 @@ export interface MediaDeps {
     readonly numbers: EncoderNumbers;
   }>;
   // Where the graphics cards' trial results are kept on this computer, so
-  // each encoder is tested once; absent, they last while the daemon runs.
+  // each encoder is tested once; absent, they last while the daemon runs,
+  // as one cut off for its time always does.
   readonly trials?: string;
   // The encoders' rows on the queue's record changed.
   readonly onChange?: Effect.Effect<void>;
@@ -1380,7 +1381,15 @@ export const makeMedia = Effect.fn(function* (
   let found:
     | { readonly version: string | undefined; readonly cards: ReadonlyArray<HardwareEncoder> }
     | undefined;
-  let results: { key: string; passed: Record<string, boolean> } | undefined;
+  type Trials = {
+    readonly key: string;
+    readonly passed: Record<string, boolean>;
+    // The encoders whose trial was cut off, which may only have been slow
+    // while the computer was busy: failed while the daemon runs, and never
+    // written, so the next start tests them again.
+    readonly cutOff: Set<string>;
+  };
+  let results: Trials | undefined;
   const resultsFor = (key: string) =>
     Effect.gen(function* () {
       if (results?.key === key) return results;
@@ -1402,13 +1411,17 @@ export const makeMedia = Effect.fn(function* (
                 Object.entries(kept.passed).filter(([, v]) => typeof v === "boolean"),
               )
             : {},
+        cutOff: new Set(),
       };
       return results;
     });
-  const keep = (r: { key: string; passed: Record<string, boolean> }) =>
+  const keep = (r: Trials) =>
     Effect.gen(function* () {
       if (deps.trials !== undefined) {
-        const json = JSON.stringify(r);
+        const json = JSON.stringify({
+          key: r.key,
+          passed: Object.fromEntries(Object.entries(r.passed).filter(([e]) => !r.cutOff.has(e))),
+        });
         // A name of its own, so two writes at once never cross.
         const part = `${deps.trials}.${randomId("trials")}.part`;
         yield* files
@@ -1437,12 +1450,15 @@ export const makeMedia = Effect.fn(function* (
       const kept = r.passed[e.encoder];
       if (kept !== undefined) return kept;
       // A driver that hangs fails the trial rather than holding it.
-      const ok = yield* inst.trial({ encoder: e, run }).pipe(
-        Effect.timeout("30 seconds"),
+      const ended = yield* inst.trial({ encoder: e, run }).pipe(
         Effect.as(true),
         Effect.orElseSucceed(() => false),
+        Effect.timeoutOption("30 seconds"),
       );
+      const ok = Option.getOrElse(ended, () => false);
       r.passed[e.encoder] = ok;
+      if (Option.isNone(ended)) r.cutOff.add(e.encoder);
+      else r.cutOff.delete(e.encoder);
       yield* keep(r);
       return ok;
     });

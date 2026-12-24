@@ -821,7 +821,7 @@ export const AddRecord = record("add", OwnText, AddOne, {
 // One encoder Convert may run on this computer: the processor's for each
 // codec, and each graphics card's FFmpeg has, with its trial's result
 // (kept until FFmpeg or the computer changes, Test again or a failed
-// conversion), which way its quality scale runs, and Arroxy's numbers for
+// conversion, and one cut off for its time until the core stops), which way its quality scale runs, and Arroxy's numbers for
 // each word, which a row of the `encoders` setting replaces.
 const EncoderRow = struct({
   encoder: EncoderId,
