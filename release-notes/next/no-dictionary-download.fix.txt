@@ -1,0 +1,1 @@
+Arroxy no longer downloads a spelling dictionary from Google when it first starts. On Linux, and on Windows for a language Windows can't check, text fields no longer mark misspelt words.

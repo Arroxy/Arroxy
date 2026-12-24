@@ -1615,6 +1615,26 @@ it("the app's own Quit ends the app and drains its daemon", async () => {
   await scenario.stop();
 });
 
+it("the app's window, at its first start, asks nothing of the internet: Chromium's own requests, such as for a spelling dictionary, are none", async () => {
+  const log = path.join(run, "net-log.json");
+  const { app, proc, page, scenario } = await open("held-step", {
+    extra: [`--log-net-log=${log}`],
+  });
+  await page
+    .getByText(shown(fixture.link("file")))
+    .first()
+    .waitFor();
+  const gone = ended(proc);
+  await app.evaluate(({ app: a }) => a.quit()).catch(() => {});
+  await gone;
+  const asked = fs.readFileSync(log, "utf8").matchAll(/"url":"((?:http|ws)s?:[^"]+)"/g);
+  // Chromium's own processes can hold it a moment after the app has ended.
+  fs.rmSync(log, { recursive: true, force: true, maxRetries: 50 });
+  // Its own core is the one host it asks.
+  expect([...new Set([...asked].map((m) => new URL(m[1]!).hostname))]).toEqual(["127.0.0.1"]);
+  await scenario.stop();
+});
+
 it("a client's stop of the daemon ends the app", async () => {
   const { scenario, proc, page } = await open("held-step");
   // The app's session is open once it shows what the daemon holds.

@@ -206,6 +206,19 @@ if (process.platform === "win32") app.setAppUserModelId(APP_ID);
 const appImage = appImageFile(process.env, process.execPath);
 // Before Electron loads its libnotify, at the first notification.
 if (appImage !== undefined) preferSystemLibnotify();
+// Chromium downloads a spelling dictionary for the system's language from
+// Google as each session is made, before the person has done anything, and
+// Arroxy contacts no one it doesn't tell of.  Windows has a checker of its
+// own, which Chromium asks for each language Windows has a dictionary for: it
+// goes on, and a download for any other language finds no address.  Linux has
+// none, so no language is checked there.  macOS always asks its own and
+// ignores this.  Turning the checker off (`setSpellCheckerEnabled`) comes too
+// late to stop the first download.
+app.on("session-created", (ses) =>
+  process.platform === "win32"
+    ? ses.setSpellCheckerDictionaryDownloadURL("data:,")
+    : ses.setSpellCheckerLanguages([]),
+);
 registerScheme();
 const look = chromiumLook(app);
 
