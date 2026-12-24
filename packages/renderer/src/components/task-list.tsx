@@ -1965,7 +1965,7 @@ export function BulkBar({
   const text = (a: Action) => label(every(a) ? unreached(a) : a);
   // The rows an action takes, those of the selection whose record offers it, and how many in all.
   const named = (a: Action) => {
-    const on = s.tasks.filter(
+    const on = list.known.filter(
       (t) =>
         list.sel.picked.has(t.ref.id) &&
         t.actions.some((b) => b.code === a.code && !isHeld(b) && !overDownloads(t, b)),
