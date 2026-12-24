@@ -461,10 +461,19 @@ const upload = async (
   host = releaseHost(),
   release = Number(need("RELEASE_ID")),
 ) => {
-  for (const name of fs.readdirSync(folder).sort()) {
+  const put = async (name: string) => {
     await host.upload(release, name, path.join(folder, name));
     console.log(`release-build: ${name} is on the draft`);
-  }
+  };
+  // The packages side by side, a few at most.  The rest one by one beside
+  // them: they are many and small, and GitHub refuses more than 80 new files
+  // a minute, from all the build's jobs together.
+  const big = (name: string) => fs.statSync(path.join(folder, name)).size > 1_000_000;
+  const names = fs.readdirSync(folder).sort();
+  const inTurn = async () => {
+    for (const name of names.filter((n) => !big(n))) await put(name);
+  };
+  await Promise.all([inTurn(), ...names.filter(big).map(put)]);
 };
 
 /**
