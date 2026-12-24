@@ -26429,6 +26429,12 @@
       "notes": "The subject shifts midway from the theme acting to the user acting; 「テーマはインターネットから何も読み込めず、ワンクリックでオフにできます」 reads smoothly.",
       "polished": true
     },
+    "question.next": {
+      "hash": "eb033100bea99b7f",
+      "meaning": "173c283e7530af30",
+      "review": "ok",
+      "back": "Next"
+    },
     "choices.alsoMore": {
       "hash": "348e10bf40e9f06f",
       "meaning": "85a742999e7074cc",

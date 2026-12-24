@@ -26819,6 +26819,12 @@
       "review": "ok",
       "back": "A theme cannot load any content from the internet, and one click turns it off"
     },
+    "question.next": {
+      "hash": "eb033100bea99b7f",
+      "meaning": "173c283e7530af30",
+      "review": "ok",
+      "back": "Next step"
+    },
     "choices.alsoMore": {
       "hash": "348e10bf40e9f06f",
       "meaning": "85a742999e7074cc",

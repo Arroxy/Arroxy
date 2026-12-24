@@ -1155,6 +1155,7 @@
     "find": "Buscar por título",
     "lookingUp": "Consultando…",
     "download": "Baixar",
+    "next": "Avançar",
     "fileName": {
       "saves": "Será salvo como {name}",
       "back": "Voltar ao nome dado pelo Arroxy",

@@ -1155,6 +1155,7 @@
     "find": "タイトルで検索",
     "lookingUp": "解析中…",
     "download": "ダウンロード",
+    "next": "次へ",
     "fileName": {
       "saves": "{name} として保存されます",
       "back": "Arroxy が付ける名前に戻す",

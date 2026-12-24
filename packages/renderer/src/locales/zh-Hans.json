@@ -1155,6 +1155,7 @@
     "find": "按标题查找",
     "lookingUp": "正在查找…",
     "download": "下载",
+    "next": "下一步",
     "fileName": {
       "saves": "将保存为 {name}",
       "back": "恢复为 Arroxy 提供的名称",

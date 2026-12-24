@@ -1155,6 +1155,7 @@
     "find": "Szukaj po tytule",
     "lookingUp": "Sprawdzanie…",
     "download": "Pobierz",
+    "next": "Dalej",
     "fileName": {
       "saves": "Plik zostanie zapisany jako {name}",
       "back": "Wróć do nazwy nadanej przez Arroxy",

@@ -325,13 +325,14 @@ export function TaskDetails({
     if (!paneRef.current?.closest("[data-pane]")?.contains(now)) paneRef.current?.focus();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, as the pane opens on a question
   }, []);
-  // A question that closes takes the pane's controls with it: focus they
-  // had, left on nothing, goes to the title.
-  const asked = q !== undefined;
+  // A question that closes, or goes on past which profile to use, takes the
+  // pane's controls with it: focus they had, left on nothing, goes to the
+  // title.
+  const asked = q && (q.prompts.some((p) => p._tag === "missing") ? "missing" : "choices");
   const wasAsked = useRef(asked);
   useEffect(() => {
     const now = document.activeElement;
-    if (wasAsked.current && !asked && (now === null || now === document.body))
+    if (wasAsked.current && wasAsked.current !== asked && (now === null || now === document.body))
       paneRef.current?.focus();
     wasAsked.current = asked;
   }, [asked]);

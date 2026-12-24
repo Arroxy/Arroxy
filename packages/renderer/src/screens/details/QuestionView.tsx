@@ -14,7 +14,7 @@ import { usePastePane } from "@/screens/queue/pastePane";
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { listLevel } from "@arroxy/contract/choices";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { type More, PaneCommand, type PaneFoot, PaneFooter, SplitButton } from "@/components/pane";
 import { keysOf } from "@/commands/dispatch";
 import { useEdit } from "@/view/edit";
@@ -221,14 +221,18 @@ export function QuestionView({
   const kept = `answer.${keep}.${q.opened}`;
   // A saved answer, from this window or another, is where the picks start.
   // Kept by the prompt each answers, not by its place: a choice changed
-  // elsewhere while the question is open adds or drops a prompt before others.
+  // elsewhere, or Next, adds or drops prompts while the question is open.
   const [byName, setByName] = useKept<Readonly<Record<string, Pick>>>(
     kept,
     picksByName(q.prompts, holds ? savedPicks(q) : []),
   );
   const picks = q.prompts.map((p) => byName[nameOf(p)]);
-  const setPicks = (next: ReadonlyArray<Pick | undefined>) =>
-    setByName(picksByName(q.prompts, next));
+  // One whose prompt isn't asked now stays kept, and isn't sent, until it is asked again.
+  const setPicks = (next: ReadonlyArray<Pick | undefined>) => {
+    const now = new Set(q.prompts.map(nameOf));
+    const gone = Object.entries(byName).filter(([name]) => !now.has(name));
+    setByName({ ...Object.fromEntries(gone), ...picksByName(q.prompts, next) });
+  };
   // Sent or discarded: nothing is left to keep.
   const done = () => {
     clearKept(kept);
@@ -615,6 +619,10 @@ export function QuestionView({
     ? saves.find((a) => a.code === "accept")?.size
     : undefined;
   const counted = added ?? (draftSize?.known ? draftSize.count : undefined);
+  // What to make of a link that lacks the profile's kind, asked while its
+  // choices are still being picked: the answer is sent at once, a paste's
+  // too, starts nothing, and the question goes on with what the pick offers.
+  const goesOn = quiet && q.prompts.some((p) => p._tag === "missing" && p.entries === undefined);
   // With a different profile for some, the footer says how many the answer
   // keeps under each, as the core counts them; a profile that keeps
   // none goes unnamed, unless it was removed, which the answer refuses.
@@ -680,7 +688,10 @@ export function QuestionView({
         });
       const why = unsavedIn(r);
       if (why) return setProblem(unsavedText(why));
-      done();
+      if (!goesOn) return done();
+      // Answered: only its own pick goes.
+      const { missing: _, ...rest } = byName;
+      setByName(rest);
     } catch (e) {
       setProblem(unsavedText(unsavedBy(e)));
     } finally {
@@ -712,7 +723,7 @@ export function QuestionView({
     },
   });
   const undo = () => {
-    setPicks([]);
+    setByName({});
     setForAll(undefined);
     setRound(round + 1);
   };
@@ -895,20 +906,39 @@ export function QuestionView({
     forAll !== undefined &&
     [...layout.open, ...layout.review].some((i) => profileGives(q.prompts[i]));
   const reviewChanged = leftover.some(({ i }) => changed.includes(i));
+  // Next's answer puts another button in its place, which a double-click's
+  // second press, opening a menu, or its click would act on unseen.
+  const alone = (e: MouseEvent) => {
+    if (e.detail > 1) e.stopPropagation();
+  };
+  const first = { onMouseDownCapture: alone, onClickCapture: alone };
   const foot: PaneFoot = holds
     ? {
         note: problem ? (
           <span role="alert" className="text-destructive">
             {problem}
           </span>
-        ) : (
+        ) : goesOn ? undefined : (
           x.t("question.heldForPaste")
         ),
         actions: (
-          <Button size="sm" onClick={onBack}>
-            <ChevronLeft className="rtl:-scale-x-100" aria-hidden />
-            {x.t("question.backToPaste")}
-          </Button>
+          <span className="contents" {...first}>
+            <Button size="sm" variant={goesOn ? "outline" : "default"} onClick={onBack}>
+              <ChevronLeft className="rtl:-scale-x-100" aria-hidden />
+              {x.t("question.backToPaste")}
+            </Button>
+            {goesOn ? (
+              <Button
+                size="sm"
+                disabled={held || sending}
+                focusableWhenDisabled={sending}
+                aria-busy={sending || undefined}
+                onClick={() => void download(false)}
+              >
+                {x.t("question.next")}
+              </Button>
+            ) : null}
+          </span>
         ),
       }
     : asking
@@ -977,30 +1007,35 @@ export function QuestionView({
               ) : undefined,
             ) ?? (quiet ? undefined : x.t("question.asked", { when: x.relative(q.opened) })),
           actions: (
-            <span ref={downloadAt} className="contents">
+            <span ref={downloadAt} className="contents" {...first}>
               <SplitButton
                 label={
                   <>
                     {sending ? (
                       <Spinner aria-hidden className="size-3" />
-                    ) : (
+                    ) : goesOn ? null : (
                       <Download aria-hidden />
                     )}
-                    {counted !== undefined
-                      ? x.t("question.addEntries", {
-                          count: counted,
-                          entryWord: prompt?.list.entryWord ?? "items",
-                        })
-                      : again
-                        ? actionText(again)
-                        : x.t("question.download")}
+                    {goesOn
+                      ? x.t("question.next")
+                      : counted !== undefined
+                        ? x.t("question.addEntries", {
+                            count: counted,
+                            entryWord: prompt?.list.entryWord ?? "items",
+                          })
+                        : again
+                          ? actionText(again)
+                          : x.t("question.download")}
                     {answer?.size?.ask && answer.size.count !== undefined ? "…" : null}
                   </>
                 }
                 disabled={held}
                 busy={sending}
                 onClick={() => void download(false)}
-                hint={{ text: x.t("command.paneDownload"), keys: keysOf("pane.download") }}
+                hint={{
+                  text: x.t(goesOn ? "question.next" : "command.paneDownload"),
+                  keys: keysOf("pane.download"),
+                }}
                 moreLabel={x.t("question.moreWays")}
                 more={[
                   ...(paused
@@ -1041,11 +1076,11 @@ export function QuestionView({
   return frame(
     // Right under the header, with nothing said above it, the header's border is its top.
     <div className={cn("flex flex-col gap-4 border-t p-3 [:empty+&]:border-t-0")} key={round}>
-      {/* Download's key works anywhere in the pane, its fields and rows included, while the button would; held for the paste, there is none. */}
+      {/* Download's key works anywhere in the pane, its fields and rows included, while the button would; held for the paste, only Next has it. */}
       <PaneCommand
         id="pane.download"
         run={() => void download(false)}
-        enabled={() => !holds && !!answer && !held && !sending && asking === undefined}
+        enabled={() => (!holds || goesOn) && !!answer && !held && !sending && asking === undefined}
       />
       {nameAt < 0 ? null : (
         <NameField

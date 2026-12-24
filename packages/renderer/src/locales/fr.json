@@ -1155,6 +1155,7 @@
     "find": "Filtrer par titre",
     "lookingUp": "Analyse en cours…",
     "download": "Télécharger",
+    "next": "Suivant",
     "fileName": {
       "saves": "Sera enregistré sous le nom {name}",
       "back": "Revenir au nom donné par Arroxy",

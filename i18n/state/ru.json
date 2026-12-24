@@ -26918,6 +26918,12 @@
       "review": "ok",
       "back": "Saved as your default values: {choices}"
     },
+    "question.next": {
+      "hash": "eb033100bea99b7f",
+      "meaning": "173c283e7530af30",
+      "review": "ok",
+      "back": "Next"
+    },
     "choices.alsoMore": {
       "hash": "348e10bf40e9f06f",
       "meaning": "85a742999e7074cc",

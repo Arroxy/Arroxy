@@ -4121,6 +4121,11 @@
       "note": "Button that starts the download with the chosen options.",
       "limit": 15
     },
+    "next": {
+      "text": "Next",
+      "note": "Button that goes on to a link's other choices, once the person picked what to make of a link that has no video, or no sound. It starts no download. Same place as the Download button.",
+      "limit": 15
+    },
     "fileName": {
       "saves": {
         "text": "Saves as {name}",
