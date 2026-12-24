@@ -124,6 +124,8 @@ export interface Header {
   readonly parent: string;
   /** A release's cut; none on a dry run, which builds on Forgejo. */
   readonly cut?: Cut;
+  /** The release's branch the candidate was opened on (`--branch`), which never lands on `next`. */
+  readonly branch?: string;
   /** The tree of a release's parent cut, proved the cut's way against the candidate's parent. */
   readonly parentTree?: string;
   readonly number: number;
@@ -222,6 +224,7 @@ export const newRecord = (h: Header): string =>
         ]),
     `number: ${h.number}`,
     `dry_run: ${h.dryRun}`,
+    ...(h.branch === undefined ? [] : [`branch: ${h.branch}`]),
     `runner: ${h.runner}`,
     `opened: ${h.opened}`,
     "---",
@@ -272,6 +275,7 @@ export const parseRecord = (text: string): Record => {
         }
       : {}),
     ...(fields.has("parent_tree") ? { parentTree: field("parent_tree") } : {}),
+    ...(fields.has("branch") ? { branch: field("branch") } : {}),
     number: Number(field("number")),
     dryRun: field("dry_run") === "true",
     runner: field("runner"),

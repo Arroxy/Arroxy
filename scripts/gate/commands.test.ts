@@ -1157,6 +1157,32 @@ describe("a release's candidate, built on GitHub", () => {
     });
   });
 
+  describe("a release's branch that holds the candidate, which next doesn't", () => {
+    const close = async (header: Header) => {
+      const { fake, going, queue } = allButRuns(header);
+      fake.end(going, "success");
+      fake.end(queue, "cancelled");
+      const gh = fakeGitHub();
+      gh.suite(77);
+      await gate("close", fake, {
+        github: gh,
+        publishCheck: () => ({ ok: true, said: "publish it" }),
+        onNext: false,
+        landed: true,
+      });
+    };
+
+    it("lets a candidate opened on it close green", async () => {
+      await close({ ...RELEASE, branch: "release-1" });
+      expect(openRecord(c)).toBeUndefined();
+    });
+
+    it("doesn't stand in for the landing of one opened from the queue", async () => {
+      await expect(close(RELEASE)).rejects.toThrow(/isn't on next, .*was cancelled/);
+      expect(openRecord(c)).toBeDefined();
+    });
+  });
+
   describe("a red run on queue the gate didn't start", () => {
     /** Every step green but that run, on Linux and Windows, and `queue` at `tip`. */
     const red = (tip: string) => {

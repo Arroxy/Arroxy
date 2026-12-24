@@ -148,15 +148,15 @@ export const queueTipRefusal = (o: {
  * What a candidate's landing still lacks, or undefined once it landed: it is
  * on `next`, and its own newest run on `queue` (`verdict`) passed.  GitHub's
  * run of the suite stands in for neither.  One opened on a release's branch
- * (`onRelease`) never lands on `next`, and `releaseBranchRefusal` has judged
- * its run.
+ * (`onRelease`, from its record: such a branch may hold a queue's candidate
+ * too) never lands on `next`, and `releaseBranchRefusal` has judged its run.
  */
 export const landingLacks = (o: {
   readonly onNext: boolean;
   readonly onRelease: boolean;
   readonly verdict: StackVerdict;
 }): string | undefined => {
-  if (!o.onNext && o.onRelease) return undefined;
+  if (o.onRelease) return undefined;
   const run = {
     none: "it has no run of its own on queue",
     going: "its run on queue is still going",

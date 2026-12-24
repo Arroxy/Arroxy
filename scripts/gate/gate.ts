@@ -1858,12 +1858,11 @@ const named = (systems: ReadonlyArray<(typeof SCREENS_SYSTEMS)[number]>) =>
   systems.map((s) => ({ linux: "Linux", windows: "Windows" })[s]).join(" and ");
 
 /** What the open candidate's landing still lacks (`landingLacks`), as Forgejo says now. */
-const landingOf = async ({ forgejo: f, onNext, landed }: Reach, r: Record) => {
+const landingOf = async ({ forgejo: f, onNext }: Reach, r: Record) => {
   const { commit } = r.header;
-  const there = onNext(commit);
   return landingLacks({
-    onNext: there,
-    onRelease: !there && landed(commit),
+    onNext: onNext(commit),
+    onRelease: r.header.branch !== undefined,
     verdict: stackVerdict(queueRun(await f.runs(commit)), await f.statuses(commit)),
   });
 };
@@ -1952,6 +1951,7 @@ export const commands: globalThis.Record<
       commit,
       parent,
       ...(cut === undefined ? {} : { cut }),
+      ...(given.branch === undefined ? {} : { branch: given.branch }),
       ...(parentTree === undefined ? {} : { parentTree }),
       number: ok.number,
       dryRun: dry,
@@ -2759,9 +2759,9 @@ export const commands: globalThis.Record<
         () => server?.failed(),
       );
       stage = "parent journey";
-      // Under Rosetta the parent's core has taken 38 to 60 s to answer with
-      // the update its feed offers, on one and the same version: there each
-      // step keeps the journey's own limit, as step 2's do.
+      // Under Rosetta the parent's core has taken 38 to 51 s, and at times
+      // over 60, to answer with the update its feed offers, on one and the
+      // same version: there each step keeps the journey's own limit.
       const parentReport = journey(
         [
           "--wait-update",
