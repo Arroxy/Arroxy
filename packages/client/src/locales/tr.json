@@ -71,7 +71,8 @@
       "copyImageAddress": "Görsel adresini kopyala",
       "copyLink": "Bağlantıyı kopyala",
       "cannotDownload": "Arroxy bu bağlantıdan indiremez",
-      "howMany": "Kaç tane indirilsin",
+      "downloadWith": "Şu profille indir",
+      "howMany": "İndirilecek öğe sayısı",
       "firstN": "İlk {count, number}"
     },
     "quit": {

@@ -71,6 +71,7 @@
       "copyImageAddress": "画像アドレスをコピー",
       "copyLink": "リンクをコピー",
       "cannotDownload": "このリンクからはArroxyでダウンロードできません",
+      "downloadWith": "プロファイルを指定してダウンロード",
       "howMany": "ダウンロードする件数",
       "firstN": "最初の{count, number}件"
     },

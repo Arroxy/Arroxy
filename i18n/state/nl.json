@@ -13125,6 +13125,30 @@
       "meaning": "127074f570ca9813",
       "review": "ok",
       "back": "Glass effect"
+    },
+    "shell.explore.downloadWith": {
+      "hash": "054425321f032ccf",
+      "meaning": "864808392105ea12",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Download with"
+    },
+    "shell.explore.howMany": {
+      "hash": "2836ed2734edf524",
+      "meaning": "8536aede59c986a8",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "How many to download"
+    },
+    "shell.explore.firstN": {
+      "hash": "e1f57dbd670d6e65",
+      "meaning": "d8a832c11647e1d8",
+      "review": "ok",
+      "back": "First {count}"
     }
   },
   "renderer": {

@@ -71,6 +71,7 @@
       "copyImageAddress": "이미지 주소 복사",
       "copyLink": "링크 복사",
       "cannotDownload": "Arroxy에서 다운로드할 수 없는 링크",
+      "downloadWith": "다음 프로필로 다운로드",
       "howMany": "다운로드할 개수",
       "firstN": "처음 {count, number}개"
     },

@@ -71,6 +71,7 @@
       "copyImageAddress": "Afbeeldingsadres kopiëren",
       "copyLink": "Link kopiëren",
       "cannotDownload": "Arroxy kan via deze link niets downloaden",
+      "downloadWith": "Downloaden met",
       "howMany": "Hoeveel downloaden",
       "firstN": "Eerste {count, number}"
     },

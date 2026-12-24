@@ -71,7 +71,8 @@
       "copyImageAddress": "複製圖片位址",
       "copyLink": "複製連結",
       "cannotDownload": "Arroxy 無法從此連結下載",
-      "howMany": "要下載幾項",
+      "downloadWith": "使用預設集下載",
+      "howMany": "要下載多少個",
       "firstN": "前 {count, number} 個"
     },
     "quit": {

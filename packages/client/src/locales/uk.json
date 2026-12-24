@@ -71,6 +71,7 @@
       "copyImageAddress": "Копіювати адресу зображення",
       "copyLink": "Копіювати посилання",
       "cannotDownload": "Arroxy не може завантажити за цим посиланням",
+      "downloadWith": "Завантажити за допомогою профілю",
       "howMany": "Скільки завантажити",
       "firstN": "Перші {count, number}"
     },

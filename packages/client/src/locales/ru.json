@@ -71,6 +71,7 @@
       "copyImageAddress": "Копировать адрес изображения",
       "copyLink": "Копировать ссылку",
       "cannotDownload": "Arroxy не может загрузить по этой ссылке",
+      "downloadWith": "Загрузить с помощью профиля",
       "howMany": "Сколько загрузить",
       "firstN": "Первые {count, number}"
     },

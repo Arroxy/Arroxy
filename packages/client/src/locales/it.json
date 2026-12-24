@@ -71,7 +71,8 @@
       "copyImageAddress": "Copia indirizzo immagine",
       "copyLink": "Copia link",
       "cannotDownload": "Arroxy non può scaricare da questo link",
-      "howMany": "Quanti scaricarne",
+      "downloadWith": "Scarica con",
+      "howMany": "Quanti contenuti scaricare",
       "firstN": "Primi {count, number}"
     },
     "quit": {

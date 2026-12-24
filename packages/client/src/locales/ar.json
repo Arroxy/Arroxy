@@ -71,6 +71,7 @@
       "copyImageAddress": "نسخ عنوان الصورة",
       "copyLink": "نسخ الرابط",
       "cannotDownload": "يتعذّر على Arroxy التنزيل من هذا الرابط",
+      "downloadWith": "تنزيل باستخدام",
       "howMany": "عدد العناصر المراد تنزيلها",
       "firstN": "أول {count, number}"
     },
