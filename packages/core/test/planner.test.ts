@@ -7,6 +7,7 @@ import {
   changes,
   forEntry,
   type Homes,
+  joinLayers,
   listPrompts,
   judge,
   type Known,
@@ -911,6 +912,58 @@ describe("naming subtitle languages turns subtitles on", () => {
       ),
     );
     expect(placesOf({ profile: profileOf({ ...off, ...saved }) })).toBe("files");
+  });
+
+  // Add it again carries a download's own layers as one, where a switch the
+  // paste set would beat the languages its list named over it.
+  const filesOff = { "extras.subtitles": false };
+  const inside = { "embed.subtitles": true };
+  it.each<[string, Draft & { readonly add: object; readonly task: object }, string]>([
+    ["files off, then German", { add: filesOff, task: german }, "files"],
+    [
+      "files off, then German, under a profile that puts them inside",
+      { profile: profileOf(inside), add: filesOff, task: german },
+      "inside",
+    ],
+    [
+      "both off, then German, under a profile that puts them inside",
+      { profile: profileOf(inside), add: off, task: german },
+      "files",
+    ],
+    [
+      "German, then not inside with the files left as they were, under a profile that puts them inside",
+      {
+        profile: profileOf(inside),
+        add: german,
+        task: { "embed.subtitles": false, "extras.subtitles": "accepted" },
+      },
+      "none",
+    ],
+    [
+      "files off, then German, under a profile that wants both",
+      { profile: profileOf({ ...inside, "extras.subtitles": true }), add: filesOff, task: german },
+      "inside",
+    ],
+    [
+      "German, then not inside with the files left as they were, under a profile whose library type puts them inside",
+      {
+        profile: profileOf({ libraryType: "shows" }),
+        types: { shows: inside },
+        add: german,
+        task: { "embed.subtitles": false, "extras.subtitles": "accepted" },
+      },
+      "none",
+    ],
+    ["both off, then no language", { add: off, task: { "subtitles.languages": [] } }, "none"],
+    [
+      "German, then inside with the files left as they were",
+      { add: german, task: { ...inside, "extras.subtitles": "accepted" } },
+      "files,inside",
+    ],
+  ])("a new add's one layer gives what a download's own gave: %s", (_, l, where) => {
+    const { add, task, ...under } = l;
+    expect(placesOf(l)).toBe(where);
+    expect(placesOf({ ...under, add: joinLayers({ types: {}, ...under, add, task }) })).toBe(where);
   });
 });
 

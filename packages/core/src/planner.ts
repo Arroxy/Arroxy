@@ -542,18 +542,38 @@ export const pickType = (offer: Offer | undefined, known: Some<Known, "siteType"
 
 const sets = (v: unknown) => v !== undefined && v !== "ask" && v !== "inherit" && v !== "accepted";
 /**
- * Own layers put together as one, for a new add to carry: each choice as the
- * last layer that sets it has it.  `accepted`, an answer that left a choice
- * as it stood, covers no value under it, only an `ask`.
+ * The add's, the lists' and the task's own `layers` put together as one, over
+ * `picked`, for a new add to carry: each choice as the last layer that sets
+ * it has it.  `accepted`, an answer that left a choice as it stood, covers no
+ * value under it, only an `ask`.
+ *
+ * Over the layers beneath, subtitles go where these gave them apart.  A plain
+ * join can change that, since in one layer a switch holds over the languages
+ * beside it, whichever was set later; it then sets both switches to what they
+ * came to, but one that asks still asks.  They are weighed under the library
+ * type a layer names; where none does, under no type's defaults, which can be
+ * wrong for a type whose defaults say otherwise.
  */
-export const joinLayers = (...layers: ReadonlyArray<Obj | undefined>): Obj => {
+export const joinLayers = (layers: Layers, picked: Obj = {}): Obj => {
+  const { add, list, task, started: _, startedSources: __, ...beneath } = layers;
   const out: Record<string, unknown> = {};
   const set: Record<string, unknown> = {};
-  for (const layer of layers)
+  for (const layer of [picked, add, ...(list ?? []).map((l) => l.values), task])
     for (const [key, v] of Object.entries(layer ?? {})) {
       if (sets(v)) set[key] = v;
       out[key] = v === "accepted" ? (set[key] ?? v) : v;
     }
+  const apart = subtitlesGo({
+    ...beneath,
+    ...(add === undefined ? {} : { add }),
+    ...(list === undefined ? {} : { list }),
+    ...(task === undefined ? {} : { task }),
+  });
+  if (canon(apart) === canon(subtitlesGo({ ...beneath, add: out }))) return out;
+  const named = giversOf(levelsOf({ ...beneath, add: out }, {}, ""), "libraryType")[0]?.value;
+  const type = Object.keys(layers.types).indexOf(String(named)) + 1;
+  for (const [n, key] of subtitleSwitches.entries())
+    if (out[key] !== "ask") out[key] = apart[type]![n];
   return out;
 };
 /**
@@ -747,6 +767,18 @@ export const subtitlesWrite = (base: Obj, patch: Obj): Obj => {
     ? patch
     : { ...patch, ...Object.fromEntries(cleared.map((k) => [k, null])) };
 };
+// Whether subtitles go beside the file and inside it by `l`, as
+// `subtitleSwitches` lists the two: under no library type's defaults first,
+// then under each that has some.
+const subtitlesGo = (l: Layers): ReadonlyArray<readonly [boolean, boolean]> =>
+  ["", ...Object.keys(l.types)].map((type) => {
+    const levels = levelsOf(l, {}, type);
+    const on = (k: string) => giversOf(levels, k)[0]?.value === true;
+    return [
+      on("extras.subtitles") || subtitlesNamedIn(levels) !== undefined,
+      on("embed.subtitles"),
+    ];
+  });
 /**
  * The choices among `rows` that stay where they are set though your defaults
  * take their values, because without them there the subtitles would turn on
@@ -766,17 +798,7 @@ export const subtitlesHeld = (
     readonly stays?: string | undefined;
   }>,
 ): ReadonlySet<string> => {
-  const stands = (l: Layers) =>
-    canon(
-      ["", ...Object.keys(l.types)].map((type) => {
-        const levels = levelsOf(l, {}, type);
-        const on = (k: string) => giversOf(levels, k)[0]?.value === true;
-        return [
-          on("extras.subtitles") || subtitlesNamedIn(levels) !== undefined,
-          on("embed.subtitles"),
-        ];
-      }),
-    );
+  const stands = (l: Layers) => canon(subtitlesGo(l));
   const without = (values: Obj | undefined, key: string) =>
     Object.fromEntries(Object.entries(values ?? {}).filter(([k]) => k !== key));
   const givenUp = (l: Layers, r: (typeof rows)[number]): Layers =>

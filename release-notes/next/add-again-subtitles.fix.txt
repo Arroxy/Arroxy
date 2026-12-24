@@ -1,0 +1,1 @@
+Add it again keeps the subtitles you picked for a list, even when they were off for the rest of what you pasted with it.

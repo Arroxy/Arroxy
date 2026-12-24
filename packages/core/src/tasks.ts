@@ -12429,7 +12429,7 @@ export const makeTasks = (
               const { _tag, ...call } = listAgainCall(
                 t,
                 a,
-                own,
+                yield* againLayers(t, a, own),
                 (yield* planOf(t, a)).libraryType,
                 { kind: p.again.kind, howMany: keepOnly.length },
               );
@@ -12702,17 +12702,25 @@ export const makeTasks = (
   // layer and the list task's own as the edit leaves them (`own`), skipping what is had.  Offered on any
   // change, not only one that loosens: nothing has to judge which does.
   const refilterNotice = (t: TaskFacts, a: AddRow, own: OwnLayers, at: Micros) =>
-    Effect.map(planOf(t, a), (plan) =>
+    Effect.zipWith(planOf(t, a), againLayers(t, a, own), (plan, layers) =>
       noticeOf("filter_edited", { task: t.id }, at, [
         {
           code: "add_list_again",
           message: actionMessage("add_list_again"),
-          call: listAgainCall(t, a, own, plan.libraryType),
+          call: listAgainCall(t, a, layers, plan.libraryType),
         },
       ]),
     );
+  // The layers `listAgainCall` puts together: the add's and the list task's
+  // own (`own`) over the profile it names, as a new add reads that one.
+  const againLayers = (t: TaskFacts, a: AddRow, own: OwnLayers) =>
+    Effect.gen(function* () {
+      const r: LayerReader = { profile: profileOf(t, a), pin: yield* settings.currentPin };
+      const s = yield* settings.layers(r.profile, r.pin);
+      return layersFrom(s, t, ownAs(r, { ...own, list: [] }), false);
+    });
   // A one-off add of the list task's list under the profile it reads, its
-  // add's layer and its own (`own`), with `over` set on top, skipping what is
+  // add's layer and its own (`againLayers`), with `over` set on top, skipping what is
   // had: made while the list task may still run, so it is added again
   // whatever Downloads holds.  A library
   // type no user layer set (`type`, the task's resolved one) goes in its
@@ -12721,14 +12729,14 @@ export const makeTasks = (
   const listAgainCall = (
     t: TaskFacts,
     a: AddRow,
-    own: OwnLayers,
+    layers: Layers,
     type: Plan["libraryType"],
     over: Obj = {},
   ) => {
     const picked =
       type.source !== "set" && type.pending !== true ? { libraryType: type.value } : {};
     const choices: Record<string, unknown> = {
-      ...joinLayers(picked, own.add.values, own.task.values),
+      ...joinLayers(layers, picked),
       ...over,
     };
     // What made the add a look-up isn't a choice of the new one.
@@ -15947,14 +15955,17 @@ export const makeTasks = (
                       : yield* lists.restSize(walk, params["entry"] as string | undefined),
                     addsPaused(t, a, false),
                   );
-            const own: OwnLayers | undefined =
+            const layers =
               n.code !== "nothing_kept"
                 ? undefined
-                : { add: addLayerRead(a), task: yield* storedLayerOf(t.id, t) };
+                : yield* againLayers(t, a, {
+                    add: addLayerRead(a),
+                    task: yield* storedLayerOf(t.id, t),
+                  });
             const again =
-              own === undefined
+              layers === undefined
                 ? undefined
-                : (over: Obj) => listAgainCall(t, a, own, plan.libraryType, over);
+                : (over: Obj) => listAgainCall(t, a, layers, plan.libraryType, over);
             return {
               ...coded(notices, n.code, params),
               id: n.id,

@@ -409,7 +409,7 @@ export const makeEntries = (deps: EntriesDeps) => {
       if (!removed && d.decision !== "turned_away")
         return { row: d, ...v, notices: [], actions: [] };
       const { layers, pin, profile } = yield* deps.entryLayers(d);
-      const choices = joinLayers(layers.add, ...(layers.list ?? []).map((l) => l.values));
+      const choices = joinLayers(layers);
       const again = [
         {
           code: "add_item_again",
