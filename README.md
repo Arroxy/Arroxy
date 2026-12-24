@@ -450,6 +450,8 @@ The first time you open the installer or the no-install version, Windows may say
 1. Click **More info**.
 2. Click **Run anyway**.
 
+**Smart App Control** is a stricter protection, on in some new Windows 11 PCs. With it on, Windows may refuse to run Arroxy, or a tool Arroxy needs, and offers no **Run anyway**, because they aren't signed. Arroxy can't get around that.
+
 Microsoft Defender sometimes flags unsigned apps too. If it removes the file, restore it from **Windows Security › Virus & threat protection › Protection history**.
 
 Download Arroxy only from its [releases](https://github.com/Arroxy/arroxy/releases/latest). If you got the file anywhere else, delete it and download it again from there.
