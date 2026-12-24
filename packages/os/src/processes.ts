@@ -57,8 +57,11 @@ const askOS = (name: "powershell" | "ps", args: ReadonlyArray<string>): Promise<
 // which prints each path as base64 of UTF-16, never in the console's code
 // page, which turns a letter it lacks into `?` (a Cyrillic user name on
 // English Windows); a process whose path PowerShell can't read prints no
-// line, as `GetBytes` of none fails inside the `try`.
-// That run takes about a second, which only three paths pay: Force stop,
+// line, as that fails inside the `try`.  It calls .NET alone, never a command
+// such as `Get-Process`: PowerShell reads the installed modules until it finds
+// the one that has a command, and what it learns it keeps in LOCALAPPDATA,
+// which this environment lacks, so each run would read them again.
+// The run takes about a second, which only three paths pay: Force stop,
 // the first start after a crash that left tools running, and a start that
 // finds the data folder held while nothing answers at the endpoint its
 // discovery file names, if that file names a running process.  Why not a
@@ -103,7 +106,7 @@ export const startsOf = async (
       ? askOS("powershell", [
           "-NoProfile",
           "-Command",
-          `Get-Process -Id ${pids.join(",")} -ErrorAction SilentlyContinue | ForEach-Object { try { '{0}|{1}|{2}' -f $_.Id, ([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds(), [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($_.Path)) } catch {} }; exit 0`,
+          `foreach ($id in ${pids.join(",")}) { try { $p = [Diagnostics.Process]::GetProcessById($id); '{0}|{1}|{2}' -f $id, ([DateTimeOffset]$p.StartTime).ToUnixTimeMilliseconds(), [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($p.MainModule.FileName)) } catch {} }; exit 0`,
         ])
       : askOS("ps", ["-o", "pid=,lstart=,comm=", "-p", pids.join(",")])
   ).catch(() => "");
