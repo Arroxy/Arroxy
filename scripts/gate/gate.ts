@@ -59,7 +59,13 @@
 //                         must have Forgejo's release.yml without a `sums`
 //                         job, which no Forgejo job can run.  `--parent`
 //                         starts and records the parent's build alone, so it
-//                         can be done before the candidate's is wanted
+//                         can be done before the candidate's is wanted.
+//                         `--mac macos-26` starts again, on that Mac, each
+//                         release build whose last run GitHub gave no Mac
+//                         (macos-15), and nothing else: `build` alone always
+//                         asks for macos-15.  Its row says which Mac built
+//                         it, and a release's Mac packages are refused when
+//                         they need a newer macOS than promised (`macos.ts`)
 //   pnpm gate step2 <file>
 //                         installs package <file> of the candidate on its
 //                         clean machine (`<os>-<arch>` in the config) and
@@ -319,6 +325,7 @@ import type { Scripts } from "../../packages/shell/package/install.ts";
 import type { ColdReport } from "../../packages/journey/src/cold.ts";
 import type { Report } from "../../packages/journey/src/journey.ts";
 import { carriedProblems } from "./carried.ts";
+import { macosProblems } from "./macos.ts";
 import { SIGNED_IN } from "../../packages/journey/src/oldFolder.ts";
 import type { TakeReport } from "../../packages/journey/src/take.ts";
 import { oldStore } from "../../packages/os/test/oldStore.ts";
@@ -548,6 +555,10 @@ export interface Reach {
   ) => { readonly ok: boolean; readonly said: string };
   /** What keeps a release's packages from holding both addresses (`carried.ts`). */
   readonly carriedProblems: typeof carriedProblems;
+  /** What keeps the Mac's packages from running on the oldest macOS promised (`macos.ts`). */
+  readonly macosProblems: typeof macosProblems;
+  /** Whether the release.yml on GitHub's `main`, which every release build runs, has the `mac` input. */
+  readonly takesMac: () => boolean;
   /** Whether `commit` is an ancestor of `of`, or `of` itself. */
   readonly isAncestor: (commit: string, of: string) => boolean;
   /** The commit this gate runs from, and whether its checkout is that commit. */
@@ -619,6 +630,11 @@ const reach = (): Reach => {
       return { ok: out.status === 0, said: `${out.stdout ?? ""}${out.stderr ?? ""}`.trim() };
     },
     carriedProblems,
+    macosProblems,
+    takesMac: () => {
+      git(["fetch", "-q", "origin", "main"], ROOT);
+      return /^ {6}mac:$/m.test(git(["show", "origin/main:.github/workflows/release.yml"], ROOT));
+    },
     isAncestor: (commit, of) => gitOk(["merge-base", "--is-ancestor", commit, of], ROOT),
     runner: () => ({
       commit: git(["rev-parse", "HEAD"], ROOT).trim(),
@@ -723,6 +739,31 @@ const triesOf = (r: Record, label: string): ReadonlyArray<number> => {
     runs.push(run);
   }
 };
+
+/** GitHub's Mac that builds a release's packages, and the one `build --mac` may name in its place. */
+const MAC = "macos-15";
+const OTHER_MAC = "macos-26";
+
+/** Whether the last run of release build `label` was passed over because GitHub had no Mac for it. */
+const gotNoMac = (r: Record, label: string): boolean => {
+  const run = triesOf(r, label).at(-1);
+  if (run === undefined) return false;
+  const key = ciKey(RELEASE_WORKFLOW, run);
+  return (
+    !r.rows.some((row) => row.key === `${key}/rerun`) &&
+    r.rows.some(
+      (row) =>
+        row.key === key && row.verdict === "passed_over" && /\bbuild \(macos-/.test(row.note),
+    )
+  );
+};
+
+/** The Mac the dispatch of release build `run` asked GitHub for. */
+const macOf = (r: Record, run: number): string =>
+  / mac=(\S+)/.exec(
+    r.rows.find((row) => row.key.startsWith(dispatchKey("release-")) && row.run === String(run))
+      ?.note ?? "",
+  )?.[1] ?? MAC;
 
 /** Workflows the gate starts and no one else should; `check.yml` is anyone's. */
 const GATE_ONLY: ReadonlySet<string> = new Set([RELEASE_WORKFLOW, MUTANTS]);
@@ -1882,6 +1923,11 @@ export const commands: globalThis.Record<
       console.log(
         `  every screens test needs a green run at the commit on ${named(screensToStart(r))}: pnpm gate step1 starts it`,
       );
+    for (const label of ["candidate", "parent"])
+      if (gotNoMac(r, `release-${label}`))
+        console.log(
+          `  GitHub had no Mac for build/${label}: pnpm gate build asks for ${MAC} again, pnpm gate build --mac ${OTHER_MAC} for the other`,
+        );
     if (hostedRepeat(r) !== undefined)
       console.log(
         "  a red full suite on GitHub's machines counts until our own runners repeat it: pnpm gate step1 starts that, and once it is green pnpm gate repeat sets the red one aside",
@@ -1932,6 +1978,7 @@ export const commands: globalThis.Record<
         feed: { type: "string" },
         "without-mac": { type: "boolean" },
         parent: { type: "boolean" },
+        mac: { type: "string" },
       },
     });
     // Each machine serves the feed itself, so its address is its own.
@@ -1997,7 +2044,21 @@ export const commands: globalThis.Record<
         },
       },
     ];
-    for (const b of builds.filter((x) => values.parent !== true || x.label === "parent")) {
+    let asked = builds.filter((x) => values.parent !== true || x.label === "parent");
+    if (values.mac !== undefined) {
+      if (values.mac !== OTHER_MAC) throw new Usage(`build --mac ${OTHER_MAC}`);
+      await sweep(c, reach, current(c));
+      asked = asked.filter((b) => gotNoMac(current(c), `release-${b.label}`));
+      if (header.dryRun || asked.length === 0)
+        throw new Error(
+          `--mac ${OTHER_MAC} only starts again a release build whose last run got no Mac from GitHub, and none here did`,
+        );
+      if (!reach.takesMac())
+        throw new Error(
+          `the release.yml on GitHub's main has no "mac" input, so it can't be asked for ${OTHER_MAC}: main needs that input first, and until then pnpm gate build asks for ${MAC} again`,
+        );
+    }
+    for (const b of asked) {
       const key = `build/${b.label}`;
       const label = `release-${b.label}`;
       const folder = path.join(storeOf(c, current(c)), b.label);
@@ -2009,16 +2070,18 @@ export const commands: globalThis.Record<
           await (await host.draft(recorded, b.inputs)).drop(folder, done.verdict === "green");
         continue;
       }
-      const start = (n: number) =>
-        ensureRun(
+      const start = (n: number) => {
+        const inputs = values.mac === undefined ? b.inputs : { ...b.inputs, mac: values.mac };
+        return ensureRun(
           c,
           current(c),
           tryLabel(label, n),
           RELEASE_WORKFLOW,
           b.sha,
-          b.inputs,
-          host.starter(b.sha, b.inputs),
+          inputs,
+          host.starter(b.sha, inputs),
         );
+      };
       const tries = Math.max(1, triesOf(current(c), label).length);
       const run = await start(tries);
       if (run.started) {
@@ -2062,11 +2125,16 @@ export const commands: globalThis.Record<
       const files = packages?.map((p) => p.file) ?? [TABLE];
       const bad = [...checkSums(folder, SUMS, files), ...checkSums(folder, GATE_SUMS)];
       // Only the candidate is published: the parent names the gate's feed, so it holds none.
-      const silent =
-        bad.length === 0 && b.label === "candidate" && !header.dryRun && c.reporting !== undefined
-          ? reach.carriedProblems(folder, packages ?? [], c.reporting)
-          : [];
-      const green = bad.length === 0 && silent.length === 0;
+      const published = bad.length === 0 && b.label === "candidate" && !header.dryRun;
+      const unfit = published
+        ? [
+            ...(c.reporting === undefined
+              ? []
+              : reach.carriedProblems(folder, packages ?? [], c.reporting)),
+            ...reach.macosProblems(folder, packages ?? []),
+          ]
+        : [];
+      const green = bad.length === 0 && unfit.length === 0;
       const also: Array<string> = [];
       if (b.label === "candidate" && fs.existsSync(path.join(folder, SUMS))) {
         const sums = path.join(c.records, `${title(r.header)} ${SUMS}.txt`);
@@ -2085,10 +2153,10 @@ export const commands: globalThis.Record<
           end: now(),
           verdict: green ? "green" : "red",
           note: green
-            ? `${SUMS} sha256 ${sha256(path.join(folder, SUMS))}`
+            ? `${SUMS} sha256 ${sha256(path.join(folder, SUMS))}${header.dryRun ? "" : `; the Mac's packages built on GitHub's ${macOf(r, run.number)}`}`
             : bad.length > 0
               ? `fails its sums: ${bad.join(", ")}`
-              : silent.join("; "),
+              : unfit.join("; "),
         },
         also,
       );

@@ -315,6 +315,8 @@ const gate = async (
       throw new Error("this test runs no publish-check");
     },
     carriedProblems = () => [],
+    macosProblems = () => [],
+    takesMac = () => true,
     runner = HEADER.runner,
     clean = true,
     landed = true,
@@ -336,6 +338,8 @@ const gate = async (
     ) => number;
     publishCheck?: (tag: string, commit: string, folder: string) => { ok: boolean; said: string };
     carriedProblems?: Reach["carriedProblems"];
+    macosProblems?: Reach["macosProblems"];
+    takesMac?: Reach["takesMac"];
     /** The commit the gate runs from. */
     runner?: string;
     clean?: boolean;
@@ -354,6 +358,8 @@ const gate = async (
     },
     publishCheck,
     carriedProblems,
+    macosProblems,
+    takesMac,
     queueBusy: () => queueBusy,
     isAncestor: ancestor,
     saved: () => saved,
@@ -877,6 +883,44 @@ describe("a release's candidate, built on GitHub", () => {
     expect(rowsOf().filter((r) => r.verdict === "red")).toMatchObject([
       { key: `ci/release-${first}/rerun` },
     ]);
+  });
+
+  it("build --mac macos-26 starts again only the build GitHub gave no Mac, only when asked, and the build's row names that Mac", async () => {
+    const { fake, gh } = await built();
+    const other = { github: gh, args: ["--mac", "macos-26"] };
+    gh.end(gh.runs()[0]?.run.id ?? 0, "failure", 1, ["build (ubuntu-24.04)"]);
+    await expect(gate("build", fake, other)).rejects.toThrow(/none here did/);
+    expect(gh.runs()).toHaveLength(2);
+    await gate("build", fake, { github: gh });
+    const second = gh.runs()[2];
+    gh.draft("v0.8.0", buildFiles());
+    gh.end(second?.run.id ?? 0, "failure", 1, ["build (macos-15)"]);
+    await expect(gate("build", fake, { ...other, takesMac: () => false })).rejects.toThrow(
+      /main has no "mac" input/,
+    );
+    expect(gh.runs()).toHaveLength(3);
+    expect(gh.releases().map((r) => r.tag)).toContain("v0.8.0");
+    await gate("build", fake, other);
+    expect(gh.runs().map((r) => r.inputs["mac"])).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      "macos-26",
+    ]);
+    gh.end(gh.runs()[3]?.run.id ?? 0, "success");
+    gh.draft("v0.8.0", buildFiles());
+    await gate("build", fake, { github: gh });
+    expect(buildRows().map((r) => [r.key, /GitHub's (\S+)$/.exec(r.note)?.[1]])).toEqual([
+      ["build/parent", "macos-15"],
+      ["build/candidate", "macos-26"],
+    ]);
+  });
+
+  it("a release's build whose Mac package needs a newer macOS than promised is red and its draft deleted whole", async () => {
+    const { fake, gh } = await built();
+    await gate("build", fake, { github: gh, macosProblems: () => ["a.zip needs macOS 26.0"] });
+    expect(buildRows()[0]).toMatchObject({ verdict: "red", note: "a.zip needs macOS 26.0" });
+    expect(gh.releases().map((r) => r.tag)).not.toContain("v0.8.0");
   });
 
   it("a release build GitHub gave no runner that someone re-runs gets no new run: it is going until the re-run ends, then red", async () => {
@@ -2507,6 +2551,8 @@ describe("step 3, an update from the commit's parent", () => {
           },
           publishCheck: () => ({ ok: true, said: "" }),
           carriedProblems: () => [],
+          macosProblems: () => [],
+          takesMac: () => true,
           queueBusy: () => false,
           hostedCheck: () => HOSTED_WORKFLOW,
           saved: () => [],

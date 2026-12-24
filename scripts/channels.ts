@@ -27,6 +27,9 @@ const fileOf = (name: string, arch: string) => {
 const PORTABLE = fileOf("portable", "x64");
 const DMGS = { arm: fileOf("dmg", "arm64"), intel: fileOf("dmg", "x64") };
 
+/** The oldest macOS Arroxy runs on, its Electron's (LSMinimumSystemVersion), and Homebrew's name for it. */
+export const MACOS_NEEDED = { version: "13.0", homebrew: ":ventura" };
+
 const hashOf = (r: Published, file: string) => {
   const h = r.sums.get(file);
   if (h === undefined) throw new Error(`the release's SHA256SUMS lists no ${file}`);
@@ -112,8 +115,8 @@ export const homebrewCask = (r: Published): string => `cask "arroxy" do
   homepage "https://arroxy.com"
 
   auto_updates true
-  # The macOS the app's Electron needs (its LSMinimumSystemVersion, 13.0).
-  depends_on macos: :ventura
+  # The macOS the app's Electron needs (its LSMinimumSystemVersion, ${MACOS_NEEDED.version}).
+  depends_on macos: ${MACOS_NEEDED.homebrew}
 
   app "Arroxy.app"
   binary "#{appdir}/Arroxy.app/Contents/Resources/arroxy"
