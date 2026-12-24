@@ -55,6 +55,17 @@ describe("pnpm land: the queue", () => {
     expect(remoteRef("refs/heads/next")).toBe(f.queue()[1]?.sha);
   });
 
+  it("a run Forgejo calls a success while a job of it recorded a failure lands nothing: it is red, and its only entry is ejected with 8", async () => {
+    // As run 9869 of 2026-12-16 was, whose Linux screens job had failed.
+    const f = fake();
+    f.breaks = [{ files: ["a.txt"], test: "a.test.ts", saidSuccess: true }];
+    const before = remoteRef("refs/heads/next");
+    const a = f.caller(10);
+    expect(await f.landed("a", { keep: true }, branchWith("a"), a)).toBe(EJECTED);
+    expect(a.errors.join("\n")).toContain("a.test.ts");
+    expect(remoteRef("refs/heads/next")).toBe(before);
+  });
+
   it("a push that leaves behind a stack whose run passed, its entries still waiting, says so in the queue's log", async () => {
     const f = fake();
     let moved = false;

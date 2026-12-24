@@ -203,8 +203,9 @@
 // is tried first; when it fails, the prefix that halves the smallest failed
 // one is tried, one run each, until the first entry alone fails: that entry
 // is ejected (8) and the rest stay queued.  A tip's verdict is its newest
-// `check.yml` run on `queue`: success passes, failure (a timeout included)
-// is red, and a cancelled one is red only if a job recorded a failure.
+// `check.yml` run on `queue`: failure (a timeout included) is red, and so is
+// one that ended otherwise, a success included, when a job of it recorded a
+// failure; without one, success passes and a cancelled run says nothing.
 // `queue` is pushed only while no run on it is going, nor one of its last
 // push or dispatch may still show (3 minutes), since a push cancels that
 // run: a stack closes when its run starts.  It is never pushed with a
@@ -3301,10 +3302,11 @@ export const noRunnerLine = (jobs: ReadonlyArray<OpenJob>, going: boolean): stri
   return `  none of its jobs runs; waiting for a runner: ${waiting.map((j) => `${name(j)} (${j.runs_on?.join(", ")})`).join(", ")}`;
 };
 
-/** A tip's `queue` run and verdict, asking for the jobs' records only for a cancelled run. */
+/** A tip's `queue` run and verdict, asking for the jobs' records only where the run's own status leaves them to say (`stackVerdict`). */
 const judge = async (forgejo: Forgejo, sha: string): Promise<Judged> => {
   const run = queueRun(await forgejo.runs(sha));
-  const statuses = run?.status === "cancelled" ? await forgejo.statuses(sha) : [];
+  const statuses =
+    run?.status === "cancelled" || run?.status === "success" ? await forgejo.statuses(sha) : [];
   return { verdict: stackVerdict(run, statuses), run };
 };
 
@@ -4421,9 +4423,15 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
     for (const l of clearedLines(state, st)) d.out(l);
   };
   const queued = state.stacks.filter((st) => st.ids.some((id) => ids.has(id)));
-  let inFlight: (typeof queued)[number] | undefined;
+  // The stack queue holds, while an entry of it waits: once it landed, none
+  // is in flight, not the red stack it replaced.  The one last pushed
+  // while queue's commit is unknown.
+  let last: (typeof queued)[number] | undefined;
   for (const st of queued)
-    if (st.pushed !== undefined && (inFlight?.pushed ?? -1) <= st.pushed) inFlight = st;
+    if (st.pushed !== undefined && (last?.pushed ?? -1) <= st.pushed) last = st;
+  const onQueue = heads?.get(QUEUE);
+  const inFlight =
+    heads === undefined ? last : queued.find((st) => st.sha === onQueue && st.pushed !== undefined);
   if (inFlight !== undefined) {
     const j = await judged(inFlight.sha);
     const word = j === undefined ? "unknown" : j.verdict === "none" ? "no run yet" : j.verdict;

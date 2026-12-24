@@ -251,6 +251,8 @@ export interface Fake extends Caller {
     readonly job?: string;
     /** It breaks only this many runs on `queue`, as a loaded runner's slowness does; absent: every run. */
     times?: number;
+    /** Forgejo calls the run on `queue` a success, though the job recorded the failure. */
+    readonly saidSuccess?: true;
     /** A run of its test alone passes, as a flake's does: it fails only runs on `queue`. */
     readonly queueOnly?: true;
   }>;
@@ -459,7 +461,8 @@ export const fake = (): Fake => {
       created: clock.now,
       ...(waits === undefined ? {} : { waits }),
       ends: how === "hang" ? undefined : (waits?.to ?? clock.now) + RUN_MS,
-      ending: () => ending,
+      ending: () =>
+        ending === "failure" && !flaked && hit?.saidSuccess === true ? "success" : ending,
       test: ending === "failure" && unnamed === undefined ? broken?.test : undefined,
       ...(unnamed === undefined ? {} : { unnamed }),
       ...(ending === "failure" &&
@@ -571,7 +574,13 @@ export const fake = (): Fake => {
             sync();
             return [
               ...runs
-                .filter((r) => r.sha === sha && statusOf(r) === "failure" && r.unnamed !== "outage")
+                .filter(
+                  (r) =>
+                    r.sha === sha &&
+                    (statusOf(r) === "failure" ||
+                      (statusOf(r) === "success" && r.test !== undefined)) &&
+                    r.unnamed !== "outage",
+                )
                 .map((r): Status => ({
                   context: `failures / ${r.job ?? "windows"}`,
                   status: "failure",
