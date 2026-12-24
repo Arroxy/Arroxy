@@ -380,21 +380,22 @@
       "meaning": "8cde66a41376fdce"
     },
     "notice.browser_not_shared": {
-      "hash": "4c89f45d165ad6e2",
+      "hash": "abc0198ab6c99954",
+      "meaning": "c8c79acaa9066e9d",
       "terms": {
         "sign-in": "aanmelding"
       },
       "review": "ok",
-      "meaning": "07da18a3223e0e74"
+      "back": "Arroxy's Flatpak can't read {browser}'s sign-ins. In Flatseal, add {files} to Arroxy's ‘Other files’ and restart Arroxy, or run this and restart Arroxy: {command}"
     },
     "notice.browser_keyring_not_shared": {
-      "hash": "c78d04d01cf08237",
-      "meaning": "a7ab315885c6080e",
+      "hash": "c5975fc75d48ed8d",
+      "meaning": "1317fb8776fb66dd",
       "terms": {
         "sign-in": "aanmelding"
       },
       "review": "ok",
-      "back": "Arroxy's Flatpak cannot read the sign-ins for {browser}. If you share the keyring, Arroxy can access all the secrets it contains, including secrets beyond those of {browser}. In Flatseal, add {files} to Arroxy's Other files and org.freedesktop.secrets to Talks under the session bus, then restart Arr"
+      "back": "Arroxy's Flatpak can't read {browser}'s sign-ins. If you share the keyring, Arroxy can get at every secret stored in it, not only {browser}'s secrets. In Flatseal, add {files} to Arroxy's ‘Other files’ and org.freedesktop.secrets to ‘Talks’ under Session Bus, and restart Arroxy, or run this and then"
     },
     "notice.duplicate": {
       "hash": "678e3c4446e6f86c",
@@ -28852,7 +28853,7 @@
     }
   },
   "models": {
-    "review": "gpt-6.2-sol",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

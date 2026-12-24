@@ -375,20 +375,22 @@
       "meaning": "8cde66a41376fdce"
     },
     "notice.browser_not_shared": {
-      "hash": "4c89f45d165ad6e2",
+      "hash": "abc0198ab6c99954",
+      "meaning": "c8c79acaa9066e9d",
       "terms": {
         "sign-in": "로그인"
       },
       "review": "ok",
-      "meaning": "07da18a3223e0e74"
+      "back": "Arroxy's Flatpak can't read {browser}'s login information. In Flatseal, add the {files} item to Arroxy's 'Other files' and restart Arroxy, or run the following command and then restart Arroxy: {command}"
     },
     "notice.browser_keyring_not_shared": {
-      "hash": "c78d04d01cf08237",
+      "hash": "c5975fc75d48ed8d",
+      "meaning": "1317fb8776fb66dd",
       "terms": {
         "sign-in": "로그인"
       },
       "review": "ok",
-      "meaning": "a7ab315885c6080e"
+      "back": "Arroxy's Flatpak can't read {browser}'s login information. If you share the keyring, Arroxy becomes able to access all the secret information stored in the keyring, not just {browser}'s. In Flatseal, add the {files} item to Arroxy's 'Other files' and org.freedesktop.secrets to 'Talks' of Session Bus"
     },
     "notice.duplicate": {
       "hash": "678e3c4446e6f86c",
@@ -28234,7 +28236,7 @@
     }
   },
   "models": {
-    "review": "gpt-6.2-sol",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

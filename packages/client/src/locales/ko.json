@@ -87,8 +87,8 @@
   "notice": {
     "browser_unreadable": "Arroxy에서 {browser}의 쿠키를 읽을 수 없습니다",
     "browser_locked": "Windows에서 Arroxy가 {browser}의 로그인 정보를 읽을 수 없습니다",
-    "browser_not_shared": "Arroxy의 Flatpak에서 {browser}의 로그인 정보를 읽을 수 없습니다. Flatseal에서 Arroxy의 Other files에 {files} 항목을 추가하고 Arroxy를 다시 시작하거나, 다음 명령을 실행한 후 다시 시작하세요: {command}",
-    "browser_keyring_not_shared": "Arroxy의 Flatpak에서 {browser}의 로그인 정보를 읽을 수 없습니다. 키링을 공유하면 Arroxy가 {browser}의 정보뿐 아니라 키링에 저장된 모든 비밀 정보에 접근할 수 있게 됩니다. Flatseal에서 Arroxy의 Other files에 {files} 항목을 추가하고 Session Bus의 Talks에 org.freedesktop.secrets를 추가한 다음 Arroxy를 다시 시작하거나, 다음 명령을 실행한 후 다시 시작하세요: {command}",
+    "browser_not_shared": "Arroxy의 Flatpak에서 {browser}의 로그인 정보를 읽을 수 없습니다. Flatseal에서 Arroxy의 'Other files'에 {files} 항목을 추가하고 Arroxy를 다시 시작하거나, 다음 명령을 실행한 후 Arroxy를 다시 시작하세요: {command}",
+    "browser_keyring_not_shared": "Arroxy의 Flatpak에서 {browser}의 로그인 정보를 읽을 수 없습니다. 키링을 공유하면 Arroxy가 {browser}의 정보뿐 아니라 키링에 저장된 모든 비밀 정보에 접근할 수 있게 됩니다. Flatseal에서 Arroxy의 'Other files'에 {files} 항목을 추가하고 Session Bus의 'Talks'에 org.freedesktop.secrets를 추가한 다음 Arroxy를 다시 시작하거나, 다음 명령을 실행한 후 Arroxy를 다시 시작하세요: {command}",
     "duplicate": "이미 있음: 중복으로 종료됨",
     "paste_downloading": "{known, select, true {{count, number}개 다운로드 중} other {다운로드 중}}{leftOut, plural, =0 {} other { · 링크 #개 제외됨}}",
     "kept_first": "{count, plural, other {{entryWord, select, videos {동영상} tracks {트랙} posts {게시물} items {항목} other {항목}} #개를 저장했습니다}}",

@@ -287,12 +287,12 @@
       "note": "Notice on Windows when the browser keeps its sign-in data locked, so the app cannot read it. {browser} is the browser's name."
     },
     "browser_not_shared": {
-      "text": "Arroxy's Flatpak can't read {browser}'s sign-ins. In Flatseal, add {files} to Arroxy's Other files and restart Arroxy, or run this and restart it: {command}",
-      "note": "Notice for the sandboxed Linux Flatpak build, which cannot reach a browser's sign-in data. {browser} is a browser name, {files} folders to allow in Flatseal, {command} a terminal command to copy."
+      "text": "Arroxy's Flatpak can't read {browser}'s sign-ins. In Flatseal, add {files} to Arroxy's Other files and restart Arroxy, or run this and restart Arroxy: {command}",
+      "note": "Notice for the sandboxed Linux Flatpak build, which cannot reach a browser's sign-in data. {browser} is a browser name, {files} folders to allow in Flatseal, {command} a terminal command to copy. Other files is the name of a list in the app Flatseal: write it as Flatseal shows it in your language, or in English where Flatseal isn't translated."
     },
     "browser_keyring_not_shared": {
-      "text": "Arroxy's Flatpak can't read {browser}'s sign-ins. Sharing the keyring lets Arroxy reach every secret saved in it, not only {browser}'s. In Flatseal, add {files} to Arroxy's Other files and org.freedesktop.secrets to its session bus Talks and restart Arroxy, or run this and restart it: {command}",
-      "note": "Flatpak notice like the previous one, but the sign-ins sit in the system keyring; warns of the security cost. {browser}: browser name, {files}: folders to allow, {command}: terminal command."
+      "text": "Arroxy's Flatpak can't read {browser}'s sign-ins. Sharing the keyring lets Arroxy reach every secret saved in it, not only {browser}'s. In Flatseal, add {files} to Arroxy's Other files and org.freedesktop.secrets to its session bus Talks and restart Arroxy, or run this and restart Arroxy: {command}",
+      "note": "Flatpak notice like the previous one, but the sign-ins sit in the system keyring; warns of the security cost. {browser}: browser name, {files}: folders to allow, {command}: terminal command. Other files and Talks are names of lists in the app Flatseal: write each as Flatseal shows it in your language, or in English where Flatseal isn't translated; the heading Session Bus stays in English there."
     },
     "duplicate": {
       "text": "Already had: ended as a duplicate",

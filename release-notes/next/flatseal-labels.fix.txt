@@ -1,0 +1,1 @@
+In the Flatpak, the advice for sharing a browser's sign-ins now names Flatseal's lists as Flatseal shows them in your language.

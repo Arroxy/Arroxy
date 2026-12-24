@@ -439,22 +439,22 @@
       "back": "Arroxy cannot read {browser} sign-in data on Windows."
     },
     "notice.browser_not_shared": {
-      "hash": "4c89f45d165ad6e2",
-      "meaning": "07da18a3223e0e74",
+      "hash": "abc0198ab6c99954",
+      "meaning": "c8c79acaa9066e9d",
       "terms": {
         "sign-in": "logowanie"
       },
       "review": "ok",
-      "back": "The Arroxy Flatpak can't read {browser} sign-in data. In Flatseal, add {files} to Arroxy's Other files section and restart Arroxy, or run this command and then restart the app: {command}."
+      "back": "Arroxy's Flatpak can't read the {browser} browser's sign-in data. In the Flatseal app, add {files} to the “Other files” section of the Arroxy app and start Arroxy again, or run this command and start Arroxy again: {command}"
     },
     "notice.browser_keyring_not_shared": {
-      "hash": "c78d04d01cf08237",
-      "meaning": "a7ab315885c6080e",
+      "hash": "c5975fc75d48ed8d",
+      "meaning": "1317fb8776fb66dd",
       "terms": {
         "sign-in": "logowanie"
       },
       "review": "ok",
-      "back": "The Arroxy Flatpak can't read {browser} sign-in data. Sharing the keyring gives Arroxy access to every secret saved there, including secrets unrelated to {browser}. In Flatseal, add {files} to Arroxy's Other files and org.freedesktop.secrets to its Session Bus Talks, and restart Arroxy, or run {comm"
+      "back": "Arroxy's Flatpak can't read the {browser} browser's sign-in data. Sharing the keyring gives Arroxy access to every secret saved in it, not only those from the {browser} browser. In the Flatseal app, add {files} to the “Other files” section of the Arroxy app and org.freedesktop.secrets to the “Talks”"
     },
     "notice.duplicate": {
       "hash": "678e3c4446e6f86c",
@@ -30385,7 +30385,7 @@
     }
   },
   "models": {
-    "review": "gpt-6.2-sol",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

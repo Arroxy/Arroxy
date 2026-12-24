@@ -87,8 +87,8 @@
   "notice": {
     "browser_unreadable": "Arroxy no puede leer las cookies de {browser}",
     "browser_locked": "Arroxy no puede leer los inicios de sesión de {browser} en Windows",
-    "browser_not_shared": "El Flatpak de Arroxy no puede leer los inicios de sesión de {browser}. En Flatseal, agrega {files} a «Other files» de Arroxy y reinicia Arroxy, o ejecuta esto y reinícialo: {command}",
-    "browser_keyring_not_shared": "El Flatpak de Arroxy no puede leer los inicios de sesión de {browser}. Compartir el llavero permite a Arroxy acceder a todos los secretos guardados en él, no solo a los de {browser}. En Flatseal, agrega {files} a «Other files» de Arroxy y org.freedesktop.secrets a «Talks» de su bus de sesión, y reinicia Arroxy, o ejecuta esto y reinícialo: {command}",
+    "browser_not_shared": "El Flatpak de Arroxy no puede leer los inicios de sesión de {browser}. En Flatseal, agrega {files} a «Otros archivos» de Arroxy y reinicia Arroxy, o ejecuta esto y reinicia Arroxy: {command}",
+    "browser_keyring_not_shared": "El Flatpak de Arroxy no puede leer los inicios de sesión de {browser}. Compartir el llavero permite a Arroxy acceder a todos los secretos guardados en él, no solo a los de {browser}. En Flatseal, agrega {files} a «Otros archivos» de Arroxy y org.freedesktop.secrets a «Habla» en «Session Bus», y reinicia Arroxy, o ejecuta esto y reinicia Arroxy: {command}",
     "duplicate": "Ya estaba: terminó como duplicado",
     "paste_downloading": "{known, select, true {Descargando {count, number}} other {Descargando}}{leftOut, plural, =0 {} one { · # enlace excluido} many { · # de enlaces excluidos} other { · # enlaces excluidos}}",
     "kept_first": "{count, plural, one {Se conservó # {entryWord, select, videos {video} tracks {pista} posts {publicación} items {elemento} other {elemento}}} many {Se conservaron # de {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}}} other {Se conservaron # {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}}}}",

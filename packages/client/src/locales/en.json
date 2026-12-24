@@ -88,8 +88,8 @@
   "notice": {
     "browser_unreadable": "Arroxy can't read the cookies of {browser}",
     "browser_locked": "Arroxy can't read {browser}'s sign-ins on Windows",
-    "browser_not_shared": "Arroxy's Flatpak can't read {browser}'s sign-ins. In Flatseal, add {files} to Arroxy's Other files and restart Arroxy, or run this and restart it: {command}",
-    "browser_keyring_not_shared": "Arroxy's Flatpak can't read {browser}'s sign-ins. Sharing the keyring lets Arroxy reach every secret saved in it, not only {browser}'s. In Flatseal, add {files} to Arroxy's Other files and org.freedesktop.secrets to its session bus Talks and restart Arroxy, or run this and restart it: {command}",
+    "browser_not_shared": "Arroxy's Flatpak can't read {browser}'s sign-ins. In Flatseal, add {files} to Arroxy's Other files and restart Arroxy, or run this and restart Arroxy: {command}",
+    "browser_keyring_not_shared": "Arroxy's Flatpak can't read {browser}'s sign-ins. Sharing the keyring lets Arroxy reach every secret saved in it, not only {browser}'s. In Flatseal, add {files} to Arroxy's Other files and org.freedesktop.secrets to its session bus Talks and restart Arroxy, or run this and restart Arroxy: {command}",
     "duplicate": "Already had: ended as a duplicate",
     "paste_downloading": "{known, select, true {Downloading {count, number}} other {Downloading}}{leftOut, plural, =0 {} one { · # link left out} other { · # links left out}}",
     "kept_first": "{count, plural, one {Kept # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {Kept # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}",

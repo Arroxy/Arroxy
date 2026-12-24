@@ -402,14 +402,22 @@
       "meaning": "8cde66a41376fdce"
     },
     "notice.browser_not_shared": {
-      "hash": "4c89f45d165ad6e2",
+      "hash": "abc0198ab6c99954",
+      "meaning": "c8c79acaa9066e9d",
+      "terms": {
+        "sign-in": "تسجيل الدخول"
+      },
       "review": "ok",
-      "meaning": "07da18a3223e0e74"
+      "back": "The Flatpak version of Arroxy is unable to read the sign-in data in {browser}. In Flatseal, please add {files} to Arroxy's “Other files” and restart Arroxy, or run this command and then restart Arroxy: {command}"
     },
     "notice.browser_keyring_not_shared": {
-      "hash": "c78d04d01cf08237",
+      "hash": "c5975fc75d48ed8d",
+      "meaning": "1317fb8776fb66dd",
+      "terms": {
+        "sign-in": "تسجيل الدخول"
+      },
       "review": "ok",
-      "meaning": "a7ab315885c6080e"
+      "back": "The Flatpak version of Arroxy is unable to read the sign-in data in {browser}. Sharing the keychain lets Arroxy reach all the secrets saved in it, not {browser}'s secrets alone. In Flatseal, please add {files} to Arroxy's “Other files” and add org.freedesktop.secrets to “Talks” under Session Bus, th"
     },
     "notice.duplicate": {
       "hash": "678e3c4446e6f86c",
@@ -25577,7 +25585,7 @@
     }
   },
   "models": {
-    "review": "gpt-6.2-sol",
+    "review": "codex",
     "translate": "default"
   },
   "glossary": {

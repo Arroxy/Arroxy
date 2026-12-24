@@ -1072,12 +1072,12 @@ export const notices = {
   // missing too, and its command shares that too.
   browser_not_shared: c(
     "sign_in",
-    "Arroxy's Flatpak can't read {browser}'s sign-ins. In Flatseal, add {files} to Arroxy's Other files and restart Arroxy, or run this and restart it: {command}",
+    "Arroxy's Flatpak can't read {browser}'s sign-ins. In Flatseal, add {files} to Arroxy's Other files and restart Arroxy, or run this and restart Arroxy: {command}",
     browserShare,
   ), // actions sign_in, dismiss (the record beside it offers the cookies.txt file)
   browser_keyring_not_shared: c(
     "sign_in",
-    "Arroxy's Flatpak can't read {browser}'s sign-ins. Sharing the keyring lets Arroxy reach every secret saved in it, not only {browser}'s. In Flatseal, add {files} to Arroxy's Other files and org.freedesktop.secrets to its session bus Talks and restart Arroxy, or run this and restart it: {command}",
+    "Arroxy's Flatpak can't read {browser}'s sign-ins. Sharing the keyring lets Arroxy reach every secret saved in it, not only {browser}'s. In Flatseal, add {files} to Arroxy's Other files and org.freedesktop.secrets to its session bus Talks and restart Arroxy, or run this and restart Arroxy: {command}",
     browserShare,
   ), // actions sign_in, dismiss (the record beside it offers the cookies.txt file)
   duplicate: c("library", "Already had: ended as a duplicate", kind), // action download_again

@@ -87,8 +87,8 @@
   "notice": {
     "browser_unreadable": "Arroxy kan de cookies van {browser} niet lezen",
     "browser_locked": "Arroxy kan de aanmeldingen van {browser} niet lezen op Windows",
-    "browser_not_shared": "De Flatpak van Arroxy kan de aanmeldingen van {browser} niet lezen. Voeg in Flatseal {files} toe aan Other files van Arroxy en start Arroxy opnieuw, of voer dit uit en start Arroxy opnieuw: {command}",
-    "browser_keyring_not_shared": "De Flatpak van Arroxy kan de aanmeldingen van {browser} niet lezen. Als je de sleutelbos deelt, kan Arroxy bij elk geheim dat erin is opgeslagen, niet alleen bij de geheimen van {browser}. Voeg in Flatseal {files} toe aan Other files van Arroxy en org.freedesktop.secrets aan Talks onder de sessiebus, en start Arroxy opnieuw, of voer dit uit en start Arroxy daarna opnieuw: {command}",
+    "browser_not_shared": "De Flatpak van Arroxy kan de aanmeldingen van {browser} niet lezen. Voeg in Flatseal {files} toe aan ‘Overige bestanden’ van Arroxy en start Arroxy opnieuw, of voer dit uit en start Arroxy opnieuw: {command}",
+    "browser_keyring_not_shared": "De Flatpak van Arroxy kan de aanmeldingen van {browser} niet lezen. Als je de sleutelbos deelt, kan Arroxy bij elk geheim dat erin is opgeslagen, niet alleen bij de geheimen van {browser}. Voeg in Flatseal {files} toe aan ‘Overige bestanden’ van Arroxy en org.freedesktop.secrets aan ‘Communiceert met’ onder Session Bus, en start Arroxy opnieuw, of voer dit uit en start Arroxy daarna opnieuw: {command}",
     "duplicate": "Al aanwezig: geëindigd als duplicaat",
     "paste_downloading": "{known, select, true {Bezig met downloaden: {count, number}} other {Bezig met downloaden}}{leftOut, plural, =0 {} one { · # link weggelaten} other { · # links weggelaten}}",
     "kept_first": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} is behouden} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} zijn behouden}}",

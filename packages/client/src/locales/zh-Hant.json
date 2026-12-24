@@ -87,8 +87,8 @@
   "notice": {
     "browser_unreadable": "Arroxy 無法讀取 {browser} 的 Cookie",
     "browser_locked": "在 Windows 上，Arroxy 無法讀取 {browser} 的登入資料",
-    "browser_not_shared": "Arroxy 的 Flatpak 無法讀取 {browser} 的登入資料。請在 Flatseal 中將 {files} 加入 Arroxy 的「Other files」並重新啟動 Arroxy，或執行以下指令後重新啟動：{command}",
-    "browser_keyring_not_shared": "Arroxy 的 Flatpak 無法讀取 {browser} 的登入資料。共用金鑰圈會讓 Arroxy 能存取其中儲存的所有機密資料，而不只是 {browser} 的。請在 Flatseal 中將 {files} 加入 Arroxy 的「Other files」，並將 org.freedesktop.secrets 加入其工作階段匯流排的「Talks」，然後重新啟動 Arroxy，或執行以下指令後重新啟動：{command}",
+    "browser_not_shared": "Arroxy 的 Flatpak 無法讀取 {browser} 的登入資料。請在 Flatseal 中將 {files} 加入 Arroxy 的「其他檔案」並重新啟動 Arroxy，或執行以下指令後重新啟動 Arroxy：{command}",
+    "browser_keyring_not_shared": "Arroxy 的 Flatpak 無法讀取 {browser} 的登入資料。共用金鑰圈會讓 Arroxy 能存取其中儲存的所有機密資料，而不只是 {browser} 的。請在 Flatseal 中將 {files} 加入 Arroxy 的「其他檔案」，並將 org.freedesktop.secrets 加入其 Session Bus 的「呼叫」，然後重新啟動 Arroxy，或執行以下指令後重新啟動 Arroxy：{command}",
     "duplicate": "此項目已存在，因此以重複項目結束",
     "paste_downloading": "{known, select, true {正在下載 {count, number} 個} other {正在下載}}{leftOut, plural, =0 {} other { · 略過 # 個連結}}",
     "kept_first": "{count, plural, other {已儲存 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}}}",
