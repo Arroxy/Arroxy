@@ -4,7 +4,8 @@
 // action's `choices` slot, planned as it stands. The core sorts the draft
 // (`plan`'s `outcome`): a copy beside the file, the file remade in place, or
 // nothing to change, so the pane never switches calls; its main button says
-// which. Its rows show the call's own choices with the person's over them.
+// which. Its rows show the person's choices over the call's own, which read
+// as the action's until the person changes them.
 // Each pass a layer beneath adds to a copy (`also`) is named, with the way
 // to turn it off for this one, which writes the core's `off` into the draft,
 // and one the add's choices turn off, with the way to turn it on (`on`).
@@ -23,7 +24,14 @@ import { beneathFrom, type Key } from "@/view/choices";
 import { usePlanWait } from "@/view/plan";
 import { useActionText } from "@/view/action";
 import { slotOf } from "@/view/slots";
-import { actionDraft, actionNow, alsoShown, ownChoices, turned } from "@/view/fileActions";
+import {
+  actionBeneath,
+  actionDraft,
+  actionNow,
+  alsoShown,
+  ownChoices,
+  turned,
+} from "@/view/fileActions";
 import { PartPicker } from "@/screens/details/PartPicker";
 import type { Range } from "@/view/part";
 
@@ -58,7 +66,11 @@ export function ActionPane({
   const answer = usePlanWait(plan as never);
   const planned = answer.plan?.planned[0];
   const outcome = planned?.outcome;
-  const beneath = beneathFrom(answer, planned?.choices, "add", layerName);
+  const beneath = actionBeneath(
+    beneathFrom(answer, planned?.choices, "add", layerName),
+    ownChoices(action),
+    label(action),
+  );
   const media = result.files.find((f) => f.output === "media") ?? result.files[0];
   const file = media ? fileName(media.path) : result.message;
   // The choices the action is about, as the core names them; the part has

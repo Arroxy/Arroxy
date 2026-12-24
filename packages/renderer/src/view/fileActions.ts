@@ -5,6 +5,7 @@
 import { forward } from "@arroxy/contract/decode";
 import { fillSlots } from "@arroxy/client/slots";
 import type { Action, Fill, Plan, Result } from "@/store";
+import type { Below, Beneath } from "./choices";
 import { slotOf, slotValue } from "./slots";
 
 type Obj = { readonly [k: string]: unknown };
@@ -74,30 +75,61 @@ export const actionNow = (
 export const ownChoices = (a: Action): Obj =>
   (slotValue(a, slotOf(a, "choices")) as Obj | undefined) ?? {};
 
+// Whether the person's draft sets choice `k` to a value of its own: one the
+// call's own choices (`own`) don't hold. The draft may hold the call's own
+// value, picked again or written by turning a pass off or on.
+const yours = (own: Obj, draft: Obj, k: string) =>
+  Object.hasOwn(draft, k) &&
+  (!Object.hasOwn(own, k) || JSON.stringify(draft[k]) !== JSON.stringify(own[k]));
+
 /**
  * The add an action's pane sends and plans: the action's call with the
  * person's choices over the call's own at its `choices` slot (client
  * `fillSlots`), so what `plan` sorts is what Make copy or Change file sends;
- * `shown`, the choices the pane's rows show, the call's own among them.
+ * `shown`, the values the pane's rows show as the person's: theirs alone,
+ * less any that only repeat the call's own, which lie beneath them
+ * (`actionBeneath`).
  */
 export const actionDraft = (a: Action, choices: Obj) => {
   const filled = fillSlots(a as never, { choices }, (p) => p);
   const fills = ("fills" in filled ? filled.fills : []) as ReadonlyArray<Fill>;
   const { payload } = forward(a.call as never, fills as never);
-  return {
-    fills,
-    plan: { of: { _tag: "add", ...payload } },
-    shown: { ...ownChoices(a), ...choices },
-  };
+  const own = ownChoices(a);
+  const shown = Object.fromEntries(Object.entries(choices).filter(([k]) => yours(own, choices, k)));
+  return { fills, plan: { of: { _tag: "add", ...payload } }, shown };
+};
+
+/**
+ * What lies beneath the person's choices in an action's pane: the call's
+ * own choices (`own`), named for the action (`name`), over what the layers
+ * beneath give, so a row the call sets reads as the action's, and Undo
+ * goes back to it. Each keeps what the plan says of the value that applies:
+ * a problem with it, or that it doesn't act.
+ */
+export const actionBeneath = (beneath: Beneath, own: Obj, name: string): Beneath => {
+  if (beneath._tag === "waiting") return beneath;
+  const below: Record<string, Below> = { ...beneath.below };
+  for (const [k, value] of Object.entries(own)) {
+    const { invalid, inactive } = below[k] ?? {};
+    below[k] = {
+      value,
+      source: "set",
+      name,
+      layer: "action",
+      ...(invalid ? { invalid } : {}),
+      ...(inactive ? { inactive } : {}),
+    };
+  }
+  return { ...beneath, below };
 };
 
 /**
  * The passes the pane lists, as the plan names them, less those whose
  * choices the pane shows as rows, and those that only repeat the action's
  * own choices (`own`, the call's; `draft`, the person's, which may hold the
- * call's own values unchanged), which the plan
- * names as the layer's since its call names no action; `off`, the add's
- * own choices turn it off now (the plan gives what turns it on again).
+ * call's own values), which the plan names as the layer's since its call
+ * names no action; `off`, the add's own choices turn it off now (the plan
+ * gives what turns it on again).
  */
 export const alsoShown = (
   planned: ReadonlyArray<Also>,
@@ -110,11 +142,7 @@ export const alsoShown = (
     .filter(
       (a) =>
         a.on !== undefined ||
-        !a.choices.every(
-          (k) =>
-            Object.hasOwn(own, k) &&
-            (!Object.hasOwn(draft, k) || JSON.stringify(draft[k]) === JSON.stringify(own[k])),
-        ),
+        !a.choices.every((k) => Object.hasOwn(own, k) && !yours(own, draft, k)),
     )
     .map((row) => ({ row, off: row.on !== undefined }));
 

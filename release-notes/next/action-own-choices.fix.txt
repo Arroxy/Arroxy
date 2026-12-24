@@ -1,0 +1,1 @@
+A file action such as Change container no longer shows its own choices as ones you set, with an Undo that did nothing.

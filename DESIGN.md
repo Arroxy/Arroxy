@@ -484,6 +484,7 @@ Why: a person who came to change the quality met sixty rows, each with a sentenc
 **Where a choice's value comes from.**
 A choice row names its source in a word or two after its name ("Built in", "Your defaults", "Your change").
 It marks it with a colour per layer, so a person can tell at a glance which layer set a value: Automatic (grey, `muted-foreground`), your defaults (teal, `layer-defaults`), a built-in profile's own value (fuchsia, `layer-builtin`), your changes to a profile (violet, `layer-profile`), and this download or the layer being edited (the primary blue).
+In a file action's pane the action's own choices are blue too, named for the action ("Change container"), and a closed section's heading doesn't name them: they come with every such pane.
 Three new hues because none of the download states' colours may stand for a layer, and a built-in's value and your changes to it must differ ("I don't like using the same colour"): teal, violet and fuchsia are the hues no download state uses, and green is kept for confirmations.
 The words always come with the colour, never the colour alone.
 Automatic, which most rows are, is said by no mark at all, so the rows someone set stand out.

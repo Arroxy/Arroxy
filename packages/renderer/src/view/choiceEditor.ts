@@ -201,7 +201,10 @@ export type Editor = {
     readonly id: string;
     readonly name: string;
     readonly lines: ReadonlyArray<Line>;
-    /** The rows its heading names while closed: those someone set or whose change waits to be applied. */
+    /**
+     * The rows its heading names while closed: those someone set or whose change waits to be
+     * applied, never one that only holds what the file action edited carries.
+     */
     readonly telling: ReadonlyArray<Line>;
   }>;
   /** The choices a profile holds values of for other kinds of download, which stand in no section. */
@@ -605,6 +608,8 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       set: a.set,
     };
   };
+  // Holds only what the file action edited carries itself.
+  const carried = (l: Line) => below[l.key]?.layer === "action" && l.picked === undefined;
   const line = (d: ChoiceRow): Line =>
     asked?.[d.key] ? askedLine(d, asked[d.key]!) : layerLine(d);
 
@@ -626,7 +631,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       (l) =>
         // The Subtitles row above says what its switches come to.
         !(switches.has(l.key) && leads.has(subtitles)) &&
-        (l.tone !== "automatic" || l.unapplied !== undefined),
+        (l.unapplied !== undefined || (l.tone !== "automatic" && !carried(l))),
     );
     return [
       {

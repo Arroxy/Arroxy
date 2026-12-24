@@ -259,7 +259,10 @@ export type Below = {
   readonly value?: unknown;
   readonly source: Source;
   readonly name: string;
-  /** The layer it comes from, so a row can open where that layer is edited. */
+  /**
+   * The layer it comes from, so a row can open where that layer is edited; `action`, a
+   * file action's own choice (`actionBeneath`).
+   */
   readonly layer?: string | undefined;
   readonly reason?: Coded | undefined;
   readonly pending?: true | undefined;
