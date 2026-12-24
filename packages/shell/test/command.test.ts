@@ -523,6 +523,23 @@ it.skipIf(windows)(
 );
 
 it.skipIf(windows)(
+  "the app's own command in a folder the PATH reaches by another name, as through a linked home, reads as installed",
+  async () => {
+    const { dir, host, folders, terminal, joined } = setup();
+    const linked = path.join(dir, "linked");
+    fs.mkdirSync(folders[0]!, { recursive: true });
+    fs.symlinkSync(folders[0]!, linked);
+    terminal.value = [linked];
+    const command = serveCommand(host);
+    await command.atStart();
+    expect({ state: await command.state(), joined }).toEqual({
+      state: { _tag: "installed", where: path.join(linked, "arroxy") },
+      joined: [],
+    });
+  },
+);
+
+it.skipIf(windows)(
   "where no folder of the user's is on the PATH, the first joins it, after the folders already there",
   async () => {
     const { host, folders, terminal, joined, first } = setup();

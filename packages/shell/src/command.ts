@@ -299,14 +299,22 @@ const isOurs = (s: Setup, file: string) => {
   }
 };
 
-// Two of the PATH's folders compared as the OS does: a trailing separator
-// aside, and on Windows case and the slash's direction aside.
+// Whether two paths name one file or folder: compared as the OS does, a
+// trailing separator aside, and on Windows case and the slash's direction
+// aside; and with every link followed, as where a home is reached through one.
 const same = (s: Setup, a: string, b: string) => {
   const norm = (p: string) => {
     const t = p.replace(/[\\/]+$/, "");
     return s.place.caseless ? t.replaceAll("/", "\\").toLowerCase() : t;
   };
-  return norm(a) === norm(b);
+  const real = (p: string) => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return p;
+    }
+  };
+  return norm(a) === norm(b) || norm(real(a)) === norm(real(b));
 };
 const searches = (s: Setup, searched: ReadonlyArray<string>, folder: string) =>
   searched.some((e) => same(s, e, folder));
