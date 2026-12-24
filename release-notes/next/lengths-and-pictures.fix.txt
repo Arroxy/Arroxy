@@ -1,0 +1,1 @@
+Every video's row says how long it runs again, in Downloads, on the link's card and in its details, a paused playlist's videos too. A playlist's rows keep their pictures in a narrow side pane and say when each video came out, and who made it when the playlist mixes channels.
