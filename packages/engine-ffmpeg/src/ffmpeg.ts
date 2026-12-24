@@ -1205,7 +1205,8 @@ const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
   const pairs: Array<readonly [string, string | number | undefined]> = [
     ["title", t.title],
     ["artist", t.artist],
-    // Divided once the file is made (`divideArtists`); MP4's are added then.
+    // Divided once the file is made (`divideArtists`); MP4's are added then,
+    // where they are.
     [
       ARTISTS_TAG,
       apart === undefined || apart.way === "mp4" ? undefined : packArtists(apart.names, apart.way),
@@ -2674,7 +2675,8 @@ const makeFile = (
         : {}),
     };
     // Several artists go in an MP4 with its loudness tags, in one edit; one
-    // that can't be edited keeps the line alone.
+    // that can't be edited keeps the line alone.  So does a video with no such
+    // tags to write: the edit copies the whole file, too much for this one.
     const apart = artistsApart(m);
     const artists = apart?.way === "mp4" ? [{ name: ARTISTS_TAG, value: apart.names }] : [];
     // An adjusted sound is even already: it takes no tags.
@@ -2683,8 +2685,9 @@ const makeFile = (
       loud !== undefined &&
       !(loud.adjust && m.sound !== "copy") &&
       loud.measured.some((x) => x !== undefined);
+    const worthACopy = artists.length > 0 && firstPicture(m) < 0;
     if (!tagged) {
-      if (artists.length > 0) yield* tagFreeform(spawn, fsys, m.output, artists, run, temps);
+      if (worthACopy) yield* tagFreeform(spawn, fsys, m.output, artists, run, temps);
       return depth;
     }
     const tracks = soundTracks(m);
@@ -2692,7 +2695,7 @@ const makeFile = (
     // Several sound tracks, which a container that holds tags only for the
     // file can't tell apart.
     if (tracks > 1 || c === "wav") {
-      if (artists.length > 0) yield* tagFreeform(spawn, fsys, m.output, artists, run, temps);
+      if (worthACopy) yield* tagFreeform(spawn, fsys, m.output, artists, run, temps);
       return { ...depth, untagged: true } satisfies MakeDone;
     }
     if (c !== "mp4" && c !== "m4a") return depth;

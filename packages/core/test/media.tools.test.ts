@@ -1116,6 +1116,7 @@ describe("Media with the real FFmpeg", () => {
   };
   const names = ["Ana", "Björk, Jr."];
   const comments = Buffer.concat(names.map(comment));
+  const byBoth = { catalog: { title: "Clip", artist: "Ana, Björk\uff0c Jr.", artists: names } };
   const song = (audio: string, cover: boolean): Partial<PassInput> => ({
     files: [{ path: s("sound.webm"), parts: ["sound:en"] }],
     made: "audio",
@@ -1123,7 +1124,7 @@ describe("Media with the real FFmpeg", () => {
     container: { audio },
     loudness: "tags",
     embed: {
-      tags: { catalog: { title: "Clip", artist: "Ana, Björk\uff0c Jr.", artists: names } },
+      tags: byBoth,
       ...(cover ? { cover: { path: s("cover.jpg") } } : {}),
     },
   });
@@ -1152,6 +1153,28 @@ describe("Media with the real FFmpeg", () => {
         });
         expect(decodeErrors(out.path)).toBe("");
       }).pipe(Effect.scoped, Effect.runPromise),
+  );
+
+  // Bug: every such video was written to its drive a second time.
+  it.live(
+    "gives an MP4 video of several artists the line shown, and each by itself only with loudness tags, which write it a second time anyway",
+    () =>
+      Effect.gen(function* () {
+        for (const loudness of [undefined, "tags"] as const) {
+          const out = yield* pass({
+            container: { video: "mp4" },
+            ...(loudness === undefined ? {} : { loudness }),
+            embed: { tags: byBoth },
+          });
+          expect(out.container).toBe("mp4");
+          const got = tags(probe(out.path));
+          expect(got["artist"]).toBe("Ana, Björk\uff0c Jr.");
+          expect(got["replaygain_track_gain"] !== undefined).toBe(loudness === "tags");
+          expect(fs.readFileSync(out.path).includes(Buffer.concat(names.map(box)))).toBe(
+            loudness === "tags",
+          );
+        }
+      }),
   );
 
   // Ogg keeps a file's tags on its sound track, where FFmpeg lets them win

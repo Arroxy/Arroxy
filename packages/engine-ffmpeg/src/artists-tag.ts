@@ -12,7 +12,8 @@
 //   checksum covers its bytes, so each page changed gets its own again.
 // - MP3: an ID3v2.4 frame's values, a NUL between them.  ID3v2.3 has no way
 //   to hold several, so it gets none.
-// - MP4 and M4A take theirs as a freeform item (mp4-tags.ts).  Matroska,
+// - MP4 and M4A take theirs as a freeform item (mp4-tags.ts), a video only
+//   beside its loudness tags, since that writes the file again.  Matroska,
 //   WebM and WAV get none: they hold the line alone.
 
 import { Effect } from "effect";

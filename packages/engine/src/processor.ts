@@ -107,9 +107,10 @@ export interface Chapter {
 // cost a copy of the whole file after the pass.  WAV keeps neither.
 // `artist` is the line a player shows; `artists`, two or more, each by
 // itself, goes beside it where the container has a way to hold several
-// (`artists-tag.ts` in engine-ffmpeg), and is left out elsewhere.  A tag
-// left out stays as the first input has it; `artist` and `albumArtist` given
-// empty are taken out.
+// (`artists-tag.ts` in engine-ffmpeg), and is left out elsewhere; also of an
+// MP4 video without loudness tags, whose whole file it would copy.  Any other
+// tag left out stays as the first input has it; `artist` and `albumArtist`
+// given empty are taken out.
 export interface Tags {
   readonly title?: string;
   readonly artist?: string;
