@@ -345,7 +345,8 @@ export interface NeedsSeen {
  * are one notification.  The core record's notices that need a person,
  * such as a tool that can't be set up, are told each once, as they come.
  * With notifications off, tasks and notices are still marked told, so
- * turning them on tells none of the old ones.  Remembers for the app's run,
+ * turning them on tells none of the old ones; until `notifications` first
+ * says which they are, all wait.  Remembers for the app's run,
  * so a start tells once what already needs the user.
  */
 export const needsYou = (
@@ -354,10 +355,12 @@ export const needsYou = (
 ) => {
   const told = new Set<string>();
   const waiting: Array<NeedsSeen> = [];
-  let on = true;
+  let on: boolean | undefined;
+  let early: ReadonlyArray<NoticeSeen> = [];
   let pending = false;
   const tell = () => {
     pending = false;
+    if (on === undefined) return;
     const fresh = waiting.splice(0).filter((t) => {
       const w = t.state?.wait;
       const { hold } = w ?? {};
@@ -392,18 +395,25 @@ export const needsYou = (
       (t.input?.path === undefined ? undefined : name().homeShort(t.input.path));
     notify(say("notice.oneNeedsYou"), [why, what].filter((l) => l !== undefined).join("\n"));
   };
+  const notices = (ns: ReadonlyArray<NoticeSeen>) => {
+    if (on === undefined) return void (early = ns);
+    const fresh = ns.filter((n) => {
+      const key = `notice#${n.id}#${n.at}`;
+      if (n.needsPerson !== true || told.has(key)) return false;
+      told.add(key);
+      return true;
+    });
+    if (fresh.length > 0 && on) notify(say("notice.appNeedsYou"), fresh.map(noticeText).join("\n"));
+  };
   return {
-    notifications: (value: boolean) => void (on = value),
-    notices: (ns: ReadonlyArray<NoticeSeen>) => {
-      const fresh = ns.filter((n) => {
-        const key = `notice#${n.id}#${n.at}`;
-        if (n.needsPerson !== true || told.has(key)) return false;
-        told.add(key);
-        return true;
-      });
-      if (fresh.length > 0 && on)
-        notify(say("notice.appNeedsYou"), fresh.map(noticeText).join("\n"));
+    notifications: (value: boolean) => {
+      const first = on === undefined;
+      on = value;
+      if (!first) return;
+      notices(early);
+      if (!pending) tell();
     },
+    notices,
     task: (t: NeedsSeen) => {
       waiting.push(t);
       if (pending) return;

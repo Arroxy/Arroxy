@@ -315,13 +315,14 @@ it.each([
 
 // The notifications `needsYou` sends, each burst told when the test says
 // the moment has come.
-const teller = () => {
+const teller = (notifications: boolean | "unknown" = true) => {
   const sent: Array<{ title: string; body: string }> = [];
   const due: Array<() => void> = [];
   const n = needsYou(
     (title, body) => sent.push({ title, body }),
     (f) => void due.push(f),
   );
+  if (notifications !== "unknown") n.notifications(notifications);
   const burst = (...tasks: ReadonlyArray<NeedsSeen>) => {
     for (const t of tasks) n.task(t);
     for (const f of due.splice(0)) f();
@@ -431,6 +432,37 @@ it("downloads that come to need you at once are one notification, counting only 
     several: [{ title: "2 downloads need you", body: "Open Arroxy to see them." }],
   });
 });
+
+// Bug: at a start the queue's notices were told before the device's record
+// had said that notifications are off.
+it.each([
+  { on: false, told: [] },
+  {
+    on: true,
+    told: [
+      { title: "Arroxy needs you", body: "yt-dlp keeps arriving damaged" },
+      ...one("Removed at example"),
+    ],
+  },
+])(
+  "what needs you before the switch for notifications is known waits for it: on $on",
+  ({ on, told }) => {
+    const { n, burst } = teller("unknown");
+    n.notices([
+      {
+        id: "tool_check_failed:yt-dlp",
+        at: "2026-11-12T10:00:00.000000Z",
+        code: "tool_check_failed",
+        params: { tool: "yt-dlp" },
+        message: "the core's words",
+        needsPerson: true,
+      },
+    ]);
+    expect(burst(failed("t1"))).toEqual([]);
+    n.notifications(on);
+    expect(burst()).toEqual(told);
+  },
+);
 
 // A tool that can't be set up is told at once, even with nothing queued.
 it("core notices that need you are told once as they come, together in one notification, and never one that doesn't or while notifications are off", () => {
