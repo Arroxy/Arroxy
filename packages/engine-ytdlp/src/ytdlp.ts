@@ -1470,8 +1470,8 @@ const dumpBy = (ytdlp: ToolRef, run: Run): Dump => ({
 // pages set), so the fetch sends them as yt-dlp does when it downloads in
 // the probe's own run (yt-dlp 2026.11.23, `YoutubeDL._calc_headers`, which
 // writes them and loads them back under `--load-info-json`, after the
-// cookies file).  Keeping them relies on the core fetching kept data only
-// as the identity it was probed as (`FetchData.identity` in core's
+// cookies file).  Keeping them relies on the core fetching data probed
+// signed out only signed out (`fetchWho` in core's
 // `sites.ts`), so they never join a sign-in's.  The info carries the yt-dlp
 // version that wrote it, which `--load-info-json` reads to know the info is
 // its own.  It never holds a stretch for yt-dlp to cut (`section_start`,

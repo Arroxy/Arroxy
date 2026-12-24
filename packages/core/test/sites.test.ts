@@ -7634,3 +7634,81 @@ it.effect.each([
     expect({ got, made }).toEqual({ got: reads, made: connections });
   }),
 );
+
+// Bug: such a fetch sent the video's site an account only the page had asked
+// for, or waited for one.
+it.effect(
+  "a video another site's page or list gave, looked up signed in there, is fetched with no account at its own site, and with one only once that site refuses or where it is chosen; a page's own media host takes the page's",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const media = "https://www.youtube.com/watch?v=aBcDeFgHiJk";
+      const refused = { error: failing({ _tag: "wall", reason: "members" }) } as const;
+      const signIn = (site: string, name: string, value: string) =>
+        h.push(site, [{ name, value, domain: `.${rules.hostsOf(site)[0]!}`, path: "/" }]);
+      const accountOf = (c: Call) =>
+        c.run.cookies === undefined
+          ? undefined
+          : /page's|video's/.exec(fs.readFileSync(c.run.cookies.file, "utf8"))?.[0];
+      yield* signIn("example.org", "sid", "page's");
+      // The page of `task`, which asks for its sign-in, and what it leads to.
+      const lookedUp = (task: string, to: string) =>
+        Effect.gen(function* () {
+          const page = `https://example.org/${task}`;
+          yield* TestClock.adjust("10 minutes");
+          yield* h.probe(task, page);
+          yield* h.finish(yield* h.call, refused);
+          yield* TestClock.adjust("10 minutes");
+          yield* h.probe(task, page);
+          const signedIn = yield* h.call;
+          expect(accountOf(signedIn)).toBe("page's");
+          const { e } = yield* h.finish(signedIn, { ok: probed(to) });
+          yield* TestClock.adjust("10 minutes");
+          return (e as { value: Probed }).value;
+        });
+      // The account its fetch carries, and how the fetch ends.
+      const fetched = (task: string, p: Probed, outcome: Parameters<typeof h.finish>[1]) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("10 minutes");
+          expect(yield* h.fetch(task, p.item.site, p.fetchData)).toEqual({ _tag: "started" });
+          const c = yield* h.call;
+          return [accountOf(c), (yield* h.finish(c, outcome)).e._tag];
+        });
+      const done = { ok: [] };
+      const a = yield* lookedUp("a", media);
+      expect(a.item.site).toBe("youtube");
+      // Refused, it waits for that site's sign-in, then takes it.
+      expect(yield* fetched("a", a, refused)).toEqual([undefined, "reprobe"]);
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* h.fetch("a", "youtube", a.fetchData)).toMatchObject({
+        _tag: "hold",
+        hold: { code: "sign_in", params: { site: "youtube" } },
+      });
+      yield* signIn("youtube", "SID", "video's");
+      expect(yield* fetched("a", a, done)).toEqual(["video's", "done"]);
+      const b = yield* lookedUp("b", media);
+      expect(yield* fetched("b", b, done)).toEqual([undefined, "done"]);
+      const own = yield* lookedUp("c", "https://media.example.org/c.mp4");
+      expect(yield* fetched("c", own, done)).toEqual(["page's", "done"]);
+      const chosen = yield* lookedUp("d", media);
+      // A list signed in to gives its video whole.
+      yield* h.signIns.write("example.org", { use: "always" }, undefined, false, () => ({}), true);
+      const list = "https://example.org/e";
+      const w = walkOf(["enough"]);
+      yield* TestClock.adjust("10 minutes");
+      yield* h.probe("e", list, { walk: w.walk });
+      const listing = yield* h.call;
+      expect(accountOf(listing)).toBe("page's");
+      const report = listing.report as ProbeReport;
+      yield* report.list({ link: list, kind: "playlist", newestFirst: false });
+      const given = { probed: { offer: offerOf(media), data: {} } };
+      yield* report.entries([{ link: media, isList: false, position: 1, ...given }], {});
+      yield* h.sites.stop(h.step("e", "probe"));
+      expect(yield* fetched("e", w.batches[0]!.rows[0]!.probed!, done)).toEqual([
+        undefined,
+        "done",
+      ]);
+      yield* h.signIns.write("youtube", { use: "always" }, undefined, false, () => ({}), true);
+      expect(yield* fetched("d", chosen, done)).toEqual(["video's", "done"]);
+    }),
+);

@@ -16894,8 +16894,8 @@ export const makeTasks = (
     });
 
   // The site whose sign-in an unended task still needs: the one a step of
-  // it waits for, else its item's when its offer needed one and the site
-  // has no working sign-in now.
+  // it waits for, else its item's when its offer needed one there and the
+  // site has no working sign-in now.
   const signInNeed = (t: TaskRow, offer: SiteOffer | undefined) =>
     Effect.gen(function* () {
       if (t.ended !== null) return undefined;
@@ -16908,6 +16908,7 @@ export const makeTasks = (
       if (
         offer?.signInNeeded === true &&
         t.item_site !== null &&
+        (parse<FetchData>(t.fetch_data)?.signedInAt ?? t.item_site) === t.item_site &&
         !(yield* signIns.signedIn(t.item_site))
       )
         return t.item_site;

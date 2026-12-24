@@ -158,6 +158,7 @@ import { diedUnder, type Looks } from "./connections.ts";
 import { unanswered } from "./http.ts";
 import { endsAt } from "./progress.ts";
 import { now, rfc3339, type Micros } from "./time.ts";
+import { getDomain } from "tldts";
 import { type Browser, decodedBody, decodedText, makeBrowser } from "./browsers.ts";
 import { SpawnScope } from "./spawner.ts";
 import { braveCatalog } from "@url-sanitize/brave";
@@ -2497,10 +2498,13 @@ export interface FetchData {
   // sent around the computer's proxy the two may take different routes.
   readonly asked?: string;
   readonly staleAt?: string;
-  // Who the probe went out as, which every fetch from this data goes out
-  // as too, and the key the task keeps the item's identity by (`Who`): the
-  // probe's own, or, for an offer a listing gave, its item's.
+  // Who the probe went out as, which says who a fetch from this data does
+  // (`fetchWho`), and the key the task keeps the item's identity by (`Who`):
+  // the probe's own, or, for an offer a listing gave, its item's.
   readonly identity: Identity["_tag"];
+  // The site whose sign-in the probe went out with, signed in: the page's or
+  // the list's that gave the item.  Absent in data an older core made.
+  readonly signedInAt?: string;
   readonly who: string;
   readonly link: string; // the item's own link, which the manifest may refuse
   readonly data: Json;
@@ -3091,8 +3095,8 @@ export const probeAlone = (a: {
 // when it went out signed in only after its anonymous probe, or the
 // anonymous follow of the share that led to it, was refused, or as an
 // account's own list, or as a gone private item's retry
-// (`SignInRule.privateLooksGone`), and every fetch from it goes out as it,
-// whatever the start choice says since; an identity error at a fetch
+// (`SignInRule.privateLooksGone`), and says who every fetch from it goes
+// out as (`fetchWho`); an identity error at a fetch
 // switches the item and probes it again.  The switch stays with the task's
 // later probes of the same item and their resumes, never with another
 // item's, such as an entry probe or a task a list adds.  Why: the account
@@ -4895,15 +4899,50 @@ export const makeSites = Effect.fn(function* (deps: {
         switched: false,
       } as Who;
     });
-  // Who a fetch goes out as: the identity its data was probed as, whatever
-  // the task's steps for the item switched to since, which its data never
-  // answers for; switched once the task's steps for the item have.
-  const fetchWho = (step: StepRef, d: FetchData) =>
-    Effect.map(
-      sql`SELECT 1 FROM sites_identities
-        WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${d.who}`.pipe(Effect.orDie),
-      (rows): Who => ({ key: d.who, identity: d.identity, switched: rows.length > 0 }),
-    );
+  // The key a link's steps keep their identity by (`Who`): the item asked for
+  // (`item`), else the item or list the link names, else the link.
+  const whoKeyOf = (link: string, item?: ItemKey) => {
+    const r = recognize(link);
+    const named = item ?? (r._tag === "link" ? (r.item ?? r.list?.key) : undefined);
+    return JSON.stringify(named === undefined ? ["link", link] : [named.site, named.id]);
+  };
+  // The site a probe that kept its identity by `key` asked, which data an
+  // older core made says no other way.
+  const siteOfWho = (key: string) => {
+    const [site, id] = JSON.parse(key) as [string, string];
+    if (site !== "link") return site;
+    const r = recognize(id);
+    return r._tag === "link" ? r.site : "";
+  };
+  // Whether two sites may share an account's cookies: one site, or hosts of
+  // one domain, as a page's and its media host's.
+  const oneAccount = (a: string, b: string) =>
+    a === b ||
+    hostsOf(a).some((x) => {
+      const domain = getDomain(x, { allowPrivateDomains: true });
+      return (
+        domain !== null &&
+        hostsOf(b).some((y) => getDomain(y, { allowPrivateDomains: true }) === domain)
+      );
+    });
+  // Who a fetch at `site` goes out as: the identity its data was probed as,
+  // whatever the task's steps for the item switched to since, which its data
+  // never answers for; switched once the task's steps for the item have.
+  // Data probed signed in at another site, as at the page or by the list that
+  // shows a video of `site`'s, says nothing of an account at `site`: the
+  // fetch goes out as a probe of its own link would, with an account only
+  // where `site`'s use is `always` or once `site` refused.  Data probed
+  // signed out is fetched signed out, `always` or not.
+  const fetchWho = (step: StepRef, site: string, d: FetchData): Effect.Effect<Who> =>
+    d.identity === "signed_in" && !oneAccount(d.signedInAt ?? siteOfWho(d.who), site)
+      ? whoFor(step, site, whoKeyOf(d.link))
+      : Effect.map(
+          sql`SELECT 1 FROM sites_identities
+            WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${d.who}`.pipe(
+            Effect.orDie,
+          ),
+          (rows): Who => ({ key: d.who, identity: d.identity, switched: rows.length > 0 }),
+        );
   // Switches the task's steps for an item to the other identity, once,
   // with why, where it is to the sign-in (`keepWho`); away from it, only an
   // account the site refused (`refusedSignIn`), so a wait the anonymous
@@ -8010,6 +8049,7 @@ export const makeSites = Effect.fn(function* (deps: {
               route: routeKey(route),
               ...(p.staleAt === undefined ? {} : { staleAt: p.staleAt }),
               identity: identity._tag,
+              ...(identity._tag === "signed_in" ? { signedInAt: site } : {}),
               who: whoKey,
               link: p.offer.link,
               // A row's own link is probed by its entry, on its own route.
@@ -8360,11 +8400,7 @@ export const makeSites = Effect.fn(function* (deps: {
             // Who it goes out as, kept by the item asked for, else the one the
             // link names, or by the link where it names none, as a list's: the
             // key its data keeps, so a fetch's switch reaches its next probe.
-            const named =
-              what.item ?? (known._tag === "link" ? (known.item ?? known.list?.key) : undefined);
-            const whoKey = JSON.stringify(
-              named === undefined ? ["link", link] : [named.site, named.id],
-            );
+            const whoKey = whoKeyOf(link, what.item);
             asked = whoKey;
             let who = yield* whoFor(step, site, whoKey);
             // Waiting for a newer downloader or for the site to take this
@@ -8810,7 +8846,7 @@ export const makeSites = Effect.fn(function* (deps: {
         );
       return Effect.flatMap(freshFor(fetchData), (downloader) =>
         downloader !== undefined
-          ? Effect.flatMap(fetchWho(step, fetchData), (who) =>
+          ? Effect.flatMap(fetchWho(step, site, fetchData), (who) =>
               start(
                 step,
                 site,
@@ -8875,7 +8911,7 @@ export const makeSites = Effect.fn(function* (deps: {
     ) =>
       Effect.flatMap(freshFor(fetchData), (downloader) =>
         downloader !== undefined
-          ? Effect.flatMap(fetchWho(step, fetchData), (who) =>
+          ? Effect.flatMap(fetchWho(step, site, fetchData), (who) =>
               start<never>(
                 step,
                 site,
@@ -9129,7 +9165,7 @@ export const makeSites = Effect.fn(function* (deps: {
         onSome: (f) => !reported.has(f),
       }),
     // What a result fetched from `fetchData` was made by: its downloader,
-    // and the identity its fetches went out as, which is the probe's.
+    // and the identity its look-up went out as.
     madeBy: (fetchData: FetchData) => ({
       engine: fetchData.downloader,
       identity: fetchData.identity,
