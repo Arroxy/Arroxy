@@ -1,6 +1,6 @@
 // The release gate's calls to Forgejo, on the connection the landing
 // scripts use (`forgejoCall`): a commit's runs and every task of them, a
-// workflow dispatched at a commit, and the drafts the release build and the
+// workflow dispatched at a commit or a branch, and the drafts the release build and the
 // mutation run leave their files on (`scripts/release-build.ts`).
 
 import * as fs from "node:fs";
@@ -40,10 +40,10 @@ export interface GateForgejo {
   readonly tasks: (runs: ReadonlyArray<GateRun>) => Promise<ReadonlyArray<Job>>;
   /** Commit `sha`'s latest status per context, where `check.yml`'s jobs record their failures. */
   readonly statuses: (sha: string) => Promise<ReadonlyArray<Status>>;
-  /** Starts `workflow` at `commit` with `inputs`, answering the run's number. */
+  /** Starts `workflow` at `ref`, a commit or a branch, with `inputs`, answering the run's number. */
   readonly dispatch: (
     workflow: string,
-    commit: string,
+    ref: string,
     inputs: Readonly<Record<string, string>>,
   ) => Promise<number>;
   /** Every draft release, with its files. */
@@ -74,10 +74,10 @@ export const gateForgejo = (cwd: string, call: ForgejoCall = forgejoCall(cwd)): 
       sha,
       async (path) => (await call<{ statuses: ReadonlyArray<Status> | null }>(path))?.statuses,
     ),
-  dispatch: async (workflow, commit, inputs) => {
+  dispatch: async (workflow, ref, inputs) => {
     const run = await call<{ run_number: number }>(`/actions/workflows/${workflow}/dispatches`, {
       method: "POST",
-      body: JSON.stringify({ ref: commit, inputs, return_run_info: true }),
+      body: JSON.stringify({ ref, inputs, return_run_info: true }),
     });
     if (run === undefined) throw new Error(`Forgejo started ${workflow} but named no run`);
     return run.run_number;

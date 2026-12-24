@@ -149,7 +149,7 @@ export const queueTipRefusal = (o: {
  * on `next`, and its own newest run on `queue` (`verdict`) passed.  GitHub's
  * run of the suite stands in for neither.  One opened on a release's branch
  * (`onRelease`, from its record: such a branch may hold a queue's candidate
- * too) never lands on `next`, and `releaseBranchRefusal` has judged its run.
+ * too) needn't land on `next`, and `releaseBranchRefusal` has judged its run.
  */
 export const landingLacks = (o: {
   readonly onNext: boolean;

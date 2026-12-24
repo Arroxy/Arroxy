@@ -1236,6 +1236,21 @@ describe("a release's candidate, built on GitHub", () => {
       expect(openRecord(c)).toBeDefined();
     });
 
+    it("is repeated again by step1 --repeat when its repeat on queue was cancelled and the commit is still queue's tip", async () => {
+      const { fake, run, setAside } = red(COMMIT);
+      await run("step1", ["--repeat"]);
+      fake.end(fake.dispatched[0]?.number ?? 0, "cancelled");
+      await run("status");
+      await run("step1", ["--repeat"]);
+      const again = fake.dispatched[1]?.number ?? 0;
+      fake.setJobs(again, ["check (queue)", "check (windows-suite)"]);
+      fake.end(again, "success");
+      await run("status");
+      await setAside();
+      await run("close");
+      expect(openRecord(c)).toBeUndefined();
+    });
+
     it("isn't repeated by a run of another commit, should queue move on as step1 starts it", async () => {
       const { fake, run } = red(COMMIT);
       fake.hooks.queue = "d".repeat(40);

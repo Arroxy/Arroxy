@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       system:
-        description: "Where the suite runs: Linux and Windows, on the runners work branches take; macOS alone, for the release gate; or the queue's own jobs on its runners, to prove a change to this file"
+        description: "Where the suite runs: Linux and Windows, on the runners work branches take; macOS alone, for the release gate; or the queue's own jobs on its runners, to prove a change to this file or repeat a red run of a release's candidate"
         type: choice
         options: [linux and windows, macos, as on queue]
         default: linux and windows
@@ -26,8 +26,8 @@ on:
 # its commit or system: a macOS dispatch cancels a Linux and Windows one.  A
 # group could tell them apart, but would make dispatches on `queue` wait for
 # each other.  A push cancels as Forgejo does by default; a dispatch
-# on `queue` (land's) or on a commit by its hash (the release gate's)
-# cancels nothing.
+# on `queue` (land's, or the release gate's) or on a commit by its hash (the
+# gate's) cancels nothing.
 concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' || (startsWith(github.ref, 'refs/heads/') && github.ref_name != 'queue') }}
 jobs:
@@ -39,7 +39,7 @@ jobs:
   # means the full suite runs.
   # Else which runners: Linux and Windows on `queue` and on a dispatch; macOS
   # alone on a dispatch that asks for it, except on `queue`, where a dispatch
-  # is `pnpm land`'s and stands for a push.
+  # is `pnpm land`'s or the release gate's and stands for a push.
   # Forgejo expands a matrix written in the workflow before the `github`
   # context has the ref, and a job skipped by its `if` still waits for a
   # runner of its kind to skip it; a matrix from this job's output gives a

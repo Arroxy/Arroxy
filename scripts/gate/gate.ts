@@ -40,6 +40,7 @@
 //                         the commit is its tip, so it is the landing's
 //                         newest run too; `--repeat` starts that run alone
 //   pnpm gate build [--feed <url>] [--without-mac] [--parent]
+//                   [--mac macos-26|macos-15-intel]
 //                         starts the release build of the commit and of its
 //                         parent; once both ended green, downloads, checks
 //                         and records them, then deletes their drafts.  A

@@ -118,13 +118,13 @@ export interface Cut {
 
 export interface Header {
   readonly version: string;
-  /** The candidate: the commit of Forgejo's `next` every Forgejo run and journey judges. */
+  /** The candidate: the commit every Forgejo run and journey judges, on `next`, still landing or on a release's branch. */
   readonly commit: string;
   /** The commit whose build the update step starts from; GitHub builds it on a release's record. */
   readonly parent: string;
   /** A release's cut; none on a dry run, which builds on Forgejo. */
   readonly cut?: Cut;
-  /** The release's branch the candidate was opened on (`--branch`), which never lands on `next`. */
+  /** The release's branch the candidate was opened on (`--branch`), which needn't land on `next`. */
   readonly branch?: string;
   /** The tree of a release's parent cut, proved the cut's way against the candidate's parent. */
   readonly parentTree?: string;
@@ -706,7 +706,9 @@ const SUITE_REPEAT = "check-linux-windows";
  * while a red run of it the gate didn't start counts, on GitHub's machines or
  * on our own, such as the landing's, that is newer than each the gate
  * started, since only a run no older sets the red one aside (`uncovered`).
- * One on our own is repeated by the queue's jobs, on the queue's runners.
+ * One the gate started on `queue` that was cancelled with no failure judged
+ * nothing, so it leaves the repeat due.  One on our own is repeated by the
+ * queue's jobs, on the queue's runners.
  */
 export const suiteRepeat = (
   record: Record,
@@ -722,12 +724,14 @@ export const suiteRepeat = (
     .sort()
     .at(-1);
   if (newest === undefined) return undefined;
-  // When Forgejo made the run, as `uncovered` reads it, once its row is there.
-  const made = (dispatch: Row) =>
-    record.rows.find((r) => r.key === ciKey("check.yml", Number(dispatch.run)))?.start ??
-    dispatch.start;
-  if (record.rows.some((r) => r.key.startsWith(dispatchKey(SUITE_REPEAT)) && made(r) >= newest))
-    return undefined;
+  const runOf = (dispatch: Row) =>
+    record.rows.find((r) => r.key === ciKey("check.yml", Number(dispatch.run)));
+  // A run's start is when Forgejo made it, as `uncovered` reads it, once its row is there.
+  const repeats = (d: Row) =>
+    d.key.startsWith(dispatchKey(SUITE_REPEAT)) &&
+    runOf(d)?.verdict !== "passed_over" &&
+    (runOf(d)?.start ?? d.start) >= newest;
+  if (record.rows.some(repeats)) return undefined;
   const taken = new Set(record.rows.map((r) => r.key));
   let n = 1;
   while (taken.has(dispatchKey(tryLabel(SUITE_REPEAT, n)))) n++;

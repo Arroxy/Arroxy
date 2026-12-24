@@ -1,7 +1,8 @@
 # The gate's full suite on GitHub's hosted runners, started by hand: what a
 # landing's run tests (.forgejo/workflows/check.yml), in more and smaller jobs,
-# since these machines are slower, all side by side, each on a fresh one.  It
-# gates nothing: it shows how long they take here, and whether they pass.
+# since these machines are slower, all side by side, each on a fresh one.  A
+# run on a release's own tree counts in its gate's step 1, green or red
+# (scripts/gate/hosted.ts).
 #
 # On a landing stack's own branch (scripts/hosted-check.ts) it tests that
 # branch's commit, and stops at the first failed job.  On `main` it tests any
