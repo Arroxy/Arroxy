@@ -19,7 +19,7 @@ import { systemName } from "@arroxy/client/names";
 import { fillSlots } from "@arroxy/client/slots";
 import { WriteReport } from "@arroxy/contract/calls";
 import { Core, refused } from "./fixed.ts";
-import { ask, canAsk, emit, exitCodes, Exit } from "./out.ts";
+import { ask, canAsk, emit, exitCodes, Exit, stdinText } from "./out.ts";
 import { absentText, noticesText, reportWrite } from "./report.ts";
 import { language, say } from "./say.ts";
 import { usageSay } from "./values.ts";
@@ -192,7 +192,7 @@ export const feedbackSend = Command.make(
   (input) =>
     Effect.gen(function* () {
       const core = yield* Core;
-      const message = input.message === "-" ? fs.readFileSync(0, "utf8") : input.message;
+      const message = input.message === "-" ? yield* Effect.promise(stdinText) : input.message;
       if (message.trim() === "") return yield* usageSay("feedback.writeSomething");
       const record = (yield* core.call("get", {
         ref: {

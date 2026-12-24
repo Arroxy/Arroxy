@@ -239,10 +239,13 @@ export const confirmed = (message: string, yes: boolean) =>
     return /^y(es)?$/i.test((yield* ask(`${message} [y/N] `)).trim());
   });
 
-// Everything piped in on stdin, as text.
+// Everything piped in on stdin, as text: waits for a writer that is slower
+// than this reader, which `fs.readFileSync(0)` fails on once anything has
+// touched `process.stdin`.  Input has ended after it, so nothing is asked.
 export const stdinText = async () => {
   const chunks: Array<Buffer> = [];
   for await (const c of process.stdin) chunks.push(c as Buffer);
+  ended = true;
   return Buffer.concat(chunks).toString("utf8");
 };
 

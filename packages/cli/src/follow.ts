@@ -34,6 +34,7 @@ import {
   exitCodes,
   Json,
   stderr,
+  stdinText,
   stdout,
 } from "./out.ts";
 import { type FieldFlags, fieldFlags, overFlags } from "./flags.ts";
@@ -1253,9 +1254,9 @@ const inputOf = (arg: string) =>
 const linksFrom = (from: string, all: boolean) =>
   Effect.gen(function* () {
     if (from === "-" && process.stdin.isTTY === true) return yield* usageSay("follow.pipeLinks");
-    const text = yield* Effect.try(() => fs.readFileSync(from === "-" ? 0 : from, "utf8")).pipe(
-      Effect.catch(() => usageSay("follow.cantReadFile", { from })),
-    );
+    const text = yield* Effect.tryPromise(async () =>
+      from === "-" ? stdinText() : fs.readFileSync(from, "utf8"),
+    ).pipe(Effect.catch(() => usageSay("follow.cantReadFile", { from })));
     // A plain list, one word to a line, means each line as a link, those
     // that hold none too, which the core says why it leaves out, as it does
     // an `add <word>`: anything else, a page, a CSV or notes, is read for
