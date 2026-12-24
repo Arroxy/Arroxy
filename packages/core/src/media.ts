@@ -471,25 +471,40 @@ export const albumArtistOf = (page: Catalog, own: SongTags = {}): string | undef
     (first === undefined ? (c.artist ?? c.uploader) : wide(first))
   );
 };
+// The words sites add to a song's title that tell no version of it apart.
+// Only what surely says nothing belongs here: any other word, in any
+// language, may be all that tells a concert or a remix from the song.  A
+// guest's name is one, unless the site lists the guest among the artists.
+const EMPTY = new Set(
+  "official music video mv audio lyric lyrics visualizer visualiser hd hq 4k feat ft featuring".split(
+    " ",
+  ),
+);
 // A song's own title for an item titled more, as a music video is: only on
-// the artist's own channel or page, whose title holds it as whole words.
-// Anywhere else the site may name a song a video only plays, reacts to or
-// covers, and the item's title says so.
+// the artist's own channel or page, and only where the item's title is made
+// of the song, its artists and `EMPTY` words, each whole.  Anywhere else the
+// site may name a song a video only plays, reacts to or covers, or drop what
+// tells a version of it, and the item's title says so.
 const ownTitle = (c: Catalog): string | undefined => {
+  // A symbol, such as an emoji, stays a word: it may say something.
   const plain = (x: string) =>
     x
+      .normalize("NFKC")
       .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .replace(/[^\p{L}\p{M}\p{N}\p{S}]+|[|~]+/gu, " ")
       .trim();
+  const artists = artistsApart(c) ?? (c.artist === undefined ? [] : [c.artist]);
   const squeezed = (x: string) => plain(x).replaceAll(" ", "");
-  const artist = squeezed(artistsApart(c)?.[0] ?? c.artist ?? "");
+  const artist = squeezed(artists[0] ?? "");
   const song = plain(c.songTitle ?? "");
-  return artist !== "" &&
-    song !== "" &&
-    squeezed(c.uploader ?? "").includes(artist) &&
-    ` ${plain(c.title ?? "")} `.includes(` ${song} `)
-    ? c.songTitle
-    : undefined;
+  if (artist === "" || song === "" || !squeezed(c.uploader ?? "").includes(artist))
+    return undefined;
+  // The longest first, since a name may be part of the song's or hold it.
+  let left = ` ${plain(c.title ?? "")} `;
+  if (!left.includes(` ${song} `)) return undefined;
+  for (const x of [song, ...artists.map(plain)].sort((a, b) => b.length - a.length))
+    left = left.replace(` ${x} `, () => " ");
+  return left.split(" ").every((w) => w === "" || EMPTY.has(w)) ? c.songTitle : undefined;
 };
 
 // The tags a catalog gives, in the processor's terms: the uploader stands

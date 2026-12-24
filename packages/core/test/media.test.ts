@@ -945,6 +945,44 @@ describe("a song's tags", () => {
       { title: "Safehouse" },
     ],
     [
+      "gives a video of two artists the song's own title",
+      {
+        catalog: {
+          title: "Ana - Safehouse (feat. Bo) [Official Lyric Video] | 4K",
+          artist: "Ana, Bo",
+          artists: ["Ana", "Bo"],
+          uploader: "AnaVEVO",
+          songTitle: "Safehouse",
+        },
+      },
+      { title: "Safehouse" },
+    ],
+    [
+      "gives a video of a song named as its artist the song's own title",
+      {
+        catalog: {
+          title: "Ana (Official Video)",
+          artist: "Ana",
+          uploader: "Ana",
+          songTitle: "Ana",
+        },
+      },
+      { title: "Ana" },
+    ],
+    [
+      "keeps the title of a concert's version, in any language",
+      {
+        catalog: {
+          title: "Ana & Bo - Safehouse (наживо) [Official Video]",
+          artist: "Ana, Bo",
+          artists: ["Ana", "Bo"],
+          uploader: "AnaVEVO",
+          songTitle: "Safehouse",
+        },
+      },
+      { title: "Ana & Bo - Safehouse (наживо) [Official Video]" },
+    ],
+    [
       "keeps the title of another's video about a song",
       {
         catalog: {
