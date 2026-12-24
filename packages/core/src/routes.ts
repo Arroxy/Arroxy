@@ -310,7 +310,9 @@ export const makeRoutes = (
         const q = quiet.get(key);
         if (q === undefined || q.trial === step) return undefined;
         if (q.trial !== undefined) return quietHold(key, q);
-        const waited = at >= q.checked + QUIET_WAITS[q.wait]!;
+        // Checked while the clock ran ahead, it is due as soon as that is set
+        // right; a step may read its time a moment before another's check.
+        const waited = at < q.checked - QUIET_WAITS[0]! || at >= q.checked + QUIET_WAITS[q.wait]!;
         const tried = !waited && (tryAt ?? -1) > q.stamp;
         if (!waited && !tried) return quietHold(key, q);
         // Marked checked first, so the steps offered meanwhile wait.

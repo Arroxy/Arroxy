@@ -3173,11 +3173,15 @@ export type Host = ReturnType<typeof makeHost>;
 // been sent at that rate.
 export const pacer = (rate: () => number | undefined) => {
   let paced: Micros = 0;
+  let seen: Micros = 0;
   return (bytes: number): Effect.Effect<void> =>
     Effect.gen(function* () {
       const r = rate();
       if (r === undefined) return;
       const t = yield* now;
+      // A clock set back takes the chunks' times back with it.
+      if (t < seen) paced -= seen - t;
+      seen = t;
       const start = Math.max(t, paced);
       paced = start + Math.ceil((bytes * 1_000_000) / r);
       if (start > t) yield* Effect.sleep(Duration.millis((start - t) / 1000));

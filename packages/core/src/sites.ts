@@ -3621,8 +3621,10 @@ const triesPast = (a: Attempt, tryAt: Micros | undefined, held: Span) =>
 // snapshot sets it, begins at `at` instead, for as long as it was to last
 // (ARCHITECTURE.md, Waits, "A held step is offered again").  Its stamp
 // stays: the stamp clock never goes back.
-const rebased = <S extends Span>(s: S, at: Micros): S =>
-  s.since > at ? { ...s, since: at, until: at + (s.until - s.since) } : s;
+const rebased = <S extends { readonly since: Micros; readonly until: Micros }>(
+  s: S,
+  at: Micros,
+): S => (s.since > at ? { ...s, since: at, until: at + (s.until - s.since) } : s);
 
 // A cooldown: it holds every step at its site on its route, narrowed to one
 // identity or one kind of request where the class says so (`outcomeOf`).
@@ -4492,7 +4494,7 @@ export const makeSites = Effect.fn(function* (deps: {
   // The downloaders whose own allowance at a site is spent, each until it
   // resets, by site, route and downloader; written through to
   // `sites_cooldowns` with its `downloader`, so a restart reads it back.
-  const spentAllowances = new Map<string, { until: Micros }>();
+  const spentAllowances = new Map<string, { readonly since: Micros; readonly until: Micros }>();
   {
     const at = yield* now;
     // A step's retries written while the clock ran ahead expire no later
@@ -4525,7 +4527,8 @@ export const makeSites = Effect.fn(function* (deps: {
       // A downloader's own allowance isn't a limit on the site: it never
       // holds an attempt, and its step's ladder skips that downloader.
       if (r.downloader !== null) {
-        spentAllowances.set(allowanceKey(r.site, r.route, r.downloader), { until: r.until });
+        const { since, until } = r;
+        spentAllowances.set(allowanceKey(r.site, r.route, r.downloader), { since, until });
         continue;
       }
       const l: Limit = {
@@ -4560,18 +4563,25 @@ export const makeSites = Effect.fn(function* (deps: {
       (site, route, identity, request, since, until, stamp, blocked)
       VALUES (${l.site}, ${l.route}, ${l.identity ?? null}, ${l.request ?? null},
         ${l.since}, ${l.until}, ${l.stamp}, ${l.blocked === true ? 1 : 0})`);
-  // Every cooldown `rebased` at `at`, as when the clock was set back while
-  // this daemon ran.
+  // Every cooldown and spent allowance `rebased` at `at`, as when the clock
+  // was set back while this daemon ran.
   const rebaseLimits = (at: Micros) =>
-    Effect.forEach(
-      [...limits].filter(([, l]) => l.since > at),
-      ([key, l]) => {
-        const r = rebased(l, at);
-        limits.set(key, r);
-        return keepLimit(r);
-      },
-      { discard: true },
-    );
+    Effect.gen(function* () {
+      for (const [key, l] of limits)
+        if (l.since > at) {
+          const r = rebased(l, at);
+          limits.set(key, r);
+          yield* keepLimit(r);
+        }
+      for (const [key, s] of spentAllowances)
+        if (s.since > at) {
+          const r = rebased(s, at);
+          spentAllowances.set(key, r);
+          const [site, route, engine] = key.split("\0");
+          yield* noted(sql`UPDATE sites_cooldowns SET since = ${r.since}, until = ${r.until}
+            WHERE site = ${site!} AND route = ${route!} AND downloader = ${engine!}`);
+        }
+    });
   // The downloader's allowance at the site if it still stands at `at`.
   const standingAllowance = (site: string, route: string, engine: string, at: Micros) => {
     const key = allowanceKey(site, route, engine);
@@ -4586,9 +4596,10 @@ export const makeSites = Effect.fn(function* (deps: {
   const recordAllowance = (site: string, route: string, engine: string, until: Micros) =>
     Effect.gen(function* () {
       const key = allowanceKey(site, route, engine);
-      const end = Math.max(until, spentAllowances.get(key)?.until ?? 0);
-      spentAllowances.set(key, { until: end });
       const at = yield* now;
+      yield* rebaseLimits(at);
+      const end = Math.max(until, standingAllowance(site, route, engine, at)?.until ?? 0);
+      spentAllowances.set(key, { since: at, until: end });
       yield* noted(sql`INSERT OR REPLACE INTO sites_cooldowns
         (site, route, identity, request, downloader, since, until, stamp)
         VALUES (${site}, ${route}, NULL, NULL, ${engine}, ${at}, ${end}, ${yield* stamped})`);
@@ -4833,6 +4844,11 @@ export const makeSites = Effect.fn(function* (deps: {
   // next; after a restart, the last start its table kept and the account's
   // shortest gap.
   const accountLast = new Map<string, { last: Micros; gap: Micros }>();
+  // When each site's account was first found to have starts later than now,
+  // made while the clock ran ahead: they count as made then.  The times kept
+  // stay as they are, since it may be the clock now that is behind, and a
+  // rewrite would let the account past its hour once that is set right.
+  const accountAhead = new Map<string, Micros>();
   const lastAccountStart = (site: string) =>
     Effect.gen(function* () {
       const kept = accountLast.get(site);
@@ -4870,10 +4886,25 @@ export const makeSites = Effect.fn(function* (deps: {
             tryNow: false,
           } as Hold;
       }
-      const starts = yield* sql<{
+      const kept = yield* sql<{
         readonly at: number;
       }>`SELECT at FROM sites_account_starts
         WHERE site = ${site} AND at > ${at - HOUR} ORDER BY at`.pipe(Effect.orDie);
+      const past = kept.filter((s) => s.at <= at);
+      let starts = past;
+      if (past.length === kept.length) accountAhead.delete(site);
+      else {
+        const found = Math.min(accountAhead.get(site) ?? at, at);
+        accountAhead.set(site, found);
+        if (found > at - HOUR)
+          starts = [...past, ...kept.slice(past.length).map(() => ({ at: found }))].toSorted(
+            (a, b) => a.at - b.at,
+          );
+        else
+          yield* sql`DELETE FROM sites_account_starts WHERE site = ${site} AND at > ${at}`.pipe(
+            Effect.orDie,
+          );
+      }
       if (starts.length < Math.max(1, Math.floor(accountOf(site).hourly / factor)))
         return undefined;
       return {
@@ -7528,7 +7559,10 @@ export const makeSites = Effect.fn(function* (deps: {
   // start.  A request takes its start only as it goes out, so one that
   // `unless` says is no longer wanted leaves its turn without spending a
   // start, answering `unless.instead`.
-  const allowances = new Map<string, { readonly permits: Semaphore.Semaphore; next: Micros }>();
+  const allowances = new Map<
+    string,
+    { readonly permits: Semaphore.Semaphore; last: Micros; gap: Micros }
+  >();
   const inTurn = <A, E, R, B = never>(
     site: string,
     rule: ThumbnailRule,
@@ -7538,7 +7572,7 @@ export const makeSites = Effect.fn(function* (deps: {
     Effect.suspend(() => {
       let a = allowances.get(site);
       if (a === undefined) {
-        a = { permits: Semaphore.makeUnsafe(rule.requests), next: 0 };
+        a = { permits: Semaphore.makeUnsafe(rule.requests), last: 0, gap: 0 };
         allowances.set(site, a);
       }
       const turn = a;
@@ -7550,9 +7584,12 @@ export const makeSites = Effect.fn(function* (deps: {
           for (;;) {
             if (unless !== undefined && !unless.wanted()) return unless.instead;
             const at = yield* now;
-            const start = Math.max(at, turn.next);
+            // A start the clock has since gone back past counts as made now.
+            if (turn.last > at) turn.last = at;
+            const start = turn.last + turn.gap;
             if (start <= at) {
-              turn.next = at + gap;
+              turn.last = at;
+              turn.gap = gap;
               return yield* request;
             }
             yield* Effect.sleep(Duration.micros(BigInt(start - at)));
@@ -8894,6 +8931,7 @@ export const makeSites = Effect.fn(function* (deps: {
               Effect.gen(function* () {
                 const d = list[i]!;
                 const at = yield* now;
+                yield* rebaseLimits(at);
                 const spent = standingAllowance(site, routeKey(route), d.id, at);
                 if (spent === undefined)
                   return yield* attempt(

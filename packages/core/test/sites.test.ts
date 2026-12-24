@@ -1237,6 +1237,80 @@ it.effect("a Try now made before the clock stepped back passes no hold begun sin
   }),
 );
 
+// Bug: each lasted as long as the clock had been wrong, a day here, on a
+// network and an account that were fine.
+it.effect(
+  "a quiet host, an account's full hour and a spent allowance from while the clock ran a day ahead last only their own length once it is set right",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* TestClock.setTime(DAY_MS);
+      h.set.hostAnswers = false;
+      const silent = failing({ _tag: "backoff", noAnswer: true });
+      const page = "http://fixture.test/item/q";
+      yield* h.probe("q", page);
+      yield* h.finish(yield* h.call, { error: silent });
+      yield* TestClock.adjust("5 seconds");
+      yield* h.probe("q", page);
+      expect(yield* h.finish(yield* h.call, { error: silent })).toMatchObject({
+        e: { hold: { code: "no_answer" } },
+      });
+      h.set.hostAnswers = true;
+      const spent = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+      yield* h.probe("s", spent);
+      const allowance = failing({ _tag: "downloader", why: "allowance" });
+      yield* h.finish(yield* h.call, { error: allowance });
+      h.signInSettings.use = "always";
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      yield* h.sql`INSERT INTO sites_account_starts (site, at)
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
+        SELECT 'example.org', ${DAY_MS * 1000} + i FROM n`;
+      const mine = "https://example.org/m";
+      expect(yield* h.probe("m", mine)).toMatchObject({ hold: { code: "pacing" } });
+      yield* TestClock.setTime(60_000);
+      h.signInSettings.use = "needed";
+      expect(yield* h.probe("q", page)).toEqual({ _tag: "started" });
+      expect(yield* h.probe("s", spent)).toMatchObject({
+        hold: { code: "allowance", until: 16 * 60 * S },
+      });
+      // Kept so across a restart.
+      yield* TestClock.adjust("20 minutes");
+      yield* h.restart;
+      expect(yield* h.probe("s", spent)).toEqual({ _tag: "started" });
+      h.signInSettings.use = "always";
+      yield* h.probe("m", mine);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("m", mine)).toMatchObject({
+        hold: { code: "pacing", until: 82 * 60 * S },
+      });
+      // The hour's own times stand when it was the clock now that was behind.
+      yield* TestClock.setTime(DAY_MS + 120_000);
+      expect(yield* h.probe("m", mine)).toMatchObject({
+        hold: { code: "pacing", until: DAY_MS * 1000 + 3_600_000_001 },
+      });
+    }),
+);
+
+// Bug: as the waits before it, in the turn a site's pictures and pages wait for.
+it.effect("a site's next picture doesn't wait out a clock that ran ahead and was set right", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    yield* TestClock.setTime(DAY_MS);
+    for (const id of ["one", "two"])
+      yield* probedWithPictures(h, id, fixtureSite.link(id), [
+        { id: "t", width: 480, url: `http://fixture.test/${id}.jpg` },
+      ]);
+    const get = (id: string) => h.sites.thumbnail({ site: "fixture", id });
+    yield* get("one");
+    yield* TestClock.setTime(60_000);
+    const two = yield* Effect.forkScoped(get("two"));
+    yield* TestClock.adjust("1 minute");
+    expect(yield* Fiber.join(two)).toHaveProperty("_tag");
+  }).pipe(Effect.scoped),
+);
+
 // Bug: a step's retries stayed for as long as the daemon ran once the step
 // failed, was cancelled or its task moved to a later epoch; and a task that
 // ended cancelled or was removed kept them a day, as a paused one does.

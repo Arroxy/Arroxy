@@ -262,8 +262,9 @@ export const makeMinters = Effect.fn(function* (deps: {
     finding.withPermits(1)(
       Effect.gen(function* () {
         const f = failed.get(key);
-        if (f !== undefined && f.until > at && f.version === tools.bgutils.version)
-          return undefined;
+        // One further off than a failure holds failed while the clock ran ahead.
+        const holds = f !== undefined && f.until > at && f.until <= at + FAILED_FOR;
+        if (holds && f.version === tools.bgutils.version) return undefined;
         const w = warm.get(key);
         const stale =
           w !== undefined &&
