@@ -833,7 +833,7 @@
     "makeValueDefault": "{value}を既定値にする",
     "makeDefaultHint": "この値を既定値に保存し、すべてのダウンロードで使用します",
     "makeDefaults": "これらを既定値にする",
-    "makeTheseDefaults": "{count, plural, other {この # 個の設定項目を既定値に設定}}",
+    "makeTheseDefaults": "{count, plural, other {この # 個の設定項目の値を既定値にする}}",
     "makeTheseDefaultsHint": "{choices}。独自の値を設定していないプロファイルでは、これらの値が使用されます。",
     "madeTheseDefaults": "既定値に保存しました：{choices}",
     "madeDefault": "既定値に保存しました",
