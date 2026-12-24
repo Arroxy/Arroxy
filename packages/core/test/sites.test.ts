@@ -112,6 +112,7 @@ interface Call {
   readonly run: Run;
   readonly route: Route;
   readonly range?: Range;
+  readonly fresh?: true;
   readonly walk?: Walk;
   readonly own?: string;
   readonly report: Report;
@@ -165,7 +166,7 @@ const fake = (calls: Queue.Queue<Call>): Downloader => ({
           });
           return (yield* Deferred.await(end)) as Probe;
         }),
-      fetch: ({ run, range, report }) =>
+      fetch: ({ run, range, fresh, report }) =>
         Effect.gen(function* () {
           const end = yield* Deferred.make<unknown, DownloaderError>();
           const closed = yield* Deferred.make<void>();
@@ -177,6 +178,7 @@ const fake = (calls: Queue.Queue<Call>): Downloader => ({
             route,
             report,
             ...(range === undefined ? {} : { range }),
+            ...(fresh === undefined ? {} : { fresh }),
             end,
             closed,
           });
@@ -8528,7 +8530,7 @@ it.effect(
 );
 
 it.effect(
-  "a fetch of a person's own file that is refused ends as a link that stopped working only once bytes of it are here, and may not go on from others",
+  "a fetch of a person's own file that is refused ends as a link that stopped working only once bytes of it are here, and may not go on from others, while a list's entry begins again by itself",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -8575,5 +8577,13 @@ it.effect(
         _tag: "start_over",
         why: "another",
       });
+      // Bug: a list's entry, which nobody is asked about, was looked up again
+      // and again, and never came.
+      yield* TestClock.adjust("10 minutes");
+      yield* h.fetch("entry", "example.org", data);
+      yield* Deferred.fail((yield* h.call).end, other);
+      const begun = yield* h.call;
+      expect(begun.fresh).toBe(true);
+      expect((yield* h.finish(begun, { ok: [] })).e._tag).toBe("done");
     }),
 );

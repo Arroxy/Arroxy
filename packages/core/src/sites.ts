@@ -9557,6 +9557,17 @@ export const makeSites = Effect.fn(function* (deps: {
                       r.progress(p),
                     ),
             };
+      // A file nobody is asked about, as a list's entry, begins again by itself.
+      const beganAgain = <R>(
+        fetch: (fresh: boolean) => Effect.Effect<Got, DownloaderError, R>,
+      ): Effect.Effect<Got, DownloaderError, R> =>
+        own !== undefined
+          ? fetch(own.fresh)
+          : Effect.catch(fetch(false), (e) =>
+              e._tag === "engine_error" && e.class._tag === "start_over"
+                ? fetch(true)
+                : Effect.fail(e),
+            );
       const ownEnds = <R>(
         fetch: Effect.Effect<Got, DownloaderError, R>,
       ): Effect.Effect<Got | OwnEnd, DownloaderError, R> =>
@@ -9593,17 +9604,19 @@ export const makeSites = Effect.fn(function* (deps: {
                         atSite: failedAtSite,
                         cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
                       },
-                      Effect.scoped(
-                        inst.fetch({
-                          data: fetchData.data,
-                          picks,
-                          folder,
-                          ...(more.range === undefined ? {} : { range: more.range }),
-                          ...(own?.fresh === true ? { fresh: true as const } : {}),
-                          run,
-                          ending: Effect.never,
-                          report: first(r),
-                        }),
+                      beganAgain((fresh) =>
+                        Effect.scoped(
+                          inst.fetch({
+                            data: fetchData.data,
+                            picks,
+                            folder,
+                            ...(more.range === undefined ? {} : { range: more.range }),
+                            ...(fresh ? { fresh: true as const } : {}),
+                            run,
+                            ending: Effect.never,
+                            report: first(r),
+                          }),
+                        ),
                       ),
                     ),
                   ),
