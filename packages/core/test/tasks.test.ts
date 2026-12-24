@@ -4890,6 +4890,38 @@ it.effect(
     }),
 );
 
+it.effect(
+  "a paste's Download sent just as its two links are found to lead to one video downloads it once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const p = yield* paste(h.call, "https://fake.test/one", "https://fake.test/two");
+      const [stays, goes] = p.ids as [string, string];
+      yield* h.probed(yield* Queue.take(h.probes), separate, "fake", "same");
+      yield* h.until(stays, asking);
+      const download = (yield* addAction(h, p.key, "accept"))!;
+      // The later link's probe ends while the Download waits for that link's lock, so the
+      // Download takes it before the core has folded the two.
+      const later = yield* Queue.take(h.probes);
+      expect(later.step.task).toBe(goes);
+      const lock = { entered: yield* Deferred.make<void>(), go: yield* Deferred.make<void>() };
+      h.heldLocks.set(goes, lock);
+      const ends = yield* Effect.forkChild(h.probed(later, separate, "fake", "same"));
+      yield* Deferred.await(lock.entered);
+      const press = yield* Effect.forkChild(send(h, download));
+      // Until it waits for that lock too.
+      for (let i = 0; i < 200; i++) yield* Effect.yieldNow;
+      yield* Deferred.succeed(lock.go, undefined);
+      yield* Fiber.join(ends);
+      expect((yield* Fiber.join(press))["results"][0]["notices"]).toMatchObject([
+        { code: "paste_downloading", params: { count: 1 } },
+      ]);
+      expect(yield* presence(h, p.ids)).toEqual(["task", "absent"]);
+      yield* Queue.take(h.fetches);
+      yield* h.until(stays, (r) => r["state"]["_tag"] === "active");
+    }),
+);
+
 // A watch's events up to the first `tag`, a record as its task's id, and
 // that event.
 const readWatch = (next: Effect.Effect<Rec, unknown>, tag = "live") =>

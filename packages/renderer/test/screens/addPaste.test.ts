@@ -223,8 +223,9 @@ test.each([
     by: "box",
     pressed: "before",
     box: other,
-    // The fixture's p001 is small: its download may already have finished when the line is read.
-    started: /^(Started 1 download|1 download finished)/,
+    // One download, not two: the empty queue counts those that finished once none is left. What
+    // Download says it started counts both links when it goes out before the core folds them.
+    started: /^1 download finished/,
   },
   {
     second: "another link, after the first's look-up was refused",

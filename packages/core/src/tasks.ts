@@ -5897,38 +5897,60 @@ export const makeTasks = (
       yield* lockingAll(
         [id, ...others],
         Effect.gen(function* () {
-          for (const other of others) {
-            const t = yield* taskRow(id);
-            if (t === undefined || t.ended !== null) break;
-            // Read again under the locks: a write may have moved either out
-            // of the paste meanwhile.
-            const found = (yield* othersLeadingToSame(t)).find((r) => r.u.id === other);
-            if (found === undefined) continue;
-            const u = found.u;
-            const [early, late] = found.before ? [t, u] : [u, t];
-            const goes = !(yield* committed(late))
-              ? late
-              : !(yield* committed(early))
-                ? early
-                : undefined;
-            if (goes === undefined) continue;
-            const stays = goes === late ? early : late;
-            // The one that stays takes the tick of either: what was ticked
-            // is still downloaded.
-            if (goes.unticked === null && stays.unticked === 1)
-              yield* sql`UPDATE tasks_tasks SET unticked = NULL, revision = revision + 1
-                WHERE id = ${stays.id}`;
-            // Recorded before the removal, which a running step may defer.
-            yield* repeated(goes, stays);
-            yield* removeNow(goes.id);
-            yield* hub.publish({ type: "task", key: stays.id });
-          }
+          yield* foldInto(id, others);
           const t = yield* taskRow(id);
           if (t === undefined || t.ended !== null) return;
           yield* hub.publish({ type: "task", key: id });
           yield* advanceU(id);
         }),
       );
+    });
+  // Folds the task and each of `others` into one, the caller holding all
+  // their locks.
+  const foldInto = (id: string, others: ReadonlyArray<string>) =>
+    Effect.gen(function* () {
+      for (const other of others) {
+        const t = yield* taskRow(id);
+        if (t === undefined) return;
+        // Read again under the locks: a write may have moved either out
+        // of the paste meanwhile.
+        const found = (yield* othersLeadingToSame(t)).find((r) => r.u.id === other);
+        if (found === undefined) continue;
+        const u = found.u;
+        const [early, late] = found.before ? [t, u] : [u, t];
+        const goes = !(yield* committed(late))
+          ? late
+          : !(yield* committed(early))
+            ? early
+            : undefined;
+        if (goes === undefined) continue;
+        const stays = goes === late ? early : late;
+        // The one that stays takes the tick of either: what was ticked
+        // is still downloaded.
+        if (goes.unticked === null && stays.unticked === 1)
+          yield* sql`UPDATE tasks_tasks SET unticked = NULL, revision = revision + 1
+            WHERE id = ${stays.id}`;
+        // Recorded before the removal, which a running step may defer.
+        yield* repeated(goes, stays);
+        yield* removeNow(goes.id);
+        yield* hub.publish({ type: "task", key: stays.id });
+      }
+    });
+  // Makes the folds among `ts`, one add's tasks, that their probes found and
+  // `foldRepeat`'s fiber has yet to make, for a write that decides them all
+  // at once and holds their locks: deciding both of a pair commits both, and
+  // both would download.  Only tasks of one item are compared, since
+  // comparing a task reads its whole add.
+  const foldFound = (ts: ReadonlyArray<TaskRow>) =>
+    Effect.gen(function* () {
+      const by = new Map<string, Array<string>>();
+      for (const t of ts) {
+        if (t.input_index === null || t.offer === null || t.item_site === null) continue;
+        const item = `${t.item_site}\u0000${t.item_id}`;
+        by.set(item, [...(by.get(item) ?? []), t.id]);
+      }
+      for (const ids of by.values())
+        for (const [i, id] of ids.entries()) yield* foldInto(id, ids.slice(i + 1));
     });
   // `goes`'s add records that its input's download is `stays`'s, and each
   // input `goes` stood in for, in any add, now has `stays` too.  What the
@@ -12101,6 +12123,7 @@ export const makeTasks = (
       } else if (p0.choices !== undefined && reviewStale(addLayerOf(a), p0.review))
         return refused("changed_since", ["review"], a.revision);
       const p = p0;
+      if (p.accept !== undefined && !dry) yield* foldFound(yield* tasksOfAdd(key));
       const ts = yield* tasksOfAdd(key);
       const current = yield* settings.currentPin;
       const skipped: Array<Skipped> = [];
