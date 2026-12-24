@@ -1,0 +1,1 @@
+A script that runs arroxy task remove on a failed download now needs --yes when part of its file was already downloaded. Without it, nothing is removed.
