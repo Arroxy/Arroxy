@@ -75,9 +75,11 @@ describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
   });
 
   // With this policy the shell deletes the file for good and reports success.
-  // In CI alone: killed halfway, the test would leave the policy on, and what
-  // a person then deletes would be gone for good.
-  it.runIf(process.env["CI"] !== undefined)(
+  // On GitHub's own machines alone: Windows lets only an administrator set the
+  // policy, as their user is, and each is thrown away afterwards, while a test
+  // killed halfway elsewhere would leave the policy on, and what a person then
+  // deletes would be gone for good.
+  it.runIf(process.env["RUNNER_ENVIRONMENT"] === "github-hosted")(
     "leaves a file where it is while the user's policy turns the bin off",
     async () => {
       const file = path.join(fs.realpathSync.native(tempFolder("recycle")), "Kept.mp4");
