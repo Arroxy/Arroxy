@@ -798,9 +798,15 @@ const main = async () => {
       clearUpdaterCache(path.join(process.resourcesPath, "app-update.yml")),
       appImage === undefined ? undefined : clearBeside(appImage).catch(() => {}),
     ]).then(() => {});
+  // Until the rest of the start is done nothing serves the window's address,
+  // and a window opened on it would stay blank: another start or a click on
+  // the Dock only asks for the window then.
+  let opens = false;
+  let asked = false;
+  const open = () => (opens ? show() : void (asked = true));
   app.on("second-instance", (_e, argv, _cwd, data) => {
     const retry = (data as { readonly retry?: boolean } | null)?.retry === true;
-    if (!quitting && !retry && !argv.includes(HIDDEN)) show();
+    if (!quitting && !retry && !argv.includes(HIDDEN)) open();
   });
   app.on("before-quit", (e) => {
     // A quit that follows the OS's word the session ends, as Linux's
@@ -813,7 +819,7 @@ const main = async () => {
     void quit();
   });
   app.on("window-all-closed", () => {});
-  app.on("activate", show);
+  app.on("activate", open);
   await app.whenReady();
   // Asked while the rest starts; on X11 only, since another platform draws on no X server.
   const xwayland =
@@ -904,6 +910,8 @@ const main = async () => {
     node: process.versions.node,
   }));
   answerRenderer("arroxy:no-graphics", noGraphics);
+  opens = true;
+  if (asked && !quitting) show();
   if (!(await startsHidden) || !hasTray) show();
   // Started hidden, it leaves in front the app it found there: macOS makes
   // an app it launches active unless the launch says not to, which a login
