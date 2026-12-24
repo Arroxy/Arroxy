@@ -1421,8 +1421,9 @@ const setup = Effect.gen(function* () {
   // Waits for the task's record to satisfy `pred`, read again at each event
   // that may have changed it, as its watchers do (`touchedBy`): its own,
   // and any result's, which tells of a file found or gone.
-  const until = (id: string, pred: (r: Rec) => boolean) =>
-    Effect.gen(function* () {
+  const until = (id: string, pred: (r: Rec) => boolean) => {
+    const from = performance.now();
+    return Effect.gen(function* () {
       const changes = (yield* hub.since(hub.current()))!;
       const got = yield* Stream.concat(
         Stream.make(undefined),
@@ -1439,7 +1440,26 @@ const setup = Effect.gen(function* () {
         Stream.runHead,
       );
       return Option.getOrThrow(got);
-    }).pipe(Effect.scoped);
+    }).pipe(
+      Effect.scoped,
+      // A test its time limit cut off says what it waited for: without this,
+      // a hang seen once leaves nothing to find its cause by.
+      Effect.onInterrupt(() =>
+        performance.now() - from < 30_000
+          ? Effect.void
+          : Effect.flatMap(Effect.exit(record(id)), (r) =>
+              Effect.sync(() =>
+                console.log(
+                  `Cut off waiting on ${id}:`,
+                  Exit.isSuccess(r)
+                    ? JSON.stringify({ section: r.value["section"], state: r.value["state"] })
+                    : Cause.pretty(r.cause),
+                ),
+              ),
+            ),
+      ),
+    );
+  };
 
   // As Add it again: a test adds one link as often as it needs tasks, and
   // only tests of that question leave `again` out (`in_downloads`).  A task
