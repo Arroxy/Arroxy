@@ -4730,9 +4730,9 @@ it("Download the rest past 1,000 downloads sends its yes with --yes, and without
 it("an action refuses a flag it has no slot for in the terminal's language, and in English with --json", async () => {
   germanEverywhere();
   for (const [flag, value, said] of [
-    ["--name", "x", "⟦Polish it: takes no --name⟧"],
-    ["--to", "5", "⟦Polish it: takes no --to⟧"],
-    ["--omit", "folder", "⟦Polish it: takes no --omit or --include⟧"],
+    ["--name", "x", "Polish it: akzeptiert kein --name"],
+    ["--to", "5", "Polish it: akzeptiert kein --to"],
+    ["--omit", "folder", "Polish it: akzeptiert weder --omit noch --include"],
   ] as const) {
     const r = await run(["task", "polish", "7", flag, value], () => task7);
     expect([r.code, r.printed]).toEqual([2, expect.stringContaining(said)]);
@@ -8695,7 +8695,7 @@ it("setting show and setting list say a setting's value line in the terminal's l
   const shown = await run(["setting", "show", "usage_reports"], () =>
     unsetSetting("usage_reports", true),
   );
-  expect(shown.printed).toContain("\n  ⟦value: An (true), ⟦what Arroxy ships⟧⟧\n");
+  expect(shown.printed).toContain("\n  Wert: An (true), Voreinstellung von Arroxy\n");
   const listed = await run(["setting", "list"], () => ({
     _tag: "records",
     records: [
@@ -8705,10 +8705,12 @@ it("setting show and setting list say a setting's value line in the terminal's l
     ],
   }));
   expect(listed.printed).toContain(
-    "usage_reports  Anonyme Nutzungsberichte senden: An (true), ⟦what Arroxy ships⟧\n",
+    "usage_reports  Anonyme Nutzungsberichte senden: An (true), Voreinstellung von Arroxy\n",
   );
-  expect(listed.printed).toMatch(/\nspeed_limit {2}[^\n]*: ⟦not set⟧\n/);
-  expect(listed.printed).toMatch(/\nsite_key\.tumblr {2}[^\n]*: ⟦set \(yours, not shown\)⟧\n/);
+  expect(listed.printed).toMatch(/\nspeed_limit {2}[^\n]*: nicht festgelegt\n/);
+  expect(listed.printed).toMatch(
+    /\nsite_key\.tumblr {2}[^\n]*: festgelegt \(Ihr eigener Wert, nicht angezeigt\)\n/,
+  );
 });
 
 // `setting show usage_reports` and `setting list` named usage reports only

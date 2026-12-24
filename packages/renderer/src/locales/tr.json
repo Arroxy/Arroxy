@@ -22,6 +22,7 @@
     "figureLabel": "Tüm indirmeler",
     "coming": "Yaklaşanlar",
     "figureDownloading": "İndiriliyor · {figure}",
+    "figureFinishing": "Tamamlanıyor · {size}",
     "figurePaused": "Duraklatıldı · {figure}"
   },
   "agents": {
@@ -131,6 +132,7 @@
     "answered": "Bu soru zaten yanıtlandı.",
     "noCore": "Arroxy soruyu okuyamadı.",
     "retry": "Yeniden dene",
+    "unreadable": "Önceki Arroxy sürümünüzün ayarları şu anda okunamıyor: {reason}. Yeniden deneyin veya bu ayarlar olmadan devam edin.",
     "profiles": "{count, plural, one {# profil} other {# profil}}",
     "kept": "Önceki Arroxy'nizin ayarları bıraktığınız gibi kalır.",
     "becomes": "{what}: {value}",
@@ -599,6 +601,7 @@
       "download": "İndir",
       "downloadAgain": "Yeniden indir",
       "thisOne": "Bu {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}",
+      "thisOneAgain": "Bu {word, select, tracks {şarkıyı} posts {gönderiyi} items {öğeyi} other {videoyu}} yeniden indir",
       "theList": "{kind, select, playlist {Oynatma listesi} album {Albüm} mix {Mix} uploads {Kanal} liked {Beğenilen videolar} watch_later {Daha sonra izle} channel {Kanal} tab {Kanal} search {Arama sonuçları} show {Program} feed {Akış} gallery {Galeri} post {Gönderi} other {Oynatma listesi}}",
       "oneItem": "{images, select, yes {Tek öğe} other {Tek video}}",
       "aList": "{images, select, yes {Galeri} other {Oynatma listesi}}",
@@ -1400,6 +1403,7 @@
     "hotkeyRecording": "Tuşlara basın…",
     "hotkeyPress": "Yeni tuşlara basın. Escape eski tuşları korur.",
     "hotkeyTaken": "{keys} başka bir uygulama tarafından kullanılıyor olabilir, bu yüzden bu kısayol çalışmaz. Başka tuşlarla değiştirin.",
+    "hotkeyUnreadable": "Bu kısayolun tuşları daha yeni bir Arroxy sürümü gerektiriyor, bu yüzden kısayol burada çalışmıyor. Arroxy'yi güncelleyin veya başka tuşlar seçin.",
     "hotkeyRefused": {
       "typing": "Diğer uygulamaların {keys} tuşuna ihtiyacı var. {primary} ile birlikte {hold} tuşunu basılı tutun veya tek başına bir F tuşu kullanın.",
       "primaryAlone": "Diğer uygulamalar, kopyalama ve yapıştırma gibi kendi komutları için {primary} ile tek bir tuşu kullanır. {hold} ekleyin.",
@@ -1444,6 +1448,8 @@
     "cliNotRead": "Arroxy komut satırının durumunu anlayamadı: {reason}",
     "cliRemove": "Kaldır",
     "cliRemoveName": "Komut satırını kaldır",
+    "cliLeft": "Bu uygulamanın önceki bir yüklemeden kalan kendi komutu {where} konumunda da bulunuyor. Kaldır düğmesi bu komutu ve Arroxy'nin kabuğunuzun başlangıç dosyasına eklediği satırları siler.",
+    "cliElsewhereLeft": "Terminal önce {where} konumundaki başka bir {arroxy} komutunu çalıştırıyor. Bu uygulamanın kendi komutu {left} konumunda ve diğeri ortadan kalktığında çalışır. Kaldır düğmesi bu uygulamanın komutunu ve Arroxy'nin kabuğunuzun başlangıç dosyasına eklediği satırları siler.",
     "cliAgentsUse": "\"Ajanlar\" ekranından eklenen ajan uygulamaları Arroxy'yi bu komutla başlatır; komutu kaldırmak, yeniden yüklenene kadar bu uygulamaların çalışmasını durdurur.",
     "cliInstall": "Yükle",
     "cliInstallName": "Komut satırını yükle",
@@ -1820,6 +1826,10 @@
     "stopped": {
       "title": "Arroxy durduruldu",
       "text": "Arroxy'yi çalıştığı yerde yeniden başlatın; indirmeler kaldıkları yerden devam eder."
+    },
+    "absent": {
+      "title": "Arroxy açık değil",
+      "browser": "Arroxy'yi kurulu olduğu bilgisayarda açın. Arroxy yanıt verdiğinde bu sayfa bağlanır."
     },
     "unreadable": {
       "title": "Arroxy ve bu pencere anlaşamıyor",

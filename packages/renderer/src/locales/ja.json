@@ -22,6 +22,7 @@
     "figureLabel": "すべてのダウンロード",
     "coming": "今後の機能",
     "figureDownloading": "ダウンロード中 · {figure}",
+    "figureFinishing": "仕上げ中 · {size}",
     "figurePaused": "一時停止中 · {figure}"
   },
   "agents": {
@@ -131,6 +132,7 @@
     "answered": "この質問にはすでに回答済みです。",
     "noCore": "Arroxy が質問を読み込めませんでした。",
     "retry": "再試行",
+    "unreadable": "以前の Arroxy の設定を現在読み込めません：{reason}。再試行するか、設定を引き継がずに続けてください。",
     "profiles": "{count, plural, other {# 件のプロファイル}}",
     "kept": "以前の Arroxy の設定は、そのまま残ります。",
     "becomes": "{what}：{value}",
@@ -599,6 +601,7 @@
       "download": "ダウンロード",
       "downloadAgain": "もう一度ダウンロード",
       "thisOne": "この{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}",
+      "thisOneAgain": "この{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}をもう一度",
       "theList": "{kind, select, playlist {再生リスト全体} album {アルバム全体} mix {ミックスリスト全体} uploads {チャンネル全体} liked {高く評価した動画全体} watch_later {「後で見る」全体} channel {チャンネル全体} tab {チャンネル全体} search {検索結果全体} show {番組全体} feed {フィード全体} gallery {ギャラリー全体} post {投稿全体} other {再生リスト全体}}",
       "oneItem": "{images, select, yes {アイテム1件} other {動画1本}}",
       "aList": "{images, select, yes {ギャラリー} other {再生リスト}}",
@@ -1400,6 +1403,7 @@
     "hotkeyRecording": "キーを押してください…",
     "hotkeyPress": "新しいキーを押してください。Esc キーを押すと元のキーのままになります。",
     "hotkeyTaken": "{keys} は別のアプリですでに使われている可能性があるため、このショートカットは動作しません。別のキーに変更してください。",
+    "hotkeyUnreadable": "このショートカットのキーには新しいバージョンの Arroxy が必要なため、ここでは動作しません。Arroxy をアップデートするか、別のキーに変更してください。",
     "hotkeyRefused": {
       "typing": "{keys} は他のアプリで必要です。{primary} と {hold} を押しながら使うか、F キーを単独で使ってください。",
       "primaryAlone": "{primary} と 1 つのキーの組み合わせは、コピーや貼り付けなど他のアプリのコマンドで使われています。{hold} を追加してください。",
@@ -1444,6 +1448,8 @@
     "cliNotRead": "Arroxy はコマンドラインの状態を確認できませんでした：{reason}",
     "cliRemove": "削除",
     "cliRemoveName": "コマンドラインを削除",
+    "cliLeft": "この Arroxy 自体のコマンドが、以前のインストールから {where} にも残っています。「削除」を選択すると、そのコマンドと、Arroxy がシェルの起動ファイルに追加した行が削除されます。",
+    "cliElsewhereLeft": "ターミナルは {where} にある別の {arroxy} を先に実行します。この Arroxy 自体のコマンドは {left} にあり、先に実行されるコマンドがなくなると使われるようになります。「削除」を選択すると、この Arroxy 自体のコマンドと、Arroxy がシェルの起動ファイルに追加した行が削除されます。",
     "cliAgentsUse": "「エージェント」画面から追加したエージェントアプリは、このコマンドでArroxyを起動します。削除すると、コマンドを再びインストールするまで、それらのアプリは動作しなくなります。",
     "cliInstall": "インストール",
     "cliInstallName": "コマンドラインをインストール",
@@ -1820,6 +1826,10 @@
     "stopped": {
       "title": "Arroxyは停止されました",
       "text": "Arroxyを実行している場所でもう一度起動してください。ダウンロードは中断したところから再開されます。"
+    },
+    "absent": {
+      "title": "Arroxy は実行されていません",
+      "browser": "Arroxy を実行するコンピューターで Arroxy を開いてください。Arroxy が応答すると、このページは自動的に接続します。"
     },
     "unreadable": {
       "title": "Arroxyとこのウィンドウの互換性がありません",

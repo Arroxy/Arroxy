@@ -22,6 +22,7 @@
     "figureLabel": "Tutti i download",
     "coming": "In arrivo",
     "figureDownloading": "Download in corso · {figure}",
+    "figureFinishing": "In completamento · {size}",
     "figurePaused": "In pausa · {figure}"
   },
   "agents": {
@@ -131,6 +132,7 @@
     "answered": "Questa domanda ha già una risposta.",
     "noCore": "Arroxy non è riuscito a leggere la domanda.",
     "retry": "Riprova",
+    "unreadable": "Al momento non è possibile leggere le impostazioni del tuo Arroxy precedente: {reason}. Riprova o prosegui senza.",
     "profiles": "{count, plural, one {# profilo} many {# di profili} other {# profili}}",
     "kept": "Le impostazioni del tuo Arroxy precedente restano come le hai lasciate.",
     "becomes": "{what}: {value}",
@@ -599,6 +601,7 @@
       "download": "Scarica",
       "downloadAgain": "Scarica di nuovo",
       "thisOne": "Questo {word, select, tracks {brano} posts {post} items {contenuto} other {video}}",
+      "thisOneAgain": "Di nuovo questo {word, select, tracks {brano} posts {post} items {contenuto} other {video}}",
       "theList": "{kind, select, playlist {La playlist} album {L'album} mix {Il Mix} uploads {Il canale} liked {I video piaciuti} watch_later {«Guarda più tardi»} channel {Il canale} tab {Il canale} search {I risultati di ricerca} show {Il programma} feed {Il feed} gallery {La galleria} post {Il post} other {La playlist}}",
       "oneItem": "{images, select, yes {Un contenuto} other {Un video}}",
       "aList": "{images, select, yes {Una galleria} other {Una playlist}}",
@@ -1400,6 +1403,7 @@
     "hotkeyRecording": "Premi i tasti…",
     "hotkeyPress": "Premi i nuovi tasti. Esc mantiene quelli attuali.",
     "hotkeyTaken": "Un'altra app potrebbe già usare {keys}, quindi questa scorciatoia non funziona. Scegli altri tasti.",
+    "hotkeyUnreadable": "I tasti di questa scorciatoia richiedono una versione più recente di Arroxy, quindi qui non funziona. Aggiorna Arroxy o scegli altri tasti.",
     "hotkeyRefused": {
       "typing": "Altre app hanno bisogno di {keys}. Tieni premuto {primary} con {hold} oppure usa solo un tasto F.",
       "primaryAlone": "Altre app usano {primary} con un tasto per i propri comandi, come copia e incolla. Aggiungi {hold}.",
@@ -1444,6 +1448,8 @@
     "cliNotRead": "Arroxy non è riuscito a verificare lo stato della riga di comando: {reason}",
     "cliRemove": "Rimuovi",
     "cliRemoveName": "Rimuovi la riga di comando",
+    "cliLeft": "Il comando di questa copia di Arroxy si trova anche in {where} e proviene da un'installazione precedente. Il pulsante Rimuovi lo elimina insieme alle righe che Arroxy ha aggiunto al file di avvio della tua shell.",
+    "cliElsewhereLeft": "Nel terminale viene eseguito prima un altro {arroxy}, in {where}. Quello di questa copia di Arroxy è in {left} e verrà eseguito quando l'altro non ci sarà più. Il pulsante Rimuovi elimina il comando di questa copia di Arroxy e le righe che Arroxy ha aggiunto al file di avvio della tua shell.",
     "cliAgentsUse": "Le app per agenti a cui Arroxy è stato aggiunto da Agenti lo avviano con questo comando, quindi, se lo rimuovi, smettono di funzionare finché non viene installato di nuovo.",
     "cliInstall": "Installa",
     "cliInstallName": "Installa la riga di comando",
@@ -1820,6 +1826,10 @@
     "stopped": {
       "title": "Arroxy è stato arrestato",
       "text": "Avvia di nuovo Arroxy dove viene eseguito; i download riprendono da dove si erano interrotti."
+    },
+    "absent": {
+      "title": "Arroxy non è in esecuzione",
+      "browser": "Apri Arroxy sul computer su cui viene eseguito. Questa pagina si connette appena Arroxy risponde."
     },
     "unreadable": {
       "title": "Arroxy e questa finestra non si capiscono",

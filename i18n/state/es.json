@@ -554,9 +554,10 @@
       "meaning": "ee3220ce49142fa2"
     },
     "hold.replace_unfinished": {
-      "hash": "8998581a9f04c50e",
+      "hash": "ea239a72b5fcd2eb",
+      "meaning": "2841375d0d64a796",
       "review": "ok",
-      "meaning": "39a4792efd8c1e6e"
+      "back": "Waiting for another change to this file to end"
     },
     "hold.day_open": {
       "hash": "b9d127293d70fe82",
@@ -1176,15 +1177,16 @@
       "polished": true
     },
     "notice.kept_first": {
-      "hash": "7d7bb64cf1f4eb8b",
+      "hash": "869f466913cca219",
+      "meaning": "39b4c2c0b0047b0e",
       "terms": {
         "item": "elemento",
         "video": "video",
-        "post": "publicación",
-        "track": "pista"
+        "track": "pista",
+        "post": "publicación"
       },
       "review": "ok",
-      "meaning": "916357afdd5ae91b"
+      "back": "1: 1 video/track/post/item was kept; exact millions: 1 million videos/tracks/posts/items were kept; other: # videos/tracks/posts/items were kept"
     },
     "notice.list_not_walked": {
       "hash": "64e8d15d2dc71ff5",
@@ -12857,6 +12859,136 @@
       "review": "ok",
       "back": "Themes"
     },
+    "shell.tray.lineFinishing": {
+      "hash": "3c2ed3f9731d0cdd",
+      "meaning": "90a265dc417278fd",
+      "review": "ok",
+      "back": "{count} finishing · {need} requires / require your attention"
+    },
+    "shell.dialog.restartTitle": {
+      "hash": "5434777e4cca4d06",
+      "meaning": "2290e54b4809ef58",
+      "terms": {
+        "update": "actualización"
+      },
+      "review": "ok",
+      "back": "Restart Arroxy in order to update?"
+    },
+    "shell.dialog.restart": {
+      "hash": "62a720f1816acc58",
+      "meaning": "49ac3c52108f519c",
+      "review": "ok",
+      "back": "Restart"
+    },
+    "failure.restricted_here": {
+      "hash": "a62107a5d602be9c",
+      "meaning": "fb2095ff29b7ff9b",
+      "terms": {
+        "account": "cuenta"
+      },
+      "review": "ok",
+      "back": "This network or account restricts what {site} shows, as in a school or an office; another network or account may well show this"
+    },
+    "status.queue.finishing": {
+      "hash": "58cebcbdc17b8f4e",
+      "meaning": "d5bd2e8e5f2ce9de",
+      "review": "ok",
+      "back": "{count} finishing"
+    },
+    "cli.tree.settingValue": {
+      "hash": "02ba008bd2706408",
+      "meaning": "99a16e1768efd1e6",
+      "review": "ok",
+      "back": "value: {value}"
+    },
+    "cli.tree.shipped": {
+      "hash": "3746b1376228dee6",
+      "meaning": "ecf67189c193cb7e",
+      "review": "ok",
+      "back": "the value Arroxy comes with"
+    },
+    "cli.tree.setHidden": {
+      "hash": "96dc3a879eca0875",
+      "meaning": "6e4cffbc51fcec5c",
+      "review": "ok",
+      "back": "set (by you, not shown)"
+    },
+    "cli.tree.toPosition": {
+      "hash": "87ca09ab150b3e86",
+      "meaning": "54230e4eff41b85b",
+      "review": "ok",
+      "back": "{label}: --to requires a position, not {given}"
+    },
+    "cli.tree.notARow": {
+      "hash": "631b47e6819b68cc",
+      "meaning": "c63a19e721f20df8",
+      "review": "ok",
+      "back": "{label}: {row} is not one of the rows: {rows}"
+    },
+    "cli.tree.takesNo": {
+      "hash": "bfa25e7faa7b6391",
+      "meaning": "84cd48e2fee80765",
+      "review": "ok",
+      "back": "{label}: doesn't accept {flag}"
+    },
+    "cli.tree.takesNoChoices": {
+      "hash": "a3b9b285cca4ad5d",
+      "meaning": "1b3ae0a88ae79889",
+      "terms": {
+        "choice": "opción"
+      },
+      "review": "ok",
+      "back": "{label}: doesn't accept choices"
+    },
+    "cli.tree.takesNoOmit": {
+      "hash": "17668a9039a00692",
+      "meaning": "069e53bdac406a91",
+      "review": "ok",
+      "back": "{label}: accepts neither --omit nor --include"
+    },
+    "cli.tree.valueTwice": {
+      "hash": "29edc953e34973dd",
+      "meaning": "3f168749287eb6e3",
+      "review": "ok",
+      "back": "{key}: give its value only once, after the key or with --value"
+    },
+    "cli.tree.setAndUnset": {
+      "hash": "c621d270a6a71ad7",
+      "meaning": "7b0064bf39dba74f",
+      "review": "ok",
+      "back": "{flag} is given a value and at the same time has it removed: give only one of the two"
+    },
+    "cli.tree.unsetChoice": {
+      "hash": "87e82c80ba6e5001",
+      "meaning": "4f41cc487b30d666",
+      "terms": {
+        "choice": "opción"
+      },
+      "review": "ok",
+      "back": "{choice} is a choice, not one of your default values: to remove it, run {command}"
+    },
+    "cli.tree.notSet": {
+      "hash": "3c1b56e857d05cf1",
+      "meaning": "e75c7a737c98df7f",
+      "review": "ok",
+      "back": "not set"
+    },
+    "cli.core.noDesktopStarts": {
+      "hash": "9844a4598ea0bee5",
+      "meaning": "fc2482370c1b5642",
+      "terms": {
+        "app": "aplicación",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "No desktop session was found here, so a command can't start the core: open the Arroxy app in a desktop session on this computer and try again."
+    },
+    "skip.import_failed": {
+      "hash": "2e887b124c06c8d8",
+      "meaning": "46ed8cdfcdf1ba9f",
+      "review": "ok",
+      "back": "Nothing was brought from your earlier Arroxy: {why}. Try it again or choose what other things to bring"
+    },
     "value.DevicePref.accent": {
       "hash": "3a2b66afcc3c02a4",
       "meaning": "124603a84a52eada",
@@ -12892,6 +13024,102 @@
       "meaning": "827e97bd1e5f1dfd",
       "review": "ok",
       "back": "a text size in pixels, from {min} to {max}"
+    },
+    "cli.tree.noSuggestions": {
+      "hash": "ffd259db9b11d5a2",
+      "meaning": "568716ffcace5f43",
+      "review": "ok",
+      "back": "The site suggests nothing for these words."
+    },
+    "cli.tree.refForm": {
+      "hash": "6b052b549d605ac0",
+      "meaning": "3e6f2353f1492fae",
+      "review": "ok",
+      "back": "Give {words} like this: {form}"
+    },
+    "cli.questions.pickOne": {
+      "hash": "09d95d5ca60e27b9",
+      "meaning": "f96d7880fd2a8a00",
+      "review": "ok",
+      "back": "choose one of its options: {offered}"
+    },
+    "cli.questions.noAnswerAsItStands": {
+      "hash": "5f4b56a4c46a2dad",
+      "meaning": "ec1267817d33532b",
+      "terms": {
+        "task": "tarea",
+        "question": "pregunta",
+        "answer": "respuesta"
+      },
+      "review": "ok",
+      "back": "the question of task {id} has no answer just as it is: choose one of its options with --instead"
+    },
+    "cli.words.pageGone": {
+      "hash": "47bfd1a5befd5644",
+      "meaning": "f3a7af843fe69a2e",
+      "review": "ok",
+      "back": "The site says: {text}"
+    },
+    "cli.words.pagePrivate": {
+      "hash": "616c53b905ace5d6",
+      "meaning": "908b05591e396839",
+      "review": "ok",
+      "back": "The site says this page is private or doesn't exist."
+    },
+    "cli.words.pageEmpty": {
+      "hash": "e58e9738a44e237d",
+      "meaning": "374dd44275ae517f",
+      "review": "ok",
+      "back": "The site returned nothing. It may be limiting requests; try again in a moment."
+    },
+    "cli.words.pageUnreadable": {
+      "hash": "165e0a413a1882bb",
+      "meaning": "7903280d1d7f71fe",
+      "terms": {
+        "update": "actualización"
+      },
+      "review": "ok",
+      "back": "Arroxy can't read this page for now. The site changed it; an Arroxy update will solve it."
+    },
+    "cli.words.pageRoute": {
+      "hash": "a57c379e9303465b",
+      "meaning": "3de3fd94722b2761",
+      "terms": {
+        "connection": "conexión"
+      },
+      "review": "ok",
+      "back": "Arroxy couldn't connect to the site. Check the connection and try again."
+    },
+    "cli.words.noPage": {
+      "hash": "ea176321229624e4",
+      "meaning": "cdc98e51333e0486",
+      "terms": {
+        "download": "descarga",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Arroxy doesn't read YouTube Music pages / doesn't read a Short's own page / reads no page at this address; arroxy add downloads the link's content."
+    },
+    "cli.words.pagePartly": {
+      "hash": "c44e312bf2c97f38",
+      "meaning": "c91728b85ae513f6",
+      "review": "ok",
+      "back": "A part of this page couldn't be read."
+    },
+    "cli.words.commentsOff": {
+      "hash": "8998b79d924574e7",
+      "meaning": "41812e0eff9d86b5",
+      "terms": {
+        "video": "video"
+      },
+      "review": "ok",
+      "back": "Comments are turned off for this video."
+    },
+    "takes.exactly_one_of": {
+      "hash": "2faf039787cecd4a",
+      "meaning": "e219cfb63d0ba63b",
+      "review": "ok",
+      "back": "exactly one of {names}"
     },
     "notice.aurora_back": {
       "hash": "1f97acadd49e4437",
@@ -13476,9 +13704,10 @@
       "meaning": "b4597e1024ea2cf7"
     },
     "upgradeImport.unreadable": {
-      "hash": "b15ee1b3d3c219f0",
+      "hash": "f14656e0f34ae94f",
+      "meaning": "7097ad43a25afe25",
       "review": "ok",
-      "meaning": "1e4c94e3ced808a4"
+      "back": "The settings of your earlier Arroxy can't be read now: {reason}. Retry or continue without them."
     },
     "upgradeImport.profiles": {
       "hash": "2e29da3b2af78211",
@@ -27158,6 +27387,41 @@
       "notes": "«“Explorar” solo está disponible en la aplicación de escritorio» would tell a person reading it on a phone more plainly why the section is empty than «es parte de».",
       "polished": true
     },
+    "nav.figureFinishing": {
+      "hash": "9caf1ab0403324a5",
+      "meaning": "786831b8ac5cea56",
+      "review": "ok",
+      "back": "Finishing · {size}"
+    },
+    "settings.cliLeft": {
+      "hash": "8f501275fb1ccfef",
+      "meaning": "23451eea91ec32bc",
+      "review": "ok",
+      "back": "This Arroxy's own command is also at {where} and comes from an earlier installation. \"Remove\" deletes it, together with the lines Arroxy added to your shell's startup file.",
+      "polished": true
+    },
+    "settings.cliElsewhereLeft": {
+      "hash": "4041fd86f8989cf6",
+      "meaning": "b041f015478e5e78",
+      "review": "ok",
+      "back": "A terminal runs another {arroxy} first, in {where}. This Arroxy's one is in {left} and will run when that other one is no longer there. \"Remove\" deletes this Arroxy's command and the lines Arroxy added to your shell's startup file."
+    },
+    "startup.absent.title": {
+      "hash": "117747f70916e40c",
+      "meaning": "db7795b2120c8437",
+      "review": "ok",
+      "back": "Arroxy is not running"
+    },
+    "startup.absent.browser": {
+      "hash": "4ec343c8bf8f80db",
+      "meaning": "8d32cd7be4210615",
+      "terms": {
+        "answer": "respuesta",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "Open Arroxy on the computer where it runs. This page will connect as soon as it responds."
+    },
     "settings.colours": {
       "hash": "cf43781b9daeb53b",
       "meaning": "3e3163a3f2575a6e",
@@ -27326,6 +27590,29 @@
       "meaning": "ef1600098387463d",
       "review": "ok",
       "back": "{size, number} px"
+    },
+    "settings.hotkeyUnreadable": {
+      "hash": "bb282af9edb3b717",
+      "meaning": "0673b8e02f6e2dad",
+      "terms": {
+        "update": "actualización",
+        "shortcut": "atajo"
+      },
+      "review": "ok",
+      "back": "This shortcut's keys require a more recent version of Arroxy, so it does nothing here. Update Arroxy or choose other keys for the shortcut.",
+      "polished": true
+    },
+    "add.bar.thisOneAgain": {
+      "hash": "7139b6359e55968e",
+      "meaning": "c69732486c58257f",
+      "terms": {
+        "item": "elemento",
+        "video": "video",
+        "track": "pista",
+        "post": "publicación"
+      },
+      "review": "ok",
+      "back": "This track / This post / This item / This video again"
     },
     "settings.glasses.off": {
       "hash": "d0def7d78e35535e",

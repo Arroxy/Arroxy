@@ -408,8 +408,8 @@
       "meaning": "8c236f24ba72c62e"
     },
     "notice.kept_first": {
-      "hash": "7d7bb64cf1f4eb8b",
-      "meaning": "916357afdd5ae91b",
+      "hash": "869f466913cca219",
+      "meaning": "39b4c2c0b0047b0e",
       "terms": {
         "item": "елемент",
         "video": "відео",
@@ -417,7 +417,7 @@
         "post": "допис"
       },
       "review": "ok",
-      "back": "Kept the first video/track/post/item; kept the first # videos/tracks/posts/items"
+      "back": "Saved # {videos / tracks / posts / items}, with the noun agreeing with the number in each branch (1 and 21, 2 to 4, 5 and up, fractions)"
     },
     "notice.list_not_walked": {
       "hash": "64e8d15d2dc71ff5",
@@ -1051,9 +1051,10 @@
       "meaning": "ee3220ce49142fa2"
     },
     "hold.replace_unfinished": {
-      "hash": "8998581a9f04c50e",
+      "hash": "ea239a72b5fcd2eb",
+      "meaning": "2841375d0d64a796",
       "review": "ok",
-      "meaning": "39a4792efd8c1e6e"
+      "back": "Waiting until another change of this file completes"
     },
     "hold.day_open": {
       "hash": "b9d127293d70fe82",
@@ -11510,6 +11511,137 @@
       "review": "ok",
       "back": "Color themes"
     },
+    "shell.tray.lineFinishing": {
+      "hash": "3c2ed3f9731d0cdd",
+      "meaning": "90a265dc417278fd",
+      "review": "ok",
+      "back": "Finishing: {count} · {need} is/are waiting for you (left out when none)"
+    },
+    "shell.dialog.restartTitle": {
+      "hash": "5434777e4cca4d06",
+      "meaning": "2290e54b4809ef58",
+      "terms": {
+        "update": "оновлення"
+      },
+      "review": "ok",
+      "back": "Restart and update Arroxy?"
+    },
+    "shell.dialog.restart": {
+      "hash": "62a720f1816acc58",
+      "meaning": "49ac3c52108f519c",
+      "review": "ok",
+      "back": "Restart"
+    },
+    "failure.restricted_here": {
+      "hash": "a62107a5d602be9c",
+      "meaning": "fb2095ff29b7ff9b",
+      "terms": {
+        "account": "обліковий запис"
+      },
+      "review": "ok",
+      "back": "On this network or for this account, what {site} shows is restricted, as happens at a school or office; on another network or with another account this may be available"
+    },
+    "status.queue.finishing": {
+      "hash": "58cebcbdc17b8f4e",
+      "meaning": "d5bd2e8e5f2ce9de",
+      "review": "ok",
+      "back": "Finishing: #"
+    },
+    "cli.tree.settingValue": {
+      "hash": "02ba008bd2706408",
+      "meaning": "99a16e1768efd1e6",
+      "review": "ok",
+      "back": "value: {value}"
+    },
+    "cli.tree.shipped": {
+      "hash": "3746b1376228dee6",
+      "meaning": "ecf67189c193cb7e",
+      "review": "ok",
+      "back": "Arroxy's default value"
+    },
+    "cli.tree.setHidden": {
+      "hash": "96dc3a879eca0875",
+      "meaning": "6e4cffbc51fcec5c",
+      "review": "ok",
+      "back": "set (your value, not shown)"
+    },
+    "cli.tree.toPosition": {
+      "hash": "87ca09ab150b3e86",
+      "meaning": "54230e4eff41b85b",
+      "review": "ok",
+      "back": "{label}: --to accepts a position number, not {given}"
+    },
+    "cli.tree.notARow": {
+      "hash": "631b47e6819b68cc",
+      "meaning": "c63a19e721f20df8",
+      "review": "ok",
+      "back": "{label}: there is no {row} among the rows. Available rows: {rows}"
+    },
+    "cli.tree.takesNo": {
+      "hash": "bfa25e7faa7b6391",
+      "meaning": "84cd48e2fee80765",
+      "review": "ok",
+      "back": "{label}: {flag} is not accepted here"
+    },
+    "cli.tree.takesNoChoices": {
+      "hash": "a3b9b285cca4ad5d",
+      "meaning": "1b3ae0a88ae79889",
+      "terms": {
+        "choice": "параметр"
+      },
+      "review": "ok",
+      "back": "{label}: choices are not accepted here"
+    },
+    "cli.tree.takesNoOmit": {
+      "hash": "17668a9039a00692",
+      "meaning": "069e53bdac406a91",
+      "review": "ok",
+      "back": "{label}: --omit and --include are not accepted here"
+    },
+    "cli.tree.valueTwice": {
+      "hash": "29edc953e34973dd",
+      "meaning": "3f168749287eb6e3",
+      "review": "ok",
+      "back": "{key}: specify the value only once: after the key or through --value"
+    },
+    "cli.tree.setAndUnset": {
+      "hash": "c621d270a6a71ad7",
+      "meaning": "7b0064bf39dba74f",
+      "review": "ok",
+      "back": "{flag}: both a value and a reset are specified. Leave just one of them"
+    },
+    "cli.tree.unsetChoice": {
+      "hash": "87e82c80ba6e5001",
+      "meaning": "4f41cc487b30d666",
+      "terms": {
+        "choice": "параметр"
+      },
+      "review": "ok",
+      "back": "{choice} is a choice, not one of the sets of your default values. To reset it, run {command}"
+    },
+    "cli.tree.notSet": {
+      "hash": "3c1b56e857d05cf1",
+      "meaning": "e75c7a737c98df7f",
+      "review": "ok",
+      "back": "not set"
+    },
+    "cli.core.noDesktopStarts": {
+      "hash": "9844a4598ea0bee5",
+      "meaning": "fc2482370c1b5642",
+      "terms": {
+        "app": "програма",
+        "computer": "комп’ютер"
+      },
+      "review": "ok",
+      "back": "No graphical session was found here, so the core cannot be started with a command: open the Arroxy app in a graphical session on this computer and try again.",
+      "polished": true
+    },
+    "skip.import_failed": {
+      "hash": "2e887b124c06c8d8",
+      "meaning": "46ed8cdfcdf1ba9f",
+      "review": "ok",
+      "back": "Nothing was carried over from the previous version of Arroxy: {why}. Try again or choose what to carry over from the rest"
+    },
     "value.DevicePref.accent": {
       "hash": "3a2b66afcc3c02a4",
       "meaning": "124603a84a52eada",
@@ -11545,6 +11677,103 @@
       "meaning": "827e97bd1e5f1dfd",
       "review": "ok",
       "back": "text size in pixels, from {min} to {max}"
+    },
+    "cli.tree.noSuggestions": {
+      "hash": "ffd259db9b11d5a2",
+      "meaning": "568716ffcace5f43",
+      "review": "ok",
+      "back": "The site offers nothing for these words."
+    },
+    "cli.tree.refForm": {
+      "hash": "6b052b549d605ac0",
+      "meaning": "3e6f2353f1492fae",
+      "review": "ok",
+      "back": "Specify an item of type “{words}” in the form {form}"
+    },
+    "cli.questions.pickOne": {
+      "hash": "09d95d5ca60e27b9",
+      "meaning": "f96d7880fd2a8a00",
+      "review": "ok",
+      "back": "choose one of the options: {offered}"
+    },
+    "cli.questions.noAnswerAsItStands": {
+      "hash": "5f4b56a4c46a2dad",
+      "meaning": "ec1267817d33532b",
+      "terms": {
+        "task": "завдання",
+        "question": "запитання",
+        "answer": "відповідь"
+      },
+      "review": "ok",
+      "back": "the question of task {id} can't be answered without choosing something: choose one of its options using --instead"
+    },
+    "cli.words.pageGone": {
+      "hash": "47bfd1a5befd5644",
+      "meaning": "f3a7af843fe69a2e",
+      "review": "ok",
+      "back": "The site reports: {text}"
+    },
+    "cli.words.pagePrivate": {
+      "hash": "616c53b905ace5d6",
+      "meaning": "908b05591e396839",
+      "review": "ok",
+      "back": "The site reports that this page is private or doesn't exist."
+    },
+    "cli.words.pageEmpty": {
+      "hash": "e58e9738a44e237d",
+      "meaning": "374dd44275ae517f",
+      "review": "ok",
+      "back": "The site returned nothing. It may be limiting requests; try again a little later.",
+      "polished": true
+    },
+    "cli.words.pageUnreadable": {
+      "hash": "165e0a413a1882bb",
+      "meaning": "7903280d1d7f71fe",
+      "terms": {
+        "update": "оновлення"
+      },
+      "review": "ok",
+      "back": "Arroxy can't read this page now. The site changed it; an Arroxy update will fix this."
+    },
+    "cli.words.pageRoute": {
+      "hash": "a57c379e9303465b",
+      "meaning": "3de3fd94722b2761",
+      "terms": {
+        "connection": "підключення"
+      },
+      "review": "ok",
+      "back": "Arroxy couldn't contact the site. Check the connection, then try again."
+    },
+    "cli.words.noPage": {
+      "hash": "ea176321229624e4",
+      "meaning": "cdc98e51333e0486",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Arroxy doesn't read YouTube Music pages / Arroxy doesn't read individual Shorts pages / There is no page at this address that Arroxy can read; the command arroxy add will download what the link leads to."
+    },
+    "cli.words.pagePartly": {
+      "hash": "c44e312bf2c97f38",
+      "meaning": "c91728b85ae513f6",
+      "review": "ok",
+      "back": "Part of this page couldn't be read."
+    },
+    "cli.words.commentsOff": {
+      "hash": "8998b79d924574e7",
+      "meaning": "41812e0eff9d86b5",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Comments on this video are turned off."
+    },
+    "takes.exactly_one_of": {
+      "hash": "2faf039787cecd4a",
+      "meaning": "e219cfb63d0ba63b",
+      "review": "ok",
+      "back": "exactly one of {names}"
     },
     "notice.aurora_back": {
       "hash": "1f97acadd49e4437",
@@ -12076,9 +12305,10 @@
       "meaning": "b4597e1024ea2cf7"
     },
     "upgradeImport.unreadable": {
-      "hash": "b15ee1b3d3c219f0",
+      "hash": "f14656e0f34ae94f",
+      "meaning": "7097ad43a25afe25",
       "review": "ok",
-      "meaning": "1e4c94e3ced808a4"
+      "back": "The settings of the previous version of Arroxy can't be read now: {reason}. Try again or continue without them."
     },
     "upgradeImport.profiles": {
       "hash": "2e29da3b2af78211",
@@ -24103,6 +24333,41 @@
       "review": "ok",
       "back": "Explore is available only in the desktop app."
     },
+    "nav.figureFinishing": {
+      "hash": "9caf1ab0403324a5",
+      "meaning": "786831b8ac5cea56",
+      "review": "ok",
+      "back": "Finishing · {size}"
+    },
+    "settings.cliLeft": {
+      "hash": "8f501275fb1ccfef",
+      "meaning": "23451eea91ec32bc",
+      "review": "ok",
+      "back": "This Arroxy's own command is also located at the path {where}: it was left from a previous installation. The \"Remove\" button will delete it and the lines Arroxy added to your command shell's startup file.",
+      "polished": true
+    },
+    "settings.cliElsewhereLeft": {
+      "hash": "4041fd86f8989cf6",
+      "meaning": "b041f015478e5e78",
+      "review": "ok",
+      "back": "In the terminal, another program, {arroxy}, at the path {where}, runs first. This Arroxy's own command is at the path {left} and will run when that program is gone. The Remove button will delete this Arroxy's own command and the lines Arroxy added to your command shell's startup file."
+    },
+    "startup.absent.title": {
+      "hash": "117747f70916e40c",
+      "meaning": "db7795b2120c8437",
+      "review": "ok",
+      "back": "Arroxy is not running"
+    },
+    "startup.absent.browser": {
+      "hash": "4ec343c8bf8f80db",
+      "meaning": "8d32cd7be4210615",
+      "terms": {
+        "answer": "відповідь",
+        "computer": "комп’ютер"
+      },
+      "review": "ok",
+      "back": "Open Arroxy on the computer where this app is installed. This page will connect as soon as Arroxy answers."
+    },
     "settings.colours": {
       "hash": "cf43781b9daeb53b",
       "meaning": "3e3163a3f2575a6e",
@@ -24272,6 +24537,28 @@
       "meaning": "ef1600098387463d",
       "review": "ok",
       "back": "{size} pixels (abbreviated)"
+    },
+    "settings.hotkeyUnreadable": {
+      "hash": "bb282af9edb3b717",
+      "meaning": "0673b8e02f6e2dad",
+      "terms": {
+        "update": "оновлення",
+        "shortcut": "комбінація клавіш"
+      },
+      "review": "ok",
+      "back": "This shortcut needs a newer version of Arroxy, so it doesn't work here. Update Arroxy or choose other keys."
+    },
+    "add.bar.thisOneAgain": {
+      "hash": "7139b6359e55968e",
+      "meaning": "c69732486c58257f",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "This {track / post / item / video} once more"
     },
     "settings.glasses.off": {
       "hash": "d0def7d78e35535e",

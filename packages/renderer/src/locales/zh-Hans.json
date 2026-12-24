@@ -22,6 +22,7 @@
     "figureLabel": "全部下载",
     "coming": "未来功能",
     "figureDownloading": "正在下载 · {figure}",
+    "figureFinishing": "正在收尾 · {size}",
     "figurePaused": "已暂停 · {figure}"
   },
   "agents": {
@@ -131,6 +132,7 @@
     "answered": "此提问已有回答。",
     "noCore": "Arroxy 无法读取此提问。",
     "retry": "重试",
+    "unreadable": "目前无法读取旧版 Arroxy 的设置：{reason}。请重试，或不导入这些设置，直接继续。",
     "profiles": "{count, plural, other {# 个预设}}",
     "kept": "旧版 Arroxy 的设置会保持原样。",
     "becomes": "{what}：{value}",
@@ -599,6 +601,7 @@
       "download": "下载",
       "downloadAgain": "重新下载",
       "thisOne": "此{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}",
+      "thisOneAgain": "重新下载此{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}",
       "theList": "{kind, select, playlist {整个播放列表} album {整个专辑} mix {整个合辑} uploads {整个频道} liked {所有赞过的视频} watch_later {整个稍后观看} channel {整个频道} tab {整个频道} search {所有搜索结果} show {整个节目} feed {整个动态} gallery {整个图集} post {整个帖子} other {整个播放列表}}",
       "oneItem": "{images, select, yes {一个项目} other {一个视频}}",
       "aList": "{images, select, yes {图集} other {播放列表}}",
@@ -1400,6 +1403,7 @@
     "hotkeyRecording": "请按键…",
     "hotkeyPress": "请按下新的组合键。按 Esc 保留原来的组合键。",
     "hotkeyTaken": "其他应用可能已在使用 {keys}，因此此快捷键不起作用。请改用其他按键。",
+    "hotkeyUnreadable": "此快捷键所用的按键需要较新版本的 Arroxy，因此在这里不起作用。请更新 Arroxy，或改用其他按键。",
     "hotkeyRefused": {
       "typing": "其他应用需要使用 {keys}。请将 {primary} 与 {hold} 一起按住，或单独使用一个 F 键。",
       "primaryAlone": "其他应用使用 {primary} 加一个键执行自身的命令，例如复制和粘贴。请加上 {hold}。",
@@ -1444,6 +1448,8 @@
     "cliNotRead": "Arroxy 无法判断命令行的状态：{reason}",
     "cliRemove": "移除",
     "cliRemoveName": "移除命令行",
+    "cliLeft": "当前这个 Arroxy 自己的命令也位于 {where}，是之前安装时留下的。“移除”会删除该命令，以及 Arroxy 在 shell 启动文件中添加的内容。",
+    "cliElsewhereLeft": "终端会优先运行位于 {where} 的另一个 {arroxy}。当前这个 Arroxy 自己的命令位于 {left}，要等那个命令不在了才会运行。“移除”会删除当前这个 Arroxy 自己的命令，以及 Arroxy 在 shell 启动文件中添加的内容。",
     "cliAgentsUse": "从“智能体”页面添加的智能体应用通过此命令启动 Arroxy，因此删除此命令后，这些应用将无法使用，直到重新安装它。",
     "cliInstall": "安装",
     "cliInstallName": "安装命令行",
@@ -1820,6 +1826,10 @@
     "stopped": {
       "title": "Arroxy 已停止",
       "text": "请在 Arroxy 运行的地方重新启动它；下载会从中断处继续。"
+    },
+    "absent": {
+      "title": "Arroxy 未运行",
+      "browser": "请在运行 Arroxy 的电脑上打开 Arroxy。Arroxy 响应后，此页面会自动连接。"
     },
     "unreadable": {
       "title": "Arroxy 与此窗口不匹配",

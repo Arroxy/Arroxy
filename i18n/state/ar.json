@@ -422,8 +422,8 @@
       "meaning": "8c236f24ba72c62e"
     },
     "notice.kept_first": {
-      "hash": "7d7bb64cf1f4eb8b",
-      "meaning": "916357afdd5ae91b",
+      "hash": "869f466913cca219",
+      "meaning": "39b4c2c0b0047b0e",
       "terms": {
         "item": "عنصر",
         "video": "فيديو",
@@ -431,9 +431,7 @@
         "post": "منشور"
       },
       "review": "ok",
-      "back": "zero: Kept the first 0 video; one: Kept the first video; two: Kept the first two videos; few: Kept the first # videos; many/other: Kept the first # video(s) (with the noun for videos, tracks, posts, items)",
-      "notes": "In the many branch, give مقطوعة the accusative tanween (مقطوعةً) like منشورًا and عنصرًا.",
-      "polished": true
+      "back": "0: No {video / track / post / item} was saved; 1: One {video / track / post / item} was saved; 2: Two {videos / tracks / posts / items} were saved; 3 and up: # {videos / tracks / posts / items} were saved"
     },
     "notice.list_not_walked": {
       "hash": "64e8d15d2dc71ff5",
@@ -1075,9 +1073,10 @@
       "meaning": "ee3220ce49142fa2"
     },
     "hold.replace_unfinished": {
-      "hash": "8998581a9f04c50e",
+      "hash": "ea239a72b5fcd2eb",
+      "meaning": "2841375d0d64a796",
       "review": "ok",
-      "meaning": "39a4792efd8c1e6e"
+      "back": "Waiting for another change to this file to end"
     },
     "hold.day_open": {
       "hash": "b9d127293d70fe82",
@@ -11468,6 +11467,137 @@
       "review": "ok",
       "back": "Themes"
     },
+    "shell.tray.lineFinishing": {
+      "hash": "3c2ed3f9731d0cdd",
+      "meaning": "90a265dc417278fd",
+      "review": "ok",
+      "back": "{count} being completed · {need} awaiting action from you (left out when none)"
+    },
+    "shell.dialog.restartTitle": {
+      "hash": "5434777e4cca4d06",
+      "meaning": "2290e54b4809ef58",
+      "terms": {
+        "update": "تحديث"
+      },
+      "review": "ok",
+      "back": "Restart Arroxy for the update?"
+    },
+    "shell.dialog.restart": {
+      "hash": "62a720f1816acc58",
+      "meaning": "49ac3c52108f519c",
+      "review": "ok",
+      "back": "Restart"
+    },
+    "failure.restricted_here": {
+      "hash": "a62107a5d602be9c",
+      "meaning": "fb2095ff29b7ff9b",
+      "terms": {
+        "account": "حساب"
+      },
+      "review": "ok",
+      "back": "This network or this account restricts what {site} shows, as in schools or offices; this content may appear on another network or with another account"
+    },
+    "status.queue.finishing": {
+      "hash": "58cebcbdc17b8f4e",
+      "meaning": "d5bd2e8e5f2ce9de",
+      "review": "ok",
+      "back": "# being completed"
+    },
+    "cli.tree.settingValue": {
+      "hash": "02ba008bd2706408",
+      "meaning": "99a16e1768efd1e6",
+      "review": "ok",
+      "back": "value: {value}"
+    },
+    "cli.tree.shipped": {
+      "hash": "3746b1376228dee6",
+      "meaning": "ecf67189c193cb7e",
+      "review": "ok",
+      "back": "the default value in Arroxy"
+    },
+    "cli.tree.setHidden": {
+      "hash": "96dc3a879eca0875",
+      "meaning": "6e4cffbc51fcec5c",
+      "review": "ok",
+      "back": "has been set (your own value, not shown)"
+    },
+    "cli.tree.toPosition": {
+      "hash": "87ca09ab150b3e86",
+      "meaning": "54230e4eff41b85b",
+      "review": "ok",
+      "back": "{label}: --to accepts a position in the list, not {given}"
+    },
+    "cli.tree.notARow": {
+      "hash": "631b47e6819b68cc",
+      "meaning": "c63a19e721f20df8",
+      "review": "ok",
+      "back": "{label}: {row} is not one of the rows: {rows}"
+    },
+    "cli.tree.takesNo": {
+      "hash": "bfa25e7faa7b6391",
+      "meaning": "84cd48e2fee80765",
+      "review": "ok",
+      "back": "{label}: {flag} is not accepted here"
+    },
+    "cli.tree.takesNoChoices": {
+      "hash": "a3b9b285cca4ad5d",
+      "meaning": "1b3ae0a88ae79889",
+      "terms": {
+        "choice": "خيار"
+      },
+      "review": "ok",
+      "back": "{label}: no choices are accepted here"
+    },
+    "cli.tree.takesNoOmit": {
+      "hash": "17668a9039a00692",
+      "meaning": "069e53bdac406a91",
+      "review": "ok",
+      "back": "{label}: --omit or --include is not accepted here"
+    },
+    "cli.tree.valueTwice": {
+      "hash": "29edc953e34973dd",
+      "meaning": "3f168749287eb6e3",
+      "review": "ok",
+      "back": "{key}: the value must be specified only once, after the key or through --value"
+    },
+    "cli.tree.setAndUnset": {
+      "hash": "c621d270a6a71ad7",
+      "meaning": "7b0064bf39dba74f",
+      "review": "ok",
+      "back": "{flag}: a value was specified for it and unsetting it was requested at the same time; only one of the two must be kept"
+    },
+    "cli.tree.unsetChoice": {
+      "hash": "87e82c80ba6e5001",
+      "meaning": "4f41cc487b30d666",
+      "terms": {
+        "choice": "خيار"
+      },
+      "review": "ok",
+      "back": "{choice} is a choice, not one of your groups of default settings. To unset it, {command} must be run"
+    },
+    "cli.tree.notSet": {
+      "hash": "3c1b56e857d05cf1",
+      "meaning": "e75c7a737c98df7f",
+      "review": "ok",
+      "back": "not set",
+      "polished": true
+    },
+    "cli.core.noDesktopStarts": {
+      "hash": "9844a4598ea0bee5",
+      "meaning": "fc2482370c1b5642",
+      "terms": {
+        "app": "تطبيق",
+        "computer": "الكمبيوتر"
+      },
+      "review": "ok",
+      "back": "No desktop session was found here, so no command can start the core: the Arroxy app must be opened in a desktop session on this computer, then try again."
+    },
+    "skip.import_failed": {
+      "hash": "2e887b124c06c8d8",
+      "meaning": "46ed8cdfcdf1ba9f",
+      "review": "ok",
+      "back": "Nothing was moved over from the previous Arroxy version: {why}. You can try again or choose other things to move over"
+    },
     "value.DevicePref.accent": {
       "hash": "3a2b66afcc3c02a4",
       "meaning": "124603a84a52eada",
@@ -11503,6 +11633,104 @@
       "meaning": "827e97bd1e5f1dfd",
       "review": "ok",
       "back": "a text size in pixels from {min} to {max}"
+    },
+    "cli.tree.noSuggestions": {
+      "hash": "ffd259db9b11d5a2",
+      "meaning": "568716ffcace5f43",
+      "review": "ok",
+      "back": "The site suggests nothing for these words."
+    },
+    "cli.tree.refForm": {
+      "hash": "6b052b549d605ac0",
+      "meaning": "3e6f2353f1492fae",
+      "review": "ok",
+      "back": "{words} must be specified in the form {form}"
+    },
+    "cli.questions.pickOne": {
+      "hash": "09d95d5ca60e27b9",
+      "meaning": "f96d7880fd2a8a00",
+      "review": "ok",
+      "back": "One of the options must be chosen: {offered}"
+    },
+    "cli.questions.noAnswerAsItStands": {
+      "hash": "5f4b56a4c46a2dad",
+      "meaning": "ec1267817d33532b",
+      "terms": {
+        "task": "مهمة",
+        "question": "سؤال",
+        "answer": "إجابة"
+      },
+      "review": "ok",
+      "back": "The question of task {id} can't be answered as it is: one of its options has to be chosen using --instead",
+      "polished": true
+    },
+    "cli.words.pageGone": {
+      "hash": "47bfd1a5befd5644",
+      "meaning": "f3a7af843fe69a2e",
+      "review": "ok",
+      "back": "The site says: {text}"
+    },
+    "cli.words.pagePrivate": {
+      "hash": "616c53b905ace5d6",
+      "meaning": "908b05591e396839",
+      "review": "ok",
+      "back": "The site says that this page is private or doesn't exist."
+    },
+    "cli.words.pageEmpty": {
+      "hash": "e58e9738a44e237d",
+      "meaning": "374dd44275ae517f",
+      "review": "ok",
+      "back": "The site returned no content. It may be limiting requests; please try again shortly."
+    },
+    "cli.words.pageUnreadable": {
+      "hash": "165e0a413a1882bb",
+      "meaning": "7903280d1d7f71fe",
+      "terms": {
+        "update": "تحديث"
+      },
+      "review": "ok",
+      "back": "Arroxy cannot read this page at the moment. The site changed it, and an update to Arroxy will fix the problem.",
+      "polished": true
+    },
+    "cli.words.pageRoute": {
+      "hash": "a57c379e9303465b",
+      "meaning": "3de3fd94722b2761",
+      "terms": {
+        "connection": "اتصال"
+      },
+      "review": "ok",
+      "back": "Arroxy couldn't reach the site. Please check the connection, then try again."
+    },
+    "cli.words.noPage": {
+      "hash": "ea176321229624e4",
+      "meaning": "cdc98e51333e0486",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Arroxy doesn't read YouTube Music pages / Arroxy doesn't read the page belonging to a Shorts video / There is no page at this address that Arroxy can read; the command arroxy add downloads what the link points to."
+    },
+    "cli.words.pagePartly": {
+      "hash": "c44e312bf2c97f38",
+      "meaning": "c91728b85ae513f6",
+      "review": "ok",
+      "back": "Part of this page couldn't be read."
+    },
+    "cli.words.commentsOff": {
+      "hash": "8998b79d924574e7",
+      "meaning": "41812e0eff9d86b5",
+      "terms": {
+        "video": "فيديو"
+      },
+      "review": "ok",
+      "back": "Comments have been turned off for this video."
+    },
+    "takes.exactly_one_of": {
+      "hash": "2faf039787cecd4a",
+      "meaning": "e219cfb63d0ba63b",
+      "review": "ok",
+      "back": "exactly one of {names}"
     },
     "notice.aurora_back": {
       "hash": "1f97acadd49e4437",
@@ -12033,9 +12261,10 @@
       "meaning": "b4597e1024ea2cf7"
     },
     "upgradeImport.unreadable": {
-      "hash": "b15ee1b3d3c219f0",
+      "hash": "f14656e0f34ae94f",
+      "meaning": "7097ad43a25afe25",
       "review": "ok",
-      "meaning": "1e4c94e3ced808a4"
+      "back": "The settings of the previous Arroxy version can't be read now: {reason}. You can try again or continue without them."
     },
     "upgradeImport.profiles": {
       "hash": "2e29da3b2af78211",
@@ -24035,6 +24264,42 @@
       "review": "ok",
       "back": "The \"Explore\" feature is exclusive to the desktop app."
     },
+    "nav.figureFinishing": {
+      "hash": "9caf1ab0403324a5",
+      "meaning": "786831b8ac5cea56",
+      "review": "ok",
+      "back": "Completing · {size}"
+    },
+    "settings.cliLeft": {
+      "hash": "8f501275fb1ccfef",
+      "meaning": "23451eea91ec32bc",
+      "review": "ok",
+      "back": "This Arroxy's own command is also present at {where}, from a previous installation. Clicking Remove deletes it along with the lines Arroxy added to the shell's startup file."
+    },
+    "settings.cliElsewhereLeft": {
+      "hash": "4041fd86f8989cf6",
+      "meaning": "b041f015478e5e78",
+      "review": "ok",
+      "back": "The terminal runs another {arroxy} command, found at {where}, first. This Arroxy's own command is at {left}, and will only work after that command is removed. Clicking \"Remove\" deletes this Arroxy's own command, along with the lines Arroxy added to the shell's startup file.",
+      "notes": "«إزالة ذلك الأمر» for the other command uses the same word as the «إزالة» button named right after it; «بعد اختفاء الأمر الآخر» would keep the two apart.",
+      "polished": true
+    },
+    "startup.absent.title": {
+      "hash": "117747f70916e40c",
+      "meaning": "db7795b2120c8437",
+      "review": "ok",
+      "back": "Arroxy is not running"
+    },
+    "startup.absent.browser": {
+      "hash": "4ec343c8bf8f80db",
+      "meaning": "8d32cd7be4210615",
+      "terms": {
+        "answer": "إجابة",
+        "computer": "الكمبيوتر"
+      },
+      "review": "ok",
+      "back": "Please open Arroxy on the computer it runs on. This page will connect to it as soon as it responds."
+    },
     "settings.colours": {
       "hash": "cf43781b9daeb53b",
       "meaning": "3e3163a3f2575a6e",
@@ -24205,6 +24470,28 @@
       "meaning": "ef1600098387463d",
       "review": "ok",
       "back": "{size} pixels"
+    },
+    "settings.hotkeyUnreadable": {
+      "hash": "bb282af9edb3b717",
+      "meaning": "0673b8e02f6e2dad",
+      "terms": {
+        "update": "تحديث",
+        "shortcut": "اختصار"
+      },
+      "review": "ok",
+      "back": "This shortcut's keys require a newer version of Arroxy, so the shortcut does nothing here. Please update Arroxy, or change the shortcut to other keys."
+    },
+    "add.bar.thisOneAgain": {
+      "hash": "7139b6359e55968e",
+      "meaning": "c69732486c58257f",
+      "terms": {
+        "item": "عنصر",
+        "video": "فيديو",
+        "track": "مقطوعة",
+        "post": "منشور"
+      },
+      "review": "ok",
+      "back": "This {track / post / item / video} once more"
     },
     "settings.glasses.off": {
       "hash": "d0def7d78e35535e",

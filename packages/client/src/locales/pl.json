@@ -9,6 +9,7 @@
       "whatsNew": "Co nowego"
     },
     "tray": {
+      "lineFinishing": "Kończenie: {count, number}{need, plural, =0 {} one { · # wymaga Twojej reakcji} few { · # wymagają Twojej reakcji} many { · # wymaga Twojej reakcji} other { · # wymaga Twojej reakcji}}",
       "line": "{mode, select, paused {Pobieranie wstrzymane} idle {Nic się nie pobiera} other {Pobieranie: {count, number}{progress, select, none {} estimate { · około {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} one { · # wymaga Twojej uwagi} few { · # wymagają Twojej uwagi} many { · # wymaga Twojej uwagi} other { · # wymaga Twojej uwagi}}",
       "starting": "Uruchamianie…",
       "updatingDatabase": "Aktualizowanie bazy danych…",
@@ -39,7 +40,9 @@
     "dialog": {
       "cancel": "Anuluj",
       "quitTitle": "Zakończyć Arroxy?",
-      "quit": "Zakończ"
+      "quit": "Zakończ",
+      "restartTitle": "Uruchomić Arroxy ponownie, aby zaktualizować?",
+      "restart": "Uruchom ponownie"
     },
     "question": {
       "restart": "Uruchom ponownie",
@@ -85,6 +88,7 @@
     "browser_keyring_not_shared": "Flatpak Arroxy nie może odczytać danych logowania przeglądarki {browser}. Udostępnienie pęku kluczy daje Arroxy dostęp do każdego zapisanego w nim sekretu, nie tylko tych z przeglądarki {browser}. W aplikacji Flatseal dodaj {files} do sekcji Other files aplikacji Arroxy oraz org.freedesktop.secrets do jej Session Bus Talks i uruchom Arroxy ponownie albo wykonaj to polecenie i uruchom aplikację ponownie: {command}",
     "duplicate": "Już pobrano: zakończone jako duplikat",
     "paste_downloading": "{known, select, true {Pobieranie: {count, number}} other {Pobieranie}}{leftOut, plural, =0 {} one { · pominięto # link} few { · pominięto # linki} many { · pominięto # linków} other { · pominięto # linku}}",
+    "kept_first": "{count, plural, one {Zachowano # {entryWord, select, videos {film} tracks {utwór} posts {post} items {element} other {element}}} few {Zachowano # {entryWord, select, videos {filmy} tracks {utwory} posts {posty} items {elementy} other {elementy}}} many {Zachowano # {entryWord, select, videos {filmów} tracks {utworów} posts {postów} items {elementów} other {elementów}}} other {Zachowano # {entryWord, select, videos {filmu} tracks {utworu} posts {postu} items {elementu} other {elementu}}}}",
     "list_not_walked": "Zagnieżdżona w niej lista nie została przejrzana",
     "sites_refused": "{count, plural, one {# {entryWord, select, videos {film} tracks {utwór} posts {post} items {element} other {element}} pochodzi z witryny, z której Arroxy nie pobiera} few {# {entryWord, select, videos {filmy} tracks {utwory} posts {posty} items {elementy} other {elementy}} pochodzą z witryn, z których Arroxy nie pobiera} many {# {entryWord, select, videos {filmów} tracks {utworów} posts {postów} items {elementów} other {elementów}} pochodzi z witryn, z których Arroxy nie pobiera} other {# {entryWord, select, videos {filmu} tracks {utworu} posts {postu} items {elementu} other {elementu}} pochodzi z witryn, z których Arroxy nie pobiera}}",
     "entries_unrecognized": "{count, plural, one {# {entryWord, select, videos {film} tracks {utwór} posts {post} items {element} other {element}} prowadzi do strony, której Arroxy nie pobiera} few {# {entryWord, select, videos {filmy} tracks {utwory} posts {posty} items {elementy} other {elementy}} prowadzą do stron, których Arroxy nie pobiera} many {# {entryWord, select, videos {filmów} tracks {utworów} posts {postów} items {elementów} other {elementów}} prowadzi do stron, których Arroxy nie pobiera} other {# {entryWord, select, videos {filmu} tracks {utworu} posts {postu} items {elementu} other {elementu}} prowadzi do stron, których Arroxy nie pobiera}}",
@@ -193,6 +197,7 @@
     "folder_full": "Brak miejsca w {path}",
     "same_parts": "Inne zadanie tworzy ten sam wynik",
     "earlier_delivery": "Oczekiwanie na zakończenie przenoszenia wcześniejszych plików",
+    "replace_unfinished": "Czeka na zakończenie innej zmiany tego pliku",
     "day_open": "Oczekiwanie, aż wszystkie elementy z dnia {day} będą znane",
     "route_down": "Trasa nie działa",
     "proxy_unusable": "{why, select, socks4 {Arroxy nie obsługuje serwerów proxy SOCKS4} kind {Arroxy nie obsługuje tego typu serwerów proxy} unreadable {Arroxy nie może odczytać adresu Twojego serwera proxy} other {Arroxy nie może użyć Twojego serwera proxy}}",
@@ -238,6 +243,7 @@
     "live_not_supported_yet": "To transmisja na żywo, której Arroxy nie może jeszcze nagrywać",
     "geo_restricted": "{site} nie pokazuje tego w kraju, z którego łączy się ten komputer",
     "blocked_in_country": "Właściciel praw zablokował to w {site} w kraju, z którego łączy się ten komputer",
+    "restricted_here": "Ta sieć lub to konto ogranicza to, co pokazuje witryna {site}, jak to bywa w szkole lub biurze; w innej sieci lub na innym koncie może to być widoczne",
     "drm": "{site} udostępnia to tylko z ochroną przed kopiowaniem, więc Arroxy nie może tego pobrać",
     "streamed_only": "{site} wysyła ten element tylko w formie, której silnik pobierania nie umie jeszcze odczytać; spróbuj ponownie później",
     "token_sign_in_not_supported_yet": "Logowanie do {site} nie jest obsługiwane w tej wersji: nie przyjmuje plików cookie, którymi loguje się Arroxy",
@@ -499,6 +505,7 @@
     "undo_expired": "Za późno na cofnięcie: wklejone linki, które odłożono, zostały odrzucone",
     "changed_since": "Zmienione od czasu odczytu",
     "import_answered": "Na pytanie o Twoją wcześniejszą wersję Arroxy już odpowiedziano",
+    "import_failed": "Nic nie zostało przeniesione z poprzedniej wersji Arroxy: {why}. Spróbuj ponownie albo wybierz, co przenieść z pozostałych danych",
     "feedback_not_sent": "Opinia nie została wysłana i nic nie zachowano. {minutes, plural, =0 {Sprawdź połączenie i spróbuj ponownie} one {Odczekaj około minuty, zanim spróbujesz ponownie} few {Odczekaj około # minut, zanim spróbujesz ponownie} many {Odczekaj około # minut, zanim spróbujesz ponownie} other {Odczekaj około # minuty, zanim spróbujesz ponownie}}",
     "language_shipped": "Arroxy ma już tłumaczenie (język: {language})",
     "not_trashed": "Nie można przenieść pliku {path} do kosza: {why, select, offline {jest na dysku, który nie jest podłączony} refused {kosz go odrzucił} changed {zmienił się, odkąd Arroxy go utworzyło, a ten dysk nie ma kosza} other {{why}}}",
@@ -1580,6 +1587,7 @@
     "queue": {
       "allPaused": "Wszystkie pobierania wstrzymane",
       "downloading": "{count, plural, =0 {Nic się nie pobiera} one {# pobieranie w toku} few {# pobierania w toku} many {# pobrań w toku} other {# pobrania w toku}}",
+      "finishing": "{count, plural, one {Kończenie: #} few {Kończenie: #} many {Kończenie: #} other {Kończenie: #}}",
       "needYou": "{count, plural, one {# wymaga Twojej uwagi} few {# wymagają Twojej uwagi} many {# wymaga Twojej uwagi} other {# wymaga Twojej uwagi}}"
     }
   },
@@ -1647,6 +1655,8 @@
       "noListing": "Zadanie {task} nie ma pytania, które wymienia pozycje",
       "listedWords": "Wskaż pozycję z listy jako '<task>/<entry>', tak jak pokazuje ją arroxy listed list",
       "nameIt": "Wskaż: {words}",
+      "noSuggestions": "Witryna nie ma podpowiedzi dla tych słów.",
+      "refForm": "Podaj {words} w postaci {form}",
       "namedWithRef": "Typ {words} wskazuje się przez --ref",
       "severalActions": "Pasuje kilka akcji {verb}; wybierz jedną:",
       "needsYes": "{label} wymaga potwierdzenia: dodaj --yes",
@@ -1704,7 +1714,19 @@
       "keyFromStdin": "Odczytaj klucz ze stdin zamiast pytać",
       "keyNone": "Nie podano klucza: wpisz go po monicie lub przekaż przez --stdin",
       "keyOnCommandLine": "Klucza nigdy nie podaje się w wierszu polecenia, bo zapamiętują go historia powłoki i listy procesów: przekaż go potokiem lub wpisz po monicie: {command}",
-      "ownKey": "albo użyj własnego klucza: {command}"
+      "ownKey": "albo użyj własnego klucza: {command}",
+      "settingValue": "wartość: {value}",
+      "shipped": "wartość domyślna Arroxy",
+      "setHidden": "ustawiono (Twoja wartość, niewyświetlana)",
+      "toPosition": "{label}: --to przyjmuje pozycję na liście, a nie {given}",
+      "notARow": "{label}: {row} nie jest żadnym z wierszy: {rows}",
+      "takesNo": "{label}: nie przyjmuje {flag}",
+      "takesNoChoices": "{label}: nie przyjmuje opcji",
+      "takesNoOmit": "{label}: nie przyjmuje --omit ani --include",
+      "valueTwice": "{key}: podaj wartość tylko raz, po kluczu albo jako --value",
+      "setAndUnset": "Dla {flag} podano wartość i jednocześnie zażądano jej usunięcia: wybierz jedno z dwojga",
+      "unsetChoice": "{choice} to opcja, a nie jedne z Twoich ustawień domyślnych: aby usunąć jej wartość, uruchom {command}",
+      "notSet": "nie ustawiono"
     },
     "core": {
       "startDevDaemon": "Uruchom demona deweloperskiego tej kopii roboczej: {command}",
@@ -1712,6 +1734,7 @@
       "starting": "Oczekiwanie na uruchomienie rdzenia Arroxy; może to potrwać minutę.",
       "openApp": "Otwórz aplikację Arroxy i spróbuj ponownie.",
       "commandStarts": "Polecenie takie jak {command} uruchamia rdzeń w tle, bez otwierania okna; potem {help} wyświetla listę wszystkich poleceń.",
+      "noDesktopStarts": "Nie znaleziono tu sesji pulpitu, więc polecenie nie może uruchomić rdzenia: otwórz aplikację Arroxy w sesji pulpitu na tym komputerze, a potem spróbuj ponownie.",
       "commandRestarts": "Polecenie takie jak {command} ponownie uruchamia Arroxy w tle, bez otwierania okna.",
       "startCoreForFolder": "Uruchom rdzeń Arroxy, który przechowuje dane w {folder}.",
       "fixThenStart": "Usuń przyczynę, a potem uruchom go ponownie. {hint}",
@@ -1768,6 +1791,8 @@
       "requestPreselected": "--request odpowiada wstępnie wybranymi odpowiedziami: przyjmuje tylko --paused i --yes",
       "nameDownload": "Podaj pobieranie z pytaniem, na które chcesz odpowiedzieć, lub żądanie przez --request '<'klucz'>'",
       "cantAddWithoutStarting": "pytanie zadania {id} nie pozwala dodać bez uruchamiania",
+      "pickOne": "wybierz jedną z opcji pytania: {offered}",
+      "noAnswerAsItStands": "pytanie zadania {id} nie ma odpowiedzi w obecnej postaci: wybierz jedną z jego opcji za pomocą --instead",
       "doesntAskFlag": "zadanie {id} nie pyta o {flag}",
       "doesntAskInstead": "zadanie {id} nie pyta, co utworzyć zamiast tego",
       "insteadUnknown": "zadanie {id} nie oferuje {given}; jego pytanie oferuje {offered}",
@@ -1907,7 +1932,15 @@
       "notice": "uwaga: {words}{needsPerson, select, true { (wymaga Twojej reakcji)} other {}}",
       "why": "powód: {reason}",
       "resultInput": "wynik {id}",
-      "request": "{input}{more, plural, =0 {} one { i jeszcze #} few { i jeszcze #} many { i jeszcze #} other { i jeszcze #}}: {count, plural, one {# pobieranie} few {# pobierania} many {# pobierań} other {# pobierania}}, dodane {at}"
+      "request": "{input}{more, plural, =0 {} one { i jeszcze #} few { i jeszcze #} many { i jeszcze #} other { i jeszcze #}}: {count, plural, one {# pobieranie} few {# pobierania} many {# pobierań} other {# pobierania}}, dodane {at}",
+      "pageGone": "Komunikat witryny: {text}",
+      "pagePrivate": "Według witryny ta strona jest prywatna lub nie istnieje.",
+      "pageEmpty": "Witryna nic nie zwróciła. Być może ogranicza liczbę żądań; spróbuj ponownie za chwilę.",
+      "pageUnreadable": "Arroxy nie może teraz odczytać tej strony. Witryna ją zmieniła; naprawi to aktualizacja Arroxy.",
+      "pageRoute": "Arroxy nie może połączyć się z witryną. Sprawdź połączenie, a potem spróbuj ponownie.",
+      "noPage": "{reason, select, music {Arroxy nie odczytuje stron YouTube Music} short {Arroxy nie odczytuje osobnej strony filmu Short} other {Arroxy nie odczytuje żadnej strony pod tym adresem}}; arroxy add pobiera to, do czego prowadzi link.",
+      "pagePartly": "Nie udało się odczytać części tej strony.",
+      "commentsOff": "Komentarze do tego filmu są wyłączone."
     },
     "report": {
       "notFoundBeside": "brak rekordu, obok którego można to umieścić ({noun} {key})",
@@ -2120,6 +2153,7 @@
     "contact_at_most_characters": "kontakt do {max} znaków",
     "at_most_screenshots": "do {max} zrzutów ekranu",
     "at_most_one_of": "najwyżej jedno z: {names}",
-    "field_or_part": "jedno z pól {fields} lub jego część podana ścieżką z kropkami, np. {example}"
+    "field_or_part": "jedno z pól {fields} lub jego część podana ścieżką z kropkami, np. {example}",
+    "exactly_one_of": "dokładnie jedno z: {names}"
   }
 }

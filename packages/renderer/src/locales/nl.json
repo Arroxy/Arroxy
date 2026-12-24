@@ -22,6 +22,7 @@
     "figureLabel": "Alle downloads",
     "coming": "Op komst",
     "figureDownloading": "Downloaden · {figure}",
+    "figureFinishing": "Afronden · {size}",
     "figurePaused": "Gepauzeerd · {figure}"
   },
   "agents": {
@@ -131,6 +132,7 @@
     "answered": "Deze vraag is al beantwoord.",
     "noCore": "Arroxy kon de vraag niet lezen.",
     "retry": "Opnieuw proberen",
+    "unreadable": "De instellingen van je vorige versie van Arroxy kunnen nu niet worden gelezen: {reason}. Probeer het opnieuw of ga verder zonder die instellingen.",
     "profiles": "{count, plural, one {# profiel} other {# profielen}}",
     "kept": "De instellingen van je eerdere Arroxy blijven zoals je ze hebt achtergelaten.",
     "becomes": "{what}: {value}",
@@ -599,6 +601,7 @@
       "download": "Downloaden",
       "downloadAgain": "Opnieuw downloaden",
       "thisOne": "{word, select, tracks {Dit nummer} posts {Deze post} items {Dit item} other {Deze video}}",
+      "thisOneAgain": "{word, select, tracks {Dit nummer} posts {Deze post} items {Dit item} other {Deze video}} opnieuw",
       "theList": "{kind, select, playlist {De afspeellijst} album {Het album} mix {De Mix} uploads {Het kanaal} liked {De gelikete video's} watch_later {Later bekijken} channel {Het kanaal} tab {Het kanaal} search {De zoekresultaten} show {De show} feed {De feed} gallery {De galerij} post {De post} other {De afspeellijst}}",
       "oneItem": "{images, select, yes {Eén item} other {Eén video}}",
       "aList": "{images, select, yes {Een galerij} other {Een afspeellijst}}",
@@ -1400,6 +1403,7 @@
     "hotkeyRecording": "Druk op toetsen…",
     "hotkeyPress": "Druk op de nieuwe toetsen. Met Escape behoud je de oude.",
     "hotkeyTaken": "Mogelijk gebruikt een andere app {keys} al, dus doet deze sneltoets niets. Kies een andere toetscombinatie.",
+    "hotkeyUnreadable": "De toetsen van deze sneltoets vereisen een nieuwere versie van Arroxy, dus de sneltoets doet hier niets. Werk Arroxy bij of kies andere toetsen.",
     "hotkeyRefused": {
       "typing": "Andere apps hebben {keys} nodig. Houd {primary} met {hold} ingedrukt, of gebruik alleen een F-toets.",
       "primaryAlone": "Andere apps gebruiken {primary} met één toets voor hun eigen opdrachten, zoals kopiëren en plakken. Voeg {hold} toe.",
@@ -1444,6 +1448,8 @@
     "cliNotRead": "Arroxy kon de status van de opdrachtregel niet controleren: {reason}",
     "cliRemove": "Verwijderen",
     "cliRemoveName": "De opdrachtregel verwijderen",
+    "cliLeft": "De eigen opdracht van deze Arroxy-app staat ook nog in {where}, afkomstig van een eerdere installatie. De knop Verwijderen wist die opdracht en de regels die Arroxy aan het opstartbestand van je shell heeft toegevoegd.",
+    "cliElsewhereLeft": "De terminal voert eerst een andere {arroxy} uit, die in {where} staat. De opdracht van deze Arroxy-installatie staat in {left} en wordt uitgevoerd zodra die andere weg is. De knop Verwijderen wist de opdracht van deze Arroxy-installatie en de regels die Arroxy aan het opstartbestand van je shell heeft toegevoegd.",
     "cliAgentsUse": "Agent-apps die je via Agents hebt toegevoegd, starten Arroxy met deze opdracht. Als je die verwijdert, werken ze niet meer totdat je de opdracht opnieuw installeert.",
     "cliInstall": "Installeren",
     "cliInstallName": "De opdrachtregel installeren",
@@ -1820,6 +1826,10 @@
     "stopped": {
       "title": "Arroxy is gestopt",
       "text": "Start Arroxy opnieuw waar het draait; downloads gaan verder waar ze gebleven waren."
+    },
+    "absent": {
+      "title": "Arroxy is niet actief",
+      "browser": "Open Arroxy op de computer waarop het is geïnstalleerd. Deze pagina maakt verbinding zodra Arroxy reageert."
     },
     "unreadable": {
       "title": "Arroxy en dit venster begrijpen elkaar niet",

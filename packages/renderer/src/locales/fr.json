@@ -22,6 +22,7 @@
     "figureLabel": "Tous les téléchargements",
     "coming": "À venir",
     "figureDownloading": "Téléchargement · {figure}",
+    "figureFinishing": "Finalisation · {size}",
     "figurePaused": "En pause · {figure}"
   },
   "agents": {
@@ -131,6 +132,7 @@
     "answered": "Cette question a déjà reçu une réponse.",
     "noCore": "Arroxy n'a pas pu lire la question.",
     "retry": "Réessayer",
+    "unreadable": "Les paramètres de votre ancien Arroxy ne peuvent pas être lus pour l'instant : {reason}. Réessayez ou continuez sans eux.",
     "profiles": "{count, plural, one {# profil} many {# de profils} other {# profils}}",
     "kept": "Les paramètres de votre ancien Arroxy restent tels que vous les avez laissés.",
     "becomes": "{what} : {value}",
@@ -599,6 +601,7 @@
       "download": "Télécharger",
       "downloadAgain": "Télécharger à nouveau",
       "thisOne": "{word, select, tracks {Cette piste} posts {Cette publication} items {Cet élément} other {Cette vidéo}}",
+      "thisOneAgain": "{word, select, tracks {Cette piste} posts {Cette publication} items {Cet élément} other {Cette vidéo}} à nouveau",
       "theList": "{kind, select, playlist {La playlist} album {L’album} mix {Le Mix} uploads {La chaîne} liked {Les vidéos aimées} watch_later {La liste « À regarder plus tard »} channel {La chaîne} tab {La chaîne} search {Les résultats de recherche} show {L’émission} feed {Le flux} gallery {La galerie} post {La publication} other {La playlist}}",
       "oneItem": "{images, select, yes {Un élément} other {Une vidéo}}",
       "aList": "{images, select, yes {Une galerie} other {Une playlist}}",
@@ -1400,6 +1403,7 @@
     "hotkeyRecording": "Appuyez sur des touches…",
     "hotkeyPress": "Appuyez sur les nouvelles touches. Échap conserve les anciennes.",
     "hotkeyTaken": "Une autre application utilise peut-être déjà {keys} : ce raccourci clavier ne fait alors rien. Choisissez d'autres touches.",
+    "hotkeyUnreadable": "Les touches de ce raccourci nécessitent une version plus récente d'Arroxy : il ne fait donc rien ici. Mettez Arroxy à jour ou choisissez d'autres touches.",
     "hotkeyRefused": {
       "typing": "D'autres applications ont besoin de {keys}. Maintenez {primary} avec {hold}, ou utilisez une touche F seule.",
       "primaryAlone": "D'autres applications utilisent {primary} avec une touche pour leurs propres commandes, comme copier et coller. Ajoutez {hold}.",
@@ -1444,6 +1448,8 @@
     "cliNotRead": "Arroxy n'a pas pu vérifier l'état de la ligne de commande : {reason}",
     "cliRemove": "Supprimer",
     "cliRemoveName": "Supprimer la ligne de commande",
+    "cliLeft": "La commande propre à cette copie d'Arroxy se trouve aussi dans {where}, issue d'une installation précédente. Le bouton Supprimer l'efface, ainsi que les lignes qu'Arroxy a ajoutées au fichier de démarrage de votre shell.",
+    "cliElsewhereLeft": "Un terminal exécute d'abord un autre {arroxy}, situé dans {where}. Celui de cette copie d'Arroxy se trouve dans {left} et s'exécutera une fois que l'autre aura disparu. Le bouton Supprimer efface la commande de cette copie d'Arroxy et les lignes qu'Arroxy a ajoutées au fichier de démarrage de votre shell.",
     "cliAgentsUse": "Les applications d'agents auxquelles Arroxy a été ajouté depuis Agents le démarrent avec cette commande : la supprimer les empêche de fonctionner jusqu'à ce qu'elle soit réinstallée.",
     "cliInstall": "Installer",
     "cliInstallName": "Installer la ligne de commande",
@@ -1820,6 +1826,10 @@
     "stopped": {
       "title": "Arroxy a été arrêté",
       "text": "Redémarrez Arroxy là où il tourne ; les téléchargements reprennent là où ils s'étaient arrêtés."
+    },
+    "absent": {
+      "title": "Arroxy n'est pas en cours d'exécution",
+      "browser": "Ouvrez Arroxy sur l'ordinateur où il s'exécute. Cette page se connectera dès qu'il répondra."
     },
     "unreadable": {
       "title": "Arroxy et cette fenêtre ne se comprennent pas",

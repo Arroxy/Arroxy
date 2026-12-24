@@ -22,6 +22,7 @@
     "figureLabel": "Alle Downloads",
     "coming": "Ausblick",
     "figureDownloading": "Wird heruntergeladen · {figure}",
+    "figureFinishing": "Wird fertiggestellt · {size}",
     "figurePaused": "Pausiert · {figure}"
   },
   "agents": {
@@ -131,6 +132,7 @@
     "answered": "Diese Frage wurde bereits beantwortet.",
     "noCore": "Arroxy konnte die Frage nicht laden.",
     "retry": "Erneut versuchen",
+    "unreadable": "Die Einstellungen Ihres früheren Arroxy können gerade nicht gelesen werden: {reason}. Versuchen Sie es erneut oder fahren Sie ohne diese Einstellungen fort.",
     "profiles": "{count, plural, one {# Profil} other {# Profile}}",
     "kept": "Die Einstellungen Ihrer früheren Arroxy-Version bleiben unverändert.",
     "becomes": "{what}: {value}",
@@ -599,6 +601,7 @@
       "download": "Herunterladen",
       "downloadAgain": "Erneut herunterladen",
       "thisOne": "{word, select, tracks {Dieser Titel} posts {Dieser Beitrag} items {Dieses Element} other {Dieses Video}}",
+      "thisOneAgain": "{word, select, tracks {Diesen Titel} posts {Diesen Beitrag} items {Dieses Element} other {Dieses Video}} erneut",
       "theList": "{kind, select, playlist {Die Playlist} album {Das Album} mix {Der Mix} uploads {Der Kanal} liked {Die „Mag ich“-Videos} watch_later {„Später ansehen“} channel {Der Kanal} tab {Der Kanal} search {Die Suchergebnisse} show {Die Sendung} feed {Der Feed} gallery {Die Galerie} post {Der Beitrag} other {Die Playlist}}",
       "oneItem": "{images, select, yes {Ein Element} other {Ein Video}}",
       "aList": "{images, select, yes {Eine Galerie} other {Eine Playlist}}",
@@ -1400,6 +1403,7 @@
     "hotkeyRecording": "Tasten drücken…",
     "hotkeyPress": "Drücken Sie die neuen Tasten. Mit Esc behalten Sie die alten.",
     "hotkeyTaken": "Eine andere App verwendet {keys} möglicherweise bereits, daher bewirkt dieses Tastenkürzel nichts. Wählen Sie andere Tasten.",
+    "hotkeyUnreadable": "Die Tasten dieses Tastenkürzels erfordern eine neuere Version von Arroxy, daher funktioniert es hier nicht. Aktualisieren Sie Arroxy oder wählen Sie andere Tasten.",
     "hotkeyRefused": {
       "typing": "Andere Apps benötigen {keys}. Halten Sie {primary} mit {hold} gedrückt oder verwenden Sie eine F-Taste allein.",
       "primaryAlone": "Andere Apps verwenden {primary} mit einer Taste für eigene Befehle, etwa Kopieren und Einfügen. Fügen Sie {hold} hinzu.",
@@ -1444,6 +1448,8 @@
     "cliNotRead": "Arroxy konnte den Zustand der Befehlszeile nicht feststellen: {reason}",
     "cliRemove": "Entfernen",
     "cliRemoveName": "Befehlszeile entfernen",
+    "cliLeft": "Unter {where} liegt außerdem noch der eigene Befehl dieser Arroxy-App, der aus einer früheren Installation stammt. „Entfernen“ löscht ihn und die Zeilen, die Arroxy in die Startdatei Ihrer Shell eingefügt hat.",
+    "cliElsewhereLeft": "Ein Terminal führt zuerst einen anderen Befehl {arroxy} aus, der unter {where} liegt. Der Befehl dieser Arroxy-Installation liegt unter {left} und wird ausgeführt, sobald es den anderen nicht mehr gibt. „Entfernen“ löscht den Befehl dieser Arroxy-Installation und die Zeilen, die Arroxy in die Startdatei Ihrer Shell eingefügt hat.",
     "cliAgentsUse": "Agenten-Apps, die über „Agenten“ hinzugefügt wurden, starten Arroxy über diesen Befehl. Wird er entfernt, funktionieren sie erst wieder, wenn er erneut installiert ist.",
     "cliInstall": "Installieren",
     "cliInstallName": "Befehlszeile installieren",
@@ -1820,6 +1826,10 @@
     "stopped": {
       "title": "Arroxy wurde beendet",
       "text": "Starten Sie Arroxy dort, wo es läuft, erneut; Downloads werden dort fortgesetzt, wo sie aufgehört haben."
+    },
+    "absent": {
+      "title": "Arroxy läuft nicht",
+      "browser": "Öffnen Sie Arroxy auf dem Computer, auf dem es installiert ist. Diese Seite stellt die Verbindung her, sobald Arroxy antwortet."
     },
     "unreadable": {
       "title": "Arroxy und dieses Fenster passen nicht zusammen",

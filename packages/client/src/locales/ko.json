@@ -9,6 +9,7 @@
       "whatsNew": "새로운 기능"
     },
     "tray": {
+      "lineFinishing": "{count, number}개 마무리 중{need, plural, =0 {} other { · #개 조치 필요}}",
       "line": "{mode, select, paused {다운로드 일시 중지됨} idle {다운로드 중인 항목 없음} other {{count, number}개 다운로드 중{progress, select, none {} estimate { · 약 {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} other { · #개 조치 필요}}",
       "starting": "시작하는 중…",
       "updatingDatabase": "데이터베이스 업데이트 중…",
@@ -39,7 +40,9 @@
     "dialog": {
       "cancel": "취소",
       "quitTitle": "Arroxy를 종료하시겠습니까?",
-      "quit": "종료"
+      "quit": "종료",
+      "restartTitle": "Arroxy를 다시 시작하여 업데이트하시겠습니까?",
+      "restart": "다시 시작"
     },
     "question": {
       "restart": "다시 시작",
@@ -85,6 +88,7 @@
     "browser_keyring_not_shared": "Arroxy의 Flatpak에서 {browser}의 로그인 정보를 읽을 수 없습니다. 키링을 공유하면 Arroxy가 {browser}의 정보뿐 아니라 키링에 저장된 모든 비밀 정보에 접근할 수 있게 됩니다. Flatseal에서 Arroxy의 Other files에 {files} 항목을 추가하고 Session Bus의 Talks에 org.freedesktop.secrets를 추가한 다음 Arroxy를 다시 시작하거나, 다음 명령을 실행한 후 다시 시작하세요: {command}",
     "duplicate": "이미 있음: 중복으로 종료됨",
     "paste_downloading": "{known, select, true {{count, number}개 다운로드 중} other {다운로드 중}}{leftOut, plural, =0 {} other { · 링크 #개 제외됨}}",
+    "kept_first": "{count, plural, other {{entryWord, select, videos {동영상} tracks {트랙} posts {게시물} items {항목} other {항목}} #개를 저장했습니다}}",
     "list_not_walked": "포함된 목록 하나를 탐색하지 않았습니다",
     "sites_refused": "{count, plural, other {{entryWord, select, videos {동영상} tracks {트랙} posts {게시물} items {항목} other {항목}} #개가 Arroxy에서 다운로드하지 않는 사이트에 있습니다}}",
     "entries_unrecognized": "{count, plural, other {{entryWord, select, videos {동영상} tracks {트랙} posts {게시물} items {항목} other {항목}} #개가 Arroxy에서 다운로드하지 않는 페이지로 연결됩니다}}",
@@ -193,6 +197,7 @@
     "folder_full": "공간 부족: {path}",
     "same_parts": "다른 작업이 같은 결과를 만들고 있습니다",
     "earlier_delivery": "이전 파일 이동이 끝나기를 기다리는 중",
+    "replace_unfinished": "이 파일에 대한 다른 변경이 끝나기를 기다리는 중",
     "day_open": "{day}에 게시된 항목을 모두 파악할 때까지 대기 중",
     "route_down": "선택한 네트워크 경로가 작동하지 않습니다",
     "proxy_unusable": "{why, select, socks4 {Arroxy는 SOCKS4 프록시를 지원하지 않습니다} kind {Arroxy는 이 유형의 프록시를 지원하지 않습니다} unreadable {Arroxy에서 프록시 주소를 인식할 수 없습니다} other {Arroxy에서 설정된 프록시를 사용할 수 없습니다}}",
@@ -238,6 +243,7 @@
     "live_not_supported_yet": "이 항목은 라이브 스트림이며, Arroxy에서 아직 녹화할 수 없습니다",
     "geo_restricted": "{site}에서는 이 컴퓨터의 접속 국가에서 이 항목을 표시하지 않습니다",
     "blocked_in_country": "권리 보유자가 이 컴퓨터의 접속 국가에서 {site}의 이 항목을 차단했습니다",
+    "restricted_here": "학교나 회사에서처럼 이 네트워크 또는 계정에서는 {site}에 표시되는 콘텐츠가 제한됩니다. 다른 네트워크나 계정에서는 이 콘텐츠가 표시될 수 있습니다",
     "drm": "{site}에서 이 항목을 복사 방지 기술로만 제공하므로 Arroxy에서 다운로드할 수 없습니다",
     "streamed_only": "{site}에서 이 항목을 다운로더가 아직 읽을 수 없는 형태로만 보냈습니다. 나중에 다시 시도하세요",
     "token_sign_in_not_supported_yet": "이 릴리스에서는 {site} 로그인을 지원하지 않습니다: 이 사이트는 Arroxy에서 로그인에 사용하는 쿠키를 받지 않습니다",
@@ -499,6 +505,7 @@
     "undo_expired": "실행 취소하기에 너무 늦었습니다: 따로 둔 붙여넣기 내용이 사라졌습니다",
     "changed_since": "읽은 후에 변경되었습니다",
     "import_answered": "이전 Arroxy에 관한 질문에는 이미 답변이 있습니다",
+    "import_failed": "이전 Arroxy에서 아무것도 가져오지 못했습니다. 원인: {why}. 다시 시도하거나 가져올 다른 항목을 선택하세요",
     "feedback_not_sent": "피드백을 보내지 못했으며 아무것도 저장되지 않았습니다. {minutes, plural, =0 {연결을 확인하고 다시 시도하세요} other {약 #분 후에 다시 시도하세요}}",
     "language_shipped": "Arroxy에 이미 {language} 버전이 있습니다",
     "not_trashed": "{path} 파일을 휴지통으로 옮기지 못했습니다: {why, select, offline {연결되지 않은 드라이브에 있습니다} refused {휴지통에서 거부했습니다} changed {Arroxy가 만든 후 변경되었고 이 드라이브에는 휴지통이 없습니다} other {{why}}}",
@@ -1580,6 +1587,7 @@
     "queue": {
       "allPaused": "모든 다운로드 일시 중지됨",
       "downloading": "{count, plural, =0 {다운로드 중인 항목 없음} other {#개 다운로드 중}}",
+      "finishing": "{count, plural, other {#개 마무리 중}}",
       "needYou": "{count, plural, other {#개 조치 필요}}"
     }
   },
@@ -1647,6 +1655,8 @@
       "noListing": "작업 {task}에는 목록 항목을 보여 주는 질문이 없습니다",
       "listedWords": "목록 항목은 arroxy listed list에 표시된 대로 '<task>/<entry>' 형식으로 지정하세요",
       "nameIt": "{words} 이름을 지정하세요",
+      "noSuggestions": "입력한 검색어에 대한 사이트의 추천 검색어가 없습니다.",
+      "refForm": "{words} 유형은 다음 형식으로 지정하세요: {form}",
       "namedWithRef": "{words} 유형은 --ref로 지정합니다",
       "severalActions": "여러 {verb} 동작이 해당됩니다. 하나를 선택하세요:",
       "needsYes": "{label} 작업은 확인이 필요합니다: --yes를 추가하세요",
@@ -1704,7 +1714,19 @@
       "keyFromStdin": "묻지 않고 stdin에서 키 읽기",
       "keyNone": "입력된 키가 없습니다. 프롬프트에 입력하거나 --stdin으로 파이프하여 전달하십시오",
       "keyOnCommandLine": "키는 셸 기록과 프로세스 목록에 남으므로 명령줄에 절대 넣지 마세요. 파이프로 전달하거나 프롬프트에 입력하세요: {command}",
-      "ownKey": "또는 본인 키 사용: {command}"
+      "ownKey": "또는 본인 키 사용: {command}",
+      "settingValue": "값: {value}",
+      "shipped": "Arroxy 기본값",
+      "setHidden": "설정됨(직접 설정한 값, 표시되지 않음)",
+      "toPosition": "{label}: --to에는 목록 내 위치를 지정해야 합니다(입력한 값: {given})",
+      "notARow": "{label}: {row} 행이 없습니다. 사용할 수 있는 행: {rows}",
+      "takesNo": "{label}: {flag} 플래그를 받지 않습니다",
+      "takesNoChoices": "{label}: 옵션을 받지 않습니다",
+      "takesNoOmit": "{label}: --omit 또는 --include 플래그를 받지 않습니다",
+      "valueTwice": "{key}: 값은 키 뒤 또는 --value 중 한 곳에만 한 번 지정하세요",
+      "setAndUnset": "{flag}: 값 지정과 설정 해제가 함께 입력되었습니다. 둘 중 하나만 지정하세요",
+      "unsetChoice": "{choice}: 기본값 세트가 아니라 옵션입니다. 설정을 해제하려면 {command} 명령을 실행하세요",
+      "notSet": "설정되지 않음"
     },
     "core": {
       "startDevDaemon": "이 체크아웃의 개발 데몬을 시작하세요: {command}",
@@ -1712,6 +1734,7 @@
       "starting": "Arroxy 코어가 시작되기를 기다리는 중입니다. 1분 정도 걸릴 수 있습니다.",
       "openApp": "Arroxy 앱을 연 다음 다시 시도하세요.",
       "commandStarts": "{command} 같은 명령은 창을 표시하지 않고 백그라운드에서 코어를 시작합니다. 그런 다음 {help} 명령으로 모든 명령을 볼 수 있습니다.",
+      "noDesktopStarts": "여기에서 데스크톱 세션을 찾을 수 없어 명령으로 코어를 시작할 수 없습니다. 이 컴퓨터의 데스크톱 세션에서 Arroxy 앱을 연 다음 다시 시도하세요.",
       "commandRestarts": "{command} 같은 명령은 창을 표시하지 않고 백그라운드에서 Arroxy를 다시 시작합니다.",
       "startCoreForFolder": "데이터를 {folder}에 보관하는 Arroxy 코어를 시작하세요.",
       "fixThenStart": "문제를 해결한 다음 다시 시작하세요. {hint}",
@@ -1768,6 +1791,8 @@
       "requestPreselected": "--request는 미리 선택된 답변을 사용합니다. --paused와 --yes만 함께 쓸 수 있습니다",
       "nameDownload": "답변 대상 다운로드를 지정하거나 --request '<'키'>' 옵션으로 요청을 지정하세요",
       "cantAddWithoutStarting": "작업 {id}의 질문에는 시작하지 않고 추가하는 답변이 없습니다",
+      "pickOne": "선택지 중 하나를 선택하세요: {offered}",
+      "noAnswerAsItStands": "작업 {id}의 질문에는 지금 상태로 답변할 수 없습니다. --instead 옵션으로 선택지 중 하나를 선택하세요",
       "doesntAskFlag": "작업 {id}의 질문에는 {flag} 옵션이 없습니다",
       "doesntAskInstead": "작업 {id}의 질문은 대신 무엇을 만들지 묻지 않습니다",
       "insteadUnknown": "작업 {id}에서는 {given} 값을 제공하지 않습니다. 질문에서 제공하는 값: {offered}",
@@ -1907,7 +1932,15 @@
       "notice": "안내: {words}{needsPerson, select, true { (사용자 조치 필요)} other {}}",
       "why": "이유: {reason}",
       "resultInput": "결과 {id}",
-      "request": "{input}{more, plural, =0 {} other { 외 #개}}: 다운로드 {count, plural, other {#개}}, {at}에 추가됨"
+      "request": "{input}{more, plural, =0 {} other { 외 #개}}: 다운로드 {count, plural, other {#개}}, {at}에 추가됨",
+      "pageGone": "사이트 메시지: {text}",
+      "pagePrivate": "사이트에 따르면 이 페이지는 비공개이거나 존재하지 않습니다.",
+      "pageEmpty": "사이트의 응답에 내용이 없었습니다. 사이트가 요청을 제한하고 있을 수 있으니 잠시 후 다시 시도하세요.",
+      "pageUnreadable": "지금은 Arroxy에서 이 페이지를 읽을 수 없습니다. 사이트에서 페이지를 변경했으며, Arroxy 업데이트로 해결될 예정입니다.",
+      "pageRoute": "Arroxy에서 사이트에 연결하지 못했습니다. 연결을 확인한 다음 다시 시도하세요.",
+      "noPage": "{reason, select, music {Arroxy는 YouTube Music 페이지를 읽지 않습니다} short {Arroxy는 Shorts 동영상의 개별 페이지를 읽지 않습니다} other {이 주소에는 Arroxy가 읽을 수 있는 페이지가 없습니다}}. 링크된 콘텐츠를 다운로드하려면 arroxy add 명령을 사용하세요.",
+      "pagePartly": "이 페이지의 일부를 읽지 못했습니다.",
+      "commentsOff": "이 동영상의 댓글이 꺼져 있습니다."
     },
     "report": {
       "notFoundBeside": "기준이 되는 {noun} {key}이(가) 없어 그 옆에 배치할 수 없습니다",
@@ -2120,6 +2153,7 @@
     "contact_at_most_characters": "{max}자 이하의 연락처",
     "at_most_screenshots": "스크린샷 최대 {max}개",
     "at_most_one_of": "{names} 중 최대 하나",
-    "field_or_part": "{fields} 중 하나 또는 그 일부를 가리키는 점 구분 경로(예: {example})"
+    "field_or_part": "{fields} 중 하나 또는 그 일부를 가리키는 점 구분 경로(예: {example})",
+    "exactly_one_of": "{names} 중 정확히 하나"
   }
 }

@@ -415,15 +415,16 @@
       "meaning": "8c236f24ba72c62e"
     },
     "notice.kept_first": {
-      "hash": "7d7bb64cf1f4eb8b",
+      "hash": "869f466913cca219",
+      "meaning": "39b4c2c0b0047b0e",
       "terms": {
         "item": "アイテム",
         "video": "動画",
-        "post": "投稿",
-        "track": "トラック"
+        "track": "トラック",
+        "post": "投稿"
       },
       "review": "ok",
-      "meaning": "916357afdd5ae91b"
+      "back": "Saved # {videos / tracks / posts / items}"
     },
     "notice.list_not_walked": {
       "hash": "64e8d15d2dc71ff5",
@@ -1192,9 +1193,10 @@
       "meaning": "ee3220ce49142fa2"
     },
     "hold.replace_unfinished": {
-      "hash": "8998581a9f04c50e",
+      "hash": "ea239a72b5fcd2eb",
+      "meaning": "2841375d0d64a796",
       "review": "ok",
-      "meaning": "39a4792efd8c1e6e"
+      "back": "Waiting for another change to this file to complete"
     },
     "hold.day_open": {
       "hash": "b9d127293d70fe82",
@@ -12674,6 +12676,138 @@
       "review": "ok",
       "back": "Themes"
     },
+    "shell.tray.lineFinishing": {
+      "hash": "3c2ed3f9731d0cdd",
+      "meaning": "90a265dc417278fd",
+      "review": "ok",
+      "back": "Finishing up {count}; when any need it: · # need action",
+      "polished": true
+    },
+    "shell.dialog.restartTitle": {
+      "hash": "5434777e4cca4d06",
+      "meaning": "2290e54b4809ef58",
+      "terms": {
+        "update": "アップデート"
+      },
+      "review": "ok",
+      "back": "Restart Arroxy and update it?",
+      "polished": true
+    },
+    "shell.dialog.restart": {
+      "hash": "62a720f1816acc58",
+      "meaning": "49ac3c52108f519c",
+      "review": "ok",
+      "back": "Restart"
+    },
+    "failure.restricted_here": {
+      "hash": "a62107a5d602be9c",
+      "meaning": "fb2095ff29b7ff9b",
+      "terms": {
+        "account": "アカウント"
+      },
+      "review": "ok",
+      "back": "As is common at schools and workplaces, what {site} displays is restricted on this network or account. It may be displayed on another network or account"
+    },
+    "status.queue.finishing": {
+      "hash": "58cebcbdc17b8f4e",
+      "meaning": "d5bd2e8e5f2ce9de",
+      "review": "ok",
+      "back": "{count} being finished"
+    },
+    "cli.tree.settingValue": {
+      "hash": "02ba008bd2706408",
+      "meaning": "99a16e1768efd1e6",
+      "review": "ok",
+      "back": "value: {value}"
+    },
+    "cli.tree.shipped": {
+      "hash": "3746b1376228dee6",
+      "meaning": "ecf67189c193cb7e",
+      "review": "ok",
+      "back": "Arroxy's default value"
+    },
+    "cli.tree.setHidden": {
+      "hash": "96dc3a879eca0875",
+      "meaning": "6e4cffbc51fcec5c",
+      "review": "ok",
+      "back": "set (a value you set yourself, hidden)"
+    },
+    "cli.tree.toPosition": {
+      "hash": "87ca09ab150b3e86",
+      "meaning": "54230e4eff41b85b",
+      "review": "ok",
+      "back": "{label}: for --to, specify a position in the list, not {given}"
+    },
+    "cli.tree.notARow": {
+      "hash": "631b47e6819b68cc",
+      "meaning": "c63a19e721f20df8",
+      "review": "ok",
+      "back": "{label}: there is no row called {row}. Rows you can specify: {rows}"
+    },
+    "cli.tree.takesNo": {
+      "hash": "bfa25e7faa7b6391",
+      "meaning": "84cd48e2fee80765",
+      "review": "ok",
+      "back": "{label}: {flag} can't be specified"
+    },
+    "cli.tree.takesNoChoices": {
+      "hash": "a3b9b285cca4ad5d",
+      "meaning": "1b3ae0a88ae79889",
+      "terms": {
+        "choice": "設定項目"
+      },
+      "review": "ok",
+      "back": "{label}: choices can't be specified"
+    },
+    "cli.tree.takesNoOmit": {
+      "hash": "17668a9039a00692",
+      "meaning": "069e53bdac406a91",
+      "review": "ok",
+      "back": "{label}: --omit and --include can't be specified"
+    },
+    "cli.tree.valueTwice": {
+      "hash": "29edc953e34973dd",
+      "meaning": "3f168749287eb6e3",
+      "review": "ok",
+      "back": "{key}: specify the value only once, either after the key or with --value"
+    },
+    "cli.tree.setAndUnset": {
+      "hash": "c621d270a6a71ad7",
+      "meaning": "7b0064bf39dba74f",
+      "review": "ok",
+      "back": "For {flag}, both a value and unsetting are specified. Use only one of the two"
+    },
+    "cli.tree.unsetChoice": {
+      "hash": "87e82c80ba6e5001",
+      "meaning": "4f41cc487b30d666",
+      "terms": {
+        "choice": "設定項目"
+      },
+      "review": "ok",
+      "back": "{choice} is a choice, not a set of defaults. To unset it, run {command}"
+    },
+    "cli.tree.notSet": {
+      "hash": "3c1b56e857d05cf1",
+      "meaning": "e75c7a737c98df7f",
+      "review": "ok",
+      "back": "not set"
+    },
+    "cli.core.noDesktopStarts": {
+      "hash": "9844a4598ea0bee5",
+      "meaning": "fc2482370c1b5642",
+      "terms": {
+        "app": "アプリ",
+        "computer": "コンピューター"
+      },
+      "review": "ok",
+      "back": "No desktop session can be found, so a command can't start the core. Open the Arroxy app in a desktop session on this computer, then try again."
+    },
+    "skip.import_failed": {
+      "hash": "2e887b124c06c8d8",
+      "meaning": "46ed8cdfcdf1ba9f",
+      "review": "ok",
+      "back": "Nothing was carried over from the earlier Arroxy: {why}. Try again, or choose what else to carry over"
+    },
     "value.DevicePref.accent": {
       "hash": "3a2b66afcc3c02a4",
       "meaning": "124603a84a52eada",
@@ -12709,6 +12843,103 @@
       "meaning": "827e97bd1e5f1dfd",
       "review": "ok",
       "back": "a text size ({min} to {max} pixels)"
+    },
+    "cli.tree.noSuggestions": {
+      "hash": "ffd259db9b11d5a2",
+      "meaning": "568716ffcace5f43",
+      "review": "ok",
+      "back": "The site has no search suggestions for these words."
+    },
+    "cli.tree.refForm": {
+      "hash": "6b052b549d605ac0",
+      "meaning": "3e6f2353f1492fae",
+      "review": "ok",
+      "back": "Specify {words} in the form {form}"
+    },
+    "cli.questions.pickOne": {
+      "hash": "09d95d5ca60e27b9",
+      "meaning": "f96d7880fd2a8a00",
+      "review": "ok",
+      "back": "Please choose one of the options: {offered}"
+    },
+    "cli.questions.noAnswerAsItStands": {
+      "hash": "5f4b56a4c46a2dad",
+      "meaning": "ec1267817d33532b",
+      "terms": {
+        "task": "タスク",
+        "question": "質問",
+        "answer": "回答"
+      },
+      "review": "ok",
+      "back": "The question of task {id} can't be answered as it is. Please choose one of the options with --instead"
+    },
+    "cli.words.pageGone": {
+      "hash": "47bfd1a5befd5644",
+      "meaning": "f3a7af843fe69a2e",
+      "review": "ok",
+      "back": "Message from the site: {text}"
+    },
+    "cli.words.pagePrivate": {
+      "hash": "616c53b905ace5d6",
+      "meaning": "908b05591e396839",
+      "review": "ok",
+      "back": "According to the site, this page is private or doesn't exist."
+    },
+    "cli.words.pageEmpty": {
+      "hash": "e58e9738a44e237d",
+      "meaning": "374dd44275ae517f",
+      "review": "ok",
+      "back": "Nothing was returned from the site. It may be limiting requests. Wait a little, then try again."
+    },
+    "cli.words.pageUnreadable": {
+      "hash": "165e0a413a1882bb",
+      "meaning": "7903280d1d7f71fe",
+      "terms": {
+        "update": "アップデート"
+      },
+      "review": "ok",
+      "back": "Arroxy can't currently read this page. This is because the page was changed on the site's side. An Arroxy update will fix it."
+    },
+    "cli.words.pageRoute": {
+      "hash": "a57c379e9303465b",
+      "meaning": "3de3fd94722b2761",
+      "terms": {
+        "connection": "接続"
+      },
+      "review": "ok",
+      "back": "Arroxy couldn't connect to the site. Check the connection, then try again."
+    },
+    "cli.words.noPage": {
+      "hash": "ea176321229624e4",
+      "meaning": "cdc98e51333e0486",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "music: Arroxy doesn't support reading YouTube Music pages; short: Arroxy doesn't support reading the individual pages of Shorts; other: there is no page at this address that Arroxy can read. With arroxy add, you can download what it links to."
+    },
+    "cli.words.pagePartly": {
+      "hash": "c44e312bf2c97f38",
+      "meaning": "c91728b85ae513f6",
+      "review": "ok",
+      "back": "Part of this page couldn't be read."
+    },
+    "cli.words.commentsOff": {
+      "hash": "8998b79d924574e7",
+      "meaning": "41812e0eff9d86b5",
+      "terms": {
+        "video": "動画"
+      },
+      "review": "ok",
+      "back": "Comments are off for this video."
+    },
+    "takes.exactly_one_of": {
+      "hash": "2faf039787cecd4a",
+      "meaning": "e219cfb63d0ba63b",
+      "review": "ok",
+      "back": "only one, any one, of {names}",
+      "polished": true
     },
     "notice.aurora_back": {
       "hash": "1f97acadd49e4437",
@@ -13150,9 +13381,10 @@
       "meaning": "b4597e1024ea2cf7"
     },
     "upgradeImport.unreadable": {
-      "hash": "b15ee1b3d3c219f0",
+      "hash": "f14656e0f34ae94f",
+      "meaning": "7097ad43a25afe25",
       "review": "ok",
-      "meaning": "1e4c94e3ced808a4"
+      "back": "The settings of the earlier Arroxy can't be loaded at present: {reason}. Try again, or continue without carrying the settings over."
     },
     "upgradeImport.profiles": {
       "hash": "2e29da3b2af78211",
@@ -26537,6 +26769,42 @@
       "review": "ok",
       "back": "\"Explore\" is a feature of the desktop app."
     },
+    "nav.figureFinishing": {
+      "hash": "9caf1ab0403324a5",
+      "meaning": "786831b8ac5cea56",
+      "review": "ok",
+      "back": "Finishing up · {size}"
+    },
+    "settings.cliLeft": {
+      "hash": "8f501275fb1ccfef",
+      "meaning": "23451eea91ec32bc",
+      "review": "ok",
+      "back": "This Arroxy's own command also remains at {where}, from an earlier installation. Choosing Remove deletes that command and the lines Arroxy added to the shell's startup file."
+    },
+    "settings.cliElsewhereLeft": {
+      "hash": "4041fd86f8989cf6",
+      "meaning": "b041f015478e5e78",
+      "review": "ok",
+      "back": "The terminal runs another {arroxy}, located at {where}, first. This Arroxy's own command is at {left} and comes into use once the command that runs first is gone. Choosing Remove deletes this Arroxy's own command and the lines Arroxy added to the shell's startup file."
+    },
+    "startup.absent.title": {
+      "hash": "117747f70916e40c",
+      "meaning": "db7795b2120c8437",
+      "review": "ok",
+      "back": "Arroxy is not running",
+      "polished": true
+    },
+    "startup.absent.browser": {
+      "hash": "4ec343c8bf8f80db",
+      "meaning": "8d32cd7be4210615",
+      "terms": {
+        "answer": "回答",
+        "computer": "コンピューター"
+      },
+      "review": "ok",
+      "back": "Please open Arroxy on the computer that runs Arroxy. When Arroxy responds, this page connects automatically.",
+      "polished": true
+    },
     "settings.colours": {
       "hash": "cf43781b9daeb53b",
       "meaning": "3e3163a3f2575a6e",
@@ -26706,6 +26974,28 @@
       "review": "ok",
       "back": "{size} pixels",
       "polished": true
+    },
+    "settings.hotkeyUnreadable": {
+      "hash": "bb282af9edb3b717",
+      "meaning": "0673b8e02f6e2dad",
+      "terms": {
+        "update": "アップデート",
+        "shortcut": "ショートカット"
+      },
+      "review": "ok",
+      "back": "This shortcut's keys need a newer version of Arroxy, so it doesn't work here. Update Arroxy, or change it to different keys."
+    },
+    "add.bar.thisOneAgain": {
+      "hash": "7139b6359e55968e",
+      "meaning": "c69732486c58257f",
+      "terms": {
+        "item": "アイテム",
+        "video": "動画",
+        "track": "トラック",
+        "post": "投稿"
+      },
+      "review": "ok",
+      "back": "This {track / post / item / video} once more"
     },
     "settings.glasses.off": {
       "hash": "d0def7d78e35535e",

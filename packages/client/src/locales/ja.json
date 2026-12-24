@@ -9,6 +9,7 @@
       "whatsNew": "更新情報"
     },
     "tray": {
+      "lineFinishing": "{count, number} 件を仕上げ中{need, plural, =0 {} other { · # 件で操作が必要}}",
       "line": "{mode, select, paused {ダウンロード一時停止中} idle {ダウンロード中の項目はありません} other {{count, number}件をダウンロード中{progress, select, none {} estimate { · 約{percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} other { · #件で操作が必要}}",
       "starting": "起動中…",
       "updatingDatabase": "データベースを更新中…",
@@ -39,7 +40,9 @@
     "dialog": {
       "cancel": "キャンセル",
       "quitTitle": "Arroxyを終了しますか？",
-      "quit": "終了"
+      "quit": "終了",
+      "restartTitle": "Arroxy を再起動してアップデートしますか？",
+      "restart": "再起動"
     },
     "question": {
       "restart": "再起動",
@@ -85,6 +88,7 @@
     "browser_keyring_not_shared": "Arroxy の Flatpak 版は {browser} のログイン情報を読み取れません。キーリングを共有すると、Arroxy は {browser} の分だけでなく、キーリングに保存されているすべてのシークレットにアクセスできるようになります。Flatseal で Arroxy の「Other files」に {files} を、セッションバスの「Talks」に org.freedesktop.secrets を追加して Arroxy を再起動するか、次のコマンドを実行してから再起動してください：{command}",
     "duplicate": "ファイルは既に存在します：重複として終了しました",
     "paste_downloading": "{known, select, true {{count, number}件をダウンロード中} other {ダウンロード中}}{leftOut, plural, =0 {} other { · #件のリンクを除外}}",
+    "kept_first": "{count, plural, other {#件の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}を保存しました}}",
     "list_not_walked": "含まれているリストの1つは展開されませんでした",
     "sites_refused": "{count, plural, other {#件の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}は、Arroxyがダウンロードしないサイトにあります}}",
     "entries_unrecognized": "{count, plural, other {#件の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}は、Arroxyがダウンロードしないページにつながっています}}",
@@ -193,6 +197,7 @@
     "folder_full": "空き容量がありません：{path}",
     "same_parts": "別のタスクが同じ結果を作成中です",
     "earlier_delivery": "以前のファイルの移動完了を待機中",
+    "replace_unfinished": "このファイルに対する別の変更の完了を待機中",
     "day_open": "{day} に公開されたすべてのアイテムが一覧に載るのを待っています",
     "route_down": "経路が使用できません",
     "proxy_unusable": "{why, select, socks4 {Arroxy は SOCKS4 プロキシに対応していません} kind {Arroxy はこの種類のプロキシに対応していません} unreadable {Arroxy でプロキシのアドレスを読み取れません} other {Arroxy で、設定されているプロキシを使用できません}}",
@@ -238,6 +243,7 @@
     "live_not_supported_yet": "これはライブ配信です。Arroxyはまだライブ配信を録画できません",
     "geo_restricted": "このコンピューターの接続元の国では、{site} でこのアイテムは表示されません",
     "blocked_in_country": "権利者により、このコンピューターの接続元の国では{site}でこれがブロックされています",
+    "restricted_here": "学校や職場などでよくあるように、このネットワークまたはアカウントでは {site} の表示内容が制限されています。別のネットワークやアカウントでは表示される可能性があります",
     "drm": "{site}はこれをコピー保護付きでのみ提供しているため、Arroxyではダウンロードできません",
     "streamed_only": "{site} はこのアイテムをダウンローダーでまだ読み取れない形式でのみ送信しました。しばらくしてからもう一度お試しください。",
     "token_sign_in_not_supported_yet": "このリリースは{site}のログインに対応していません。{site}はArroxyがログインに使うCookieを受け付けません",
@@ -499,6 +505,7 @@
     "undo_expired": "取り消しの期限が過ぎました。貼り付けで保留していたリンクは破棄されました",
     "changed_since": "読み込んだ後に変更されています",
     "import_answered": "以前の Arroxy に関する質問には回答済みです",
+    "import_failed": "以前の Arroxy からは何も引き継がれませんでした：{why}。再試行するか、ほかに引き継ぐ内容を選択してください",
     "feedback_not_sent": "フィードバックは送信されず、何も保存されていません。{minutes, plural, =0 {接続を確認して、もう一度お試しください} other {約 # 分待ってから、もう一度お試しください}}",
     "language_shipped": "Arroxyにはすでに{language}版があります",
     "not_trashed": "{path} をゴミ箱に移動できませんでした：{why, select, offline {接続されていないドライブにあります} refused {ゴミ箱への移動が拒否されました} changed {Arroxy が作成した後に変更されており、このドライブにはゴミ箱がありません} other {{why}}}",
@@ -1580,6 +1587,7 @@
     "queue": {
       "allPaused": "すべてのダウンロードが一時停止中",
       "downloading": "{count, plural, =0 {ダウンロード中のものはありません} other {# 件ダウンロード中}}",
+      "finishing": "{count, plural, other {# 件仕上げ中}}",
       "needYou": "{count, plural, other {#件が対応待ち}}"
     }
   },
@@ -1647,6 +1655,8 @@
       "noListing": "タスク {task} には項目を一覧にする質問がありません",
       "listedWords": "一覧の項目は、arroxy listed list の表示どおり '<task>/<entry>' の形式で指定してください",
       "nameIt": "{words}を指定してください",
+      "noSuggestions": "この語句に対するサイトの検索候補はありません。",
+      "refForm": "{words}は {form} の形式で指定してください",
       "namedWithRef": "{words}は --ref で指定します",
       "severalActions": "このリクエストには {verb} のアクションが複数当てはまります。1 つ選んでください：",
       "needsYes": "{label} には確認が必要です。--yes を付けてください",
@@ -1704,7 +1714,19 @@
       "keyFromStdin": "入力を求めずに、標準入力（stdin）からキーを読み取る",
       "keyNone": "キーが指定されていません。プロンプトで入力するか、--stdin でパイプしてください",
       "keyOnCommandLine": "キーはコマンドラインに書かないでください。シェル履歴やプロセス一覧に残ります。パイプで渡すか、プロンプトで入力してください：{command}",
-      "ownKey": "または自分のキーを使用：{command}"
+      "ownKey": "または自分のキーを使用：{command}",
+      "settingValue": "値：{value}",
+      "shipped": "Arroxy の既定値",
+      "setHidden": "設定済み（自分で設定した値、非表示）",
+      "toPosition": "{label}：--to には {given} ではなく、リスト内の位置を指定してください",
+      "notARow": "{label}：{row} という行はありません。指定できる行：{rows}",
+      "takesNo": "{label}：{flag} は指定できません",
+      "takesNoChoices": "{label}：設定項目は指定できません",
+      "takesNoOmit": "{label}：--omit と --include は指定できません",
+      "valueTwice": "{key}：値は、キーの後ろか --value のどちらかで 1 回だけ指定してください",
+      "setAndUnset": "{flag} に値の指定と設定の解除が両方指定されています。どちらか一方にしてください",
+      "unsetChoice": "{choice} は設定項目で、既定値のセットではありません。設定を解除するには {command} を実行してください",
+      "notSet": "未設定"
     },
     "core": {
       "startDevDaemon": "このチェックアウトの開発用デーモンを起動：{command}",
@@ -1712,6 +1734,7 @@
       "starting": "Arroxy のコアの起動を待っています。1 分ほどかかる場合があります。",
       "openApp": "Arroxy アプリを開いてから、もう一度お試しください。",
       "commandStarts": "{command} などのコマンドを実行すると、ウィンドウを表示せずにバックグラウンドでコアが起動します。その後、{help} ですべてのコマンドを一覧表示できます。",
+      "noDesktopStarts": "デスクトップセッションが見つからないため、コマンドではコアを起動できません。このコンピューターのデスクトップセッションで Arroxy アプリを開いてから、もう一度お試しください。",
       "commandRestarts": "{command} などのコマンドを実行すると、ウィンドウを表示せずにバックグラウンドで Arroxy が再び起動します。",
       "startCoreForFolder": "{folder} にデータを保存する Arroxy コアを起動してください。",
       "fixThenStart": "問題を解決してから、もう一度起動してください。{hint}",
@@ -1768,6 +1791,8 @@
       "requestPreselected": "--request は事前に選択された内容で回答します：指定できるのは --paused と --yes だけです",
       "nameDownload": "回答対象のダウンロードを指定するか、--request '<'key'>' でリクエストを指定してください",
       "cantAddWithoutStarting": "タスク {id} の質問には、開始せずに追加する回答がありません",
+      "pickOne": "選択肢から 1 つ選んでください：{offered}",
+      "noAnswerAsItStands": "タスク {id} の質問には、このままでは回答できません。--instead で選択肢から 1 つ選んでください",
       "doesntAskFlag": "タスク {id} の質問には、{flag} で答える設定項目がありません",
       "doesntAskInstead": "タスク {id} は代わりに作成するものを尋ねていません",
       "insteadUnknown": "タスク {id} は {given} を提示していません。質問が提示しているのは {offered} です",
@@ -1907,7 +1932,15 @@
       "notice": "お知らせ：{words}{needsPerson, select, true {（対応が必要）} other {}}",
       "why": "理由：{reason}",
       "resultInput": "結果 {id}",
-      "request": "{input}{more, plural, =0 {} other { ほか # 件}}：ダウンロード {count, plural, other {# 件}}、{at} に追加"
+      "request": "{input}{more, plural, =0 {} other { ほか # 件}}：ダウンロード {count, plural, other {# 件}}、{at} に追加",
+      "pageGone": "サイトからのメッセージ：{text}",
+      "pagePrivate": "サイトによると、このページは非公開か、存在しません。",
+      "pageEmpty": "サイトから何も返されませんでした。リクエストを制限している可能性があります。しばらくしてからもう一度お試しください。",
+      "pageUnreadable": "Arroxy は現在このページを読み取れません。サイト側でページが変更されたためです。Arroxy のアップデートで修正されます。",
+      "pageRoute": "Arroxy はサイトに接続できませんでした。接続を確認してから、もう一度お試しください。",
+      "noPage": "{reason, select, music {Arroxy は YouTube Music のページの読み取りに対応していません} short {Arroxy は Shorts の個別ページの読み取りに対応していません} other {このアドレスには Arroxy が読み取れるページがありません}}。arroxy add を使うと、リンク先をダウンロードできます。",
+      "pagePartly": "このページの一部を読み取れませんでした。",
+      "commentsOff": "この動画のコメントはオフになっています。"
     },
     "report": {
       "notFoundBeside": "基準となる {noun} {key} がないため、その隣に配置できません",
@@ -2120,6 +2153,7 @@
     "contact_at_most_characters": "{max} 文字以内の連絡先",
     "at_most_screenshots": "最大 {max} 枚のスクリーンショット",
     "at_most_one_of": "{names} のうち 1 つまで",
-    "field_or_part": "{fields}のいずれか、またはそのいずれかの一部を示すドット区切りのパス（例：{example}）"
+    "field_or_part": "{fields}のいずれか、またはそのいずれかの一部を示すドット区切りのパス（例：{example}）",
+    "exactly_one_of": "{names} のいずれか 1 つのみ"
   }
 }

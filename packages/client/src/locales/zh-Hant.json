@@ -9,6 +9,7 @@
       "whatsNew": "新功能"
     },
     "tray": {
+      "lineFinishing": "{count, number} 個正在收尾{need, plural, =0 {} other { · # 個需要您處理}}",
       "line": "{mode, select, paused {下載已暫停} idle {沒有正在下載的項目} other {{count, number} 個正在下載{progress, select, none {} estimate { · 約 {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} other { · # 個需要您處理}}",
       "starting": "正在啟動…",
       "updatingDatabase": "正在更新資料庫…",
@@ -39,7 +40,9 @@
     "dialog": {
       "cancel": "取消",
       "quitTitle": "要結束 Arroxy 嗎？",
-      "quit": "結束"
+      "quit": "結束",
+      "restartTitle": "要重新啟動 Arroxy 以更新嗎？",
+      "restart": "重新啟動"
     },
     "question": {
       "restart": "重新啟動",
@@ -85,6 +88,7 @@
     "browser_keyring_not_shared": "Arroxy 的 Flatpak 無法讀取 {browser} 的登入資料。共用金鑰圈會讓 Arroxy 能存取其中儲存的所有機密資料，而不只是 {browser} 的。請在 Flatseal 中將 {files} 加入 Arroxy 的「Other files」，並將 org.freedesktop.secrets 加入其工作階段匯流排的「Talks」，然後重新啟動 Arroxy，或執行以下指令後重新啟動：{command}",
     "duplicate": "此項目已存在，因此以重複項目結束",
     "paste_downloading": "{known, select, true {正在下載 {count, number} 個} other {正在下載}}{leftOut, plural, =0 {} other { · 略過 # 個連結}}",
+    "kept_first": "{count, plural, other {已儲存 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}}}",
     "list_not_walked": "內含一個未展開的清單",
     "sites_refused": "{count, plural, other {有 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}位於 Arroxy 不下載的網站}}",
     "entries_unrecognized": "{count, plural, other {有 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}連往 Arroxy 不下載的頁面}}",
@@ -193,6 +197,7 @@
     "folder_full": "空間不足：{path}",
     "same_parts": "另一項工作正在產生相同的結果",
     "earlier_delivery": "正在等待先前的檔案搬移完成",
+    "replace_unfinished": "正在等待此檔案的另一項變更完成",
     "day_open": "正在等待列出 {day} 的所有項目",
     "route_down": "連線路徑無法運作",
     "proxy_unusable": "{why, select, socks4 {Arroxy 不支援 SOCKS4 Proxy} kind {Arroxy 不支援這種類型的 Proxy} unreadable {Arroxy 無法辨識您的 Proxy 位址} other {Arroxy 無法使用您的 Proxy}}",
@@ -238,6 +243,7 @@
     "live_not_supported_yet": "這是直播，Arroxy 目前還無法錄製",
     "geo_restricted": "{site} 不會在這台電腦連線所在的國家/地區顯示此內容",
     "blocked_in_country": "版權擁有者已在這台電腦連線所在的國家/地區封鎖 {site} 上的此內容",
+    "restricted_here": "這個網路或帳戶限制了 {site} 顯示的內容，就像在學校或辦公室那樣；改用其他網路或帳戶也許能顯示此內容",
     "drm": "{site} 只提供含防拷保護的版本，Arroxy 無法下載",
     "streamed_only": "{site} 只以下載器目前還無法讀取的形式傳送此項目；請稍後再試",
     "token_sign_in_not_supported_yet": "此版本不支援 {site} 的登入：{site} 不接受 Arroxy 用來登入的 Cookie",
@@ -499,6 +505,7 @@
     "undo_expired": "來不及復原：暫存的貼上內容已捨棄",
     "changed_since": "讀取後已有變更",
     "import_answered": "關於您先前使用的 Arroxy 的提問已有回答",
+    "import_failed": "未從舊版 Arroxy 移轉任何內容：{why}。請再試一次，或選擇要移轉的其他項目",
     "feedback_not_sent": "意見回饋未送出，也未保留任何內容。{minutes, plural, =0 {請檢查連線後再試一次} other {請等待約 # 分鐘後再試}}",
     "language_shipped": "Arroxy 已經有{language}翻譯",
     "not_trashed": "{path} 無法移到垃圾桶：{why, select, offline {它所在的磁碟機未連接} refused {垃圾桶拒絕了它} changed {它在 Arroxy 建立後已有變更，且此磁碟機沒有垃圾桶} other {{why}}}",
@@ -1580,6 +1587,7 @@
     "queue": {
       "allPaused": "所有下載皆已暫停",
       "downloading": "{count, plural, =0 {沒有正在下載的項目} other {# 項正在下載}}",
+      "finishing": "{count, plural, other {# 個正在收尾}}",
       "needYou": "{count, plural, other {# 項需要您處理}}"
     }
   },
@@ -1647,6 +1655,8 @@
       "noListing": "工作 {task} 沒有列出條目的提問",
       "listedWords": "請依 arroxy listed list 顯示的格式 '<task>/<entry>' 指定列出的條目",
       "nameIt": "請指定 {words}",
+      "noSuggestions": "網站沒有針對這些字詞的搜尋建議。",
+      "refForm": "請以 {form} 的形式指定 {words}",
       "namedWithRef": "{words} 須以 --ref 指定",
       "severalActions": "有多個 {verb} 動作適用；請選擇一個：",
       "needsYes": "{label} 需要確認：請加上 --yes",
@@ -1704,7 +1714,19 @@
       "keyFromStdin": "從 stdin 讀取金鑰，而不詢問",
       "keyNone": "未提供金鑰：請在提示處輸入，或用 --stdin 以管道傳入",
       "keyOnCommandLine": "金鑰絕不能放在命令列上，因為 shell 的歷史記錄和處理程序清單會保留它：請以管道傳入，或在提示處輸入：{command}",
-      "ownKey": "或使用您自己的金鑰：{command}"
+      "ownKey": "或使用您自己的金鑰：{command}",
+      "settingValue": "值：{value}",
+      "shipped": "Arroxy 內建的值",
+      "setHidden": "已設定（由您設定，不顯示）",
+      "toPosition": "{label}：--to 須為清單中的位置，而非 {given}",
+      "notARow": "{label}：{row} 不是可用的列。可用的列：{rows}",
+      "takesNo": "{label}：不接受 {flag}",
+      "takesNoChoices": "{label}：不接受選項",
+      "takesNoOmit": "{label}：不接受 --omit 或 --include",
+      "valueTwice": "{key}：值只能指定一次，請寫在鍵之後或以 --value 指定",
+      "setAndUnset": "{flag} 同時指定了值和取消設定：請擇一使用",
+      "unsetChoice": "{choice} 是選項，不是您的某組預設值：若要取消設定該選項，請執行 {command}",
+      "notSet": "未設定"
     },
     "core": {
       "startDevDaemon": "啟動這份原始碼的開發用常駐程式：{command}",
@@ -1712,6 +1734,7 @@
       "starting": "正在等候 Arroxy 的核心啟動，可能需要一分鐘。",
       "openApp": "請開啟 Arroxy 應用程式，然後再試一次。",
       "commandStarts": "{command} 等指令會在背景啟動核心，不顯示任何視窗；之後，{help} 會列出所有指令。",
+      "noDesktopStarts": "這裡找不到桌面工作階段，因此無法透過指令啟動核心：請在這部電腦的桌面工作階段中開啟 Arroxy 應用程式，然後再試一次。",
       "commandRestarts": "{command} 等指令會在背景重新啟動 Arroxy，不顯示任何視窗。",
       "startCoreForFolder": "請啟動將資料存放在 {folder} 的 Arroxy 核心。",
       "fixThenStart": "修正後，請再次啟動。{hint}",
@@ -1768,6 +1791,8 @@
       "requestPreselected": "--request 會以預選的答案回答：只能搭配 --paused 和 --yes",
       "nameDownload": "請指定要回答的下載，或使用 --request '<'key'>' 指定請求",
       "cantAddWithoutStarting": "工作 {id} 的提問沒有「只加入、不開始」的回答",
+      "pickOne": "請從下列選項中選擇一個：{offered}",
+      "noAnswerAsItStands": "工作 {id} 的提問無法依目前的狀態直接回答：請用 --instead 選擇其中一個選項",
       "doesntAskFlag": "工作 {id} 沒有詢問 {flag}",
       "doesntAskInstead": "工作 {id} 沒有詢問要改為製作什麼",
       "insteadUnknown": "工作 {id} 沒有提供 {given}；它的提問提供的是 {offered}",
@@ -1907,7 +1932,15 @@
       "notice": "提示：{words}{needsPerson, select, true {（需要您處理）} other {}}",
       "why": "原因：{reason}",
       "resultInput": "結果 {id}",
-      "request": "{input}{more, plural, =0 {} other { 另有 # 項}}：{count, plural, other {# 項下載}}，新增於 {at}"
+      "request": "{input}{more, plural, =0 {} other { 另有 # 項}}：{count, plural, other {# 項下載}}，新增於 {at}",
+      "pageGone": "網站表示：{text}",
+      "pagePrivate": "網站表示此頁面為私人頁面或不存在。",
+      "pageEmpty": "網站未傳回任何內容。網站可能正在限制請求；請稍後再試一次。",
+      "pageUnreadable": "Arroxy 目前無法讀取此頁面。網站已變更此頁面；Arroxy 的更新會修正這個問題。",
+      "pageRoute": "Arroxy 無法連上該網站。請檢查連線，然後再試一次。",
+      "noPage": "{reason, select, music {Arroxy 不會讀取 YouTube Music 頁面} short {Arroxy 不會讀取單一 Shorts 影片的頁面} other {此網址沒有 Arroxy 可讀取的頁面}}；您可以使用 arroxy add 下載該連結指向的內容。",
+      "pagePartly": "此頁面有部分內容無法讀取。",
+      "commentsOff": "這部影片的留言功能已關閉。"
     },
     "report": {
       "notFoundBeside": "找不到{noun} {key}，無法放在其旁邊",
@@ -2120,6 +2153,7 @@
     "contact_at_most_characters": "最多 {max} 個字元的聯絡方式",
     "at_most_screenshots": "最多 {max} 張螢幕截圖",
     "at_most_one_of": "{names} 中最多一個",
-    "field_or_part": "{fields} 之一，或以點分隔路徑指定其中一部分，例如 {example}"
+    "field_or_part": "{fields} 之一，或以點分隔路徑指定其中一部分，例如 {example}",
+    "exactly_one_of": "{names} 中恰好一個"
   }
 }

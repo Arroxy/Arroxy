@@ -9,6 +9,7 @@
       "whatsNew": "Novidades"
     },
     "tray": {
+      "lineFinishing": "{count, number} finalizando{need, plural, =0 {} one { · # precisa de você} many { · # precisam de você} other { · # precisam de você}}",
       "line": "{mode, select, paused {Downloads pausados} idle {Nada sendo baixado} other {{count, number} baixando{progress, select, none {} estimate { · cerca de {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} one { · # precisa de você} many { · # precisam de você} other { · # precisam de você}}",
       "starting": "Iniciando…",
       "updatingDatabase": "Atualizando o banco de dados…",
@@ -39,7 +40,9 @@
     "dialog": {
       "cancel": "Cancelar",
       "quitTitle": "Encerrar o Arroxy?",
-      "quit": "Encerrar"
+      "quit": "Encerrar",
+      "restartTitle": "Reiniciar o Arroxy para atualizar?",
+      "restart": "Reiniciar"
     },
     "question": {
       "restart": "Reiniciar",
@@ -85,6 +88,7 @@
     "browser_keyring_not_shared": "O Flatpak do Arroxy não consegue ler os logins do {browser}. Compartilhar o chaveiro permite que o Arroxy acesse todos os segredos salvos nele, não só os do {browser}. No Flatseal, adicione {files} em “Other files” do Arroxy e org.freedesktop.secrets em “Talks” do barramento de sessão dele e reinicie o Arroxy, ou execute isto e reinicie-o: {command}",
     "duplicate": "Arquivo já existente: tarefa encerrada como duplicada",
     "paste_downloading": "{known, select, true {Baixando {count, number}} other {Baixando}}{leftOut, plural, =0 {} one { · # link deixado de fora} many { · # de links deixados de fora} other { · # links deixados de fora}}",
+    "kept_first": "{count, plural, one {# {entryWord, select, videos {vídeo mantido} tracks {faixa mantida} posts {publicação mantida} items {item mantido} other {item mantido}}} many {# de {entryWord, select, videos {vídeos mantidos} tracks {faixas mantidas} posts {publicações mantidas} items {itens mantidos} other {itens mantidos}}} other {# {entryWord, select, videos {vídeos mantidos} tracks {faixas mantidas} posts {publicações mantidas} items {itens mantidos} other {itens mantidos}}}}",
     "list_not_walked": "Uma lista dentro dela não foi percorrida",
     "sites_refused": "{count, plural, =1 {# {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}} está em um site de onde o Arroxy não faz download} one {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} estão em sites de onde o Arroxy não faz download} many {# de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} estão em sites de onde o Arroxy não faz download} other {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} estão em sites de onde o Arroxy não faz download}}",
     "entries_unrecognized": "{count, plural, =1 {# {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}} leva a uma página da qual o Arroxy não faz download} one {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} levam a páginas das quais o Arroxy não faz download} many {# de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} levam a páginas das quais o Arroxy não faz download} other {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} levam a páginas das quais o Arroxy não faz download}}",
@@ -193,6 +197,7 @@
     "folder_full": "Sem espaço em {path}",
     "same_parts": "Outra tarefa está gerando o mesmo resultado",
     "earlier_delivery": "Aguardando os arquivos anteriores terminarem de ser movidos",
+    "replace_unfinished": "Aguardando a conclusão de outra alteração neste arquivo",
     "day_open": "Aguardando até que todos os itens de {day} sejam listados",
     "route_down": "A rota de rede não está funcionando",
     "proxy_unusable": "{why, select, socks4 {O Arroxy não oferece suporte a proxies SOCKS4} kind {O Arroxy não oferece suporte a este tipo de proxy} unreadable {O Arroxy não consegue ler o endereço do seu proxy} other {O Arroxy não consegue usar o seu proxy}}",
@@ -238,6 +243,7 @@
     "live_not_supported_yet": "Esta é uma transmissão ao vivo, que o Arroxy ainda não consegue gravar",
     "geo_restricted": "{site} não mostra isto no país de onde este computador se conecta",
     "blocked_in_country": "Um detentor de direitos bloqueou isto em {site} no país de onde este computador se conecta",
+    "restricted_here": "Esta rede ou conta restringe o que {site} mostra, como em uma escola ou um escritório; outra rede ou conta pode mostrar isto",
     "drm": "{site} só oferece isto com proteção contra cópia, e o Arroxy não consegue fazer download de conteúdo protegido",
     "streamed_only": "{site} enviou este item apenas de um jeito que o programa de download ainda não consegue ler; tente novamente mais tarde",
     "token_sign_in_not_supported_yet": "O login em {site} não é suportado nesta versão: o site não aceita os cookies que o Arroxy usa para fazer login",
@@ -499,6 +505,7 @@
     "undo_expired": "Tarde demais para desfazer: os links colados e deixados de lado foram descartados",
     "changed_since": "Mudou desde que foi lido",
     "import_answered": "A pergunta sobre sua versão anterior do Arroxy já foi respondida",
+    "import_failed": "Nada foi trazido do seu Arroxy anterior: {why}. Tente novamente ou escolha o que mais trazer",
     "feedback_not_sent": "O feedback não foi enviado e nada foi guardado. {minutes, plural, =0 {Verifique a conexão e tente novamente} one {Aguarde cerca de # minuto antes de tentar novamente} many {Aguarde cerca de # de minutos antes de tentar novamente} other {Aguarde cerca de # minutos antes de tentar novamente}}",
     "language_shipped": "O Arroxy já está disponível em {language}",
     "not_trashed": "{path} não pôde ir para a lixeira: {why, select, offline {está em uma unidade que não está conectada} refused {a lixeira o recusou} changed {mudou desde que o Arroxy o criou, e esta unidade não tem lixeira} other {{why}}}",
@@ -1580,6 +1587,7 @@
     "queue": {
       "allPaused": "Todos os downloads pausados",
       "downloading": "{count, plural, =0 {Nada sendo baixado} one {# baixando} many {# baixando} other {# baixando}}",
+      "finishing": "{count, plural, one {# finalizando} many {# finalizando} other {# finalizando}}",
       "needYou": "{count, plural, =1 {# precisa de você} one {# precisam de você} many {# precisam de você} other {# precisam de você}}"
     }
   },
@@ -1647,6 +1655,8 @@
       "noListing": "A tarefa {task} não tem nenhuma pergunta que liste entradas",
       "listedWords": "Indique uma entrada listada no formato '<task>/<entry>', conforme exibido por arroxy listed list",
       "nameIt": "Indique {words}",
+      "noSuggestions": "O site não sugere nada para estas palavras.",
+      "refForm": "Indique {words} assim: {form}",
       "namedWithRef": "Um item do tipo {words} é indicado com --ref",
       "severalActions": "Várias ações {verb} se aplicam; escolha uma:",
       "needsYes": "{label} precisa de confirmação: adicione --yes",
@@ -1704,7 +1714,19 @@
       "keyFromStdin": "Ler a chave do stdin em vez de perguntar",
       "keyNone": "Nenhuma chave foi informada: digite-a no prompt ou envie-a por pipe com --stdin",
       "keyOnCommandLine": "Uma chave nunca vai na linha de comando, onde o histórico do shell e as listas de processos a guardam: envie-a por pipe ou digite-a no prompt: {command}",
-      "ownKey": "ou use uma chave própria: {command}"
+      "ownKey": "ou use uma chave própria: {command}",
+      "settingValue": "valor: {value}",
+      "shipped": "o padrão do Arroxy",
+      "setHidden": "definido (por você, não exibido)",
+      "toPosition": "{label}: --to espera uma posição, não {given}",
+      "notARow": "{label}: {row} não é uma das linhas: {rows}",
+      "takesNo": "{label}: não aceita {flag}",
+      "takesNoChoices": "{label}: não aceita opções",
+      "takesNoOmit": "{label}: não aceita --omit nem --include",
+      "valueTwice": "{key}: informe o valor uma só vez, depois da chave ou com --value",
+      "setAndUnset": "{flag} recebe um valor e também é redefinido: escolha só uma das duas coisas",
+      "unsetChoice": "{choice} é uma opção, não um dos seus padrões: para redefini-la, execute {command}",
+      "notSet": "não definido"
     },
     "core": {
       "startDevDaemon": "Inicie o daemon de desenvolvimento deste checkout: {command}",
@@ -1712,6 +1734,7 @@
       "starting": "Aguardando o núcleo do Arroxy iniciar, o que pode levar um minuto.",
       "openApp": "Abra o aplicativo Arroxy e tente novamente.",
       "commandStarts": "Um comando como {command} inicia o núcleo em segundo plano, sem abrir nenhuma janela; depois, {help} lista todos os comandos.",
+      "noDesktopStarts": "Nenhuma sessão gráfica foi encontrada aqui, então um comando não consegue iniciar o núcleo: abra o aplicativo Arroxy em uma sessão gráfica neste computador e tente novamente.",
       "commandRestarts": "Um comando como {command} inicia o Arroxy novamente em segundo plano, sem abrir nenhuma janela.",
       "startCoreForFolder": "Inicie o núcleo do Arroxy que guarda os dados em {folder}.",
       "fixThenStart": "Corrija isso e inicie-o novamente. {hint}",
@@ -1768,6 +1791,8 @@
       "requestPreselected": "--request responde com as opções pré-selecionadas: aceita apenas --paused e --yes",
       "nameDownload": "Informe o download a responder ou uma solicitação com --request '<'chave'>'",
       "cantAddWithoutStarting": "a pergunta da tarefa {id} não permite adicionar sem iniciar",
+      "pickOne": "escolha uma das opções da pergunta: {offered}",
+      "noAnswerAsItStands": "a pergunta da tarefa {id} não tem resposta do jeito que está: escolha uma das opções dela com --instead",
       "doesntAskFlag": "a pergunta da tarefa {id} não inclui a opção {flag}",
       "doesntAskInstead": "a tarefa {id} não pergunta o que fazer em vez disso",
       "insteadUnknown": "a tarefa {id} não oferece {given}; a pergunta dela oferece {offered}",
@@ -1907,7 +1932,15 @@
       "notice": "aviso: {words}{needsPerson, select, true { (precisa de você)} other {}}",
       "why": "motivo: {reason}",
       "resultInput": "resultado {id}",
-      "request": "{input}{more, plural, =0 {} one { e mais #} many { e mais #} other { e mais #}}: {count, plural, =1 {# download} one {# downloads} many {# de downloads} other {# downloads}}, adicionada em {at}"
+      "request": "{input}{more, plural, =0 {} one { e mais #} many { e mais #} other { e mais #}}: {count, plural, =1 {# download} one {# downloads} many {# de downloads} other {# downloads}}, adicionada em {at}",
+      "pageGone": "O site diz: {text}",
+      "pagePrivate": "O site diz que esta página é privada ou não existe.",
+      "pageEmpty": "O site não retornou nada. Ele pode estar limitando as solicitações; tente novamente daqui a pouco.",
+      "pageUnreadable": "O Arroxy não consegue ler esta página agora. O site a alterou; uma atualização do Arroxy vai corrigir isso.",
+      "pageRoute": "O Arroxy não conseguiu acessar o site. Verifique a conexão e tente novamente.",
+      "noPage": "{reason, select, music {O Arroxy não lê páginas do YouTube Music} short {O Arroxy não lê a página de um Short} other {O Arroxy não lê nenhuma página neste endereço}}; arroxy add baixa o conteúdo do link.",
+      "pagePartly": "Não foi possível ler parte desta página.",
+      "commentsOff": "Os comentários estão desativados neste vídeo."
     },
     "report": {
       "notFoundBeside": "não existe {noun} {key} que sirva de referência para posicionar o item ao lado",
@@ -2120,6 +2153,7 @@
     "contact_at_most_characters": "um contato de no máximo {max} caracteres",
     "at_most_screenshots": "no máximo {max} capturas de tela",
     "at_most_one_of": "no máximo um destes: {names}",
-    "field_or_part": "um de {fields}, ou uma parte de um deles por um caminho com pontos, como {example}"
+    "field_or_part": "um de {fields}, ou uma parte de um deles por um caminho com pontos, como {example}",
+    "exactly_one_of": "exatamente um destes: {names}"
   }
 }

@@ -9,6 +9,7 @@
       "whatsNew": "Yenilikler"
     },
     "tray": {
+      "lineFinishing": "{count, number} tamamlanıyor{need, plural, =0 {} one { · # görev sizi bekliyor} other { · # görev sizi bekliyor}}",
       "line": "{mode, select, paused {İndirmeler duraklatıldı} idle {Hiçbir şey indirilmiyor} other {{count, number} indirme sürüyor{progress, select, none {} estimate { · yaklaşık %{percent, number}} other { · %{percent, number}}}}}{need, plural, =0 {} one { · # indirme sizi bekliyor} other { · # indirme sizi bekliyor}}",
       "starting": "Başlatılıyor…",
       "updatingDatabase": "Veritabanı güncelleniyor…",
@@ -39,7 +40,9 @@
     "dialog": {
       "cancel": "İptal",
       "quitTitle": "Arroxy'den çıkılsın mı?",
-      "quit": "Çık"
+      "quit": "Çık",
+      "restartTitle": "Güncelleme için Arroxy yeniden başlatılsın mı?",
+      "restart": "Yeniden başlat"
     },
     "question": {
       "restart": "Yeniden başlat",
@@ -85,6 +88,7 @@
     "browser_keyring_not_shared": "Arroxy'nin Flatpak sürümü {browser} tarayıcısının oturum açma bilgilerini okuyamıyor. Anahtarlığı paylaşmak, Arroxy'nin yalnızca {browser} tarayıcısına ait olanlara değil, anahtarlıkta kayıtlı tüm gizli bilgilere erişmesini sağlar. Flatseal'de {files} konumlarını Arroxy'nin Other files listesine, org.freedesktop.secrets adını da Session Bus bölümündeki Talks listesine ekleyip Arroxy'yi yeniden başlatın veya şunu çalıştırıp yeniden başlatın: {command}",
     "duplicate": "Zaten vardı: yinelenen öğe olduğu için sonlandı",
     "paste_downloading": "{known, select, true {{count, number} öğe indiriliyor} other {İndiriliyor}}{leftOut, plural, =0 {} one { · # bağlantı dışarıda bırakıldı} other { · # bağlantı dışarıda bırakıldı}}",
+    "kept_first": "{count, plural, one {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} tutuldu} other {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} tutuldu}}",
     "list_not_walked": "İçindeki bir liste taranmadı",
     "sites_refused": "{count, plural, one {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} Arroxy'nin indirme yapmadığı bir sitede} other {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} Arroxy'nin indirme yapmadığı sitelerde}}",
     "entries_unrecognized": "{count, plural, one {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} Arroxy'nin indirmediği bir sayfaya yönlendiriyor} other {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} Arroxy'nin indirmediği sayfalara yönlendiriyor}}",
@@ -193,6 +197,7 @@
     "folder_full": "Yer yok: {path}",
     "same_parts": "Başka bir görev aynı sonucu oluşturuyor",
     "earlier_delivery": "Önceki dosyaları taşınana kadar bekliyor",
+    "replace_unfinished": "Bu dosyadaki başka bir değişikliğin bitmesi bekleniyor",
     "day_open": "{day} tarihindeki tüm öğelerin listelenmesi bekleniyor",
     "route_down": "Seçilen ağ rotası çalışmıyor",
     "proxy_unusable": "{why, select, socks4 {Arroxy SOCKS4 proxy'lerini desteklemiyor} kind {Arroxy bu proxy türünü desteklemiyor} unreadable {Arroxy proxy'nizin adresini okuyamıyor} other {Arroxy proxy'nizi kullanamıyor}}",
@@ -238,6 +243,7 @@
     "live_not_supported_yet": "Bu bir canlı yayın ve Arroxy henüz canlı yayınları kaydedemiyor",
     "geo_restricted": "{site}, bu bilgisayarın bağlantısının geldiği ülkede bunu göstermiyor",
     "blocked_in_country": "Bir hak sahibi, bu bilgisayarın bağlantısının geldiği ülkede bunu {site} sitesinde engelledi",
+    "restricted_here": "Bu ağ veya hesap, okul ya da ofislerdeki gibi, {site} sitesinin gösterdiklerini kısıtlıyor; başka bir ağ veya hesap bunu gösterebilir",
     "drm": "{site} bunu yalnızca kopya korumasıyla sunuyor ve Arroxy bunu indiremiyor",
     "streamed_only": "{site} bu öğeyi yalnızca indiricinin henüz okuyamadığı bir şekilde gönderdi; daha sonra yeniden deneyin",
     "token_sign_in_not_supported_yet": "{site} sitesinde oturum açma bu sürümde desteklenmiyor: site, Arroxy'nin oturum açarken kullandığı çerezleri kabul etmiyor",
@@ -499,6 +505,7 @@
     "undo_expired": "Geri almak için çok geç: kenara ayrılan bağlantılar artık yok",
     "changed_since": "Okunduktan sonra değişti",
     "import_answered": "Arroxy'nin önceki sürümüyle ilgili soru zaten yanıtlandı",
+    "import_failed": "Önceki Arroxy'nizden hiçbir şey aktarılmadı: {why}. Yeniden deneyin veya geri kalanlardan aktarılacakları seçin",
     "feedback_not_sent": "Geri bildirim gönderilmedi ve hiçbir şey saklanmadı. {minutes, plural, =0 {Ağ bağlantısını kontrol edip yeniden deneyin} one {Yeniden denemeden önce yaklaşık # dakika bekleyin} other {Yeniden denemeden önce yaklaşık # dakika bekleyin}}",
     "language_shipped": "Arroxy zaten {language} dilinde",
     "not_trashed": "{path} çöp kutusuna taşınamadı: {why, select, offline {bağlı olmayan bir sürücüde} refused {çöp kutusu reddetti} changed {Arroxy oluşturduktan sonra değişti ve bu sürücüde çöp kutusu yok} other {{why}}}",
@@ -1580,6 +1587,7 @@
     "queue": {
       "allPaused": "Tüm indirmeler duraklatıldı",
       "downloading": "{count, plural, =0 {Hiçbir şey indirilmiyor} one {# indiriliyor} other {# indiriliyor}}",
+      "finishing": "{count, plural, one {# tamamlanıyor} other {# tamamlanıyor}}",
       "needYou": "{count, plural, one {# sizi bekliyor} other {# sizi bekliyor}}"
     }
   },
@@ -1647,6 +1655,8 @@
       "noListing": "{task} görevinin girdileri listeleyen bir sorusu yok",
       "listedWords": "Listelenen bir girdiyi, arroxy listed list komutunun gösterdiği gibi '<task>/<entry>' biçiminde belirtin",
       "nameIt": "{words} adını belirtin",
+      "noSuggestions": "Site bu sözcükler için öneri sunmuyor.",
+      "refForm": "{words} için şu yazımı kullanın: {form}",
       "namedWithRef": "Bir {words}, --ref ile belirtilir",
       "severalActions": "Birden çok {verb} eylemi uygulanabilir; birini seçin:",
       "needsYes": "{label} onay gerektiriyor: --yes ekleyin",
@@ -1704,7 +1714,19 @@
       "keyFromStdin": "Anahtarı istemek yerine stdin'den okur",
       "keyNone": "Anahtar verilmedi: istemde yazın ya da --stdin ile aktarın",
       "keyOnCommandLine": "Anahtar hiçbir zaman komut satırına yazılmaz, çünkü kabuk geçmişi ve işlem listeleri onu saklar: anahtarı | ile standart girdiye aktarın veya istemde yazın: {command}",
-      "ownKey": "ya da kendi anahtarınızı kullanın: {command}"
+      "ownKey": "ya da kendi anahtarınızı kullanın: {command}",
+      "settingValue": "değer: {value}",
+      "shipped": "Arroxy'nin varsayılan değeri",
+      "setHidden": "ayarlı (sizin değeriniz, gösterilmiyor)",
+      "toPosition": "{label}: --to bir konum alır, {given} geçerli değil",
+      "notARow": "{label}: {row} şu satırlardan biri değil: {rows}",
+      "takesNo": "{label}: {flag} kabul etmez",
+      "takesNoChoices": "{label}: seçenek kabul etmez",
+      "takesNoOmit": "{label}: --omit veya --include kabul etmez",
+      "valueTwice": "{key}: değeri yalnızca bir kez verin, anahtardan sonra veya --value ile",
+      "setAndUnset": "{flag} için hem değer verilmiş hem de değerin kaldırılması istenmiş: yalnızca birini belirtin",
+      "unsetChoice": "{choice} bir seçenektir, varsayılanlarınızdan biri değildir: değerini kaldırmak için {command} komutunu çalıştırın",
+      "notSet": "ayarlanmamış"
     },
     "core": {
       "startDevDaemon": "Bu çalışma kopyasının geliştirme amaçlı arka plan hizmetini başlatın: {command}",
@@ -1712,6 +1734,7 @@
       "starting": "Arroxy çekirdeğinin başlaması bekleniyor; bu bir dakika sürebilir.",
       "openApp": "Arroxy uygulamasını açın, ardından yeniden deneyin.",
       "commandStarts": "{command} gibi bir komut, çekirdeği pencere açmadan arka planda başlatır; ardından {help} tüm komutları listeler.",
+      "noDesktopStarts": "Burada masaüstü oturumu bulunamadı, bu yüzden çekirdek bir komutla başlatılamaz: Arroxy uygulamasını bu bilgisayardaki bir masaüstü oturumunda açın, ardından yeniden deneyin.",
       "commandRestarts": "{command} gibi bir komut, Arroxy'yi pencere açmadan arka planda yeniden başlatır.",
       "startCoreForFolder": "Verilerini {folder} klasöründe tutan Arroxy çekirdeğini başlatın.",
       "fixThenStart": "Bunu düzeltin, ardından yeniden başlatın. {hint}",
@@ -1768,6 +1791,8 @@
       "requestPreselected": "--request önceden belirlenen seçeneklerle yanıt verir: yalnızca --paused ve --yes ile kullanılabilir",
       "nameDownload": "Yanıtlanacak indirmeyi veya --request '<'key'>' ile bir isteği belirtin",
       "cantAddWithoutStarting": "{id} görevinin sorusunda başlatmadan ekleyen bir yanıt yok",
+      "pickOne": "sorunun seçeneklerinden birini seçin: {offered}",
+      "noAnswerAsItStands": "{id} numaralı görevin sorusunun şu hâliyle bir yanıtı yok: --instead ile seçeneklerinden birini seçin",
       "doesntAskFlag": "{id} görevi {flag} için soru sormuyor",
       "doesntAskInstead": "{id} numaralı görev, yerine ne yapılacağını sormuyor",
       "insteadUnknown": "{id} numaralı görev {given} seçeneğini sunmuyor; sorudaki seçenekler: {offered}",
@@ -1907,7 +1932,15 @@
       "notice": "uyarı: {words}{needsPerson, select, true { (sizi bekliyor)} other {}}",
       "why": "neden: {reason}",
       "resultInput": "sonuç {id}",
-      "request": "{input}{more, plural, =0 {} one { ve # tane daha} other { ve # tane daha}}: {count, plural, one {# indirme} other {# indirme}}, {at} tarihinde eklendi"
+      "request": "{input}{more, plural, =0 {} one { ve # tane daha} other { ve # tane daha}}: {count, plural, one {# indirme} other {# indirme}}, {at} tarihinde eklendi",
+      "pageGone": "Sitenin mesajı: {text}",
+      "pagePrivate": "Site, bu sayfanın gizli olduğunu veya var olmadığını bildiriyor.",
+      "pageEmpty": "Site hiçbir şey döndürmedi. İstekleri sınırlıyor olabilir; biraz sonra yeniden deneyin.",
+      "pageUnreadable": "Arroxy şu anda bu sayfayı okuyamıyor. Site sayfayı değiştirmiş; bir Arroxy güncellemesi bunu düzeltecek.",
+      "pageRoute": "Arroxy siteye ulaşamadı. Ağ bağlantısını denetleyin, ardından yeniden deneyin.",
+      "noPage": "{reason, select, music {Arroxy, YouTube Music sayfalarını okumaz} short {Arroxy, bir Short videosunun kendi sayfasını okumaz} other {Bu adreste Arroxy'nin okuduğu bir sayfa yok}}; arroxy add, bağlantının götürdüğü içeriği indirir.",
+      "pagePartly": "Bu sayfanın bir kısmı okunamadı.",
+      "commentsOff": "Bu video için yorumlar kapalı."
     },
     "report": {
       "notFoundBeside": "yanına yerleştirilecek {key} {noun} yok",
@@ -2120,6 +2153,7 @@
     "contact_at_most_characters": "en fazla {max} karakterlik bir iletişim bilgisi",
     "at_most_screenshots": "en fazla {max} ekran görüntüsü",
     "at_most_one_of": "{names} arasından en fazla biri",
-    "field_or_part": "{fields} alanlarından biri ya da noktalı bir yolla bunlardan birinin bir parçası, örneğin {example}"
+    "field_or_part": "{fields} alanlarından biri ya da noktalı bir yolla bunlardan birinin bir parçası, örneğin {example}",
+    "exactly_one_of": "şunlardan tam olarak biri: {names}"
   }
 }

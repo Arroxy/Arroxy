@@ -9,6 +9,7 @@
       "whatsNew": "Wat is er nieuw"
     },
     "tray": {
+      "lineFinishing": "{count, number} in afronding{need, plural, =0 {} one { · # wacht op je} other { · # wachten op je}}",
       "line": "{mode, select, paused {Downloads gepauzeerd} idle {Niets aan het downloaden} other {{count, number} aan het downloaden{progress, select, none {} estimate { · ongeveer {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} one { · # heeft je nodig} other { · # hebben je nodig}}",
       "starting": "Bezig met starten…",
       "updatingDatabase": "Database wordt bijgewerkt…",
@@ -39,7 +40,9 @@
     "dialog": {
       "cancel": "Annuleren",
       "quitTitle": "Arroxy afsluiten?",
-      "quit": "Afsluiten"
+      "quit": "Afsluiten",
+      "restartTitle": "Arroxy opnieuw starten om bij te werken?",
+      "restart": "Opnieuw starten"
     },
     "question": {
       "restart": "Opnieuw starten",
@@ -85,6 +88,7 @@
     "browser_keyring_not_shared": "De Flatpak van Arroxy kan de aanmeldingen van {browser} niet lezen. Als je de sleutelbos deelt, kan Arroxy bij elk geheim dat erin is opgeslagen, niet alleen bij de geheimen van {browser}. Voeg in Flatseal {files} toe aan Other files van Arroxy en org.freedesktop.secrets aan Talks onder de sessiebus, en start Arroxy opnieuw, of voer dit uit en start Arroxy daarna opnieuw: {command}",
     "duplicate": "Al aanwezig: geëindigd als duplicaat",
     "paste_downloading": "{known, select, true {Bezig met downloaden: {count, number}} other {Bezig met downloaden}}{leftOut, plural, =0 {} one { · # link weggelaten} other { · # links weggelaten}}",
+    "kept_first": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} is behouden} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} zijn behouden}}",
     "list_not_walked": "Een lijst hierin is niet doorlopen",
     "sites_refused": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} staat op een site waar Arroxy niets vandaan downloadt} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} staan op sites waar Arroxy niets vandaan downloadt}}",
     "entries_unrecognized": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} leidt naar een pagina die Arroxy niet downloadt} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} leiden naar pagina's die Arroxy niet downloadt}}",
@@ -193,6 +197,7 @@
     "folder_full": "Geen ruimte in {path}",
     "same_parts": "Een andere taak werkt al aan hetzelfde resultaat",
     "earlier_delivery": "Wachten tot de eerdere bestanden zijn verplaatst",
+    "replace_unfinished": "Wacht tot een andere wijziging van dit bestand klaar is",
     "day_open": "Wachten tot alle items van {day} bekend zijn",
     "route_down": "De route werkt niet",
     "proxy_unusable": "{why, select, socks4 {Arroxy ondersteunt geen SOCKS4-proxy's} kind {Arroxy ondersteunt dit type proxy niet} unreadable {Arroxy kan het adres van je proxy niet lezen} other {Arroxy kan je proxy niet gebruiken}}",
@@ -238,6 +243,7 @@
     "live_not_supported_yet": "Dit is een livestream, en die kan Arroxy nog niet opnemen",
     "geo_restricted": "{site} toont dit niet in het land van waaruit deze computer verbinding maakt",
     "blocked_in_country": "Een rechthebbende heeft dit op {site} geblokkeerd in het land van waaruit deze computer verbinding maakt",
+    "restricted_here": "Dit netwerk of account beperkt wat {site} toont, zoals op een school of kantoor; met een ander netwerk of account is dit mogelijk wel te zien",
     "drm": "{site} biedt dit alleen met kopieerbeveiliging aan, dus Arroxy kan het niet downloaden",
     "streamed_only": "{site} heeft dit item alleen in een vorm aangeleverd die de downloader nog niet kan lezen. Probeer het later opnieuw",
     "token_sign_in_not_supported_yet": "Aanmelden bij {site} wordt in deze versie niet ondersteund: de site accepteert de cookies niet waarmee Arroxy zich aanmeldt",
@@ -499,6 +505,7 @@
     "undo_expired": "Te laat om ongedaan te maken: de geplakte links die apart waren gezet, zijn weg",
     "changed_since": "Gewijzigd sinds het werd gelezen",
     "import_answered": "De vraag over je vorige versie van Arroxy is al beantwoord",
+    "import_failed": "Er is niets overgezet uit je eerdere Arroxy: {why}. Probeer het opnieuw of kies wat je van de rest wilt overzetten",
     "feedback_not_sent": "De feedback is niet verzonden en er is niets bewaard. {minutes, plural, =0 {Controleer de verbinding en probeer het opnieuw} one {Wacht ongeveer # minuut voordat je het opnieuw probeert} other {Wacht ongeveer # minuten voordat je het opnieuw probeert}}",
     "language_shipped": "Arroxy is al in het {language} beschikbaar",
     "not_trashed": "{path} kon niet naar de prullenbak: {why, select, offline {het staat op een schijf die niet is verbonden} refused {de prullenbak weigerde het} changed {het is gewijzigd sinds Arroxy het maakte en deze schijf heeft geen prullenbak} other {{why}}}",
@@ -1580,6 +1587,7 @@
     "queue": {
       "allPaused": "Alle downloads gepauzeerd",
       "downloading": "{count, plural, =0 {Geen downloads bezig} one {# download bezig} other {# downloads bezig}}",
+      "finishing": "{count, plural, one {# wordt afgerond} other {# worden afgerond}}",
       "needYou": "{count, plural, one {# wacht op jou} other {# wachten op jou}}"
     }
   },
@@ -1647,6 +1655,8 @@
       "noListing": "Taak {task} heeft geen vraag die lijstitems opsomt",
       "listedWords": "Geef een item uit de lijst op als '<task>/<entry>', zoals arroxy listed list het toont",
       "nameIt": "Geef de {words} op",
+      "noSuggestions": "De site geeft geen suggesties voor deze woorden.",
+      "refForm": "Geef {words} op als {form}",
       "namedWithRef": "Een {words} geef je op met --ref",
       "severalActions": "Er zijn meerdere {verb}-acties van toepassing; kies er één:",
       "needsYes": "{label} moet worden bevestigd: voeg --yes toe",
@@ -1704,7 +1714,19 @@
       "keyFromStdin": "De sleutel van stdin lezen in plaats van ernaar te vragen",
       "keyNone": "Er is geen sleutel opgegeven: typ hem bij de prompt of geef hem via een pipe door met --stdin",
       "keyOnCommandLine": "Een sleutel hoort nooit op de opdrachtregel, waar de shellgeschiedenis en proceslijsten hem bewaren: geef hem door via een pipe, of typ hem bij de prompt: {command}",
-      "ownKey": "of gebruik een eigen sleutel: {command}"
+      "ownKey": "of gebruik een eigen sleutel: {command}",
+      "settingValue": "waarde: {value}",
+      "shipped": "standaardwaarde van Arroxy",
+      "setHidden": "ingesteld (je eigen waarde, niet getoond)",
+      "toPosition": "{label}: --to verwacht een positie, niet {given}",
+      "notARow": "{label}: {row} is geen van de rijen: {rows}",
+      "takesNo": "{label}: accepteert geen {flag}",
+      "takesNoChoices": "{label}: accepteert geen keuzes",
+      "takesNoOmit": "{label}: accepteert geen --omit of --include",
+      "valueTwice": "{key}: geef de waarde één keer op, na de sleutel of met --value",
+      "setAndUnset": "{flag} krijgt een waarde en wordt tegelijk gewist: geef een van de twee op",
+      "unsetChoice": "{choice} is een keuze, niet een van je standaardinstellingen: voer {command} uit om die keuze te wissen",
+      "notSet": "niet ingesteld"
     },
     "core": {
       "startDevDaemon": "Start de dev-daemon van deze checkout: {command}",
@@ -1712,6 +1734,7 @@
       "starting": "Wachten tot de kern van Arroxy is gestart. Dit kan een minuut duren.",
       "openApp": "Open de Arroxy-app en probeer het opnieuw.",
       "commandStarts": "Een opdracht zoals {command} start de kern op de achtergrond, zonder een venster te openen; daarna toont {help} alle opdrachten.",
+      "noDesktopStarts": "Er is hier geen bureaubladsessie gevonden, dus een opdracht kan de kern niet starten: open de Arroxy-app in een bureaubladsessie op deze computer en probeer het dan opnieuw.",
       "commandRestarts": "Een opdracht zoals {command} start Arroxy opnieuw op de achtergrond, zonder een venster te openen.",
       "startCoreForFolder": "Start de Arroxy-kern die zijn gegevens bewaart in {folder}.",
       "fixThenStart": "Los dat op en start hem dan opnieuw. {hint}",
@@ -1768,6 +1791,8 @@
       "requestPreselected": "--request antwoordt met de vooraf geselecteerde keuzes: het accepteert alleen --paused en --yes",
       "nameDownload": "Geef de download op waarvan je de vraag wilt beantwoorden, of een verzoek met --request '<'sleutel'>'",
       "cantAddWithoutStarting": "de vraag van taak {id} biedt geen antwoord dat de download toevoegt zonder te starten",
+      "pickOne": "kies een van de opties: {offered}",
+      "noAnswerAsItStands": "de vraag van taak {id} heeft in deze vorm geen antwoord: kies een van de opties met --instead",
       "doesntAskFlag": "taak {id} vraagt niet om {flag}",
       "doesntAskInstead": "taak {id} vraagt niet wat er in plaats daarvan gemaakt moet worden",
       "insteadUnknown": "taak {id} biedt {given} niet aan; de keuzes bij de vraag zijn: {offered}",
@@ -1907,7 +1932,15 @@
       "notice": "melding: {words}{needsPerson, select, true { (je moet iets doen)} other {}}",
       "why": "waarom: {reason}",
       "resultInput": "resultaat {id}",
-      "request": "{input}{more, plural, =0 {} one { en # meer} other { en # meer}}: {count, plural, one {# download} other {# downloads}}, toegevoegd op {at}"
+      "request": "{input}{more, plural, =0 {} one { en # meer} other { en # meer}}: {count, plural, one {# download} other {# downloads}}, toegevoegd op {at}",
+      "pageGone": "De site meldt: {text}",
+      "pagePrivate": "Volgens de site is deze pagina privé of bestaat die niet.",
+      "pageEmpty": "De site gaf niets terug. Mogelijk beperkt de site het aantal verzoeken; probeer het zo meteen opnieuw.",
+      "pageUnreadable": "Arroxy kan deze pagina nu niet lezen. De site heeft de pagina gewijzigd; een update van Arroxy lost dit op.",
+      "pageRoute": "Arroxy kon de site niet bereiken. Controleer de verbinding en probeer het dan opnieuw.",
+      "noPage": "{reason, select, music {Arroxy leest geen pagina's van YouTube Music} short {Arroxy leest de eigen pagina van een Short niet} other {Arroxy leest geen pagina op dit adres}}; arroxy add downloadt waar de link naartoe leidt.",
+      "pagePartly": "Een deel van deze pagina kon niet worden gelezen.",
+      "commentsOff": "Reacties zijn uitgeschakeld voor deze video."
     },
     "report": {
       "notFoundBeside": "geen {noun} {key} om het naast te plaatsen",
@@ -2120,6 +2153,7 @@
     "contact_at_most_characters": "contactgegevens van maximaal {max} tekens",
     "at_most_screenshots": "hoogstens {max} schermafbeeldingen",
     "at_most_one_of": "hoogstens één van {names}",
-    "field_or_part": "een van {fields}, of een deel daarvan via een pad met punten, zoals {example}"
+    "field_or_part": "een van {fields}, of een deel daarvan via een pad met punten, zoals {example}",
+    "exactly_one_of": "precies één van {names}"
   }
 }

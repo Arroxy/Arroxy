@@ -22,6 +22,7 @@
     "figureLabel": "Wszystkie pobierania",
     "coming": "Nadchodzące",
     "figureDownloading": "Pobieranie · {figure}",
+    "figureFinishing": "Kończenie · {size}",
     "figurePaused": "Wstrzymane · {figure}"
   },
   "agents": {
@@ -131,6 +132,7 @@
     "answered": "Na to pytanie już udzielono odpowiedzi.",
     "noCore": "Arroxy nie mogło odczytać pytania.",
     "retry": "Spróbuj ponownie",
+    "unreadable": "Nie można teraz odczytać ustawień poprzedniej wersji Arroxy: {reason}. Spróbuj ponownie lub kontynuuj bez nich.",
     "profiles": "{count, plural, one {# profil} few {# profile} many {# profili} other {# profilu}}",
     "kept": "Ustawienia poprzedniej wersji Arroxy pozostaną takie, jakie były.",
     "becomes": "{what}: {value}",
@@ -599,6 +601,7 @@
       "download": "Pobierz",
       "downloadAgain": "Pobierz ponownie",
       "thisOne": "Ten {word, select, tracks {utwór} posts {post} items {element} other {film}}",
+      "thisOneAgain": "Ten {word, select, tracks {utwór} posts {post} items {element} other {film}} ponownie",
       "theList": "{kind, select, playlist {Playlista} album {Album} mix {Składanka} uploads {Kanał} liked {Polubione filmy} watch_later {Lista filmów do obejrzenia później} channel {Kanał} tab {Kanał} search {Wyniki wyszukiwania} show {Program} feed {Kanał aktualności} gallery {Galeria} post {Post} other {Playlista}}",
       "oneItem": "{images, select, yes {Jeden element} other {Jeden film}}",
       "aList": "{images, select, yes {Galeria} other {Playlista}}",
@@ -1400,6 +1403,7 @@
     "hotkeyRecording": "Naciśnij klawisze…",
     "hotkeyPress": "Naciśnij nowe klawisze. Escape zachowuje stare.",
     "hotkeyTaken": "Inna aplikacja może już używać skrótu {keys}, więc ten skrót nic nie robi. Zmień go na inne klawisze.",
+    "hotkeyUnreadable": "Ten skrót klawiszowy używa klawiszy, które wymagają nowszej wersji Arroxy, więc tutaj nie działa. Zaktualizuj Arroxy albo wybierz inne klawisze.",
     "hotkeyRefused": {
       "typing": "Inne aplikacje potrzebują {keys}. Przytrzymaj {primary} z {hold} albo użyj samego klawisza F.",
       "primaryAlone": "Inne aplikacje używają {primary} z jednym klawiszem do własnych poleceń, takich jak kopiowanie i wklejanie. Dodaj {hold}.",
@@ -1444,6 +1448,8 @@
     "cliNotRead": "Arroxy nie udało się ustalić stanu wiersza polecenia: {reason}",
     "cliRemove": "Usuń",
     "cliRemoveName": "Usuń wiersz polecenia",
+    "cliLeft": "Własne polecenie tej kopii Arroxy jest też w {where} i pochodzi z wcześniejszej instalacji. „Usuń” kasuje je oraz wiersze dodane przez Arroxy do pliku startowego Twojej powłoki.",
+    "cliElsewhereLeft": "Terminal uruchamia najpierw inne polecenie {arroxy}, w {where}. Polecenie tej kopii Arroxy jest w {left} i będzie uruchamiane, gdy tamtego już nie będzie. „Usuń” kasuje polecenie tej kopii Arroxy oraz wiersze dodane przez Arroxy do pliku startowego Twojej powłoki.",
     "cliAgentsUse": "Aplikacje agentów dodane na ekranie „Agenci” uruchamiają Arroxy przez to polecenie, więc jego usunięcie wyłączy je do czasu ponownej instalacji.",
     "cliInstall": "Zainstaluj",
     "cliInstallName": "Zainstaluj wiersz polecenia",
@@ -1820,6 +1826,10 @@
     "stopped": {
       "title": "Arroxy zostało zatrzymane",
       "text": "Uruchom Arroxy ponownie tam, gdzie działa; pobierania będą kontynuowane od miejsca przerwania."
+    },
+    "absent": {
+      "title": "Aplikacja Arroxy nie jest uruchomiona",
+      "browser": "Otwórz aplikację Arroxy na komputerze, na którym jest zainstalowana. Ta strona połączy się, gdy tylko Arroxy odpowie."
     },
     "unreadable": {
       "title": "Arroxy i to okno się nie rozumieją",

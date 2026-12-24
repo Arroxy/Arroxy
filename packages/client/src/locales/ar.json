@@ -9,6 +9,7 @@
       "whatsNew": "ما الجديد"
     },
     "tray": {
+      "lineFinishing": "{count, number} قيد الإكمال{need, plural, =0 {} zero { · # بانتظار إجراء منك} one { · # بانتظار إجراء منك} two { · # بانتظار إجراء منك} few { · # بانتظار إجراء منك} many { · # بانتظار إجراء منك} other { · # بانتظار إجراء منك}}",
       "line": "{mode, select, paused {التنزيلات متوقفة مؤقتًا} idle {لا تنزيلات جارية} other {قيد التنزيل: {count, number}{progress, select, none {} estimate { · نحو {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} zero { · لا مهام بانتظار إجراء منك} one { · مهمة واحدة بانتظار إجراء منك} two { · مهمتان بانتظار إجراء منك} few { · # مهام بانتظار إجراء منك} many { · # مهمة بانتظار إجراء منك} other { · # مهمة بانتظار إجراء منك}}",
       "starting": "جارٍ البدء…",
       "updatingDatabase": "جارٍ تحديث قاعدة البيانات…",
@@ -39,7 +40,9 @@
     "dialog": {
       "cancel": "إلغاء",
       "quitTitle": "إنهاء Arroxy؟",
-      "quit": "إنهاء"
+      "quit": "إنهاء",
+      "restartTitle": "إعادة تشغيل Arroxy للتحديث؟",
+      "restart": "إعادة التشغيل"
     },
     "question": {
       "restart": "إعادة التشغيل",
@@ -85,6 +88,7 @@
     "browser_keyring_not_shared": "يتعذّر على إصدار Flatpak من Arroxy قراءة بيانات تسجيل الدخول في {browser}. تتيح مشاركة سلسلة المفاتيح لـ Arroxy الوصول إلى كل الأسرار المحفوظة فيها، وليس أسرار {browser} وحدها. في Flatseal، يُرجى إضافة {files} إلى Other files الخاصة بـ Arroxy وإضافة org.freedesktop.secrets إلى Talks ضمن session bus، ثم إعادة تشغيل Arroxy، أو تشغيل هذا الأمر ثم إعادة تشغيله: {command}",
     "duplicate": "الملف موجود مسبقًا: انتهت المهمة لأنها مكرّرة",
     "paste_downloading": "{known, select, true {جارٍ تنزيل {count, number}} other {جارٍ التنزيل}}{leftOut, plural, =0 {} zero { · تم استبعاد # رابط} one { · تم استبعاد رابط واحد} two { · تم استبعاد رابطين} few { · تم استبعاد # روابط} many { · تم استبعاد # رابطًا} other { · تم استبعاد # رابط}}",
+    "kept_first": "{count, plural, zero {لم يتم حفظ أي {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}} one {تم حفظ {entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}}} two {تم حفظ {entryWord, select, videos {فيديوهين} tracks {مقطوعتين} posts {منشورين} items {عنصرين} other {عنصرين}}} few {تم حفظ # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}}} many {تم حفظ # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشورًا} items {عنصرًا} other {عنصرًا}}} other {تم حفظ # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}}}",
     "list_not_walked": "لم يتم فتح قائمة موجودة بداخلها",
     "sites_refused": "{count, plural, zero {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} على مواقع لا يُنزّل منها Arroxy} one {يوجد {entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}} على موقع لا يُنزّل منه Arroxy} two {يوجد {entryWord, select, videos {فيديوهان} tracks {مقطوعتان} posts {منشوران} items {عنصران} other {عنصران}} على مواقع لا يُنزّل منها Arroxy} few {يوجد # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} على مواقع لا يُنزّل منها Arroxy} many {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}} على مواقع لا يُنزّل منها Arroxy} other {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} على مواقع لا يُنزّل منها Arroxy}}",
     "entries_unrecognized": "{count, plural, zero {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy} one {{entryWord, select, videos {فيديو واحد يؤدي} tracks {مقطوعة واحدة تؤدي} posts {منشور واحد يؤدي} items {عنصر واحد يؤدي} other {عنصر واحد يؤدي}} إلى صفحة لا يُنزّلها Arroxy} two {{entryWord, select, videos {فيديوهان يؤديان} tracks {مقطوعتان تؤديان} posts {منشوران يؤديان} items {عنصران يؤديان} other {عنصران يؤديان}} إلى صفحات لا يُنزّلها Arroxy} few {# {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy} many {# {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}} تؤدي إلى صفحات لا يُنزّلها Arroxy} other {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy}}",
@@ -193,6 +197,7 @@
     "folder_full": "لا توجد مساحة في {path}",
     "same_parts": "مهمة أخرى تُنشئ النتيجة نفسها",
     "earlier_delivery": "في انتظار انتهاء نقل ملفاته السابقة",
+    "replace_unfinished": "في انتظار انتهاء تغيير آخر على هذا الملف",
     "day_open": "في انتظار إدراج كل عناصر {day}",
     "route_down": "مسار الشبكة معطّل",
     "proxy_unusable": "{why, select, socks4 {لا يدعم Arroxy الخوادم الوكيلة من نوع SOCKS4} kind {لا يدعم Arroxy هذا النوع من الخوادم الوكيلة} unreadable {يتعذّر على Arroxy قراءة عنوان الخادم الوكيل} other {يتعذّر على Arroxy استخدام الخادم الوكيل}}",
@@ -238,6 +243,7 @@
     "live_not_supported_yet": "هذا بث مباشر، ولا يمكن لـ Arroxy تسجيله بعد",
     "geo_restricted": "لا يعرض {site} هذا المحتوى في البلد الذي يتصل منه هذا الكمبيوتر",
     "blocked_in_country": "حظر أحد أصحاب الحقوق هذا المحتوى على {site} في البلد الذي يتصل منه هذا الكمبيوتر",
+    "restricted_here": "تقيّد هذه الشبكة أو هذا الحساب ما يعرضه {site}، كما في المدارس أو المكاتب؛ وقد يظهر هذا المحتوى على شبكة أخرى أو بحساب آخر",
     "drm": "لا يقدّم {site} هذا المحتوى إلا محميًا ضد النسخ، ولا يستطيع Arroxy تنزيله",
     "streamed_only": "أرسل {site} هذا العنصر بشكل لا تستطيع أداة التنزيل قراءته بعد؛ يُرجى إعادة المحاولة لاحقًا",
     "token_sign_in_not_supported_yet": "تسجيل الدخول إلى {site} غير مدعوم في هذا الإصدار: لا يقبل ملفات تعريف الارتباط التي يسجّل Arroxy الدخول بها",
@@ -499,6 +505,7 @@
     "undo_expired": "فات وقت التراجع: حُذفت الروابط الملصقة التي حُفظت جانبًا",
     "changed_since": "تغيّر منذ قراءته",
     "import_answered": "تمت الإجابة عن السؤال المتعلق بإصدار Arroxy السابق",
+    "import_failed": "لم يُنقل أي شيء من إصدار Arroxy السابق: {why}. يمكن إعادة المحاولة أو اختيار أشياء أخرى لنقلها",
     "feedback_not_sent": "لم تُرسل الملاحظات ولم يُحفظ أي شيء. {minutes, plural, =0 {يُرجى التحقق من الاتصال وإعادة المحاولة} zero {يُرجى الانتظار نحو # دقيقة قبل إعادة المحاولة} one {يُرجى الانتظار نحو دقيقة واحدة قبل إعادة المحاولة} two {يُرجى الانتظار نحو دقيقتين قبل إعادة المحاولة} few {يُرجى الانتظار نحو # دقائق قبل إعادة المحاولة} many {يُرجى الانتظار نحو # دقيقة قبل إعادة المحاولة} other {يُرجى الانتظار نحو # دقيقة قبل إعادة المحاولة}}",
     "language_shipped": "Arroxy متوفر باللغة {language} بالفعل",
     "not_trashed": "تعذّر نقل {path} إلى سلة المهملات: {why, select, offline {يقع على محرك أقراص غير متصل} refused {رفضت سلة المهملات نقله} changed {تغيّر منذ أن أنشأه Arroxy، ولا توجد سلة مهملات على محرك الأقراص هذا} other {{why}}}",
@@ -1580,6 +1587,7 @@
     "queue": {
       "allPaused": "كل التنزيلات متوقفة مؤقتًا",
       "downloading": "{count, plural, =0 {لا يوجد تنزيل حاليًا} zero {# قيد التنزيل} one {# قيد التنزيل} two {# قيد التنزيل} few {# قيد التنزيل} many {# قيد التنزيل} other {# قيد التنزيل}}",
+      "finishing": "{count, plural, zero {# قيد الإكمال} one {# قيد الإكمال} two {# قيد الإكمال} few {# قيد الإكمال} many {# قيد الإكمال} other {# قيد الإكمال}}",
       "needYou": "{count, plural, zero {# بانتظار إجراء منك} one {# بانتظار إجراء منك} two {# بانتظار إجراء منك} few {# بانتظار إجراء منك} many {# بانتظار إجراء منك} other {# بانتظار إجراء منك}}"
     }
   },
@@ -1647,6 +1655,8 @@
       "noListing": "لا تحتوي المهمة {task} على سؤال يعرض عناصر",
       "listedWords": "يجب تحديد العنصر المعروض بالصيغة '<task>/<entry>'، وفقًا لمخرجات arroxy listed list",
       "nameIt": "يجب تحديد اسم {words}",
+      "noSuggestions": "لا يقترح الموقع شيئًا لهذه الكلمات.",
+      "refForm": "يجب تحديد {words} بالصيغة {form}",
       "namedWithRef": "يُحدَّد {words} باستخدام --ref",
       "severalActions": "تنطبق عدة إجراءات {verb}؛ يجب اختيار واحد منها:",
       "needsYes": "{label} يتطلب التأكيد: يجب إضافة --yes",
@@ -1704,7 +1714,19 @@
       "keyFromStdin": "قراءة المفتاح من stdin بدلاً من طلبه",
       "keyNone": "لم يتم إدخال أي مفتاح: يمكن كتابته عند المطالبة، أو تمريره باستخدام --stdin",
       "keyOnCommandLine": "لا يُكتب المفتاح أبدًا في سطر الأوامر، حيث يحفظه سجل أوامر الصدفة وقوائم العمليات: يجب تمريره عبر أنبوب أو كتابته عند المطالبة: {command}",
-      "ownKey": "أو استخدام مفتاحك الشخصي: {command}"
+      "ownKey": "أو استخدام مفتاحك الشخصي: {command}",
+      "settingValue": "القيمة: {value}",
+      "shipped": "القيمة الافتراضية في Arroxy",
+      "setHidden": "تم التعيين (قيمتك الخاصة، لا تُعرض)",
+      "toPosition": "{label}: يقبل --to موضعًا في القائمة، وليس {given}",
+      "notARow": "{label}: {row} ليس من الصفوف: {rows}",
+      "takesNo": "{label}: لا يُقبل {flag} هنا",
+      "takesNoChoices": "{label}: لا تُقبل أي خيارات هنا",
+      "takesNoOmit": "{label}: لا يُقبل --omit أو --include هنا",
+      "valueTwice": "{key}: يجب تحديد القيمة مرة واحدة فقط، بعد المفتاح أو عبر --value",
+      "setAndUnset": "{flag}: حُدّدت له قيمة وطُلب إلغاء تعيينه في الوقت نفسه؛ يجب الاكتفاء بأحدهما",
+      "unsetChoice": "{choice} خيار، وليس إحدى مجموعات إعداداتك الافتراضية. لإلغاء تعيينه، يجب تشغيل {command}",
+      "notSet": "غير معيّن"
     },
     "core": {
       "startDevDaemon": "تشغيل الخدمة الخلفية للتطوير الخاصة بنسخة المصدر هذه: {command}",
@@ -1712,6 +1734,7 @@
       "starting": "جارٍ انتظار بدء تشغيل محرّك Arroxy، وقد يستغرق ذلك دقيقة.",
       "openApp": "افتح تطبيق Arroxy، ثم حاول مرة أخرى.",
       "commandStarts": "يشغّل أمرٌ مثل {command} المحرّك في الخلفية دون فتح أي نافذة، ثم يعرض {help} جميع الأوامر.",
+      "noDesktopStarts": "لم يُعثر هنا على جلسة سطح مكتب، لذا لا يمكن لأي أمر تشغيل المحرّك: يجب فتح تطبيق Arroxy في جلسة سطح مكتب على هذا الكمبيوتر، ثم إعادة المحاولة.",
       "commandRestarts": "يعيد أمرٌ مثل {command} تشغيل Arroxy في الخلفية دون فتح أي نافذة.",
       "startCoreForFolder": "شغّل محرّك Arroxy الذي يحفظ بياناته في {folder}.",
       "fixThenStart": "أصلح ذلك، ثم شغّله مرة أخرى. {hint}",
@@ -1768,6 +1791,8 @@
       "requestPreselected": "يجيب --request بالإجابات المحددة مسبقًا: ولا يقبل سوى --paused و --yes",
       "nameDownload": "يجب تحديد التنزيل المراد الإجابة عنه، أو طلب عبر --request '<'المفتاح'>'",
       "cantAddWithoutStarting": "سؤال المهمة {id} لا يتيح الإضافة دون البدء",
+      "pickOne": "يجب اختيار أحد الخيارات: {offered}",
+      "noAnswerAsItStands": "لا يمكن الإجابة عن سؤال المهمة {id} كما هو: يجب اختيار أحد خياراته باستخدام --instead",
       "doesntAskFlag": "لا تسأل المهمة {id} عن {flag}",
       "doesntAskInstead": "لا تسأل المهمة {id} عمّا يُنشأ بدلًا من ذلك",
       "insteadUnknown": "لا تعرض المهمة {id} الخيار {given}؛ يعرض سؤالها {offered}",
@@ -1907,7 +1932,15 @@
       "notice": "تنبيه: {words}{needsPerson, select, true { (يتطلب إجراءً منك)} other {}}",
       "why": "السبب: {reason}",
       "resultInput": "النتيجة {id}",
-      "request": "{input}{more, plural, =0 {} zero { و# أخرى} one { وواحد آخر} two { واثنان آخران} few { و# أخرى} many { و# أخرى} other { و# أخرى}}: {count, plural, zero {# تنزيل} one {تنزيل واحد} two {تنزيلان} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}}، أُضيف في {at}"
+      "request": "{input}{more, plural, =0 {} zero { و# أخرى} one { وواحد آخر} two { واثنان آخران} few { و# أخرى} many { و# أخرى} other { و# أخرى}}: {count, plural, zero {# تنزيل} one {تنزيل واحد} two {تنزيلان} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}}، أُضيف في {at}",
+      "pageGone": "يقول الموقع: {text}",
+      "pagePrivate": "يقول الموقع إن هذه الصفحة خاصة أو غير موجودة.",
+      "pageEmpty": "لم يُرجع الموقع أي محتوى. ربما يحدّ من الطلبات؛ يُرجى إعادة المحاولة بعد قليل.",
+      "pageUnreadable": "يتعذّر على Arroxy قراءة هذه الصفحة حاليًا. غيّرها الموقع، وسيعالج تحديث لـ Arroxy المشكلة.",
+      "pageRoute": "تعذّر على Arroxy الوصول إلى الموقع. يُرجى التحقق من الاتصال، ثم إعادة المحاولة.",
+      "noPage": "{reason, select, music {لا يقرأ Arroxy صفحات YouTube Music} short {لا يقرأ Arroxy الصفحة الخاصة بفيديو Shorts} other {لا توجد في هذا العنوان صفحة يمكن لـ Arroxy قراءتها}}؛ ينزّل الأمر arroxy add ما يشير إليه الرابط.",
+      "pagePartly": "تعذّرت قراءة جزء من هذه الصفحة.",
+      "commentsOff": "تم إيقاف التعليقات لهذا الفيديو."
     },
     "report": {
       "notFoundBeside": "لا يوجد {noun} {key} لوضعه بجانبه",
@@ -2120,6 +2153,7 @@
     "contact_at_most_characters": "وسيلة تواصل لا يتجاوز عدد أحرفها {max}",
     "at_most_screenshots": "{max} من لقطات الشاشة كحد أقصى",
     "at_most_one_of": "واحدًا على الأكثر من {names}",
-    "field_or_part": "أحد الحقول {fields}، أو جزء من أحدها بمسار منقّط، مثل {example}"
+    "field_or_part": "أحد الحقول {fields}، أو جزء من أحدها بمسار منقّط، مثل {example}",
+    "exactly_one_of": "واحدًا بالضبط من {names}"
   }
 }
