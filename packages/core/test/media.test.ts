@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { Deferred, Effect, Queue } from "effect";
+import { Deferred, Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import type { Report } from "@arroxy/engine/downloader";
 import type { About, Inspected, Make, MakeDone, Processor, Tags } from "@arroxy/engine/processor";
@@ -2228,14 +2228,33 @@ describe("Convert on the graphics card", () => {
       }).pipe(Effect.scoped),
   );
 
-  it.effect("Test again tests a card now, whatever it kept", () =>
-    Effect.gen(function* () {
-      const m = yield* cardMedia({ cards: [apple], failsTrial: [apple.encoder] });
-      yield* m.media.warm;
-      expect(m.media.encoderRows().find((r) => r.encoder === apple.encoder)?.test).toBe("failed");
-      yield* m.media.testEncoder(apple.encoder);
-      expect(m.tried).toEqual(["h264_videotoolbox", "h264_videotoolbox"]);
-    }).pipe(Effect.scoped),
+  it.effect(
+    "Test again tests a card now, whatever it kept, or as the conversion that holds the slot ends, before the next one",
+    () =>
+      Effect.gen(function* () {
+        const m = yield* cardMedia({ cards: [apple, nvidia], failsTrial: [nvidia.encoder] });
+        const row = () => m.media.encoderRows().find((r) => r.encoder === nvidia.encoder)?.test;
+        yield* m.media.warm;
+        expect(row()).toBe("failed");
+        m.tried.length = 0;
+        yield* m.media.testEncoder(nvidia.encoder);
+        expect(m.tried).toEqual([nvidia.encoder]);
+        const held = yield* m.host.lease("gpu", yield* now);
+        if ("code" in held) return expect.fail(held.code);
+        const asked = yield* Effect.forkChild(m.media.testEncoder(nvidia.encoder));
+        yield* TestClock.adjust("1 minute");
+        expect(row()).toBe("untested");
+        expect(m.tried).toHaveLength(1);
+        // The next conversion, on a card tried before it, takes the slot first.
+        yield* held.release;
+        yield* m.pass("t1");
+        expect(m.made[0]?.picture?.encoder).toBe(apple.encoder);
+        expect(m.tried).toEqual([nvidia.encoder, nvidia.encoder]);
+        expect(row()).toBe("failed");
+        yield* TestClock.adjust("1 minute");
+        yield* Fiber.join(asked);
+        expect(m.tried).toHaveLength(2);
+      }).pipe(Effect.scoped),
   );
 
   it.effect("tests each card once on this computer, and again once FFmpeg changes", () =>

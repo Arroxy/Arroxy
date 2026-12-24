@@ -1,0 +1,1 @@
+Test again on a graphics card that is busy converting now tests it once the card is free, instead of doing nothing.

@@ -22,7 +22,7 @@
 import * as os from "node:os";
 import * as path from "node:path";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Cause, Effect, type Fiber, FiberMap, Layer, Option, Scope } from "effect";
+import { Cause, Effect, type Fiber, FiberMap, Layer, Option, Schedule, Scope } from "effect";
 import { languageKey } from "@arroxy/engine/media";
 import type {
   Chapter,
@@ -1703,12 +1703,34 @@ export const makeMedia = Effect.fn(function* (
       delete r.passed[encoder];
       yield* keep(r);
     });
+  // The cards' encoders Test again asked for whose trial hasn't ended: one
+  // cut off with the conversion that ran it is still to be done.
+  const asked = new Set<string>();
+  // Tests those, in a GPU slot the caller holds.  One FFmpeg doesn't list,
+  // or whose listing failed, keeps the result it had.
+  const testAsked = (inst: ProcessorInstance, run: ProcessorRun) =>
+    Effect.gen(function* () {
+      if (asked.size === 0) return;
+      const cards = (yield* listed(inst, run)) ?? [];
+      const r = yield* resultsFor(trialKey(run.tools.ffmpeg?.version));
+      for (const encoder of asked) {
+        const e = cards.find((x) => x.encoder === encoder);
+        if (e !== undefined) {
+          delete r.passed[encoder];
+          yield* works(inst, run, e);
+        }
+        asked.delete(encoder);
+        if (deps.onChange !== undefined) yield* deps.onChange;
+      }
+    });
   const settingsNow = deps.settings ?? Effect.succeed({ encoder: "auto" as const, numbers: [] });
   // The encoder a conversion to `codec` runs on: the first graphics card's
   // that passed its trial, under Automatic, else the processor's.  A card
   // not known to have failed is tried in the GPU slot `gpu` leases, which
   // the conversion then holds (`lease`), so no trial runs beside the
-  // card's work; with no card left, that slot goes back.
+  // card's work; with no card left, that slot goes back.  Whoever gets the
+  // slot first runs the trials Test again asked for, so a queue of
+  // conversions never keeps them waiting.
   const chooseEncoder = <E>(
     inst: ProcessorInstance,
     run: ProcessorRun,
@@ -1729,6 +1751,7 @@ export const makeMedia = Effect.fn(function* (
         .toSorted((a, b) => familyRank(a.encoder) - familyRank(b.encoder));
       if (cards.length === 0) return processor;
       const lease = yield* gpu;
+      yield* testAsked(inst, run);
       for (const e of cards)
         if (yield* works(inst, run, e)) return { encoder: e.encoder, numbers: set.numbers, lease };
       yield* lease.release;
@@ -2133,7 +2156,7 @@ export const makeMedia = Effect.fn(function* (
       [...Object.values(softwareEncoder), ...(found?.cards ?? []).map((e) => e.encoder)].map(
         (encoder) => {
           const spec = encoderSpecs[encoder]!;
-          const kept = results?.passed[encoder];
+          const kept = asked.has(encoder) ? undefined : results?.passed[encoder];
           return {
             encoder,
             spec,
@@ -2165,17 +2188,21 @@ export const makeMedia = Effect.fn(function* (
         return true;
       }),
     ),
-    // Test again: a graphics card's encoder tested now, whatever it kept.
+    // Test again: a graphics card's encoder tested now, whatever it kept, or
+    // as soon as the conversions that hold the GPU slots let one go.  Its row
+    // reads not tested until the trial ends.
     testEncoder: (encoder: string) =>
-      onCards((inst, run) =>
-        Effect.gen(function* () {
-          const e = ((yield* listed(inst, run)) ?? []).find((x) => x.encoder === encoder);
-          if (e === undefined) return;
-          const r = yield* resultsFor(trialKey(run.tools.ffmpeg?.version));
-          delete r.passed[encoder];
-          yield* works(inst, run, e);
-        }),
-      ),
+      Effect.gen(function* () {
+        if (asked.has(encoder)) return;
+        asked.add(encoder);
+        if (deps.onChange !== undefined) yield* deps.onChange;
+        yield* onCards(testAsked).pipe(
+          Effect.repeat({
+            until: () => !asked.has(encoder),
+            schedule: Schedule.spaced("5 seconds"),
+          }),
+        );
+      }),
     // Runs the main output's pass, or answers the hold that keeps it from
     // starting: FFmpeg being set up, or a CPU slot for a conversion or an
     // exact cut.  Ends `done` with the output, what it holds and what was
