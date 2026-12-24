@@ -44,6 +44,9 @@ ICON_DIR="$DATA_HOME/icons/hicolor/512x512/apps"
 ENTRY="com.arroxy.app.desktop"
 # Start at login, which the app writes when a subscription needs it.
 AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$ENTRY"
+# The app's word that it wrote that entry (packages/shell/src/loginItem.ts):
+# kept, an Arroxy installed again would take the entry for one the user removed.
+AUTOSTART_WRITTEN="$DATA_HOME/arroxy-core/shell/login-entry"
 # Old Arroxy's script put its icon under 256x256, which both remove.
 
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -56,7 +59,7 @@ uninstall() {
   rm -f "$BIN_DIR/arroxy" \
         "$DESKTOP_DIR/$ENTRY" \
         "$DESKTOP_DIR/arroxy.desktop" \
-        "$AUTOSTART" \
+        "$AUTOSTART" "$AUTOSTART_WRITTEN" \
         "$ICON_DIR/arroxy.png" \
         "$DATA_HOME/icons/hicolor/256x256/apps/arroxy.png"
   if command -v update-desktop-database >/dev/null 2>&1; then

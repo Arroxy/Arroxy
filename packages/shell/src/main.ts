@@ -443,8 +443,13 @@ const assets = fileURLToPath(new URL("../assets/", import.meta.url));
 const appIcon = path.join(assets, "icon.png");
 
 // Start at login as the core's setting says, wherever a login can start
-// this app again (loginItem.ts).
+// this app again (loginItem.ts).  Unless the setting was just turned on, an
+// item the user switched off in the system stays off: on Windows one that is
+// already right is left alone, since setting it again clears that.
+let loginOn: boolean | undefined;
 const applyStartAtLogin = (on: boolean) => {
+  const turnedOn = on && loginOn === false;
+  loginOn = on;
   const item = loginItem({
     packaged: app.isPackaged,
     execPath: process.execPath,
@@ -453,13 +458,18 @@ const applyStartAtLogin = (on: boolean) => {
     ownDataFolder: isUserDataFolder(dataFolder),
   });
   if (item._tag === "autostart")
-    linuxAutostart(configHome(process.env, os.homedir()), on ? item.exec : undefined);
-  else if (item._tag === "item")
-    app.setLoginItemSettings({
-      openAtLogin: on,
+    linuxAutostart(configHome(process.env, os.homedir()), on ? item.exec : undefined, {
+      turnedOn,
+      written: path.join(app.getPath("userData"), "login-entry"),
+    });
+  else if (item._tag === "item") {
+    const how = {
       ...(item.path === undefined ? {} : { path: item.path }),
       args: [...item.args],
-    });
+    };
+    if (on && !turnedOn && app.getLoginItemSettings(how).openAtLogin) return;
+    app.setLoginItemSettings({ openAtLogin: on, ...how });
+  }
 };
 
 // The `arroxy` command on the PATH: put there or pointed at this app

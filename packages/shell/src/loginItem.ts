@@ -1,5 +1,5 @@
 // Start at login: the core's `start_at_login` setting, which the app
-// applies to the OS at each start and on each change (ARCHITECTURE.md,
+// applies to the OS on each change and checks at each start (ARCHITECTURE.md,
 // Daemon, "Start at login applies").  macOS and Windows keep it as a login
 // item, which main.ts sets through Electron; Linux as an XDG autostart
 // entry, written here.  Node only, so tests run it with a config folder of
@@ -77,13 +77,47 @@ export const RUN_VALUE = APP_ID;
 export const autostartFile = (configHome: string) =>
   path.join(configHome, "autostart", `${APP_ID}.desktop`);
 
+const readOrNone = (file: string) => {
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * Writes `exec` as `<APP_ID>.desktop` in `configHome`'s `autostart` folder,
- * which runs it when the user logs in, or removes the entry.
+ * which runs it when the user logs in, or removes the entry.  Unless the
+ * setting was just `turnedOn`, an entry the user switched off in the desktop's
+ * own startup settings stays off: one marked off there gets only its Exec line
+ * renewed, and one removed there, as GNOME's Tweaks does, isn't written again.
+ * `written` is the app's own file that names the entry it wrote and the
+ * computer, so a data folder brought from elsewhere counts for none here;
+ * scripts/install.sh removes it with the entry.
  */
-export const linuxAutostart = (configHome: string, exec: string | undefined) => {
+export const linuxAutostart = (
+  configHome: string,
+  exec: string | undefined,
+  how: { readonly turnedOn: boolean; readonly written: string },
+) => {
   const file = autostartFile(configHome);
-  if (exec === undefined) return fs.rmSync(file, { force: true });
+  if (exec === undefined) {
+    fs.rmSync(file, { force: true });
+    return fs.rmSync(how.written, { force: true });
+  }
+  const here = `${file}\n${readOrNone("/etc/machine-id") ?? ""}`;
+  if (!how.turnedOn) {
+    const now = readOrNone(file);
+    if (now === undefined && readOrNone(how.written) === here) return;
+    const names = now !== undefined && /^Exec=/m.test(now);
+    if (names) {
+      const renewed = now.replace(/^Exec=.*$/m, () => `Exec=${exec}`);
+      if (renewed !== now) fs.writeFileSync(file, renewed);
+    }
+    // One that names no program may still say it is off.
+    if (names || (now !== undefined && /^Hidden=true\s*$/m.test(now)))
+      return fs.writeFileSync(how.written, here);
+  }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(
     file,
@@ -96,6 +130,7 @@ export const linuxAutostart = (configHome: string, exec: string | undefined) => 
       "",
     ].join("\n"),
   );
+  fs.writeFileSync(how.written, here);
 };
 
 /** The XDG config folder: `XDG_CONFIG_HOME` when absolute, else `~/.config`. */

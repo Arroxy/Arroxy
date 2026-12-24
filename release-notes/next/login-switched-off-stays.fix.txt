@@ -1,0 +1,1 @@
+On Windows and Linux, Arroxy stays off at login once you switch it off in your system's own startup settings.

@@ -104,11 +104,13 @@ it.runIf(process.platform !== "win32")(
     // Start at login, as the app writes it.
     const autostart = path.join(home, ".config/autostart/com.arroxy.app.desktop");
     write(autostart, "[Desktop Entry]");
+    const written = path.join(data, "arroxy-core/shell/login-entry");
+    write(written, autostart);
     for (const f of left) write(f, "old Arroxy's");
     const removed = run("--uninstall");
     expect(removed.status, removed.stderr).toBe(0);
     expect(
-      [file, command, entry, autostart, ...left].filter(
+      [file, command, entry, autostart, written, ...left].filter(
         (f) => fs.lstatSync(f, { throwIfNoEntry: false }) !== undefined,
       ),
     ).toEqual([]);

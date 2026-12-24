@@ -37,13 +37,14 @@ it("turning start at login on writes an autostart entry whose Exec line starts t
     execPath: "/tmp/.mount_ArroxyAb12Cd/arroxy",
     env: { APPIMAGE: "/home/o'neil/100% \\ $1.AppImage", APPDIR: "/tmp/.mount_ArroxyAb12Cd" },
   });
-  linuxAutostart(config, item._tag === "autostart" ? item.exec : "");
-  const written = fs.readFileSync(entry, "utf8");
-  linuxAutostart(config, undefined);
+  const written = path.join(config, "written");
+  linuxAutostart(config, item._tag === "autostart" ? item.exec : "", { turnedOn: true, written });
+  const text = fs.readFileSync(entry, "utf8");
+  linuxAutostart(config, undefined, { turnedOn: false, written });
   // The Desktop Entry spec: `$` and `\` escaped inside the quotes, then
   // each backslash escaped again as a string value's, and `%` doubled.
   expect({
-    exec: written.split("\n").find((l) => l.startsWith("Exec=")),
+    exec: text.split("\n").find((l) => l.startsWith("Exec=")),
     removed: !fs.existsSync(entry),
   }).toEqual({
     exec: String.raw`Exec="/home/o'neil/100%% \\\\ \\$1.AppImage" "--hidden"`,
