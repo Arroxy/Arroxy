@@ -1188,6 +1188,30 @@ const REQUEST_NOTE = /^\[(?!info\]|download\])[^\]]+\] [^:]+: Downloading /;
 // and briefly between retries: it waits out no rate limit.
 const PROBING = ["-v", "--retries", "1", "--extractor-retries", "1", "--socket-timeout", "30"];
 
+// The link a verbose run's last extractor read, and that extractor.
+interface Reading {
+  readonly extractor: string;
+  readonly link: string;
+}
+// What a failed probe means (`classify`), with where it stopped, if the
+// extractor that failed is the one whose link the run named last: one that
+// fails while it is set up has named none.  A link yt-dlp packed more into for
+// its next extractor (`smuggle_url`), as the page a Vimeo video may be played
+// on, is none to ask for alone.
+export const probeFailed = (ran: {
+  readonly stderr: ReadonlyArray<string>;
+  readonly reading: Reading | undefined;
+}): DownloaderError => {
+  const e = classify(ran.stderr, true);
+  const { reading } = ran;
+  return e._tag === "spawn_error" ||
+    reading === undefined ||
+    reading.link.includes("#__youtubedl_smuggle") ||
+    extractorOf(errorLines(ran.stderr).at(-1) ?? "") !== reading.extractor
+    ? e
+    : { ...e, stoppedAt: reading.link };
+};
+
 // `requests`: the probe's, raised by each request note.
 const runOnce = <E>(
   spawner: Spawner["Service"],
@@ -1207,10 +1231,16 @@ const runOnce = <E>(
     // of the run, with its command line and proxy, and the traceback of each
     // error, which would push the error out of a failure's last lines.
     // The link a verbose run names as each extractor starts, which may
-    // carry a key the site gave its owner, is left out too.
+    // carry a key the site gave its owner, is left out too, and the last one
+    // kept apart (`reading`).
+    let reading: Reading | undefined;
     const own = (l: string) => {
       if (l.startsWith("[debug] ")) return true;
-      if (/^\[[^\]]+\] Extracting URL: /.test(l)) return true;
+      const starts = /^\[([^\]]+)\] Extracting URL: (.+)$/.exec(l);
+      if (starts !== null) {
+        reading = { extractor: starts[1]!, link: starts[2]! };
+        return true;
+      }
       if (l.startsWith("Traceback (most recent call last):")) return (trace = true);
       if (/^(?:During handling of the above exception|The above exception was)/.test(l))
         return true;
@@ -1240,7 +1270,7 @@ const runOnce = <E>(
       ],
       { concurrency: "unbounded" },
     );
-    return { exit, stderr, printed };
+    return { exit, stderr, printed, reading: reading as Reading | undefined };
   });
 const CHALLENGE = /caused by Cloudflare anti-bot challenge/i;
 // How the generic extractor goes out as a browser: its TLS fingerprint and
@@ -3997,7 +4027,7 @@ const channelPage = (l: Listing, root: string) =>
       l.run,
       l.requests,
     );
-    if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr, true));
+    if (ran.exit !== 0) return yield* Effect.fail(probeFailed(ran));
     return dump;
   });
 
@@ -4225,7 +4255,7 @@ const listProbe = (l: Listing) =>
         if (ran.stopped !== undefined) return ran.stopped;
         if (ran.exit !== 0) {
           if (!errorLines(ran.stderr).some((e) => MISSING_TAB.test(e)))
-            return yield* Effect.fail(classify(ran.stderr, true));
+            return yield* Effect.fail(probeFailed(ran));
           missingTab = true;
         }
         const cut =
@@ -4729,7 +4759,7 @@ const instance = (
             run,
             requests,
           );
-          if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr, true));
+          if (ran.exit !== 0) return yield* Effect.fail(probeFailed(ran));
           told.push(...ran.stderr);
           let info: Json | undefined;
           try {

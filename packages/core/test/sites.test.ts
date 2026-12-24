@@ -8216,6 +8216,62 @@ it.effect.each([
   }),
 );
 
+// Bug: it waited for a sign-in at the page's site, which never helped, and
+// signing in to the video's own site freed nothing.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each<readonly [string, DownloaderError, string]>([
+  ["asks for an older account", failing({ _tag: "wall", reason: "age" }), "sign_in"],
+  [
+    "takes for a bot",
+    failing({ _tag: "downloader", why: "turned_away", bot: true }),
+    "turned_away",
+  ],
+  ["says is private", { _tag: "gone", private: true }, "sign_in"],
+])(
+  "a page's video that its own site %s waits for a sign-in there, not at the page's, and goes on with it, no request carrying one site's account to the other",
+  ([, refusal, waits]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const page = "https://example.org/post";
+      const media = "https://www.youtube.com/watch?v=aBcDeFgHiJk";
+      const signIn = (site: string, name: string, value: string) =>
+        h.push(site, [{ name, value, domain: `.${rules.hostsOf(site)[0]!}`, path: "/" }]);
+      const asked = (c: Call) => [
+        c.link,
+        c.run.cookies === undefined
+          ? undefined
+          : fs
+              .readFileSync(c.run.cookies.file, "utf8")
+              .match(/page's|video's/g)
+              ?.join(),
+      ];
+      yield* signIn("example.org", "sid", "page's");
+      yield* h.signIns.write("example.org", { use: "always" }, undefined, false, () => ({}), true);
+      expect(yield* h.probe("a", page)).toEqual({ _tag: "started" });
+      const first = yield* h.call;
+      expect(asked(first)).toEqual([page, "page's"]);
+      yield* Deferred.fail(first.end, { ...refusal, stoppedAt: media } as DownloaderError);
+      const own = yield* h.call;
+      expect(asked(own)).toEqual([media, undefined]);
+      const held = (yield* h.finish(own, { error: refusal })).e as { hold: Hold };
+      expect(held).toMatchObject({ hold: { code: waits, params: { site: "youtube" } } });
+      h.keys.length = 0;
+      yield* signIn("youtube", "SID", "video's");
+      expect(woke(h.keys, held as never)).toBe(true);
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* h.probe("a", page)).toEqual({ _tag: "started" });
+      const signedIn = yield* h.call;
+      expect(asked(signedIn)).toEqual([media, "video's"]);
+      const { e } = yield* h.finish(signedIn, { ok: probed(media) });
+      const got = (e as { value: Probed }).value;
+      expect(got.item.site).toBe("youtube");
+      // A list's entry keeps its page for its item.
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* h.fetch("a", "example.org", got.fetchData)).toEqual({ _tag: "started" });
+      expect(asked(yield* h.call)[1]).toBe("video's");
+    }),
+);
+
 // Bug: such a fetch sent the video's site an account only the page had asked
 // for, or waited for one.
 it.effect(

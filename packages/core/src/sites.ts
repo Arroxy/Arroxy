@@ -3122,7 +3122,9 @@ export const probeAlone = (a: {
 // Later list's public entries don't all go out signed in, and an entry
 // probe's offer answers the probe of its entry's task, which starts
 // anonymous too; a fetch's data is what that identity saw, such as the
-// listing gallery-dl's picks index.  An account's own list is the account's
+// listing gallery-dl's picks index.  A page's video that another site refused
+// starts as its own link does, whoever the page was read as, so no request
+// carries one site's account to the other.  An account's own list is the account's
 // alone: a site tells an anonymous request it doesn't exist, as YouTube
 // does Watch Later, which would read as removed at its site.
 //
@@ -3688,6 +3690,12 @@ const noKey = (code: "no_item_id" | "no_list_id", link: string): DownloaderError
   class: { _tag: "final" },
   raw: link,
 });
+// What a page's look-up answers where the video it shows is another site's,
+// which refused it: that video's own link, to look up next.
+interface LeadsOn {
+  readonly _tag: "leads_on";
+  readonly link: string;
+}
 // How far a share link was followed: the link it led to and its redirects.
 interface Followed {
   readonly link: string;
@@ -4243,6 +4251,7 @@ export const makeSites = Effect.fn(function* (deps: {
     siteOfHost,
     readLink,
     recognize,
+    embeddedFrom,
     listKeyOf,
     ofAnAccount,
     ownList,
@@ -6586,8 +6595,8 @@ export const makeSites = Effect.fn(function* (deps: {
   // SponsorBlock's requests.  Signed in, it takes the site's working
   // sign-in, whose fresh copy the run gets, or waits for one.
   // `R`: what the runner's attempt answers, which is the step's `A`
-  // unless `goesOn` carries it on, as a share's target goes on to its probe:
-  // then `goesOn` always does, so the step never ends with an `R`.
+  // unless `goesOn` carries it on, as a share's target goes on to its probe,
+  // or gives the `A` to end with, so the step never ends with an `R`.
   const start = <A, F extends boolean = false, R = A>(
     step: StepRef,
     site: string,
@@ -6631,7 +6640,7 @@ export const makeSites = Effect.fn(function* (deps: {
     ) &
       ([R] extends [A]
         ? { readonly goesOn?: (value: R) => GoesOn<A> | undefined }
-        : { readonly goesOn: (value: R) => GoesOn<A> }),
+        : { readonly goesOn: (value: R) => GoesOn<A> | { readonly answer: A } }),
   ): Effect.Effect<F extends true ? Started | InFiber : Started> => {
     const { tryAt, folder, who } = opts;
     const released = opts.released ?? Effect.void;
@@ -7074,8 +7083,10 @@ export const makeSites = Effect.fn(function* (deps: {
                     () => {
                       const on = opts.goesOn?.(value);
                       // No `goesOn` answer: `R` is `A`, as `opts`' type rules.
-                      return on === undefined
-                        ? ended({ _tag: "done", value: value as unknown as A })
+                      if (on === undefined)
+                        return ended({ _tag: "done", value: value as unknown as A });
+                      return "answer" in on
+                        ? ended({ _tag: "done", value: on.answer })
                         : goOn(on.prepare);
                     },
                   ),
@@ -7470,9 +7481,11 @@ export const makeSites = Effect.fn(function* (deps: {
   // The turn the site gave a step's trial in its attempt now ending, which
   // `settle` names on the limits it spends.
   const turns = new Map<string, ReadonlyArray<Tried>>();
-  // The link each step's share link led to, by step, until it ends, so a
-  // step held after following it starts from there (see `probe`).
-  const followed = new Map<string, Followed>();
+  // The link each step's own led to, by step, until it ends, so a step held
+  // after going on to it starts from there (see `probe`): what its share link
+  // shares, or, with `fromPage`, the video its page shows, which another site
+  // refused (`refusedElsewhere`).
+  const followed = new Map<string, Followed & { readonly fromPage?: true }>();
   // A share link's redirects followed, in an attempt of Sites' own.
   const shareRunner = (share: Followed): Runner<Followed> => ({
     engine: "share",
@@ -8304,6 +8317,30 @@ export const makeSites = Effect.fn(function* (deps: {
       return answer;
     });
 
+  // The link of the video a page's look-up stopped at, where another site, one
+  // with a rule, refused it for who asks, which only an account there may get
+  // past: a wall, a refusal, a bot check or a private video.
+  const refusedElsewhere = (
+    page: string,
+    exit: Exit.Exit<unknown, DownloaderError>,
+  ): string | undefined => {
+    if (Exit.isSuccess(exit)) return undefined;
+    const e = exit.cause.reasons.find((r) => r._tag === "Fail")?.error;
+    if (e === undefined || e._tag === "spawn_error" || e.stoppedAt === undefined) return undefined;
+    const asksWho =
+      e._tag === "gone"
+        ? e.private === true
+        : e.class._tag === "wall" ||
+          e.class._tag === "account_check" ||
+          (e.class._tag === "downloader" &&
+            ["refused", "bot_check", "turned_away"].includes(e.class.why));
+    if (!asksWho || embeddedFrom(page, e.stoppedAt) === undefined) return undefined;
+    const read = readLink(e.stoppedAt);
+    return "_tag" in read || read.rule === undefined || read.named.item === undefined
+      ? undefined
+      : read.u.href;
+  };
+
   // A probe's attempt, through `start`, which keeps what it learned of an
   // item (see "Fresh offers") and, given a walk, lists the list it finds
   // into the walk's handlers.  `released`: `start`'s.  `item`: the item
@@ -8329,8 +8366,10 @@ export const makeSites = Effect.fn(function* (deps: {
     // to another downloader, the one the offer handed over was asked by.
     on: { readonly route: Route; readonly link: string },
     who: Who,
-    inFiber?: F,
-    goesOn?: (value: Probed) => GoesOn<Probed> | undefined,
+    inFiber: F | undefined,
+    goesOn: (value: Probed | LeadsOn) => GoesOn<Probed> | { readonly answer: Probed },
+    // Whether a video another site refuses is answered as one to go on to.
+    mayLead: boolean,
     elsewhere?: Effect.Effect<Effect.Effect<Next<Probed>>>,
     restart?: (who: Who) => Effect.Effect<Effect.Effect<Next<Probed>>>,
     // Where the walk lists on from: its cursor as offered, then the last
@@ -8339,7 +8378,7 @@ export const makeSites = Effect.fn(function* (deps: {
     // since another downloader reads no other's cursor.
     resume: { cursor: Json | undefined } = { cursor: walk?.cursor },
   ) => {
-    return start<Probed, F>(
+    return start<Probed, F, Probed | LeadsOn>(
       step,
       site,
       runnerOf(downloader, "probe", (inst, run, r, route, identity, account) =>
@@ -8583,6 +8622,13 @@ export const makeSites = Effect.fn(function* (deps: {
           );
           if (fault !== undefined) return yield* Effect.die(new CoreFault(fault));
           if (unkeyed !== undefined) return yield* Effect.fail(noKey("no_list_id", unkeyed));
+          // One of the post's own videos asked for by its id leads nowhere else,
+          // nor does a try for a better file, whose signed-out offer stands.
+          const to =
+            mayLead && walked === undefined && ownId === undefined && !betterKept.has(stepId(step))
+              ? refusedElsewhere(link, exit)
+              : undefined;
+          if (to !== undefined) return { _tag: "leads_on", link: to } satisfies LeadsOn;
           const p = yield* exit;
           if (p._tag === "unchanged")
             return yield* Effect.die("a link's probe was answered unchanged");
@@ -8621,7 +8667,7 @@ export const makeSites = Effect.fn(function* (deps: {
         who,
         link,
         ...(inFiber === undefined ? {} : { inFiber }),
-        ...(goesOn === undefined ? {} : { goesOn }),
+        goesOn,
         ladder: true,
         ...(elsewhere === undefined ? {} : { elsewhere }),
         ...(restart === undefined ? {} : { restart }),
@@ -8650,7 +8696,9 @@ export const makeSites = Effect.fn(function* (deps: {
     // in a list gives the item, a list's link the list's offer with nothing
     // listed.  `item`: the item inside the link the probe is for, such as
     // an entry's that a list knows by an id of its own, which keys its
-    // offer and its lead in place of the link's.
+    // offer and its lead in place of the link's.  Where the link is a page
+    // whose video another site refuses for who asks, the video is probed next
+    // as by its own link, so its site's sign-in is the one asked for.
     probe: (
       step: StepRef,
       what: {
@@ -8675,7 +8723,7 @@ export const makeSites = Effect.fn(function* (deps: {
       tryAt?: Micros,
     ): Effect.Effect<Started> =>
       Effect.gen(function* () {
-        const { link, walk } = what;
+        const { link } = what;
         // The site it asks and the item it asks for, as `sites_identities`
         // keys it, once known.
         let asked: { readonly site: string; readonly key: string } | undefined;
@@ -8712,13 +8760,18 @@ export const makeSites = Effect.fn(function* (deps: {
         // The probe of `link`, not a share link, from its own fiber when
         // `inFiber`, as after following a share, answering what it found;
         // `carried`: who the share was followed as after a switch, which
-        // the item's own switch then is.
+        // the item's own switch then is.  `fromPage`: it is the video a page
+        // shows, looked up as its own link alone would be: neither the item
+        // nor the list asked for is its, nor who the page was read as.
         const from = (
           link: string,
           inFiber: boolean,
           carried?: Identity["_tag"],
+          fromPage = false,
         ): Effect.Effect<Next<Probed>> =>
           Effect.gen(function* () {
+            const walk = fromPage ? undefined : what.walk;
+            const within = fromPage ? undefined : what.item;
             const route = yield* settings.routeTo(link).pipe(Effect.orDie);
             const known = recognize(link);
             const site = known._tag === "link" ? known.site : "";
@@ -8726,14 +8779,14 @@ export const makeSites = Effect.fn(function* (deps: {
             // a running probe of it leads for: the one given, else none when it
             // walks the list of a link that names an item in one.
             const item =
-              what.item ??
+              within ??
               (known._tag !== "link" || (walk !== undefined && known.names === "both")
                 ? undefined
                 : known.item);
             // Who it goes out as, kept by the item asked for, else the one the
             // link names, or by the link where it names none, as a list's: the
             // key its data keeps, so a fetch's switch reaches its next probe.
-            const whoKey = whoKeyOf(link, what.item);
+            const whoKey = whoKeyOf(link, within);
             asked = { site, key: whoKey };
             let who = yield* whoFor(step, site, whoKey);
             // Waiting for a newer downloader or for the site to take this
@@ -8887,6 +8940,7 @@ export const makeSites = Effect.fn(function* (deps: {
                   as,
                   inFiber,
                   goesOn(d, as),
+                  !fromPage,
                   elsewhere,
                   restart,
                   resumeOf(d, w),
@@ -8925,16 +8979,31 @@ export const makeSites = Effect.fn(function* (deps: {
                   inFiber,
                 );
               });
+            // On to the video this page shows, at the site that refused it.  The
+            // page was read, so whatever waited on that is over, and what its
+            // ladder kept of the step says nothing of the video.
+            const leadOn = (to: string, as: Who): GoesOn<Probed> => ({
+              prepare: Effect.gen(function* () {
+                trailEnded(id);
+                handing.delete(id);
+                const t = trying.get(id);
+                if (t !== undefined) yield* tryEnded(id, t, "through");
+                yield* waitOver(step, as.key);
+                followed.set(id, { link: to, hops: 0, fromPage: true });
+                return from(to, true, undefined, true);
+              }),
+            });
             // An offer `d` found that names the site's video downloader goes on
             // to it in the step's own fiber (see "The hand-off"), as who the
             // step goes out as by then, a switch of identity included, read
             // outside the mask with its sign-in.
             const goesOn =
               (d: Downloader, as: Who) =>
-              (value: Probed): GoesOn<Probed> | undefined => {
+              (value: Probed | LeadsOn): GoesOn<Probed> | { readonly answer: Probed } => {
+                if ("_tag" in value) return leadOn(value.link, as);
                 if (as.identity === "signed_in") betterKept.delete(id);
                 const to = handsOff(value, d.id);
-                if (to === undefined) return upgradeOf(value, as);
+                if (to === undefined) return upgradeOf(value, as) ?? { answer: value };
                 return {
                   prepare: Effect.gen(function* () {
                     handing.set(id, value);
@@ -8989,7 +9058,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 const saved =
                   (yield* freshOf(k, walk !== undefined)) !== undefined ||
                   (walk !== undefined &&
-                    what.item === undefined &&
+                    within === undefined &&
                     (yield* listingOf(listingKey(k), scopeOf(step))) !== undefined);
                 if (!saved) continue;
                 rungs = [d, ...rungs.filter((x) => x !== d)];
@@ -9002,7 +9071,7 @@ export const makeSites = Effect.fn(function* (deps: {
             // walk takes it, as the same identity on the same route, with no
             // request.  A defect in the walk's handlers is the core's.
             const listing =
-              walk !== undefined && what.item === undefined && key !== undefined
+              walk !== undefined && within === undefined && key !== undefined
                 ? yield* listingOf(listingKey(key), scopeOf(step))
                 : undefined;
             if (walk !== undefined && listing !== undefined) {
@@ -9053,9 +9122,9 @@ export const makeSites = Effect.fn(function* (deps: {
             // An item inside the post its link names, as one of its videos,
             // which the downloader answers alone.
             const own =
-              what.item === undefined
+              within === undefined
                 ? undefined
-                : ownWithin(what.item, known._tag === "link" ? known.item : undefined);
+                : ownWithin(within, known._tag === "link" ? known.item : undefined);
             // The ladder: the next downloader's attempt is offered once the
             // one before had its turn and didn't read the link.
             // A downloader whose own allowance at the site stands is skipped
@@ -9077,7 +9146,7 @@ export const makeSites = Effect.fn(function* (deps: {
                     d,
                     link,
                     item,
-                    what.item,
+                    within,
                     own,
                     own === undefined ? walk : undefined,
                     as,
@@ -9154,7 +9223,10 @@ export const makeSites = Effect.fn(function* (deps: {
               },
             );
           });
-        const n = yield* follow(followed.get(id) ?? { link, hops: 0 }, false);
+        const led = followed.get(id);
+        const n = yield* led?.fromPage === true
+          ? from(led.link, false, undefined, true)
+          : follow(led ?? { link, hops: 0 }, false);
         // Out of its fiber it reports its own end: it goes on in no fiber.
         if (n._tag === "run" || n._tag === "end")
           return yield* Effect.die("a probe went on in a fiber it doesn't have");
@@ -9166,7 +9238,7 @@ export const makeSites = Effect.fn(function* (deps: {
     // `more.range`: a section, which the downloader takes alone where it can.
     fetch: (
       step: StepRef,
-      site: string,
+      itemSite: string,
       fetchData: FetchData,
       picks: ReadonlyArray<Pick | ThumbnailPick>,
       folder: string,
@@ -9183,6 +9255,11 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly role?: "extra";
       } = {},
     ) => {
+      // Data its look-up got with an account at its own link's site goes out
+      // there: an entry's item is its list's, whichever site shows it.
+      const own = readLink(fetchData.link);
+      const site =
+        "_tag" in own || own.site !== fetchData.signedInAt ? itemSite : fetchData.signedInAt;
       const onEnd = (e: SiteEnded<ReadonlyArray<Fetched>>) => onEnd_(wakesOnRefusal(e));
       // Stale data is probed again before any request goes out with it;
       // data the site refused as stale is forgotten with its item's offers.
@@ -9461,8 +9538,8 @@ export const makeSites = Effect.fn(function* (deps: {
       }),
     triedOf: (step: StepRef) => wireTried(trails.get(stepId(step))?.turns ?? []),
     // Call when a task ends, done, failed or cancelled, or goes: its steps'
-    // saved retries, and what they go on from (an offer handed off, a
-    // share's target), go at once, since no step of its epoch is offered again
+    // saved retries, and what they go on from (an offer handed off, the
+    // link its own led to), go at once, since no step of its epoch is offered again
     // (a restart starts a new epoch), where a paused task keeps them.
     taskEnded: (task: string) =>
       Effect.andThen(

@@ -212,7 +212,13 @@ export interface Gone {
   // for each entry of a list.
   readonly private?: true;
 }
-export type DownloaderError = EngineError<DownloaderClass> | Gone | SpawnError;
+// `stoppedAt`: the link a probe's tool was reading when the site answered so,
+// where the tool goes from the link asked to others by itself, as from a page
+// to the video it shows, whose site is then the one that answered.  Absent
+// where the tool didn't say, or the link can't be asked for without its page.
+export type DownloaderError =
+  | ((EngineError<DownloaderClass> | Gone) & { readonly stoppedAt?: string })
+  | SpawnError;
 export type ProcessorError = EngineError<ProcessorClass> | SpawnError;
 
 // ---- What a downloader attempt goes out as (ARCHITECTURE.md, Engines,

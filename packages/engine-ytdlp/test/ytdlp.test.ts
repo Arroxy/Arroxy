@@ -21,6 +21,7 @@ import {
 } from "@arroxy/engine/values";
 import {
   classify,
+  probeFailed,
   browserFolders,
   linuxBrowserNeeds,
   keptData,
@@ -2745,6 +2746,22 @@ describe("error table", () => {
       "WARNING: [PornHub] ph1: Failed to download m3u8 information: HTTP Error 410: Gone";
     expect(classify([refused, none], true)).toMatchObject({ class: { blocked: true } });
     expect(classify([none], true)).toMatchObject({ class: { why: "unreadable" } });
+  });
+
+  // Hand-written from yt-dlp's source (2026.12.12, `common.py`, `vimeo.py`).
+  it("a look-up that failed at a page's video names the video's link, but not one that needs its page, nor where its reader failed before naming one", () => {
+    const stopped = (extractor: string, link: string, line: string) =>
+      (probeFailed({ stderr: [line], reading: { extractor, link } }) as { stoppedAt?: string })
+        .stoppedAt;
+    const age = "Sign in to confirm your age";
+    const video = "https://www.youtube.com/watch?v=aBcDeFgHiJk";
+    expect(stopped("youtube", video, `ERROR: [youtube] aBcDeFgHiJk: ${age}`)).toBe(video);
+    expect(stopped("generic", "https://example.org/post", `ERROR: [youtube] ${age}`)).toBe(
+      undefined,
+    );
+    const packed =
+      "https://player.vimeo.com/video/1#__youtubedl_smuggle=%7B%22referer%22%3A+%22https%3A%2F%2Fexample.org%2F%22%7D";
+    expect(stopped("vimeo", packed, "ERROR: [vimeo] 1: This video is protected")).toBe(undefined);
   });
 
   it("a look-up's line saying a community closed its video says it is private", () => {
