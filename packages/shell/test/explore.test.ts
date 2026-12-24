@@ -395,6 +395,7 @@ describe("the menu on a link", () => {
     expect(labels({ actions })).toEqual([
       "Download this item",
       "Download the Mix",
+      "How many to download",
       "—",
       "Copy Link",
     ]);
@@ -402,6 +403,77 @@ describe("the menu on a link", () => {
       { _tag: "add", label: "Download this item", call: actions[0]!.call },
       { _tag: "add", label: "Download the Mix", call: actions[1]!.call },
     ]);
+  });
+
+  it("offers under Download each profile shown, the link's own marked, and under a list's add its first entries alone, each the core's add with that one change", () => {
+    const call = (choices: object) => ({ _tag: "add", inputs: [], choices });
+    const profiles = {
+      groups: [
+        [
+          { key: "builtin.best", label: "Best quality" },
+          { key: "builtin.1080p", label: "1080p video" },
+        ],
+        [{ key: "mine", label: "R&B" }],
+      ],
+      current: "builtin.1080p",
+    };
+    const menuOf = (names: string, codes: ReadonlyArray<string>, verdict?: string) => {
+      const actions = codes.map((code) => ({
+        code,
+        message: "",
+        params: { kind: "playlist" },
+        call: call({ from: code }),
+      }));
+      const menu = linkMenu(
+        { names, actions, ...(verdict === undefined ? {} : { verdict: { _tag: verdict } }) },
+        profiles,
+      );
+      const under = (label: string) =>
+        menu.flatMap((e) => (e._tag === "menu" && e.label === label ? e.of : []));
+      return {
+        labels: menu.map((e) => (e._tag === "separator" ? "—" : e.label)),
+        profiles: under("Download with"),
+        firsts: under("How many to download"),
+      };
+    };
+    const video = menuOf("both", ["download_item", "download_list", "download_ask"]);
+    expect(video.labels).toEqual([
+      "Download this item",
+      "Download with",
+      "Download the playlist",
+      "How many to download",
+      "Choose, then download",
+      "—",
+      "Copy Link",
+    ]);
+    const add = (profile: string) => ({ ...call({ from: "download_item" }), profile });
+    expect(video.profiles).toEqual([
+      { _tag: "profile", label: "Best quality", current: false, call: add("builtin.best") },
+      { _tag: "profile", label: "1080p video", current: true, call: add("builtin.1080p") },
+      { _tag: "separator" },
+      { _tag: "profile", label: "R&B", current: false, call: add("mine") },
+    ]);
+    expect(video.firsts[0]).toEqual({
+      _tag: "add",
+      label: "First 50",
+      call: call({ from: "download_list", howMany: 50 }),
+    });
+    // A list alone has both under its one Download; an item no How many.
+    expect(menuOf("list", ["download"]).labels.slice(0, 3)).toEqual([
+      "Download",
+      "Download with",
+      "How many to download",
+    ]);
+    expect(menuOf("item", ["download"]).firsts).toEqual([]);
+    // What you have is made again, as Explore's Download makes it; what is
+    // still downloading is never made twice.
+    for (const [verdict, from] of [
+      ["had", "download_again"],
+      ["in_downloads", "download"],
+    ] as const)
+      expect(menuOf("item", ["download", "download_again"], verdict).profiles[0]).toMatchObject({
+        call: { choices: { from }, profile: "builtin.best" },
+      });
   });
 
   it("says Arroxy can't download a link the core offers no adds for, and still copies it", () => {

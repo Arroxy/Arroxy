@@ -70,7 +70,9 @@
       "saveImage": "图片另存为…",
       "copyImageAddress": "复制图片地址",
       "copyLink": "复制链接",
-      "cannotDownload": "Arroxy 无法从此链接下载"
+      "cannotDownload": "Arroxy 无法从此链接下载",
+      "howMany": "要下载多少个",
+      "firstN": "前 {count, number} 个"
     },
     "quit": {
       "shutdownReason": "Arroxy 正在暂停下载，以便下次继续。",

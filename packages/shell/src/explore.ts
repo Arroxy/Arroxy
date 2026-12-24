@@ -36,7 +36,10 @@ import contextMenu from "electron-context-menu";
 import { WriteReport } from "@arroxy/contract/calls";
 import { read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
-import { SignInRecord } from "@arroxy/contract/records";
+import type { Read } from "@arroxy/contract/codec";
+import { ProfileGroupRecord, ProfileRecord, SignInRecord } from "@arroxy/contract/records";
+import { profileName } from "@arroxy/client/names";
+import { inGroups } from "@arroxy/client/profiles";
 import type {
   Bounds,
   ExplorePlace,
@@ -48,6 +51,7 @@ import type {
 import {
   cookiesToClear,
   cookiesToTake,
+  type LinkEntry,
   linkMenu,
   listedCookies,
   loadProblem,
@@ -67,7 +71,7 @@ import {
 import type { Look, Surroundings } from "./chromiumLook.ts";
 import { oldExploreCookies, oldExploreSettings } from "@arroxy/os/oldExplore";
 import { partitionedReader } from "./partitionedCookies.ts";
-import { say } from "./say.ts";
+import { say, translate } from "./say.ts";
 import { toastLayer } from "./toastLayer.ts";
 import { tellRenderer } from "./window.ts";
 
@@ -460,6 +464,13 @@ export const explore = (opts: {
     addAfterPush(d.call);
   });
 
+  // The profiles and their groups as the core holds them, by key, for the
+  // link menu; none before the first session.
+  const profiles = new Map<
+    string,
+    Read<typeof ProfileRecord> & { readonly record: Record<string, unknown> }
+  >();
+  const profileGroups = new Map<string, Read<typeof ProfileGroupRecord>>();
   // What the core says a link leads to, as its menu offers it.
   const linkMenuFor = async (wc: WebContents, url: string, image: string | undefined) => {
     const c = core;
@@ -470,16 +481,36 @@ export const explore = (opts: {
             1_500,
             c.call("plan", { of: { _tag: "links", inputs: [{ _tag: "link", url }] } }),
           );
-    const seen = answer === undefined ? undefined : read(PlanAnswer, answer).planned[0]?.input;
-    const items: Array<MenuItemConstructorOptions> = linkMenu(seen).map((e) =>
-      e._tag === "separator"
-        ? { type: "separator" }
-        : e._tag === "cannot"
-          ? { label: e.label, enabled: false }
-          : e._tag === "copy"
-            ? { label: e.label, click: () => clipboard.writeText(url) }
-            : { label: e.label, click: () => addAfterPush(e.call) },
-    );
+    const planned = answer === undefined ? undefined : read(PlanAnswer, answer).planned[0];
+    const itemOf = (e: LinkEntry): MenuItemConstructorOptions => {
+      switch (e._tag) {
+        case "separator":
+          return { type: "separator" };
+        case "cannot":
+          return { label: e.label, enabled: false };
+        case "copy":
+          return { label: e.label, click: () => clipboard.writeText(url) };
+        case "menu":
+          return { label: e.label, submenu: e.of.map(itemOf) };
+        case "profile":
+          return {
+            // A name of the person's own: `&` marks a mnemonic in a menu.
+            label: e.label.replaceAll("&", "&&"),
+            // Not `radio`: Electron makes each stretch between separators a
+            // group of its own and marks the first of any with none marked.
+            type: "checkbox",
+            checked: e.current,
+            click: () => addAfterPush(e.call),
+          };
+        case "add":
+          return { label: e.label, click: () => addAfterPush(e.call) };
+      }
+    };
+    const groups = inGroups([...profileGroups.values()], [...profiles.values()])
+      .map((g) => g.profiles.filter((p) => p.state === "active"))
+      .filter((g) => g.length > 0)
+      .map((g) => g.map((p) => ({ key: p.ref.key, label: profileName(p.record, translate()) })));
+    const items = linkMenu(planned?.input, { groups, current: planned?.profile?.key }).map(itemOf);
     if (image !== undefined && web(image))
       items.push({ type: "separator" }, ...imageItems(wc, image));
     const host = BrowserWindow.fromWebContents(wc) ?? opts.window();
@@ -690,6 +721,20 @@ export const explore = (opts: {
         },
       },
       {
+        of: { _tag: "profile", where: { state: ["active", "removed"] } },
+        f: (r: Record<string, unknown>) => {
+          const p = read(ProfileRecord, r);
+          profiles.set(p.ref.key, { ...p, record: r });
+        },
+      },
+      {
+        of: { _tag: "profile_group", where: {} },
+        f: (r: Record<string, unknown>) => {
+          const g = read(ProfileGroupRecord, r);
+          profileGroups.set(g.ref.key, g);
+        },
+      },
+      {
         of: { _tag: "setting", key: "route" },
         f: (r: Record<string, unknown>) => {
           const route =
@@ -702,6 +747,9 @@ export const explore = (opts: {
     /** The core while a session is open: Explore pushes its jar at once. */
     connect: (c: ExploreCore | undefined) => {
       core = c;
+      // The next session tells them all again, one gone meanwhile left out.
+      profiles.clear();
+      profileGroups.clear();
       if (c !== undefined) void pushes.now();
     },
     state,

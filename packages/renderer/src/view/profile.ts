@@ -1,5 +1,6 @@
 // How a profile reads: a built-in's name comes from its code's catalog
 // entry unless the user renamed it; a user's own is its spec's name.
+import { byOrder } from "@arroxy/client/profiles";
 import type { TFunction } from "i18next";
 import { namer, noNames, profileName as clientName, profileNames } from "@arroxy/client/names";
 import { codeKey } from "@arroxy/client/text";
@@ -14,14 +15,6 @@ export const activeProfileOf = (
   profiles: ReadonlyArray<Profile>,
   active: string | undefined,
 ): Profile | undefined => profiles.find((p) => p.ref.key === active);
-
-/**
- * Two records in an order the core keeps, such as profiles' or groups', by
- * their `order` keys, compared as the core compares them: byte by byte, so
- * a capital sorts before every small letter, which a locale's order doesn't.
- */
-export const byOrder = (a: { readonly order: string }, b: { readonly order: string }) =>
-  a.order < b.order ? -1 : a.order > b.order ? 1 : 0;
 
 /** The profiles a picker offers: the active ones, in the core's order. */
 export const shownProfilesOf = (profiles: ReadonlyArray<Profile>): ReadonlyArray<Profile> =>

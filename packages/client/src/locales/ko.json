@@ -70,7 +70,9 @@
       "saveImage": "다른 이름으로 이미지 저장…",
       "copyImageAddress": "이미지 주소 복사",
       "copyLink": "링크 복사",
-      "cannotDownload": "Arroxy에서 다운로드할 수 없는 링크"
+      "cannotDownload": "Arroxy에서 다운로드할 수 없는 링크",
+      "howMany": "다운로드할 개수",
+      "firstN": "처음 {count, number}개"
     },
     "quit": {
       "shutdownReason": "다음에 이어서 다운로드할 수 있도록 Arroxy가 다운로드를 일시 중지하는 중입니다.",

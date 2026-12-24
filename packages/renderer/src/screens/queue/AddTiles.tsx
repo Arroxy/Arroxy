@@ -22,10 +22,8 @@ import { Shortcut } from "@/components/shortcut";
 import { keysOf } from "@/commands/dispatch";
 import type { Keys } from "@/commands/keys";
 import { useText } from "@/i18n";
+import { howManyPresets } from "@arroxy/client/choices";
 import { cn } from "@/lib/utils";
-
-/** The presets How many offers below a list's size, as old Arroxy's Limit did. */
-const PRESETS = [50, 100, 250, 500, 1000];
 
 /**
  * A download tile: its icon, its title and, given a `menu`, its ▾, which
@@ -241,11 +239,13 @@ export function HowMany({
         <Button size="sm" variant="outline" onClick={() => run("all")}>
           {size === undefined ? x.t("add.bar.all") : x.t("add.bar.allN", { count: size })}
         </Button>
-        {PRESETS.filter((p) => size === undefined || p < size).map((p) => (
-          <Button key={p} size="sm" variant="outline" onClick={() => run(p)}>
-            {x.t("add.bar.firstN", { count: p })}
-          </Button>
-        ))}
+        {howManyPresets
+          .filter((p) => size === undefined || p < size)
+          .map((p) => (
+            <Button key={p} size="sm" variant="outline" onClick={() => run(p)}>
+              {x.t("add.bar.firstN", { count: p })}
+            </Button>
+          ))}
       </div>
       <form
         className="flex gap-2"

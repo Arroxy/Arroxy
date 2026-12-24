@@ -70,7 +70,9 @@
       "saveImage": "Сохранить изображение как…",
       "copyImageAddress": "Копировать адрес изображения",
       "copyLink": "Копировать ссылку",
-      "cannotDownload": "Arroxy не может загрузить по этой ссылке"
+      "cannotDownload": "Arroxy не может загрузить по этой ссылке",
+      "howMany": "Сколько загрузить",
+      "firstN": "Первые {count, number}"
     },
     "quit": {
       "shutdownReason": "Arroxy приостанавливает загрузки, чтобы продолжить их в следующий раз.",

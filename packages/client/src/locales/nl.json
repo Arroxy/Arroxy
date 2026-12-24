@@ -70,7 +70,9 @@
       "saveImage": "Afbeelding opslaan als…",
       "copyImageAddress": "Afbeeldingsadres kopiëren",
       "copyLink": "Link kopiëren",
-      "cannotDownload": "Arroxy kan via deze link niets downloaden"
+      "cannotDownload": "Arroxy kan via deze link niets downloaden",
+      "howMany": "Hoeveel downloaden",
+      "firstN": "Eerste {count, number}"
     },
     "quit": {
       "shutdownReason": "Arroxy pauzeert de downloads, zodat ze de volgende keer verdergaan.",

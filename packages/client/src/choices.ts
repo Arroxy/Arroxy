@@ -14,6 +14,9 @@ import {
 /** A choice, by its key in the contract. */
 export type Key = keyof typeof choiceMessages;
 
+/** The presets a How many menu offers; where the list's size is known, only those below it belong there. */
+export const howManyPresets: ReadonlyArray<number> = [50, 100, 250, 500, 1000];
+
 /** A group of choices, titled by each client. */
 export type ChoiceGroup = {
   readonly id: string;

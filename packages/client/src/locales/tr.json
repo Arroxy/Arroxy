@@ -70,7 +70,9 @@
       "saveImage": "Görseli farklı kaydet…",
       "copyImageAddress": "Görsel adresini kopyala",
       "copyLink": "Bağlantıyı kopyala",
-      "cannotDownload": "Arroxy bu bağlantıdan indiremez"
+      "cannotDownload": "Arroxy bu bağlantıdan indiremez",
+      "howMany": "Kaç tane indirilsin",
+      "firstN": "İlk {count, number}"
     },
     "quit": {
       "shutdownReason": "Arroxy indirmelerini duraklatıyor; bir sonraki seferde devam edecekler.",

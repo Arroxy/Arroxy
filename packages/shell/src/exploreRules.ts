@@ -9,6 +9,7 @@ import type { OldCookie, OldExploreSettings } from "@arroxy/os/oldExplore";
 import type { CookieKey } from "./partitionedCookies.ts";
 import { say } from "./say.ts";
 import { actionLabel } from "./status.ts";
+import { howManyPresets } from "@arroxy/client/choices";
 import type { Coded } from "@arroxy/client/text";
 import type { WriteReport } from "@arroxy/contract/calls";
 import type { Read } from "@arroxy/contract/codec";
@@ -354,14 +355,29 @@ export const proxyOf = (
   };
 };
 
-/** A link's plan as the shell reads it: the adds the core offers for it. */
+/** A link's plan as the shell reads it: what it names, and the adds the core offers for it. */
 export interface LinkSeen {
+  readonly names?: string;
+  readonly verdict?: { readonly _tag: string };
   readonly actions?: ReadonlyArray<Coded & { readonly call?: unknown }>;
 }
 
-/** One entry of Explore's link menu; `add` sends its action's `call`. */
+/** The profiles a link's menu offers, by group, and the one the link gets when none is picked. */
+export interface LinkProfiles {
+  readonly groups: ReadonlyArray<ReadonlyArray<{ readonly key: string; readonly label: string }>>;
+  readonly current: string | undefined;
+}
+
+/** One entry of Explore's link menu; `add` sends its `call`, and `of` opens beside its label. */
 export type LinkEntry =
   | { readonly _tag: "add"; readonly label: string; readonly call: unknown }
+  | {
+      readonly _tag: "profile";
+      readonly label: string;
+      readonly current: boolean;
+      readonly call: unknown;
+    }
+  | { readonly _tag: "menu"; readonly label: string; readonly of: ReadonlyArray<LinkEntry> }
   | { readonly _tag: "cannot"; readonly label: string }
   | { readonly _tag: "copy"; readonly label: string }
   | { readonly _tag: "separator" };
@@ -371,9 +387,14 @@ export type LinkEntry =
  * in the catalog's words (`actionLabel`, the words every client shows
  * for the code) and the core's order, then Copy Link; Copy Link alone
  * when the core couldn't say (`undefined`); a line saying Arroxy can't
- * download from it when the core offers none.
+ * download from it when the core offers none.  Under Download, Download
+ * with: the same add with each of `profiles`, for that download alone.
+ * Under a list's add, How many: the same add of its first entries alone.
  */
-export const linkMenu = (seen: LinkSeen | undefined): ReadonlyArray<LinkEntry> => {
+export const linkMenu = (
+  seen: LinkSeen | undefined,
+  profiles?: LinkProfiles,
+): ReadonlyArray<LinkEntry> => {
   const copy: LinkEntry = { _tag: "copy", label: say("explore.copyLink") };
   if (seen === undefined) return [copy];
   const adds = (seen.actions ?? []).filter(
@@ -381,8 +402,51 @@ export const linkMenu = (seen: LinkSeen | undefined): ReadonlyArray<LinkEntry> =
   );
   if (adds.length === 0)
     return [{ _tag: "cannot", label: say("explore.cannotDownload") }, { _tag: "separator" }, copy];
+  type Call = { readonly choices?: object };
+  // What you have is made again, as Explore's own Download makes it; what
+  // is still in Downloads isn't, and the add says it is there.
+  const again =
+    seen.verdict?._tag === "had"
+      ? (adds.find((a) => a.code === "download_again")?.call as Call | undefined)
+      : undefined;
+  const withProfile = (call: Call): ReadonlyArray<LinkEntry> =>
+    profiles === undefined || profiles.groups.length === 0
+      ? []
+      : [
+          {
+            _tag: "menu",
+            label: say("explore.downloadWith"),
+            of: profiles.groups.flatMap((g, i): ReadonlyArray<LinkEntry> => [
+              ...(i === 0 ? [] : [{ _tag: "separator" } as const]),
+              ...g.map((p) => ({
+                _tag: "profile" as const,
+                label: p.label,
+                current: p.key === profiles.current,
+                call: { ...(again ?? call), profile: p.key },
+              })),
+            ]),
+          },
+        ];
+  const howMany = (call: Call): LinkEntry => ({
+    _tag: "menu",
+    label: say("explore.howMany"),
+    of: howManyPresets.map((count) => ({
+      _tag: "add",
+      label: say("explore.firstN", { count }),
+      call: { ...call, choices: { ...call.choices, howMany: count } },
+    })),
+  });
   return [
-    ...adds.map((a): LinkEntry => ({ _tag: "add", label: actionLabel(a), call: a.call })),
+    ...adds.flatMap((a): ReadonlyArray<LinkEntry> => {
+      const call = a.call as Call;
+      return [
+        { _tag: "add", label: actionLabel(a), call },
+        ...(a.code === "download" || a.code === "download_item" ? withProfile(call) : []),
+        ...(a.code === "download_list" || (a.code === "download" && seen.names === "list")
+          ? [howMany(call)]
+          : []),
+      ];
+    }),
     { _tag: "separator" },
     copy,
   ];

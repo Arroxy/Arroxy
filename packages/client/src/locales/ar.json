@@ -70,7 +70,9 @@
       "saveImage": "حفظ الصورة باسم…",
       "copyImageAddress": "نسخ عنوان الصورة",
       "copyLink": "نسخ الرابط",
-      "cannotDownload": "يتعذّر على Arroxy التنزيل من هذا الرابط"
+      "cannotDownload": "يتعذّر على Arroxy التنزيل من هذا الرابط",
+      "howMany": "عدد العناصر المراد تنزيلها",
+      "firstN": "أول {count, number}"
     },
     "quit": {
       "shutdownReason": "يوقف Arroxy التنزيلات مؤقتًا لتُستأنف في المرة القادمة.",

@@ -242,6 +242,18 @@
       "cannotDownload": {
         "text": "Arroxy can't download from this link",
         "note": "Disabled item at the top of the right-click menu on a link in the Explore browser when Arroxy has no way to download from that link."
+      },
+      "downloadWith": {
+        "text": "Download with",
+        "note": "Item of the right-click menu on a link in the Explore browser that opens a submenu of the person's profiles (such as 1080p video or Audio only); picking one downloads the link with that profile, this once. Reads as the start of a phrase the profile's name ends."
+      },
+      "howMany": {
+        "text": "How many to download",
+        "note": "Item of the right-click menu on a link to a list, such as a playlist, in the Explore browser: opens a submenu of First 50, First 100 and so on, each of which downloads the list's first entries alone."
+      },
+      "firstN": {
+        "text": "First {count, number}",
+        "note": "Item under How many to download: downloads the list's first {count} entries."
       }
     },
     "quit": {

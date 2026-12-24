@@ -9,6 +9,7 @@
 // downloads that follow it keep working and it can come back.
 import { codeKey } from "@arroxy/client/text";
 import { useMainFoot } from "@/components/main-foot";
+import { byOrder } from "@arroxy/client/profiles";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   ChevronRight,
@@ -63,7 +64,6 @@ import {
   activeProfileOf,
   arroxyName,
   builtInLine,
-  byOrder,
   profileName,
   shownProfilesOf,
 } from "@/view/profile";

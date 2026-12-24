@@ -70,7 +70,9 @@
       "saveImage": "另存圖片…",
       "copyImageAddress": "複製圖片位址",
       "copyLink": "複製連結",
-      "cannotDownload": "Arroxy 無法從此連結下載"
+      "cannotDownload": "Arroxy 無法從此連結下載",
+      "howMany": "要下載幾項",
+      "firstN": "前 {count, number} 個"
     },
     "quit": {
       "shutdownReason": "Arroxy 正在暫停下載，以便下次繼續。",
