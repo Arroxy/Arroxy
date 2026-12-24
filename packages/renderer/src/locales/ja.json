@@ -907,11 +907,13 @@
     "keptHide": "非表示",
     "appliesTo": "ダウンロードが {kinds} のときに適用されます",
     "alsoMore": "ほか {count} 件",
+    "listsOnly": "再生リストやチャンネルなどのリストにのみ使われます",
     "moreFor": "{name} のその他の操作",
     "undoThis": "この変更を元に戻す",
     "backToSuggestion": "推奨値に戻す",
     "exactTracks": "選択した字幕トラック",
     "videosOnly": "動画（Shorts を除く）",
+    "bySwitches": "「字幕」セクションの設定項目から",
     "tickInstead": "現在：{value}。ここで選ぶにはチェックを入れてください。",
     "pickLanguages": "または言語にチェック：",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "チャンネルから取得するものにチェックを入れてください。「自動」では動画を取得し、Shorts、ライブ配信、再生リストは除外します。"
       }
     },
+    "subtitlesWhere": "字幕を動画と同じ場所に別ファイルで保存するか、動画に埋め込むか、その両方にするかは、「字幕」セクションで設定します。",
     "tag": {
       "asked": "質問",
       "profile": "あなたの変更",

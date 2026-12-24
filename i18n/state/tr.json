@@ -26978,6 +26978,37 @@
       "meaning": "80b137f7c7ff989e",
       "review": "ok",
       "back": "Off while Contrast is at the \"Highest\" level."
+    },
+    "choices.listsOnly": {
+      "hash": "af2ac44f82ccaeec",
+      "meaning": "c99b21723c75ad71",
+      "terms": {
+        "playlist": "Oynatma listesi",
+        "channel": "Kanal",
+        "list": "Liste"
+      },
+      "review": "ok",
+      "back": "Used only for a list such as a playlist or a channel"
+    },
+    "choices.bySwitches": {
+      "hash": "18ea172d0d1808b3",
+      "meaning": "8dfbeba2b2bfae9b",
+      "terms": {
+        "choice": "Seçenek",
+        "subtitles": "Altyazı"
+      },
+      "review": "ok",
+      "back": "From the options in the “Subtitles” section"
+    },
+    "choices.subtitlesWhere": {
+      "hash": "bd512d3b62e445de",
+      "meaning": "10a14156010fe287",
+      "terms": {
+        "video": "Video",
+        "subtitles": "Altyazı"
+      },
+      "review": "ok",
+      "back": "Whether the subtitles are added beside the video, inside it or to both at once is set in the “Subtitles” section."
     }
   },
   "core": {

@@ -27453,6 +27453,37 @@
       "review": "ok",
       "back": "Off while the “Contrast” setting is set to “Maximum”.",
       "polished": true
+    },
+    "choices.listsOnly": {
+      "hash": "af2ac44f82ccaeec",
+      "meaning": "c99b21723c75ad71",
+      "terms": {
+        "playlist": "плейлист",
+        "channel": "канал",
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "Used only for a list, for example a playlist or a channel"
+    },
+    "choices.bySwitches": {
+      "hash": "18ea172d0d1808b3",
+      "meaning": "8dfbeba2b2bfae9b",
+      "terms": {
+        "choice": "параметр",
+        "subtitles": "субтитры"
+      },
+      "review": "ok",
+      "back": "From the options in the “Subtitles” section"
+    },
+    "choices.subtitlesWhere": {
+      "hash": "bd512d3b62e445de",
+      "meaning": "10a14156010fe287",
+      "terms": {
+        "video": "видео",
+        "subtitles": "субтитры"
+      },
+      "review": "ok",
+      "back": "In the “Subtitles” section it is chosen where the subtitles will be: next to the video, inside it, or both here and there."
     }
   },
   "core": {

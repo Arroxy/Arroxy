@@ -907,11 +907,13 @@
     "keptHide": "Ocultar",
     "appliesTo": "Vale para downloads do tipo {kinds}",
     "alsoMore": "mais {count}",
+    "listsOnly": "Usado apenas para uma lista, como uma playlist ou um canal",
     "moreFor": "Mais ações para {name}",
     "undoThis": "Desfazer esta alteração",
     "backToSuggestion": "Voltar à sugestão",
     "exactTracks": "As faixas escolhidas",
     "videosOnly": "Vídeos, sem Shorts",
+    "bySwitches": "Das opções da seção “Legendas”",
     "tickInstead": "Agora: {value}. Marque para escolher aqui em vez disso.",
     "pickLanguages": "Ou marque idiomas:",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "Marque o que baixar de um canal. Automático baixa os vídeos e deixa de fora Shorts, transmissões ao vivo e playlists."
       }
     },
+    "subtitlesWhere": "A seção “Legendas” define se elas ficam ao lado do vídeo, dentro dele ou nos dois lugares.",
     "tag": {
       "asked": "Perguntar",
       "profile": "Sua alteração",

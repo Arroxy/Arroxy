@@ -907,11 +907,13 @@
     "keptHide": "Verbergen",
     "appliesTo": "Werkt bij downloads van het type {kinds}",
     "alsoMore": "en nog {count}",
+    "listsOnly": "Wordt alleen gebruikt voor een lijst, zoals een afspeellijst of een kanaal",
     "moreFor": "Meer voor {name}",
     "undoThis": "Deze wijziging ongedaan maken",
     "backToSuggestion": "Terug naar het voorstel",
     "exactTracks": "De gekozen sporen",
     "videosOnly": "Video's, geen Shorts",
+    "bySwitches": "Uit de keuzes in het gedeelte “Ondertiteling”",
     "tickInstead": "Nu: {value}. Vink iets aan om hier zelf te kiezen.",
     "pickLanguages": "Of vink talen aan:",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "Vink aan wat je van een kanaal wilt downloaden. “Automatisch” neemt de video's en slaat Shorts, livestreams en afspeellijsten over."
       }
     },
+    "subtitlesWhere": "In het gedeelte “Ondertiteling” kies je of de ondertiteling naast de video, in de video of op beide plekken komt.",
     "tag": {
       "asked": "Vraag",
       "profile": "Jouw wijziging",

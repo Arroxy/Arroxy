@@ -27605,6 +27605,37 @@
       "meaning": "80b137f7c7ff989e",
       "review": "ok",
       "back": "Off as long as “Contrast” is on “Very intense”."
+    },
+    "choices.listsOnly": {
+      "hash": "af2ac44f82ccaeec",
+      "meaning": "c99b21723c75ad71",
+      "terms": {
+        "playlist": "playlist",
+        "channel": "canale",
+        "list": "elenco"
+      },
+      "review": "ok",
+      "back": "It is used only for a list, like a playlist or a channel"
+    },
+    "choices.bySwitches": {
+      "hash": "18ea172d0d1808b3",
+      "meaning": "8dfbeba2b2bfae9b",
+      "terms": {
+        "choice": "opzione",
+        "subtitles": "sottotitoli"
+      },
+      "review": "ok",
+      "back": "From the options in the “Subtitles” section"
+    },
+    "choices.subtitlesWhere": {
+      "hash": "bd512d3b62e445de",
+      "meaning": "10a14156010fe287",
+      "terms": {
+        "video": "video",
+        "subtitles": "sottotitoli"
+      },
+      "review": "ok",
+      "back": "In the “Subtitles” section you choose whether to put them next to the video, inside it or in both places."
     }
   },
   "core": {

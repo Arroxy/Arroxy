@@ -27118,6 +27118,37 @@
       "meaning": "80b137f7c7ff989e",
       "review": "ok",
       "back": "It is off while “Contrast” is set to “Strongest”."
+    },
+    "choices.listsOnly": {
+      "hash": "af2ac44f82ccaeec",
+      "meaning": "c99b21723c75ad71",
+      "terms": {
+        "playlist": "재생목록",
+        "channel": "채널",
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "Used only for lists such as a playlist or a channel"
+    },
+    "choices.bySwitches": {
+      "hash": "18ea172d0d1808b3",
+      "meaning": "8dfbeba2b2bfae9b",
+      "terms": {
+        "choice": "옵션",
+        "subtitles": "자막"
+      },
+      "review": "ok",
+      "back": "Taken from the options in the “Subtitles” section"
+    },
+    "choices.subtitlesWhere": {
+      "hash": "bd512d3b62e445de",
+      "meaning": "10a14156010fe287",
+      "terms": {
+        "video": "동영상",
+        "subtitles": "자막"
+      },
+      "review": "ok",
+      "back": "Whether to keep subtitles as a separate file beside the video, put them inside the video, or do both is decided in the “Subtitles” section."
     }
   },
   "core": {

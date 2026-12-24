@@ -29288,6 +29288,37 @@
       "meaning": "80b137f7c7ff989e",
       "review": "ok",
       "back": "Off when \"Contrast\" is set to \"Strongest\"."
+    },
+    "choices.listsOnly": {
+      "hash": "af2ac44f82ccaeec",
+      "meaning": "c99b21723c75ad71",
+      "terms": {
+        "playlist": "播放清單",
+        "channel": "頻道",
+        "list": "清單"
+      },
+      "review": "ok",
+      "back": "Only for lists, for example a playlist or a channel"
+    },
+    "choices.bySwitches": {
+      "hash": "18ea172d0d1808b3",
+      "meaning": "8dfbeba2b2bfae9b",
+      "terms": {
+        "choice": "選項",
+        "subtitles": "字幕"
+      },
+      "review": "ok",
+      "back": "Options from the “Subtitles” section"
+    },
+    "choices.subtitlesWhere": {
+      "hash": "bd512d3b62e445de",
+      "meaning": "10a14156010fe287",
+      "terms": {
+        "video": "影片",
+        "subtitles": "字幕"
+      },
+      "review": "ok",
+      "back": "Whether subtitles are to be placed beside the video, embedded in the video, or both is decided by the “Subtitles” section."
     }
   },
   "core": {

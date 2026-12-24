@@ -907,11 +907,13 @@
     "keptHide": "숨기기",
     "appliesTo": "다운로드가 {kinds}일 때 적용",
     "alsoMore": "+{count}개 더",
+    "listsOnly": "재생목록이나 채널 같은 목록에만 사용됩니다",
     "moreFor": "{name} 추가 작업",
     "undoThis": "이 변경 실행 취소",
     "backToSuggestion": "제안 값으로 되돌리기",
     "exactTracks": "선택한 트랙",
     "videosOnly": "동영상만, Shorts 제외",
+    "bySwitches": "“자막” 섹션의 옵션에서 가져옴",
     "tickInstead": "현재: {value}. 여기서 직접 고르려면 확인란을 선택하세요.",
     "pickLanguages": "또는 언어 선택:",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "채널에서 다운로드할 항목을 선택하세요. “자동”은 동영상만 다운로드하고 Shorts, 라이브 스트림, 재생목록은 제외합니다."
       }
     },
+    "subtitlesWhere": "자막을 동영상 옆에 별도 파일로 둘지, 동영상 안에 넣을지, 둘 다 할지는 “자막” 섹션에서 정합니다.",
     "tag": {
       "asked": "질문",
       "profile": "내 변경 사항",

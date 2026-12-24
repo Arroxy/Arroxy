@@ -907,11 +907,13 @@
     "keptHide": "Ausblenden",
     "appliesTo": "Gilt für Downloads dieser Art: {kinds}",
     "alsoMore": "+{count} weitere",
+    "listsOnly": "Wird nur bei einer Liste verwendet, etwa einer Playlist oder einem Kanal",
     "moreFor": "Mehr zu {name}",
     "undoThis": "Diese Änderung rückgängig machen",
     "backToSuggestion": "Zurück zum Vorschlag",
     "exactTracks": "Ausgewählte Spuren",
     "videosOnly": "Videos, keine Shorts",
+    "bySwitches": "Aus den Optionen im Abschnitt „Untertitel“",
     "tickInstead": "Jetzt: {value}. Kreuzen Sie an, was stattdessen gelten soll.",
     "pickLanguages": "Oder Sprachen ankreuzen:",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "Kreuzen Sie an, was aus einem Kanal heruntergeladen werden soll. „Automatisch“ nimmt die Videos und lässt Shorts, Livestreams und Playlists aus."
       }
     },
+    "subtitlesWhere": "Im Abschnitt „Untertitel“ legen Sie fest, ob die Untertitel neben dem Video, im Video oder an beiden Orten gespeichert werden.",
     "tag": {
       "asked": "Frage",
       "profile": "Ihre Änderung",

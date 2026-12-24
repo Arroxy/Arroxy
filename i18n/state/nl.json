@@ -27754,6 +27754,37 @@
       "meaning": "80b137f7c7ff989e",
       "review": "ok",
       "back": "Off as long as “Contrast” is at “Very strong”."
+    },
+    "choices.listsOnly": {
+      "hash": "af2ac44f82ccaeec",
+      "meaning": "c99b21723c75ad71",
+      "terms": {
+        "playlist": "afspeellijst",
+        "channel": "kanaal",
+        "list": "lijst"
+      },
+      "review": "ok",
+      "back": "Is only used for a list, such as a playlist or a channel"
+    },
+    "choices.bySwitches": {
+      "hash": "18ea172d0d1808b3",
+      "meaning": "8dfbeba2b2bfae9b",
+      "terms": {
+        "choice": "keuze",
+        "subtitles": "ondertiteling"
+      },
+      "review": "ok",
+      "back": "From the choices in the “Subtitles” section"
+    },
+    "choices.subtitlesWhere": {
+      "hash": "bd512d3b62e445de",
+      "meaning": "10a14156010fe287",
+      "terms": {
+        "video": "video",
+        "subtitles": "ondertiteling"
+      },
+      "review": "ok",
+      "back": "In the “Subtitles” section you choose whether the subtitles go beside the video, in the video or in both places."
     }
   },
   "core": {

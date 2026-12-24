@@ -907,11 +907,13 @@
     "keptHide": "Nascondi",
     "appliesTo": "Si applica quando il download è di tipo {kinds}",
     "alsoMore": "+{count} in più",
+    "listsOnly": "Si usa solo per un elenco, come una playlist o un canale",
     "moreFor": "Altro per {name}",
     "undoThis": "Annulla questa modifica",
     "backToSuggestion": "Torna al suggerimento",
     "exactTracks": "Le tracce scelte",
     "videosOnly": "Video, senza Shorts",
+    "bySwitches": "Dalle opzioni nella sezione “Sottotitoli”",
     "tickInstead": "Ora: {value}. Spunta le caselle per scegliere qui.",
     "pickLanguages": "Oppure spunta le lingue:",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "Spunta cosa scaricare da un canale. “Automatico” prende i video e lascia fuori Shorts, dirette e playlist."
       }
     },
+    "subtitlesWhere": "Nella sezione “Sottotitoli” scegli se metterli accanto al video, al suo interno o in entrambi i posti.",
     "tag": {
       "asked": "Domanda",
       "profile": "Tua modifica",

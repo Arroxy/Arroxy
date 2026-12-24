@@ -907,11 +907,13 @@
     "keptHide": "Ocultar",
     "appliesTo": "Se aplica cuando la descarga es de tipo {kinds}",
     "alsoMore": "+{count} más",
+    "listsOnly": "Solo se usa para una lista, como una lista de reproducción o un canal",
     "moreFor": "Más acciones para {name}",
     "undoThis": "Deshacer este cambio",
     "backToSuggestion": "Volver a la sugerencia",
     "exactTracks": "Las pistas elegidas",
     "videosOnly": "Videos, sin Shorts",
+    "bySwitches": "De las opciones de la sección «Subtítulos»",
     "tickInstead": "Ahora: {value}. Marca casillas para elegir aquí en su lugar.",
     "pickLanguages": "O marca idiomas:",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "Marca qué descargar de un canal. Automático descarga sus videos y excluye los Shorts, las transmisiones en vivo y las listas de reproducción."
       }
     },
+    "subtitlesWhere": "En la sección «Subtítulos» se define si los subtítulos van junto al video, dentro de él o en ambos lugares.",
     "tag": {
       "asked": "Se pregunta",
       "profile": "Tu cambio",

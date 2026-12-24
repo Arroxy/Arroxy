@@ -26965,6 +26965,37 @@
       "review": "ok",
       "back": "It is off while “Contrast” is set to “Strongest”.",
       "polished": true
+    },
+    "choices.listsOnly": {
+      "hash": "af2ac44f82ccaeec",
+      "meaning": "c99b21723c75ad71",
+      "terms": {
+        "playlist": "再生リスト",
+        "channel": "チャンネル",
+        "list": "リスト"
+      },
+      "review": "ok",
+      "back": "Used only for lists such as playlists and channels"
+    },
+    "choices.bySwitches": {
+      "hash": "18ea172d0d1808b3",
+      "meaning": "8dfbeba2b2bfae9b",
+      "terms": {
+        "choice": "設定項目",
+        "subtitles": "字幕"
+      },
+      "review": "ok",
+      "back": "From the setting items in the “Subtitles” section"
+    },
+    "choices.subtitlesWhere": {
+      "hash": "bd512d3b62e445de",
+      "meaning": "10a14156010fe287",
+      "terms": {
+        "video": "動画",
+        "subtitles": "字幕"
+      },
+      "review": "ok",
+      "back": "Whether to save subtitles as a separate file in the same place as the video, embed them in the video, or do both is set in the “Subtitles” section."
     }
   },
   "core": {

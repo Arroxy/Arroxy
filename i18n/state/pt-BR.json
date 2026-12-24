@@ -27625,6 +27625,37 @@
       "meaning": "80b137f7c7ff989e",
       "review": "ok",
       "back": "Off while Contrast is at Maximum."
+    },
+    "choices.listsOnly": {
+      "hash": "af2ac44f82ccaeec",
+      "meaning": "c99b21723c75ad71",
+      "terms": {
+        "playlist": "playlist",
+        "channel": "canal",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Used only for a list, like a playlist or a channel"
+    },
+    "choices.bySwitches": {
+      "hash": "18ea172d0d1808b3",
+      "meaning": "8dfbeba2b2bfae9b",
+      "terms": {
+        "choice": "opção",
+        "subtitles": "legendas"
+      },
+      "review": "ok",
+      "back": "From the options of the “Subtitles” section"
+    },
+    "choices.subtitlesWhere": {
+      "hash": "bd512d3b62e445de",
+      "meaning": "10a14156010fe287",
+      "terms": {
+        "video": "vídeo",
+        "subtitles": "legendas"
+      },
+      "review": "ok",
+      "back": "The “Subtitles” section defines whether they are beside the video, inside it or in both places."
     }
   },
   "core": {

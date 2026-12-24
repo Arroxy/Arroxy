@@ -907,11 +907,13 @@
     "keptHide": "隱藏",
     "appliesTo": "下載類型為{kinds}時生效",
     "alsoMore": "另有 {count} 項",
+    "listsOnly": "僅用於清單，例如播放清單或頻道",
     "moreFor": "{name} 的更多操作",
     "undoThis": "復原此變更",
     "backToSuggestion": "恢復建議值",
     "exactTracks": "所選字幕軌",
     "videosOnly": "影片，不含 Shorts",
+    "bySwitches": "來自「字幕」區段的選項",
     "tickInstead": "目前：{value}。勾選即可改為在此選擇。",
     "pickLanguages": "或勾選語言：",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "勾選要從頻道取得的內容。「自動」會取得影片，不含 Shorts、直播和播放清單。"
       }
     },
+    "subtitlesWhere": "字幕要放在影片旁邊、嵌入影片，還是兩者都要，由「字幕」區段決定。",
     "tag": {
       "asked": "詢問",
       "profile": "您的變更",

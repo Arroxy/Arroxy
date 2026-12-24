@@ -907,11 +907,13 @@
     "keptHide": "Masquer",
     "appliesTo": "S'applique quand un téléchargement est de type {kinds}",
     "alsoMore": "+{count} de plus",
+    "listsOnly": "Utilisé uniquement pour une liste, comme une playlist ou une chaîne",
     "moreFor": "Plus d'actions pour {name}",
     "undoThis": "Annuler cette modification",
     "backToSuggestion": "Revenir à la suggestion",
     "exactTracks": "Les pistes choisies",
     "videosOnly": "Vidéos, sans les Shorts",
+    "bySwitches": "D’après les options de la section « Sous-titres »",
     "tickInstead": "Actuellement : {value}. Cochez pour choisir plutôt ici.",
     "pickLanguages": "Ou cochez des langues :",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "Cochez ce qu'il faut télécharger d'une chaîne. « Automatique » prend les vidéos et laisse de côté les Shorts, les diffusions en direct et les playlists."
       }
     },
+    "subtitlesWhere": "La section « Sous-titres » détermine si les sous-titres sont placés à côté de la vidéo, dans la vidéo ou aux deux endroits.",
     "tag": {
       "asked": "Question",
       "profile": "Votre modification",

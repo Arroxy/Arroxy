@@ -907,11 +907,13 @@
     "keptHide": "Ukryj",
     "appliesTo": "Działa, gdy rodzaj pobierania to {kinds}",
     "alsoMore": "i jeszcze {count}",
+    "listsOnly": "Używane tylko w przypadku listy, np. playlisty lub kanału",
     "moreFor": "Więcej: {name}",
     "undoThis": "Cofnij tę zmianę",
     "backToSuggestion": "Przywróć sugerowaną wartość",
     "exactTracks": "Wybrane ścieżki",
     "videosOnly": "Filmy bez Shorts",
+    "bySwitches": "Z opcji w sekcji „Napisy”",
     "tickInstead": "Teraz: {value}. Zaznacz, aby zamiast tego wybrać tutaj.",
     "pickLanguages": "Lub zaznacz języki:",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "Zaznacz, co pobierać z kanału. „Automatycznie” pobiera filmy i pomija Shorts, transmisje na żywo oraz playlisty."
       }
     },
+    "subtitlesWhere": "W sekcji „Napisy” wybierasz, czy napisy mają być zapisane obok filmu, w jego pliku czy w obu miejscach.",
     "tag": {
       "asked": "Pytanie",
       "profile": "Twoja zmiana",

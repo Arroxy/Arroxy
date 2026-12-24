@@ -907,11 +907,13 @@
     "keptHide": "隐藏",
     "appliesTo": "下载类型为 {kinds} 时生效",
     "alsoMore": "另有 {count} 项",
+    "listsOnly": "仅用于列表，例如播放列表或频道",
     "moreFor": "{name} 的更多操作",
     "undoThis": "撤销此更改",
     "backToSuggestion": "恢复建议值",
     "exactTracks": "所选字幕轨道",
     "videosOnly": "视频，不含 Shorts",
+    "bySwitches": "来自“字幕”部分的选项",
     "tickInstead": "当前：{value}。勾选即可改为在此选择。",
     "pickLanguages": "或勾选语言：",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "勾选要从频道获取的内容。“自动”会获取视频，不含 Shorts、直播和播放列表。"
       }
     },
+    "subtitlesWhere": "字幕是放在视频旁边、嵌入视频，还是两者都要，由“字幕”部分决定。",
     "tag": {
       "asked": "向你提问",
       "profile": "你的更改",

@@ -907,11 +907,13 @@
     "keptHide": "Gizle",
     "appliesTo": "İndirme {kinds} olduğunda etkili olur",
     "alsoMore": "ve {count} tane daha",
+    "listsOnly": "Yalnızca oynatma listesi veya kanal gibi bir liste için kullanılır",
     "moreFor": "{name} için diğer işlemler",
     "undoThis": "Bu değişikliği geri al",
     "backToSuggestion": "Önerilen değere dön",
     "exactTracks": "Seçilen altyazı parçaları",
     "videosOnly": "Videolar, Shorts hariç",
+    "bySwitches": "“Altyazı” bölümündeki seçeneklerden",
     "tickInstead": "Şu an: {value}. Bunun yerine burada seçmek için işaretleyin.",
     "pickLanguages": "Veya dilleri işaretleyin:",
     "panelHint": {
@@ -919,6 +921,7 @@
         "tab": "Kanaldan nelerin indirileceğini işaretleyin. “Otomatik” videoları alır; Shorts, canlı yayın ve oynatma listelerini atlar."
       }
     },
+    "subtitlesWhere": "Altyazıların videonun yanına mı, içine mi yoksa her ikisine birden mi ekleneceği “Altyazı” bölümünde belirlenir.",
     "tag": {
       "asked": "Sorulur",
       "profile": "Değişikliğiniz",

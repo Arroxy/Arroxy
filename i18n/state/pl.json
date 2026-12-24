@@ -29277,6 +29277,38 @@
       "meaning": "80b137f7c7ff989e",
       "review": "ok",
       "back": "Off when the \"Contrast\" option is set to \"Highest\"."
+    },
+    "choices.listsOnly": {
+      "hash": "af2ac44f82ccaeec",
+      "meaning": "c99b21723c75ad71",
+      "terms": {
+        "playlist": "playlista",
+        "channel": "kanał",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Used only in the case of a list, e.g. a playlist or a channel"
+    },
+    "choices.bySwitches": {
+      "hash": "18ea172d0d1808b3",
+      "meaning": "8dfbeba2b2bfae9b",
+      "terms": {
+        "choice": "opcja",
+        "subtitles": "napisy"
+      },
+      "review": "ok",
+      "back": "From the options in the “Subtitles” section"
+    },
+    "choices.subtitlesWhere": {
+      "hash": "bd512d3b62e445de",
+      "meaning": "10a14156010fe287",
+      "terms": {
+        "video": "film",
+        "subtitles": "napisy"
+      },
+      "review": "ok",
+      "back": "In the \"Subtitles\" section you choose whether the subtitles are to be saved next to the video, in its file, or in both places.",
+      "polished": true
     }
   },
   "core": {

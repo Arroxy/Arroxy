@@ -28374,6 +28374,37 @@
       "meaning": "80b137f7c7ff989e",
       "review": "ok",
       "back": "Off as long as “Contrast” is set to “Very strong”."
+    },
+    "choices.listsOnly": {
+      "hash": "af2ac44f82ccaeec",
+      "meaning": "c99b21723c75ad71",
+      "terms": {
+        "playlist": "Playlist",
+        "channel": "Kanal",
+        "list": "Liste"
+      },
+      "review": "ok",
+      "back": "Is used only with a list, for instance a playlist or a channel"
+    },
+    "choices.bySwitches": {
+      "hash": "18ea172d0d1808b3",
+      "meaning": "8dfbeba2b2bfae9b",
+      "terms": {
+        "choice": "Option",
+        "subtitles": "Untertitel"
+      },
+      "review": "ok",
+      "back": "From the options in the “Subtitles” section"
+    },
+    "choices.subtitlesWhere": {
+      "hash": "bd512d3b62e445de",
+      "meaning": "10a14156010fe287",
+      "terms": {
+        "video": "Video",
+        "subtitles": "Untertitel"
+      },
+      "review": "ok",
+      "back": "In the “Subtitles” section you set whether the subtitles are saved next to the video, in the video or in both places."
     }
   },
   "core": {

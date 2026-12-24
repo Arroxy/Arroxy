@@ -24465,6 +24465,37 @@
       "meaning": "80b137f7c7ff989e",
       "review": "ok",
       "back": "Not enabled as long as “Contrast” is set to “Strongest”."
+    },
+    "choices.listsOnly": {
+      "hash": "af2ac44f82ccaeec",
+      "meaning": "c99b21723c75ad71",
+      "terms": {
+        "playlist": "قائمة تشغيل",
+        "channel": "قناة",
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "Used only with lists, such as a playlist or a channel"
+    },
+    "choices.bySwitches": {
+      "hash": "18ea172d0d1808b3",
+      "meaning": "8dfbeba2b2bfae9b",
+      "terms": {
+        "choice": "خيار",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "From the options in the “Subtitles” section"
+    },
+    "choices.subtitlesWhere": {
+      "hash": "bd512d3b62e445de",
+      "meaning": "10a14156010fe287",
+      "terms": {
+        "video": "فيديو",
+        "subtitles": "ترجمة"
+      },
+      "review": "ok",
+      "back": "The “Subtitles” section determines whether the subtitles will be placed beside the video, inside it, or in both places together."
     }
   },
   "core": {
