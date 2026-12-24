@@ -6,7 +6,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "@effect/vitest";
-import { Deferred, Duration, Effect, Fiber, Logger } from "effect";
+import { Deferred, Duration, Effect, Fiber, Logger, Scheduler } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { keepLastCopies, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
@@ -159,5 +159,50 @@ it.effect(
       other.exec("COMMIT");
       yield* sql`INSERT INTO t VALUES (3)`;
       expect(yield* count).toBe(2);
+    }),
+);
+
+// One turn of the event loop.
+const turn = Effect.promise(() => new Promise<void>((r) => setImmediate(r)));
+
+// A transaction is interrupted wherever its fiber is, as Pause or Quit
+// interrupts a step, between any two of its turns: the writer's one
+// connection must come back out of it, so the next write commits.  Its
+// fiber yields every third step, the smallest budget on which an effect
+// 4.1 fiber still runs on: on one or two it never does.
+it.effect(
+  "a transaction interrupted at any turn leaves the writer as it was: a later write outlives the database's close",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* folder;
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const opened = yield* openDatabase(dir, 1, () => Effect.void);
+          if (opened._tag !== "open") throw new Error(opened._tag);
+          const { sql } = opened;
+          yield* sql`CREATE TABLE t (n INTEGER)`;
+          // Interrupted an event loop turn later each time, until one ends
+          // first.
+          let turns = 0;
+          for (; ; turns++) {
+            const transaction = yield* Effect.forkChild(
+              sql
+                .withTransaction(
+                  Effect.andThen(sql`INSERT INTO t VALUES (0)`, sql`INSERT INTO t VALUES (0)`),
+                )
+                .pipe(Effect.provideService(Scheduler.MaxOpsBeforeYield, 3)),
+            );
+            for (let i = 0; i < turns; i++) yield* turn;
+            const ended = transaction.pollUnsafe() !== undefined;
+            yield* Fiber.interrupt(transaction);
+            if (ended) break;
+          }
+          // The sweep cut it short at each of its steps (BEGIN, two inserts,
+          // COMMIT), not only after its end.
+          expect(turns).toBeGreaterThan(3);
+          yield* sql`INSERT INTO t VALUES (1)`;
+        }),
+      );
+      expect(read(dir, "SELECT count(*) AS n FROM t WHERE n = 1")).toEqual([{ n: 1 }]);
     }),
 );

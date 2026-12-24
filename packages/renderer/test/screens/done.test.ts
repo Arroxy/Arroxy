@@ -202,6 +202,18 @@ test("Clear… in Done, confirmed, removes every download its filter shows and n
 
   await show(page, "All");
   await expect(rows(page)).toHaveText([/Fixture q003/]);
+
+  // Every one it shows, those on pages not read yet too.
+  const many = await journeyOnOneDay(browser, "done-many");
+  const big = await done(many.page);
+  await expect(big.getByRole("row").filter({ hasText: "fixture.test/item/b" })).toHaveCount(100);
+  await many.page.getByRole("button", { name: "Clear…" }).click();
+  await many.page
+    .getByRole("dialog", { name: "Remove 105 downloads from the list?" })
+    .getByRole("button", { name: /Remove/ })
+    .click();
+  await expect(many.page.getByText("Finished and cancelled downloads show here.")).toBeVisible();
+  await counts(many.page, 0, 0, 0);
 });
 
 test("a finished download's ⋯ menu copies its link and opens it at the site", async () => {
