@@ -369,6 +369,8 @@
     &[data-column="notices"] {
       margin-bottom: 0;
       overflow: hidden;
+      /* Clipped, it would shrink to nothing under a tall add card: the column scrolls instead. */
+      flex-shrink: 0;
 
       &:empty {
         display: none;
