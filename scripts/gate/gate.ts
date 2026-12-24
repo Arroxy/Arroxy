@@ -12,7 +12,9 @@
 //   pnpm gate open <commit> --version x.y.z --cut <sha> --parent <sha>
 //       [--without-forgejo] [--branch release-<n>]
 //       opens the record of a commit `next` held, which has its own run on
-//       `queue`; with `--branch`, of the tip of a release's own branch on
+//       `queue`, or of the queue's tip while that run may still pass: its
+//       checks then run beside its landing, which `status` shows as open and
+//       `close` waits for (`landingLacks`); with `--branch`, of the tip of a release's own branch on
 //       Forgejo, which takes chosen fixes without next's newer work, and
 //       whose green check.yml run there on Linux and Windows stands in for
 //       the queue's (`releaseBranchRefusal`).  A dry run's record says so and never becomes a release's;
@@ -279,7 +281,8 @@
 //                         made no report may be started again.
 //   pnpm gate close [--abandon]
 //                         writes the final verdict once no step is pending
-//                         and no run going; `--abandon` ends it red sooner.
+//                         and no run going, and the candidate has landed;
+//                         `--abandon` ends it red sooner.
 //                         A release's red candidate it keeps open, naming
 //                         what is red, since `repeat` may still set that
 //                         aside: only `--abandon` ends it red.
@@ -303,6 +306,7 @@ import { parseArgs } from "node:util";
 import { FLATPAK_ID } from "../../packages/os/src/installKind.ts";
 import { git, gitOk } from "../git.ts";
 import { idleQueue } from "../queue/decide.ts";
+import { queueRun, stackVerdict } from "../queue/forgejo.ts";
 import { readState, type State } from "../queue/store.ts";
 import {
   DRAFT,
@@ -332,7 +336,14 @@ import { oldStore } from "../../packages/os/test/oldStore.ts";
 import { devSignIn } from "../../packages/dev/src/cookies.ts";
 import { savedAt, writeSavedAt } from "../saved-databases.ts";
 import { type Config, type MachineConfig, readConfig } from "./config.ts";
-import { openCut, openOptions, openParentCut, releaseBranchRefusal } from "./cut.ts";
+import {
+  landingLacks,
+  openCut,
+  openOptions,
+  openParentCut,
+  queueTipRefusal,
+  releaseBranchRefusal,
+} from "./cut.ts";
 import { type GateForgejo, gateForgejo, type GateRun } from "./forgejo.ts";
 import { type GateGitHub, gateGitHubOf, gitHubAccess, judgeGitHub } from "./github.ts";
 import { HOSTED_CHECK, judgeHosted, planOf } from "./hosted.ts";
@@ -563,6 +574,8 @@ export interface Reach {
   readonly isAncestor: (commit: string, of: string) => boolean;
   /** The commit this gate runs from, and whether its checkout is that commit. */
   readonly runner: () => { readonly commit: string; readonly clean: boolean };
+  /** Whether `commit` is on Forgejo's `next`, fetched for it. */
+  readonly onNext: (commit: string) => boolean;
   /** Whether `commit` has landed: it is on Forgejo's `next` or on a release's branch. */
   readonly landed: (commit: string) => boolean;
   /** The files that differ between two commits. */
@@ -640,6 +653,10 @@ const reach = (): Reach => {
       commit: git(["rev-parse", "HEAD"], ROOT).trim(),
       clean: git(["status", "--porcelain"], ROOT) === "",
     }),
+    onNext: (commit) => {
+      git(["fetch", "-q", "--prune", "forgejo"], ROOT);
+      return gitOk(["merge-base", "--is-ancestor", commit, "forgejo/next"], ROOT);
+    },
     landed: (commit) => {
       git(["fetch", "-q", "--prune", "forgejo"], ROOT);
       return git(
@@ -1815,6 +1832,17 @@ const freshRun = async (c: Config, reach: Reach, key: string, file: string, o: F
 const named = (systems: ReadonlyArray<(typeof SCREENS_SYSTEMS)[number]>) =>
   systems.map((s) => ({ linux: "Linux", windows: "Windows" })[s]).join(" and ");
 
+/** What the open candidate's landing still lacks (`landingLacks`), as Forgejo says now. */
+const landingOf = async ({ forgejo: f, onNext, landed }: Reach, r: Record) => {
+  const { commit } = r.header;
+  const there = onNext(commit);
+  return landingLacks({
+    onNext: there,
+    onRelease: !there && landed(commit),
+    verdict: stackVerdict(queueRun(await f.runs(commit)), await f.statuses(commit)),
+  });
+};
+
 /** Throws when `file` is a release's Intel Mac package, whose result in steps 4 and 5 counts for nothing; a dry run may try it. */
 const notIntel = (c: Config, file: string): void => {
   const r = current(c);
@@ -1856,13 +1884,22 @@ export const commands: globalThis.Record<
       });
       if (refused !== undefined) throw new Error(refused);
     } else {
-      if (!gitOk(["merge-base", "--is-ancestor", commit, "forgejo/next"], ROOT))
-        throw new Error(`${commit} isn't on next`);
-      if (
-        !(await f.runs(commit)).some(
-          (run) => run.workflow_id === CHECK && run.prettyref === "queue",
-        )
-      )
+      const runs = await f.runs(commit);
+      const run = queueRun(runs);
+      if (!gitOk(["merge-base", "--is-ancestor", commit, "forgejo/next"], ROOT)) {
+        const refused = queueTipRefusal({
+          commit,
+          tip: gitOk(["rev-parse", "--verify", "-q", "forgejo/queue^{commit}"], ROOT)
+            ? git(["rev-parse", "forgejo/queue^{commit}"], ROOT).trim()
+            : undefined,
+          verdict: stackVerdict(run, await f.statuses(commit)),
+          failed: (await f.tasks(runs.filter((x) => x.id === run?.id)))
+            .filter((t) => t.run_number === run?.index_in_repo && t.status === "failure")
+            .map((t) => t.name),
+        });
+        if (refused !== undefined) throw new Error(refused);
+        console.log(`${commit} is still landing: pnpm gate close waits for next to hold it`);
+      } else if (run === undefined)
         throw new Error(
           `${commit} has no run of its own on queue: a candidate is a commit next held as its tip`,
         );
@@ -1902,8 +1939,10 @@ export const commands: globalThis.Record<
   status: async (c, reach) => {
     const going = await sweep(c, reach, current(c));
     const r = current(c);
-    const s = standing(r, packagesOf(c, r), going, olderOf(reach, r));
+    const lacks = await landingOf(reach, r);
+    const s = standing(r, packagesOf(c, r), going, olderOf(reach, r), lacks === undefined);
     console.log(`${title(r.header)} (${r.header.commit}): ${s.verdict}`);
+    if (lacks !== undefined) console.log(`  its landing is still open: ${lacks}`);
     for (const step of s.steps) {
       const left = step.items.filter((i) => i.state !== "green");
       console.log(
@@ -3480,7 +3519,8 @@ export const commands: globalThis.Record<
       );
     const going = await sweep(c, reach, current(c));
     const r = current(c);
-    const s = standing(r, packagesOf(c, r), going, olderOf(reach, r));
+    const lacks = await landingOf(reach, r);
+    const s = standing(r, packagesOf(c, r), going, olderOf(reach, r), lacks === undefined);
     // A release's final row and the draft it deletes can't be taken back, and
     // a red result may still be set aside, so only `--abandon` ends it red.
     if (s.verdict === "red" && !r.header.dryRun && values.abandon !== true) {
@@ -3493,7 +3533,7 @@ export const commands: globalThis.Record<
     }
     if (s.verdict === "pending" && values.abandon !== true)
       throw new Error(
-        "steps are pending or runs going: pnpm gate status lists them; --abandon ends it red",
+        `${lacks === undefined ? "" : `its landing is still open: ${lacks}; `}steps are pending or runs going: pnpm gate status lists them; --abandon ends it red`,
       );
     let verdict: "green" | "red" = s.verdict === "green" ? "green" : "red";
     const skips = r.rows.filter((row) => row.verdict === "skipped").map((row) => row.key);

@@ -752,12 +752,14 @@ const PASSING: ReadonlySet<string> = new Set([
  * steps 2, 3, 4, 5 and 8 each wait on it), with `running` the keys whose
  * journey's runner still runs and of CI runs still going (`sweepRows`),
  * and `older` the older releases whose databases step 5 opens (`olderThan`).
+ * Step 1 waits for the candidate's landing too while it hasn't `landed`.
  */
 export const standing = (
   record: Record,
   packages: ReadonlyArray<PackageRow> | undefined,
   running: ReadonlySet<string>,
   older: ReadonlyArray<string>,
+  landed = true,
 ): Standing => {
   const ended = new Map<string, Row>();
   const started = new Set<string>();
@@ -813,6 +815,7 @@ export const standing = (
               : "pending",
         })),
         ...[...SUITES, "screens"].flatMap((w) => [...redRuns(w), ...goingRuns(w)]),
+        ...(landed ? [] : [{ key: "1/landing", state: "pending" as const }]),
       ],
     },
     {

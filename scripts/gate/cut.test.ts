@@ -5,6 +5,7 @@ import {
   openCut,
   openOptions,
   openParentCut,
+  queueTipRefusal,
   releaseBranchRefusal,
 } from "./cut.ts";
 
@@ -141,6 +142,25 @@ describe("openParentCut", () => {
         ".forgejo/",
       ),
     ).rejects.toThrow(/still holds 1 file/);
+  });
+});
+
+describe("queueTipRefusal", () => {
+  const LANDING = { commit: CANDIDATE, tip: CANDIDATE, verdict: "going", failed: [] } as const;
+
+  it("takes the queue's tip while its own run there may still pass", () => {
+    expect(queueTipRefusal(LANDING)).toBeUndefined();
+  });
+
+  it.each([
+    ["neither on next nor the queue's tip", { tip: "d".repeat(40) }, /isn't on next, nor/],
+    ["on a Forgejo with no queue", { tip: undefined }, /isn't on next, nor/],
+    ["with no run of its own", { verdict: "none" }, /no run of its own on queue/],
+    ["whose run is red", { verdict: "red" }, /is red/],
+    ["whose run was cancelled", { verdict: "cancelled" }, /was cancelled/],
+    ["whose run goes on after a job failed", { failed: ["linux suite"] }, /red \(linux suite\)/],
+  ] as const)("refuses a commit %s", (_, o, says) => {
+    expect(queueTipRefusal({ ...LANDING, ...o })).toMatch(says);
   });
 });
 

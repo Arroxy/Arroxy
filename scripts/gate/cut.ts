@@ -5,6 +5,7 @@
 // reads come in as `io`, so `open` reaches the real ones.
 
 import { parseArgs } from "node:util";
+import type { StackVerdict } from "../queue/decide.ts";
 import { type Cut, proveCut } from "./record.ts";
 
 export const OPEN_USAGE =
@@ -119,6 +120,52 @@ export const releaseBranchRefusal = (o: {
   return best.length === 0
     ? undefined
     : `${o.commit}'s green check.yml run on ${o.branch} didn't pass ${best.join(", ")}`;
+};
+
+/**
+ * Why `commit`, which isn't on `next`, can't be a candidate while it lands, or
+ * undefined when it can: it must be the tip of Forgejo's `queue` (`tip`),
+ * with a run of its own there (`verdict`) that may still pass.  A job that
+ * already failed (`failed`, by name) makes it red, though the run goes on
+ * until its other jobs end.
+ */
+export const queueTipRefusal = (o: {
+  readonly commit: string;
+  readonly tip: string | undefined;
+  readonly verdict: StackVerdict;
+  readonly failed: ReadonlyArray<string>;
+}): string | undefined => {
+  if (o.commit !== o.tip)
+    return `${o.commit} isn't on next, nor is it the queue's tip (${o.tip ?? "none"})`;
+  if (o.verdict === "none") return `${o.commit} has no run of its own on queue yet`;
+  if (o.verdict === "cancelled") return `${o.commit}'s run on queue was cancelled`;
+  return o.verdict === "red" || o.failed.length > 0
+    ? `${o.commit}'s run on queue is red${o.failed.length === 0 ? "" : ` (${o.failed.join(", ")})`}`
+    : undefined;
+};
+
+/**
+ * What a candidate's landing still lacks, or undefined once it landed: it is
+ * on `next`, and its own newest run on `queue` (`verdict`) passed.  GitHub's
+ * run of the suite stands in for neither.  One opened on a release's branch
+ * (`onRelease`) never lands on `next`, and `releaseBranchRefusal` has judged
+ * its run.
+ */
+export const landingLacks = (o: {
+  readonly onNext: boolean;
+  readonly onRelease: boolean;
+  readonly verdict: StackVerdict;
+}): string | undefined => {
+  if (!o.onNext && o.onRelease) return undefined;
+  const run = {
+    none: "it has no run of its own on queue",
+    going: "its run on queue is still going",
+    cancelled: "its run on queue was cancelled",
+    red: "its run on queue is red",
+    passed: "its run on queue passed",
+  }[o.verdict];
+  if (o.onNext && o.verdict === "passed") return undefined;
+  return `${o.onNext ? "it is on next" : "it isn't on next"}, and ${run}`;
 };
 
 /** The reads `openCut`, `openParentCut` and `checkParent` make, fetches included. */

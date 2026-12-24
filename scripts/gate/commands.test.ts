@@ -320,6 +320,7 @@ const gate = async (
     runner = HEADER.runner,
     clean = true,
     landed = true,
+    onNext = true,
     changed = [],
     saved = [],
   }: {
@@ -344,6 +345,8 @@ const gate = async (
     runner?: string;
     clean?: boolean;
     landed?: boolean;
+    /** Whether `next` holds the candidate. */
+    onNext?: boolean;
     /** What differs between any two commits. */
     changed?: ReadonlyArray<string>;
     /** The releases whose database the candidate's commit holds. */
@@ -375,6 +378,7 @@ const gate = async (
     realSite,
     runner: () => ({ commit: runner, clean }),
     landed: () => landed,
+    onNext: () => onNext,
     changed: () => changed,
     tests: async (folder) => {
       fs.mkdirSync(folder, { recursive: true });
@@ -436,10 +440,15 @@ const allButRuns = (header: Header = HEADER) => {
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, "packages.json"), TABLE);
   const fake = fakeForgejo();
-  fake.end(
-    fake.add("check.yml", COMMIT, ["check (docker)", "check (windows)", "check (macos)"]),
-    "success",
+  // The landing's own run.
+  const queue = fake.add(
+    "check.yml",
+    COMMIT,
+    ["check (docker)", "check (windows)", "check (macos)"],
+    "push",
+    "queue",
   );
+  fake.end(queue, "success");
   const screens = fake.add("screens.yml", COMMIT, [
     "plan",
     "screens (docker)",
@@ -448,7 +457,7 @@ const allButRuns = (header: Header = HEADER) => {
   fake.screensVerdicts(screens, "success");
   fake.end(screens, "success");
   const going = fake.add("check.yml", COMMIT, ["check (macos)"]);
-  return { fake, going };
+  return { fake, going, queue };
 };
 
 describe("the gate's commands", () => {
@@ -1027,7 +1036,7 @@ describe("a release's candidate, built on GitHub", () => {
     await gate("status", fake, github);
     const refuses = async () => {
       await expect(gate("close", fake, github)).rejects.toThrow(
-        /ci\/github-check-76: linux suite failed.*\npnpm gate repeat/,
+        /ci\/github-check-76: .*linux suite failed.*\npnpm gate repeat/,
       );
       expect(openRecord(c)).toBeDefined();
       expect(gh.releases().map((r) => r.tag)).toEqual(["v0.8.0"]);
@@ -1038,6 +1047,73 @@ describe("a release's candidate, built on GitHub", () => {
     await gate("close", fake, { ...github, args: ["--abandon"] });
     expect(openRecord(c)).toBeUndefined();
     expect(gh.releases()).toEqual([]);
+  });
+
+  describe("a candidate opened while it lands", () => {
+    /** Every step green, GitHub's full suite too, with the landing's run ended as `ended`. */
+    const landing = (ended: string) => {
+      const { fake, going, queue } = allButRuns(RELEASE);
+      fake.end(going, "success");
+      fake.end(queue, ended);
+      const gh = fakeGitHub();
+      gh.suite(77);
+      const run = (name: string, onNext: boolean, args: ReadonlyArray<string> = []) =>
+        gate(name, fake, {
+          github: gh,
+          publishCheck: () => ({ ok: true, said: "publish it" }),
+          onNext,
+          landed: onNext,
+          args,
+        });
+      return { fake, queue, run };
+    };
+    const finals = () =>
+      fs
+        .readFileSync(path.join(c.records, `${title(RELEASE)}.md`), "utf8")
+        .match(/^\| final .*$/gm);
+
+    it("closes green only once next holds it and its own run on queue passed, whatever GitHub's says, and status says its landing is open", async () => {
+      const { fake, queue, run } = landing("running");
+      await expect(run("close", false)).rejects.toThrow(/isn't on next, .*still going/);
+      fake.end(queue, "cancelled");
+      await expect(run("close", false)).rejects.toThrow(/isn't on next, .*was cancelled/);
+      await expect(run("close", true)).rejects.toThrow(/is on next, .*was cancelled/);
+      const again = fake.add("check.yml", COMMIT, ["check (docker)"], "push", "queue");
+      fake.end(again, "success");
+      await expect(run("close", false)).rejects.toThrow(/isn't on next, .*passed/);
+      log.mockClear();
+      await run("status", false);
+      const said = log.mock.calls.map((x: ReadonlyArray<unknown>) => String(x[0]));
+      expect(said).toContainEqual(expect.stringMatching(/\): pending$/));
+      expect(said).toContainEqual(expect.stringMatching(/landing is still open: it isn't on next/));
+      expect(finals()).toBeNull();
+      await run("close", true);
+      expect(finals()).toEqual([expect.stringContaining("| green |")]);
+    });
+
+    it("never closes green when its run on queue is red, though GitHub's is green, even with the red one set aside", async () => {
+      const { fake, queue, run } = landing("failure");
+      await expect(run("close", false)).rejects.toThrow(new RegExp(`ci/check-${queue}: .*failure`));
+      // Our own later run, green on all the red one covered, is what `repeat` asks for.
+      const own = fake.add("check.yml", COMMIT, [
+        "check (docker)",
+        "check (windows)",
+        "check (macos)",
+      ]);
+      fake.end(own, "success");
+      appendRow(c, openRecord(c)?.file ?? "", {
+        ...row(dispatchKey("check-linux-windows"), "ended", "dispatched"),
+        where: COMMIT,
+        run: String(own),
+      });
+      await run("status", false);
+      const said = ["--cause", "machine", "--evidence", "its disk was full", "--fixed", "it isn't"];
+      await run("repeat", false, [`ci/check-${queue}`, ...said]);
+      await expect(run("close", false)).rejects.toThrow(/isn't on next, .*is red/);
+      await expect(run("close", true)).rejects.toThrow(/is on next, .*is red/);
+      await run("close", false, ["--abandon"]);
+      expect(finals()).toEqual([expect.stringContaining("| red |")]);
+    });
   });
 
   it("steps 4 and 5 refuse a release's Intel Mac package before any row", async () => {
@@ -2563,6 +2639,7 @@ describe("step 3, an update from the commit's parent", () => {
           realSite: () => 0,
           runner: () => ({ commit: HEADER.runner, clean: true }),
           landed: () => true,
+          onNext: () => true,
           changed: () => [],
           tests: async () => {},
         },
