@@ -2753,12 +2753,13 @@ export const makeTasks = (
     t.wf === null || t.wf_volume === null
       ? Effect.succeed(undefined)
       : workPathNow({ volume: t.wf_volume, path: t.wf });
+  const idsOfAdd = (key: string) => sql<{ id: string }>`SELECT id FROM tasks_tasks
+    WHERE add_key = ${key} ORDER BY added, turn_order, rowid`;
   // Its order read apart, for SQLite's sorter carries each row whole, tens
   // of KB of offer with it, and one paste may add thousands.
   const tasksOfAdd = (key: string) =>
     Effect.gen(function* () {
-      const order = yield* sql<{ id: string }>`SELECT id FROM tasks_tasks
-        WHERE add_key = ${key} ORDER BY added, turn_order, rowid`;
+      const order = yield* idsOfAdd(key);
       const at = new Map(order.map((r, i) => [r.id, i]));
       const found = yield* readFacts(`${withFacts} WHERE t.add_key = ?`, [key]);
       // One added between the two reads comes last.
@@ -17908,34 +17909,78 @@ export const makeTasks = (
     };
   });
 
-  // Settled once each task has ended, waits on a person or waits for long
-  // (`slowHolds`; `WaitAnswer`, contract calls.ts).
-  const waitAnswer = (ids: ReadonlyArray<string>, limit: number) =>
+  type TaskRead = NonNullable<Effect.Success<ReturnType<typeof taskRecord>>>;
+  const waitsOnPerson = (r: TaskRead) => {
+    const w:
+      | { readonly movedBy?: unknown; readonly hold?: { readonly movedBy: unknown } }
+      | undefined =
+      r.state._tag === "queued" || r.state._tag === "active" ? r.state.wait : undefined;
+    return w !== undefined && (w.movedBy ?? w.hold?.movedBy) === "person";
+  };
+  // Whether a `wait` that covers the task goes on for it: it hasn't ended,
+  // and waits neither on a person nor for long (`slowHolds`).
+  const keepsWaiting = (r: TaskRead) =>
+    "ended" in r.state || waitsOnPerson(r)
+      ? Effect.succeed(false)
+      : Effect.map(slow(r.ref.id), (x) => !x);
+  const waitedFor = (id: string) =>
+    Effect.flatMap(env.snapshot(taskRecord(id, false)), (r) =>
+      r === undefined ? Effect.succeed(false) : keepsWaiting(r),
+    );
+  // A `wait` whose tasks were never more than this reads them all at each
+  // change of one.
+  const fewWaited = 20;
+  // A task a `wait` goes on for, among the first of `ids` that haven't
+  // ended.  Only a few are looked at: nearly always the first one goes on,
+  // and where none of these does, `waitLook` reads them all anyway.  A list
+  // comes last, for its record reads all its entries.
+  const waitedForFirst = (ids: ReadonlyArray<string>) =>
     Effect.gen(function* () {
-      // Read in one snapshot, as the front reads its records.
-      const recs = (yield* env.snapshot(Effect.forEach(ids, (id) => taskRecord(id, false)))).filter(
-        (r) => r !== undefined,
+      const unended = yield* sql<{ id: string }>`
+        SELECT t.id FROM json_each(${JSON.stringify(ids)}) j JOIN tasks_tasks t ON t.id = j.value
+        WHERE t.ended IS NULL
+        ORDER BY EXISTS (SELECT 1 FROM tasks_decisions d WHERE d.walk_task = t.id), j.key
+        LIMIT ${fewWaited}`;
+      for (const { id } of unended) if (yield* waitedFor(id)) return id;
+      return undefined;
+    });
+  // Settled once each task has ended, waits on a person or waits for long
+  // (`slowHolds`; `WaitAnswer`, contract calls.ts).  `goesOn`: the first
+  // task it isn't settled for.
+  const waitLook = (ids: ReadonlyArray<string>, limit: number) =>
+    Effect.gen(function* () {
+      // Read in one snapshot, as the front reads its records.  A done or
+      // cancelled task is only counted, which its row alone tells, so its
+      // record isn't built.
+      const { over, recs } = yield* env.snapshot(
+        Effect.gen(function* () {
+          const over = new Map(
+            (yield* sql<{ id: string; state: "done" | "cancelled" }>`
+              SELECT id, end_state AS state FROM tasks_tasks
+              WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+                AND end_state IN ('done', 'cancelled')`).map((t) => [t.id, t.state] as const),
+          );
+          const read = yield* Effect.forEach(
+            ids.filter((id) => !over.has(id)),
+            (id) => taskRecord(id, false),
+          );
+          return { over, recs: read.filter((r) => r !== undefined) };
+        }),
       );
-      const movedBy = (w: {
-        readonly movedBy?: unknown;
-        readonly hold?: { readonly movedBy: unknown };
-      }) => w.movedBy ?? w.hold?.movedBy;
       // The tasks that need a person (ARCHITECTURE.md, Waits): those waiting on one, then the
       // failed, which have no wait to say what for and whose failure does. The failed go last, so
       // that the first `limit` always hold the questions a client asks before it settles.
-      const waitingOnPerson = recs.filter((r) => {
-        const w = r.state._tag === "queued" || r.state._tag === "active" ? r.state.wait : undefined;
-        return w !== undefined && movedBy(w) === "person";
-      });
       const onPerson = [
-        ...waitingOnPerson,
+        ...recs.filter(waitsOnPerson),
         ...recs.filter((r) => r.state._tag === "failed" && r.needsPerson),
       ];
       // Keyed by state and, where it has one, the failure's or hold's code,
       // else what it waits on.
       const groups = new Map<string, { key: Obj; of: Array<string> }>();
-      for (const r of recs) {
-        const s = r.state;
+      const byId = new Map(recs.map((r) => [r.ref.id, r]));
+      for (const id of ids) {
+        const s = byId.get(id)?.state ?? (over.has(id) ? { _tag: over.get(id)! } : undefined);
+        if (s === undefined) continue;
         const w = s._tag === "queued" || s._tag === "active" ? s.wait : undefined;
         const key =
           s._tag === "failed"
@@ -17947,17 +17992,17 @@ export const makeTasks = (
                 : { state: s._tag, wait: w._tag };
         const k = JSON.stringify(key);
         const g = groups.get(k) ?? { key, of: [] as Array<string> };
-        g.of.push(r.ref.id);
+        g.of.push(id);
         groups.set(k, g);
       }
-      let settled = true;
+      let goesOn: string | undefined;
       for (const r of recs)
-        if (!("ended" in r.state) && !onPerson.includes(r) && !(yield* slow(r.ref.id))) {
-          settled = false;
+        if (yield* keepsWaiting(r)) {
+          goesOn = r.ref.id;
           break;
         }
-      return {
-        settled,
+      const answer = {
+        settled: goesOn === undefined,
         groups: [...groups.values()].map((g) => ({
           key: g.key,
           count: g.of.length,
@@ -17974,7 +18019,10 @@ export const makeTasks = (
           })),
         },
       };
+      return { answer, goesOn };
     });
+  const waitAnswer = (ids: ReadonlyArray<string>, limit: number) =>
+    Effect.map(waitLook(ids, limit), (l) => l.answer);
 
   // ---- `plan` (ARCHITECTURE.md, Choices, profiles and settings, "The
   // preview is the contract's `plan`"): the same layers and `resolve` as
@@ -19921,6 +19969,12 @@ export const makeTasks = (
     | { readonly _tag: "task"; readonly id: string }
     | { readonly _tag: "add"; readonly key: string }
     | { readonly _tag: "task"; readonly where: TaskWhere };
+  const inSet = (id: string, w: TaskWhere) => {
+    const one = { ...w, ids: w.ids === undefined || w.ids.includes(id) ? [id] : [] };
+    return w.finishedRow === true
+      ? Effect.map(finishedRows(one), (rows) => rows.length > 0)
+      : Effect.map(select(one), ({ rows }) => rows.length > 0);
+  };
   const waitIds = (ref: WaitRef) =>
     Effect.gen(function* () {
       const own =
@@ -19928,7 +19982,7 @@ export const makeTasks = (
           ? (yield* select(ref.where)).rows.map((r) => r.t.id)
           : ref._tag === "task"
             ? [ref.id]
-            : (yield* tasksOfAdd(ref.key)).map((x) => x.id);
+            : (yield* idsOfAdd(ref.key)).map((x) => x.id);
       return yield* lists.under(own);
     });
 
@@ -20368,6 +20422,10 @@ export const makeTasks = (
     // again at task events, so a list's entries added after the call are
     // waited for too; an event of a task outside the set last looked at
     // works the set out again and looks again only when the task joined it.
+    // Of more than `fewWaited` it keeps one: while that one is in the set and
+    // goes on, nothing can have settled the wait, so an event, of any task,
+    // reads one record in place of thousands, and the set's ids only where the
+    // one is in it through its list.
     waitOn: (
       ref:
         | { readonly _tag: "task"; readonly id: string }
@@ -20387,17 +20445,48 @@ export const makeTasks = (
           ).flatMap((r) => (r.of === undefined ? [r.task] : []));
           return [...new Set([...own.filter((id) => !gaveWay.has(id)), ...on])];
         });
+        let one: string | undefined;
+        // Whether `id` is in the set by its own row, which its place under a
+        // list isn't: false says nothing.
+        const isOwn = (id: string) => {
+          if (!("where" in ref))
+            return ref._tag === "task"
+              ? Effect.succeed(id === ref.id)
+              : Effect.map(taskRow(id), (t) => t?.add_key === ref.key && !gaveWay.has(id));
+          return inSet(id, ref.where);
+        };
+        const goesOn = (
+          id: string | undefined,
+          own: (id: string) => Effect.Effect<boolean, unknown>,
+        ) =>
+          id === undefined
+            ? Effect.succeed(false)
+            : Effect.flatMap(own(id), (x) => (x ? waitedFor(id) : Effect.succeed(false)));
         let ids = new Set<string>();
-        const answer = Effect.flatMap(idsOf, (xs) => {
+        // Once more than a few, for good: `ids` isn't kept up from there on.
+        let many = false;
+        const look = Effect.gen(function* () {
+          let xs = yield* idsOf;
+          many ||= xs.length > fewWaited;
+          if (many) {
+            if (yield* goesOn(one, (id) => Effect.succeed(xs.includes(id)))) return undefined;
+            one = yield* waitedForFirst(xs);
+            if (one !== undefined) return undefined;
+            // Read again, for one may have joined while those were looked at.
+            xs = yield* idsOf;
+          }
           ids = new Set(xs);
-          return waitAnswer(xs, limit);
+          const all = yield* waitLook(xs, limit);
+          one = all.goesOn;
+          return all.answer;
         });
         const onEvent = (key: string | undefined) =>
-          key === undefined || ids.has(key)
-            ? answer
-            : Effect.flatMap(idsOf, (xs) =>
-                xs.includes(key) ? answer : Effect.succeed(undefined),
-              );
+          Effect.gen(function* () {
+            if (many) return (yield* goesOn(one, isOwn)) ? undefined : yield* look;
+            return key === undefined || ids.has(key) || (yield* idsOf).includes(key)
+              ? yield* look
+              : undefined;
+          });
         // Subscribed before the first look, so no change between them is missed.
         const changes = (yield* hub.since(hub.current())) ?? Stream.empty;
         const settled = Stream.concat(
@@ -20416,7 +20505,9 @@ export const makeTasks = (
           timeout === undefined
             ? yield* settled
             : yield* Effect.map(Effect.timeoutOption(settled, `${timeout} millis`), Option.flatten);
-        return Option.isSome(got) && got.value !== undefined ? got.value : yield* answer;
+        return Option.isSome(got) && got.value !== undefined
+          ? got.value
+          : yield* Effect.flatMap(idsOf, (xs) => waitAnswer(xs, limit));
       }).pipe(Effect.scoped),
     taskIdsOf: waitIds,
     exists: (
@@ -20464,12 +20555,7 @@ export const makeTasks = (
       };
     },
     // Whether one task is in a set now, for `watch`.
-    inSet: (id: string, w: TaskWhere) => {
-      const one = { ...w, ids: w.ids === undefined || w.ids.includes(id) ? [id] : [] };
-      return w.finishedRow === true
-        ? Effect.map(finishedRows(one), (rows) => rows.length > 0)
-        : Effect.map(select(one), ({ rows }) => rows.length > 0);
-    },
+    inSet,
     // The ids of the tasks a set names.
     idsOf: (w: TaskWhere) =>
       w.finishedRow === true
