@@ -3243,6 +3243,10 @@ interface InFiber {
 // attempt, the hold it meets, or how it ends, as an answer it found with no
 // request, which `start` reports as every end from the fiber.
 type Next<A> = Started | InFiber | { readonly _tag: "end"; readonly e: SiteEnded<A> };
+// Whether the step is the probe of a link someone gave, not of a list's entry
+// or for a task a list added (`fromList`).
+const givenLink = (step: StepRef, fromList: boolean | undefined) =>
+  ownProbe(step) && fromList !== true;
 // How a step goes on after its attempt succeeded (`start`'s `goesOn`), as a
 // probe hands an offer off: `prepare` runs first, interruptible, as a look
 // at a sign-in that may read the browser does, then gives the step's next.
@@ -6379,7 +6383,7 @@ export const makeSites = Effect.fn(function* (deps: {
     // entries, and the tasks it added, never each spend the account, so
     // their gone is gone.
     const goneAnswer = (g: Gone) =>
-      !ownProbe(step) || signed.fromList === true
+      !givenLink(step, signed.fromList)
         ? undefined
         : g.private === true && takesSignIn(site)
           ? "private"
@@ -6597,7 +6601,7 @@ export const makeSites = Effect.fn(function* (deps: {
           (answers.length === 0 || !answers.every(atCeiling))
         )
           return { _tag: "failed", failure: refused.failure };
-        const own = ownProbe(step) && signed.fromList !== true;
+        const own = givenLink(step, signed.fromList);
         const end = endOf(turns, {
           signIn: !takesSignIn(site) ? "none" : (yield* signIns.isOff(site)) ? "off" : "on",
           switched: who.switched,
@@ -9601,33 +9605,44 @@ export const makeSites = Effect.fn(function* (deps: {
             // signed-in account would get more goes on signed in when the
             // user chose that for the site and it has a working sign-in, the
             // ladder starting at the top of the signed-in order, under the
-            // account's pacing.  Only the task's own item: a list's walk and
-            // its entries never each spend the account.  With the browser's
-            // read still waiting on the OS's prompt, the offer stands as it is:
-            // a better file is worth no wait on someone who may be away.
-            const upgradeOf = (value: Probed, as: Who): GoesOn<Probed> | undefined =>
+            // account's pacing.  Only the item of a link someone gave, which is
+            // looked up with a walk, as it may turn out to be a list: for a
+            // better file a list, its entries and a video opened to watch never
+            // spend the account.  With the browser's read still waiting on the
+            // OS's prompt, the offer stands as it is: a better file is worth no
+            // wait on someone who may be away.
+            const mayBeBetter = (value: Probed, as: Who) =>
               as.identity === "anonymous" &&
               !as.switched &&
-              what.fromList !== true &&
-              walk === undefined &&
+              givenLink(step, what.fromList) &&
+              what.watching !== true &&
               value.offer.list === undefined &&
-              (value.offer.signedInGives?.length ?? 0) > 0
+              (value.offer.signedInGives?.length ?? 0) > 0;
+            // Switches the item to the sign-in for it, or answers false.
+            const goesBetter = (value: Probed, as: Who) =>
+              Effect.gen(function* () {
+                if (
+                  (yield* signIns.useOf(site)) !== "better" ||
+                  (yield* signIns.credential(site))._tag !== "signed_in"
+                )
+                  return false;
+                betterKept.set(id, value);
+                yield* keepWho(step, as.key, "signed_in", yield* now, {
+                  why: "chosen",
+                  tried: [],
+                  upgrade: true,
+                });
+                return true;
+              });
+            const upgradeOf = (value: Probed, as: Who): GoesOn<Probed> | undefined =>
+              mayBeBetter(value, as)
                 ? {
                     prepare: Effect.gen(function* () {
-                      if (
-                        (yield* signIns.useOf(site)) !== "better" ||
-                        (yield* signIns.credential(site))._tag !== "signed_in"
-                      )
+                      if (!(yield* goesBetter(value, as)))
                         return Effect.succeed({
                           _tag: "end",
                           e: { _tag: "done", value },
                         } as const);
-                      betterKept.set(id, value);
-                      yield* keepWho(step, as.key, "signed_in", yield* now, {
-                        why: "chosen",
-                        tried: [],
-                        upgrade: true,
-                      });
                       return yield* restart({ key: as.key, identity: "signed_in", switched: true });
                     }),
                   }
@@ -9698,6 +9713,9 @@ export const makeSites = Effect.fn(function* (deps: {
               return { _tag: "ended" } as const;
             }
             if (kept !== undefined) {
+              if (mayBeBetter(kept, who) && (yield* goesBetter(kept, who)))
+                return yield* from(link, inFiber, undefined, fromPage);
+              if (who.identity === "signed_in") betterKept.delete(id);
               const e = { _tag: "done", value: kept } as const;
               if (inFiber) return { _tag: "end", e } as const;
               yield* end(e);

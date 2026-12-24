@@ -991,10 +991,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **`sign_in_use` says when a download goes out signed in: `needed` (the default), `better` or `always`;** each site's sign-in may pick its own (`use`), and its pick is refused where the site takes no sign-in.
   `needed` sends the account only for what the site shows to signed-in people.
   `better` also sends it when the offer says a signed-in account would get more (`signedInGives`, which a downloader sets only where the tool itself said so), and `always` from the first attempt.
+  `better` goes only for the item of a link someone gave, never for a list's entries, a download a list added or a video opened to watch.
   Where `better` goes on signed in, the attempt is the top of the signed-in order under the account's pacing, and its failure leaves the signed-out offer standing.
   An offer made without the sign-in that says so is told by the notice `better_signed_in`, whatever the setting, on the first download of each site and kind of gain, since at some sites, such as Bilibili, it holds for nearly every one.
   It offers Get it signed in (the download made again, signed in once, which waits for a sign-in where the site has none) and Always for the site (sets its pick to `better`).
-  A list says it once for all its downloads, with neither fix, since neither reaches them: a person who wants them signed in sets the site to Always.
+  A list says it once for all its downloads, with neither fix: `better` never reaches them, so a person who wants them signed in sets the site to Always.
   Why: an account spent on every download can be limited or banned, and a big list signed in is held to the account's hourly budget, so a better file is chosen, never assumed.
 - The Browser source reads the browser through yt-dlp, one read serving every site (`signins.ts`, "The browser is read through yt-dlp").
 - **The `browser` setting offers each browser profile yt-dlp would read as a pick,** to the core's own computer alone, named as its browser names it (`ytdlp.ts`, `profilesIn`), and looked for by Sign-ins in the background (`signins.ts`, "The browser profiles on this computer").

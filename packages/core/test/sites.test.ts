@@ -3404,7 +3404,14 @@ const lesser = (link: string): Probe => {
 };
 const betterAt = (use: "needed" | "better") =>
   Effect.gen(function* () {
-    const h = yield* handOffSetup;
+    const setUp = yield* handOffSetup;
+    // As a pasted link's task probes: with a walk, for the list the link may
+    // turn out to be.
+    const h = {
+      ...setUp,
+      probe: (task: string, link: string, x: { readonly watching?: true } = {}) =>
+        setUp.probe(task, link, { walk: walkOf([]).walk, ...x }),
+    };
     const ig = "https://www.instagram.com/p/DgPp9LYDPXF/";
     h.signInSettings.use = use;
     yield* h.push("instagram", [
@@ -3495,6 +3502,56 @@ it.effect(
         e: { _tag: "done", value: { offer: { signedInGives: ["quality"] } } },
       });
       expect(yield* h.gdlAsked).toBe(0);
+    }),
+);
+
+it.effect(
+  "with Also for a better file chosen, an entry a list looks up, a download it added and a video opened to watch keep their signed-out offer, with the account untouched",
+  () =>
+    Effect.gen(function* () {
+      const { h } = yield* betterAt("better");
+      for (const [n, on, more] of [
+        [1, { on: "entry" }, {}],
+        [2, {}, { fromList: true }],
+      ] as const) {
+        const link = `https://www.instagram.com/p/C0deX_${n}/`;
+        yield* TestClock.adjust("10 minutes");
+        yield* h.sites.probe(
+          { task: `list${n}`, epoch: 1, kind: "probe", ...on },
+          { link, ...more },
+          h.onEnd(`list${n}`),
+          0,
+          undefined,
+        );
+        expect(yield* h.finish(yield* h.ytd, { ok: lesser(link) })).toMatchObject({
+          e: { _tag: "done", value: { offer: { signedInGives: ["quality"] } } },
+        });
+      }
+      yield* TestClock.adjust("10 minutes");
+      const opened = "https://www.instagram.com/p/C0deX_3/";
+      yield* h.probe("watch", opened, { watching: true });
+      expect(yield* h.finish(yield* h.ytd, { ok: lesser(opened) })).toMatchObject({
+        e: { _tag: "done", value: { offer: { signedInGives: ["quality"] } } },
+      });
+      expect(yield* h.gdlAsked).toBe(0);
+    }),
+);
+
+it.effect(
+  "a link looked up signed out goes on signed in when it is pasted again after Also for a better file was chosen",
+  () =>
+    Effect.gen(function* () {
+      const { h, ig } = yield* betterAt("needed");
+      h.signInSettings.use = "better";
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("b", ig)).toEqual({ _tag: "started" });
+      const call = yield* h.gdl;
+      expect(call.run.cookies).toBeDefined();
+      expect(call.walk).toBeDefined();
+      expect(yield* h.finish(call, { ok: probed(ig) })).toMatchObject({
+        task: "b",
+        e: { _tag: "done", value: { fetchData: { identity: "signed_in" } } },
+      });
     }),
 );
 
