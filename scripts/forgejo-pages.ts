@@ -1,11 +1,10 @@
-// Lists Forgejo answers one page at a time, read whole: a commit's runs
+// Lists a server answers one page at a time, read whole (`everyPage`), and
+// Forgejo's own such lists: a commit's runs
 // (`GET /repos/{owner}/{repo}/actions/runs`), its statuses
 // (`GET /repos/{owner}/{repo}/commits/{ref}/status`) and a run's tasks
-// (`GET /repos/{owner}/{repo}/actions/tasks`).  A module of its own,
-// so ci-wait.ts (from the Mac) and ci-gate.ts (in a CI job), which already
-// imports the other way, both reach it.
+// (`GET /repos/{owner}/{repo}/actions/tasks`).
 
-/** How many items a page of a Forgejo list holds at most, as its server allows. */
+/** How many items a page holds at most: Forgejo's server allows no more, and GitHub 100. */
 const PAGE = 50;
 
 /**
@@ -16,7 +15,7 @@ const PAGE = 50;
  * which is kept once, and a server that ignores the page asked answers the
  * first again.  `get` throwing ends the read with its error.
  */
-const everyPage = async <R>(
+export const everyPage = async <R>(
   path: (limit: number, page: number) => string,
   get: (path: string) => Promise<ReadonlyArray<R> | null | undefined>,
   key: (item: R) => string | number,

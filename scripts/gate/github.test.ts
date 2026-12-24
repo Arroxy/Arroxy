@@ -3,7 +3,8 @@ import { gateGitHub, publicInputsProblem, repoOf } from "./github.ts";
 
 // Hand-written, modeled on GitHub's REST docs for "Create a workflow
 // dispatch event" (200 with `workflow_run_id` when `return_run_details` is
-// set; 204 and no body without it) and "List workflow runs for a workflow".
+// set; 204 and no body without it) and "List workflow runs for a workflow",
+// 100 a page at most.
 const fakeGitHub = () => {
   const calls: Array<{ method: string; url: string; body: unknown; auth: string | null }> = [];
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
@@ -16,19 +17,26 @@ const fakeGitHub = () => {
       return (body as { return_run_details?: boolean }).return_run_details === true
         ? Response.json({ workflow_run_id: 4242, run_url: "-", html_url: "-" })
         : new Response(null, { status: 204 });
-    if (url.startsWith(`${api}/workflows/release.yml/runs?`))
+    if (url.startsWith(`${api}/workflows/release.yml/runs?`)) {
+      const asked = new URL(url).searchParams;
+      const size = Math.min(100, Number(asked.get("per_page") ?? 30));
+      const from = (Number(asked.get("page") ?? 1) - 1) * size;
+      const runs = ["queued", ...Array.from({ length: 100 }, () => "completed"), "in_progress"];
       return Response.json({
-        total_count: 3,
-        workflow_runs: ["queued", "in_progress", "completed"].map((status, i) => ({
-          id: i + 1,
-          run_number: i + 1,
-          status,
-          conclusion: status === "completed" ? "success" : null,
-          run_attempt: 1,
-          html_url: "-",
-          created_at: "-",
-        })),
+        total_count: runs.length,
+        workflow_runs: runs
+          .map((status, i) => ({
+            id: runs.length - i,
+            run_number: runs.length - i,
+            status,
+            conclusion: status === "completed" ? "success" : null,
+            run_attempt: 1,
+            html_url: "-",
+            created_at: "-",
+          }))
+          .slice(from, from + size),
       });
+    }
     return Response.json({ message: "Not Found" }, { status: 404 });
   };
   return { fetch: fetch as typeof globalThis.fetch, calls };

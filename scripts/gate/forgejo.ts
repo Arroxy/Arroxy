@@ -8,7 +8,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
 import { type ForgejoCall, forgejoCall, type Job, type Run, type Status } from "../ci-wait.ts";
-import { commitRuns, commitStatuses, type Dated, runTasks } from "../forgejo-pages.ts";
+import { commitRuns, commitStatuses, type Dated, everyPage, runTasks } from "../forgejo-pages.ts";
 
 /** A run as `actions/runs` lists it, with when it was made. */
 export interface GateRun extends Run {
@@ -54,8 +54,6 @@ export interface GateForgejo {
   readonly deleteDraft: (id: number) => Promise<void>;
 }
 
-const PAGE = 50;
-
 export const gateForgejo = (cwd: string, call: ForgejoCall = forgejoCall(cwd)): GateForgejo => ({
   runs: (sha) =>
     commitRuns(
@@ -82,15 +80,12 @@ export const gateForgejo = (cwd: string, call: ForgejoCall = forgejoCall(cwd)): 
     if (run === undefined) throw new Error(`Forgejo started ${workflow} but named no run`);
     return run.run_number;
   },
-  drafts: async () => {
-    const all: Array<Draft> = [];
-    for (let page = 1; ; page++) {
-      const drafts =
-        (await call<ReadonlyArray<Draft>>(`/releases?draft=true&limit=${PAGE}&page=${page}`)) ?? [];
-      all.push(...drafts);
-      if (drafts.length < PAGE) return all;
-    }
-  },
+  drafts: () =>
+    everyPage(
+      (limit, page) => `/releases?draft=true&limit=${limit}&page=${page}`,
+      (path) => call<ReadonlyArray<Draft>>(path),
+      (d) => d.id,
+    ),
   download: async (asset, file) => {
     const res = await call(asset.browser_download_url, { raw: true });
     if (res.body === null) throw new Error(`Forgejo sent no body for ${asset.name}`);
