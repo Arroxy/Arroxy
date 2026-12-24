@@ -16,6 +16,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { sortText } from "@arroxy/client/file";
 import { ChevronDown, FileX, MoreHorizontal, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -1110,13 +1111,17 @@ function useRecordCells() {
   const x = useText();
   return (t: Task, byDay: boolean): Cells => {
     const size = sizeOf(t);
+    const sort = t.summary?.sort;
     const height = t.result?.media?.height;
     const file = t.outputs.find((o) => o.required && o.state === "delivered")?.files[0];
     const folder = typeof file === "string" ? folderOf(file) : undefined;
     const fetching = fetchParts(x, statusOf(t));
     const until = statusOf(t).values?.["left"];
     return {
-      type: t.kind && valueText(bareWords(x), "kind", t.kind),
+      type:
+        sort !== undefined
+          ? sortText(x.t, sort)
+          : t.kind && valueText(bareWords(x), "kind", t.kind),
       size: size === undefined ? undefined : <bdi>{x.bytes(size)}</bdi>,
       speed: fetching && <bdi>{fetching.speed}</bdi>,
       left: fetching && typeof until === "string" ? <bdi>{x.left(until)}</bdi> : undefined,
@@ -1670,7 +1675,11 @@ function TaskRow({
   const parts = fetchParts(x, s);
   // In the finished part, whether under a day's heading or with its own day: the site it came from, unless the chip names it.
   const isOver = byDay || dated;
-  const site = isOver && !omitSite && t.item ? x.name.site(t.item.site) : undefined;
+  // A link's own file says its site in place of who made it (`byOf`).
+  const site =
+    isOver && !omitSite && t.item && t.summary?.sort === undefined
+      ? x.name.site(t.item.site)
+      : undefined;
   // Under a day's heading: what a finished download got, its images
   // counted first where the core counts them, as a post's.  A download
   // cancelled after an earlier one finished still names that result, so

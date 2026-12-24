@@ -119,19 +119,24 @@ export function Thumb({
   const id = t.item?.id ?? t.ref.id;
   const hue = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const list = t.summary?.list !== undefined;
-  const total = t.summary?.list?.total;
   const sort = t.summary?.sort;
   if (sort !== undefined) {
     const Sort = sortIcons[sort] ?? File;
     return (
       <div
-        className={cn("grid shrink-0 place-items-center rounded-md bg-muted", className)}
+        // Small, the icon stands at its end, beside the row's checkbox.
+        className={cn(
+          "grid shrink-0 items-center rounded-md bg-muted",
+          small ? "justify-end pe-0.5" : "justify-center",
+          className,
+        )}
         aria-hidden
       >
         <Sort className="size-5 max-h-3/5 text-muted-foreground" />
       </div>
     );
   }
+  const total = t.summary?.list?.total;
   const kind = t.resolved.kind?.value;
   const Icon =
     small && total

@@ -237,9 +237,32 @@ export function OneLine({ children, ...props }: { children: string } & Component
 }
 
 /**
+ * A file's name split where `FileName` cuts it: what gives way, and its end,
+ * the last word before its extension with it ("ubuntu-26.04-desktop" and
+ * "-amd64.iso"), since that is what tells two files of one maker apart.
+ */
+export const nameCut = (name: string) => {
+  const at = name.search(/([-_. ][^-_. ]{1,12})?(\.tar)?\.[^.\s]{1,8}$/);
+  return at < 0 ? { start: name, end: "" } : { start: name.slice(0, at), end: name.slice(at) };
+};
+
+/** A file's name on one line, cut in its middle so its end stays in view; whole in its hint. */
+function FileName({ name }: { name: string }) {
+  const { start, end } = nameCut(name);
+  return (
+    // Laid out in the name's own direction, at the start of the page's.
+    <span dir="auto" title={name} className="inline-flex max-w-full align-bottom">
+      <span className="truncate whitespace-pre">{start}</span>
+      <span className="shrink-0 whitespace-pre">{end}</span>
+    </span>
+  );
+}
+
+/**
  * A task's title on one line, as `titleOf` gives it unless `title` says
- * otherwise. The path of a file whose title the probe hasn't found yet keeps its
- * end, whole in its hint (`PathEnd`). `whole` where the line wraps.
+ * otherwise. What ends in an extension keeps its end, whole in its hint: the
+ * path of a file whose title the probe hasn't found yet (`PathEnd`), and the
+ * name of a link's own file, cut in its middle. `whole` where the line wraps.
  */
 export function TaskTitle({
   t,
@@ -253,5 +276,5 @@ export function TaskTitle({
   if (t.input._tag === "file" && title === t.input.path)
     return <PathEnd path={title} className="block" />;
   if (whole) return <bdi>{title}</bdi>;
-  return <OneLine>{title}</OneLine>;
+  return t.summary?.sort === undefined ? <OneLine>{title}</OneLine> : <FileName name={title} />;
 }
