@@ -27,3 +27,22 @@ it("a part no recorded format carries gets the file's own quality as its format"
   ]);
   expect(offer.duration).toBe(12_500);
 });
+
+it("a video Convert made another codec of is offered in the codecs its file holds, not those fetched", () => {
+  const offer = offerOfResult(
+    {
+      parts: ["picture", "sound"],
+      formats: [
+        { id: "v", carries: ["picture"], videoCodec: "vp9" },
+        { id: "a", carries: ["sound"], audioCodec: "opus" },
+      ],
+      container: "mp4",
+      arrived: { videoCodec: "h264", audioCodec: "aac" },
+    },
+    item,
+  );
+  expect(offer.formats.map((f) => [f.id, f.videoCodec, f.audioCodec])).toEqual([
+    ["v", "h264", undefined],
+    ["a", undefined, "aac"],
+  ]);
+});

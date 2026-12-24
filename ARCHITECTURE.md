@@ -622,6 +622,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: Arroxy never re-downloads behind the user's back nor refuses what the user asked for.
 - **A result has a kind when it holds that kind's main output, made from exactly the parts it needs that the site still serves and the plan judging it keeps:** the picture and sound for video, the sound for audio only or a transcript, the images for images, the documents for documents, every media part for as served, and for subtitles the tracks its languages pick.
   A task that takes a part of its one input, a section or some files, or whose plan picks a clip's stretch as its section, makes a part copy: it is never had, and `begin` never answers its task `had`.
+  An action's task has only a copy the same action made ("An action on a finished download", below).
   A list is never had.
   An images-only task downloads a post's images again that an as-served result holds.
   Parts are what the item holds, never how its site packages them: each format says which parts it carries, a stream with both picture and sound carrying both, so a video is had alike whether it came as one stream, two, or over SABR.
@@ -684,8 +685,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A video or sound file no pass made, delivered as it was fetched because it lacks such a part, is only ever copied, never remade in place: what else it holds, such as another sound track, is on no record, and the old file would go to the trash with it.
   Its task reads no site: the probe checks the result's file through Library and makes the offer from what Library records, so a copy fetches nothing from a site and its file is the source's, read where it is now and checked again before the pass.
   A copy takes the source's library type, the folder its file is in, and its file's stem as it is now (a trim's range after it), unless the add sets the type or the folder; a file not found fails the task `source_not_found` at once, and one on a drive not mounted holds it on the folder.
-  A copy records the results it was made from and the choices it set, and is counted toward having its item as the same choices would at add time; removing a copy never touches its source, nor the source its copies.
-  Why: one call keeps the sort out of every client, an agent's additive tool is never made to remake a file, and having can't sort them, since it ignores the container and SponsorBlock on purpose.
+  A copy records the results it was made from, the choices it set and what its file holds as those resolved, layers included (`planner.ts`, `CopyFile`).
+  A remake in place rewrites that, and one that encodes or cuts a stream of the copy leaves it no action's copy.
+  A copy counts toward having its item for downloads, lists and subscriptions as any result does, and removing it never touches its source, nor removing the source its copies.
+  An action has its copy already, or waits for one being made, only when, as far as its plan tells, it would make the same file of the same result again, whatever its folder or name, its duplicates choice judging that copy alone; a source cut or converted since makes another.
+  A copy 1.1.0 or older made recorded only the choices set: it is judged by those over the layers as they are now, but as the type its file is, and as made from its source as it is now.
+  Why: having a video's sound says nothing of its format, so an MP3 must not turn away the Opus asked for next, while the same action sent again over many files makes only the copies missing, those of an older release included.
+  One call keeps the sort out of every client, an agent's additive tool is never made to remake a file, and having can't sort them, since it ignores the container and SponsorBlock on purpose.
 - **Results are browsed by their library type's levels, one level a call, as its folders are** (`shipped.ts`, `groupLevelsOf`; `library.ts`, `groupResults`):
   `find` counting results by `levels` answers one group per value of the first level of each type that the set's own `where` has not fixed, each group's ref that `where` narrowed to the group, so it finds exactly its results and the next call goes one level down.
   Music is artist, then album; Shows show, then season, else the year it first aired; Channels by uploader, Podcasts by show, Courses by show, else uploader, Manga and Books by show, else title, Pictures by uploader, and General by site; Films have no level and are listed directly.

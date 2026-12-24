@@ -74,7 +74,7 @@ import { Format } from "@arroxy/contract/plan";
 import { actions } from "@arroxy/contract/codes";
 import { audioContainers, videoContainers } from "./containers.ts";
 import { resultActs, timed } from "./kindUses.ts";
-import { type Made, same } from "./planner.ts";
+import { type CopyFile, type Made, same } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
 
 // What Library needs of Host: the folder `begin` makes, and the volume
@@ -188,11 +188,48 @@ const stateFrom = (
         : "present";
 
 // What a copy was made from: its source results, an array so that a merge of
-// several needs no second migration, and the choices the action set.
+// several needs no second migration, the choices the action set, and `made`,
+// what its file holds, by which the same copy is told from another and which
+// a remake in place rewrites (`remadeFrom`).  Records up to 1.1.0 have none.
 export interface MadeFrom {
   readonly results: ReadonlyArray<string>;
   readonly set: Readonly<Record<string, unknown>>;
+  readonly made?: CopyFile;
+  // A remake in place encoded a stream of the copy again or cut it, so it is
+  // no action's copy any more (`sameCopy`).
+  readonly altered?: true;
 }
+// What a copy records of its source once it is remade in place into what
+// `record` says; `encoded`, with a stream of it encoded again.
+const remadeFrom = (
+  madeFrom: string | null,
+  record: ResultRecord,
+  encoded: boolean,
+): string | null => {
+  if (madeFrom === null) return null;
+  const from = JSON.parse(madeFrom) as MadeFrom;
+  const { made } = from;
+  const { container, embedded, cut } = record;
+  return JSON.stringify({
+    ...from,
+    ...(encoded || (cut?.segments?.length ?? 0) > 0 ? { altered: true as const } : {}),
+    ...(made === undefined
+      ? {}
+      : {
+          made: {
+            ...made,
+            container: container ?? made.container,
+            tags: embedded?.tags ?? made.tags,
+            loudness:
+              made.loudness === "adjust"
+                ? ("adjust" as const)
+                : embedded?.loudness === true
+                  ? ("tags" as const)
+                  : ("off" as const),
+          },
+        }),
+  } satisfies MadeFrom);
+};
 
 export interface Making {
   readonly task: string;
@@ -228,8 +265,17 @@ export interface Making {
   // never answers it `had` but for this epoch's own delivery.
   readonly partCopy?: boolean;
   // The results an action made this from, and the choices it set: recorded
-  // on the result it delivers (`ResultView.from`).
+  // on the result it delivers (`ResultView.from`).  With it, the task has
+  // only a copy the same choices made from the same results
+  // (ARCHITECTURE.md, Library, "An action on a finished download").
   readonly from?: MadeFrom;
+  // `made` for a copy recorded without it, as far as the choices its add
+  // `set` and its file's `container` tell.  Reads no drive: `begin` asks it
+  // inside its transaction.
+  readonly madeBefore?: (
+    set: MadeFrom["set"],
+    container: string | undefined,
+  ) => Effect.Effect<CopyFile | undefined, unknown>;
   // An entry's task: the lists it came from and where they put it.
   readonly lists?: ListsOf;
   // The step `begin` gates is the delivery, which names the result's files.
@@ -755,6 +801,9 @@ interface Found {
   }>;
   // Its picture's codec, as its media file was read when delivered.
   readonly codec?: string;
+  // What an action made it from, and its media file's container.
+  readonly from?: MadeFrom;
+  readonly container?: string;
 }
 
 // The result an item is had by, and the title its item goes by.
@@ -1878,8 +1927,12 @@ export const makeLibrary = (
         task: string | null;
         epoch: number | null;
         deleted: number | null;
+        made_from: string | null;
+        container: string | null;
       }>`
-        SELECT id, task, epoch, deleted FROM library_results
+        SELECT id, task, epoch, deleted, made_from,
+          json_extract(record, '$.container') AS container
+        FROM library_results
         WHERE item_site = ${site} AND item_id = ${id} AND kind = ${kind}
           AND (part_copy = 0 OR ${copies ? 1 : 0} = 1)
         ORDER BY made DESC`;
@@ -1901,6 +1954,8 @@ export const makeLibrary = (
             parts: parts.map((p) => p.part),
             media,
             ...(codec === undefined ? {} : { codec }),
+            ...(r.made_from === null ? {} : { from: JSON.parse(r.made_from) as MadeFrom }),
+            ...(r.container === null ? {} : { container: r.container }),
           } satisfies Found;
         }),
       );
@@ -2743,13 +2798,30 @@ export const makeLibrary = (
         const places = (yield* spelledAt(j.volume, [{ within: rel, at: dest }]))(rel);
         const lists = yield* sql.withTransaction(
           Effect.gen(function* () {
+            const was = (yield* sql<{ made_from: string | null; arrived: string | null }>`
+              SELECT r.made_from, f.arrived FROM library_results r
+              LEFT JOIN library_files f
+                ON f.result = r.id AND f.output = 'media' AND f.path = ${j.old}
+              WHERE r.id = ${result}`)[0];
+            // A stream encoded again comes out in another codec: a remake
+            // encodes one only where its own doesn't do.
+            const encoded = [codecOf, soundCodecOf].some((of) => {
+              const [before, after] = [of(was?.arrived ?? null), of(j.arrived)];
+              return before !== undefined && after !== undefined && before !== after;
+            });
+            const madeFrom = remadeFrom(
+              was?.made_from ?? null,
+              JSON.parse(j.record) as ResultRecord,
+              encoded,
+            );
             yield* sql`
               UPDATE library_files SET path = ${rel}, size = ${j.size}, hash = ${j.new_hash},
                 mtime = ${at}, arrived = coalesce(${j.arrived}, arrived),
                 seen = ${seen}, not_found = NULL, file_id = NULL
               WHERE result = ${result} AND output = 'media' AND path = ${j.old}`;
             yield* takePlace(result, j.volume, places, seen);
-            yield* sql`UPDATE library_results SET record = ${j.record}, revision = revision + 1
+            yield* sql`UPDATE library_results SET record = ${j.record}, made_from = ${madeFrom},
+                revision = revision + 1
               WHERE id = ${result}`;
             yield* changed({ type: "result", key: result });
             yield* sql`DELETE FROM library_making_files WHERE task = ${j.task} AND source = ${src.within}`;
@@ -3004,26 +3076,33 @@ export const makeLibrary = (
     // state the choice skips: present or offline, or, for "ever had", not
     // found and deleted too; the best such result first.  Never one for
     // "again".  `begin` and completeness both ask it.  A link's one file is
-    // had whichever of `alsoKept`'s kinds it was recorded as.
+    // had whichever of `alsoKept`'s kinds it was recorded as.  `counts`:
+    // which results count at all, for an action's copy (`sameCopy`).
     const hadOf = (
       item: { readonly site: string; readonly id: string },
       kind: string,
       parts: ReadonlyArray<string> | undefined,
       duplicates: Duplicates,
       codec?: string,
+      counts?: (r: Found) => Effect.Effect<boolean, unknown>,
     ) =>
       Effect.gen(function* () {
         const found: Array<{ readonly r: Found; readonly state: ResultState }> = [];
         for (const r of yield* resultsOf(item.site, item.id, kind))
           if (
             (parts === undefined || holdsParts(kind, r.parts, parts)) &&
-            (codec === undefined || r.codec === codec || r.parts.length === 0)
+            (codec === undefined || r.codec === codec || r.parts.length === 0) &&
+            (counts === undefined || (yield* counts(r)))
           )
             found.push({ r, state: yield* stateOf(r) });
         const other = alsoKept[kind];
         if (other !== undefined && (parts?.length ?? 1) === 1)
           for (const r of yield* resultsOf(item.site, item.id, other))
-            if (isOfKind(kind, other, r.parts.length)) found.push({ r, state: yield* stateOf(r) });
+            if (
+              isOfKind(kind, other, r.parts.length) &&
+              (counts === undefined || (yield* counts(r)))
+            )
+              found.push({ r, state: yield* stateOf(r) });
         const skips = skippedBy(duplicates);
         const top = best(found.map((f) => f.state).filter((s) => skips.includes(s)));
         return { had: found.find((f) => f.state === top), found };
@@ -5845,6 +5924,21 @@ export const makeLibrary = (
       return { list, day: e.date_day, counted: e.date_count !== null, walk };
     });
 
+  // Whether an action's task `m` would only make `o` again, a result or a
+  // making record: the same copy (`CopyFile`) of the same results.  Nothing
+  // but an action's copy is one.
+  const sameCopy = (
+    m: Making & { readonly from: MadeFrom },
+    o: { readonly from?: MadeFrom; readonly container?: string },
+  ): Effect.Effect<boolean, unknown> =>
+    Effect.gen(function* () {
+      const mine = m.from.made;
+      if (o.from === undefined || o.from.altered === true || mine === undefined) return false;
+      if (!sameParts(o.from.results, m.from.results)) return false;
+      const theirs = o.from.made ?? (yield* m.madeBefore?.(o.from.set, o.container) ?? Effect.void);
+      return theirs !== undefined && same(theirs, mine);
+    });
+
   // What `begin` decides, and the writes it makes once it is `started`,
   // kept apart: deciding reads the database and the drives and writes
   // nothing of Library's (Host's `ensureFolder` makes the task's folder,
@@ -5865,7 +5959,29 @@ export const makeLibrary = (
         library_type: string;
         epoch: number;
         part_copy: number;
-      }>`SELECT folder, kind, library_type, epoch, part_copy FROM library_making WHERE task = ${m.task}`;
+        made_from: string | null;
+      }>`SELECT folder, kind, library_type, epoch, part_copy, made_from FROM library_making WHERE task = ${m.task}`;
+      const { from } = m;
+      const counts =
+        from === undefined
+          ? undefined
+          : (o: { readonly from?: MadeFrom; readonly container?: string }) =>
+              sameCopy({ ...m, from }, o);
+      // Kept as this epoch recorded it while the copy stays the same, and at
+      // the delivery, whose file is made: an edit too late to change the file,
+      // or its source's remake since, stays off the record.
+      const noted =
+        mine[0]?.epoch === m.epoch && mine[0].made_from !== null
+          ? (JSON.parse(mine[0].made_from) as MadeFrom)
+          : undefined;
+      const madeFrom =
+        from === undefined
+          ? null
+          : JSON.stringify(
+              noted?.made !== undefined && (m.delivers === true || same(noted.made, from.made))
+                ? noted
+                : from,
+            );
       // Duplicates are judged while the task holds no making record of
       // this epoch: at its first `begin`, and again after it let the
       // record go holding no complete file (`abandon`).  While it holds
@@ -5910,7 +6026,7 @@ export const makeLibrary = (
         }
       let notFound: string | undefined;
       if (duplicates !== "again" && !begun && m.partCopy !== true) {
-        const { had, found } = yield* j.hadOf(m.item, m.kind, m.parts, duplicates, m.codec);
+        const { had, found } = yield* j.hadOf(m.item, m.kind, m.parts, duplicates, m.codec, counts);
         if (had !== undefined)
           return answer({
             _tag: "had",
@@ -5919,12 +6035,19 @@ export const makeLibrary = (
             present: had.state === "present",
           });
         notFound = found.find((f) => f.state === "not_found")?.r.id;
-        const others = yield* sql<{ task: string; kind: string }>`
-              SELECT task, kind FROM library_making
+        const others = yield* sql<{ task: string; kind: string; made_from: string | null }>`
+              SELECT task, kind, made_from FROM library_making
               WHERE item_site = ${m.item.site} AND item_id = ${m.item.id} AND task <> ${m.task}
                 AND part_copy = 0`;
         for (const o of others)
-          if (o.kind === m.kind && sameParts(yield* makingParts(o.task), m.parts))
+          if (
+            o.kind === m.kind &&
+            sameParts(yield* makingParts(o.task), m.parts) &&
+            (counts === undefined ||
+              (yield* counts(
+                o.made_from === null ? {} : { from: JSON.parse(o.made_from) as MadeFrom },
+              )))
+          )
             return answer({
               _tag: "hold",
               hold: {
@@ -5989,7 +6112,7 @@ export const makeLibrary = (
               INSERT INTO library_making (task, epoch, item_site, item_id, kind, part_copy, library_type, folder, since, lists, made_from)
               VALUES (${m.task}, ${m.epoch}, ${m.item.site}, ${m.item.id}, ${m.kind},
                 ${m.partCopy === true ? 1 : 0}, ${m.libraryType}, ${folder}, ${at}, ${lists},
-                ${m.from === undefined ? null : JSON.stringify(m.from)})`;
+                ${madeFrom})`;
           for (const p of m.parts)
             yield* sql`INSERT INTO library_making_parts (task, part) VALUES (${m.task}, ${p})`;
         } else {
@@ -6000,10 +6123,12 @@ export const makeLibrary = (
             was.part_copy !== (m.partCopy === true ? 1 : 0) ||
             was.library_type !== m.libraryType ||
             was.epoch !== m.epoch ||
+            was.made_from !== madeFrom ||
             !sameParts(yield* makingParts(m.task), m.parts)
           ) {
             yield* sql`UPDATE library_making SET kind = ${m.kind}, library_type = ${m.libraryType},
-                epoch = ${m.epoch}, part_copy = ${m.partCopy === true ? 1 : 0} WHERE task = ${m.task}`;
+                epoch = ${m.epoch}, part_copy = ${m.partCopy === true ? 1 : 0},
+                made_from = ${madeFrom} WHERE task = ${m.task}`;
             yield* sql`DELETE FROM library_making_parts WHERE task = ${m.task}`;
             for (const p of m.parts)
               yield* sql`INSERT INTO library_making_parts (task, part) VALUES (${m.task}, ${p})`;
@@ -6867,7 +6992,8 @@ export const makeLibrary = (
     // again, `had` when a result of the kind, made from exactly these parts,
     // is in a state the choice skips, looking for its files first, and a
     // hold naming the other task while that task's making record could make
-    // this task had (the same kind and parts, never a part copy's).
+    // this task had (the same kind and parts, never a part copy's).  An
+    // action's task (`from`) has, and waits on, only its own copy (`sameCopy`).
     // Otherwise it checks the name fits, makes the folder through Host's
     // `ensureFolder`, which checks its room, and records what is being made:
     // the task's own record takes the kind, parts, library type and epoch its

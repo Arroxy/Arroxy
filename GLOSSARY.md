@@ -266,7 +266,7 @@ A paragraph of a transcript with when it starts and ends, broken where the speak
 The language an item's sound is in, as its downloader knows it; the one language a transcript is made in.
 
 **duplicate**:
-A task whose item already has a result of the kind it wants, in a state its duplicates choice or its subscription's rule skips.
+A task whose item already has a result of the kind it wants, in a state its duplicates choice or its subscription's rule skips. An action's task is one only of a copy that would be the same file made from the same result.
 
 **Add it again**:
 What a user answers when Arroxy says a link they add is already in Downloads, another task waiting for it or downloading it: the add goes ahead as another download, which makes another copy whatever its duplicates choice says. Without it, Arroxy leaves the link out and points to the task already there. An entry's Add it again, for a video its list left out, makes a copy too.

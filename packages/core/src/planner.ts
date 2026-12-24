@@ -53,7 +53,15 @@ import {
   type Range,
 } from "@arroxy/engine/values";
 import { kindActs, madeKinds, moving, partKindsOf, timed } from "./kindUses.ts";
-import { containerFor, fits, mp4First, soundCodecFor, type VideoContainer } from "./containers.ts";
+import {
+  containerFor,
+  encodesSound,
+  fits,
+  holdsLoudnessTags,
+  mp4First,
+  soundCodecFor,
+  type VideoContainer,
+} from "./containers.ts";
 import { filledChapters, mapSpan } from "./media-cuts.ts";
 import { codecLabels, nameAs, type Segment, typedName } from "./names.ts";
 import {
@@ -3887,6 +3895,60 @@ export const soundFor = (plan: Plan, container: Container) => ({
   codec: soundCodecFor(container),
   bitrate: Number(plan.audioBitrate.value) * 1000,
 });
+
+/**
+ * What tells the copies an action can make of one file apart: two that hold
+ * the same (`same`) are one copy made twice.  It is what the plan comes to,
+ * so a choice that changes nothing in the file is no difference: a bitrate
+ * for a sound copied whole, or a cover, chapters or subtitles, which no
+ * copy's offer has.  The parts it takes and its kind are its result's own.
+ */
+export interface CopyFile {
+  readonly container: string;
+  readonly convert?: Convert;
+  readonly bitrate?: number; // of a sound encoded into a lossy codec
+  readonly loudness: "off" | "tags" | "adjust";
+  readonly tags: boolean;
+  // Its source as it was then: the codecs of what the copy takes of it, and
+  // what had been cut from it.  Tasks adds it, from Library's record.
+  readonly source?: Readonly<Record<string, unknown>>;
+}
+/**
+ * The copy `plan` makes over its action's `offer`; none for a plan that makes
+ * no video or sound.  A codec the offer doesn't say may be converted, so its
+ * bitrate counts.
+ */
+export const copyFileOf = (plan: Plan, offer: Offer): CopyFile | undefined => {
+  if (plan.expected === undefined) return undefined;
+  const container = plan.expected;
+  const taken = (kind: PartKind) =>
+    (plan.picks ?? [])
+      .filter((p) => p.parts.some((x) => x.startsWith(kind)))
+      .map((p) => offer.formats.find((f) => f.id === p.format));
+  const picture = taken("picture")[0]?.videoCodec;
+  const encoded = taken("sound").some(
+    (f) => f?.audioCodec === undefined || encodesSound(container, f.audioCodec, plan.soundCodec),
+  );
+  const { codec, bitrate } = soundFor(plan, container);
+  const sounds = (plan.parts ?? []).filter((p) => p.startsWith("sound")).length;
+  // Media adjusts only a sound it encodes, and tags any other.
+  const loudness =
+    plan.loudness === "adjust" && encoded
+      ? "adjust"
+      : plan.loudness !== undefined && holdsLoudnessTags(container, sounds)
+        ? "tags"
+        : "off";
+  return {
+    container,
+    ...(plan.convert !== undefined &&
+    (picture === undefined || convertsPicture(plan.choices, plan.made, picture))
+      ? { convert: plan.convert }
+      : {}),
+    ...(encoded && codec !== "flac" && codec !== "pcm" ? { bitrate } : {}),
+    loudness,
+    tags: plan.embed?.tags === true,
+  };
+};
 
 // ---- Save as new: the layer a profile gets from a task's or a draft's own
 // layers (ARCHITECTURE.md, Choices, profiles and settings, "A profile is a

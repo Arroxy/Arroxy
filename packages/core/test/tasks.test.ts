@@ -12353,6 +12353,211 @@ it.effect(
     }),
 );
 
+// Copies an action makes of result `source`, Extract audio's unless `choices`
+// say another kind: `sent` answers the task, `ended` whether it made a file or
+// ended as a duplicate of one, `comes` both.
+const copying = (h: Effect.Success<typeof setup>, source: string) => {
+  const sent = (choices: Rec, id = source) =>
+    Effect.map(
+      h.call("add", {
+        inputs: [{ _tag: "result", id }],
+        choices: { kind: "audio", ...choices },
+      }),
+      (added) => added["tasks"][0]["ref"]["id"] as string,
+    );
+  const ended = (task: string) =>
+    Effect.map(
+      h.until(task, (r) => r["state"]["_tag"] === "done"),
+      (r) => (noticeCodes(r).includes("duplicate") ? "had" : "made"),
+    );
+  const comes = (choices: Rec, id = source) => Effect.flatMap(sent(choices, id), ended);
+  return { sent, ended, comes };
+};
+
+// Bug: a copy was judged had as a download of its item is, which compares no
+// container, bitrate or loudness, so once an MP3 was made of a video, Opus of
+// it ended as a duplicate and made nothing.
+it.effect(
+  "a copy of a finished file is a duplicate only of one the same choices made from that file, whichever layer gives them",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const source = yield* finished(h, path.join(h.dir, "out"));
+      const other = yield* finished(h, path.join(h.dir, "other"), false, { duplicates: "again" });
+      const { sent, ended, comes } = copying(h, source);
+      const mp3 = { "container.audio": "mp3" };
+      expect(yield* comes(mp3)).toBe("made");
+      for (const choices of [
+        { "container.audio": "opus" },
+        { "container.audio": "m4a" },
+        { ...mp3, audioBitrate: "320" },
+        { ...mp3, loudness: "adjust" },
+      ])
+        expect([choices, yield* comes(choices), yield* comes(choices)]).toEqual([
+          choices,
+          "made",
+          "had",
+        ]);
+      expect(yield* comes(mp3)).toBe("had");
+      // Where it lands is no part of what it is.
+      expect(yield* comes({ ...mp3, folder: path.join(h.dir, "elsewhere") })).toBe("had");
+      // Another file of the same video has none yet.
+      expect([yield* comes(mp3, other), yield* comes(mp3, other)]).toEqual(["made", "had"]);
+      // Given by the defaults, a value is the same as one the add sets.
+      yield* h.defaults({ "container.audio": "mp3", audioBitrate: "320" });
+      expect(yield* comes({})).toBe("had");
+      // Nor is a choice that changes nothing in the file: a bitrate for AAC
+      // copied into M4A, a cover no copy gets, and Automatic, which is M4A here.
+      yield* h.defaults({ "container.audio": null, "embed.cover": false });
+      expect(yield* comes({ "container.audio": "m4a" })).toBe("had");
+      expect(yield* comes({})).toBe("had");
+      // A second add waits while the same copy is being made; another doesn't.
+      const wav = { "container.audio": "wav" };
+      h.passWaits.next = true;
+      const first = yield* sent(wav);
+      const pass = yield* Queue.take(h.passRuns);
+      const second = yield* sent(wav);
+      yield* h.until(second, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "same_parts");
+      expect(yield* comes({ ...wav, loudness: "adjust" })).toBe("made");
+      yield* pass.finish;
+      expect([yield* ended(first), yield* ended(second)]).toEqual(["made", "had"]);
+      // WAV holds no loudness tags, so asking for them makes the same file.
+      expect(yield* comes({ ...wav, loudness: "tags" })).toBe("had");
+      // A download of the video's sound still counts any copy of it.
+      const audio = yield* h.add({ choices: { kind: "audio" }, again: undefined });
+      yield* h.probe(rich());
+      expect(yield* ended(audio.id)).toBe("had");
+    }),
+);
+
+// Bug: a copy was told by the choices as they last stood, not by its file: an
+// MP3 switched to Opus while it was being made, or changed since, counted as
+// what it wasn't, and so did one made before its video was changed.
+it.effect(
+  "a copy counts as the file it is: a type picked while it is being made, a change to it since, or one to its video since never passes it off as the copy asked for",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      // A site SponsorBlock covers, so the video can be cut in place.
+      const { id } = yield* h.add({
+        choices: { folder: path.join(h.dir, "out"), "embed.cover": false },
+      });
+      yield* h.probe(rich(), "fixture");
+      const read = { videoCodec: "h264", audioCodec: "aac" };
+      h.passArrived.next = read;
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const doneOf = (task: string) => h.until(task, (r) => r["state"]["_tag"] === "done");
+      const source = (yield* doneOf(id))["result"]["ref"]["id"] as string;
+      delete h.passArrived.next;
+      const { sent, ended, comes } = copying(h, source);
+      const twice = (choices: Rec) => Effect.all([comes(choices), comes(choices)]);
+      const mp3 = { "container.audio": "mp3" };
+      const opus = { "container.audio": "opus" };
+      const even = { kind: "video", loudness: "adjust" };
+
+      h.passWaits.next = true;
+      const switched = yield* sent(mp3);
+      const pass = yield* Queue.take(h.passRuns);
+      expect((yield* h.write(switched, { choices: opus }))["skipped"]).toMatchObject([
+        { code: "started" },
+      ]);
+      yield* pass.finish;
+      expect([yield* ended(switched), yield* comes(mp3)]).toEqual(["made", "had"]);
+      // Paused, its pass begins again from nothing, so the type can change.
+      h.passWaits.next = true;
+      const paused = yield* sent({ "container.audio": "m4a" });
+      yield* Queue.take(h.passRuns);
+      yield* h.write(paused, { want: "paused" });
+      expect((yield* h.write(paused, { choices: opus }))["skipped"]).toEqual([]);
+      yield* h.write(paused, { want: "go" });
+      expect([yield* ended(paused), yield* comes(opus)]).toEqual(["made", "had"]);
+
+      // Remade in place in another type, its streams as they were.
+      const first = yield* sent(even);
+      const remake = yield* h.call("add", {
+        inputs: [{ _tag: "result", id: (yield* doneOf(first))["result"]["ref"]["id"] }],
+        choices: { "container.video": "mkv" },
+      });
+      yield* doneOf(remake["tasks"][0]["ref"]["id"] as string);
+      expect(yield* twice(even)).toEqual(["made", "had"]);
+      // Remade with its sound encoded again: neither what it was nor the
+      // Opus the video itself gives.
+      const at320 = (choices: Rec) => ({ ...choices, audioBitrate: "320" });
+      h.passArrived.next = { audioCodec: "mp3" };
+      const loud = yield* sent(at320(mp3));
+      yield* doneOf(loud);
+      h.passArrived.next = { audioCodec: "opus" };
+      yield* h.write(loud, { choices: opus, retry: true, rework: ["media"] });
+      yield* h.until(loud, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      delete h.passArrived.next;
+      expect(yield* twice(at320(opus))).toEqual(["made", "had"]);
+      expect(yield* twice(at320(mp3))).toEqual(["made", "had"]);
+
+      // The video cut in place, then its picture in another codec, as Convert
+      // leaves it: its sound is the same.
+      h.passArrived.next = read;
+      const cut = yield* h.call("add", {
+        inputs: [{ _tag: "result", id: source }],
+        choices: { "sponsorBlock.mode": "cut" },
+      });
+      yield* (yield* Queue.take(h.segmentCalls)).end({
+        _tag: "done",
+        value: { segments: [{ start: 10_000, end: 20_000, category: "sponsor" }] },
+      });
+      yield* doneOf(cut["tasks"][0]["ref"]["id"] as string);
+      delete h.passArrived.next;
+      expect([yield* twice(mp3), yield* twice(even)]).toEqual([
+        ["made", "had"],
+        ["made", "had"],
+      ]);
+      yield* h.sql`UPDATE library_files SET arrived = json_set(arrived, '$.videoCodec', 'av1')
+        WHERE result = ${source} AND output = 'media'`;
+      expect(yield* comes(mp3)).toBe("had");
+      expect(yield* twice(even)).toEqual(["made", "had"]);
+    }),
+);
+
+// Releases up to 1.1.0 recorded a copy's source and the choices its add set,
+// but not what the layers beneath gave it.
+it.effect(
+  "a copy an earlier release made isn't made again by the same action, and another format or bitrate of its source is made",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const source = yield* finished(h, path.join(h.dir, "out"));
+      const { comes } = copying(h, source);
+      // As 1.1.0 left the copies made so far, the last of them.
+      const old = h.sql`UPDATE library_results SET made_from = json_remove(made_from, '$.made')
+        WHERE made_from IS NOT NULL`;
+      // An MP3 that the defaults of then gave its type.
+      yield* h.defaults({ "container.audio": "mp3" });
+      expect(yield* comes({})).toBe("made");
+      yield* old;
+      expect(yield* comes({})).toBe("had");
+      yield* h.defaults({ "container.audio": null });
+      expect(yield* comes({ "container.audio": "mp3" })).toBe("had");
+      for (const choices of [
+        // Automatic, which that MP3 isn't.
+        {},
+        { "container.audio": "mp3", audioBitrate: "320" },
+        { "container.audio": "opus" },
+      ]) {
+        expect([choices, yield* comes(choices)]).toEqual([choices, "made"]);
+        yield* old;
+        expect([choices, yield* comes(choices)]).toEqual([choices, "had"]);
+      }
+      // WebM can't hold H.264, so Media made that copy an MP4, as its record
+      // says; the fake pass makes any type it is asked for.
+      yield* h.defaults({ "container.video": "webm" });
+      const even = { kind: "video", loudness: "adjust" };
+      expect(yield* comes(even)).toBe("made");
+      yield* old;
+      yield* h.sql`UPDATE library_results SET record = json_set(record, '$.container', 'mp4')
+        WHERE made_from IS NOT NULL AND kind = 'video'`;
+      expect(yield* comes(even)).toBe("had");
+    }),
+);
+
 // Bug: an action whose section was off read the off as a section: a trim
 // in its summary, and its result, recording the choices it set, could
 // not be sent.

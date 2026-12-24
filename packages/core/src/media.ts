@@ -51,6 +51,7 @@ import type {
 import { ffmpeg } from "@arroxy/engine-ffmpeg/ffmpeg";
 import {
   containerFor,
+  encodesSound,
   extensionOf,
   fits,
   holdsChapters,
@@ -1017,14 +1018,9 @@ export const decide = (
     input.soundCodec !== undefined && fits(container, undefined, input.soundCodec) === "copy"
       ? input.soundCodec
       : undefined;
-  const convert = sounds.some((t) => {
-    const fit = fits(container, undefined, t.stream.codec as AudioCodec | undefined);
-    return (
-      fit === "convert_sound" ||
-      fit === "no" ||
-      (required !== undefined && t.stream.codec !== required)
-    );
-  });
+  const convert = sounds.some((t) =>
+    encodesSound(container, t.stream.codec as AudioCodec | undefined, required),
+  );
   const replaced = c.replaced === undefined ? {} : { replaced: c.replaced };
   const soundRate = convert
     ? input.bitrate === undefined

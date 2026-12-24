@@ -88,6 +88,17 @@ export const soundCodecFor = (container: Container): AudioCodec =>
     wav: "pcm",
   })[container] as AudioCodec;
 
+// Whether a pass into `container` encodes a sound in codec `s` rather than
+// copying it: the container doesn't take it, or takes the `required` one
+// every sound is to be in, which it isn't.
+export const encodesSound = (
+  container: Container,
+  s: AudioCodec | undefined,
+  required?: AudioCodec,
+): boolean =>
+  fits(container, undefined, s) === "convert_sound" ||
+  (required !== undefined && s !== required && fits(container, undefined, required) === "copy");
+
 // Automatic: MP4 when both copy well, WebM when they copy there, Matroska otherwise.
 export const autoVideo = (p?: VideoCodec | "unknown", s?: AudioCodec | "unknown"): VideoContainer =>
   fits("mp4", p, s) === "copy" ? "mp4" : fits("webm", p, s) === "copy" ? "webm" : "mkv";
@@ -138,6 +149,10 @@ export const subtitleAs = (
         ? "srt"
         : undefined;
 export const holdsCover = (c: Container): boolean => c !== "webm" && c !== "wav";
+// Whether a file holds even loudness's tags for as many sound tracks as it
+// has: MP4 holds them for the whole file only.
+export const holdsLoudnessTags = (c: string, sounds: number): boolean =>
+  sounds === 1 ? c !== "wav" : sounds > 1 && (c === "mkv" || c === "webm");
 export const holdsChapters = (c: Container): boolean => c !== "wav";
 
 // The extension a container's files take.

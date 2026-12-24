@@ -173,6 +173,7 @@ import {
   audioContainers,
   fits as containerFits,
   holdsCover,
+  holdsLoudnessTags,
   videoContainers,
 } from "./containers.ts";
 import { alsoOf, didOf, offAlsoOf, outcomeOf, packagesOnly, rewritesSound } from "./kindUses.ts";
@@ -279,6 +280,7 @@ import {
   same,
   convertCodecOf,
   convertsPicture,
+  copyFileOf,
   planSize,
 } from "./planner.ts";
 import { type Entries, makeEntries } from "./entries.ts";
@@ -1375,7 +1377,9 @@ export const splitChoices = (patch: Obj | null) => {
 // step that fetches the main output holds longer than a minute, is paused
 // or is replaced leaving no file in it (`settleEmpty`; a hold that lifts
 // sooner keeps them, `offerIn`), and when the task ends other than done with no files to
-// carry; a restart keeps only the fetch's, while its files carry.
+// carry; a restart keeps only the fetch's, while its files carry.  An
+// action's copy, which fetches nothing, loses what its pass read when that
+// pass stops or holds with no complete file (`unreadByPass`).
 // Why: a fetch held in a cooldown before its first byte can still change
 // its quality.
 
@@ -3798,8 +3802,7 @@ export const makeTasks = (
     // nothing.
     const into = (container ? set : rec.container) ?? "";
     const sounds = codecs.parts.filter((p) => p.startsWith("sound")).length;
-    const taggable =
-      sounds === 1 ? into !== "wav" : sounds > 1 && (into === "mkv" || into === "webm");
+    const taggable = holdsLoudnessTags(into, sounds);
     const loudness =
       taggable && (own["loudness"] === "tags" || (askedLoudness && own["loudness"] === undefined));
     const changes =
@@ -5056,7 +5059,19 @@ export const makeTasks = (
   const releaseIfEmpty = (id: string, epoch: number) =>
     Effect.gen(function* () {
       const files = yield* filesOf(id, epoch);
-      if (!files.some((f) => f.complete === 1)) yield* library.abandon(id);
+      if (files.some((f) => f.complete === 1)) return;
+      yield* library.abandon(id);
+      yield* unreadByPass(id);
+    });
+  // An action's copy whose pass stopped or held begins it again from nothing,
+  // so what the pass read ("Started values", above) can change until then.
+  const unreadByPass = (id: string) =>
+    Effect.gen(function* () {
+      const t = yield* taskRow(id);
+      if (t === undefined || t.rework !== null || sourceOf(t) === undefined) return;
+      const steps = Object.entries(startedSteps(t));
+      const left = steps.filter(([step]) => step !== "fetch" && step !== "pass");
+      if (left.length < steps.length) yield* writeStarted(id, t.epoch, Object.fromEntries(left));
     });
   // A step that held, or ended, leaving no file: what its epoch's steps
   // started with is dropped with the empty work folder ("Started values",
@@ -7235,7 +7250,10 @@ export const makeTasks = (
       Effect.gen(function* () {
         const t = yield* current(step);
         if (t === undefined) return;
-        if (e._tag === "hold") return yield* readyHeld(t, step, e.hold);
+        if (e._tag === "hold") {
+          yield* unreadByPass(t.id);
+          return yield* readyHeld(t, step, e.hold);
+        }
         const rework = t.rework !== null;
         if (e._tag === "lacks") {
           // The file holds less than the offer said, as a direct link's
@@ -7448,10 +7466,12 @@ export const makeTasks = (
     );
   // Whether a finished video is in a codec other than H.264 because the site
   // serves no H.264 picture for it, with Convert off and the codec left to
-  // Arroxy or asked as H.264, so it may not play on some TVs.
+  // Arroxy or asked as H.264, so it may not play on some TVs.  Never an
+  // action's copy, whose offer is its source file, not the site.
   const lacksH264 = (w: Work, delivered: string | undefined) => {
     const codec = w.plan.choices["quality.codec"]?.value;
     return (
+      w.source === undefined &&
       w.plan.made === "video" &&
       w.plan.convert === undefined &&
       (codec === "any" || codec === "h264") &&
@@ -7962,6 +7982,59 @@ export const makeTasks = (
         : { libraryType }),
     };
   };
+  // The copy a task's plan makes of its `source` (planner.ts, `CopyFile`),
+  // and the one a copy of that source recorded without it, as 1.1.0 did:
+  // the choices its add set over the layers as they are now, but in the type
+  // its file is, where those would give another.  So a copy whose layers
+  // changed since may count as this one, which ends with a notice that offers
+  // Download again.  Why: counted as another, every copy made before would be
+  // made a second time without a word.
+  const copyMadeOf = (t: TaskFacts, w: Work, source: ActionSource) =>
+    Effect.gen(function* () {
+      const src = yield* library.recordOf(source.result);
+      const { section, segments = [] } = src?.record.cut ?? {};
+      const asItIs = {
+        ...(w.plan.made === "audio" ? {} : { picture: src?.codec }),
+        sound: src?.soundCodec,
+        section,
+        segments,
+      };
+      const fileOf = (plan: Plan) => {
+        const file = copyFileOf(plan, w.offer);
+        return file === undefined ? undefined : { ...file, source: asItIs };
+      };
+      const made = fileOf(w.plan);
+      return {
+        ...(made === undefined ? {} : { made }),
+        before: (set: Obj, container: string | undefined) =>
+          Effect.gen(function* () {
+            const s = yield* settings.layers(profileOf(t, w.a), t.pin);
+            const under = (type: Obj) =>
+              fileOf(
+                resolve(
+                  {
+                    ...(s.profile === undefined ? {} : { profile: s.profile }),
+                    ...(s.defaults === undefined ? {} : { defaults: s.defaults }),
+                    types: s.types,
+                    add: {
+                      ...(src === undefined ? {} : { libraryType: src.libraryType }),
+                      ...set,
+                      ...type,
+                    },
+                  },
+                  w.offer,
+                  knownOf(t, w.a),
+                ),
+              );
+            const asked = under({});
+            return container === undefined || asked?.container === container
+              ? asked
+              : under({
+                  [w.plan.made === "audio" ? "container.audio" : "container.video"]: container,
+                });
+          }),
+      };
+    });
   const gate = (t: TaskFacts, w: Work, need: number, delivers: boolean) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(t.id);
@@ -7969,6 +8042,7 @@ export const makeTasks = (
       const fixed = wf?.folder ?? w.plan.folder.value;
       const duplicates = w.plan.choices["duplicates"]?.value as Duplicates | undefined;
       const kind = kindOf(w.plan);
+      const copy = w.source === undefined ? undefined : yield* copyMadeOf(t, w, w.source);
       const begun = yield* library.begin(
         {
           task: t.id,
@@ -7985,9 +8059,16 @@ export const makeTasks = (
           name: w.plan.name,
           work: wf === undefined ? workPathOf(fixed, t.id) : yield* workPathNow(wf),
           ...(w.plan.section === undefined ? {} : { partCopy: true }),
-          ...(w.source === undefined
+          ...(w.source === undefined || copy === undefined
             ? {}
-            : { from: { results: [w.source.result], set: setOf(w) } }),
+            : {
+                from: {
+                  results: [w.source.result],
+                  set: setOf(w),
+                  ...(copy.made === undefined ? {} : { made: copy.made }),
+                },
+                madeBefore: copy.before,
+              }),
           ...(w.plan.split === undefined ? {} : { split: true as const }),
           ...(w.plan.convert === undefined ? {} : { codec: w.plan.convert.to }),
           ...(yield* listsOfPlan(t.id, w.plan)),
@@ -8766,6 +8847,10 @@ export const makeTasks = (
         const room = yield* passRoom(input.files);
         passStarted.set(stepId(step), yield* now);
         const r = yield* media().pass(step, { ...input, room }, onPassEnd(step), tryAt);
+        // An action's copy has no fetch step: its pass is what reads the
+        // fetch's choices, such as the file type, once it runs.
+        if (r._tag === "started" && w.source !== undefined && w.rework === undefined)
+          yield* recordStarted(t.id, "fetch", w.plan);
         if (r._tag === "started") yield* markStarted(t);
         return r;
       }
