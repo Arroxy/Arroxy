@@ -62,9 +62,9 @@
 //                         job, which no Forgejo job can run.  `--parent`
 //                         starts and records the parent's build alone, so it
 //                         can be done before the candidate's is wanted.
-//                         `--mac macos-26` starts again, on that Mac, each
-//                         release build whose last run GitHub gave no Mac
-//                         (macos-15), and nothing else: `build` alone always
+//                         `--mac macos-26` starts, on that Mac, each release
+//                         build that has no run yet or whose last run GitHub
+//                         gave no Mac, and nothing else: `build` alone always
 //                         asks for macos-15.  Its row says which Mac built
 //                         it, and a release's Mac packages are refused when
 //                         they need a newer macOS than promised (`macos.ts`)
@@ -2087,10 +2087,14 @@ export const commands: globalThis.Record<
     if (values.mac !== undefined) {
       if (values.mac !== OTHER_MAC) throw new Usage(`build --mac ${OTHER_MAC}`);
       await sweep(c, reach, current(c));
-      asked = asked.filter((b) => gotNoMac(current(c), `release-${b.label}`));
+      asked = asked.filter(
+        ({ label }) =>
+          triesOf(current(c), `release-${label}`).length === 0 ||
+          gotNoMac(current(c), `release-${label}`),
+      );
       if (header.dryRun || asked.length === 0)
         throw new Error(
-          `--mac ${OTHER_MAC} only starts again a release build whose last run got no Mac from GitHub, and none here did`,
+          `--mac ${OTHER_MAC} only starts a release build that has no run yet, or whose last run got no Mac from GitHub, and none here is one`,
         );
       if (!reach.takesMac())
         throw new Error(

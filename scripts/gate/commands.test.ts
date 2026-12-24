@@ -894,11 +894,30 @@ describe("a release's candidate, built on GitHub", () => {
     ]);
   });
 
+  it("build --mac macos-26 starts a build that has no run yet there, never a second one beside it, and one GitHub then gave no Mac goes back to macos-15 when build alone asks", async () => {
+    create(c, RELEASE);
+    const fake = fakeForgejo();
+    const gh = fakeGitHub();
+    const other = { github: gh, args: ["--mac", "macos-26"] };
+    await gate("build", fake, { github: gh, args: ["--parent"] });
+    await gate("build", fake, other);
+    const macs = () => gh.runs().map((r) => [r.inputs["version"], r.inputs["mac"]]);
+    expect(macs()).toEqual([
+      ["0.7.999", undefined],
+      ["0.8.0", "macos-26"],
+    ]);
+    await expect(gate("build", fake, other)).rejects.toThrow(/none here is one/);
+    gh.draft("v0.8.0", buildFiles());
+    gh.end(gh.runs()[1]?.run.id ?? 0, "failure", 1, ["build (macos-26)"]);
+    await gate("build", fake, { github: gh });
+    expect(macs().slice(2)).toEqual([["0.8.0", undefined]]);
+  });
+
   it("build --mac macos-26 starts again only the build GitHub gave no Mac, only when asked, and the build's row names that Mac", async () => {
     const { fake, gh } = await built();
     const other = { github: gh, args: ["--mac", "macos-26"] };
     gh.end(gh.runs()[0]?.run.id ?? 0, "failure", 1, ["build (ubuntu-24.04)"]);
-    await expect(gate("build", fake, other)).rejects.toThrow(/none here did/);
+    await expect(gate("build", fake, other)).rejects.toThrow(/none here is one/);
     expect(gh.runs()).toHaveLength(2);
     await gate("build", fake, { github: gh });
     const second = gh.runs()[2];
