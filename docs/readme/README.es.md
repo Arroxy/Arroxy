@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
+<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
 
 <div align="center">
 
@@ -590,7 +590,7 @@ Con el `tar.gz`, después de iniciarlo por primera vez:
 
 ## <a id="coming"></a>🗺 Lo que viene
 
-Lo que Arroxy tiene planeado, en el orden en que probablemente llegará. La misma lista está en la barra lateral de la aplicación, en En camino.
+Lo que Arroxy tiene planeado, en el orden en que probablemente llegará, y algunas ideas por las que puedes votar. La misma lista está en la barra lateral de la aplicación, en En camino.
 
 ### Pronto
 
@@ -608,16 +608,21 @@ Lo que Arroxy tiene planeado, en el orden en que probablemente llegará. La mism
 
 ### Más adelante
 
-Todavía no hay fechas.
+Todavía no hay fechas. Las tres últimas funciones aún no están decididas: tu voto en la aplicación ayuda.
 
-- **Estudio**: Edita lo que descargaste
+- **Estudio**: Crea GIF, recorta el encuadre y fija subtítulos en la imagen
 - **Automatizaciones**: Haz algo después de una descarga
 - **Complementos**: Amplía lo que Arroxy puede hacer
 - **Separación de voz**: Separa una canción en voz y música
 - **Reconocer canciones**: Descubre qué canción es
 - **Resúmenes**: Entérate de lo que dice un video antes de verlo
 - **Servicios de música**: Descarga desde YouTube las canciones de tus listas de Spotify
-- **Tus temas de color**: Primero llegan los temas listos para usar y luego los que hagas tú
+- **Tus temas de color**: Crea el tuyo o agrega uno desde un archivo
+- **Torrents**: Descarga desde enlaces magnet y archivos torrent
+- **Archivos en la nube**: Descarga desde tu propio almacenamiento en la nube
+- **Telegram**: Controla Arroxy desde Telegram
+- **Hosting de archivos**: Descarga desde sitios donde la gente comparte archivos mediante enlaces
+- **Usenet**: Descarga desde Usenet con tu propia cuenta
 
 ## <a id="privacy"></a>🔒 Privacidad
 

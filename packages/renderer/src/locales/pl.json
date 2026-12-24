@@ -2154,11 +2154,11 @@
       "later": "Później"
     },
     "line": {
-      "soon": "Niedługo · w następnym wydaniu",
+      "soon": "Niedługo · w jednym z najbliższych wydań",
       "planned": "Zaplanowane · w późniejszym wydaniu",
       "later": "Później · jeszcze bez daty"
     },
-    "points": "Co będzie robić",
+    "points": "W skrócie",
     "also": {
       "soon": "Również niedługo:",
       "planned": "Również zaplanowane:",
@@ -2224,8 +2224,8 @@
     },
     "studio": {
       "name": "Studio",
-      "heading": "Edytuj pobrane pliki",
-      "body": "Przycinaj, konwertuj, wyodrębniaj dźwięk, twórz GIF-y lub wypalaj napisy w dowolnym pobieraniu.",
+      "heading": "Twórz GIF-y, kadruj i wtapiaj napisy w obraz",
+      "body": "W menu „…” ukończonego pobierania możesz już przyciąć plik, przekonwertować go lub wyodrębnić z niego dźwięk. Studio doda tworzenie GIF-ów, kadrowanie, zmianę szybkości i napisy wtopione w obraz, a do tego będzie działać z plikami spoza Arroxy.",
       "point1": "Wybierasz, co zrobić, a Arroxy to robi; nie trzeba pisać żadnych poleceń",
       "point2": "Działa w aplikacji, w CLI i w Twoim agencie AI"
     },
@@ -2287,10 +2287,43 @@
     },
     "themes": {
       "name": "Własne motywy",
-      "heading": "Najpierw gotowe motywy, potem te stworzone przez Ciebie",
+      "heading": "Stwórz swój motyw lub dodaj inny z pliku",
       "body": "Wybierz kolory swojego motywu dla trybu jasnego i ciemnego albo dodaj motyw z pliku.",
       "point1": "Motyw to jeden mały plik, który łatwo udostępnić",
       "point2": "Motyw nie może wczytać niczego z internetu, a wyłączysz go jednym kliknięciem"
+    },
+    "telegram": {
+      "heading": "Steruj Arroxy przez Telegram",
+      "body": "Przez Telegram można by wysłać link do Arroxy, sprawdzić, jak idzie pobieranie, i dostać wiadomość, gdy się zakończy. Decyzja jeszcze nie zapadła: Twój głos pomoże ją podjąć.",
+      "point1": "Działałoby to przez Twojego własnego bota w aplikacji Telegram",
+      "point2": "Bot dawałby dostęp do Twojego Arroxy tylko Tobie"
+    },
+    "fileHosts": {
+      "name": "Hostingi plików",
+      "heading": "Pobieraj z witryn, na których ludzie udostępniają pliki przez link",
+      "body": "Pliki udostępniane na takich witrynach można by pobierać w Arroxy, z Twoim płatnym kontem lub bez niego. Decyzja jeszcze nie zapadła: Twój głos pomoże ją podjąć.",
+      "point1": "Bez płatnego konta nadal obowiązywałyby limity i czas oczekiwania danej witryny",
+      "point2": "Takie witryny często się zmieniają, więc co jakiś czas niektóre przestawałyby działać"
+    },
+    "usenet": {
+      "heading": "Pobieraj z sieci Usenet za pomocą własnego konta",
+      "body": "Wystarczyłoby dać Arroxy plik NZB, czyli małą listę z wyszukiwarki Usenet, aby pobrać to, co na niej jest, przez dostawcę, któremu już płacisz. Decyzja jeszcze nie zapadła: Twój głos pomoże ją podjąć.",
+      "point1": "Potrzebne byłoby własne konto u dostawcy Usenet; nie byłoby ono dołączone do Arroxy",
+      "point2": "Wyszukiwanie w sieci Usenet nie byłoby częścią Arroxy"
+    },
+    "torrents": {
+      "name": "Torrenty",
+      "heading": "Pobieraj z linków magnet i plików torrent",
+      "body": "Wklej link magnet lub otwórz plik torrent, wybierz z niego potrzebne pliki, a Arroxy pobierze je obok Twoich pozostałych pobierań.",
+      "point1": "Listę plików widzisz, zanim cokolwiek się pobierze",
+      "point2": "Arroxy nie będzie szukać torrentów; link lub plik podajesz Ty"
+    },
+    "cloudDrives": {
+      "name": "Dyski w chmurze",
+      "heading": "Pobieraj z własnych dysków w chmurze",
+      "body": "Zaloguj się do dysku w chmurze, którego używasz, wybierz pliki lub całe foldery, a Arroxy pobierze je na Twój komputer.",
+      "point1": "Tylko z dysku w chmurze na komputer; Arroxy niczego w chmurze nie zmienia",
+      "point2": "Z dysku możesz się wylogować w każdej chwili, a pobrane pliki pozostaną"
     }
   },
   "crash": {

@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
+<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
 
 <div align="center">
 
@@ -590,7 +590,7 @@ Avec le `tar.gz`, après son premier démarrage :
 
 ## <a id="coming"></a>🗺 À venir
 
-Ce qui est prévu pour Arroxy, dans l'ordre d'arrivée probable. La même liste se trouve dans la barre latérale de l'application, sous « À venir ».
+Ce qui est prévu pour Arroxy, dans l'ordre d'arrivée probable, et quelques idées pour lesquelles vous pouvez voter. La même liste se trouve dans la barre latérale de l'application, sous « À venir ».
 
 ### Bientôt
 
@@ -608,16 +608,21 @@ Ce qui est prévu pour Arroxy, dans l'ordre d'arrivée probable. La même liste 
 
 ### Plus tard
 
-Pas encore de dates.
+Pas encore de dates. Les trois dernières fonctionnalités ne sont pas encore décidées : un vote dans l'application aide à trancher.
 
-- **Studio**: Modifiez ce que vous avez téléchargé
+- **Studio**: Créez des GIF, recadrez l'image et incrustez les sous-titres
 - **Automatisations**: Faites quelque chose après un téléchargement
 - **Plugins**: Donnez de nouvelles capacités à Arroxy
 - **Séparation des voix**: Séparez la voix et la musique d'une chanson
 - **Identifier un titre**: Découvrez quelle chanson c'est
 - **Résumés**: Découvrez ce que dit une vidéo avant de la regarder
 - **Services de musique**: Téléchargez depuis YouTube les chansons de vos playlists Spotify
-- **Vos propres thèmes**: D'abord des thèmes prêts à l'emploi, puis ceux que vous créez
+- **Vos propres thèmes**: Créez un thème ou ajoutez-en un à partir d'un fichier
+- **Torrents**: Téléchargez à partir de liens magnet et de fichiers torrent
+- **Stockage cloud**: Téléchargez depuis votre propre stockage cloud
+- **Telegram**: Contrôlez Arroxy depuis Telegram
+- **Hébergeurs fichiers**: Téléchargez depuis les sites où l'on partage des fichiers par lien
+- **Usenet**: Téléchargez depuis Usenet avec votre propre compte
 
 ## <a id="privacy"></a>🔒 Confidentialité
 

@@ -2179,11 +2179,11 @@
       "later": "Later"
     },
     "line": {
-      "soon": "Soon · in the release after this one",
+      "soon": "Soon · in one of the next releases",
       "planned": "Planned · in a later release",
       "later": "Later · no date yet"
     },
-    "points": "What it will do",
+    "points": "In short",
     "also": {
       "soon": "Also soon:",
       "planned": "Also planned:",
@@ -2249,8 +2249,8 @@
     },
     "studio": {
       "name": "Studio",
-      "heading": "Edit what you downloaded",
-      "body": "Trim, convert, pull out the sound, make a GIF or burn in subtitles, on any download.",
+      "heading": "Make GIFs, crop and burn in subtitles",
+      "body": "You can already trim, convert or pull out the sound from a finished download's “…” menu. Studio will add GIFs, cropping, speed changes and burnt-in subtitles, and will work on files Arroxy didn't download.",
       "point1": "You pick what to do and Arroxy does it; there are no commands to write",
       "point2": "It works from the app, the CLI and your AI agent"
     },
@@ -2312,10 +2312,45 @@
     },
     "themes": {
       "name": "Your own themes",
-      "heading": "Ready themes come first, then ones you make",
+      "heading": "Make your own, or add one from a file",
       "body": "Choose your theme's colours for light and for dark, or add a theme from a file.",
       "point1": "Themes are one small file, easy to share",
       "point2": "A theme can't load anything from the internet, and one click turns it off"
+    },
+    "telegram": {
+      "name": "Telegram",
+      "heading": "Control Arroxy from Telegram",
+      "body": "Send Arroxy a link in Telegram, see how your downloads are going, and get a message when one is done. It isn't decided yet: your vote helps.",
+      "point1": "It would use a Telegram bot of your own",
+      "point2": "Only you could reach your Arroxy through it"
+    },
+    "fileHosts": {
+      "name": "File hosting sites",
+      "heading": "Download from sites where people share files by link",
+      "body": "Arroxy would download the files people share on such sites, with a paid account of yours or without one. It isn't decided yet: your vote helps.",
+      "point1": "Without a paid account, a site's waiting times and limits would stay",
+      "point2": "These sites change often, so some would stop working from time to time"
+    },
+    "usenet": {
+      "name": "Usenet",
+      "heading": "Download from Usenet with your own account",
+      "body": "Give Arroxy an NZB file, the small list that Usenet search sites hand out, and it would download what's on it through the provider you already pay for. It isn't decided yet: your vote helps.",
+      "point1": "You would need an account with a Usenet provider; Arroxy wouldn't come with one",
+      "point2": "Arroxy wouldn't search Usenet for you"
+    },
+    "torrents": {
+      "name": "Torrents",
+      "heading": "Download from magnet links and torrent files",
+      "body": "Paste a magnet link or open a torrent file, choose which of its files you want, and Arroxy downloads them beside everything else.",
+      "point1": "You see the list of files before anything downloads",
+      "point2": "Arroxy won't search for torrents; you bring the link or the file"
+    },
+    "cloudDrives": {
+      "name": "Cloud drives",
+      "heading": "Download from your own cloud drives",
+      "body": "Sign in to a cloud drive you use, pick files or whole folders, and Arroxy downloads them to your computer.",
+      "point1": "Only from your drive to your computer; Arroxy changes nothing on the drive",
+      "point2": "You can sign out of a drive at any time, and the files you downloaded stay"
     }
   },
   "crash": {

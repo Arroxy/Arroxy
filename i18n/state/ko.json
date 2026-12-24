@@ -22439,9 +22439,11 @@
       "meaning": "7c75bb1ad55dc222"
     },
     "coming.line.soon": {
-      "hash": "aca27179d52a1cc1",
+      "hash": "f992bb0d0326f085",
+      "meaning": "8c04fbb5698bcb14",
       "review": "ok",
-      "meaning": "1cd97fe94b6a98d2"
+      "back": "Coming out soon · provided in one of the next releases",
+      "polished": true
     },
     "coming.line.planned": {
       "hash": "c423d4bc7064e912",
@@ -22454,9 +22456,10 @@
       "meaning": "50d74b15d697b825"
     },
     "coming.points": {
-      "hash": "47d29369d680d1e9",
+      "hash": "f5acf773a614d887",
+      "meaning": "5007d7fe8b9298e4",
       "review": "ok",
-      "meaning": "ef1773c07b996655"
+      "back": "Summary"
     },
     "coming.also.soon": {
       "hash": "c4e95ffecadf9404",
@@ -22780,18 +22783,22 @@
       "meaning": "2cfe1620c11f103b"
     },
     "coming.studio.name": {
-      "hash": "3aa4675eefde86f9",
+      "hash": "085896f589c30748",
       "review": "ok",
       "meaning": "7bf874f7585803c3"
     },
     "coming.studio.heading": {
-      "hash": "f3f9e1dc3e1b79e0",
+      "hash": "62dd694ff3318cee",
+      "meaning": "5839902916d09d83",
+      "terms": {
+        "subtitles": "자막"
+      },
       "review": "ok",
-      "meaning": "267f538bf6fd1bd7"
+      "back": "Making GIFs, cropping the picture, putting subtitles onto the video"
     },
     "coming.studio.body": {
-      "hash": "0129ca1a24bb12a2",
-      "meaning": "97587ab0a6acddae",
+      "hash": "e7f71e97e87f01e4",
+      "meaning": "864e5bbe9b76b7da",
       "terms": {
         "download": "다운로드",
         "sound": "오디오",
@@ -22799,15 +22806,16 @@
         "convert": "변환"
       },
       "review": "ok",
-      "back": "On any download, you can trim, convert, extract audio, make a GIF, or permanently put subtitles into the picture."
+      "back": "From a finished download's “…” menu you can already trim a section, convert and extract the audio. In Studio you will in addition be able to make GIFs, crop the frame, change the speed and put subtitles into the video, and also edit files that weren't downloaded with Arroxy.",
+      "polished": true
     },
     "coming.studio.point1": {
-      "hash": "c7168a1f96d60b5c",
+      "hash": "2c7c2e9c985a011e",
       "review": "ok",
       "meaning": "d7bdd1887c6004ee"
     },
     "coming.studio.point2": {
-      "hash": "26647cac1827c9b5",
+      "hash": "e303ced806e3c2ad",
       "terms": {
         "app": "앱"
       },
@@ -26550,11 +26558,10 @@
       "back": "My very own themes"
     },
     "coming.themes.heading": {
-      "hash": "611367dfa3b09992",
-      "meaning": "1a5bd93541ed6178",
+      "hash": "4e80674d3d72dd1e",
+      "meaning": "6859c0e93da9b037",
       "review": "ok",
-      "back": "Pre-made themes first, themes you make yourself after that",
-      "polished": true
+      "back": "Make a theme yourself or add one from a file"
     },
     "coming.themes.body": {
       "hash": "b55a76f0203d709f",
@@ -27234,6 +27241,215 @@
       },
       "review": "ok",
       "back": "Arroxy can't confirm the actual values of the options that aren't set, so what is shown may not be the latest."
+    },
+    "coming.telegram.heading": {
+      "hash": "ec755b95754d713f",
+      "meaning": "e952038f2ada8f04",
+      "review": "ok",
+      "back": "Control Arroxy from Telegram"
+    },
+    "coming.telegram.body": {
+      "hash": "89ef92d39f19ed63",
+      "meaning": "efbe7efe135b22ec",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크",
+        "message": "메시지"
+      },
+      "review": "ok",
+      "back": "We are considering a feature for sending Arroxy a link from Telegram, checking how downloads are going and getting a message when they are done. It hasn't been decided that it will be made, and your vote helps.",
+      "polished": true
+    },
+    "coming.telegram.point1": {
+      "hash": "05b48a234ea2da49",
+      "meaning": "7a5b40bf2fd8b3a0",
+      "review": "ok",
+      "back": "If this feature comes about, it uses the user's own Telegram bot",
+      "polished": true
+    },
+    "coming.telegram.point2": {
+      "hash": "50e11f81398378eb",
+      "meaning": "4ec9ede2bd4d916d",
+      "review": "ok",
+      "back": "If done this way, you are the only person who can access Arroxy through the bot"
+    },
+    "coming.fileHosts.name": {
+      "hash": "bb7e242f3e056461",
+      "meaning": "9b884eccb172cd95",
+      "review": "ok",
+      "back": "File hosting sites",
+      "polished": true
+    },
+    "coming.fileHosts.heading": {
+      "hash": "aaab030cd3a07cf4",
+      "meaning": "f1a753d3cbf478bb",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Download from sites that share files by link"
+    },
+    "coming.fileHosts.body": {
+      "hash": "9a3f33d79d9ee23f",
+      "meaning": "fee899837246d699",
+      "terms": {
+        "download": "다운로드",
+        "account": "계정"
+      },
+      "review": "ok",
+      "back": "We are considering a feature for downloading files shared on such sites with Arroxy, whether or not you have a paid account. It hasn't been decided that it will be made, and your vote helps.",
+      "polished": true
+    },
+    "coming.fileHosts.point1": {
+      "hash": "5f592363d728a002",
+      "meaning": "63174bed312c518e",
+      "terms": {
+        "limit": "제한",
+        "account": "계정"
+      },
+      "review": "ok",
+      "back": "Even if this feature comes, without a paid account the site's waiting times and limits stay as they are"
+    },
+    "coming.fileHosts.point2": {
+      "hash": "0b9cb0fee330bb59",
+      "meaning": "b0255fa74330ee73",
+      "review": "ok",
+      "back": "These sites change often, so downloads may sometimes not work on some of them",
+      "polished": true
+    },
+    "coming.usenet.heading": {
+      "hash": "cbe84f0913b143ab",
+      "meaning": "b4dcec8644fc7a55",
+      "terms": {
+        "download": "다운로드",
+        "account": "계정"
+      },
+      "review": "ok",
+      "back": "Download from Usenet with my account"
+    },
+    "coming.usenet.body": {
+      "hash": "eeb71534fbc6db34",
+      "meaning": "ca5c968a06f6d007",
+      "terms": {
+        "download": "다운로드",
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "We are considering a feature where you hand Arroxy an NZB file, a small list provided by Usenet search sites, and it downloads what is on the list through the Usenet provider you already pay for and use. It hasn't been decided that it will be made, and your vote helps.",
+      "polished": true
+    },
+    "coming.usenet.point1": {
+      "hash": "a55394531c516542",
+      "meaning": "a18a09f5c80634e3",
+      "terms": {
+        "account": "계정"
+      },
+      "review": "ok",
+      "back": "Even if this feature comes, you must arrange a Usenet provider account yourself, and it is not included in Arroxy"
+    },
+    "coming.usenet.point2": {
+      "hash": "beb08a49c87ddc01",
+      "meaning": "18a7d0eae8d3cc19",
+      "review": "ok",
+      "back": "Even if this feature comes about, Arroxy won't search Usenet for you",
+      "polished": true
+    },
+    "coming.torrents.name": {
+      "hash": "89c20adb19b83ee0",
+      "meaning": "46412b9ff5a81f9f",
+      "review": "ok",
+      "back": "Torrents"
+    },
+    "coming.torrents.heading": {
+      "hash": "f8318327ed045c8c",
+      "meaning": "c51cd6e75be9c639",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Download with magnet links and torrent files"
+    },
+    "coming.torrents.body": {
+      "hash": "db00028a8676d514",
+      "meaning": "b3a0f78ea186f616",
+      "terms": {
+        "download": "다운로드",
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Paste a magnet link or open a torrent file and pick the files you want, and Arroxy downloads them along with your other downloads.",
+      "polished": true
+    },
+    "coming.torrents.point1": {
+      "hash": "f64c0bf265c05ba6",
+      "meaning": "273444842140dac5",
+      "terms": {
+        "download": "다운로드",
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "You can see the file list before the download starts"
+    },
+    "coming.torrents.point2": {
+      "hash": "c20fe1ef00f8f5f1",
+      "meaning": "7d40fe2d9e8fcc41",
+      "terms": {
+        "link": "링크"
+      },
+      "review": "ok",
+      "back": "Arroxy does not search for torrents, so you have to provide the link or file yourself"
+    },
+    "coming.cloudDrives.name": {
+      "hash": "d0991af9e70c1f17",
+      "meaning": "0496bd95b723aa10",
+      "terms": {
+        "drive": "드라이브"
+      },
+      "review": "ok",
+      "back": "Cloud drives"
+    },
+    "coming.cloudDrives.heading": {
+      "hash": "c893e7c605da195a",
+      "meaning": "95c648fb345a0a54",
+      "terms": {
+        "download": "다운로드",
+        "drive": "드라이브"
+      },
+      "review": "ok",
+      "back": "Download from my cloud drives"
+    },
+    "coming.cloudDrives.body": {
+      "hash": "156c018e62548dfb",
+      "meaning": "9f6137adf26aa5b4",
+      "terms": {
+        "download": "다운로드",
+        "folder": "폴더",
+        "computer": "컴퓨터",
+        "drive": "드라이브"
+      },
+      "review": "ok",
+      "back": "Sign in to a cloud drive you are using and select files or whole folders, and Arroxy downloads them to your computer."
+    },
+    "coming.cloudDrives.point1": {
+      "hash": "74eced7d08717706",
+      "meaning": "cc87521c15a1cd71",
+      "terms": {
+        "computer": "컴퓨터",
+        "drive": "드라이브"
+      },
+      "review": "ok",
+      "back": "It only downloads from the drive to the computer, and changes nothing at all on the drive"
+    },
+    "coming.cloudDrives.point2": {
+      "hash": "8db19fb3c56ad730",
+      "meaning": "ee32b452459742d5",
+      "terms": {
+        "drive": "드라이브"
+      },
+      "review": "ok",
+      "back": "You can sign out of a drive at any time, and the files you downloaded stay as they are"
     },
     "confirm.remove.bodyFailed": {
       "hash": "42fb93e0d5ea22f2",

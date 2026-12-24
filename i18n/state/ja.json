@@ -22437,9 +22437,10 @@
       "meaning": "7c75bb1ad55dc222"
     },
     "coming.line.soon": {
-      "hash": "aca27179d52a1cc1",
+      "hash": "f992bb0d0326f085",
+      "meaning": "8c04fbb5698bcb14",
       "review": "ok",
-      "meaning": "1cd97fe94b6a98d2"
+      "back": "Coming soon · in one of the next several releases"
     },
     "coming.line.planned": {
       "hash": "c423d4bc7064e912",
@@ -22452,9 +22453,10 @@
       "meaning": "50d74b15d697b825"
     },
     "coming.points": {
-      "hash": "47d29369d680d1e9",
+      "hash": "f5acf773a614d887",
+      "meaning": "5007d7fe8b9298e4",
       "review": "ok",
-      "meaning": "ef1773c07b996655"
+      "back": "Main points"
     },
     "coming.also.soon": {
       "hash": "c4e95ffecadf9404",
@@ -22772,17 +22774,23 @@
       "polished": true
     },
     "coming.studio.name": {
-      "hash": "3aa4675eefde86f9",
+      "hash": "085896f589c30748",
       "review": "ok",
       "meaning": "7bf874f7585803c3"
     },
     "coming.studio.heading": {
-      "hash": "f3f9e1dc3e1b79e0",
+      "hash": "62dd694ff3318cee",
+      "meaning": "5839902916d09d83",
+      "terms": {
+        "subtitles": "字幕"
+      },
       "review": "ok",
-      "meaning": "267f538bf6fd1bd7"
+      "back": "Make GIFs, crop the frame, burn in subtitles",
+      "refused": "read as a different meaning: 「映像の切り抜き」 is the everyday phrase for cutting clips out of a video (切り抜き動画), so a person would expect clip-making, not cropping the frame. (read back as: Making GIFs, cutting out video, burning in subtitles) / 「映像の切り抜き」 is the everyday phrase for cutting clips out of a video (切り抜き動画), so a person would expect clip-making, not cropping the frame. (read back as: Making GIFs, cutting out video, burning in subtitles)"
     },
     "coming.studio.body": {
-      "hash": "0129ca1a24bb12a2",
+      "hash": "e7f71e97e87f01e4",
+      "meaning": "864e5bbe9b76b7da",
       "terms": {
         "download": "ダウンロード",
         "sound": "音声",
@@ -22790,15 +22798,16 @@
         "convert": "変換"
       },
       "review": "ok",
-      "meaning": "97587ab0a6acddae"
+      "back": "Trimming, converting and extracting the audio can already be done from a finished download's “…” menu. In Studio you will also be able to make GIFs, crop the frame, change the speed and burn in subtitles, and it will handle files that weren't downloaded with Arroxy too.",
+      "polished": true
     },
     "coming.studio.point1": {
-      "hash": "c7168a1f96d60b5c",
+      "hash": "2c7c2e9c985a011e",
       "review": "ok",
       "meaning": "d7bdd1887c6004ee"
     },
     "coming.studio.point2": {
-      "hash": "26647cac1827c9b5",
+      "hash": "e303ced806e3c2ad",
       "terms": {
         "app": "アプリ"
       },
@@ -26408,10 +26417,11 @@
       "back": "Self-made themes"
     },
     "coming.themes.heading": {
-      "hash": "611367dfa3b09992",
-      "meaning": "1a5bd93541ed6178",
+      "hash": "4e80674d3d72dd1e",
+      "meaning": "6859c0e93da9b037",
       "review": "ok",
-      "back": "First ready-made themes, then themes you make yourself"
+      "back": "Create a theme of your own, or add one from a file",
+      "polished": true
     },
     "coming.themes.body": {
       "hash": "b55a76f0203d709f",
@@ -27083,6 +27093,208 @@
       },
       "review": "ok",
       "back": "Arroxy could not confirm which values the unset options will actually take, so what is shown may not be the latest."
+    },
+    "coming.telegram.heading": {
+      "hash": "ec755b95754d713f",
+      "meaning": "e952038f2ada8f04",
+      "review": "ok",
+      "back": "Control Arroxy from Telegram"
+    },
+    "coming.telegram.body": {
+      "hash": "89ef92d39f19ed63",
+      "meaning": "efbe7efe135b22ec",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク",
+        "message": "メッセージ"
+      },
+      "review": "ok",
+      "back": "The idea is that you could send Arroxy a link in Telegram, check how downloads are progressing and get a message on completion. Whether it will be built isn't decided yet. Your vote would help us decide."
+    },
+    "coming.telegram.point1": {
+      "hash": "05b48a234ea2da49",
+      "meaning": "7a5b40bf2fd8b3a0",
+      "review": "ok",
+      "back": "The idea is to use a Telegram bot you set up yourself"
+    },
+    "coming.telegram.point2": {
+      "hash": "50e11f81398378eb",
+      "meaning": "4ec9ede2bd4d916d",
+      "review": "ok",
+      "back": "The idea is that only you could access your Arroxy through that bot"
+    },
+    "coming.fileHosts.name": {
+      "hash": "bb7e242f3e056461",
+      "meaning": "9b884eccb172cd95",
+      "review": "ok",
+      "back": "File sharing sites"
+    },
+    "coming.fileHosts.heading": {
+      "hash": "aaab030cd3a07cf4",
+      "meaning": "f1a753d3cbf478bb",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Download from sites that share files by link"
+    },
+    "coming.fileHosts.body": {
+      "hash": "9a3f33d79d9ee23f",
+      "meaning": "fee899837246d699",
+      "terms": {
+        "download": "ダウンロード",
+        "account": "アカウント"
+      },
+      "review": "ok",
+      "back": "The idea is that Arroxy could download the files shared on such sites, whether or not you have a paid account. Whether it will be built isn't decided yet. Your vote would help us decide."
+    },
+    "coming.fileHosts.point1": {
+      "hash": "5f592363d728a002",
+      "meaning": "63174bed312c518e",
+      "terms": {
+        "limit": "上限",
+        "account": "アカウント"
+      },
+      "review": "ok",
+      "back": "Even if this is built, without a paid account the waiting times and limits a site sets stay as they are",
+      "polished": true
+    },
+    "coming.fileHosts.point2": {
+      "hash": "0b9cb0fee330bb59",
+      "meaning": "b0255fa74330ee73",
+      "review": "ok",
+      "back": "Such sites change often, so some would probably stop working at times"
+    },
+    "coming.usenet.heading": {
+      "hash": "cbe84f0913b143ab",
+      "meaning": "b4dcec8644fc7a55",
+      "terms": {
+        "download": "ダウンロード",
+        "account": "アカウント"
+      },
+      "review": "ok",
+      "back": "Download from Usenet with your own account"
+    },
+    "coming.usenet.body": {
+      "hash": "eeb71534fbc6db34",
+      "meaning": "ca5c968a06f6d007",
+      "terms": {
+        "download": "ダウンロード",
+        "list": "リスト"
+      },
+      "review": "ok",
+      "back": "The idea is that you give Arroxy an “NZB file”, a small list handed out by Usenet search sites, and it downloads what is on the list through the Usenet provider you already have a contract with. Whether it will be built isn't decided yet. Your vote would help us decide."
+    },
+    "coming.usenet.point1": {
+      "hash": "a55394531c516542",
+      "meaning": "a18a09f5c80634e3",
+      "terms": {
+        "account": "アカウント"
+      },
+      "review": "ok",
+      "back": "You would need to get an account with a Usenet provider yourself; the idea is that Arroxy doesn't come with one"
+    },
+    "coming.usenet.point2": {
+      "hash": "beb08a49c87ddc01",
+      "meaning": "18a7d0eae8d3cc19",
+      "review": "ok",
+      "back": "Arroxy searching Usenet is not part of the idea"
+    },
+    "coming.torrents.name": {
+      "hash": "89c20adb19b83ee0",
+      "meaning": "46412b9ff5a81f9f",
+      "review": "ok",
+      "back": "Torrents"
+    },
+    "coming.torrents.heading": {
+      "hash": "f8318327ed045c8c",
+      "meaning": "c51cd6e75be9c639",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Download from magnet links and torrent files"
+    },
+    "coming.torrents.body": {
+      "hash": "db00028a8676d514",
+      "meaning": "b3a0f78ea186f616",
+      "terms": {
+        "download": "ダウンロード",
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Paste a magnet link or open a torrent file and choose the files you need, and Arroxy downloads them together with your other downloads."
+    },
+    "coming.torrents.point1": {
+      "hash": "f64c0bf265c05ba6",
+      "meaning": "273444842140dac5",
+      "terms": {
+        "download": "ダウンロード",
+        "list": "リスト"
+      },
+      "review": "ok",
+      "back": "You can check the list of files before the download starts"
+    },
+    "coming.torrents.point2": {
+      "hash": "c20fe1ef00f8f5f1",
+      "meaning": "7d40fe2d9e8fcc41",
+      "terms": {
+        "link": "リンク"
+      },
+      "review": "ok",
+      "back": "Arroxy doesn't search for torrents. Please supply the link or the file yourself"
+    },
+    "coming.cloudDrives.name": {
+      "hash": "d0991af9e70c1f17",
+      "meaning": "0496bd95b723aa10",
+      "terms": {
+        "drive": "ドライブ"
+      },
+      "review": "ok",
+      "back": "Cloud storage"
+    },
+    "coming.cloudDrives.heading": {
+      "hash": "c893e7c605da195a",
+      "meaning": "95c648fb345a0a54",
+      "terms": {
+        "download": "ダウンロード",
+        "drive": "ドライブ"
+      },
+      "review": "ok",
+      "back": "Download from your own cloud storage"
+    },
+    "coming.cloudDrives.body": {
+      "hash": "156c018e62548dfb",
+      "meaning": "9f6137adf26aa5b4",
+      "terms": {
+        "download": "ダウンロード",
+        "folder": "フォルダー",
+        "computer": "コンピューター",
+        "drive": "ドライブ"
+      },
+      "review": "ok",
+      "back": "Log in to a cloud storage service you use, pick files or whole folders, and Arroxy downloads them to your computer."
+    },
+    "coming.cloudDrives.point1": {
+      "hash": "74eced7d08717706",
+      "meaning": "cc87521c15a1cd71",
+      "terms": {
+        "computer": "コンピューター",
+        "drive": "ドライブ"
+      },
+      "review": "ok",
+      "back": "It only downloads from cloud storage to the computer, and never changes anything in the cloud storage"
+    },
+    "coming.cloudDrives.point2": {
+      "hash": "8db19fb3c56ad730",
+      "meaning": "ee32b452459742d5",
+      "terms": {
+        "drive": "ドライブ"
+      },
+      "review": "ok",
+      "back": "You can log out of the cloud storage at any time, and the files you downloaded stay as they are"
     },
     "confirm.remove.bodyFailed": {
       "hash": "42fb93e0d5ea22f2",

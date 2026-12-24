@@ -648,7 +648,7 @@ With the `tar.gz`, after its first start:
 
 ## <a id="coming"></a>🗺 What's coming
 
-What Arroxy plans, in the order it is likely to arrive. The same list is in the app's sidebar, under Coming soon.
+What Arroxy plans, in the order it is likely to arrive, and a few ideas you can vote for. The same list is in the app's sidebar, under Coming soon.
 
 ### Soon
 
@@ -666,16 +666,21 @@ What Arroxy plans, in the order it is likely to arrive. The same list is in the 
 
 ### Later
 
-No dates yet.
+No dates yet. The last three aren't decided yet: a vote in the app helps.
 
-- **Studio**: Edit what you downloaded
+- **Studio**: Make GIFs, crop and burn in subtitles
 - **Automations**: Do something after a download
 - **Plugins**: Add what Arroxy can do
 - **Vocal separation**: Split a song into voice and music
 - **Song identification**: Find out what song it is
 - **Summaries**: Know what a video says before you watch it
 - **Music services**: Get your Spotify playlists from YouTube
-- **Your own themes**: Ready themes come first, then ones you make
+- **Your own themes**: Make your own, or add one from a file
+- **Torrents**: Download from magnet links and torrent files
+- **Cloud drives**: Download from your own cloud drives
+- **Telegram**: Control Arroxy from Telegram
+- **File hosting sites**: Download from sites where people share files by link
+- **Usenet**: Download from Usenet with your own account
 
 ## <a id="privacy"></a>🔒 Privacy
 

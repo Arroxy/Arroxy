@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
+<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
 
 <div align="center">
 
@@ -590,7 +590,7 @@ Met de `tar.gz`, na de eerste start:
 
 ## <a id="coming"></a>🗺 Op komst
 
-Wat er voor Arroxy gepland staat, in de volgorde waarin het er waarschijnlijk komt. Dezelfde lijst staat in de zijbalk van de app, onder Op komst.
+Wat er voor Arroxy gepland staat, in de volgorde waarin het er waarschijnlijk komt, en een paar ideeën waarop je kunt stemmen. Dezelfde lijst staat in de zijbalk van de app, onder Op komst.
 
 ### Binnenkort
 
@@ -608,16 +608,21 @@ Wat er voor Arroxy gepland staat, in de volgorde waarin het er waarschijnlijk ko
 
 ### Later
 
-Er zijn nog geen datums bekend.
+Er zijn nog geen datums bekend. Over de laatste drie is nog niets besloten: stemmen in de app helpt.
 
-- **Studio**: Bewerk wat je hebt gedownload
+- **Studio**: Gifs maken, beeld bijsnijden en ondertiteling inbranden
 - **Automatiseringen**: Iets doen na een download
 - **Plug-ins**: Geef Arroxy meer mogelijkheden
 - **Stemscheiding**: Splits een nummer in stem en muziek
 - **Nummerherkenning**: Ontdek welk nummer het is
 - **Samenvattingen**: Ontdek waar een video over gaat voordat je hem bekijkt
 - **Muziekdiensten**: Download de nummers van je Spotify-afspeellijsten vanaf YouTube
-- **Je eigen thema's**: Eerst kant-en-klare thema's, daarna de thema's die je zelf maakt
+- **Je eigen thema's**: Maak zelf een thema of voeg er een toe vanuit een bestand
+- **Torrents**: Download via magnetlinks en torrentbestanden
+- **Cloudopslag**: Download uit je eigen cloudopslag
+- **Telegram**: Bedien Arroxy vanuit Telegram
+- **Filehosters**: Download van sites waar mensen bestanden delen via een link
+- **Usenet**: Download van Usenet met je eigen account
 
 ## <a id="privacy"></a>🔒 Privacy
 

@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
+<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
 
 <div align="center">
 
@@ -590,7 +590,7 @@ Con il `tar.gz`, dopo il primo avvio:
 
 ## <a id="coming"></a>🗺 In arrivo
 
-Che cosa è previsto per Arroxy, nell'ordine in cui è probabile che arrivi. Lo stesso elenco è nella barra laterale dell'app, sotto In arrivo.
+Che cosa è previsto per Arroxy, nell'ordine in cui è probabile che arrivi, e alcune idee per cui puoi votare. Lo stesso elenco è nella barra laterale dell'app, sotto In arrivo.
 
 ### Presto
 
@@ -608,16 +608,21 @@ Che cosa è previsto per Arroxy, nell'ordine in cui è probabile che arrivi. Lo 
 
 ### Più avanti
 
-Ancora nessuna data.
+Ancora nessuna data. Le ultime tre funzioni dell'elenco non sono ancora decise: un voto nell'app aiuta.
 
-- **Studio**: Modifica ciò che hai scaricato
+- **Studio**: Crea GIF, ritaglia l'immagine e imprimi i sottotitoli nel video
 - **Automazioni**: Fai qualcosa dopo un download
 - **Plugin**: Amplia ciò che Arroxy sa fare
 - **Separazione voce**: Dividi un brano in voce e musica
 - **Riconoscimento brani**: Scopri che brano è
 - **Riassunti**: Scopri cosa dice un video prima di guardarlo
 - **Servizi musicali**: Scarica da YouTube i brani delle tue playlist di Spotify
-- **I tuoi temi**: Prima i temi già pronti, poi quelli che crei tu
+- **I tuoi temi**: Crea il tuo tema o aggiungine uno da un file
+- **Torrent**: Scarica da link magnet e file torrent
+- **Archiviazione cloud**: Scarica dal tuo spazio cloud
+- **Telegram**: Gestisci Arroxy da Telegram
+- **Siti di file hosting**: Scarica dai siti in cui si condividono file tramite link
+- **Usenet**: Scarica da Usenet con il tuo account
 
 ## <a id="privacy"></a>🔒 Privacy
 

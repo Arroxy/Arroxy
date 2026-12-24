@@ -19508,9 +19508,10 @@
       "meaning": "7c75bb1ad55dc222"
     },
     "coming.line.soon": {
-      "hash": "aca27179d52a1cc1",
+      "hash": "f992bb0d0326f085",
+      "meaning": "8c04fbb5698bcb14",
       "review": "ok",
-      "meaning": "1cd97fe94b6a98d2"
+      "back": "Soon · in one of the next few releases"
     },
     "coming.line.planned": {
       "hash": "c423d4bc7064e912",
@@ -19523,9 +19524,10 @@
       "meaning": "50d74b15d697b825"
     },
     "coming.points": {
-      "hash": "47d29369d680d1e9",
+      "hash": "f5acf773a614d887",
+      "meaning": "5007d7fe8b9298e4",
       "review": "ok",
-      "meaning": "ef1773c07b996655"
+      "back": "In short"
     },
     "coming.also.soon": {
       "hash": "c4e95ffecadf9404",
@@ -19808,18 +19810,22 @@
       "meaning": "2cfe1620c11f103b"
     },
     "coming.studio.name": {
-      "hash": "3aa4675eefde86f9",
+      "hash": "085896f589c30748",
       "review": "ok",
       "meaning": "7bf874f7585803c3"
     },
     "coming.studio.heading": {
-      "hash": "f3f9e1dc3e1b79e0",
+      "hash": "62dd694ff3318cee",
+      "meaning": "5839902916d09d83",
+      "terms": {
+        "subtitles": "ترجمة"
+      },
       "review": "ok",
-      "meaning": "267f538bf6fd1bd7"
+      "back": "Creating GIF images, cropping the video and merging the subtitles into the picture"
     },
     "coming.studio.body": {
-      "hash": "0129ca1a24bb12a2",
-      "meaning": "97587ab0a6acddae",
+      "hash": "e7f71e97e87f01e4",
+      "meaning": "864e5bbe9b76b7da",
       "terms": {
         "download": "تنزيل",
         "sound": "صوت",
@@ -19827,15 +19833,15 @@
         "convert": "تحويل"
       },
       "review": "ok",
-      "back": "Trimming, converting, extracting the sound, making GIF images and merging subtitles into the video, with any download."
+      "back": "You can currently trim any completed download, convert it or extract the sound from it through its “…” menu. The Studio will add creating GIF images, cropping, changing the speed and merging the subtitles into the picture, and will also work on files that were not downloaded through Arroxy."
     },
     "coming.studio.point1": {
-      "hash": "c7168a1f96d60b5c",
+      "hash": "2c7c2e9c985a011e",
       "review": "ok",
       "meaning": "d7bdd1887c6004ee"
     },
     "coming.studio.point2": {
-      "hash": "26647cac1827c9b5",
+      "hash": "e303ced806e3c2ad",
       "terms": {
         "app": "تطبيق"
       },
@@ -23914,10 +23920,10 @@
       "polished": true
     },
     "coming.themes.heading": {
-      "hash": "611367dfa3b09992",
-      "meaning": "1a5bd93541ed6178",
+      "hash": "4e80674d3d72dd1e",
+      "meaning": "6859c0e93da9b037",
       "review": "ok",
-      "back": "Ready-made themes first, then themes of your own design"
+      "back": "Designing your own theme or adding a theme from a file"
     },
     "coming.themes.body": {
       "hash": "b55a76f0203d709f",
@@ -24590,6 +24596,208 @@
       },
       "review": "ok",
       "back": "Arroxy was unable to find out the actual values of the options that aren't set, so the values shown may be old."
+    },
+    "coming.telegram.heading": {
+      "hash": "ec755b95754d713f",
+      "meaning": "e952038f2ada8f04",
+      "review": "ok",
+      "back": "Controlling Arroxy from Telegram"
+    },
+    "coming.telegram.body": {
+      "hash": "89ef92d39f19ed63",
+      "meaning": "efbe7efe135b22ec",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط",
+        "message": "رسالة"
+      },
+      "review": "ok",
+      "back": "The idea is that you send a link to Arroxy in Telegram, follow the progress of your downloads, and get a message when one completes. The matter is not settled yet, and your vote helps."
+    },
+    "coming.telegram.point1": {
+      "hash": "05b48a234ea2da49",
+      "meaning": "7a5b40bf2fd8b3a0",
+      "review": "ok",
+      "back": "If the feature is added, it will work through a Telegram bot of your own"
+    },
+    "coming.telegram.point2": {
+      "hash": "50e11f81398378eb",
+      "meaning": "4ec9ede2bd4d916d",
+      "review": "ok",
+      "back": "If the feature is added, no one but you will be able to reach your Arroxy through this bot",
+      "polished": true
+    },
+    "coming.fileHosts.name": {
+      "hash": "bb7e242f3e056461",
+      "meaning": "9b884eccb172cd95",
+      "review": "ok",
+      "back": "File upload sites"
+    },
+    "coming.fileHosts.heading": {
+      "hash": "aaab030cd3a07cf4",
+      "meaning": "f1a753d3cbf478bb",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Downloading from sites where people share their files through links"
+    },
+    "coming.fileHosts.body": {
+      "hash": "9a3f33d79d9ee23f",
+      "meaning": "fee899837246d699",
+      "terms": {
+        "download": "تنزيل",
+        "account": "حساب"
+      },
+      "review": "ok",
+      "back": "The idea is that Arroxy downloads the files people share on these sites, with a paid account of yours or without one. The matter is not settled yet, and your vote helps."
+    },
+    "coming.fileHosts.point1": {
+      "hash": "5f592363d728a002",
+      "meaning": "63174bed312c518e",
+      "terms": {
+        "limit": "حد",
+        "account": "حساب"
+      },
+      "review": "ok",
+      "back": "If the feature is added, the site's waiting times and limits will stay in force without a paid account"
+    },
+    "coming.fileHosts.point2": {
+      "hash": "0b9cb0fee330bb59",
+      "meaning": "b0255fa74330ee73",
+      "review": "ok",
+      "back": "These sites change a lot, so downloading from some of them may stop from time to time"
+    },
+    "coming.usenet.heading": {
+      "hash": "cbe84f0913b143ab",
+      "meaning": "b4dcec8644fc7a55",
+      "terms": {
+        "download": "تنزيل",
+        "account": "حساب"
+      },
+      "review": "ok",
+      "back": "Downloading from Usenet with your own account"
+    },
+    "coming.usenet.body": {
+      "hash": "eeb71534fbc6db34",
+      "meaning": "ca5c968a06f6d007",
+      "terms": {
+        "download": "تنزيل",
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "The idea is that you open in Arroxy an NZB file, a small list that Usenet search sites provide, and it downloads what is in it through the provider you already pay. The matter is not settled yet, and your vote helps."
+    },
+    "coming.usenet.point1": {
+      "hash": "a55394531c516542",
+      "meaning": "a18a09f5c80634e3",
+      "terms": {
+        "account": "حساب"
+      },
+      "review": "ok",
+      "back": "If the feature is added, you will need an account with a Usenet provider, as Arroxy will not come with a ready account"
+    },
+    "coming.usenet.point2": {
+      "hash": "beb08a49c87ddc01",
+      "meaning": "18a7d0eae8d3cc19",
+      "review": "ok",
+      "back": "The idea does not include Arroxy searching Usenet on your behalf"
+    },
+    "coming.torrents.name": {
+      "hash": "89c20adb19b83ee0",
+      "meaning": "46412b9ff5a81f9f",
+      "review": "ok",
+      "back": "Torrents"
+    },
+    "coming.torrents.heading": {
+      "hash": "f8318327ed045c8c",
+      "meaning": "c51cd6e75be9c639",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Downloading from magnet links and torrent files"
+    },
+    "coming.torrents.body": {
+      "hash": "db00028a8676d514",
+      "meaning": "b3a0f78ea186f616",
+      "terms": {
+        "download": "تنزيل",
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "After pasting a magnet link or opening a torrent file and choosing which of its files you want, Arroxy will download them alongside the rest of your downloads."
+    },
+    "coming.torrents.point1": {
+      "hash": "f64c0bf265c05ba6",
+      "meaning": "273444842140dac5",
+      "terms": {
+        "download": "تنزيل",
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "The list of files appears to you before anything is downloaded"
+    },
+    "coming.torrents.point2": {
+      "hash": "c20fe1ef00f8f5f1",
+      "meaning": "7d40fe2d9e8fcc41",
+      "terms": {
+        "link": "رابط"
+      },
+      "review": "ok",
+      "back": "Arroxy will not search for torrent files; you have to provide the link or the file"
+    },
+    "coming.cloudDrives.name": {
+      "hash": "d0991af9e70c1f17",
+      "meaning": "0496bd95b723aa10",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "Cloud storage"
+    },
+    "coming.cloudDrives.heading": {
+      "hash": "c893e7c605da195a",
+      "meaning": "95c648fb345a0a54",
+      "terms": {
+        "download": "تنزيل",
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "Downloading your files from cloud storage services"
+    },
+    "coming.cloudDrives.body": {
+      "hash": "156c018e62548dfb",
+      "meaning": "9f6137adf26aa5b4",
+      "terms": {
+        "download": "تنزيل",
+        "folder": "مجلد",
+        "computer": "الكمبيوتر",
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "After signing in to a cloud storage service you use and choosing files or whole folders, Arroxy will download them to your computer."
+    },
+    "coming.cloudDrives.point1": {
+      "hash": "74eced7d08717706",
+      "meaning": "cc87521c15a1cd71",
+      "terms": {
+        "computer": "الكمبيوتر",
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "From cloud storage to the computer only; Arroxy does not change anything in your cloud files"
+    },
+    "coming.cloudDrives.point2": {
+      "hash": "8db19fb3c56ad730",
+      "meaning": "ee32b452459742d5",
+      "terms": {
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "It is possible to sign out of the service at any time, and the downloaded files stay with you"
     },
     "confirm.remove.bodyFailed": {
       "hash": "42fb93e0d5ea22f2",

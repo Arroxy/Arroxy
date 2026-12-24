@@ -2154,11 +2154,11 @@
       "later": "Más adelante"
     },
     "line": {
-      "soon": "Pronto · en la versión siguiente a esta",
+      "soon": "Pronto · en una de las próximas versiones",
       "planned": "Previsto · en una versión posterior",
       "later": "Más adelante · aún sin fecha"
     },
-    "points": "Qué hará",
+    "points": "En resumen",
     "also": {
       "soon": "Próximamente también:",
       "planned": "También en los planes:",
@@ -2224,8 +2224,8 @@
     },
     "studio": {
       "name": "Estudio",
-      "heading": "Edita lo que descargaste",
-      "body": "Recorta, convierte, extrae el audio, crea un GIF o incrusta subtítulos en cualquier descarga.",
+      "heading": "Crea GIF, recorta el encuadre y fija subtítulos en la imagen",
+      "body": "Desde el menú “…” de una descarga terminada ya puedes recortarla, convertirla o extraer su audio. Con Estudio también podrás crear GIF, recortar el encuadre, cambiar la velocidad y fijar subtítulos en la imagen, y funcionará con archivos que Arroxy no descargó.",
       "point1": "Tú eliges qué hacer y Arroxy lo hace; no hay comandos que escribir",
       "point2": "Funciona desde la aplicación, la CLI y tu agente de IA"
     },
@@ -2287,10 +2287,43 @@
     },
     "themes": {
       "name": "Tus temas de color",
-      "heading": "Primero llegan los temas listos para usar y luego los que hagas tú",
+      "heading": "Crea el tuyo o agrega uno desde un archivo",
       "body": "Elige los colores de tu tema para el modo claro y el oscuro, o agrega un tema desde un archivo.",
       "point1": "Cada tema es un solo archivo pequeño, fácil de compartir",
       "point2": "Un tema no puede cargar nada de internet y se desactiva con un clic"
+    },
+    "telegram": {
+      "heading": "Controla Arroxy desde Telegram",
+      "body": "Podrías enviarle un enlace a Arroxy por Telegram, ver cómo van tus descargas y recibir un mensaje cuando termine una. Todavía no está decidido: tu voto ayuda.",
+      "point1": "Usaría tu propio bot de Telegram",
+      "point2": "Solo tú podrías acceder a tu Arroxy a través del bot"
+    },
+    "fileHosts": {
+      "name": "Hosting de archivos",
+      "heading": "Descarga desde sitios donde la gente comparte archivos mediante enlaces",
+      "body": "Arroxy descargaría los archivos que la gente comparte en esos sitios, con una cuenta de pago tuya o sin ella. Todavía no está decidido: tu voto ayuda.",
+      "point1": "Sin una cuenta de pago, seguirían los tiempos de espera y los límites del sitio",
+      "point2": "Estos sitios cambian a menudo, así que algunos dejarían de funcionar de vez en cuando"
+    },
+    "usenet": {
+      "heading": "Descarga desde Usenet con tu propia cuenta",
+      "body": "Le darías a Arroxy un archivo NZB, la pequeña lista que ofrecen los buscadores de Usenet, y descargaría lo que figura en ella a través del proveedor que ya pagas. Todavía no está decidido: tu voto ayuda.",
+      "point1": "Necesitarías una cuenta con un proveedor de Usenet; Arroxy no incluiría ninguna",
+      "point2": "Arroxy no buscaría en Usenet por ti"
+    },
+    "torrents": {
+      "name": "Torrents",
+      "heading": "Descarga desde enlaces magnet y archivos torrent",
+      "body": "Pega un enlace magnet o abre un archivo torrent, elige qué archivos quieres de su contenido y Arroxy los descargará junto con todo lo demás.",
+      "point1": "Ves la lista de archivos antes de que se descargue nada",
+      "point2": "Arroxy no buscará torrents; el enlace o el archivo lo pones tú"
+    },
+    "cloudDrives": {
+      "name": "Archivos en la nube",
+      "heading": "Descarga desde tu propio almacenamiento en la nube",
+      "body": "Inicia sesión en un servicio de almacenamiento en la nube que uses, elige archivos o carpetas completas y Arroxy los descargará a tu equipo.",
+      "point1": "Solo de tu nube a tu equipo; Arroxy no cambia nada en la nube",
+      "point2": "Puedes cerrar la sesión de tu nube en cualquier momento, y los archivos que descargaste se conservan"
     }
   },
   "crash": {

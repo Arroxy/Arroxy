@@ -2154,11 +2154,11 @@
       "later": "Plus tard"
     },
     "line": {
-      "soon": "Bientôt · dans la version suivante",
+      "soon": "Bientôt · dans l'une des prochaines versions",
       "planned": "Prévu · dans une version ultérieure",
       "later": "Plus tard · pas encore de date"
     },
-    "points": "Ce que ça fera",
+    "points": "En bref",
     "also": {
       "soon": "Autres fonctionnalités pour bientôt :",
       "planned": "Autres fonctionnalités prévues :",
@@ -2224,8 +2224,8 @@
     },
     "studio": {
       "name": "Studio",
-      "heading": "Modifiez ce que vous avez téléchargé",
-      "body": "Découpez, convertissez, extrayez l'audio, créez un GIF ou incrustez des sous-titres, sur n'importe quel téléchargement.",
+      "heading": "Créez des GIF, recadrez l'image et incrustez les sous-titres",
+      "body": "Le menu « … » d'un téléchargement terminé permet déjà de le couper, de le convertir ou d'en extraire l'audio. Studio ajoutera les GIF, le recadrage, le changement de vitesse et l'incrustation des sous-titres, et fonctionnera aussi avec des fichiers qu'Arroxy n'a pas téléchargés.",
       "point1": "Vous choisissez quoi faire et Arroxy s'en charge ; aucune commande à écrire",
       "point2": "Il fonctionne depuis l'application, la CLI et votre agent IA"
     },
@@ -2287,10 +2287,43 @@
     },
     "themes": {
       "name": "Vos propres thèmes",
-      "heading": "D'abord des thèmes prêts à l'emploi, puis ceux que vous créez",
+      "heading": "Créez un thème ou ajoutez-en un à partir d'un fichier",
       "body": "Choisissez les couleurs de votre thème pour le mode clair et le mode sombre, ou ajoutez un thème à partir d'un fichier.",
       "point1": "Un thème tient en un seul petit fichier, facile à partager",
       "point2": "Un thème ne peut rien charger depuis Internet et se désactive en un clic"
+    },
+    "telegram": {
+      "heading": "Contrôlez Arroxy depuis Telegram",
+      "body": "Vous pourriez envoyer un lien à Arroxy dans Telegram, voir où en sont vos téléchargements et recevoir un message quand l'un d'eux est terminé. Rien n'est encore décidé : votre vote aide à trancher.",
+      "point1": "Cela passerait par votre propre bot Telegram",
+      "point2": "Personne d'autre que vous ne pourrait accéder à votre Arroxy par ce bot"
+    },
+    "fileHosts": {
+      "name": "Hébergeurs fichiers",
+      "heading": "Téléchargez depuis les sites où l'on partage des fichiers par lien",
+      "body": "Arroxy téléchargerait les fichiers partagés chez ces hébergeurs, avec votre compte payant si vous en avez un, ou sans. Rien n'est encore décidé : votre vote aide à trancher.",
+      "point1": "Sans compte payant, les temps d'attente et les limites du site continueraient de s'appliquer",
+      "point2": "Ces sites changent souvent : certains cesseraient donc de fonctionner de temps en temps"
+    },
+    "usenet": {
+      "heading": "Téléchargez depuis Usenet avec votre propre compte",
+      "body": "Vous donneriez à Arroxy un fichier NZB, la petite liste que fournissent les sites de recherche Usenet, et il téléchargerait ce qu'elle contient via le fournisseur que vous payez déjà. Rien n'est encore décidé : votre vote aide à trancher.",
+      "point1": "Il vous faudrait un compte chez un fournisseur Usenet ; Arroxy n'en inclurait pas",
+      "point2": "Arroxy ne ferait pas de recherches sur Usenet à votre place"
+    },
+    "torrents": {
+      "name": "Torrents",
+      "heading": "Téléchargez à partir de liens magnet et de fichiers torrent",
+      "body": "Collez un lien magnet ou ouvrez un fichier torrent, choisissez les fichiers que vous voulez, et Arroxy les télécharge avec vos autres téléchargements.",
+      "point1": "Vous voyez la liste des fichiers avant que le téléchargement commence",
+      "point2": "Arroxy ne cherchera pas de torrents ; c'est vous qui fournissez le lien ou le fichier"
+    },
+    "cloudDrives": {
+      "name": "Stockage cloud",
+      "heading": "Téléchargez depuis votre propre stockage cloud",
+      "body": "Connectez-vous à un service de stockage cloud que vous utilisez, choisissez des fichiers ou des dossiers entiers, et Arroxy les télécharge sur votre ordinateur.",
+      "point1": "Uniquement du cloud vers votre ordinateur ; Arroxy ne modifie rien dans votre stockage cloud",
+      "point2": "Vous pouvez vous déconnecter d'un service à tout moment, et les fichiers que vous avez téléchargés sont conservés"
     }
   },
   "crash": {

@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
+<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
 
 <div align="center">
 
@@ -590,7 +590,7 @@ Flatpak ile (ajanınız kullanmadan önce Arroxy'yi açın):
 
 ## <a id="coming"></a>🗺 Sırada ne var?
 
-Arroxy'nin planları, büyük olasılıkla gelecekleri sırayla. Aynı liste uygulamanın kenar çubuğunda, Yaklaşanlar altında da var.
+Arroxy'nin planları (büyük olasılıkla gelecekleri sırayla) ve oy verebileceğiniz birkaç fikir. Aynı liste uygulamanın kenar çubuğunda, Yaklaşanlar altında da var.
 
 ### Yakında
 
@@ -608,16 +608,21 @@ Arroxy'nin planları, büyük olasılıkla gelecekleri sırayla. Aynı liste uyg
 
 ### Daha sonra
 
-Henüz tarih yok.
+Henüz tarih yok. Son üçü için henüz karar verilmedi: uygulamada vereceğiniz oy yardımcı olur.
 
-- **Stüdyo**: İndirdiklerinizi düzenleyin
+- **Stüdyo**: GIF yapın, kenarları kırpın, altyazıları görüntüye işleyin
 - **Otomasyonlar**: Bir indirmenin ardından bir işlem yapın
 - **Eklentiler**: Arroxy'nin yapabileceklerini genişletin
 - **Vokal ayırma**: Bir şarkıyı vokal ve müzik olarak ayırın
 - **Şarkı tanıma**: Hangi şarkı olduğunu öğrenin
 - **Özetler**: Bir videonun ne anlattığını izlemeden önce öğrenin
 - **Müzik servisleri**: Spotify oynatma listelerinizdeki şarkıları YouTube'dan indirin
-- **Kendi temalarınız**: Önce hazır temalar, sonra sizin oluşturduklarınız
+- **Kendi temalarınız**: Kendi temanızı oluşturun veya dosyadan bir tema ekleyin
+- **Torrentler**: Magnet bağlantılarından ve torrent dosyalarından indirin
+- **Bulut depolama**: Kendi bulut depolama alanlarınızdan indirin
+- **Telegram**: Arroxy'yi Telegram'dan yönetin
+- **Dosya siteleri**: İnsanların bağlantıyla dosya paylaştığı sitelerden indirin
+- **Usenet**: Kendi hesabınızla Usenet'ten indirin
 
 ## <a id="privacy"></a>🔒 Gizlilik
 

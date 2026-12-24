@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
+<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
 
 <div align="center">
 
@@ -590,7 +590,7 @@ Mit dem `tar.gz`, nach dem ersten Start:
 
 ## <a id="coming"></a>🗺 Ausblick
 
-Was für Arroxy geplant ist, in der voraussichtlichen Reihenfolge. Dieselbe Liste finden Sie in der Seitenleiste der App unter „Ausblick“.
+Was für Arroxy geplant ist, in der voraussichtlichen Reihenfolge, und einige Ideen, für die Sie stimmen können. Dieselbe Liste finden Sie in der Seitenleiste der App unter „Ausblick“.
 
 ### Bald
 
@@ -608,16 +608,21 @@ Was für Arroxy geplant ist, in der voraussichtlichen Reihenfolge. Dieselbe List
 
 ### Später
 
-Termine gibt es noch keine.
+Termine gibt es noch keine. Über die letzten drei Punkte ist noch nicht entschieden: Eine Stimme in der App hilft bei der Entscheidung.
 
-- **Studio**: Bearbeiten, was Sie heruntergeladen haben
+- **Studio**: GIFs erstellen, das Bild zuschneiden und Untertitel einbrennen
 - **Automatisierungen**: Nach einem Download etwas ausführen
 - **Plugins**: Arroxy um neue Fähigkeiten erweitern
 - **Gesangstrennung**: Einen Song in Gesang und Musik aufteilen
 - **Songerkennung**: Herausfinden, welcher Song das ist
 - **Zusammenfassungen**: Schon vor dem Ansehen wissen, worum es in einem Video geht
 - **Musikdienste**: Die Songs Ihrer Spotify-Playlists von YouTube herunterladen
-- **Eigene Designs**: Zuerst kommen fertige Designs, dann Ihre eigenen
+- **Eigene Designs**: Ein Design selbst erstellen oder eines aus einer Datei hinzufügen
+- **Torrents**: Über Magnet-Links und Torrent-Dateien herunterladen
+- **Cloud-Speicher**: Aus Ihrem eigenen Cloud-Speicher herunterladen
+- **Telegram**: Arroxy über Telegram steuern
+- **Filehoster**: Von Websites herunterladen, auf denen Dateien per Link geteilt werden
+- **Usenet**: Mit Ihrem eigenen Konto aus dem Usenet herunterladen
 
 ## <a id="privacy"></a>🔒 Datenschutz
 

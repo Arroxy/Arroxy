@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 2209685cc694d9cad4901709b35e0480d8fad542. -->
+<!-- Translated from README.md at 4bed34ee94be3df13a6e262a3beaac33e41f56b9. -->
 
 <div align="center">
 
@@ -590,7 +590,7 @@ Dla wersji `tar.gz`, po jej pierwszym uruchomieniu:
 
 ## <a id="coming"></a>🗺 Co dalej
 
-Plany Arroxy, w kolejności, w jakiej prawdopodobnie się pojawią. Tę samą listę znajdziesz na pasku bocznym aplikacji, pod „Nadchodzące”.
+Plany Arroxy, w kolejności, w jakiej prawdopodobnie się pojawią, oraz kilka pomysłów, na które możesz zagłosować. Tę samą listę znajdziesz na pasku bocznym aplikacji, pod „Nadchodzące”.
 
 ### Niedługo
 
@@ -608,16 +608,21 @@ Plany Arroxy, w kolejności, w jakiej prawdopodobnie się pojawią. Tę samą li
 
 ### Później
 
-Na razie bez dat.
+Na razie bez dat. W sprawie trzech ostatnich pozycji decyzja jeszcze nie zapadła: Twój głos w aplikacji pomoże ją podjąć.
 
-- **Studio**: Edytuj pobrane pliki
+- **Studio**: Twórz GIF-y, kadruj i wtapiaj napisy w obraz
 - **Automatyzacje**: Zrób coś po zakończeniu pobierania
 - **Wtyczki**: Rozszerz możliwości Arroxy
 - **Oddzielanie wokalu**: Rozdziel piosenkę na głos i muzykę
 - **Rozpoznawanie muzyki**: Sprawdź, co to za piosenka
 - **Streszczenia**: Dowiedz się, o czym jest film, zanim go obejrzysz
 - **Serwisy muzyczne**: Pobieraj z YouTube utwory ze swoich playlist Spotify
-- **Własne motywy**: Najpierw gotowe motywy, potem te stworzone przez Ciebie
+- **Własne motywy**: Stwórz swój motyw lub dodaj inny z pliku
+- **Torrenty**: Pobieraj z linków magnet i plików torrent
+- **Dyski w chmurze**: Pobieraj z własnych dysków w chmurze
+- **Telegram**: Steruj Arroxy przez Telegram
+- **Hostingi plików**: Pobieraj z witryn, na których ludzie udostępniają pliki przez link
+- **Usenet**: Pobieraj z sieci Usenet za pomocą własnego konta
 
 ## <a id="privacy"></a>🔒 Prywatność
 

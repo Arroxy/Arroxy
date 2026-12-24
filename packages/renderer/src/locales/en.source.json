@@ -7718,7 +7718,7 @@
     "stage": {
       "soon": {
         "text": "Soon",
-        "note": "Name of one stage in the menu the sidebar's Coming soon entry opens, above that stage's features. Features due in the release after this one. Short; a label, not a sentence. Must differ from the menu's own name, Coming soon (nav.coming), and from the other stages, Planned and Later (coming.stage.*).",
+        "note": "Name of one stage in the menu the sidebar's Coming soon entry opens, above that stage's features. Features due in one of the next releases. Short; a label, not a sentence. Must differ from the menu's own name, Coming soon (nav.coming), and from the other stages, Planned and Later (coming.stage.*).",
         "limit": 15
       },
       "planned": {
@@ -7734,8 +7734,8 @@
     },
     "line": {
       "soon": {
-        "text": "Soon · in the release after this one",
-        "note": "Small muted line above a preview page's heading for a feature due in the release after this one. The word before the dot is the stage's own label."
+        "text": "Soon · in one of the next releases",
+        "note": "Small muted line above a preview page's heading for a feature due in one of the next releases. The word before the dot is the stage's own label."
       },
       "planned": {
         "text": "Planned · in a later release",
@@ -7747,8 +7747,8 @@
       }
     },
     "points": {
-      "text": "What it will do",
-      "note": "Accessible name of the short list of two points on a preview page, which says in plain words what the feature will do for the person."
+      "text": "In short",
+      "note": "Accessible name, read aloud by a screen reader, of the short list of two points on a preview page. The points say in plain words what to know about the feature. Some of these features aren't decided yet, so it promises nothing."
     },
     "also": {
       "soon": {
@@ -7970,24 +7970,24 @@
     "studio": {
       "name": {
         "text": "Studio",
-        "note": "Sidebar item and page name of a feature Arroxy does not have yet: a studio: editing steps on any download, such as trimming, converting, extracting the sound, GIFs and burnt-in subtitles. Shown in the Coming group; a short name, not a sentence.",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: a studio: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. Shown in the Coming group; a short name, not a sentence.",
         "limit": 20
       },
       "heading": {
-        "text": "Edit what you downloaded",
-        "note": "Heading of the preview page for a feature Arroxy does not have yet: a studio: editing steps on any download, such as trimming, converting, extracting the sound, GIFs and burnt-in subtitles. Says what it will do for the person; never the feature's own name."
+        "text": "Make GIFs, crop and burn in subtitles",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: a studio: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. Says what it will do for the person; never the feature's own name. Burning in subtitles means drawing them into the picture for good. The README's list of what's coming shows it after the name."
       },
       "body": {
-        "text": "Trim, convert, pull out the sound, make a GIF or burn in subtitles, on any download.",
-        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: a studio: editing steps on any download, such as trimming, converting, extracting the sound, GIFs and burnt-in subtitles. Written to the person, saying what it will do."
+        "text": "You can already trim, convert or pull out the sound from a finished download's “…” menu. Studio will add GIFs, cropping, speed changes and burnt-in subtitles, and will work on files Arroxy didn't download.",
+        "note": "Two plain sentences under the heading of the preview page for a feature Arroxy does not have yet: a studio: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. The first says what works today and where: the button with three dots on a finished download's row; keep the “…” as it is. The second says what is still to come. Written to the person."
       },
       "point1": {
         "text": "You pick what to do and Arroxy does it; there are no commands to write",
-        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: a studio: editing steps on any download, such as trimming, converting, extracting the sound, GIFs and burnt-in subtitles. A fact the person can rely on, not a sentence of promotion."
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: a studio: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. A fact the person can rely on, not a sentence of promotion."
       },
       "point2": {
         "text": "It works from the app, the CLI and your AI agent",
-        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: a studio: editing steps on any download, such as trimming, converting, extracting the sound, GIFs and burnt-in subtitles. A fact the person can rely on, not a sentence of promotion."
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: a studio: making GIFs from a download, cropping it, changing its speed and burning subtitles into the picture, and doing all this with files Arroxy did not download. Trimming, converting and extracting the sound are not part of it: a finished download's menu does them already. A fact the person can rely on, not a sentence of promotion."
       }
     },
     "automations": {
@@ -8181,8 +8181,8 @@
         "limit": 20
       },
       "heading": {
-        "text": "Ready themes come first, then ones you make",
-        "note": "Heading of the preview page for a feature Arroxy does not have yet: your own themes: making a colour theme for Arroxy's own window, or adding one from a file. Ready-made themes are a separate thing that comes earlier. Must stay true both before and after the ready-made themes ship, so it says the order, never that they are here or still missing. The README's list of what's coming shows it after the name."
+        "text": "Make your own, or add one from a file",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: your own themes: making a colour theme for Arroxy's own window, or adding one from a file. Arroxy has ready-made themes already; these are the person's own. \"One\" is a theme. The README's list of what's coming shows it after the name."
       },
       "body": {
         "text": "Choose your theme's colours for light and for dark, or add a theme from a file.",
@@ -8195,6 +8195,121 @@
       "point2": {
         "text": "A theme can't load anything from the internet, and one click turns it off",
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: your own themes: making a colour theme for Arroxy's own window, or adding one from a file. Ready-made themes are a separate thing that comes earlier. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "telegram": {
+      "name": {
+        "text": "Telegram",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, ask how downloads are going, and get a message when one is done. Whether it gets built isn't decided, so nothing may read as a promise. Shown in the Coming group; a short name, not a sentence. \"Telegram\" is the messenger's name and stays as it is.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Control Arroxy from Telegram",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, ask how downloads are going, and get a message when one is done. Whether it gets built isn't decided, so nothing may read as a promise. Says what it would do for the person. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Send Arroxy a link in Telegram, see how your downloads are going, and get a message when one is done. It isn't decided yet: your vote helps.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, ask how downloads are going, and get a message when one is done. Whether it gets built isn't decided, so nothing may read as a promise. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide."
+      },
+      "point1": {
+        "text": "It would use a Telegram bot of your own",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, ask how downloads are going, and get a message when one is done. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Only you could reach your Arroxy through it",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: controlling Arroxy from the Telegram app, through a bot the person makes for themselves: they send it a link, ask how downloads are going, and get a message when one is done. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion."
+      }
+    },
+    "fileHosts": {
+      "name": {
+        "text": "File hosting sites",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: file hosting sites: websites where a person uploads a file and shares it by its link, often slow without a paid account. Not cloud drives. Whether it gets built isn't decided, so nothing may read as a promise, and no site is named. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Download from sites where people share files by link",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: file hosting sites: websites where a person uploads a file and shares it by its link, often slow without a paid account. Not cloud drives. Whether it gets built isn't decided, so nothing may read as a promise, and no site is named. Says what it would do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Arroxy would download the files people share on such sites, with a paid account of yours or without one. It isn't decided yet: your vote helps.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: file hosting sites: websites where a person uploads a file and shares it by its link, often slow without a paid account. Not cloud drives. Whether it gets built isn't decided, so nothing may read as a promise, and no site is named. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide."
+      },
+      "point1": {
+        "text": "Without a paid account, a site's waiting times and limits would stay",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: file hosting sites: websites where a person uploads a file and shares it by its link, often slow without a paid account. Not cloud drives. Whether it gets built isn't decided, so nothing may read as a promise, and no site is named. A plain fact, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "These sites change often, so some would stop working from time to time",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: file hosting sites: websites where a person uploads a file and shares it by its link, often slow without a paid account. Not cloud drives. Whether it gets built isn't decided, so nothing may read as a promise, and no site is named. A plain fact, not a sentence of promotion."
+      }
+    },
+    "usenet": {
+      "name": {
+        "text": "Usenet",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: Usenet, an old network of newsgroups that people reach through a provider they pay for; an NZB file is a small file that lists the parts of what to download. Whether it gets built isn't decided, so nothing may read as a promise. Shown in the Coming group; a short name, not a sentence. \"Usenet\" and \"NZB\" are names and stay as they are.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Download from Usenet with your own account",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: Usenet, an old network of newsgroups that people reach through a provider they pay for; an NZB file is a small file that lists the parts of what to download. Whether it gets built isn't decided, so nothing may read as a promise. Says what it would do for the person. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Give Arroxy an NZB file, the small list that Usenet search sites hand out, and it would download what's on it through the provider you already pay for. It isn't decided yet: your vote helps.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: Usenet, an old network of newsgroups that people reach through a provider they pay for; an NZB file is a small file that lists the parts of what to download. Whether it gets built isn't decided, so nothing may read as a promise. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide."
+      },
+      "point1": {
+        "text": "You would need an account with a Usenet provider; Arroxy wouldn't come with one",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: Usenet, an old network of newsgroups that people reach through a provider they pay for; an NZB file is a small file that lists the parts of what to download. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Arroxy wouldn't search Usenet for you",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: Usenet, an old network of newsgroups that people reach through a provider they pay for; an NZB file is a small file that lists the parts of what to download. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion."
+      }
+    },
+    "torrents": {
+      "name": {
+        "text": "Torrents",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: downloading torrents: from a magnet link or a torrent file, choosing which files to take. It is decided, with no date. How sharing back will work is not decided, so nothing may mention it. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Download from magnet links and torrent files",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: downloading torrents: from a magnet link or a torrent file, choosing which files to take. It is decided, with no date. How sharing back will work is not decided, so nothing may mention it. Says what it will do for the person. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Paste a magnet link or open a torrent file, choose which of its files you want, and Arroxy downloads them beside everything else.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: downloading torrents: from a magnet link or a torrent file, choosing which files to take. It is decided, with no date. How sharing back will work is not decided, so nothing may mention it. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "You see the list of files before anything downloads",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: downloading torrents: from a magnet link or a torrent file, choosing which files to take. It is decided, with no date. How sharing back will work is not decided, so nothing may mention it. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Arroxy won't search for torrents; you bring the link or the file",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: downloading torrents: from a magnet link or a torrent file, choosing which files to take. It is decided, with no date. How sharing back will work is not decided, so nothing may mention it. A fact the person can rely on, not a sentence of promotion."
+      }
+    },
+    "cloudDrives": {
+      "name": {
+        "text": "Cloud drives",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: cloud drives: signing in to an online storage service the person already uses and downloading their own files and folders from it. It is decided, with no date. Which services it will work with is not settled, so none is named. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Download from your own cloud drives",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: cloud drives: signing in to an online storage service the person already uses and downloading their own files and folders from it. It is decided, with no date. Which services it will work with is not settled, so none is named. Says what it will do for the person. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Sign in to a cloud drive you use, pick files or whole folders, and Arroxy downloads them to your computer.",
+        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: cloud drives: signing in to an online storage service the person already uses and downloading their own files and folders from it. It is decided, with no date. Which services it will work with is not settled, so none is named. Written to the person, saying what it will do."
+      },
+      "point1": {
+        "text": "Only from your drive to your computer; Arroxy changes nothing on the drive",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: cloud drives: signing in to an online storage service the person already uses and downloading their own files and folders from it. It is decided, with no date. Which services it will work with is not settled, so none is named. A fact the person can rely on, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "You can sign out of a drive at any time, and the files you downloaded stay",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: cloud drives: signing in to an online storage service the person already uses and downloading their own files and folders from it. It is decided, with no date. Which services it will work with is not settled, so none is named. A fact the person can rely on, not a sentence of promotion."
       }
     }
   },

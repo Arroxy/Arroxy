@@ -7,15 +7,20 @@ import {
   AudioLines,
   Blocks,
   CalendarClock,
+  Cloud,
+  HardDriveDownload,
   Library,
   ListMusic,
+  Magnet,
   Music,
+  Newspaper,
   Palette,
   Puzzle,
   Radio,
   Rss,
   Scissors,
   Search,
+  Send,
   Server,
   Smartphone,
   Sparkles,
@@ -24,7 +29,7 @@ import {
 } from "lucide-react";
 import type { ComingFeature } from "@arroxy/contract/writes";
 
-/** How near an entry is: `soon` is the release after this one, `planned` a later one, `later` has no date. */
+/** How near an entry is: `soon` is one of the next releases, `planned` a later one, `later` has no date. */
 export type Stage = "soon" | "planned" | "later";
 
 export const STAGES: ReadonlyArray<Stage> = ["soon", "planned", "later"];
@@ -56,6 +61,11 @@ export const COMING = [
   { id: "aiSummary", stage: "later", icon: Sparkles },
   { id: "musicServices", stage: "later", icon: ListMusic },
   { id: "themes", stage: "later", icon: Palette },
+  { id: "torrents", stage: "later", icon: Magnet },
+  { id: "cloudDrives", stage: "later", icon: Cloud },
+  { id: "telegram", stage: "later", icon: Send },
+  { id: "fileHosts", stage: "later", icon: HardDriveDownload },
+  { id: "usenet", stage: "later", icon: Newspaper },
 ] as const satisfies ReadonlyArray<Coming>;
 
 export type ComingId = (typeof COMING)[number]["id"];

@@ -25999,10 +25999,10 @@
       "back": "Later."
     },
     "coming.line.soon": {
-      "hash": "aca27179d52a1cc1",
-      "meaning": "1cd97fe94b6a98d2",
+      "hash": "f992bb0d0326f085",
+      "meaning": "8c04fbb5698bcb14",
       "review": "ok",
-      "back": "Soon · in the next release."
+      "back": "Soon · in one of the nearest releases"
     },
     "coming.line.planned": {
       "hash": "c423d4bc7064e912",
@@ -26017,10 +26017,10 @@
       "back": "Later · no date yet."
     },
     "coming.points": {
-      "hash": "47d29369d680d1e9",
-      "meaning": "ef1773c07b996655",
+      "hash": "f5acf773a614d887",
+      "meaning": "5007d7fe8b9298e4",
       "review": "ok",
-      "back": "What it will do."
+      "back": "In short"
     },
     "coming.also.soon": {
       "hash": "c4e95ffecadf9404",
@@ -26382,20 +26382,23 @@
       "back": "The download uses your profiles, so you get the file the way you like it."
     },
     "coming.studio.name": {
-      "hash": "3aa4675eefde86f9",
+      "hash": "085896f589c30748",
       "meaning": "7bf874f7585803c3",
       "review": "ok",
       "back": "Studio."
     },
     "coming.studio.heading": {
-      "hash": "f3f9e1dc3e1b79e0",
-      "meaning": "267f538bf6fd1bd7",
+      "hash": "62dd694ff3318cee",
+      "meaning": "5839902916d09d83",
+      "terms": {
+        "subtitles": "napisy"
+      },
       "review": "ok",
-      "back": "Edit downloaded files."
+      "back": "Create GIFs, crop and burn subtitles into the picture"
     },
     "coming.studio.body": {
-      "hash": "0129ca1a24bb12a2",
-      "meaning": "97587ab0a6acddae",
+      "hash": "e7f71e97e87f01e4",
+      "meaning": "864e5bbe9b76b7da",
       "terms": {
         "download": "pobieranie",
         "sound": "dźwięk",
@@ -26403,18 +26406,16 @@
         "convert": "konwertuj"
       },
       "review": "ok",
-      "back": "Trim, convert, extract sound, make GIFs or burn in subtitles on any download.",
-      "notes": "Use a phrase such as „wtop napisy w obraz” to avoid the literal „wypalaj napisy”.",
-      "polished": true
+      "back": "In the “…” menu of a finished download you can already trim the file, convert it or extract the sound from it. Studio will add making GIFs, cropping, changing the speed and subtitles burnt into the picture, and on top of that will work with files from outside Arroxy."
     },
     "coming.studio.point1": {
-      "hash": "c7168a1f96d60b5c",
+      "hash": "2c7c2e9c985a011e",
       "meaning": "d7bdd1887c6004ee",
       "review": "ok",
       "back": "You choose what to do and Arroxy does it, with no commands to write."
     },
     "coming.studio.point2": {
-      "hash": "26647cac1827c9b5",
+      "hash": "e303ced806e3c2ad",
       "meaning": "eefaa44901d97ee1",
       "terms": {
         "app": "aplikacja"
@@ -28703,10 +28704,10 @@
       "back": "Own themes"
     },
     "coming.themes.heading": {
-      "hash": "611367dfa3b09992",
-      "meaning": "1a5bd93541ed6178",
+      "hash": "4e80674d3d72dd1e",
+      "meaning": "6859c0e93da9b037",
       "review": "ok",
-      "back": "First ready-made themes, then those created by you"
+      "back": "Create your own theme or add another from a file"
     },
     "coming.themes.body": {
       "hash": "b55a76f0203d709f",
@@ -29376,6 +29377,211 @@
       },
       "review": "ok",
       "back": "Arroxy cannot determine what values the unset options will take, so what they show may be out of date."
+    },
+    "coming.telegram.heading": {
+      "hash": "ec755b95754d713f",
+      "meaning": "e952038f2ada8f04",
+      "review": "ok",
+      "back": "Control Arroxy through Telegram"
+    },
+    "coming.telegram.body": {
+      "hash": "89ef92d39f19ed63",
+      "meaning": "efbe7efe135b22ec",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link",
+        "message": "wiadomość"
+      },
+      "review": "ok",
+      "back": "Through Telegram one could send Arroxy a link, check how a download is going and get a message when it finishes. The decision hasn't been made yet: your vote will help make it.",
+      "polished": true
+    },
+    "coming.telegram.point1": {
+      "hash": "05b48a234ea2da49",
+      "meaning": "7a5b40bf2fd8b3a0",
+      "review": "ok",
+      "back": "It would work through your own bot in the Telegram app"
+    },
+    "coming.telegram.point2": {
+      "hash": "50e11f81398378eb",
+      "meaning": "4ec9ede2bd4d916d",
+      "review": "ok",
+      "back": "The bot would give access to your Arroxy only to you"
+    },
+    "coming.fileHosts.name": {
+      "hash": "bb7e242f3e056461",
+      "meaning": "9b884eccb172cd95",
+      "review": "ok",
+      "back": "File hosting services"
+    },
+    "coming.fileHosts.heading": {
+      "hash": "aaab030cd3a07cf4",
+      "meaning": "f1a753d3cbf478bb",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Download from sites where people share files by link"
+    },
+    "coming.fileHosts.body": {
+      "hash": "9a3f33d79d9ee23f",
+      "meaning": "fee899837246d699",
+      "terms": {
+        "download": "pobieranie",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Files shared on such sites could be downloaded in Arroxy, with your paid account or without one. The decision hasn't been made yet: your vote will help make it.",
+      "polished": true
+    },
+    "coming.fileHosts.point1": {
+      "hash": "5f592363d728a002",
+      "meaning": "63174bed312c518e",
+      "terms": {
+        "limit": "limit",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Without a paid account, the given site's limits and waiting time would still apply"
+    },
+    "coming.fileHosts.point2": {
+      "hash": "0b9cb0fee330bb59",
+      "meaning": "b0255fa74330ee73",
+      "review": "ok",
+      "back": "Such sites change often, so every so often some would stop working"
+    },
+    "coming.usenet.heading": {
+      "hash": "cbe84f0913b143ab",
+      "meaning": "b4dcec8644fc7a55",
+      "terms": {
+        "download": "pobieranie",
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "Download from the Usenet network using your own account"
+    },
+    "coming.usenet.body": {
+      "hash": "eeb71534fbc6db34",
+      "meaning": "ca5c968a06f6d007",
+      "terms": {
+        "download": "pobieranie",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "It would be enough to give Arroxy an NZB file, a small list from a Usenet search engine, to download what is on it through the provider you already pay. The decision hasn't been made yet: your vote will help make it.",
+      "polished": true
+    },
+    "coming.usenet.point1": {
+      "hash": "a55394531c516542",
+      "meaning": "a18a09f5c80634e3",
+      "terms": {
+        "account": "konto"
+      },
+      "review": "ok",
+      "back": "You would need your own account with a Usenet provider; it would not come with Arroxy"
+    },
+    "coming.usenet.point2": {
+      "hash": "beb08a49c87ddc01",
+      "meaning": "18a7d0eae8d3cc19",
+      "review": "ok",
+      "back": "Searching the Usenet network would not be part of Arroxy"
+    },
+    "coming.torrents.name": {
+      "hash": "89c20adb19b83ee0",
+      "meaning": "46412b9ff5a81f9f",
+      "review": "ok",
+      "back": "Torrents"
+    },
+    "coming.torrents.heading": {
+      "hash": "f8318327ed045c8c",
+      "meaning": "c51cd6e75be9c639",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Download from magnet links and torrent files"
+    },
+    "coming.torrents.body": {
+      "hash": "db00028a8676d514",
+      "meaning": "b3a0f78ea186f616",
+      "terms": {
+        "download": "pobieranie",
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Paste a magnet link or open a torrent file, choose the files you need from it, and Arroxy will download them alongside your other downloads.",
+      "refused": "read as a different meaning: Right after choosing files, it reads as if the torrent's files you did not choose download too; the English means beside your other downloads. (read back as: Paste a magnet link or open a torrent file, choose the files you need from it, and Arroxy wi / Right after choosing files, it reads as if the torrent's files you did not choose download too; the English means beside your other downloads. (read back as: Paste a magnet link or open a torrent file, choose the files you need from it, and Arroxy wi"
+    },
+    "coming.torrents.point1": {
+      "hash": "f64c0bf265c05ba6",
+      "meaning": "273444842140dac5",
+      "terms": {
+        "download": "pobieranie",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "You see the list of files before anything downloads"
+    },
+    "coming.torrents.point2": {
+      "hash": "c20fe1ef00f8f5f1",
+      "meaning": "7d40fe2d9e8fcc41",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Arroxy will not search for torrents; you provide the link or file"
+    },
+    "coming.cloudDrives.name": {
+      "hash": "d0991af9e70c1f17",
+      "meaning": "0496bd95b723aa10",
+      "terms": {
+        "drive": "dysk"
+      },
+      "review": "ok",
+      "back": "Cloud drives"
+    },
+    "coming.cloudDrives.heading": {
+      "hash": "c893e7c605da195a",
+      "meaning": "95c648fb345a0a54",
+      "terms": {
+        "download": "pobieranie",
+        "drive": "dysk"
+      },
+      "review": "ok",
+      "back": "Download from your own cloud drives"
+    },
+    "coming.cloudDrives.body": {
+      "hash": "156c018e62548dfb",
+      "meaning": "9f6137adf26aa5b4",
+      "terms": {
+        "download": "pobieranie",
+        "folder": "folder",
+        "computer": "komputer",
+        "drive": "dysk"
+      },
+      "review": "ok",
+      "back": "Sign in to a cloud drive you use, choose files or whole folders, and Arroxy will download them to your computer."
+    },
+    "coming.cloudDrives.point1": {
+      "hash": "74eced7d08717706",
+      "meaning": "cc87521c15a1cd71",
+      "terms": {
+        "computer": "komputer",
+        "drive": "dysk"
+      },
+      "review": "ok",
+      "back": "Only from the cloud drive to the computer; Arroxy changes nothing in the cloud"
+    },
+    "coming.cloudDrives.point2": {
+      "hash": "8db19fb3c56ad730",
+      "meaning": "ee32b452459742d5",
+      "terms": {
+        "drive": "dysk"
+      },
+      "review": "ok",
+      "back": "You can sign out of the drive at any moment, and the downloaded files will remain"
     },
     "confirm.remove.bodyFailed": {
       "hash": "42fb93e0d5ea22f2",

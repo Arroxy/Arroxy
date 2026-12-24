@@ -2154,11 +2154,11 @@
       "later": "Later"
     },
     "line": {
-      "soon": "Binnenkort · in de volgende release",
+      "soon": "Binnenkort · in een van de volgende releases",
       "planned": "Gepland · in een latere release",
       "later": "Later · nog geen datum"
     },
-    "points": "Wat het gaat doen",
+    "points": "In het kort",
     "also": {
       "soon": "Ook binnenkort:",
       "planned": "Ook gepland:",
@@ -2224,8 +2224,8 @@
     },
     "studio": {
       "name": "Studio",
-      "heading": "Bewerk wat je hebt gedownload",
-      "body": "Knip bij, converteer, haal de audio uit het bestand, maak een GIF of brand ondertiteling in, bij welke download je maar wilt.",
+      "heading": "Gifs maken, beeld bijsnijden en ondertiteling inbranden",
+      "body": "Via het menu “…” van een voltooide download kun je die nu al bijknippen of converteren, of de audio eruit halen. Met Studio komen daar gifs, bijsnijden, snelheid aanpassen en ingebrande ondertiteling bij, en het gaat ook werken met bestanden die Arroxy niet heeft gedownload.",
       "point1": "Jij kiest wat er moet gebeuren en Arroxy doet het; je hoeft geen opdrachten te schrijven",
       "point2": "Het werkt vanuit de app, de CLI en je AI-agent"
     },
@@ -2287,10 +2287,43 @@
     },
     "themes": {
       "name": "Je eigen thema's",
-      "heading": "Eerst kant-en-klare thema's, daarna de thema's die je zelf maakt",
+      "heading": "Maak zelf een thema of voeg er een toe vanuit een bestand",
       "body": "Kies de kleuren van je thema voor de lichte en de donkere weergave, of voeg een thema toe vanuit een bestand.",
       "point1": "Een thema is één klein bestand, dat je makkelijk kunt delen",
       "point2": "Een thema kan niets van internet laden, en je zet het met één klik uit"
+    },
+    "telegram": {
+      "heading": "Bedien Arroxy vanuit Telegram",
+      "body": "Je zou Arroxy in Telegram een link kunnen sturen, zien hoe het met je downloads gaat en een bericht krijgen als er een klaar is. Er is nog niets besloten: jouw stem helpt.",
+      "point1": "Het zou via je eigen Telegram-bot werken",
+      "point2": "Alleen jij zou je Arroxy via die bot kunnen bereiken"
+    },
+    "fileHosts": {
+      "name": "Filehosters",
+      "heading": "Download van sites waar mensen bestanden delen via een link",
+      "body": "Arroxy zou de bestanden downloaden die mensen op zulke sites delen, met je eigen betaalde account of zonder. Er is nog niets besloten: jouw stem helpt.",
+      "point1": "Zonder betaald account zouden de wachttijden en limieten van een site blijven gelden",
+      "point2": "Deze sites veranderen vaak, dus sommige zouden af en toe niet werken"
+    },
+    "usenet": {
+      "heading": "Download van Usenet met je eigen account",
+      "body": "Als je Arroxy een NZB-bestand geeft, de kleine lijst die je van Usenet-zoeksites krijgt, zou Arroxy downloaden wat erop staat via de provider waar je al voor betaalt. Er is nog niets besloten: jouw stem helpt.",
+      "point1": "Je zou een account bij een Usenet-provider nodig hebben; Arroxy zou er geen meeleveren",
+      "point2": "Arroxy zou Usenet niet voor je doorzoeken"
+    },
+    "torrents": {
+      "name": "Torrents",
+      "heading": "Download via magnetlinks en torrentbestanden",
+      "body": "Plak een magnetlink of open een torrentbestand, kies welke bestanden je wilt hebben, en Arroxy downloadt ze gewoon naast je andere downloads.",
+      "point1": "Je ziet de lijst met bestanden voordat er iets wordt gedownload",
+      "point2": "Arroxy zoekt niet naar torrents; je zorgt zelf voor de link of het bestand"
+    },
+    "cloudDrives": {
+      "name": "Cloudopslag",
+      "heading": "Download uit je eigen cloudopslag",
+      "body": "Meld je aan bij een cloudopslagdienst die je gebruikt, kies bestanden of hele mappen, en Arroxy downloadt ze naar je computer.",
+      "point1": "Alleen van je cloudopslag naar je computer; Arroxy verandert niets in je cloudopslag",
+      "point2": "Je kunt je op elk moment afmelden bij een cloudopslagdienst, en de bestanden die je hebt gedownload, blijven bewaard"
     }
   },
   "crash": {

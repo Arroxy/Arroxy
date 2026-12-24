@@ -1062,6 +1062,11 @@ export const ComingFeature = enumOf("ComingFeature", {
   aiSummary: "Summaries",
   musicServices: "Music services",
   themes: "Your own themes",
+  torrents: "Torrents",
+  cloudDrives: "Cloud drives",
+  telegram: "Telegram",
+  fileHosts: "File hosting sites",
+  usenet: "Usenet",
 });
 
 // A vote to Arroxy's maintainers: for a coming feature, by its id, or for a

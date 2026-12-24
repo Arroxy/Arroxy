@@ -2154,11 +2154,11 @@
       "later": "Mais tarde"
     },
     "line": {
-      "soon": "Em breve · na versão após esta",
+      "soon": "Em breve · em uma das próximas versões",
       "planned": "Planejado · em uma versão posterior à próxima",
       "later": "Mais tarde · ainda sem data"
     },
-    "points": "O que o recurso vai fazer",
+    "points": "Em resumo",
     "also": {
       "soon": "Também em breve:",
       "planned": "Também planejados:",
@@ -2224,8 +2224,8 @@
     },
     "studio": {
       "name": "Estúdio",
-      "heading": "Edite o que você baixou",
-      "body": "Corte, converta, extraia o áudio, crie um GIF ou grave legendas permanentemente no vídeo, em qualquer download.",
+      "heading": "Crie GIFs, recorte o quadro e fixe legendas na imagem",
+      "body": "No menu “…” de um download concluído, você já pode cortá-lo, convertê-lo ou extrair o áudio. O Estúdio também vai criar GIFs, recortar o quadro, mudar a velocidade e fixar legendas na imagem, e vai funcionar com arquivos que o Arroxy não baixou.",
       "point1": "Você escolhe o que fazer e o Arroxy faz; não há comandos para escrever",
       "point2": "Funciona no aplicativo, na CLI e no seu agente de IA"
     },
@@ -2287,10 +2287,43 @@
     },
     "themes": {
       "name": "Seus próprios temas",
-      "heading": "Primeiro vêm os temas prontos, depois os que você criar",
+      "heading": "Crie o seu ou adicione um a partir de um arquivo",
       "body": "Escolha as cores do seu tema para o modo claro e o escuro, ou adicione um tema a partir de um arquivo.",
       "point1": "Cada tema é um único arquivo pequeno, fácil de compartilhar",
       "point2": "Um tema não pode carregar nada da internet, e basta um clique para desativá-lo"
+    },
+    "telegram": {
+      "heading": "Controle o Arroxy pelo Telegram",
+      "body": "Você poderia enviar um link ao Arroxy pelo Telegram, ver como estão seus downloads e receber uma mensagem quando um deles terminar. Ainda não está decidido: seu voto ajuda.",
+      "point1": "Usaria um bot do Telegram só seu",
+      "point2": "Só você poderia acessar seu Arroxy por ele"
+    },
+    "fileHosts": {
+      "name": "Sites de arquivos",
+      "heading": "Baixe de sites onde as pessoas compartilham arquivos por link",
+      "body": "O Arroxy baixaria os arquivos que as pessoas compartilham nesses sites, com ou sem uma conta paga sua. Ainda não está decidido: seu voto ajuda.",
+      "point1": "Sem uma conta paga, os tempos de espera e os limites do site continuariam valendo",
+      "point2": "Esses sites mudam com frequência, então alguns deixariam de funcionar de vez em quando"
+    },
+    "usenet": {
+      "heading": "Baixe da Usenet com sua própria conta",
+      "body": "Você daria ao Arroxy um arquivo NZB, a pequena lista que os sites de pesquisa da Usenet oferecem, e ele baixaria o que está nela pelo provedor que você já paga. Ainda não está decidido: seu voto ajuda.",
+      "point1": "Você precisaria de uma conta em um provedor de Usenet; o Arroxy não viria com uma",
+      "point2": "O Arroxy não pesquisaria na Usenet por você"
+    },
+    "torrents": {
+      "name": "Torrents",
+      "heading": "Baixe a partir de links magnéticos e arquivos torrent",
+      "body": "Cole um link magnético ou abra um arquivo torrent, escolha quais arquivos dele você quer, e o Arroxy os baixará junto com seus outros downloads.",
+      "point1": "Você vê a lista de arquivos antes de qualquer download começar",
+      "point2": "O Arroxy não vai procurar torrents; o link ou o arquivo fica por sua conta"
+    },
+    "cloudDrives": {
+      "name": "Arquivos na nuvem",
+      "heading": "Baixe do seu próprio armazenamento em nuvem",
+      "body": "Faça login em um serviço de armazenamento em nuvem que você usa, escolha arquivos ou pastas inteiras, e o Arroxy os baixará para o seu computador.",
+      "point1": "Só da sua nuvem para o seu computador; o Arroxy não altera nada na nuvem",
+      "point2": "Você pode sair da sua conta na nuvem a qualquer momento, e os arquivos que baixou continuam no computador"
     }
   },
   "crash": {

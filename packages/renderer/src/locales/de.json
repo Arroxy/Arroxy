@@ -2154,11 +2154,11 @@
       "later": "Später"
     },
     "line": {
-      "soon": "Bald · in der Version nach dieser",
+      "soon": "Bald · in einer der nächsten Versionen",
       "planned": "Geplant · in einer späteren Version",
       "later": "Später · noch ohne Termin"
     },
-    "points": "Was die Funktion leisten wird",
+    "points": "Kurz gesagt",
     "also": {
       "soon": "Ebenfalls bald:",
       "planned": "Ebenfalls geplant:",
@@ -2224,8 +2224,8 @@
     },
     "studio": {
       "name": "Studio",
-      "heading": "Bearbeiten, was Sie heruntergeladen haben",
-      "body": "Kürzen, konvertieren, das Audio extrahieren, ein GIF erstellen oder Untertitel einbrennen – bei jedem Download.",
+      "heading": "GIFs erstellen, das Bild zuschneiden und Untertitel einbrennen",
+      "body": "Einen fertigen Download können Sie schon jetzt über sein Menü „…“ kürzen oder konvertieren, oder Sie extrahieren das Audio daraus. Mit Studio kommen GIFs, das Zuschneiden des Bildes, Geschwindigkeitsänderungen und eingebrannte Untertitel hinzu, und es wird auch mit Dateien funktionieren, die Arroxy nicht heruntergeladen hat.",
       "point1": "Sie wählen, was geschehen soll, und Arroxy erledigt es; Sie müssen keine Befehle schreiben",
       "point2": "Funktioniert in der App, in der CLI und mit Ihrem KI-Agenten"
     },
@@ -2287,10 +2287,43 @@
     },
     "themes": {
       "name": "Eigene Designs",
-      "heading": "Zuerst kommen fertige Designs, dann Ihre eigenen",
+      "heading": "Ein Design selbst erstellen oder eines aus einer Datei hinzufügen",
       "body": "Wählen Sie die Farben Ihres Designs für die helle und die dunkle Darstellung, oder fügen Sie ein Design aus einer Datei hinzu.",
       "point1": "Ein Design ist eine einzige kleine Datei, die sich leicht weitergeben lässt",
       "point2": "Ein Design kann nichts aus dem Internet laden und lässt sich mit einem Klick ausschalten"
+    },
+    "telegram": {
+      "heading": "Arroxy über Telegram steuern",
+      "body": "Sie könnten Arroxy in Telegram einen Link schicken, den Stand Ihrer Downloads abfragen und eine Nachricht erhalten, sobald einer fertig ist. Noch ist nichts entschieden: Ihre Stimme hilft bei der Entscheidung.",
+      "point1": "Es würde über Ihren eigenen Telegram-Bot laufen",
+      "point2": "Nur Sie könnten Ihr Arroxy darüber erreichen"
+    },
+    "fileHosts": {
+      "name": "Filehoster",
+      "heading": "Von Websites herunterladen, auf denen Dateien per Link geteilt werden",
+      "body": "Arroxy würde die Dateien herunterladen, die auf solchen Websites geteilt werden, mit Ihrem kostenpflichtigen Konto oder ohne. Noch ist nichts entschieden: Ihre Stimme hilft bei der Entscheidung.",
+      "point1": "Ohne kostenpflichtiges Konto würden die Wartezeiten und Limits einer Website bestehen bleiben",
+      "point2": "Diese Websites ändern sich oft, daher würden einige von Zeit zu Zeit nicht mehr funktionieren"
+    },
+    "usenet": {
+      "heading": "Mit Ihrem eigenen Konto aus dem Usenet herunterladen",
+      "body": "Sie würden Arroxy eine NZB-Datei geben, die kleine Liste, die Sie von Usenet-Suchseiten bekommen, und Arroxy würde alles, was darin steht, über den Anbieter herunterladen, für den Sie bereits bezahlen. Noch ist nichts entschieden: Ihre Stimme hilft bei der Entscheidung.",
+      "point1": "Sie bräuchten ein Konto bei einem Usenet-Anbieter; bei Arroxy wäre keines dabei",
+      "point2": "Arroxy würde das Usenet nicht für Sie durchsuchen"
+    },
+    "torrents": {
+      "name": "Torrents",
+      "heading": "Über Magnet-Links und Torrent-Dateien herunterladen",
+      "body": "Fügen Sie einen Magnet-Link ein oder öffnen Sie eine Torrent-Datei, wählen Sie die gewünschten Dateien aus, und Arroxy lädt sie zusammen mit Ihren übrigen Downloads herunter.",
+      "point1": "Sie sehen die Liste der Dateien, bevor etwas heruntergeladen wird",
+      "point2": "Arroxy sucht nicht nach Torrents; den Link oder die Datei geben Sie selbst an"
+    },
+    "cloudDrives": {
+      "name": "Cloud-Speicher",
+      "heading": "Aus Ihrem eigenen Cloud-Speicher herunterladen",
+      "body": "Melden Sie sich bei einem Cloud-Speicher an, den Sie nutzen, wählen Sie Dateien oder ganze Ordner aus, und Arroxy lädt sie auf Ihren Computer herunter.",
+      "point1": "Nur vom Cloud-Speicher auf Ihren Computer; Arroxy ändert im Cloud-Speicher nichts",
+      "point2": "Sie können sich jederzeit von einem Cloud-Speicher abmelden, und die heruntergeladenen Dateien bleiben erhalten"
     }
   },
   "crash": {

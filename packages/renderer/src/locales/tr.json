@@ -2154,11 +2154,11 @@
       "later": "Daha sonra"
     },
     "line": {
-      "soon": "Yakında · bundan sonraki sürümde",
+      "soon": "Yakında · önümüzdeki sürümlerden birinde",
       "planned": "Planlandı · sonraki bir sürümde",
       "later": "Daha sonra · henüz tarih yok"
     },
-    "points": "Neler yapacak",
+    "points": "Kısaca",
     "also": {
       "soon": "Yakında gelecek diğerleri:",
       "planned": "Planlanan diğerleri:",
@@ -2224,8 +2224,8 @@
     },
     "studio": {
       "name": "Stüdyo",
-      "heading": "İndirdiklerinizi düzenleyin",
-      "body": "Herhangi bir indirmeyi kırpın, dönüştürün, sesini ayırın, ondan GIF oluşturun veya altyazıları videoya kalıcı olarak ekleyin.",
+      "heading": "GIF yapın, kenarları kırpın, altyazıları görüntüye işleyin",
+      "body": "Tamamlanmış bir indirmeyi “…” menüsünden zaten kırpabilir veya dönüştürebilir, sesini de ayıklayabilirsiniz. Stüdyo; GIF yapma, kenarları kırpma, hız değiştirme ve altyazıları görüntüye işleme özelliklerini ekleyecek, Arroxy'nin indirmediği dosyalarla da çalışacak.",
       "point1": "Ne yapılacağını siz seçersiniz, Arroxy yapar; yazılacak komut yoktur",
       "point2": "Uygulama, CLI ve yapay zekâ ajanınız üzerinden kullanılabilir"
     },
@@ -2287,10 +2287,43 @@
     },
     "themes": {
       "name": "Kendi temalarınız",
-      "heading": "Önce hazır temalar, sonra sizin oluşturduklarınız",
+      "heading": "Kendi temanızı oluşturun veya dosyadan bir tema ekleyin",
       "body": "Temanızın renklerini açık ve koyu görünüm için ayrı ayrı seçin veya bir dosyadan tema ekleyin.",
       "point1": "Her tema tek bir küçük dosyadır ve kolayca paylaşılır",
       "point2": "Temalar internetten hiçbir şey yükleyemez ve tek tıklamayla kapatılır"
+    },
+    "telegram": {
+      "heading": "Arroxy'yi Telegram'dan yönetin",
+      "body": "Bu özellik eklenirse Telegram'dan Arroxy'ye bağlantı gönderebilir, indirmelerinizin durumunu görebilir ve biri bitince mesaj alabilirsiniz. Henüz karar verilmedi: oyunuz yardımcı olur.",
+      "point1": "Eklenirse kendi Telegram botunuzla çalışır",
+      "point2": "Eklenirse bu bot üzerinden Arroxy'nize yalnızca siz erişebilirsiniz"
+    },
+    "fileHosts": {
+      "name": "Dosya siteleri",
+      "heading": "İnsanların bağlantıyla dosya paylaştığı sitelerden indirin",
+      "body": "Bu özellik eklenirse Arroxy, bu tür sitelerde paylaşılan dosyaları ücretli hesabınız olsa da olmasa da indirir. Henüz karar verilmedi: oyunuz yardımcı olur.",
+      "point1": "Eklense bile ücretli hesabınız yoksa sitenin bekleme süreleri ve sınırları geçerli kalır",
+      "point2": "Bu siteler sık sık değişir; bu yüzden eklense bile bazıları zaman zaman çalışmaz"
+    },
+    "usenet": {
+      "heading": "Kendi hesabınızla Usenet'ten indirin",
+      "body": "Bu özellik eklenirse Arroxy'ye bir NZB dosyası (Usenet arama sitelerinin sunduğu küçük liste) verirsiniz; Arroxy de listedekileri zaten ödeme yaptığınız sağlayıcı üzerinden indirir. Henüz karar verilmedi: oyunuz yardımcı olur.",
+      "point1": "Eklenirse bir Usenet sağlayıcısında hesabınız olması gerekir; Arroxy ile birlikte hesap gelmez",
+      "point2": "Eklense bile Arroxy sizin yerinize Usenet'te arama yapmaz"
+    },
+    "torrents": {
+      "name": "Torrentler",
+      "heading": "Magnet bağlantılarından ve torrent dosyalarından indirin",
+      "body": "Bir magnet bağlantısı yapıştırın veya torrent dosyası açın, içinden istediğiniz dosyaları seçin; Arroxy bunları diğer indirmelerinizle birlikte indirir.",
+      "point1": "Hiçbir şey indirilmeden önce dosya listesini görürsünüz",
+      "point2": "Arroxy torrent aramaz; bağlantıyı veya dosyayı siz sağlarsınız"
+    },
+    "cloudDrives": {
+      "name": "Bulut depolama",
+      "heading": "Kendi bulut depolama alanlarınızdan indirin",
+      "body": "Kullandığınız bir bulut depolama hizmetinde oturum açın, istediğiniz dosyaları ya da klasörleri bütünüyle seçin; Arroxy bunları bilgisayarınıza indirir.",
+      "point1": "Yalnızca buluttan bilgisayarınıza; Arroxy bulutta hiçbir şeyi değiştirmez",
+      "point2": "Bulut hesabınızın oturumunu istediğiniz zaman kapatabilirsiniz; indirdiğiniz dosyalar bilgisayarınızda kalır"
     }
   },
   "crash": {

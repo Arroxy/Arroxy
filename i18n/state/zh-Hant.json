@@ -25966,11 +25966,10 @@
       "back": "Later"
     },
     "coming.line.soon": {
-      "hash": "aca27179d52a1cc1",
-      "meaning": "1cd97fe94b6a98d2",
+      "hash": "f992bb0d0326f085",
+      "meaning": "8c04fbb5698bcb14",
       "review": "ok",
-      "back": "In the near term · Coming out in the next version",
-      "refused": "read as a different meaning: It puts the feature after the next release, which is the release in which the original says it will arrive. (read back as: Soon · Coming out after the next version.) / The translation places the feature after the next release, while the source puts it in the next release. (read back as: Soon · coming out after the next release.)"
+      "back": "Soon · will be released within the next few versions"
     },
     "coming.line.planned": {
       "hash": "c423d4bc7064e912",
@@ -25985,10 +25984,10 @@
       "back": "Later · No date yet"
     },
     "coming.points": {
-      "hash": "47d29369d680d1e9",
-      "meaning": "ef1773c07b996655",
+      "hash": "f5acf773a614d887",
+      "meaning": "5007d7fe8b9298e4",
       "review": "ok",
-      "back": "Feature details"
+      "back": "Brief description"
     },
     "coming.also.soon": {
       "hash": "c4e95ffecadf9404",
@@ -26352,20 +26351,23 @@
       "back": "Downloads use your profiles so the files come out as you like."
     },
     "coming.studio.name": {
-      "hash": "3aa4675eefde86f9",
+      "hash": "085896f589c30748",
       "meaning": "7bf874f7585803c3",
       "review": "ok",
       "back": "Studio"
     },
     "coming.studio.heading": {
-      "hash": "f3f9e1dc3e1b79e0",
-      "meaning": "267f538bf6fd1bd7",
+      "hash": "62dd694ff3318cee",
+      "meaning": "5839902916d09d83",
+      "terms": {
+        "subtitles": "字幕"
+      },
       "review": "ok",
-      "back": "Edit what you've downloaded."
+      "back": "Make GIFs, crop the picture, burn in subtitles"
     },
     "coming.studio.body": {
-      "hash": "0129ca1a24bb12a2",
-      "meaning": "97587ab0a6acddae",
+      "hash": "e7f71e97e87f01e4",
+      "meaning": "864e5bbe9b76b7da",
       "terms": {
         "download": "下載",
         "sound": "音訊",
@@ -26373,16 +26375,17 @@
         "convert": "轉換"
       },
       "review": "ok",
-      "back": "Trim, convert, extract audio, make GIFs, or burn in subtitles on any download."
+      "back": "You can already trim or convert the file or extract the audio from the “…” menu of a finished download. Studio will also add making GIFs, cropping the picture, adjusting the speed and burning subtitles into the picture, and can handle files that weren't downloaded by Arroxy.",
+      "polished": true
     },
     "coming.studio.point1": {
-      "hash": "c7168a1f96d60b5c",
+      "hash": "2c7c2e9c985a011e",
       "meaning": "d7bdd1887c6004ee",
       "review": "ok",
       "back": "Choose what to do and Arroxy does it. You don't need to write commands."
     },
     "coming.studio.point2": {
-      "hash": "26647cac1827c9b5",
+      "hash": "e303ced806e3c2ad",
       "meaning": "eefaa44901d97ee1",
       "terms": {
         "app": "應用程式"
@@ -28716,10 +28719,10 @@
       "back": "Custom themes"
     },
     "coming.themes.heading": {
-      "hash": "611367dfa3b09992",
-      "meaning": "1a5bd93541ed6178",
+      "hash": "4e80674d3d72dd1e",
+      "meaning": "6859c0e93da9b037",
       "review": "ok",
-      "back": "First ready-made themes, then themes you make yourself"
+      "back": "Make your own theme, or add one from a file"
     },
     "coming.themes.body": {
       "hash": "b55a76f0203d709f",
@@ -29390,6 +29393,210 @@
       },
       "review": "ok",
       "back": "Arroxy cannot determine what values the options you haven't set will take, so what is shown may not be the latest."
+    },
+    "coming.telegram.heading": {
+      "hash": "ec755b95754d713f",
+      "meaning": "e952038f2ada8f04",
+      "review": "ok",
+      "back": "Control Arroxy from Telegram"
+    },
+    "coming.telegram.body": {
+      "hash": "89ef92d39f19ed63",
+      "meaning": "efbe7efe135b22ec",
+      "terms": {
+        "download": "下載",
+        "link": "連結",
+        "message": "訊息"
+      },
+      "review": "ok",
+      "back": "If released, you could send links to Arroxy in Telegram, check download progress, and get a message when a download completes. Whether to develop it is not decided yet; your vote will help."
+    },
+    "coming.telegram.point1": {
+      "hash": "05b48a234ea2da49",
+      "meaning": "7a5b40bf2fd8b3a0",
+      "review": "ok",
+      "back": "As conceived, it would use your own Telegram bot"
+    },
+    "coming.telegram.point2": {
+      "hash": "50e11f81398378eb",
+      "meaning": "4ec9ede2bd4d916d",
+      "review": "ok",
+      "back": "As conceived, only you could access your Arroxy through this bot"
+    },
+    "coming.fileHosts.name": {
+      "hash": "bb7e242f3e056461",
+      "meaning": "9b884eccb172cd95",
+      "review": "ok",
+      "back": "File sharing sites"
+    },
+    "coming.fileHosts.heading": {
+      "hash": "aaab030cd3a07cf4",
+      "meaning": "f1a753d3cbf478bb",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Download from sites that share files by link"
+    },
+    "coming.fileHosts.body": {
+      "hash": "9a3f33d79d9ee23f",
+      "meaning": "fee899837246d699",
+      "terms": {
+        "download": "下載",
+        "account": "帳戶"
+      },
+      "review": "ok",
+      "back": "If released, whether or not you have a paid account, Arroxy could download files others share on such sites. Whether to develop it is not decided yet; your vote will help."
+    },
+    "coming.fileHosts.point1": {
+      "hash": "5f592363d728a002",
+      "meaning": "63174bed312c518e",
+      "terms": {
+        "limit": "限制",
+        "account": "帳戶"
+      },
+      "review": "ok",
+      "back": "Even if released, without a paid account the site's waiting times and limits would still exist"
+    },
+    "coming.fileHosts.point2": {
+      "hash": "0b9cb0fee330bb59",
+      "meaning": "b0255fa74330ee73",
+      "review": "ok",
+      "back": "Such sites change often, so at times it may not be possible to download from some of them",
+      "polished": true
+    },
+    "coming.usenet.heading": {
+      "hash": "cbe84f0913b143ab",
+      "meaning": "b4dcec8644fc7a55",
+      "terms": {
+        "download": "下載",
+        "account": "帳戶"
+      },
+      "review": "ok",
+      "back": "Download from Usenet with your own account"
+    },
+    "coming.usenet.body": {
+      "hash": "eeb71534fbc6db34",
+      "meaning": "ca5c968a06f6d007",
+      "terms": {
+        "download": "下載",
+        "list": "清單"
+      },
+      "review": "ok",
+      "back": "If released, you would just hand Arroxy an NZB file (a small list file provided by Usenet search sites), and it would download the content listed in it through the provider you already pay for. Whether to develop it is not decided yet; your vote will help."
+    },
+    "coming.usenet.point1": {
+      "hash": "a55394531c516542",
+      "meaning": "a18a09f5c80634e3",
+      "terms": {
+        "account": "帳戶"
+      },
+      "review": "ok",
+      "back": "If released, you would need to bring your own account with a Usenet provider; Arroxy would not include one"
+    },
+    "coming.usenet.point2": {
+      "hash": "beb08a49c87ddc01",
+      "meaning": "18a7d0eae8d3cc19",
+      "review": "ok",
+      "back": "As conceived, Arroxy would not search Usenet for you"
+    },
+    "coming.torrents.name": {
+      "hash": "89c20adb19b83ee0",
+      "meaning": "46412b9ff5a81f9f",
+      "review": "ok",
+      "back": "BitTorrent downloads",
+      "polished": true
+    },
+    "coming.torrents.heading": {
+      "hash": "f8318327ed045c8c",
+      "meaning": "c51cd6e75be9c639",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Download through magnet links and torrent files"
+    },
+    "coming.torrents.body": {
+      "hash": "db00028a8676d514",
+      "meaning": "b3a0f78ea186f616",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Paste a magnet link or open a torrent file, choose the files you want, and Arroxy will download those files, alongside your other downloads.",
+      "refused": "read as a different meaning: Right after choosing files, «與其他內容一起下載» reads as the other contents of the torrent, so the files not chosen would seem to be downloaded too. (read back as: Paste a magnet link or open a torrent file, choose the files you want, and Arroxy will downloa / Right after choosing files, «與其他內容一起下載» reads as the other contents of the torrent, so the files not chosen would seem to be downloaded too. (read back as: Paste a magnet link or open a torrent file, choose the files you want, and Arroxy will downloa"
+    },
+    "coming.torrents.point1": {
+      "hash": "f64c0bf265c05ba6",
+      "meaning": "273444842140dac5",
+      "terms": {
+        "download": "下載",
+        "list": "清單"
+      },
+      "review": "ok",
+      "back": "Before the download starts, you can first look at the file list"
+    },
+    "coming.torrents.point2": {
+      "hash": "c20fe1ef00f8f5f1",
+      "meaning": "7d40fe2d9e8fcc41",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Arroxy will not search for torrents; the link or file is provided by you"
+    },
+    "coming.cloudDrives.name": {
+      "hash": "d0991af9e70c1f17",
+      "meaning": "0496bd95b723aa10",
+      "terms": {
+        "drive": "磁碟機"
+      },
+      "review": "ok",
+      "back": "Cloud space"
+    },
+    "coming.cloudDrives.heading": {
+      "hash": "c893e7c605da195a",
+      "meaning": "95c648fb345a0a54",
+      "terms": {
+        "download": "下載",
+        "drive": "磁碟機"
+      },
+      "review": "ok",
+      "back": "Download from your own cloud space"
+    },
+    "coming.cloudDrives.body": {
+      "hash": "156c018e62548dfb",
+      "meaning": "9f6137adf26aa5b4",
+      "terms": {
+        "download": "下載",
+        "folder": "資料夾",
+        "computer": "電腦",
+        "drive": "磁碟機"
+      },
+      "review": "ok",
+      "back": "Sign in to the cloud space you use, choose files or a whole folder, and Arroxy will download them to your computer."
+    },
+    "coming.cloudDrives.point1": {
+      "hash": "74eced7d08717706",
+      "meaning": "cc87521c15a1cd71",
+      "terms": {
+        "computer": "電腦",
+        "drive": "磁碟機"
+      },
+      "review": "ok",
+      "back": "Only downloads from the cloud space to the computer; Arroxy will not change any content in the cloud space"
+    },
+    "coming.cloudDrives.point2": {
+      "hash": "8db19fb3c56ad730",
+      "meaning": "ee32b452459742d5",
+      "terms": {
+        "drive": "磁碟機"
+      },
+      "review": "ok",
+      "back": "You can sign out of the cloud space at any time, and the downloaded files are kept"
     },
     "confirm.remove.bodyFailed": {
       "hash": "42fb93e0d5ea22f2",
