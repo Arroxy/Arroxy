@@ -704,10 +704,20 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
       images: opt(Count),
       imagesSize: opt(Bytes),
       // The one media file the result holds, as it arrived, read from the
-      // file itself: its bytes, its picture's height and its codec; absent
-      // for a result of several files, such as a post's images or a split's
-      // chapters.
-      media: opt(struct({ size: Bytes, height: opt(Schema.Int), codec: opt(VideoCodec) })),
+      // file itself: its bytes and its codec, and as `height` its picture
+      // size, what `1080p` names, beside the picture's own `width` and
+      // `lines`, its height in pixels: a wide film at 1920 by 804 says 1080,
+      // 1920 and 804.  Absent for a result of several files, such as a
+      // post's images or a split's chapters.
+      media: opt(
+        struct({
+          size: Bytes,
+          height: opt(Schema.Int),
+          width: opt(Schema.Int),
+          lines: opt(Schema.Int),
+          codec: opt(VideoCodec),
+        }),
+      ),
     }),
   ),
   // Every choice resolved, the library type the planner picked included.

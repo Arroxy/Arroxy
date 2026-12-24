@@ -146,6 +146,9 @@ One place in a list, leading to an item or to another list; one item can be seve
 **format**:
 One encoding a site offers for one or more of an item's parts, such as a 1080p VP9 picture stream, an Opus sound stream, or a 360p stream that carries both.
 
+**picture size**:
+What "1080p" names: the height of the smallest 16:9 frame, turned the way the picture is, that holds it. A wide film at 1920×804 and a portrait video at 1080×1920 are both 1080p. A cinema size counts as the TV size beside it, 4096×2160 as 2160p. The core works it out, and the height limit, labels, file names and the check of what arrived all use it.
+
 **offer**:
 What an input turns out to hold, as its probe reports it in Arroxy's terms: the item's id and own link at its site, its title and catalog fields, whether a sign-in is needed, its parts with their formats, its entries, and the outputs that can be made.
 

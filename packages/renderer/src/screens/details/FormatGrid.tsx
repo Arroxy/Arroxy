@@ -9,6 +9,7 @@
 // picture's heading: words inside a control, as DESIGN.md's Components say.
 // A format whose codec isn't known stands in a column headed by its file type.
 import { SectionIcon } from "@/screens/choices/SectionIcon";
+import { pictureSizeOf } from "@arroxy/client/formats";
 import { PartTitle } from "./PartTitle";
 import { Gauge } from "lucide-react";
 import type { questionOf } from "@/view/task";
@@ -218,14 +219,16 @@ export function PictureFormats({
             className="flex w-auto flex-wrap gap-2"
           >
             {both
-              .toSorted((a, b) => (b.height ?? 0) - (a.height ?? 0))
+              .toSorted((a, b) => (pictureSizeOf(b) ?? 0) - (pictureSizeOf(a) ?? 0))
               .map((f) => (
                 // The width of a Sound card, not the row's.
                 <div key={f.id} className="w-36">
                   {cell(
                     f,
                     [
-                      f.height ? x.t("code.choice.height", { n: f.height }) : undefined,
+                      pictureSizeOf(f)
+                        ? x.t("code.choice.height", { n: pictureSizeOf(f) })
+                        : undefined,
                       columnOf(x.t, "video", f.videoCodec, f.container).name,
                     ]
                       .filter(Boolean)
@@ -384,7 +387,7 @@ function PictureGrid({
   group: Pick<React.ComponentProps<typeof RadioGroup>, "value" | "onValueChange">;
 }) {
   const x = useText();
-  const heights = [...new Set(formats.map((f) => f.height ?? 0))].sort((a, b) => b - a);
+  const heights = [...new Set(formats.map((f) => pictureSizeOf(f) ?? 0))].sort((a, b) => b - a);
   const ranges = formats.some((f) => f.hdr) ? [false, true] : [false];
   const colOf = (f: Format) => columnOf(x.t, "video", f.videoCodec, f.container);
   const colsOf = (hdr: boolean) =>
@@ -470,7 +473,8 @@ function PictureGrid({
                     // The site's best first: the offer lists it last (contract `Offer.formats`).
                     const here = formats
                       .filter(
-                        (f) => (f.height ?? 0) === h && !!f.hdr === hdr && colOf(f).name === c,
+                        (f) =>
+                          (pictureSizeOf(f) ?? 0) === h && !!f.hdr === hdr && colOf(f).name === c,
                       )
                       .reverse();
                     return (

@@ -90,6 +90,9 @@ export const Format = annotate(
     container: opt(SiteText),
     width: opt(Schema.Int),
     height: opt(Schema.Int),
+    // The picture's size (GLOSSARY.md, picture size): what a height cap
+    // holds, and the `1080p` a client names it by, never its height.
+    pictureSize: opt(Schema.Int),
     frameRate: opt(Schema.Finite),
     hdr: opt(Schema.Boolean),
     videoCodec: opt(VideoCodec),
@@ -480,9 +483,8 @@ export const Planned = annotate(
     size: opt(struct({ bytes: Bytes, estimate: opt(Yes), partial: opt(Yes) })),
     // Under Convert, once the offer is known: the file each height and
     // range gives in the codec Convert makes, which the picker shows in
-    // place of the site's streams.  A card's height is the picture's size,
-    // its shorter side, so a 720 by 1280 portrait video's card is 720.
-    // Highest first, SDR before HDR; none HDR
+    // place of the site's streams.  A card's height is its picture size, so
+    // a 720 by 1280 portrait video's card is 720.  Highest first, SDR before HDR; none HDR
     // for H.264, whose file is SDR.  `source`, the format the card's pick
     // takes, the target's own where the site serves it there, and `parts`,
     // what that pick takes, as `quality.formats` names it; `converts`,

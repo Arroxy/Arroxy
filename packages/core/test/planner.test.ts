@@ -334,8 +334,8 @@ const reel = offer(
   ],
 );
 
-// A picture's size is its shorter side, as a player's "1080p" is: a 720 by
-// 1280 portrait video is 720p.
+// A picture's size is the height of the smallest 16:9 frame that holds it,
+// turned as it is, as video sites name one, and a cinema's the TV size's.
 describe("a picture's size", () => {
   const pictureOf = (l: Draft, o: Offer) =>
     plan(l, o).picks?.find((x) => x.parts.includes("picture"))?.format;
@@ -354,17 +354,77 @@ describe("a picture's size", () => {
       offer([picture], [v("s720", 720, 720), v("s1080", 1080, 1080), v("s1440", 1440, 1440)]),
       "s1080",
     ],
+    [
+      "a wide film",
+      offer([picture], [v("w720", 1280, 536), v("w1080", 1920, 804), v("w1440", 2578, 1080)]),
+      "w1080",
+    ],
+    [
+      "a cinema's 2K, cropped at its sides",
+      offer([picture], [v("c720", 1332, 720), v("c1080", 1998, 1080), v("c4k", 3996, 2160)]),
+      "c1080",
+    ],
+    [
+      "a picture an encoder made a little wider than 16:9",
+      offer([picture], [v("e720", 1296, 720), v("e1080", 1936, 1080), v("e1440", 2576, 1440)]),
+      "e1080",
+    ],
     // With no width, the height is all the format says of its size.
     [
       "a picture that doesn't say its width",
       offer([picture], [v("n720", undefined, 720), v("n1280", undefined, 1280)]),
       "n720",
     ],
-  ] as const)("caps %s by its shorter side", (_, o, picked) => {
+  ] as const)("caps %s by its size", (_, o, picked) => {
     expect(pictureOf({ add: { "quality.height": 1080 } }, o)).toBe(picked);
   });
 
-  it("names a portrait picture by its shorter side in the height and formats questions, a name's resolution and Convert's files", () => {
+  it("names a wide film at 1920 by 804 1080p, one trimmed to 426 by 178 240p and one at 2578 by 1080 1450p", () => {
+    const films = offer(
+      [picture],
+      [v("w240", 426, 178), v("w1080", 1920, 804), v("w1440", 2578, 1080)],
+    );
+    expect(
+      plan({ add: { "quality.height": "ask" } }, films)
+        .prompts?.find((p) => p.key === "quality.height")
+        ?.options?.map((o) => o.message),
+    ).toEqual(["1450p", "1080p", "240p", "No cap: the best available"]);
+  });
+
+  it.each([
+    [2048, 1080, 1080],
+    [1998, 1080, 1080],
+    [4096, 2160, 2160],
+    [3996, 2160, 2160],
+    [4096, 1716, 2160],
+    [8192, 4320, 4320],
+    // A cinema film's smaller version, and an encoder's rounding.
+    [1366, 720, 720],
+    [864, 480, 480],
+    // Nearer square than a cinema's, and one stood on its side.
+    [2048, 1536, 1536],
+    [1716, 4096, 2304],
+  ])("names a picture at %i by %i %ip", (width, height, size) => {
+    const one = offer([picture], [v("one", width, height)], { title: "One" });
+    expect(textOf(plan({ add: { "names.item": "{title} {resolution}" } }, one))).toBe(
+      `One ${size}p`,
+    );
+  });
+
+  // The site's best is listed last, and its height is the size seen.
+  it("finds a pick whose format is gone by the size seen, before one whose height says the same number", () => {
+    const films = offer([picture], [v("w1080", 1920, 804), v("w1440", 2578, 1080)]);
+    const pick = (height: number) =>
+      pictureOf(
+        { add: { "quality.formats": [{ format: "gone", parts: ["picture"], seen: { height } }] } },
+        films,
+      );
+    expect(pick(1080)).toBe("w1080");
+    // As an older client saved it.
+    expect(pick(804)).toBe("w1080");
+  });
+
+  it("names a portrait picture by its size in the height and formats questions, a name's resolution and Convert's files", () => {
     const options = (key: string) =>
       plan({ add: { [key]: "ask" } }, reel)
         .prompts?.find((p) => p.key === key)
@@ -852,8 +912,8 @@ describe("change list", () => {
         layer: "task",
       },
     ]);
-    // A portrait picture's height is its shorter side: a 720 by 1280 one
-    // under a 480p profile is 720p.
+    // A portrait picture's height is its size: a 720 by 1280 one under a
+    // 480p profile is 720p.
     expect(
       changes(
         { task: { "quality.formats": [{ format: "r720", parts: ["picture"] }] } },
@@ -885,7 +945,7 @@ describe("judging what arrived", () => {
       arrived: "1080p",
     });
     expect(judge(dash, "313", { height: 2160, frameRate: 30 })).toBeUndefined();
-    // By their shorter sides: a portrait 720p picked, 472 by 840 arrived.
+    // By their sizes: a portrait 720p picked, 472 by 840 arrived.
     expect(judge(reel, "r720", { width: 472, height: 840 })).toEqual({
       picked: "720p",
       arrived: "472p",
@@ -894,6 +954,14 @@ describe("judging what arrived", () => {
     // the file of its own height is not below it.
     const unsized = offer([picture], [f("n1280", ["picture"], { height: 1280 })]);
     expect(judge(unsized, "n1280", { width: 720, height: 1280 })).toBeUndefined();
+    // Nor is a wide film below its site's "1080p": PeerTube gives a format
+    // that name and no width, and the file is 1920 by 804.
+    const named = offer([picture], [f("n1080", ["picture"], { height: 1080 })]);
+    expect(judge(named, "n1080", { width: 1920, height: 804 })).toBeUndefined();
+    expect(judge(named, "n1080", { width: 1280, height: 536 })).toEqual({
+      picked: "1080p",
+      arrived: "720p",
+    });
   });
 });
 

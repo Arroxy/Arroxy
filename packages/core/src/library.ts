@@ -754,16 +754,24 @@ const asFetched = (
   container: string | undefined,
 ): boolean => container === undefined && r.parts.length > 0 && timed(r.kind as Made);
 
-// The picture quality recorded as the file arrived, as its size names it
-// (`pictureSize`): a vertical 1080 by 1920 video is 1080p.
-const heightOf = (arrived: string | null): number | undefined => {
+// The picture recorded as the file arrived: its size (`pictureSize`), and
+// its own width and height.
+const pictureOf = (
+  arrived: string | null,
+): { readonly height?: number; readonly width?: number; readonly lines?: number } => {
   try {
     const v =
       arrived === null ? undefined : (JSON.parse(arrived) as { height?: unknown; width?: unknown });
     const side = (n: unknown) => (typeof n === "number" ? n : undefined);
-    return pictureSize({ width: side(v?.width), height: side(v?.height) });
+    const [width, lines] = [side(v?.width), side(v?.height)];
+    const height = pictureSize({ width, height: lines });
+    return {
+      ...(height === undefined ? {} : { height }),
+      ...(width === undefined ? {} : { width }),
+      ...(lines === undefined ? {} : { lines }),
+    };
   } catch {
-    return undefined;
+    return {};
   }
 };
 
@@ -7724,7 +7732,6 @@ export const makeLibrary = (
         const files = yield* sql<{ size: number; arrived: string | null }>`
           SELECT size, arrived FROM library_files WHERE result = ${r.id} AND output = 'media'`;
         const one = files.length === 1 ? files[0] : undefined;
-        const height = one === undefined ? undefined : heightOf(one.arrived);
         const codec = one === undefined ? undefined : codecOf(one.arrived);
         return {
           id: r.id,
@@ -7734,7 +7741,7 @@ export const makeLibrary = (
             : {
                 media: {
                   size: one.size,
-                  ...(height === undefined ? {} : { height }),
+                  ...pictureOf(one.arrived),
                   ...(codec === undefined ? {} : { codec }),
                 },
               }),

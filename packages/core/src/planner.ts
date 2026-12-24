@@ -1506,19 +1506,22 @@ const exact = (
     if (byId !== undefined) return [{ format: byId.id, parts: mine }];
     missed = true;
     const s = p.seen;
-    const like =
+    // Those that match in all it was shown, by `height`.
+    const alike = (height: (f: Format) => number | undefined) =>
       s === undefined
         ? undefined
         : closest(
             o.formats.filter(
               (f) =>
                 mine.every((id) => f.carries.includes(id)) &&
-                (s.height === undefined || f.height === s.height) &&
+                (s.height === undefined || height(f) === s.height) &&
                 (s.frameRate === undefined || f.frameRate === s.frameRate) &&
                 (s.codec === undefined || f.videoCodec === s.codec || f.audioCodec === s.codec),
             ),
             s,
           );
+    // A pick an older client saved holds the picture's height, not its size.
+    const like = alike(pictureSize) ?? alike((f) => f.height);
     if (like === undefined) return [];
     seen.add(like.id);
     return [{ format: like.id, parts: mine }];
@@ -2492,7 +2495,11 @@ const nearestTile = (tiles: ReadonlyArray<SoundTile>, to: Format): SoundTile | u
   }, undefined);
 };
 const fieldsOf = (f: Format) =>
-  Object.fromEntries(Object.entries(f).filter(([k, v]) => v !== undefined && k !== "demoted"));
+  Object.fromEntries(
+    Object.entries({ ...f, pictureSize: pictureSize(f) }).filter(
+      ([k, v]) => v !== undefined && k !== "demoted",
+    ),
+  );
 // The formats prompt's options: every format but a machine-translated
 // subtitle track's, which Arroxy never takes, and the sound tiles in place
 // of the formats that carry one sound track alone.
@@ -4836,9 +4843,11 @@ export const listType = (
 };
 
 // Judges what arrived against the format the picture was fetched from: a
-// smaller picture (`pictureSize`), or a slower frame rate, is below it; one
-// that doesn't say its width is judged by the height alone, as the file's
-// is then.  A format that doesn't say its height judges nothing.
+// smaller picture (`pictureSize`), or a slower frame rate, is below it.  A
+// format that says no width may mean by its height the file's own (a
+// portrait's 1280) or its size (a wide film's "1080p", 804 lines tall), so
+// the file has to be below it by both.  One that doesn't say its height
+// judges nothing.
 export const judge = (
   offer: Offer,
   format: string,
@@ -4846,8 +4855,9 @@ export const judge = (
 ): { readonly picked: string; readonly arrived: string } | undefined => {
   const f = offer.formats.find((x) => x.id === format);
   const picked = f === undefined ? undefined : pictureSize(f);
-  const got = f?.width === undefined ? arrived.height : pictureSize(arrived);
-  if (f === undefined || picked === undefined || got === undefined) return undefined;
+  const size = pictureSize(arrived);
+  if (f === undefined || picked === undefined || size === undefined) return undefined;
+  const got = f.width === undefined ? Math.max(size, arrived.height ?? 0) : size;
   const label = (h: number, r?: number) => `${h}p${r !== undefined && r > 31 ? Math.round(r) : ""}`;
   const below =
     got < picked ||

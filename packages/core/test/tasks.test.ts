@@ -9739,6 +9739,7 @@ it.effect(
         id: "damaged",
         carries: ["picture"],
         height: 1080,
+        pictureSize: 1080,
         videoCodec: "h264",
         flaw: "damaged",
       });
@@ -9785,7 +9786,9 @@ it.effect(
       const asked = yield* h.until(id, asking);
       const chapters = [{ title: "A", start: 0, end: 30_000 }];
       expect(asked["state"]["question"]["offer"]).toMatchObject({ chapters });
-      expect(asked["state"]["question"]["offer"]["formats"]).toEqual([format]);
+      expect(asked["state"]["question"]["offer"]["formats"]).toEqual([
+        { ...format, pictureSize: 1080 },
+      ]);
       expect(asked["state"]["question"]["plan"]["planned"][0]["size"]).toMatchObject({
         bytes: 0,
         partial: true,

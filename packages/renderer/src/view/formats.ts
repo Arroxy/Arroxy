@@ -23,6 +23,7 @@ export type Marks = Partial<
 /** An offer's format, with what the grid shows of it. */
 export type OfferFormat = Format &
   Marks & {
+    readonly pictureSize?: number | undefined;
     readonly height?: number | undefined;
     readonly frameRate?: number | undefined;
     readonly videoCodec?: string | undefined;
@@ -33,8 +34,8 @@ export type OfferFormat = Format &
   };
 
 /**
- * What the grid shows of a format, in the units the offer gives: its height
- * and frame rate, its codec as the site sent it, a sound's own bitrate, any
+ * What the grid shows of a format, in the units the offer gives: its picture's
+ * size and frame rate, its codec as the site sent it, a sound's own bitrate, any
  * other format's whole one, and what the site marks on it. Only what the
  * offer says is there.
  */

@@ -16,6 +16,7 @@
 import { PartTitle } from "./PartTitle";
 import { useId, useState } from "react";
 import { codeKey } from "@arroxy/client/text";
+import { pictureSizeOf } from "@arroxy/client/formats";
 import { ButtonsField } from "@/screens/choices/fields";
 import { buttonWords } from "@/view/value";
 import { ChevronDown } from "lucide-react";
@@ -220,7 +221,9 @@ function answerOf(
   const said = [
     picture
       ? [
-          picture.height ? x.t("code.choice.height", { n: picture.height }) : undefined,
+          pictureSizeOf(picture)
+            ? x.t("code.choice.height", { n: pictureSizeOf(picture) })
+            : undefined,
           codecName("video", picture),
         ]
           .filter(Boolean)

@@ -210,7 +210,7 @@ export const marksWords = (x: ValueWords, f: Marks): ReadonlyArray<string> =>
 
 /**
  * A format in a few words, as the format grid and a download's Choices say
- * it: a picture's height and codec, or a sound's codec and bitrate, then
+ * it: a picture's size and codec, or a sound's codec and bitrate, then
  * what the site marks on it, so two copies of one picture read apart. Words
  * `s` can't give are left out; with none, it is `otherwise`.
  */

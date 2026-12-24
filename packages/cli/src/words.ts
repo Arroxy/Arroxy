@@ -110,7 +110,7 @@ export type Wording = {
   readonly option: (choice: string, value: unknown, message: string) => string;
   /**
    * A format the formats prompt offers in a few words, from what its option's
-   * `detail` says of it: a picture's height, frame rate and codec or a
+   * `detail` says of it: a picture's size, frame rate and codec or a
    * sound's codec and bitrate, else its file type, else `message`.
    */
   readonly format: (detail: Obj, message: string) => string;

@@ -39,7 +39,7 @@
 // height picked and converts it, never a lower stream in the codec; and
 // H.264's AAC makes no notice: the planner converts a sound that isn't.
 //
-// The height cap holds a picture's size (`pictureSize`), its shorter side.
+// The height cap holds a picture's size (`pictureSize`).
 //
 // Why: saving a task's values as a profile never changes its file, a TV
 // that plays no HDR gets SDR, `auto` avoids HDR on a screen Arroxy can't
@@ -107,17 +107,44 @@ interface Criterion {
   readonly outsideRule?: true;
 }
 
+// The sizes sites and encoders make, by their usual names.
+const usualSizes = [144, 240, 360, 480, 576, 720, 1080, 1440, 2160, 4320];
+// Cinema's 2K, 4K and 8K, wider than a TV's and often cropped, as 3996 by
+// 2160 or 4096 by 1716: past `over` and up to `to` wide, by the TV size
+// people call them.
+const cinemaSizes = [
+  { over: 1920, to: 2048, size: 1080 },
+  { over: 3840, to: 4096, size: 2160 },
+  { over: 7680, to: 8192, size: 4320 },
+];
 /**
- * A picture's size, the height a cap holds it to and `{n}p` names: its
- * shorter side, as players name it, so a 720 by 1280 portrait video is
- * 720p and fits a 1080 cap as a 1280 by 720 one does.  Its height where it
- * doesn't say its width; none where it doesn't say its height.
+ * A picture's size, the height a cap holds it to and `{n}p` names: the
+ * height of the smallest 16:9 frame, turned as the picture is, that holds
+ * it.  So a wide film at 1920 by 804 is 1080p, as sites name it, and a 720
+ * by 1280 portrait video 720p.  A usual size keeps its name where it is a
+ * little wider, up to cinema's 17:9, as 864 by 480 or 1366 by 720, so a 480
+ * cap still takes the first, or where an encoder trimmed its frame by up to
+ * 1%, as 426 by 178, a wide film's 240p; and a cinema's is the TV's
+ * (`cinemaSizes`), so a 2160 cap takes 4096 by 1716.
+ * Its height where it doesn't say its width; none where it doesn't say its
+ * height.
  */
 export const pictureSize = (p: {
   readonly width?: number | undefined;
   readonly height?: number | undefined;
-}): number | undefined =>
-  p.height === undefined || p.width === undefined ? p.height : Math.min(p.width, p.height);
+}): number | undefined => {
+  if (p.height === undefined || p.width === undefined) return p.height;
+  const short = Math.min(p.width, p.height);
+  const frame = Math.max(short, Math.floor((Math.max(p.width, p.height) * 9) / 16));
+  // About 16:9 or wider: 2048 by 1536 is no cinema's.
+  const wide = p.height <= ((p.width * 9) / 16) * 1.02;
+  const cinema = cinemaSizes.find((c) => p.width! > c.over && p.width! <= c.to);
+  if (wide && cinema !== undefined) return cinema.size;
+  const usual = usualSizes.find(
+    (s) => (short === s && frame <= s * 1.067) || (frame < s && frame >= s * 0.99),
+  );
+  return usual ?? frame;
+};
 
 const within = (v: number | undefined, cap: number, unknown: number) =>
   v === undefined ? unknown : v <= cap ? 1 : 0;

@@ -1063,7 +1063,8 @@ export const choiceMessages = {
   libraryType:
     "What the user is building, such as music or shows; steers names, numbers and grouping",
   kind: "What the main output is and the parts it is made from",
-  "quality.height": "The height cap, or any",
+  "quality.height":
+    "The cap on a picture's size, the height of the smallest 16:9 frame that holds it (1920x804 is 1080, and cinema's 4096x2160 is 2160), or any",
   "quality.frameRate": "The frame rate cap, or any",
   "quality.hdr": "HDR: auto, prefer or avoid",
   "quality.codec": "Which video codec to pick from what the site serves; never converts by itself",

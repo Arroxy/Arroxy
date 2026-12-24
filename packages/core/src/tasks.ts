@@ -286,6 +286,7 @@ import {
   copyFileOf,
   planSize,
 } from "./planner.ts";
+import { pictureSize } from "./ranking.ts";
 import { type Entries, makeEntries } from "./entries.ts";
 import {
   type Asked,
@@ -9665,7 +9666,7 @@ export const makeTasks = (
                 : judgeQuality(
                     w.offer,
                     picked,
-                    w.pass.arrived as { height?: number; frameRate?: number },
+                    w.pass.arrived as { width?: number; height?: number; frameRate?: number },
                   );
             if (below !== undefined) yield* notice(t.id, t.epoch, "quality_below", below);
           }
@@ -16109,6 +16110,7 @@ export const makeTasks = (
           container: f.container,
           width: counted(f.width),
           height: counted(f.height),
+          pictureSize: counted(pictureSize(f)),
           frameRate: f.frameRate,
           hdr: f.hdr,
           videoCodec: f.videoCodec,

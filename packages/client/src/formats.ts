@@ -77,20 +77,26 @@ export const codecWords = (t: Translate, kind: CodecKind, code: string): string 
 export const fileTypeWords = (container: string | undefined): string | undefined =>
   container?.toUpperCase();
 
-/** What of a format says what it is: its height, its codec and its bitrate. */
+/** What of a format says what it is: its picture's size, its codec and its bitrate. */
 export type Lead = {
   readonly height?: number | undefined;
   readonly codec?: string | undefined;
   readonly bitrate?: number | undefined;
 };
+/** A format's picture size as the core gives it, else its height, all an older core gives. */
+export const pictureSizeOf = (f: {
+  readonly pictureSize?: number | undefined;
+  readonly height?: number | undefined;
+}): number | undefined => f.pictureSize ?? f.height;
 const count = (n: number | undefined) =>
   n !== undefined && Number.isInteger(n) && n > 0 ? n : undefined;
 /**
- * What the grid shows of a format in the units the offer gives: its height,
- * its codec as the site sent it, and a sound's own bitrate or any other
+ * What the grid shows of a format in the units the offer gives: its picture's
+ * size, its codec as the site sent it, and a sound's own bitrate or any other
  * format's whole one. Only what the offer says is there.
  */
 export const leadOf = (f: {
+  readonly pictureSize?: number | undefined;
   readonly height?: number | undefined;
   readonly videoCodec?: string | undefined;
   readonly audioCodec?: string | undefined;
@@ -99,14 +105,14 @@ export const leadOf = (f: {
 }): Lead => {
   const sound = f.height === undefined && f.videoCodec === undefined;
   return {
-    height: count(f.height),
+    height: count(pictureSizeOf(f)),
     codec: f.videoCodec ?? f.audioCodec,
     bitrate: count(sound ? (f.audioBitrate ?? f.bitrate) : f.bitrate),
   };
 };
 /**
  * A format in a few words, as the format grid and a question say it: a
- * picture's height and codec, or a sound's codec and bitrate. Words `s`
+ * picture's size and codec, or a sound's codec and bitrate. Words `s`
  * can't give are left out; with none, it is `otherwise`.
  */
 export const leadWords = (t: Translate, s: Lead | undefined, otherwise: string): string => {
