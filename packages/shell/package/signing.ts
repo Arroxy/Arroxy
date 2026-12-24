@@ -30,7 +30,7 @@
 // never rotated: a key of any other fingerprint is refused. It goes into a
 // GnuPG home of this build's own.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -108,7 +108,13 @@ export const withReleaseSigning = async (
     }
     const built = await build([]);
     const dmgs = built.files.filter((f) => f.endsWith(".dmg"));
-    for (const dmg of dmgs) await notarize(dmg, notaryOptions(env, key));
+    // Side by side, since each one mostly waits for Apple.  All end before a
+    // failure is told: the key's file is removed after it.
+    const notarized = await Promise.allSettled(
+      dmgs.map((dmg) => notarize(dmg, notaryOptions(env, key))),
+    );
+    const failed = notarized.flatMap((r) => (r.status === "rejected" ? [r.reason as Error] : []));
+    if (failed.length > 0) throw new Error(failed.map((e) => e.message).join("\n"));
     checkMac(built.unpacked, dmgs);
   } finally {
     if (os_ === "linux") spawnSync("gpgconf", ["--homedir", folder, "--kill", "gpg-agent"]);
@@ -156,14 +162,20 @@ const importFlatpakKey = (home: string, key: string) => {
 };
 
 /** How a command ran: its exit status and what it printed to stdout. */
-export type Run = (
-  cmd: string,
-  args: ReadonlyArray<string>,
-) => { readonly status: number | null; readonly stdout: string };
-const spawnRun: Run = (cmd, args) => {
-  const r = spawnSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-  return { status: r.status, stdout: r.stdout ?? "" };
-};
+export interface Ran {
+  readonly status: number | null;
+  readonly stdout: string;
+}
+export type Run = (cmd: string, args: ReadonlyArray<string>) => Promise<Ran>;
+const spawnRun: Run = (cmd, args) =>
+  new Promise((resolve) => {
+    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "inherit"] });
+    let stdout = "";
+    child.stdout.setEncoding("utf8").on("data", (text: string) => (stdout += text));
+    // A command that can't start has no status, as one a signal ended.
+    child.on("error", () => resolve({ status: null, stdout }));
+    child.on("close", (status) => resolve({ status, stdout }));
+  });
 
 const SUBMITS = 5;
 const SUBMIT_PAUSE = 30_000;
@@ -186,10 +198,10 @@ export const notarize = async (
 ) => {
   const answered = { "--timeout": "1h", "--output-format": "json" };
   let id: string | undefined;
-  let done: ReturnType<Run> = { status: null, stdout: "" };
+  let done: Ran = { status: null, stdout: "" };
   let status: string | undefined;
   for (let tries = 1; ; tries++) {
-    done = run("xcrun", [
+    done = await run("xcrun", [
       "notarytool",
       ...(id === undefined ? ["submit", dmg, ...notary, "--wait"] : ["wait", id, ...notary]),
       ...Object.entries(answered).flat(),
@@ -201,11 +213,11 @@ export const notarize = async (
   }
   if (done.status !== 0 || status !== "Accepted") {
     if (id !== undefined)
-      process.stdout.write(run("xcrun", ["notarytool", "log", id, ...notary]).stdout);
+      process.stdout.write((await run("xcrun", ["notarytool", "log", id, ...notary])).stdout);
     throw new Error(`notarizing ${dmg}: ${status ?? "no answer"}\n${done.stdout}`);
   }
   for (let tries = 1; ; tries++) {
-    const stapled = run("xcrun", ["stapler", "staple", dmg]);
+    const stapled = await run("xcrun", ["stapler", "staple", dmg]);
     process.stdout.write(stapled.stdout);
     if (stapled.status === 0) return;
     if (tries === 6) throw new Error(`stapling ${dmg} failed`);

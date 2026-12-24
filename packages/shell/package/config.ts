@@ -158,6 +158,12 @@ export const configuration = (
   electronFuses: { runAsNode: true },
   // The daemon and the `arroxy` command run the bundles as files.
   asar: false,
+  // A release's two Mac apps side by side, each unpacked, signed, notarized
+  // and stapled before its own zip and disk image are made, since each mostly
+  // waits for Apple.  Both still end in one feed file (electron-builder
+  // 26.18.0, `Packager.doBuild`; it makes disk images one at a time, behind
+  // `withToolsetLock`).  Another OS's build has one architecture.
+  concurrency: { jobs: 2 },
   // The packager writes `app-update.yml` from this into the unpacked app's
   // resources before any target packs it (electron-builder 26.18.0,
   // `PublishManager`'s after-pack step): on Linux whatever the targets, so

@@ -164,7 +164,7 @@ it("a release's DMG is submitted again while Apple gives notarytool no answer, w
   const notarizing = async (dmg: string, answers: Array<Answer>) => {
     const calls: Array<string> = [];
     const pauses: Array<number> = [];
-    const run = (cmd: string, args: ReadonlyArray<string>) => {
+    const run = async (cmd: string, args: ReadonlyArray<string>) => {
       calls.push([cmd, ...args.slice(0, 3)].join(" "));
       return answers.shift() ?? { status: 0, stdout: "" };
     };
