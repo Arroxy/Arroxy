@@ -1854,9 +1854,11 @@ function TaskRow({
               The speed keeps the width of most speeds, so the uploader stays still as it changes.
               The group takes only the room the rest of the line leaves, up to its whole width,
               so it gives way before the state's words do: a shrink weighted against their
-              width still cut them. */}
+              width still cut them.  It shows last, after the size and the files, so the room it
+              keeps when a field wraps out falls at the line's end, not between the time and the
+              size. */}
           {parts || by || site ? (
-            <span className="hidden h-[1lh] max-w-max grow basis-0 flex-wrap overflow-hidden @lg/list:flex">
+            <span className="order-last hidden h-[1lh] max-w-max grow basis-0 flex-wrap overflow-hidden @lg/list:flex">
               <span aria-hidden className="h-[1lh] w-0" />
               {parts ? (
                 <span className="min-w-[11ch] whitespace-nowrap">
