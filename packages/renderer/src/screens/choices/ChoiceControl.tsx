@@ -13,7 +13,7 @@ import {
   type LucideIcon,
   ScrollText,
 } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
@@ -76,22 +76,37 @@ export function ChoiceControl(props: Props) {
         onChange={line.set}
       />
     );
-  if (def.control === "text")
-    return (
-      <Input
-        data-control
-        className={cn("h-7 text-sm", width)}
-        dir="ltr"
-        aria-label={line.label}
-        aria-describedby={describedBy}
-        value={line.picked === undefined ? "" : line.text}
-        placeholder={line.text}
-        onChange={(e) => line.set(typedValue(def.key, e.target.value))}
-      />
-    );
+  if (def.control === "text") return <TextControl {...props} />;
   if (def.control === "select" || def.control === "switch" || def.control === "buttons")
     return <MenuControl {...props} />;
   return <PanelControl {...props} />;
+}
+
+function TextControl({ line, describedBy }: Props) {
+  // What the person types stays as typed until they leave the field, where the
+  // value it gives reads another way, such as "cats, " on the way to "cats, dogs".
+  const [typing, setTyping] = useState<{ text: string; held: unknown }>();
+  const valueOf = (t: { text: string; held: unknown }) =>
+    typedValue(line.key, t.text, t.held, line.inherited);
+  const stands =
+    typing !== undefined && JSON.stringify(valueOf(typing)) === JSON.stringify(line.picked);
+  return (
+    <Input
+      data-control
+      className={cn("h-7 text-sm", width)}
+      dir="ltr"
+      aria-label={line.label}
+      aria-describedby={describedBy}
+      value={stands ? typing.text : line.picked === undefined ? "" : line.text}
+      placeholder={line.text}
+      onChange={(e) => {
+        const next = { text: e.target.value, held: stands ? typing.held : line.picked };
+        setTyping(next);
+        line.set(valueOf(next));
+      }}
+      onBlur={() => setTyping(undefined)}
+    />
+  );
 }
 
 function MenuControl({ line, describedBy }: Props) {

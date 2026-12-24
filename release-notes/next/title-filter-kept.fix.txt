@@ -1,0 +1,1 @@
+Editing Title contains no longer drops the words that leave videos out, which an agent or the command line can set, and several words stay separate.

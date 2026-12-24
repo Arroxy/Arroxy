@@ -86,12 +86,32 @@ export type ChoiceRow = {
 export type ChoiceGroup = Group & { readonly rows: ReadonlyArray<ChoiceRow> };
 
 const text = new Set<Key>(["folder", "fileName", "filter.title"]);
-/** The value a text row's typed text gives its choice; none while it is empty. */
-export const typedValue = (key: Key, typed: string): unknown =>
-  typed === ""
-    ? undefined
-    : key === "filter.title"
-      ? { matches: [typed] }
+type TitleFilter = {
+  readonly matches?: ReadonlyArray<string>;
+  readonly excludes?: ReadonlyArray<string>;
+};
+// The row holds the words a title must have. The words it must not have, which
+// only another client sets, stay as they are; and several words, shown with
+// commas between, stay several, each enough alone.
+const typedTitle = (typed: string, held?: TitleFilter, beneath?: TitleFilter): unknown => {
+  const { matches: shown = [], excludes } = held ?? beneath ?? {};
+  const words = shown.length > 1 ? typed.split(",").map((w) => w.trim()) : [typed];
+  const matches = words.filter((w) => w !== "");
+  if (!excludes?.length) return matches.length ? { matches } : undefined;
+  if (matches.length) return { matches, excludes };
+  return JSON.stringify(excludes) === JSON.stringify(beneath?.excludes) ? undefined : { excludes };
+};
+/**
+ * The value a text row's typed text gives its choice; none while it is empty,
+ * unless a Title filter still has words to leave out.
+ * `held` is the layer's own value when the typing began, and `beneath` what
+ * applies without one: a Title filter keeps what they hold that the row can't show.
+ */
+export const typedValue = (key: Key, typed: string, held?: unknown, beneath?: unknown): unknown =>
+  key === "filter.title"
+    ? typedTitle(typed, held as TitleFilter | undefined, beneath as TitleFilter | undefined)
+    : typed === ""
+      ? undefined
       : key === "fileName"
         ? { text: typed }
         : typed;

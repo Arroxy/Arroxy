@@ -10,7 +10,7 @@ import i18next from "i18next";
 import ICU from "i18next-icu";
 import { catalogs } from "@arroxy/client/catalogs";
 import en from "../src/locales/en.json" with { type: "json" };
-import { beneathFrom, beneathOf } from "../src/view/choices.ts";
+import { beneathFrom, beneathOf, typedValue } from "../src/view/choices.ts";
 import { exactText, valueText } from "../src/view/value.ts";
 
 // Hand-written resolved choices, modeled on what `plan` answers for a draft add.
@@ -232,5 +232,26 @@ describe("how a choice's value reads", () => {
     expect(valueText(x, "names.item", "{track|place:02} {title}")).toBe(
       "‹track number or place in the list› ‹title›",
     );
+  });
+});
+
+describe("typing in Title contains", () => {
+  const typed = (text: string, held?: object, beneath?: object) =>
+    typedValue("filter.title", text, held, beneath);
+
+  it("keeps the words that turn a video away, which the row can't show, whether they are set here or beneath", () => {
+    const held = { matches: ["cats"], excludes: ["trailer"] };
+    expect(typed("dogs", held)).toEqual({ matches: ["dogs"], excludes: ["trailer"] });
+    expect(typed("", held)).toEqual({ excludes: ["trailer"] });
+    expect(typed("dogs", undefined, held)).toEqual({ matches: ["dogs"], excludes: ["trailer"] });
+    expect(typed("", undefined, held)).toBeUndefined();
+  });
+
+  it("keeps several words several, whether they are set here or beneath, and one word with a comma one", () => {
+    const held = { matches: ["cats", "dogs"] };
+    expect(typed("cats, dogs, birds", held)).toEqual({ matches: ["cats", "dogs", "birds"] });
+    expect(typed("cats, ", held)).toEqual({ matches: ["cats"] });
+    expect(typed("cats, birds", undefined, held)).toEqual({ matches: ["cats", "birds"] });
+    expect(typed("Hello, world", { matches: ["Hello"] })).toEqual({ matches: ["Hello, world"] });
   });
 });
