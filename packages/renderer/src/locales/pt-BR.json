@@ -1360,6 +1360,20 @@
     "accentOwn": "Personalizada…",
     "accentOwnTitle": "Cor de destaque personalizada",
     "accentOwnHint": "Vermelho, âmbar e verde não estão aqui: eles indicam o que falhou, o que precisa de você e o que deu certo.",
+    "glassHint": "Intensidade da luz e do desfoque na janela. Em Desativado, o visual fica simples e plano.",
+    "glasses": {
+      "off": "Desativado",
+      "soft": "Suave",
+      "medium": "Médio",
+      "maximum": "Máximo"
+    },
+    "noGlass": {
+      "no_graphics": "Desativado por enquanto: o efeito precisa de uma placa de vídeo, e o Arroxy não consegue usar uma aqui.",
+      "failed": "Desativado por enquanto: o driver de vídeo deste dispositivo não conseguiu exibir o efeito. O Arroxy tentará novamente na próxima vez que for aberto.",
+      "slow": "Desativado por enquanto: o efeito deixaria este dispositivo mais lento. O Arroxy tentará novamente na próxima vez que for aberto.",
+      "system": "Desativado por enquanto: as configurações deste dispositivo pedem janelas simples, sem transparência.",
+      "contrast": "Desativado enquanto o Contraste estiver em Máximo."
+    },
     "contrastHint": "O quanto o texto cinza e as linhas se destacam. Tudo continua legível em qualquer nível.",
     "contrasts": {
       "softest": "Mínimo",

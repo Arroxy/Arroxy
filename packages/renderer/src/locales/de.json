@@ -1360,6 +1360,20 @@
     "accentOwn": "Eigene…",
     "accentOwnTitle": "Eigene Akzentfarbe",
     "accentOwnHint": "Rot, Gelb und Grün fehlen hier: Sie zeigen, was fehlgeschlagen ist, was Ihre Aufmerksamkeit braucht und was geklappt hat.",
+    "glassHint": "Wie viel Licht und Unschärfe das Fenster zeigt. „Aus“ ist schlicht und flach.",
+    "glasses": {
+      "off": "Aus",
+      "soft": "Leicht",
+      "medium": "Mittel",
+      "maximum": "Maximal"
+    },
+    "noGlass": {
+      "no_graphics": "Vorerst aus: Der Effekt braucht eine Grafikkarte, und Arroxy kann hier keine verwenden.",
+      "failed": "Vorerst aus: Der Grafiktreiber dieses Geräts konnte den Effekt nicht darstellen. Arroxy versucht es beim nächsten Öffnen erneut.",
+      "slow": "Vorerst aus: Der Effekt würde dieses Gerät verlangsamen. Arroxy versucht es beim nächsten Öffnen erneut.",
+      "system": "Vorerst aus: Laut den Einstellungen dieses Geräts sollen Fenster schlicht und ohne Transparenz sein.",
+      "contrast": "Aus, solange „Kontrast“ auf „Sehr stark“ steht."
+    },
     "contrastHint": "Wie deutlich sich grauer Text und Linien abheben. Jede Stufe bleibt gut lesbar.",
     "contrasts": {
       "softest": "Sehr sanft",

@@ -12805,6 +12805,36 @@
       "meaning": "827e97bd1e5f1dfd",
       "review": "ok",
       "back": "a text size (pixels), {min} to {max}"
+    },
+    "notice.aurora_back": {
+      "hash": "1f97acadd49e4437",
+      "meaning": "25974904753321a8",
+      "review": "ok",
+      "back": "Aurora is back: the moving sky in the old version of Arroxy is your theme once again"
+    },
+    "notice.aurora_offered": {
+      "hash": "9049599fea81446c",
+      "meaning": "d9a3e004df2fcde3",
+      "review": "ok",
+      "back": "Aurora, the moving sky in the old version of Arroxy, can now be used as a theme here"
+    },
+    "action.use_arroxy_theme": {
+      "hash": "45239a6c5dbca75d",
+      "meaning": "eae8fbc811ddee3a",
+      "review": "ok",
+      "back": "Use Arroxy's default theme"
+    },
+    "action.use_aurora": {
+      "hash": "47087514c7476200",
+      "meaning": "8dfa1d5769d8a748",
+      "review": "ok",
+      "back": "Use the Aurora theme"
+    },
+    "value.DevicePref.glass": {
+      "hash": "784f433e6dcf03e6",
+      "meaning": "127074f570ca9813",
+      "review": "ok",
+      "back": "Glass effect"
     }
   },
   "renderer": {
@@ -27075,6 +27105,71 @@
       "meaning": "ef1600098387463d",
       "review": "ok",
       "back": "{size} pixels"
+    },
+    "settings.glassHint": {
+      "hash": "41ba493fc07d0676",
+      "meaning": "b19013f567615c71",
+      "review": "ok",
+      "back": "How much light comes through the window and how blurred it is. With “Off” chosen, the window looks simple and flat.",
+      "polished": true
+    },
+    "settings.glasses.off": {
+      "hash": "d0def7d78e35535e",
+      "meaning": "47b5cc9919b18a33",
+      "review": "ok",
+      "back": "Off"
+    },
+    "settings.glasses.soft": {
+      "hash": "1ee2f88b20195dee",
+      "meaning": "c7941ca8d40e647a",
+      "review": "ok",
+      "back": "Soft"
+    },
+    "settings.glasses.medium": {
+      "hash": "52ec163de83aa05f",
+      "meaning": "209f7dd4d1d0fa69",
+      "review": "ok",
+      "back": "Medium"
+    },
+    "settings.glasses.maximum": {
+      "hash": "82fcba22eeb8c572",
+      "meaning": "3a3f56bc973c95df",
+      "review": "ok",
+      "back": "Maximum"
+    },
+    "settings.noGlass.no_graphics": {
+      "hash": "b34b5e0821e526ba",
+      "meaning": "462976cbebca1a3e",
+      "review": "ok",
+      "back": "Off for now: this effect needs a graphics card, but Arroxy can't use a graphics card here."
+    },
+    "settings.noGlass.failed": {
+      "hash": "1f97eae1d52e666b",
+      "meaning": "d260ef30872add60",
+      "review": "ok",
+      "back": "Off for now: this device's graphics driver failed to draw this effect. Arroxy will retry the next time it opens."
+    },
+    "settings.noGlass.slow": {
+      "hash": "7588273956add456",
+      "meaning": "6425d820bb227cfd",
+      "review": "ok",
+      "back": "Off for the time being: this effect would slow this device down. Arroxy will retry the next time it opens.",
+      "polished": true
+    },
+    "settings.noGlass.system": {
+      "hash": "0bdcac5db0894c5f",
+      "meaning": "a17af80f3e4b54a8",
+      "terms": {
+        "part": "部分"
+      },
+      "review": "ok",
+      "back": "Off for now: this device's settings require windows to use an opaque, plain look."
+    },
+    "settings.noGlass.contrast": {
+      "hash": "1bb28dbcbdfece45",
+      "meaning": "80b137f7c7ff989e",
+      "review": "ok",
+      "back": "Off when \"Contrast\" is set to \"Strongest\"."
     }
   },
   "core": {

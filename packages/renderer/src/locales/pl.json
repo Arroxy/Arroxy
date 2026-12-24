@@ -1360,6 +1360,20 @@
     "accentOwn": "Własny…",
     "accentOwnTitle": "Własny kolor akcentu",
     "accentOwnHint": "Nie ma tu czerwonego, bursztynowego ani zielonego: oznaczają to, co się nie udało, co wymaga Twojej reakcji i co się powiodło.",
+    "glassHint": "Intensywność światła i rozmycia w oknie. „Wyłączone” oznacza zwykłe, płaskie okno.",
+    "glasses": {
+      "off": "Wyłączone",
+      "soft": "Delikatne",
+      "medium": "Średnie",
+      "maximum": "Maksymalne"
+    },
+    "noGlass": {
+      "no_graphics": "Na razie wyłączone: potrzebna jest karta graficzna, a tutaj Arroxy nie może z niej skorzystać.",
+      "failed": "Na razie wyłączone: sterownik graficzny tego urządzenia nie zdołał wyświetlić efektu. Arroxy spróbuje ponownie przy następnym uruchomieniu.",
+      "slow": "Na razie wyłączone: efekt spowolniłby to urządzenie. Arroxy spróbuje ponownie przy następnym uruchomieniu.",
+      "system": "Na razie wyłączone: ustawienia tego urządzenia wymagają zwykłych okien, bez przezroczystości.",
+      "contrast": "Wyłączone, gdy opcja „Kontrast” jest ustawiona na „Najwyższy”."
+    },
     "contrastHint": "Jak mocno wyróżniają się szary tekst i linie. Na każdym poziomie wszystko pozostaje czytelne.",
     "contrasts": {
       "softest": "Najniższy",

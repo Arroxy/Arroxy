@@ -1360,6 +1360,20 @@
     "accentOwn": "Personnalisée…",
     "accentOwnTitle": "Votre couleur d'accentuation",
     "accentOwnHint": "Pas de rouge, d'orange ni de vert ici : ils signalent ce qui a échoué, ce qui demande votre attention et ce qui a réussi.",
+    "glassHint": "Quantité de lumière et de flou dans la fenêtre. « Désactivé » donne un aspect uni et plat.",
+    "glasses": {
+      "off": "Désactivé",
+      "soft": "Léger",
+      "medium": "Moyen",
+      "maximum": "Maximal"
+    },
+    "noGlass": {
+      "no_graphics": "Désactivé pour le moment : il faut une carte graphique, et Arroxy ne peut pas en utiliser ici.",
+      "failed": "Désactivé pour le moment : le pilote graphique de cet appareil n'a pas pu l'afficher. Arroxy réessaiera à sa prochaine ouverture.",
+      "slow": "Désactivé pour le moment : il ralentirait cet appareil. Arroxy réessaiera à sa prochaine ouverture.",
+      "system": "Désactivé pour le moment : les réglages de cet appareil demandent des fenêtres unies, sans transparence.",
+      "contrast": "Désactivé tant que « Contraste » est sur « Très fort »."
+    },
     "contrastHint": "À quel point le texte gris et les lignes ressortent. Tout reste lisible à chaque niveau.",
     "contrasts": {
       "softest": "Très doux",

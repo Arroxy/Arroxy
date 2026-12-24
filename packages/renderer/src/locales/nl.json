@@ -1360,6 +1360,20 @@
     "accentOwn": "Eigen kleur…",
     "accentOwnTitle": "Je eigen accentkleur",
     "accentOwnHint": "Rood, oranje en groen staan er niet bij: die geven aan wat is mislukt, wat je aandacht nodig heeft en wat is gelukt.",
+    "glassHint": "Hoeveel licht en vervaging het venster heeft. “Uit” is effen en vlak.",
+    "glasses": {
+      "off": "Uit",
+      "soft": "Zacht",
+      "medium": "Gemiddeld",
+      "maximum": "Maximaal"
+    },
+    "noGlass": {
+      "no_graphics": "Voorlopig uit: hiervoor is een videokaart nodig en Arroxy kan er hier geen gebruiken.",
+      "failed": "Voorlopig uit: het grafische stuurprogramma van dit apparaat kon het effect niet weergeven. Arroxy probeert het opnieuw als je de app weer opent.",
+      "slow": "Voorlopig uit: het effect zou dit apparaat vertragen. Arroxy probeert het opnieuw als je de app weer opent.",
+      "system": "Voorlopig uit: volgens de instellingen van dit apparaat moeten vensters effen zijn, zonder doorzichtige delen.",
+      "contrast": "Uit zolang “Contrast” op “Heel sterk” staat."
+    },
     "contrastHint": "Hoe sterk grijze tekst en lijnen afsteken. Elke stand blijft goed leesbaar.",
     "contrasts": {
       "softest": "Heel zacht",

@@ -1360,6 +1360,20 @@
     "accentOwn": "自訂…",
     "accentOwnTitle": "自訂強調色",
     "accentOwnHint": "這裡沒有紅色、琥珀色和綠色：它們分別代表失敗、需要您處理和成功。",
+    "glassHint": "視窗透光和模糊的程度。選擇「關閉」時，視窗外觀簡潔扁平。",
+    "glasses": {
+      "off": "關閉",
+      "soft": "柔和",
+      "medium": "中等",
+      "maximum": "最大"
+    },
+    "noGlass": {
+      "no_graphics": "暫時關閉：此效果需要顯示卡，但 Arroxy 在這裡無法使用顯示卡。",
+      "failed": "暫時關閉：此裝置的顯示卡驅動程式無法繪製此效果。Arroxy 下次開啟時會重試。",
+      "slow": "暫時關閉：該效果會拖慢此裝置。Arroxy 下次開啟時會重試。",
+      "system": "暫時關閉：此裝置的設定要求視窗使用不透明的簡潔外觀。",
+      "contrast": "「對比」設為「最強」時關閉。"
+    },
     "contrastHint": "灰色文字和線條的醒目程度。每個等級都清楚易讀。",
     "contrasts": {
       "softest": "最弱",

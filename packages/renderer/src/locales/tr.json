@@ -1360,6 +1360,20 @@
     "accentOwn": "Kendi renginiz…",
     "accentOwnTitle": "Kendi vurgu renginiz",
     "accentOwnHint": "Kırmızı, kehribar ve yeşil burada yok: neyin başarısız olduğunu, neyin sizi beklediğini ve neyin başarılı olduğunu gösterirler.",
+    "glassHint": "Penceredeki ışık ve bulanıklık miktarı. Kapalıyken pencere sade ve düzdür.",
+    "glasses": {
+      "off": "Kapalı",
+      "soft": "Hafif",
+      "medium": "Orta",
+      "maximum": "Maksimum"
+    },
+    "noGlass": {
+      "no_graphics": "Şimdilik kapalı: ekran kartı gerekiyor, ancak Arroxy burada bir ekran kartı kullanamıyor.",
+      "failed": "Şimdilik kapalı: bu cihazın grafik sürücüsü efekti çizemedi. Arroxy bir sonraki açılışta yeniden dener.",
+      "slow": "Şimdilik kapalı: efekt bu cihazı yavaşlatır. Arroxy bir sonraki açılışta yeniden dener.",
+      "system": "Şimdilik kapalı: bu cihazın ayarlarında saydamlık içermeyen sade pencereler seçili.",
+      "contrast": "Kontrast “En yüksek” düzeyindeyken kapalı."
+    },
     "contrastHint": "Gri metnin ve çizgilerin ne kadar belirgin olduğu. Her düzeyde okunaklı kalır.",
     "contrasts": {
       "softest": "En düşük",

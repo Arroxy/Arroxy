@@ -1360,6 +1360,20 @@
     "accentOwn": "Personalizado…",
     "accentOwnTitle": "Tu propio color de énfasis",
     "accentOwnHint": "El rojo, el ámbar y el verde no están aquí: indican las fallas, lo que requiere tu atención y lo que salió bien.",
+    "glassHint": "Cuánta luz y cuánto desenfoque tiene la ventana. «Desactivado» la deja lisa y plana.",
+    "glasses": {
+      "off": "Desactivado",
+      "soft": "Suave",
+      "medium": "Medio",
+      "maximum": "Máximo"
+    },
+    "noGlass": {
+      "no_graphics": "Desactivado por ahora: necesita una tarjeta gráfica y Arroxy no puede usar ninguna aquí.",
+      "failed": "Desactivado por ahora: el controlador gráfico de este dispositivo no pudo mostrarlo. Arroxy lo intentará de nuevo la próxima vez que se abra.",
+      "slow": "Desactivado por ahora: haría más lento este dispositivo. Arroxy lo intentará de nuevo la próxima vez que se abra.",
+      "system": "Desactivado por ahora: la configuración de este dispositivo pide ventanas lisas, sin transparencias.",
+      "contrast": "Desactivado mientras «Contraste» esté en «Muy intenso»."
+    },
     "contrastHint": "Cuánto resaltan el texto gris y las líneas. Todos los niveles son legibles.",
     "contrasts": {
       "softest": "Muy suave",

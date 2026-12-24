@@ -1360,6 +1360,20 @@
     "accentOwn": "Personalizzato…",
     "accentOwnTitle": "Il tuo colore d'accento",
     "accentOwnHint": "Rosso, giallo e verde qui non ci sono: indicano gli errori, ciò che richiede la tua attenzione e ciò che è riuscito.",
+    "glassHint": "Quanta luce e sfocatura ha la finestra. “Disattivato” la rende semplice e piatta.",
+    "glasses": {
+      "off": "Disattivato",
+      "soft": "Leggero",
+      "medium": "Medio",
+      "maximum": "Massimo"
+    },
+    "noGlass": {
+      "no_graphics": "Per ora disattivato: serve una scheda grafica e qui Arroxy non può usarne una.",
+      "failed": "Per ora disattivato: il driver grafico di questo dispositivo non è riuscito a mostrarlo. Arroxy ci riproverà alla prossima apertura.",
+      "slow": "Per ora disattivato: rallenterebbe questo dispositivo. Arroxy ci riproverà alla prossima apertura.",
+      "system": "Per ora disattivato: le impostazioni di questo dispositivo richiedono finestre semplici, senza trasparenze.",
+      "contrast": "Disattivato finché “Contrasto” è su “Molto intenso”."
+    },
     "contrastHint": "Quanto risaltano il testo grigio e le linee. Ogni livello resta leggibile.",
     "contrasts": {
       "softest": "Molto tenue",
