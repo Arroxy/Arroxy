@@ -383,13 +383,19 @@ check(
 const deviceNewer = {
   _tag: "device",
   ...env({ _tag: "device", id: "d1" }),
-  spec: { name: "Mac", activeProfile: "builtin.1080p", theme: "sepia", fontSize: 14 },
+  spec: {
+    name: "Mac",
+    activeProfile: "builtin.1080p",
+    theme: "sepia",
+    fontSize: 14,
+    hotkey: { key: "MediaPlayPause", modifiers: ["primary"] },
+  },
   shipped: {},
   thisSession: true,
   paired: false,
 };
 check(
-  "a device's spec keeps a newer value and a newer field when one known field changes",
+  "a device's spec keeps a newer value, a newer shortcut key and a newer field when one known field changes",
   same(
     backOf(DeviceW.spec, deviceNewer, (x: object) => ({ ...x, name: "MacBook" })),
     { ...deviceNewer.spec, name: "MacBook" },

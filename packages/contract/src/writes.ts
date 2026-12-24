@@ -63,6 +63,7 @@ import {
   oneOf,
   opt,
   optDescribed,
+  pair,
   struct,
   tagged,
   vstruct,
@@ -747,7 +748,8 @@ export const hotkeyRefusal = (
 export const Hotkey = annotate(
   checked(
     struct({
-      key: HotkeyKey,
+      // A client reads a key a newer core takes as it came.
+      key: pair(HotkeyKey, OwnText),
       modifiers: arr(
         enumOf("HotkeyModifier", {
           primary: "Cmd on macOS, Ctrl elsewhere",
