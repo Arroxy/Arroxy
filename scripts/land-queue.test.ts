@@ -122,7 +122,7 @@ describe("pnpm land: the queue", () => {
     expect(landed).not.toContain("a.test.ts: a");
     const said = git(["log", "--reverse", "--format=%B", STATE_REF], main);
     expect(said).toMatch(
-      /ejected a \(8\): stack [0-9a-f]{10} failed in shared\.test\.ts, which fails alone on a's tip and passes alone on the tip before it/,
+      /ejected a \(8\): stack [0-9a-f]{10} failed in shared\.test\.ts, whose failing test fails alone on a's tip and passes alone on the tip before it/,
     );
     expect(callers.find((x) => x.n === "a")?.c.errors.join("\n")).toContain(
       "FAIL  |in process| shared.test.ts > breaks",

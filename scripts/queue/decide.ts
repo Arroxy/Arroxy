@@ -242,9 +242,11 @@ export interface View {
    * or of one entry in tests none changed: its failing test files to run alone
    * on its tips and on next's, once (`start`); the runs going; the entry
    * whose tip is the first to fail them alone (`found`); or that they fail
-   * alone on next's tip too (`next`).  Undefined when there are no files to
-   * run or the runs name no entry: the search then halves, and the one
-   * entry is judged as before.
+   * alone on next's tip too (`next`), pass on the whole stack's (`green`),
+   * or failed otherwise on a tip before (`unclear`).  Undefined when there
+   * are no files to run or the runs gave no verdict: an entry the files
+   * blame (`aloneFirst`) is then ejected, else the search halves, and the
+   * one entry is judged as before.
    */
   readonly probe: (sha: string) => Probe | undefined;
   /**
@@ -298,6 +300,8 @@ export type Probe =
   | { readonly kind: "next"; readonly file: string; readonly who: string }
   /** The failing test passed alone on the whole stack's tip: no entry breaks it, so a flake or the full run's own. */
   | { readonly kind: "green" }
+  /** A tip before the first to fail failed in other tests: no one is blamed, and the stack is halved. */
+  | { readonly kind: "unclear" }
   | { readonly kind: "found"; readonly id: number; readonly file: string };
 
 /** How long the runs of a stack's failing test alone are waited for. */
@@ -355,18 +359,37 @@ export const probeRound = (
  * stack for a file that failed alone on every tip, next's too); and no tip is
  * the first to fail unless the control passed, so a control that ended with
  * no verdict or never showed leaves the failure unnamed.
+ * What each failed run failed in (`failedIn`, as `failingTests` names it)
+ * counts too, beside the stack's own failing tests (`wanted`): the control,
+ * and the whole stack's tip, that failed only in other tests of the file
+ * passed for this; so did another tip whose failures the control has as
+ * well, as they come of next.  One that failed in others still, before the
+ * first to fail, is `unclear`: they may be the same break under another
+ * name, or a record cut short, and calling that tip clean would blame the
+ * entry after it.
  */
 export const probed = (
   probe: NonNullable<Stack["probe"]>,
-  runs: (tip: string) => Verdict | "none",
+  ran: (tip: string) => Verdict | "none",
   now: number,
+  wanted: ReadonlyArray<string> = [],
+  failedIn: (tip: string) => ReadonlyArray<string> | undefined = () => undefined,
 ):
   | { readonly kind: "going" }
   | { readonly kind: "green" }
   | { readonly kind: "next" }
+  | { readonly kind: "unclear" }
   | { readonly kind: "more"; readonly counts: ReadonlyArray<number> }
   | { readonly kind: "found"; readonly count: number }
   | undefined => {
+  const ofNext = new Set(probe.base === undefined ? [] : (failedIn(probe.base) ?? []));
+  const runs = (tip: string): Verdict | "none" | "unclear" => {
+    const v = ran(tip);
+    const named = failedIn(tip);
+    if (v !== "failed" || failsIn(named, wanted)) return v;
+    if (tip === probe.base || tip === probe.tips.at(-1)) return "passed";
+    return named?.every((n) => ofNext.has(n)) === true ? "passed" : "unclear";
+  };
   const control = probe.base === undefined ? undefined : runs(probe.base);
   if (control === "failed") return { kind: "next" };
   // An older land.ts ran every tip at once and says none of `asked`.
@@ -399,12 +422,28 @@ export const probed = (
   if (whole !== "failed") return undefined;
   const ordered = [...states].toSorted(([a], [b]) => a - b);
   const at = ordered.findIndex(([, st]) => st === "failed");
-  if (!ordered.slice(0, at).every(([, st]) => st === "passed")) return undefined;
+  const before = ordered.slice(0, at).map(([, st]) => st);
+  if (before.includes("unclear")) return { kind: "unclear" };
+  if (!before.every((st) => st === "passed")) return undefined;
   const failed = ordered[at]?.[0] ?? 0;
   const passed = ordered[at - 1]?.[0] ?? 0;
   return failed - passed === 1
     ? { kind: "found", count: failed }
     : { kind: "more", counts: probeRound(passed, failed, false) };
+};
+
+/**
+ * Whether a run whose record names `named` (`failingTests`) failed in any of
+ * `wanted`: yes when either names no test, and when one names the file or a
+ * group of tests, as a failed hook does, which stands for every test in it.
+ */
+const failsIn = (
+  named: ReadonlyArray<string> | undefined,
+  wanted: ReadonlyArray<string>,
+): boolean => {
+  if (named === undefined || named.length === 0 || wanted.length === 0) return true;
+  const holds = (outer: string, n: string) => n === outer || n.startsWith(`${outer} > `);
+  return named.some((n) => wanted.some((w) => holds(n, w) || holds(w, n)));
 };
 
 const since = (st: Stack | undefined): number | undefined => st?.dispatched ?? st?.pushed;
@@ -1163,7 +1202,7 @@ export const outcomeLine = (e: Entry, o: Outcome): string => {
       if (o.rewritten !== undefined)
         return `ejected ${e.branch} (8): ${rebaseOn(e.branch, o.rewritten)}`;
       if (o.alone === true && o.blame !== undefined)
-        return `ejected ${e.branch} (8): stack ${short(o.sha)} failed in ${o.blame.join(", ")}, which fails alone on ${e.branch}'s tip and passes alone on the tip before it, so ${e.branch} is ejected on blame without a search: ${o.link}`;
+        return `ejected ${e.branch} (8): stack ${short(o.sha)} failed in ${o.blame.join(", ")}, whose failing test fails alone on ${e.branch}'s tip and passes alone on the tip before it, so ${e.branch} is ejected on blame without a search: ${o.link}`;
       return o.blame === undefined
         ? `ejected ${e.branch} (8): stack ${short(o.sha)} failed${o.flake ? ", maybe a flake" : ""}: ${o.link}`
         : `ejected ${e.branch} (8): stack ${short(o.sha)} ${redIn(o.failures, o.blame)}, which ${o.through === true ? `only ${e.branch}'s changes reach, through what they import, of its entries` : `only ${e.branch} changed of its entries`}, so ${e.branch} is ejected on blame without a search: ${o.link}`;
@@ -1300,6 +1339,10 @@ export const failureHeadlines = (failures: ReadonlyArray<string>): ReadonlyArray
   }
   return [...found.values()].map((e) => (e.error === undefined ? e.head : `${e.head}: ${e.error}`));
 };
+
+/** Whether a red run's record was cut to its status's size, so it may lack a failing test. */
+export const truncated = (failures: ReadonlyArray<string>): boolean =>
+  failures.some((l) => l.trimEnd().endsWith("…"));
 
 /**
  * Each failing test a failed job's record names, as `<file> > <test>` (a line
@@ -2140,7 +2183,7 @@ export const record = (
         `run check.yml on queue again for ${short(pr.sha)} (${names(s, pr.ids)}): ${
           action.unnamed === true
             ? "its red run named no failing test (cut short, or its runners lost), so it says nothing of any branch"
-            : `${fileList(probe.file)} passed alone on its stack's own tip, so no entry breaks it and its red run may have been a flake`
+            : `the failing test of ${fileList(probe.file)} passed alone on its stack's own tip, so no entry breaks it and its red run may have been a flake`
         }`,
       );
       return {

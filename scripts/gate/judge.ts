@@ -136,7 +136,10 @@ const verdictOf = (
       case "cancelled":
         return { verdict: "passed_over", why: `${run.status} with nothing tested` };
       case "red":
-        return { verdict: "red", why: run.status };
+        return {
+          verdict: "red",
+          why: run.status === "success" ? "a job recorded a failure" : run.status,
+        };
       case "passed":
         return { verdict: "green", why: run.status };
     }

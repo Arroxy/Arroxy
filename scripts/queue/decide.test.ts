@@ -194,6 +194,18 @@ describe("decide", () => {
       { kind: "eject", count: 4, id: 3, blame: ["x.test.ts"], through: true },
     ],
     [
+      "an entry whose failing tests run alone first isn't blamed when those runs can't tell whose break it is: the stack is halved",
+      view(
+        four,
+        { "a+b+c+d": "red" },
+        {
+          culprit: () => ({ id: 3, files: ["x.test.ts"], through: true, aloneFirst: true }),
+          probe: () => ({ kind: "unclear" }),
+        },
+      ),
+      { kind: "push", count: 2 },
+    ],
+    [
       "tests that fail on next itself stop the queue before any blame",
       view(
         four,
@@ -1732,6 +1744,36 @@ describe("a red stack's failing test run alone, in rounds", () => {
         expect(rounds.length).toBeLessThanOrEqual(2);
         expect(Math.max(...rounds)).toBeLessThanOrEqual(5);
       }
+  });
+});
+
+describe("a red stack's failing test run alone, beside other tests of its file", () => {
+  // Three entries, the stack failing T; each run's failing tests by tip, none when it passed.
+  const search = (failed: Readonly<Record<string, ReadonlyArray<string>>>) =>
+    probed(
+      { file: "x.test.ts", at: NOW, tips: ["t1", "t2", "t3"], base: "next" },
+      (tip) => (failed[tip] === undefined ? "passed" : "failed"),
+      NOW + MINUTE,
+      [T],
+      (tip) => failed[tip],
+    );
+  const T = "x.test.ts > group > T";
+  const U = "x.test.ts > U";
+
+  it("blames the first entry to fail the stack's test, whatever else fails on next's tip and on every other", () => {
+    expect(search({ next: [U], t1: [U], t2: [U, T], t3: [T] })).toEqual({
+      kind: "found",
+      count: 2,
+    });
+  });
+  it("blames no one when the tip before failed in a test next passes, which may be the same break under another name", () => {
+    expect(search({ t2: [U], t3: [T] })).toEqual({ kind: "unclear" });
+  });
+  it("blames next, not an entry, when a hook of the test's own group fails on next's tip", () => {
+    expect(search({ next: ["x.test.ts > group"], t2: [T], t3: [T] })).toEqual({ kind: "next" });
+  });
+  it("says a flake when the whole stack's tip fails only in another test", () => {
+    expect(search({ t3: [U] })).toEqual({ kind: "green" });
   });
 });
 

@@ -252,8 +252,13 @@
 // stack takes the time of a full run: when the whole stack's tip fails them
 // alone, and `next`'s does not, the first prefix to fail them
 // ejects its last entry on blame (8), the state's log saying it fails alone
-// on that entry's tip and passes alone on the one before.  A control that
-// fails them too says that no entry's changes break them: next itself is red,
+// on that entry's tip and passes alone on the one before.  A tip fails them
+// only when its run's record names one of the stack's failing tests, or names
+// no test.  Another test of the file failing says nothing on `next`'s tip and
+// on the whole stack's, whose failure is then taken for a flake and runs
+// again; on a tip between, it says nothing only when `next`'s tip fails it
+// too, else the search blames no one and the stack is halved.
+// A control that fails them too says that no entry's changes break them: next itself is red,
 // so the queue stops, no one is ejected, and the stop says who last changed
 // the files and what landed last on `next`, to fix or quarantine them on a
 // branch landed with `--front`.  A lone entry whose failing test files no
@@ -553,6 +558,7 @@ import {
   failureHeadlines,
   failingFiles,
   failingTests,
+  truncated,
   isOutcomeLine,
   outcomeLine,
   idleQueue,
@@ -608,6 +614,7 @@ import {
   PROBE_WORKFLOW,
   isProbeBranch,
   probeBranch,
+  probeRun,
   probeVerdict,
   push,
   QUEUE,
@@ -3272,12 +3279,15 @@ const probeBranches = (probe: NonNullable<State["stacks"][number]["probe"]>): Ar
     probeBranch(tip, probe.at),
   );
 
-/** Whether the search ended or the probe came from an obsolete timing check. */
+/** Whether the search ended or the probe came from an obsolete timing check (`probed`'s arguments). */
 const probeOver = (
   probe: NonNullable<State["stacks"][number]["probe"]>,
   runs: (tip: string) => ReturnType<typeof probeVerdict>,
   now: number,
-): boolean => probe.confirm === true || probed(probe, runs, now)?.kind !== "going";
+  wanted: ReadonlyArray<string>,
+  failedIn: (tip: string) => ReadonlyArray<string> | undefined,
+): boolean =>
+  probe.confirm === true || probed(probe, runs, now, wanted, failedIn)?.kind !== "going";
 
 /** The labels the jobs of a `queue` run ask for (check.yml's plan job). */
 const QUEUE_LABELS = ["queue", "windows-suite", "windows", "windows-screens"];
@@ -3384,6 +3394,8 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
       const judged = new Map<string, Judged>();
       const failedOf = (sha: string) => state.stacks.find((st) => st.sha === sha)?.failed;
       const probeRunsOf = new Map<string, ReturnType<typeof probeVerdict>>();
+      // The tests each failed run alone named, by the same key.
+      const probeFailedOf = new Map<string, ReadonlyArray<string>>();
       /** Who last changed the files a probe found failing alone on next, and what landed last on it. */
       const whoNext = (file: string): string =>
         `${file
@@ -3480,18 +3492,29 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
         // The runs of each probed red stack's tips, which its failing test ran alone on.
         const probeRuns = probeRunsOf;
         probeRuns.clear();
+        probeFailedOf.clear();
         for (const p of prefixes) {
           if (judged.get(p.sha)?.verdict !== "red") continue;
           const probe = state.stacks.find((st) => st.sha === p.sha)?.probe;
           for (const tip of [
             ...(probe?.base === undefined ? [] : [probe.base]),
             ...(probe?.tips.filter((_, i) => probe.asked?.includes(i + 1) ?? true) ?? []),
-          ])
-            if (!probeRuns.has(`${tip} ${probe?.at}`))
-              probeRuns.set(
-                `${tip} ${probe?.at}`,
-                probeVerdict(await d.forgejo.runs(tip), tip, probe?.at ?? 0),
-              );
+          ]) {
+            const key = `${tip} ${probe?.at}`;
+            if (probeRuns.has(key)) continue;
+            const runs = await d.forgejo.runs(tip);
+            const said = probeVerdict(runs, tip, probe?.at ?? 0);
+            probeRuns.set(key, said);
+            const run = said === "failed" ? probeRun(runs, tip, probe?.at ?? 0) : undefined;
+            if (run === undefined) continue;
+            const failures = failuresOf(run, await d.forgejo.statuses(tip));
+            // A record truncated to its status's size may lack the stack's
+            // test: next's own and the whole stack's then name none for sure,
+            // and a tip between names one more that no other run names.
+            const named = failingTests(failures);
+            const ends = tip === probe?.base || tip === probe?.tips.at(-1);
+            probeFailedOf.set(key, !truncated(failures) ? named : ends ? [] : [...named, "…"]);
+          }
         }
         const redOf = (p: Prefix): Red | undefined => {
           const failed = failedOf(p.sha);
@@ -3587,16 +3610,25 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
                   }
                 : start;
             }
-            const said = probed(probe, (tip) => probeRuns.get(`${tip} ${probe.at}`) ?? "none", now);
-            if (said === undefined || said.kind === "going" || said.kind === "green") return said;
-            if (said.kind === "more") {
+            const said = probed(
+              probe,
+              (tip) => probeRuns.get(`${tip} ${probe.at}`) ?? "none",
+              now,
+              // The stack's own record truncated may lack a test, so any failure counts as its.
+              truncated(red.failures) ? [] : failingTests(red.failures),
+              (tip) => probeFailedOf.get(`${tip} ${probe.at}`),
+            );
+            if (said?.kind === "more") {
               const start = searchStart(red.failures, state.stacks, sha);
               return start?.kind === "start" ? { ...start, counts: said.counts } : undefined;
             }
-            if (said.kind === "next")
+            if (said?.kind === "next")
               return { kind: "next", file: probe.file, who: whoNext(probe.file) };
-            const id = foundBy(prefixes, said.count, search);
-            return id === undefined ? undefined : { kind: "found", id, file: probe.file };
+            if (said?.kind === "found") {
+              const id = foundBy(prefixes, said.count, search);
+              return id === undefined ? undefined : { kind: "found", id, file: probe.file };
+            }
+            return said;
           },
           hung: (sha, files) => {
             const p = prefixes.find((x) => x.sha === sha);
@@ -3735,7 +3767,13 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
           ended: r.state.stacks.flatMap((st) =>
             st.probe !== undefined &&
             planned.prefixes.some((p) => p.sha === st.sha) &&
-            probeOver(st.probe, (tip) => probeRunsOf.get(`${tip} ${st.probe?.at}`) ?? "none", now)
+            probeOver(
+              st.probe,
+              (tip) => probeRunsOf.get(`${tip} ${st.probe?.at}`) ?? "none",
+              now,
+              failingTests(st.failed?.failures ?? []),
+              (tip) => probeFailedOf.get(`${tip} ${st.probe?.at}`),
+            )
               ? probeBranches(st.probe)
               : [],
           ),
@@ -3899,7 +3937,7 @@ const describe = (m: Moved): string => {
         return `${short(a.sha)} (${all}) failed on queue in ${(a.blame ?? []).join(", ")}, which ${only} ${a.id === undefined ? "one branch" : branchOf(a.id)} changed; the queue's order changed since, but its commit is the same: ejecting it on blame`;
       }
       if (a.alone === true && a.blame !== undefined)
-        return `${short(p(a.count ?? 1)?.sha)} (${branches(p(a.count ?? 1))}) failed on queue in ${a.blame.join(", ")}, which fails alone on the tip of ${waiting.find((e) => e.id === a.id)?.branch ?? "one branch"} and passes alone on the one before it: ejecting it on blame, with no search`;
+        return `${short(p(a.count ?? 1)?.sha)} (${branches(p(a.count ?? 1))}) failed on queue in ${a.blame.join(", ")}, whose failing test fails alone on the tip of ${waiting.find((e) => e.id === a.id)?.branch ?? "one branch"} and passes alone on the one before it: ejecting it on blame, with no search`;
       return a.blame === undefined
         ? `${short(p(1)?.sha)} (${branches(p(1))}) failed on queue: ejecting its first branch`
         : `${short(p(a.count ?? 1)?.sha)} (${branches(p(a.count ?? 1))}) failed on queue in ${a.blame.join(", ")}, which ${a.through === true ? "imports code that only" : "only"} ${waiting.find((e) => e.id === a.id)?.branch ?? "one branch"} changed: ejecting it on blame, with no search`;
@@ -4197,7 +4235,7 @@ const finish = (e: Entry, f: Finishing, d: LandDeps): number => {
         o.blame === undefined
           ? `ejected: the stack ${short(o.sha)}, with ${f.branch} first, failed: ${o.link}`
           : o.alone === true
-            ? `ejected: the stack ${short(o.sha)} failed in ${o.blame.join(", ")}, which fails alone on ${f.branch}'s tip and passes alone on the tip before it: ${o.link}`
+            ? `ejected: the stack ${short(o.sha)} failed in ${o.blame.join(", ")}, whose failing test fails alone on ${f.branch}'s tip and passes alone on the tip before it: ${o.link}`
             : `ejected on blame, with no search: the stack ${short(o.sha)} ${redIn(o.failures, o.blame)}, and ${f.branch} is the only branch of that stack whose changes ${o.through === true ? `${o.blame.length === 1 ? "it imports" : "they import"}, directly or through other files` : `touch ${o.blame.length === 1 ? "it" : "them"}`}: ${o.link}`,
       );
       for (const line of o.failures.length > 0
