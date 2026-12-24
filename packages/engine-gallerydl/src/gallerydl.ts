@@ -578,6 +578,7 @@ const backoff: DownloaderClass = { _tag: "backoff" };
 const reprobe: DownloaderClass = { _tag: "reprobe" };
 const refused: DownloaderClass = { _tag: "downloader", why: "refused" };
 const noReader: DownloaderClass = { _tag: "downloader", why: "no_reader" };
+const answered: DownloaderClass = { _tag: "downloader", why: "answered" };
 const unreadable: DownloaderClass = { _tag: "downloader", why: "unreadable" };
 const nothing: DownloaderClass = { _tag: "downloader", why: "nothing" };
 const engineError = (
@@ -606,7 +607,7 @@ const byStatus = (status: number, raw: string): DownloaderError =>
         ? engineError("rate_limited", { _tag: "cooldown", on: "site" }, raw)
         : status >= 500
           ? engineError("unavailable", backoff, raw)
-          : engineError("http_status", unreadable, raw);
+          : engineError("http_status", answered, raw, undefined, /'(\d{3} [^']*)'/.exec(raw)?.[1]);
 
 // How long until the time of day Tumblr's daily limit resets at, which
 // gallery-dl prints by this machine's clock (`tumblr.py`: `now + reset`), as
@@ -620,7 +621,23 @@ const resetOf = (message: string, now: Date): number | undefined => {
   return (ms < 0 ? ms + 24 * 60 * 60 * 1000 : ms) + 5000;
 };
 
-// An error gallery-dl reported, by its class and message.
+// An extraction gallery-dl gave up because it couldn't make out a page or
+// a reply, which it words so, rather than because of what the site said.  It
+// marks neither, so this is a guess from its words, which its next version
+// may change.
+const BROKE =
+  /\b(?:[Ee]xtract|[Pp]arse|[Ll]ocate|find API|load API data|same page|[A-Z]\w*Error)\b/;
+
+// What an extraction gave up with, for a person: without the quotes some
+// extractors put around a site's words, and the link TikTok's starts with;
+// nothing for Python's `None`, a reply that gave no words.
+const wordsOf = (message: string) =>
+  message === "None" ? "" : message.replace(/^https?:\/\/\S+: /, "").replace(/^'(.*)'$/s, "$1");
+
+// An error gallery-dl reported, by its class and message.  One no rule knows
+// is the site's answer where gallery-dl gave up on purpose
+// (`AbortExtraction`), and its own breakage as any other class, such as
+// Python's, or where its words say so (`BROKE`).
 export const classify = (
   error: string,
   message: string,
@@ -729,7 +746,9 @@ export const classify = (
     return engineError("connection", { _tag: "backoff", noAnswer: true }, raw);
   if (error === "NoExtractorError" || /Unsupported URL/i.test(message))
     return engineError("unsupported", noReader, raw);
-  return engineError("gallery_dl", unreadable, raw);
+  return error === "AbortExtraction" && !BROKE.test(message)
+    ? engineError("gallery_dl", answered, raw, undefined, wordsOf(message))
+    : engineError("gallery_dl", unreadable, raw);
 };
 
 // An extractor's error line, not a download's or gallery-dl's own.

@@ -440,7 +440,7 @@ const holdHelpKey = (hold: Held): string => {
 /**
  * What a failure says under its sentence, for the failures that have one
  * (`failure_help`): why no downloader could read a page and who refused;
- * then the tool's own words for the error where the failure carries them
+ * then the tool's or the site's own words where the failure carries them
  * (`said`), such as FFmpeg's.
  * None for the others.
  */
@@ -454,7 +454,7 @@ export const failureHelpText = (
   const ps = failure.params as { readonly said?: unknown } | undefined;
   const help = t(`code.failure_help.${failure.code}`, { ...worded, defaultValue: "" }) || undefined;
   if (typeof ps?.said !== "string" || ps.said === "") return help;
-  const tool = String(worded["tool"] ?? "");
+  const tool = String(worded["tool"] ?? worded["site"] ?? "");
   const said = t("code.failure_said", {
     tool,
     said: ps.said,

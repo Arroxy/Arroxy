@@ -274,6 +274,7 @@ export const TryAnswer = enumOf("TryAnswer", {
   bot_check: "The downloader was turned away as a bot",
   turned_away: "The site turned this connection away",
   nothing: "The downloader found nothing to download",
+  answered: "The site gave the downloader no download, for a reason of its own",
   unreadable: "The downloader couldn't read the page",
   allowance: "The downloader has used up its own allowance at the site",
   too_many: "The downloader was stopped after too many requests",
@@ -410,7 +411,7 @@ export const holds = {
   }),
   // No downloader could read the page: Arroxy tries again by itself once a
   // newer one is set up, and now and then meanwhile, since the site may have
-  // answered what no downloader told apart; it ends as `not_read` once a few
+  // served the page broken; it ends as `not_read` once a few
   // newer ones can't read it either.  `tool`: the one that reads the site best; `own`: it is
   // the user's own file, which Arroxy never updates; `signIn`: a sign-in may
   // get past it too, as a few sites hide private pages this way.
@@ -524,6 +525,16 @@ export const failures = {
   // no sign-in can help: the site's sign-in is taken by none, or an
   // account already tried.  A Retry has every downloader try again.
   not_read: fl("site", "No downloader could read this page at {site}", { ...site, ...triedMaybe }),
+  // The site answered a look-up with no download, for a reason no rule
+  // knows.  `said`: its words, or its downloader's for it, as a turn's
+  // (`Tried`).  `signIn`: a Retry would go on signed in once there is a
+  // sign-in, as no account was tried; never for a download a list added.
+  site_answered: fl("site", "{site} didn't give this download", {
+    ...site,
+    said: Schema.optionalKey(SiteText),
+    signIn: Schema.optionalKey(Schema.Boolean),
+    ...triedMaybe,
+  }),
   // The link's host doesn't exist, as this computer's name servers say; a
   // computer offline waits instead.  Retry tries the link again.
   host_not_found: fl("site", "{site} wasn't found: check the link", site),
@@ -609,6 +620,11 @@ export const failures = {
   // A link a downloader answered with nothing it can download, such as a
   // post of text alone.
   no_files: fl("site", "Nothing to download at this link"),
+  // The same, read signed out alone, where a Retry would go on signed in once
+  // there is a sign-in, which may show more; never for a download a list
+  // added.  Apart from `no_files`, which released clients know to
+  // carry nothing.
+  nothing_signed_out: fl("site", "Nothing to download at this link", site),
   // A post whose every file is one Arroxy can't download: a kind it can make
   // nothing of (audio, an archive, a project file), a file its site's data
   // gives no name, or a video it has no way to hand to the site's video
@@ -697,8 +713,6 @@ export const siteReasons = ["age_restricted", "members_only"] as const satisfies
   keyof typeof failures
 >;
 export type SiteReason = (typeof siteReasons)[number];
-export const isSiteReason = (code: string): code is SiteReason =>
-  (siteReasons as ReadonlyArray<string>).includes(code);
 
 export const HoldCode = enumOf("HoldCode", messagesOf(holds));
 export const FailureCode = enumOf("FailureCode", messagesOf(failures));

@@ -95,7 +95,13 @@ export type Step = {
 export type Came = "choose" | "before" | "after";
 
 // The failures of a site's own that a downloader may cause, by not reading it.
-const unread = new Set(["not_read", "unsupported_link", "streamed_only", "files_unsupported"]);
+const unread = new Set([
+  "not_read",
+  "site_answered",
+  "unsupported_link",
+  "streamed_only",
+  "files_unsupported",
+]);
 
 /**
  * A task's details. `onAnswered`: opened from a paste's questions, what an

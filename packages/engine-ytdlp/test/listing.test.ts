@@ -420,7 +420,7 @@ it.effect(
       expect(failed).toMatchObject({
         _tag: "engine_error",
         code: "post_unreadable",
-        class: { _tag: "downloader", why: "nothing" },
+        class: { _tag: "downloader", why: "answered" },
       });
     }),
 );

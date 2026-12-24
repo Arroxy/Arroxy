@@ -3285,10 +3285,12 @@ export interface SignInWhy {
   // signed-out offer, which stands when the sign-in can't give it
   // (`upgradeOf`), as after a restart or once the sign-in is gone.
   readonly upgrade?: true;
-  // Every downloader found the item gone (`LadderEnd`'s `orGone`) while a read
-  // of the browser was still to say whether the site has a sign-in: it ends
-  // gone once that read brought none, and forgets this once it brought one.
+  // How the item ends with no sign-in (`LadderEnd`'s `or`), gone or with this
+  // failure, where a read of the browser was still to say whether the site has
+  // one: it ends so once that read brought none, and forgets this once it
+  // brought one (`endWithoutSignIn`).
   readonly orGone?: true;
+  readonly orFails?: Failed;
   // The item waits, or waited, as `Waiting` says: `held` until its next try
   // starts or a sign-in lifts it; `tools`, the versions tried for it, on
   // `route`; `rounds`, how many newer ones couldn't read its page either; and
@@ -3300,17 +3302,26 @@ export interface SignInWhy {
     readonly route: string;
     readonly rounds: number;
     readonly stamp: Micros;
+    // The core that kept it tells an answer of the site's from a downloader
+    // that broke.  One without it waited on both alike.
+    readonly answersApart?: true;
     // The account the site turned the connection away with
     // (`signInAccount`): another one is new to it.
     readonly account?: string;
   };
 }
+const endWithoutSignIn = (w: { readonly orGone?: true; readonly orFails?: Failed } | undefined) =>
+  w?.orGone === true
+    ? ({ _tag: "gone" } as const)
+    : w?.orFails === undefined
+      ? undefined
+      : ({ _tag: "failed", failure: w.orFails } as const);
 // What the turns kept with a wait say it waits for, beside a sign-in
 // (ARCHITECTURE.md, Failures, "A wait a newer downloader or time may lift"):
 // `page_unread`, a newer downloader, where every downloader that reads the
-// link only failed to read the page; `turned_away`, the site to take this
-// connection again.  Read from the turns, so a wait an older core kept as
-// one for a sign-in says the same.
+// link failed to read the page, but any that read it and found nothing;
+// `turned_away`, the site to take this connection again.  Read from the
+// turns, so a wait an older core kept as one for a sign-in says the same.
 type Waiting = "page_unread" | "turned_away";
 const waitingOf = (w: {
   readonly why: SignInWhy["why"];
@@ -3318,7 +3329,9 @@ const waitingOf = (w: {
 }): Waiting | undefined => {
   if (w.why === "connection") return "turned_away";
   const read = w.tried.filter((t) => t.answer !== "no_reader");
-  return w.why === "unknown" && read.length > 0 && read.every((t) => t.answer === "unreadable")
+  return w.why === "unknown" &&
+    read.some((t) => t.answer === "unreadable") &&
+    read.every((t) => t.answer === "unreadable" || t.answer === "nothing")
     ? "page_unread"
     : undefined;
 };
@@ -3327,8 +3340,7 @@ const waitingOf = (w: {
 const ROUNDS = 3;
 // How long each wait in a row lasts before one download tries a page again
 // that no downloader could read, with the tools it was tried with: most need a
-// newer one, but an answer of the site's that no downloader tells apart, as
-// that it is still at work on a video, passes by itself.
+// newer one, but a page the site served broken or half made passes by itself.
 const UNREAD_PACES = [1, 3, 6, 12, 24].map((h) => h * 3_600 * 1_000_000);
 // The same for a site that turned the connection away.
 const AWAY_PACES = [30, 60, 120, 240, 360].map((m) => m * 60 * 1_000_000);
@@ -3382,7 +3394,8 @@ export type HeldWhy = SignInWhy["why"] | "expired";
 // The waits Try now passes, by trying the item without a sign-in: the cause
 // is Arroxy's inference, or the user's own choice.
 const triable: ReadonlySet<HeldWhy> = new Set(["unknown", "connection", "chosen"]);
-// The failures that say what was tried before them.
+// The failures that say what was tried before them; `site_answered` does too,
+// made with its turns (`understood`).
 const triedCodes: ReadonlySet<string> = new Set([
   "unsupported_link",
   "not_read",
@@ -3417,10 +3430,10 @@ const wireTried = (turns: ReadonlyArray<Tried>) =>
 //   tried for the item, an answer a sign-in may change: the step goes on
 //   signed in, waiting for a sign-in where the site has none; `why`, the
 //   wall's reason where the site said one, `connection` where it turned the
-//   connection away, else `unknown`; `orGone`: every downloader that read
-//   the link found it gone, so with no working sign-in the item ends gone
-//   (`privateLooksGone`).  Only the task's own probe goes signed in for a
-//   page read empty, not read or gone; an entry's probe, or a task a list
+//   connection away, else `unknown`; `or`: how it ends with no working
+//   sign-in, where the downloaders understood the site and none was refused.
+//   Only the task's own probe goes signed in for a page read empty, not read
+//   or gone, or an answer no rule knows; an entry's probe, or a task a list
 //   added, only for a refusal or the site's wall, so a downloader that
 //   breaks never sends a whole list to the account;
 // - `gone`: removed at its site, as every downloader that read it said;
@@ -3429,9 +3442,12 @@ const wireTried = (turns: ReadonlyArray<Tried>) =>
 // - `failed`: a person must act: `refusal`, the account tried and was
 //   refused, as before the ladder (a wait for another account, or a
 //   wall's reason, unless the site turned away the connection alone);
-//   `off`, the site's sign-in is Off and a sign-in might have changed an
-//   answer; else `not_read`, or the failure the last turn's code that names
-//   one named (Sites keeps it beside the turns).
+//   `answered`, a downloader understood the site, which gave no item for a
+//   reason no rule knows, and none was refused; `nothing`, every one read
+//   the page and found nothing to download; `off`, the site's sign-in is
+//   Off and a sign-in might have changed an answer; else `not_read`, or the
+//   failure the last turn's code that names one named (Sites keeps it beside
+//   the turns).
 // `site.signIn`: `none` where the site takes no sign-in; `site.switched`:
 // the step's item already went out as the other identity; `site.own`: the
 // task's own probe, never an entry's or that of a task a list added.
@@ -3440,17 +3456,21 @@ export type LadderEnd =
   | {
       readonly _tag: "sign_in";
       readonly why: WallReason | "connection" | "unknown";
-      readonly orGone?: true;
+      readonly or?: "gone" | "answered" | "nothing";
     }
-  | { readonly _tag: "failed"; readonly on: "refusal" | "off" | "not_read" };
+  | {
+      readonly _tag: "failed";
+      readonly on: "refusal" | "answered" | "nothing" | "off" | "not_read";
+    };
 const isWallReason = (a: Tried["answer"]): a is WallReason =>
   a === "sign_in" || a === "age" || a === "members" || a === "premium" || a === "private";
 const isRefusal = (a: Tried["answer"]) =>
   a === "refused" || a === "turned_away" || a === "bot_check" || isWallReason(a);
-// What a sign-in may change: a refusal, a page read empty or not read, and
-// a private item that reads as gone.  A judgment, kept here alone.
+// What a sign-in may change: a refusal, a page read empty or not read, an
+// answer no rule knows, and a private item that reads as gone.  A judgment,
+// kept here alone.
 const signInMayChange = (a: Tried["answer"]) =>
-  isRefusal(a) || a === "nothing" || a === "unreadable" || a === "gone";
+  isRefusal(a) || a === "nothing" || a === "answered" || a === "unreadable" || a === "gone";
 // Whether a site met the downloader with a check that it isn't a bot, in its
 // own words or as an anti-bot challenge.
 const asksIfBot = (e: DownloaderError) =>
@@ -3480,6 +3500,15 @@ export const endOf = (
   // couldn't read it, found nothing or was refused is no evidence of a
   // removal, as signed out a real profile and a mistyped one read alike.
   const gone = answers.every((a) => a === "gone");
+  const or = gone
+    ? "gone"
+    : refusal
+      ? undefined
+      : answers.includes("answered")
+        ? "answered"
+        : answers.every((a) => a === "nothing")
+          ? "nothing"
+          : undefined;
   // Where one was shown the post's files, the page wasn't empty for any, and
   // no sign-in makes those files ones Arroxy can take.
   const shown = turns.some((t) => t.unusable === true);
@@ -3490,9 +3519,10 @@ export const endOf = (
     return {
       _tag: "sign_in",
       why: whyOfAnswers(answers),
-      ...(gone ? { orGone: true as const } : {}),
+      ...(or === undefined ? {} : { or }),
     };
-  if (gone) return { _tag: "gone" };
+  if (or === "gone") return { _tag: "gone" };
+  if (or !== undefined) return { _tag: "failed", on: or };
   if (answers.every((a) => a === "too_many" || a === "too_slow")) return { _tag: "backoff" };
   return {
     _tag: "failed",
@@ -5026,6 +5056,7 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly tried: ReadonlyArray<Tried>;
       readonly refusedSignIn?: string;
       readonly orGone?: true;
+      readonly orFails?: Failed;
     }> {
       if (st._tag === "expired") return { why: "expired", tried: [] };
       const kept = yield* whyOf(step, who?.key ?? "");
@@ -5062,6 +5093,7 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly why: HeldWhy;
       readonly tried: ReadonlyArray<Tried>;
       readonly orGone?: true;
+      readonly orFails?: Failed;
     },
     probing = false,
   ): Hold => ({
@@ -5069,7 +5101,7 @@ export const makeSites = Effect.fn(function* (deps: {
     params: { site, why: why.why, tried: wireTried(why.tried) },
     since: at,
     ...(st._tag !== "signed_in" && st.askAgainAt !== undefined ? { until: st.askAgainAt } : {}),
-    keys: [signInKey(site), ...(why.orGone === true ? [saidKey(site)] : [])],
+    keys: [signInKey(site), ...(endWithoutSignIn(why) === undefined ? [] : [saidKey(site)])],
     startNow: false,
     tryNow: probing && triable.has(why.why),
   });
@@ -5211,7 +5243,10 @@ export const makeSites = Effect.fn(function* (deps: {
       };
       const pressed = tryAt !== undefined && tryAt > (kept.wait?.stamp ?? row.at);
       if (pressed && waiting === "page_unread") yield* host.lookForNewerTools;
-      const w = { id, since: row.at, stamp: had.stamp, versions, pressed };
+      // One kept before cores told the two apart goes again once, as if
+      // pressed, so one the site did answer ends saying so.
+      const mixed = waiting === "page_unread" && had.answersApart !== true;
+      const w = { id, since: row.at, stamp: had.stamp, versions, pressed: pressed || mixed };
       // Another route, or another account but the one the site refused the
       // item, is as new to a site that turned the last one away.
       const fresh =
@@ -5294,7 +5329,9 @@ export const makeSites = Effect.fn(function* (deps: {
   // The hold of step `id` that waits for `waiting`.  `key`: its `triesKey`;
   // `readers`: whose newer version lifts it (`readersOf`).  `lifts`: a
   // sign-in to the site lifts it too, as it does where the item goes out
-  // signed in next.
+  // signed in next.  One turned away signed in, at a site there is no way to
+  // ask whether it still knows the account, offers a sign-in as well: the one
+  // it has may have ended.
   const waitHold = (
     id: string,
     site: string,
@@ -5305,7 +5342,11 @@ export const makeSites = Effect.fn(function* (deps: {
     until?: Micros,
   ) =>
     Effect.gen(function* (): Effect.fn.Return<Hold> {
-      const lifts = w.lifts ? { signIn: true } : {};
+      const renews =
+        waiting === "turned_away" &&
+        w.tried.at(-1)?.identity === "signed_in" &&
+        signInRuleOf(site)?.stillSignedIn === undefined;
+      const lifts = w.lifts || renews ? { signIn: true } : {};
       const params = { site, ...lifts, tried: wireTried(w.tried) };
       // The site's best downloader for the link: the first that had a turn.
       const engine = w.tried.find((t) => t.answer === "unreadable")?.engine ?? "";
@@ -5853,7 +5894,10 @@ export const makeSites = Effect.fn(function* (deps: {
         ? Effect.logWarning(`${engine}: gone`, e.raw)
         : e._tag === "engine_error" &&
             e.raw !== undefined &&
-            (answer === "unreadable" || e.code === "no_item_id" || e.code === "no_list_id")
+            (answer === "unreadable" ||
+              answer === "answered" ||
+              e.code === "no_item_id" ||
+              e.code === "no_list_id")
           ? Effect.logWarning(`${engine}: ${e.code}`, e.raw)
           : Effect.void;
     // A tool whose file went missing, as antivirus quarantine does: the next
@@ -6025,10 +6069,11 @@ export const makeSites = Effect.fn(function* (deps: {
     // the ladder ends on starts it again from its top when it lifts.
     const ladderEnded = (turns: ReadonlyArray<Tried>, who: Who) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | Again | Elsewhere> {
+        const own = ownProbe(step) && signed.fromList !== true;
         const end = endOf(turns, {
           signIn: !takesSignIn(site) ? "none" : (yield* signIns.isOff(site)) ? "off" : "on",
           switched: who.switched,
-          own: ownProbe(step) && signed.fromList !== true,
+          own,
         });
         const mine = turns.filter((t) => t.identity === a.identity);
         const client = mine.some((t) => t.answer === "bot_check") ? "client" : undefined;
@@ -6067,6 +6112,7 @@ export const makeSites = Effect.fn(function* (deps: {
               tools: { ...had?.tools, ...tools },
               route: a.route,
               rounds: (had?.rounds ?? 0) + (newer ? 1 : 0),
+              answersApart: true as const,
               stamp: yield* stamped,
               ...(account === undefined ? {} : { account }),
             };
@@ -6111,14 +6157,16 @@ export const makeSites = Effect.fn(function* (deps: {
             };
           });
         // Whether the site turned away the connection, not the account: it
-        // still knows the account, or doesn't answer that either.  A site
-        // with no way to ask may mean the sign-in, which a stale one meets
-        // too, so there the sign-in is asked for anew.
+        // still knows the account, doesn't answer that either, or gives no
+        // way to ask.  There it may mean a stale sign-in too, which the wait
+        // offers to renew (`waitHold`).  A refusal with a failure of its own
+        // is of the item, as TikTok's of a post that may be removed: waiting
+        // for the connection would ask for it forever.
         const connectionAlone = Effect.gen(function* () {
           const { credential } = signed;
           if (waiting !== "turned_away" || client !== undefined || credential === undefined)
             return false;
-          if (signInRuleOf(site)?.stillSignedIn === undefined) return false;
+          if (answer === "turned_away" && namedOf(e, site, true) !== undefined) return false;
           const check = yield* knowsAccount(credential);
           return check === true || check === undefined;
         });
@@ -6132,6 +6180,36 @@ export const makeSites = Effect.fn(function* (deps: {
             triesLeft(id);
             return yield* signInMayHelp(refusal, { ...w, ...wait });
           });
+        // The downloaders understood the site: its words, or that nothing is
+        // there, with the sign-in offered where a Retry would try it (`endOf`,
+        // `site.own`) and no account was.  A failure a turn named, such as the
+        // files Arroxy can't make, says more than either.
+        const signedOutOnly =
+          own && a.identity === "anonymous" && !who.switched && takesSignIn(site);
+        const understood = (
+          how: "answered" | "nothing",
+        ): { readonly _tag: "failed"; readonly failure: Failed } => {
+          const said = mine.findLast((t) => t.answer === "answered")?.said;
+          return {
+            _tag: "failed",
+            failure:
+              named !== undefined && named.code !== "no_files"
+                ? named
+                : how === "answered"
+                  ? {
+                      code: "site_answered",
+                      params: {
+                        site,
+                        ...(said === undefined ? {} : { said }),
+                        ...(signedOutOnly ? { signIn: true as const } : {}),
+                        tried: wireTried(turns),
+                      },
+                    }
+                  : signedOutOnly
+                    ? { code: "nothing_signed_out", params: { site } }
+                    : { code: "no_files", params: {} },
+          };
+        };
         switch (end._tag) {
           case "unsupported_link":
             return { _tag: "failed", failure: { code: "unsupported_link", params: {} } } as const;
@@ -6148,19 +6226,27 @@ export const makeSites = Effect.fn(function* (deps: {
           case "gone":
             return { _tag: "gone" } as const;
           case "sign_in":
-            if (end.orGone === true && (yield* withoutSignInNow(site)))
-              return { _tag: "gone" } as const;
+            const without =
+              end.or === undefined
+                ? undefined
+                : end.or === "gone"
+                  ? ({ _tag: "gone" } as const)
+                  : understood(end.or);
+            if (without !== undefined && (yield* withoutSignInNow(site))) return without;
             // With a sign-in there already, the item goes out with it.
             if (waiting !== undefined && (yield* signIns.credential(site))._tag !== "signed_in")
               return yield* waits(waiting, "signed_in");
             return yield* otherwise(client, {
               why: end.why,
               tried: turns,
-              ...(end.orGone === true && (yield* signIns.credential(site))._tag !== "signed_in"
-                ? { orGone: true as const }
-                : {}),
+              ...(without === undefined || (yield* signIns.credential(site))._tag === "signed_in"
+                ? {}
+                : without._tag === "gone"
+                  ? { orGone: true as const }
+                  : { orFails: without.failure }),
             });
           case "failed":
+            if (end.on === "answered" || end.on === "nothing") return understood(end.on);
             if (end.on === "off" && waiting !== undefined)
               return yield* waits(waiting, "signed_in");
             if (end.on === "refusal" && waiting !== undefined && (yield* connectionAlone))
@@ -6205,6 +6291,7 @@ export const makeSites = Effect.fn(function* (deps: {
         case "too_slow":
           return backoffOnRoute();
         case "nothing":
+        case "answered":
           return ended(failedWith(e));
         // An error the adapter doesn't recognize ends the step with the
         // tool's own words, as `engine_error`, where the contract names no
@@ -6541,8 +6628,8 @@ export const makeSites = Effect.fn(function* (deps: {
           signInStamps.delete(id);
           // The read brought a sign-in, which may show an item a site hides:
           // with it gone again, the item waits for one, never ends gone.
-          if (kept.orGone === true)
-            yield* sql`UPDATE sites_identities SET why = json_remove(why, '$.orGone')
+          if (endWithoutSignIn(kept) !== undefined)
+            yield* sql`UPDATE sites_identities SET why = json_remove(why, '$.orGone', '$.orFails')
               WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${who?.key ?? ""}`.pipe(
               Effect.orDie,
             );
@@ -8500,13 +8587,12 @@ export const makeSites = Effect.fn(function* (deps: {
                 who = { key: who.key, identity: "anonymous", switched: false };
               }
             }
-            // Found gone while the browser's read was still to say (`orGone`).
-            if (
-              who.identity === "signed_in" &&
-              (yield* whyOf(step, whoKey))?.orGone === true &&
-              (yield* withoutSignInNow(site))
-            ) {
-              const e = { _tag: "gone" } as const;
+            // Read to its end while the browser's read was still to say.
+            const e =
+              who.identity === "signed_in"
+                ? endWithoutSignIn(yield* whyOf(step, whoKey))
+                : undefined;
+            if (e !== undefined && (yield* withoutSignInNow(site))) {
               if (inFiber) return { _tag: "end", e } as const;
               yield* end(e);
               return { _tag: "ended" } as const;

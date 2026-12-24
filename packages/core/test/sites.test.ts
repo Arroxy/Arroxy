@@ -3468,6 +3468,129 @@ it.effect(
     }),
 );
 
+// Bug: a deleted post, a private video, any answer Arroxy had no rule for
+// read as a downloader that needs an update, and a post of text alone as one
+// that needs a sign-in.
+const saying = (said: string): DownloaderError => ({
+  _tag: "engine_error",
+  code: "test",
+  class: { _tag: "downloader", why: "answered" },
+  said,
+});
+it.effect(
+  "an answer of the site's no rule knows ends the download at once in the site's words, and a post with nothing in it as nothing to download, each offering the sign-in no account tried; a downloader that broke still waits for a newer one",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      expect(yield* h.tries("a", { error: saying("Clip not found") })).toMatchObject({
+        e: {
+          _tag: "failed",
+          failure: {
+            code: "site_answered",
+            params: { site: "example.org", said: "Clip not found", signIn: true },
+          },
+        },
+      });
+      const empty = { error: failing({ _tag: "downloader", why: "nothing" }) };
+      expect(yield* h.tries("b", empty)).toMatchObject({
+        e: {
+          _tag: "failed",
+          failure: { code: "nothing_signed_out", params: { site: "example.org" } },
+        },
+      });
+      expect(yield* h.tries("c", h.unread)).toMatchObject({ e: { hold: unreadWait } });
+    }),
+);
+
+// A Retry of a download a list added never goes signed in for these.
+it.effect(
+  "a download a list added ends the same way with no sign-in offered, and one whose files a downloader named, though Arroxy can make none of them, says which, whatever the next one answers",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const ends = (task: string, end: DownloaderError, first: DownloaderError = cannotRead) =>
+        Effect.gen(function* () {
+          const offered = Effect.andThen(
+            TestClock.adjust("1 minute"),
+            h.sites.probe(
+              { task, epoch: 1, kind: "probe" },
+              { link: h.at(task), ...(first === cannotRead ? { fromList: true } : {}) },
+              h.onEnd(task),
+              0,
+              undefined,
+            ),
+          );
+          yield* offered;
+          if (first === cannotRead) yield* Deferred.fail((yield* h.gdl).end, first);
+          else {
+            // One that asked the site leaves the next its turn at the site's pacing.
+            yield* h.finish(yield* h.gdl, { error: first });
+            yield* offered;
+          }
+          return (yield* h.finish(yield* h.ytd, { error: end })).e;
+        });
+      const nothing = failing({ _tag: "downloader", why: "nothing" });
+      expect(yield* ends("a", nothing)).toEqual({
+        _tag: "failed",
+        failure: { code: "no_files", params: {} },
+      });
+      const answered = yield* ends("b", saying("Clip not found"));
+      expect(answered).toMatchObject({ failure: { code: "site_answered" } });
+      expect(answered).not.toMatchObject({ failure: { params: { signIn: true } } });
+      const params = { names: "a.mp3, b.psd", count: 2 };
+      const files: DownloaderError = {
+        _tag: "engine_error",
+        code: "files_unsupported",
+        class: { _tag: "downloader", why: "nothing" },
+        params,
+      };
+      for (const [task, end] of [
+        ["c", nothing],
+        ["d", saying("Not here")],
+      ] as const)
+        expect(yield* ends(task, end, files)).toMatchObject({
+          failure: { code: "files_unsupported", params },
+        });
+    }),
+);
+
+it.effect(
+  "with a working sign-in, an answer no rule knows is asked once more with the account, whose answer ends the download with no sign-in offered",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      yield* signedInAt(h, "example.org");
+      h.signInSettings.use = "needed";
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      yield* Deferred.fail((yield* h.gdl).end, cannotRead);
+      yield* h.finish(yield* h.ytd, { error: saying("Clip not found") });
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      const { e } = yield* h.answers({ error: saying("Members of the channel only") }, true);
+      expect(e).toMatchObject({
+        _tag: "failed",
+        failure: { code: "site_answered", params: { said: "Members of the channel only" } },
+      });
+      expect(e).not.toMatchObject({ failure: { params: { signIn: true } } });
+    }),
+);
+
+it.effect(
+  "downloads an older core left waiting for a newer downloader each go again once, with the same one, and end where the site did answer",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      for (const t of ["a", "b"]) yield* h.tries(t, h.unread);
+      // As a core that told no answer from a breakage kept them.
+      yield* h.sql`UPDATE sites_identities SET why = json_remove(why, '$.wait.answersApart')`;
+      yield* h.restart;
+      expect(yield* h.tries("a", { error: saying("Clip not found") })).toMatchObject({
+        e: { _tag: "failed", failure: { code: "site_answered" } },
+      });
+      expect(yield* h.tries("b", h.unread)).toMatchObject({ e: { hold: unreadWait } });
+      expect(yield* h.offered("b")).toMatchObject({ _tag: "hold", hold: unreadWait });
+    }),
+);
+
 it.effect(
   "while Arroxy's own disk is full, a page read at last by a newer downloader is told as read",
   () =>
@@ -3563,11 +3686,12 @@ it.effect(
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
 it.effect.each([
-  { answer: "unreadable", why: "unknown", code: "page_unread" },
-  { answer: "turned_away", why: "connection", code: "turned_away" },
+  // Each goes again once itself, so the next waits only for the site's pacing.
+  { answer: "unreadable", why: "unknown", code: "page_unread", next: "pacing" },
+  { answer: "turned_away", why: "connection", code: "turned_away", next: "turned_away" },
 ] as const)(
   "a wait for a sign-in 1.0.0 kept after a downloader answered $answer reads as $code and tries again signed out",
-  ({ answer, why, code }) =>
+  ({ answer, why, code, next }) =>
     Effect.gen(function* () {
       const h = yield* toolSetup;
       for (const t of ["a", "b"])
@@ -3582,7 +3706,10 @@ it.effect.each([
       })}`;
       yield* h.restart;
       expect(yield* h.offered("a")).toEqual({ _tag: "started" });
-      expect(yield* h.probe("b", h.at("b"))).toMatchObject({ _tag: "hold", hold: { code } });
+      expect(yield* h.probe("b", h.at("b"))).toMatchObject({
+        _tag: "hold",
+        hold: { code: next },
+      });
       yield* h.answers({ error: failing({ _tag: "downloader", why: answer }) });
       expect(yield* h.offered("a")).toMatchObject({ _tag: "hold", hold: { code } });
     }),
@@ -6147,7 +6274,7 @@ it.effect(
 );
 
 it.effect(
-  "a site that turns the connection away signed in and doesn't say whether it still knows the account is waited for too; one there is no way to ask waits for another sign-in",
+  "a site that turns the connection away signed in and doesn't say whether it still knows the account is waited for too, as is one there is no way to ask, which offers signing in again",
   () =>
     Effect.gen(function* () {
       const h = yield* awaySignedIn;
@@ -6165,7 +6292,38 @@ it.effect(
         return e;
       });
       yield* ends;
-      expect(yield* ends).toMatchObject({ hold: { code: "sign_in", params: { why: "refused" } } });
+      expect(yield* ends).toMatchObject({
+        hold: { code: "turned_away", params: { site: "example.org", signIn: true } },
+      });
+    }),
+);
+
+// Bug: a removed post, which TikTok refuses in the words it has for a network
+// it turns away, was asked for again without end once signed in.
+it.effect(
+  "an item its site turns away signed in too, in words that have a failure of their own, ends with that failure instead of waiting for the site",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* awaySignedIn;
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      const ends = Effect.gen(function* () {
+        yield* h.probe("b", "https://example.org/b");
+        const { e } = yield* h.finish(yield* h.call, {
+          error: {
+            ...failing({ _tag: "downloader", why: "turned_away" }),
+            code: "restricted_here",
+          } as DownloaderError,
+        });
+        yield* TestClock.adjust("1 minute");
+        return e;
+      });
+      yield* ends;
+      expect(yield* ends).toMatchObject({
+        _tag: "failed",
+        failure: { code: "restricted_here", params: { site: "example.org" } },
+      });
     }),
 );
 
@@ -6231,22 +6389,27 @@ it.effect(
 
 // Bug: it went on waiting for a sign-in after the prompt was answered.
 it.effect(
-  "an item found gone while the system asks to unlock the browser's sign-ins waits until it is answered, then ends gone when they hold none for its site, and goes out with one they hold, waiting for another once that one is gone",
+  "an item found gone, or given no download, while the system asks to unlock the browser's sign-ins waits until it is answered, then ends so when they hold none for its site, and goes out with one they hold, waiting for another once that one is gone",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
       h.signInSettings.browser = { name: "firefox" };
       h.signInSettings.mode = "browser";
       const heldForSignIn = { _tag: "hold", hold: { code: "sign_in" } };
-      // `task`'s item, found gone while the prompt is open, once the browser
-      // it is answered for turns out to hold `cookies`.
-      const answered = (task: string, link: string, cookies: ReadonlyArray<Cookie>) =>
+      // `task`'s item, found gone, or ended by `end`, while the prompt is open,
+      // once the browser it is answered for turns out to hold `cookies`.
+      const answered = (
+        task: string,
+        link: string,
+        cookies: ReadonlyArray<Cookie>,
+        end: DownloaderError = { _tag: "gone" },
+      ) =>
         Effect.gen(function* () {
           const gate = { entered: yield* Deferred.make<void>(), go: yield* Deferred.make<void>() };
           h.browser.gate = gate;
           h.browser.cookies = cookies;
           yield* h.probe(task, link);
-          yield* Deferred.fail((yield* h.call).end, { _tag: "gone" });
+          yield* Deferred.fail((yield* h.call).end, end);
           yield* Deferred.await(gate.entered);
           yield* TestClock.adjust("10 seconds");
           const { e } = yield* h.end;
@@ -6261,6 +6424,13 @@ it.effect(
         });
       expect(yield* answered("a", watchLink("g"), [])).toEqual({ _tag: "ended" });
       expect(yield* h.end).toMatchObject({ e: { _tag: "gone" } });
+      yield* TestClock.adjust("2 minutes");
+      expect(yield* answered("c", watchLink("c"), [], saying("Not here"))).toEqual({
+        _tag: "ended",
+      });
+      expect(yield* h.end).toMatchObject({
+        e: { failure: { code: "site_answered", params: { said: "Not here", signIn: true } } },
+      });
       yield* TestClock.adjust("2 minutes");
       const hidden = watchLink("h");
       expect(yield* answered("b", hidden, [youtubeSid])).toEqual({ _tag: "started" });

@@ -100,7 +100,8 @@ export type DownloaderClass =
   // only its owner does, at the site, the sign-in still good.
   | { readonly _tag: "account_check" }
   // This downloader couldn't, for `why`, which says nothing sure about the
-  // site: another downloader, or the other identity, may still read it.
+  // item, even where the site answered (`answered`): another downloader, or
+  // the other identity, may still read it.
   | {
       readonly _tag: "downloader";
       readonly why: Exclude<DownloaderWhy, "allowance" | "turned_away">;
@@ -111,8 +112,9 @@ export type DownloaderClass =
   // spent until `until` (RFC 3339), never the site's limit on the user.
   | { readonly _tag: "downloader"; readonly why: "allowance"; readonly until?: string }
   // The site's answer that nothing Arroxy can try changes, as DRM, a
-  // country block or a live stream.  Never a tool's error it doesn't
-  // recognize, which is `downloader` (`unreadable`).
+  // country block or a live stream.  Never an error its adapter has no rule
+  // for, which is `downloader`: `answered` where the tool gave up on what the
+  // site said, `unreadable` where it broke.
   | { readonly _tag: "final" }
   | { readonly _tag: "reprobe" } // the offer's data went stale
   // Try again later, after `after` ms when given.  `noAnswer`: the request
@@ -161,9 +163,13 @@ export type WallReason = "sign_in" | "age" | "members" | "premium" | "private";
 //   security", which any sign-in passes, whatever user agent it came with,
 //   or as YouTube refusing every request, which none may;
 // - `nothing`: it read the page and found nothing it can download;
-// - `unreadable`: a reply it couldn't parse, a crash, a reader of its own
-//   it marks broken or a client rule of its own, and every error it doesn't
-//   recognize, its output kept as the error's `raw`;
+// - `answered`: it understood the site, which gave no item, for a reason no
+//   other answer stands for: the error's `said` holds the words, where it
+//   gave some.  Never an error of a fetch that may be the drive's, which is
+//   `unreadable`: Sites trusts what a fetch wrote before its site refused it;
+// - `unreadable`: it broke, as on a reply it couldn't parse, or a crash, a
+//   reader of its own it marks broken or a client rule of its own, which a
+//   newer version may mend, its output kept as the error's `raw`;
 // - `allowance`: its own key's allowance is spent;
 // - `too_many`, `too_slow`: Sites stopped its probe at a ceiling.
 export type DownloaderWhy =
@@ -172,6 +178,7 @@ export type DownloaderWhy =
   | "bot_check"
   | "turned_away"
   | "nothing"
+  | "answered"
   | "unreadable"
   | "allowance"
   | "too_many"

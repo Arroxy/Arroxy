@@ -165,6 +165,7 @@ const refused = { _tag: "downloader", why: "refused" } as const;
 const botCheck = { _tag: "downloader", why: "bot_check" } as const;
 const turnedAway = { _tag: "downloader", why: "turned_away" } as const;
 const nothing = { _tag: "downloader", why: "nothing" } as const;
+const siteAnswered = { _tag: "downloader", why: "answered" } as const;
 const notReadable = { _tag: "downloader", why: "unreadable" } as const;
 const backoff = { _tag: "backoff" } as const;
 const noAnswer = { _tag: "backoff", noAnswer: true } as const;
@@ -459,9 +460,18 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "no_files",
     outcome: final,
   },
+  // YouTube's API refusing how yt-dlp asked, which a newer one mends: a
+  // video, a search, or any page of a list.
+  {
+    match: /\[youtube[^\]]*\] .*Unable to download API page: HTTP Error 400/i,
+    code: "http_status",
+    outcome: notReadable,
+    keepsLine: true,
+    said: true,
+  },
   // Any other refusal of yt-dlp's request for a page or an API's data, a
-  // 404 included: this downloader couldn't, which says nothing sure about
-  // the item, since yt-dlp's call for a real post can 404 too (Scrolller's
+  // 404 included: the site's answer, which says nothing sure about the
+  // item, since yt-dlp's call for a real post can 404 too (Scrolller's
   // API, an Imgur user page read as an image id, 2026-12-02) and Bluesky
   // answers a missing post 400; the next downloader has its turn.  The
   // page's own 404 is gone above; a manifest's, as f4m's "Unable to download
@@ -470,7 +480,7 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
   {
     match: /Unable to download (?![^:]*(?:video data|manifest))[^:]*: HTTP Error (?!408)4\d\d/i,
     code: "http_status",
-    outcome: notReadable,
+    outcome: siteAnswered,
     keepsLine: true,
     said: true,
   },
@@ -502,6 +512,18 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     match: /Unable to download|Giving up after|fragment \d+ not found|Did not get any data blocks/i,
     code: "network",
     outcome: backoff,
+  },
+  // An extractor that read the post and found no video in it, as X's,
+  // Reddit's, Tumblr's and Imgur's say of one of text or pictures, which the
+  // next downloader may read.  Not one yt-dlp asks a report of, whose page it
+  // couldn't make out.  A code the contract doesn't name, so the files another
+  // downloader found and named still say more.
+  {
+    match:
+      /^(?!.*please report this issue on\s)ERROR:\s*\[[^\]]+\] .*(?:\bno (?:video|media)s?(?:\/audio)?(?: content)? (?:could be |was |were )?found\b|\bthere(?:'s| is) no video\b|\bnot a video\b|\bdoes(?: not|n't) (?:have|contain) (?:a|any) videos?\b)/i,
+    probing: true,
+    code: "no_video",
+    outcome: nothing,
   },
   // Any other error yt-dlp ends with how to pass it a sign-in
   // (extractor/common.py, `_login_hint`), as every extractor does at a wall
@@ -541,8 +563,10 @@ const FILE_ERROR = /(\[(?:Errno|WinError) \d+\] [^:]*: (?=['"])|Cannot write .*?
 // decide it alone, since yt-dlp warns about what it then works around (the
 // probe reads one warning as an error: why an item has no media, see
 // `probe`): they only tell apart the causes of one ERROR line (`warned`).
-// An error the table doesn't know, or a run that died without one, is
-// `unreadable` with the tool's last lines as `raw`: its warnings left out, but the
+// An error the table doesn't know is, for a probe, the site's answer
+// (`answered`) where yt-dlp expected it, else `unreadable`, as a download's,
+// which may be the drive's (`DownloaderWhy`), and as a run that died
+// without one is, with the tool's last lines as `raw`: its warnings left out, but the
 // lines of a program it runs, such as FFmpeg's reason for stopping, which
 // come before its own `ERROR:` and never start with one, kept.
 const RAW_LINES = 8;
@@ -555,14 +579,21 @@ const RAW_LINE_CHARS = 300;
 // to install its impersonation and pass a flag, none of which is an Arroxy
 // command: `raw` is what it said without it.
 const FLAG_ADVICE =
-  /\s*(?:If it is not, then )?[Uu]se --(?:cookies|username|netrc)[^.]*\.(?:\s*See\s+\S+\s+for how to manually pass cookies\.?)?(?:\s*Also see\s+\S+\s+for tips on effectively exporting YouTube cookies\.?)?|;\s*see\s+\S+\s+for how to install the required impersonation dependency[\s\S]*$/g;
+  /\s*(?:If it is not, then )?[Uu]se --(?:cookies|username|netrc)[^.]*\.(?:\s*See\s+\S+\s+for how to manually pass cookies\.?)?(?:\s*Also see\s+\S+\s+for tips on effectively exporting YouTube cookies\.?)?|,\s*use the --video-password option\b|;\s*see\s+\S+\s+for how to install the required impersonation dependency[\s\S]*$/g;
+// Whether yt-dlp raised the ERROR line on purpose, as its extractor's reading
+// of the site's answer: it names its extractor before one, and asks for a
+// report after one it didn't expect (utils/_utils.py, `ExtractorError`),
+// while a crash is Python's words alone.
+const expected = (line: string) =>
+  /^ERROR:\s*\[(?!download\])[^\]]+\] /.test(line) && !/please report this issue on\s/i.test(line);
 // An ERROR line's words for a person: without `ERROR:`, the extractor's
-// `[name]` and the item's id before them, and yt-dlp's plea to report the
-// error to its own tracker after them (`bug_reports_message`).
+// `[name]` and the item's id before them, and, after them, Python's cause and
+// yt-dlp's plea to report the error to its own tracker (`bug_reports_message`).
 const wordsOf = (line: string): { readonly said?: string } => {
   const said = line
     .replace(/^ERROR:\s*(?:\[[^\]]*\]\s*)?(?:[^\s:]+:\s+)?/, "")
     .replace(/[;.]?\s*please report this issue on\s[\s\S]*$/i, "")
+    .replace(/\s*\(caused by [\s\S]*$/, "")
     .trim();
   return said === "" ? {} : { said };
 };
@@ -587,13 +618,14 @@ export const classify = (stderr: ReadonlyArray<string>, probing = false): Downlo
     // A run that said only warnings before it died shows them.
     const said = lines.filter((l) => !l.startsWith("WARNING:"));
     const kept = said.length > 0 ? said : lines;
-    return engineError("yt_dlp_error", notReadable, {
+    const last = errors.at(-1) ?? "";
+    return engineError("yt_dlp_error", probing && expected(last) ? siteAnswered : notReadable, {
       raw: kept
         .slice(-RAW_LINES)
         .map((l) => l.replace(FLAG_ADVICE, ""))
         .map((l) => (l.length > RAW_LINE_CHARS ? `${l.slice(0, RAW_LINE_CHARS)}…` : l))
         .join("\n"),
-      ...wordsOf((errors.at(-1) ?? "").replace(FLAG_ADVICE, "")),
+      ...wordsOf(last.replace(FLAG_ADVICE, "")),
     });
   }
   if (rule.outcome === "gone") return { _tag: "gone" };
@@ -3859,10 +3891,12 @@ const instagramPost = (
       return probed(yield* probedOf(info, link, dump, route));
     // An entry that is neither a picture nor a video with a format, such as
     // a video the extractor found no format for, would be left out of the
-    // post without a word, so the post is not read signed out.
+    // post without a word, so the post is not read signed out: Instagram
+    // held a part of it back.  Its answer, not a refusal, which would send
+    // each of a list's posts to the account.
     if (rows.length > stills.length + videos.length)
       return yield* Effect.fail(
-        engineError("post_unreadable", nothing, {
+        engineError("post_unreadable", siteAnswered, {
           raw: `${rows.length - stills.length - videos.length} of ${rows.length} entries have no picture or format`,
         }),
       );

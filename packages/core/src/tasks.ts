@@ -75,7 +75,6 @@ import {
   holds,
   draftTurnedAway,
   ignored as ignoredCodes,
-  isSiteReason,
   listWords,
   needs,
   notices,
@@ -83,7 +82,6 @@ import {
   inactive as inactiveCodes,
   skips,
   turnedAway,
-  siteReasons,
 } from "@arroxy/contract/codes";
 import { mark, oldestView, type Snapshot, startOf } from "./db.ts";
 import { clearsWords, english, fixWords, said } from "./english.ts";
@@ -2358,7 +2356,7 @@ export const makeTasks = (
   // held for a sign-in or its account's check.
   const fixesChanged = (site?: string) =>
     Effect.gen(function* () {
-      for (const code of new Set([...siteReasons, ...signInFailures])) {
+      for (const code of signInFailures) {
         const rows = yield* sql<{ id: string }>`SELECT id FROM tasks_tasks
           WHERE ended IS NOT NULL AND failure_code = ${code}
           ${site === undefined ? sql`` : sql`AND json_extract(failure_params, '$.site') = ${site}`}`;
@@ -13299,8 +13297,6 @@ export const makeTasks = (
   // The ways in beside a sign-in's fix that need no Explore, by site
   // (Sign-ins' `offersOf`), as the view being built read them.
   type OffersOf = (site: string) => ReadonlyArray<Obj>;
-  // The failures whose fixes are sign-in fixes, which follow the source.
-  const signInFailures = new Set(["age_restricted", "members_only"]);
   // A sign-in's fix, which only a person carries out.  It follows where the
   // sign-in comes from, the `source` Sign-ins says: an Explore one
   // names the page the site rules name, which the client opens in Explore;
@@ -13939,7 +13935,26 @@ export const makeTasks = (
             signInAction("sign_in_other_account", p, src),
             ...offers(String(p["site"])),
           ];
+  // An answer a sign-in may change, where none was tried: Retry, the task's
+  // own verb, goes on signed in once there is one.
+  const signInHere: Fixes = (p, t, _plan, off, src, offers) =>
+    off ? [turnOnSignIn(p, t)] : [signInAction("sign_in", p, src), ...offers(String(p["site"]))];
+  // The failures whose fixes are sign-in fixes, which follow the site's mode
+  // and where its sign-in comes from: each is read with both, and told when
+  // either changes (`fixesChanged`).
+  const signInFailureFixes = {
+    // The site's reason, and while its sign-in is Off the mode change that
+    // lets a sign-in try.
+    // A failure met with no account having tried offers only Retry, the
+    // task's own verb, which goes signed in once the sign-in is on.
+    age_restricted: (p, t, _plan, off, src, offers) => siteReasonFixes(p, t, off, src, offers),
+    members_only: (p, t, _plan, off, src, offers) => siteReasonFixes(p, t, off, src, offers),
+    site_answered: (p, ...rest) => (p["signIn"] === true ? signInHere(p, ...rest) : []),
+    nothing_signed_out: signInHere,
+  } satisfies { readonly [code in keyof typeof failures]?: Fixes };
+  const signInFailures: ReadonlySet<string> = new Set(Object.keys(signInFailureFixes));
   const failureFixes: { readonly [code in keyof typeof failures]: Fixes } = {
+    ...signInFailureFixes,
     wrong_kind: none, // take_kind: not built
     filtered_out: (p, t) => [unsetFilters(t, (p["filters"] ?? []) as ReadonlyArray<string>)],
     gone: none, // check_again: the task's own verb (verbs.ts)
@@ -13949,12 +13964,6 @@ export const makeTasks = (
     already_subscribed: none, // remove: not built
     pick_folder: folderPick,
     no_downloader_on_route: none,
-    // The site's reason, and while its sign-in is Off the mode change that
-    // lets a sign-in try.
-    // A failure met with no account having tried offers only Retry, the
-    // task's own verb, which goes signed in once the sign-in is on.
-    age_restricted: (p, t, _plan, off, src, offers) => siteReasonFixes(p, t, off, src, offers),
-    members_only: (p, t, _plan, off, src, offers) => siteReasonFixes(p, t, off, src, offers),
     // The tools folder too, for an antivirus exclusion.
     tool_blocked: setUpAgainOrShow,
     tool_changed: setUpAgainOrShow,
@@ -15286,7 +15295,7 @@ export const makeTasks = (
       const failureSite = parse<Obj>(t.failure_params)?.["site"];
       const failureOff =
         t.failure_code !== null &&
-        isSiteReason(t.failure_code) &&
+        signInFailures.has(t.failure_code) &&
         typeof failureSite === "string" &&
         (yield* signIns.isOff(failureSite));
       // The tool an engine's or a pass's failure names, when the user runs it

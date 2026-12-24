@@ -2471,6 +2471,43 @@ describe("error table", () => {
     );
   });
 
+  // Bug: every line no row knows read as a yt-dlp that needs an update.
+  // Hand-written from yt-dlp's source (2026.12.12, `twitter.py`, `tiktok.py`,
+  // `ExtractorError`), but the crash, as Rumble's reader gave it (issue 15048).
+  it("a look-up's line no row knows is the site's answer, in its words, where yt-dlp expected it, and a broken yt-dlp where it asks for a report or crashed; a download's is never the site's", () => {
+    const line = "ERROR: [twitter:spaces] A: Twitter Space ended and replay is disabled";
+    expect(classify([line], true)).toMatchObject({
+      class: { why: "answered" },
+      said: "Twitter Space ended and replay is disabled",
+    });
+    expect(classify([line])).toMatchObject({ class: { why: "unreadable" } });
+    for (const broken of [
+      "ERROR: [TikTok] 1: Unable to extract universal data for rehydration; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template.",
+      "ERROR: 'bool' object has no attribute 'get'",
+    ])
+      expect(classify([broken], true)).toMatchObject({ class: { why: "unreadable" } });
+  });
+
+  // Hand-written from yt-dlp's source (2026.12.12: `twitter.py`, `reddit.py`,
+  // `imgur.py`, `instagram.py`, `facebook.py`).
+  it("a look-up's line saying a post has no video is nothing found, not the site's refusal, but where yt-dlp asks for a report of it", () => {
+    for (const line of [
+      "ERROR: [twitter] 1: No video could be found in this tweet",
+      "ERROR: [Reddit] a: No media found",
+      "ERROR: [Imgur] a: a is not a video or animated image",
+      "ERROR: [Instagram] a: There is no video in this post",
+    ])
+      expect(classify([line], true)).toMatchObject({ class: { why: "nothing" } });
+    expect(
+      classify(
+        [
+          "ERROR: [facebook] 1: No video found; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template.",
+        ],
+        true,
+      ),
+    ).toMatchObject({ class: { why: "unreadable" } });
+  });
+
   // Bug: a folder yt-dlp may not write to was tried for ever as a network
   // trouble, and a folder's name could name the trouble.  Hand-written from
   // yt-dlp's source (`UnavailableVideoError`, downloader/http.py) and
@@ -2516,7 +2553,7 @@ describe("error table", () => {
     ],
     [
       "ERROR: [Bluesky] 3mabcdefghi2x: Unable to download JSON metadata: HTTP Error 400: Bad Request (caused by <HTTPError 400: Bad Request>)",
-      "Unable to download JSON metadata: HTTP Error 400: Bad Request (caused by <HTTPError 400: Bad Request>)",
+      "Unable to download JSON metadata: HTTP Error 400: Bad Request",
     ],
   ])("passes on why, without its own advice: %s", (line, said) => {
     expect(classify([line])).toMatchObject({ said });
@@ -2563,20 +2600,21 @@ describe("error table", () => {
   );
 
   // yt-dlp's request for an item's API data refused, as a removed pin's or
-  // image's 404 and a missing Bluesky post's 400, is yt-dlp's own failure,
-  // with the site's line kept: never the network's, which backs off without
-  // end, and never a removal, since its call for a real post can 404 too.
+  // image's 404 and a missing Bluesky post's 400, is the site's answer, with
+  // its line kept: never the network's, which backs off without end, never a
+  // yt-dlp to wait for a newer one of, and never a removal, since its call for
+  // a real post can 404 too.
   // Captured signed out in a Linux VM from a residential exit with
   // capture.ts (yt-dlp 2026.11.23, 2026-12-02), each file with its command.
   it.each(["pinterest-missing-pin", "imgur-missing-image", "bluesky-missing-post"])(
-    "reads the captured %s stderr as yt-dlp's own failure, the site's line kept",
+    "reads the captured %s stderr as the site's answer, its line kept",
     (name) => {
       const capture = JSON.parse(
         nodeFs.readFileSync(new URL(`captured/${name}.json`, import.meta.url), "utf8"),
       ) as { stderr: ReadonlyArray<string> };
       expect(classify(capture.stderr)).toMatchObject({
         _tag: "engine_error",
-        class: { _tag: "downloader", why: "unreadable" },
+        class: { _tag: "downloader", why: "answered" },
         raw: capture.stderr.find((l) => l.startsWith("ERROR:")),
       });
     },

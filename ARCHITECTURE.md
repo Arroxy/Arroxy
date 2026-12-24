@@ -496,16 +496,18 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The failures that said so before (`age_restricted` and `members_only` after an account tried) stay in the contract, since a database an older core wrote keeps them: such a task reads and retries as it did, and no newer core makes one.
   Why: a person who signs in, or turns a site's sign-in on, has nothing more to do, however many downloads waited on it.
 - **A wait a newer downloader or time may lift goes on by itself, one download at a site first** (`site-tries.ts`).
-  A ladder whose downloaders all failed to read the page, signed in or out, an entry's too, waits for a newer downloader (`page_unread`), and is tried again meanwhile at growing gaps of an hour to a day; one whose site turned the connection away waits for the site to take it again (`turned_away`), tried at growing gaps of half an hour to six hours, and at once when a newer downloader is set up.
-  Both keep their turns and each downloader's version tried in `sites_identities.why`, in the form a wait for a sign-in had, so one an older core kept reads as what its turns say.
-  A sign-in lifts either where the ladder would have gone on to it, and stays the smaller choice.
+  A ladder whose downloaders broke on the page, but any that read it and found nothing, signed in or out, an entry's too, waits for a newer downloader (`page_unread`), and is tried again meanwhile at growing gaps of an hour to a day, but one an answer's code names a failure for, such as a post read with no file, ends in it where no sign-in is left to go on to;
+  one whose site turned the connection away waits for the site to take it again (`turned_away`), tried at growing gaps of half an hour to six hours, and at once when a newer downloader is set up.
+  Both keep their turns and each downloader's version tried in `sites_identities.why`, in the form a wait for a sign-in had, so one an older core kept reads as what its turns say;
+  one kept before cores told a site's answer from a downloader's breakage is tried once more, at the site's pacing, so that one the site did answer ends saying so.
+  A sign-in lifts either where the ladder would have gone on to it, and stays the smaller choice; a `turned_away` met signed in, at a site there is no way to ask whether it still knows the account, offers one too, since the sign-in may have ended.
   Entering `page_unread`, and Try now on it, look for a newer tools list at once (`lookForNewerTools`).
   Of a site's downloads one tries first: read, it lets the rest go at the site's pacing; three in a row the new version can't read leave the rest for the next, and Try now passes that.
   "First" is told apart by the site, the route and the downloaders that read the link, since a site's posts and profiles may go to different ones, and each has versions of its own, and for `turned_away` by the account it went out with, whose refusal says nothing of another's; another identity's downloaders are no newer version.
   A page three newer versions couldn't read either ends as `not_read`; a list inside another ends so at once, so the list around it goes on without it.
   Each hold says when Arroxy last tried or looked for a newer list and when it next does (`Hold.check`), and a step trying again says what it is to get past (`Step.again`), so a client shows the wait and the try as one.
   `turned_away` isn't `blocked`, which holds every step at the site and which no sign-in lifts.
-  Why: a page no downloader reads is most often one a site changed, which a newer version fixes within days and an account doesn't; the tries meanwhile heal an answer of the site's no downloader tells apart, which passes by itself; hundreds that wait at one site then ask it once, not hundreds of times; and a page with nothing to download still ends.
+  Why: a page no downloader reads is most often one a site changed, which a newer version fixes within days and an account doesn't; the tries meanwhile heal a page the site served broken or half made, which passes by itself; hundreds that wait at one site then ask it once, not hundreds of times; and a page with nothing to download still ends.
 - **A tool's fix retries every task that tool failed: Set up again, Use Arroxy's own and Use your tool each retry every task failed with a failure naming that tool, and the write's report says how many** (`tasks.ts`, `toolFixCall`).
   Why: the tool is every task's, so fixing it from one failed row leaves none of the others failed for it.
 - **A set named by one trouble offers that trouble's fixes, each reaching the whole set: a fix's write on its own task becomes the same write with Retry on the set** (`tasks.ts`, `setFixes`).
@@ -515,19 +517,25 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **An error's class stays inside the module that runs its engine.**
   In Sites, an adapter classifies its tool's errors, and the class, never the code, says what the resolver does next (`sites.ts`, "What an attempt's error becomes outside Sites").
   In Media, a processor's errors are final or retry after a backoff Media holds for.
-  An unrecognized error is final in Media; in Sites it is the downloader's own (`unreadable`), never the site's answer.
+  An unrecognized error is final in Media.
+  In Sites a look-up's is the site's answer (`answered`) where the tool raised it on purpose, and the downloader's own breakage (`unreadable`) where the tool didn't expect it, which each adapter tells by its tool's own mark, such as yt-dlp's request to report the error, or by its words where the tool has none, as gallery-dl (`gallerydl.ts`, `BROKE`);
+  a fetch's ends the step in the same failure, but is the site's answer only where it can't be the drive's, since what a fetch wrote before its site refused it is trusted.
   Outside these two modules there are only holds, `gone`, failures and a replaced offer.
   Why: no engine's codes leak.
 - **A probe's ladder that no downloader read the link in ends by one rule, from the turns of the step's identity** (`sites.ts`, `endOf`), first match:
   every downloader said it doesn't read the link, `unsupported_link`;
   a downloader's own allowance is spent, the `allowance` hold until it resets;
-  signed out, at a site whose sign-in is on and was never tried for the item, an answer a sign-in may change (a refusal, a page read empty or not read, a private item read as gone), the sign-in, from the top of the signed-in order, waiting for one where the site has none, with why kept with the switch,
+  signed out, at a site whose sign-in is on and was never tried for the item, an answer a sign-in may change (a refusal, a page read empty or not read, an answer no rule knows, a private item read as gone), the sign-in, from the top of the signed-in order, waiting for one where the site has none, with why kept with the switch,
   but where the turns say a newer downloader or time may lift it, that wait instead (see A wait a newer downloader or time may lift);
+  and where the site has no working sign-in and refused none, an answer no rule knows, or a page every one read empty, ends as it does below instead, offering the sign-in, waiting first for a read of the browser that is still to say;
   an item the site itself says is private, of a link a person added, waits for the sign-in as any wall does, while a list's entry ends gone;
   a private item every downloader that read the link found gone ends gone where the site has no working sign-in, waiting first for a read of the browser that is still to say, and one another downloader couldn't read, found nothing in or was refused waits for the sign-in, since signed out a real profile and a mistyped one can read alike;
   a ladder that only a probe's ceilings stopped backs off, since a ceiling says nothing sure about the page;
-  signed in, turned away by a site that still knows the account, or doesn't answer that either, the wait for the site to take the connection again, tried with the same account at its time and with another at once;
+  signed in, turned away by a site that still knows the account, doesn't answer that either, or gives no way to ask, the wait for the site to take the connection again, tried with the same account at its time and with another at once, unless the refusal has a failure of its own, as TikTok's of one post, which may be removed: that failure at once;
   signed in after any other refusal, a wait for another sign-in, with the account's reason (`refused`, `no_access`, `account_age`, `account_members`, or `user_agent` where the site wants a source that knows its browser), never asking again with the sign-in it refused; with the site's sign-in Off, the wait for a sign-in, whose fix turns it on;
+  an answer no rule knows, and no refusal beside it, a failure at once, in the site's words (`site_answered`);
+  a page every downloader read and found nothing in, a failure at once (`nothing_signed_out` where a sign-in may show more, else `no_files`);
+  either offers the sign-in only where a Retry would go on to it, and gives way to a failure an answer's code named, such as the files Arroxy can't make;
   otherwise that wait too where the turns say so and no answer's code names a failure, else a failure: `not_read`, or the failure the last answer's code names, which Retry tries again.
   Only the task's own probe goes signed in for a page read empty, not read or gone; an entry's probe, or a task a list added, goes signed in only for a refusal or the site's wall, and otherwise fails, so a downloader that breaks never sends a whole list to the account.
   The wait for a sign-in carries why it is asked (`SignInWhy`: the site's own reason, or `unknown` where every downloader had its turn, or `expired`, `chosen`, `own_list`, or the account's reason above, with the hash of the sign-in it refused) and the turns before it (`Tried`), kept with the switch in `sites_identities.why` so the wait says the same after a restart;
@@ -537,7 +545,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A key of the user's own for a site whose downloader shares one (`site_key.<site>`, today Tumblr's for gallery-dl) is a secret: it reaches the tool only in a config file of the run's own, never on a command line, is served as set or not set, and is left out of every log and failure; setting, changing or unsetting it ends that site's spent allowances.
   A probe that announces more than five waits in a row, each longer than its own spacing between requests, with no row or progress between is stopped as silent (`too_slow`), since a tool's announced waits are not silence but can go on without end.
   A wait whose cause Arroxy only inferred (`unknown`) or the user chose (`chosen`) is passed by Try now, which runs the item's signed-out ladder again from its top, once; a wait on the site's own word is passed by nothing but the sign-in.
-  Why: a downloader's failure says nothing sure about the site, so the sign-in is asked only when the site said so or every downloader had its turn, and an error no rule knows costs one more turn and a plainer sentence, never a wrong end.
+  Why: a downloader's failure says nothing sure about the site, so the sign-in is asked only when the site said so or every downloader had its turn;
+  and a site's own words, whatever they are, tell a person more than a wait for an update that can't help, as most lines no rule knows were (2026-12-24, 20 sites' readers).
+  Ruled out: trying an answer no rule knows for a day more, which keeps every dead link in the queue; and a rule for each line alone, which reads a site's next wording as a broken downloader.
 - **An error met while the step's route is down or its folder is offline or full becomes that hold and costs no attempt:** Sites checks the folder with Host's `folderState`, per step, as Media checks its folder, and its route with Host, which keeps whether each route answers for a site's attempts and Host's own setup of a tool alike (`routes.ts`).
   Try now never passes `route_down`, which the recheck or a route change lifts.
   A folder on a volume this core has never seen mounted, or a path its OS can't hold, is a failure whose fix is picking a folder, never that hold (`host.ts`, "A folder on a volume never seen mounted").

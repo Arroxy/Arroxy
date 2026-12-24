@@ -93,6 +93,7 @@ describe("errors", () => {
   const refused = { _tag: "downloader", why: "refused" };
   const noReader = { _tag: "downloader", why: "no_reader" };
   const unreadable = { _tag: "downloader", why: "unreadable" };
+  const answered = { _tag: "downloader", why: "answered" };
   // Who spoke, for each sort of output: the site's own answer (removed, its
   // rate limit, trouble that may pass, a person to confirm), or gallery-dl's
   // own (a refusal it reads no reason in, a client turned away, a link it
@@ -174,12 +175,15 @@ describe("errors", () => {
     [
       "AbortExtraction",
       "https://www.tiktok.com/@a: Login required to access this profile, or this profile has no videos posted",
-      { code: "gallery_dl", class: unreadable },
+      {
+        class: answered,
+        said: "Login required to access this profile, or this profile has no videos posted",
+      },
     ],
     [
       "AbortExtraction",
       "https://www.tiktok.com/@a/video/1: Received unknown error code 10000 ('')",
-      { code: "gallery_dl", class: unreadable },
+      { class: answered, said: "Received unknown error code 10000 ('')" },
     ],
     // pixiv's token, which gallery-dl asks for before any request.
     [
@@ -249,13 +253,24 @@ describe("errors", () => {
       "'400 Bad Request' for 'https://x'",
       {
         code: "http_status",
-        class: unreadable,
+        class: answered,
         raw: "HttpError: '400 Bad Request' for 'https://x'",
       },
     ],
     ["NoExtractorError", "Unsupported URL 'x'", { code: "unsupported", class: noReader }],
     ["InputError", "Unsupported URL 'x'", { code: "unsupported", class: noReader }],
     ["KeyError", "'thing'", { code: "gallery_dl", class: unreadable, raw: "KeyError: 'thing'" }],
+    // Bug: a post X says is gone read as a gallery-dl that needs an update.
+    // Hand-written from `twitter.py` and `instagram.py` at the pinned commit:
+    // gallery-dl giving up on what the site said, and on a reply it couldn't
+    // make out.
+    [
+      "AbortExtraction",
+      "Tweet unavailable ('Suspended')",
+      { class: answered, said: "Tweet unavailable ('Suspended')" },
+    ],
+    ["AbortExtraction", "Failed to load API data (KeyError: 'data')", { class: unreadable }],
+    ["AbortExtraction", "Account closed for terror offences", { class: answered }],
   ])("%s %s", (error, message, expected) => {
     const got = classify(error, message);
     expect(got).toMatchObject(expected);

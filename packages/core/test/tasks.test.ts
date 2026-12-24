@@ -2397,6 +2397,30 @@ it.effect.each([
     }),
 );
 
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["site_answered", "nothing_signed_out"] as const)(
+  "a task failed %s, which no account tried, offers a sign-in where the site's comes from, and turning it on while it is Off",
+  (code) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      const f = yield* Queue.take(h.fetches);
+      const params = { site: "fake", ...(code === "site_answered" ? { signIn: true } : {}) };
+      yield* f.end({ _tag: "failed", failure: { code, params } } as never);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      const failure = Effect.map(h.record(id), (r) => r["state"]["failure"] as Rec);
+      const mode = (mode: string) =>
+        h.call("edit", { batch: [{ ref: { _tag: "signin", site: "fake" }, patch: { mode } }] });
+      yield* mode("browser");
+      const shown = yield* failure;
+      expect(codesOf(shown)).toEqual(["sign_in", ...elsewhere]);
+      expect(shown["actions"][0]["params"]["source"]).toEqual({ _tag: "browser" });
+      yield* mode("off");
+      expect(codesOf(yield* failure)).toEqual(["turn_on_sign_in"]);
+    }),
+);
+
 // Bug: a task failed on a tool carried no fix of its own; the tool's
 // Set up again was only on the queue's record.  The tool's fix is every
 // task's it failed: one Set up again retries them all and says how many.

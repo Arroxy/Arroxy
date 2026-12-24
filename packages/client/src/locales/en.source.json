@@ -848,6 +848,10 @@
       "text": "No downloader could read this page at {site}",
       "note": "Error: each available downloader tried the page and couldn't read it, and signing in wouldn't help. Retry tries them again. {site} is the website's name."
     },
+    "site_answered": {
+      "text": "{site} didn't give this download",
+      "note": "Error: the site answered the look-up, but gave nothing to download, for a reason Arroxy has no words of its own for. The site's own words come on a line of their own under it (failure_said), and Retry, and where it may help Sign in, beside it. {site} is the website's name."
+    },
     "host_not_found": {
       "text": "{site} wasn't found: check the link",
       "note": "Error: the name servers say no website has this link's address, as when the link has a typo; while the computer is offline this never shows. Retry tries again; Remove drops the download. {site} is the website's name, or the link's address when Arroxy doesn't know the site."
@@ -931,6 +935,10 @@
     "no_files": {
       "text": "Nothing to download at this link",
       "note": "Error: the link has no downloadable files."
+    },
+    "nothing_signed_out": {
+      "text": "Nothing to download at this link",
+      "note": "Error: the page has no video, picture or sound a visitor who isn't signed in can get, such as a post of text alone. Sign in is offered beside it, since the site may show more to its members. The same words as no_files."
     },
     "files_unsupported": {
       "text": "{count, plural, one {Arroxy can't download this post's file: {names}} other {Arroxy can't download this post's files, such as {names}}}",
@@ -3143,6 +3151,10 @@
       "text": "{identity, select, signed_in {Signed in, {engine} found nothing to download.} other {Not signed in, {engine} found nothing to download.}}",
       "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
     },
+    "answered": {
+      "text": "{identity, select, signed_in {Signed in, {engine} got an answer from {site}, but no download.} other {Not signed in, {engine} got an answer from {site}, but no download.}}",
+      "note": "One line of \"What Arroxy tried\" under a download's reason: the downloader reached the site and understood it, but the site gave nothing to download, for a reason of its own, whose words may follow. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
+    },
     "unreadable": {
       "text": "{identity, select, signed_in {Signed in, {engine} couldn't read {site}'s page.} other {Not signed in, {engine} couldn't read {site}'s page.}}",
       "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
@@ -3206,7 +3218,7 @@
   },
   "failure_said": {
     "text": "{tool} said: “{said}”",
-    "note": "Line under a failed download's reason with the tool's own words for the error, such as FFmpeg's: {tool} is the tool's name, such as FFmpeg; {said} is the tool's own words, in English, shown as they came."
+    "note": "Line under a failed download's reason with the tool's own words for the error, such as FFmpeg's: {tool} is the tool's name, such as FFmpeg, or the website's name where the words are the website's; {said} is the tool's or the website's own words, in whatever language they came, shown as they came."
   },
   "tried_said": {
     "text": "{turn} {engine} said: “{said}”",
