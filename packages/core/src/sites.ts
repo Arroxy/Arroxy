@@ -5642,13 +5642,19 @@ export const makeSites = Effect.fn(function* (deps: {
     },
   ): Effect.Effect<SiteEnded<never> | Again | Elsewhere> =>
     Effect.andThen(
-      signed.origin === undefined || !answeredBy(e)
-        ? Effect.void
-        : host.hostEnded(stepId(step), {
-            _tag: "answered",
-            route: signed.route,
-            origin: signed.origin,
-          }),
+      Effect.suspend(() => {
+        // Any other end, such as links refused, ends the step's requests in a
+        // row that got no answer.
+        if (e._tag !== "engine_error" || e.class._tag !== "backoff" || e.class.noAnswer !== true)
+          silent.delete(stepId(step));
+        return signed.origin === undefined || !answeredBy(e)
+          ? Effect.void
+          : host.hostEnded(stepId(step), {
+              _tag: "answered",
+              route: signed.route,
+              origin: signed.origin,
+            });
+      }),
       outcomeAfter(step, a, engine, e, at, retries, signed),
     );
   const outcomeAfter = (
