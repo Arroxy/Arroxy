@@ -1094,7 +1094,7 @@
       "wholeInstead": "Whole video instead",
       "linkStart": "Your link starts at {at}",
       "useAsStart": "Use as start",
-      "timelineHint": "{chapters, select, yes {Click a chapter, drag across chapters for several, or drag the white edges to any second (they stick to chapter edges).} other {Drag across the bar to mark a part, then fine-tune the edges or type the times.}}",
+      "timelineHint": "{chapters, select, yes {Click a chapter, drag across chapters for several, or drag the part's edges to any second (they stick to chapter edges).} other {Drag across the bar to mark a part, then fine-tune the edges or type the times.}}",
       "hint": "Click a chapter to take it alone; tick another, or Shift-click it, to take every chapter between.",
       "chapters": "Chapters",
       "untitled": "Chapter {n}",
@@ -2024,7 +2024,7 @@
     },
     "stable": {
       "name": "Stable volume",
-      "hint": "the site's version, with loud parts quieter; Even loudness, in Choices, evens out the files Arroxy saves"
+      "hint": "The site's version, with loud parts quieter; Even loudness, in Choices, evens out the files Arroxy saves"
     },
     "subtitles": {
       "name": "Subtitles",

@@ -76,7 +76,7 @@ test("ticking a chapter and then one further away takes every chapter between, w
   await expect(summaryOf(part)).toHaveText("Whole video · 3:22:50");
   // The timeline says how to use it, and the chapters' own hint is its own.
   await expect(part).toContainText(
-    "Click a chapter, drag across chapters for several, or drag the white edges to any second (they stick to chapter edges).",
+    "Click a chapter, drag across chapters for several, or drag the part's edges to any second (they stick to chapter edges).",
   );
   await expect(part).not.toContainText("Drag across the bar to mark a part");
   await tickOf(part, "02").click();

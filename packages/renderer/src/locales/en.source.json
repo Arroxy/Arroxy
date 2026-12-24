@@ -3880,8 +3880,8 @@
         "note": "Button that sets the start of the part to the time found in the person's link."
       },
       "timelineHint": {
-        "text": "{chapters, select, yes {Click a chapter, drag across chapters for several, or drag the white edges to any second (they stick to chapter edges).} other {Drag across the bar to mark a part, then fine-tune the edges or type the times.}}",
-        "note": "Instruction under the timeline bar of a video, where the person marks the part to download. {chapters} is yes when the video has chapters, which the bar shows as segments: click one, drag across several, or drag the white handles at the part's two ends, which snap to chapter edges. Otherwise the person drags across the bar, then adjusts the handles or types start and end times."
+        "text": "{chapters, select, yes {Click a chapter, drag across chapters for several, or drag the part's edges to any second (they stick to chapter edges).} other {Drag across the bar to mark a part, then fine-tune the edges or type the times.}}",
+        "note": "Instruction under the timeline bar of a video, where the person marks the part to download. {chapters} is yes when the video has chapters, which the bar shows as segments: click one, drag across several, or drag the handles at the two ends of the picked part, which snap to chapter edges. Otherwise the person drags across the bar, then adjusts the handles or types start and end times."
       },
       "hint": {
         "text": "Click a chapter to take it alone; tick another, or Shift-click it, to take every chapter between.",
@@ -7168,7 +7168,7 @@
         "note": "Label of a checkbox option for the site's 'stable volume' audio, which makes loud parts quieter. Short option name."
       },
       "hint": {
-        "text": "the site's version, with loud parts quieter; Even loudness, in Choices, evens out the files Arroxy saves",
+        "text": "The site's version, with loud parts quieter; Even loudness, in Choices, evens out the files Arroxy saves",
         "note": "Small explanation beside the 'Stable volume' option: it is the site's own version with loud parts reduced. Mentions Even loudness, a separate setting in the Choices tab, for files Arroxy saves."
       }
     },
