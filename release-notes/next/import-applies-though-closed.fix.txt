@@ -1,0 +1,1 @@
+Settings brought over from your earlier Arroxy apply at once, even when you close the window right after. The same holds for Find it, a report or a vote you send and a paste that replaces another.

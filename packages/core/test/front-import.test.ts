@@ -1,8 +1,8 @@
 // The `import` ref through the front: `get` shows the import's question
 // while it is open, with Start fresh, and `edit` answers it, checked under
 // the write lock and answered after it, after which what it wrote reaches
-// the modules that read settings.  And the `rollback` ref, which `get`
-// shows where old Arroxy was found.
+// the modules that read settings.  The `rollback` ref, which `get` shows
+// where old Arroxy was found.  And what a write does once its client goes.
 
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -65,6 +65,10 @@ const harness = (state: {
   onlySignIns?: true;
   // Runs before the word that they were copied is taken, as asking their sites does.
   copied?: Effect.Effect<void>;
+  // Runs before the tasks are told that settings changed, as reading them again does.
+  recheck?: Effect.Effect<unknown>;
+  // Library's results, for a removal of some.
+  results?: Pick<Parameters<typeof makeFront>[0]["results"], "removeResult">;
   // The languages the core's votes went for; none where it takes no votes.
   voted?: ReadonlyArray<string>;
   goBack?: { steps: ReadonlyArray<GoBackStep>; startsAtLogin: boolean };
@@ -87,7 +91,7 @@ const harness = (state: {
     const front = makeFront({
       unfit: undefined,
       tasks: {
-        recheckVersions: told("tasks"),
+        recheckVersions: Effect.andThen(state.recheck ?? Effect.void, told("tasks")),
         // An empty queue.
         queueView: Effect.succeed({
           want: "go",
@@ -178,7 +182,7 @@ const harness = (state: {
       suggestions: () => Effect.succeed({ _tag: "none" }),
       feed: () => Effect.succeed({ rows: [], gone: [], newlyGone: [] }),
       newestUpload: () => Effect.succeed(undefined),
-      results: {} as never,
+      results: (state.results ?? {}) as never,
       snapshot: db.snapshot,
     });
     const call = (method: string, json: unknown) =>
@@ -487,6 +491,70 @@ describe("the import record", () => {
     }),
   );
 });
+
+// Bug: the window closed right after Bring over kept the settings that came
+// over from the running core, with the question already answered.
+it.effect("an answer's settings reach every module though its client goes meanwhile", () =>
+  Effect.gen(function* () {
+    const reached = yield* Deferred.make<void>();
+    const go = yield* Deferred.make<void>();
+    const h = yield* harness({
+      open: "asking",
+      recheck: Effect.andThen(Deferred.succeed(reached, undefined), Deferred.await(go)),
+    });
+    const edit = yield* Effect.forkChild(h.answer(all));
+    yield* Deferred.await(reached);
+    const gone = yield* Effect.forkChild(Fiber.interrupt(edit), { startImmediately: true });
+    yield* Deferred.succeed(go, undefined);
+    yield* Fiber.join(gone);
+    expect(h.took).toEqual(["tasks", "settings", "route"]);
+  }),
+);
+
+// On a drive with no trash each goes for good.
+it.effect(
+  "a removal whose client goes, as on Ctrl-C, takes nothing while it waits its turn, and no result after the one it is on",
+  () =>
+    Effect.gen(function* () {
+      const gate = () => ({
+        reached: Deferred.makeUnsafe<void>(),
+        go: Deferred.makeUnsafe<void>(),
+      });
+      const checking = gate();
+      const trashing = gate();
+      const pass = (g: ReturnType<typeof gate>) =>
+        Effect.andThen(Deferred.succeed(g.reached, undefined), Deferred.await(g.go));
+      const gone: Array<string> = [];
+      const h = yield* harness({
+        open: "answered",
+        results: {
+          removeResult: (id, _revision, dryRun) =>
+            Effect.gen(function* () {
+              if (id === "a") yield* pass(dryRun ? checking : trashing);
+              gone.push(dryRun ? `${id} checked` : id);
+              return { _tag: "removed", revision: "1" } as const;
+            }),
+        },
+      });
+      const remove = (...ids: ReadonlyArray<string>) =>
+        h.call("remove", { batch: ids.map((id) => ({ ref: { _tag: "result", id } })) });
+      const leave = (f: Fiber.Fiber<Obj, Obj>) =>
+        Effect.forkChild(Fiber.interrupt(f), { startImmediately: true });
+      const first = yield* Effect.forkChild(remove("a", "b"));
+      yield* Deferred.await(checking.reached);
+      const queued = yield* Effect.forkChild(remove("c"), { startImmediately: true });
+      const queuedLeft = yield* leave(queued);
+      yield* Deferred.succeed(checking.go, undefined);
+      yield* Fiber.join(queuedLeft);
+      yield* Deferred.await(trashing.reached);
+      const firstLeft = yield* leave(first);
+      yield* Deferred.succeed(trashing.go, undefined);
+      yield* Fiber.join(firstLeft);
+      expect(gone).toEqual(["a checked", "b checked", "a"]);
+      // The turn each took is free again.
+      expect((yield* remove("d"))["results"][0]).toMatchObject({ outcome: "removed" });
+    }),
+);
 
 describe("the notes record", () => {
   it.effect(

@@ -3391,7 +3391,11 @@ export const makeFront = (deps: {
           const passed: Array<{ id: string; revision: string }> = [];
           let revision: string | undefined;
           for (const { id, revision: seen } of each) {
-            const r = yield* deps.results.removeResult(id, seen, dry, at);
+            // A client that goes, as on Ctrl-C, stops `trash` between two
+            // results, never within one: on a drive with no trash each goes
+            // for good, and one not reached just stays.
+            const removal = deps.results.removeResult(id, seen, dry, at);
+            const r = yield* dry ? removal : whole(removal);
             // A `where` names each result it took by its id.
             const named = one ? x.item.ref : { _tag: "result", id };
             if (r._tag === "not_found")
@@ -3441,12 +3445,13 @@ export const makeFront = (deps: {
       return { report, trash };
     });
 
-  // A write goes on to its end though its client goes, as on Ctrl-C: it
+  // What goes on to its end though its client goes, as on Ctrl-C: a write
   // brings one task after another in line with what is wanted, and those it
-  // hadn't reached would never follow.  Only the daemon's stop
-  // ends it, since the next start follows what is stored: a queue's or an
-  // add's want whole, a set's as far as it came.  It runs in a
-  // fiber of its own, so it wraps the locks it takes, which are a fiber's.
+  // hadn't reached would never follow.  Only the daemon's stop ends it.
+  // What it stored by then stands, and the next start follows it: settings,
+  // a queue's or an add's want whole, a set's as far as it came; a search or
+  // a send it cut isn't taken up again.  It runs in a fiber of its own, so
+  // it wraps the locks it takes, which are a fiber's.
   const whole = <A, E>(self: Effect.Effect<A, E>) =>
     Effect.uninterruptible(
       Effect.raceFirst(
@@ -3454,15 +3459,30 @@ export const makeFront = (deps: {
         Effect.interruptible(Effect.andThen(Deferred.await(stopped), Effect.interrupt)),
       ),
     );
-  // A write, then what it left for once `writes` is released: each
-  // result's trashing, whose report takes the place of its check's.
+  // A write, then what it left for once `writes` is released, whose report
+  // takes the place of its check's.  A client that goes while its write
+  // waits its turn takes the write with it.  Once begun, an edit goes on
+  // through what it left: an import's answer, whose settings the modules
+  // must hear of, a report or a vote being sent, Find it.  A removal left
+  // only its results' trashing, which a client that goes stops before the
+  // next one (`resultRemoval`).  A dry run ends with its client.
   const write = (p: Obj, session: Session, removing: boolean) =>
-    Effect.gen(function* () {
-      const after: Array<{ readonly n: number; readonly run: Effect.Effect<Obj, unknown> }> = [];
-      const report = yield* writeLocked(p, session, removing, after);
-      for (const a of after) (report.results as Array<unknown>)[a.n] = yield* a.run;
-      return report;
-    });
+    Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        const goesOn = p["dryRun"] === true ? restore : whole;
+        const after: Array<{ readonly n: number; readonly run: Effect.Effect<Obj, unknown> }> = [];
+        const report = yield* Effect.scoped(
+          Effect.andThen(
+            restore(writes.takeScoped(1)),
+            goesOn(writeLocked(p, session, removing, after)),
+          ),
+        );
+        for (const a of after)
+          (report.results as Array<unknown>)[a.n] = yield* (removing ? restore : goesOn)(a.run);
+        return report;
+      }),
+    );
+  // `write`'s part that holds `writes`, which its caller takes.
   const writeLocked = (
     p: Obj,
     session: Session,
@@ -4179,7 +4199,7 @@ export const makeFront = (deps: {
       );
       if (recheckAfter) yield* tasks.recheckVersions;
       return done;
-    }).pipe(p["dryRun"] === true ? (x) => x : whole, writes.withPermits(1));
+    });
 
   // ---- Reads.
 
@@ -5191,7 +5211,7 @@ export const makeFront = (deps: {
         case "plan":
           return yield* encode(PlanAnswer, yield* plan(p, session));
         case "add":
-          return yield* encode(AddReport, yield* add(p, session));
+          return yield* encode(AddReport, yield* whole(add(p, session)));
         case "get": {
           const record = yield* get(p["ref"] as Obj, session);
           const fields = p["fields"] as ReadonlyArray<string> | undefined;
