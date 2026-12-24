@@ -543,7 +543,7 @@ export const holds = {
       Schema.Struct({
         why: enumOf("NewLinkRefusal", {
           another_file: "The new link leads to another file",
-          not_working: "The new link doesn't work either",
+          not_working: "The new link didn't work",
         }).strict,
         size: Schema.optionalKey(Bytes),
       }),

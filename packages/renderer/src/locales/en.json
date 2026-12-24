@@ -998,7 +998,7 @@
       "continue": "Continue",
       "another": "That's another file",
       "sizes": "It is {size}; yours is {yours}. Nothing was changed.",
-      "notWorking": "That link doesn't work either",
+      "notWorking": "That link didn't work",
       "unchanged": "Nothing was changed.",
       "separately": "Download it separately",
       "from": "From {page}"

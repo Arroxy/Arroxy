@@ -7204,8 +7204,8 @@
         "note": "Line under the previous one. {command} is the command, left in English, that downloads the other file on its own."
       },
       "linkNotWorking": {
-        "text": "That link doesn't work either. Nothing was changed.",
-        "note": "Answer of arroxy task new-link when the link given leads to no file."
+        "text": "That link didn't work. Nothing was changed.",
+        "note": "Answer of arroxy task new-link when the link given leads to no file, or its site is busy or doesn't answer, so the link may still be good."
       },
       "sameItemAs": {
         "text": "{why}, as entry {entry} was",

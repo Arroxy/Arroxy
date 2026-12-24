@@ -3549,8 +3549,8 @@
         "note": "Under that heading. {size} is the other file's size and {yours} that of the file being downloaded, such as 6.1 GB and 5.9 GB."
       },
       "notWorking": {
-        "text": "That link doesn't work either",
-        "note": "Heading of a warning after the person gave a new link that leads to no file."
+        "text": "That link didn't work",
+        "note": "Heading of a warning after the person gave a new link that leads to no file, or whose site is busy or doesn't answer, so the link may still be good."
       },
       "unchanged": {
         "text": "Nothing was changed.",
