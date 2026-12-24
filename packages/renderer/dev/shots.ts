@@ -22,6 +22,7 @@ import { shippedLanguages } from "@arroxy/client/language";
 import { lay, overlaid } from "../test/screens/overlay.ts";
 import { standInScript } from "../test/screens/shell.ts";
 import { corePath } from "./core.ts";
+import { openFinished } from "./finished.ts";
 import { BUTTONS, framed, type Side } from "./frame.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -124,11 +125,14 @@ export const headed = (p: Page, starts: string) =>
 /** A scenario's window, open: its address, and the data folder of its daemon. */
 export type Up = { readonly url: string; readonly data: string };
 
+/** What a shot's daemon holds: a dev scenario, or `finished-video`, which runs the real tools (finished.ts). */
+export type State = "readme" | "readme-asks" | "finished-video";
+
 /**
  * A shot: `to` moves the window to it from Downloads and answers what the
  * picture lights (`over`), nothing where the whole screen is its subject,
  * asked again in each language, so it finds nothing by the window's words;
- * the scenario it is of, `readme` unless named; `alone` when it changes what
+ * the state it is of (`State`), `readme` unless named; `alone` when it changes what
  * the daemon holds, as Look up does, so it runs on a daemon of its own for
  * each theme, and no other shot sees the change; `sidebar` to show it open;
  * `size`, of the window, where it has its own.  `cut` for a picture that is no
@@ -137,7 +141,7 @@ export type Up = { readonly url: string; readonly data: string };
  */
 export type Shot = {
   readonly to: (p: Page, up: Up) => Promise<(() => Promise<Rect | void>) | void>;
-  readonly scenario?: "readme-asks";
+  readonly scenario?: Exclude<State, "readme">;
   readonly alone?: true;
   readonly sidebar?: true;
   readonly cut?: true;
@@ -383,17 +387,17 @@ const answerAsk = async (b: Browser, url: string) => {
   }
 };
 
-/** `scenario`'s window, served from the built renderer on a folder of its own while `use` runs. */
-export const withWindow = async (
-  b: Browser,
-  scenario: "readme" | "readme-asks",
-  use: (up: Up) => Promise<void>,
-) => {
+/** `state`'s window, served from the built renderer on a folder of its own while `use` runs. */
+export const withWindow = async (b: Browser, state: State, use: (up: Up) => Promise<void>) => {
   const dev = path.join(root, "..", "..", ".dev");
   fs.mkdirSync(dev, { recursive: true });
   const folder = fs.mkdtempSync(path.join(dev, "shots-"));
+  let stop = () => endScenario(folder);
   try {
-    const { data } = await openScenario(scenario, folder);
+    const opened =
+      state === "finished-video" ? await openFinished(folder) : await openScenario(state, folder);
+    ({ stop } = opened);
+    const { data } = opened;
     const server = await preview({
       configFile: false,
       root,
@@ -404,20 +408,20 @@ export const withWindow = async (
     });
     try {
       const url = server.resolvedUrls!.local[0]!;
-      if (scenario === "readme") await answerAsk(b, url);
+      if (state === "readme") await answerAsk(b, url);
       await use({ url, data });
     } finally {
       await server.close();
     }
   } finally {
-    await endScenario(folder);
+    await stop();
     fs.rmSync(folder, { recursive: true, force: true });
   }
 };
 
 /**
  * Takes `shots` in each of `themes` and `languages`, handing each to `save`:
- * each scenario built once for the shots of it that leave it as it was, and
+ * each state built once for the shots of it that leave it as it was, and
  * once more for each theme of each shot that doesn't.  `last` runs on the
  * `readme` scenario after its shots.
  */
@@ -439,8 +443,8 @@ export const takeAll = async (
     readonly last?: (up: Up) => Promise<void>;
   },
 ) => {
-  const scenarioOf = (s: Shot): "readme" | "readme-asks" => s.scenario ?? "readme";
-  const together = (["readme", "readme-asks"] as const).map((scenario) => ({
+  const scenarioOf = (s: Shot): State => s.scenario ?? "readme";
+  const together = (["readme", "readme-asks", "finished-video"] as const).map((scenario) => ({
     scenario,
     themes,
     its: shots.filter(([, s]) => scenarioOf(s) === scenario && !s.alone),

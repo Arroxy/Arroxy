@@ -31,6 +31,8 @@ const fetching = (r: Obj, pred: (step: Obj) => boolean) =>
   (r["steps"] as ReadonlyArray<Obj>).some((s) => s["kind"] === "fetch" && pred(s));
 
 export const readmeShots: Scenario = {
+  // As people get it: the pictures show nothing a release turns off.
+  releaseAreas: true,
   about:
     "the README's state: four finished downloads, a playlist with 14 of its 60 videos done and two files running partway, two waiting for a free download slot, and a playlist waiting on its question",
   // Offers Feedback, as the app people get does.
@@ -122,6 +124,8 @@ export const readmeShots: Scenario = {
 };
 
 export const readmeAsks: Scenario = {
+  // As people get it: the pictures show nothing a release turns off.
+  releaseAreas: true,
   about:
     "the README's questions: videos waiting on their choices, for the quality, the sound languages, Dolby sound and a part",
   // Offers Feedback, as the app people get does.

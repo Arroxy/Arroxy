@@ -1,7 +1,8 @@
 // The README's screenshots and its share card, all but the two boxes at its top
 // (readme-ways.ts), made from the window the app ships: the `readme` and
-// `readme-asks` dev scenarios (@arroxy/dev/scenarios), each on its own daemon
-// and fixture site, offline, its window opened headless (shots.ts).
+// `readme-asks` dev scenarios (@arroxy/dev/scenarios), and a finished video
+// made with the real tools (finished.ts), each on its own daemon and fixture
+// site, offline, its window opened headless (shots.ts).
 //
 // Each shot is in light and dark (docs/readme/<shot>-<theme>.webp, lossy
 // WebP), which GitHub shows by the reader's theme through <picture>, dark
@@ -18,9 +19,10 @@
 //   node packages/renderer/dev/readme.ts --card <file.png>
 //
 // It builds the renderer first, and replaces the files of every shot, or of
-// the shots named (`shots` below, and `banner`).  Run it again after a
-// change to what a shot shows, and commit the files.  `--lang` takes the
-// shots in other languages of the app's, `all` for every one and English, each
+// the shots named (`shots` below, and `banner`); without a dev tools cache
+// (`ARROXY_DEV_TOOLS`), every shot is all but those of the finished video.
+// Run it again after a change to what a shot shows, and commit the files.
+// `--lang` takes the shots in other languages of the app's, `all` for every one and English, each
 // into a folder of its own (docs/readme/<language>/), for the README in that
 // language beside it: the window's words change, and the demo's titles stay.  Those are dark alone, which halves what fifteen languages add to the
 // repository.  The shortcut's picture and the card have words of their own, so
@@ -35,13 +37,15 @@ import * as fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import type { Browser, Page } from "playwright";
+import type { Browser, Locator, Page } from "playwright";
 import { Effect } from "effect";
 import { connect } from "@arroxy/client/node/connect";
 import { buildRenderer } from "@arroxy/dev/app";
 import { readme, readmeAsked } from "@arroxy/dev/catalog";
 import { shippedLanguages } from "@arroxy/client/language";
+import { devToolsFolder } from "@arroxy/os/devTools";
 import { launch } from "../test/screens/window.ts";
+import { finishedVideo } from "./finished.ts";
 import {
   AGENTS_SIZE,
   agentsScreen,
@@ -94,23 +98,34 @@ const windowSize = { width: 766, height: 740 };
 // picture's row, so it fits beside the keys.
 const narrow = { width: 640, height: 700 };
 
+// Picks `option` of the choice `name` in `at`, a page or a pane of it.
+const picked = async (p: Page, at: Page | Locator, name: string, option: string) => {
+  await at.getByRole("combobox", { name, exact: true }).click();
+  await p.getByRole("option", { name: new RegExp(`^${option.replace(".", "\\.")}`) }).click();
+};
+
 // H.265 picked among the choices shown, and converting when the site doesn't
 // have it, which a codec other than Best shows, turned on; answers those rows
 // and the conversion's own.
 const converting = async (p: Page) => {
-  const codec = p.getByRole("group", { name: "Video codec" });
-  await codec.getByRole("button", { name: "H.265", exact: true }).click();
-  const convert = p.getByRole("group", { name: "Convert when the site doesn't have it" });
-  await convert.getByRole("button", { name: "On", exact: true }).click();
-  const speed = p.getByRole("combobox", { name: "Conversion speed" });
-  await speed.waitFor();
+  const convert = "Convert when the site doesn't have it";
+  await picked(p, p, "Video codec", "H.265");
+  await picked(p, p, convert, "On");
+  const rowNamed = (name: string) => held(p.locator(`[data-choice][data-found="${name}"]`));
+  const speed = await rowNamed("Conversion speed");
   await pointAway(p);
-  return over(
-    await held(p.getByText("Video codec", { exact: true }).first()),
-    await held(codec),
-    await held(convert),
-    await held(speed),
-  );
+  return over(await rowNamed("Video codec"), await rowNamed(convert), speed);
+};
+
+// Opens the menu of the finished video in Done, all its actions on the file listed.
+const videoMenu = async (p: Page) => {
+  await show(p, { screen: "Done" });
+  await row(p, finishedVideo.title)
+    .getByRole("button", { name: `More for ${finishedVideo.title}` })
+    .click();
+  const menu = p.getByRole("menu");
+  await menu.getByRole("menuitem", { name: "SponsorBlock" }).waitFor();
+  return menu;
 };
 
 /** Each shot by its file's name. */
@@ -133,6 +148,28 @@ const shots: Record<string, Shot> = {
         .getByRole("button", { name: `More for ${title}` })
         .click();
       await p.getByRole("menuitem", { name: "Show in folder" }).hover();
+    },
+  },
+  // What a finished video's menu does to its file.
+  fileMenu: {
+    scenario: "finished-video",
+    size: { width: 766, height: 720 },
+    to: async (p) => {
+      const menu = over(await held(await videoMenu(p)));
+      await p.mouse.move(0, 0);
+      return menu;
+    },
+  },
+  // Convert on that video, H.265 picked.
+  fileConvert: {
+    scenario: "finished-video",
+    size: { width: 766, height: 560 },
+    to: async (p) => {
+      await (await videoMenu(p)).getByRole("menuitem", { name: "Convert", exact: true }).click();
+      const pane = p.locator("[data-pane]");
+      await picked(p, pane, "Video codec", "H.265");
+      await pane.getByRole("button", { name: "Make copy", disabled: false }).waitFor();
+      await pointAway(p);
     },
   },
   // The picker the add bar opens.
@@ -188,7 +225,7 @@ const shots: Record<string, Shot> = {
   // A profile's picture choices, converting to H.265.
   codec: {
     alone: true,
-    // Wide enough for its rows of buttons in every language.
+    // Wide enough for each choice's words beside its control in every language.
     size: { width: 1040, height: 700 },
     to: async (p) => {
       const picture = await editorGroup(p, "1080p video", "Picture");
@@ -212,8 +249,9 @@ const shots: Record<string, Shot> = {
         .getByRole("button", { name: /^Where files go\b/ })
         .click();
       const files = await headed(p, "Where files go");
-      await pointAway(p);
-      return () => scrolledTo(files);
+      await scrolledTo(files);
+      await p.getByRole("button", { name: /^File name pattern:/ }).click();
+      await p.getByText("An artist/An album/").waitFor();
     },
   },
   // The playlist's question, its list choices opened, at the filters that
@@ -450,7 +488,15 @@ try {
       fs.writeFileSync(card, (await cardOf(browser, up)).big),
     );
   else {
-    const taken = Object.entries(shots).filter(([n]) => wanted(n));
+    // Those that need the real tools are left out where there are none, unless named.
+    const missing = (s: Shot) =>
+      only.length === 0 && s.scenario === "finished-video" && devToolsFolder() === undefined;
+    const taken = Object.entries(shots).filter(([n, s]) => wanted(n) && !missing(s));
+    const left = Object.entries(shots).filter(([, s]) => missing(s));
+    if (left.length > 0)
+      console.log(
+        `Not taken, as they need a dev tools cache (ARROXY_DEV_TOOLS): ${left.map(([n]) => n).join(", ")}`,
+      );
     const save = (name: string, scheme: Scheme, language: string, png: Buffer) =>
       savePicture(browser, name, scheme, language, png);
     const look = { size: windowSize, save };
