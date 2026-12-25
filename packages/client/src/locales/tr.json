@@ -1269,7 +1269,9 @@
       "checkout": "Arroxy burada kaynak kodundan çalışıyor; bunu hiçbir oturum açma başlatamaz",
       "not_moved": "Oturum açıldığında başlayabilmesi için Arroxy'yi Uygulamalar klasörüne taşıyıp oradan açın",
       "sandboxed": "Flatpak veya Snap içinde Arroxy kendini oturum açıldığında başlayanlara ekleyemez",
-      "data_folder": "Bu Arroxy verilerini, oturum açmanın açmadığı başka bir klasörde tutuyor: oturum açıldığında başlatmak için Arroxy'yi her zamanki veri klasörüyle açın"
+      "data_folder": "Bu Arroxy verilerini, oturum açmanın açmadığı başka bir klasörde tutuyor: oturum açıldığında başlatmak için Arroxy'yi her zamanki veri klasörüyle açın",
+      "not_appimage": "Arroxy kendini uygulamalar menüsüne yalnızca AppImage olarak çalıştığında ekler",
+      "other_data_folder": "Bu Arroxy verilerini başka bir klasörde tutuyor: uygulamalar menüsündeki girdisini değiştirmek için Arroxy'yi her zamanki veri klasörüyle açın"
     },
     "VideoCodec": {
       "other": "başka bir kodek"
@@ -1690,6 +1692,8 @@
     "connections": "Dosya başına ağ bağlantısı",
     "start_at_login": "Oturum açtığınızda Arroxy'yi aç",
     "start_at_loginHint": "Arroxy menü çubuğunda veya bildirim alanında bekler, böylece indirme kısayolu en başından çalışır.",
+    "app_menu_entry": "Arroxy'yi uygulamalar menüsünde göster",
+    "app_menu_entryHint": "Arroxy'yi uygulamalarınız arasında listeler; böylece bildirimlerinde adı ve simgesi görünür.",
     "remove_done": "Tamamlanan indirmeleri kaldır",
     "remove_doneHint": "İndirme tamamlandıktan 5 saniye sonra “İndirmeler” ekranından kaldırılır. Dosyaları kalır.",
     "related_videos": "İlgili videoları göster",

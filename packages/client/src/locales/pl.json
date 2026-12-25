@@ -1269,7 +1269,9 @@
       "checkout": "Arroxy działa tutaj z kodu źródłowego, więc nie może się uruchamiać przy logowaniu do systemu",
       "not_moved": "Przenieś Arroxy do folderu Aplikacje i otwórz aplikację stamtąd, żeby mogła się uruchamiać przy logowaniu do systemu",
       "sandboxed": "W pakiecie Flatpak lub Snap Arroxy nie może dodać się do programów uruchamianych po zalogowaniu do systemu",
-      "data_folder": "Ta kopia Arroxy przechowuje dane w innym folderze, którego nie używa uruchamianie przy logowaniu do systemu: otwórz Arroxy z domyślnym folderem danych, aby uruchamiać aplikację przy logowaniu do systemu"
+      "data_folder": "Ta kopia Arroxy przechowuje dane w innym folderze, którego nie używa uruchamianie przy logowaniu do systemu: otwórz Arroxy z domyślnym folderem danych, aby uruchamiać aplikację przy logowaniu do systemu",
+      "not_appimage": "Arroxy dodaje się do systemowego menu aplikacji tylko wtedy, gdy działa jako AppImage",
+      "other_data_folder": "Ta kopia Arroxy przechowuje dane w innym folderze: otwórz Arroxy z domyślnym folderem danych, aby zmienić wpis w systemowym menu aplikacji"
     },
     "VideoCodec": {
       "other": "inny kodek"
@@ -1690,6 +1692,8 @@
     "connections": "Połączenia na plik",
     "start_at_login": "Otwieraj Arroxy przy logowaniu do systemu",
     "start_at_loginHint": "Arroxy czeka na pasku menu lub w obszarze powiadomień, więc skrót klawiszowy pobierania działa od razu po zalogowaniu.",
+    "app_menu_entry": "Pokazuj Arroxy w systemowym menu aplikacji",
+    "app_menu_entryHint": "Umieszcza Arroxy wśród Twoich aplikacji, dzięki czemu powiadomienia pokazują nazwę i ikonę Arroxy.",
     "remove_done": "Usuwaj ukończone pobierania",
     "remove_doneHint": "Usuwa pobieranie z ekranu „Pobieranie” 5 sekund po jego ukończeniu. Pliki zostają.",
     "related_videos": "Pokazuj powiązane filmy",

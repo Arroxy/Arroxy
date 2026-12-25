@@ -1269,7 +1269,9 @@
       "checkout": "여기서는 Arroxy가 소스 코드에서 실행되므로 로그인 시 시작할 수 없습니다",
       "not_moved": "로그인 시 시작되도록 Arroxy를 응용 프로그램 폴더로 옮긴 다음 거기에서 여세요",
       "sandboxed": "Flatpak이나 Snap에서는 Arroxy가 로그인 시 시작되는 항목에 스스로를 추가할 수 없습니다",
-      "data_folder": "이 Arroxy는 로그인 시 열리지 않는 다른 폴더에 데이터를 보관합니다. 로그인 시 시작하려면 평소 데이터 폴더로 Arroxy를 여세요"
+      "data_folder": "이 Arroxy는 로그인 시 열리지 않는 다른 폴더에 데이터를 보관합니다. 로그인 시 시작하려면 평소 데이터 폴더로 Arroxy를 여세요",
+      "not_appimage": "Arroxy는 AppImage로 실행될 때만 앱 목록에 스스로를 추가합니다",
+      "other_data_folder": "이 Arroxy는 다른 폴더에 데이터를 보관합니다. 앱 목록 표시 여부를 변경하려면 평소 데이터 폴더로 Arroxy를 여세요"
     },
     "VideoCodec": {
       "other": "다른 코덱"
@@ -1690,6 +1692,8 @@
     "connections": "파일당 연결 수",
     "start_at_login": "로그인할 때 Arroxy 열기",
     "start_at_loginHint": "Arroxy가 메뉴 막대나 알림 영역에서 대기하므로 처음부터 다운로드 단축키를 사용할 수 있습니다.",
+    "app_menu_entry": "앱 목록에 Arroxy 표시",
+    "app_menu_entryHint": "앱 목록에 Arroxy를 추가하여 알림에 Arroxy의 이름과 아이콘이 표시되도록 합니다.",
     "remove_done": "완료된 다운로드 제거",
     "remove_doneHint": "다운로드가 완료되고 5초 후 ‘다운로드’ 화면에서 제거합니다. 파일은 그대로 유지됩니다.",
     "related_videos": "관련 동영상 표시",

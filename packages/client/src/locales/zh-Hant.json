@@ -1269,7 +1269,9 @@
       "checkout": "Arroxy 在這裡是從原始碼執行的，登入時無法啟動",
       "not_moved": "請將 Arroxy 移到「應用程式」資料夾並從那裡開啟，登入時才能啟動它",
       "sandboxed": "在 Flatpak 或 Snap 中，Arroxy 無法將自己加入登入時啟動的項目",
-      "data_folder": "這個 Arroxy 將資料存放在另一個資料夾，登入時不會開啟該資料夾：請以預設的資料夾開啟 Arroxy，才能在登入時啟動它"
+      "data_folder": "這個 Arroxy 將資料存放在另一個資料夾，登入時不會開啟該資料夾：請以預設的資料夾開啟 Arroxy，才能在登入時啟動它",
+      "not_appimage": "Arroxy 只有以 AppImage 形式執行時，才會將自己加入應用程式清單",
+      "other_data_folder": "這個 Arroxy 將資料存放在另一個資料夾：若要變更它在應用程式清單中的顯示，請以預設的資料夾開啟 Arroxy"
     },
     "VideoCodec": {
       "other": "其他編解碼器"
@@ -1690,6 +1692,8 @@
     "connections": "每個檔案的連線數",
     "start_at_login": "登入時開啟 Arroxy",
     "start_at_loginHint": "Arroxy 會在選單列或通知區域中待命，讓下載快速鍵登入後即可使用。",
+    "app_menu_entry": "在應用程式清單中顯示 Arroxy",
+    "app_menu_entryHint": "將 Arroxy 加入應用程式清單，讓通知顯示 Arroxy 的名稱和圖示。",
     "remove_done": "移除已完成的下載",
     "remove_doneHint": "下載完成 5 秒後，將其從「下載」中移除。檔案會保留。",
     "related_videos": "顯示相關影片",

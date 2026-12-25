@@ -13509,6 +13509,46 @@
       },
       "review": "ok",
       "back": "This folder cannot be accessed from Arroxy's Flatpak, and it cannot be shared via Flatpak. Please select another folder"
+    },
+    "value.SettingUnsupported.not_appimage": {
+      "hash": "ef99bd61c678f15e",
+      "meaning": "4efc5d88c3dcd83c",
+      "terms": {
+        "app": "앱"
+      },
+      "review": "ok",
+      "back": "Arroxy adds itself to the app list only when it is run as an AppImage"
+    },
+    "value.SettingUnsupported.other_data_folder": {
+      "hash": "93525855bf25f76e",
+      "meaning": "d5f81e13236e7c44",
+      "terms": {
+        "folder": "폴더",
+        "app": "앱"
+      },
+      "review": "ok",
+      "back": "This Arroxy keeps its data in another folder. To change whether it is shown in the app list, open Arroxy with the usual data folder",
+      "notes": "「평소 데이터 폴더로」 is clipped; 「평소 사용하는 데이터 폴더로」 reads more naturally."
+    },
+    "setting.app_menu_entry": {
+      "hash": "8ba79b49f06f4f11",
+      "meaning": "b251a09fb3b6e631",
+      "terms": {
+        "app": "앱"
+      },
+      "review": "ok",
+      "back": "Show Arroxy in the app list"
+    },
+    "setting.app_menu_entryHint": {
+      "hash": "4dc227f45395a059",
+      "meaning": "0fc94097f25412db",
+      "terms": {
+        "list": "목록",
+        "app": "앱",
+        "icon": "아이콘"
+      },
+      "review": "ok",
+      "back": "Adds Arroxy to the app list so that Arroxy's name and icon are shown in notifications."
     }
   },
   "renderer": {

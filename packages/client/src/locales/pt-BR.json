@@ -1269,7 +1269,9 @@
       "checkout": "Aqui o Arroxy roda a partir do código-fonte, que nenhum login consegue abrir",
       "not_moved": "Mova o Arroxy para Aplicativos e abra-o de lá, para que um login possa abri-lo",
       "sandboxed": "Em um Flatpak ou Snap, o Arroxy não consegue se incluir no que abre ao fazer login",
-      "data_folder": "Este Arroxy guarda os dados em outra pasta, que um login não abre: abra o Arroxy com a pasta de dados habitual para que ele abra ao fazer login"
+      "data_folder": "Este Arroxy guarda os dados em outra pasta, que um login não abre: abra o Arroxy com a pasta de dados habitual para que ele abra ao fazer login",
+      "not_appimage": "O Arroxy só se adiciona ao menu de aplicativos quando é executado como AppImage",
+      "other_data_folder": "Este Arroxy guarda os dados em outra pasta: abra o Arroxy com a pasta de dados habitual para alterar a entrada dele no menu de aplicativos"
     },
     "VideoCodec": {
       "other": "outro codec"
@@ -1690,6 +1692,8 @@
     "connections": "Conexões por arquivo",
     "start_at_login": "Abrir o Arroxy ao iniciar a sessão",
     "start_at_loginHint": "O Arroxy aguarda na barra de menus ou na área de notificação, para que o atalho de download funcione desde o início.",
+    "app_menu_entry": "Mostrar o Arroxy no menu de aplicativos",
+    "app_menu_entryHint": "Inclui o Arroxy entre os seus aplicativos, para que as notificações mostrem o nome e o ícone dele.",
     "remove_done": "Remover downloads concluídos",
     "remove_doneHint": "Remove um download da tela Downloads 5 segundos depois que ele termina. Seus arquivos são mantidos.",
     "related_videos": "Mostrar vídeos relacionados",

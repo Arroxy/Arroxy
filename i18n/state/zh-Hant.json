@@ -14665,6 +14665,46 @@
       },
       "review": "ok",
       "back": "Arroxy’s Flatpak cannot access this folder, and Flatpak cannot share it either. Please choose a different folder"
+    },
+    "value.SettingUnsupported.not_appimage": {
+      "hash": "ef99bd61c678f15e",
+      "meaning": "4efc5d88c3dcd83c",
+      "terms": {
+        "app": "應用程式"
+      },
+      "review": "ok",
+      "back": "Arroxy adds itself to the application list only when it is run in AppImage form"
+    },
+    "value.SettingUnsupported.other_data_folder": {
+      "hash": "93525855bf25f76e",
+      "meaning": "d5f81e13236e7c44",
+      "terms": {
+        "folder": "資料夾",
+        "app": "應用程式"
+      },
+      "review": "ok",
+      "back": "This Arroxy stores its data in another folder: to change how it appears in the application list, open Arroxy with the default folder",
+      "notes": "「預設的資料夾」 leaves out that it is the data folder; 「平常存放資料的資料夾」 would be clearer."
+    },
+    "setting.app_menu_entry": {
+      "hash": "8ba79b49f06f4f11",
+      "meaning": "b251a09fb3b6e631",
+      "terms": {
+        "app": "應用程式"
+      },
+      "review": "ok",
+      "back": "Show Arroxy in the application list"
+    },
+    "setting.app_menu_entryHint": {
+      "hash": "4dc227f45395a059",
+      "meaning": "0fc94097f25412db",
+      "terms": {
+        "list": "清單",
+        "app": "應用程式",
+        "icon": "圖示"
+      },
+      "review": "ok",
+      "back": "Adds Arroxy to the application list, so that notifications show Arroxy's name and icon."
     }
   },
   "renderer": {

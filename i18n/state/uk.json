@@ -12415,6 +12415,46 @@
       },
       "review": "ok",
       "back": "The Flatpak version of Arroxy has no access to this folder, and Flatpak cannot grant that access. Choose another folder"
+    },
+    "value.SettingUnsupported.not_appimage": {
+      "hash": "ef99bd61c678f15e",
+      "meaning": "4efc5d88c3dcd83c",
+      "terms": {
+        "app": "програма"
+      },
+      "review": "ok",
+      "back": "Arroxy adds itself to the programs menu only when it is launched as an AppImage"
+    },
+    "value.SettingUnsupported.other_data_folder": {
+      "hash": "93525855bf25f76e",
+      "meaning": "d5f81e13236e7c44",
+      "terms": {
+        "folder": "папка",
+        "app": "програма"
+      },
+      "review": "ok",
+      "back": "This copy of Arroxy stores its data in another folder: to add Arroxy to the programs menu or remove it from there, open it with the usual data folder",
+      "notes": "«її» can point back to «ця копія»; «відкрийте Arroxy зі звичайною папкою даних» would be clearer."
+    },
+    "setting.app_menu_entry": {
+      "hash": "8ba79b49f06f4f11",
+      "meaning": "b251a09fb3b6e631",
+      "terms": {
+        "app": "програма"
+      },
+      "review": "ok",
+      "back": "Show Arroxy in the programs menu"
+    },
+    "setting.app_menu_entryHint": {
+      "hash": "4dc227f45395a059",
+      "meaning": "0fc94097f25412db",
+      "terms": {
+        "list": "список",
+        "app": "програма",
+        "icon": "значок"
+      },
+      "review": "ok",
+      "back": "Adds Arroxy to the programs menu so that its notifications display its name and icon."
     }
   },
   "renderer": {

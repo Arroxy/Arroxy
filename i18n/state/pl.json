@@ -14647,6 +14647,45 @@
       },
       "review": "ok",
       "back": "Arroxy's Flatpak does not have access to this folder, and Flatpak cannot share it. Choose another folder"
+    },
+    "value.SettingUnsupported.not_appimage": {
+      "hash": "ef99bd61c678f15e",
+      "meaning": "4efc5d88c3dcd83c",
+      "terms": {
+        "app": "aplikacja"
+      },
+      "review": "ok",
+      "back": "Arroxy adds itself to the system applications menu only when it runs as an AppImage"
+    },
+    "value.SettingUnsupported.other_data_folder": {
+      "hash": "93525855bf25f76e",
+      "meaning": "d5f81e13236e7c44",
+      "terms": {
+        "folder": "folder",
+        "app": "aplikacja"
+      },
+      "review": "ok",
+      "back": "This copy of Arroxy stores its data in another folder: open Arroxy with the default data folder to change the entry in the system applications menu"
+    },
+    "setting.app_menu_entry": {
+      "hash": "8ba79b49f06f4f11",
+      "meaning": "b251a09fb3b6e631",
+      "terms": {
+        "app": "aplikacja"
+      },
+      "review": "ok",
+      "back": "Show Arroxy in the system applications menu"
+    },
+    "setting.app_menu_entryHint": {
+      "hash": "4dc227f45395a059",
+      "meaning": "0fc94097f25412db",
+      "terms": {
+        "list": "lista",
+        "app": "aplikacja",
+        "icon": "ikona"
+      },
+      "review": "ok",
+      "back": "Places Arroxy among your applications, thanks to which notifications show Arroxy's name and icon"
     }
   },
   "renderer": {

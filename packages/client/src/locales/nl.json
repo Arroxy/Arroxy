@@ -1269,7 +1269,9 @@
       "checkout": "Arroxy draait hier vanuit de broncode, en zo kan Arroxy niet bij het inloggen starten",
       "not_moved": "Verplaats Arroxy naar de map Apps en open het van daaruit, zodat het bij het inloggen kan starten",
       "sandboxed": "In een Flatpak of Snap kan Arroxy zichzelf niet toevoegen aan de lijst met apps die bij het inloggen starten",
-      "data_folder": "Deze versie van Arroxy bewaart zijn gegevens in een andere map, die bij het inloggen niet wordt geopend: open Arroxy met de gebruikelijke gegevensmap om het bij het inloggen te starten"
+      "data_folder": "Deze versie van Arroxy bewaart zijn gegevens in een andere map, die bij het inloggen niet wordt geopend: open Arroxy met de gebruikelijke gegevensmap om het bij het inloggen te starten",
+      "not_appimage": "Arroxy voegt zichzelf alleen toe aan het menu met apps als het als AppImage draait",
+      "other_data_folder": "Deze versie van Arroxy bewaart zijn gegevens in een andere map: open Arroxy met de gebruikelijke gegevensmap om de vermelding in het menu met apps te wijzigen"
     },
     "VideoCodec": {
       "other": "een andere codec"
@@ -1690,6 +1692,8 @@
     "connections": "Verbindingen per bestand",
     "start_at_login": "Arroxy openen wanneer je inlogt",
     "start_at_loginHint": "Arroxy wacht in de menubalk of het systeemvak, zodat de downloadsneltoets meteen werkt.",
+    "app_menu_entry": "Arroxy tonen in het menu met apps",
+    "app_menu_entryHint": "Zet Arroxy tussen je apps, zodat meldingen de naam en het pictogram van Arroxy tonen.",
     "remove_done": "Voltooide downloads verwijderen",
     "remove_doneHint": "Verwijdert een download 5 seconden na afloop uit Downloads. De bestanden blijven staan.",
     "related_videos": "Gerelateerde video's tonen",

@@ -1269,7 +1269,9 @@
       "checkout": "Qui Arroxy viene eseguito dal codice sorgente, che nessun accesso può avviare",
       "not_moved": "Sposta Arroxy in Applicazioni e aprilo da lì, così un accesso può avviarlo",
       "sandboxed": "In un Flatpak o in uno Snap, Arroxy non può aggiungersi alle app che si avviano all'accesso",
-      "data_folder": "Questa copia di Arroxy tiene i suoi dati in un'altra cartella, che un accesso non apre: apri Arroxy con la sua solita cartella dei dati per avviarlo all'accesso"
+      "data_folder": "Questa copia di Arroxy tiene i suoi dati in un'altra cartella, che un accesso non apre: apri Arroxy con la sua solita cartella dei dati per avviarlo all'accesso",
+      "not_appimage": "Arroxy si aggiunge al menu delle app solo quando viene eseguito come AppImage",
+      "other_data_folder": "Questa copia di Arroxy tiene i suoi dati in un'altra cartella: apri Arroxy con la sua solita cartella dei dati per modificare la sua voce nel menu delle app"
     },
     "VideoCodec": {
       "other": "un altro codec"
@@ -1690,6 +1692,8 @@
     "connections": "Connessioni per file",
     "start_at_login": "Apri Arroxy quando accedi",
     "start_at_loginHint": "Arroxy attende nella barra dei menu o nell'area di notifica, così la scorciatoia di download funziona fin dall'inizio.",
+    "app_menu_entry": "Mostra Arroxy nel menu delle app",
+    "app_menu_entryHint": "Inserisce Arroxy tra le tue app, così le sue notifiche mostrano il suo nome e la sua icona.",
     "remove_done": "Rimuovi i download completati",
     "remove_doneHint": "Rimuove un download dalla schermata Download 5 secondi dopo il termine. I file restano sul disco.",
     "related_videos": "Mostra video correlati",

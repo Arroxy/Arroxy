@@ -14068,6 +14068,47 @@
       },
       "review": "ok",
       "back": "Arroxy's Flatpak cannot access this folder and Flatpak cannot share it. Pick a different one"
+    },
+    "value.SettingUnsupported.not_appimage": {
+      "hash": "ef99bd61c678f15e",
+      "meaning": "4efc5d88c3dcd83c",
+      "terms": {
+        "app": "app"
+      },
+      "review": "ok",
+      "back": "Arroxy adds itself to the app menu only when it is run as an AppImage"
+    },
+    "value.SettingUnsupported.other_data_folder": {
+      "hash": "93525855bf25f76e",
+      "meaning": "d5f81e13236e7c44",
+      "terms": {
+        "folder": "cartella",
+        "app": "app"
+      },
+      "review": "ok",
+      "back": "This copy of Arroxy keeps its data in another folder: open Arroxy with its usual data folder to modify its entry in the app menu"
+    },
+    "setting.app_menu_entry": {
+      "hash": "8ba79b49f06f4f11",
+      "meaning": "b251a09fb3b6e631",
+      "terms": {
+        "app": "app"
+      },
+      "review": "ok",
+      "back": "Show Arroxy in the app menu"
+    },
+    "setting.app_menu_entryHint": {
+      "hash": "4dc227f45395a059",
+      "meaning": "0fc94097f25412db",
+      "terms": {
+        "list": "elenco",
+        "app": "app",
+        "icon": "icona"
+      },
+      "review": "ok",
+      "back": "Puts Arroxy among your apps, so its notifications show its name and its icon",
+      "notes": "«così le sue notifiche ne mostrano il nome e l'icona» avoids repeating «suo» and «sua».",
+      "polished": true
     }
   },
   "renderer": {

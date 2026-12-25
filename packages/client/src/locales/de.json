@@ -1269,7 +1269,9 @@
       "checkout": "Arroxy läuft hier aus seinem Quellcode, den keine Anmeldung starten kann",
       "not_moved": "Verschieben Sie Arroxy in „Programme“ und öffnen Sie es von dort, damit eine Anmeldung es starten kann",
       "sandboxed": "In einem Flatpak oder Snap kann sich Arroxy nicht zu den Programmen hinzufügen, die bei der Anmeldung starten",
-      "data_folder": "Diese Arroxy-Instanz speichert ihre Daten in einem anderen Ordner, den eine Anmeldung nicht öffnet: Öffnen Sie Arroxy mit seinem üblichen Datenordner, um es bei der Anmeldung zu starten"
+      "data_folder": "Diese Arroxy-Instanz speichert ihre Daten in einem anderen Ordner, den eine Anmeldung nicht öffnet: Öffnen Sie Arroxy mit seinem üblichen Datenordner, um es bei der Anmeldung zu starten",
+      "not_appimage": "Arroxy trägt sich nur dann in das App-Menü ein, wenn es als AppImage läuft",
+      "other_data_folder": "Diese Arroxy-Instanz speichert ihre Daten in einem anderen Ordner: Öffnen Sie Arroxy mit seinem üblichen Datenordner, um seinen Eintrag im App-Menü zu ändern"
     },
     "VideoCodec": {
       "other": "ein anderer Codec"
@@ -1690,6 +1692,8 @@
     "connections": "Verbindungen pro Datei",
     "start_at_login": "Arroxy bei der Anmeldung öffnen",
     "start_at_loginHint": "Arroxy wartet in der Menüleiste oder im Infobereich, damit das Download-Tastenkürzel von Anfang an funktioniert.",
+    "app_menu_entry": "Arroxy im App-Menü anzeigen",
+    "app_menu_entryHint": "Führt Arroxy unter Ihren Apps auf, damit seine Benachrichtigungen seinen Namen und sein Symbol zeigen.",
     "remove_done": "Abgeschlossene Downloads entfernen",
     "remove_doneHint": "Entfernt einen Download 5 Sekunden nach Abschluss aus „Downloads“. Seine Dateien bleiben erhalten.",
     "related_videos": "Ähnliche Videos anzeigen",

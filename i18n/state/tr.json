@@ -13565,6 +13565,46 @@
       },
       "review": "ok",
       "back": "The Flatpak version of Arroxy cannot access this folder, and Flatpak cannot share this folder. Select a different folder"
+    },
+    "value.SettingUnsupported.not_appimage": {
+      "hash": "ef99bd61c678f15e",
+      "meaning": "4efc5d88c3dcd83c",
+      "terms": {
+        "app": "Uygulama"
+      },
+      "review": "ok",
+      "back": "Arroxy adds itself to the applications menu only when it runs as an AppImage"
+    },
+    "value.SettingUnsupported.other_data_folder": {
+      "hash": "93525855bf25f76e",
+      "meaning": "d5f81e13236e7c44",
+      "terms": {
+        "folder": "Klasör",
+        "app": "Uygulama"
+      },
+      "review": "ok",
+      "back": "This Arroxy keeps its data in another folder: to change its entry in the applications menu, open Arroxy with its usual data folder",
+      "notes": "«Bu Arroxy kopyası, verilerini…» is clearer, since «Bu Arroxy verilerini» can first be read as «this Arroxy data»."
+    },
+    "setting.app_menu_entry": {
+      "hash": "8ba79b49f06f4f11",
+      "meaning": "b251a09fb3b6e631",
+      "terms": {
+        "app": "Uygulama"
+      },
+      "review": "ok",
+      "back": "Show Arroxy in the applications menu"
+    },
+    "setting.app_menu_entryHint": {
+      "hash": "4dc227f45395a059",
+      "meaning": "0fc94097f25412db",
+      "terms": {
+        "list": "Liste",
+        "app": "Uygulama",
+        "icon": "Simge"
+      },
+      "review": "ok",
+      "back": "Lists Arroxy among your applications; this way its name and icon appear in its notifications"
     }
   },
   "renderer": {

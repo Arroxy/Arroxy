@@ -1269,7 +1269,9 @@
       "checkout": "Arroxy s’exécute ici depuis son code source, qu’aucune ouverture de session ne peut lancer",
       "not_moved": "Déplacez Arroxy dans Applications et ouvrez-le depuis cet emplacement, pour qu’une ouverture de session puisse le lancer",
       "sandboxed": "Dans un Flatpak ou un Snap, Arroxy ne peut pas s’ajouter à ce qui démarre à l’ouverture de session",
-      "data_folder": "Cet Arroxy garde ses données dans un autre dossier, qu’une ouverture de session n’ouvre pas : ouvrez Arroxy avec son dossier de données habituel pour le lancer à l’ouverture de session"
+      "data_folder": "Cet Arroxy garde ses données dans un autre dossier, qu’une ouverture de session n’ouvre pas : ouvrez Arroxy avec son dossier de données habituel pour le lancer à l’ouverture de session",
+      "not_appimage": "Arroxy ne s'ajoute au menu des applications que lorsqu'il s'exécute en tant qu'AppImage",
+      "other_data_folder": "Cet Arroxy garde ses données dans un autre dossier : ouvrez Arroxy avec son dossier de données habituel pour modifier son entrée dans le menu des applications"
     },
     "VideoCodec": {
       "other": "un autre codec"
@@ -1690,6 +1692,8 @@
     "connections": "Connexions réseau par fichier",
     "start_at_login": "Ouvrir Arroxy à l'ouverture de session",
     "start_at_loginHint": "Arroxy attend dans la barre des menus ou la zone de notification, pour que le raccourci de téléchargement fonctionne dès le départ.",
+    "app_menu_entry": "Afficher Arroxy dans le menu des applications",
+    "app_menu_entryHint": "Fait figurer Arroxy parmi vos applications, pour que ses notifications affichent son nom et son icône.",
     "remove_done": "Retirer les téléchargements terminés",
     "remove_doneHint": "Retire un téléchargement de « Téléchargements » 5 secondes après sa fin. Ses fichiers sont conservés.",
     "related_videos": "Afficher les vidéos similaires",
