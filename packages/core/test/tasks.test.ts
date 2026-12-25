@@ -13399,6 +13399,40 @@ it.effect(
 const lastOf = (p: Call<SiteEnded<Probed>>) => p.link.slice(p.link.lastIndexOf("/") + 1);
 
 it.effect(
+  "a page of the Library says of a playlist how many of its videos arrived, can still be got, are on their way and left their site, and offers to get as many as it says, without naming its every entry; a watch of the playlist alone hears it as one on its way is cancelled, its own download removed",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const list = yield* playlistOf(h, ["here", "gone", "one", "two", "coming"]);
+      yield* list.got("here");
+      yield* list.failed("gone");
+      for (const name of ["one", "two"]) {
+        yield* h.write(list.task(name), { want: "cancelled" });
+        yield* h.until(list.task(name), (r) => r["state"]["_tag"] === "cancelled");
+      }
+      const { projected } = yield* h.call("find", {
+        of: { _tag: "item", where: { shown: ["entry"] } },
+        fields: ["library", "actions", "list.newestFirst"],
+      });
+      expect(projected).toHaveLength(1);
+      const { fields } = projected[0];
+      expect(fields).toMatchObject({
+        library: { things: 1, missing: 2, coming: 1, gone: 1 },
+        "list.newestFirst": false,
+      });
+      expect(offered(fields, "get_missing")["size"]).toMatchObject({ count: 2 });
+      expect(JSON.stringify(fields)).not.toContain(`"_tag":"entry"`);
+
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: list.root } }] });
+      const ids = [{ site: "fake", id: "PL" }];
+      const next = yield* h.watch({ of: { _tag: "item", where: { ids } }, fields: ["library"] });
+      yield* eventsUntil(next, (e) => e["_tag"] === "live");
+      yield* h.write(list.task("coming"), { want: "cancelled" });
+      yield* eventsUntil(next, (e) => e["record"]?.["fields"]["library"]["missing"] === 3);
+    }),
+);
+
+it.effect(
   "a playlist's trash leaves the video still downloading, also once the person adds it, and the one whose file they had remade, and removing results by their playlist is refused",
   () =>
     Effect.gen(function* () {
@@ -15846,7 +15880,7 @@ const eventsUntil = (next: Effect.Effect<Rec, unknown>, done: (e: Rec) => boolea
   });
 
 it.effect(
-  "a watch of a list's entries sends each as its walk decides it, then only that entry as its task moves and its result is made, and again when the duplicates choice its walk is judged by changes what it counts; a watch of entries with no result sees it leave, and a watch of one entry hears no other, and its item found again by another task, then made and no longer once that task is removed",
+  "a watch of a list's entries sends each as its walk decides it, then only that entry as its task moves and its result is made, and again when the duplicates choice its walk is judged by changes what it counts; a watch of entries with no result sees it leave, one of those turned away, which starts with none, is told of each other that it isn't one, and a watch of one entry hears no other, and its item found again by another task, then made and no longer once that task is removed",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -15867,7 +15901,11 @@ it.effect(
       yield* c.walk!.list(PL, header);
       const all = yield* openedOn(h, { _tag: "entry", where: { list: [PL] } });
       const none = yield* openedOn(h, { _tag: "entry", where: { list: [PL], result: ["none"] } });
-      expect([all.records, none.records]).toEqual([[], []]);
+      const away = yield* openedOn(h, {
+        _tag: "entry",
+        where: { list: [PL], decision: ["turned_away"] },
+      });
+      expect([all.records, none.records, away.records]).toEqual([[], [], []]);
       yield* c.walk!.entries(
         [1, 2].map((n) => ({
           leadsTo: { site: "fake", id: `v${n}` },
@@ -15889,6 +15927,7 @@ it.effect(
       const probes = [yield* Queue.take(h.probes), yield* Queue.take(h.probes)];
       const probeOf = (id: string) => probes.find((p) => p.link === `https://fake.test/${id}`)!;
       const decision = (e: Rec) => e["record"]?.["decisions"]?.[0]?.["decision"];
+      expect(yield* away.next).toMatchObject({ _tag: "left", ref: { _tag: "entry", list: PL } });
       const latest = new Map<string, Rec>();
       yield* eventsUntil(all.next, (e) => {
         latest.set(e["record"]["ref"]["at"]["id"], e["record"]);

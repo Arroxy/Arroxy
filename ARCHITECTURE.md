@@ -1669,7 +1669,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A record isn't sent for a change it already held when it was read (`front.ts`, `readAt`), as most of thousands change once while a start sends them.
   The queue's counts need every download's record, so a window reads the queue without them first (contract `queueCounted`).
   A client that shows what finished, as Downloads and History do, pages it with `find` and watches the same set for what changes; a start counts every member of the set as held by the client, sent or not, so a task the client paged hears it leave.
-  A watch of the items the Library shows (`where.shown`) snapshots none, since a library holds thousands: its client pages them the same way, and hears each that changes, a list as what it holds does, and each that leaves; of a change of a profile or a setting it hears only for those it was sent.
+  A watch of the items the Library shows (`where.shown`), or of the entries of lists (`where.list`), snapshots none, since either holds thousands: its client pages them the same way, and hears each that changes, a list as what it holds does, and each that leaves; of a change of a profile or a setting it hears only for those it was sent.
   Other records that never end, such as sign-ins, all match; with `groupBy` it sends changed counts.
   A record isn't sent again because a number about its add moved, such as how many downloads its add's pause holds, which is right whenever the record is read:
   one Cancel would send every other download of that add, so a client that goes on showing the number counts the downloads it holds whose own records offer that Resume, or asks for the set the action's `reach` names (`live/store.tsx`, `useHeldNow`).
@@ -1690,6 +1690,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   views of different starts of the daemon don't compare, so a client drops what it kept at each new session.
   A core that sends a whole record without its `view` is not read by this client; a cut one without it, from an older core, counts as the newest.
   A window asks for its lists of downloads with `fields`, without each one's resolved choices (`live.ts`, `leftOut`): they are about nine tenths of a record. The few a row shows or is ordered by, such as the folder and the most height, are asked for alone (`status.ts`, `rowChoiceKeys`).
+  It asks for its lists of items without a list's completeness, which names every entry several times over: how many of a list's things are there, missing, on their way or gone is counted beside it (`library`).
   What shows a download's choices, such as its details or a question, watches that download whole.
   What the add panel's settings show of a paste is read whole from the few links that stand for all (`paste.ts`, `standIns`).
   Whole and cut copies are kept apart, each newest among its own kind by its `view`, so none ever takes the other's place and the choices on screen never go missing;

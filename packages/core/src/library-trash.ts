@@ -10,6 +10,7 @@
 // the next start (`library_trashing`).  Which file may go, and how, is the
 // result's removal's to say (library.ts, "Removes a result").
 
+import { createHash } from "node:crypto";
 import { Cause, Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { trashWont } from "./host.ts";
@@ -159,7 +160,7 @@ interface Listed {
     readonly thing: string;
     readonly unknown: boolean;
     // Its files as the question found them (`asListed`).
-    readonly files: ReadonlyArray<ResultFileView>;
+    readonly files: FilesThen;
     // Its files that go only for good, each on the person's yes to it.
     readonly forGood: ReadonlyArray<LeftFile>;
   }>;
@@ -174,30 +175,30 @@ interface Listed {
   // The own files a trash left of lists that ended, recorded nowhere else.
   readonly own: ReadonlyArray<OwnLeft>;
 }
+/** A result's files as a question listed them: a digest of where and what each is, and each one's state. */
+interface FilesThen {
+  readonly digest: string;
+  readonly states: ReadonlyArray<ResultFileView["state"]>;
+}
+const filesThen = (files: ReadonlyArray<ResultFileView>): FilesThen => ({
+  digest: createHash("sha256")
+    .update(JSON.stringify(files.map((f) => [f.path, f.volume, f.hash, f.size, f.mtime])))
+    .digest("base64"),
+  states: files.map((f) => f.state),
+});
 /**
  * Whether a result's files are those listed, but for one gone missing since.
  * Its revision moves for less, as when a transcript of it is made, which is no
  * reason to leave it.
  */
-const asListed = (
-  listed: ReadonlyArray<ResultFileView>,
-  now: ReadonlyArray<ResultFileView> | undefined,
-) =>
-  now?.length === listed.length &&
-  now.every((f, i) => {
-    const then = listed[i]!;
-    return (
-      f.path === then.path &&
-      f.volume === then.volume &&
-      f.hash === then.hash &&
-      f.size === then.size &&
-      f.mtime === then.mtime &&
-      (f.state === then.state || f.state === "not_found")
-    );
-  });
-// The questions a yes may still answer, and how many things one names.
-const QUESTIONS = 20;
-const NAMED = 100;
+const asListed = (then: FilesThen, now: ReadonlyArray<ResultFileView>) =>
+  filesThen(now).digest === then.digest &&
+  now.every((f, i) => f.state === then.states[i] || f.state === "not_found");
+// How many results the questions a yes may still answer list between them, a
+// large library's worth: one call may ask about thousands of things, each its
+// own question, and one yes answers them all.
+const KEPT = 100_000;
+const NAMED = 100; // how many things one names
 
 export const makeTrash = ({
   sql,
@@ -210,14 +211,21 @@ export const makeTrash = ({
   listFiles,
 }: TrashDeps) => {
   const asked = new Map<string, Listed>();
+  const sizeOf = (l: Listed) => 1 + l.results.length + l.held.length + l.own.length;
+  let listing = 0; // all of `asked` together
+  const forget = (listed: string) => {
+    const l = asked.get(listed);
+    if (l !== undefined && asked.delete(listed)) listing -= sizeOf(l);
+  };
   const running = new Set<string>(); // the items a trash is under way of
   // Keeps what a question lists; answers its name, for the yes.
   const kept = (l: Listed) => {
     const listed = randomId("q");
     asked.set(listed, l);
+    listing += sizeOf(l);
     for (const old of asked.keys()) {
-      if (asked.size <= QUESTIONS) break;
-      asked.delete(old);
+      if (listing <= KEPT || old === listed) break;
+      forget(old);
     }
     return listed;
   };
@@ -322,11 +330,16 @@ export const makeTrash = ({
       SELECT id, item_site AS site, item_id AS item FROM library_results
       WHERE deleted IS NULL AND (item_site, item_id) IN ${among(things)} ORDER BY made, rowid`;
 
-  /** What a trash of `item` would take, listed for the yes; undefined for an item the library doesn't have. */
+  /**
+   * What a trash of `item` would take, listed for the yes; undefined for an
+   * item the library doesn't have.  `counted`: the files the questions asked
+   * with this one counted, by where they are, which it counts no more.
+   */
   const ask = (
     item: ItemKey,
     at: Micros,
     downloads: Downloads,
+    counted = new Set<string>(),
   ): Effect.Effect<TrashQuestion | undefined, unknown> =>
     Effect.gen(function* () {
       const key = itemKeyOf(item);
@@ -369,7 +382,14 @@ export const makeTrash = ({
           held.push({ id: r.id, revision, thing, unknown, files: stay });
           continue;
         }
-        results.push({ id: r.id, revision, thing, unknown, files: v.files, forGood: stay });
+        results.push({
+          id: r.id,
+          revision,
+          thing,
+          unknown,
+          files: filesThen(v.files),
+          forGood: stay,
+        });
         if (stay.length > 0) continue;
         for (const f of v.files)
           files.set(f.path, {
@@ -382,7 +402,9 @@ export const makeTrash = ({
       for (const r of goes) (r.unknown ? going.unknown : going.sure).things.add(r.thing);
       const shared = yield* sharedBy(goes.map((r) => r.id));
       for (const [at, f] of files) {
-        if (shared.has(at)) continue;
+        if (shared.has(at) || counted.has(at)) continue;
+        // One left to its box here may be sure to go with another.
+        if (!f.unknown) counted.add(at);
         const n = f.unknown ? going.unknown : going.sure;
         n.files++;
         if (f.gone) n.notFound++;
@@ -405,9 +427,9 @@ export const makeTrash = ({
       );
       return {
         listed: kept({ item: key, results, held, own: [] }),
-        ...counted(going.sure),
+        ...tallied(going.sure),
         // Also with only such as go for good, which its yes then asks about.
-        ...(results.some((r) => r.unknown) ? { unknown: counted(going.unknown) } : {}),
+        ...(results.some((r) => r.unknown) ? { unknown: tallied(going.unknown) } : {}),
         stays: named.map(([k, why]) => ({
           item: itemOfKey(k),
           title: titles.get(k) ?? itemOfKey(k).id,
@@ -528,7 +550,7 @@ export const makeTrash = ({
       const key = itemKeyOf(item);
       const q = asked.get(listed);
       if (q === undefined || q.item !== key || running.has(key)) return "asks_again" as const;
-      asked.delete(listed);
+      forget(listed);
       running.add(key);
       return yield* Effect.ensuring(
         trashListed(item, q, unknownToo, agreed, at, downloads, each),
@@ -648,7 +670,7 @@ export const makeTrash = ({
                   // Its files as this yes left them: one put back since isn't
                   // among those the next yes takes.
                   const now = yield* viewOf(id);
-                  const files = now?.revision === met.revision ? now.files : [];
+                  const files = filesThen(now?.revision === met.revision ? now.files : []);
                   asks.push({ ...r, revision: met.revision, files, forGood });
                 }
               }
@@ -705,7 +727,7 @@ export const makeTrash = ({
 };
 
 const count = () => ({ things: new Set<string>(), files: 0, notFound: 0 });
-const counted = ({ things, ...n }: ReturnType<typeof count>): Going => ({
+const tallied = ({ things, ...n }: ReturnType<typeof count>): Going => ({
   things: things.size,
   ...n,
 });

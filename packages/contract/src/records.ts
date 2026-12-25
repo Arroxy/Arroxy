@@ -1258,6 +1258,22 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
       removed: opt(Schema.Int),
       // When the person took it out itself.
       takenOutSince: opt(Instant),
+      // A list's, besides `things`: how many things it kept that never had
+      // a file, those of the lists it holds included.  `get_missing` gets
+      // those `missing`; those `coming` have a download under way or
+      // queued, and those `gone` left their site first.
+      missing: opt(Schema.Int),
+      coming: opt(Schema.Int),
+      gone: opt(Schema.Int),
+      // Of its files, and those of all it holds, taken out things aside: how
+      // much they take together, how long they play, how many of its things
+      // (itself alone, when no list) are not found, and how many wait for a
+      // drive that isn't connected, with the name of one such drive.
+      size: opt(Bytes),
+      length: opt(Offset),
+      notFound: opt(Schema.Int),
+      offline: opt(Schema.Int),
+      drive: opt(SiteText),
     }),
   ),
   tasks: arr(TaskOne), // unended

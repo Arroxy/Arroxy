@@ -274,6 +274,7 @@ const ItemRef = opaque(anyOf([Ref, ProfileNew, ProfileGroupNew, DeviceNew]));
 // (core, standing.ts): how many files go, of how many things, with those no
 // longer found among them.  A list's own cover and playlist file go too, once
 // it holds nothing, and aren't counted.
+// A file that several items of one call would take is counted for the first.
 const Going = {
   things: Schema.Int,
   files: Schema.Int,
@@ -590,6 +591,12 @@ export const FindPage = oneOf([
 // its call always agree.  Every event carries the cursor to resume from.
 // A client that reads too slowly for the log gets the same `reset`,
 // snapshot and `live` mid-stream, then goes on.
+//
+// The snapshot of a set thousands may be in is empty: what the Library shows
+// (items `where.shown`) and a list's entries (`where.list`), each without
+// `ids`.  Its client pages such a set with `find`, after `live`, and the watch
+// sends each record that changes, or `left` for one that isn't in the set,
+// whether the client has it or not.
 export const WatchPayload = annotate(anyOf(watches), { identifier: "WatchPayload" });
 
 // A watch sends these until its session ends.  It ends by itself only

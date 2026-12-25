@@ -53,7 +53,7 @@ import {
   titleOfEntry,
 } from "./library.ts";
 import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
-import { type DecisionRow, type Lists, sized } from "./lists.ts";
+import { type DecisionRow, type Lists, type NeverCame, sized } from "./lists.ts";
 import { isByOffer, joinLayers, type Layers } from "./planner.ts";
 import { type Micros, rfc3339 } from "./time.ts";
 import type { ItemWhere } from "./library-page.ts";
@@ -255,7 +255,8 @@ export interface Watcher {
   // The set's keys, or those of `keys` in it.
   readonly select: (keys?: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<string>, unknown>;
   readonly record: (key: string) => Effect.Effect<Obj | undefined, unknown>;
-  readonly refOf: (key: string) => WatchedRef;
+  // Undefined for a record outside what is watched, which was never sent.
+  readonly refOf: (key: string) => WatchedRef | undefined;
   // Before a batch of changes: stamps an earlier batch found moved and
   // never kept are found moved again.
   readonly start: Effect.Effect<void>;
@@ -485,10 +486,21 @@ export const makeEntries = (deps: EntriesDeps) => {
           entries.push(e);
           if (!e.self && known.has(keyStr(e.leadsTo))) todo.push(e.leadsTo);
         }
-        for (const d of yield* lists.decisionsOf({ lists: [l] }))
-          if (d.decision === "kept" && d.walks !== undefined) todo.push(d.walks);
+        todo.push(...(yield* lists.walkedIn(l)));
       }
       return { lists: out, entries, known };
+    });
+  // `expand`'s lists alone, without reading an entry.
+  const listsUnder = (roots: ReadonlyArray<ItemKey>) =>
+    Effect.gen(function* () {
+      const out = new Set<string>();
+      for (const todo = [...roots]; todo.length > 0;) {
+        const l = todo.shift()!;
+        if (out.has(keyStr(l))) continue;
+        out.add(keyStr(l));
+        todo.push(...(yield* library.listsIn(l)), ...(yield* lists.walkedIn(l)));
+      }
+      return out as ReadonlySet<string>;
     });
   // Whether a kept decision's entry leads to a list, never counted itself:
   // a list entry, an item Library keeps as a list, or one whose own task
@@ -546,14 +558,6 @@ export const makeEntries = (deps: EntriesDeps) => {
       had: v.had,
       gone: v.gone,
       removedWithoutResult: removedWithout(d),
-      // Never had a file of its kind, whatever became of its task.
-      never:
-        v.view._tag === "kept" &&
-        !v.had &&
-        !v.gone &&
-        v.view.result === "none" &&
-        // Its download may have found another item than its entry leads to.
-        d.removed?.withResult !== true,
     }));
 
   // The add's completeness: undefined for an add that decided and listed no entry.
@@ -574,6 +578,29 @@ export const makeEntries = (deps: EntriesDeps) => {
       return tally(kept, owed, add);
     });
 
+  // What a list and the lists it holds kept that never had a file, each
+  // thing once: `missing`, by its newest decision, what Get all that is
+  // missing downloads; how many are `coming`, which a download is for now;
+  // and how many were `gone` at their site first.  It reads those alone, so
+  // a list that lacks little costs little, however long it is.
+  const lacking = (list: ItemKey) =>
+    Effect.gen(function* () {
+      const never = new Map<string, NeverCame>();
+      for (const n of yield* lists.neverCame(yield* library.heldLists(list)))
+        never.set(itemKeyOf(n.decision.leadsTo), n);
+      const there = [...never.values()].filter((n) => !n.gone).map((n) => n.decision);
+      const now =
+        there.length === 0
+          ? new Set<string>()
+          : yield* deps.downloading(there.map((d) => d.leadsTo));
+      const missing = there.filter((d) => !now.has(itemKeyOf(d.leadsTo)));
+      return {
+        missing,
+        coming: there.length - missing.length,
+        gone: never.size - there.length,
+      };
+    });
+
   // A list's completeness per kind its adds kept entries under, the lists
   // it holds included (`x`, its `expand`), with the decisions it read.  An
   // entry kept by several adds under one kind counts once: had when any add
@@ -582,15 +609,9 @@ export const makeEntries = (deps: EntriesDeps) => {
     Effect.gen(function* () {
       const byKind = new Map<string, Map<string, Kept>>();
       const decisions = yield* lists.decisionsOf({ lists: x.lists });
-      // Each thing kept that never arrived, by its newest decision.
-      const never = new Map<string, DecisionRow>();
-      const have = new Set<string>();
       for (const d of decisions) {
         if (d.decision !== "kept" || leadsToList(d, x.known)) continue;
         const f = yield* keptOf(d);
-        const item = itemKeyOf(d.leadsTo);
-        if (f.had) have.add(item);
-        if (f.never && (never.get(item)?.at ?? 0) <= d.at) never.set(item, d);
         const m = byKind.get(f.kind) ?? new Map<string, Kept>();
         const was = m.get(f.entry);
         m.set(f.entry, {
@@ -621,17 +642,8 @@ export const makeEntries = (deps: EntriesDeps) => {
         of: entrySet([...m.keys()]),
         completeness: tally([...m.values()], owed),
       }));
-      for (const item of have) never.delete(item);
-      return { completeness, decisions, never: [...never.values()] };
+      return { completeness, decisions };
     });
-  // What Get all that is missing downloads of a list, among what `ofList`
-  // says never arrived: all but what is downloading.
-  const gettable = (never: ReadonlyArray<DecisionRow>) =>
-    never.length === 0
-      ? Effect.succeed([])
-      : Effect.map(deps.downloading(never.map((d) => d.leadsTo)), (now) =>
-          never.filter((d) => !now.has(itemKeyOf(d.leadsTo))),
-        );
 
   // ---- Entries.
 
@@ -731,11 +743,13 @@ export const makeEntries = (deps: EntriesDeps) => {
           Effect.forEach([...ids], (id) => library.entry(id)),
           (es) => es.filter((e): e is EntryRow => e !== undefined),
         );
+      const listed =
+        w.ids === undefined && w.list !== undefined ? yield* expand(w.list) : undefined;
       const candidates: ReadonlyArray<EntryRow> =
         w.ids !== undefined
           ? yield* byIds(w.ids)
-          : w.list !== undefined
-            ? (yield* expand(w.list)).entries
+          : listed !== undefined
+            ? listed.entries
             : w.item !== undefined
               ? (yield* Effect.forEach(w.item, (i) => library.entriesLeadingTo(i))).flat()
               : w.walk !== undefined
@@ -746,7 +760,7 @@ export const makeEntries = (deps: EntriesDeps) => {
                       decidedOnly ? yield* lists.decidedLists() : yield* library.lists(),
                     )).entries;
       const inLists =
-        w.list === undefined ? undefined : new Set((yield* expand(w.list)).lists.map(keyStr));
+        w.list === undefined || listed !== undefined ? undefined : yield* listsUnder(w.list);
       const inAdd = new Set(addLists.map(keyStr));
 
       // Every decision in scope, in one query, by entry.
@@ -831,33 +845,43 @@ export const makeEntries = (deps: EntriesDeps) => {
   // part (the entries tally and completeness per kind) is this module's
   // rule, and the rest is one Library read and Tasks' unended tasks.
 
-  // One item's record, with the lists it holds (itself first, for a
-  // list), the decisions its completeness read and the tasks it shows.
-  // `fields`: the ones asked for, when not all.  What a list's part, its
-  // files' states and its tasks cost is spared a reader who asks for none
-  // of them, as a page of the Library's cards.
-  const itemRead = (key: ItemKey, fields?: ReadonlySet<string>) =>
+  // One item's record, with the decisions its completeness read and the
+  // tasks it shows.
+  // `fields`: the ones asked for, when not all, each a field or a dotted
+  // path into one.  What a list's entries, its files' states and its tasks
+  // cost is spared a reader who asks for none of them, as a page of the
+  // Library's cards.
+  const itemRead = (key: ItemKey, fields?: ReadonlyArray<string>) =>
     Effect.gen(function* () {
-      const asked = (field: string) => fields === undefined || fields.has(field);
+      const asked = (field: string) =>
+        fields === undefined ||
+        fields.some((f) => f === field || f.startsWith(`${field}.`) || field.startsWith(`${f}.`));
       const i = yield* library.item(key, asked("results"));
       if (i === undefined) return undefined;
       const l = yield* library.listOf(key);
       const title = typeof i.catalog["title"] === "string" ? i.catalog["title"] : key.id;
-      const x = l === undefined || !asked("list") ? undefined : yield* expand([key]);
+      const x =
+        l === undefined || !(asked("list.entries") || asked("list.completeness"))
+          ? undefined
+          : yield* expand([key]);
       const c = x === undefined ? undefined : yield* ofList(x);
       const listView =
-        l === undefined || x === undefined || c === undefined
+        l === undefined || !asked("list")
           ? undefined
           : {
-              entries: {
-                count: x.entries.length,
-                of: { _tag: "entry", where: { list: [key] } },
-              },
+              ...(x === undefined || c === undefined
+                ? {}
+                : {
+                    entries: {
+                      count: x.entries.length,
+                      of: { _tag: "entry", where: { list: [key] } },
+                    },
+                    completeness: c.completeness,
+                  }),
               nested: l.nested,
               newestFirst: l.newestFirst,
               ...(l.libraryType === undefined ? {} : { libraryType: l.libraryType }),
-              completeness: c.completeness,
-              folders: yield* library.listFolders(key),
+              folders: asked("list.folders") ? yield* library.listFolders(key) : [],
             };
       const tasks = asked("tasks") ? yield* deps.itemTasks(key) : [];
       const ref = { _tag: "item", site: key.site, id: key.id };
@@ -868,7 +892,11 @@ export const makeEntries = (deps: EntriesDeps) => {
           : l?.kind === "channel"
             ? [followAction(key, i.link, title === key.id ? undefined : title, revision)]
             : [];
-      const missing = c === undefined ? 0 : (yield* gettable(c.never)).length;
+      const lacks =
+        l === undefined || !(asked("actions") || asked("library"))
+          ? undefined
+          : yield* lacking(key);
+      const missing = lacks?.missing.length ?? 0;
       const getting =
         missing === 0
           ? []
@@ -879,7 +907,9 @@ export const makeEntries = (deps: EntriesDeps) => {
                 slots: [{ at: ["batch", 0, "patch", "getMissing", "sizeOk"], need: "sizeOk" }],
               },
             ];
-      const view = yield* library.shownView(key);
+      const view = asked("actions") || asked("library") ? yield* library.shownView(key) : undefined;
+      const files =
+        view === undefined || !asked("library") ? undefined : yield* library.filesHeld(key);
       const taking =
         view === undefined
           ? []
@@ -910,7 +940,7 @@ export const makeEntries = (deps: EntriesDeps) => {
           state: r.state,
           results: r.ids.map((id) => ({ _tag: "result", id })),
         })),
-        ...(view === undefined
+        ...(view === undefined || files === undefined
           ? {}
           : {
               library: {
@@ -919,14 +949,18 @@ export const makeEntries = (deps: EntriesDeps) => {
                 ...(view.takenOutSince === undefined
                   ? {}
                   : { takenOutSince: rfc3339(view.takenOutSince) }),
+                ...files,
+                ...(missing === 0 ? {} : { missing }),
+                ...(lacks === undefined || lacks.coming === 0 ? {} : { coming: lacks.coming }),
+                ...(lacks === undefined || lacks.gone === 0 ? {} : { gone: lacks.gone }),
               },
             }),
         tasks: tasks.map((id) => ({ _tag: "task", id })),
         ...(listView === undefined ? {} : { list: listView }),
       };
-      return { record, lists: x?.lists ?? [], decisions: c?.decisions ?? [], tasks };
+      return { record, decisions: c?.decisions ?? [], tasks };
     });
-  const itemRecord = (key: ItemKey, fields?: ReadonlySet<string>) =>
+  const itemRecord = (key: ItemKey, fields?: ReadonlyArray<string>) =>
     Effect.map(itemRead(key, fields), (r) => r?.record);
 
   // ---- Watches: records worked out when asked, so the front's `derived`
@@ -978,16 +1012,32 @@ export const makeEntries = (deps: EntriesDeps) => {
   // Entries change with their row and decisions (`entry`), the item they
   // lead to, its results and making (`item`, `result`), their kept tasks, and
   // what their decisions read of their walks and adds.  A set naming walks
-  // also follows what those walks leave undecided.
+  // also follows what those walks leave undecided.  The entries of lists are
+  // paged by their client, as a channel has thousands; of a change of a
+  // profile or a setting such a watch tells of those it has sent alone.
   const entryWatcher = (scope: Extract<WatchScope, { _tag: "entry" }>): Watcher => {
     const notes = makeNotes();
+    const paged = scope.where?.list !== undefined && scope.where.ids === undefined;
     const adds =
       scope.where === undefined
         ? scope.add === undefined
           ? undefined
           : [scope.add]
         : (scope.where.add as ReadonlyArray<string> | undefined);
+    // Each entry's list, once read; of a paged watch also that of one a
+    // change took out of its set, which its client may have paged.
     const listOf = new Map<string, ItemKey>();
+    const noteLeft = (keys: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        const roots = scope.where?.list;
+        const left = keys.filter((k) => !inside.has(k) && !listOf.has(k));
+        if (!paged || roots === undefined || left.length === 0) return;
+        const under = yield* listsUnder(roots);
+        for (const k of left) {
+          const e = yield* library.entry(k);
+          if (e !== undefined && under.has(keyStr(e.list))) listOf.set(k, e.list);
+        }
+      });
     // The set's members as last selected.
     const inside = new Set<string>();
     const selected = (keys: ReadonlyArray<string> | undefined, got: ReadonlyArray<string>) => {
@@ -1009,23 +1059,27 @@ export const makeEntries = (deps: EntriesDeps) => {
       readonly epoch: number;
     }>;
     return {
+      ...(paged ? { paged } : {}),
       select: (keys) =>
-        Effect.map(
-          scope.where === undefined
-            ? Effect.map(resolve(scope.list, scope.at, scope.add), (r) =>
-                r._tag === "found" && (keys === undefined || keys.includes(r.id)) ? [r.id] : [],
-              )
-            : select({
-                ...scope.where,
-                ...(keys === undefined
-                  ? {}
-                  : {
-                      ids: keys.filter(
-                        (k) => scope.where.ids?.some((i) => i === k) ?? true,
-                      ) as EntryWhere["ids"] & object,
-                    }),
-              }),
-          (got) => selected(keys, got),
+        Effect.tap(
+          Effect.map(
+            scope.where === undefined
+              ? Effect.map(resolve(scope.list, scope.at, scope.add), (r) =>
+                  r._tag === "found" && (keys === undefined || keys.includes(r.id)) ? [r.id] : [],
+                )
+              : select({
+                  ...scope.where,
+                  ...(keys === undefined
+                    ? {}
+                    : {
+                        ids: keys.filter(
+                          (k) => scope.where.ids?.some((i) => i === k) ?? true,
+                        ) as EntryWhere["ids"] & object,
+                      }),
+                }),
+            (got) => selected(keys, got),
+          ),
+          () => noteLeft(keys ?? []),
         ),
       record: (id) =>
         Effect.gen(function* () {
@@ -1046,12 +1100,17 @@ export const makeEntries = (deps: EntriesDeps) => {
           }
           return r.record;
         }),
-      refOf: (id) => ({
-        _tag: "entry",
-        list: listOf.get(id)!,
-        at: { id },
-        ...(adds?.length === 1 ? { add: adds[0]! } : {}),
-      }),
+      refOf: (id) => {
+        const list = listOf.get(id);
+        return list === undefined
+          ? undefined
+          : {
+              _tag: "entry",
+              list,
+              at: { id },
+              ...(adds?.length === 1 ? { add: adds[0]! } : {}),
+            };
+      },
       start: notes.start,
       touched: (c) =>
         Effect.gen(function* () {
@@ -1097,38 +1156,24 @@ export const makeEntries = (deps: EntriesDeps) => {
   // Items change with their own row and results (`item`, `result`), and a
   // list with its entries and their decisions (`entry`), what its
   // completeness reads of its entries' items, results and walks, and its
-  // tasks: those it showed, and the item each task is for now.  A list's
-  // library type moves with a delivery under it, which its result's change
-  // brings.
+  // tasks: those it showed, and the item each task is for now.  A change of
+  // one thing may move every list above it.  A list's library type moves with
+  // a delivery under it, which its result's change brings.
   //
-  // What the Library shows is paged by its clients.  Such a watch hasn't read
-  // the lists a change moves, so it finds them by their entries, at any depth;
-  // a change of a profile or a setting it tells of those it has sent alone.
-  const itemWatcher = (scope: Extract<WatchScope, { _tag: "item" }>): Watcher => {
+  // What the Library shows is paged by its clients; of a change of a profile
+  // or a setting such a watch tells of those it has sent alone.
+  const itemWatcher = (
+    scope: Extract<WatchScope, { _tag: "item" }>,
+    fields: ReadonlyArray<string> | undefined,
+  ): Watcher => {
     const notes = makeNotes();
     const one = scope.where === undefined ? keyStr(scope) : undefined;
     const paged = scope.where?.shown !== undefined && scope.where.ids === undefined;
-    const listsAbove = (item: ItemKey) =>
-      Effect.gen(function* () {
-        const above = new Map<string, ItemKey>();
-        for (const from = [item]; from.length > 0;)
-          for (const { list } of yield* library.entriesLeadingTo(from.pop()!, true))
-            if (!above.has(keyStr(list))) {
-              above.set(keyStr(list), list);
-              from.push(list);
-            }
-        return [...above.keys()];
-      });
-    // The item and the items whose lists hold an entry leading to it.
+    // The item and every list above it.
     const holding = (item: ItemKey | undefined) =>
       item === undefined
         ? Effect.succeed([])
-        : paged
-          ? Effect.map(listsAbove(item), (lists) => [keyStr(item), ...lists])
-          : Effect.map(library.entriesLeadingTo(item, true), (es) => [
-              keyStr(item),
-              ...es.flatMap((e) => notes.readers(`list:${keyStr(e.list)}`)),
-            ]);
+        : Effect.map(library.listsAbove(item), (lists) => lists.map(keyStr));
     return {
       ...(paged ? { paged } : {}),
       select: (keys) =>
@@ -1155,10 +1200,9 @@ export const makeEntries = (deps: EntriesDeps) => {
       record: (key) =>
         Effect.gen(function* () {
           notes.forget(key);
-          const r = yield* itemRead(itemOfKey(key));
+          const r = yield* itemRead(itemOfKey(key), fields);
           if (r === undefined) return undefined;
           for (const t of r.tasks) notes.note(`task:${t}`, key);
-          for (const l of r.lists) notes.note(`list:${keyStr(l)}`, key);
           for (const d of r.decisions) yield* noteWalk(notes, key, d, false);
           return r.record;
         }),
@@ -1173,21 +1217,17 @@ export const makeEntries = (deps: EntriesDeps) => {
               return yield* holding(yield* library.itemOfResult(c.key));
             case "entry": {
               const e = yield* library.entry(c.key);
-              return e === undefined
-                ? []
-                : paged
-                  ? yield* holding(e.list)
-                  : [keyStr(e.list), ...notes.readers(`list:${keyStr(e.list)}`)];
+              return yield* holding(e?.list);
             }
             case "task": {
               // Those that showed it, and the item it is for now, which
               // its decision's entry names before its probe finds it.
               const out = [...notes.readers(`task:${c.key}`)];
               const d = yield* lists.decisionOf(c.key);
-              if (d !== undefined)
-                out.push(...(paged ? yield* holding(d.leadsTo) : [keyStr(d.leadsTo)]));
+              out.push(...(yield* holding(d?.leadsTo)));
               const now = yield* deps.taskItem(c.key);
-              if (now !== undefined) out.push(keyStr(now));
+              if (now !== undefined && (d === undefined || !sameKey(now, d.leadsTo)))
+                out.push(...(yield* holding(now)));
               out.push(...(yield* movedBy(notes, c)));
               return out;
             }
@@ -1205,9 +1245,10 @@ export const makeEntries = (deps: EntriesDeps) => {
   };
 
   return {
-    // A watch of entries or items, for the front's `derived`.
-    watcher: (scope: WatchScope): Watcher =>
-      scope._tag === "entry" ? entryWatcher(scope) : itemWatcher(scope),
+    // A watch of entries or items, for the front's `derived`; of items, of
+    // these `fields` alone, when not all are asked for.
+    watcher: (scope: WatchScope, fields?: ReadonlyArray<string>): Watcher =>
+      scope._tag === "entry" ? entryWatcher(scope) : itemWatcher(scope, fields),
     // A task's own decision, as its record shows it.
     decisionView: (d: DecisionRow) => Effect.map(viewOf(d, false), (v) => v.view),
     shown,
@@ -1227,10 +1268,10 @@ export const makeEntries = (deps: EntriesDeps) => {
     // it again.
     missing: (list: ItemKey) =>
       Effect.gen(function* () {
-        const { never } = yield* ofList(yield* expand([list]));
+        const { missing } = yield* lacking(list);
         const retry: Array<string> = [];
         const again: Array<Effect.Success<ReturnType<typeof againCall>>> = [];
-        for (const d of yield* gettable(never))
+        for (const d of missing)
           if (d.removed === undefined && d.task !== undefined) retry.push(d.task);
           else again.push(yield* againCall(d));
         return { retry, again };

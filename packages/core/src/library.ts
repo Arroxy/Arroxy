@@ -1009,6 +1009,12 @@ const makes = (
   as === kind
     ? parts === undefined || coversParts(theirs, parts)
     : isOfKind(kind, as, theirs.length) && (parts?.length ?? 1) === 1;
+/** `isOfKind` in SQL, of the result row `r` and the kind `kind` gives. */
+export const isOfKindSql = (r: string, kind: string) =>
+  `(${r}.kind = ${kind} OR ((SELECT count(*) FROM library_result_parts p
+    WHERE p.result = ${r}.id) <= 1 AND ${r}.kind = CASE ${kind} ${Object.entries(alsoKept)
+      .map(([k, other]) => `WHEN '${k}' THEN '${other}'`)
+      .join(" ")} END))`;
 // The states a duplicates choice counts as had (`hadOf`).
 const skippedBy = (duplicates: Duplicates): ReadonlyArray<ResultState> =>
   duplicates === "again"
@@ -9099,6 +9105,100 @@ export const makeLibrary = (
     // How the Library shows an item, and pages, sets and counts of items,
     // each read after `countDue`.
     shownView: (item: ItemKey): Effect.Effect<ShownView | undefined, unknown> => shown.view(item),
+    heldLists: shown.heldLists,
+    listsAbove: shown.listsAbove,
+    // The lists entries of `list` lead to, in entry order.
+    listsIn: (list: ItemKey) =>
+      sql<ItemKey>`SELECT l.site, l.id FROM library_entries e
+        JOIN library_lists l ON l.site = e.leads_site AND l.id = e.leads_id
+        WHERE e.list_site = ${list.site} AND e.list_id = ${list.id}
+          AND NOT (e.leads_site = e.list_site AND e.leads_id = e.list_id)
+        ORDER BY e.recorded`,
+
+    // The files of an item and of all it holds, taken out things aside: their
+    // size together, how long they play, how many things of it are not found,
+    // and how many wait for a drive, with the name of one.  In one read, then
+    // one look at each volume they are on.  A thing with a copy still there
+    // counts as there, whichever drives its others are on.
+    filesHeld: (item: ItemKey) =>
+      Effect.gen(function* () {
+        const chapters = `${CHAPTER}*`;
+        // The things whose copies stand alike, each copy a volume and
+        // whether its media is lost there; and a path on each volume.
+        const alike = yield* sql<{
+          copies: string;
+          size: number;
+          length: number | null;
+          things: number;
+          volumes: string;
+        }>`
+          WITH RECURSIVE
+            under (site, id) AS (
+              SELECT ${item.site}, ${item.id}
+              UNION
+              SELECT h.site, h.id FROM under u
+                JOIN library_holds h ON h.list_site = u.site AND h.list_id = u.id
+                JOIN library_items i ON i.site = h.site AND i.id = h.id AND i.taken_out IS NULL),
+            files AS MATERIALIZED (
+              SELECT u.site, u.id, f.result, f.volume, f.path, f.size, f.not_found,
+                f.arrived ->> 'duration' AS duration,
+                f.output = 'media' AND (f.part GLOB ${chapters} OR NOT EXISTS (
+                  SELECT 1 FROM library_files c WHERE c.result = f.result
+                    AND c.output = 'media' AND c.part GLOB ${chapters})) AS decides
+              FROM under u
+                CROSS JOIN library_results r
+                  ON r.item_site = u.site AND r.item_id = u.id AND r.deleted IS NULL
+                JOIN library_files f ON f.result = r.id),
+            made AS (
+              SELECT site, id, sum(size) FILTER (WHERE not_found IS NULL) AS size,
+                sum(duration) FILTER (WHERE decides) AS length
+              FROM files GROUP BY result),
+            things AS (
+              SELECT site, id, sum(size) AS size, max(length) AS length
+              FROM made GROUP BY site, id),
+            copies AS (
+              SELECT site, id, volume, min(lost) AS lost FROM (
+                SELECT site, id, volume, max(not_found IS NOT NULL) AS lost
+                FROM files WHERE decides GROUP BY result, volume)
+              GROUP BY site, id, volume),
+            standing AS (
+              SELECT t.size, t.length, (
+                SELECT json_group_array(json_array(c.volume, c.lost) ORDER BY c.volume)
+                FROM copies c WHERE c.site = t.site AND c.id = t.id) AS copies
+              FROM things t)
+          SELECT copies, coalesce(sum(size), 0) AS size, sum(length) AS length, count(*) AS things,
+            (SELECT json_group_object(volume, path) FROM (
+              SELECT volume, min(path) AS path FROM files GROUP BY volume)) AS volumes
+          FROM standing GROUP BY copies`;
+        const all = { size: 0, seconds: 0, notFound: 0, offline: 0 };
+        let drive: string | undefined;
+        const volumes = new Map<string, Effect.Success<ReturnType<typeof host.at>>>();
+        for (const [volume, at] of Object.entries(
+          JSON.parse(alike[0]?.volumes ?? "{}") as { readonly [volume: string]: string },
+        ))
+          volumes.set(volume, yield* host.at(volume, at, 0, false));
+        for (const a of alike) {
+          all.size += a.size;
+          all.seconds += a.length ?? 0;
+          const copies = JSON.parse(a.copies) as ReadonlyArray<readonly [string, 0 | 1]>;
+          const looked = copies.map(([volume, lost]) => ({ at: volumes.get(volume)!, lost }));
+          if (looked.length === 0 || looked.some((c) => c.at._tag === "mounted" && c.lost === 0))
+            continue;
+          const away = looked.flatMap((c) => (c.at._tag === "mounted" ? [] : [c.at.drive]));
+          if (away.length === 0) all.notFound += a.things;
+          else {
+            all.offline += a.things;
+            drive ??= away.find((d) => d !== undefined);
+          }
+        }
+        return {
+          size: all.size,
+          ...(all.seconds === 0 ? {} : { length: Math.round(all.seconds * 1000) }),
+          ...(all.notFound === 0 ? {} : { notFound: all.notFound }),
+          ...(all.offline === 0 ? {} : { offline: all.offline }),
+          ...(drive === undefined ? {} : { drive }),
+        };
+      }),
     items: makeLibraryPage(sql, siteKeys, statesOfItems),
     countDue: shown.countDue,
 

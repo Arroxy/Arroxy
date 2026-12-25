@@ -4373,6 +4373,7 @@ export const makeFront = (deps: {
     dryRun: boolean,
     session: Session,
     at: Micros,
+    counted: Set<string>,
   ): Effect.Effect<
     { readonly report: Obj; readonly trash?: Effect.Effect<Obj, unknown> },
     unknown
@@ -4413,7 +4414,7 @@ export const makeFront = (deps: {
       };
       // It looks at each file that would go, which may take a while.
       const question = Effect.gen(function* () {
-        const asked = yield* deps.results.trashes.ask(x.key, at, tasks);
+        const asked = yield* deps.results.trashes.ask(x.key, at, tasks, counted);
         if (asked === undefined) return refused("not_found").report;
         const { held, ...q } = asked;
         const yes = (code: "trash_listed" | "trash_unknown_too", more: Obj) => {
@@ -4575,6 +4576,8 @@ export const makeFront = (deps: {
       // What the call's removals of results share, those its checks passed
       // among it: known whole before the first is trashed.
       let removals: Removing | undefined;
+      // The files the batch's trash questions counted.
+      const counted = new Set<string>();
       if (p["managedBy"] !== undefined)
         return yield* refuse(notBuilt(["managedBy"], "configuration as code"));
       // A call that must not delete is refused whole before anything is
@@ -5453,7 +5456,7 @@ export const makeFront = (deps: {
             continue;
           }
           if (x._tag === "itemRemove") {
-            const r = yield* itemRemoval(x, dryRun, session, at);
+            const r = yield* itemRemoval(x, dryRun, session, at, counted);
             if (r.trash !== undefined) after.push({ n: results.length, run: r.trash });
             results.push(r.report);
             continue;
@@ -5696,7 +5699,9 @@ export const makeFront = (deps: {
         of["_tag"] === "task" && of["where"] !== undefined && isTaskSort(sort) ? sort : undefined;
       const itemOrder =
         of["_tag"] === "item" && of["where"] !== undefined && sort === "newest" ? sort : undefined;
-      if (sort !== undefined && taskSort === undefined && itemOrder === undefined)
+      // The order a set of entries always comes in: list by list, by number.
+      const byNumber = of["_tag"] === "entry" && sort === "number";
+      if (sort !== undefined && taskSort === undefined && itemOrder === undefined && !byNumber)
         return yield* refuse(notBuilt(["sort"], "find with sort"));
       const reverse = p["reverse"] === true;
       if (reverse && !(of["_tag"] === "task" && of["where"] !== undefined))
@@ -5883,10 +5888,8 @@ export const makeFront = (deps: {
           limit,
         );
         if (got === "not_a_page") return yield* notAPage();
-        const wanted =
-          fields === undefined ? undefined : new Set(fields.map((f) => f.split(".")[0]!));
         const { records, held } = yield* filled(got.keys, (k) =>
-          Effect.flatMap(tasks.entries.itemRecord(k, wanted), withNewest),
+          Effect.flatMap(tasks.entries.itemRecord(k, fields), withNewest),
         );
         const next = got.after(held);
         return page(
@@ -6310,7 +6313,7 @@ export const makeFront = (deps: {
             keys?: ReadonlyArray<string>,
           ) => Effect.Effect<ReadonlyArray<string>, unknown>;
           readonly record: (key: string) => Effect.Effect<Obj | undefined, unknown>;
-          readonly refOf: (key: string) => Watched;
+          readonly refOf: (key: string) => Watched | undefined;
           readonly touched: (
             c: Change,
           ) => Effect.Effect<ReadonlyArray<string> | undefined, unknown>;
@@ -6345,12 +6348,13 @@ export const makeFront = (deps: {
                 const stamp = JSON.stringify(record);
                 if (stamps.get(key) === stamp) continue;
                 stamps.set(key, stamp);
-                out.push({ ref: o.refOf(key), left: false, record, view });
+                out.push({ ref: o.refOf(key)!, left: false, record, view });
               }
               for (const key of keys ?? [...stamps.keys()])
                 if ((o.paged || stamps.has(key)) && !there.has(key)) {
                   stamps.delete(key);
-                  out.push({ ref: o.refOf(key), left: true });
+                  const ref = o.refOf(key);
+                  if (ref !== undefined) out.push({ ref, left: true });
                 }
               return out as ReadonlyArray<Match>;
             });
@@ -6564,7 +6568,7 @@ export const makeFront = (deps: {
           // with what their records read: their tasks, their decisions'
           // walks and adds, the versions those read (Entries' `watcher`),
           // their results' among them, a drive coming or going included.
-          const watcher = tasks.entries.watcher(of as WatchScope);
+          const watcher = tasks.entries.watcher(of as WatchScope, fields);
           ({ snapshot, readBatch } = derived({
             ...watcher,
             ...(of["_tag"] === "item"

@@ -272,6 +272,7 @@ import type {
   NumberRange,
   ResultState,
 } from "./library.ts";
+import { isOfKindSql } from "./library.ts";
 import { type Ended, type Failed, goneAt, type Hold, type StepRef } from "./model.ts";
 import { type Doubt, LOOKED_AT, matchOf, type Named } from "./match.ts";
 import { makerOf } from "./media-text.ts";
@@ -715,6 +716,13 @@ export interface DecisionRow {
   // The profile its list's task gave its entries, kept once that task is
   // removed, so the entry is still judged and added again under it.
   readonly profile?: string;
+}
+
+// A thing kept that never had a file, by a decision that kept it; `gone`: it
+// is no longer at its site.
+export interface NeverCame {
+  readonly decision: DecisionRow;
+  readonly gone: boolean;
 }
 
 // One level of a task's origin, outermost list first: the list, the list
@@ -5764,9 +5772,8 @@ export const makeLists = (deps: ListsDeps) => {
           [w.entries, `d.entry IN (SELECT value FROM json_each(?))`],
           [
             w.lists,
-            `EXISTS (SELECT 1 FROM json_each(?) l
-              WHERE json_extract(l.value, '$.site') = d.list_site
-                AND json_extract(l.value, '$.id') = d.list_id)`,
+            `(d.list_site, d.list_id) IN (
+              SELECT l.value ->> 'site', l.value ->> 'id' FROM json_each(?) l)`,
           ],
         ] as const
       ).filter(([these]) => these !== undefined);
@@ -5780,6 +5787,40 @@ export const makeLists = (deps: ListsDeps) => {
         (rows) => rows.map(decisionOfDb),
       );
     },
+
+    // The lists tasks found where entries of `list` that an add kept led.
+    walkedIn: (list: ItemKey) =>
+      sql<ItemKey>`SELECT DISTINCT walks_site AS site, walks_id AS id FROM tasks_decisions
+        WHERE list_site = ${list.site} AND list_id = ${list.id}
+          AND decision = 'kept' AND walks_site IS NOT NULL`,
+
+    // What these lists kept that never had a file of a kind they kept it
+    // under, whatever became of its task, in the order decided: no list, nor
+    // one whose download found another item than its entry leads to.  A file
+    // since trashed or not found came all the same.
+    neverCame: (lists: ReadonlyArray<ItemKey>) =>
+      Effect.map(
+        sql<DecisionDb & { readonly gone: number }>`
+          WITH asked (site, id) AS (
+            SELECT l.value ->> 'site', l.value ->> 'id' FROM json_each(${JSON.stringify(lists)}) l)
+          SELECT d.*, EXISTS (SELECT 1 FROM library_items i
+            WHERE i.site = d.leads_site AND i.id = d.leads_id AND i.gone IS NOT NULL) AS gone
+          FROM tasks_decisions d
+          WHERE (d.list_site, d.list_id) IN asked
+            AND d.decision = 'kept' AND d.is_list = 0 AND d.walks_site IS NULL
+            AND d.removed_with_result IS NOT 1
+            AND ((d.leads_site = d.list_site AND d.leads_id = d.list_id)
+              OR NOT EXISTS (SELECT 1 FROM library_lists l
+                WHERE l.site = d.leads_site AND l.id = d.leads_id))
+            AND NOT EXISTS (SELECT 1 FROM library_results r
+              CROSS JOIN tasks_decisions o
+                ON (o.list_site, o.list_id) IN asked AND o.decision = 'kept'
+                AND o.leads_site = r.item_site AND o.leads_id = r.item_id
+              WHERE r.item_site = d.leads_site AND r.item_id = d.leads_id AND r.part_copy = 0
+                AND ${sql.literal(isOfKindSql("r", "coalesce(o.made, o.kind)"))})
+          ORDER BY d.at, d.position`,
+        (rows) => rows.map((d): NeverCame => ({ decision: decisionOfDb(d), gone: d.gone === 1 })),
+      ),
 
     // Every list some add decided entries of, oldest decided first.
     decidedLists: () =>

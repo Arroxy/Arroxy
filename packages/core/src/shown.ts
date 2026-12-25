@@ -404,6 +404,27 @@ export const makeShown = (
           AND came IS NOT NULL AND came <> 'unknown'`,
         (rows) => rows.length > 0,
       ),
+    /** `item` and the lists it holds, at any depth, none under one taken out. */
+    heldLists: (item: ItemKey): Effect.Effect<ReadonlyArray<ItemKey>, unknown> =>
+      sql<ItemKey>`
+        WITH RECURSIVE under (site, id) AS (
+          SELECT ${item.site}, ${item.id}
+          UNION
+          SELECT l.site, l.id FROM under u
+            JOIN library_holds h ON h.list_site = u.site AND h.list_id = u.id
+            JOIN library_lists l ON l.site = h.site AND l.id = h.id
+            JOIN library_items i ON i.site = l.site AND i.id = l.id AND i.taken_out IS NULL)
+        SELECT site, id FROM under`,
+    /** `item` and each list above it, at any depth, whether it holds or only names what is under it. */
+    listsAbove: (item: ItemKey): Effect.Effect<ReadonlyArray<ItemKey>, unknown> =>
+      sql<ItemKey>`
+        WITH RECURSIVE up (site, id) AS (
+          SELECT ${item.site}, ${item.id}
+          UNION SELECT h.list_site, h.list_id FROM up
+            JOIN library_holds h ON h.site = up.site AND h.id = up.id
+          UNION SELECT e.list_site, e.list_id FROM up
+            JOIN library_entries e ON e.leads_site = up.site AND e.leads_id = up.id)
+        SELECT site, id FROM up`,
     /**
      * The person got `item` itself, asked for at `at`: it is theirs from
      * now on, whatever lists hold it, and a mark set before they asked is
