@@ -13,7 +13,7 @@ import * as fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { buildRenderer } from "@arroxy/dev/app";
-import { readmeAsked } from "@arroxy/dev/catalog";
+import { readme, readmeAsked } from "@arroxy/dev/catalog";
 import { launch } from "../test/screens/window.ts";
 import {
   AGENTS_SIZE,
@@ -30,8 +30,10 @@ import {
   held,
   languagesNamed,
   pointAway,
+  row,
   schemes,
   type Shot,
+  sidebar,
   takeAll,
 } from "./shots.ts";
 
@@ -44,16 +46,31 @@ const shots: Record<string, Shot> = {
   // The page's first picture, and the one it has instead on a phone, too
   // narrow for the sidebar.  Each height ends the window between two rows.
   main: {
-    size: { width: 1000, height: 666 },
+    size: { width: 1035, height: 690 },
     alone: true,
     sidebar: true,
     to: pasteInList,
   },
-  "home-screen": { size: { width: 680, height: 526 }, alone: true, to: pasteInList },
+  "home-screen": { size: { width: 680, height: 488 }, alone: true, to: pasteInList },
   "explore-browsing": { size: { width: EXPLORE_WIDTH, height: 851 }, to: explore },
-  "downloading-in-parallel": { size: { width: 640, height: 730 }, to: async () => {} },
+  "downloading-in-parallel": {
+    size: { width: 640, height: 710 },
+    // The finished rows come last, and Feedback in the sidebar once the core says where it goes.
+    to: async (p) => {
+      await row(p, readme.done.at(-1)!.title).waitFor();
+      await sidebar(p).getByRole("button", { name: "Feedback", exact: true }).waitFor();
+    },
+  },
   "profile-editor": { size: { width: 766, height: 800 }, to: profileEditor },
-  "per-item-playlist-profiles": { to: profilePerLesson },
+  "per-item-playlist-profiles": {
+    to: async (p) => {
+      await profilePerLesson(p);
+      // Picking the profiles can scroll the list, or not.
+      await p.evaluate(() => {
+        for (const e of document.querySelectorAll("main *")) e.scrollTop = 0;
+      });
+    },
+  },
   agents: { size: AGENTS_SIZE, to: agentsScreen },
   "8k-hdr-video": {
     scenario: "readme-asks",

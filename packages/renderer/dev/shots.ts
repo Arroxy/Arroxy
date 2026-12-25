@@ -283,6 +283,10 @@ export const take = async (
   // Explore's one-time tip seen (its `spareKey`), so it covers none of the page.
   await context.addInitScript(() => localStorage.setItem("arroxy.explore.spareSeen", "1"));
   await context.addInitScript(overlaid);
+  // The window has a Mac's buttons, so its keys are a Mac's too, whatever this computer is.
+  await context.addInitScript(() =>
+    Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }),
+  );
   const taken = new Map<string, Buffer>();
   try {
     const page = await context.newPage();
