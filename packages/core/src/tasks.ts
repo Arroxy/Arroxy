@@ -124,6 +124,7 @@ import {
   type ListQuestion,
   type Lists,
   makeLists,
+  offerSaid,
   type NewEntryTask,
   foldMissing,
   probeEnd,
@@ -643,8 +644,8 @@ export const machineEnv = (
     snapshot,
   }));
 
-// A task's row less what its probe found, which is tens of KB, more than all
-// the rest: what a read of a whole set takes of each task (`readLight`).
+// A task's row, without what its probe found (`tasks_offers`): what a read
+// of a whole set takes of each task (`readLight`).
 interface LightRow {
   readonly id: string;
   readonly add_key: string;
@@ -2447,14 +2448,20 @@ export const makeTasks = (
     });
   const hub: Hub = { ...events, publish: (c) => publishAll([c]), publishAll };
 
+  // Takes the offer of the epoch task `id` just left into the one it is in,
+  // in the transaction that moved it.
+  const offerCarried = (id: string) =>
+    sql`UPDATE tasks_offers SET epoch = epoch + 1
+      WHERE task = ${id} AND epoch + 1 = (SELECT epoch FROM tasks_tasks WHERE id = ${id})`;
   const factsOver = (
     columns: string,
-  ) => `SELECT ${columns}, w.path AS wf, w.volume AS wf_volume, w.folder AS wf_folder, w.library_type AS wf_type,
+    offer = "LEFT JOIN tasks_offers f ON f.task = t.id AND f.epoch = t.epoch",
+  ) => `SELECT ${lightColumns.map((c) => `t.${c}`).join(", ")}, ${columns}, w.path AS wf, w.volume AS wf_volume, w.folder AS wf_folder, w.library_type AS wf_type,
       (SELECT count(*) FROM tasks_outputs o WHERE o.task = t.id AND o.epoch = t.epoch) AS delivered,
       (SELECT count(*) FROM tasks_outputs o WHERE o.task = t.id AND o.epoch = t.epoch
         AND o.output = 'media' AND o.state = 'delivered') AS media_delivered,
       ${STATE} AS state, ${quietWhere} AS quiet, ${headedWhere} AS headed,
-      t.offer IS NOT NULL AS offered,
+      f.size IS NOT NULL AS offered, coalesce(f.list, 0) AS found_list,
       (
         WITH RECURSIVE up(task, depth) AS (
           SELECT (SELECT d.walk_task FROM tasks_decisions d WHERE d.task = t.id
@@ -2469,11 +2476,10 @@ export const makeTasks = (
         FROM up JOIN tasks_tasks p ON p.id = up.task
         WHERE p.profile_own = 1 ORDER BY up.depth LIMIT 1
       ) AS follows
-    FROM tasks_tasks t LEFT JOIN tasks_work_folders w ON w.task = t.id`;
-  const withFacts = factsOver("t.*, json_type(t.offer, '$.list') IS NOT NULL AS found_list");
-  const withLight = factsOver(
-    `${lightColumns.map((c) => `t.${c}`).join(", ")}, octet_length(t.offer) AS offer_size`,
-  );
+    FROM tasks_tasks t LEFT JOIN tasks_work_folders w ON w.task = t.id
+      ${offer}`;
+  const withFacts = factsOver("f.offer, f.fetch_data");
+  const withLight = factsOver("f.size AS offer_size", offerSaid);
   // Tasks with their facts, from a query over `withFacts`: whether a walk
   // listed its own list is Lists' to say, for those not probed yet.
   const readFacts = (query: string, params: ReadonlyArray<string | number> = []) =>
@@ -2495,45 +2501,17 @@ export const makeTasks = (
     );
 
   // What a set's read keeps of each task's offer from one read to the next,
-  // so that listing, counting and searching thousands reads none of them
-  // again: whether it is a list's and, once a search asked, the words a
+  // so that searching thousands reads none of them again: the words a
   // search matches.  `of` says which offer it was read from: a change of the
   // task gives it another change number.
   interface KeptOffer {
     readonly of: string;
-    readonly list: 0 | 1;
-    words?: Words;
+    readonly words: Words;
   }
   const keptOffers = new Map<string, KeptOffer>();
   // Tasks with their facts less their offers, from a query over `withLight`.
   const readLight = (query: string, params: ReadonlyArray<string | number> = []) =>
-    Effect.gen(function* () {
-      const rows = yield* sql.unsafe<
-        Omit<Stored<LightFacts>, "found_list"> & { found_list: number }
-      >(query, params);
-      const unread: Array<(typeof rows)[number]> = [];
-      const may = yield* keepsHere;
-      for (const r of rows) {
-        const kept = may(changedAt(r.id)) ? keptOffers.get(r.id) : undefined;
-        if (r.offered === 0) r.found_list = 0;
-        else if (kept?.of === offerOf(r)) r.found_list = kept.list;
-        else unread.push(r);
-      }
-      if (unread.length > 0) {
-        const found = yield* sql.unsafe<{ id: string; list: 0 | 1 }>(
-          `SELECT t.id, json_type(t.offer, '$.list') IS NOT NULL AS list FROM tasks_tasks t
-           WHERE t.id IN (SELECT value FROM json_each(?))`,
-          [JSON.stringify(unread.map((r) => r.id))],
-        );
-        const lists_ = new Map(found.map((r) => [r.id, r.list]));
-        for (const r of unread) {
-          const list = lists_.get(r.id) ?? 0;
-          r.found_list = list;
-          if (may(changedAt(r.id))) keptOffers.set(r.id, { of: offerOf(r), list });
-        }
-      }
-      return yield* withLists<LightFacts>(rows);
-    });
+    Effect.flatMap(sql.unsafe<Stored<LightFacts>>(query, params), withLists<LightFacts>);
   const offerOf = (t: Pick<LightFacts, "id" | "epoch" | "revision" | "offer_size">) =>
     `${t.epoch} ${t.revision} ${t.offer_size} ${changedAt(t.id)}`;
   const changedAt = (id: string) => changes.get(id) ?? 0;
@@ -5534,8 +5512,8 @@ export const makeTasks = (
           if (e.value.offer.list !== undefined)
             yield* storeProbed(t, e.value.item, e.value.offer, e.value.fetchData);
           else
-            yield* sql`UPDATE tasks_tasks SET fetch_data = ${JSON.stringify(e.value.fetchData)}
-              WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+            yield* sql`UPDATE tasks_offers SET fetch_data = ${JSON.stringify(e.value.fetchData)}
+              WHERE task = ${t.id} AND epoch = ${t.epoch}`;
         } else
           yield* extraEnded(
             t,
@@ -5641,9 +5619,17 @@ export const makeTasks = (
         yield* library.noteItem(item, offer.link, offer.catalog);
         yield* lists.entryLookedUp(t.id, offer.catalog.date);
       }
-      yield* sql`UPDATE tasks_tasks SET item_site = ${item.site}, item_id = ${item.id},
-        offer = ${JSON.stringify(offer)}, fetch_data = ${JSON.stringify(fetchData)}
-        WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          yield* sql`UPDATE tasks_tasks SET item_site = ${item.site}, item_id = ${item.id}
+            WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+          yield* sql`INSERT INTO tasks_offers (task, epoch, offer, fetch_data)
+            SELECT id, epoch, ${JSON.stringify(offer)}, ${JSON.stringify(fetchData)} FROM tasks_tasks
+            WHERE id = ${t.id} AND epoch = ${t.epoch}
+            ON CONFLICT (task) DO UPDATE
+              SET epoch = excluded.epoch, offer = excluded.offer, fetch_data = excluded.fetch_data`;
+        }),
+      );
       // Whatever way the offer reaches the task, a probe's or a listing's,
       // it says files its downloader left out.
       if (offer.skipped !== undefined && offer.skipped.length > 0)
@@ -6707,9 +6693,9 @@ export const makeTasks = (
   // the one still waiting (`clearPasteOf`).
   const othersLeadingToSame = (t: TaskRow) =>
     Effect.gen(function* () {
-      const own = yield* sql<TaskRow>`SELECT * FROM tasks_tasks
-        WHERE add_key = ${t.add_key} AND id <> ${t.id} AND input_index IS NOT NULL
-          AND offer IS NOT NULL`;
+      const own = yield* sql<TaskRow>`SELECT t.*, f.offer, f.fetch_data FROM tasks_tasks t
+        JOIN tasks_offers f ON f.task = t.id AND f.epoch = t.epoch
+        WHERE t.add_key = ${t.add_key} AND t.id <> ${t.id} AND t.input_index IS NOT NULL`;
       const others = own.map((u) => ({ u, before: t.input_index! < u.input_index! }));
       if ((yield* switchOf(t)) === "item") return [];
       const out: typeof others = [];
@@ -6933,10 +6919,8 @@ export const makeTasks = (
       if (ownFile(t) && (yield* holdsFiles(t.id)))
         yield* writeLinkState(t, { ...linkStateOf(t), asks: true });
       else if (listOffer(t) !== undefined)
-        yield* sql`UPDATE tasks_tasks SET fetch_data = NULL WHERE id = ${t.id} AND epoch = ${t.epoch}`;
-      else
-        yield* sql`UPDATE tasks_tasks SET offer = NULL, fetch_data = NULL
-          WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+        yield* sql`UPDATE tasks_offers SET fetch_data = NULL WHERE task = ${t.id} AND epoch = ${t.epoch}`;
+      else yield* sql`DELETE FROM tasks_offers WHERE task = ${t.id} AND epoch = ${t.epoch}`;
       yield* hub.publish({ type: "task", key: t.id });
       yield* advanceU(t.id, step);
     });
@@ -6999,9 +6983,9 @@ export const makeTasks = (
       const next = newLinkRefused(s, refused, yield* stamp);
       yield* writeLinkState(t, next);
       if (s.tries === undefined)
-        yield* sql`UPDATE tasks_tasks
+        yield* sql`UPDATE tasks_offers
           SET offer = json_set(offer, '$.link', ${next.link ?? inputUrl(t)})
-          WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+          WHERE task = ${t.id} AND epoch = ${t.epoch}`;
     });
   // Looks a file's link up again: the new one a person gave, else its own; an
   // added one (`LinkState.for`) against what the waiting download kept.  A
@@ -7053,9 +7037,14 @@ export const makeTasks = (
       // link is looked up as any download's is.
       if (by === undefined || !(yield* holdsFiles(t.id))) {
         const link = s.tries ?? s.link;
-        yield* sql`UPDATE tasks_tasks SET offer = NULL, fetch_data = NULL,
-          link_state = ${link === undefined ? null : JSON.stringify({ link })}
-          WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+        yield* sql.withTransaction(
+          Effect.andThen(
+            sql`DELETE FROM tasks_offers WHERE task = ${t.id} AND epoch = ${t.epoch}`,
+            sql`UPDATE tasks_tasks
+              SET link_state = ${link === undefined ? null : JSON.stringify({ link })}
+              WHERE id = ${t.id} AND epoch = ${t.epoch}`,
+          ),
+        );
         return yield* goOn;
       }
       const r = yield* sites().lookAgain(
@@ -7360,8 +7349,8 @@ export const makeTasks = (
           yield* sql.withTransaction(
             Effect.gen(function* () {
               if (replans) {
-                yield* sql`UPDATE tasks_tasks SET offer = ${JSON.stringify(withoutParts(w.offer, lost))}
-                  WHERE id = ${t.id} AND epoch = ${t.epoch}`;
+                yield* sql`UPDATE tasks_offers SET offer = ${JSON.stringify(withoutParts(w.offer, lost))}
+                  WHERE task = ${t.id} AND epoch = ${t.epoch}`;
                 // The one file is there for what it was fetched for and for what
                 // it holds: else a plan that takes the latter fetches it again.
                 if (w.inputs.length === 1)
@@ -10955,8 +10944,8 @@ export const makeTasks = (
       }
       if (unread.length > 0) {
         const offers = yield* sql.unsafe<{ id: string; link: string; catalog: string }>(
-          `SELECT t.id, t.offer ->> '$.link' AS link, t.offer -> '$.catalog' AS catalog
-           FROM tasks_tasks t WHERE t.id IN (SELECT value FROM json_each(?))`,
+          `SELECT f.task AS id, f.offer ->> '$.link' AS link, f.offer -> '$.catalog' AS catalog
+           FROM tasks_offers f WHERE f.task IN (SELECT value FROM json_each(?))`,
           [JSON.stringify(unread.map((t) => t.id))],
         );
         const by = new Map(offers.map((o) => [o.id, o]));
@@ -10970,8 +10959,7 @@ export const makeTasks = (
             title: catalog.title,
             by: makerOf(catalog),
           };
-          const kept = may(changedAt(t.id)) ? keptOfferOf(t) : undefined;
-          if (kept !== undefined) kept.words = words;
+          if (may(changedAt(t.id))) keptOffers.set(t.id, { of: offerOf(t), words });
           out.set(t.id, words);
         }
       }
@@ -12160,11 +12148,9 @@ export const makeTasks = (
       };
       // Only an action's remake waits while another remake of its result
       // hasn't ended.
-      yield* sql`
+      const move = sql`
         UPDATE tasks_tasks SET epoch = epoch + 1, ended = NULL, end_state = NULL, started = NULL,
           failure_code = NULL, failure_params = NULL,
-          offer = CASE WHEN ${goesOnFrom} THEN offer END,
-          fetch_data = CASE WHEN ${goesOnFrom} THEN fetch_data END,
           link_state = ${Object.keys(linkLeft).length === 0 ? null : JSON.stringify(linkLeft)},
           pin = ${pin}, started_values = ${started},
           library_type = ${(yield* typeKept(t, pin)) ? t.library_type : null},
@@ -12174,6 +12160,7 @@ export const makeTasks = (
           SELECT 1 FROM tasks_tasks o WHERE o.id <> tasks_tasks.id AND o.ended IS NULL
             AND ${remakesWhere("o.rework")}
             AND json_extract(o.rework, '$.result') = json_extract(tasks_tasks.rework, '$.result')))`;
+      yield* goesOnFrom === 1 ? sql.withTransaction(Effect.andThen(move, offerCarried(id))) : move;
       // A remake added while the files above went stays the one remake of its
       // result: the write above is the check, so this one stays as it was.
       if (
@@ -12213,13 +12200,14 @@ export const makeTasks = (
     Effect.gen(function* () {
       const at = yield* stamp;
       yield* dropWorkFolder(id);
-      yield* sql`
+      const move = sql`
         UPDATE tasks_tasks SET epoch = epoch + 1, ended = NULL, end_state = NULL, started = NULL,
           failure_code = NULL, failure_params = NULL, started_values = NULL,
           rework = ${JSON.stringify(target)}, revision = revision + 1,
           want = 'go', want_at = ${at}, want_device = ${session.device},
           want_client = ${session.client}
         WHERE id = ${id}`;
+      yield* sql.withTransaction(Effect.andThen(move, offerCarried(id)));
       yield* hub.publish({ type: "task", key: id });
       const t = yield* taskRow(id);
       if (t !== undefined) yield* hub.publish({ type: "add", key: t.add_key });

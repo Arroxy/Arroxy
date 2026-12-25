@@ -115,6 +115,37 @@ const countsMade = Effect.map(
       made.n,
 );
 
+// How SQLite reads the tables for each statement run from here on: the
+// steps of its plan, by the statement.
+const plansMade = Effect.map(
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const asked = new Set<string>();
+      const all = StatementSync.prototype.all;
+      StatementSync.prototype.all = function (this: StatementSync, ...args) {
+        asked.add(this.sourceSQL);
+        return all.apply(this, args as Parameters<typeof all>);
+      };
+      return { asked, all };
+    }),
+    ({ all }) => Effect.sync(() => void (StatementSync.prototype.all = all)),
+  ),
+  ({ asked }) =>
+    (h: Setup) =>
+      Effect.gen(function* () {
+        const made = [...asked].filter((q) => /^\s*(SELECT|WITH)\b/i.test(q));
+        const plans: Array<{ readonly asks: string; readonly steps: ReadonlyArray<string> }> = [];
+        for (const q of made)
+          plans.push({
+            asks: q,
+            steps: (yield* h.sql.unsafe<{ detail: string }>(`EXPLAIN QUERY PLAN ${q}`)).map(
+              (r) => r.detail,
+            ),
+          });
+        return plans;
+      }),
+);
+
 const setup = Effect.gen(function* () {
   const dir = yield* Effect.acquireRelease(
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-lists-"))),
@@ -8346,6 +8377,41 @@ it.effect(
     }),
 );
 
+// Bug: with thousands in Downloads each look at all of them read past every
+// offer, tens of KB each, and each change read the task of every pasted link,
+// so on Windows a Resume of many stood still.
+it.effect(
+  "a look at every download reads no offer, and a download's change reads neither every pasted link nor a list's entries nobody has looked up",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { of } = yield* listOf(h, "PL", ["v1", "v2"]);
+      yield* finished(h, of["v1"]!, "v1");
+      const one = yield* alone(h, "one");
+      const looks = yield* plansMade;
+      expect((yield* h.tasks().select({ state: ["done", "queued"] })).rows.length).toBeGreaterThan(
+        2,
+      );
+      yield* h.tasks().setActions({ finishedRow: true });
+      const look = yield* looks(h);
+      expect(look.some((p) => p.steps.some((d) => /^SCAN t\b/.test(d)))).toBe(true);
+      expect(look.filter((p) => /\bf\.(offer|fetch_data)\b/.test(p.asks))).toEqual([]);
+      const offers = look.flatMap((p) => p.steps).filter((d) => /^(SCAN|SEARCH) f\b/.test(d));
+      expect(offers.filter((d) => !d.includes("tasks_offers_light"))).toEqual([]);
+      const change = yield* plansMade;
+      yield* h.write(one, { retry: true });
+      const asked = (yield* change(h)).filter((p) => p.asks.includes("tasks_tasks_unkeyed"));
+      const steps = asked.flatMap((p) => p.steps);
+      expect(
+        [...new Set(steps.filter((d) => /^(SCAN|SEARCH) (i|t|tasks_tasks)\b/.test(d)))].toSorted(),
+      ).toEqual([
+        "SCAN tasks_tasks USING INDEX tasks_tasks_unkeyed",
+        "SEARCH i USING COVERING INDEX tasks_tasks_by_item (item_site=? AND item_id=?)",
+        "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+      ]);
+    }),
+);
+
 it.effect(
   "5,000 finished downloads, a list of 300 among them, page to the end with each row once, though one on a page read goes and another ends meanwhile",
   () =>
@@ -8355,11 +8421,13 @@ it.effect(
       yield* finished(h, of["v1"]!, "v1");
       // Copies of the finished download: the list's own, ended before it, and the rest alone.
       yield* h.sql`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 4999)
-        INSERT INTO tasks_tasks (id, add_key, input, pin, item_site, item_id, offer, added, ended,
+        INSERT INTO tasks_tasks (id, add_key, input, pin, item_site, item_id, added, ended,
           end_state)
-        SELECT 'copy' || i, add_key, input, pin, item_site, item_id, offer, added + i, ended - i,
+        SELECT 'copy' || i, add_key, input, pin, item_site, item_id, added + i, ended - i,
           CASE WHEN i % 10 = 0 THEN 'cancelled' ELSE 'done' END
         FROM n JOIN tasks_tasks ON id = ${of["v1"]!}`;
+      yield* h.sql`INSERT INTO tasks_offers (task, epoch, offer)
+        SELECT t.id, t.epoch, f.offer FROM tasks_tasks t JOIN tasks_offers f ON f.task = ${of["v1"]!} WHERE t.id LIKE 'copy%'`;
       yield* h.sql`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 299)
         INSERT INTO tasks_decisions (add_key, entry, list_site, list_id, leads_site, leads_id,
           is_list, link, walk_task, walk_epoch, at, decision, task, position, kind)

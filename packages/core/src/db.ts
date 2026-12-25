@@ -24,6 +24,7 @@
 // for the lock too, up to `UNTIL_FREE`.
 
 import * as path from "node:path";
+import { Worker } from "node:worker_threads";
 import { SqliteClient } from "@effect/sql-sqlite-node";
 import {
   Cause,
@@ -47,6 +48,7 @@ import { colours } from "./migrations/colours.ts";
 import { first } from "./migrations/first.ts";
 import { glass } from "./migrations/glass.ts";
 import { links } from "./migrations/links.ts";
+import { offers } from "./migrations/offers.ts";
 import { second } from "./migrations/second.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
 import { words } from "./migrations/words.ts";
@@ -72,6 +74,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   glass,
   links,
   unkeyed,
+  offers,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;
@@ -338,9 +341,34 @@ const migrate = (sql: SqlClient.SqlClient) =>
     Effect.gen(function* () {
       const rows = yield* sql.unsafe<{ user_version: number }>("PRAGMA user_version");
       for (const statements of migrations.slice(rows[0]?.user_version ?? 0))
-        for (const s of statements) yield* sql.unsafe(s);
+        for (const s of statements) {
+          yield* sql.unsafe(s);
+          // Whoever asks meanwhile hears that the database is being updated.
+          yield* Effect.promise(() => new Promise<void>((next) => setImmediate(next)));
+        }
       yield* sql.unsafe(`PRAGMA user_version = ${SCHEMA}`);
     }),
+  );
+
+// Writes the log of a migration back into the database, on a thread of its
+// own: SQLite does it in one go, as part of a commit unless asked before, and
+// for one that wrote hundreds of MB that is many seconds on a hard disk, in
+// which the core would answer nobody and look hung.  One that fails is left to
+// the commits after it.
+const writeBack = (file: string) =>
+  Effect.promise(
+    () =>
+      new Promise<void>((done) => {
+        const w = new Worker(
+          `const { workerData } = require("node:worker_threads");
+          const db = new (require("node:sqlite").DatabaseSync)(workerData);
+          db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+          db.close();`,
+          { eval: true, workerData: file },
+        );
+        w.once("error", () => done());
+        w.once("exit", () => done());
+      }),
   );
 
 // The rows every other module may take as there.
@@ -428,9 +456,11 @@ export const openDatabase = (
       yield* files.mkdir(backups, 0o700);
       const backup = path.join(backups, `arroxy-schema-${schema}.db`);
       yield* files.remove(backup);
+      // Said before the copy, which can take as long as the rest.
+      yield* onMigrating(schema, SCHEMA);
       yield* sql.backup(backup);
       yield* keepLastCopies(backups);
-      yield* onMigrating(schema, SCHEMA);
+      yield* sql.unsafe("PRAGMA wal_autocheckpoint = 0");
       // The failure's own cause is the one record of which step stopped the
       // update and why: the boot failure carries only the version and the copy.
       const ok = yield* migrate(sql).pipe(
@@ -447,6 +477,8 @@ export const openDatabase = (
           _tag: "failed",
           failure: { code: "migration_failed", params: { schema, backup } },
         };
+      yield* writeBack(file);
+      yield* sql.unsafe("PRAGMA wal_autocheckpoint = 1000");
     }
     const reading = SqliteClient.make({ filename: file, readonly: true, busyTimeout: 0 }).pipe(
       Effect.provide(Reactivity.layer),

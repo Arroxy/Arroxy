@@ -13,6 +13,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readDiscovery } from "@arroxy/os/discovery";
 import { runDaemon } from "../src/daemon.ts";
 import { migrations, SCHEMA } from "../src/db.ts";
+import { offers as offersMoved } from "../src/migrations/offers.ts";
 import {
   migrationHash,
   readSaved,
@@ -24,6 +25,8 @@ import { greet } from "./greet.ts";
 type Obj = { readonly [k: string]: any };
 
 const releases = savedReleases();
+// The first schema with offers in a table of their own.
+const OFFERS = migrations.indexOf(offersMoved) + 1;
 /** The releases the core has notes for: each that shipped, and the next once its notes are assembled. */
 const noted: ReadonlyArray<{ readonly version: string }> = JSON.parse(
   fs.readFileSync(path.join(import.meta.dirname, "../src/release-notes.json"), "utf8"),
@@ -67,9 +70,25 @@ describe.each(releases)("the database saved from %s", (version) => {
     ).toEqual(note.migrations);
   });
 
-  it("opens in the current core, upgraded to its schema, serving every download, profile and setting it held, its results with no transcripts", async () => {
+  it("opens in the current core, upgraded to its schema, serving every download, profile and setting it held, what each look-up found, its results with no transcripts", async () => {
     const data = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-saved-database-"));
     fs.copyFileSync(path.join(savedFolder, `${version}.db`), path.join(data, "arroxy.db"));
+    // What each task's look-up found, on the task's own row until the schema gave it a table.
+    const offersOf = (table: string, id: string) => {
+      const db = new DatabaseSync(path.join(data, "arroxy.db"));
+      try {
+        return db
+          .prepare(
+            `SELECT ${id} AS task, epoch, offer, fetch_data FROM ${table} WHERE offer IS NOT NULL ORDER BY 1`,
+          )
+          .all();
+      } finally {
+        db.close();
+      }
+    };
+    const offers =
+      note.schema < OFFERS ? offersOf("tasks_tasks", "id") : offersOf("tasks_offers", "task");
+    expect(offers.length).toBeGreaterThan(0);
     // The database was saved on macOS, whose volume is `/`: on Windows it is also a
     // data folder moved from another OS, whose records it still serves.
     // The daemon's own signal handlers, which this process must not keep.
@@ -176,6 +195,7 @@ describe.each(releases)("the database saved from %s", (version) => {
       } finally {
         db.close();
       }
+      expect(offersOf("tasks_offers", "task")).toEqual(offers);
     } finally {
       // The lock a daemon takes is this process's until it exits, which keeps `lock.db`
       // open: Windows won't delete that file meanwhile, so the folder is left to the OS.

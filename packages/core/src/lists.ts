@@ -1413,6 +1413,14 @@ export const placesOver = (
   return { placed, kept, beyond, outside, shift, rest: places.left(), upTo: places.upTo() };
 };
 
+/**
+ * Joins `f` to a task `t` (SQL): `f.size` and `f.list` of the offer it has
+ * this epoch, both NULL while it has none.  The index it names holds both, so
+ * a look at thousands of tasks reads none of their offers, tens of KB each.
+ */
+export const offerSaid =
+  "LEFT JOIN tasks_offers f INDEXED BY tasks_offers_light ON f.task = t.id AND f.epoch = t.epoch";
+
 export const makeLists = (deps: ListsDeps) => {
   const { sql, library } = deps;
 
@@ -4819,10 +4827,11 @@ export const makeLists = (deps: ListsDeps) => {
         SELECT d.task FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
         WHERE d.task IS NOT NULL)
       SELECT t.id AS id,
-        (json_extract(t.offer, '$.list') IS NOT NULL OR (t.offer IS NULL AND EXISTS (
+        (coalesce(f.list, 0) = 1 OR (f.size IS NULL AND EXISTS (
           SELECT 1 FROM tasks_walked w WHERE w.task = t.id AND w.epoch = t.epoch
             AND w.row = 'list' AND w.entry = '' AND json_extract(w.data, '$.heard') = 1))) AS lists
       FROM tasks_tasks t LEFT JOIN tasks_work_folders w ON w.task = t.id
+        ${offerSaid}
       WHERE t.id IN (SELECT id FROM sub) ${ended ? "" : "AND t.ended IS NULL"}
       ORDER BY (t.started IS NULL AND w.folder IS NULL AND NOT EXISTS (
         SELECT 1 FROM json_each(t.started_values, '$."' || t.epoch || '"') k
@@ -4859,11 +4868,11 @@ export const makeLists = (deps: ListsDeps) => {
             WHERE d.task IS NOT NULL),
           own AS (SELECT t.end_state AS state, d.removed, d.removed_with_result AS made,
               t.id IS NOT NULL AND (
-                CASE WHEN d.walks_site IS NOT NULL
-                  THEN json_extract(t.offer, '$.list') IS NOT NULL ELSE 0 END
+                (d.walks_site IS NOT NULL AND coalesce(f.list, 0) = 1)
                 OR EXISTS (SELECT 1 FROM tasks_decisions k WHERE k.walk_task = t.id)) AS list
             FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
             LEFT JOIN tasks_tasks t ON t.id = d.task
+            ${sql.literal(offerSaid)}
             WHERE d.decision = 'kept' AND d.is_list = 0)
           SELECT
             COALESCE(SUM(NOT list AND (state = 'done' OR (removed IS NOT NULL AND made = 1))), 0) AS done,

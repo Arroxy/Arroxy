@@ -4649,7 +4649,7 @@ it.effect(
       for (const name of ["a", "b", "c", "d"]) yield* madeFrom(h, name);
       const title = "a".repeat(longest / 4);
       yield* h.sql`UPDATE library_items SET catalog = json_set(catalog, '$.title', ${title})`;
-      yield* h.sql`UPDATE tasks_tasks SET offer = json_set(offer, '$.catalog.title', ${title})`;
+      yield* h.sql`UPDATE tasks_offers SET offer = json_set(offer, '$.catalog.title', ${title})`;
       for (const type of ["task", "result"]) {
         const found: Array<string> = [];
         let pages = 0;
@@ -7228,8 +7228,8 @@ it.effect(
       const f = yield* partOfAFile(h);
       yield* f.stop;
       const huge = 2 ** 50;
-      yield* h.sql`UPDATE tasks_tasks SET offer = json_set(offer, '$.formats[0].size', ${huge})
-        WHERE id = ${f.id}`;
+      yield* h.sql`UPDATE tasks_offers SET offer = json_set(offer, '$.formats[0].size', ${huge})
+        WHERE task = ${f.id}`;
       const link = "https://fake.test/two";
       yield* h.write(f.id, { newLink: link });
       const look = yield* Effect.raceFirst(
