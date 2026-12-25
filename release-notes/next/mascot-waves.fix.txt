@@ -1,0 +1,1 @@
+The mascot's greeting pictures no longer look blurry, and he waves hello once when Arroxy opens on an empty Downloads list.

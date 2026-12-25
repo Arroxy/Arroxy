@@ -890,6 +890,8 @@ He is the brand's character in a mood: a pose fits the words it stands beside, w
 - His eyes read only with his face: he looks at the user or shuts them, or turns to a thing beside him, his face and body with him.
   Pupils this large, moved alone, look like eyes that disagree.
   Turned, both pupils go to the same place in their whites, so each eye points at the thing with the other covered: one left near its middle looks at the user.
+- He greets as first start opens, on a screen that is still empty and beside what is coming, his open hand on an arm that comes out of his lower side, where his mittens sit, never from the point at his shoulder.
+  "Hi!" stands beside him in the window's language, as text.
 - In a download's wait for its site he fills the details' card: asleep until a newer downloader comes, at the site's closed door, or ticking a box that won't stay ticked where the site asks whether Arroxy is a bot.
   The door bears the site's mark where Arroxy has it, else the first letter of its name, never an icon asked of the site, which has just turned Arroxy away.
   Around him a ring fills until the next try, blue since that try is Arroxy's own next move, with the time left on it, so the card needs no line for it; with no next try the ring is empty and says nothing.
@@ -930,13 +932,15 @@ Linux drew the track as a grey strip beside a dark page, and it would stand out 
 
 Motion says what is happening: that something changed (a popover opening, a row arriving, a bar filling), or that something goes on by itself where the screen would otherwise stand still.
 What says neither stays still: a control, a list or a pane doesn't move as it loads and doesn't bounce.
-So two things play by themselves, each because a still picture says it worse:
+So three things play by themselves, each because a still picture says it worse:
 
 - First start's demonstration of the everyday job shows how a link becomes a download, in a 10 s loop of opacity, transform, size, colour and filter.
 - The mascot in a download's wait for its site (Components, The mascot) shows that Arroxy hasn't given up, over a wait that can last for hours: he naps, waits at the door or ticks a box, and acts out each new try.
+- The mascot waves once, for 2.5 s, where Arroxy meets the person: as first start opens, on its welcome or on the question of what comes over from an earlier Arroxy, and on the empty Downloads the first time it shows after Arroxy opens.
+  Everywhere else he stands still, since people read, choose or work beside him; so does the empty Downloads inside first start's demonstration, which would wave in every loop.
 
-Both play only while they can be seen, and under the system's reduced motion stand still in a pose that says the same.
-What can stay open for hours also rests: the mascot plays for about half a minute, then once every half minute, since motion costs processor time for as long as it lasts.
+All three play only while they can be seen, and under the system's reduced motion stand still in a pose that says the same.
+What can stay open for hours also rests: the mascot in a wait plays for about half a minute, then once every half minute, since motion costs processor time for as long as it lasts.
 
 - State changes take 150 to 200 ms, easing out.
   Screen code lists the properties it animates (`transition-colors`, `transition-opacity`), never `transition-all`, which also animates the first paint and a theme switch; `src/components/ui` keeps shadcn's own.

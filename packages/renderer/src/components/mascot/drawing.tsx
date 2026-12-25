@@ -1,11 +1,12 @@
-// The mascot drawn from parts that can move, for the waits whose picture
-// does (WaitPicture.tsx); his face is in face.tsx.  The other poses are
-// pictures (mascot.tsx).
+// The mascot drawn from parts: his body, feet and mittens, and what stands
+// beside him in a wait.  His face is in face.tsx, his open hand in hand.tsx.
+// Figure.tsx puts them together standing, and WaitPicture.tsx in the moods of
+// a wait, each part that moves on its own.
 //
-// Drawn over the largest of those pictures in its own pixels, 360 x 404: its
-// outline, bevel, shine and colours are measured from it, so a change here is
-// checked beside the other poses, which it must look drawn with.  None of
-// them has a forearm: the mittens sit on the body.
+// He is 360 x 404 of the drawing's own pixels.  His outline, bevel, shine and
+// colours are measured from the brand's picture of him, so a change here is
+// checked beside the pictures (mascot.tsx), which it must look drawn with.
+// The mittens sit on the body, with no forearm.
 import type { ReactNode } from "react";
 
 /** How tall he is, in the drawing's pixels. */
@@ -70,7 +71,7 @@ const glow = (id: string, cx: number, cy: number, r: number, of: ReadonlyArray<S
 
 // How soft each blur is.  Each covers the whole drawing: a region sized to a
 // thin stroke cuts its glow square, which WebKit shows.
-const blurs = { line: 0.7, rim: 1.15, soft: 2, bevel: 4.8, belly: 7 } as const;
+const blurs = { line: 0.7, soft: 2, bevel: 4.8, belly: 7 } as const;
 type Blur = keyof typeof blurs;
 
 /** The gradients, blurs and clips the parts below use, once per picture. */
@@ -340,7 +341,7 @@ export const Body = ({ id, turned = false }: { id: Ids; turned?: boolean }) => (
           blur="line"
         />
         <Line d={RIM} color="#3cc4ff" width={9} id={id} blur="soft" opacity={0.55} />
-        <Line d={RIM} color={url(id, "rim")} width={4} id={id} blur="rim" opacity={0.92} />
+        <Line d={RIM} color={url(id, "rim")} width={4} opacity={0.92} />
       </g>
       <path
         d="M84 318C104 352 140 366 181 366C222 366 258 352 278 318L262 372H100Z"

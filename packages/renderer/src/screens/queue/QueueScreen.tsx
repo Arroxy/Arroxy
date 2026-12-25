@@ -262,6 +262,7 @@ export function QueueScreen({
               pasted={paste.length}
               quiet={buttonsComing}
               needed={told.some((n) => n.needsPerson)}
+              waves
             />
           ) : null}
         </div>
@@ -294,7 +295,8 @@ function useClearing(p: Picked): string {
  * links on the paste bar.  `quiet`: no words, while the one pasted link is
  * read and its buttons are still to come.  `needed`: a line of Arroxy's own above
  * needs the person, such as a broken tool, so nothing here cheers or says that
- * nothing does.
+ * nothing does.  `waves`: the mascot greets with a wave where the whole list is
+ * empty; not in first start's demonstration of it.
  */
 export function NoDownloads({
   picked,
@@ -302,6 +304,7 @@ export function NoDownloads({
   pasted,
   quiet,
   needed = false,
+  waves = false,
 }: {
   picked: Picked;
   /** Whether the core refused the read, as one too old for a filter does. */
@@ -309,6 +312,7 @@ export function NoDownloads({
   pasted: number;
   quiet: boolean;
   needed?: boolean;
+  waves?: boolean;
 }) {
   const x = useText();
   const found = picked.text !== "" || picked.sites.length > 0 || picked.kinds.length > 0;
@@ -328,7 +332,11 @@ export function NoDownloads({
   return (
     <div className="flex flex-col items-center gap-3 py-20 text-center text-sm text-muted-foreground">
       {found || refused || needed ? null : (
-        <Mascot pose={picked.chip === "needsYou" ? "finished" : "hi"} className="h-24" />
+        <Mascot
+          pose={picked.chip === "needsYou" ? "finished" : "hi"}
+          waves={waves && !narrows(picked) ? "downloads" : undefined}
+          className="h-24"
+        />
       )}
       {text === undefined ? null : <p>{text}</p>}
       {narrows(picked) ? (

@@ -27,7 +27,6 @@ import { formatBytes } from "@arroxy/client/bytes";
 import { type Hotkey, ofHotkey } from "@/commands/keys";
 import { Pane, SplitButton } from "@/components/pane";
 import { keysText } from "@/components/shortcut";
-import { Mascot } from "@/components/mascot";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -106,13 +105,9 @@ export function UpgradeImport({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="flex flex-col gap-4 p-4">
-        <div className="flex items-center gap-3">
-          {/* Never beside a failure (DESIGN.md). */}
-          {record.failed === undefined ? <Mascot pose="choosing" className="h-12" /> : null}
-          <p className="text-sm text-pretty">
-            {x.t(second ? "upgradeImport.secondLead" : "upgradeImport.lead")}
-          </p>
-        </div>
+        <p className="text-sm text-pretty">
+          {x.t(second ? "upgradeImport.secondLead" : "upgradeImport.lead")}
+        </p>
         <ImportChoices record={record} q={q} />
       </div>
     </Pane>

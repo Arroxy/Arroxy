@@ -328,7 +328,7 @@ function Heading({
       : x.t(`firstStart.lead.${about}`, { defaultValue: "" });
   return (
     <div className="flex flex-col items-center gap-2 text-center">
-      <Mascot pose={pose} className={big ? "h-24" : "h-14"} />
+      <Mascot pose={pose} waves="first start" className={big ? "h-24" : "h-14"} />
       <h1 id={id} tabIndex={-1} className="text-lg font-semibold outline-none">
         {title}
       </h1>
