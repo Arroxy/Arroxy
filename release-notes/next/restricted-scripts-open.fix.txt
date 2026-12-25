@@ -1,0 +1,1 @@
+On Windows computers whose policy restricts scripts, a command or an agent that opens Arroxy no longer says that Arroxy closed while it was opening.

@@ -43,8 +43,11 @@ const unstarted = 126;
 // is handed, so all of them), and falls back to starting it as a child of its
 // own when WMI refuses, as the client would have.  It ends when the app does.
 // That start is a command, named with its module so PowerShell looks through
-// no other: where a company's policy restricts scripts, .NET is refused, and
-// WMI with it, but the command isn't.
+// no other: where a company's policy restricts scripts, .NET's calls are
+// refused, so WMI can't be handed the environment, but a command isn't
+// refused.  The wait for that start is such a command too, since a script that
+// ended early would read as an app that closed.  An exit code is kept only for
+// a process whose handle was read while it ran.
 const script = `
 ${dotNetOnly}
 $ErrorActionPreference = 'Stop'
@@ -69,7 +72,10 @@ if ($null -eq $id) {
   if ($hidden) { $started.WindowStyle = 'Hidden' }
   if ($arguments -ne '') { $started.ArgumentList = $arguments }
   $PSModuleAutoLoadingPreference = 'ModuleQualified'
-  try { $id = (Microsoft.PowerShell.Management\\Start-Process @started).Id } catch { exit ${unstarted} }
+  try { $app = Microsoft.PowerShell.Management\\Start-Process @started } catch { exit ${unstarted} }
+  try { $null = $app.Handle } catch { }
+  Microsoft.PowerShell.Management\\Wait-Process -InputObject $app
+  exit $app.ExitCode
 }
 $app = $null
 try { $app = [Diagnostics.Process]::GetProcessById($id) } catch { }
