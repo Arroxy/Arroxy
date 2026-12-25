@@ -44,8 +44,15 @@
 // the file over itself.  A drive that goes away counts as such a failure however
 // the run ends, but in success: the OS may have taken bytes for it that never
 // got there.  Where the drive is gone by then, the next fetch does it, by a mark
-// the core keeps in its own data folder (`marked`), so also after a restart.  A
-// share gone and back between two saves, with no write failed, isn't noticed.
+// the core keeps in its own data folder (`marked`), so also after a restart.
+//
+// Known limit: a download may finish with zeros in its file where a share's
+// server lost power meanwhile and no write or flush failed.  Seen on Linux, on
+// SMB mounted with `hard` and on NFS from an `async` export, which answers a
+// flush before its disk has the bytes; never on SMB's default mount or a `sync`
+// export.  Taking a share the saves find gone for long as such a failure is no
+// mend: a slow NFS share that is there looks the same, since a `stat` there waits
+// for all that was written, so its good files would be fetched again.
 //
 // A pause may come between a failed write and its tool's end, so one with the
 // drive nearly full (`FULL`) counts as such a failure.  Where someone made room
