@@ -23,7 +23,9 @@
 //
 // Each command, the base's install or one half's test run, is stopped
 // after 10 minutes, and so is every process it started when red is
-// interrupted; a half stopped by the limit reports so, with its log.
+// interrupted; a half stopped by the limit reports so, with its log.  Both
+// halves run in one slot of the machine's heavy-work limit (heavy.ts), taken
+// first, so the wait for it counts toward no command's 10 minutes.
 //
 // A test that runs the real tools (`*.tools.test.ts`) runs both halves in
 // the Linux dev sandbox through scripts/sbx-test.sh, since the real tools
@@ -38,6 +40,7 @@ import * as path from "node:path";
 import { parseArgs } from "node:util";
 import { osProgram } from "../packages/os/src/processes.ts";
 import { git, nextBase } from "./git.ts";
+import { realWorld, take } from "./heavy.ts";
 import { launch } from "./launch.ts";
 
 /** One half's tests, as vitest's JSON report gives them. */
@@ -401,6 +404,11 @@ const main = async () => {
     git(["diff", "--name-only", base, "--", file], root).trim() === "" &&
     git(["ls-files", "--others", "--", file], root).trim() === "";
   if (untouched) console.log(`note: ${file} is the same at the base as here`);
+  // One test file has one worker; a window or a package is more work than that.
+  const small =
+    !file.startsWith("packages/renderer/test/screens/") &&
+    !/\.(journey|package)\.test\.ts$/.test(file);
+  await take(realWorld(), `red ${file}`, { small });
   let red: Outcome | string;
   try {
     red = await atBase();

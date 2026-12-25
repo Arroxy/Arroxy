@@ -775,7 +775,11 @@ const reach = (): Reach => {
           args,
           process.env[REAL_SITE_SCRIPT],
         );
-        const ran = spawnSync(program, words, { cwd: tree, stdio: ["ignore", out, out] });
+        const ran = spawnSync(program, words, {
+          cwd: tree,
+          stdio: ["ignore", out, out],
+          env: { ...process.env, ARROXY_HEAVY_FIRST: "1" },
+        });
         if (ran.error !== undefined) throw ran.error;
         return ran.status ?? -1;
       } finally {

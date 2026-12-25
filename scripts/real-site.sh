@@ -23,6 +23,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 SITES="youtube tiktok instagram reddit"
 say() { printf 'real-site: %s\n' "$*" >&2; }
 
+# The slot sbx-test.sh would wait for, taken before the sign-ins are copied, so
+# they don't lie in the sandbox while the run waits.  Half of one: the suite
+# mostly waits for the sites.
+slot=$(node "$here/heavy.ts" take --pid $$ --label "real-site suite" --small </dev/null)
+if [ "$slot" != none ]; then export ARROXY_HEAVY_HOLDER="$slot"; fi
+
 # The folder's path is picked out by its marker, so whatever else sbx
 # prints on stdout, such as its start-up line when it starts a stopped
 # sandbox (seen once), can't reach it.

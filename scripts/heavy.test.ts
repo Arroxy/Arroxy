@@ -150,6 +150,27 @@ describe("the heavy-work limit", () => {
     expect(await waits).toBeDefined();
   });
 
+  test("two days on, a job that runs still counts as running, its slot handed on or not, and the mark of one that ended is gone", async () => {
+    const { m, proc, dir } = mac();
+    const small = { small: true };
+    await take(proc(421).w, "sandbox", small);
+    const boots = (await take(proc(422).w, "VM", small)) as Slot;
+    proc(423);
+    boots.pass(423);
+    const ended = proc(424);
+    await take(ended.w, "sandbox", small);
+    ended.end();
+    m.clock = Date.now() + 2 * 24 * 60 * 60_000;
+    const next = proc(425);
+    await take(next.w, "vitest", small);
+    expect(status(next.w).map((l) => l.split(" ")[0] + " " + /pid (\d+)/.exec(l)?.[1])).toEqual([
+      "holds 421",
+      "holds 423",
+      "holds 425",
+    ]);
+    expect(fs.readdirSync(join(dir, "running"))).toHaveLength(3);
+  });
+
   test("a job about to start gives way to one that goes first and came in as it looked, so both never run", async () => {
     const { proc, dir } = mac({ ARROXY_HEAVY_SLOTS: "1" });
     const release = proc(412);

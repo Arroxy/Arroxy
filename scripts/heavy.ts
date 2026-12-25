@@ -9,14 +9,16 @@
 // job says what it waits for.
 //
 //   node scripts/heavy.ts run [--label <what>] [--small] [--first] -- <program> [args…]   run it in a slot
-//   node scripts/heavy.ts take --pid <pid> [--label <what>] [--small] [--first]   wait for a slot, then leave it held by <pid>; prints its ticket
+//   node scripts/heavy.ts take --pid <pid> [--label <what>] [--small] [--first]   wait for a slot, then leave it held by <pid>; prints its ticket.  Stops waiting if <pid> ends
 //   node scripts/heavy.ts pass <ticket> --pid <pid>             hand a held slot to <pid>; prints its new ticket
 //   node scripts/heavy.ts give <ticket>                         free a ticket `take` printed
 //   node scripts/heavy.ts status                                who holds the slots and who waits
 //
 // The type-check scripts take a slot through `run`, vitest in its global
-// setup (heavy.setup.ts), `pnpm land` around its local checks, and scripts
-// outside the repo that boot a VM through `take` and `give`.
+// setup (heavy.setup.ts), `pnpm land` around its local checks, `pnpm red`
+// around both its halves, and scripts whose work runs in a VM or the Linux dev
+// sandbox, where this can't see the machine, through `take`: they hold the slot
+// until they end or call `give`.
 //
 // What callers rely on:
 // - Off a Mac's own system it does nothing (on Linux, on Windows, inside a
@@ -64,7 +66,7 @@ import { launch } from "./launch.ts";
 
 /** The variable that hands a slot's ticket to the holder's children. */
 export const HOLDER = "ARROXY_HEAVY_HOLDER";
-/** A waiter's own ticket was given away or removed: it stops. */
+/** A waiter's own ticket was given away or removed, or the process it waits for has ended: it stops. */
 class Gone extends Error {}
 
 /** How long a waiter sleeps between reads of the tickets and the load. */
@@ -100,6 +102,8 @@ export interface World {
 export interface Ask {
   readonly small?: boolean;
   readonly first?: boolean;
+  /** The process the slot is for, if not this one: once it has ended, the wait stops with an error. */
+  readonly pid?: number;
 }
 
 /** A slot held: its ticket's name, and how to free it or hand it to another process. */
@@ -222,9 +226,34 @@ const live = (w: World, folder: string): Ticket[] => {
  * The folder of the marks of the jobs that run.  A mark whose ticket is gone
  * counts for nothing, so one a crash left behind stays: who finds a ticket's
  * holder gone may have read its name just before it was passed on, and would
- * take the mark of a job that runs.
+ * take the mark of a job that runs.  The next job to take a slot clears the
+ * marks a day old (`sweep`).
  */
 const RUNNING = "running";
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * Removes the marks over a day old that have no ticket: a job that becomes
+ * another program, as sbx-test.sh does, frees its slot by its end alone and
+ * leaves its mark, and every waiter lists them all at each look.
+ */
+const sweep = (w: World): void => {
+  try {
+    // Removes the tickets of ended jobs.  The places are read afresh after the
+    // marks, not taken from its answer, which can miss a ticket just handed on.
+    live(w, "tickets");
+    const marks = [...marked(w)];
+    const places = new Set(readTickets(w, "tickets").map((t) => t.place));
+    for (const name of marks) {
+      if (places.has(name)) continue;
+      const mark = join(w.dir, RUNNING, name);
+      const at = fs.statSync(mark, { throwIfNoEntry: false })?.mtimeMs;
+      if (at !== undefined && w.now() - at > DAY_MS) fs.rmSync(mark, { force: true });
+    }
+  } catch {
+    // A later job clears them.
+  }
+};
 
 /** The places of the jobs that run, as far as they say so. */
 const marked = (w: World): ReadonlySet<string> => {
@@ -290,6 +319,7 @@ export const take = async (w: World, label: string, ask: Ask = {}): Promise<Slot
     fs.mkdirSync(choosing, { recursive: true });
     fs.mkdirSync(tickets, { recursive: true });
     fs.mkdirSync(running, { recursive: true });
+    sweep(w);
     fs.writeFileSync(flag, "");
     const seq = 1 + Math.max(0, ...readTickets(w, "tickets").map((t) => t.seq));
     mine = {
@@ -331,6 +361,10 @@ export const take = async (w: World, label: string, ask: Ask = {}): Promise<Slot
       const all = live(w, "tickets");
       if (!all.some((t) => t.name === mine.name))
         throw new Gone(`heavy: ticket ${mine.name} vanished while it waited`);
+      if (ask.pid !== undefined && !w.starts([ask.pid]).has(ask.pid)) {
+        fs.rmSync(join(tickets, mine.name), { force: true });
+        throw new Gone(`heavy: pid ${ask.pid}, for which ${label} waited, has ended`);
+      }
       ahead = aheadOf(w, mine, all);
     } catch (e) {
       if (e instanceof Gone) throw e;
@@ -514,13 +548,14 @@ const availableMemory = (): number => {
 const psStarts = (pids: ReadonlyArray<number>): ReadonlyMap<number, number> => {
   const found = new Map<number, number>();
   if (pids.length === 0) return found;
-  const r = spawnSync("ps", ["-o", "pid=,lstart=", "-p", pids.join(",")], {
+  const r = spawnSync("ps", ["-o", "pid=,lstart=", "-p", [process.pid, ...pids].join(",")], {
     encoding: "utf8",
     env: { ...process.env, LC_ALL: "C", TZ: "UTC" },
   });
   // Read as "every holder is gone", a failed ps would free every slot at
   // once, in the overload the limit is for.  (ps exits 1 when a PID it was
-  // given is gone, so its status says nothing.)
+  // given is gone, so its status says nothing; an answer without this process,
+  // which runs, is a failed one.)
   if (r.error !== undefined || r.signal !== null)
     throw new Error(`heavy: ps failed: ${r.error?.message ?? r.signal}`);
   for (const line of (r.stdout ?? "").split("\n")) {
@@ -529,6 +564,7 @@ const psStarts = (pids: ReadonlyArray<number>): ReadonlyMap<number, number> => {
     const t = Date.parse(`${m[2]} UTC`);
     if (Number.isFinite(t)) found.set(Number(m[1]), Math.floor(t / 1000));
   }
+  if (!found.has(process.pid)) throw new Error("heavy: ps failed: it doesn't list this process");
   return found;
 };
 
@@ -577,7 +613,10 @@ if (import.meta.main) {
     const slot = await take(w, values.label ?? [program, ...args].join(" "), ask);
     process.exit(await runIn(slot, program, args));
   } else if (act === "take" && rest.length === 0 && /^\d+$/.test(values.pid ?? "")) {
-    const slot = await take(w, values.label ?? `pid ${values.pid}`, ask);
+    const slot = await take(w, values.label ?? `pid ${values.pid}`, {
+      ...ask,
+      pid: Number(values.pid),
+    });
     // Off here, or in a slot already: nothing to hold, so nothing to give.
     console.log(slot === undefined ? "none" : slot.pass(Number(values.pid)));
   } else if (act === "pass" && rest.length === 1 && /^\d+$/.test(values.pid ?? "")) {
