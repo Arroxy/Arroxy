@@ -2,7 +2,10 @@
 // against servers of the test's own on loopback.
 
 import * as http from "node:http";
+import * as https from "node:https";
 import type { AddressInfo, LookupFunction } from "node:net";
+import * as tls from "node:tls";
+import { selfSigned } from "@arroxy/dev/selfSigned";
 import Undici from "@effect/platform-node/Undici";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
@@ -19,15 +22,17 @@ const serving = (
   answer: (
     url: string,
   ) => { readonly to: string; readonly status?: number } | { readonly body: string },
+  secure = false,
 ) =>
   Effect.gen(function* () {
     const seen: Array<readonly [string, string | undefined]> = [];
-    const server = http.createServer((req, res) => {
+    const answers: http.RequestListener = (req, res) => {
       seen.push([req.url ?? "", req.headers.range]);
       const a = answer(req.url ?? "");
       if ("to" in a) res.writeHead(a.status ?? 302, { location: a.to }).end("moved");
       else res.writeHead(200).end(a.body);
-    });
+    };
+    const server = secure ? https.createServer(selfSigned, answers) : http.createServer(answers);
     yield* Effect.acquireRelease(
       Effect.promise(() => new Promise<void>((r) => server.listen(0, "127.0.0.1", r))),
       () =>
@@ -36,7 +41,10 @@ const serving = (
           server.close();
         }),
     );
-    return { seen, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+    return {
+      seen,
+      url: `http${secure ? "s" : ""}://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    };
   });
 const agents = (routeTo: (url: string) => Effect.Effect<Route, unknown>) =>
   Effect.acquireRelease(
@@ -108,6 +116,30 @@ it.effect(
       yield* none.drop;
       expect(none.status).toBe(302);
     }).pipe(Effect.scoped),
+);
+
+it.effect("a redirect from https to plain http fails, sending nothing there", () =>
+  Effect.gen(function* () {
+    // Trusts the test's own certificate, as the system's store would.
+    const trusted = tls.getCACertificates("default");
+    yield* Effect.acquireRelease(
+      Effect.sync(() => tls.setDefaultCACertificates([...trusted, selfSigned.cert])),
+      () => Effect.sync(() => tls.setDefaultCACertificates(trusted)),
+    );
+    const plain = yield* serving(() => ({ body: "over http" }));
+    const secure = yield* serving(
+      (url) =>
+        url === "/here" ? { body: "over https" } : { to: url === "/off" ? plain.url : "/here" },
+      true,
+    );
+    const { request } = yield* nearby;
+    expect(yield* Effect.flip(request(`${secure.url}/off`))).toMatchObject({
+      reason: expect.stringContaining("a redirect off https"),
+      answered: true,
+    });
+    expect(plain.seen).toEqual([]);
+    expect(text(yield* readBody(yield* request(`${secure.url}/on`), 100))).toBe("over https");
+  }).pipe(Effect.scoped),
 );
 
 it.effect(

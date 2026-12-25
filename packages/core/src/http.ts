@@ -128,7 +128,9 @@ const REDIRECTED: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
  * A pool of agents, one per route, until `close`.  `request` is a GET whose
  * every hop, a redirect's too, goes out on the route `to` gives its URL, and
  * fails while `to` gives none, or as unanswered when a hop gets no answer
- * within `SILENCE`.  Its headers go to every host a redirect
+ * within `SILENCE`.  A redirect from https to anything else fails it too: an
+ * update feed has no signature, so whoever carries plain http could write
+ * one.  Its headers go to every host a redirect
  * leads to, so they never carry a credential.
  */
 export const makeAgents = (to: CurrentRoute["to"]) => {
@@ -172,7 +174,13 @@ export const makeAgents = (to: CurrentRoute["to"]) => {
               reason: `a redirect to no address: ${next}`,
               answered: true,
             });
-          at = new URL(next, at).href;
+          const there = new URL(next, at);
+          if (at.startsWith("https:") && there.protocol !== "https:")
+            return yield* Effect.fail<RequestFailure>({
+              reason: `a redirect off https: ${there.href}`,
+              answered: true,
+            });
+          at = there.href;
         }
       }),
     close: Effect.promise(async () => {
