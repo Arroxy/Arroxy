@@ -130,6 +130,7 @@ import {
   type Tasks,
   type TaskWhere,
   taskWhereFields,
+  leadOutput,
   listedState,
   type WriteResult,
   isTaskSort,
@@ -2536,8 +2537,8 @@ export const makeFront = (deps: {
     | { readonly _tag: "resultRemove"; readonly target: string | Obj; readonly item: Item }
   );
 
-  // `open`: a done task's main file, the first file of its record's media
-  // output, or a result's (Library's `mainFile`), in its app, on the core's
+  // `open`: a done task's main file, the first file of its record's
+  // `leadOutput`, or a result's (Library's `mainFile`), in its app, on the core's
   // own computer alone.  Opened is a change; the file revealed instead is
   // unchanged, and any other answer refused, each with its reason
   // (`not_opened`); a result never recorded, or removed, is `not_found`.
@@ -2568,12 +2569,17 @@ export const makeFront = (deps: {
         const rec = yield* tasks.taskRecord(x.ref.id, false);
         if (rec === undefined) return notFound;
         if ((rec["state"] as Obj | undefined)?.["_tag"] !== "done") return not("not_done");
-        // Its result's file on a drive unplugged is offline, never gone.
-        if ((rec["result"] as Obj | undefined)?.["state"] === "offline") return not("offline");
-        // A subtitles-only task's media is an output per track, one left out
+        // Its file on a drive unplugged is offline, never gone.
+        const transcript = rec["transcript"] as Obj | undefined;
+        const held = transcript ?? (rec["result"] as Obj | undefined);
+        if (held?.["state"] === "offline") return not("offline");
+        // A transcript's own task lists the download it stands beside too.  A
+        // subtitles-only task's media is an output per track, one left out
         // having no file.
+        const lead = leadOutput(rec["summary"] as Parameters<typeof leadOutput>[0]);
+        if (lead === "transcript" && transcript === undefined) return not("no_file");
         file = (rec["outputs"] as ReadonlyArray<Obj>)
-          .filter((o) => o["output"] === "media")
+          .filter((o) => o["output"] === lead)
           .flatMap((o) => o["files"] as ReadonlyArray<unknown>)[0];
       }
       if (typeof file !== "string") return not("no_file");

@@ -17,7 +17,8 @@ import {
   type ReactNode,
 } from "react";
 import { sortText } from "@arroxy/client/file";
-import { keptLine, keptOf } from "@arroxy/client/status";
+import { keptLine, keptOf, makesTranscript } from "@arroxy/client/status";
+import { noticeWhy } from "@arroxy/client/text";
 import { ChevronDown, FileX, MoreHorizontal, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WorkingButton } from "@/components/working-button";
@@ -104,6 +105,7 @@ import {
   troubleFixes,
   troubleStatus,
   untilApart,
+  outputStateText,
 } from "@/view/task";
 import { CodedText, OneLine, pathCut, PathEnd, StatusLine, TaskTitle } from "@/components/coded";
 import { siteLinkOf } from "@/view/link";
@@ -1231,7 +1233,9 @@ function useRecordCells() {
       type:
         sort !== undefined
           ? sortText(x.t, sort)
-          : t.kind && valueText(bareWords(x), "kind", t.kind),
+          : makesTranscript(t)
+            ? x.t("queue.transcript")
+            : t.kind && valueText(bareWords(x), "kind", t.kind),
       size: size === undefined ? undefined : <bdi>{x.bytes(size)}</bdi>,
       speed: fetching && <bdi>{fetching.speed}</bdi>,
       left: fetching && typeof until === "string" ? <bdi>{x.left(until)}</bdi> : undefined,
@@ -1768,6 +1772,8 @@ function TaskRow({
   const file = useOpenFile();
   const s = statusOf(t);
   const title = titleOf(t);
+  // What the row is, where its title alone would read as the video's.
+  const what = makesTranscript(t) ? x.t("queue.transcript") : undefined;
   // A download its add or the queue pauses: the button is the way past that pause, since
   // its own Pause would change nothing the person sees; the menu leads with it, and
   // the download's own Pause says it is only this one.
@@ -1821,6 +1827,14 @@ function TaskRow({
         : x.t("done.images", { count: images, size: x.bytes(imagesSize ?? size) });
   const link = siteLinkOf(t);
   const told = rowNoticeOf(t);
+  // The one thing asked for wasn't made: its line says why, where that is known.
+  const none = told?.code === "extra_not_made";
+  const why = none ? noticeWhy(told) : undefined;
+  const line =
+    // `had` speaks of a download's own extras, not of a transcript asked for by itself.
+    why && "reason" in why && why.reason.code !== "had"
+      ? { kind: why.kind, c: why.reason }
+      : told && { kind: "notice" as const, c: told };
   // What it says of an ended download's files that aren't where it put
   // them; a state a newer core adds reads as its code.
   const gone = filesGone(t);
@@ -1904,7 +1918,12 @@ function TaskRow({
     ) : null;
   // A table's status in few words: its icon and bar say the rest, and so do the columns shown.
   const inShort = () => {
-    if (t.state._tag === "done") return files ?? x.t("table.is.finished");
+    if (t.state._tag === "done") {
+      if (files || !none) return files ?? x.t("table.is.finished");
+      return (
+        <span title={line && x.code(line.kind, line.c)}>{outputStateText(x.t, "not_made")}</span>
+      );
+    }
     if (cancelled) return x.t("table.is.cancelled");
     // Its button and the hand say what it waits for.
     if (questionOf(t)) return null;
@@ -1937,9 +1956,12 @@ function TaskRow({
         <Thumb t={t} small={small} className={cn(box, cancelled && "opacity-50 grayscale")} />
       )}
       name={
-        <span className={cn(rowName, muted)}>
-          <TaskTitle t={t} />
-        </span>
+        <>
+          <span className={cn(rowName, muted)}>
+            <TaskTitle t={t} />
+          </span>
+          {what ? <span className="shrink-0 text-xs text-muted-foreground">{what}</span> : null}
+        </>
       }
       cells={() => ({
         ...record(t, byDay),
@@ -1993,6 +2015,11 @@ function TaskRow({
             />
           )}
           {dated ? <StatusLine s={s} ended="day" className="shrink-0 @lg/list:hidden" /> : null}
+          {what ? (
+            <span className="shrink-0">
+              <bdi dir={x.dir}>{x.t("done.also", { what })}</bdi>
+            </span>
+          ) : null}
           {/* It gives way before the state's words do. */}
           {kept ? (
             <span className="max-w-max min-w-0 grow basis-0 truncate" title={kept}>
@@ -2045,13 +2072,13 @@ function TaskRow({
             </span>
           ) : null}
         </span>
-        {told ? (
+        {told && line ? (
           <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <NoticeIcon code={told.code} className="size-3.5" />
             {/* Cut where the row is narrow: whole under the pointer, as the state's words are. */}
-            <span className="truncate" title={x.code("notice", told)}>
+            <span className="truncate" title={x.code(line.kind, line.c)}>
               <bdi dir={x.dir}>
-                <CodedText kind="notice" c={told} />
+                <CodedText kind={line.kind} c={line.c} />
               </bdi>
             </span>
           </span>

@@ -28,6 +28,14 @@ const unended = (t: Task): Unended | undefined =>
 export const questionOf = (t: Task) => unended(t)?.question;
 export const waitOf = (t: Task) => unended(t)?.wait;
 
+/**
+ * Whether a task only puts a transcript beside a finished download, as Make a
+ * transcript asks: that file is all it made, though its record lists the
+ * download's own too.
+ */
+export const makesTranscript = (t: Pick<Task, "summary">): boolean =>
+  t.summary?.did?.includes("make_transcript") === true;
+
 /** The notices that say what a list turned away: all of its entries, or those of a kind it can't take. */
 const turnedAway: ReadonlySet<string> = new Set(["nothing_kept", "entries_wrong_kind"]);
 const rowNotices: ReadonlySet<string> = new Set([
@@ -39,19 +47,21 @@ const rowNotices: ReadonlySet<string> = new Set([
  * The notice a finished task's row says under its state, if it has one, since
  * a plain Finished would hide it: what a list turned away, that a download
  * whose link lacked what was asked took what the link had, that a signed-in
- * account gets more at the site, which one download says for all of them, and
- * that lyrics a click asked for weren't found.  Other notices stay with the
- * task's own page, since many repeat on every download of a profile or only
- * matter while it runs.
+ * account gets more at the site, which one download says for all of them,
+ * that lyrics a click asked for weren't found, and that a transcript which is
+ * all a task was to make wasn't made.  Other notices stay with the task's own
+ * page, since many repeat on every download of a profile or only matter while
+ * it runs.
  */
-export const rowNoticeOf = (t: Pick<Task, "state" | "notices">) =>
+export const rowNoticeOf = (t: Pick<Task, "state" | "notices" | "summary">) =>
   t.state._tag === "done"
     ? t.notices.find(
         (n) =>
           rowNotices.has(n.code) ||
           (n.code === "extra_not_made" &&
-            n.params?.output === "lyrics" &&
-            (n.params.reason as { readonly code?: string } | undefined)?.code !== "dropped"),
+            (makesTranscript(t) ||
+              (n.params?.output === "lyrics" &&
+                (n.params.reason as { readonly code?: string } | undefined)?.code !== "dropped"))),
       )
     : undefined;
 

@@ -8557,6 +8557,27 @@ export const makeLibrary = (
         };
       }),
 
+    // The transcript file beside a result's media, where its volume is
+    // mounted now, with its own state as its last check found it, which this
+    // asks for again as `newestOf` does; undefined for none recorded.
+    transcriptFile: (result: string) =>
+      Effect.gen(function* () {
+        const f = (yield* sql<{
+          deleted: number | null;
+          path: string;
+          volume: string;
+          not_found: number | null;
+        }>`SELECT r.deleted, f.path, f.volume, f.not_found FROM library_files f
+          JOIN library_results r ON r.id = f.result
+          WHERE f.result = ${result} AND f.output = 'transcript' ORDER BY f.path LIMIT 1`)[0];
+        if (f === undefined) return undefined;
+        yield* askCheck(result);
+        return {
+          path: (yield* host.at(f.volume, f.path, 0, false)).path,
+          state: f.deleted === null ? yield* fileState(f) : ("deleted" as const),
+        };
+      }),
+
     // A result's main file, for an act on it such as Open: the first of the
     // media files that give the result its state (a split one's first
     // chapter), checked first (`check`), where its volume is mounted now,

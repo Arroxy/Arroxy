@@ -751,6 +751,10 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   epoch: Schema.Int,
   steps: arr(Step),
   outputs: arr(Output),
+  // Where the file is of a done task that only added a transcript to a
+  // result, as `result` says it of what a task downloaded; absent when it
+  // has no file of its own, and for every other task.
+  transcript: opt(struct({ state: RecordedState })),
   // The newest result it made, once it has ended, with that result's state,
   // which may change after it ended; absent for a task that made none, such
   // as one that ended as a duplicate.

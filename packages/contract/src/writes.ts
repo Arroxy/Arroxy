@@ -449,7 +449,8 @@ export const TaskW = writable(
     // downloads, as `ended` on a download that is done, and as `not_settable`
     // on any other or beside a Retry.
     newLink: SiteText,
-    // Open: a done task's main file in its app, on the computer the core runs
+    // Open: a done task's main file, or the transcript of one that only made
+    // that, in its app, on the computer the core runs
     // on alone: the daemon starts the computer's own opener for a kind an app
     // only shows or plays, else reveals the file in its folder (ARCHITECTURE.md,
     // Subprocesses and files, "Open starts the computer's own opener on a

@@ -145,7 +145,9 @@ export function useOpenFile() {
     const by = (code: string) => t.actions.find((a) => a.code === code);
     const a = (where === "file" ? by("open_file") : undefined) ?? by("show_folder");
     const away = filesGone(t);
-    const path = t.outputs.find((o) => o.required && o.state === "delivered")?.files[0];
+    const path = t.outputs.find(
+      (o) => (t.transcript ? o.output === "transcript" : o.required) && o.state === "delivered",
+    )?.files[0];
     return a ?? (away !== undefined && path !== undefined ? { away, path } : undefined);
   };
   return {

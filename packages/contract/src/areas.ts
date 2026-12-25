@@ -87,7 +87,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     ...nothing,
     choices: ["extras.transcript"],
     values: { kind: ["transcript"] },
-    fields: { result: ["transcripts", "transcriptChecked"] },
+    fields: { result: ["transcripts", "transcriptChecked"], task: ["transcript"] },
     builtIns: ["transcript"],
     actions: ["make_transcript"],
     codes: ["transcript", "no_captions", "no_spoken_captions", "no_speech", "subtitle_too_large"],

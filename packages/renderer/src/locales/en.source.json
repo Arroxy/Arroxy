@@ -1252,6 +1252,10 @@
       "text": "Downloads",
       "note": "Heading and accessible name of the screen listing current downloads. Same word as the sidebar item."
     },
+    "transcript": {
+      "text": "Transcript",
+      "note": "What a row in Downloads and its details are about, where it only made the text of what is said in a video: shown after “Finished 9:42 PM ·”, beside the video's title, and as its type in the table."
+    },
     "speed": {
       "text": "{speed}/s",
       "note": "A running download's speed in its row, after how long is left. {speed} is a data amount such as '2.4 MB'; the '/s' means per second."
@@ -2920,6 +2924,10 @@
     "added": {
       "text": "{count, plural, one {Added # download} other {Added # downloads}}",
       "note": "Brief pop-up confirming downloads were added to the queue. {count} is the number of downloads."
+    },
+    "makingTranscript": {
+      "text": "{count, plural, one {Making a transcript} other {Making # transcripts}}",
+      "note": "Brief pop-up after a press on Make a transcript, while Arroxy still works on it. {count} is the number of transcripts."
     },
     "copiedAdded": {
       "text": "Link added from clipboard",

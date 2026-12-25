@@ -771,7 +771,7 @@
     },
     "transcript": {
       "name": "A transcript",
-      "makes": "Text made from the sound"
+      "makes": "What is said, as text, from the site's captions"
     }
   },
   "need": {
@@ -1180,7 +1180,7 @@
         "nfo": "Info file for media servers (.nfo)",
         "lyrics": "Lyrics",
         "playlist": "Playlist file (.m3u)",
-        "transcript": "Transcript made from the sound",
+        "transcript": "Transcript from the captions",
         "listFiles": "The list's own files"
       },
       "folder": "Folder",

@@ -2691,14 +2691,20 @@ const recordText = (
     lines.push(
       `  result: ${refText(result["ref"] as Obj)}, ${w.value("RecordedState", state, words)}${images}${size}`,
     );
-    // Where its file is, which Show in folder names (contract `show_folder`:
-    // a client that can't show it names its path), as `result show` says it.
-    const shown = ((r["actions"] ?? []) as ReadonlyArray<Obj>).find(
-      (a) => a["code"] === "show_folder",
+  }
+  // Where the file it made is, which Show in folder names (contract
+  // `show_folder`: a client that can't show it names its path), as `result
+  // show` says it: a transcript's own task has no result, only that file.
+  const shown =
+    r["_tag"] === "task"
+      ? ((r["actions"] ?? []) as ReadonlyArray<Obj>).find((a) => a["code"] === "show_folder")
+      : undefined;
+  const at = (shown?.["params"] as Obj | undefined)?.["path"];
+  if (typeof at === "string") {
+    const output = result === undefined ? "transcript" : "media";
+    lines.push(
+      `  ${result === undefined ? "" : "  "}${say("follow.output", { output, fallback: output, path: at })}`,
     );
-    const at = (shown?.["params"] as Obj | undefined)?.["path"];
-    if (typeof at === "string")
-      lines.push(`    ${say("follow.output", { output: "media", fallback: "media", path: at })}`);
   }
   // A result's files where they are, since its task may be gone, each by
   // its kind as `plan` names it; one not there says why.

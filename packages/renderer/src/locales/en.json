@@ -342,6 +342,7 @@
   },
   "queue": {
     "label": "Downloads",
+    "transcript": "Transcript",
     "speed": "{speed}/s",
     "pausedBanner": "Downloads are paused. Nothing starts until you resume them.",
     "pausedBannerStay": "{count, plural, one {# is paused separately and stays paused.} other {# are paused separately and stay paused.}}",
@@ -806,6 +807,7 @@
   "toast": {
     "inDownloads": "Not changed: that video is already in Downloads",
     "added": "{count, plural, one {Added # download} other {Added # downloads}}",
+    "makingTranscript": "{count, plural, one {Making a transcript} other {Making # transcripts}}",
     "copiedAdded": "Link added from clipboard",
     "answered": "Choice saved",
     "entriesAdded": "{count, plural, one {Added # item} other {Added # items}}",

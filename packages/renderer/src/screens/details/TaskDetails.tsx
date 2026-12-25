@@ -2,7 +2,7 @@
 // pickers, then its files, choices and steps, with what to do about it in the
 // pane's footer. Every button is one of the record's actions, labelled by its code.
 import { fileFacts } from "@arroxy/client/file";
-import { checksLink, triesSameAccount } from "@arroxy/client/status";
+import { checksLink, makesTranscript, triesSameAccount } from "@arroxy/client/status";
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -550,7 +550,11 @@ export function TaskDetails({
         context ? (
           <bdi>{context}</bdi>
         ) : (
-          x.joined([...(fileFacts(x, t) ?? [by]), length]) || undefined
+          x.joined([
+            makesTranscript(t) ? x.t("queue.transcript") : undefined,
+            ...(fileFacts(x, t) ?? [by]),
+            length,
+          ]) || undefined
         )
       }
       extra={
@@ -854,6 +858,8 @@ function FindFile({ result, lost }: { result: string; lost: boolean }) {
   );
 }
 
+type Output = Task["outputs"][number];
+
 function Files({ t }: { t: Task }) {
   const x = useText();
   const reveal = useReveal();
@@ -862,23 +868,31 @@ function Files({ t }: { t: Task }) {
   // with its whole path and nothing to show in a folder. The state is the
   // result's, which its main output decides, so extras keep theirs.
   const gone = filesGone(t);
-  const lostOf = (o: Task["outputs"][number]) =>
-    o.state === "delivered" && o.required && gone !== undefined;
+  // A transcript's own task made that alone: the download it stands beside is another's.
+  const adds = makesTranscript(t);
+  const own = adds ? t.outputs.filter((o) => o.output === "transcript") : t.outputs;
+  // A video with no captions has none among its outputs, which says so here too.
+  const outputs: ReadonlyArray<Output> =
+    adds && own.length === 0 && t.state._tag === "done"
+      ? [{ output: "transcript", required: false, state: "not_made", files: [] }]
+      : own;
+  const extra = (o: Output) => !o.required && !adds;
+  const lostOf = (o: Output) => o.state === "delivered" && !extra(o) && gone !== undefined;
   // The row the ways to find the file are under: they are the result's, not a file's.
-  const main = t.outputs.findIndex((o) => o.state === "delivered" && o.required);
+  const main = outputs.findIndex((o) => o.state === "delivered" && o.required);
   // A file's row double-clicked answers as its download's row does: the main
   // file, the one the download's Open and Show in folder are for; an extra,
   // such as subtitles, shows in its folder, its one action, with Cmd/Ctrl or not.
   const double = useDoubleClick((mod, at) => {
-    const o = t.outputs[Number(at.closest<HTMLElement>("[data-output]")?.dataset["output"])];
+    const o = outputs[Number(at.closest<HTMLElement>("[data-output]")?.dataset["output"])];
     const path = o?.files[0];
     if (o === undefined || o.state !== "delivered" || path === undefined) return;
-    if (o.required) file.open(t, mod ? "folder" : "file");
-    else void reveal(path);
+    if (extra(o)) void reveal(path);
+    else file.open(t, mod ? "folder" : "file");
   });
   if (t.summary?.list)
     return <p className="text-xs text-muted-foreground">{x.t("details.listFiles")}</p>;
-  if (!t.outputs.length)
+  if (!outputs.length)
     return <p className="text-xs text-muted-foreground">{x.t("details.noFiles")}</p>;
   return (
     <ul
@@ -888,7 +902,7 @@ function Files({ t }: { t: Task }) {
       // which a drag or a triple-click still selects.
       onMouseDown={(e) => e.detail === 2 && e.preventDefault()}
     >
-      {t.outputs.map((o, i) => {
+      {outputs.map((o, i) => {
         const lost = lostOf(o);
         return (
           <li
@@ -910,7 +924,7 @@ function Files({ t }: { t: Task }) {
               <span>
                 {outputText(x.t, o.output, o.language ? x.name.language(o.language) : "")}
               </span>
-              {!o.required ? (
+              {extra(o) ? (
                 <span className="ms-1.5 text-xs text-muted-foreground">{x.t("details.extra")}</span>
               ) : null}
               {lost ? (

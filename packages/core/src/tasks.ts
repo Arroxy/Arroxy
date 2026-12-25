@@ -2343,6 +2343,15 @@ const resultOf = (t: { readonly input: string }): string | undefined => {
 // result noted beside it (`addsTo`), which no client is shown.
 const addsToOf = (t: { readonly input: string }): string | undefined =>
   parse<{ addsTo?: string }>(t.input)?.addsTo;
+/**
+ * The output a finished task's Open and Show in folder are about, by its
+ * record's summary: what it made, so for one that only adds a transcript to a
+ * result, the transcript, never the file it stands beside.
+ */
+export const leadOutput = (
+  summary: { readonly link: string; readonly did?: ReadonlyArray<string> | undefined } | undefined,
+): "media" | "transcript" =>
+  summary?.did?.includes("make_transcript") === true ? "transcript" : "media";
 const inputShown = (t: { readonly input: string }): Obj | undefined => {
   const { addsTo: _, ...shown } = parse<Obj>(t.input) ?? {};
   return shown;
@@ -12468,7 +12477,7 @@ export const makeTasks = (
       const may = yield* keepsHere;
       for (const t of ts) {
         const settled = t.ended !== null || t.started !== null || t.covered !== null;
-        if (!settled || (t.offered === 1 && resultOf(t) !== undefined)) {
+        if (!settled || (t.offered === 1 ? resultOf(t) : addsToOf(t)) !== undefined) {
           others.push(t.id);
           continue;
         }
@@ -18307,7 +18316,16 @@ export const makeTasks = (
       // task that only adds to its result what its link has.
       const adding = addsToOf(t);
       const acting = resultOf(t) ?? adding;
-      if (acting !== undefined && o !== undefined) {
+      // One that adds asks its link first, and until that answers is known by
+      // what the library has of its item.
+      const about =
+        o ??
+        (adding === undefined
+          ? undefined
+          : yield* Effect.flatMap(library.itemOfResult(adding), (item) =>
+              item === undefined ? Effect.succeed(undefined) : library.known(item),
+            ));
+      if (acting !== undefined && about !== undefined) {
         const a = yield* addRow(t.add_key);
         // A remake in place rewrites no stream, whatever its choices ask for;
         // one that adds makes the transcript, the one thing a link has that a
@@ -18319,7 +18337,7 @@ export const makeTasks = (
               ? []
               : didOf(Object.entries(parse<Obj>(a?.choices ?? null) ?? {}));
         return {
-          ...summaryOf(o.link, o.catalog, undefined, t.item_site ?? ""),
+          ...summaryOf(about.link, about.catalog, undefined, t.item_site ?? ""),
           of: [{ _tag: "result" as const, id: acting }],
           ...(did.length === 0 ? {} : { did }),
         };
@@ -19716,6 +19734,30 @@ export const makeTasks = (
               },
             };
       const name = taskNameOf(summary, t);
+      const lead = leadOutput(summary);
+      // The result a transcript's own task added to, and the file it made
+      // there: none where only a later task made one after all.
+      const beside = lead === "transcript" && state === "done" ? addsToOf(t) : undefined;
+      const text =
+        beside !== undefined &&
+        outs.some((o) => o.output === "transcript" && o.state === "delivered")
+          ? yield* library.transcriptFile(beside)
+          : undefined;
+      // Its Download again makes the text again beside the download, so only
+      // while that is there and the text isn't.
+      const remakable =
+        beside !== undefined &&
+        (text === undefined || text.state === "not_found") &&
+        (yield* library.newestOf([beside]))?.state === "present";
+      // The file it made, while it is there.
+      const leads =
+        lead === "transcript"
+          ? text?.state === "present"
+            ? text.path
+            : undefined
+          : made?.state === "present"
+            ? resultFiles.find((f) => f.output === "media")?.path
+            : undefined;
       // A done list's own downloads may still go on.
       const said =
         state === "failed"
@@ -19759,15 +19801,17 @@ export const makeTasks = (
       // rather than leave each a row of its own.
       const listRemove = ofRow.length === 0 ? undefined : removeFinishedUnder(t.id, ofRow.length);
       const ownActs =
-        listRemove === undefined
-          ? offered
-          : offered.map((x) => (x["code"] === "remove" ? listRemove : x));
+        listRemove !== undefined
+          ? offered.map((x) => (x["code"] === "remove" ? listRemove : x))
+          : lead === "transcript" && state === "done" && !remakable
+            ? offered.filter((x) => x["code"] !== "download_again")
+            : offered;
       const underActs = adds && t.ended !== null ? yield* actionsUnder(t.id, pin) : [];
       return {
         _tag: "task",
         ref: { _tag: "task", id: t.id },
         revision: String(t.revision),
-        message: `${name === "" ? "A task" : name}: ${said}`,
+        message: `${lead === "transcript" ? "Transcript of " : ""}${name === "" ? "A task" : name}: ${said}`,
         name,
         notices: yield* Effect.forEach(ns, (n) =>
           Effect.gen(function* () {
@@ -19803,32 +19847,29 @@ export const makeTasks = (
             };
           }),
         ),
-        // A done download leads with its main file, shown in its folder, while
-        // its result is where the core put it: finding the file is the job after it.
+        // A done download leads with the file it made, shown in its folder,
+        // while it is where the core put it: finding the file is the job after it.
         actions: [
-          ...(state === "done" && made?.state === "present"
-            ? resultFiles
-                .filter((f) => f.output === "media")
-                .slice(0, 1)
-                .flatMap((f) => [
-                  ...(mayOpen(made.sort)
-                    ? [
-                        {
-                          code: "open_file",
-                          message: english(actionEntry("open_file"), {}),
-                          call: {
-                            _tag: "edit",
-                            batch: [{ ref: { _tag: "task", id: t.id }, patch: { open: true } }],
-                          },
+          ...(state === "done" && leads !== undefined
+            ? [
+                ...(lead === "transcript" || mayOpen(made?.sort)
+                  ? [
+                      {
+                        code: "open_file",
+                        message: english(actionEntry("open_file"), {}),
+                        call: {
+                          _tag: "edit",
+                          batch: [{ ref: { _tag: "task", id: t.id }, patch: { open: true } }],
                         },
-                      ]
-                    : []),
-                  {
-                    code: "show_folder",
-                    params: { path: f.path },
-                    message: english(actionEntry("show_folder"), { path: f.path }),
-                  },
-                ])
+                      },
+                    ]
+                  : []),
+                {
+                  code: "show_folder",
+                  params: { path: leads },
+                  message: english(actionEntry("show_folder"), { path: leads }),
+                },
+              ]
             : []),
           // Those over its downloads lead, as on its rows, since its own Remove
           // keeps them; a failed list leads with what mends it.
@@ -19942,6 +19983,7 @@ export const makeTasks = (
               .map((f) => f.path),
           })),
         ],
+        ...(text === undefined ? {} : { transcript: { state: text.state } }),
         ...(made === undefined
           ? {}
           : {
@@ -20749,11 +20791,14 @@ export const makeTasks = (
             readonly state: string;
             readonly files: ReadonlyArray<string>;
           }>;
+          // One that only adds a transcript made that file alone, though its
+          // record lists the download's own too.
+          const adds = leadOutput(r.summary) === "transcript";
           const files =
-            result?.state !== "present"
+            (adds ? r.transcript : result)?.state !== "present"
               ? []
               : [
-                  ...outputs.filter((o) => o.output === "media"),
+                  ...outputs.filter((o) => o.output === "media" && !adds),
                   ...outputs.filter((o) => o.output !== "media"),
                 ].flatMap((o) => (o.state === "delivered" ? o.files : []));
           return [
@@ -23194,8 +23239,9 @@ export const makeTasks = (
     // changed, by result: the task that made it, whose record names it
     // (records.ts, TaskRecord's `result`), and each remake of it, whose
     // Retry and Download again are held while another remake of the result
-    // hasn't ended.  Asked of a whole batch at once, since it looks through
-    // every task.
+    // hasn't ended, and each task that only added a transcript to it, whose
+    // record says whether that file is there.  Asked of a whole batch at
+    // once, since it looks through every task.
     touchedBy: (
       cs: ReadonlyArray<Change>,
     ): Effect.Effect<ReadonlyMap<string, ReadonlySet<string>>, unknown> =>
@@ -23213,7 +23259,12 @@ export const makeTasks = (
           SELECT id, json_extract(rework, '$.result') AS result FROM tasks_tasks
           WHERE ${remakesWhere()} AND json_extract(rework, '$.result')
             IN (SELECT value FROM json_each(${JSON.stringify(results)}))`;
-        for (const { id, result } of remakes) by.set(result, (by.get(result) ?? new Set()).add(id));
+        const adds = yield* sql<{ id: string; result: string }>`
+          SELECT id, json_extract(input, '$.addsTo') AS result FROM tasks_tasks
+          WHERE instr(input, '"addsTo"') > 0 AND json_extract(input, '$.addsTo')
+            IN (SELECT value FROM json_each(${JSON.stringify(results)}))`;
+        for (const { id, result } of [...remakes, ...adds])
+          by.set(result, (by.get(result) ?? new Set()).add(id));
         return by;
       }),
     addRecord,

@@ -2159,9 +2159,9 @@ export const actions = {
     tool: OwnText.annotateKey({ description: "The tool, such as yt-dlp" }),
   }), // on the queue
   // A folder a person must reach, such as the tools folder an antivirus
-  // exclusion takes, or a done download's main file, shown selected
-  // in its folder: the desktop app shows it in the file manager, and a
-  // client that can't shows its path.
+  // exclusion takes, or a done download's main file (the transcript, of a
+  // task that only made that), shown selected in its folder: the desktop
+  // app shows it in the file manager, and a client that can't shows its path.
   show_folder: a(
     "Show {path}",
     {
@@ -2171,10 +2171,10 @@ export const actions = {
     },
     "none",
   ),
-  // A done download's or a result's main file opened in its app, on the
-  // computer the core runs on alone (`ownComputerOnly`): the edit's `open`,
-  // which refuses with `not_opened` and its reason when the file can't be
-  // opened.
+  // The file `show_folder` names, or a result's main file, opened in its
+  // app, on the computer the core runs on alone (`ownComputerOnly`): the
+  // edit's `open`, which refuses with `not_opened` and its reason when the
+  // file can't be opened.
   open_file: a("Open it"),
   // Find it, on a result whose media file is missing: the core searches the
   // folders it looks in now (writes.ts, `ResultW`).  Offered beside

@@ -107,7 +107,7 @@ export const Kind = annotate(
       documents: "Documents: a book's or a post's files",
       files: "Files: a disk image, an app, an archive or any other file, as it is",
       subtitles: "Subtitles only: the subtitles, no video",
-      transcript: "A transcript: text made from the sound",
+      transcript: "A transcript: text of what's said, from the site's captions",
     },
     {
       as_served: "media",

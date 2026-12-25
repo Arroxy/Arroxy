@@ -788,6 +788,7 @@ Why: a list of 19 is tidied many at a time, and a menu for each is three clicks.
 A status never looks like a button, and an editable field never looks disabled.
 
 **A file has a quiet tile in the picture's place**, on the add bar's card and in every row: the muted fill with the icon of its sort (a document, a disk image, an app, an archive, or any file), never the tint a video wears while its picture loads.
+So has the row of a transcript made for a finished download, with the scroll icon Make a transcript has, and the word Transcript after its state: with the video's picture and title alone it read as the video a second time.
 Why: a file has no picture to wait for, and the icon says what it is before its name is read.
 
 **The add bar's tiles are the one place a button grows.**

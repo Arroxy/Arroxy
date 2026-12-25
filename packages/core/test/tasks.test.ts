@@ -22540,7 +22540,7 @@ const sendAdd = (h: Effect.Success<typeof setup>, { inputs, choices }: Rec) =>
   Effect.map(h.call("add", { inputs, choices }), (r) => r["tasks"][0]["ref"]["id"] as string);
 
 it.effect(
-  "Make a transcript fetches only the captions and puts the transcript beside the finished file, which stays as it was whatever the defaults ask, convert or make beside a download, once though asked twice, and isn't offered after",
+  "Make a transcript fetches only the captions and puts the transcript beside the finished file, which stays as it was whatever the defaults ask, convert or make beside a download, once though asked twice, isn't offered after, and makes the text again only once it is gone",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -22560,7 +22560,13 @@ it.effect(
       const ids: Array<string> = [];
       const fetches: Array<Call<SiteEnded<ReadonlyArray<Fetched>>>> = [];
       for (const _ of [1, 2]) {
-        ids.push(yield* sendAdd(h, call));
+        const id = yield* sendAdd(h, call);
+        ids.push(id);
+        // Known as the transcript of its video before the site is asked.
+        expect(yield* h.record(id)).toMatchObject({
+          name: "One",
+          summary: { of: [ref], did: ["make_transcript"] },
+        });
         yield* h.probe(captioned());
         fetches.push(yield* Queue.take(h.fetches));
       }
@@ -22570,12 +22576,41 @@ it.effect(
         const made = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
         expect(noticeCodes(made)).toEqual([]);
         expect(made["summary"]).toMatchObject({ of: [ref], did: ["make_transcript"] });
+        // Its Open and Show in folder are the transcript's, not the sound's beside it.
+        const text = path.join(folder, "One [one].transcript.txt");
+        const acts = made["actions"] as ReadonlyArray<Rec>;
+        expect(codesOf(made)).not.toContain("download_again");
+        expect(acts[1]).toMatchObject({ code: "show_folder", params: { path: text } });
+        h.opener.started.length = 0;
+        yield* h.call("edit", { batch: (acts[0]!["call"] as Rec)["batch"] });
+        expect(h.opener.started).toEqual([fs.realpathSync(text)]);
+        // So is what a wait says it brought.
+        const waited = yield* h.call("wait", { ref: { _tag: "task", id } });
+        expect(waited["made"]["each"]).toMatchObject([{ title: "One", files: [text] }]);
       }
       expect(tree(folder)).toEqual(["One [one].m4a", "One [one].transcript.txt"]);
       expect(fs.readFileSync(path.join(folder, "One [one].m4a")).equals(media)).toBe(true);
       expect(h.passes.length).toBe(passes);
       expect((yield* transcriptsOf(h)).map((r) => r.transcripts.length)).toEqual([1]);
       expect(yield* makeTranscriptOf(h, ref)).toBeUndefined();
+      // Its text gone, though the sound is there: no Open that opens nothing.
+      fs.rmSync(path.join(folder, "One [one].transcript.txt"));
+      yield* h.call("edit", { batch: [{ ref, patch: { open: true } }] });
+      const gone = yield* h.record(ids[0]!);
+      expect(gone["transcript"]).toEqual({ state: "not_found" });
+      expect(codesOf(gone)).not.toContain("open_file");
+      const again = (gone["actions"] as ReadonlyArray<Rec>).find(
+        (a) => a["code"] === "download_again",
+      )!;
+      yield* h.call("edit", { batch: (again["call"] as Rec)["batch"] });
+      yield* h.probe(captioned());
+      yield* fetchedCaptions(yield* Queue.take(h.fetches));
+      yield* h.until(ids[0]!, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      expect(tree(folder)).toEqual(["One [one].m4a", "One [one].transcript.txt"]);
+      // Nothing to put it beside: no Download again that couldn't make it.
+      for (const f of tree(folder)) fs.rmSync(path.join(folder, f));
+      yield* h.call("edit", { batch: [{ ref, patch: { open: true } }] });
+      expect(codesOf(yield* h.record(ids[0]!))).not.toContain("download_again");
     }),
 );
 
