@@ -69,10 +69,10 @@ import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import type { Change, Hub } from "./hub.ts";
 import { commandLine, jsonWord } from "@arroxy/os/commandLine";
-import { randomId } from "./ids.ts";
+import { idFrom, randomId } from "./ids.ts";
 import type { BrowserSetting, Mode, SignInsSettings, Use } from "./signins.ts";
 import { type Micros, now as clockNow, rfc3339 } from "./time.ts";
-import type { MarkSort } from "./uses.ts";
+import { WORDS } from "./consent.ts";
 import { type OwnToolName, ownToolNames } from "./tools.ts";
 import { distance } from "./nearest.ts";
 import { clashKey } from "./names.ts";
@@ -527,6 +527,12 @@ const isBuiltInKey = (key: string) => key.startsWith(BUILT_IN_PREFIX);
 
 // ---- Contract shapes.
 
+// A value's fingerprint, by which a changed value shows.  Only two characters:
+// the value may be a proxy's password, and a longer one would tell a right
+// guess at it from the wrong ones, after the value itself was removed too.
+// One change in 1,024 goes unseen for it.
+const fingerprint = (v: unknown) => idFrom("v", canon(v)).slice(0, "v_".length + 2);
+
 const withParams = (params: Obj) => (Object.keys(params).length === 0 ? {} : { params });
 const skipOf = (
   code: keyof typeof skips,
@@ -785,9 +791,8 @@ export interface WriteOptions {
 interface SettingState {
   readonly value?: unknown; // absent: the shipped value
   readonly revision: number;
-  // The value answers an older question than the one this core asks: the
-  // first sort of mark that one didn't name (migrations/second.ts, ask-marks.ts).
-  readonly older?: MarkSort;
+  // The words about usage reports in force as it was written (consent.ts).
+  readonly words: number;
 }
 // ---- Rows.
 
@@ -1378,22 +1383,18 @@ export const makeSettings = (
 
   const read = (key: string) =>
     Effect.map(
-      sql<{ value: string; revision: number; outdated: number; before_asks: number }>`
-        SELECT value, revision, outdated, before_asks FROM settings_values WHERE key = ${key}`,
+      sql<{ value: string; revision: number; words: number }>`
+        SELECT value, revision, words FROM settings_values WHERE key = ${key}`,
       (rows): SettingState => {
         const r = rows[0];
-        if (r === undefined) return { revision: 0 };
+        if (r === undefined) return { revision: 0, words: WORDS };
         const value = JSON.parse(r.value) as unknown;
         return value === null
-          ? { revision: r.revision }
+          ? { revision: r.revision, words: r.words }
           : {
               value,
               revision: r.revision,
-              ...(r.outdated === 1
-                ? { older: "uses" as const }
-                : r.before_asks === 1
-                  ? { older: "asks" as const }
-                  : {}),
+              words: r.words,
             };
       },
     );
@@ -1877,9 +1878,10 @@ export const makeSettings = (
           : key === "pinned_choices"
             ? withUnknownPins(p["value"], now.value)
             : p["value"];
-      // The same value again answers the question anew, where the stored one
-      // answered an older question.
-      if (value === undefined || (same(now.value ?? null, value) && now.older === undefined))
+      // The same yes to usage reports again answers their question anew, where
+      // the stored one was given to earlier words.
+      const anew = key === "usage_reports" && value === true && now.words < WORDS;
+      if (value === undefined || (same(now.value ?? null, value) && !anew))
         return report(ref, "unchanged", now.revision);
       if (item.revision !== undefined && item.revision !== String(now.revision))
         return refused(ref, skipOf("changed_since", ref), now.revision);
@@ -1919,10 +1921,10 @@ export const makeSettings = (
         );
       if (!o.dryRun) {
         yield* sql`
-          INSERT INTO settings_values (key, value, at, revision)
-          VALUES (${key}, ${JSON.stringify(value)}, ${o.at}, 1)
+          INSERT INTO settings_values (key, value, at, revision, words)
+          VALUES (${key}, ${JSON.stringify(value)}, ${o.at}, 1, ${WORDS})
           ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at,
-            revision = revision + 1, outdated = 0, before_asks = 0`;
+            revision = revision + 1, words = excluded.words`;
         changes.push({ type: "setting", key });
         if (key === "start_at_login") yield* recordAnswer("first_start_login", o.at, changes);
         // The queue's record shows each encoder's numbers and offers Restore for a changed row.
@@ -3590,8 +3592,8 @@ export const makeSettings = (
         numbers: (Array.isArray(numbers) ? numbers : []) as EncoderNumbers,
       };
     }).pipe(Effect.orElseSucceed(() => ({ encoder: "auto" as const, numbers: [] }))),
-    // What stands at a value the user set that isn't what Arroxy ships, by
-    // name alone, for usage reports (uses.ts).
+    // What stands at a value that isn't what Arroxy ships, each by name with
+    // its value's fingerprint, for usage reports (uses.ts), which send names alone.
     changed: Effect.gen(function* () {
       const values = yield* sql<{ key: string; value: string }>`
         SELECT key, value FROM settings_values`;
@@ -3607,24 +3609,28 @@ export const makeSettings = (
             same(v, shippedSettings[r.key] ?? null) ||
             notBuiltSettings.has(r.key)
             ? []
-            : [r.key];
+            : [{ name: r.key, as: fingerprint(v) }];
         }),
         device: devicePrefs.flatMap(([field, column, how, restore]) => {
           if (restore !== "restore") return [];
           const ships = (shippedDevice as Obj)[field];
           const stored = ships === undefined ? null : storedPref(how, ships);
-          return devices.some((d) => d[column] !== null && d[column] !== stored) ? [field] : [];
+          const set = devices.map((d) => d[column]).filter((v) => v !== null && v !== stored);
+          return set.length === 0 ? [] : [{ name: field, as: fingerprint(set) }];
         }),
         defaults: [
-          ...new Set(
-            layers.flatMap(({ layer, choices }) => {
-              const ships = shippedFor(layer.split(":")[1] ?? "general");
-              return Object.entries(parse(choices)).flatMap(([k, v]) =>
-                same(v, ships[k] ?? null) ? [] : [k],
-              );
-            }),
+          ...Map.groupBy(
+            layers
+              .toSorted((a, b) => (a.layer < b.layer ? -1 : 1))
+              .flatMap(({ layer, choices }) => {
+                const ships = shippedFor(layer.split(":")[1] ?? "general");
+                return Object.entries(parse(choices)).flatMap(([k, v]) =>
+                  same(v, ships[k] ?? null) ? [] : [{ k, at: [layer, v] }],
+                );
+              }),
+            ({ k }) => k,
           ),
-        ],
+        ].map(([name, set]) => ({ name, as: fingerprint(set.map(({ at }) => at)) })),
       };
     }),
     // What Host acts on, as each record shows it: each resource's slots
@@ -3658,12 +3664,7 @@ export const makeSettings = (
         ...(typeof limit === "number" ? { speedLimit: limit } : {}),
         // Unset is no answer: Host reads what the computer's place makes of it.
         ...(typeof reports.value === "boolean"
-          ? {
-              usageReports: {
-                allow: reports.value,
-                ...(reports.older === undefined ? {} : { older: reports.older }),
-              },
-            }
+          ? { usageReports: { allow: reports.value, words: reports.words } }
           : {}),
         ownTools,
         ownToolsSince,

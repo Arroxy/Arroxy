@@ -455,6 +455,8 @@ export type Store = {
    * A page is not watched: it is read again when asked for.
    */
   sitePage: (address: string, o?: { readonly recognize?: boolean }) => Promise<SitePage>;
+  /** Tells the core that the person opened Explore, for usage reports; once a day is enough. */
+  exploreOpened: () => void;
   /** Rows of a page, or of Following, after the token an earlier read gave. */
   pageRows: (of: RowsOf, after?: string) => Promise<PageRows>;
   /**

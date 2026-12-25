@@ -2618,9 +2618,9 @@ test("the usage_reports setting's message names all that usage reports send, as 
   // was used (reports.ts).
   for (const part of [
     "Arroxy sends its version, how and when it was installed, your system and language",
-    "how often downloads worked on each site and whether you were signed in",
+    "how often downloads worked on each site, why some failed and whether you were signed in",
     "how setting up its tools went",
-    "how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed",
+    "how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed",
     "whether its requests, such as for a star on GitHub or for feedback, came up and got a yes",
     "Our server also counts your country",
   ])

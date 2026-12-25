@@ -37,7 +37,7 @@ import {
 } from "effect";
 import type { SqlClient } from "effect/sql";
 import { Spawner, type ToolName, type ToolRef } from "@arroxy/engine/values";
-import type { Hold, Progress } from "./model.ts";
+import type { Failed, Hold, Progress } from "./model.ts";
 import { currentRoute, makeRoutes } from "./routes.ts";
 import { linkHostMissing, type Unresolved } from "./hostNames.ts";
 import { type OwnToolCheck, type Route, shippedSettings } from "./settings.ts";
@@ -73,14 +73,18 @@ import { type Answer, makeReports, type ReportsConfig, systemOf } from "./report
 import { makeConsent, noRegion, type ReportsAnswer } from "./consent.ts";
 import {
   type Call,
-  type Changed,
+  Changed,
   type Downloaded,
   makeUses,
   nothingChanged,
-  sortOf,
+  broughtBy,
+  type FirstStartMark,
+  together,
+  wordsOf,
   usesOf,
   usesOfChanged,
   usesOfDownload,
+  usesOfFailure,
 } from "./uses.ts";
 import type { Area } from "@arroxy/contract/areas";
 import { dotNetOnly } from "@arroxy/os/processes";
@@ -648,6 +652,10 @@ const UpgradeRecord = Schema.Struct({
   folders: Schema.Array(Schema.String),
   brought: Schema.optionalKey(Schema.Boolean),
   unticked: Schema.optionalKey(Schema.Array(Schema.String)),
+  // What stood changed by what came over, so usage reports count each only
+  // once the person changes it (uses.ts, `broughtBy`); absent for an answer
+  // of a core that kept none.
+  came: Schema.optionalKey(Changed),
   // What became of old Arroxy's look (old-look.ts); absent until decided.
   look: Schema.optionalKey(OldLook),
   // Old downloads and Explore's sign-ins (old-data.ts, `OldData`).
@@ -1327,11 +1335,15 @@ export const makeHost = (
     listed: () => tools?.consentRegions() ?? [],
   });
   // What was used on a day, kept only where reports go somewhere and may say it.
-  const mayMark = (mark: string) => consent.permitMark(settings.usageReports, sortOf(mark));
+  const mayMark = (mark: string) => consent.permitMark(settings.usageReports, wordsOf(mark));
   const uses =
     machine === undefined || options.reports === undefined
       ? undefined
       : makeUses(machine.sql, (mark) => mayMark(mark) !== undefined);
+  // Which button answered what comes over, where it may not be noted yet: the
+  // question about reports comes after it, so it waits for the first start's end.
+  let importButton: FirstStartMark | undefined;
+  const standsChanged = options.changed ?? Effect.succeed(nothingChanged);
   const reports =
     machine === undefined || route === undefined || options.reports === undefined
       ? undefined
@@ -1346,8 +1358,15 @@ export const makeHost = (
                 uses: {
                   kept: uses,
                   permit: mayMark,
-                  standing: Effect.map(options.changed ?? Effect.succeed(nothingChanged), (c) =>
-                    usesOfChanged(c, options.off ?? []),
+                  standing: Effect.zipWith(
+                    standsChanged,
+                    Effect.suspend(() => toldNow),
+                    (c, t) =>
+                      usesOfChanged(
+                        c,
+                        Option.getOrUndefined(t.upgrade)?.came ?? nothingChanged,
+                        options.off ?? [],
+                      ),
                   ),
                 },
               }),
@@ -2604,7 +2623,7 @@ export const makeHost = (
         // changes it, for every client.
         if (
           (answerBefore?.allow !== next.usageReports?.allow ||
-            answerBefore?.older !== next.usageReports?.older) &&
+            answerBefore?.words !== next.usageReports?.words) &&
           machine?.onChange !== undefined
         )
           yield* machine.onChange;
@@ -2978,6 +2997,8 @@ export const makeHost = (
               d === undefined ? Effect.void : uses.note(usesOfDownload(d)),
             ).pipe(Effect.ignoreCause),
       ),
+    itemFailed: (code: Failed["code"]): Effect.Effect<void> =>
+      uses?.note(usesOfFailure(code)) ?? Effect.void,
     // A client's call was answered, which usage reports count as use where it is (uses.ts).
     // An ask up while the person did something in the window was asked then;
     // what answered it Asks notes itself.
@@ -3091,6 +3112,11 @@ export const makeHost = (
     // notes of releases before this one, which Done doesn't show and which
     // would go with it.
     firstStartDone: Effect.gen(function* () {
+      const buttons: ReadonlyArray<FirstStartMark> = [
+        "first_start_done",
+        ...(importButton === undefined ? [] : [importButton]),
+      ];
+      yield* uses?.note(buttons) ?? Effect.void;
       const t = yield* toldNow;
       const u = Option.getOrUndefined(t.upgrade);
       if (t.version === version || asking(u) || u?.browser !== undefined) return;
@@ -3204,6 +3230,7 @@ export const makeHost = (
           (stored) =>
             Effect.gen(function* () {
               if (!asking(stored)) return undefined;
+              const stood = yield* standsChanged;
               const done = yield* write;
               if (mayYetCome(done.report)) {
                 failed = done.report.failed;
@@ -3217,6 +3244,7 @@ export const makeHost = (
                 ...(done.browser === undefined ? {} : { browser: done.browser }),
                 folders: done.folders,
                 brought: done.brought || took,
+                came: broughtBy(stood, yield* standsChanged),
                 unticked: done.unticked ?? [],
                 // This answer carried it, or left it behind; one that found old Arroxy's settings gone did neither, so the next start looks.
                 ...(done.report.failed === undefined ? { look: "kept" as const } : {}),
@@ -3226,7 +3254,16 @@ export const makeHost = (
           () => void (unasked = offers),
         );
         toBring.openUnsafe();
-        return wrote ? "done" : failed === undefined ? "answered" : { failed };
+        if (wrote) {
+          const button: FirstStartMark =
+            ticked === "everything" || ticked.groups.length + ticked.profiles.length > 0
+              ? "import_brought"
+              : "import_fresh";
+          if (mayMark(button) === undefined) importButton = button;
+          else yield* uses?.noteBeside([button]) ?? Effect.void;
+          return "done";
+        }
+        return failed === undefined ? "answered" : { failed };
       }),
     // The desktop app's word on how its copy of Explore's sign-ins ended.
     // Answers whether it changed anything: only the first, while they wait.
@@ -3305,8 +3342,11 @@ export const makeHost = (
           if (stored.look !== undefined) return undefined;
           // Reading old Arroxy's folder takes time, in which a look may have been picked here.
           if ((yield* oldLook.device).wears !== "own") return { ...stored, look: "kept" as const };
-          if (look === "given") yield* oldLook.wear;
-          return { ...stored, look };
+          if (look !== "given") return { ...stored, look };
+          const stood = yield* standsChanged;
+          yield* oldLook.wear;
+          const came = broughtBy(stood, yield* standsChanged);
+          return { ...stored, look, came: together(stored.came ?? nothingChanged, came) };
         }),
       );
     }),

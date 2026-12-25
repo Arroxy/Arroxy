@@ -681,6 +681,11 @@ export interface TasksEnv {
   readonly itemDone?: (made: Effect.Effect<Downloaded | undefined, unknown>) => Effect.Effect<void>;
   // Tells the log (log.ts) that a task failed, or that a step got a hold.
   readonly tell?: Log["tell"];
+  // A download's end that failed, in the same transaction, for usage reports
+  // (uses.ts): an entry's, a list's own and an action's on a finished file
+  // included, but no look-up still waiting for its Download, which nobody
+  // asked to have yet.
+  readonly itemFailed?: (code: Failed["code"]) => Effect.Effect<void>;
   // How far a hold has come where its owner shows any, as a tool being
   // set up does, read each time the task's view is built.
   readonly holdProgress?: (hold: Hold) => Progress | undefined;
@@ -3584,8 +3589,10 @@ export const makeTasks = (
       const a = yield* addRow(t.add_key);
       if (a === undefined) return undefined;
       const profile = profileOf(t, a);
+      const { made, choices } = yield* planOf(t, a);
       return {
-        choices: (yield* planOf(t, a)).choices,
+        ...(made === undefined ? {} : { made }),
+        choices,
         ownProfile: profile !== "" && !profile.startsWith(BUILT_IN_PREFIX),
         fromList: (yield* lists.originOf(t.id)).length > 0,
       };
@@ -6455,6 +6462,9 @@ export const makeTasks = (
               if (counted.length > 0) yield* env.itemDone?.(madeWith(t)) ?? Effect.void;
             }
           }
+          // A rework that was refused ends done, so only a failure's own code comes here.
+          if (failure !== undefined && t?.quiet === 0 && Object.hasOwn(failures, failure.code))
+            yield* env.itemFailed?.(failure.code as Failed["code"]) ?? Effect.void;
           if (t !== undefined && state !== "done" && !carries)
             yield* writeStarted(id, t.epoch, undefined);
           return { wf, t, abandoned };

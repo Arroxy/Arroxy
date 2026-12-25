@@ -9,7 +9,9 @@
 // core refused and a client connecting are no use, and a finished download
 // marks a feature only by a value somebody set, a profile they picked included.
 // What came over from an old Arroxy, its Aurora look given back later
-// included, counts as set by the person whose it was there.
+// included, is no change until the person changes it here (`broughtBy`);
+// what came with an answer older than that record can't be told apart, and
+// counts as theirs.
 // Each mark goes out alone and names nothing of the user's.
 //
 // To add a mark:
@@ -19,8 +21,9 @@
 // - Name what was used, never what it held.  Where that could be a user's
 //   own word, the name is fixed: any site's key is `site_key`.
 // - Say what makes it true in one place: `usesOf`, a call that did
-//   something; `usesOfDownload`, a finished download; `usesOfChanged`, what
-//   stands changed; asks.ts, an ask that came up or got a yes.  Where only
+//   something; `usesOfDownload`, a finished download; `usesOfFailure`, one
+//   that failed; `usesOfChanged`, what stands changed; asks.ts, an ask that
+//   came up or got a yes; Host, the first start's end and the import's answer.  Where only
 //   the client knows, it states the fact in its call, as `AddFacts.from`
 //   does, and the core makes the mark.
 // - Put it on the stats server's list, live before the release that sends
@@ -28,15 +31,18 @@
 //   fails until the example, which both sides pin, has it.
 // - Is its name one the question a person answered covers (`usageReportsSend`,
 //   values.ts)?  A feature or a button used, an agent app, a setting changed,
-//   and a request of Arroxy's that came up or got a yes are, so another of
-//   these needs no new answer.  A new sort of thing needs new words there, and
-//   so a new answer (`MarkSort`); what holds a person's own words, a link or
-//   a setting's value is no mark at all.
+//   what sort of thing a download made, the sort of cause one failed for, and
+//   a request of Arroxy's that came up or got a yes are, so another of these
+//   needs no new answer.  A new sort of thing needs new words there, the next
+//   number of `WORDS` (consent.ts) and its own line in `wordsOf`; what holds a
+//   person's own words, a link or a setting's value is no mark at all.
 
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { type Area, partsOff } from "@arroxy/contract/areas";
+import { failures } from "@arroxy/contract/codes";
 import { choiceMessages, settingKeyMessages } from "@arroxy/contract/values";
+import type { Made } from "./planner.ts";
 import type { DevicePref } from "./settings.ts";
 import { type Micros, now, utcDay } from "./time.ts";
 
@@ -53,6 +59,11 @@ const things = [
   "counted",
   // Any way in was used that day.
   "used",
+  // A download finished that day, and one failed: what the marks of what was
+  // made and of why are shares of.  Never to be compared: where the place asks,
+  // a yes to earlier words lets out the second alone (`wordsOf`).
+  "download_done",
+  "download_failed",
   "window",
   "cli",
   "mcp",
@@ -60,6 +71,8 @@ const things = [
   "tray",
   "clipboard",
   "explore",
+  // Explore was opened, a download added from it or not.
+  "explore_open",
   "sign_in",
   "choose_first",
   "own_profile",
@@ -96,10 +109,45 @@ type Thing = (typeof things)[number];
 const askMarks = ["star_ask", "star_ask_yes", "feedback_ask", "feedback_ask_yes"] as const;
 export type AskMark = (typeof askMarks)[number];
 
-/** The sorts of marks, as the question about reports came to name them: what was used, then Arroxy's requests. */
-export type MarkSort = "uses" | "asks";
-export const sortOf = (mark: string): MarkSort =>
-  (askMarks as ReadonlyArray<string>).includes(mark) ? "asks" : "uses";
+/**
+ * The buttons that end the first start and answer what comes over from old
+ * Arroxy: the first start ended on a first device, skipped or walked through,
+ * Bring over with anything ticked, and Start fresh.
+ */
+const firstStartMarks = ["first_start_done", "import_brought", "import_fresh"] as const;
+export type FirstStartMark = (typeof firstStartMarks)[number];
+
+/** What a finished download made, by the core's word for it; a picture without sound is a video's. */
+const madeNames = {
+  video: "video",
+  picture: "video",
+  audio: "audio",
+  images: "images",
+  documents: "documents",
+  files: "files",
+  subtitles: "subtitles",
+  transcript: "transcript",
+} as const satisfies { readonly [M in Made]: string };
+
+/**
+ * The first words about usage reports that named a mark (consent.ts, `WORDS`),
+ * so that no yes to earlier ones lets it out: a use since what was used was
+ * named, Arroxy's requests and buttons since the words after, what was
+ * downloaded since the latest.  A mark others are shares of goes with them.
+ * The sort of cause a download failed for goes with the older "how often
+ * downloads worked on each site", by a decision for it alone: no precedent for
+ * another mark the words only come near.
+ */
+export const wordsOf = (mark: string): number =>
+  mark === "download_done" || mark.startsWith("made.")
+    ? 4
+    : ([...askMarks, ...firstStartMarks] as ReadonlyArray<string>).includes(mark)
+      ? 3
+      : 2;
+
+type FailureCode = keyof typeof failures;
+/** Why a download failed, only by the sort of its cause: never its code, which can tell of an item. */
+const failedMark = (code: FailureCode) => `failed.${failures[code].cause}`;
 
 /**
  * The agent apps told apart, each by how the name it gives itself as it
@@ -152,20 +200,49 @@ const deviceNames = {
   searchEngine: "search_engine",
 } as const satisfies { readonly [K in DevicePref]: string };
 
-/** What stands at a value the user set that isn't Arroxy's own, as Settings holds it. */
-export interface Changed {
-  readonly settings: ReadonlyArray<string>;
-  readonly device: ReadonlyArray<string>;
-  /** Choices the user's defaults set, a library type's own included. */
-  readonly defaults: ReadonlyArray<string>;
-}
+/** One thing's name, and a short fingerprint of the value it stands at, which tells a later value from it and is too short to tell the value by. */
+const Standing = Schema.Struct({ name: Schema.String, as: Schema.String });
+type Standing = typeof Standing.Type;
+/** What stands at a value that isn't Arroxy's own, as Settings holds it. */
+export const Changed = Schema.Struct({
+  settings: Schema.Array(Standing),
+  device: Schema.Array(Standing),
+  // Choices the user's defaults set, a library type's own included.
+  defaults: Schema.Array(Standing),
+});
+export type Changed = typeof Changed.Type;
 
 export const nothingChanged: Changed = { settings: [], device: [], defaults: [] };
+
+const less = (a: Changed, b: Changed): Changed => {
+  const left = (x: ReadonlyArray<Standing>, y: ReadonlyArray<Standing>) =>
+    x.filter((s) => !y.some((t) => t.name === s.name && t.as === s.as));
+  return {
+    settings: left(a.settings, b.settings),
+    device: left(a.device, b.device),
+    defaults: left(a.defaults, b.defaults),
+  };
+};
+/**
+ * What a write between two looks left standing changed: what old Arroxy's
+ * settings brought.  A later version that stores one of them another way, or
+ * ships another value for it, makes it count as the person's change.
+ */
+export const broughtBy = (before: Changed, after: Changed): Changed => less(after, before);
+/** Both, for what came over in two goes. */
+export const together = (a: Changed, b: Changed): Changed => ({
+  settings: [...a.settings, ...b.settings],
+  device: [...a.device, ...b.device],
+  defaults: [...a.defaults, ...b.defaults],
+});
 
 /** Every mark there is: nothing else is ever kept or sent. */
 export const marks: ReadonlySet<string> = new Set([
   ...things,
   ...askMarks,
+  ...firstStartMarks,
+  ...Object.values(madeNames).map((m) => `made.${m}`),
+  ...(Object.keys(failures) as ReadonlyArray<FailureCode>).map(failedMark),
   ...[...Object.keys(agents), "other"].map((a) => `agent.${a}`),
   ...Object.keys(settingKeyMessages).flatMap((k) => {
     const name = settingName(k);
@@ -267,8 +344,15 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
     const via = froms.has(from) ? [from] : [];
     return [...window, ...via].length === 0 ? [] : ["used", ...window, ...via, ...features];
   }
-  if (did.length === 0) return [];
-  if (window.length > 0) return ["used", ...window, ...features];
+  // Looking is no use of a way in, so it comes alone.
+  const opened =
+    window.length > 0 &&
+    c.method === "edit" &&
+    listOf(p["batch"]).some((i) => objOf(i["patch"])["opened"] === "explore")
+      ? ["explore_open"]
+      : [];
+  if (did.length === 0) return opened;
+  if (window.length > 0) return ["used", ...window, ...features, ...opened];
   // The shell writes the queue's want only from the tray's Pause and
   // Resume; its other writes, such as Explore's cookies, are its own.
   return c.client === "shell" &&
@@ -279,6 +363,8 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
 
 /** What a finished download was made with (Tasks). */
 export interface Downloaded {
+  /** What it made, where its plan knows. */
+  readonly made?: Made;
   /** Each resolved choice's value, why it has it, and `automatic` for one nobody set (the planner's `Source`). */
   readonly choices: {
     readonly [key: string]: {
@@ -320,23 +406,38 @@ export const usesOfDownload = (d: Downloaded): ReadonlyArray<string> => {
     sponsorblock: set("sponsorBlock.mode", (v) => v !== undefined && v !== "off"),
     lyrics: set("extras.lyrics", yes),
   };
-  return Object.entries(uses).flatMap(([t, is]) => (is === true ? [t] : []));
+  return [
+    "download_done",
+    ...(d.made === undefined ? [] : [`made.${madeNames[d.made]}`]),
+    ...Object.entries(uses).flatMap(([t, is]) => (is === true ? [t] : [])),
+  ];
 };
 
-/** The marks of what stands changed, less what an area this core turns off owns. */
-export const usesOfChanged = (c: Changed, off: ReadonlyArray<Area>): ReadonlyArray<string> => {
+/** The marks a download that failed makes. */
+export const usesOfFailure = (code: FailureCode): ReadonlyArray<string> => [
+  "download_failed",
+  failedMark(code),
+];
+
+/** The marks of what stands changed, less what `came` over from old Arroxy and stands as it came, and what an area this core turns off owns. */
+export const usesOfChanged = (
+  changed: Changed,
+  came: Changed,
+  off: ReadonlyArray<Area>,
+): ReadonlyArray<string> => {
   const parts = partsOff(off);
+  const c = less(changed, came);
   return [
-    ...c.settings.flatMap((k) => {
+    ...c.settings.flatMap(({ name: k }) => {
       const name = parts.settings.has(k) ? undefined : settingName(k);
       return name === undefined ? [] : [`setting.${name}`];
     }),
-    ...c.device.flatMap((k) =>
+    ...c.device.flatMap(({ name: k }) =>
       Object.hasOwn(deviceNames, k)
         ? [`setting.${deviceNames[k as keyof typeof deviceNames]}`]
         : [],
     ),
-    ...c.defaults.flatMap((k) => (parts.choices.has(k) ? [] : [`default.${k}`])),
+    ...c.defaults.flatMap(({ name: k }) => (parts.choices.has(k) ? [] : [`default.${k}`])),
   ].filter((m) => marks.has(m));
 };
 

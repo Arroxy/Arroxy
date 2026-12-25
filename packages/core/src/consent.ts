@@ -14,22 +14,29 @@
 // holds for any version of the list of places: a newer list that adds one
 // asks only those who haven't answered.
 //
-// A yes covers only what the question named.  Reports first said nothing of
-// what was used, so a yes from before they did (`ReportsAnswer.older`) goes on
-// covering the earlier reports, while what was used (uses.ts) waits: where the
-// place asks, for one more answer, to a question that names all that goes
-// out, and where it tells, for the notice once more.  A yes from before the
-// question named Arroxy's own asks (`askMarks`, uses.ts) covers all but what
-// came of those, which then waits where the place asks, yeses included, so
-// the share who say yes stays true.  Nobody is asked or told again for that:
-// the few marks aren't worth a second question, and What's new tells of them.
-// A no is a no to all.
+// A yes covers only what the question named, so it is kept with the words it was
+// given to (`WORDS`), and each mark says from which words on it may go
+// (`wordsOf`, uses.ts).  Reports first said nothing of what was used, so a yes
+// to those words goes on covering the earlier reports, while what was used
+// waits: where the place asks, for one more answer, to a question that names
+// all that goes out, and where it tells, for the notice once more.  For what
+// later words added nobody is asked or told again: those marks wait where the
+// place asks, with what they are a share of, so the share stays true.  The few
+// marks aren't worth a second question, and What's new tells of them.  A no is
+// a no to all.
 
 import { Effect } from "effect";
 import type { OsRegion } from "@arroxy/os/region";
-import type { MarkSort } from "./uses.ts";
 
 export type Verdict = "ask" | "notice" | "on";
+
+/**
+ * The words about usage reports (`usageReportsSend`, values.ts) in force, by
+ * number.  A new thing they name makes the next number, and no migration: 1,
+ * 1.0's, named no use; 2, 1.1's, named what was used; 3, 1.2's, Arroxy's
+ * requests and buttons; 4, what was downloaded.
+ */
+export const WORDS = 4;
 
 // The European Economic Area, where ePrivacy Art. 5(3) asks consent for
 // what the app calls home with, and the territories an OS names as regions
@@ -80,14 +87,10 @@ export interface ConsentDeps {
 /** What the OS says when nothing reads it, as in a test's Host: nowhere. */
 export const noRegion: OsRegion = { locale: undefined, regions: [], timeZone: undefined };
 
-/**
- * The `usage_reports` setting's value, the user's answer.  `older`: the first
- * sort of mark the question didn't name yet when it was given; it covers
- * neither that nor one named later, and nothing answered since.
- */
+/** The `usage_reports` setting's value, the user's answer, and the words it was given to (`WORDS`). */
 export interface ReportsAnswer {
   readonly allow: boolean;
-  readonly older?: MarkSort;
+  readonly words: number;
 }
 
 /** What let a report go out: the user's answer, or the place's default. */
@@ -111,11 +114,9 @@ export const makeConsent = (deps: ConsentDeps) => {
   /** Why reports may go out, or undefined when they may not. */
   const permit = (answer: ReportsAnswer | undefined): By | undefined =>
     answer === undefined ? byDefault() : answer.allow ? "answer" : undefined;
-  /** Why a mark of a sort may be noted and go out, or undefined when it may not. */
-  const permitMark = (answer: ReportsAnswer | undefined, sort: MarkSort): By | undefined =>
-    answer?.allow === true && (answer.older === "uses" || answer.older === sort)
-      ? byDefault()
-      : permit(answer);
+  /** Why a mark that `words` were the first to name may be noted and go out, or undefined when it may not. */
+  const permitMark = (answer: ReportsAnswer | undefined, words: number): By | undefined =>
+    answer?.allow === true && answer.words < words ? byDefault() : permit(answer);
   return {
     region,
     load: Effect.promise(region).pipe(
@@ -131,8 +132,8 @@ export const makeConsent = (deps: ConsentDeps) => {
      */
     notice: (answer: ReportsAnswer | undefined): "ask" | "ask_uses" | "notice" | undefined => {
       if (regions === undefined) return undefined;
-      // A yes that lacks only the asks is an answer too (above).
-      if (answer !== undefined && !(answer.allow && answer.older === "uses")) return undefined;
+      // A yes to any words that named what was used is an answer to all of it (above).
+      if (answer !== undefined && !(answer.allow && answer.words < 2)) return undefined;
       const v = verdict();
       return v === "on" ? undefined : v === "ask" && answer !== undefined ? "ask_uses" : v;
     },

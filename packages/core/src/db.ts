@@ -57,6 +57,7 @@ import { glass } from "./migrations/glass.ts";
 import { links } from "./migrations/links.ts";
 import { offers } from "./migrations/offers.ts";
 import { oldFiles } from "./migrations/old-files.ts";
+import { reportsWords } from "./migrations/reports-words.ts";
 import { second } from "./migrations/second.ts";
 import { speedLimits } from "./migrations/speed-limits.ts";
 import { startTimes } from "./migrations/start-times.ts";
@@ -94,6 +95,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   accountAnswers,
   driveErrors,
   oldFiles,
+  reportsWords,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

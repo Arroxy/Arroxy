@@ -433,6 +433,9 @@ const storeOf = (c: Held, s: LiveState): Store => {
   return made.store;
 };
 
+// The UTC day, as usage reports count, this window last said Explore was opened.
+let exploreTold = "";
+
 const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
   const { prefs: held, toasts, setToasts, engine, setEngine, copied, setCopied, offered } = own;
   const explore = liveExplore();
@@ -581,6 +584,13 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
           },
         }),
       ) as SitePage,
+    exploreOpened: () => {
+      const today = new Date().toISOString().slice(0, 10);
+      if (device === undefined || exploreTold === today) return;
+      exploreTold = today;
+      // Lost, it is one mark less: nothing of the person's waits on it.
+      call("edit", { batch: [{ ref: device.ref, patch: { opened: "explore" } }] }).catch(() => {});
+    },
     pageRows: async (of, after) => {
       const found = read(
         FindPage,

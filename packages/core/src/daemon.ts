@@ -840,6 +840,7 @@ export const runDaemon = (
           queueWant,
           itemDone: host.itemDone,
           tell: activity.tell,
+          itemFailed: host.itemFailed,
           playing: () => playing!,
           feedback: host.feedback !== undefined,
           ...(oldFiles === undefined ? {} : { oldFiles }),

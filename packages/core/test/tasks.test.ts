@@ -1347,6 +1347,8 @@ const setup = Effect.gen(function* () {
   const queueWants: Array<"go" | "paused"> = [];
   // How many item tasks ended done, as Host counts them for feedback asks.
   const finishedCount = { n: 0 };
+  // Why each download failed, as Host hears it for usage reports.
+  const failedCodes: Array<string> = [];
   // The update Host's check found, which the queue's record carries.
   // Host's update check as the front reads it: the offer, its download's
   // state, and each Install or Stop sent to it, a dry run's marked.
@@ -1484,6 +1486,7 @@ const setup = Effect.gen(function* () {
         files,
         queueWant: (want) => Effect.sync(() => void queueWants.push(want)),
         itemDone: () => Effect.sync(() => void finishedCount.n++),
+        itemFailed: (code) => Effect.sync(() => void failedCodes.push(code)),
         holdProgress: (hold) => holdProgress.get(hold.code),
         found: () => foundTools,
         snapshot: db.snapshot,
@@ -1971,6 +1974,7 @@ const setup = Effect.gen(function* () {
     watch,
     queueWants,
     finishedCount,
+    failedCodes,
     update,
     attempts,
     agains,
@@ -15382,6 +15386,25 @@ it.effect.each([["corrupt"], ["lacking its sound"]] as const)(
       });
       expect(tree(folder)).toEqual(["One [one].mp4"]);
     }),
+);
+
+// Usage reports say on which days downloads failed: a pasted link that leads
+// nowhere, which nobody pressed Download on, is no failed download.
+it.effect("a failed download is told of with why it failed, and a failed look-up is not", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const failure = { code: "gone", params: { site: "fake" } } as const;
+    const fails = (more: Parameters<typeof h.add>[0]) =>
+      Effect.gen(function* () {
+        const { id } = yield* h.add(more);
+        yield* (yield* Queue.take(h.probes)).end({ _tag: "failed", failure } as never);
+        yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      });
+    yield* fails({ facts: { lookUp: true } });
+    expect(h.failedCodes).toEqual([]);
+    yield* fails({});
+    expect(h.failedCodes).toEqual(["gone"]);
+  }),
 );
 
 // Bug: a look-up's probe went out paced as a download's, so under Very

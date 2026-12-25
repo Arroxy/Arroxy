@@ -1,5 +1,7 @@
 import { nothingOff } from "@arroxy/contract/areas";
 import * as fs from "node:fs";
+import * as http from "node:http";
+import type { AddressInfo } from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { LoginUnsupported } from "@arroxy/os/installKind";
@@ -9,7 +11,7 @@ import { TestClock } from "effect/testing";
 import type { Format, Offer, Part } from "@arroxy/engine/values";
 import { openDatabase } from "../src/db.ts";
 import { dataFolderFiles, type Files, makeFiles } from "../src/files.ts";
-import { makeConsent } from "../src/consent.ts";
+import { makeConsent, WORDS } from "../src/consent.ts";
 import { type ImportTicked, makeHost, PREDECESSOR } from "../src/host.ts";
 import { makeHub } from "../src/hub.ts";
 import {
@@ -1353,6 +1355,8 @@ type Core = {
   >;
   readonly openWindow: Effect.Effect<void, unknown>;
   readonly finish: Effect.Effect<void, unknown>;
+  /** The settings and defaults the usage reports this core starts to send name as changed. */
+  readonly saidChanged: Effect.Effect<ReadonlyArray<string>, unknown>;
   readonly row: Effect.Effect<
     { told_version: string | null; first_day: string | null; last_day: string | null },
     unknown
@@ -1390,9 +1394,31 @@ const onCore = <A>(
         firstStartFacts: () => Effect.suspend(() => host.firstStartFacts),
         firstStartDone: () => Effect.suspend(() => host.firstStartDone),
       });
-      const host = makeHost(() => Effect.void, undefined, {
+      // The collector: `sent` once a usage mark reached it.
+      const sent = yield* Deferred.make<void>();
+      const collector = yield* Effect.acquireRelease(
+        Effect.callback<http.Server>((resume) => {
+          const s = http.createServer((req, res) => {
+            if (req.url?.includes("sid=arroxy-used")) Deferred.doneUnsafe(sent, Effect.void);
+            res.writeHead(204).end();
+          });
+          s.listen(0, "127.0.0.1", () => resume(Effect.succeed(s)));
+        }),
+        (s) => Effect.sync(() => (s.closeAllConnections(), s.close())),
+      );
+      const machine = {
+        sql: db.sql,
+        routeTo: () => Effect.succeed({ _tag: "direct" as const }),
+        wanted: () => Effect.succeed(false),
+        stamp: Effect.succeed(AT),
+        search: false as const,
+      };
+      const host = makeHost(() => Effect.void, machine, {
         sql: db.sql,
         version: "1.0.0",
+        changed: settings.changed,
+        reports: { url: `http://127.0.0.1:${(collector.address() as AddressInfo).port}/collect` },
+        region: () => Promise.resolve({ locale: "en", regions: ["US"], timeZone: undefined }),
         oldArroxy: oldArroxyQuestion({ sql: db.sql, settings, platform: "darwin", homes, files }),
         firstStart: { questions: settings.coreQuestions, answer: settings.answerFirstStart },
       });
@@ -1421,6 +1447,15 @@ const onCore = <A>(
             { dryRun: false, who: { device, client: "renderer" }, at: AT },
           );
         }),
+        saidChanged: Effect.gen(function* () {
+          yield* db.sql`DELETE FROM host_uses`;
+          yield* host.start;
+          // Every mark of the day is noted before the first goes out.
+          yield* Deferred.await(sent);
+          const rows = yield* db.sql<{ mark: string }>`SELECT mark FROM host_uses
+            WHERE mark LIKE 'setting.%' OR mark LIKE 'default.%' ORDER BY mark`;
+          return rows.map((r) => r.mark);
+        }).pipe(Effect.scoped),
         updated: Effect.map(
           host.notices("person"),
           (ns) =>
@@ -1490,6 +1525,43 @@ it.effect(
           }),
       );
       expect(fresh).toEqual({ state: "not_asked", updated: undefined, question: undefined });
+    }),
+);
+
+// The share of people who change a setting decides which defaults are wrong,
+// and most of those came over from old Arroxy, where the same value was its own.
+it.effect(
+  "what came over from old Arroxy is reported as changed only once the person changes it here, across a restart",
+  () =>
+    Effect.gen(function* () {
+      const old = yield* oldFolder(changed());
+      const dir = yield* tempDir("arroxy-data-");
+      const write = (c: Core, patch: Record<string, unknown>) =>
+        Effect.gen(function* () {
+          const device = yield* c.settings.thisDevice;
+          yield* c.settings.write([{ ref: { _tag: "device", id: device }, patch }], {
+            dryRun: false,
+            who: { device, client: "renderer" },
+            at: AT,
+          });
+        });
+      yield* onCore(dir, old, (c) =>
+        Effect.gen(function* () {
+          yield* write(c, { zoom: 125 });
+          expect(yield* c.host.answerImport("everything")).toBe("done");
+          const { settings, device, defaults } = yield* c.settings.changed;
+          expect([settings.length, device.length, defaults.length].every((n) => n > 0)).toBe(true);
+        }),
+      );
+      yield* onCore(dir, old, (c) =>
+        Effect.gen(function* () {
+          expect(yield* c.saidChanged).toEqual(["setting.zoom"]);
+          yield* write(c, { zoom: null, lightTheme: "ocean" });
+        }),
+      );
+      yield* onCore(dir, old, (c) =>
+        Effect.map(c.saidChanged, (said) => expect(said).toEqual(["setting.light_theme"])),
+      );
     }),
 );
 
@@ -2310,7 +2382,7 @@ it.effect.each([
       yield* consent.load;
       // What reports would do with the setting as it stands.
       const reports = (answer: unknown) => {
-        const a = answer === undefined ? undefined : { allow: answer === true };
+        const a = answer === undefined ? undefined : { allow: answer === true, words: WORDS };
         return { permit: consent.permit(a), notice: consent.notice(a) };
       };
       const off = yield* oldFolder(changed());

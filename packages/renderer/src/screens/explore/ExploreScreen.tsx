@@ -582,6 +582,10 @@ export function ExploreScreen() {
   const off = useOff();
   const viewOn = off !== undefined && !off.has("youtube_view");
   const arroxy = viewOn && choice === "arroxy" && history.active && place !== undefined;
+  // As it comes on screen with a page or a view, and once the device is known.
+  useEffect(() => {
+    if (arroxy || e.url !== "") s.exploreOpened();
+  }, [arroxy, e.url, s]);
   const choiceNow = useRef(choice);
   choiceNow.current = choice;
   // The shell's page is one the view opened, such as a video: Back there returns to the view.

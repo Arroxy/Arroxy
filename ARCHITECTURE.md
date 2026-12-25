@@ -1241,12 +1241,16 @@ A few rules describe features designed but not built yet, such as subscriptions,
   the site, the downloader and its tool's version, the identity, the answer and a bucket of how many times, never a link, an item, an account, a platform or a language.
   A site with a rule goes by its key, any other by its main domain by the public suffix list, so a name in a subdomain never leaves, and a host no public site can be (one label, an IP address, a port of its own, `.local`, `.lan`, `.internal`, `.home.arpa`, `.onion`) as `private`; a day's forty most used answers are hits of their own and the rest one `more`.
   Why: the collector counts install-days, so one heavy user can't bend a site's numbers, and a reader that broke for everyone shows the next day as `ok` falling and `unreadable` rising for one tool version.
-  What was used goes as usage marks: a way in, a feature, a changed setting's or default's name, an agent app, or what came of Arroxy's asks for a star and for feedback in a person's own window, each at most once a day in a hit of its own, true or absent (`uses.ts`, which holds the one list of them).
+  What was used goes as usage marks, each at most once a day in a hit of its own, true or absent (`uses.ts`, which holds the one list of them).
+  A mark is a way in, a feature, a changed setting's or default's name, an agent app, what sort of thing a finished download made, or the sort of cause one failed for;
+  or it is one of the buttons that end the first start and answer the import, or what came of Arroxy's asks for a star and for feedback in a person's own window.
   A mark's hit carries its name, its day and what let it go out, never the version or anything else two marks could be matched by, and a name that could hold the user's own word goes under a fixed one (`site_key`).
-  The core makes the marks from the calls it answers and the downloads it finishes, so no client counts anything; a client only says what the core can't see (`AddFacts.from`, the agent app's name in the session frame).
+  The core makes the marks from the calls it answers and the downloads that finish or fail, so no client counts anything; a client only says what the core can't see (`AddFacts.from`, a device's `opened`, the agent app's name in the session frame).
+  A setting, look or default that came over from old Arroxy counts as changed only once it differs from what came: Host's record of the import keeps each one's fingerprint, never its value (`uses.ts`, `broughtBy`).
   Ruled out: how often a thing was used, or one hit that lists a day's marks, since either can tell one install from the rest.
-  A yes covers only what its words named: until a person answers the words an update added, the earlier reports go on and the marks wait (`consent.ts`).
-  For what came of the asks nobody is asked or told again: in a place that asks, a yes to the words before them sends none of those marks, its yeses included, so the share who say yes stays true.
+  A yes covers only what its words named, so the words have a number, which is kept with the answer, and each mark says from which words on it goes (`consent.ts`, `WORDS`): new words need no migration.
+  Until a person who allowed 1.0's reports answers the words that name what was used, the earlier reports go on and the marks wait.
+  For what later words added nobody is asked or told again: in a place that asks, a yes to the words before them sends none of those marks, nor what they are a share of, so the shares stay true.
   The core is built with the list of places that ask, and the signed tools manifest's `consentRegions` adds to it and never takes from it (`scripts/tools/previous.ts`, `consentAddingOnly`).
   What a report carries and what the collector keeps are `reports.ts`'s.
   Why: no environment variable or default URL can make a test or a developer's daemon report, and the decision is the core's so every client shows the same question.

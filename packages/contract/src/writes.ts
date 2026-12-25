@@ -834,7 +834,15 @@ export const DeviceW = writable(
     notifications: unsettable(Schema.Boolean, "Notify when downloads need a person"),
     searchEngine: unsettable(SearchEngine, "Explore's search engine"),
   },
-  { ...dismiss },
+  {
+    ...dismiss,
+    // What the core can't see and usage reports name, as `AddFacts.from` is
+    // for an add: it changes nothing, so its report says `unchanged`.
+    opened: optDescribed(
+      enumOf("DeviceOpened", { explore: "Explore, the desktop app's browser" }),
+      "What its person just opened, for usage reports, if they are on; nothing keeps it",
+    ),
+  },
 );
 
 // A site's own settings, apart from its sign-in, so signing out never

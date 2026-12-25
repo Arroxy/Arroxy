@@ -10,7 +10,7 @@ import { Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { decodeList, encodeList } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
-import type { ReportsAnswer } from "../src/consent.ts";
+import { type ReportsAnswer, WORDS } from "../src/consent.ts";
 import { openDatabase } from "../src/db.ts";
 import {
   fileOps,
@@ -1702,7 +1702,7 @@ describe("usage reports", () => {
             // The answer, as the setting's value, takes the question off,
             // and tells the clients watching the record.
             const before = changes.n;
-            yield* asking.useSettings({ usageReports: { allow: true } });
+            yield* asking.useSettings({ usageReports: { allow: true, words: WORDS } });
             expect(changes.n).toBeGreaterThan(before);
             expect(yield* asking.notices("none")).toEqual([]);
             expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy", by: "answer" });
@@ -1719,7 +1719,7 @@ describe("usage reports", () => {
     () =>
       Effect.gen(function* () {
         const srv = yield* collector;
-        const older = { allow: true, older: "uses" } as const;
+        const older = { allow: true, words: 1 } as const;
         for (const [place, notice] of [
           ["DE", { code: "usage_reports_uses_unanswered", usageReports: "ask_uses" }],
           ["GB", { code: "usage_reports_on", usageReports: "notice" }],
@@ -1745,7 +1745,7 @@ describe("usage reports", () => {
               expect(yield* noted, place).toBe(place === "DE" ? 0 : 1);
               // The same yes again is the new answer, which ends it for every client.
               const before = changes.n;
-              yield* core.useSettings({ usageReports: { allow: true } });
+              yield* core.useSettings({ usageReports: { allow: true, words: WORDS } });
               expect(changes.n).toBeGreaterThan(before);
               expect(yield* core.notices("none"), place).toEqual([]);
               expect(yield* noted, place).toBe(1);
@@ -1758,7 +1758,7 @@ describe("usage reports", () => {
   // The share who say yes is what these marks are for, so a yes to the words
   // before them lets out neither half where the place asks.
   it.effect(
-    "what came of an ask is noted from the person's own window, never an agent's, and in a place that asks only from a yes to the words that name it",
+    "what came of an ask is noted from the person's own window, never an agent's, and with the first start's end in a place that asks only from a yes to the words that name it",
     () =>
       Effect.gen(function* () {
         const srv = yield* collector;
@@ -1768,24 +1768,27 @@ describe("usage reports", () => {
           answer: { results: [{ outcome: "changed" }] },
           client,
         });
-        const before = { allow: true, older: "asks" } as const;
+        const before = { allow: true, words: 2 } as const;
         for (const [place, answer, asked] of [
           ["DE", before, []],
-          ["DE", { allow: true }, ["star_ask"]],
+          ["DE", { allow: true, words: WORDS }, ["star_ask"]],
           ["US", before, ["star_ask"]],
-          ["US", { allow: false }, undefined],
+          ["US", { allow: false, words: WORDS }, undefined],
         ] as const) {
           const { host, db } = yield* machine(srv.url);
           const core = host(answer, [place]);
           const noted = Effect.map(
             db.sql<{ mark: string }>`SELECT mark FROM host_uses
-              WHERE mark = 'window' OR mark LIKE '%_ask%' ORDER BY mark`,
+              WHERE mark = 'window' OR mark LIKE '%_ask%' OR mark LIKE 'first%' ORDER BY mark`,
             (rows) => rows.map((r) => r.mark),
           );
           const said = `${place}, ${JSON.stringify(answer)}`;
           yield* Effect.scoped(
             Effect.gen(function* () {
               yield* core.start;
+              yield* core.firstStartDone;
+              expect(yield* noted, said).toEqual(asked?.length === 1 ? ["first_start_done"] : []);
+              yield* db.sql`DELETE FROM host_uses WHERE mark = 'first_start_done'`;
               yield* db.sql`UPDATE asks SET finished = 25, feedback_answered = 10`;
               yield* core.called(did("mcp"));
               expect(yield* noted, said).toEqual([]);
@@ -1867,7 +1870,7 @@ describe("usage reports", () => {
               ]);
               expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy", by: "default" });
               // Turning it off, which is an answer, drops the notice.
-              yield* uk.useSettings({ usageReports: { allow: false } });
+              yield* uk.useSettings({ usageReports: { allow: false, words: WORDS } });
               expect(yield* uk.notices("none")).toEqual([]);
             }),
           );
