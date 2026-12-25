@@ -97,7 +97,10 @@ const everyday = [
     description: "See what it holds, without downloading",
   },
   { command: "arroxy task list", description: "Your downloads" },
-  { command: "arroxy task pause <id>", description: "Pause one; resume, cancel and retry alike" },
+  {
+    command: "arroxy task pause <id>",
+    description: "Pause it, or several by their ids; resume, cancel and retry alike",
+  },
   {
     command: "arroxy task list --count-by trouble",
     description: "What holds or failed many downloads at once, each with the command that fixes it",

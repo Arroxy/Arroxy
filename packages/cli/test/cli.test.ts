@@ -429,6 +429,42 @@ it("queue show and task list --count-by trouble say each trouble as one of its d
   );
 });
 
+it("task pause pauses each task it is given, going on past one that is gone and ending as failed, and refuses names beside --ref", async () => {
+  const task = (id: string) => {
+    const ref = { _tag: "task", id };
+    return {
+      _tag: "task",
+      ref,
+      revision: "1",
+      message: id,
+      notices: [],
+      steps: [],
+      state: { _tag: "queued" },
+      actions: [
+        {
+          code: "pause",
+          message: "Pause",
+          call: { _tag: "edit", batch: [{ ref, patch: { want: "paused" } }] },
+        },
+      ],
+    };
+  };
+  const answer = (method: string, p: Obj) => {
+    if (method === "edit") return { dryRun: false, notices: [], results: [] };
+    const id = String((p["ref"] as Obj)["id"]);
+    return id === "t_gone"
+      ? { _tag: "absent", ref: p["ref"], reason: { code: "removed" } }
+      : task(id);
+  };
+  const { calls, code } = await run(["task", "pause", "t_a", "t_gone", "t_b"], answer);
+  expect(calls.filter((c) => c.method === "edit").map((c) => c.payload["batch"])).toEqual(
+    ["t_a", "t_b"].map((id) => [{ ref: { _tag: "task", id }, patch: { want: "paused" } }]),
+  );
+  expect(code).toBe(1);
+  const both = ["task", "pause", "--ref", '{"_tag":"task","id":"t_a"}', "t_b", "t_c"];
+  expect((await run(both, answer)).calls).toEqual([]);
+});
+
 it("a set its --trouble or --site matches none of says so, then ends with the command that lists the troubles or sites the downloads have now, whether listed or acted on", async () => {
   const none = (total = 0) => ({ _tag: "records", records: [], total, actions: [] });
   const ends = (printed: string, command: string) =>

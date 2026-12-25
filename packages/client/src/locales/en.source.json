@@ -6344,6 +6344,10 @@
         "text": "Name the entry with one of --at, --id or --item",
         "note": "Usage error when none or several of the flags that name an entry are given. The three flags stay as typed."
       },
+      "refAlone": {
+        "text": "--ref names it already: leave out {given}",
+        "note": "Usage error when a command got both --ref and names. --ref stays as typed; {given} is the names as typed."
+      },
       "refJson": {
         "text": "--ref takes the contract's ref as JSON",
         "note": "Usage error when the --ref flag's value is not valid JSON. --ref stays as typed."

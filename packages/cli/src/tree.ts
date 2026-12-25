@@ -1325,6 +1325,15 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
     ),
     Argument.optional,
   );
+  // An action's command takes several, each acted on by itself.
+  const refsArg = Argument.String(noun).pipe(
+    Argument.withDescription(
+      n.own.has("list")
+        ? `Which ${words}, or several, as arroxy ${noun} list shows them`
+        : `Which ${words}, or several`,
+    ),
+    Argument.atLeast(0),
+  );
   const refFlag = Flag.String("ref").pipe(
     Flag.withDescription(`Which ${words}, as --json prints its "ref", for scripts`),
     Flag.optional,
@@ -2048,7 +2057,8 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
           n,
           a,
           noun,
-          refArg,
+          // A new link is one download's, and a type of one record has no other to name.
+          a.code === "new_link" || byType(t) ? refArg : refsArg,
           refFlag,
           setFlag,
           pick,
@@ -2083,7 +2093,8 @@ const actionCommand = (
   n: NounCommands,
   a: ActionInfo,
   noun: string,
-  refArg: Argument.Argument<Option.Option<string>>,
+  // The record it acts on, or each of several.
+  refArg: Argument.Argument<Option.Option<string> | ReadonlyArray<string>>,
   refFlag: Flag.Flag<Option.Option<string>>,
   setFlag: Flag.Flag<ReadonlyArray<string>>,
   pick: (input: Obj) => ReturnType<typeof refOf>,
@@ -2236,7 +2247,9 @@ const actionCommand = (
             choices[k] = overFlags(choices[k], v);
           else where[k] = overFlags(where[k], v);
         }
-        const word = Option.getOrUndefined(i["ref"] as Option.Option<string>);
+        const given = i["ref"] as Option.Option<string> | ReadonlyArray<string>;
+        const words = Option.isOption(given) ? Option.toArray(given) : given;
+        const word = words[0];
         const json = Option.getOrUndefined(i["refJson"] as Option.Option<string>);
         const from = Option.getOrUndefined(i["from"] as Option.Option<string>);
         // `defaults unset <choice>`: the word names the layer, never a choice
@@ -2316,19 +2329,33 @@ const actionCommand = (
             o,
           );
         }
-        const ref = yield* pick(i);
-        const record = yield* send({ _tag: "get", ref });
-        if (record["_tag"] === "absent") {
-          yield* emit("record", record, () => absentText(noun, record, n.own.has("list")));
-          return yield* new Exit({ code: exitCodes.failed });
-        }
-        const acts = actionsAt(record, from);
-        if (acts === undefined) return yield* usageSay("tree.fromNothing", { from });
-        yield* run(noun, n, ref, acts, a.code, params, {
-          ...o,
-          at: from === undefined ? undefined : { from, all: placesOf(record) },
-          whyNot: a.code === "sleep_when_done" ? noSleepText(record, yield* Wording) : undefined,
-        });
+        const one = (named: string | undefined) =>
+          Effect.gen(function* () {
+            const ref = yield* pick({ ...i, ref: Option.fromUndefinedOr(named) });
+            const record = yield* send({ _tag: "get", ref });
+            if (record["_tag"] === "absent") {
+              yield* emit("record", record, () => absentText(noun, record, n.own.has("list")));
+              return yield* new Exit({ code: exitCodes.failed });
+            }
+            const acts = actionsAt(record, from);
+            if (acts === undefined) return yield* usageSay("tree.fromNothing", { from });
+            yield* run(noun, n, ref, acts, a.code, params, {
+              ...o,
+              at: from === undefined ? undefined : { from, all: placesOf(record) },
+              whyNot:
+                a.code === "sleep_when_done" ? noSleepText(record, yield* Wording) : undefined,
+            });
+          }).pipe(Effect.catchTag("Refused", refused));
+        if (words.length < 2) return yield* one(word);
+        if (json !== undefined) return yield* usageSay("tree.refAlone", { given: words.join(" ") });
+        // Each by itself, so one that can't take it stops none after it; the
+        // command ends as the first that didn't go.
+        let failed: Exit | undefined;
+        for (const w of words)
+          yield* one(w).pipe(
+            Effect.catchTag("Exit", (e) => Effect.sync(() => void (failed ??= e))),
+          );
+        if (failed !== undefined) return yield* failed;
       }).pipe(Effect.catchTag("Refused", refused)),
   ).pipe(Command.withDescription(actionHelp[t.type]?.[a.code] ?? helpOf(a.message)));
 };

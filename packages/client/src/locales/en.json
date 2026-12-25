@@ -1901,6 +1901,7 @@
       "embeddedFrom": "embedded from: {host}; it follows the page's site, {page}",
       "entryFlagsNeedList": "{flags} name an entry in its list: name the list first",
       "entryOneOf": "Name the entry with one of --at, --id or --item",
+      "refAlone": "--ref names it already: leave out {given}",
       "refJson": "--ref takes the contract's ref as JSON",
       "nameFromList": "Name the {words}, as arroxy {noun} list shows it",
       "listedNeedsTask": "Name the task whose question lists them: arroxy listed list '<task>'",
