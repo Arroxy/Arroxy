@@ -95,6 +95,10 @@ const everyday = [
     description: "Download it, following it to the end",
   },
   {
+    command: 'arroxy add --search "lofi mix"',
+    description: "Search YouTube and download the top result",
+  },
+  {
     command: "arroxy plan --look-up <link>",
     description: "See what it holds, without downloading",
   },

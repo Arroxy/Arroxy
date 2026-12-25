@@ -351,15 +351,17 @@ export const plainWording: Wording = wordingOf(noNames);
 const taskTitle = (t: Obj): string | undefined =>
   typeof t["name"] === "string" && t["name"] !== "" ? t["name"] : undefined;
 
-/** An input of a request as the person gave it: its link, its file's path, or the result it remakes. */
+/** An input of a request as the person gave it: its link, a search's words, its file's path, or the result it remakes. */
 export const inputText = (input: Obj, { name }: Pick<Wording, "name">): string =>
   input["_tag"] === "link"
     ? String(input["url"])
-    : input["_tag"] === "file"
-      ? name.ownPath(String(input["path"]))
-      : input["_tag"] === "result"
-        ? say("words.resultInput", { id: String(input["id"]) })
-        : JSON.stringify(input);
+    : input["_tag"] === "search"
+      ? String(input["words"])
+      : input["_tag"] === "file"
+        ? name.ownPath(String(input["path"]))
+        : input["_tag"] === "result"
+          ? say("words.resultInput", { id: String(input["id"]) })
+          : JSON.stringify(input);
 
 // A request by what was added, how many downloads it made and when, which
 // tell one from another: the core's message only counts its tasks.  None

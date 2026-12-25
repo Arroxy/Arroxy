@@ -28,6 +28,7 @@ import type { Read } from "@arroxy/contract/codec";
 import { failures, fill, type notices, skips } from "@arroxy/contract/codes";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
+import { searchWordsOf } from "@arroxy/contract/values";
 import { decidedLegend, picksText } from "./why.ts";
 import {
   ask,
@@ -1475,6 +1476,74 @@ const inputOf = (arg: string) =>
     ? { _tag: "file", path: path.resolve(arg) }
     : { _tag: "link", url: typedLink(arg) ?? arg };
 
+// How words typed where links go are searched for instead: the core's Search
+// of all of them together, since a shell splits a name typed without quotes,
+// as the command that adds it.  Nothing where the core offers none.
+const searchHint = (words: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    if (words.length === 0) return;
+    const answer = read(
+      PlanAnswer,
+      yield* (yield* Core).call("plan", {
+        of: { _tag: "links", inputs: [{ _tag: "link", url: words.join(" ") }] },
+        light: true,
+      }),
+    );
+    const ip = answer.inputs?.[0];
+    const call = ip?.actions.find((a) => a.code === "search")?.call as Obj | undefined;
+    const input = (call?.["inputs"] as ReadonlyArray<Obj> | undefined)?.[0];
+    if (ip === undefined || typeof input?.["words"] !== "string") return;
+    const command = commandLine(["arroxy", "add", "--search", input["words"]]);
+    const on = String(input["on"] ?? ip.on);
+    yield* emit(
+      "status",
+      { code: "search_offered", params: { on, words: input["words"], command } },
+      () =>
+        say("follow.searchInstead", {
+          search: ip.searches?.find((q) => q.key === on)?.name ?? on,
+          command,
+        }),
+    );
+  });
+
+// The searches there are, for a `--site` the core has none of.
+const searchesHint = (search: Obj) =>
+  Effect.gen(function* () {
+    const answer = read(
+      PlanAnswer,
+      yield* (yield* Core).call("plan", { of: { _tag: "links", inputs: [search] }, light: true }),
+    );
+    const keys = (answer.inputs?.[0]?.searches ?? []).map((q) => q.key);
+    if (keys.length > 0)
+      yield* emit("status", { code: "searches", params: { keys } }, () =>
+        say("follow.searches", { keys: keys.join(", ") }),
+      );
+  });
+
+// `--search` and `--site`: the one search they make, or undefined without
+// them.  `named`: the arguments beside them, which a search takes none of.
+const searchOf = (i: Obj, named: ReadonlyArray<string>, from: boolean) =>
+  Effect.gen(function* () {
+    const typed = Option.getOrUndefined(i["search"] as Option.Option<string>);
+    const on = Option.getOrUndefined(i["site"] as Option.Option<string>);
+    if (typed === undefined)
+      return on === undefined ? undefined : yield* usageSay("follow.siteNeedsSearch");
+    const words = searchWordsOf(typed);
+    // `--search lofi mix`: the shell gave the rest of the words as links.
+    if (!from && named.length > 0 && !named.some((n) => typedLink(n) !== undefined))
+      return yield* usageSay("follow.quoteSearch", {
+        command: commandLine([
+          "arroxy",
+          "add",
+          "--search",
+          searchWordsOf([words, ...named].join(" ")),
+        ]),
+      });
+    if (from || named.length > 0) return yield* usageSay("follow.searchAlone");
+    if (words === "") return yield* usageSay("follow.searchWords");
+    return { _tag: "search", words, ...(on === undefined ? {} : { on }) } as Obj;
+  });
+
 // The links in `--from`'s file, or in what is piped in for `-`, as the
 // core plans them: those it would take, less, unless `all`, the ones on
 // other sites (`InputPlan.unclaimed`), which most often hold nothing to
@@ -1610,6 +1679,10 @@ export const reportAdded = (
     // The inputs, by index, whose `in_downloads` skip the caller already
     // said, as `--from`'s summary of its links in Downloads does.
     readonly said?: ReadonlySet<number>;
+    // What was typed, by input: for those the add left out, how to search
+    // for the words, or which searches there are.
+    readonly typed?: ReadonlyArray<string>;
+    readonly search?: Obj | undefined;
   },
 ) =>
   Effect.gen(function* () {
@@ -1662,6 +1735,19 @@ export const reportAdded = (
           : []),
       ].join("\n"),
     );
+    const leftOut = (code: string) =>
+      report.skipped.flatMap((s) =>
+        s.path?.[0] === "inputs" &&
+        ((s.params as Obj | undefined)?.["reason"] as Obj | undefined)?.["code"] === code
+          ? [Number(s.path[1])]
+          : [],
+      );
+    // The add stands, and is followed, whatever these answer.
+    yield* searchHint(leftOut("not_a_link").flatMap((n) => o.typed?.[n] ?? [])).pipe(
+      Effect.catch(() => Effect.void),
+    );
+    if (o.search !== undefined && leftOut("not_searchable").length > 0)
+      yield* searchesHint(o.search).pipe(Effect.catch(() => Effect.void));
     yield* sayStopped(report.skipped, o.noWait);
     const add = report.add as Obj | undefined;
     if (add !== undefined) yield* tellReports;
@@ -1685,6 +1771,8 @@ export const addCommand = (view: SchemaView) => {
   const flags = fieldFlags(
     view.choices,
     [
+      "search",
+      "site",
       "profile",
       "remember",
       "ask",
@@ -1707,6 +1795,18 @@ export const addCommand = (view: SchemaView) => {
       from: Flag.String("from").pipe(
         Flag.withDescription(
           "Also add the links in this file of links (notes, a CSV, a page, bookmarks), or - for stdin",
+        ),
+        Flag.optional,
+      ),
+      search: Flag.String("search").pipe(
+        Flag.withDescription(
+          "Search a site for these words in place of a link, and download the top result; --how-many takes more, --ask lists the results to pick from",
+        ),
+        Flag.optional,
+      ),
+      site: Flag.String("site").pipe(
+        Flag.withDescription(
+          "With --search, where to search, such as youtube-music or bluesky (a name it doesn't know lists them all); else the site last picked in Arroxy's window, or YouTube",
         ),
         Flag.optional,
       ),
@@ -1782,7 +1882,9 @@ export const addCommand = (view: SchemaView) => {
         const from = Option.getOrUndefined(i["from"] as Option.Option<string>);
         if (from === undefined && i["allSites"] === true)
           return yield* usageSay("follow.allSitesNeedsFrom");
-        if (from === undefined && named.length === 0) return yield* usageSay("follow.nameToAdd");
+        const search = yield* searchOf(i, named, from !== undefined);
+        if (from === undefined && named.length === 0 && search === undefined)
+          return yield* usageSay("follow.nameToAdd");
         const found =
           from === undefined
             ? {
@@ -1836,7 +1938,11 @@ export const addCommand = (view: SchemaView) => {
           );
         const json = yield* core
           .call("add", {
-            inputs: [...named.map(inputOf), ...found.links.map((url) => ({ _tag: "link", url }))],
+            inputs: [
+              ...named.map(inputOf),
+              ...found.links.map((url) => ({ _tag: "link", url })),
+              ...(search === undefined ? [] : [search]),
+            ],
             ...(profile === undefined ? {} : { profile }),
             ...(i["remember"] === true ? { remember: true } : {}),
             ...(i["again"] === true ? { again: true } : {}),
@@ -1852,20 +1958,26 @@ export const addCommand = (view: SchemaView) => {
             ...(Object.keys(choices).length === 0 ? {} : { choices }),
           })
           .pipe(
+            // A search's refused words or site are its flags'.
             Effect.catchTag("Refused", (r) =>
-              refused(r, { inputs: "link" }, [...named, ...found.links]),
+              refused(r, { inputs: "link", words: "search", on: "site" }, [
+                ...named,
+                ...found.links,
+              ]),
             ),
           );
         // Paused downloads wait for a resume: nothing to follow.
         yield* reportAdded(json, {
           said: new Set(found.inDownloadsAt.map((j) => named.length + j)),
+          typed: named,
+          search,
           noWait: i["noWait"] === true || i["paused"] === true,
           paused: i["paused"] === true,
           timeout: Option.getOrUndefined(i["timeout"] as Option.Option<number>),
         });
       }).pipe(Effect.catchTag("Refused", (r) => refused(r, { inputs: "link" }))),
   ).pipe(
-    Command.withDescription("Add links, and follow their tasks to the end"),
+    Command.withDescription("Add links or a search, and follow their tasks to the end"),
     Command.withExamples([
       {
         command: "arroxy add <link>",
@@ -1876,6 +1988,14 @@ export const addCommand = (view: SchemaView) => {
         description: "Only the sound, and the same for this site's later links",
       },
       { command: "arroxy add <link> <link>", description: "Several links in one add" },
+      {
+        command: 'arroxy add --search "lofi mix"',
+        description: "Search YouTube and download the top result",
+      },
+      {
+        command: 'arroxy add --search "daft punk" --site youtube-music --ask',
+        description: "Search another site, and pick from its results",
+      },
       {
         command: "arroxy add --from bookmarks.html",
         description: "Every link in a file that a site Arroxy knows claims",
@@ -2179,6 +2299,16 @@ export const planCommand = (view: SchemaView) => {
                     ].join("\n"),
               )
               .join("\n"),
+          ).pipe(
+            // For words the add would leave out, how to search for them.
+            Effect.andThen(
+              searchHint(
+                answer.planned.flatMap((p, n) =>
+                  p.input?.ignored?.code === "not_a_link" ? (named[n] ?? []) : [],
+                ),
+              ),
+            ),
+            Effect.catch(() => Effect.void),
           );
         yield* lookingUp ? lookUp(answer, print) : print(new Set());
       }).pipe(Effect.catchTag("Refused", (r) => refused(r, { inputs: "link" }))),

@@ -3771,6 +3771,123 @@ it("add --paused adds its downloads paused and returns once added, with the comm
   expect(r.printed).toContain("Paused: start them with arroxy task resume-add t_a");
 });
 
+// `--search` adds one search; words with no flag are sent as links, which the
+// core leaves out, and are then offered as the search they may be.
+describe("add --search", () => {
+  // Hand-written, modeled on the core's own answers (core's tasks.test.ts):
+  // text that is no link, and a search on a site it has none of.
+  const searches = [
+    { key: "youtube-music", name: "YouTube Music" },
+    { key: "youtube", name: "YouTube" },
+  ];
+  const reasonOf = (input: Obj) =>
+    input["_tag"] === "search"
+      ? {
+          code: "not_searchable",
+          params: { search: "nope" },
+          message: "Arroxy can't search nope",
+        }
+      : { code: "not_a_link", params: {}, message: "Not a link" };
+  const refusing = (method: string, payload: Obj) => {
+    const of = (payload["of"] as Obj | undefined) ?? payload;
+    const inputs = of["inputs"] as ReadonlyArray<Obj>;
+    const planOf = (input: Obj) => ({
+      input,
+      searches,
+      on: input["on"] ?? "youtube-music",
+      taken: false,
+      ignored: reasonOf(input),
+      actions:
+        input["_tag"] === "search"
+          ? []
+          : [
+              {
+                code: "search",
+                params: { search: "YouTube Music" },
+                message: "Search YouTube Music",
+                call: {
+                  _tag: "add",
+                  inputs: [{ _tag: "search", on: "youtube-music", words: input["url"] }],
+                  facts: { lookUp: true },
+                  pin: 0,
+                },
+              },
+            ],
+    });
+    if (method === "plan")
+      return of["_tag"] === "links"
+        ? { planned: [], inputs: inputs.map(planOf) }
+        : {
+            planned: inputs.map((input) => ({
+              input: planOf(input),
+              offer: "none",
+              profile: null,
+              pin: 0,
+              choices: {},
+              names: [],
+              needs: [],
+              notices: [],
+              actions: [],
+            })),
+          };
+    return {
+      outcome: "refused",
+      tasks: [],
+      skipped: inputs.map((input, at) => ({
+        code: "ignored_input",
+        params: { reason: reasonOf(input) },
+        message: reasonOf(input).message,
+        path: ["inputs", at],
+        count: 1,
+        of: { _tag: "task", where: { ids: [] } },
+      })),
+      notices: [],
+    };
+  };
+
+  it("adds one search of the words, on the site --site names or none, and refuses, before anything is added, words left out of quotes with the command that quotes them, a link beside them, and --site alone", async () => {
+    const created = () => ({
+      outcome: "created",
+      add: { _tag: "add", key: "k" },
+      tasks: [{ ref: { _tag: "task", id: "7" }, input: 0, state: { _tag: "queued" } }],
+      skipped: [],
+      notices: [],
+    });
+    const sent = async (...args: ReadonlyArray<string>) => {
+      const r = await run(["add", ...args, "--no-wait"], created);
+      return r.calls.find((c) => c.method === "add")?.payload["inputs"] ?? [r.code, r.printed];
+    };
+    expect(await sent("--search", "  lofi \t mix ", "--site", "youtube-music")).toEqual([
+      { _tag: "search", words: "lofi mix", on: "youtube-music" },
+    ]);
+    expect(await sent("--search", "lofi mix")).toEqual([{ _tag: "search", words: "lofi mix" }]);
+    expect(await sent("--search", "lofi", "mix")).toEqual([
+      2,
+      expect.stringContaining(commandLine(["arroxy", "add", "--search", "lofi mix"])),
+    ]);
+    expect(await sent("--search", "lofi", "https://x.test/a")).toEqual([
+      2,
+      expect.stringContaining("A search is added alone"),
+    ]);
+    expect(await sent("--site", "youtube")).toEqual([
+      2,
+      expect.stringContaining("--site goes with --search"),
+    ]);
+  });
+
+  it("says after words with no flag, in add and in plan, the one command that searches for all of them, and after a site it can't search the ones it can", async () => {
+    const instead = `To search YouTube Music for it: ${commandLine(["arroxy", "add", "--search", "lofi mix"])}`;
+    const added = await run(["add", "lofi", "mix"], refusing);
+    expect(added.code).toBe(1);
+    expect(added.printed.split(instead)).toHaveLength(2);
+    const planned = await run(["plan", "lofi", "mix"], refusing);
+    expect(planned.printed.split(instead)).toHaveLength(2);
+    const nope = await run(["add", "--search", "lofi mix", "--site", "nope"], refusing);
+    expect(nope.printed).toContain("Arroxy can't search nope");
+    expect(nope.printed).toContain("--site takes one of: youtube-music, youtube");
+  });
+});
+
 // `--from` reads the links out of a file and sends only those a known site
 // claims, as the core's plan marks them; --all-sites sends every one.
 describe("add --from a file of links", () => {
@@ -9935,7 +10052,10 @@ it.each([
   // Links or --from: neither is required alone, so the command says so.
   [
     ["add"],
-    ["Name a link to add, or --from a file of links", "Everything it takes: arroxy add --help"],
+    [
+      "Name a link to add, --search some words, or --from a file of links",
+      "Everything it takes: arroxy add --help",
+    ],
   ],
   [
     ["tsak", "list"],

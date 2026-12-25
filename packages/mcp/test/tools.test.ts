@@ -1855,7 +1855,7 @@ describe("what the adapter tells an agent", () => {
   it("shows an add, in the server's instructions and in describe's jobs, that the core takes once the add tool sends it", async () => {
     const jobs = (await run("describe", {}, recording().core)).result.structuredContent.jobs;
     const shown = [...adds(instructions), ...adds((jobs as ReadonlyArray<string>).join("\n"))];
-    expect(shown).toHaveLength(3);
+    expect(shown).toHaveLength(4);
     const required = tool("add").inputSchema["required"] as ReadonlyArray<string>;
     for (const args of shown) {
       // A host checks the tool's own schema before it calls.

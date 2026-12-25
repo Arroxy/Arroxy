@@ -8521,8 +8521,32 @@
         "note": "Error of `arroxy add` when --all-sites is used without --from. Keep the flag names unchanged."
       },
       "nameToAdd": {
-        "text": "Name a link to add, or --from a file of links",
-        "note": "Error of `arroxy add` when it is given nothing to add. Keep the flag name --from unchanged."
+        "text": "Name a link to add, --search some words, or --from a file of links",
+        "note": "Error of `arroxy add` when it is given nothing to add: it names the three ways to say what to add. Keep the flag names --search and --from unchanged."
+      },
+      "siteNeedsSearch": {
+        "text": "--site goes with --search, which names the words to search for",
+        "note": "Error of `arroxy add` when --site is used without --search. Keep the flag names unchanged."
+      },
+      "searchAlone": {
+        "text": "A search is added alone: --search goes without links or --from",
+        "note": "Error of `arroxy add` when --search is given together with links or a file of links. Keep the flag names unchanged."
+      },
+      "quoteSearch": {
+        "text": "Put the words to search for in quotes: {command}",
+        "note": "Error of `arroxy add` when the words after --search aren't in quotes, so only the first was read as the search. {command} is the corrected command line, kept as is."
+      },
+      "searchWords": {
+        "text": "--search takes the words to search for",
+        "note": "Error of `arroxy add` when --search is given no words. Keep the flag name unchanged."
+      },
+      "searchInstead": {
+        "text": "To search {search} for it: {command}",
+        "note": "Hint of `arroxy add` and `arroxy plan` after text that is not a link was left out: the command that searches a website for that text instead. {search} is the website's name, such as YouTube; {command} is a command line, kept as is."
+      },
+      "searches": {
+        "text": "--site takes one of: {keys}",
+        "note": "Hint of `arroxy add --search --site` when --site named a website Arroxy can't search. {keys} is a comma-separated list of names to type after --site, such as youtube, youtube-music; kept as they are."
       },
       "everyLinkElsewhere": {
         "text": "Every link in {from} is on another site ({hosts}): add --all-sites to send {count, plural, one {it} other {them}}",
