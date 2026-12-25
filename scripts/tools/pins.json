@@ -533,7 +533,7 @@
     }
   },
   "bgutils": {
-    "version": "4.0.3-1",
+    "version": "4.0.3-2",
     "licence": "AGPL-3.0-or-later",
     "note": "Arroxy's site-proof minter (packages/bgutils), on bgutils-js and jsdom as its lockfile pins them; the version is bgutils-js's, then the minter's own revision.",
     "workspace": "packages/bgutils",
