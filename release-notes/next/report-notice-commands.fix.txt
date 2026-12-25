@@ -1,0 +1,1 @@
+In the command line, the fix that a notice offers after a change or a new download is now a short command you can type, such as arroxy task download-again 7, instead of a long line of JSON.

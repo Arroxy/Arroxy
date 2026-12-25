@@ -42,7 +42,17 @@ import {
   textOf,
 } from "./out.ts";
 import { type FieldFlags, fieldFlags, overFlags } from "./flags.ts";
-import { actionText, noticesText, reportWrite, sizeSkip, sizeText, skipLines } from "./report.ts";
+import {
+  actionText,
+  noticesText,
+  offeredOn,
+  offersActions,
+  recordAt,
+  reportWrite,
+  sizeSkip,
+  sizeText,
+  skipLines,
+} from "./report.ts";
 import { language, say, wordsFor } from "./say.ts";
 import { howManyValue, keepValue, lengthOf, setPairs, stateOf, usage, usageSay } from "./values.ts";
 import { noticeLines, Offered, recordName, rowLength, type TaskWait, Wording } from "./words.ts";
@@ -346,15 +356,7 @@ const settledNotices = (wait: Wait, w: Wording) =>
             }),
             // The command that sends each fix it offers.
             ...((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).map(
-              (a) =>
-                `  ${
-                  offered === undefined
-                    ? actionText(w, a)
-                    : say("report.actionRun", {
-                        action: w.code("action", a as Coded),
-                        command: offered(t, a),
-                      })
-                }`,
+              (a) => `  ${actionText(w, a, offered?.(t, a))}`,
             ),
           );
         }
@@ -1550,6 +1552,14 @@ export const reportAdded = (
     const w = yield* Wording;
     const report = read(AddReport, json);
     const tasks = report.tasks;
+    const addNotices = report.notices as ReadonlyArray<Obj>;
+    // Read for the commands its notices' actions are sent with, which the
+    // text alone says.
+    const added =
+      report.add === undefined || !offersActions(addNotices) || (yield* Json)
+        ? undefined
+        : yield* recordAt(report.add as Obj);
+    const offered = yield* Offered;
     yield* emit("add", json, () =>
       [
         say("follow.addedOutcome", { outcome: report.outcome, count: tasks.length }),
@@ -1578,7 +1588,7 @@ export const reportAdded = (
                 ]
               : []),
           ]),
-        ...noticesText(w, report.notices as ReadonlyArray<Obj>, "  "),
+        ...noticesText(w, addNotices, "  ", offeredOn(offered, added)),
         ...(o.paused === true && tasks[0] !== undefined
           ? [
               say("follow.addedPaused", {

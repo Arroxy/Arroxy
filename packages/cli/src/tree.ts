@@ -678,6 +678,20 @@ const commandText = (
   );
 };
 
+// The command one offered action's line shows: its call where a command of
+// the noun's own has its verb.
+const lineCommand = (
+  noun: string,
+  ref: Obj,
+  n: NounCommands,
+  p: Placed,
+  all: ReadonlyArray<Placed>,
+) =>
+  reportCommand(p.action) ??
+  (n.own.has(n.verb(String(p.action["code"]))) && p.action["call"] !== undefined
+    ? callCommand(p.action["call"] as Obj)
+    : commandText(noun, ref, n, p, all));
+
 /**
  * The command that sends `action`, one of the actions `record` offers, as
  * `show` writes it; its call where `view` has no type for the record.
@@ -688,7 +702,7 @@ export const offeredCommand = (view: SchemaView, record: Obj, action: Obj): stri
   const p = all.find((q) => q.action === action);
   return t === undefined || p === undefined
     ? callCommand(action["call"] as Obj)
-    : commandText(nounOf(t.type), record["ref"] as Obj, nounCommands(t), p, all);
+    : lineCommand(nounOf(t.type), record["ref"] as Obj, nounCommands(t), p, all);
 };
 
 // The most of the diagnostics' log lines `show` prints, so the versions above
@@ -764,12 +778,7 @@ const actionLine = (
   const a = p.action;
   const label = labelOf(ref, a, w);
   if (appOnly(a)) return `${label}: in the Arroxy app`;
-  const command =
-    reportCommand(a) ??
-    (n.own.has(n.verb(String(a["code"]))) && a["call"] !== undefined
-      ? callCommand(a["call"] as Obj)
-      : commandText(noun, ref, n, p, all));
-  return `${command}  ${label}${tail}`;
+  return `${lineCommand(noun, ref, n, p, all)}  ${label}${tail}`;
 };
 
 // Why the core lists an action unavailable, as its tail: `being_made` is a
