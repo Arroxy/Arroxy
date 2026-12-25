@@ -1,0 +1,1 @@
+A download into a folder picked in the Flatpak, or into a linked folder on another drive, is found where it was saved, so Show in folder works on it right away.

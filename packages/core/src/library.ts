@@ -3239,10 +3239,18 @@ export const makeLibrary = (
       }
       return byRight.find((r) => !lostPlace(r));
     });
+  // A path on the volume mounted at `mount`, a way out of the volume and back
+  // into it walked: a core before this one recorded a file behind a link to
+  // its drive so, as `../../Volumes/X/One.mp4` for `One.mp4`.
+  const outOf = `..${path.sep}`;
+  const walked = (mount: string, within: string) =>
+    within.startsWith(outOf) ? path.relative(mount, path.join(mount, within)) : within;
+  // What two spellings of one place there share.
+  const placeKey = (mount: string, within: string) => clashKey(walked(mount, within));
   // Each of `files` on `volume`, by its path there (`within`), with that
-  // path's other spellings other results record, as `song.mp4` for
-  // `Song.mp4` or an accent written apart from its letter, where the drive
-  // finds the file by both.  Asked before the transaction that records the
+  // path's other spellings other results record (`placeKey`), as `song.mp4`
+  // for `Song.mp4` or an accent written apart from its letter, where the
+  // drive finds the file by both.  Asked before the transaction that records the
   // files, once for them all, since it reads every path recorded on the
   // volume.
   const spelledAt = (
@@ -3252,18 +3260,18 @@ export const makeLibrary = (
     Effect.gen(function* () {
       const out = new Map<string, Array<string>>();
       const byKey = new Map<string, { readonly within: string; readonly at: string }>();
+      const mount = yield* host.mountOf(volume);
       for (const f of files) {
         out.set(f.within, [f.within]);
-        byKey.set(clashKey(f.within), f);
+        if (mount !== undefined) byKey.set(placeKey(mount, f.within), f);
       }
-      const mount = yield* host.mountOf(volume);
       const lengths = [...new Set(files.map((f) => [...f.within].length))];
       // Of one length in every spelling only while each is plain ASCII.
       for (const r of yield* sql<{ path: string }>`SELECT DISTINCT path FROM library_files
         WHERE volume = ${volume}
           AND (length(path) IN (SELECT value FROM json_each(${JSON.stringify(lengths)}))
-            OR path GLOB '*[^ -~]*')`) {
-        const f = byKey.get(clashKey(r.path));
+            OR path GLOB '*[^ -~]*' OR path LIKE ${`${outOf}%`})`) {
+        const f = mount === undefined ? undefined : byKey.get(placeKey(mount, r.path));
         if (f === undefined || mount === undefined || out.has(r.path)) continue;
         const other = path.join(mount, r.path);
         const [a, b] = yield* Effect.all([disk.stat(f.at), disk.stat(other)]).pipe(
@@ -3294,7 +3302,7 @@ export const makeLibrary = (
         WHERE ${ofContents(f.hash)} AND +f.volume = ${f.volume} AND f.path <> ${f.path}
           AND f.result <> ${result} AND f.size = ${st.size} AND f.mtime = ${st.mtime}
           AND r.deleted IS NULL AND ${keepsPlace}`) {
-        if (clashKey(o.path) !== clashKey(f.path)) continue;
+        if (placeKey(mount, o.path) !== placeKey(mount, f.path)) continue;
         const it = yield* Effect.orElseSucceed(
           disk.stat(path.join(mount, o.path)),
           () => undefined,
@@ -3405,32 +3413,34 @@ export const makeLibrary = (
       // spelled, or, once read, of the size and time or the file ID of `st`,
       // the file there now.  SQL picks the rows, since a removal asks this
       // for each of thousands of results, and takes in some too many.
-      const near = (f: Row, st?: FileStat) =>
+      const near = (f: Row, mount: string, st?: FileStat) =>
         Effect.map(
           sql<Row>`SELECT ${cols} FROM library_files f JOIN library_results r ON r.id = f.result
             WHERE f.volume = ${f.volume} AND f.result <> ${id} AND r.deleted IS NULL AND
-              (f.path LIKE ${spelledLike(f.path)} ESCAPE '\\' ${
-                st === undefined
-                  ? sql``
-                  : sql`OR (f.size = ${st.size} AND f.mtime = ${st.mtime})
+              (f.path LIKE ${spelledLike(walked(mount, f.path))} ESCAPE '\\'
+                OR f.path LIKE ${`${outOf}%`} ${
+                  st === undefined
+                    ? sql``
+                    : sql`OR (f.size = ${st.size} AND f.mtime = ${st.mtime})
                       OR substr(f.file_id, instr(f.file_id, ':') + 1) = ${inoOf(st.id)}`
-              })`,
+                })`,
           (rows) => rows.filter((o) => !together.has(o.result)),
         );
-      const samePlace = (f: Row) => {
-        const key = clashKey(f.path);
-        return (o: Row) => clashKey(o.path) === key;
+      const samePlace = (f: Row, mount: string) => {
+        const key = placeKey(mount, f.path);
+        return (o: Row) => placeKey(mount, o.path) === key;
       };
       const out = new Map<string, "others" | "unread">();
       for (const f of own) {
         const mount = yield* host.mountOf(f.volume);
         if (mount === undefined) continue;
         const file = path.join(mount, f.path);
-        const key = pathKey(f.volume, f.path);
+        const key = `${f.volume}\0${placeKey(mount, f.path)}`;
         const makes = placing.get(key) ?? [];
         const looked = yield* Effect.result(disk.stat(file));
         if (looked._tag === "Failure") {
-          if (makes.length > 0 || (yield* near(f)).some(samePlace(f))) out.set(file, "unread");
+          if (makes.length > 0 || (yield* near(f, mount)).some(samePlace(f, mount)))
+            out.set(file, "unread");
           continue;
         }
         const st = looked.success;
@@ -3464,14 +3474,14 @@ export const makeLibrary = (
           ])
             if (
               !together.has(o.result) &&
-              clashKey(o.path) === clashKey(f.path) &&
+              placeKey(mount, o.path) === placeKey(mount, f.path) &&
               (yield* here(o.path))
             )
               out.set(file, "others");
           continue;
         }
-        const others = yield* near(f, st);
-        for (const o of others.filter(samePlace(f)))
+        const others = yield* near(f, mount, st);
+        for (const o of others.filter(samePlace(f, mount)))
           if ((!lostPlace(o) || asRecorded(o)) && (yield* here(o.path))) out.set(file, "others");
         if (out.has(file)) continue;
         const alike = others.filter(
@@ -7292,7 +7302,13 @@ export const makeLibrary = (
         const id = randomId("r");
         // Every file sits beside the stem, or in a folder beside it, on its volume.
         const v = yield* host.volumeOf(path.dirname(stem));
-        const rel = (p: string) => path.join(v.within, path.relative(path.dirname(stem!), p));
+        // A file moved into a folder behind a link is named where it lies, its
+        // links resolved, while `stem` still names the folder as given, so
+        // the way from one to the other is no path on the volume.
+        const rel = (p: string) =>
+          isWithin(p, v.mount)
+            ? path.relative(v.mount, p)
+            : path.join(v.within, path.relative(path.dirname(stem!), p));
         const placedAt = new Map<
           string,
           {

@@ -11542,6 +11542,93 @@ it.effect(
     }),
 );
 
+// Bug: a folder reached through a link into another drive, as each one picked
+// in the Flatpak is, had its files recorded at a place that wasn't there, so
+// Show in folder found none and Remove left them and said they were gone.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["a link to another drive", "link", "drive"],
+  ["a folder in a linked one on another drive", "link/Talks", "drive/Talks"],
+  ["a link on the same drive", "link", "same"],
+  ["a drive's own folder", "drive/Talks", "drive/Talks"],
+] as const)(
+  "a download into %s is recorded where its file is: a look finds it there, a second download of it is skipped, and Remove takes it to the trash",
+  ([, given, lies]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.bin = true;
+      const root = fs.realpathSync(h.dir);
+      const same = path.join(root, "same");
+      fs.mkdirSync(same);
+      // Deeper than what it leads to, so no wrong way there comes out right.
+      const link = path.join(root, "a", "b", "c", "link");
+      fs.mkdirSync(path.dirname(link), { recursive: true });
+      fs.symlinkSync(lies === "same" ? same : h.drive.point, link, "junction");
+      const at = (p: string) =>
+        path.join(p.startsWith("link") ? path.dirname(link) : root, ...p.split("/"));
+      const { file } = yield* doneTask(h, at(given));
+      const lie = path.join(at(lies), path.basename(file));
+      expect(fs.existsSync(lie)).toBe(true);
+      const batch = [{ ref: { _tag: "result", where: {} } }];
+      const looked = (yield* h.call("remove", { batch, dryRun: true }))["results"][0];
+      expect(looked).toMatchObject({ outcome: "removed", skipped: [] });
+      const results = Effect.map(
+        h.call("find", { of: { _tag: "result", where: {} } }),
+        (r) => r["records"] as ReadonlyArray<Rec>,
+      );
+      const [result] = yield* results;
+      expect(result).toMatchObject({ state: "present" });
+      const recorded = result!["files"][0]["path"] as string;
+      expect(fs.realpathSync(recorded)).toBe(lie);
+      // On one drive the folder keeps the name it was given.
+      if (lies === "same" || given === lies) expect(recorded).toBe(file);
+      const again = yield* h.add({
+        again: undefined,
+        choices: { folder: at(given), "embed.cover": false },
+      });
+      yield* h.probe(rich());
+      const had = yield* h.until(again.id, (r) => r["state"]["_tag"] === "done");
+      expect(noticeCodes(had)).toContain("duplicate");
+      expect(yield* results).toHaveLength(1);
+      expect((yield* h.call("remove", { batch }))["results"][0]).toMatchObject({
+        outcome: "removed",
+        skipped: [],
+      });
+      expect(fs.existsSync(lie)).toBe(false);
+    }),
+);
+
+// The newer download, recorded where its file is, and the older one, recorded
+// by a way round through a link as the bug above did, name one place.
+it.effect(
+  "removing a download an earlier Arroxy recorded by a way round to its file leaves a newer download's file that has its name",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.bin = true;
+      const { file, done } = yield* doneTask(h, h.drive.point);
+      const older = done["result"]["ref"] as Rec;
+      yield* h.sql`UPDATE library_files SET
+        path = ${path.join("..", path.basename(h.drive.point), path.basename(file))}`;
+      expect(yield* h.call("get", { ref: older })).toMatchObject({
+        state: "present",
+        files: [{ path: file }],
+      });
+      fs.rmSync(file);
+      const again = yield* doneTask(h, h.drive.point, { duplicates: "again" });
+      expect(again.done["result"]["ref"]).not.toEqual(older);
+      expect(fs.existsSync(file)).toBe(true);
+      expect((yield* h.call("remove", { batch: [{ ref: older }] }))["results"][0]).toMatchObject({
+        outcome: "removed",
+        skipped: [],
+      });
+      expect(fs.existsSync(file)).toBe(true);
+      expect(yield* h.call("get", { ref: again.done["result"]["ref"] })).toMatchObject({
+        state: "present",
+      });
+    }),
+);
+
 // Bug: a file whose folder Arroxy couldn't see any more, as one the Flatpak
 // is no longer given, was reported removed while it was still there.
 it.effect(
