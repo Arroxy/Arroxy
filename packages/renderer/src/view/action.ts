@@ -81,6 +81,7 @@ export function useListActions(id: string | undefined): ReadonlyArray<Action> {
     id === undefined
       ? []
       : [{ _tag: "task", where: { origin: [id], state: ["queued", "active"] } }],
+    "actions",
   );
   return ofList(set?.actions ?? []).map((a) => {
     if (id === undefined || !opensPane(a)) return a;

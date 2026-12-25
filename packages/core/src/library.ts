@@ -7791,12 +7791,13 @@ export const makeLibrary = (
         };
       }),
 
-    // The task that made a result; undefined for one a removed task made
-    // or an id never recorded.
-    taskOfResult: (id: string): Effect.Effect<string | undefined, unknown> =>
+    // By result, the task that made it; none for one a removed task made or
+    // an id never recorded.
+    tasksOfResults: (ids: ReadonlyArray<string>) =>
       Effect.map(
-        sql<{ task: string | null }>`SELECT task FROM library_results WHERE id = ${id}`,
-        (r) => r[0]?.task ?? undefined,
+        sql<{ id: string; task: string }>`SELECT id, task FROM library_results
+          WHERE task IS NOT NULL AND id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+        (rows): ReadonlyMap<string, string> => new Map(rows.map((r) => [r.id, r.task])),
       ),
 
     // Library's checks while the core runs (ARCHITECTURE.md, Library,

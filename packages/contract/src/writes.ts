@@ -1273,7 +1273,10 @@ export const EditItem = annotate(
 // readied for them has been offered, or after a short limit when none is,
 // so a record read back after Start now, Resume or Try now says the
 // download runs, ended or what holds it, never its place in line; one over
-// a set (`where`) answers at once, never waiting on thousands of offers.
+// a set (`where`), an add or the queue answers once its wants are stored,
+// never waiting on thousands of offers: a download it pauses starts nothing
+// more, and one that runs stops within moments, which its record's `steps`
+// show.
 export const editPayload = {
   batch: reqDescribed(
     arr(EditItem),

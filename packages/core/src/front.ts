@@ -395,13 +395,21 @@ const OFFERED_WITHIN = "2 seconds";
 // How often a watch of the queue sends a change that only moved progress.
 const QUEUE_PROGRESS_EVERY = 1_000_000;
 // How long a watch rests after a batch whose work took `took`, both in µs:
-// four times as long, at most half a second, and not at all after a quick
-// one, as nearly every batch is.  Why: what one change moved may take a read
-// of every download there is to tell, a tenth of a second with thousands.  A
-// write of many downloads, such as a Pause, takes turns with that work, so
-// watches that did it again after each download held a Pause of 200 for over
-// half a minute.  All that changes during a rest is one batch.
-const restAfter = (took: number) => (took < 50_000 ? 0 : Math.min(4 * took, 500_000));
+// four times as long, and not at all after a quick one, as nearly every batch
+// is.  Why: what one change moved may take a read of every download there is
+// to tell, a tenth of a second with thousands, and seconds where the disk's
+// reads are dear.  Watches that did it again after each change took the core's
+// whole time: a Pause of 200 took over half a minute, downloads didn't start
+// and small calls waited for seconds.  At most 2 s, which is as old as a count
+// a window shows may get while downloads start and finish.  What a rest is longer than
+// `REST_KEPT` ends with a client's write (`pressed`), whose person waits to see
+// it; so much holds even then, since a client may write once for each of many
+// downloads.  All that changes during a rest is one batch.
+const restAfter = (took: number) => (took < 50_000 ? 0 : Math.min(4 * took, 2_000_000));
+const REST_KEPT = 500_000;
+// The most tasks one write puts ahead of what its watchers still have to
+// read (`wrote`): more than a person picks one by one.
+const AHEAD = 64;
 const noReach = {
   tasks: { count: 0, of: ids([]) },
   adds: { count: 0, of: { _tag: "add", where: { ids: [] } } },
@@ -692,6 +700,50 @@ export const makeFront = (deps: {
   // record says and which ends every watch.
   let stopping = false;
   const stopped = Deferred.makeUnsafe<void>();
+  // Clients' writes: how many run, how many times one began or ended, and what
+  // the next such time ends, every watch's long rest (`restAfter`).
+  const pressed = { running: 0, seen: 0, next: Deferred.makeUnsafe<void>() };
+  const writing = <A, E, R>(write: Effect.Effect<A, E, R>) => {
+    const count = (by: 1 | -1) =>
+      Effect.sync(() => {
+        pressed.running += by;
+        pressed.seen++;
+        const was = pressed.next;
+        // First, as those it wakes run at once and may wait for the next.
+        pressed.next = Deferred.makeUnsafe<void>();
+        Deferred.doneUnsafe(was, Exit.void);
+      });
+    return Effect.acquireUseRelease(
+      count(1),
+      () => write,
+      () => count(-1),
+    );
+  };
+  // The few tasks clients' last writes reached, numbered as they were written:
+  // a watch sends them before the rest of a batch.  Why: a Resume of the
+  // queue moves every task there is, whose records take a watch many seconds
+  // to read, and whoever then pauses five of them waits to see those five.
+  // Of one that reached more than a few, as a playlist's own Pause does, the
+  // rows of the lists above them, which show it for all.
+  const wrote: { count: number; last: ReadonlyArray<{ readonly n: number; readonly id: string }> } =
+    { count: 0, last: [] };
+  const wroteTasks = (ids: ReadonlyArray<string>) =>
+    Effect.gen(function* () {
+      const few = ids.length > AHEAD ? yield* tasks.listsOver(ids) : ids;
+      if (few.length > AHEAD) return;
+      wrote.last = [...wrote.last, ...few.map((id) => ({ n: ++wrote.count, id }))].slice(
+        -4 * AHEAD,
+      );
+    });
+  // What a write reached, by its report: its call may name them by a set, such
+  // as the reach of an action.
+  const reached = (r: { readonly dryRun: boolean; readonly results: ReadonlyArray<Obj> }) =>
+    r.dryRun
+      ? []
+      : r.results.flatMap((x) => {
+          const { tasks } = x["reach"] as { readonly tasks: { readonly of: Obj } };
+          return ((tasks.of["where"] as Obj | undefined)?.["ids"] ?? []) as ReadonlyArray<string>;
+        });
 
   const absent = (ref: Obj, what: string) => ({
     _tag: "absent",
@@ -4520,7 +4572,12 @@ export const makeFront = (deps: {
         const ref = x["ref"] as Obj;
         return ref["_tag"] === "task" && typeof ref["id"] === "string" ? [ref["id"]] : [];
       });
-      if (named.length > 0 && p["dryRun"] !== true) yield* tasks.offered(named, OFFERED_WITHIN);
+      if (p["dryRun"] === true) return report;
+      yield* wroteTasks([...new Set([...named, ...reached(report)])]);
+      if (named.length > 0) {
+        yield* tasks.offered(named, OFFERED_WITHIN);
+        yield* wroteTasks(named);
+      }
       return report;
     });
 
@@ -5014,9 +5071,10 @@ export const makeFront = (deps: {
     Stream.unwrap(
       Effect.gen(function* () {
         const of = p["of"] as Obj;
-        for (const k of ["fields", "groupBy"] as const)
-          if (p[k] !== undefined)
-            return yield* refuse(notBuilt([k], "projected or grouped watches"));
+        if (p["groupBy"] !== undefined)
+          return yield* refuse(notBuilt(["groupBy"], "grouped watches"));
+        // Each record cut to these, as `find` answers it.
+        const fields = p["fields"] as ReadonlyArray<string> | undefined;
         // `held`: whether the client holds the changed task as a member,
         // when this watch hasn't told it.
         // A record a match or a snapshot already read rides with its ref.
@@ -5038,6 +5096,23 @@ export const makeFront = (deps: {
         let endedSince: number | undefined;
         // Whether the client was last told each record is in the set.
         const told = new Map<string, boolean>();
+        // For a watch of tasks, those each result's change in the batch under
+        // way touches (Tasks' `touchedBy`).
+        let touched: ReadonlyMap<string, ReadonlySet<string>> = new Map();
+        const touches = (c: Change) =>
+          c.type === "result" && c.progress !== true ? touched.get(c.key) : undefined;
+        // Which of a batch's tasks are in the set, read at once before its
+        // changes are matched one by one; and that read.
+        let batchIn:
+          | { readonly of: ReadonlySet<string>; readonly in: ReadonlySet<string> }
+          | undefined;
+        let readMembers:
+          | ((ids: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<string>, unknown>)
+          | undefined;
+        const membersOf = (of: ReadonlySet<string>) =>
+          readMembers === undefined || of.size === 0
+            ? Effect.succeed(undefined)
+            : Effect.map(readMembers([...of]), (ids) => ({ of, in: new Set(ids) }));
         // A set's membership as a watch reads it: a change to a record of
         // `type` matches while the record is in the set or the client was
         // last told it is, leaving once it isn't; the snapshot counts every
@@ -5072,8 +5147,8 @@ export const makeFront = (deps: {
             return send.map(refOf);
           }),
         });
-        // A derived watch's (`derived`, below) read of what a whole batch
-        // changed.
+        // What a whole batch changed, read once: a derived watch's (`derived`,
+        // below), and beyond `matches` the finished rows'.
         let readBatch:
           | ((changes: ReadonlyArray<Change>) => Effect.Effect<ReadonlyArray<Match>, unknown>)
           | undefined;
@@ -5170,16 +5245,23 @@ export const makeFront = (deps: {
               ? Effect.succeed({ ref: one, left: false })
               : one._tag !== "task"
                 ? Effect.succeed(undefined)
-                : Effect.map(tasks.touchedBy(c), (ids) =>
-                    ids?.includes(k) === true ? { ref: one, left: false } : undefined,
+                : Effect.succeed(
+                    touches(c)?.has(k) === true ? { ref: one, left: false } : undefined,
                   );
           snapshot = Effect.map(tasks.exists(one), (e) => (e ? [one] : []));
         } else if (of["_tag"] === "task" && of["where"] !== undefined) {
           const w = yield* taskWhere(of["where"] as Obj, ["of"]);
           where = w;
+          readMembers = (ids) =>
+            tasks.idsOf({
+              ...w,
+              ids: w.ids === undefined ? ids : ids.filter((id) => w.ids!.includes(id)),
+            });
+          const inSet = (id: string) =>
+            batchIn?.of.has(id) === true ? Effect.succeed(batchIn.in.has(id)) : tasks.inSet(id, w);
           const set = setWatch(
             "task",
-            (key) => tasks.inSet(key, w),
+            inSet,
             tasks.idsOf(w),
             (id) => ({ _tag: "task", id }),
             // Membership stays the whole set, so a task the client holds,
@@ -5188,23 +5270,21 @@ export const makeFront = (deps: {
             Effect.suspend(() => tasks.watchStart(w, endedSince)),
           );
           ({ members, snapshot } = set);
-          let inWatch: NonNullable<typeof matches> = set.matches;
           if (w.finishedRow === true) {
             const rows = tasks.rowsWatch();
             // One change may move many rows, all at its one cursor, which a resume would go on after.
             fresh = true;
             // Before the members are read: a change between the two is then looked at again.
             snapshot = Effect.andThen(rows.start, snapshot);
-            inWatch = (c, held) =>
+            // Read once a batch: each download of a list asks for all under it.
+            readBatch = (changes) =>
               Effect.gen(function* () {
-                const own = yield* set.matches(c, held);
-                const out: Array<Match> = own === undefined ? [] : [own];
-                if (c.type !== "task" || c.progress === true) return out;
-                const moved = (yield* rows.moved(c.key)).filter(
-                  (id) => id !== c.key && w.ids?.includes(id) !== false,
-                );
-                if (moved.length === 0) return out;
+                const moved = (yield* rows.moved(
+                  changes.flatMap((c) => (c.type === "task" && c.progress !== true ? [c.key] : [])),
+                )).filter((id) => w.ids?.includes(id) !== false);
+                if (moved.length === 0) return [];
                 const inside = new Set(yield* tasks.idsOf({ ...w, ids: moved }));
+                const out: Array<Match> = [];
                 for (const id of moved) {
                   const is = inside.has(id);
                   if (is === (told.get(id) ?? false)) continue;
@@ -5221,20 +5301,14 @@ export const makeFront = (deps: {
           // deleted outside Arroxy shows not found at Library's next check of
           // its result, as a result's watch shows it.
           matches = (c, held) =>
-            Effect.flatMap(
-              tasks.touchedBy(c),
-              (ids): Effect.Effect<Match | ReadonlyArray<Match> | undefined, unknown> =>
-                ids === undefined
-                  ? inWatch(c, held)
-                  : Effect.map(
-                      Effect.filter(ids, (id) => tasks.inSet(id, w)),
-                      (inside): ReadonlyArray<Match> =>
-                        inside.map((id) => {
-                          told.set(id, true);
-                          return { ref: { _tag: "task", id }, left: false };
-                        }),
-                    ),
-            );
+            c.type !== "result"
+              ? set.matches(c, held)
+              : Effect.map(Effect.filter([...(touches(c) ?? [])], inSet), (inside) =>
+                  inside.map((id): Match => {
+                    told.set(id, true);
+                    return { ref: { _tag: "task", id }, left: false };
+                  }),
+                );
         } else if (of["_tag"] === "add" && of["where"] !== undefined) {
           const w = yield* addSetOf(of["where"] as Obj, ["of"]);
           ({ matches, members, snapshot } = setWatch(
@@ -5412,7 +5486,10 @@ export const makeFront = (deps: {
         // The time in the last cursor the client was sent: none on a fresh
         // watch.
         let cursorAt: number | undefined = asked === null ? undefined : Number(asked[3]);
+        // The event it names.
+        let cursorSeq = asked === null ? 0 : Number(asked[2]);
         const cursor = (seq: number) => {
+          cursorSeq = seq;
           cursorAt = hub.timeOf(seq);
           return `${startId}:${seq}:${cursorAt}`;
         };
@@ -5421,24 +5498,53 @@ export const makeFront = (deps: {
           seq: number,
           left: boolean,
           read?: { readonly record: Obj; readonly view: number },
-        ) =>
-          Effect.flatMap(
-            left
-              ? Effect.succeed(undefined)
-              : read !== undefined
-                ? Effect.succeed(read)
-                : recordViewed(ref, session),
-            (got) =>
-              readAnswer(
-                WatchEvent,
-                got === undefined || unsendable(got.record)
-                  ? { _tag: "left", cursor: cursor(seq), ref }
-                  : { _tag: "record", cursor: cursor(seq), view: got.view, record: got.record },
-              ),
-          );
+        ): Effect.Effect<unknown, unknown> =>
+          // A download none of whose fields are asked for says that it changed,
+          // its record never worked out: a client of its set's actions alone.
+          fields?.length === 0 && !left && ref._tag === "task"
+            ? Effect.flatMap(tasks.revisionOf(ref.id), (revision) =>
+                encode(
+                  WatchEvent,
+                  revision === undefined
+                    ? { _tag: "left", cursor: cursor(seq), ref }
+                    : {
+                        _tag: "projected",
+                        cursor: cursor(seq),
+                        record: { type: "task", ref, revision: String(revision), fields: {} },
+                      },
+                ),
+              )
+            : Effect.flatMap(
+                left
+                  ? Effect.succeed(undefined)
+                  : read !== undefined
+                    ? Effect.succeed(read)
+                    : recordViewed(ref, session),
+                (got) =>
+                  readAnswer(
+                    WatchEvent,
+                    got === undefined || unsendable(got.record)
+                      ? { _tag: "left", cursor: cursor(seq), ref }
+                      : fields !== undefined
+                        ? {
+                            _tag: "projected",
+                            cursor: cursor(seq),
+                            record: projectionOf(got.record, fields),
+                          }
+                        : {
+                            _tag: "record",
+                            cursor: cursor(seq),
+                            view: got.view,
+                            record: got.record,
+                          },
+                  ),
+              );
         // What the batch under way has cost (`restAfter`): the watch's own
         // work, never a wait for its client to take what it sends.
         let worked = 0;
+        // The writes seen as it began: one since may have changed what it
+        // didn't read.
+        let seen = 0;
         const working = <A, E, R>(work: Effect.Effect<A, E, R>) =>
           Effect.flatMap(now, (from) =>
             Effect.ensuring(
@@ -5448,14 +5554,38 @@ export const makeFront = (deps: {
           );
         // Comes after a batch, never before one, so a change after a quiet
         // moment is sent at once.  The log keeps what comes meanwhile, and a
-        // stop ends the rest.  Progress alone moves no count, so none follows
-        // it, else a press would wait nearly always while downloads run.
+        // stop ends the rest.
         const restAfterBatch = (es: ReadonlyArray<Logged>) =>
           Effect.suspend(() => {
-            const pause = es.every((e) => e.change.progress === true) ? 0 : restAfter(worked);
-            return pause === 0
-              ? Effect.void
-              : Effect.race(Effect.sleep(Duration.micros(BigInt(pause))), Deferred.await(stopped));
+            const pause = restAfter(worked);
+            if (pause === 0) return Effect.void;
+            const rest = (us: number) => Effect.sleep(Duration.micros(BigInt(us)));
+            // Once a client's write is done, so that one look tells it, or a
+            // while after a long one began, to tell what it did so far.
+            const written = Effect.andThen(
+              Deferred.await(pressed.next),
+              Effect.suspend(() =>
+                pressed.running === 0
+                  ? Effect.void
+                  : Effect.race(rest(REST_KEPT), Deferred.await(pressed.next)),
+              ),
+            );
+            // After progress alone a write ends all of it, else a press would
+            // wait nearly always while downloads run.
+            const kept = es.every((e) => e.change.progress === true)
+              ? 0
+              : Math.min(pause, REST_KEPT);
+            return Effect.race(
+              Effect.andThen(
+                rest(kept),
+                Effect.suspend(() =>
+                  pause === kept || pressed.seen !== seen
+                    ? Effect.void
+                    : Effect.race(rest(pause - kept), written),
+                ),
+              ),
+              Deferred.await(stopped),
+            );
           });
         // A set's actions, sent when its total or a verb's count changed since
         // the last sent; the reaches of those last sent outlive any number of other
@@ -5478,16 +5608,79 @@ export const makeFront = (deps: {
                     (yield* outsideOf) === lastOutside
                   )
                     return Stream.empty;
-                  const c = yield* tasks.setCounts(where!);
+                  // In one view: a press stored between the two reads was sent,
+                  // and the counts before it remembered, so that a press back to
+                  // them sent nothing.
+                  const { c, a } = yield* deps.snapshot(
+                    Effect.gen(function* () {
+                      const c = yield* tasks.setCounts(where!);
+                      return {
+                        c,
+                        a: c.counts === lastCounts ? undefined : yield* actionsOf(where!),
+                      };
+                    }),
+                  );
                   lastOutside = c.outside;
-                  if (c.counts === lastCounts) return Stream.empty;
+                  if (a === undefined) return Stream.empty;
                   lastCounts = c.counts;
-                  const a = yield* actionsOf(where!);
                   return Stream.fromEffect(
                     encode(WatchEvent, { _tag: "actions", cursor: cursor(seq), ...a }),
                   );
                 }).pipe(working),
               );
+        // Sends `ms`, each at its event's cursor.  The tasks clients write
+        // meanwhile (`wrote`) go before what is left, at the last cursor sent:
+        // a resume from there still reads all they went ahead of, and their own
+        // events, which send them once more in their turn.  After as many as went
+        // ahead, as many of those left go before it looks again: a client that
+        // writes without a pause at most doubles what the rest wait.
+        let aheadRead = wrote.count;
+        const sending = (ms: ReadonlyArray<{ readonly m: Match; readonly seq: number }>) => {
+          const left = new Map(ms.map((x) => [JSON.stringify(x.m.ref), x]));
+          let owed = 0;
+          const ahead = Effect.gen(function* () {
+            const out: Array<unknown> = [];
+            if (owed > 0) {
+              owed--;
+              return out;
+            }
+            if (aheadRead === wrote.count || of["_tag"] !== "task" || matches === undefined)
+              return out;
+            const ids = new Set(wrote.last.flatMap((x) => (x.n > aheadRead ? [x.id] : [])));
+            aheadRead = wrote.count;
+            // The one sent right after this look is the first of them.
+            owed = ids.size - 1;
+            batchIn = yield* membersOf(ids);
+            for (const key of ids) {
+              const change = { type: "task", key } as const;
+              const m = yield* matches(change, held({ seq: hub.current(), change }));
+              for (const x of m === undefined ? [] : "ref" in m ? [m] : m) {
+                left.delete(JSON.stringify(x.ref));
+                out.push(yield* recordEvent(x.ref, cursorSeq, x.left));
+              }
+            }
+            batchIn = undefined;
+            return out;
+          });
+          return Stream.fromIterable([...left]).pipe(
+            Stream.mapEffect(([k, { m, seq }]) =>
+              Effect.gen(function* () {
+                const out = yield* ahead;
+                if (left.has(k))
+                  out.push(
+                    yield* recordEvent(
+                      m.ref,
+                      seq,
+                      m.left,
+                      m.record === undefined ? undefined : { record: m.record, view: m.view! },
+                    ),
+                  );
+                return out;
+              }).pipe(working),
+            ),
+            Stream.flattenIterable,
+          );
+        };
         // Starting over: `reset`, the matching records now, the set's
         // actions and `live`, the client holding only what this sends.
         const startOver = (from: number) => {
@@ -5505,16 +5698,14 @@ export const makeFront = (deps: {
               ),
             ),
             Stream.concat(
-              Stream.fromIterableEffect(snapshot).pipe(
-                Stream.mapEffect((x) =>
-                  "ref" in x
-                    ? recordEvent(
-                        x.ref,
-                        from,
-                        false,
-                        x.record === undefined ? undefined : { record: x.record, view: x.view! },
-                      )
-                    : recordEvent(x, from, false),
+              Stream.unwrap(
+                Effect.map(snapshot, (xs) =>
+                  sending(
+                    xs.map((x) => ({
+                      m: { ...("ref" in x ? x : { ref: x }), left: false },
+                      seq: from,
+                    })),
+                  ),
                 ),
               ),
               Stream.concat(
@@ -5533,6 +5724,7 @@ export const makeFront = (deps: {
           Stream.unwrap(
             Effect.gen(function* () {
               worked = 0;
+              seen = pressed.seen;
               const sent = new Map<string, { m: Match; seq: number }>();
               const put = (ms: ReadonlyArray<Match>, seq: number) => {
                 for (const m of ms) {
@@ -5546,6 +5738,14 @@ export const makeFront = (deps: {
               // task's change.
               let moved: number | undefined;
               let inside = false;
+              if (of["_tag"] === "task") touched = yield* tasks.touchedBy(es.map((e) => e.change));
+              const ids = new Set([
+                ...es.flatMap((e) =>
+                  e.change.type === "task" && e.change.progress !== true ? [e.change.key] : [],
+                ),
+                ...[...touched.values()].flatMap((x) => [...x]),
+              ]);
+              batchIn = es.length < 2 ? undefined : yield* membersOf(ids);
               for (const e of es) {
                 const m = matches === undefined ? undefined : yield* matches(e.change, held(e));
                 const ms = m === undefined ? [] : "ref" in m ? [m] : m;
@@ -5555,19 +5755,20 @@ export const makeFront = (deps: {
                 if (ms.length > 0 || (outsideOf !== undefined && e.change.type === "task"))
                   moved = e.seq;
               }
-              if (readBatch !== undefined) put(yield* readBatch(es.map((e) => e.change)), at);
+              if (readBatch !== undefined) {
+                const ms = yield* readBatch(es.map((e) => e.change));
+                put(ms, at);
+                if (ms.length > 0) {
+                  inside = true;
+                  moved = at;
+                }
+              }
+              // What was read of the batch's tasks is told; one ahead of the
+              // rest is looked at anew.
+              batchIn = undefined;
               const xs = [...sent.values()];
               return Stream.concat(
-                Stream.fromIterable(xs).pipe(
-                  Stream.mapEffect(({ m, seq }) =>
-                    recordEvent(
-                      m.ref,
-                      seq,
-                      m.left,
-                      m.record === undefined ? undefined : { record: m.record, view: m.view! },
-                    ).pipe(working),
-                  ),
-                ),
+                sending(xs),
                 moved === undefined
                   ? Stream.empty
                   : actionsEvent(Math.max(moved, xs.at(-1)?.seq ?? moved), !inside),
@@ -5625,7 +5826,12 @@ export const makeFront = (deps: {
         case "plan":
           return yield* encode(PlanAnswer, yield* plan(p, session));
         case "add":
-          return yield* encode(AddReport, yield* whole(add(p, session)));
+          return yield* encode(
+            AddReport,
+            yield* writing(
+              Effect.tap(whole(add(p, session)), (r) => wroteTasks(r.tasks.map((t) => t.ref.id))),
+            ),
+          );
         case "get": {
           const record = yield* get(p["ref"] as Obj, session);
           const fields = p["fields"] as ReadonlyArray<string> | undefined;
@@ -5636,9 +5842,12 @@ export const makeFront = (deps: {
         case "find":
           return yield* readAnswer(FindPage, yield* find(p, session));
         case "edit":
-          return yield* encode(WriteReport, yield* edited(p, session));
+          return yield* encode(WriteReport, yield* writing(edited(p, session)));
         case "remove":
-          return yield* encode(WriteReport, yield* write(p, session, true));
+          return yield* encode(
+            WriteReport,
+            yield* writing(Effect.tap(write(p, session, true), (r) => wroteTasks(reached(r)))),
+          );
         case "wait":
           return yield* encode(WaitAnswer, yield* wait(p));
         case "watch":

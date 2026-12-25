@@ -1485,7 +1485,7 @@ it.effect.each(["its add's", "the list's own"] as const)(
           ? h.tasks().writeAdd(key, { want }, undefined, h.session, false)
           : h.write(id, { want });
       yield* pause("paused");
-      expect(h.stopped).toContain(stepId(t.step));
+      yield* h.until(id, () => h.stopped.includes(stepId(t.step)));
       const tabStarts = () =>
         Effect.map(h.started, (all) => all.filter((x) => x.step.on === tab!.id).length);
       const before = yield* tabStarts();
@@ -1597,7 +1597,7 @@ it.effect(
       const lb = yield* h.probeOf(b!.id, sb!.id);
       yield* walk(lb, "S", s, [items(1, 10)]);
       yield* h.tasks().writeAdd(key, { want: "paused" }, undefined, h.session, false);
-      expect(h.stopped).toContain(stepId(lb.step));
+      yield* h.until(b!.id, () => h.stopped.includes(stepId(lb.step)));
       const bStarts = () =>
         Effect.map(h.started, (all) => all.filter((x) => x.step.task === b!.id).length);
       const before = yield* bStarts();
@@ -3055,6 +3055,9 @@ it.effect(
       );
       expect(linksOf(yield* h.entryTasks(two.key, two.id))).toEqual(["PL2"]);
       yield* h.write(two.id, { want: "go" });
+      yield* h.until(two.id, () =>
+        Effect.map(h.entryTasks(two.key, two.id), (all) => all.length === 2),
+      );
       const kept = yield* h.entryTasks(two.key, two.id);
       expect(linksOf(kept).sort()).toEqual(["PL2", "w1"]);
       expect(kept.every((e) => e.want === "go" || e.want === null)).toBe(true);

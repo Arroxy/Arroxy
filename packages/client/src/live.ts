@@ -275,9 +275,11 @@ export interface Live {
    * the pages of `find` in that sort read so far, the first read once the
    * watch is live: for a set whose records the watch's snapshot leaves out
    * once ended, such as history.  Its set appears once the first page is
-   * in, or with `refused` when the core refuses to read it.
+   * in, or with `refused` when the core refuses to read it.  With
+   * "actions", only its set's actions and total are kept, its `records`
+   * empty: the core then works out no record for it, however large the set.
    */
-  readonly follow: (name: string, of: object, paging?: Paging) => () => void;
+  readonly follow: (name: string, of: object, as?: Paging | "actions") => () => void;
   /** Reads a paged watch's next page, if it has one and isn't reading one. */
   readonly more: (name: string) => void;
   /** A contract call; rejects `CallRefused` when the core refuses it, `CoreFailed` when it fails on its own bug, `ConnectError` with no session. */
@@ -309,6 +311,8 @@ type Follow = {
   set: Watched | undefined;
   fiber: Fiber.Fiber<void, never> | undefined;
   paged: Paged | undefined;
+  // Only its set's actions are asked for.
+  actions: boolean;
 };
 type Refusal = { readonly code: string; readonly message: string };
 const refusalOf = (e: Refused): Refusal => ({
@@ -553,7 +557,11 @@ export const liveOn = (
 
   const once = (s: Session, name: string, f: Follow) =>
     Stream.runForEach(
-      s.watch({ of: f.of, ...(f.cursor === undefined ? {} : { cursor: f.cursor }) }),
+      s.watch({
+        of: f.of,
+        ...(f.actions ? { fields: [] } : {}),
+        ...(f.cursor === undefined ? {} : { cursor: f.cursor }),
+      }),
       (raw) =>
         Effect.sync(() => {
           let e: Event;
@@ -784,10 +792,14 @@ export const liveOn = (
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    follow: (name, of, paging) => {
+    follow: (name, of, as) => {
+      const paging = as === "actions" ? undefined : as;
+      const actions = as === "actions";
       const old = follows.get(name);
       const f: Follow =
-        old !== undefined && refKey([old.of, old.paged?.paging]) === refKey([of, paging])
+        old !== undefined &&
+        old.actions === actions &&
+        refKey([old.of, old.paged?.paging]) === refKey([of, paging])
           ? old
           : {
               of,
@@ -797,6 +809,7 @@ export const liveOn = (
               pending: undefined,
               set: undefined,
               fiber: undefined,
+              actions,
               paged:
                 paging === undefined
                   ? undefined

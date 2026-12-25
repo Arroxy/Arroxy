@@ -111,7 +111,7 @@ const records = <T,>(s: LiveState, name: keyof typeof base) =>
 /** The watch a selection's actions come from, by its tasks. */
 const setName = (ids: ReadonlyArray<string>) => `set:${[...ids].sort().join(" ")}`;
 /** The watch of a ref the core composed, by the ref. */
-const refName = (of: unknown) => `ref:${refKey(of)}`;
+const refName = (of: unknown, only?: "actions") => `${only ?? "ref"}:${refKey(of)}`;
 
 // The queue record until the core's first answer: nothing queued, no actions.
 const noQueue = {
@@ -760,7 +760,8 @@ export function useSetActions(ids: ReadonlyArray<string>) {
   const l = useCore();
   const name = setName(ids);
   useEffect(
-    () => (ids.length > 0 ? l.follow(name, { _tag: "task", where: { ids } }) : undefined),
+    () =>
+      ids.length > 0 ? l.follow(name, { _tag: "task", where: { ids } }, "actions") : undefined,
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `ids`
     [l, name],
   );
@@ -775,15 +776,18 @@ const noActions: ReadonlyArray<Action> = [];
  * actions, in the refs' order, undefined until its first answer.  Each ref is followed from when
  * it joins the refs until it leaves them, so a ref that comes or goes
  * leaves the others' sets as they are, never read again from the start.
+ * `only`: their actions alone, their tasks left empty and never worked out,
+ * for a caller that shows none of them.
  */
-export function useRefSets(refs: ReadonlyArray<unknown>) {
+export function useRefSets(refs: ReadonlyArray<unknown>, only?: "actions") {
   const l = useCore();
   const offs = useRef(new Map<string, () => void>());
   const key = refs.map(refKey).join("\n");
   useEffect(() => {
     const now = new Map(refs.map((of) => [refKey(of), of]));
     for (const [k, of] of now)
-      if (!offs.current.has(k)) offs.current.set(k, l.follow(refName(of), of as object));
+      if (!offs.current.has(k))
+        offs.current.set(k, l.follow(refName(of, only), of as object, only));
     for (const [k, off] of offs.current)
       if (!now.has(k)) {
         off();
@@ -802,7 +806,7 @@ export function useRefSets(refs: ReadonlyArray<unknown>) {
   const last = useRef<ReadonlyArray<LiveState["sets"][string] | undefined>>([]);
   const sets = useSyncExternalStore(l.subscribe, () => {
     const { sets } = l.get();
-    const now = refs.map((of) => sets[refName(of)]);
+    const now = refs.map((of) => sets[refName(of, only)]);
     if (now.length !== last.current.length || now.some((w, i) => w !== last.current[i]))
       last.current = now;
     return last.current;

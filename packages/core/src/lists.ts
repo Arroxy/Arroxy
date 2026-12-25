@@ -4841,13 +4841,21 @@ export const makeLists = (deps: ListsDeps) => {
       ),
     // The unended tasks under a list's task, at any depth, those started first.
     unendedUnder: (task: string) =>
-      sql<{ id: string; epoch: number; want: TaskWant | null }>`
+      sql<{
+        id: string;
+        epoch: number;
+        add_key: string;
+        want: TaskWant | null;
+        want_at: number | null;
+        rest_at: number | null;
+        ended: number | null;
+      }>`
         WITH RECURSIVE sub(id) AS (
           SELECT d.task FROM tasks_decisions d WHERE d.walk_task = ${task} AND d.task IS NOT NULL
           UNION
           SELECT d.task FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
           WHERE d.task IS NOT NULL)
-        SELECT id, epoch, want FROM tasks_tasks
+        SELECT id, epoch, add_key, want, want_at, rest_at, ended FROM tasks_tasks
         WHERE id IN (SELECT id FROM sub) AND ended IS NULL ORDER BY started IS NULL`,
     // How many downloads a list's task has done, at any depth, of how many it
     // keeps (contract `TaskRecord.downloads`): those its walks kept, less

@@ -543,6 +543,8 @@ const setup = Effect.gen(function* () {
   // While set, a stop of a running step ends once it is done, as a tool's
   // stop waits for its process to end; `reached` is done once one waits.
   const stopGate: { value?: Deferred.Deferred<void>; reached?: Deferred.Deferred<void> } = {};
+  // Each running step told to stop, as its stop begins.
+  const stopping = yield* Queue.unbounded<StepRef>();
   // Each task whose end the core told Sites of.
   const ended: Array<string> = [];
   // Each item Get it signed in sent to Sites, with the epoch it applies from.
@@ -705,7 +707,10 @@ const setup = Effect.gen(function* () {
       Effect.sync(() => !past.has(stepId(step)) || (roomInTurn.value && past.delete(stepId(step)))),
     stop: (step: StepRef) =>
       Effect.gen(function* () {
-        if (running.delete(stepId(step))) stopped.push(stepId(step));
+        if (running.delete(stepId(step))) {
+          stopped.push(stepId(step));
+          yield* Queue.offer(stopping, step);
+        }
         // As Sites does, a step's try ends with it, held between requests or not.
         agains.delete(stepId(step));
         if (stopGate.reached !== undefined) yield* Deferred.succeed(stopGate.reached, undefined);
@@ -1249,7 +1254,9 @@ const setup = Effect.gen(function* () {
     state: UpdateState;
     asked: Array<string | null>;
   } = { state: { phase: "offered" }, asked: [] };
-  // Each offer's answer, as the Dispatcher gets it.
+  // Each step as the Dispatcher begins its offer, which goes on at once to its
+  // download's lock, and each offer's answer, as the Dispatcher gets it.
+  const offering = yield* Queue.unbounded<StepRef>();
   const offered = yield* Queue.unbounded<{ step: StepRef; tag: string; code?: string }>();
   // What a read of the local browser gives.
   const browser: { read: BrowserRead } = {
@@ -1385,12 +1392,15 @@ const setup = Effect.gen(function* () {
     );
     own = yield* makeDispatcher(
       (step, found, reply) =>
-        Effect.tap(t.offer(step, found, reply), (r) =>
-          Queue.offer(offered, {
-            step,
-            tag: r._tag,
-            ...(r._tag === "hold" ? { code: r.hold.code } : {}),
-          }),
+        Queue.offer(offering, step).pipe(
+          Effect.andThen(t.offer(step, found, reply)),
+          Effect.tap((r) =>
+            Queue.offer(offered, {
+              step,
+              tag: r._tag,
+              ...(r._tag === "hold" ? { code: r.hold.code } : {}),
+            }),
+          ),
         ),
       t.held,
     );
@@ -1403,16 +1413,30 @@ const setup = Effect.gen(function* () {
       get unfit() {
         return unfit;
       },
-      // Counted: a set watch works out its actions from the set's counts.
+      // Counted: a set watch works out its actions from the set's counts,
+      // and sends the records it reads.
       tasks: {
         ...t,
+        taskRecord: (...of) =>
+          Effect.andThen(
+            Effect.sync(() => void records.n++),
+            t.taskRecord(...of),
+          ),
         setCounts: (w) =>
           Effect.andThen(
             Effect.suspend(() => {
               setCounts.n++;
               return TestClock.adjust(setCounts.takes);
             }),
-            t.setCounts(w),
+            Effect.tap(t.setCounts(w), () =>
+              Effect.gen(function* () {
+                const g = setCounts.next;
+                if (g === undefined) return;
+                delete setCounts.next;
+                yield* Deferred.succeed(g.counted, undefined);
+                yield* Deferred.await(g.go);
+              }),
+            ),
           ),
       },
       settings: {
@@ -1506,7 +1530,16 @@ const setup = Effect.gen(function* () {
   // The front's reads of a view of the database, and of a set's counts.
   const frontReads = { n: 0 };
   // `takes`: how far a count moves the clock, as one over thousands does.
-  const setCounts = { n: 0, takes: 0 };
+  // `next`: the next one, once read, waits: `counted` once it is, until `go`.
+  const setCounts: {
+    n: number;
+    takes: number;
+    next?: {
+      readonly counted: Deferred.Deferred<void>;
+      readonly go: Deferred.Deferred<void>;
+    };
+  } = { n: 0, takes: 0 };
+  const records = { n: 0 };
   // What Sites answers for each item's thumbnail, by `site/id`.
   const thumbnails = new Map<string, ThumbnailAnswer>();
   // What Sites' reader answers for each address a test gives a page.
@@ -1827,6 +1860,7 @@ const setup = Effect.gen(function* () {
     pages,
     frontReads,
     setCounts,
+    records,
     call,
     watch,
     queueWants,
@@ -1922,6 +1956,7 @@ const setup = Effect.gen(function* () {
     fetches,
     segmentCalls,
     fetched,
+    offering,
     offered,
     passes,
     splits,
@@ -1934,6 +1969,7 @@ const setup = Effect.gen(function* () {
     roomInTurn,
     limitsTold,
     stopGate,
+    stopping,
     ended,
     signedIn,
     homes,
@@ -3664,8 +3700,9 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
+      const ids: Array<string> = [];
       for (const n of [1, 2]) {
-        yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${n}` }] });
+        ids.push((yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${n}` }] })).id);
         yield* h.probe(combined("18", 360), "fake", `${n}`);
         yield* Queue.take(h.fetches);
       }
@@ -3679,7 +3716,223 @@ it.effect(
       const gone = yield* Effect.forkChild(Fiber.interrupt(edit), { startImmediately: true });
       yield* Deferred.succeed(gate, undefined);
       yield* Fiber.join(gone);
+      for (const id of ids) yield* h.until(id, () => h.stopped.some((s) => s.startsWith(id)));
       expect(h.stopped).toHaveLength(2);
+    }),
+);
+
+// Bug: a Pause of many wrote, stopped and told of each download before the
+// next, so with thousands in Downloads one of 200 took a minute, and a crash
+// left half of them going.
+const twoRunning = Effect.gen(function* () {
+  const h = yield* setup;
+  const ids: Array<string> = [];
+  for (const n of [1, 2]) {
+    ids.push((yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${n}` }] })).id);
+    yield* h.probe(combined("18", 360), "fake", `${n}`);
+    yield* Queue.take(h.fetches);
+  }
+  const all = { _tag: "task", where: { ids } };
+  const write = (want: "paused" | "go") =>
+    h.call("edit", { batch: [{ ref: all, patch: { want } }] });
+  // Every stop from now on takes until `stops` opens.
+  const stops = yield* Deferred.make<void>();
+  h.stopGate.value = stops;
+  // Whose stops the next two are.
+  const bothStop = Effect.map(Effect.all([Queue.take(h.stopping), Queue.take(h.stopping)]), (x) =>
+    x.map((step) => step.task).sort(),
+  );
+  const wants = Effect.forEach(ids, (id) => Effect.map(h.record(id), (r) => r["want"]));
+  return { h, ids, all, write, stops, bothStop, wants };
+});
+it.effect(
+  "a Pause of several downloads is answered with all of them paused while they still stop, which they do side by side, and reaches a watch of them as one change; a crash before they stopped starts none again",
+  () =>
+    Effect.gen(function* () {
+      const { h, ids, all, write, bothStop, wants } = yield* twoRunning;
+      const next = yield* h.watch({ of: all });
+      yield* eventsUntil(next, (e) => e["_tag"] === "live");
+      const counted = h.setCounts.n;
+      yield* write("paused");
+      expect(yield* wants).toEqual(["paused", "paused"]);
+      const told = yield* eventsUntil(next, (e) => e["_tag"] === "actions");
+      expect(told.map((e) => [e["_tag"], e["record"]?.["want"]])).toEqual([
+        ["record", "paused"],
+        ["record", "paused"],
+        ["actions", undefined],
+      ]);
+      expect(h.setCounts.n - counted).toBe(1);
+      expect(yield* bothStop).toEqual([...ids].sort());
+      yield* h.restart;
+      expect(yield* wants).toEqual(["paused", "paused"]);
+      yield* write("go");
+      const again = [yield* Queue.take(h.fetches), yield* Queue.take(h.fetches)];
+      expect(again.map((f) => f.step.task).sort()).toEqual([...ids].sort());
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+    }),
+);
+it.effect(
+  "a watch that names no fields hears which downloads changed and the set's actions, no record read for it; one that names a field hears that field",
+  () =>
+    Effect.gen(function* () {
+      const { h, ids, all, write, stops } = yield* twoRunning;
+      yield* Deferred.succeed(stops, undefined);
+      const read = h.records.n;
+      const bare = yield* h.watch({ of: all, fields: [] });
+      yield* eventsUntil(bare, (e) => e["_tag"] === "live");
+      yield* write("paused");
+      const told = yield* eventsUntil(bare, (e) => e["_tag"] === "actions");
+      expect(h.records.n).toBe(read);
+      expect(told.slice(0, -1).map((e) => e["record"])).toEqual(
+        yield* Effect.forEach(ids, (id) =>
+          Effect.map(h.record(id), (r) => ({
+            type: "task",
+            ref: r["ref"],
+            revision: r["revision"],
+            fields: {},
+          })),
+        ),
+      );
+      expect(told.at(-1)!["actions"].map((a: Rec) => a["code"])).toContain("resume");
+      const wants = yield* h.watch({ of: all, fields: ["want"] });
+      const start = yield* eventsUntil(wants, (e) => e["_tag"] === "live");
+      expect(
+        start.flatMap((e) => (e["_tag"] === "projected" ? [e["record"]["fields"]] : [])),
+      ).toEqual([{ want: "paused" }, { want: "paused" }]);
+    }),
+);
+it.effect(
+  "a Resume of several downloads written while a Pause of them still stops them lets every one go on",
+  () =>
+    Effect.gen(function* () {
+      const { h, ids, write, stops, bothStop, wants } = yield* twoRunning;
+      yield* write("paused");
+      expect(yield* bothStop).toEqual([...ids].sort());
+      yield* write("go");
+      expect(yield* wants).toEqual(["go", "go"]);
+      yield* Deferred.succeed(stops, undefined);
+      const again = [yield* Queue.take(h.fetches), yield* Queue.take(h.fetches)];
+      expect(again.map((f) => f.step.task).sort()).toEqual([...ids].sort());
+    }),
+);
+
+// Bug: the counts were read before a press and the actions after it, so a press
+// back to those counts sent nothing: a list of paused downloads offered Pause.
+it.effect(
+  "a set's watch ends with the actions its downloads have when a Pause of all crosses its read of them and is undone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const ids: Array<string> = [];
+      for (const n of [1, 2, 3])
+        ids.push((yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${n}` }] })).id);
+      const [first, ...rest] = ids as [string, ...Array<string>];
+      const of = { _tag: "task", where: { ids } };
+      const write = (to: ReadonlyArray<string>, patch: Obj) =>
+        h.call("edit", { batch: [{ ref: { _tag: "task", where: { ids: to } }, patch }] });
+      const next = yield* h.watch({ of });
+      yield* eventsUntil(next, (e) => e["_tag"] === "live");
+      const heard: Array<Rec> = [];
+      const reader = yield* Effect.forkChild(
+        Effect.forever(Effect.map(next, (e) => void heard.push(e))),
+      );
+      const gate = { counted: yield* Deferred.make<void>(), go: yield* Deferred.make<void>() };
+      h.setCounts.next = gate;
+      yield* write([first], { want: "paused" });
+      yield* Deferred.await(gate.counted);
+      yield* write(rest, { want: "paused" });
+      yield* Deferred.succeed(gate.go, undefined);
+      yield* write(rest, { want: "go" });
+      yield* Fiber.interrupt(reader);
+      // Two more changes, which move no action: what came of all before the
+      // first is told by the second.
+      for (const chapters of [false, true]) {
+        yield* write([first], { choices: { "embed.chapters": chapters } });
+        const { revision } = yield* h.record(first);
+        heard.push(...(yield* eventsUntil(next, (e) => e["record"]?.["revision"] === revision)));
+      }
+      const last = (es: ReadonlyArray<Rec>) =>
+        es
+          .findLast((e) => e["_tag"] === "actions")!
+          ["actions"].map((a: Rec) => [a["code"], a["count"]]);
+      const fresh = yield* eventsUntil(yield* h.watch({ of }), (e) => e["_tag"] === "live");
+      expect(last(heard)).toEqual(last(fresh));
+    }),
+);
+
+// Bug: while the few rows just written went ahead, the client wrote more, so
+// one of the others went out between ever more of them.
+it.effect(
+  "a client that writes at each row a watch sends at most doubles what the watch sends before it has told every download",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }] });
+      const [rows, written] = [60, 20];
+      const ids: Array<string> = [];
+      for (let n = 0; n < rows; n++)
+        ids.push((yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${n}` }] })).id);
+      const next = yield* h.watch({ of: { _tag: "task", where: { ids } } });
+      const told = new Set<string>();
+      let sent = 0;
+      while (told.size < rows && sent <= 10 * rows) {
+        const e = yield* next;
+        if (e["_tag"] !== "record") continue;
+        told.add(e["record"]["ref"]["id"]);
+        const id = ids[sent % written]!;
+        const chapters = Math.floor(sent / written) % 2 === 1;
+        yield* h.call("edit", {
+          batch: [
+            { ref: { _tag: "task", id }, patch: { choices: { "embed.chapters": chapters } } },
+          ],
+        });
+        sent++;
+      }
+      expect(sent).toBeLessThanOrEqual(2 * rows + written);
+    }),
+);
+
+// Bug: the offer that waited out both started the step, which the Resume had
+// readied again, so it was offered and started once more: two tools wrote one
+// file.
+it.effect(
+  "a step on its way to its site as Pause downloads and Resume downloads cross is started once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const queue = (want: "paused" | "go") =>
+        h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want } }] });
+      // The thumbnail's step has found its folder, and waits a moment for its site.
+      h.fetchHolds.byKind = {
+        thumbnail: { ...cooldown(), until: (yield* now) + 1_000_000, keys: ["thumb"] },
+      };
+      const { id } = yield* h.add({
+        choices: { folder: path.join(h.dir, "out"), "extras.thumbnail": true },
+      });
+      yield* h.probe(rich());
+      expect((yield* Queue.take(h.fetches)).step.kind).toBe("fetch");
+      const thumbnail: StepRef = { task: id, epoch: 1, kind: "thumbnail" };
+      yield* h.until(id, () => h.dispatcher.lastHold(thumbnail) !== undefined);
+      // The Pause holds the download's lock while its video stops; the Resume
+      // waits for it, then the thumbnail's offer.
+      const stops = yield* Deferred.make<void>();
+      const reached = yield* Deferred.make<void>();
+      Object.assign(h.stopGate, { value: stops, reached });
+      yield* queue("paused");
+      yield* Deferred.await(reached);
+      yield* queue("go");
+      delete h.fetchHolds.byKind;
+      yield* Queue.clear(h.offering);
+      yield* h.dispatcher.wake("thumb");
+      expect((yield* Queue.take(h.offering)).kind).toBe("thumbnail");
+      yield* Deferred.succeed(stops, undefined);
+      while ((yield* Queue.take(h.fetches)).step.kind !== "thumbnail");
+      // A write takes the lock, so the offer that started it is through.
+      yield* h.write(id, { choices: { "embed.chapters": false } });
+      expect({
+        ready: h.dispatcher.readyOf(id).filter((step) => step.kind === "thumbnail"),
+        started: (yield* Queue.clear(h.fetches)).filter((f) => f.step.kind === "thumbnail"),
+      }).toEqual({ ready: [], started: [] });
     }),
 );
 
@@ -5049,7 +5302,7 @@ it.effect(
 // each download a Pause reached, which held a Pause of 200 for over half a
 // minute.
 it.effect(
-  "a set watch that worked long on a change sends the next ones together once it has rested, their last state, with the set's actions worked out once; a change after a quiet moment is sent at once",
+  "a set watch that worked long on a change sends the next ones together once it has rested, their last state, with the set's actions worked out once; a client's write ends a long rest and is sent first, at a cursor that loses none of the others",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -5078,9 +5331,26 @@ it.effect(
       yield* TestClock.adjust("500 millis");
       expect(wants(yield* batch)).toEqual([[second, "go"], ...others.map((id) => [id, "paused"])]);
       expect(h.setCounts.n - counted).toBe(2);
+      // Its rest is longer now: a change no client made waits for its end.
       yield* TestClock.adjust("500 millis");
-      yield* h.write(second!, { want: "paused" });
-      expect(wants(yield* batch)).toEqual([[second, "paused"]]);
+      yield* h.write(first!, { want: "go" });
+      yield* h.write(others[0]!, { want: "go" });
+      expect(yield* Queue.size(heard)).toBe(0);
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "task", id: second! }, patch: { want: "paused" } }],
+      });
+      const told = yield* batch;
+      expect(wants(told)).toEqual([
+        [second, "paused"],
+        [first, "go"],
+        [others[0], "go"],
+      ]);
+      const resumed = yield* h.watch({
+        of: { _tag: "task", where: {} },
+        cursor: told[0]!["cursor"],
+      });
+      const again = yield* eventsUntil(resumed, (e) => e["_tag"] === "actions");
+      expect(new Set(wants(again).map(([id]) => id))).toEqual(new Set([first, second, others[0]]));
     }),
 );
 
@@ -5216,6 +5486,31 @@ it.effect(
       yield* Deferred.succeed(g.go, undefined);
       expect(yield* tasks).toMatchObject({ _tag: "left", ref: { _tag: "task", id } });
       expect(yield* signIns).toMatchObject({ _tag: "left", ref: { _tag: "signin", site: "fake" } });
+    }),
+);
+
+// Resume downloads is answered before its waiting downloads are told of.
+it.effect(
+  "a client that reconnects while Resume downloads still tells of its downloads sees each leave the paused ones",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const queue = (want: "paused" | "go") =>
+        h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want } }] });
+      yield* queue("paused");
+      const ids = [(yield* h.add()).id, (yield* h.add()).id];
+      const paused = { _tag: "task", where: { section: ["paused"] } };
+      const cursor = yield* liveCursor(h, paused);
+      const g = yield* h.holdLog((c) => c.type === "task" && ids.includes(c.key));
+      yield* queue("go");
+      yield* Deferred.await(g.entered);
+      expect(yield* loggedSince(h, cursor)).not.toContain(`task:${ids[0]}`);
+      const again = yield* h.watch({ of: paused, cursor });
+      yield* Deferred.succeed(g.go, undefined);
+      const left = [yield* again, yield* again];
+      expect(left.map((e) => [e["_tag"], e["ref"]?.["id"]]).toSorted()).toEqual(
+        ids.map((id) => ["left", id]).toSorted(),
+      );
     }),
 );
 
@@ -5572,7 +5867,7 @@ it.effect(
       yield* h.call("edit", {
         batch: [{ ref: { _tag: "add", key: first.key }, patch: { want: "paused" } }],
       });
-      expect((yield* h.record(second.id))["state"]["wait"]["hold"]["movedBy"]).toBe("person");
+      yield* h.until(second.id, (r) => r["state"]["wait"]?.["hold"]?.["movedBy"] === "person");
     }),
 );
 
@@ -18284,7 +18579,7 @@ it.effect("keeps asking about the pass when an extra fails before it", () =>
 // late: the queue's record was sent only once every running download it
 // paused had stopped, each waiting for its tool to end.
 it.effect(
-  "a Pause downloads or an add's Pause reaches a watch of the queue or of the add before the downloads it pauses have stopped",
+  "a Pause downloads or an add's Pause is answered, and reaches a watch of the queue or of the add, before the downloads it pauses have stopped",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -18300,15 +18595,15 @@ it.effect(
       const paused = (ref: Rec, next: Effect.Effect<Rec, unknown>) =>
         Effect.gen(function* () {
           const gate = yield* Deferred.make<void>();
-          h.stopGate.value = gate;
-          const edit = yield* Effect.forkChild(
-            h.call("edit", { batch: [{ ref, patch: { want: "paused" } }] }),
-          );
+          const reached = yield* Deferred.make<void>();
+          Object.assign(h.stopGate, { value: gate, reached });
+          // The download's stop takes until the gate opens.
+          yield* h.call("edit", { batch: [{ ref, patch: { want: "paused" } }] });
           const record = yield* recordOf(next);
-          expect(edit.pollUnsafe()).toBeUndefined();
+          yield* Deferred.await(reached);
           yield* Deferred.succeed(gate, undefined);
-          yield* Fiber.join(edit);
           delete h.stopGate.value;
+          delete h.stopGate.reached;
           return record;
         });
       yield* Effect.scoped(
@@ -19895,7 +20190,7 @@ const resetYes = (h: Effect.Success<typeof setup>, part: string, shown: string) 
 const RESET_ASKS = { outcome: "refused", skipped: [{ code: "reset_unconfirmed" }] };
 
 it.effect(
-  "a yes to Reset Arroxy is asked again for what someone did since it was shown, though the counts are the same: a link added as another went, a download started again, a list resumed, asked for the rest or for another number of entries, or answered though its Download was pressed before, a profile made as another went, a setting changed again, a site signed in to again",
+  "a yes to Reset Arroxy is asked again for what someone did since it was shown, though the counts are the same: a link added as another went, a download started again, a list resumed, asked for the rest or for another number of entries, or answered though its Download was pressed before, several paused in one press, a profile made as another went, a setting changed again, a site signed in to again",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -19912,7 +20207,7 @@ it.effect(
 
       const swapped = yield* resetShown(h);
       yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: old.id } }] });
-      yield* add("since");
+      const since = yield* add("since");
       expect(yield* resetYes(h, "downloads", swapped)).toMatchObject(RESET_ASKS);
 
       const ended = yield* resetShown(h);
@@ -19969,6 +20264,11 @@ it.effect(
       yield* send(h, actionOf(open, "accept"));
       yield* h.until(id, (r) => r["state"]["_tag"] === "done");
       expect(yield* resetYes(h, "downloads", unanswered)).toMatchObject(RESET_ASKS);
+
+      const going = yield* resetShown(h);
+      const both = { _tag: "task", where: { ids: [kept.id, since.id] } };
+      yield* h.call("edit", { batch: [{ ref: both, patch: { want: "paused" } }] });
+      expect(yield* resetYes(h, "downloads", going)).toMatchObject(RESET_ASKS);
 
       const profile = (key: string) => ({ _tag: "profile", key });
       const made = (key: string) =>
@@ -20518,6 +20818,29 @@ it.effect.each([
     expect(yield* doneForNow).toBe(done);
     if (moving !== undefined) yield* Deferred.succeed(moving.go, undefined);
   }),
+);
+// Else the computer could go to sleep right after the press: a Resume of
+// thousands readies the last of them half a minute later.
+it.effect(
+  "the queue isn't done for now while a Resume downloads has yet to bring its downloads in line",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const doneForNow = Effect.map(queueOf(h), (q) => q["doneForNow"] === true);
+      const queue = (want: "paused" | "go") =>
+        h.call("edit", { batch: [{ ref: theQueue, patch: { want } }] });
+      yield* queue("paused");
+      yield* h.add();
+      expect(yield* doneForNow).toBe(true);
+      const told = yield* h.holdLog((c) => c.type === "queue");
+      const press = yield* Effect.forkChild(queue("go"));
+      yield* Deferred.await(told.entered);
+      expect(yield* Queue.size(h.probes)).toBe(0);
+      expect(yield* doneForNow).toBe(false);
+      yield* Deferred.succeed(told.go, undefined);
+      yield* Fiber.join(press);
+      yield* Queue.take(h.probes);
+    }),
 );
 const sleepSetup = Effect.gen(function* () {
   const h = yield* setup;
