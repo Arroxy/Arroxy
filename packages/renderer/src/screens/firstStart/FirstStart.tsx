@@ -476,7 +476,7 @@ function Downloads({ welcome }: { welcome: Welcome }) {
         () => s.toast({ key: "firstStart.notSaved" }),
       );
   // A folder as a person writes it: a place by where the core has it, under their home folder as `~/…`.
-  const homeShort = (path: string) => x.name?.homeShort(path) ?? path;
+  const { homeShort } = x.name;
   const folderText = (v: string) => {
     const place = parsePlace(v);
     const at = place === undefined ? undefined : x.name?.placeFolder(place.place);

@@ -134,14 +134,8 @@ export const toldWhole = (
   imported: Imported,
   settings: boolean,
 ): ReadonlyArray<string> => {
-  const { came, downloads: d, signIns: s } = imported;
-  const l = importedLines(
-    x.t,
-    x.lang,
-    imported,
-    came.folder === undefined ? undefined : (x.name.homeShort(came.folder) ?? came.folder),
-    x.name,
-  );
+  const { downloads: d, signIns: s } = imported;
+  const l = importedLines(x.t, x.lang, imported, x.name);
   const sites = s === undefined ? "" : names(x, s, "came", "conjunction");
   const others = x.t("oldData.othersCame");
   const yours = s === undefined ? "" : names(x, s, "kept_yours", "unit");

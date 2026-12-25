@@ -135,6 +135,18 @@ const pathOf = (text: typeof OwnText) =>
 export const Path = pathOf(OwnText);
 // A path with a name made from a site's text, such as a downloaded file's.
 export const SitePath = pathOf(SiteText);
+// A path a coded message names, marked so a window shows it as one: under
+// the core user's home folder as `~/…`, in every message alike.  Unlike a
+// `Path` it isn't checked: a stored message whose path is odd would be
+// refused, and the record that carries it with it.  The mark stays out of
+// the served schema.
+const pathMark = { "x-path": true } as never;
+export const PathText = OwnText.annotate(pathMark);
+// One with a name made from a site's text, such as a downloaded file's.
+export const SitePathText = SiteText.annotate(pathMark);
+/** Whether a param's schema is one of the two. */
+export const isPathText = (s: { readonly ast: { readonly annotations?: object | undefined } }) =>
+  (s.ast.annotations as { readonly "x-path"?: unknown } | undefined)?.["x-path"] === true;
 // One of the computer's usual folders, by its name, which the core finds
 // on each computer.  The home folder is the path `~`.
 const places = {

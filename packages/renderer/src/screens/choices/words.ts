@@ -16,12 +16,17 @@ export type NamePiece = {
 
 /**
  * How a choice's value reads, in the window's language.  `bare` leaves out
- * what the core adds to a place, its folder, for a placeholder.
+ * what the core adds to a place, its folder, for a placeholder; `whole` says
+ * each path in full, for a hint.
  */
 export function useValueText() {
   const x = useText();
   return Object.assign((key: Key, v: unknown): string => valueText(x, key, v), {
     bare: (key: Key, v: unknown): string => valueText(bareWords(x), key, v),
+    whole: (key: Key, v: unknown): string => {
+      const { placeFolder } = x.name;
+      return valueText({ ...x, name: { placeFolder } }, key, v);
+    },
   });
 }
 

@@ -1,8 +1,8 @@
 // What the core sent by code, in the window's words, with each path it names
-// shown as a path: on one line in the code font, cut in the middle so its
-// file or last folder stays in view, the whole of it in its hint on hover and
-// on keyboard focus, cut in the middle there too past a few lines (`Hinted`),
-// and a button beside it copies it whole.
+// shown as a path: on one line in the code font, the home folder as `~`, cut
+// in the middle so its file or last folder stays in view, the whole of it in
+// its hint on hover and on keyboard focus, cut in the middle there too past a
+// few lines (`Hinted`), and a button beside it copies it whole.
 // A path wrapped in full fills a pane; clipped at its end, it hides the part
 // that tells it apart. A path a screen shows on a line of its own keeps its
 // end the same way, its start giving way (`PathEnd`).
@@ -14,25 +14,35 @@ import { cn } from "@/lib/utils";
 import { type Task, useStore } from "@/store";
 import { type Status, statusText, titleOf } from "@/view/task";
 import { bareWords, valueText } from "@/view/value";
-import { type Coded, type CodeKind, useText } from "@/i18n";
+import { pathsIn } from "@arroxy/client/text";
+import { type Coded, type CodeKind, useHomeShort, useText } from "@/i18n";
 
-/** The params the contract gives a path in, on the core's machine. */
-const pathParams = ["path", "file"] as const;
 // Marks where a path goes in the catalog's words: U+E000, a private-use
 // character no catalog holds.
 const mark = "\uE000";
+/** `c`'s params that hold a path, each as the mark that stands for it in its words. */
+const pathMarks = (kind: CodeKind, c: Coded): { readonly [param: string]: string } =>
+  Object.fromEntries(Object.keys(pathsIn(kind, c)).map((k) => [k, `${mark}${k}${mark}`]));
+/** `words` with the path of `params` each mark stands for as `PathText`. */
+const pathed = (words: string, params: unknown) =>
+  words
+    .split(new RegExp(`${mark}(\\w+)${mark}`))
+    // Odd pieces are the names of the params that stood there.
+    .map((piece, i) =>
+      i % 2 ? <PathText key={i} path={(params as Record<string, string>)[piece]!} /> : piece,
+    );
 
 /** A coded line's words, its paths as `PathText`. */
 export function CodedText({ kind, c }: { kind: CodeKind; c: Coded }) {
   const x = useText();
-  const params = (c.params ?? {}) as Record<string, unknown>;
-  const paths = pathParams.filter((k) => typeof params[k] === "string");
-  if (!paths.length) return x.code(kind, c);
-  const words = x.code(kind, c, Object.fromEntries(paths.map((k) => [k, `${mark}${k}${mark}`])));
-  // Odd pieces are the names of the params that stood there.
-  return words
-    .split(new RegExp(`${mark}(\\w+)${mark}`))
-    .map((piece, i) => (i % 2 ? <PathText key={i} path={params[piece] as string} /> : piece));
+  return pathed(x.code(kind, c, pathMarks(kind, c)), c.params);
+}
+
+/** A status in `statusText`'s words where it may wrap, the paths its reason names as `PathText`. */
+export function StatusWords({ s }: { s: Status }) {
+  const x = useText();
+  const code = (kind: CodeKind, c: Coded) => x.code(kind, c, pathMarks(kind, c));
+  return pathed(statusText({ ...x, code }, s, "relative"), s.coded?.params);
 }
 
 /**
@@ -44,7 +54,8 @@ export function CodedText({ kind, c }: { kind: CodeKind; c: Coded }) {
 export function PlaceText({ place }: { place: string }) {
   const x = useText();
   const short = valueText(bareWords(x), "folder", place);
-  const full = valueText(x, "folder", place);
+  const { placeFolder } = x.name;
+  const full = valueText({ ...x, name: { placeFolder } }, "folder", place);
   return (
     <Hinted
       hint={full}
@@ -78,12 +89,10 @@ export function StatusLine({
 >) {
   const x = useText();
   const params = (s.coded?.params ?? {}) as Record<string, unknown>;
-  const paths = pathParams.filter((k) => typeof params[k] === "string");
-  const marks = Object.fromEntries(paths.map((k) => [k, `${mark}${k}${mark}`]));
   const words = statusText(
     {
       ...x,
-      ...(paths.length ? { code: (kind: CodeKind, c: Coded) => x.code(kind, c, marks) } : {}),
+      code: (kind: CodeKind, c: Coded) => x.code(kind, c, pathMarks(kind, c)),
       ...(ended === "day" ? { dateTime: x.day } : {}),
     },
     s,
@@ -102,7 +111,7 @@ export function StatusLine({
                 </span>,
               ]
             : [];
-        const { folders, name } = pathCut(params[piece] as string);
+        const { folders, name } = pathCut(x.name.homeShort(params[piece] as string));
         const parts = [
           folders ? (
             <span
@@ -146,8 +155,8 @@ export const pathCut = (path: string) => {
 
 /** One path, as `CodedText` shows it; `copy: false` where the screen offers no copy of it. */
 export function PathText({ path, copy: copyable = true }: { path: string; copy?: boolean }) {
-  const { folders, name } = pathCut(path);
   const x = useText();
+  const { folders, name } = pathCut(x.name.homeShort(path));
   const s = useStore();
   const copy = () =>
     void (navigator.clipboard?.writeText(path) ?? Promise.reject(new Error("No clipboard")))
@@ -195,10 +204,11 @@ export function PathText({ path, copy: copyable = true }: { path: string; copy?:
 
 /**
  * A path on one line that never loses its end: too long, its start gives way
- * ("…/home/Music"), and the whole path is its hint on hover. For every path a
+ * ("…/home/Music"), the home folder reads as `~`, and the whole path is its hint on hover. For every path a
  * screen shows on a line it can't wrap (DESIGN.md, Typography).
  */
 export function PathEnd({ path, className }: { path: string; className?: string }) {
+  const homeShort = useHomeShort();
   return (
     // The outer span lays out in the page's direction, so `ms-auto` means
     // what it says, and names the page's start side; the inner one cuts the
@@ -209,7 +219,7 @@ export function PathEnd({ path, className }: { path: string; className?: string 
       className={cn("min-w-0 font-mono [--path-start:left] rtl:[--path-start:right]", className)}
     >
       <span dir="rtl" className="block truncate [text-align:var(--path-start)]">
-        <bdi dir="ltr">{path}</bdi>
+        <bdi dir="ltr">{homeShort(path)}</bdi>
       </span>
     </span>
   );

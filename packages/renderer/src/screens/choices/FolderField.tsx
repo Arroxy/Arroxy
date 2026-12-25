@@ -185,7 +185,7 @@ export function FolderField({
             ref={trigger}
             data-control
             variant="outline"
-            aria-label={`${label}: ${text}. ${x.t("folder.choose")}`}
+            aria-label={`${label}: ${shown.mono ? x.name.homeShort(text) : text}. ${x.t("folder.choose")}`}
             aria-describedby={describedBy}
             className={cn(
               "h-7 min-w-0 justify-start gap-2 rounded-md border-field bg-transparent px-3 font-normal dark:bg-input/30",

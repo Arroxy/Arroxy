@@ -378,7 +378,7 @@ export function ImportChoices({
             />
           </CollapsibleTrigger>
           <CollapsibleContent className="pt-1 wrap-anywhere">
-            {x.t("upgradeImport.behindWhat", { what: importLeftList(x.t, x.lang, left) })}
+            {x.t("upgradeImport.behindWhat", { what: importLeftList(x.t, x.lang, left, x.name) })}
           </CollapsibleContent>
         </Collapsible>
       )}

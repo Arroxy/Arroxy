@@ -71,7 +71,7 @@ export function LibrarySection() {
       folders.filter((_, i) => i !== at),
     ).then(setWhy);
   };
-  const shown = (f: string) => (isPlace(f) ? value("folder", f) : f);
+  const shown = (f: string) => value("folder", f);
   return (
     <Group title={x.t("settings.movedFiles")}>
       <Row

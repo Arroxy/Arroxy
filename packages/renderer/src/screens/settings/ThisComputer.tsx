@@ -528,8 +528,13 @@ export function CommandRow({ shell }: { shell: Shell }) {
       .split(/([\uE000-\uE002])/)
       .map((part, i) =>
         part === "\uE000" || part === "\uE002" ? (
-          <code key={i} className="font-mono [overflow-wrap:anywhere]" dir="ltr">
-            {part === "\uE000" ? at : left}
+          <code
+            key={i}
+            className="font-mono [overflow-wrap:anywhere]"
+            dir="ltr"
+            title={part === "\uE000" ? at : left}
+          >
+            {x.name.homeShort((part === "\uE000" ? at : left) ?? "")}
           </code>
         ) : part === "\uE001" ? (
           <code key={i} className="font-mono" dir="ltr">

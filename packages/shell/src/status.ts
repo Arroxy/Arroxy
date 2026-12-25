@@ -368,7 +368,10 @@ export const needsYou = (
           : waitText(translate(), wait, name());
     // A file by its name: its link is often a long one with a key in it.
     const file = t.summary?.sort === undefined ? undefined : t.summary.title;
-    const what = file ?? t.input?.url ?? t.input?.path;
+    const what =
+      file ??
+      t.input?.url ??
+      (t.input?.path === undefined ? undefined : name().homeShort(t.input.path));
     notify(say("notice.oneNeedsYou"), [why, what].filter((l) => l !== undefined).join("\n"));
   };
   return {

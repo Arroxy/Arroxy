@@ -151,7 +151,10 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
   const en: Translate = (key, values) => wordsFor()(key, values);
   // Built at each use, as `en` is, so a language or a list is worded in the
   // language the words around it are.
-  const named = (): Namer => namer(en, names, language());
+  // It knows no home folder, so every path stays whole: a script reads these
+  // lines, and a pasted path in quotes, or in Windows' cmd, opens nothing with a ~.
+  const { home: _, ...whole } = names;
+  const named = (): Namer => namer(en, whole, language());
   // A status as the window words it, in this terminal's language; none for
   // a record shaped as no client here knows.
   const line = (status: () => Status) => {

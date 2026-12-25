@@ -6,6 +6,7 @@
 // file, and its word has to be taken.
 
 import { afterForGood, type ForGood } from "@arroxy/client/forGood";
+import { namer, type Names } from "@arroxy/client/names";
 import { skipText } from "@arroxy/client/text";
 import { CallFailed, english } from "./core.ts";
 import type { Ask, Response } from "./wait.ts";
@@ -30,12 +31,14 @@ export const noOwnForGood = (payload: Obj): Obj =>
         }),
       };
 
-/** The form that puts `asked`'s files to the person, and what comes back with their answer; `report` is what the removal did so far. */
+/** The form that puts `asked`'s files to the person, their paths as `names` has their home, and what comes back with their answer; `report` is what the removal did so far. */
 export const forGoodForm = (
   asked: ForGood,
   report: Obj,
+  names: Names,
 ): readonly [form: Ask["form"], state: State & Obj] => {
   const n = asked.files.length;
+  const name = namer(english, names);
   return [
     {
       message: [
@@ -44,7 +47,7 @@ export const forGoodForm = (
           : `Delete these ${n} files for good? They can't go to the trash, so they can't be brought back.`,
         ...asked.files
           .slice(0, SHOWN)
-          .map((params) => skipText(english, { code: "goes_for_good", params })),
+          .map((params) => skipText(english, { code: "goes_for_good", params }, name)),
         ...(n > SHOWN ? [`and ${n - SHOWN} more`] : []),
       ].join("\n"),
       requestedSchema: {

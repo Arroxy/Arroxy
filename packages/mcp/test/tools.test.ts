@@ -1075,13 +1075,14 @@ describe("a removal of files their drive's trash won't take", () => {
   it("asks the person in a form that names each, whatever yes the agent wrote, and deletes them only on their yes, answering with the whole removal", async () => {
     const answered = async (r: Response) => {
       const { core, sent } = library();
+      const removals = () => sent.filter((s) => s.method === "remove").map((s) => s.payload);
       const ask = await asks(args, core, forms, "delete");
       expect(ask.form.message).toContain("/usb/Two.mp4");
-      expect(sent.map((s) => s.payload)).toEqual([{ batch: [item("one"), item("two")] }]);
+      expect(removals()).toEqual([{ batch: [item("one"), item("two")] }]);
       const done = await run("delete", args, core, response(ask.state, r));
       return {
         results: done.result.structuredContent.results.map((x: any) => [x.ref.id, x.outcome]),
-        later: sent.slice(1).map((s) => s.payload),
+        later: removals().slice(1),
       };
     };
     expect(await answered({ action: "accept", content: { files: "delete" } })).toEqual({

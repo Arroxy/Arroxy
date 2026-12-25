@@ -14,7 +14,7 @@
 // this module; `catalogs.ts` has every language's, and `catalogFile`
 // (`language.ts`) says where each is, for a window to fetch one at a time.
 
-import { BUILT_IN_PREFIX, Bytes } from "@arroxy/contract/base";
+import { BUILT_IN_PREFIX, Bytes, isPathText } from "@arroxy/contract/base";
 import { catalog, type Imported, reworkEnds } from "@arroxy/contract/codes";
 import { ChoiceKey, SettingKey } from "@arroxy/contract/values";
 import type { NotKilled } from "./bridge.ts";
@@ -209,12 +209,36 @@ const containerWords = (t: Translate, container: string): string =>
     defaultValue: t(codeKey("choice", `container.audio.${container}`), { defaultValue: container }),
   });
 
+const paths: { readonly [kindAndCode: string]: ReadonlyArray<string> } = Object.fromEntries(
+  Object.entries(catalog).flatMap(([kind, codes]) =>
+    Object.entries(
+      codes as { [code: string]: { params: Record<string, { ast: SchemaAST.AST }> } },
+    ).map(([code, entry]) => [
+      `${kind}.${code}`,
+      Object.keys(entry.params).filter((p) => isPathText(entry.params[p]!)),
+    ]),
+  ),
+);
+
+// A failed call's own path is the client's to give (`callFailureLines`), so no contract marks it.
+const pathParams = (kind: CodeKind, code: string): ReadonlyArray<string> =>
+  kind === "call_failure" ? ["path"] : (paths[`${kind}.${code}`] ?? []);
+
+/** `c`'s params that hold a path on the core's machine (the contract's `PathText`), whole: what a hint words them with, or a copy takes. */
+export const pathsIn = (kind: CodeKind, c: Coded): { readonly [param: string]: string } => {
+  const ps = (c.params ?? {}) as { readonly [param: string]: unknown };
+  return Object.fromEntries(
+    pathParams(kind, c.code).flatMap((p) => (typeof ps[p] === "string" ? [[p, ps[p]]] : [])),
+  );
+};
+
 /**
  * A coded thing's params as words: a param holding a value `value` names
  * read as that name (a list of them as a list of names, each choice's in
  * quotes), a param `namedParams` names as `name` names it, a size in bytes
- * as `name.bytes` shows it, a file type as its choice names it, and any other
- * list of words as a list in `name`'s language; the others as the core sent them. Undefined where a param holds a value this client's contract doesn't
+ * as `name.bytes` shows it, a path as `name.homeShort` does, a file type as its choice names it,
+ * and any other list of words as a list in `name`'s language; the others as the core sent them.
+ * Undefined where a param holds a value this client's contract doesn't
  * know, which the catalog has no words for.
  */
 export const wordedParams = (
@@ -241,6 +265,7 @@ export const wordedParams = (
     if (typeof ps[p] === "number") names.push([p, name.bytes(ps[p])]);
   for (const p of ["container", "asked", "used"])
     if (typeof ps[p] === "string") names.push([p, containerWords(t, ps[p])]);
+  for (const [p, path] of Object.entries(pathsIn(kind, c))) names.push([p, name.homeShort(path)]);
   const withNames = { ...ps, ...Object.fromEntries(names) };
   return Object.fromEntries(
     Object.entries(withNames).map(([p, v]) => [
@@ -599,8 +624,8 @@ const settingName = (t: Translate, key: string): string => knownSettingName(t, k
 
 /**
  * One thing the import from old Arroxy leaves behind, with the profile, path
- * or file name template it names.  A refused setting names itself and why, where a Settings
- * row names it; a whole layer refused (`defaults`, `device`) names neither,
+ * (as `short` shows it) or file name template it names.  A refused setting
+ * names itself and why, where a Settings row names it; a whole layer refused (`defaults`, `device`) names neither,
  * since no one row holds it.
  */
 export const importLeftText = (
@@ -613,6 +638,7 @@ export const importLeftText = (
     readonly setting?: string;
     readonly reason?: string;
   },
+  { homeShort }: Pick<Namer, "homeShort"> = namer(t, noNames),
 ): string => {
   const say = (key: string, defaultValue: string, values: { [param: string]: unknown } = {}) =>
     t(codeKey("imported", key), { ...values, defaultValue });
@@ -635,7 +661,7 @@ export const importLeftText = (
     ...(l.profile === undefined
       ? []
       : [say("profile", `profile “${l.profile}”`, { profile: l.profile })]),
-    ...(l.path === undefined ? [] : [l.path]),
+    ...(l.path === undefined ? [] : [homeShort(l.path)]),
     ...(l.template === undefined ? [] : [l.template]),
   ].join(", ");
   const refused =
@@ -660,24 +686,23 @@ export const importLeftList = (
   t: Translate,
   lang: string,
   lines: ReadonlyArray<Parameters<typeof importLeftText>[1]>,
+  names?: Pick<Namer, "homeShort">,
 ): string =>
   new Intl.ListFormat(lang, { type: "conjunction" }).format([
-    ...new Set(lines.map((l) => importLeftText(t, l))),
+    ...new Set(lines.map((l) => importLeftText(t, l, names))),
   ]);
 
 /**
  * What came over from old Arroxy and what didn't, each part in the catalog's
  * words as its own line; `parts` are the words of what came, `folder` the
- * line about where downloads go, which names `folderShown` in place of the
- * folder's path where a window shortens it; `folderNames` names the
- * usual folders as this computer calls them.
+ * line about where downloads go; `folderNames` names the usual folders as
+ * this computer calls them, and shortens that one's path.
  */
 export const importedLines = (
   t: Translate,
   lang: string,
   imported: typeof Imported.strict.Type,
-  folderShown?: string,
-  folderNames: Pick<Namer, "place" | "places"> = namer(t, noNames),
+  folderNames: Pick<Namer, "homeShort" | "place" | "places"> = namer(t, noNames),
 ) => {
   const say = (key: string, defaultValue: string, values: { [param: string]: unknown } = {}) =>
     t(codeKey("imported", key), { ...values, defaultValue });
@@ -702,7 +727,7 @@ export const importedLines = (
     ...(came.signInSource ? [say("sign_in_source", "where your sign-ins come from")] : []),
   ];
   const list = new Intl.ListFormat(lang, { type: "conjunction" });
-  const folder = folderShown ?? came.folder;
+  const folder = came.folder === undefined ? undefined : folderNames.homeShort(came.folder);
   // Where the usual kinds go (core's shipped.ts; books and manga, to Documents,
   // go unnamed), but for a folder the core serves none of, as Pictures in the
   // Flatpak, whose downloads go to Downloads.
@@ -752,7 +777,7 @@ export const importedLines = (
       left.length === 0
         ? undefined
         : say("left", `Not brought over: ${left.map((l) => l.code).join(", ")}`, {
-            what: importLeftList(t, lang, left),
+            what: importLeftList(t, lang, left, folderNames),
           }),
   };
 };
@@ -771,9 +796,9 @@ export const importedText = (
   t: Translate,
   lang: string,
   imported: typeof Imported.strict.Type,
-  names?: Pick<Namer, "place" | "places">,
+  names?: Pick<Namer, "homeShort" | "place" | "places">,
 ): ReadonlyArray<string> => {
-  const l = importedLines(t, lang, imported, undefined, names);
+  const l = importedLines(t, lang, imported, names);
   return [l.news, l.failed, l.came, l.folder, l.subfolder, l.left].filter(
     (line): line is string => line !== undefined,
   );

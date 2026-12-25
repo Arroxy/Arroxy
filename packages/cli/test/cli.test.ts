@@ -28,7 +28,7 @@ import { fakeCore } from "./fakeCore.ts";
 import { exitCode, online, program } from "../src/main.ts";
 import { doneAsking } from "../src/out.ts";
 import { shownInTerminal } from "../src/report.ts";
-import { plainWording } from "../src/words.ts";
+import { plainWording, wordingOf } from "../src/words.ts";
 
 // A test that times a daemon's start by the reads of the lock: while `read`
 // is set, it answers in place of the real read.
@@ -2343,6 +2343,12 @@ it("queue show tells which Arroxy is installed and lists its release notes once,
     method: "edit",
     payload: { batch: dismiss.call.batch },
   });
+});
+
+it("a message's path in the home folder is printed whole, since a script reads it and a ~ in quotes opens nothing", () => {
+  const served = wordingOf({ ...noNames, home: "/home/u" });
+  const full = { code: "folder_full", params: { path: "/home/u/Videos" }, message: "" };
+  expect(served.code("hold", full as never)).toBe("No room in /home/u/Videos");
 });
 
 it("install-tool prints the command to run and where to run it, from the notice about the tool, sending nothing", async () => {

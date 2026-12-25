@@ -25,25 +25,31 @@ export type ValueWords = {
   readonly t: TFunction;
   readonly lang: string;
   readonly number: (n: number) => string;
-  /** The core's names, which give a place its folder here; none before the core answers. */
-  readonly name?: { readonly placeFolder: (place: string) => string | undefined };
+  /** The core's names: a place's folder here, and how a path is shown (`homeShort`). */
+  readonly name?: {
+    readonly placeFolder?: (place: string) => string | undefined;
+    readonly homeShort?: (path: string) => string;
+  };
 };
 
 /**
- * `x` without the core's names: a place reads as its words alone, as a field
+ * `x` without the places' folders: a place reads as its words alone, as a field
  * holds them to edit and a row cuts them, its folder left to a hint.
  */
 export const bareWords = (x: ValueWords): ValueWords => ({
   t: x.t,
   lang: x.lang,
   number: x.number,
+  ...(x.name?.homeShort ? { name: { homeShort: x.name.homeShort } } : {}),
 });
 
-/** A folder within a sentence that already says it is one: a place by its own name ("Downloads"), any other as it is. */
-export const folderName = (t: TFunction, folder: string): string => {
+/** A folder within a sentence that already says it is one: a place by its own name ("Downloads"), any other as every path is shown. */
+export const folderName = (x: ValueWords, folder: string): string => {
   const place = parsePlace(folder);
-  const word = place && t(`code.place.${place.place}`, { defaultValue: "" });
-  return place && word ? [word, ...place.under].join(" / ") : folder;
+  const word = place && x.t(`code.place.${place.place}`, { defaultValue: "" });
+  return place && word
+    ? [word, ...place.under].join(" / ")
+    : (x.name?.homeShort?.(folder) ?? folder);
 };
 
 export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
@@ -101,10 +107,11 @@ export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
     // the parentheses.
     const place = parsePlace(v);
     const word = place && x.t(`code.choice.place.${place.place}`, { defaultValue: "" });
-    if (!place || !word) return v;
-    const at = x.name?.placeFolder(place.place);
+    const short = (path: string) => x.name?.homeShort?.(path) ?? path;
+    if (!place || !word) return short(v);
+    const at = x.name?.placeFolder?.(place.place);
     if (at === undefined) return [word, ...place.under].join(" / ");
-    return `\u2066${[`${word} (${at})`, ...place.under].join(" / ")}\u2069`;
+    return `\u2066${[`${word} (${short(at)})`, ...place.under].join(" / ")}\u2069`;
   }
   if (typeof v === "string" && isNamesKey(key)) return templateText(x, v);
   if (key === "seedLimit" && v !== null && typeof v === "object") {

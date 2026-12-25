@@ -1183,7 +1183,7 @@ function Panel({
   // something else isn't used, which no tile or card says.
   if (does === null && isFile) {
     const at = t.resolved.folder?.value;
-    const folder = typeof at === "string" ? folderName(x.t, at) : "";
+    const folder = typeof at === "string" ? folderName(x, at) : "";
     const profile = profileNameOf(x.t, s.profiles, t.readsProfile);
     if (folder !== "")
       does = profileUnused(t)

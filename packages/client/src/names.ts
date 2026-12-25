@@ -268,7 +268,13 @@ export type Namer = {
   readonly about: (key: string) => string | undefined;
   /** A usual place's folder on the core's computer, as the core serves it; none from a core that serves none. */
   readonly placeFolder: (place: string) => string | undefined;
-  /** A path as a person writes it: under the core user's home folder, as `~/…`; as it is anywhere else. */
+  /**
+   * A path as a person writes it: under the core user's home folder, as
+   * `~/…`; as it is anywhere else.  Every path a window shows goes through
+   * it, a coded message's too (`text`); what someone copies, a hint that
+   * tells the whole path and a command to run give it as it is, and so does
+   * all the command line prints, whose names carry no home (`wordingOf`).
+   */
   readonly homeShort: (path: string) => string;
   /**
    * A usual place's name, as the computer calls it: the videos place is
@@ -343,6 +349,16 @@ export const languageWords = (t: Translate, lang: string): ((tag: string) => str
 export const siteInMessage = (name: Namer, key: string): string =>
   name.site(key).replace(/\.$/, "");
 
+/** `Namer.homeShort` for the core user's home folder, `Names.home`; every path as it is while no core has said it. */
+export const homeShortIn = (served: string | undefined): Namer["homeShort"] => {
+  const home = served?.replace(/[\\/]+$/, "");
+  return (path) => {
+    if (!home || !path.startsWith(home)) return path;
+    const rest = path.slice(home.length);
+    return rest === "" || /^[\\/]/.test(rest) ? `~${rest}` : path;
+  };
+};
+
 /** `n`'s names through `t`, whose words are in `lang`, the language lists and languages read in. */
 export const namer = (t: Translate, n: Names, lang = "en"): Namer => {
   const site = (key: string) => t(`code.site.${key}`, { defaultValue: n.sites.get(key) ?? key });
@@ -402,12 +418,7 @@ export const namer = (t: Translate, n: Names, lang = "en"): Namer => {
     },
     engine: (key) => (tool(key) !== key ? tool(key) : (n.engines.get(key) ?? site(key))),
     placeFolder: (place) => n.places.get(place),
-    homeShort: (path) => {
-      const home = n.home?.replace(/[\\/]+$/, "");
-      if (!home || !path.startsWith(home)) return path;
-      const rest = path.slice(home.length);
-      return rest === "" || /^[\\/]/.test(rest) ? `~${rest}` : path;
-    },
+    homeShort: homeShortIn(n.home),
     place: (place) =>
       t(
         place === "videos" && /(^|[\\/])Movies$/.test(n.places.get(place) ?? "")

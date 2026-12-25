@@ -23,7 +23,7 @@ import { ActionIcon } from "@/components/action-icon";
 import { Hinted } from "@/components/hint";
 import { type More, Pane, type PaneFoot, SplitButton } from "@/components/pane";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Bar, StatusBar, ToneIcon, useListLine, useStatusText } from "@/components/task-bits";
+import { Bar, StatusBar, ToneIcon, useListLine } from "@/components/task-bits";
 import type { Task } from "@/store";
 import { pasteFigures, pasteLinkOf } from "@/view/paste";
 import { usePastePane } from "@/screens/queue/pastePane";
@@ -84,7 +84,14 @@ import { unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
 import { siteLinkOf } from "@/view/link";
 import { NoticeLine } from "@/components/notice";
-import { CodedText, PathEnd, PathText, PlaceText, TaskTitle } from "@/components/coded";
+import {
+  CodedText,
+  PathEnd,
+  PathText,
+  PlaceText,
+  StatusWords,
+  TaskTitle,
+} from "@/components/coded";
 import { QuestionView } from "./QuestionView";
 import { entriesOf, listKindOf } from "./paneName";
 import { useFormatsText } from "./FormatGrid";
@@ -162,7 +169,6 @@ export function TaskDetails({
   const x = useText();
   const paste = usePaste();
   const label = useActionText();
-  const statusText = useStatusText();
   // A list's own line, as its row in Downloads says it, with its downloads
   // that haven't ended or need the user.
   const s = useStore();
@@ -265,7 +271,9 @@ export function TaskDetails({
     <>
       <p className="flex items-center gap-2 text-sm">
         <ToneIcon tone={s.tone} />
-        <bdi className="font-medium">{counted && s === st ? listLine(t, st) : statusText(s)}</bdi>
+        <bdi className="min-w-0 font-medium [overflow-wrap:anywhere]">
+          {counted && s === st ? listLine(t, st) : <StatusWords s={s} />}
+        </bdi>
       </p>
       <StatusBar s={s} />
     </>
@@ -871,10 +879,11 @@ function Files({ t }: { t: Task }) {
                   lost ? (
                     <bdi
                       key={f}
+                      title={f}
                       className="block break-all font-mono text-xs text-muted-foreground"
                       dir="ltr"
                     >
-                      {f}
+                      {x.name.homeShort(f)}
                     </bdi>
                   ) : (
                     <PathEnd key={f} path={f} className="block text-xs text-muted-foreground" />

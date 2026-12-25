@@ -16,7 +16,9 @@ import {
   LayerCode,
   PartId,
   PausedBy,
+  PathText,
   ProfileKey,
+  SitePathText,
   Resource,
   SiteKey,
   StepKind,
@@ -238,7 +240,7 @@ const track = { part: Schema.optionalKey(PartId), language: Schema.optionalKey(S
 // `path`: the tools folder, which an antivirus exclusion takes.
 const toolBlocked = {
   message: "Something on this computer removes {tool} from {path}",
-  params: { tool: OwnText, version: OwnText, path: OwnText },
+  params: { tool: OwnText, version: OwnText, path: PathText },
 } as const;
 const tokenSignIn = {
   message:
@@ -258,7 +260,7 @@ const noToolForPlatform = {
   params: { tool: OwnText },
 } as const;
 // The user's own file for a tool, the `tools.<tool>` setting's.
-const ownTool = { tool: OwnText, path: OwnText };
+const ownTool = { tool: OwnText, path: PathText };
 const ownToolMissing = {
   message: "Your own {tool} isn't at {path}",
   params: ownTool,
@@ -368,11 +370,11 @@ export const holds = {
   }),
   // `tool`: the folder holds the user's own tool, whose fix is reset_tool.
   folder_offline: h("folder", "arroxy", "The folder is offline", {
-    path: OwnText,
+    path: PathText,
     tool: Schema.optionalKey(OwnText),
   }),
   folder_full: h("folder", "person", "The folder has no room", {
-    path: OwnText,
+    path: PathText,
     need: Tallied,
   }),
   // `task`: the task whose result would make this one had.
@@ -584,14 +586,14 @@ export const failures = {
   already_subscribed: fl("choice", "Another subscription has this list and kind", {
     key: OwnText,
   }),
-  pick_folder: fl("folder", "This machine can't use the folder", { path: OwnText }),
+  pick_folder: fl("folder", "This machine can't use the folder", { path: PathText }),
   // The same, inside the Flatpak, for a folder its sandbox doesn't share,
   // where a file would be lost: `share`, as Flatseal's Other files takes it;
   // `command`, the override that shares it.
   folder_not_shared: fl(
     "folder",
     "Arroxy's Flatpak can't reach this folder. Pick another, or share it: in Flatseal, add {share} to Arroxy's Other files and restart Arroxy, or run this and restart it: {command}",
-    { path: OwnText, share: OwnText, command: OwnText },
+    { path: PathText, share: OwnText, command: OwnText },
   ),
   // The same for one no share helps, such as the sandbox's own `/tmp`, or
   // whose name Flatpak's settings can't hold.
@@ -776,7 +778,7 @@ export const failures = {
   result_split: fl("library", "This result is split into chapters"),
   // The shortest rendering of the names can't fit the folder on this
   // machine's OS, found before any fetch.
-  path_too_long: fl("folder", "The file names can't fit in {path}", { path: OwnText }),
+  path_too_long: fl("folder", "The file names can't fit in {path}", { path: PathText }),
   // A subtitles-only task whose item has subtitles, none in its languages.
   subtitles_missing: fl("choice", "No subtitles in the languages asked", {
     offered: Schema.Array(SiteText),
@@ -1030,7 +1032,7 @@ export const FirstStartAsk = enumOf("FirstStartAsk", {
 // on this computer; `folder`: a folder on it.
 const fileLink = { file: OwnText, link: OwnText };
 const shellCommand = { command: OwnText };
-const folder = { folder: OwnText };
+const folder = { folder: PathText };
 export const goBack = {
   kept: e(
     "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in {folder} are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again",
@@ -1273,8 +1275,8 @@ export const notices = {
   // names the result when it isn't the one Find it was asked of, as a file
   // found beside the one the user picked.
   file_relocated: c("library", "Found at {path}: {by}", {
-    path: SiteText,
-    from: SiteText.annotateKey({ description: "Where the record showed it before" }),
+    path: SitePathText,
+    from: SitePathText.annotateKey({ description: "Where the record showed it before" }),
     ...output,
     by: enumOf("RelocatedBy", {
       id: "the same file, moved on its drive",
@@ -1290,12 +1292,12 @@ export const notices = {
   // the contents Arroxy delivered nor its mark: relocated all the same, as
   // changed since Arroxy made it, since the user said it is that file.
   file_differs: c("library", "This file differs from the one Arroxy made", {
-    path: SiteText,
+    path: SitePathText,
   }),
   // Find it with a file in a folder no look-in folder holds: the folder
   // joined the setting `library.look_in`, so later searches look there.
   look_in_added: c("library", "Arroxy now looks in {folder} for moved files", {
-    folder: OwnText,
+    folder: PathText,
   }),
   // A rework that ended without making its output again, as one that
   // failed or was cancelled: the task is done, its delivered file as it was.
@@ -1306,7 +1308,7 @@ export const notices = {
   // A rework's new container is delivered, but the old file couldn't go to
   // the trash: it stays where it was, beside the new one.
   old_file_kept: c("folder", "The old file stays at {path}: it couldn't go to the trash", {
-    path: SiteText,
+    path: SitePathText,
   }),
   result_not_found: c(
     "library",
@@ -1874,7 +1876,7 @@ export const actions = {
   show_folder: a(
     "Show {path}",
     {
-      path: SiteText.annotateKey({
+      path: SitePathText.annotateKey({
         description: "The folder, or a file shown selected in its folder, on the core's machine",
       }),
     },
@@ -1902,7 +1904,7 @@ export const actions = {
   // candidates), which Arroxy never takes on its own; on the core's
   // computer alone, as a pick.
   use_this_file: a("Use {path}", {
-    path: SiteText.annotateKey({ description: "The file, on the core's machine" }),
+    path: SitePathText.annotateKey({ description: "The file, on the core's machine" }),
   }),
   // no_h264's fix: Convert on for H.264 on the task, and the delivered file
   // remade from itself, with nothing downloaded again.
@@ -1944,7 +1946,7 @@ export const actions = {
   // computer, which alone may set it.
   use_found_tool: a("Use your {tool} at {path}", {
     tool: OwnText.annotateKey({ description: "The tool, such as yt-dlp" }),
-    path: OwnText.annotateKey({ description: "The file, on the core's computer" }),
+    path: PathText.annotateKey({ description: "The file, on the core's computer" }),
     version: Schema.optionalKey(OwnText.annotateKey({ description: "The version it says it is" })),
   }),
   // The command that installs a tool with a package manager on the core's
@@ -1971,7 +1973,7 @@ export const actions = {
   // or `tool_refused` (`ownComputerOnly`).
   use_found_tool_and_retry: a("Use your {tool} at {path} and retry", {
     tool: OwnText.annotateKey({ description: "The tool, such as yt-dlp" }),
-    path: OwnText.annotateKey({ description: "The file, on the core's computer" }),
+    path: PathText.annotateKey({ description: "The file, on the core's computer" }),
     version: Schema.optionalKey(OwnText.annotateKey({ description: "The version it says it is" })),
   }),
   use_container: a("Make it as {container}", {
@@ -2461,7 +2463,7 @@ export const actionOn = {
 export const ignored = {
   not_media: c("site", "Not a page Arroxy downloads from"),
   unsupported_scheme: c("site", "Arroxy doesn't open {scheme} links", { scheme: OwnText }),
-  local_unreachable: c("folder", "The core can't reach this file", { path: OwnText }),
+  local_unreachable: c("folder", "The core can't reach this file", { path: PathText }),
   // A site Arroxy's manifest refuses; no reason given.
   site_refused: c("site", "Arroxy doesn't download from {site}", site),
   // A link of a site Arroxy knows that no downloader takes, which an add
@@ -2548,7 +2550,7 @@ export const skips = {
   group_name_taken: e("Another group is named {name}", { name: OwnText }),
   // A starting group always exists; only a user's own group is removed.
   starting_group_kept: e("Arroxy's own groups stay; only groups you made can be removed"),
-  path_too_long: refusing(e("The names can't fit in the folder", { path: OwnText })),
+  path_too_long: refusing(e("The names can't fit in the folder", { path: PathText })),
   not_built: refusing(e("Not built in this core yet")),
   already_subscribed: e("Already subscribed as {key}", { key: OwnText }),
   one_input: e("A repeating schedule takes one input"),
@@ -2653,7 +2655,7 @@ export const skips = {
   // ran, or one the trash refused, the others already in the trash; or one
   // changed since Arroxy made it that would go for good, which it never does.
   not_trashed: e("{path} couldn't go to the trash: {why}", {
-    path: SiteText,
+    path: SitePathText,
     why: enumOf("NotTrashed", {
       offline: "On a volume that isn't mounted",
       refused: "The trash refused it",
@@ -2665,7 +2667,7 @@ export const skips = {
   // the report's `delete_for_good` sends, and so do the result's other files,
   // but for those already in the trash when a drive's was turned off midway.
   goes_for_good: e("{path} would be deleted for good: {why}", {
-    path: SiteText,
+    path: SitePathText,
     why: enumOf("NoTrash", {
       no_trash: "Its drive has no trash",
       too_large: "It is too large for its drive's trash",
@@ -2673,7 +2675,7 @@ export const skips = {
   }), // action delete_for_good
   // One a person agreed to delete for good that is still there, such as a
   // file another app holds open.
-  not_deleted: e("{path} couldn't be deleted", { path: SiteText }),
+  not_deleted: e("{path} couldn't be deleted", { path: SitePathText }),
   // In a set's reach, unchanged itself, but what its add or the queue wants
   // changed, so the verb no longer applies to it.
   no_longer_applies: e("No longer applies"),
@@ -2709,7 +2711,7 @@ export const skips = {
   // `not_found` too, for one whose folder isn't there either: the file may be
   // where Arroxy can't look.
   not_located: e("{path} wasn't found: {why}", {
-    path: SiteText,
+    path: SitePathText,
     why: enumOf("NotLocated", {
       not_found: "None of the folders Arroxy looks in holds it",
       offline: "Its drive isn't connected",
@@ -2718,7 +2720,7 @@ export const skips = {
       missing: "No file is at the picked path",
       taken: "The picked file is another download's, or another part of this one",
     }).strict,
-    file: Schema.optionalKey(SiteText.annotateKey({ description: "The file the user picked" })),
+    file: Schema.optionalKey(SitePathText.annotateKey({ description: "The file the user picked" })),
     candidates: Schema.optionalKey(
       Schema.Array(SiteText).annotateKey({
         description: "Files with its name, which may be it; none was relocated",
@@ -2747,7 +2749,7 @@ export const skips = {
     }).strict,
   }),
   not_a_tool_file: e("{path} isn't a file Arroxy can run: {why}", {
-    path: OwnText,
+    path: PathText,
     why: enumOf("NotAToolFile", {
       missing: "Nothing is there",
       not_a_file: "It isn't a file",
@@ -2760,7 +2762,7 @@ export const skips = {
   // `path`, as the write gave it, and `why`: `missing`, nothing is there, or
   // `not_a_file`, something is, such as a folder, a FIFO or a device.
   no_file_at: e("Arroxy can't read cookies from {path}: {why}", {
-    path: OwnText,
+    path: PathText,
     why: enumOf("NoFileAt", {
       missing: "Nothing is there",
       not_a_file: "It isn't a file",
@@ -2971,7 +2973,7 @@ export const needs = {
   probe: c("site", "A probe of the link"),
   answer: c("choice", "An answer to {choice}", choice),
   sign_in: c("sign_in", "A sign-in to {site}", site),
-  folder: c("folder", "A folder this machine can use", { path: Schema.optionalKey(OwnText) }),
+  folder: c("folder", "A folder this machine can use", { path: Schema.optionalKey(PathText) }),
   tool: c("tool", "{tool}, which Arroxy sets up", { tool: OwnText }),
 };
 

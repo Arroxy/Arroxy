@@ -173,7 +173,7 @@ export function AddCard({
         <ToneIcon tone={st.tone} className="size-3.5 shrink-0" />
         <bdi
           id={statusId}
-          title={statusText(st)}
+          title={statusText.whole(st)}
           className={cn(
             "min-w-0 truncate",
             st.tone === "failed" && "text-destructive",

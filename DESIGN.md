@@ -554,6 +554,7 @@ It is the system's own monospace, with each OS's named one before the generic (`
 
 **A path shown on one line never loses its end**: when it doesn't fit, its start gives way and the whole path is its hint (`PathEnd`); a path that can wrap wraps.
 Why: a path's end names what it is, the folder or the file, while its start is the part most paths share, so a path cut at its end ("/Users/someone/co…") hides the one part that tells it apart.
+The home folder reads as `~` wherever the window shows a path (`Namer.homeShort`); a hint and a copy give the path whole.
 Where only the file or last folder matters, as in a coded line, the folders give way first and its last name stays (`PathText`).
 A field the user types a path in shows its end as it opens.
 

@@ -21,7 +21,8 @@ import {
   SearchCheck,
 } from "lucide-react";
 import { type Task, useStoreNow } from "@/store";
-import { useText } from "@/i18n";
+import { type Coded, type CodeKind, useText } from "@/i18n";
+import { pathsIn } from "@arroxy/client/text";
 import { cn } from "@/lib/utils";
 import { type Status, statusText, type Tone } from "@/view/task";
 
@@ -53,11 +54,14 @@ export function ToneIcon({ tone, className }: { tone: Tone; className?: string }
   return <Icon className={cn("size-4 shrink-0", toneColor[tone], className)} aria-hidden />;
 }
 
-/** The status's sentence in the window's language (`statusText`). */
+/** The status's sentence in the window's language (`statusText`); `whole` with each path in full, for a hint. */
 export function useStatusText() {
   const x = useText();
-  return (s: Status, ended: "relative" | "timeOfDay" | "dateTime" = "relative") =>
-    statusText(x, s, ended);
+  type Ended = "relative" | "timeOfDay" | "dateTime";
+  const whole = { ...x, code: (kind: CodeKind, c: Coded) => x.code(kind, c, pathsIn(kind, c)) };
+  return Object.assign((s: Status, ended: Ended = "relative") => statusText(x, s, ended), {
+    whole: (s: Status, ended: Ended = "relative") => statusText(whole, s, ended),
+  });
 }
 
 /**

@@ -339,7 +339,10 @@ export function ProfileSwitcher({
               {own?.chip
                 ? x.t("switcher.labelFrom", { profile: name, from: own.chip.text })
                 : said?.length === 1
-                  ? x.t("switcher.labelSaves", { profile: name, folder: said[0]!.full })
+                  ? x.t("switcher.labelSaves", {
+                      profile: name,
+                      folder: x.name.homeShort(said[0]!.short),
+                    })
                   : said?.length
                     ? x.t("switcher.labelSavesMany", { profile: name, count: said.length })
                     : x.t("switcher.label", { profile: name })}
@@ -368,7 +371,7 @@ export function ProfileSwitcher({
               >
                 <Folder className="size-3.5 shrink-0" />
                 {said.length === 1 && said[0]!.path ? (
-                  <PathEnd path={said[0]!.short} />
+                  <PathEnd path={said[0]!.full} />
                 ) : (
                   <bdi dir="ltr" className="truncate">
                     {said.length === 1

@@ -10,6 +10,7 @@
 // downloaded file in place included (ARCHITECTURE.md, Agents).
 
 import { forGoodOf } from "@arroxy/client/forGood";
+import { type Names, names, namesQuery, noNames } from "@arroxy/client/names";
 import { readSchema, type SchemaView } from "@arroxy/client/schema";
 import { forward } from "@arroxy/contract/decode";
 import { catalog } from "@arroxy/contract/codes";
@@ -503,7 +504,7 @@ const writes =
     const forGood = destroys && method === "remove" ? forGoodOf(unwrap(report) as Obj) : undefined;
     if (forGood !== undefined && payload["dryRun"] !== true)
       return forms === true
-        ? new Ask(...forGoodForm(forGood, report))
+        ? new Ask(...forGoodForm(forGood, report, await namesOf(core)))
         : { ...report, askPerson: { forGood: forGood.files.length } };
     // Past 1,000 downloads, or an unknown number, the yes is the person's,
     // never the agent's: the size to put to them, as data.
@@ -514,6 +515,10 @@ const writes =
     const size = sizeSkip(report);
     return size === undefined ? report : { ...sizeWorded(report), askPerson: { sizeOk: size } };
   };
+
+// The core's names, which a form's words are said with; none where it won't say.
+const namesOf = (core: Core): Promise<Names> =>
+  core.call("find", namesQuery).then(names, () => noNames);
 
 const write: Tool = {
   name: "write",

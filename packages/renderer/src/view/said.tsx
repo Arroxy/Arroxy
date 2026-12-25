@@ -12,7 +12,12 @@ import { ToastLines } from "@/components/toast-parts";
  */
 export function SaidLines({ lines }: { lines: NonNullable<Toast["lines"]> }) {
   const line = useLineText();
-  return <ToastLines lines={lines.map((l) => ({ text: line(l), about: l.about }))} />;
+  const { homeShort } = useText().name;
+  return (
+    <ToastLines
+      lines={lines.map((l) => ({ text: line(l), about: l.about && homeShort(l.about) }))}
+    />
+  );
 }
 
 /**

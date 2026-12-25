@@ -613,14 +613,18 @@ function Downloads() {
   const resolved = first?.choices["folder"]?.value;
   const place = typeof resolved === "string" && isPlace(resolved) ? resolved : undefined;
   const profileFolder =
-    folder === undefined ? undefined : place ? value("folder", place) : `\u2066${folder}\u2069`;
+    folder === undefined
+      ? undefined
+      : place
+        ? value("folder", place)
+        : `\u2066${x.name.homeShort(folder)}\u2069`;
   const saves =
     folder === undefined || profileFolder === undefined
       ? undefined
       : [
           {
             short: place ? value.bare("folder", place) : folder,
-            full: profileFolder,
+            full: place ? value.whole("folder", place) : folder,
             path: place === undefined,
           },
         ];

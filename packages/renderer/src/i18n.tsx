@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { callFailureText } from "@arroxy/client/live";
 import { failureLineText } from "@arroxy/client/session";
-import { namer } from "@arroxy/client/names";
+import { homeShortIn, namer } from "@arroxy/client/names";
 import {
   type Coded,
   type CodeKind,
@@ -42,6 +42,12 @@ export { i18n };
 export { dirOf } from "./lib/direction";
 
 export type { Coded, CodeKind };
+
+/** How a path is shown (`Namer.homeShort`), alone, for a part drawn many times over. */
+export const useHomeShort = () => {
+  const { home } = useNames();
+  return useMemo(() => homeShortIn(home), [home]);
+};
 
 /** The window's translator and `Intl` formatters, in its language, on its clock. */
 export function useText() {

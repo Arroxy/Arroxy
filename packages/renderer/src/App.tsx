@@ -1010,6 +1010,22 @@ function EndedDownloads({ toast: t, end }: { toast: Toast; end: number }) {
   return null;
 }
 
+/** A toast's words: its coded heading's, else its key's, a path among its values as every path is shown. */
+const toastText = (
+  x: ReturnType<typeof useText>,
+  t: Toast,
+  line: ReturnType<typeof useLineText>,
+): string => {
+  if (t.heading) return line(t.heading);
+  const path = t.values?.["path"];
+  return String(
+    x.t(t.key, {
+      ...t.values,
+      ...(typeof path === "string" ? { path: x.name.homeShort(path) } : {}),
+    }),
+  );
+};
+
 /**
  * Shows the store's toasts, each until its one time is up (`toastDuration`
  * from when it came), longer while the pointer is on it. The store keeps
@@ -1052,7 +1068,7 @@ function Toasts({ over }: { over: boolean }) {
       const gone = () => {
         if (onWindow.current.delete(t.id)) now.current.dismiss(t.id);
       };
-      showToast(t.heading ? line(t.heading) : String(x.t(t.key, t.values ?? {})), {
+      showToast(toastText(x, t, line), {
         id: t.id,
         description: t.lines?.length ? <SaidLines lines={t.lines} /> : undefined,
         duration: Math.max(1000, endOf(t) - Date.now()),
@@ -1169,10 +1185,10 @@ function LayerToasts({
     if (b === undefined) return [];
     return {
       id: t.id,
-      text: t.heading ? line(t.heading) : String(x.t(t.key, t.values ?? {})),
+      text: toastText(x, t, line),
       lines: (t.lines ?? []).map((l) => ({
         text: line(l),
-        ...(l.about === undefined ? {} : { about: l.about }),
+        ...(l.about === undefined ? {} : { about: x.name.homeShort(l.about) }),
       })),
       buttons: b.map(({ id, label }) => ({ id, label })),
       until: endOf(t),

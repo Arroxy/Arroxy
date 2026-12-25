@@ -1178,7 +1178,7 @@ function RowFrame({
                 touched.current && !bulk && !picked ? "plain" : e.shiftKey ? "range" : "toggle",
               );
             }}
-            aria-label={x.t("queue.selectOne", { title })}
+            aria-label={x.t("queue.selectOne", { title: x.name.homeShort(title) })}
             className={cn(
               "absolute top-1/2 -translate-y-1/2 group-has-data-picture/lead:not-data-checked:border-background after:-inset-x-1",
               table ? "start-0 group-has-data-picture/lead:start-1" : "start-1",
@@ -1236,7 +1236,7 @@ function useRecordCells() {
             {byDay ? x.timeOfDay(t.state.ended) : x.dayTime(t.state.ended)}
           </span>
         ) : undefined,
-      folder: folder === undefined ? undefined : <PathEnd path={x.name.homeShort(folder)} />,
+      folder: folder === undefined ? undefined : <PathEnd path={folder} />,
     };
   };
 }
@@ -1641,7 +1641,10 @@ function TroubleRow({
       menu={trouble.actions.length === 0 ? "none" : whole ? "kept" : "own"}
       name={
         <>
-          <span className={cn(rowName, s.tone === "failed" && "text-destructive")} title={words}>
+          <span
+            className={cn(rowName, s.tone === "failed" && "text-destructive")}
+            title={statusText.whole(s)}
+          >
             {words}
           </span>
           {chevron}
@@ -1665,7 +1668,7 @@ function TroubleRow({
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1">
           <Hinted
-            hint={words}
+            hint={statusText.whole(s)}
             open={(keyed || hovered) && cut}
             render={
               <span
@@ -1781,7 +1784,7 @@ function TaskRow({
   // Show in folder's hint names the folder its file is in, the home as ~ as every path shows it.
   const revealed = primary?.code === "show_folder" ? primary.params?.["path"] : undefined;
   const folder = typeof revealed === "string" ? folderOf(revealed) : undefined;
-  const shownIn = folder === undefined ? undefined : (x.name?.homeShort(folder) ?? folder);
+  const shownIn = folder === undefined ? undefined : x.name.homeShort(folder);
   // The site gives way to what is kept.
   const by = kept === undefined ? byOf(t) : undefined;
   const parts = fetchParts(x, s);
@@ -1850,7 +1853,7 @@ function TaskRow({
       rowKey={p.row.key}
       actions={menu}
       tasks={[t]}
-      label={x.t("queue.moreFor", { title })}
+      label={x.t("queue.moreFor", { title: x.name.homeShort(title) })}
       link={link}
       named={past ? { pause: x.t("queue.pauseThisOne") } : undefined}
       keys={rowKeys}
@@ -1956,7 +1959,7 @@ function TaskRow({
             // its words alone are too long for one, as in Italian on a phone.
             <span
               className="flex min-w-0 flex-row-reverse flex-wrap justify-end gap-x-1 overflow-hidden"
-              title={statusText(s, "relative")}
+              title={statusText.whole(s)}
             >
               <bdi className="max-w-full">{parts.left}</bdi>
               <span className="flex h-0 items-start gap-x-1 whitespace-nowrap">
@@ -1977,7 +1980,7 @@ function TaskRow({
                 s.tone === "person" && "text-foreground",
               )}
               // Cut where the row is narrow, as beside the details: whole under the pointer.
-              title={isOver ? undefined : statusText(s, "relative")}
+              title={isOver ? undefined : statusText.whole(s)}
             />
           )}
           {dated ? <StatusLine s={s} ended="day" className="shrink-0 @lg/list:hidden" /> : null}

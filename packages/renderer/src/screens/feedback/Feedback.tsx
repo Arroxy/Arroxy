@@ -41,8 +41,7 @@ import { useText } from "@/i18n";
 import { bridge } from "@/live/bridge";
 import { Retry } from "@/screens/upgrade/Retry";
 import { type Coded, type FeedbackRead, type Task, useStore } from "@/store";
-import { CodedText, OneLine } from "@/components/coded";
-import { titleOf } from "@/view/task";
+import { CodedText, OneLine, TaskTitle } from "@/components/coded";
 import { toBase64, toWebp } from "./image";
 
 // The contract's limit on a message, in characters.
@@ -784,7 +783,7 @@ function About({
       <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">
-          <OneLine>{titleOf(t)}</OneLine>
+          <TaskTitle t={t} />
         </span>
         {t.state._tag === "failed" ? (
           <bdi dir={x.dir} className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
