@@ -2350,6 +2350,7 @@
       "none": "No site has a sign-in or a profile of its own",
       "every": "To see every site Arroxy can sign in to: {command}",
       "signedIn": "Signed in {when}, from {source}",
+      "maybeVisit": "Cookies from {source}",
       "expired": "{site} signed Arroxy out. Sign in again.",
       "notSignedIn": "Not signed in",
       "ownSource": "sign-in from {source}",

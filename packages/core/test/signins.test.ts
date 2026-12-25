@@ -813,6 +813,21 @@ it.effect(
     }),
 );
 
+it.effect(
+  "a site whose session cookies Arroxy doesn't know says its cookies may be a visit's alone, calling no one signed in, and offers Sign in and Remove",
+  () =>
+    Effect.gen(function* () {
+      const { signIns, pushSet } = yield* setup;
+      yield* pushSet({}, "explore", [yt("SID", "v"), cookie("sid", ".example.org")]);
+      expect(yield* signIns.record("youtube")).not.toHaveProperty("maybeVisit");
+      const visited = yield* signIns.record("example.org");
+      expect(visited).toMatchObject({ state: "signed_in", source: "explore", maybeVisit: true });
+      expect(visited.message).not.toMatch(/^Signed in/);
+      const offers = (visited.actions as ReadonlyArray<{ code: string }>).map((a) => a.code);
+      expect([offers[0], offers.at(-1)]).toEqual(["sign_in", "remove"]);
+    }),
+);
+
 it.effect("a sign-in's mode edit refuses a stale revision; a push never does", () =>
   Effect.gen(function* () {
     const { signIns, push } = yield* setup;

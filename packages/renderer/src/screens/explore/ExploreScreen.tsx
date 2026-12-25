@@ -1207,7 +1207,10 @@ export function ExploreScreen() {
                 size="xs"
                 variant="outline"
                 className="shrink-0"
-                onClick={() => go("signIns")}
+                onClick={() => {
+                  void explore.do({ _tag: "endSignIn" });
+                  go("signIns");
+                }}
               >
                 {x.t("explore.backToSignIns")}
               </Button>

@@ -2517,7 +2517,8 @@ const recordText = (
   const hint = r["_tag"] === "setting" ? w.settingHint(r) : undefined;
   if (hint !== undefined) lines.push(`  ${hint}`);
   const state = stateOf(r);
-  if (state.name !== undefined) lines.push(`  state: ${state.name}`);
+  // Cookies that may be a visit's alone are called no sign-in: its message says what they are.
+  if (state.name !== undefined && r["maybeVisit"] !== true) lines.push(`  state: ${state.name}`);
   if (typeof r["want"] === "string") lines.push(`  want: ${r["want"]}`);
   // What it offers isn't known yet, so its actions below may change.
   if (r["pending"] === true)

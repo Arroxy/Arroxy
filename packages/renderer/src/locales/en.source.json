@@ -6473,6 +6473,10 @@
       "text": "Signed in {when}, from {source}",
       "note": "Status line under a site in the Sign-ins list. {when} is a relative time like '2 days ago'; {source} is where the sign-in came from, e.g. Explore, a cookies.txt file or a browser profile."
     },
+    "maybeVisit": {
+      "text": "Cookies from {source}",
+      "note": "Status of a website on the Sites screen: Arroxy holds cookies for the site and can't tell whether the person signed in or only visited it, so it doesn't say \"signed in\". {source} is where the cookies come from, as the list of sources names it: \"Explore\" (Arroxy's built-in browser), \"cookies.txt file\" or \"Browser profile\"."
+    },
     "expired": {
       "text": "{site} signed Arroxy out. Sign in again.",
       "note": "Warning line under a site in the Sign-ins list: the site ended the saved sign-in. {site} is the website's name. Tells the person to sign in again."
@@ -6488,6 +6492,14 @@
     "signedOut": {
       "text": "Signed out of {site}",
       "note": "Toast confirming the person has been signed out of a site; {site} is the website's name."
+    },
+    "cookiesRemoved": {
+      "text": "Removed {site}'s cookies",
+      "note": "Pop-up after the person pressed Remove cookies for a site whose cookies may be from a visit alone. {site} is the website's name."
+    },
+    "removeCookies": {
+      "text": "Remove cookies",
+      "note": "Button in the place of Sign out, for a site whose cookies may be from a visit alone: it removes what Arroxy holds of the site's cookies."
     },
     "useTitle": {
       "text": "Use your sign-in",

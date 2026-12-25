@@ -479,7 +479,7 @@ export const signInLine = (r: Obj, profile: string | undefined, w: Wording): str
   const state = !takes
     ? undefined
     : r["state"] === "signed_in"
-      ? say("signin.signedIn", {
+      ? say(r["maybeVisit"] === true ? "signin.maybeVisit" : "signin.signedIn", {
           when:
             typeof r["changed"] === "string"
               ? formatRelative(language(), r["changed"], Date.now())

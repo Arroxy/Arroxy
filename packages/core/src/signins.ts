@@ -1232,6 +1232,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
       const clearing = yield* clearingOf(site);
       const ref = { _tag: "signin", site };
       const pushed = source === "explore";
+      const maybeVisit = state._tag === "signed_in" && deps.sessionOf(site).length === 0;
       const waysIn = yield* waysInOf(site);
       // The way in, which follows where the site's sign-in comes from:
       // only an Explore one opens Explore, at the page the site's
@@ -1315,7 +1316,9 @@ export const makeSignIns = Effect.fn(function* (deps: {
           {
             message:
               state._tag === "signed_in"
-                ? "Signed in to {site}"
+                ? maybeVisit
+                  ? "Cookies for {site}, from a sign-in or only a visit"
+                  : "Signed in to {site}"
                 : state._tag === "expired"
                   ? "{site} signed Arroxy out"
                   : "Not signed in to {site}",
@@ -1328,7 +1331,10 @@ export const makeSignIns = Effect.fn(function* (deps: {
         actions: !deps.takesSignIn(site)
           ? []
           : [
-              signIn(state._tag === "signed_in" ? "sign_in_other_account" : "sign_in"),
+              // Cookies that may be a visit's alone name no account to leave.
+              signIn(
+                state._tag === "signed_in" && !maybeVisit ? "sign_in_other_account" : "sign_in",
+              ),
               ...(waysIn === undefined ? [] : [waysIn.cookiesFile, waysIn.inWindow]),
               ...(pushed
                 ? [
@@ -1348,6 +1354,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
         hosts: [...hostsOf(site)],
         state: state._tag,
         ...(source === undefined ? {} : { source }),
+        ...(maybeVisit ? { maybeVisit: true } : {}),
         modes: deps.takesSignIn(site) ? MODES : [],
         ...(row?.changed == null ? {} : { changed: rfc3339(row.changed) }),
         ...(clearing.length === 0 ? {} : { clearing }),

@@ -8026,6 +8026,10 @@
         "text": "Signed in {when}, from {source}",
         "note": "Why a website is listed by `arroxy signin list`: it is signed in. {when} is a relative time like '2 days ago'; {source} is where the sign-in came from, e.g. Explore or cookies.txt file. Same words as the Sites screen's row."
       },
+      "maybeVisit": {
+        "text": "Cookies from {source}",
+        "note": "Status of a website on the Sites screen: Arroxy holds cookies for the site and can't tell whether the person signed in or only visited it, so it doesn't say \"signed in\". {source} is where the cookies come from, as the list of sources names it: \"Explore\" (Arroxy's built-in browser), \"cookies.txt file\" or \"Browser profile\"."
+      },
       "expired": {
         "text": "{site} signed Arroxy out. Sign in again.",
         "note": "Why a website is listed by `arroxy signin list`: the website ended the saved sign-in. {site} is the website's name. Same words as the Sites screen's row."

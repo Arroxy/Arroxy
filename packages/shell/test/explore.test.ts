@@ -153,6 +153,8 @@ describe("sign-in records Explore follows", () => {
     // Another source signed it in, not the page the user is on.
     expect(signedInHere(record({ ...signed, source: "browser" }), since)).toBe(false);
     expect(signedInHere(record({ ...signed, state: "expired" }), since)).toBe(false);
+    // Cookies the site's page left before the person signed in.
+    expect(signedInHere(record({ ...signed, maybeVisit: true }), since)).toBe(false);
   });
 });
 

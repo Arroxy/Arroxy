@@ -256,7 +256,7 @@ function SignInActions({
     const lines = reportNotices(report);
     if (lines.length)
       s.toast({
-        key: "signIns.signedOut",
+        key: r.maybeVisit ? "signIns.cookiesRemoved" : "signIns.signedOut",
         values: { site },
         lines: lines.map((n) => ({ ...n, kind: "notice" as const })),
       });
@@ -282,7 +282,9 @@ function SignInActions({
               void act(a).then((report) => a.code === "remove" && sayAfterSignOut(report));
             }}
           >
-            {x.t(`signIns.action.${a.code}`, { defaultValue: label(a) })}
+            {r.maybeVisit && a.code === "remove"
+              ? x.t("signIns.removeCookies")
+              : x.t(`signIns.action.${a.code}`, { defaultValue: label(a) })}
           </Button>
         ))}
     </>
@@ -444,7 +446,7 @@ function SignInRow({ r, shown }: { r: SignIn; shown: boolean }) {
   const state = !takes
     ? (r.hosts[0] ?? r.ref.site)
     : r.state === "signed_in"
-      ? x.t("signIns.signedIn", {
+      ? x.t(r.maybeVisit ? "signIns.maybeVisit" : "signIns.signedIn", {
           when: r.changed ? x.relative(r.changed) : "",
           source: modeName(r.source ?? "auto"),
         })
@@ -465,7 +467,7 @@ function SignInRow({ r, shown }: { r: SignIn; shown: boolean }) {
       <CircleUser
         className={cn(
           "size-5 shrink-0",
-          r.state === "signed_in"
+          r.state === "signed_in" && !r.maybeVisit
             ? "text-success"
             : r.state === "expired"
               ? "text-warning"

@@ -239,10 +239,13 @@ export const waitsForExplore = (record: Read<typeof SignInRecord>) =>
 
 /**
  * Whether a sign-in record shows the site signed in through Explore since
- * `since` (ms): what ends a sign-in Explore was opened for.
+ * `since` (ms): what ends a sign-in Explore was opened for.  Never by
+ * cookies a visit alone may leave, since the site's page leaves them before
+ * the person has signed in.
  */
 export const signedInHere = (record: Read<typeof SignInRecord>, since: number) =>
   record.state === "signed_in" &&
+  record.maybeVisit !== true &&
   record.source === "explore" &&
   record.changed !== undefined &&
   Date.parse(record.changed) >= since;

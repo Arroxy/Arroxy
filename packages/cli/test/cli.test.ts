@@ -3091,11 +3091,13 @@ it("signin list with nothing set says so in Sites' words and ends with the comma
           _tag: "records",
           records: [
             signIn("youtube", "expired", {}, { source: "explore" }),
+            signIn("x", "signed_in", {}, { source: "explore", changed: "2026-01-02T03:04:05Z" }),
+            // Cookies that may be a visit's alone.
             signIn(
               "vimeo",
               "signed_in",
               {},
-              { source: "explore", changed: "2026-01-02T03:04:05Z" },
+              { source: "explore", changed: "2026-01-02T03:04:05Z", maybeVisit: true },
             ),
             signIn("instagram", "none", { use: "always", mode: "file" }),
             signIn("zdf", "none", {}),
@@ -3104,7 +3106,8 @@ it("signin list with nothing set says so in Sites' words and ends with the comma
         };
   const listed = (await run(["signin", "list"], answer)).printed;
   expect(listed).toMatch(/^youtube +\S+ signed Arroxy out\. Sign in again\.$/m);
-  expect(listed).toMatch(/^vimeo +.*: Signed in .+, from Explore$/m);
+  expect(listed).toMatch(/^x +.*: Signed in .+, from Explore$/m);
+  expect(listed).toMatch(/^vimeo +.*: Cookies from Explore$/m);
   expect(listed).toMatch(
     /^instagram +.*: Not signed in · sign-in from cookies\.txt file · for every download$/m,
   );

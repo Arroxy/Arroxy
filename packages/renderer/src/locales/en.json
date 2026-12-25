@@ -1821,10 +1821,13 @@
     "another": "Sign in to another site…",
     "desktopOnly": "Signing in to a site happens in the desktop app's Explore.",
     "signedIn": "Signed in {when}, from {source}",
+    "maybeVisit": "Cookies from {source}",
     "expired": "{site} signed Arroxy out. Sign in again.",
     "notSignedIn": "Not signed in",
     "clearing": "Removing {site}'s cookies from {sources}…",
     "signedOut": "Signed out of {site}",
+    "cookiesRemoved": "Removed {site}'s cookies",
+    "removeCookies": "Remove cookies",
     "useTitle": "Use your sign-in",
     "use": {
       "needed": "Only when a site requires it",

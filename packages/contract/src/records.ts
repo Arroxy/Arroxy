@@ -1384,10 +1384,16 @@ export const SignInRecord = record("signin", OwnText, SignInOne, {
   managedBy: opt(Owner),
   state: SignInState,
   source: opt(SignInMode), // the source in use
+  // Signed in by cookies that any visitor of the site may have, since Arroxy
+  // doesn't know which of them are its session's: downloads use them as a
+  // sign-in, but whether they are one can't be told, so a client says they
+  // are the source's cookies.
+  maybeVisit: opt(Yes),
   // What this site's mode may be set to, in the order a client lists them.
   modes: arr(SignInMode),
   // When the state, its source or the site's session cookies last changed:
-  // a fresh sign-in, another account's included, moves it.
+  // a fresh sign-in, another account's included, moves it, but not where
+  // `maybeVisit`, whose session cookies Arroxy doesn't know.
   changed: opt(Instant),
   // The pushed sources asked to clear the site's cookies, after its
   // sign-in was removed or turned Off, whose pushes keep none for it until
