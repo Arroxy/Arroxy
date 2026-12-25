@@ -2398,6 +2398,10 @@ export const actions = {
   //   names both;
   // - a write's report: the write skipped as `in_downloads`, saying to
   //   download again (duplicates `again`).
+  // - a result whose file isn't there (not found, or on a drive that isn't
+  //   connected): an add of its item's link under its kind and library type,
+  //   whatever became of the task that made it.  None on part of an item,
+  //   such as a cut, which its link doesn't make.
   // A live stream's look-up, whose Download starts nothing, offers none.
   download_again: a("Download again"),
   download_again_paused: a("Add again without starting"),
@@ -2491,9 +2495,10 @@ export const actions = {
     tool: OwnText.annotateKey({ description: "The tool, such as yt-dlp" }),
   }), // on the queue
   // A folder a person must reach, such as the tools folder an antivirus
-  // exclusion takes, or a done download's main file (the transcript, of a
-  // task that only made that), shown selected in its folder: the desktop
-  // app shows it in the file manager, and a client that can't shows its path.
+  // exclusion takes, or a done download's or a result's main file (the
+  // transcript, of a task that only made that), shown selected in its
+  // folder: the desktop app shows it in the file manager, and a client that
+  // can't shows its path.
   show_folder: a(
     "Show {path}",
     {
@@ -3004,7 +3009,7 @@ export const actionOn = {
   sleep_when_done: ["queue"],
   dont_sleep: ["queue"],
   check_now: ["task", "add"],
-  download_again: ["task", "entry", "add", "link"],
+  download_again: ["task", "entry", "add", "link", "result"],
   download_again_paused: ["task", "add", "link"],
   seed_again: ["task"],
   stop_seeding: ["task"],
@@ -3044,7 +3049,7 @@ export const actionOn = {
   use_found_tool: ["queue"],
   use_found_tool_and_retry: ["task"],
   install_tool: ["queue_notice"],
-  show_folder: ["task", "queue", "queue_notice", "listed"],
+  show_folder: ["task", "queue", "queue_notice", "result", "listed"],
   open_file: ["task", "result", "listed"],
   open_with: ["task", "result", "listed"],
   find_it: ["result", "task"],

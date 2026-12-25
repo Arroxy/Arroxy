@@ -5318,6 +5318,7 @@ it.effect(
       expect(codesOf(result)).toEqual([
         "open_file",
         "open_with",
+        "show_folder",
         ...onFinishedVideo,
         "get_transcript",
         "get_subtitles",
@@ -5331,6 +5332,7 @@ it.effect(
       expect(codesOf(missing)).toEqual([
         "find_it",
         "pick_result_file",
+        "download_again",
         ...onFinishedVideo,
         "get_transcript",
         "get_subtitles",
@@ -5354,6 +5356,7 @@ it.effect(
       // Pointing at a file is the core's computer's alone.
       expect(codesOf(yield* h.callFromPhone("get", { ref }))).toEqual([
         "find_it",
+        "download_again",
         ...onFinishedVideo,
         "get_transcript",
         "get_subtitles",
@@ -5396,6 +5399,30 @@ it.effect(
         outcome: "refused",
         skipped: [{ code: "not_found" }],
       });
+    }),
+);
+
+it.effect(
+  "a result whose file is gone is downloaded again from its own record, whether its download is still in Downloads or was cleared",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      fs.rmSync(done["outputs"][0]["files"][0] as string);
+      const [{ ref }] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))["records"];
+      yield* h.call("edit", { batch: [{ ref, patch: { open: true } }] });
+      const again = Effect.gen(function* () {
+        const { _tag, ...call } = (
+          (yield* h.call("get", { ref }))["actions"] as ReadonlyArray<Rec>
+        ).find((a) => a["code"] === "download_again")!["call"];
+        expect(yield* h.call(_tag, call)).toMatchObject({ outcome: "created", skipped: [] });
+      });
+      yield* again;
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id } }] });
+      yield* again;
     }),
 );
 
@@ -5478,6 +5505,7 @@ it.effect(
       expect(codesOf(yield* h.call("get", { ref }))).toEqual([
         "open_file",
         "open_with",
+        "show_folder",
         "pick_result_file",
         ...onFinishedVideo,
         "get_transcript",
@@ -15009,6 +15037,7 @@ it.effect(
       expect(codesOf(result!)).toEqual([
         "open_file",
         "open_with",
+        "show_folder",
         ...onFinishedVideo,
         "sponsorblock",
         "get_transcript",
@@ -25301,6 +25330,7 @@ it.effect(
       expect(result["actions"].map((a: Rec) => a["code"])).toEqual([
         "open_file",
         "open_with",
+        "show_folder",
         "get_transcript",
         "get_subtitles",
         "remove",

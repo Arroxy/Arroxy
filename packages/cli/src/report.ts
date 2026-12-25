@@ -146,6 +146,7 @@ export const actionHelp: {
   },
   result: {
     open_with: "Open it in an app you choose on the screen",
+    show_folder: "Show its file in its folder, or where it is",
     use_this_file: "Use a file found by its name as this result's file",
   },
   task: {

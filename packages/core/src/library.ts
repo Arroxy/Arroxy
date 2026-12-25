@@ -100,6 +100,7 @@ import {
   Offline,
   saysNothing,
 } from "./files.ts";
+import { english } from "./english.ts";
 import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
 import type { ResultWhere as ResultWhereSchema } from "@arroxy/contract/refs";
 import { Format } from "@arroxy/contract/plan";
@@ -1273,6 +1274,7 @@ export interface ResultView {
   readonly subtitlesInside: ReadonlyArray<string>; // the languages of those in its file
   readonly container?: string; // that its pass made
   readonly sort?: string; // what sort of file its link led straight to
+  readonly link: string; // its item's
   readonly chapters: ResultRecord["chapters"];
   readonly lyrics: ResultRecord["lyrics"];
 }
@@ -2391,6 +2393,7 @@ export const makeLibrary = (
         formats: string;
         left_out: string;
         revision: number;
+        link: string;
         catalog: string;
         gone: number | null;
         made_from: string | null;
@@ -2403,7 +2406,7 @@ export const makeLibrary = (
         sort: string | null;
       }>`
         SELECT r.item_site, r.item_id, r.kind, r.part_copy, r.library_type, r.task, r.made,
-          r.deleted, r.engine, r.identity, r.formats, r.left_out, r.revision, i.catalog, i.gone,
+          r.deleted, r.engine, r.identity, r.formats, r.left_out, r.revision, i.link, i.catalog, i.gone,
           r.made_from, json_extract(r.record, '$.embedded.loudness') AS loudness_tags,
           json_extract(r.record, '$.embedded.loudnessNotTagged') AS loudness_not_tagged,
           json_extract(r.record, '$.embedded.subtitles') AS inside,
@@ -2499,6 +2502,7 @@ export const makeLibrary = (
               ),
         ...(r.container === null ? {} : { container: r.container }),
         ...(r.sort === null ? {} : { sort: r.sort }),
+        link: r.link,
         chapters:
           r.chapters === null ? undefined : (JSON.parse(r.chapters) as ResultRecord["chapters"]),
         lyrics: r.lyrics === null ? undefined : (JSON.parse(r.lyrics) as LyricsRecord),
@@ -10066,13 +10070,23 @@ export const makeLibrary = (
           // search or a file the user points at, while a media file it
           // recorded isn't, and the pick alone once one was relocated, so
           // a wrong relocation is undone, or while only a pick can say where
-          // it is (`pickAlone`); and Remove until it is removed.
+          // it is (`pickAlone`), and Download again beside it; and Remove
+          // until it is removed.
           actions:
             v.state === "deleted"
               ? []
               : [
                   ...(v.state === "present" && mayOpen(v.sort)
                     ? openActions({ _tag: "result", id })
+                    : []),
+                  ...(v.state === "present" && main !== undefined
+                    ? [
+                        {
+                          code: "show_folder",
+                          params: { path: main.path },
+                          message: english(actions.show_folder, { path: main.path }),
+                        },
+                      ]
                     : []),
                   ...(v.state === "not_found" &&
                   v.files.some((f) => f.output === "media" && f.state === "not_found")
@@ -10089,6 +10103,21 @@ export const makeLibrary = (
                         )
                       ? findIt(ref).slice(1)
                       : []),
+                  // The same again only of one that holds the whole: a link names no less.
+                  ...(v.state === "present" || v.partCopy || !holdsWhole(yield* stretchesOf(id))
+                    ? []
+                    : [
+                        {
+                          code: "download_again",
+                          message: actions.download_again.message,
+                          call: {
+                            _tag: "add",
+                            inputs: [{ _tag: "link", url: v.link }],
+                            choices: { kind: v.kind, libraryType: v.libraryType },
+                            again: true,
+                          },
+                        },
+                      ]),
                   ...(containerOf(v.files) === undefined
                     ? []
                     : resultActs({
