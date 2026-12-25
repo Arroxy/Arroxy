@@ -1650,7 +1650,7 @@
     "toolUse": "Use your {tool}",
     "diagnosticsHint": "Versions, this computer, the tools, their recent errors, how your last downloads went and the last lines of Arroxy's log, without titles, links or sign-ins.",
     "logs": {
-      "hint": "It names sites, but no titles or links. A feedback report carries its last lines, unless you turn diagnostics off.",
+      "hint": "The log names sites, but no titles or links. A feedback report carries its last lines, unless you turn diagnostics off.",
       "problems": "Problems only"
     },
     "other": "Other",

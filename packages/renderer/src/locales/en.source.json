@@ -5855,7 +5855,7 @@
     },
     "logs": {
       "hint": {
-        "text": "It names sites, but no titles or links. A feedback report carries its last lines, unless you turn diagnostics off.",
+        "text": "The log names sites, but no titles or links. A feedback report carries its last lines, unless you turn diagnostics off.",
         "note": "The first words on the Logs page, under its name: what the log holds, so a person knows they can post it, and that the last lines of it go with feedback they send. \"Diagnostics\" is the switch in the feedback form."
       },
       "problems": {

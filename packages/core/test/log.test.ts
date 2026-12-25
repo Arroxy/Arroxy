@@ -17,8 +17,10 @@ const folder = Effect.acquireRelease(
   (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
 );
 
-it("no failure, hold or crash, whatever its params hold, puts a folder, a link, a title or a name someone gave in the log", () => {
-  const PRIVATE = "Ann's wedding";
+it("no failure, hold or crash, whatever its params hold, puts a folder, a link, a title, a file's name, the words of a search or a name someone gave in the log, a site's error that quotes them included", () => {
+  // Hand-written, modeled on yt-dlp's error for a search link pasted as it is.
+  const PRIVATE =
+    "ERROR: [youtube:search] ytsearch5:Ann's wedding: unable to open Ann's wedding.mp4";
   const lines = [
     ...Object.entries(failures).map(([code, e]) => ({ of: "failure" as const, code, e })),
     ...Object.entries(holds).map(([code, e]) => ({ of: "hold" as const, code, e })),
