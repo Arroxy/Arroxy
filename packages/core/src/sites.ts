@@ -10528,7 +10528,8 @@ export const makeSites = Effect.fn(function* (deps: {
     // and pacing.  An outage (its cooldown, a backoff) holds the step for
     // up to `SEGMENTS_WAIT` from the first, then the step ends with none,
     // `unreachable`, so the video is delivered uncut.  A site
-    // SponsorBlock doesn't cover ends with none at once.
+    // SponsorBlock doesn't cover ends with none at once.  A manifest that
+    // refuses SponsorBlock's address ends it `site_refused`, nothing sent.
     segments: (
       step: StepRef,
       item: { readonly site: string; readonly id: string; readonly duration?: number },
@@ -10590,7 +10591,7 @@ export const makeSites = Effect.fn(function* (deps: {
               const hold = outage(e.hold, yield* now);
               return yield* hold === undefined ? none("unreachable") : end({ _tag: "hold", hold });
             }),
-          { extra, tryAt, picked: yield* settings.routeTo(base).pipe(Effect.orDie) },
+          { extra, tryAt, link: base },
         );
         if (started._tag !== "hold") return started;
         const hold = outage(started.hold, at);

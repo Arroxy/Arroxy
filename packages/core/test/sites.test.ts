@@ -7391,6 +7391,22 @@ it.effect(
     }),
 );
 
+it.effect("a manifest that refuses SponsorBlock's address sends it no request", () =>
+  Effect.gen(function* () {
+    const { sites, set, step, onEnd, end, refusing } = yield* setup;
+    const api = yield* proxiedSite;
+    set.route = api.route;
+    api.answers.push({ status: 200, body: [] });
+    refusing.patterns = ["fixture\\.test/sponsorblock"];
+    yield* sites.segments(step("v", "fetch"), video, categories, onEnd("v"));
+    expect(yield* end).toMatchObject({
+      task: "v",
+      e: { _tag: "failed", failure: { code: "site_refused" } },
+    });
+    expect(api.asked).toHaveLength(0);
+  }),
+);
+
 // A refusal that lands while an attempt sets up, past the check before any
 // hold, ends it refused before it counts toward its site's spacing or, signed
 // in, the account's budget: it sent nothing.
