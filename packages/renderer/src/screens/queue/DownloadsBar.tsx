@@ -19,6 +19,7 @@ import { Hinted } from "@/components/hint";
 import { column } from "@/components/page";
 import { toneIcon } from "@/components/task-bits";
 import { Button } from "@/components/ui/button";
+import { WorkingButton } from "@/components/working-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -102,7 +103,8 @@ export function DownloadsBar({
   actions: ReadonlyArray<Action>;
   /** While Find, a site or a kind narrows the list, what the core offers of what is left, in place of `actions`. */
   found?: ReadonlyArray<Action> | undefined;
-  run: (a: Action) => void;
+  /** Runs one, settled once the window shows it done, or it failed. */
+  run: (a: Action) => Promise<unknown> | undefined;
   /** Clears the finished part shown; none while there is nothing to clear. */
   onClear?: (() => void) | undefined;
 }) {
@@ -234,19 +236,20 @@ export function DownloadsBar({
                 key={a.code}
                 hint={label(a)}
                 render={
-                  <Button
+                  <WorkingButton
                     variant="outline"
                     size="sm"
                     className={cn(
                       "h-8 shrink-0",
-                      Icon && "@max-3xl/bar:size-8 @max-3xl/bar:px-0 @3xl/bar:[&>svg]:hidden",
+                      Icon &&
+                        "@max-3xl/bar:size-8 @max-3xl/bar:px-0 @3xl/bar:not-aria-busy:[&>svg]:hidden",
                     )}
                     aria-label={label(a)}
-                    onClick={() => run(a)}
+                    press={() => run(a)}
+                    icon={Icon ? <Icon aria-hidden /> : null}
                   />
                 }
               >
-                {Icon ? <Icon aria-hidden /> : null}
                 <span className={cn(Icon && "@max-3xl/bar:sr-only")}>{label(a)}</span>
               </Hinted>
             );
@@ -262,7 +265,7 @@ export function DownloadsBar({
                 key={a.code}
                 hint={name}
                 render={
-                  <Button
+                  <WorkingButton
                     variant="outline"
                     size="sm"
                     className={cn(
@@ -273,11 +276,11 @@ export function DownloadsBar({
                         : "size-8 px-0",
                     )}
                     aria-label={name}
-                    onClick={() => run(a)}
+                    press={() => run(a)}
+                    icon={a.code === "resume_all" ? <Play aria-hidden /> : <Pause aria-hidden />}
                   />
                 }
               >
-                {a.code === "resume_all" ? <Play aria-hidden /> : <Pause aria-hidden />}
                 <span className={a.code === "resume_all" ? "@max-3xl/bar:sr-only" : "sr-only"}>
                   {label(a)}
                 </span>

@@ -12,6 +12,7 @@ import { ColumnHeads, useColumns } from "@/components/downloads-table";
 import { useWidth } from "@/components/split";
 import { BulkBar, TaskGrid } from "@/components/task-list";
 import { Button } from "@/components/ui/button";
+import { WorkingButton } from "@/components/working-button";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { CameOverNotice } from "@/screens/upgrade/CameOver";
@@ -156,14 +157,14 @@ export function QueueScreen({
                 {x.t("queue.pausedBanner")}
                 {stay > 0 ? ` ${x.t("queue.pausedBannerStay", { count: stay })}` : null}
               </span>
-              <Button
+              <WorkingButton
                 size="xs"
                 variant="outline"
                 className="ms-auto shrink-0"
-                onClick={() => list.run(resume)}
+                press={() => list.run(resume)}
               >
                 {label(resume)}
-              </Button>
+              </WorkingButton>
             </div>
           ) : null}
           {told.map((n) => {

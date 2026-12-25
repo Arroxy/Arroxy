@@ -20,6 +20,7 @@ import { sortText } from "@arroxy/client/file";
 import { keptLine, keptOf } from "@arroxy/client/status";
 import { ChevronDown, FileX, MoreHorizontal, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WorkingButton } from "@/components/working-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
@@ -106,7 +107,9 @@ import { linkStoppedOf } from "@/view/linkStopped";
 import { useActionPane } from "@/view/nav";
 import { ActionIcon, actionIcons } from "@/components/action-icon";
 import { fileActions } from "@/view/fileActions";
+import { unsavedIn } from "@/view/refused";
 import { type Run, useAsked, useRunner } from "@/view/run";
+import { useShown } from "@/view/shown";
 import { trashAction, useTrash, withFiles } from "@/view/trash";
 import {
   type Cells,
@@ -494,13 +497,22 @@ export function useTaskList({
   // Clears a bulk selection from its bar and gives focus back to the list,
   // since the bar it was in goes away.
   const grid = useRef<HTMLDivElement>(null);
-  const deselect = () => {
+  const nowChosen = useRef(chosen);
+  nowChosen.current = chosen;
+  const close = (o?: FocusOptions) => {
     setSel(none);
     requestAnimationFrame(() =>
-      grid.current?.querySelector<HTMLElement>('[data-key][tabindex="0"]')?.focus(),
+      grid.current?.querySelector<HTMLElement>('[data-key][tabindex="0"]')?.focus(o),
     );
   };
-  const { run, runAsking, dialog } = useRunner(deselect);
+  const deselect = () => close();
+  const { run: send, runAsking, dialog } = useRunner(deselect);
+  const showing = useShown(known);
+  /** Settles once the window shows the change, which is when its button is done. */
+  const run: Run = (a, fills, reached) => {
+    const shows = showing(a);
+    return send(a, fills, reached)?.then(shows);
+  };
   const files = useTrash(within, () => bulk && deselect());
   const place = (at: ListMenu["at"]) =>
     at && {
@@ -529,10 +541,23 @@ export function useTaskList({
     ),
     /** Moves the files of these downloads to the trash, those of a finished list's row all of them. */
     trash: files.trash,
-    /** Runs an action from the bulk bar, which a selection's end closes. */
+    /**
+     * Runs an action from the bulk bar, which closes once the window shows it done; one the
+     * core refused, or that failed, leaves the selection to press again.
+     */
     onSet: (a: Action) => {
-      run(a, undefined, { tasks: pickedTasks });
-      if (!a.confirm) deselect();
+      const sent = run(a, undefined, { tasks: pickedTasks });
+      return sent?.then((r) => {
+        if (r === undefined || unsavedIn(r)) return;
+        // A selection made meanwhile stays; one whose downloads all left still gives its focus back.
+        if (nowChosen.current !== chosen && nowChosen.current.picked.size > 0) return;
+        // A focus that has moved on meanwhile stays where it is.
+        const at = document.activeElement;
+        const here = at === null || at === document.body || at.closest("[role=toolbar]") !== null;
+        // By now the rows may have moved to a long list's end, where it mustn't follow them.
+        if (here) close({ preventScroll: true });
+        else setSel(none);
+      });
     },
     groups: shown,
     rows,
@@ -1175,12 +1200,12 @@ function RowFrame({
 
 /**
  * How a row's one button beside its ⋯ shows: on a card always, on a line of the table under the
- * pointer or while the row has the keyboard's focus, and never on a touch screen, where ⋯ holds it.
+ * pointer, while the row has the keyboard's focus or the button is at work, and never on a touch screen, where ⋯ holds it.
  */
 const rowButton = (table: boolean) =>
   table
-    ? "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden"
-    : "opacity-50 group-hover:opacity-100 focus-visible:opacity-100";
+    ? "opacity-0 aria-busy:opacity-100 group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden"
+    : "opacity-50 aria-busy:opacity-100 group-hover:opacity-100 focus-visible:opacity-100";
 
 /** A row's name, on one line; a list's chevron stands behind it, so every name starts at one edge. */
 const rowName = "min-w-0 truncate text-sm font-medium";
@@ -1322,19 +1347,21 @@ function ListRow({
   const quickButton =
     button && !p.bulk ? (
       <Hinted
+        key={button.code}
         hint={label(button)}
         render={
-          <Button
+          <WorkingButton
             size="icon-sm"
             variant="ghost"
             tabIndex={-1}
             className={rowButton(table)}
             aria-label={label(button)}
-            onClick={() => run(button)}
+            press={() => run(button)}
+            icon={<ButtonIcon aria-hidden />}
           />
         }
       >
-        <ButtonIcon aria-hidden />
+        {null}
       </Hinted>
     ) : null;
   return (
@@ -1853,7 +1880,8 @@ function TaskRow({
         <Icon aria-hidden />
       </Hinted>
     ) : primary && Icon ? (
-      <Button
+      <WorkingButton
+        key={primary.code}
         size="icon-sm"
         variant="ghost"
         tabIndex={-1}
@@ -1861,10 +1889,9 @@ function TaskRow({
         aria-label={buttonText}
         title={isHeld(primary) ? `${buttonText}: ${x.code("skip", heldWhy)}` : buttonText}
         disabled={isHeld(primary)}
-        onClick={() => run(primary)}
-      >
-        <Icon aria-hidden />
-      </Button>
+        press={() => run(primary)}
+        icon={<Icon aria-hidden />}
+      />
     ) : null;
   // A table's status in few words: its icon and bar say the rest, and so do the columns shown.
   const inShort = () => {
@@ -2054,11 +2081,17 @@ export function BulkBar({
   const x = useText();
   const label = useActionText();
   const { menu, setMenu, place } = list.menus;
-  const actions = list.setActions;
+  const selection = ids.join(" ");
+  // While one of its buttons is at work the bar stays as it was at the press, so no
+  // Resume takes the place of the Pause just pressed.
+  const [working, setWorking] = useState<{
+    readonly selection: string;
+    readonly actions: ReadonlyArray<Action>;
+  }>();
+  const actions = working?.selection === selection ? working.actions : list.setActions;
   const kept = actions.filter((a) => !a.deletes);
   const last = actions.filter((a) => a.deletes);
   // Placed as the core's answer brings them, so a button never moves under the pointer.
-  const selection = ids.join(" ");
   const [ranked, setRanked] = useState<Placing>({ selection: "", codes: [] });
   const placing = placeActions(ranked, selection, kept);
   if (placing !== ranked) setRanked(placing);
@@ -2068,6 +2101,8 @@ export function BulkBar({
   const [room, setRoom] = useState(2);
   useLayoutEffect(() => {
     const el = bar.current;
+    // A button at work is wider by its spinner, and folding it away would hide that.
+    if (el?.querySelector("[aria-busy=true]")) return;
     if (el && room >= 0 && el.scrollWidth > el.clientWidth) setRoom(room - 1);
   });
   useEffect(() => {
@@ -2116,14 +2151,18 @@ export function BulkBar({
       className: cn(a.deletes && "text-destructive", isHeld(a) && "opacity-50"),
       disabled: isHeld(a),
       focusableWhenDisabled: true,
-      onClick: () => onRun(a),
+      press: () => {
+        const sent = onRun(a);
+        if (sent) setWorking({ selection, actions });
+        return sent?.finally(() => setWorking(undefined));
+      },
     };
     return every(a) ? (
-      <Button key={a.code} {...props}>
+      <WorkingButton key={a.code} {...props}>
         {text(a)}
-      </Button>
+      </WorkingButton>
     ) : (
-      <Hinted key={a.code} hint={named(a)} render={<Button {...props} />}>
+      <Hinted key={a.code} hint={named(a)} render={<WorkingButton {...props} />}>
         {text(a)}
       </Hinted>
     );
@@ -2133,7 +2172,11 @@ export function BulkBar({
       key={a.code}
       variant={a.deletes ? "destructive" : "default"}
       disabled={isHeld(a)}
-      onClick={() => onRun(a)}
+      onClick={() => {
+        void onRun(a);
+        // Its menu closes with the press, so nothing here could show it at work.
+        if (!a.confirm) onDeselect();
+      }}
     >
       {every(a) ? (
         text(a)
