@@ -185,10 +185,13 @@ test("a finished download opens on a double-click and shows in its folder on Cmd
   await expect(details).toContainText("Fixture q002");
   await details.getByRole("tab", { name: "Files" }).click();
   const files = details.getByRole("tabpanel", { name: "Files" });
-  const file = (await files.locator("bdi[dir=ltr]").first().textContent())!;
-  await opened("Fixture q002", () => files.getByText(file).dblclick());
-  await files.getByText(file).dblclick({ modifiers: ["ControlOrMeta"] });
-  await expect.poll(() => revealed(page)).toEqual([file]);
+  // The details show it under the home folder as `~/…`; the file manager gets it whole.
+  const shown = (await files.locator("bdi[dir=ltr]").first().textContent())!;
+  await opened("Fixture q002", () => files.getByText(shown).dblclick());
+  await files.getByText(shown).dblclick({ modifiers: ["ControlOrMeta"] });
+  await expect.poll(() => revealed(page)).toHaveLength(1);
+  const file = (await revealed(page))[0]!;
+  expect(path.isAbsolute(file) && file.endsWith(shown.replace(/^~/, ""))).toBe(true);
   await closeToasts(page, "isn't there anymore");
 
   // Another row's: its two Cmd/Ctrl-clicks add it and take it back.
