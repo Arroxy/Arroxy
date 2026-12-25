@@ -793,8 +793,10 @@ it("a site's sign-in window opens in Explore after a click alone, one opened emp
   expect(windows).toEqual([own, own]);
 });
 
-// Modeled on a sign-in button in a frame of the sign-in's own site, which tells
-// the page of a click through a port of its own.
+// Modeled on Google's sign-in button: a frame of the sign-in's own site, which
+// tells the page of a click through a port of its own.  The page then asks for
+// the browser's own dialog where there is one, which Electron can't show, else
+// opens a window.
 it("a press in a frame of another site opens the one window its page asks for then, and none more", async () => {
   const { scenario, app, page } = await open("held-step");
   const told = new Map<string, () => void>();
@@ -803,7 +805,8 @@ it("a press in a frame of another site opens the one window its page asks for th
   const site = await siteOf(scenario, {
     "/": html(
       `<iframe id="frame" style="position:fixed;inset:0;width:100%;height:100%"></iframe><script>
-        const signIn = (time) => window.open("/sign-in?" + time, "", "popup");
+        const signIn = (time) =>
+          "IdentityCredential" in window || window.open("/sign-in?" + time, "", "popup");
         const tell = (what) => fetch("/told?" + what);
         const { port1, port2 } = new MessageChannel();
         port1.onmessage = ({ data }) => {
