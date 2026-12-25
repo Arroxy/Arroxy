@@ -249,6 +249,7 @@ import type {
   Offer,
   Tab,
 } from "@arroxy/engine/values";
+import { sameData } from "./db.ts";
 import type {
   Duplicates,
   EntryNumbers,
@@ -4513,10 +4514,22 @@ export const makeLists = (deps: ListsDeps) => {
 
   // ---- Origin and decisions.
 
+  // The last one read is kept while the data stays the same (db.ts,
+  // `sameData`), since what is asked of one task asks for it several times.
+  let lastDecision:
+    | { readonly data: object; readonly task: string; readonly d: DecisionDb | undefined }
+    | undefined;
   const decisionOfTask = (task: string) =>
-    Effect.map(
-      sql<DecisionDb>`SELECT * FROM tasks_decisions WHERE task = ${task} ORDER BY at LIMIT 1`,
-      (r) => r[0],
+    Effect.flatMap(sameData, (data) =>
+      data !== undefined && lastDecision?.data === data && lastDecision.task === task
+        ? Effect.succeed(lastDecision.d)
+        : Effect.map(
+            sql<DecisionDb>`SELECT * FROM tasks_decisions WHERE task = ${task} ORDER BY at LIMIT 1`,
+            ([d]) => {
+              if (data !== undefined) lastDecision = { data, task, d };
+              return d;
+            },
+          ),
     );
 
   // The item an item entry's task is for, which its probe asks for: the

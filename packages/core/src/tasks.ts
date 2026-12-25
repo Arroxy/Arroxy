@@ -3594,15 +3594,23 @@ export const makeTasks = (
     Object.keys(startedSteps(r)).every((k) => k === "tabs" || k === "screen");
 
   // `alone`: without what the tasks under a list's task make of its choices;
-  // `list`: that, already worked out.
+  // `list`: that, already worked out; `have`: its add and plan, when the
+  // caller has read them in the same view.
   const ctxOf = (
     t: TaskFacts,
-    only: { readonly alone?: true; readonly list?: NonNullable<Ctx["list"]> } = {},
+    only: {
+      readonly alone?: true;
+      readonly list?: NonNullable<Ctx["list"]>;
+      readonly have?: { readonly a: AddRow; readonly plan: Plan };
+    } = {},
   ): Effect.Effect<Ctx, unknown> =>
     Effect.gen(function* () {
       const files = yield* holdsFiles(t.id);
-      const a = yield* addRow(t.add_key);
-      const plan = a === undefined || t.ended !== null ? undefined : yield* planOf(t, a);
+      const a = only.have === undefined ? yield* addRow(t.add_key) : only.have.a;
+      const plan =
+        a === undefined || t.ended !== null
+          ? undefined
+          : (only.have?.plan ?? (yield* planOf(t, a)));
       const owns = t.end_state === "done" ? yield* ownsResult(t) : undefined;
       const lookUp =
         t.ended === null && t.started === null
@@ -4457,12 +4465,17 @@ export const makeTasks = (
   // A list's task (`list`) has its list's own files as its extras, and its
   // walk stands in for the main output: made and delivered once complete,
   // which its epoch records as the step end `walk`.
-  const workOf = (t: TaskFacts) =>
+  // `known`: the task's add, offer and plan, when the caller has read them in
+  // the same view, since planning is most of what a record costs.
+  const workOf = (
+    t: TaskFacts,
+    known?: { readonly a: AddRow; readonly offer: Offer | undefined; readonly plan: Plan },
+  ) =>
     Effect.gen(function* () {
-      const a = yield* addRow(t.add_key);
-      const offer = parse<Offer>(t.offer);
+      const a = known === undefined ? yield* addRow(t.add_key) : known.a;
+      const offer = known === undefined ? parse<Offer>(t.offer) : known.offer;
       if (a === undefined || offer === undefined) return undefined;
-      const plan = yield* planOf(t, a, offer);
+      const plan = known?.plan ?? (yield* planOf(t, a, offer));
       // The files as paths where the work folder is now.
       const base = yield* workDirOf(t.id);
       const files = (yield* filesOf(t.id, t.epoch)).map((f) => ({
@@ -18688,7 +18701,7 @@ export const makeTasks = (
       const q = yield* queueRow;
       const offerOf = parse<Offer>(t.offer);
       const plan = yield* planOf(t, a, offerOf);
-      const ctx = yield* ctxOf(t);
+      const ctx = yield* ctxOf(t, { have: { a, plan } });
       const older = t.ended === null ? (yield* olderOf(t, a)).older : [];
       const pin = yield* settings.currentPin;
       const outs = yield* delivered(t.id, t.epoch);
@@ -18699,7 +18712,7 @@ export const makeTasks = (
           ? undefined
           : yield* library.newestOf((yield* resultsMade([t.id])).get(t.id) ?? []);
       const d = dispatcher();
-      const w = yield* workOf(t);
+      const w = yield* workOf(t, { a, offer: offerOf, plan });
       const next = yield* nextSteps(t, w);
       const kept = yield* lists.decisionOf(t.id);
       const decision = kept === undefined ? undefined : yield* entries.decisionView(kept);
