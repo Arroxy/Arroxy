@@ -6890,7 +6890,7 @@ it("a site page's rows list each by its link, its title and the channel, length 
 
 // Bug: a passage's ref printed as `r1/5000`, its start in milliseconds,
 // read back as the passage at 5000 seconds.
-it("a passage's ref as passage list prints it reads back to the same passage, while --at or a word beside --result takes a time as a person types it", async () => {
+it("a passage's ref as passage show prints it reads back to the same passage, while --at or a word beside --result takes a time as a person types it", async () => {
   // Hand-written, modeled on records.ts, PassageRecord.
   const ref = { _tag: "passage", result: "r1", at: 5000 };
   const passage = {
@@ -6905,18 +6905,14 @@ it("a passage's ref as passage list prints it reads back to the same passage, wh
     end: 9000,
     text: "Hello there",
   };
-  const listed = await run(["passage", "list", "--result", "r1"], () => ({
-    _tag: "records",
-    records: [passage],
-  }));
-  expect(listed.code).toBe(0);
-  const word = listed.printed.split("\n")[0]!.split("  ")[0]!;
+  const first = await run(["passage", "show", "--result", "r1", "--at", "0:05"], () => passage);
+  const word = /^passage (\S+):$/m.exec(first.printed)![1]!;
   const shown = await run(["passage", "show", word], () => passage);
   expect(shown.code).toBe(0);
   expect(shown.calls).toEqual([{ method: "get", payload: { ref } }]);
   // A time a person types is a time, by flag or as the word beside one.
+  expect(first.calls).toEqual([{ method: "get", payload: { ref } }]);
   for (const args of [
-    ["--result", "r1", "--at", "0:05"],
     ["--result", "r1", "--at", "5"],
     ["--result", "r1", "5"],
   ]) {
@@ -9623,6 +9619,143 @@ it("with --json, a mistyped command's error is in English whatever language the 
   });
   const text = await runMain(["xyzzy"], core.dir);
   expect(text.printed).toContain('no tiene el comando "xyzzy"');
+});
+
+// Hand-written, modeled on PassageRecord and ResultRecord (records.ts).
+const passage = (
+  at: number,
+  text: string,
+  matches?: ReadonlyArray<{ from: number; to: number }>,
+  result = "r_1",
+) => ({
+  _tag: "passage",
+  ref: { _tag: "passage", result, at },
+  revision: "0",
+  message: "",
+  notices: [],
+  actions: [],
+  result: { _tag: "result", id: result },
+  at,
+  end: at + 4000,
+  text,
+  ...(matches === undefined ? {} : { matches }),
+});
+
+it("lists a transcript's paragraphs each led by its time, a search's matches between asterisks, those that touch as one, under each result when a list spans several, and shows one paragraph from the ref the core names, its start a number", async () => {
+  const listed = await run(["passage", "list", "--result", "r_1"], () => ({
+    _tag: "records",
+    records: [
+      passage(1000, "Welcome to the workshop."),
+      passage(60_000, "Measure twice, cut once.", [{ from: 0, to: 7 }]),
+      passage(3_723_000, "Thanks for watching."),
+    ],
+  }));
+  expect(listed.printed.trim().split("\n")).toEqual([
+    "0:01  Welcome to the workshop.",
+    "1:00  *Measure* twice, cut once.",
+    "1:02:03  Thanks for watching.",
+  ]);
+  const two = await run(["passage", "list", "--result", "r_1", "--result", "r_2"], () => ({
+    _tag: "records",
+    records: [
+      passage(2000, "Twice-measured", [
+        { from: 0, to: 5 },
+        { from: 5, to: 14 },
+      ]),
+      passage(1000, "Hello again.", undefined, "r_2"),
+    ],
+  }));
+  expect(two.printed.trim().split("\n")).toEqual([
+    "r_1",
+    "  0:02  *Twice-measured*",
+    "r_2",
+    "  0:01  Hello again.",
+  ]);
+  const shown = await run(["passage", "show", "r_1/60000"], () =>
+    passage(60_000, "Measure twice, cut once."),
+  );
+  expect(shown.calls[0]).toEqual({
+    method: "get",
+    payload: { ref: { _tag: "passage", result: "r_1", at: 60000 } },
+  });
+  expect(shown.printed.trim().split("\n")).toEqual([
+    "passage r_1/60000:",
+    "  1:00 to 1:04",
+    "  Measure twice, cut once.",
+  ]);
+});
+
+const resultWith = (more: Record<string, unknown>) => ({
+  _tag: "result",
+  ref: { _tag: "result", id: "r_1" },
+  revision: "0",
+  message: "Fixture subtitled",
+  notices: [],
+  actions: [],
+  state: "present",
+  transcripts: [],
+  ...more,
+});
+
+it("lists a result a search found with its hits under it, those past the first few counted, and shows which transcripts a result has or why it has none", async () => {
+  const found = await run(["result", "list", "--text", "measure"], () => ({
+    _tag: "records",
+    records: [
+      resultWith({
+        hits: {
+          count: 5,
+          top: [
+            {
+              at: 60_000,
+              end: 64_000,
+              text: "Measure twice, cut once.",
+              matches: [{ from: 0, to: 7 }],
+            },
+            { at: 125_000, end: 129_000, text: "Measure again.", matches: [{ from: 0, to: 7 }] },
+          ],
+        },
+      }),
+    ],
+  }));
+  expect(found.printed.trim().split("\n")).toEqual([
+    "r_1  Fixture subtitled",
+    "  1:00  *Measure* twice, cut once.",
+    "  2:05  *Measure* again.",
+    "  +3 more: arroxy passage list --result r_1 --text measure",
+  ]);
+  const has = await run(["result", "show", "r_1"], () =>
+    resultWith({
+      transcripts: [
+        {
+          source: "uploaded",
+          language: "en",
+          inSpokenLanguage: true,
+          made: "2025-12-07T12:00:00Z",
+          current: true,
+          duration: 110000,
+        },
+        {
+          source: "automatic",
+          inSpokenLanguage: false,
+          made: "2025-12-06T12:00:00Z",
+          current: false,
+          duration: 110000,
+        },
+      ],
+    }),
+  );
+  expect(has.printed).toContain(
+    "  transcript: the uploader's captions, English, made Dec 7, 2025\n",
+  );
+  expect(has.printed).toContain(
+    "  transcript: the site's automatic captions, made Dec 6, 2025 (not the one searched)\n",
+  );
+  const none = await run(["result", "show", "r_1"], () =>
+    resultWith({ transcriptChecked: { reason: "no_captions", at: "2025-12-07T12:00:00Z" } }),
+  );
+  expect(none.printed).toContain(
+    "  no transcript: the site has no captions for this item (checked Dec 7, 2025)\n",
+  );
 });
 
 it("help with no core answering shows daemon, says most commands are missing and why no core answered, from the app that a command such as task list starts one hidden, or with no desktop to open the app in that a command can't, and exits 0", async () => {

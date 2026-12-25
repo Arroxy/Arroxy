@@ -1446,6 +1446,15 @@
       "closeToTray": "Keep downloading after closing the window",
       "activeProfile": "Profile for new downloads"
     },
+    "TranscriptSource": {
+      "uploaded": "the uploader's captions",
+      "automatic": "the site's automatic captions"
+    },
+    "TranscriptMissing": {
+      "no_captions": "the site has no captions for this item",
+      "no_spoken_captions": "no captions in the language it's spoken in",
+      "captions_not_sent": "the site didn't send its captions; try again later"
+    },
     "RemakeNotBuilt": {
       "untag_loudness": "taking its loudness tags out",
       "embed_subtitles": "adding subtitles it doesn't hold",
@@ -1897,6 +1906,7 @@
       "passOutput": {
         "subtitles": "Write the subtitle files",
         "thumbnail": "Make the thumbnail",
+        "transcript": "Write the transcript",
         "description": "Write the description",
         "metadata": "Write the info file for media servers",
         "list_files": "Make the list's own files",
@@ -1928,6 +1938,9 @@
       "keyNone": "No key was given: type it at the prompt, or pipe it in with --stdin",
       "keyOnCommandLine": "A key never goes on the command line, where shell history and process lists keep it: pipe it in, or type it at the prompt: {command}",
       "ownKey": "or use a key of your own: {command}",
+      "hitsMore": "+{count} more: {command}",
+      "transcript": "transcript: {from}, made {made}{current, select, yes {} other { (not the one searched)}}",
+      "noTranscript": "no transcript: {why} (checked {at})",
       "settingValue": "value: {value}",
       "shipped": "what Arroxy ships",
       "setHidden": "set (yours, not shown)",

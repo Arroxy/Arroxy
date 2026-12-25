@@ -4946,6 +4946,30 @@
         "note": "Name of the setting that says which profile new downloads use on this computer: the title of its card of choices on the first-start screen, and its name in a list of what from the earlier Arroxy was not carried over because the person had already set it here."
       }
     },
+    "TranscriptSource": {
+      "uploaded": {
+        "text": "the uploader's captions",
+        "note": "Where a transcript's text came from, in the line of a result's details naming its transcripts: the captions the uploader wrote."
+      },
+      "automatic": {
+        "text": "the site's automatic captions",
+        "note": "Where a transcript's text came from, in the line of a result's details naming its transcripts: captions the site made by itself, which may have mistakes."
+      }
+    },
+    "TranscriptMissing": {
+      "no_captions": {
+        "text": "the site has no captions for this item",
+        "note": "Why a result has no transcript, in its details: the site offers no captions."
+      },
+      "no_spoken_captions": {
+        "text": "no captions in the language it's spoken in",
+        "note": "Why a result has no transcript, in its details: the site has captions, but none in the language spoken."
+      },
+      "captions_not_sent": {
+        "text": "the site didn't send its captions; try again later",
+        "note": "Why a result has no transcript, in its details: the site did not send its captions when asked."
+      }
+    },
     "RemakeNotBuilt": {
       "untag_loudness": {
         "text": "taking its loudness tags out",
@@ -6349,6 +6373,10 @@
           "text": "Make the thumbnail",
           "note": "Name of one step in the lines of a download's steps, shown by `task show`: the download's cover picture is made as a JPEG file beside the media."
         },
+        "transcript": {
+          "text": "Write the transcript",
+          "note": "Name of one step in the lines of a download's steps, shown by `task show`: the text of what is said, made from the site's captions, is written."
+        },
         "description": {
           "text": "Write the description",
           "note": "Name of one step in the lines of a download's steps, shown by `task show`: the item's description is written as a text file beside the media."
@@ -6469,6 +6497,18 @@
       "ownKey": {
         "text": "or use a key of your own: {command}",
         "note": "Line under a download waiting for a shared key's allowance on the command line: the command that sets the person's own key, which is then piped in. {command} is a command to copy."
+      },
+      "hitsMore": {
+        "text": "+{count} more: {command}",
+        "note": "Line under a library result's matching moments in a search of what was said, saying how many more moments match than are shown, then the command that lists them all. {count} is that number; {command} is a command line, never translated."
+      },
+      "transcript": {
+        "text": "transcript: {from}, made {made}{current, select, yes {} other { (not the one searched)}}",
+        "note": "One line of a result's details naming a transcript it has: where its text came from and its language when known (such as the uploader's captions, English), the day it was made, and a note when it is not the transcript searches read. {from} is that text; {current} is yes or no."
+      },
+      "noTranscript": {
+        "text": "no transcript: {why} (checked {at})",
+        "note": "One line of a result's details saying why it has no transcript. {why} is a lowercase clause such as \"the site has no captions for this item\"; {at} is the day Arroxy asked the site, such as Dec 7, 2026."
       },
       "settingValue": {
         "text": "value: {value}",

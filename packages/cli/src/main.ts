@@ -104,6 +104,22 @@ const everyday = [
   },
   { command: "arroxy answer <id>", description: "Answer a download's question" },
 ];
+// Those of a core that keeps what videos say, which `view` says it does.
+const everydayOf = (view: SchemaView) => [
+  ...everyday,
+  ...(view.types.some((t) => t.type === "passage")
+    ? [
+        {
+          command: "arroxy result list --text <words>",
+          description: "Find what's said in your downloads, and when it's said",
+        },
+        {
+          command: "arroxy passage list --result <result>",
+          description: "Read one result's transcript, with times; result list shows each result",
+        },
+      ]
+    : []),
+];
 
 // A mistyped command gets its errors first, one line each, then the
 // command that shows the rest, rather than its usage or the whole help:
@@ -309,7 +325,7 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
       ...fromSchema(view),
     ],
     about,
-    everyday,
+    everydayOf(view),
   );
   return Command.runWith(root, { version: APP_VERSION })(argv).pipe(
     // A command that refused what it was given ends with the command that

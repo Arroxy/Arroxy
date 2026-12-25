@@ -81,6 +81,7 @@ import {
   type TaskWait,
   Wording,
 } from "./words.ts";
+import { hitLines, passageLines, passagePageLines, transcriptLines } from "./transcripts.ts";
 
 type Obj = { readonly [k: string]: unknown };
 type Needs =
@@ -100,7 +101,8 @@ const withSet = (given: Mutable, input: Obj) =>
     return given;
   });
 
-// A ref from its short form: one field takes the word, `<site>/<id>` two.
+// A ref from its short form: one field takes the word, two `<first>/<second>`,
+// such as an item's `<site>/<id>` or a passage's `<result>/<start in ms>`.
 const refFields = (t: TypeInfo) => {
   const seen = new Map<string, Field>();
   for (const v of t.variants) for (const f of v.ref) if (!seen.has(f.key)) seen.set(f.key, f);
@@ -1556,9 +1558,15 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             const none =
               ((json["records"] ?? json["groups"]) as ReadonlyArray<unknown> | undefined)
                 ?.length === 0;
+            const lines: PageLines = {
+              ...signIns,
+              several: Array.isArray(where["result"]) && where["result"].length > 1,
+              hits: (result) =>
+                listOf(view)({ _tag: "passage", where: { result: [result], text: where["text"] } }),
+            };
             yield* emit("page", json, () =>
               [
-                pageText(noun, json, next, listOf(view), w, groups, troubles, signIns),
+                pageText(noun, json, next, listOf(view), w, groups, troubles, lines),
                 ...(none && json["problem"] === undefined ? unmatched(noun, where) : []),
               ].join("\n"),
             );
@@ -2465,6 +2473,8 @@ const recordText = (
   if (r["_tag"] === "import") return importText(r, w);
   if (r["_tag"] === "rollback") return goBackText(r);
   if (r["_tag"] === "notes") return notesText(r);
+  if (r["_tag"] === "passage")
+    return [`${named(noun, r["ref"] as Obj)}:`, ...passageLines(r)].join("\n");
   const acts = placesOf(r);
   const lines = [`${named(noun, r["ref"] as Obj)}: ${recordName(r, w)}`];
   // A site page: who made it and when, then its first rows, or why the site
@@ -2534,6 +2544,7 @@ const recordText = (
   if (typeof embedded?.["host"] === "string" && typeof embedded["page"] === "string")
     lines.push(`  ${say("tree.embeddedFrom", { host: embedded["host"], page: embedded["page"] })}`);
   lines.push(...restartLine(r).map((l) => `  ${l}`));
+  if (r["_tag"] === "result") lines.push(...transcriptLines(r, w));
   // Why it ended or isn't moving, which its fixes below act on.
   const failure = state.fields["failure"] as Coded | null | undefined;
   if (failure) {
@@ -3040,7 +3051,14 @@ const timeLeft = (seconds: number) => {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 === 0 ? "" : ` ${m % 60} min`}`;
 };
 // Media's files of their own, each the output of a pass of its own.
-const ownOutputs = ["subtitles", "thumbnail", "description", "metadata", "list_files"];
+const ownOutputs = [
+  "subtitles",
+  "thumbnail",
+  "transcript",
+  "description",
+  "metadata",
+  "list_files",
+];
 // The key of the words for a pass that makes one file of its own: a list's
 // two files read apart by their part, and a subtitles-only task's tracks,
 // whose output is its media, by theirs.
@@ -3123,12 +3141,23 @@ const eventText = (noun: string, e: Obj, w: Wording) => {
   return "";
 };
 
+// How a page's records read where their type or the list asked for has its
+// own way: `of`, each record's line; `none`, what an empty page says;
+// `several`, the list spans several results' paragraphs, so each result
+// heads its own; `hits`, the command that lists every moment a search
+// found in a result, by its id.
+interface PageLines {
+  readonly of?: (r: Obj) => string;
+  readonly none?: ReadonlyArray<string>;
+  readonly several?: boolean;
+  readonly hits?: (result: unknown) => string;
+}
+
 // A page's records as the core sent them, whatever their type, and the
 // token of the next page; or its counts, each by its values with their
 // flags' names and the command that lists what it counts.
 // `groupNames`: the name each profile group shows, by its key, which a
-// profile's line gives after its own; `lines`: a record type's own line
-// for each record, and what an empty page says, where the type has them.
+// profile's line gives after its own.
 const pageText = (
   noun: string,
   json: Obj,
@@ -3138,7 +3167,7 @@ const pageText = (
   groupNames?: ReadonlyMap<string, string>,
   // Counts by trouble: each group's trouble in words and its fixes, in their order.
   troubles?: ReadonlyArray<TroubleText | undefined>,
-  lines?: { readonly of?: (r: Obj) => string; readonly none?: ReadonlyArray<string> },
+  lines?: PageLines,
 ) => {
   if (json["_tag"] === "groups") {
     const groups = json["groups"] as ReadonlyArray<Obj>;
@@ -3159,7 +3188,7 @@ const pageText = (
       .join("\n");
   }
   const records = (json["records"] as ReadonlyArray<Obj> | undefined) ?? [];
-  const out = records.map((r) => {
+  const line = (r: Obj) => {
     const read = siteRecordLine(r);
     if (read !== undefined) return read;
     const group =
@@ -3168,8 +3197,16 @@ const pageText = (
     const row = `${refText(r["ref"] as Obj)}  ${text}${group === undefined ? "" : `  (in ${group})`}`;
     // A setting's row, with what Settings says under its name.
     const hint = r["_tag"] === "setting" ? w.settingHint(r) : undefined;
-    return hint === undefined ? row : `${row}\n  ${hint}`;
-  });
+    return [
+      row,
+      ...(hint === undefined ? [] : [`  ${hint}`]),
+      ...(lines?.hits === undefined ? [] : hitLines(r, lines.hits)),
+    ].join("\n");
+  };
+  const out =
+    noun === "passage"
+      ? [...passagePageLines(records, lines?.several === true, refText)]
+      : records.map(line);
   // A site read that gave none, or held its next page, says why, never that none matches.
   const problem = json["problem"] as Obj | undefined;
   if (problem !== undefined) out.push(pageProblemText(problem, w));
