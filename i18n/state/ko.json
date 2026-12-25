@@ -938,8 +938,8 @@
       "back": "There are no subscriptions left. Arroxy still starts at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "3432a119e38139cd",
-      "meaning": "30715edb350afa73",
+      "hash": "d32af46b8c349c37",
+      "meaning": "4993e02866f4fa2c",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -952,7 +952,8 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Would you allow anonymous usage reports? Arroxy sends its own version, the installation method and time, the user's system and language, download success frequency and login status by site, and the results of preparing the tools. It sends only the names of the features used, including the command li"
+      "back": "Would you allow anonymous usage reporting? Arroxy sends its own version, the installation method and time, the user's system and language, how often downloads succeed on each site and whether the user was logged in, and the outcome of preparing its tools. It also sends how you use it by name alone: ",
+      "notes": "Use ‘사용 정보도 이름만 보냅니다’ as a smoother lead-in to the list."
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -969,8 +970,8 @@
       "back": "Do you like Arroxy? Clicking Star on GitHub helps others find Arroxy."
     },
     "notice.usage_reports_on": {
-      "hash": "30912181cabe1686",
-      "meaning": "713068c530c09638",
+      "hash": "575b84d7bd3f0d6b",
+      "meaning": "8079dc648500f941",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -982,7 +983,8 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are turned on. Arroxy sends its own version, the installation method and time, the user's system and language, download success frequency and login status by site, and the results of preparing the tools. It sends only the names of the features used, including the command line"
+      "back": "Anonymous usage reporting is turned on. Arroxy sends its own version, the installation method and time, the user's system and language, how often downloads succeed on each site and whether the user was logged in, and the outcome of preparing its tools. It also sends how you use it by name alone: the",
+      "notes": "Use ‘사용 정보도 이름만 보냅니다’ as a smoother lead-in to the list."
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7246,8 +7248,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "41e584068c3fcde1",
-      "meaning": "d38234e30bb4fe70",
+      "hash": "b804e8b1dbd8fd1a",
+      "meaning": "5fdad4b68a6efc11",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -7258,11 +7260,12 @@
         "command line": "명령줄"
       },
       "review": "ok",
-      "back": "Arroxy sends its own version, the installation method and time, the user's system and language, download success frequency and login status by site, and the results of preparing the tools. It sends only the names of the features used, including the command line and AI agent apps, and the settings ch"
+      "back": "Arroxy sends its own version, the installation method and time, the user's system and language, how often downloads succeed on each site and whether the user was logged in, and the outcome of preparing its tools. It also sends how you use it by name alone: the features and buttons used (including th",
+      "notes": "Use ‘사용 정보도 이름만 보냅니다’ as a smoother lead-in to the list."
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "81f2195fa9f33fb7",
-      "meaning": "9e39f26f2124824a",
+      "hash": "33ece0aa7552925a",
+      "meaning": "b3efb91f18fa74f9",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -7273,7 +7276,8 @@
         "command line": "명령줄"
       },
       "review": "ok",
-      "back": "You have not answered yet, so nothing is being sent. Arroxy sends its own version, the installation method and time, the user's system and language, download success frequency and login status by site, and the results of preparing the tools. It sends only the names of the features used, including th"
+      "back": "You haven't answered yet, so nothing is sent. Arroxy sends its own version, the installation method and time, the user's system and language, how often downloads succeed on each site and whether the user was logged in, and the outcome of preparing its tools. It also sends how you use it by name alon",
+      "notes": "Use ‘사용 정보도 이름만 보냅니다’ as a smoother lead-in to the list."
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12297,8 +12301,8 @@
       "back": "(Set separately in the {profiles} profile / set separately in # profiles: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "da8069b6067f0127",
-      "meaning": "ee3d7b3460f01ac7",
+      "hash": "271547ecece729cf",
+      "meaning": "bc9e2018eeaebf4e",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -12310,7 +12314,8 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "The amount of information in usage reports has increased. Would you continue allowing them? Arroxy sends its own version, the installation method and time, the user's system and language, download success frequency and login status by site, and the results of preparing the tools. It sends only the n"
+      "back": "Usage reports include more information now. Would you like to keep allowing them? Arroxy sends its own version, the installation method and time, the user's system and language, how often downloads succeed on each site and whether the user was logged in, and the outcome of preparing its tools. It al",
+      "notes": "Use ‘사용 정보도 이름만 보냅니다’ as a smoother lead-in to the list."
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -15023,8 +15028,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "17c5f8996a3deb39",
-      "meaning": "d0d7fc48adecb822",
+      "hash": "c561c7a22305cd22",
+      "meaning": "82e6e3cafd2a31d4",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -15037,7 +15042,8 @@
         "Downloads": "다운로드"
       },
       "review": "ok",
-      "back": "Arroxy sends its own version, the installation method and time, the user's system and language, download success frequency and login status by site, and the results of preparing the tools. It sends only the names of the features used, including the command line and AI agent apps, and the settings ch"
+      "back": "Arroxy sends its own version, the installation method and time, the user's system and language, how often downloads succeed on each site and whether the user was logged in, and the outcome of preparing its tools. It also sends how you use it by name alone: the features and buttons used (including th",
+      "notes": "Use ‘사용 정보도 이름만 보냅니다’ as a smoother lead-in to the list."
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",

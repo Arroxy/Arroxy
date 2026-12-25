@@ -944,8 +944,8 @@
       "back": "There are no more subscriptions, but Arroxy still launches at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "3432a119e38139cd",
-      "meaning": "30715edb350afa73",
+      "hash": "d32af46b8c349c37",
+      "meaning": "4993e02866f4fa2c",
       "terms": {
         "download": "ダウンロード",
         "sign-in": "ログイン",
@@ -958,9 +958,8 @@
         "usage reports": "使用状況レポート"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used (including the command line and AI agent ",
-      "notes": "Use 「匿名の使用状況レポートの送信を許可しますか？」 to name the action directly.",
-      "polished": true
+      "back": "Do you allow anonymous usage reports? Arroxy sends its own version, the method and timing of installation, the system and language you use, how frequently downloads succeed on each site and whether you were logged in, and the outcome of tool setup. For how you use it, it sends names alone. This cove",
+      "notes": "Shorten 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」."
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -976,8 +975,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "30912181cabe1686",
-      "meaning": "713068c530c09638",
+      "hash": "575b84d7bd3f0d6b",
+      "meaning": "8079dc648500f941",
       "terms": {
         "download": "ダウンロード",
         "sign-in": "ログイン",
@@ -989,9 +988,8 @@
         "usage reports": "使用状況レポート"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are enabled. Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used (including the command line and AI ",
-      "notes": "Simplify 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」.",
-      "polished": true
+      "back": "Anonymous usage reports are on. Arroxy sends its own version, the method and timing of installation, the system and language you use, how frequently downloads succeed on each site and whether you were logged in, and the outcome of tool setup. For how you use it, it sends names alone. This covers fea",
+      "notes": "Shorten 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」."
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7349,8 +7347,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "41e584068c3fcde1",
-      "meaning": "d38234e30bb4fe70",
+      "hash": "b804e8b1dbd8fd1a",
+      "meaning": "5fdad4b68a6efc11",
       "terms": {
         "download": "ダウンロード",
         "sign-in": "ログイン",
@@ -7361,13 +7359,12 @@
         "command line": "コマンドライン"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used (including the command line and AI agent apps) and the settings you chan",
-      "notes": "Simplify 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」.",
-      "polished": true
+      "back": "Arroxy sends its own version, the method and timing of installation, the system and language you use, how frequently downloads succeed on each site and whether you were logged in, and the outcome of tool setup. For how you use it, it sends names alone. This covers features and buttons used (includin",
+      "notes": "Shorten 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」."
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "81f2195fa9f33fb7",
-      "meaning": "9e39f26f2124824a",
+      "hash": "33ece0aa7552925a",
+      "meaning": "b3efb91f18fa74f9",
       "terms": {
         "download": "ダウンロード",
         "sign-in": "ログイン",
@@ -7378,9 +7375,8 @@
         "command line": "コマンドライン"
       },
       "review": "ok",
-      "back": "Nothing is being sent because you haven’t answered yet. Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used (including the c",
-      "notes": "Simplify 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」.",
-      "polished": true
+      "back": "Nothing is sent because you haven't answered yet. Arroxy sends its own version, the method and timing of installation, the system and language you use, how frequently downloads succeed on each site and whether you were logged in, and the outcome of tool setup. For how you use it, it sends names alon",
+      "notes": "Shorten 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」."
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12369,8 +12365,8 @@
       "back": "(Profile {profiles} has set its own value / # profiles have set their own values: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "da8069b6067f0127",
-      "meaning": "ee3d7b3460f01ac7",
+      "hash": "271547ecece729cf",
+      "meaning": "bc9e2018eeaebf4e",
       "terms": {
         "download": "ダウンロード",
         "sign-in": "ログイン",
@@ -12382,9 +12378,8 @@
         "usage reports": "使用状況レポート"
       },
       "review": "ok",
-      "back": "Usage reports now contain more information. Will you keep allowing them? Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used",
-      "notes": "Simplify 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」.",
-      "polished": true
+      "back": "Usage reports now include more information. Do you want to keep allowing them? Arroxy sends its own version, the method and timing of installation, the system and language you use, how frequently downloads succeed on each site and whether you were logged in, and the outcome of tool setup. For how yo",
+      "notes": "Shorten 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」."
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -15083,8 +15078,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "17c5f8996a3deb39",
-      "meaning": "d0d7fc48adecb822",
+      "hash": "c561c7a22305cd22",
+      "meaning": "82e6e3cafd2a31d4",
       "terms": {
         "download": "ダウンロード",
         "sign-in": "ログイン",
@@ -15097,9 +15092,8 @@
         "Downloads": "ダウンロード"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, the installation method and time, your system and language, how often downloads succeeded on each site and whether you were signed in, and the results of setting up its tools. For the features you used (including the command line and AI agent apps) and the settings you chan",
-      "notes": "Simplify 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」.",
-      "polished": true
+      "back": "Arroxy sends its own version, the method and timing of installation, the system and language you use, how frequently downloads succeed on each site and whether you were logged in, and the outcome of tool setup. For how you use it, it sends names alone. This covers features and buttons used (includin",
+      "notes": "Shorten 「ご利用の国も国別の集計に含めます」 to 「ご利用の国も集計します」."
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",

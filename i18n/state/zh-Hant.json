@@ -1130,8 +1130,8 @@
       "back": "No subscriptions remain. Arroxy will still start at login."
     },
     "notice.usage_reports_unanswered": {
-      "hash": "3432a119e38139cd",
-      "meaning": "30715edb350afa73",
+      "hash": "d32af46b8c349c37",
+      "meaning": "4993e02866f4fa2c",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -1144,9 +1144,8 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Allow sending anonymous usage reports? Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of its tools went. For features you u",
-      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
-      "polished": true
+      "back": "Do you want to allow anonymous usage reports to be sent? Arroxy sends its version, the way it was installed and when, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and how preparing its tools went. It also sends usa",
+      "notes": "Use the more concise 「設定值」 for 「設定的值」."
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1166,8 +1165,8 @@
       "polished": true
     },
     "notice.usage_reports_on": {
-      "hash": "30912181cabe1686",
-      "meaning": "713068c530c09638",
+      "hash": "575b84d7bd3f0d6b",
+      "meaning": "8079dc648500f941",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -1179,9 +1178,8 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are enabled. Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of its tools went. For features you use",
-      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
-      "polished": true
+      "back": "Anonymous usage reports are turned on. Arroxy sends its version, the way it was installed and when, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and how preparing its tools went. It also sends usage information wit",
+      "notes": "Use the more concise 「設定值」 for 「設定的值」."
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -8882,8 +8880,8 @@
       "back": "Send anonymous usage reports."
     },
     "setting.usage_reportsHint": {
-      "hash": "41e584068c3fcde1",
-      "meaning": "d38234e30bb4fe70",
+      "hash": "b804e8b1dbd8fd1a",
+      "meaning": "5fdad4b68a6efc11",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -8894,13 +8892,12 @@
         "command line": "命令列"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of its tools went. For features you used (including the command line and AI ",
-      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
-      "polished": true
+      "back": "Arroxy sends its version, the way it was installed and when, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and how preparing its tools went. It also sends usage information with names only: the features and buttons ",
+      "notes": "Use the more concise 「設定值」 for 「設定的值」."
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "81f2195fa9f33fb7",
-      "meaning": "9e39f26f2124824a",
+      "hash": "33ece0aa7552925a",
+      "meaning": "b3efb91f18fa74f9",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -8911,9 +8908,8 @@
         "command line": "命令列"
       },
       "review": "ok",
-      "back": "No answer yet, so nothing will be sent. Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of its tools went. For features you ",
-      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
-      "polished": true
+      "back": "There is no answer yet, so nothing will be sent. Arroxy sends its version, the way it was installed and when, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and how preparing its tools went. It also sends usage infor",
+      "notes": "Use the more concise 「設定值」 for 「設定的值」."
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -13462,8 +13458,8 @@
       "back": "(Profile {profiles} has its own setting / # profiles have their own settings: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "da8069b6067f0127",
-      "meaning": "ee3d7b3460f01ac7",
+      "hash": "271547ecece729cf",
+      "meaning": "bc9e2018eeaebf4e",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -13475,9 +13471,8 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Usage reports now include more information. Still allow them to be sent? Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of ",
-      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
-      "polished": true
+      "back": "Usage reports now contain more. Do you still want to allow them to be sent? Arroxy sends its version, the way it was installed and when, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and how preparing its tools went",
+      "notes": "Use the more concise 「設定值」 for 「設定的值」."
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -16585,8 +16580,8 @@
       "back": "Here are two things the old Arroxy didn't have:"
     },
     "firstStart.reportsWhat": {
-      "hash": "17c5f8996a3deb39",
-      "meaning": "d0d7fc48adecb822",
+      "hash": "c561c7a22305cd22",
+      "meaning": "82e6e3cafd2a31d4",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -16599,9 +16594,8 @@
         "Downloads": "下載"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, the installation method and time, your system and language, the frequency of successful downloads on each website and whether you were signed in to that website at the time, and how the preparation of its tools went. For features you used (including the command line and AI ",
-      "notes": "Use 「準備工具的情況」 for smoother wording and a full-width slash in 「國家／地區」.",
-      "polished": true
+      "back": "Arroxy sends its version, the way it was installed and when, your system and language, how frequently downloads succeeded on each site and whether you were signed in to that site at the time, and how preparing its tools went. It also sends usage information with names only: the features and buttons ",
+      "notes": "Use the more concise 「設定值」 for 「設定的值」."
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",

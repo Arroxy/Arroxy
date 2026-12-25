@@ -302,8 +302,8 @@
       "back": "No subscription remains anymore; Arroxy keeps opening at sign-in"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "3432a119e38139cd",
-      "meaning": "30715edb350afa73",
+      "hash": "d32af46b8c349c37",
+      "meaning": "4993e02866f4fa2c",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
@@ -316,9 +316,8 @@
         "usage reports": "informes de uso"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in there, how getting Arroxy's tools ready went, and, by name only, the features you used (including the command line ",
-      "notes": "Move the features and settings into their own sentence so «solo por su nombre» clearly applies to both.",
-      "polished": true
+      "back": "Allow anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you use it, using only names for the f",
+      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -334,8 +333,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "30912181cabe1686",
-      "meaning": "713068c530c09638",
+      "hash": "575b84d7bd3f0d6b",
+      "meaning": "8079dc648500f941",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
@@ -347,9 +346,8 @@
         "usage reports": "informes de uso"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in there, how getting Arroxy's tools ready went, and, by name only, the features you used (including the command line",
-      "notes": "Move the features and settings into their own sentence so «solo por su nombre» clearly applies to both.",
-      "polished": true
+      "back": "Anonymous usage reports are enabled. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you use it, using only names for",
+      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7568,8 +7566,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "41e584068c3fcde1",
-      "meaning": "d38234e30bb4fe70",
+      "hash": "b804e8b1dbd8fd1a",
+      "meaning": "5fdad4b68a6efc11",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
@@ -7580,13 +7578,12 @@
         "command line": "línea de comandos"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in there, how getting Arroxy's tools ready went, and, by name only, the features you used (including the command line and AI agent apps) and the sett",
-      "notes": "Move the features and settings into their own sentence so «solo por su nombre» clearly applies to both.",
-      "polished": true
+      "back": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you use it, using only names for the features and buttons you used (i",
+      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "81f2195fa9f33fb7",
-      "meaning": "9e39f26f2124824a",
+      "hash": "33ece0aa7552925a",
+      "meaning": "b3efb91f18fa74f9",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
@@ -7597,9 +7594,8 @@
         "command line": "línea de comandos"
       },
       "review": "ok",
-      "back": "You haven't answered yet, so nothing is sent. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in there, how getting Arroxy's tools ready went, and, by name only, the features you used (including th",
-      "notes": "Move the features and settings into their own sentence so «solo por su nombre» clearly applies to both.",
-      "polished": true
+      "back": "You haven't answered yet, so nothing is sent. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you use it, using only ",
+      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12558,8 +12554,8 @@
       "back": "(Profile {profiles} sets its own value / # profiles set their own values: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "da8069b6067f0127",
-      "meaning": "ee3d7b3460f01ac7",
+      "hash": "271547ecece729cf",
+      "meaning": "bc9e2018eeaebf4e",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
@@ -12571,9 +12567,8 @@
         "usage reports": "informes de uso"
       },
       "review": "ok",
-      "back": "Usage reports now include more information. Keep allowing them? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in there, how getting Arroxy's tools ready went, and, by name only, the features you ",
-      "notes": "Move the features and settings into their own sentence so «solo por su nombre» clearly applies to both.",
-      "polished": true
+      "back": "Usage reports now include more information. Keep allowing them? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you u",
+      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -15801,8 +15796,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "17c5f8996a3deb39",
-      "meaning": "d0d7fc48adecb822",
+      "hash": "c561c7a22305cd22",
+      "meaning": "82e6e3cafd2a31d4",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
@@ -15815,9 +15810,8 @@
         "Downloads": "Descargas"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in there, how getting Arroxy's tools ready went, and, by name only, the features you used (including the command line and AI agent apps) and the sett",
-      "notes": "Move the features and settings into their own sentence so «solo por su nombre» clearly applies to both.",
-      "polished": true
+      "back": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you use it, using only names for the features and buttons you used (i",
+      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",

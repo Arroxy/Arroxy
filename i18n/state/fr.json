@@ -1059,8 +1059,8 @@
       "back": "No more subscriptions; Arroxy still starts at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "3432a119e38139cd",
-      "meaning": "30715edb350afa73",
+      "hash": "d32af46b8c349c37",
+      "meaning": "4993e02866f4fa2c",
       "terms": {
         "download": "téléchargement",
         "sign-in": "connexion",
@@ -1073,9 +1073,7 @@
         "usage reports": "rapports d’utilisation"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the features you used (including the command lin",
-      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
-      "polished": true
+      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and language, and reports how and when it was installed, how frequently downloads worked on each site, whether you were signed in there and how setting up its tools went. It also reports how you use it, limiting this to names of th"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1091,8 +1089,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "30912181cabe1686",
-      "meaning": "713068c530c09638",
+      "hash": "575b84d7bd3f0d6b",
+      "meaning": "8079dc648500f941",
       "terms": {
         "download": "téléchargement",
         "sign-in": "connexion",
@@ -1104,9 +1102,7 @@
         "usage reports": "rapports d’utilisation"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are enabled. Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the features you used (including the comma",
-      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
-      "polished": true
+      "back": "Anonymous usage reports are enabled. Arroxy sends its version, your system and language, and reports how and when it was installed, how frequently downloads worked on each site, whether you were signed in there and how setting up its tools went. It also reports how you use it, limiting this to names"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -4638,8 +4634,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "41e584068c3fcde1",
-      "meaning": "d38234e30bb4fe70",
+      "hash": "b804e8b1dbd8fd1a",
+      "meaning": "5fdad4b68a6efc11",
       "terms": {
         "download": "téléchargement",
         "sign-in": "connexion",
@@ -4650,13 +4646,11 @@
         "command line": "ligne de commande"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the features you used (including the command line and AI agent apps) and the se",
-      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
-      "polished": true
+      "back": "Arroxy sends its version, your system and language, and reports how and when it was installed, how frequently downloads worked on each site, whether you were signed in there and how setting up its tools went. It also reports how you use it, limiting this to names of the features and buttons you used"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "81f2195fa9f33fb7",
-      "meaning": "9e39f26f2124824a",
+      "hash": "33ece0aa7552925a",
+      "meaning": "b3efb91f18fa74f9",
       "terms": {
         "download": "téléchargement",
         "sign-in": "connexion",
@@ -4667,9 +4661,7 @@
         "command line": "ligne de commande"
       },
       "review": "ok",
-      "back": "No answer yet, so nothing is sent. Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the features you used (including the command",
-      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
-      "polished": true
+      "back": "No answer yet, so nothing is sent. Arroxy sends its version, your system and language, and reports how and when it was installed, how frequently downloads worked on each site, whether you were signed in there and how setting up its tools went. It also reports how you use it, limiting this to names o"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12549,8 +12541,8 @@
       "back": "(Profile {profiles} sets its own value / # profiles set their own values: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "da8069b6067f0127",
-      "meaning": "ee3d7b3460f01ac7",
+      "hash": "271547ecece729cf",
+      "meaning": "bc9e2018eeaebf4e",
       "terms": {
         "download": "téléchargement",
         "sign-in": "connexion",
@@ -12562,9 +12554,7 @@
         "usage reports": "rapports d’utilisation"
       },
       "review": "ok",
-      "back": "Usage reports now contain more information. Continue to allow them? Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the feature",
-      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
-      "polished": true
+      "back": "Usage reports now contain more information. Keep allowing them? Arroxy sends its version, your system and language, and reports how and when it was installed, how frequently downloads worked on each site, whether you were signed in there and how setting up its tools went. It also reports how you use"
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -19468,8 +19458,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "17c5f8996a3deb39",
-      "meaning": "d0d7fc48adecb822",
+      "hash": "c561c7a22305cd22",
+      "meaning": "82e6e3cafd2a31d4",
       "terms": {
         "download": "téléchargement",
         "sign-in": "connexion",
@@ -19482,9 +19472,7 @@
         "Downloads": "Téléchargements"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the features you used (including the command line and AI agent apps) and the se",
-      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
-      "polished": true
+      "back": "Arroxy sends its version, your system and language, and reports how and when it was installed, how frequently downloads worked on each site, whether you were signed in there and how setting up its tools went. It also reports how you use it, limiting this to names of the features and buttons you used"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",

@@ -967,8 +967,8 @@
       "back": "No subscription remains; Arroxy still starts at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "3432a119e38139cd",
-      "meaning": "30715edb350afa73",
+      "hash": "d32af46b8c349c37",
+      "meaning": "4993e02866f4fa2c",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -981,9 +981,8 @@
         "usage reports": "report di utilizzo"
       },
       "review": "ok",
-      "back": "Do you want to allow anonymous usage reports? Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there, and how setting up its tools went. It sends only the names of the features ",
-      "notes": "Use «Il nostro server tiene anche un conteggio per Paese, incluso il tuo» for the country tally.",
-      "polished": true
+      "back": "Do you want to allow anonymous usage reports? Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there and how the setup of its tools went. It also reports how you use it, giving o",
+      "notes": "Drop the repeated «Arroxy» in «come e quando Arroxy è stato installato» to make the opening flow better."
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -999,8 +998,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "30912181cabe1686",
-      "meaning": "713068c530c09638",
+      "hash": "575b84d7bd3f0d6b",
+      "meaning": "8079dc648500f941",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -1012,9 +1011,8 @@
         "usage reports": "report di utilizzo"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are active. Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there, and how setting up its tools went. It sends only the names of the features you used (",
-      "notes": "Use «Il nostro server tiene anche un conteggio per Paese, incluso il tuo» for the country tally.",
-      "polished": true
+      "back": "Anonymous usage reports are active. Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there and how the setup of its tools went. It also reports how you use it, giving only names ",
+      "notes": "Drop the repeated «Arroxy» in «come e quando Arroxy è stato installato» to make the opening flow better."
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -7819,8 +7817,8 @@
       }
     },
     "setting.usage_reportsHint": {
-      "hash": "41e584068c3fcde1",
-      "meaning": "d38234e30bb4fe70",
+      "hash": "b804e8b1dbd8fd1a",
+      "meaning": "5fdad4b68a6efc11",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -7831,13 +7829,12 @@
         "command line": "riga di comando"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there, and how setting up its tools went. It sends only the names of the features you used (including the command line and AI ag",
-      "notes": "Use «Il nostro server tiene anche un conteggio per Paese, incluso il tuo» for the country tally.",
-      "polished": true
+      "back": "Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there and how the setup of its tools went. It also reports how you use it, giving only names for the functions and buttons you us",
+      "notes": "Drop the repeated «Arroxy» in «come e quando Arroxy è stato installato» to make the opening flow better."
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "81f2195fa9f33fb7",
-      "meaning": "9e39f26f2124824a",
+      "hash": "33ece0aa7552925a",
+      "meaning": "b3efb91f18fa74f9",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -7848,9 +7845,8 @@
         "command line": "riga di comando"
       },
       "review": "ok",
-      "back": "You haven't answered yet, so nothing is sent. Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there, and how setting up its tools went. It sends only the names of the features ",
-      "notes": "Use «Il nostro server tiene anche un conteggio per Paese, incluso il tuo» for the country tally.",
-      "polished": true
+      "back": "You haven't answered yet, so nothing is sent. Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there and how the setup of its tools went. It also reports how you use it, giving o",
+      "notes": "Drop the repeated «Arroxy» in «come e quando Arroxy è stato installato» to make the opening flow better."
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12855,8 +12851,8 @@
       "back": "(Profile {profiles} sets a value of its own / # profiles set a value of their own: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "da8069b6067f0127",
-      "meaning": "ee3d7b3460f01ac7",
+      "hash": "271547ecece729cf",
+      "meaning": "bc9e2018eeaebf4e",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -12868,9 +12864,8 @@
         "usage reports": "report di utilizzo"
       },
       "review": "ok",
-      "back": "Usage reports now contain more information. Do you want to keep allowing them? Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there, and how setting up its tools went. It send",
-      "notes": "Use «Il nostro server tiene anche un conteggio per Paese, incluso il tuo» for the country tally.",
-      "polished": true
+      "back": "Usage reports now contain more information. Do you want to keep allowing them? Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there and how the setup of its tools went. It also",
+      "notes": "Drop the repeated «Arroxy» in «come e quando Arroxy è stato installato» to make the opening flow better."
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -15601,8 +15596,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "17c5f8996a3deb39",
-      "meaning": "d0d7fc48adecb822",
+      "hash": "c561c7a22305cd22",
+      "meaning": "82e6e3cafd2a31d4",
       "terms": {
         "download": "download",
         "sign-in": "accesso",
@@ -15615,9 +15610,8 @@
         "Downloads": "Download"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there, and how setting up its tools went. It sends only the names of the features you used (including the command line and AI ag",
-      "notes": "Use «Il nostro server tiene anche un conteggio per Paese, incluso il tuo» for the country tally.",
-      "polished": true
+      "back": "Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you had signed in there and how the setup of its tools went. It also reports how you use it, giving only names for the functions and buttons you us",
+      "notes": "Drop the repeated «Arroxy» in «come e quando Arroxy è stato installato» to make the opening flow better."
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
