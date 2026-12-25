@@ -33,7 +33,7 @@ catalog:
   clsx: ^2.1.1
   effect: ~4.1.0
   # Each update: a manual Google sign-in in Explore (packages/shell/src/chromiumLook.ts).
-  electron: 45.2.2
+  electron: 45.8.2
   electron-context-menu: 5.1.0
   electron-builder: ^26.18.0
   electron-updater: ^6.8.11

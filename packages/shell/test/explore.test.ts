@@ -568,10 +568,10 @@ describe("Explore's cookie list", () => {
 });
 
 describe("Explore's partitioned cookies stay out of its push", () => {
-  // The cookie database Electron 45.2.2 (Chromium 156) wrote for a session
+  // The cookie database Electron 45.8.2 (Chromium 156) wrote for a session
   // with a first-party cookie (a.localhost), a third-party one, and a
   // partitioned one (b.localhost's, set in a frame of a.localhost), made by
-  // fixtures/capture-cookies.cjs on 2026-11-28; re-made at each Electron upgrade.
+  // fixtures/capture-cookies.cjs on 2026-12-25; re-made at each Electron upgrade.
   const captured = fileURLToPath(new URL("fixtures/chromium-cookies.sqlite", import.meta.url));
   const jarOf = (...rows: ReadonlyArray<readonly [string, string, string]>) =>
     rows.map(([domain, name, path]) => ({ name, value: "1", domain, path, hostOnly: true }));
