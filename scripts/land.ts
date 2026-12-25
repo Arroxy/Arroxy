@@ -657,6 +657,7 @@ import {
   treeOf,
 } from "./queue/join-tests.ts";
 import { lastPass, recordPass, stillCovered } from "./queue/tools-passed.ts";
+import { TOLD_POLL_MS, wakeable } from "./queue/wake.ts";
 import {
   type Caller,
   callerOf,
@@ -1292,6 +1293,12 @@ export interface LandDeps {
   readonly sleep: (ms: number) => Promise<void>;
   /** How long a landing waits between two looks at Forgejo. */
   readonly pollMs: number;
+  /**
+   * A driver's wait of `most` ms between two moves, which ends early once this
+   * machine is told that a run ended (`LAND_WAKE`, queue/wake.ts); undefined
+   * where nothing tells it: it sleeps `pollMs`.
+   */
+  readonly rest?: (ms: number, most: number) => Promise<void>;
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
 }
@@ -4081,8 +4088,11 @@ const follow = async (main: string, d: LandDeps, each: (m: Moved) => boolean): P
     if (
       (m.action.kind !== "advance" && m.action.kind !== "eject" && m.action.kind !== "park") ||
       key === last
-    )
-      await d.sleep(d.pollMs);
+    ) {
+      // Only a run's end is told of, so any other wait stays as it is.
+      const forRun = m.action.kind === "wait" && key === last;
+      await (d.rest?.(d.pollMs, forRun ? TOLD_POLL_MS : d.pollMs) ?? d.sleep(d.pollMs));
+    }
     last = key;
   }
 };
@@ -5392,6 +5402,7 @@ const main = async (): Promise<number> => {
     now: Date.now,
     sleep: (ms) => sleep(ms),
     pollMs: POLL_MS,
+    ...(process.env["LAND_WAKE"] ? { rest: wakeable(process.env["LAND_WAKE"], sleep) } : {}),
     out: (line) => console.log(line),
     err: (line) => console.error(line),
   };
