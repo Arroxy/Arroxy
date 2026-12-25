@@ -26,7 +26,7 @@ import type { Prompt } from "@/view/question";
 import { keptLine, keptOf } from "@arroxy/client/status";
 import { hasTitle, questionOf, statusOf, titleOf, waitOf, triesFirst } from "@/view/task";
 import { unsavedBy, unsavedToast } from "@/view/refused";
-import { linkStoppedOf } from "@/screens/details/LinkStoppedCard";
+import { linkStoppedOf } from "@/view/linkStopped";
 import { looksUp, type Verdict, VerdictNote } from "./PasteRow";
 
 type Kind = NonNullable<NonNullable<Plan["planned"][number]["input"]>["list"]>["kind"];

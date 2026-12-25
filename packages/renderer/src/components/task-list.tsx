@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from "react";
 import { sortText } from "@arroxy/client/file";
+import { keptLine, keptOf } from "@arroxy/client/status";
 import { ChevronDown, FileX, MoreHorizontal, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -101,6 +102,7 @@ import {
 } from "@/view/task";
 import { CodedText, OneLine, pathCut, PathEnd, StatusLine, TaskTitle } from "@/components/coded";
 import { siteLinkOf } from "@/view/link";
+import { linkStoppedOf } from "@/view/linkStopped";
 import { useActionPane } from "@/view/nav";
 import { ActionIcon, actionIcons } from "@/components/action-icon";
 import { fileActions } from "@/view/fileActions";
@@ -505,10 +507,11 @@ export function useTaskList({
       anchor: { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) },
       align: "start" as const,
       sideOffset: 0,
-      // Another menu that has opened since keeps the focus, and so does a question an item asks.
+      // Another menu that has opened since keeps the focus, and so does a question an item asks
+      // or a field it opens.
       finalFocus: () =>
         menu?.at === at &&
-        !document.activeElement?.closest("[role=dialog]") &&
+        !document.activeElement?.closest("[role=dialog], input") &&
         (rowOf(grid.current, at.row) ?? true),
     };
   return {
@@ -1735,19 +1738,28 @@ function TaskRow({
   const past = t.actions.find((a) => a.code === "resume_add" || a.code === "resume_downloads");
   const primary = past ?? t.actions.find((a) => quick.has(a.code) && !overDownloads(t, a));
   const Icon = primary ? (actionIcons[primary.code] ?? null) : null;
+  // Its link stopped working: how much of the file is here, where that is known, and the way to
+  // a new link, which its wait offers.
+  const stopped = linkStoppedOf(t);
+  const { done: here = 0 } = stopped ? keptOf(t) : {};
+  const holds = stopped && here > 0 ? keptLine(keptOf(t)) : undefined;
+  const kept = holds && statusText(holds, "relative");
   const menu = past
     ? [
         past,
         ...t.actions.filter((a) => a.code === "start_now"),
         ...t.actions.filter((a) => a !== past && a.code !== "start_now"),
       ]
-    : t.actions;
+    : stopped?.takes
+      ? [stopped.takes, ...t.actions]
+      : t.actions;
   const buttonText = primary ? label(primary) : undefined;
   // Show in folder's hint names the folder its file is in, the home as ~ as every path shows it.
   const revealed = primary?.code === "show_folder" ? primary.params?.["path"] : undefined;
   const folder = typeof revealed === "string" ? folderOf(revealed) : undefined;
   const shownIn = folder === undefined ? undefined : (x.name?.homeShort(folder) ?? folder);
-  const by = byOf(t);
+  // The site gives way to what is kept.
+  const by = kept === undefined ? byOf(t) : undefined;
   const parts = fetchParts(x, s);
   // In the finished part, whether under a day's heading or with its own day: the site it came from, unless the chip names it.
   const isOver = byDay || dated;
@@ -1783,11 +1795,15 @@ function TaskRow({
   const columns = useContext(TableCtx);
   const muted = (!hasTitle(t) || cancelled) && "font-normal text-muted-foreground";
   // What the person has to do next, which leads the row.
+  const takes = stopped?.takes;
   const asks = questionOf(t)
-    ? "queue.choose"
+    ? x.t("queue.choose")
     : t.state._tag === "failed"
-      ? "queue.seeWhy"
-      : undefined;
+      ? x.t("queue.seeWhy")
+      : takes && label(takes);
+  // The whole of it, for a cell or a narrow row that shows less.
+  const waits =
+    takes && [statusText(s), kept && x.t("done.also", { what: kept })].filter(Boolean).join(" ");
   const main =
     p.bulk || asks === undefined ? null : (
       <Button
@@ -1795,9 +1811,14 @@ function TaskRow({
         variant="outline"
         tabIndex={-1}
         className="shrink-0"
-        onClick={() => onOpen(t.ref.id)}
+        title={waits}
+        onClick={() => {
+          onOpen(t.ref.id);
+          // Its details open at the field for the link.
+          if (takes) run(takes);
+        }}
       >
-        {x.t(asks)}
+        {asks}
       </Button>
     );
   const end = p.bulk ? null : (
@@ -1850,7 +1871,20 @@ function TaskRow({
     if (t.state._tag === "done") return files ?? x.t("table.is.finished");
     if (cancelled) return x.t("table.is.cancelled");
     // Its button and the hand say what it waits for.
-    if (asks === "queue.choose") return null;
+    if (questionOf(t)) return null;
+    // So do those of a link that stopped, which leaves the room to how much is kept: that
+    // alone, as the whole phrase, cut in a narrow cell, would show "kept" or the file's size.
+    // With no amount known, the sentence has it.
+    if (takes)
+      return kept === undefined ? undefined : (
+        <>
+          <span className="sr-only">{statusText(s, "relative")} </span>
+          <span title={waits}>
+            <span className="sr-only">{kept}</span>
+            <span aria-hidden>{x.bytes(here)}</span>
+          </span>
+        </>
+      );
     if (s.ratio === undefined || !s.key.startsWith("status.fetching")) return undefined;
     const until = s.values?.["left"];
     const left = columns?.visible.left || typeof until !== "string" ? undefined : x.left(until);
@@ -1872,7 +1906,8 @@ function TaskRow({
       }
       cells={() => ({
         ...record(t, byDay),
-        status: <StatusCell s={s} words={inShort()} action={main} />,
+        // With New link… there is no room for the bar too, whose amount the words say.
+        status: <StatusCell s={s} bar={!takes} words={inShort()} action={main} />,
       })}
       end={
         <>
@@ -1921,6 +1956,12 @@ function TaskRow({
             />
           )}
           {dated ? <StatusLine s={s} ended="day" className="shrink-0 @lg/list:hidden" /> : null}
+          {/* It gives way before the state's words do. */}
+          {kept ? (
+            <span className="max-w-max min-w-0 grow basis-0 truncate" title={kept}>
+              <bdi dir={x.dir}>{x.t("done.also", { what: kept })}</bdi>
+            </span>
+          ) : null}
           <FromList from={from} />
           {/* The speed, the uploader and the site, each a whole field: one line high and clipped, so a
               field that doesn't fit wraps out of sight, the site first, rather than shrinking

@@ -72,7 +72,7 @@ import { resolvedNow } from "@/view/question";
 import { beneathFrom } from "@/view/choices";
 import { titleOf } from "@/view/task";
 import { startedAny } from "@/view/started";
-import { linkStoppedOf } from "@/screens/details/LinkStoppedCard";
+import { linkStoppedOf } from "@/view/linkStopped";
 import { TaskTitle } from "@/components/coded";
 import {
   pasteActions,

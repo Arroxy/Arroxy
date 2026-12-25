@@ -569,7 +569,10 @@ function Frame({
   // A download another screen shows, as Watch's Show does: its details open where it lands,
   // focus on them, as a Choose… opens them.
   useEffect(() => {
-    if (at.task !== undefined) select(at.task, [at.task]);
+    if (at.task === undefined) return;
+    select(at.task, [at.task]);
+    // Also where its details lie under the editor already.
+    dismissEdit();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per go, not per render
   }, [at]);
   const go = (id: string, came: Came) => {
@@ -772,7 +775,12 @@ function Frame({
                               screen: x.t(`nav.${screen === "scenarios" ? "queue" : screen}`),
                             })}
                             main={
-                              <CrashGuard part={screen} at={JSON.stringify(at)}>
+                              <CrashGuard
+                                part={screen}
+                                // Going to a download changes only the pane: Downloads stays as it is,
+                                // scrolled and opened as the person left it.
+                                {...(screen === "queue" ? {} : { at: JSON.stringify(at) })}
+                              >
                                 {screen === "queue" ? (
                                   <QueueScreen selected={selected} onSelect={select} />
                                 ) : screen === "profiles" ? (
@@ -871,7 +879,12 @@ function Frame({
                                           onAnswered={answered}
                                           came={steps?.came}
                                           newLink={
-                                            at.newLink && at.task === picked.ref.id ? at : undefined
+                                            // Its field can take focus once the pane shows.
+                                            at.newLink &&
+                                            at.task === picked.ref.id &&
+                                            edit.shown === undefined
+                                              ? at
+                                              : undefined
                                           }
                                         />
                                       ) : reading ? (

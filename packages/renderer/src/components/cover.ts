@@ -12,8 +12,9 @@ export const Covered = createContext<(() => HTMLElement | null) | undefined>(und
 /**
  * What a popup wrapper gives Base UI so a page covering its trigger closes
  * it (`Covered`): its root's `actionsRef`, whose `close` runs as the page
- * covers it, and its popup's `finalFocus`, the page while covered; each the
- * caller's own otherwise. A root and its popup each call it, passing what
+ * covers it, and its popup's `finalFocus`, the page while covered, unless
+ * focus is in it already, as in a field it opened on; each the caller's own
+ * otherwise. A root and its popup each call it, passing what
  * they take. Popovers and menus call it. A dialog doesn't: it is modal, and
  * a page that opens on its own, as the paste's does, opens over the main
  * area, never over a dialog's popup. Nor does a select: none sits in an area
@@ -33,5 +34,10 @@ export function useCoverable<A extends { close: () => void }, F>(
   useLayoutEffect(() => {
     if (page) actions.current?.close();
   }, [page, actions]);
-  return { actionsRef: actions, finalFocus: page ? () => page() ?? false : finalFocus };
+  const toPage = () => {
+    const to = page?.();
+    const at = document.activeElement;
+    return to && (at === to || !to.contains(at)) ? to : false;
+  };
+  return { actionsRef: actions, finalFocus: page ? toPage : finalFocus };
 }

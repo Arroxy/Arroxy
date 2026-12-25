@@ -21,7 +21,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { linkStoppedOf } from "@/screens/details/LinkStoppedCard";
+import { linkStoppedOf } from "@/view/linkStopped";
 import { linksIn } from "@arroxy/client/links";
 import { fillSlots } from "@arroxy/client/slots";
 import {

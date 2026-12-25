@@ -8,46 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useText } from "@/i18n";
-import { type Action, type Task, useStore } from "@/store";
+import { type Action, useStore } from "@/store";
 import { useAct, useActionText } from "@/view/action";
 import { downloadCodes } from "@/view/arroxy";
-import { waitOf } from "@/view/task";
+import type { LinkStopped } from "@/view/linkStopped";
 
-/** The hold of a download that waits for a new link (contract hold `link_stopped`), and its actions. */
-export type LinkStopped = {
-  readonly hold: { readonly code: string; readonly message: string; readonly params?: unknown };
-  readonly takes: Action | undefined;
-  /** Offered where the last new link's site can't continue the file. */
-  readonly startOver?: Action | undefined;
-};
-const newLinkIn = (actions: ReadonlyArray<Action>) => actions.find((a) => a.code === "new_link");
-/** `t`'s wait for a new link; none while it waits for none, or while it is paused. */
-export const linkStoppedOf = (t: Task): LinkStopped | undefined => {
-  const w = waitOf(t);
-  return w?._tag === "held" && w.hold.code === "link_stopped"
-    ? {
-        hold: w.hold,
-        takes: newLinkIn(w.hold.actions),
-        startOver: w.hold.actions.find((a) => a.code === "start_over"),
-      }
-    : undefined;
-};
-/**
- * What the details' card says of it: that wait, or one paused in it, whose
- * record offers the new link itself.
- */
-export const stoppedCardOf = (t: Task): LinkStopped | undefined => {
-  const takes = waitOf(t)?._tag === "paused" ? newLinkIn(t.actions) : undefined;
-  return linkStoppedOf(t) ?? (takes && { hold: { code: "link_stopped", message: "" }, takes });
-};
-/**
- * The way to give another link where `t` waits on what the last one given
- * asks for, such as a sign-in, whose card says so.
- */
-export const anotherLinkOf = (t: Task): LinkStopped | undefined => {
-  const takes = waitOf(t)?._tag === "held" ? newLinkIn(t.actions) : undefined;
-  return takes && { hold: { code: "link_stopped", message: "" }, takes };
-};
 /** A page's address a window may open: a web page's alone. */
 export const webPage = (page: unknown): string | undefined =>
   typeof page === "string" && /^https?:\/\//i.test(page) ? page : undefined;
@@ -117,7 +82,11 @@ export function useNewLink(): NewLinkField {
   };
 }
 
-/** The card. `focus`: each new value brings focus to the field. */
+// The asks to go to the field that brought focus there, so a card drawn again, as after a
+// refused link, takes no focus from where the person went meanwhile.
+const taken = new WeakSet<object>();
+
+/** The card. `focus`: each new object brings focus to the field once. */
 export function LinkStoppedCard({
   stopped,
   status,
@@ -131,14 +100,16 @@ export function LinkStoppedCard({
   /** Its site can't start in the middle, so a new link there starts it over. */
   restarts?: boolean;
   field: NewLinkField;
-  focus: unknown;
+  focus: object | undefined;
 }) {
   const x = useText();
   const label = useActionText();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (focus !== undefined) input.current?.focus();
+    if (focus === undefined || taken.has(focus)) return;
+    taken.add(focus);
+    input.current?.focus();
   }, [focus]);
   const card = useRef<HTMLDivElement>(null);
   // The link given came back refused: the next one goes in the same field, unless the person has

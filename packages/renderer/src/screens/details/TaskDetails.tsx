@@ -56,13 +56,8 @@ import {
 } from "@/view/task";
 import { siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
-import {
-  anotherLinkOf,
-  LinkStoppedCard,
-  stoppedCardOf,
-  useNewLink,
-  webPage,
-} from "./LinkStoppedCard";
+import { LinkStoppedCard, useNewLink, webPage } from "./LinkStoppedCard";
+import { anotherLinkOf, stoppedCardOf } from "@/view/linkStopped";
 import {
   ofList,
   useAct,
