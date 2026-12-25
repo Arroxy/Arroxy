@@ -1308,13 +1308,16 @@ const yours = (
 // one, each named `kept_yours`.  A write that needs a profile whose
 // creation was refused is skipped, a place goes after the last profile
 // placed, and the active profile is the first of the translation's choices
-// that was made, none when none was.  It runs no savepoint: its caller
+// that was made, none when none was.  An answer from an AI agent over MCP
+// (`by`) writes as that agent, so Settings leaves behind what only the person
+// sets, such as their own tools.  It runs no savepoint: its caller
 // does.  `browser`: the browser whose sign-ins came over, which no site
 // reads until the user chooses the sites.
 export const apply = (
   settings: Settings,
   t: Translated,
   at: Micros,
+  by = "core",
 ): Effect.Effect<{ readonly report: Imported; readonly browser?: string }, unknown> =>
   Effect.gen(function* () {
     const came: { settings: number; profiles: number; signInSource: boolean; folder?: string } = {
@@ -1325,7 +1328,8 @@ export const apply = (
     if (t.failed !== undefined) return { report: { came, left: [], failed: t.failed } };
     let browser: string | undefined;
     const device = yield* settings.thisDevice;
-    const o = { dryRun: false, who: { device, client: "core" }, at, keepProxy: true } as const;
+    const client = by === "mcp" ? by : "core";
+    const o = { dryRun: false, who: { device, client }, at, keepProxy: true } as const;
     const left: Array<Left> = [...t.left];
     const notMade = new Set<string>();
     let placed: string | undefined; // the last profile placed
@@ -1832,7 +1836,7 @@ export const oldArroxyQuestion = (o: {
     }).pipe(Effect.catchCause((c) => Effect.logWarning("import_reports_not_off", c)));
   return {
     preview: (place) => Effect.map(read(place), previewOf),
-    answer: (place, given, at) =>
+    answer: (place, given, at, by) =>
       given !== "everything" && given.groups.length === 0 && given.profiles.length === 0
         ? Effect.succeed(
             Effect.succeed({
@@ -1862,7 +1866,7 @@ export const oldArroxyQuestion = (o: {
             const write: Effect.Effect<
               { readonly report: Imported; readonly browser?: string },
               unknown
-            > = o.sql.withTransaction(apply(o.settings, picked(t, ticked), at));
+            > = o.sql.withTransaction(apply(o.settings, picked(t, ticked), at, by));
             return Effect.andThen(t.usageReports ? Effect.void : reportsOff(at), write).pipe(
               Effect.timeoutOption(ANSWER_WRITE_LIMIT),
               Effect.catchCause((c) =>

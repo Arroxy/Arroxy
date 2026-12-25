@@ -239,6 +239,22 @@ export const notBuiltSettings: ReadonlySet<string> = new Set(["incoming_port"]);
 // which only a session of that computer may set; a tool's own file
 // (`tools.<tool>`) is the other.
 const thisDeviceOnly: ReadonlySet<string> = new Set(["browser", "cookies_file"]);
+
+// Whether only the person can give setting `key` this value, by the command a
+// refusal names: a session on another device never sets a tool's own file, the
+// browser's logins or a cookies file.  An AI agent's over MCP, on any device,
+// never sets a tool's own file, which runs with the person's rights, nor a
+// cookies file by a server's own address (`\\server\share`), which would be
+// asked for it: what a site wrote can talk an agent into a write.  An agent
+// with a shell has the person's rights already, so the CLI isn't limited.
+const personSets = (key: string, value: unknown, who: Who, own: string) => {
+  const tool = key.startsWith("tools.");
+  if (value === null || !(tool || thisDeviceOnly.has(key))) return false;
+  return (
+    who.device !== own ||
+    (who.client === "mcp" && (tool || (key === "cookies_file" && /^[\\/]{2}/.test(String(value)))))
+  );
+};
 // What Reset Arroxy does with each setting: puts it back with `settings` or
 // with `sign_ins`, or keeps it, as what another place or an answer given once
 // rests on: where files are, how this computer reaches the internet, whether
@@ -1846,17 +1862,10 @@ export const makeSettings = (
         return report(ref, "unchanged", now.revision);
       if (item.revision !== undefined && item.revision !== String(now.revision))
         return refused(ref, skipOf("changed_since", ref), now.revision);
-      // A tool's own file runs with the user's rights, and the browser's
-      // logins and a cookies file are the computer's, so only a session of
-      // the core's own computer sets any of them; unsetting is anyone's.
-      // An own tool is set only to a file that runs, its
-      // cost told before it takes effect, in a dry run's report too.
+      // Unsetting one is anyone's.  An own tool is set only to a file that
+      // runs, its cost told before it takes effect, in a dry run's report too.
       const tool = key.startsWith("tools.") ? (key.slice(6) as OwnToolName) : undefined;
-      if (
-        (tool !== undefined || thisDeviceOnly.has(key)) &&
-        value !== null &&
-        o.who.device !== (yield* thisDevice)
-      )
+      if (personSets(key, value, o.who, yield* thisDevice))
         return refused(
           ref,
           skipOf(
@@ -3291,7 +3300,8 @@ export const makeSettings = (
     // settings and devices, and `remove` items for profiles and groups.
     write: (items: ReadonlyArray<Item>, o: WriteOptions): Effect.Effect<Written, unknown> => {
       return Effect.gen(function* () {
-        const problems = problemsOf(items, yield* thisDevice).filter(
+        const own = yield* thisDevice;
+        const problems = problemsOf(items, own).filter(
           (p) => o.keepProxy !== true || p.code !== "route_address",
         );
         if (problems.length > 0) return { _tag: "invalid", problems } as const;
@@ -3299,6 +3309,9 @@ export const makeSettings = (
         for (const item of items) {
           const key = item.ref["key"];
           const value = item.patch["value"];
+          // One that is refused is never looked at: on Windows a look at a
+          // server's address signs in to it.
+          if (typeof key === "string" && personSets(key, value, o.who, own)) continue;
           if (
             item.ref["_tag"] === "setting" &&
             typeof key === "string" &&
