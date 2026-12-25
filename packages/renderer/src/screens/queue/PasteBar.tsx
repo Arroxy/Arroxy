@@ -62,7 +62,8 @@ import { usePastePane } from "@/screens/queue/pastePane";
 import { SeveralLinksPane } from "@/screens/queue/SeveralLinks";
 import { readFiles, withFiles } from "@/view/several";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
-import type { Covers } from "@/screens/queue/SiteProfile";
+import { type Covers, ProfileWhy, useKeepFor, usePickFor } from "@/screens/queue/SiteProfile";
+import { linesNow } from "@/view/links";
 import { useForget } from "@/screens/signins/SiteProfiles";
 import { type Add, type Plan, type PlanPayload, type Task, useNamedTasks, useStore } from "@/store";
 import { codeKey } from "@arroxy/client/text";
@@ -93,7 +94,13 @@ import { useValueText } from "@/screens/choices/words";
 import { profileUnused } from "@arroxy/client/file";
 import { folderName } from "@/view/value";
 import { activeProfileOf, downloadHint, profileNameOf } from "@/view/profile";
-import { type PasteSite, profileLine, shownProfileOf } from "@/view/siteProfile";
+import {
+  type LineId,
+  type PasteSite,
+  profileLine,
+  profilePicked,
+  shownProfileOf,
+} from "@/view/siteProfile";
 import { SaidLines } from "@/view/said";
 import { useEdit } from "@/view/edit";
 import { column } from "@/components/page";
@@ -315,15 +322,14 @@ export function PasteBar({
           },
         } as PlanPayload)
       : undefined,
-    // Planned again when the device's profile changes, which the core reads,
-    // when a site's does, when a layer it reads does (Make this your
+    // Planned again when a line of the list changes, the device's own profile
+    // among them, when a layer it reads does (Make this your
     // default writes your defaults, an update to a profile its own, and
     // either one changes the offers and Changed from), and when the
     // paste's rows do, which a link may lead to.
     JSON.stringify([
-      s.prefs.activeProfile ?? null,
+      linesNow(s),
       s.profiles.map((q) => q.revision),
-      s.sites.map((q) => [q.ref.site, q.spec.profile ?? null]),
       s.defaults.revision,
       rows.map((t) => t.ref.id),
       // And when a task joins Downloads or ends, which may change what a
@@ -336,27 +342,37 @@ export function PasteBar({
   );
   const answer = useHeld(answered, pressing);
   const plans = answer.plan?.planned ?? [];
-  const line = profileLine(plans, s.sites, s.allSignIns);
-  // The box and the Per site popover write the paste's adds and its sites,
-  // each in one call, so neither half-applies.
+  const line = profileLine(plans, links.length ? [] : rows);
   const edit = useEdit();
+  const keepFor = useKeepFor();
+  const pickAgain = usePickFor(
+    [...paste.map((a) => a.ref.key), ...links].join(" "),
+    options.profile,
+  );
   // Forgetting offers the core's Undo, as Sites does.
   const forget = useForget();
+  // Its links' own picks go with the paste's, which leaves them alone.
+  const takeBack = () => {
+    const own = links.length ? [] : rows.filter(profilePicked);
+    if (own.length)
+      void edit(own.map((t) => ({ ref: t.ref, patch: { inheritProfile: true } }) as never));
+    if (named !== undefined) options.back();
+  };
   const siteProfile = {
     line,
     // One pasted page whose media is embedded from another site, while the
     // line is about the paste, not links typed over it.
     embeddedFrom:
       links.length === 0 && rows.length === 1 ? rows[0]!.summary?.embeddedFrom : undefined,
-    // The box writes the paste, so it is off while the line is about
-    // links typed but not pasted.
-    enabled: paste.length > 0 && links.length === 0,
     onPick: options.profile,
-    onRemember: options.remember,
-    onForget: (sites: ReadonlyArray<PasteSite>) => void forget(sites),
+    onBack: takeBack,
+    onKeep: (id: LineId) =>
+      line.kind === "one" &&
+      line.profile !== undefined &&
+      void keepFor(id, line.profile, { back: takeBack, pick: pickAgain }),
     onSite: (q: PasteSite, profile: string | null) =>
       profile === null
-        ? void forget([q])
+        ? void forget([{ key: q.key, host: x.name.site(q.key) }])
         : void edit([{ ref: { _tag: "site", site: q.key }, patch: { profile } } as never]),
   };
   // What the line reads the profile's values and the save offers from: the
@@ -517,6 +533,14 @@ export function PasteBar({
             profile={siteProfile}
             onAllChoices={() => side.show("choices")}
             onPicker={setPicker}
+          />
+        }
+        profileWhy={
+          <ProfileWhy
+            line={line}
+            onKeep={siteProfile.onKeep}
+            onBack={siteProfile.onBack}
+            embeddedFrom={siteProfile.embeddedFrom}
           />
         }
       />
@@ -764,6 +788,7 @@ function Panel({
   onEdit,
   shown,
   profileCard,
+  profileWhy,
 }: {
   /** The window's add work, as the panel draws it (`useDrawn`). */
   flow: AddFlow;
@@ -783,6 +808,8 @@ function Panel({
   shown: string | undefined;
   /** The profile card beside the tiles. */
   profileCard: ReactNode;
+  /** Why the links get the profile it shows, under both. */
+  profileWhy: ReactNode;
 }) {
   const { text, links, copied, mine, paste, rows, reading, options, looking, busy, cardLink } =
     flow;
@@ -1278,6 +1305,7 @@ function Panel({
           profile={profileCard}
         />
       )}
+      {profileWhy}
       <AddFoot>
         {kind === "both" ? (
           <ChooseWhich

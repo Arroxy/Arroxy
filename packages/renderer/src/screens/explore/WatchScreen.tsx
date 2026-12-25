@@ -63,9 +63,11 @@ import { againFills, inDownloadsOf } from "@/view/again";
 import { VerdictNote } from "@/screens/queue/PasteRow";
 import { useGo } from "@/view/nav";
 import { showEverything } from "@/view/picked";
-import { type PasteSite, profileLine } from "@/view/siteProfile";
+import { linesNow } from "@/view/links";
+import { type LineId, type PasteSite, profileLine } from "@/view/siteProfile";
 import { statusOf, waitOf } from "@/view/task";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
+import { useKeepFor, usePickFor } from "@/screens/queue/SiteProfile";
 import { useForget } from "@/screens/signins/SiteProfiles";
 import type { ArroxyDoes } from "./ArroxyView";
 import { Rows } from "./ArroxyRows";
@@ -375,15 +377,14 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
         ...(named === undefined ? {} : { profile: named as never }),
       },
     } as PlanPayload,
-    JSON.stringify([
-      s.prefs.activeProfile ?? null,
-      s.profiles.map((q) => q.revision),
-      s.sites.map((q) => [q.ref.site, q.spec.profile ?? null]),
-    ]),
+    JSON.stringify([linesNow(s), s.profiles.map((q) => q.revision)]),
     true,
     { follow: true },
   );
   const plans = answer.plan?.planned ?? [];
+  const line = profileLine(plans, [t]);
+  const keepFor = useKeepFor();
+  const pickAgain = usePickFor(t.ref.id, options.profile);
   const forget = useForget();
   const edit = useEdit();
   const go = useGo();
@@ -528,14 +529,16 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
           saves={pasteOffers(plans).plan?.actions ?? []}
           downloads={1}
           profile={{
-            line: profileLine(plans, s.sites, s.allSignIns),
-            enabled: true,
+            line,
             onPick: options.profile,
-            onRemember: options.remember,
-            onForget: (sites: ReadonlyArray<PasteSite>) => void forget(sites),
+            onBack: options.back,
+            onKeep: (id: LineId) =>
+              line.kind === "one" &&
+              line.profile !== undefined &&
+              void keepFor(id, line.profile, { back: options.back, pick: pickAgain }),
             onSite: (q: PasteSite, profile: string | null) =>
               profile === null
-                ? void forget([q])
+                ? void forget([{ key: q.key, host: x.name.site(q.key) }])
                 : void edit([{ ref: { _tag: "site", site: q.key }, patch: { profile } } as never]),
           }}
           onAllChoices={undefined}

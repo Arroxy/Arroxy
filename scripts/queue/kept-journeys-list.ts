@@ -99,7 +99,7 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   signins: ["in the app, Choose… sets the cookies.txt file to the file"],
   siteProfile: [
-    "Remember for the site keeps the bar's profile for the",
+    "a profile picked for a link is that download's alone until",
     "a profile picked while a link is being looked up is the one",
   ],
   updateBar: ["an update shows in a bar on every screen and not as a line"],

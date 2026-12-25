@@ -220,8 +220,8 @@ const standing = (last: Sent | undefined, showing: string | undefined): Sent | u
  * too, and a change is written to every add of the paste
  * (`useLayerWrites`). `profile` writes the adds' profile, which then covers
  * every link of the paste; before a paste it is held, and the next look-up
- * names it. `remember` keeps, for each link's site, the profile its
- * download reads once the writes before it land.
+ * names it. `back` takes the picked one away, so each link gets what its line
+ * gives.
  *
  * `lookUp` runs a look-up, `run`, with the options it sends; `aside`, one
  * from elsewhere than the bar, such as Several links. A change made while
@@ -367,13 +367,10 @@ export function usePasteOptions(
       ? layer.onChange
       : (next: Options) => setDraft(last ? { ...draft, ...layerPatch(values, next) } : next),
     profile: own ? writeProfile : (key: string) => setPicked(key),
-    // One picked for links still being looked up is what the box beside it shows.
-    remember: () => {
-      if (own || over)
-        layer.write({
-          ...(over && picked !== undefined ? { profile: picked } : {}),
-          remember: true,
-        });
+    back: () => {
+      if (!own) return setPicked(undefined);
+      wrote.current = undefined;
+      layer.write({ inheritProfile: true });
     },
     named: own
       ? (sincePicked ?? writing ?? pasteNames)

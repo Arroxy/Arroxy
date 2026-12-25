@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { profileName, profileNameOf } from "@/view/profile";
+import { activeProfileOf, profileName, profileNameOf } from "@/view/profile";
 import { ProfileCounts } from "@/screens/details/ProfileCounts";
 import { useActionText } from "@/view/action";
 import { Hinted } from "@/components/hint";
@@ -41,6 +41,7 @@ import { questionOf, titleOf, waitOf, triesFirst } from "@/view/task";
 import { listKindOf } from "@/screens/details/paneName";
 import type { Figures, NotAdded } from "@/view/paste";
 import { reachOf } from "@/view/several";
+import { profilePicked } from "@/view/siteProfile";
 import { isListRow, PasteRow, type Verdict } from "./PasteRow";
 
 // A choice of a segmented control that shrinks with its pane, its words wrapping.
@@ -146,9 +147,11 @@ export function PastePane({
   const [find, setFind] = useState("");
   // One profile for all, the add's, or a profile per row, each its task's own.
   const [chosenPerRow, setPerRow] = useState<boolean>();
-  const perRow = chosenPerRow ?? rows.some((t) => t.spec.profile !== undefined);
+  // Rows that differ, as the lines of Profiles for links may make them, each show theirs.
+  const differ = new Set(rows.map((t) => t.readsProfile)).size > 1;
+  const perRow = differ || (chosenPerRow ?? rows.some(profilePicked));
   const edit = (items: Parameters<typeof s.edit>[0]) =>
-    void s
+    s
       .edit(items)
       .then(
         (r) => r.results.flatMap((k) => unsavedIn({ results: [k] }) ?? []),
@@ -157,17 +160,22 @@ export function PastePane({
       .then((no) => {
         for (const t of unsavedToasts(no, "download")) s.toast(t);
       });
-  const oneForAll = () => {
+  const oneForAll = async () => {
     setPerRow(false);
-    // Each row given a profile of its own goes back to what a link with no
-    // pick of its own reads: its site's, else the paste's.
-    const own = rows.filter((t) => t.spec.profile !== undefined);
+    // Each row given a profile of its own goes back to what its link gets
+    // with no pick; where the links then get different ones, all take the one
+    // for everything else, as a pick for this paste.
+    const own = rows.filter(profilePicked);
     if (own.length)
-      edit(
+      await edit(
         own.map(
           (t) => ({ ref: t.ref, patch: { inheritProfile: true }, revision: t.revision }) as never,
         ),
       );
+    const profile = activeProfileOf(s.profiles, s.prefs.activeProfile)?.ref.key;
+    const left = new Set(rows.map((t) => t.line?.profile ?? t.readsProfile));
+    if (left.size > 1 && profile !== undefined && !paste.some((a) => a.profileNamed))
+      await edit(paste.map((a) => ({ ref: a.ref, patch: { profile } }) as never));
   };
   const turnOf = (t: Task, code: "tick" | "untick") =>
     (t.actions as ReadonlyArray<Action>).find((a) => a.code === code);
@@ -247,7 +255,7 @@ export function PastePane({
             onValueChange={(v) =>
               v !== null &&
               v !== t.readsProfile &&
-              edit([{ ref: t.ref, patch: { profile: v }, revision: t.revision } as never])
+              void edit([{ ref: t.ref, patch: { profile: v }, revision: t.revision } as never])
             }
             items={profiles}
           >
@@ -283,7 +291,7 @@ export function PastePane({
             <DropdownMenuContent align="end">
               <DropdownMenuItem
                 onClick={() =>
-                  edit([
+                  void edit([
                     {
                       ref: t.ref,
                       patch: { choices: { itemOrList: "item" } },
@@ -404,7 +412,7 @@ export function PastePane({
           <ToggleGroup
             value={[perRow ? "some" : "all"]}
             onValueChange={(v) =>
-              v[0] === "some" ? setPerRow(true) : v[0] === "all" ? oneForAll() : null
+              v[0] === "some" ? setPerRow(true) : v[0] === "all" ? void oneForAll() : null
             }
             size="sm"
             variant="outline"

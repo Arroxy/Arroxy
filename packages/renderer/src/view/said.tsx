@@ -28,7 +28,7 @@ export function SaidLines({ lines }: { lines: NonNullable<Toast["lines"]> }) {
 export const toastDuration = (t: Toast) =>
   t.until !== undefined
     ? Math.max(1000, Date.parse(t.until) - Date.now())
-    : t.actions?.length || t.lines?.length || t.heading || t.undo || t.show
+    : t.actions?.length || t.lines?.length || t.heading || t.undo || t.show || t.also
       ? 12000
       : 4000;
 

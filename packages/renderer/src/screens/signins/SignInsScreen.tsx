@@ -8,7 +8,7 @@
 // at the page the core names. Sign-in options are core settings for every
 // site, which Settings' search finds too.
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, CircleUser, MoreHorizontal, Plus, Settings2 } from "lucide-react";
+import { ChevronRight, CircleUser, MoreHorizontal, Plus, Settings2, Signpost } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -61,7 +61,8 @@ import { useEdit } from "@/view/edit";
 import { reportNotices } from "@/view/report";
 import { useGo } from "@/view/nav";
 import { ExploreData } from "./ExploreData";
-import { SiteProfileActions, SiteProfilePicker } from "./SiteProfiles";
+import { useShowLinks } from "@/view/links";
+import { SiteProfile } from "./SiteProfiles";
 
 /** A sign-in source in words: the window's, else the core's own English for one a newer core adds. */
 function useModeName(modes: ReadonlyArray<string> = []) {
@@ -150,6 +151,7 @@ function ModePicker({
  */
 export function SignInsScreen({ at, search }: { at?: string | undefined; search?: boolean }) {
   const s = useStore();
+  const showLinks = useShowLinks();
   const x = useText();
   const [options, setOptions] = useState(false);
   // The site a sign-in's Sign in on Sites names shows its row, set or not.
@@ -208,7 +210,10 @@ export function SignInsScreen({ at, search }: { at?: string | undefined; search?
           )}
           <div className={cn("flex flex-wrap gap-2", empty && "mt-1 justify-center")}>
             {empty ? <SignInToSite primary open={searching} onOpen={setSearching} /> : null}
-            <SiteProfileActions />
+            <Button variant="outline" size="sm" onClick={() => showLinks()}>
+              <Signpost aria-hidden />
+              {x.t("links.open")}
+            </Button>
           </div>
         </div>
         <ExploreData />
@@ -496,7 +501,7 @@ function SignInRow({ r, shown }: { r: SignIn; shown: boolean }) {
           </p>
         ) : null}
       </div>
-      <SiteProfilePicker site={r.ref.site} label={x.t("sites.profileFor", { site })} />
+      <SiteProfile site={r.ref.site} />
       {takes ? null : <span className="size-7 shrink-0" aria-hidden />}
       {takes ? (
         <Popover open={open} onOpenChange={setOpen}>

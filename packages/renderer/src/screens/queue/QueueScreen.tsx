@@ -36,6 +36,7 @@ import {
 } from "@/view/tableColumns";
 import { bareWords, valueText } from "@/view/value";
 import { DownloadsBar, PickedLine, showAll, TableHint } from "./DownloadsBar";
+import { LinksOffer } from "./LinksOffer";
 import { PasteBar } from "./PasteBar";
 import { useDownloads } from "./useDownloads";
 
@@ -167,6 +168,7 @@ export function QueueScreen({
               </WorkingButton>
             </div>
           ) : null}
+          <LinksOffer />
           {told.map((n) => {
             const imported =
               n.code === "updated" || n.code === "old_data_came"

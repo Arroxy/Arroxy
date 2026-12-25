@@ -38,9 +38,11 @@ import {
   RotateCcw,
   ScrollText,
   Search,
+  Signpost,
   Undo2,
 } from "lucide-react";
-import { type SettingsAt, useGoBackPane } from "@/view/nav";
+import { servesLinks } from "@/view/links";
+import { type At, type SettingsAt, useGoBackPane } from "@/view/nav";
 import { useUpdate } from "@/view/update";
 import {
   FindCtx,
@@ -105,7 +107,6 @@ import { unsaved, type Unsaved } from "@/view/refused";
 import { UnsavedLine } from "@/view/said";
 import { FolderField } from "@/screens/choices/FolderField";
 import { useReveal } from "@/screens/choices/openSections";
-import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { TopRow } from "@/view/topRow";
 import { usePrefReset, useRestorable } from "./device";
@@ -120,6 +121,7 @@ import { headings, landing, type Page, pageOfChoice } from "./pages";
 import { Reset } from "./Reset";
 import { Tools } from "./Tools";
 import { LibrarySection } from "./Library";
+import { LinksPage } from "./Links";
 
 const icons: Record<Page, LucideIcon> = {
   appearance: Palette,
@@ -127,6 +129,7 @@ const icons: Record<Page, LucideIcon> = {
   library: LibraryIcon,
   explore: Compass,
   downloads: Download,
+  links: Signpost,
   speed: Gauge,
   converting: Cpu,
   network: Globe,
@@ -167,6 +170,11 @@ const placed = new Set([
   "library.look_in",
   // Set by the pin beside each choice, in every choice editor (view/pins.ts).
   "pinned_choices",
+  // Its page holds them (Links.tsx).
+  "music_profile",
+  "podcasts_profile",
+  "pictures_profile",
+  "sound_profile",
 ]);
 
 // More than any row can score, so a page that what is typed names comes before the others.
@@ -177,8 +185,16 @@ const NONE = -NAMED;
 /** What to go to on a page once it shows: a row by its label, or one of the user's defaults by its choice. */
 type Jump = { readonly label: string } | { readonly choice: string };
 
-/** `at`: where a link into Settings lands (`landing`). */
-export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
+/** `at`: where a link into Settings lands (`landing`); `lines` and `from`: see `At`. */
+export function SettingsScreen({
+  at: open,
+  lines,
+  from,
+}: {
+  at?: SettingsAt | undefined;
+  lines?: At["lines"];
+  from?: At["from"];
+}) {
   const x = useText();
   const s = useStore();
   const [at, setAt] = useState<Page>(() => landing(open).page);
@@ -199,7 +215,9 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
   );
   const listed = headings.map((h) => ({
     ...h,
-    pages: h.pages.filter((k) => k !== "library" || libraryServed),
+    pages: h.pages.filter(
+      (k) => (k !== "library" || libraryServed) && (k !== "links" || servesLinks(s)),
+    ),
   }));
   const pages = listed.flatMap((h) => h.pages);
   const input = useRef<HTMLInputElement>(null);
@@ -420,6 +438,8 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
                     <SectionPart key={k} k={k} titled={q !== ""}>
                       <PageOf
                         k={k}
+                        lines={lines}
+                        from={from}
                         go={(to) => {
                           pick(to);
                           // The link pressed goes with its page.
@@ -482,7 +502,17 @@ function Ranked({
 }
 
 /** What a page holds; `go` leads to another page. */
-function PageOf({ k, go }: { k: Page; go: (k: Page) => void }) {
+function PageOf({
+  k,
+  lines,
+  from,
+  go,
+}: {
+  k: Page;
+  lines: At["lines"];
+  from: At["from"];
+  go: (k: Page) => void;
+}) {
   switch (k) {
     case "appearance":
       return <Appearance />;
@@ -494,6 +524,8 @@ function PageOf({ k, go }: { k: Page; go: (k: Page) => void }) {
       return <ExploreSettings />;
     case "downloads":
       return <Downloads go={go} />;
+    case "links":
+      return <LinksPage lines={lines} from={from} />;
     case "speed":
       return <Speed />;
     case "converting":
@@ -702,12 +734,11 @@ function AppMenuRow() {
 }
 
 // The pages people look for on Downloads, where 1.2.0 had what they hold.
-const formerlyHere = ["video", "subtitles", "extras"] as const;
+const formerlyHere = ["links", "video", "subtitles", "extras"] as const;
 
 /**
- * The device's profile, picked as the paste bar picks it, and where files go:
- * the user's own folder and names, with a note when the profile in use saves to
- * a folder of its own.
+ * Where files go: the user's own folder and names, with a note when the
+ * profile for everything else saves to a folder of its own.
  */
 function Downloads({ go }: { go: (k: Page) => void }) {
   const s = useStore();
@@ -742,29 +773,10 @@ function Downloads({ go }: { go: (k: Page) => void }) {
       : place
         ? value("folder", place)
         : `\u2066${x.name.homeShort(folder)}\u2069`;
-  const saves =
-    folder === undefined || profileFolder === undefined
-      ? undefined
-      : [
-          {
-            short: place ? value.bare("folder", place) : folder,
-            full: place ? value.whole("folder", place) : folder,
-            path: place === undefined,
-          },
-        ];
   return (
     <>
-      <Group title={x.t("settings.newDownloads")}>
-        <Row
-          label={x.t("settings.profile")}
-          hint={x.t("settings.profileHint")}
-          also={x.t("settings.also.profile")}
-        >
-          <ProfileSwitcher defaultsInPlace saves={saves} />
-        </Row>
-      </Group>
       {finding ? null : (
-        <p className="-mt-4 px-1 text-sm text-muted-foreground">
+        <p className="px-1 text-sm text-muted-foreground">
           {x.t("settings.elsewhere")}{" "}
           {formerlyHere.map((k, i) => (
             <Fragment key={k}>

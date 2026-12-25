@@ -3,7 +3,7 @@
 // pane's footer. Every button is one of the record's actions, labelled by its code.
 import { fileFacts } from "@arroxy/client/file";
 import { checksLink, makesTranscript, triesSameAccount } from "@arroxy/client/status";
-import { codeKey } from "@arroxy/client/text";
+import { codeKey, profileFromText } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
@@ -1073,14 +1073,16 @@ function Choices({
         downloads={t.choicesReach === "entries" ? "list" : undefined}
       />
       <dl className="divide-y text-sm">
-        {/* A profile of its own, from a list's answer or an edit, with the way back to its list's, else its add's. */}
-        {t.spec.profile === undefined ? null : (
+        {/* Its profile and why it has it; one picked for it alone has the way back to its list's, else its add's. */}
+        {t.profileFrom === undefined ? null : (
           <div className="flex items-baseline gap-3 py-1.5">
             <dt className="w-36 shrink-0 text-muted-foreground">{x.t("details.profile")}</dt>
             <dd className="min-w-0 flex-1">
-              <span className="flex">{profileNameOf(x.t, s.profiles, t.spec.profile)}</span>
-              <span className="block text-xs text-muted-foreground">
-                {x.t("details.profileOwn")}
+              <span className="block">
+                {profileFromText(x.t, t.profileFrom, {
+                  profile: profileNameOf(x.t, s.profiles, t.readsProfile),
+                  site: x.name.site(t.line?.site ?? t.site ?? ""),
+                })}
               </span>
               {inheritProfile ? (
                 <Button

@@ -344,6 +344,8 @@ export type Toast = {
   readonly adds?: ReadonlyArray<string>;
   /** Puts back what the toast reports, which only this window can: shown as Undo. */
   readonly undo?: () => void;
+  /** A next step only this window can take, by its button's catalog key. */
+  readonly also?: { readonly key: string; readonly run: () => void };
   /** Shows where what the toast reports waits, in this window: shown as Show. */
   readonly show?: () => void;
   /** When what it offers ends, such as a paste's Undo: it shows until then. */

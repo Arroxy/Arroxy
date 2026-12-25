@@ -827,6 +827,8 @@ function Frame({
                                     // Asked for a place in it again, it opens there again.
                                     key={at.settings && `${at.settings} ${visit}`}
                                     at={at.settings}
+                                    lines={at.lines}
+                                    from={at.from}
                                   />
                                 )}
                               </CrashGuard>
@@ -973,6 +975,7 @@ function useToastButtons(t: Toast): ReadonlyArray<ToastButton> {
         );
   return [
     ...(t.show ? [{ id: "show", label: x.t("common.show"), run: () => t.show?.() }] : []),
+    ...(t.also ? [{ id: "also", label: x.t(t.also.key), run: () => t.also?.run() }] : []),
     ...(t.undo ? [{ id: "undo", label: x.t("common.undo"), run: () => t.undo?.() }] : []),
     ...(actions ?? []).map((a, i) => ({
       id: `${a.code}${i}`,
@@ -1094,7 +1097,8 @@ function Toasts({ over }: { over: boolean }) {
         description: t.lines?.length ? <SaidLines lines={t.lines} /> : undefined,
         duration: Math.max(1000, endOf(t) - Date.now()),
         closeButton: true,
-        action: t.actions?.length || t.undo || t.show ? <ToastButtons toast={t} /> : undefined,
+        action:
+          t.actions?.length || t.undo || t.show || t.also ? <ToastButtons toast={t} /> : undefined,
         onDismiss: gone,
         onAutoClose: gone,
       });

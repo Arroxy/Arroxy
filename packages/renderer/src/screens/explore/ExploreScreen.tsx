@@ -76,6 +76,7 @@ import {
 import { useAct } from "@/view/action";
 import { useGo } from "@/view/nav";
 import { showEverything } from "@/view/picked";
+import { linesNow } from "@/view/links";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { type Draft } from "@/view/choices";
 import { ProfileSwitcher, profileIcon } from "@/screens/profiles/ProfileSwitcher";
@@ -732,12 +733,9 @@ export function ExploreScreen() {
   } as unknown as PlanPayload;
   const { plan, waiting, failed } = usePlanWait(
     payload,
-    // Planned again when the device's profile or a site's changes, which the core reads, and
+    // Planned again when a line of the list changes, the device's own profile among them, and
     // when a download of its item starts, ends or goes, so Download again follows Downloads.
-    JSON.stringify([
-      s.prefs.activeProfile ?? null,
-      s.sites.map((q) => [q.ref.site, q.spec.profile ?? null]),
-    ]),
+    linesNow(s),
     true,
     { follow: true },
   );
@@ -1089,7 +1087,7 @@ export function ExploreScreen() {
                   onPick: setPicked,
                   downloads: 1,
                   title: x.t("add.site.title", coversValues(1)),
-                  scope: x.t("add.site.scopeNoSite", coversValues(1)),
+                  scope: x.t("add.site.scopeOnly", coversValues(1)),
                 }}
                 trigger={
                   <Button

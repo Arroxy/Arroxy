@@ -52,6 +52,7 @@ import { useDark } from "@/view/theme";
 import { usePick } from "@/view/pick";
 import { usePress } from "@/view/press";
 import { unsaved, unsavedToast } from "@/view/refused";
+import { servesLinks, useLinks } from "@/view/links";
 import { builtInLine, profileName, shownProfilesOf } from "@/view/profile";
 import { bareWords, valueText } from "@/view/value";
 import type { Key } from "@/view/choices";
@@ -494,6 +495,7 @@ function Downloads({ welcome }: { welcome: Welcome }) {
           defaultValue: valueText(bareWords(x), "folder" as Key, place),
         });
   };
+  const links = useLinks();
   const sortedHint = x.t("firstStart.sortedHint", {
     general: placeOf("general"),
     music: placeOf("music"),
@@ -571,6 +573,16 @@ function Downloads({ welcome }: { welcome: Welcome }) {
             </Label>
           ))}
         </RadioGroup>
+        {servesLinks(s) && (links.one || links.kinds.some((l) => l.on)) ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+            <p className="min-w-0 flex-1 basis-56 text-xs text-muted-foreground" role="status">
+              {x.t(links.one ? "firstStart.oneProfile" : "firstStart.soundByItself")}
+            </p>
+            <Button size="sm" variant="outline" onClick={() => void links.setOne(!links.one)}>
+              {x.t(links.one ? "firstStart.byLink" : "firstStart.useOne")}
+            </Button>
+          </div>
+        ) : null}
       </Card>
       <p className="px-1 text-xs text-muted-foreground">{x.t("firstStart.qualityNote")}</p>
     </div>

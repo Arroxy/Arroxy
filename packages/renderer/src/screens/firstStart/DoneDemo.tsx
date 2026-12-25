@@ -286,11 +286,10 @@ export function DoneDemo() {
                         saves={[]}
                         downloads={1}
                         profile={{
-                          line: profileLine([], s.sites, s.allSignIns),
-                          enabled: false,
+                          line: profileLine([]),
                           onPick: none,
-                          onRemember: none,
-                          onForget: none,
+                          onBack: none,
+                          onKeep: none,
                           onSite: none,
                         }}
                         onAllChoices={none}

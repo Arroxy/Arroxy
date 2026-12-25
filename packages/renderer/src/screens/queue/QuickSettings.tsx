@@ -57,8 +57,8 @@ import {
   withSubtitles,
 } from "@/view/choices";
 import { activeProfileOf, profileName } from "@/view/profile";
-import type { PasteSite, ProfileLine } from "@/view/siteProfile";
-import { PerSitePicker, ProfileWhy, RememberBox, useChip, useScope, useYours } from "./SiteProfile";
+import type { LineId, PasteSite, ProfileLine } from "@/view/siteProfile";
+import { PerSitePicker, ProfileWhy, useChip, useScope, useYours } from "./SiteProfile";
 
 type Choices = Plan["planned"][number]["choices"];
 type Resolved = {
@@ -232,9 +232,9 @@ export function QuickSettings({
 }: {
   /**
    * The add bar's profile card, beside its download tile and as tall: the
-   * picker over the Remember box, or beside it where the card has the bar's
-   * width, then a line of what the paste changes, with no chip and no line
-   * under it; else the settings line.
+   * picker, then a line of what the paste changes, with no chip; why its
+   * links get the profile is the caller's to place (`ProfileWhy`).  Else the
+   * settings line, with that under it.
    */
   card?: boolean;
   /** Hears the picker, or the line's list of languages, open and close: each shows what the profile gives. */
@@ -249,9 +249,9 @@ export function QuickSettings({
   downloads: number | "list";
   /**
    * The paste's profile as the core planned its links (`line`), and what
-   * the picker and the box write: a profile for this paste's downloads
-   * (`onPick`), Remember and Forget for its sites, a site's own (`onSite`).
-   * `enabled`: the paste's add exists, which the box writes to.
+   * the picker and the line under it write: a profile for this paste's
+   * downloads (`onPick`), the way back to what its links get (`onBack`), the
+   * picked one for a line of the list (`onKeep`), a site's own (`onSite`).
    */
   profile: {
     readonly line: ProfileLine;
@@ -259,10 +259,9 @@ export function QuickSettings({
     readonly embeddedFrom?:
       | { readonly host: string; readonly entryWord: string; readonly page: string }
       | undefined;
-    readonly enabled: boolean;
     readonly onPick: (profile: string) => void;
-    readonly onRemember: () => void;
-    readonly onForget: (sites: ReadonlyArray<PasteSite>) => void;
+    readonly onBack: () => void;
+    readonly onKeep: (id: LineId) => void;
     readonly onSite: (site: PasteSite, profile: string | null) => void;
   };
   /** Opens every choice of the paste, or of the draft, in the side pane; none where there is no pane. */
@@ -356,7 +355,7 @@ export function QuickSettings({
                 ...(line.sites.length === 0 && line.from === "yours"
                   ? {}
                   : { chip: { ...chip(line), ...(card ? { quiet: true } : {}) } }),
-                ...scope(line, downloads, profile.enabled),
+                ...scope(downloads),
               }}
               onOpenChange={onPicker}
               once={(close) => (
@@ -379,12 +378,6 @@ export function QuickSettings({
               )}
             />
           )}
-          <RememberBox
-            line={line}
-            enabled={profile.enabled}
-            onRemember={profile.onRemember}
-            onForget={profile.onForget}
-          />
         </div>
         {card ? (
           changed.length ? (
@@ -397,12 +390,14 @@ export function QuickSettings({
         )}
       </div>
       {card ? null : (
-        <ProfileWhy
-          line={line}
-          yours={yours}
-          canRemember={profile.enabled}
-          embeddedFrom={profile.embeddedFrom}
-        />
+        <div className="px-1 pb-1">
+          <ProfileWhy
+            line={line}
+            onKeep={profile.onKeep}
+            onBack={profile.onBack}
+            embeddedFrom={profile.embeddedFrom}
+          />
+        </div>
       )}
     </>
   );

@@ -1028,6 +1028,22 @@
     "hotkeyWayHint": {
       "text": "Arroxy downloads the link you copied, without opening its window.",
       "note": "Hint under the download shortcut row on the last first-start screen."
+    },
+    "soundByItself": {
+      "text": "Music and podcasts come as sound.",
+      "note": "First start, under the choice of the profile new downloads use: links to music and podcasts get the profile Audio only by themselves. A button that says Always use one profile follows."
+    },
+    "useOne": {
+      "text": "Always use one profile",
+      "note": "Button after 'Music and podcasts come as sound.': every link, music and podcasts too, then gets the profile picked above."
+    },
+    "oneProfile": {
+      "text": "Every link gets this profile, music and podcasts too.",
+      "note": "First start, in place of 'Music and podcasts come as sound.' once the person pressed Always use one profile."
+    },
+    "byLink": {
+      "text": "Music and podcasts as sound",
+      "note": "Button after 'Every link gets this profile, music and podcasts too.': links to music and podcasts come as sound again."
     }
   },
   "goBack": {
@@ -2215,44 +2231,20 @@
         "text": "{of, select, list {Profile for these downloads} other {{count, plural, one {Profile for this download} other {Profile for these # downloads}}}}",
         "note": "Title of the add bar's profile picker. {count} is how many downloads the pick covers. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
       },
-      "scopeNoSite": {
-        "text": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}}",
-        "note": "Line under the add bar's profile picker title when no link is pasted yet: a pick covers only what is added next. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
-      },
-      "scopeOne": {
-        "text": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}} Tick Remember for {site} to use it for every {site} link from now on.",
-        "note": "Line under the add bar's profile picker title. {count} is how many downloads the pick covers; {site} is the pasted link's website, such as instagram.com. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
-      },
-      "remember": {
-        "text": "Remember for {site}",
-        "note": "Checkbox beside the add bar's profile picker: keep the shown profile for every later link of this website. {site} is the website, such as instagram.com."
-      },
-      "remembered": {
-        "text": "Remembered for {site}",
-        "note": "Ticked checkbox beside the add bar's profile picker: this website keeps the shown profile. {site} is the website."
-      },
-      "rememberedShort": {
-        "text": "remembered",
-        "note": "Small note beside a website's profile in the add bar's Per site list: the website keeps this profile."
-      },
       "forget": {
-        "text": "Forget",
+        "text": "Remove",
         "note": "Button beside a website's profile: the website stops keeping it, so its links use the person's own profile."
       },
       "perSite": {
-        "text": "Per site",
+        "text": "Per link",
         "note": "Add bar's profile picker when the pasted links' websites give different profiles: each website's own."
       },
-      "keptCount": {
-        "text": "{count, plural, one {# remembered} other {# remembered}}",
-        "note": "Small tag on the add bar's Per site picker: how many of the pasted links' websites keep a profile."
-      },
       "perSiteTitle": {
-        "text": "Profiles per site",
+        "text": "Profiles per link",
         "note": "Title of the add bar's Per site popover, listing each pasted website with its profile."
       },
       "perSiteScope": {
-        "text": "Each link takes its own site's profile. Pick one profile below to use it for {of, select, list {all these downloads} other {{count, plural, one {this download} other {all # downloads}}}}, this paste only.",
+        "text": "Each link gets its own profile. Pick one profile below to use it for {of, select, list {all these downloads} other {{count, plural, one {this download} other {all # downloads}}}}, this paste only.",
         "note": "Line under the Per site popover's title. {count} is how many downloads the paste starts. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
       },
       "siteMenu": {
@@ -2263,41 +2255,21 @@
         "text": "{of, select, list {Use one profile for all of them} other {{count, plural, one {Use one profile for it} other {Use one profile for all #}}}}",
         "note": "Menu button in the Per site popover: pick one profile for every download of this paste. {count} is how many. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
       },
-      "whySite": {
-        "text": "{profile} because {site} remembers it. Untick to forget it.",
-        "note": "Line under the add bar: the website keeps this profile. {site} is the website; {profile} the profile's name, shown bold."
-      },
-      "whySiteMany": {
-        "text": "{profile}: each of the {count, plural, one {# site} other {# sites}} remembers it. Untick to forget it for all of them.",
-        "note": "Line under the add bar: every pasted link's website keeps this profile. {count} is how many websites; {profile} the profile, shown bold."
-      },
-      "whyPerSite": {
-        "text": "Each link takes its own site's profile: {sites}.",
-        "note": "Line under the add bar when the pasted links' websites give different profiles. {sites} lists each website with its profile."
-      },
-      "siteGets": {
-        "text": "{site}: {profile}",
-        "note": "One item of the Per site line: a website and the profile it keeps."
-      },
-      "siteGetsYours": {
-        "text": "{site}: {profile} (your profile)",
-        "note": "One item of the Per site line: a website that keeps no profile, so it gets the person's own."
-      },
-      "whyOnce": {
-        "text": "Your profile stays {yours}.",
-        "note": "Line under the add bar after a profile was picked for this paste only; the profile row above it already names the pick and says it is for this download. It says what didn't change: the person's own profile, which new downloads get. {yours} is that profile's name, shown bold."
-      },
-      "whyOnceSite": {
-        "text": "{site} keeps {kept}; tick the box to give it {profile}.",
-        "note": "Line under the add bar after a profile was picked for this paste only, while the website remembers another profile; the row above already names the pick. {site} is the website; {kept} the profile it keeps, shown bold; {profile} the picked one. The box is the Remember checkbox beside the profile picker."
-      },
-      "whyOnceSiteKept": {
-        "text": "{site} keeps {kept}.",
-        "note": "Same line as whyOnceSite while the Remember box can't be ticked, such as when links are typed over the paste: it says which profile the website keeps ({kept}, shown bold), without pointing to the box."
-      },
       "embedSameProfile": {
         "text": "The page is on {page}, so the {word, select, videos {video} tracks {track} posts {post} other {item}} it embeds from {host} gets the same profile as the page.",
         "note": "Line under the add bar, alone or after another sentence there, when the pasted page's video or track is embedded from another website: the page's website decides which profile applies. {page} is the page's website, such as saltyshots.blog; {host} is the other website's address, such as youtube.com; {word} is what that website calls its media: videos, tracks, posts, or items when unknown."
+      },
+      "scopeOnly": {
+        "text": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}}",
+        "note": "Line under the add bar's profile picker title when no link is pasted yet: a pick covers only what is added next. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
+      },
+      "scope": {
+        "text": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}} Once picked, you can use it for more.",
+        "note": "Line under the add bar's profile picker title when no link is pasted yet: a pick covers only what is added next. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet. After it: once a profile is picked, the line under the box offers to use it for more links."
+      },
+      "itsLine": {
+        "text": "its line",
+        "note": "In the list of a paste's websites: this website has a line of its own in the list Profiles for links."
       }
     },
     "once": {
@@ -3831,10 +3803,6 @@
       "text": "Profile",
       "note": "Label of the row showing which profile (saved set of choices) the download uses."
     },
-    "profileOwn": {
-      "text": "Not the one it was added with",
-      "note": "Note on the profile row: this is a different profile from the one the download was added with."
-    },
     "own": {
       "text": "{reach, select, entries {Set for this list} other {Set for this download}}",
       "note": "Small caption under an option value meaning the person set it by hand. It applies to either a whole list or one single download, depending on {reach}."
@@ -4862,10 +4830,6 @@
       "text": "Used for new downloads",
       "note": "Tooltip on a star icon marking the profile that new downloads currently use."
     },
-    "isActive": {
-      "text": "Used for new downloads",
-      "note": "Badge in the profile's details showing this profile is the one new downloads use."
-    },
     "makeActive": {
       "text": "Use for new downloads",
       "note": "Button that makes this profile the one used for new downloads."
@@ -5095,12 +5059,8 @@
       "note": "Title of the dialog that asks before hiding a built-in profile some websites keep. {name} is the profile's name."
     },
     "removeSites": {
-      "text": "{count, plural, one {A site remembers it: {sites}. It forgets it and uses your profile, {yours}.} other {# sites remember it: {sites}. They forget it and use your profile, {yours}.}} Downloads already added keep {name}. Undo brings them back.",
-      "note": "Text of that dialog. {sites} lists the websites; {yours} is the person's own profile; {name} the profile being removed."
-    },
-    "yourProfileNext": {
-      "text": "the one that takes its place",
-      "note": "Words standing for the person's own profile in that dialog when the profile being removed is their own, so another takes its place."
+      "text": "Profiles for links uses it for {sites}, and {count, plural, one {that line is switched off} other {those lines are switched off}}. Downloads already added keep {name}. Undo brings {count, plural, one {it} other {them}} back.",
+      "note": "Text of the dialog that asks before hiding or deleting a profile that lines of the list Profiles for links use (a page of Settings). {sites} lists the lines, such as Instagram and Music, and {count} is how many; {name} is the profile."
     },
     "devices": {
       "text": "{count, plural, one {# device uses it for new downloads} other {# devices use it for new downloads}}",
@@ -5231,6 +5191,10 @@
       "about": {
         "text": "About and privacy",
         "note": "Name of the last Settings page in the side navigation: the app's version and links, the switch for usage reports, and Reset."
+      },
+      "links": {
+        "text": "Profiles for links",
+        "note": "Name of a page in Settings: the list of which profile (saved set of download settings) a link gets, by its website or by what it is."
       }
     },
     "themes": {
@@ -5675,21 +5639,9 @@
       "text": "Install the command line",
       "note": "Screen-reader name of the Install button for the terminal command. Not visible."
     },
-    "newDownloads": {
-      "text": "New downloads",
-      "note": "Heading of a Settings group with options that apply to downloads the person starts from now on."
-    },
     "downloadList": {
       "text": "Download list",
       "note": "Heading of a Settings group with options about the list of downloads in the app, such as removing finished ones."
-    },
-    "profile": {
-      "text": "Profile",
-      "note": "Label of the Settings option that picks which profile (a saved set of download choices, like quality and folder) new downloads use."
-    },
-    "profileHint": {
-      "text": "What new downloads use on this computer.",
-      "note": "Explanatory line under the profile option: the profile that new downloads use on this computer."
     },
     "defaults": {
       "text": "Your defaults",
@@ -6395,14 +6347,6 @@
     }
   },
   "sites": {
-    "profileFor": {
-      "text": "Profile for {site}",
-      "note": "Accessible name of the menu that picks the profile a website's links get. {site} is the website's name."
-    },
-    "forgetFor": {
-      "text": "Forget the profile for {site}",
-      "note": "Spoken name of a website's Forget button, on the Sites screen and in the add bar's Per site popover: the website forgets its profile, and any sign-in stays. {site} is the website's name or address."
-    },
     "forgetAll": {
       "text": "{count, plural, one {Forget # site's profile} other {Forget all #}}",
       "note": "Button under the Sites list: every website forgets its profile. {count} is how many websites keep one."
@@ -6412,8 +6356,8 @@
       "note": "Title of the dialog that asks before every website forgets the profile it keeps. {count} is how many websites keep one."
     },
     "forgetAllText": {
-      "text": "{count, plural, one {{sites} forgets its profile, and its links get your profile, {yours}.} other {{sites} forget their profiles, and their links get your profile, {yours}.}} Downloads already added keep theirs. Undo brings them back.",
-      "note": "Text of that dialog. {sites} lists the websites, such as instagram.com and pinterest.com. {yours} is the name of the person's own profile."
+      "text": "{count, plural, one {{sites} loses its line, and its links go by the lines below.} other {{sites} lose their lines, and their links go by the lines below.}} Downloads already added keep their profiles. Undo brings them back.",
+      "note": "Text of the question before removing every website's line from the list Profiles for links. {sites} is a list of websites and {count} how many."
     },
     "forgotToast": {
       "text": "{count, plural, one {{sites} forgot its profile} other {# sites forgot their profiles}}",
@@ -6446,10 +6390,6 @@
     "notASite": {
       "text": "No site Arroxy knows by that name or link.",
       "note": "Error under the form's field when what was typed names no website."
-    },
-    "default": {
-      "text": "Default ({value})",
-      "note": "First option in a website's pickers on the Sites screen (its profile, where its sign-in comes from, when its downloads use it): the website follows what applies to every site. {value} is that value, such as a profile's name or Explore."
     }
   },
   "signIns": {
@@ -7515,29 +7455,9 @@
       "text": "Profile: {profile}, {from}. Switch profile",
       "note": "Accessible name of the add bar's profile button. {profile} is the profile's name; {from} says where it came from, such as your profile, this download or a website like instagram.com."
     },
-    "labelSaves": {
-      "text": "Profile: {profile}, saves to {folder}. Switch profile",
-      "note": "Accessible name of the profile switcher button, also naming where files are saved. {profile} is the profile name; {folder} is a folder path."
-    },
-    "labelSavesMany": {
-      "text": "Profile: {profile}, saves to {count} folders. Switch profile",
-      "note": "Accessible name of the profile switcher button. {profile} is the profile name; {count} is how many different folders the profile saves to."
-    },
-    "savesMany": {
-      "text": "Saves to {count} folders",
-      "note": "Short label saying the profile saves files to several folders. {count} is the number of folders."
-    },
-    "savesTo": {
-      "text": "Saves to",
-      "note": "Label before a single folder path where the profile saves files; the path follows."
-    },
     "modified": {
       "text": "Modified",
       "note": "Small badge on a profile in the switcher showing it has been edited."
-    },
-    "savesToMany": {
-      "text": "Saves to {count} folders",
-      "note": "Label saying the profile saves to several folders. {count} is the number of folders."
     },
     "edit": {
       "text": "Edit {profile}",
@@ -7559,10 +7479,6 @@
       "text": "Switch profile",
       "note": "Title of the popup for choosing which profile to use."
     },
-    "scope": {
-      "text": "New downloads on this device use it: here, in Explore and from the shortcut.",
-      "note": "Explanation that the chosen profile applies to new downloads on this device, whether started in this window, in Explore or from the keyboard shortcut."
-    },
     "scopeOne": {
       "text": "{count, plural, one {Only for this download.} other {Only for these # downloads.}}",
       "note": "Explanation that the chosen profile applies only to the selected download(s). # is how many downloads are selected."
@@ -7582,6 +7498,10 @@
     "new": {
       "text": "New profile",
       "note": "Menu item that creates a new profile from the switcher."
+    },
+    "savesMany": {
+      "text": "Saves to {count} folders",
+      "note": "Short label saying the profile saves files to several folders. {count} is the number of folders."
     }
   },
   "template": {
@@ -9346,6 +9266,274 @@
       "text": "Asked",
       "note": "Short status shown in place of the Ask for {language} button once the request for that translation was sent, from this or another device. No count follows.",
       "limit": 20
+    }
+  },
+  "links": {
+    "open": {
+      "text": "Profiles for links…",
+      "note": "Button on the Sites screen that opens Settings' page Profiles for links, the list of which profile (saved set of download settings) a link gets."
+    },
+    "line": {
+      "music": {
+        "text": "Music",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of the line for links to music."
+      },
+      "podcasts": {
+        "text": "Podcasts",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of the line for links to podcasts."
+      },
+      "yours": {
+        "text": "Everything else",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of the line for every link no line above it fits: the person's own profile."
+      },
+      "pictures": {
+        "text": "Only pictures",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of the line for a link that holds only pictures, where the profile it would get, such as one for video, takes none."
+      },
+      "sound": {
+        "text": "Only sound",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of the line for a link that holds only sound, where the profile it would get, such as one for video, takes none."
+      }
+    },
+    "reach": {
+      "music": {
+        "text": "All music",
+        "note": "A choice after 'Use 1080p video for:': use the profile just picked for every link to music from now on."
+      },
+      "podcasts": {
+        "text": "All podcasts",
+        "note": "A choice after 'Use 1080p video for:': use the profile just picked for every link to a podcast from now on."
+      },
+      "yours": {
+        "text": "All other links",
+        "note": "A choice after 'Use 1080p video for:': use the profile just picked for every link that has no line of its own in the list Profiles for links."
+      },
+      "pictures": {
+        "text": "Links with only pictures",
+        "note": "A choice after 'Use 1080p video for:': use the profile just picked for every link that holds only pictures."
+      },
+      "sound": {
+        "text": "Links with only sound",
+        "note": "A choice after 'Use 1080p video for:': use the profile just picked for every link that holds only sound."
+      }
+    },
+    "siteLinks": {
+      "text": "{site} links",
+      "note": "Links from one website: a choice after 'Use 1080p video for:', and the start of a message such as 'Instagram links: Images'. {site} is the website's name."
+    },
+    "hint": {
+      "music": {
+        "text": "Such as YouTube Music, SoundCloud and Bandcamp",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Music: websites whose links count as music."
+      },
+      "podcasts": {
+        "text": "Links that say so, such as Apple Podcasts and podcasts on YouTube Music",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Podcasts."
+      },
+      "pictures": {
+        "text": "Such as a photo, when the profile makes video",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Only pictures: an example of when it acts."
+      },
+      "sound": {
+        "text": "Such as an MP3, when the profile makes video",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Only sound: an example of when it acts."
+      }
+    },
+    "intro": {
+      "text": "Which profile a link gets: the first line here that fits it. A profile you pick for a download goes before them all.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. The page's first sentences."
+    },
+    "introOne": {
+      "text": "Every link gets the same profile, unless it finds nothing to take. Your lines are kept for when you want them back.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. The page's first sentences while the person gives every link one profile."
+    },
+    "how": {
+      "text": "How a link gets its profile",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of a pair of buttons, By the link and Always one profile, for screen readers."
+    },
+    "byLink": {
+      "text": "By the link",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Button of a pair: each link gets its profile by the lines of the list. Also said of a website without a line of its own, on the Sites screen."
+    },
+    "oneProfile": {
+      "text": "Always one profile",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Button of a pair: every link gets the person's own profile, and the lines do nothing."
+    },
+    "offTitle": {
+      "text": "The automatic lines are off",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of a note for a person who used the app before it could choose a profile by what a link is, or switched all of that off."
+    },
+    "offText": {
+      "text": "{sites, select, yes {Your sites get their own profiles, and every other link gets {profile}.} other {Every link gets {profile}.}} A link with only a photo asks you for a profile. Turn them on, and Arroxy picks a profile for music, podcasts and photos by itself.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Text under 'The automatic lines are off'. {sites} is whether any website has a line of its own; {profile} is the person's own profile."
+    },
+    "turnOn": {
+      "text": "Turn on",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Button beside 'The automatic lines are off': switches the lines for music, podcasts, only pictures and only sound on."
+    },
+    "sites": {
+      "text": "Sites",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of the lines for websites."
+    },
+    "noSites": {
+      "text": "None yet. Give a site its own profile here, or as you download from it.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under the heading Sites while no website has a line."
+    },
+    "kinds": {
+      "text": "Kinds of link",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of the lines for music and podcasts."
+    },
+    "rest": {
+      "text": "All the rest",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of the line Everything else."
+    },
+    "restHint": {
+      "text": "Every link without a line above, added on this device",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Everything else. It is the one line that differs between the devices that use one Arroxy."
+    },
+    "restHintUsual": {
+      "text": "Every link without a line above, added on this device. You mostly pick {profile}.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Everything else, for a person who picks another profile by hand most of the time. {profile} is that one."
+    },
+    "only": {
+      "text": "If that profile finds nothing to take",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of the lines for a link with only pictures or only sound: the profile it got, such as one for video, finds nothing there to download."
+    },
+    "onlyHint": {
+      "text": "Then Arroxy takes the one thing there is.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under that heading, while at least one of the two lines is on."
+    },
+    "onlyAsks": {
+      "text": "Then Arroxy asks you which profile to use.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under that heading, while both lines are set to Ask me."
+    },
+    "files": {
+      "text": "Files such as apps and PDFs are saved as they are.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Last line of the page: the list doesn't reach links to plain files."
+    },
+    "everyLink": {
+      "text": "Every link",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading over the one line that acts while the person gives every link one profile; also a choice after 'Use 1080p video for:'."
+    },
+    "askMe": {
+      "text": "Ask me",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Choice in the profile menu of Only pictures and Only sound: the app asks which profile to use."
+    },
+    "profileFor": {
+      "text": "Profile for {line}",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of a line's profile menu, for screen readers. {line} is the line, such as Music or Instagram."
+    },
+    "use": {
+      "text": "Use the line for {line}",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of a line's switch, for screen readers. {line} is the line, such as Music or Instagram."
+    },
+    "remove": {
+      "text": "Remove the line for {line}",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Button that removes a website's line. {line} is the website."
+    },
+    "lineOff": {
+      "text": "Off: these links go by the lines below",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under a line that is switched off."
+    },
+    "gone": {
+      "text": "{profile} is hidden. Pick another profile.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under a line whose profile the person hid or deleted, which switched the line off. {profile} is that profile."
+    },
+    "backTo": {
+      "text": "Back to {profile}",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Button at the page's top that returns to the page of the profile the person came from. {profile} is its name."
+    },
+    "change": {
+      "text": "Change",
+      "note": "Small button after which profile a link or a website gets; it opens the list Profiles for links at the line that gave it."
+    },
+    "changeFor": {
+      "text": "Change the profile for {line}",
+      "note": "The same button's name for screen readers on the Sites screen. {line} is the website."
+    },
+    "profileOff": {
+      "text": "{profile}, off",
+      "note": "On the Sites screen: the profile in a website's line that is switched off. {profile} is its name."
+    },
+    "useFor": {
+      "text": "Use {profile} for:",
+      "note": "Before a row of buttons under the paste box, once the person picked another profile for the link: what to use that profile for. {profile} is the profile's name, such as '1080p video'. The first button, This download, is on; the others are such as 'YouTube links' and 'Everything else'."
+    },
+    "thisDownload": {
+      "text": "This download",
+      "note": "First button after 'Use 1080p video for:': the picked profile is for this download only."
+    },
+    "onlyHere": {
+      "text": "{profile}, for these downloads only",
+      "note": "Under the paste box, once the person picked one profile for links of several websites. {profile} is its name."
+    },
+    "backToEach": {
+      "text": "Back to each link's own",
+      "note": "Button that takes away the profile picked for several links, so each gets the one the list Profiles for links gives it."
+    },
+    "whyEach": {
+      "text": "Each link gets its own: {sites}",
+      "note": "Under the paste box, when its links get different profiles. {sites} is a list: each website and its profile, or for many websites each profile and how many links get it."
+    },
+    "linkGets": {
+      "text": "{site}: {profile}",
+      "note": "One item of the list in 'Each link gets its own': a website and the profile its links get."
+    },
+    "profileCount": {
+      "text": "{profile} for {count, number}",
+      "note": "One part of the list in 'Each link gets its own: Audio only for 3, 1080p video for 57'. {profile} is a profile's name; {count} is how many of the pasted links get it."
+    },
+    "kept": {
+      "text": "{line} now: {profile}",
+      "note": "Message after the person kept a picked profile for more than one download. {line} is what for, such as 'YouTube links' or 'Music'; {profile} is the profile."
+    },
+    "keptRest": {
+      "text": "Everything else now: {profile}. Links with a line of their own keep theirs.",
+      "note": "Message after the person kept a picked profile for every link without a line of its own in the list Profiles for links. {profile} is the profile."
+    },
+    "keptEvery": {
+      "text": "Every link now: {profile}",
+      "note": "Message after the person kept a picked profile while every link gets one profile. {profile} is the profile."
+    },
+    "useForEvery": {
+      "text": "Use it for every link",
+      "note": "Button of the message 'Everything else now: 720p video': every link gets that profile, and the lines of the list do nothing."
+    },
+    "usedFor": {
+      "text": "Used for: {lines}",
+      "note": "On a profile's page: the lines of the list Profiles for links that give this profile, such as 'Music, Podcasts'. {lines} is that list."
+    },
+    "usedForRest": {
+      "text": "{others, plural, =0 {Used for every link} other {Used for everything but {lines}}}",
+      "note": "On the page of the profile for everything else. {lines} is a list of the lines that give other profiles, such as 'Music and Podcasts'; {others} is how many they are."
+    },
+    "offerText": {
+      "text": "New: Arroxy can pick the profile by itself, such as {profile} for a song.",
+      "note": "Notice in Downloads for a person who used the app before. {profile} is a profile's name, such as Audio only."
+    },
+    "offerSame": {
+      "text": "Everything else stays as it is.",
+      "note": "Second sentence of that notice."
+    },
+    "offerUsual": {
+      "text": "You mostly pick {profile}, so it becomes your usual profile too.{sites, plural, =0 {} one { {site} keeps its own.} other { Your sites keep their own.}}",
+      "note": "Second sentence of that notice for a person who picks another profile by hand most of the time. {profile} is that one; {sites} is how many websites have a profile of their own, and {site} the one, when it is one."
+    },
+    "offerSee": {
+      "text": "See the list",
+      "note": "Button of that notice: opens Settings' page Profiles for links."
+    },
+    "offerNo": {
+      "text": "Not now",
+      "note": "Button of that notice: ends it for good."
+    },
+    "offerDone": {
+      "text": "Arroxy picks the profile by the link now.",
+      "note": "Message after Try it on that notice."
+    },
+    "offerDoneUsual": {
+      "text": "Everything else now gets {profile} in place of {was}. Arroxy picks the rest by the link.",
+      "note": "Message after Try it on that notice, for a person whose usual profile changed with it. {profile} is the new one and {was} the one before."
     }
   }
 }

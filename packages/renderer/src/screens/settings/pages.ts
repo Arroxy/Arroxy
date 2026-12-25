@@ -14,6 +14,7 @@ export type Page =
   | "library"
   | "explore"
   | "downloads"
+  | "links"
   | "speed"
   | "converting"
   | "network"
@@ -26,13 +27,13 @@ export type Page =
   | "logs"
   | "about";
 
-/** The list's headings, each over its pages. The profiles picked by link get a page of their own after Downloads. */
+/** The list's headings, each over its pages. */
 export const headings: ReadonlyArray<{
   readonly id: "app" | "downloading" | "defaults" | "arroxy";
   readonly pages: ReadonlyArray<Page>;
 }> = [
   { id: "app", pages: ["appearance", "computer", "library", "explore"] },
-  { id: "downloading", pages: ["downloads", "speed", "converting", "network"] },
+  { id: "downloading", pages: ["downloads", "links", "speed", "converting", "network"] },
   { id: "defaults", pages: ["pinned", "video", "subtitles", "lists", "extras"] },
   { id: "arroxy", pages: ["updates", "logs", "about"] },
 ];
@@ -154,7 +155,7 @@ export const landing = (
   at: SettingsAt | undefined,
 ): { readonly page: Page; readonly setting?: string; readonly ask?: "vote" } => {
   if (at === undefined) return { page: "appearance" };
-  if (at === "about" || at === "updates") return { page: at };
+  if (at === "about" || at === "updates" || at === "links") return { page: at };
   if (at === "asks.vote") return { page: "computer", ask: "vote" };
   if (at === "route") return { page: "network", setting: "route" };
   if (at === "encoders") return { page: "converting", setting: "encoder" };
