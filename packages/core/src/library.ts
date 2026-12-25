@@ -106,7 +106,7 @@ import { type CopyFile, copyThrough, type Made, same } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
 import { makeLibraryPage } from "./library-page.ts";
 import { makeShown, type Own, type ShownView } from "./shown.ts";
-import { type Busy, makeTrash } from "./library-trash.ts";
+import { type Busy, makeTrash, type OwnFiles, type OwnLeft, type OwnRow } from "./library-trash.ts";
 
 // What Library needs of Host: the folder `begin` makes, and the volume
 // records its files, offline state and learned name limits key by.  A
@@ -11390,67 +11390,185 @@ export const makeLibrary = (
       return Fiber.interruptAll(fibers);
     }),
   };
-  // The files a list wrote for itself, its cover, `tvshow.nfo` and `.m3u`,
-  // go to the trash once a trash left it holding nothing: each only while it
-  // still holds what Library wrote, no other list records it, and no other
-  // recorded file lies in its folder or below, whose cover it may be.  Its
-  // record goes with it, so no later delivery writes it again, also where its
-  // drive has no trash, so that the file stays.  False while one waits for its
-  // drive, or couldn't be trashed.
-  const dropListFiles = (list: ItemKey): Effect.Effect<boolean> =>
-    listLock(list)
-      .withPermits(1)(
+  // The files lists wrote for themselves, their covers, `tvshow.nfo` and
+  // `.m3u`, which go once a trash left a list holding nothing.
+
+  const ownRows = (list: ItemKey) =>
+    sql<OwnRow>`
+      SELECT volume, path, hash, 0 AS playlist FROM library_list_files
+      WHERE list_site = ${list.site} AND list_id = ${list.id}
+      UNION SELECT volume, path, hash, 1 AS playlist FROM library_playlists
+      WHERE list_site = ${list.site} AND list_id = ${list.id}`;
+  // Where `f` is, also as its drive had it while that is away.
+  const ownAt = (f: OwnRow) => Effect.map(host.at(f.volume, f.path, 0, false), (p) => p.path);
+  // Whether `f` may go: only while it still holds what Library wrote, and is
+  // nobody else's (`others`).  A playlist file is its list's alone unless
+  // another record names it.  A cover or `tvshow.nfo` may be that of whatever
+  // lies in its folder or below, so there it stays with any recorded file but
+  // of `gone`'s lists and results.
+  const ownFile = (
+    f: OwnRow,
+    gone: { readonly lists: ReadonlyArray<ItemKey>; readonly results: Iterable<string> },
+  ) =>
+    Effect.gen(function* () {
+      const kept = (at: string, why: "others" | "offline" | "changed") =>
+        ({ _tag: "kept", at, why }) as const;
+      const mount = yield* host.mountOf(f.volume, true);
+      // Where it and the files near it lie, though recorded by a way out of
+      // the drive and back into it.
+      const lies = (p: string) => (mount === undefined ? p : walked(mount, p));
+      const dir = path.dirname(lies(f.path));
+      const under = dir === "." ? "" : `${dir}${path.sep}`;
+      const near =
+        f.playlist === 1
+          ? sql`f.volume = ${f.volume} AND f.path = ${f.path}`
+          : sql`f.volume = ${f.volume} AND substr(f.path, 1, length(${under})) = ${under}`;
+      const otherList = sql`(f.list_site, f.list_id) NOT IN (
+        SELECT k.value ->> 'site', k.value ->> 'id' FROM json_each(${JSON.stringify(gone.lists)}) k)`;
+      const others = yield* sql`
+        SELECT 1 FROM library_files f JOIN library_results r ON r.id = f.result
+        WHERE r.deleted IS NULL AND ${near}
+          AND r.id NOT IN (SELECT value FROM json_each(${JSON.stringify([...gone.results])}))
+        UNION ALL SELECT 1 FROM library_list_files f WHERE ${otherList} AND ${near}
+        UNION ALL SELECT 1 FROM library_playlists f WHERE ${otherList} AND ${near} LIMIT 1`;
+      if (others.length > 0) return kept(yield* ownAt(f), "others");
+      const round = yield* sql<{ path: string }>`
+        SELECT f.path FROM library_files f JOIN library_results r ON r.id = f.result
+        WHERE r.deleted IS NULL AND f.volume = ${f.volume} AND f.path LIKE ${`${outOf}%`}
+          AND r.id NOT IN (SELECT value FROM json_each(${JSON.stringify([...gone.results])}))`;
+      if (f.playlist !== 1 && round.some((r) => lies(r.path).startsWith(under)))
+        return kept(yield* ownAt(f), "others");
+      if (mount === undefined) return kept(yield* ownAt(f), "offline");
+      const at = path.join(mount, f.path);
+      const st = yield* disk.stat(at);
+      if (st === undefined) return { _tag: "absent" } as const;
+      if ((yield* disk.hash(at)) !== f.hash) return kept(at, "changed");
+      return { _tag: "here", at, size: st.size } as const;
+    });
+  // Sends `f`, which `list` wrote, to the trash, or, where that won't take
+  // it, deletes it for good if `agreed` names it.  `forget`: its record is to
+  // go; `waits`: the next start is to try again; `left`: it stays, and why.
+  // One that is others' by now is said only where the person agreed to it.
+  const dropOwn = (
+    list: ItemKey,
+    f: OwnRow,
+    lists: ReadonlyArray<ItemKey>,
+    agreed: ReadonlySet<string>,
+    trashTakes: Removing["trashTakes"],
+  ) =>
+    Effect.gen(function* () {
+      const look = ownFile(f, { lists, results: [] });
+      const stays = (at: string, why: LeftFile["why"], forget = why !== "offline") => ({
+        forget,
+        waits: why === "offline",
+        left: { ...f, list, at, why } as OwnLeft | undefined,
+      });
+      const went = { forget: true, waits: false, left: undefined };
+      const unless = (is: Exclude<Effect.Success<typeof look>, { readonly _tag: "here" }>) =>
+        is._tag === "absent"
+          ? went
+          : is.why !== "others"
+            ? stays(is.at, is.why)
+            : agreed.has(is.at)
+              ? stays(is.at, "not_deleted", false)
+              : { ...went, forget: false };
+      const is = yield* look;
+      if (is._tag !== "here") return unless(is);
+      const { at } = is;
+      let why = yield* trashTakes(at, is.size);
+      if (why === "takes") {
+        if ((yield* host.trash(at)) === "trashed") return went;
+        why = "no_trash";
+      }
+      if (!agreed.has(at)) return stays(at, why);
+      // Read again, since asking a drive about its trash can take a while.
+      const still = yield* look;
+      if (still._tag !== "here") return unless(still);
+      yield* Effect.ignore(disk.remove(at));
+      return (yield* host.present(at)) === "absent" ? went : stays(at, "not_deleted");
+    }).pipe(
+      Effect.catch((e) =>
         Effect.gen(function* () {
-          const own = yield* sql<{ volume: string; path: string; hash: string }>`
-          SELECT volume, path, hash FROM library_list_files
-          WHERE list_site = ${list.site} AND list_id = ${list.id}
-          UNION SELECT volume, path, hash FROM library_playlists
-          WHERE list_site = ${list.site} AND list_id = ${list.id}`;
-          let all = true;
-          for (const f of own) {
-            const dir = path.dirname(f.path);
-            const under = dir === "." ? "" : `${dir}${path.sep}`;
-            const near = sql`f.volume = ${f.volume} AND substr(f.path, 1, ${under.length}) = ${under}`;
-            const others = yield* sql`
-            SELECT 1 FROM library_files f JOIN library_results r ON r.id = f.result
-            WHERE r.deleted IS NULL AND ${near}
-            UNION ALL SELECT 1 FROM library_list_files f
-            WHERE NOT (f.list_site = ${list.site} AND f.list_id = ${list.id}) AND ${near}
-            UNION ALL SELECT 1 FROM library_playlists f
-            WHERE NOT (f.list_site = ${list.site} AND f.list_id = ${list.id}) AND ${near} LIMIT 1`;
-            if (others.length > 0) continue;
-            const mount = yield* host.mountOf(f.volume, true);
-            if (mount === undefined) {
-              all = false;
-              continue;
-            }
-            const file = path.join(mount, f.path);
-            if (yield* disk.exists(file)) {
-              if ((yield* disk.hash(file)) !== f.hash) continue;
-              yield* host.trash(file);
-            }
-            yield* sql.withTransaction(
-              Effect.gen(function* () {
-                for (const table of ["library_list_files", "library_playlists"])
-                  yield* sql`DELETE FROM ${sql(table)} WHERE list_site = ${list.site}
-                  AND list_id = ${list.id} AND volume = ${f.volume} AND path = ${f.path}`;
-              }),
-            );
-          }
-          // Nor does a playlist still due write its file again.
-          yield* sql`DELETE FROM library_playlists_due
-            WHERE list_site = ${list.site} AND list_id = ${list.id}`;
-          return all;
+          const at = yield* ownAt(f);
+          yield* Effect.logWarning(`a list's own file not trashed: ${at}`, e);
+          const left: OwnLeft = { ...f, list, at, why: isOffline(e) ? "offline" : "refused" };
+          return { forget: false, waits: true, left };
         }),
-      )
-      .pipe(
-        Effect.catch((e) =>
-          Effect.as(
-            Effect.logWarning(`the own files of ${list.site}/${list.id} not trashed`, e),
-            false,
-          ),
-        ),
-      );
+      ),
+    );
+  const listFiles: OwnFiles = {
+    look: (lists, results, trashTakes) =>
+      Effect.gen(function* () {
+        const out: Array<OwnLeft> = [];
+        for (const list of lists)
+          for (const f of yield* ownRows(list)) {
+            if ((yield* host.mountOf(f.volume)) === undefined) continue;
+            const at = yield* ownAt(f);
+            const st = yield* Effect.orElseSucceed(disk.stat(at), () => undefined);
+            if (st === undefined) continue;
+            const why = yield* trashTakes(at, st.size);
+            if (why === "takes") continue;
+            const is = yield* Effect.orElseSucceed(ownFile(f, { lists, results }), () => undefined);
+            if (is?._tag === "here") out.push({ ...f, list, at, why });
+            if (is?._tag === "kept" && is.why === "changed")
+              out.push({ ...f, list, at, why: "changed" });
+          }
+        return out;
+      }),
+    drop: (list, lists, agreed) =>
+      Effect.suspend(() => {
+        const stays: Array<OwnLeft> = [];
+        return writesOf(list)
+          .lock.withPermits(1)(
+            Effect.gen(function* () {
+              // Unless an add keeps something of it again.
+              const held = yield* sql`SELECT 1 FROM library_holds
+                WHERE list_site = ${list.site} AND list_id = ${list.id} LIMIT 1`;
+              if (held.length > 0) return { done: true, stays };
+              const trashTakes = host.trashLook();
+              let done = true;
+              for (const f of yield* ownRows(list)) {
+                const { forget, waits, left } = yield* dropOwn(list, f, lists, agreed, trashTakes);
+                if (waits) done = false;
+                if (left !== undefined) stays.push(left);
+                if (!forget) continue;
+                yield* sql.withTransaction(
+                  Effect.gen(function* () {
+                    for (const table of ["library_list_files", "library_playlists"])
+                      yield* sql`DELETE FROM ${sql(table)} WHERE list_site = ${list.site}
+                        AND list_id = ${list.id} AND volume = ${f.volume} AND path = ${f.path}`;
+                  }),
+                );
+              }
+              // Nor does a playlist still due write its file again.
+              yield* sql`DELETE FROM library_playlists_due
+                WHERE list_site = ${list.site} AND list_id = ${list.id}`;
+              return { done, stays };
+            }),
+          )
+          .pipe(
+            Effect.catch((e) =>
+              Effect.as(
+                Effect.logWarning(`the own files of ${list.site}/${list.id} not trashed`, e),
+                { done: false, stays },
+              ),
+            ),
+          );
+      }),
+    // No list records these any more: one that does now has the file.
+    dropLeft: (files, agreed) =>
+      Effect.gen(function* () {
+        const trashTakes = host.trashLook();
+        const out: Array<OwnLeft> = [];
+        for (const f of files) {
+          const left = agreed.has(f.at)
+            ? (yield* dropOwn(f.list, f, [], agreed, trashTakes)).left
+            : f;
+          if (left !== undefined) out.push(left);
+        }
+        return out;
+      }),
+  };
 
   return {
     ...lib,
@@ -11482,7 +11600,7 @@ export const makeLibrary = (
           }
           return out;
         }),
-      dropListFiles,
+      listFiles,
     }),
   };
 };

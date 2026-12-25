@@ -92,7 +92,6 @@ import { linesOf } from "./lyrics.ts";
 import {
   isResultKey,
   type ItemKey,
-  type LeftFile,
   type Library,
   type Removing,
   type ResultKey,
@@ -4005,10 +4004,11 @@ export const makeFront = (deps: {
       signInSkip(x.item),
       byPersonHere,
     );
-  // The skips that name the files a removal left of result `id`.
-  const leftSkips = (id: string, files: ReadonlyArray<LeftFile>): ReadonlyArray<Obj> =>
+  // The skips that name the files a removal left.
+  const leftSkips = ({ of: whose, files }: Held): ReadonlyArray<Obj> =>
     files.map((f) => {
-      const of = { _tag: "result", id };
+      const of =
+        typeof whose === "string" ? { _tag: "result", id: whose } : { _tag: "item", ...whose };
       if (f.why === "not_deleted")
         return skipEntry("not_deleted", { path: f.path }, undefined, 1, of);
       if (f.why === "unseen" || f.why === "folder_gone") {
@@ -4084,7 +4084,7 @@ export const makeFront = (deps: {
             }
             if (r._tag === "refused") {
               removing.together.delete(id);
-              skipped.push(...leftSkips(id, r.files));
+              skipped.push(...leftSkips({ of: id, files: r.files }));
               const asks = r.files.filter(goesForGood);
               if (asks.length > 0)
                 forGoodToo.push({
@@ -4194,7 +4194,7 @@ export const makeFront = (deps: {
           };
           return { code, message: actions[code].message, ...deletesMark(call), call };
         };
-        const skipped = held.flatMap((h) => leftSkips(h.result, h.files));
+        const skipped = held.flatMap(leftSkips);
         return reportWith("removed", skipped, {
           revision,
           trash: {
@@ -4222,16 +4222,22 @@ export const makeFront = (deps: {
         );
         const now = (yield* tasks.entries.itemWritten(x.key)).revision;
         if (done === "asks_again") return refused("asks_first", now).report;
-        const skipped = done.left.flatMap(({ result, met }) =>
-          met._tag === "refused"
-            ? leftSkips(result, met.files)
-            : met._tag === "changed_since" || met._tag === "stays"
-              ? [skipEntry("changed_since", {}, undefined, 1, { _tag: "result", id: result })]
-              : [],
-        );
-        const left = done.left.flatMap(({ result, met }) =>
-          met._tag === "refused" ? [{ result, files: met.files }] : [],
-        );
+        const skipped = [
+          ...done.left.flatMap(({ result, met }) =>
+            met._tag === "refused"
+              ? leftSkips({ of: result, files: met.files })
+              : met._tag === "changed_since" || met._tag === "stays"
+                ? [skipEntry("changed_since", {}, undefined, 1, { _tag: "result", id: result })]
+                : [],
+          ),
+          ...done.own.flatMap(leftSkips),
+        ];
+        const left = [
+          ...done.left.flatMap(({ result, met }) =>
+            met._tag === "refused" ? [{ of: result, files: met.files }] : [],
+          ),
+          ...done.own,
+        ];
         const more = x.item.unknownToo === true ? { unknownToo: true } : {};
         return reportWith(
           done.removed > 0 || skipped.length === 0 ? "removed" : "refused",

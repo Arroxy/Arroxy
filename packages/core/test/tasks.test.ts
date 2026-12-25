@@ -13176,7 +13176,7 @@ it.effect(
 );
 
 it.effect(
-  "Move to trash of a playlist on a drive with no trash names its files and leaves them, asked or done, and offers Delete for good, whose call takes them and the playlist",
+  "Move to trash of a playlist on a drive with no trash names its files, its .m3u among them, and leaves them, asked or done, and offers Delete for good, whose call takes them and the playlist",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -13186,12 +13186,12 @@ it.effect(
       yield* list.got("two");
       const files = fs
         .readdirSync(h.drive.point)
-        .filter((f) => f.endsWith(".mp4"))
+        .filter((f) => /\.(mp4|m3u)$/.test(f))
         .map((f) => path.join(h.drive.point, f));
-      expect(files).toHaveLength(2);
+      expect(files.map((f) => path.extname(f)).toSorted()).toEqual([".m3u", ".mp4", ".mp4"]);
       const asksFor = (r: Rec) => {
         const skipped = r["skipped"] as ReadonlyArray<Rec>;
-        expect(skipped.map((s) => s["code"])).toEqual(["goes_for_good", "goes_for_good"]);
+        expect(new Set(skipped.map((s) => s["code"]))).toEqual(new Set(["goes_for_good"]));
         expect(skipped.map((s) => s["params"]["path"]).toSorted()).toEqual(files.toSorted());
         expect(files.every((f) => fs.existsSync(f))).toBe(true);
         return offered(r, "delete_for_good");

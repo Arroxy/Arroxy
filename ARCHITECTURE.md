@@ -960,6 +960,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   what the person also got by itself, took out by itself, has through another list or is still downloading stays, and what is of unknown origin stays unless they say it goes too.
   A dry run of `remove` on the item answers the question and what it listed; the call that sends that back removes nothing else, and each result is judged again under its lock just before its files go.
   A thing with a file its drive's trash won't take stays, named with why, and the question and the report offer `delete_for_good` for those very files, as removing a result does; one changed since Arroxy made it stays all the same.
+  A list's own cover and `.m3u` go once it holds nothing, by the same rule: where the trash won't take them, the question and the report name them, and they go for good only on that yes and only as Arroxy wrote them.
   A question is kept in memory, so after a restart it is asked again (`asks_first`).
   Trashing a list cut short leaves the list with what wasn't reached, and trashing it again finishes; the holds and marks it left without a reason end at once, or at the next start after a crash.
   A file that two results record goes with the last of them, so it stays when that one does.

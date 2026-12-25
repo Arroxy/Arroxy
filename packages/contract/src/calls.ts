@@ -272,7 +272,7 @@ const ItemRef = opaque(anyOf([Ref, ProfileNew, ProfileGroupNew, DeviceNew]));
 // The question before an item's files go to the trash, a list's among them
 // (core, standing.ts): how many files go, of how many things, with those no
 // longer found among them.  A list's own cover and playlist file go too, once
-// it holds nothing, where their drive has a trash, and aren't counted.
+// it holds nothing, and aren't counted.
 const Going = {
   things: Schema.Int,
   files: Schema.Int,
@@ -298,6 +298,7 @@ export const TrashQuestion = struct({
         held: "Another list has it",
         busy: "It is still downloading",
         offline: "Its drive isn't connected",
+        unseen: "Its file wasn't found, nor the folder it was in",
         changed: "Its file changed since Arroxy made it, and the trash won't take it",
         no_trash: "The trash takes no files from its folder",
         too_large: "Its file is too large for its drive's trash",

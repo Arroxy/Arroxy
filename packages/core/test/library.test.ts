@@ -5561,37 +5561,89 @@ it.effect(
     }),
 );
 
+// A playlist of these, downloaded into its folder, with its cover, whose path it answers.
+const covered = (h: H, list: string, ids: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    yield* keeping(h, list, ids);
+    const folder = path.join(h.folder, list);
+    fs.mkdirSync(folder, { recursive: true });
+    const from = path.join(h.dir, `${list}.jpg`);
+    fs.writeFileSync(from, "cover");
+    yield* h.library.deliverToList(
+      `cover-${list}`,
+      { list: keyOf(list), libraryType: "general", folder, under: titleOnly(list) },
+      [{ output: "image", name: "cover", parts: [], from }],
+    );
+    const found = fs
+      .readdirSync(folder, { recursive: true })
+      .map((f) => path.join(folder, String(f)))
+      .find((f) => path.basename(f) === "cover.jpg")!;
+    for (const id of ids) yield* gotFor(h, id, { folder: path.dirname(found) });
+    return found;
+  });
+
 it.effect(
   "a playlist's cover goes with it only as Arroxy wrote it, and not from beside a video that stays",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const covered = (list: string, ids: ReadonlyArray<string>) =>
-        Effect.gen(function* () {
-          yield* keeping(h, list, ids);
-          const folder = path.join(h.folder, list);
-          fs.mkdirSync(folder, { recursive: true });
-          const from = path.join(h.dir, `${list}.jpg`);
-          fs.writeFileSync(from, "cover");
-          yield* h.library.deliverToList(
-            `cover-${list}`,
-            { list: keyOf(list), libraryType: "general", folder, under: titleOnly(list) },
-            [{ output: "image", name: "cover", parts: [], from }],
-          );
-          const found = fs
-            .readdirSync(folder, { recursive: true })
-            .map((f) => path.join(folder, String(f)))
-            .find((f) => path.basename(f) === "cover.jpg")!;
-          for (const id of ids) yield* gotFor(h, id, { folder: path.dirname(found) });
-          return found;
-        });
-      const alone = yield* covered("alone", ["a"]);
-      const beside = yield* covered("beside", ["b"]);
+      const alone = yield* covered(h, "alone", ["a"]);
+      // Counted by SQLite as one character, by JavaScript as two.
+      const beside = yield* covered(h, "🎵 beside", ["b"]);
       yield* h.library.own(keyOf("b"), "added", 2 as Micros);
-      const replaced = yield* covered("replaced", ["c"]);
+      const replaced = yield* covered(h, "replaced", ["c"]);
       fs.writeFileSync(replaced, "the person's own cover");
-      for (const id of ["alone", "beside", "replaced"])
+      for (const id of ["alone", "🎵 beside", "replaced"])
         yield* says(h, id, (yield* asks(h, id)).listed);
       expect([alone, beside, replaced].map((f) => fs.existsSync(f))).toEqual([false, true, true]);
+    }),
+);
+
+it.effect(
+  "on a drive with no trash a playlist's own cover is named with its videos and stays until the yes names it too, and never goes once the person changed it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const left = (r: { own: ReadonlyArray<unknown>; listed?: string } | "asks_again") => {
+        if (r === "asks_again") throw new Error(r);
+        return r;
+      };
+      const asked = (list: string) =>
+        Effect.gen(function* () {
+          h.trash.none = false;
+          const cover = yield* covered(h, list, [`${list}-video`]);
+          h.trash.none = true;
+          const { listed, held } = yield* asks(h, list);
+          const named = held.flatMap((r) => r.files.map((f) => f.path));
+          expect(named).toHaveLength(2);
+          expect(held.at(-1)).toEqual({
+            of: keyOf(list),
+            files: [{ path: cover, why: "no_trash" }],
+          });
+          return { cover, video: named.find((f) => f !== cover)!, listed };
+        });
+      const there = (...files: ReadonlyArray<string>) => files.map((f) => fs.existsSync(f));
+
+      const both = yield* asked("both");
+      const done = left(yield* says(h, "both", both.listed, false, [both.video, both.cover]));
+      expect(done).toMatchObject({ removed: 1, left: [], own: [] });
+      expect(there(both.video, both.cover)).toEqual([false, false]);
+
+      for (const changed of [false, true]) {
+        const list = changed ? "changed" : "later";
+        const { cover, video, listed } = yield* asked(list);
+        const stays = { of: keyOf(list), files: [{ path: cover, why: "no_trash" }] };
+        // A yes to the video alone.
+        const first = left(yield* says(h, list, listed, false, [video]));
+        expect(first).toMatchObject({ removed: 1, own: [stays] });
+        expect(there(video, cover)).toEqual([false, true]);
+        expect(yield* shows(h, list)).toBeUndefined();
+        if (changed) fs.writeFileSync(cover, "the person's own cover");
+        const second = left(yield* says(h, list, first.listed!, false, [cover]));
+        expect(second.own).toEqual(
+          changed ? [{ of: keyOf(list), files: [{ path: cover, why: "changed" }] }] : [],
+        );
+        expect(there(cover)).toEqual([changed]);
+      }
     }),
 );

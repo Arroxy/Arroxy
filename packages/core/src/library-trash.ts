@@ -45,27 +45,69 @@ export interface TrashQuestion extends Going {
     readonly why: Stays | HeldWhy;
   }>;
   readonly staying: number; // how many stay, `stays` naming the first
-  // The files that keep a result here, of things whose origin is known.
+  // The files that keep a result here, of things whose origin is known, and
+  // a list's own that the trash wouldn't take once the list ends.
   readonly held: ReadonlyArray<Held>;
 }
 /** Why a look at a result's files says it stays. */
 type HeldWhy = Exclude<LeftFile["why"], "refused" | "not_deleted">;
-/** A result that stays for these files. */
+/** Files that stay, of a result, by its ID, or of a list's own, by its key. */
 export interface Held {
-  readonly result: string;
+  readonly of: string | ItemKey;
   readonly files: ReadonlyArray<LeftFile>;
 }
 /** Whether a file stays only until the person says yes to deleting it for good. */
-export const goesForGood = (f: LeftFile) => trashWont.some((w) => w === f.why);
+export const goesForGood = (f: Pick<LeftFile, "why">) => trashWont.some((w) => w === f.why);
 /**
  * What a trash did, and what it left, also of what its question said stays
- * for its files.  `listed`: names those it left that go for good on a yes to
- * each such file.
+ * for its files.  `own`: the own files of lists that ended, or that the next
+ * yes ends, which stay.  `listed`: names what it left that goes for good on a
+ * yes to each such file.
  */
 export interface Trashed {
   readonly removed: number;
   readonly left: ReadonlyArray<{ readonly result: string; readonly met: RemovedResult }>;
+  readonly own: ReadonlyArray<Held>;
   readonly listed?: string;
+}
+/** A file a list wrote for itself, as it was recorded. */
+export interface OwnRow {
+  readonly volume: string;
+  readonly path: string;
+  readonly hash: string;
+  readonly playlist: 0 | 1; // its `.m3u`, not a cover or `tvshow.nfo`
+}
+/** One that stays: whose it is or was, where it is, and why. */
+export interface OwnLeft extends OwnRow {
+  readonly list: ItemKey;
+  readonly at: string;
+  readonly why: LeftFile["why"];
+}
+/** What lists wrote for themselves: covers, `tvshow.nfo`, `.m3u`.  Each goes only as Library wrote it. */
+export interface OwnFiles {
+  /** Those of `lists` that the trash wouldn't take, once these results and lists are gone, and of those the ones changed since, which never go. */
+  readonly look: (
+    lists: ReadonlyArray<ItemKey>,
+    results: ReadonlySet<string>,
+    trashTakes: ReturnType<LibraryHost["trashLook"]>,
+  ) => Effect.Effect<ReadonlyArray<OwnLeft>, unknown>;
+  /**
+   * Those of `list`, which ended as all of `lists` did, go, for good only if
+   * `agreed` names them, unless an add keeps something of it again.  `stays`:
+   * what stayed.  One that stays for want of a trash, or changed since, is
+   * recorded no more, so no later delivery writes it again.  `done`: none
+   * waits for its drive or a trash that failed.
+   */
+  readonly drop: (
+    list: ItemKey,
+    lists: ReadonlyArray<ItemKey>,
+    agreed: ReadonlySet<string>,
+  ) => Effect.Effect<{ readonly done: boolean; readonly stays: ReadonlyArray<OwnLeft> }>;
+  /** Of these, which a trash left, those `agreed` names go for good; answers what stays. */
+  readonly dropLeft: (
+    files: ReadonlyArray<OwnLeft>,
+    agreed: ReadonlySet<string>,
+  ) => Effect.Effect<ReadonlyArray<OwnLeft>, unknown>;
 }
 /** The items a download of hasn't ended, among those asked about. */
 export type Busy = (items: ReadonlyArray<ItemKey>) => Effect.Effect<ReadonlySet<string>, unknown>;
@@ -94,9 +136,7 @@ export interface TrashDeps {
   readonly sharedBy: (
     results: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlySet<string>, unknown>;
-  // Trashes the files a list keeps for itself, once it holds nothing; false
-  // while some must wait.
-  readonly dropListFiles: (list: ItemKey) => Effect.Effect<boolean, unknown>;
+  readonly listFiles: OwnFiles;
 }
 
 interface Listed {
@@ -110,7 +150,15 @@ interface Listed {
     readonly forGood: ReadonlyArray<LeftFile>;
   }>;
   // Those no yes takes: a file changed, or its drive is away.
-  readonly held: ReadonlyArray<Held & { readonly revision: string; readonly unknown: boolean }>;
+  readonly held: ReadonlyArray<{
+    readonly id: string;
+    readonly revision: string;
+    readonly thing: string;
+    readonly unknown: boolean;
+    readonly files: ReadonlyArray<LeftFile>;
+  }>;
+  // The own files a trash left of lists that ended, recorded nowhere else.
+  readonly own: ReadonlyArray<OwnLeft>;
 }
 // The questions a yes may still answer, and how many things one names.
 const QUESTIONS = 20;
@@ -124,7 +172,7 @@ export const makeTrash = ({
   remove,
   trashLook,
   sharedBy,
-  dropListFiles,
+  listFiles,
 }: TrashDeps) => {
   const asked = new Map<string, Listed>();
   const running = new Set<string>(); // the items a trash is under way of
@@ -138,6 +186,33 @@ export const makeTrash = ({
     }
     return listed;
   };
+
+  // Each list of `after`, as a trash leaves them, that holds nothing.
+  const ended = (after: ReadonlyMap<string, Thing>) =>
+    [...after].flatMap(([k, now]) => (now.holds.size === 0 && !now.hasResult ? [k] : []));
+  // The own files the trash wouldn't take of the lists that end once the
+  // trash of the list `key` takes `going`, but for those it leaves of a thing
+  // `staying` names.
+  const ownOnceGone = (
+    things: ReadonlyMap<string, Thing>,
+    key: string,
+    unknownToo: boolean,
+    going: ReadonlyArray<Listed["results"][number]>,
+    staying: ReadonlySet<string>,
+    trashTakes: ReturnType<LibraryHost["trashLook"]>,
+  ) => {
+    const gone = new Set(going.map((r) => r.thing).filter((t) => !staying.has(t)));
+    const then = new Map(
+      [...things].map(([k, t]) => [k, gone.has(k) ? { ...t, hasResult: false } : t] as const),
+    );
+    return listFiles.look(
+      ended(afterListTrash(then, listTrash(then, key, unknownToo).loose)).map(itemOfKey),
+      new Set(going.map((r) => r.id)),
+      trashTakes,
+    );
+  };
+  const heldOf = (own: ReadonlyArray<OwnLeft>): ReadonlyArray<Held> =>
+    own.map(({ list, at, why }) => ({ of: list, files: [{ path: at, why }] }));
 
   const among = (keys: Iterable<string>) =>
     sql`(SELECT k.value ->> 'site', k.value ->> 'id'
@@ -256,7 +331,7 @@ export const makeTrash = ({
         if (stay.length > 0 && (!yesTakes || !stays.has(thing)))
           stays.set(thing, stay[0]!.why as HeldWhy);
         if (!yesTakes) {
-          held.push({ result: r.id, revision, unknown, files: stay });
+          held.push({ id: r.id, revision, thing, unknown, files: stay });
           continue;
         }
         results.push({ id: r.id, revision, thing, unknown, forGood: stay });
@@ -277,6 +352,16 @@ export const makeTrash = ({
         n.files++;
         if (f.gone) n.notFound++;
       }
+      const own = list
+        ? yield* ownOnceGone(
+            things,
+            key,
+            false,
+            results.filter((r) => !r.unknown),
+            new Set([...held, ...results.filter((r) => r.unknown)].map((r) => r.thing)),
+            look.trashTakes,
+          )
+        : [];
       const named = [...stays].slice(0, NAMED);
       const titles = new Map(
         (yield* sql<ItemKey & { readonly title: string | null }>`
@@ -284,7 +369,7 @@ export const makeTrash = ({
           WHERE (site, id) IN ${among(named.map(([k]) => k))}`).map((r) => [itemKeyOf(r), r.title]),
       );
       return {
-        listed: kept({ item: key, results, held }),
+        listed: kept({ item: key, results, held, own: [] }),
         ...counted(going.sure),
         // Also with only such as go for good, which its yes then asks about.
         ...(results.some((r) => r.unknown) ? { unknown: counted(going.unknown) } : {}),
@@ -295,13 +380,11 @@ export const makeTrash = ({
         })),
         staying: stays.size,
         held: [
-          ...held,
-          ...results
-            .filter((r) => r.forGood.length > 0)
-            .map((r) => ({ result: r.id, unknown: r.unknown, files: r.forGood })),
-        ]
-          .filter((h) => !h.unknown)
-          .map(({ result, files }) => ({ result, files })),
+          ...[...held, ...results.map((r) => ({ ...r, files: r.forGood }))]
+            .filter((h) => !h.unknown && h.files.length > 0)
+            .map(({ id, files }) => ({ of: id, files })),
+          ...heldOf(own),
+        ],
       };
     });
 
@@ -319,18 +402,18 @@ export const makeTrash = ({
         const after = list
           ? afterListTrash(things, listTrash(things, key, unknownToo).loose)
           : new Map(own.hasResult ? [] : [[key, trashed(own)]]);
-        const ended: Array<{ list: ItemKey; thing: ItemKey }> = [];
+        const holds: Array<{ list: ItemKey; thing: ItemKey }> = [];
         const forgotten: Array<string> = [];
         for (const [k, now] of after) {
           const was = things.get(k)!;
           for (const held of was.holds)
-            if (!now.holds.has(held)) ended.push({ list: itemOfKey(k), thing: itemOfKey(held) });
+            if (!now.holds.has(held)) holds.push({ list: itemOfKey(k), thing: itemOfKey(held) });
           if (now.came !== was.came || now.takenOut !== was.takenOut) forgotten.push(k);
         }
         yield* shown.settledOnce(
           Effect.andThen(
             shown.letGo(
-              ended,
+              holds,
               // One whose download goes on is still the person's own.
               forgotten.map((k) => ({ item: itemOfKey(k), theirs: after.get(k)!.came !== "held" })),
             ),
@@ -340,9 +423,7 @@ export const makeTrash = ({
         // Those with files of their own still recorded, also from a trash
         // cut short before it came to them.  A trash of one of them under
         // way keeps its row.
-        const empty = among(
-          [...after].flatMap(([k, now]) => (now.holds.size === 0 && !now.hasResult ? [k] : [])),
-        );
+        const empty = among(ended(after));
         return yield* sql<ItemKey>`
           INSERT INTO library_trashing (site, id, unknown_too)
           SELECT list_site, list_id, NULL FROM (
@@ -356,14 +437,13 @@ export const makeTrash = ({
     );
   const done = (item: ItemKey) =>
     sql`DELETE FROM library_trashing WHERE site = ${item.site} AND id = ${item.id}`;
-  // The own files of a list let go, unless an add keeps something of it
-  // again; with one on a drive that is away, the next start tries again.
-  const dropFiles = (list: ItemKey) =>
+  // The own files of a list let go, with `lists`; where one must wait, the
+  // next start tries again.  Answers what stays of them.
+  const dropFiles = (list: ItemKey, lists: ReadonlyArray<ItemKey>, agreed: ReadonlySet<string>) =>
     Effect.gen(function* () {
-      const held = yield* sql`SELECT 1 FROM library_holds
-        WHERE list_site = ${list.site} AND list_id = ${list.id} LIMIT 1`;
-      if (held.length > 0 || (yield* dropListFiles(list)))
-        yield* sql`${done(list)} AND unknown_too IS NULL`;
+      const dropped = yield* listFiles.drop(list, lists, agreed);
+      if (dropped.done) yield* sql`${done(list)} AND unknown_too IS NULL`;
+      return dropped.stays;
     });
 
   // `letGo`, tried once, since later the list may have been added again: one
@@ -386,7 +466,8 @@ export const makeTrash = ({
   /**
    * Finishes each trash a crash cut short, before any task or client goes
    * on.  Answers what may take its time beside them: the files of lists let
-   * go, which may lie on a slow drive.
+   * go, which may lie on a slow drive.  One the trash won't take stays, and
+   * nobody is asked about it here.
    */
   const finishCutShort = (busy: Busy) =>
     Effect.gen(function* () {
@@ -394,7 +475,7 @@ export const makeTrash = ({
         SELECT site, id, unknown_too FROM library_trashing WHERE unknown_too IS NOT NULL`)
         yield* letGoOnce(t, t.unknown_too === 1, busy, (step) => step);
       const lists = yield* sql<ItemKey>`SELECT site, id FROM library_trashing`;
-      return Effect.forEach(lists, dropFiles, { discard: true });
+      return Effect.forEach(lists, (l) => dropFiles(l, lists, new Set()), { discard: true });
     });
 
   /**
@@ -459,6 +540,7 @@ export const makeTrash = ({
         });
       const left: Array<Trashed["left"][number]> = [];
       const asks: Array<Listed["results"][number]> = [];
+      const own: Array<OwnLeft> = []; // of lists that ended
       const trashTakes = trashLook();
       let removed = 0;
       const toGo = new Map(
@@ -516,17 +598,42 @@ export const makeTrash = ({
           );
           const things = new Set([...toGo.values()].map((r) => r.thing));
           const ran = yield* Effect.exit(shown.batched(things, restore(removals)));
-          for (const l of yield* letGoOnce(item, unknownToo, busy, each)) yield* each(dropFiles(l));
+          const lists = yield* letGoOnce(item, unknownToo, busy, each);
+          for (const l of lists) own.push(...(yield* each(dropFiles(l, lists, agreed))));
+          own.push(...(yield* each(listFiles.dropLeft(q.own, agreed))));
           yield* ran;
         }),
       );
-      for (const { result, revision, unknown, files } of q.held)
+      for (const { id, revision, unknown, files } of q.held)
         if (unknownToo || !unknown)
-          left.push({ result, met: { _tag: "refused", revision, files } });
+          left.push({ result: id, met: { _tag: "refused", revision, files } });
+      // What a next yes takes: with the results left for it, also the own
+      // files of the lists that then end.
+      const ownLeft = own.filter(goesForGood);
+      // A result left that no yes takes keeps its thing, and its lists.
+      const asksFor = new Set(asks.map((r) => r.id));
+      const staysFor = new Set(left.flatMap((l) => (asksFor.has(l.result) ? [] : [l.result])));
+      const staying = new Set(
+        [...q.held, ...q.results].filter((r) => staysFor.has(r.id)).map((r) => r.thing),
+      );
+      const ownNext =
+        whole && asks.length > 0
+          ? yield* ownOnceGone(
+              yield* thingsOf(item, busy),
+              key,
+              unknownToo,
+              asks,
+              staying,
+              trashTakes,
+            )
+          : [];
       return {
         removed,
         left,
-        ...(asks.length === 0 ? {} : { listed: kept({ item: key, results: asks, held: [] }) }),
+        own: heldOf([...own, ...ownNext]),
+        ...(asks.length === 0 && ownLeft.length === 0
+          ? {}
+          : { listed: kept({ item: key, results: asks, held: [], own: ownLeft }) }),
       };
     });
 
