@@ -13605,6 +13605,15 @@
       },
       "review": "ok",
       "back": "Lists Arroxy among your applications; this way its name and icon appear in its notifications"
+    },
+    "failure.link_not_recognized": {
+      "hash": "66bea80806718478",
+      "meaning": "b304ac51c2624718",
+      "terms": {
+        "link": "Bağlantı"
+      },
+      "review": "ok",
+      "back": "Arroxy couldn't determine where this link leads. The problem is not in the link or the site but in Arroxy"
     }
   },
   "renderer": {

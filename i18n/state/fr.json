@@ -13800,6 +13800,15 @@
       },
       "review": "ok",
       "back": "Makes Arroxy appear among your applications, so that its notifications show its name and its icon"
+    },
+    "failure.link_not_recognized": {
+      "hash": "66bea80806718478",
+      "meaning": "b304ac51c2624718",
+      "terms": {
+        "link": "lien"
+      },
+      "review": "ok",
+      "back": "Arroxy could not determine what this link leads to. The problem comes from Arroxy, not from the link or the site"
     }
   },
   "renderer": {

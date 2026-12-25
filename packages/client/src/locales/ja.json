@@ -281,6 +281,7 @@
     "subtitles_missing": "指定した言語の字幕がありません",
     "section_past_end": "区間の開始位置がアイテムの終了より後になっています",
     "section_no_part": "この区間だけをダウンロードすることはできません：{reason, select, no_index {サイトはこれを、ダウンロード中に切り出せない1つのファイルとして配信しています} unsupported {サイトの配信方法では、一部だけをダウンロードできません} other {{reason}}}",
+    "link_not_recognized": "このリンクが何を指しているのか、Arroxy で判別できませんでした。原因は Arroxy にあり、リンクやサイトの問題ではありません",
     "engine_error": "{engine} でエラーが発生しました",
     "own_tool_missing": "指定した{tool}が{path}にありません",
     "subtitle_tracks_gone": "選択した字幕トラックはサイト上にもうありません：{tracks}",

@@ -281,6 +281,7 @@
     "subtitles_missing": "Aucun sous-titre dans les langues demandées",
     "section_past_end": "La section commence après la fin de l'élément",
     "section_no_part": "Cette section ne peut pas être téléchargée seule : {reason, select, no_index {le site la fournit en un seul fichier impossible à découper pendant le téléchargement} unsupported {la façon dont le site la fournit ne permet pas d’en télécharger une partie} other {{reason}}}",
+    "link_not_recognized": "Arroxy n'a pas pu déterminer vers quoi mène ce lien. Le problème vient d'Arroxy, pas du lien ni du site",
     "engine_error": "Échec de {engine}",
     "own_tool_missing": "Votre propre {tool} est introuvable à {path}",
     "subtitle_tracks_gone": "Les pistes de sous-titres choisies n'existent plus sur le site : {tracks}",

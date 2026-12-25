@@ -14109,6 +14109,15 @@
       "back": "Puts Arroxy among your apps, so its notifications show its name and its icon",
       "notes": "«così le sue notifiche ne mostrano il nome e l'icona» avoids repeating «suo» and «sua».",
       "polished": true
+    },
+    "failure.link_not_recognized": {
+      "hash": "66bea80806718478",
+      "meaning": "b304ac51c2624718",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Arroxy didn't manage to work out what this link leads to. The problem is Arroxy's, not the link's or the site's"
     }
   },
   "renderer": {

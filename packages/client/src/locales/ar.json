@@ -281,6 +281,7 @@
     "subtitles_missing": "لا تتوفر ترجمة باللغات المطلوبة",
     "section_past_end": "يبدأ الجزء المحدد بعد نهاية العنصر",
     "section_no_part": "لا يمكن تنزيل هذا الجزء المحدد وحده: {reason, select, no_index {يقدّمه الموقع كملف واحد لا يمكن اقتطاعه أثناء التنزيل} unsupported {طريقة تقديم الموقع له لا تسمح بتنزيل جزء منه} other {{reason}}}",
+    "link_not_recognized": "تعذّر على Arroxy معرفة ما يؤدي إليه هذا الرابط. الخلل في Arroxy، وليس في الرابط أو الموقع",
     "engine_error": "فشل {engine}",
     "own_tool_missing": "لا يوجد {tool} الخاص بك في {path}",
     "subtitle_tracks_gone": "لم تعد مسارات الترجمة المحدَّدة متوفرة على الموقع: {tracks}",

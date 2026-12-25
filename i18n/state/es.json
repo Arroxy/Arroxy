@@ -13807,6 +13807,15 @@
       "back": "Includes Arroxy among your applications so that its notifications show its name and its icon",
       "notes": "«Incluye» can also be read as a command to the person; «Arroxy aparece entre tus aplicaciones, y así sus notificaciones muestran su nombre y su icono» avoids that.",
       "polished": true
+    },
+    "failure.link_not_recognized": {
+      "hash": "66bea80806718478",
+      "meaning": "b304ac51c2624718",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Arroxy could not determine where this link leads. The problem is Arroxy's, not the link's or the site's"
     }
   },
   "renderer": {

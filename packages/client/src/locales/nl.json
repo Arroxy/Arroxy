@@ -281,6 +281,7 @@
     "subtitles_missing": "Geen ondertiteling in de gevraagde talen",
     "section_past_end": "Het gedeelte begint na het einde van het item",
     "section_no_part": "Dit gedeelte kan niet los worden gedownload: {reason, select, no_index {de site levert het als één bestand dat tijdens het downloaden niet kan worden geknipt} unsupported {je kunt door de manier waarop de site het levert geen afzonderlijk stuk downloaden} other {{reason}}}",
+    "link_not_recognized": "Arroxy kon niet bepalen waar deze link naartoe leidt. De fout ligt bij Arroxy, niet bij de link of de site",
     "engine_error": "Fout in {engine}",
     "own_tool_missing": "Je eigen {tool} staat niet op {path}",
     "subtitle_tracks_gone": "De ondertitelsporen die je hebt gekozen, bestaan niet meer op de site: {tracks}",

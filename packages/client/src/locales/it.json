@@ -281,6 +281,7 @@
     "subtitles_missing": "Nessun sottotitolo nelle lingue richieste",
     "section_past_end": "La sezione inizia dopo la fine del contenuto",
     "section_no_part": "Questa sezione non può essere scaricata da sola: {reason, select, no_index {il sito la fornisce come un unico file che non si può tagliare durante il download} unsupported {il modo in cui il sito la fornisce non permette di scaricarne solo una parte} other {{reason}}}",
+    "link_not_recognized": "Arroxy non è riuscito a capire a cosa porta questo link. Il problema è di Arroxy, non del link o del sito",
     "engine_error": "Errore di {engine}",
     "own_tool_missing": "Il tuo {tool} non si trova in {path}",
     "subtitle_tracks_gone": "Le tracce dei sottotitoli che hai scelto non sono più disponibili sul sito: {tracks}",

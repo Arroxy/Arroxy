@@ -281,6 +281,7 @@
     "subtitles_missing": "Keine Untertitel in den gewünschten Sprachen",
     "section_past_end": "Der Abschnitt beginnt nach dem Ende des Elements",
     "section_no_part": "Dieser Abschnitt kann nicht einzeln heruntergeladen werden: {reason, select, no_index {Die Website liefert ihn als eine Datei, die sich beim Herunterladen nicht schneiden lässt} unsupported {Die Art, wie die Website ihn liefert, lässt keinen Download nur eines Teils zu} other {{reason}}}",
+    "link_not_recognized": "Arroxy konnte nicht erkennen, wohin dieser Link führt. Der Fehler liegt bei Arroxy, nicht beim Link oder bei der Website",
     "engine_error": "{engine} ist fehlgeschlagen",
     "own_tool_missing": "Ihr eigenes {tool} befindet sich nicht unter {path}",
     "subtitle_tracks_gone": "Die gewählten Untertitelspuren gibt es auf der Website nicht mehr: {tracks}",

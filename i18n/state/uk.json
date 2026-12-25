@@ -12455,6 +12455,15 @@
       },
       "review": "ok",
       "back": "Adds Arroxy to the programs menu so that its notifications display its name and icon."
+    },
+    "failure.link_not_recognized": {
+      "hash": "66bea80806718478",
+      "meaning": "b304ac51c2624718",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Arroxy didn't manage to determine where this link leads. The problem is in Arroxy, not in the link or the site"
     }
   },
   "renderer": {

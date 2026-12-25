@@ -13765,6 +13765,15 @@
       "back": "Puts Arroxy among your apps, so that notifications show Arroxy's name and icon",
       "notes": "«Zet» can also be read as a command to the person; «Plaatst Arroxy tussen je apps» can't.",
       "polished": true
+    },
+    "failure.link_not_recognized": {
+      "hash": "66bea80806718478",
+      "meaning": "b304ac51c2624718",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "Arroxy couldn't determine where this link leads. The fault lies with Arroxy, not with the link or the site"
     }
   },
   "renderer": {

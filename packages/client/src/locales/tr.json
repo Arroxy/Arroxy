@@ -281,6 +281,7 @@
     "subtitles_missing": "İstenen dillerde altyazı yok",
     "section_past_end": "Seçilen aralık, öğe bittikten sonra başlıyor",
     "section_no_part": "Bu aralık tek başına indirilemiyor: {reason, select, no_index {site onu indirme sırasında kesilemeyen tek bir dosya olarak sunuyor} unsupported {sitenin sunma biçimi yalnızca bir kısmın indirilmesine izin vermiyor} other {{reason}}}",
+    "link_not_recognized": "Arroxy bu bağlantının nereye götürdüğünü belirleyemedi. Sorun bağlantıda veya sitede değil, Arroxy'de",
     "engine_error": "{engine} başarısız oldu",
     "own_tool_missing": "Kendi {tool} aracınız {path} konumunda değil",
     "subtitle_tracks_gone": "Seçtiğiniz altyazı parçaları artık sitede yok: {tracks}",

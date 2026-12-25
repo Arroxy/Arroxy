@@ -281,6 +281,7 @@
     "subtitles_missing": "沒有所要求語言的字幕",
     "section_past_end": "片段的開始時間晚於項目的結尾",
     "section_no_part": "這個片段無法單獨下載：{reason, select, no_index {網站以單一檔案提供此內容，下載時無法擷取其中一段} unsupported {網站提供內容的方式不允許只下載其中一部分} other {{reason}}}",
+    "link_not_recognized": "Arroxy 無法辨識此連結指向的內容。問題出在 Arroxy，而非連結或網站",
     "engine_error": "{engine} 失敗",
     "own_tool_missing": "您自己的 {tool} 不在 {path}",
     "subtitle_tracks_gone": "您選取的字幕軌已從網站上消失：{tracks}",

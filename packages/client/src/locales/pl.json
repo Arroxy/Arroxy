@@ -281,6 +281,7 @@
     "subtitles_missing": "Brak napisów w wybranych językach",
     "section_past_end": "Fragment zaczyna się po końcu elementu",
     "section_no_part": "Tego fragmentu nie można pobrać osobno: {reason, select, no_index {witryna udostępnia go jako jeden plik, którego nie da się przyciąć podczas pobierania} unsupported {ze względu na sposób, w jaki witryna go udostępnia, nie można pobrać tylko fragmentu} other {{reason}}}",
+    "link_not_recognized": "Arroxy nie potrafi ustalić, dokąd prowadzi ten link. To błąd Arroxy, a nie linku ani witryny",
     "engine_error": "{engine}: niepowodzenie",
     "own_tool_missing": "Twojego narzędzia {tool} nie ma w {path}",
     "subtitle_tracks_gone": "Wybranych ścieżek napisów nie ma już w witrynie: {tracks}",

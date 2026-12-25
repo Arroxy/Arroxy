@@ -281,6 +281,7 @@
     "subtitles_missing": "요청한 언어의 자막이 없습니다",
     "section_past_end": "구간의 시작 지점이 항목의 끝보다 뒤에 있습니다",
     "section_no_part": "이 구간만 따로 다운로드할 수 없습니다: {reason, select, no_index {사이트에서 다운로드 중에 자를 수 없는 하나의 파일로 제공합니다} unsupported {사이트의 제공 방식으로는 일부분만 다운로드할 수 없습니다} other {{reason}}}",
+    "link_not_recognized": "이 링크가 무엇을 가리키는지 Arroxy에서 파악하지 못했습니다. 링크나 사이트가 아니라 Arroxy의 문제입니다",
     "engine_error": "{engine} 실행에 실패했습니다",
     "own_tool_missing": "사용자 지정 {tool} 파일이 {path}에 없습니다",
     "subtitle_tracks_gone": "선택한 자막 트랙이 사이트에 더 이상 없습니다: {tracks}",

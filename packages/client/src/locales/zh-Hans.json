@@ -281,6 +281,7 @@
     "subtitles_missing": "没有所需语言的字幕",
     "section_past_end": "所选区间的起点在项目结束之后",
     "section_no_part": "此区间无法单独下载：{reason, select, no_index {网站以单个文件提供它，下载时无法截取} unsupported {网站的提供方式不支持只下载其中一部分} other {{reason}}}",
+    "link_not_recognized": "Arroxy 无法识别此链接指向的内容。问题出在 Arroxy，而不是链接或网站",
     "engine_error": "{engine} 失败",
     "own_tool_missing": "你自己的 {tool} 不在 {path}",
     "subtitle_tracks_gone": "你选择的字幕轨道已不在网站上：{tracks}",

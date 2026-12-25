@@ -281,6 +281,7 @@
     "subtitles_missing": "Nenhuma legenda nos idiomas pedidos",
     "section_past_end": "A parte começa depois que o item termina",
     "section_no_part": "Esta parte não pode ser baixada sozinha: {reason, select, no_index {o site a entrega como um único arquivo que não pode ser cortado durante o download} unsupported {a forma como o site a entrega não permite baixar só uma parte} other {{reason}}}",
+    "link_not_recognized": "O Arroxy não conseguiu identificar para onde este link leva. A falha é do Arroxy, não do link nem do site",
     "engine_error": "{engine} falhou",
     "own_tool_missing": "Seu próprio {tool} não está em {path}",
     "subtitle_tracks_gone": "As faixas de legenda que você escolheu não existem mais no site: {tracks}",

@@ -14705,6 +14705,15 @@
       },
       "review": "ok",
       "back": "Adds Arroxy to the application list, so that notifications show Arroxy's name and icon."
+    },
+    "failure.link_not_recognized": {
+      "hash": "66bea80806718478",
+      "meaning": "b304ac51c2624718",
+      "terms": {
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "Arroxy can't recognize what this link points to. The problem is in Arroxy, not the link or the site"
     }
   },
   "renderer": {
