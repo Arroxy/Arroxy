@@ -29,7 +29,7 @@
 import * as path from "node:path";
 import { isDeviceName, isIllegalNameChar } from "@arroxy/contract/base";
 import type { NameFieldName } from "@arroxy/contract/values";
-import { withoutTurns } from "@arroxy/engine/files";
+import { savedEnding, withoutTurns } from "@arroxy/engine/files";
 
 // One piece of a rendered name: literal text, where `/` separates levels,
 // or a field's text.  A field is present, missing (its text empty) or
@@ -398,9 +398,12 @@ export const typedName = (
   const typed = text.slice(0, TYPED_MAX).normalize("NFC").trim();
   const dot = typed.lastIndexOf(".");
   const lower = typed.toLowerCase();
+  const written = [savedEnding(own ?? ""), own ?? ""].find(
+    (e) => e !== "" && lower.endsWith(`.${e.toLowerCase()}`),
+  );
   const name =
-    own !== undefined && lower.endsWith(`.${own.toLowerCase()}`)
-      ? typed.slice(0, -own.length - 1).trimEnd()
+    written !== undefined
+      ? typed.slice(0, -written.length - 1).trimEnd()
       : dot >= 0 && endings.has(lower.slice(dot + 1))
         ? typed.slice(0, dot).trimEnd()
         : typed;

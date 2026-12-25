@@ -44,6 +44,7 @@ describe("a typed name", () => {
     // A link's own file's, whatever its case.
     ["harbor.ISO", { text: "harbor", cleaned: false }, "iso"],
     ["maps.tar.gz", { text: "maps", cleaned: false }, "tar.gz"],
+    ["Invoice.url.download", { text: "Invoice", cleaned: false }, "URL"],
     ["Version 2.iso", { text: "Version 2.iso", cleaned: false }, "exe"],
     // Nothing left: the pattern's name.
     ["...", undefined],

@@ -57,6 +57,20 @@ export const fileOfName = (given: string): NamedFile | undefined => {
   return { name, ending: `${tar.slice(1)}${tar && "."}${last}`, sort };
 };
 
+// Endings of files that stand for another place: a file manager may read one
+// as soon as it shows its folder, for its icon, and follow what it names.  Not
+// `desktop.ini`: Windows reads one only in a folder marked for it, which has
+// one already, so a download there gets another name.
+const shortcuts =
+  /^(?:lnk|url|website|pif|scf|local|desktop|(?:web|inet|file|afp|ftp|mail|vnc)loc)$/i;
+/**
+ * The ending a downloaded file is saved with: its own, and after a shortcut's
+ * `.download`, as browsers save one, so nothing reads it as a shortcut unless a
+ * person renames it.  The same on every system, since a drive may be shared.
+ */
+export const savedEnding = (ending: string): string =>
+  shortcuts.test(ending) ? `${ending}.download` : ending;
+
 /** A file's name without its ending. */
 export const stemOfFile = (file: NamedFile): string =>
   file.name.slice(0, -(file.ending.length + 1));

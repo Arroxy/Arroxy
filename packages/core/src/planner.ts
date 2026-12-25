@@ -38,7 +38,7 @@ import {
   parseTemplate,
 } from "@arroxy/contract/values";
 import { subtitleOfPartId } from "@arroxy/engine/downloader";
-import { type NamedFile, stemOfFile } from "@arroxy/engine/files";
+import { type NamedFile, savedEnding, stemOfFile } from "@arroxy/engine/files";
 import { languageKey, takesLanguage } from "@arroxy/engine/media";
 import type { Container } from "@arroxy/engine/processor";
 import {
@@ -1285,7 +1285,7 @@ export interface Plan {
   // The container the main output is expected in, judged from the offer's
   // codecs; Media decides it again from the files themselves.
   readonly expected?: Container;
-  // A link's own file's ending, which it keeps.
+  // The ending a link's own file is saved with (`savedEnding`).
   readonly ending?: string;
   // The sound codec a pass must convert to: AAC for H.264 with Convert
   // when the picked sound isn't.
@@ -3804,7 +3804,7 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
         : {};
     })(),
     ...(ex === undefined ? {} : { expected: ex.container }),
-    ...(offer.file === undefined ? {} : { ending: offer.file.ending }),
+    ...(offer.file === undefined ? {} : { ending: savedEnding(offer.file.ending) }),
     ...(toAac ? { soundCodec: "aac" as const } : {}),
     ...(convertTo === undefined
       ? {}

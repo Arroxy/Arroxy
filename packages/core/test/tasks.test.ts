@@ -7249,6 +7249,35 @@ it.effect.each([
     }),
 );
 
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([["Invoice.URL"], ["Report.lnk"], ["Player.desktop"], ["Offer.webloc"]] as const)(
+  "a file that is a shortcut, %s, is saved with .download after its name, as its plan says",
+  ([name]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      const ending = name.split(".")[1]!;
+      const file = { name, ending, sort: "other" } as const;
+      const part = partOfFile(file);
+      yield* h.probe({
+        link: "https://fake.test/one",
+        file,
+        catalog: { title: name },
+        parts: [part],
+        formats: [{ id: "f", carries: [part.id], container: ending.toLowerCase(), size: 10 }],
+        outputs: ["media"],
+      });
+      const fetch = yield* Queue.take(h.fetches);
+      const edit = { _tag: "edit", batch: [{ ref: { _tag: "task", id }, patch: {} }] };
+      const planned = (yield* h.call("plan", { of: edit }))["planned"][0]["names"][0]["path"];
+      yield* h.fetched(fetch);
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const saved = done["outputs"][0]["files"][0] as string;
+      expect(path.basename(saved)).toBe(`${name}.download`);
+      expect(planned).toBe(saved);
+    }),
+);
+
 // A download of a person's own link to one file, `f`, part of it here.
 const partOfAFile = (h: Effect.Success<typeof setup>) =>
   Effect.gen(function* () {
