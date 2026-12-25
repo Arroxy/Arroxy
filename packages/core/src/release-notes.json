@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.2.1",
+    "notes": [
+      {
+        "slug": "safer-explore",
+        "kind": "highlight"
+      },
+      {
+        "slug": "care-with-files",
+        "kind": "highlight"
+      },
+      {
+        "slug": "agents-ask-you",
+        "kind": "highlight"
+      },
+      {
+        "slug": "commands-paste-anywhere",
+        "kind": "fix"
+      }
+    ]
+  },
+  {
     "version": "1.2.0",
     "notes": [
       {

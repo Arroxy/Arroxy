@@ -1,1 +1,0 @@
-On Linux, Open shows a few more kinds of file in their folder instead of starting them.
