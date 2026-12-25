@@ -4922,6 +4922,18 @@ export const makeSites = Effect.fn(function* (deps: {
     hostsOf,
     ruled,
   } = reader;
+  // Whether a link asks a site for words, by the rules or by its look, as a
+  // search page no rule names does.
+  const isSearch = (link: string) => {
+    const r = recognize(link);
+    const u = URL.parse(link);
+    return (
+      (r._tag === "link" && r.list?.kind === "search") ||
+      (u !== null &&
+        (segments(u).some((s) => /^search/i.test(s)) ||
+          ["q", "query", "search", "search_query", "keyword"].some((k) => u.searchParams.has(k))))
+    );
+  };
   const engines = deps.engines ?? reader.downloaders;
   // Which account a sign-in is, as a refused wait compares it: its session
   // cookies, so the site's other cookies rotating, as YouTube's do while a
@@ -6929,6 +6941,8 @@ export const makeSites = Effect.fn(function* (deps: {
       // answer or silence tells (routes.ts), and whose host a name that
       // didn't resolve is checked against.
       readonly origin?: string;
+      // Whether the step asked for a search's link.
+      readonly search?: boolean;
       // Try now let the step past its own backoff or a cooldown, a trial,
       // and no bytes have come yet.
       readonly trying?: () => boolean;
@@ -7376,13 +7390,17 @@ export const makeSites = Effect.fn(function* (deps: {
     // recognize, which the turn doesn't keep.
     // So is an offer or header whose link Sites can't key (`noKey`): a site
     // rule and an adapter disagree, a bug the tool didn't report.
+    // What a tool said of a search is left out whole: it names what the
+    // person typed in more forms than could be found and taken out.
+    const said = (raw: string) =>
+      signed.search === true ? "its words are left out: a search" : raw;
     const logged =
       e._tag === "gone" && e.raw !== undefined
-        ? Effect.logWarning(`${engine}: gone`, e.raw)
+        ? Effect.logWarning(`${engine}: gone`, said(e.raw))
         : e._tag === "engine_error" &&
             e.raw !== undefined &&
             (answer === "unreadable" || answer === "answered" || e.code === "link_not_recognized")
-          ? Effect.logWarning(`${engine}: ${e.code}`, e.raw)
+          ? Effect.logWarning(`${engine}: ${e.code}`, said(e.raw))
           : Effect.void;
     // On a route found down, the step waits for it and costs no attempt.
     const backoffOnRoute = (after?: number, noAnswer?: true, fromSite?: true) =>
@@ -8947,6 +8965,7 @@ export const makeSites = Effect.fn(function* (deps: {
                               route,
                               ...(folder === undefined ? {} : { folder }),
                               ...(origin === undefined ? {} : { origin }),
+                              search: link !== undefined && isSearch(link),
                               trying: () => trying,
                               ...(wears === undefined ? {} : { wears }),
                               ...(version === undefined ? {} : { version }),

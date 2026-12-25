@@ -485,7 +485,7 @@ export const makeTrash = ({
         Cause.hasInterrupts(cause)
           ? Effect.failCause(cause)
           : Effect.gen(function* () {
-              yield* Effect.logWarning(`the trash of ${itemKeyOf(item)} not finished`, cause);
+              yield* Effect.logWarning(`the trash of an item of ${item.site} not finished`, cause);
               yield* done(item);
               return [];
             }),

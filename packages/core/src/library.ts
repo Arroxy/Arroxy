@@ -7464,7 +7464,8 @@ export const makeLibrary = (
   // one, however many of the list's downloads finish meanwhile.  A write
   // refused, failed or interrupted serves nobody but its maker: the next
   // caller waiting tries again, once each.  A list whose write fails
-  // otherwise, as the database refusing, keeps its marks, logged, and fails
+  // otherwise, as the database refusing, keeps its marks, logged with no id,
+  // since a search's holds what the person searched for, and fails
   // no delivery; a defect still dies.
   const writeDue = (lists: ReadonlyArray<ItemKey>) =>
     Effect.forEach(
@@ -7485,7 +7486,7 @@ export const makeLibrary = (
             )
             .pipe(
               Effect.catch((e) =>
-                Effect.logWarning(`playlist of ${list.site}/${list.id} not written`, e),
+                Effect.logWarning(`a ${list.site} list's playlist not written`, e),
               ),
             );
         }),
@@ -11638,10 +11639,10 @@ export const makeLibrary = (
           )
           .pipe(
             Effect.catch((e) =>
-              Effect.as(
-                Effect.logWarning(`the own files of ${list.site}/${list.id} not trashed`, e),
-                { done: false, stays },
-              ),
+              Effect.as(Effect.logWarning(`the own files of a ${list.site} list not trashed`, e), {
+                done: false,
+                stays,
+              }),
             ),
           );
       }),

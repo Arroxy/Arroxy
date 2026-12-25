@@ -5057,6 +5057,39 @@ it.effect(
   },
 );
 
+it.effect(
+  "what a downloader says of a search it can't read stays out of the log, since it names what the person typed, while the log still says which downloader failed and how",
+  () => {
+    const logs: Array<string> = [];
+    return Effect.gen(function* () {
+      // One a site's rule names, and a page that only looks like a search.
+      for (const search of [
+        "https://www.youtube.com/results?search_query=my+secret+song",
+        "https://vimeo.com/search?q=my+secret+song",
+      ]) {
+        const h = yield* ladderSetup;
+        expect(yield* h.probe("a", search)).toEqual({ _tag: "started" });
+        yield* h.finish(yield* h.ytd, {
+          error: {
+            _tag: "engine_error",
+            code: "unparsed",
+            class: { _tag: "downloader", why: "unreadable" },
+            raw: `ERROR: My secret song: no results at ${search}`,
+          },
+        });
+      }
+      expect(logs.filter((l) => l.includes("yt-dlp: unparsed"))).toHaveLength(2);
+      expect(logs.join("\n")).not.toMatch(/secret/i);
+    }).pipe(
+      Effect.provide(
+        Logger.layer([
+          Logger.make((o) => void logs.push([o.message].flat().map(String).join(" "))),
+        ]),
+      ),
+    );
+  },
+);
+
 // Setting a key of the user's own ends the shared key's spent allowance, so
 // the steps held on it go on, and a hold on the user's own key says so.
 it.effect(
