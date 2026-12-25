@@ -10,6 +10,9 @@ export const clearKept = (prefix: string) => {
   for (const k of kept.keys()) if (k.startsWith(prefix)) kept.delete(k);
 };
 
+/** The value kept under `key`, undefined for none. */
+export const keptAt = <T>(key: string): T | undefined => kept.get(key) as T | undefined;
+
 /** `useState` whose value outlives the screen, under `key`, for this window's life. */
 export function useKept<T>(key: string, init: T): readonly [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => (kept.has(key) ? (kept.get(key) as T) : init));

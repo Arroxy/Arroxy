@@ -71,6 +71,7 @@ import { useAsked, useRunner } from "@/view/run";
 import { isOver } from "@/view/downloadRows";
 import { trashAction, useTrash, withFiles } from "@/view/trash";
 import { fileActions } from "@/view/fileActions";
+import { clearKept, keptAt, useKept } from "@/view/kept";
 import { useDoubleClick } from "@/components/list-grid";
 import { unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
@@ -191,11 +192,16 @@ export function TaskDetails({
   };
   const newLinkField = useNewLink();
   // The task whose choices the pane edits in place of its details.
-  const [editing, setEditing] = useState<string>();
+  // One left half done, as by picking another row, is open again when its task is.
+  const [editing, setEditing] = useState(() =>
+    keptAt(editKey(t.ref.id)) === undefined ? undefined : t.ref.id,
+  );
+  const [opened, setOpened] = useState(false);
   const [tab, setTab] = useState("files");
   // Back from the editor, focus returns to the button that opened it.
   const [back, setBack] = useState(false);
   const doneEditing = () => {
+    clearKept(editKey(t.ref.id));
     setEditing(undefined);
     setBack(true);
   };
@@ -700,7 +706,8 @@ export function TaskDetails({
         others={more(ordered.filter((a) => !a.code.startsWith("download_again")))}
       />
     );
-  if (editing === t.ref.id) return <ChoicesEditor t={t} frame={frame} onDone={doneEditing} />;
+  if (editing === t.ref.id)
+    return <ChoicesEditor t={t} frame={frame} onDone={doneEditing} opened={opened} />;
   return frame(
     <Tabs
       value={tab}
@@ -719,7 +726,14 @@ export function TaskDetails({
         <Files t={t} />
       </TabsContent>
       <TabsContent value="choices" className="pt-2">
-        <Choices t={t} onChange={() => setEditing(t.ref.id)} back={back} />
+        <Choices
+          t={t}
+          onChange={() => {
+            setOpened(true);
+            setEditing(t.ref.id);
+          }}
+          back={back}
+        />
       </TabsContent>
       <TabsContent value="steps" className="pt-2">
         <Steps t={t} />
@@ -1085,14 +1099,21 @@ function Choices({ t, onChange, back }: { t: Task; onChange: () => void; back: b
 // "Change for this download…" in the pane: the download's own layer
 // as a draft over what lies beneath it, each change's cost from `plan`, and
 // Apply sending the difference as one edit.
+// Where a task's half-made edit is kept (`useKept`).
+const editKey = (task: string) => `edit.${task}`;
+type HalfMade = { readonly base: Draft; readonly draft: Draft };
+
 function ChoicesEditor({
   t,
   frame,
   onDone,
+  opened,
 }: {
   t: Task;
   frame: (body: ReactNode, foot?: PaneFoot) => ReactNode;
   onDone: () => void;
+  /** The person opened it here, rather than came back to its half-made edit. */
+  opened: boolean;
 }) {
   const x = useText();
   const s = useStore();
@@ -1104,7 +1125,8 @@ function ChoicesEditor({
   // The download's own values as the editor opened, so a change made
   // elsewhere meanwhile goes out only where the person changed the same
   // choice here; a key its profile took over isn't its own.
-  const [base] = useState(
+  const [halfMade, setHalfMade] = useKept<HalfMade | undefined>(editKey(t.ref.id), undefined);
+  const [now] = useState(
     () =>
       Object.fromEntries(
         Object.entries(withoutAccepted(t.spec.choices ?? {})).filter(
@@ -1112,7 +1134,9 @@ function ChoicesEditor({
         ),
       ) as Draft,
   );
-  const [draft, setDraft] = useState<Draft>(base);
+  const { base, draft } = halfMade ?? { base: now, draft: now };
+  const setDraft = (d: Draft) =>
+    setHalfMade(Object.keys(layerPatch(base, d)).length === 0 ? undefined : { base, draft: d });
   const patch = layerPatch(base, draft);
   const changeCount = Object.keys(patch).length;
   const change = { ref: t.ref, patch: { choices: patch }, revision: t.revision };
@@ -1131,9 +1155,12 @@ function ChoicesEditor({
       ? []
       : editorKeys.filter((k) => resolvedOf(t, k)?.editable?.code === "fixed"),
   );
-  // Opened in place of the details, focus starts at its title, as a page's does.
+  // Opened in place of the details, focus starts at its title, as a page's
+  // does; come back to with its row, focus stays in the list.
   const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => title.current?.focus(), []);
+  useEffect(() => {
+    if (opened) title.current?.focus();
+  }, [opened]);
   const costs = [
     ...new Set(
       Object.keys(patch).flatMap((k) => {
