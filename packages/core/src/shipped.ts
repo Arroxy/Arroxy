@@ -101,6 +101,7 @@ const general: Obj = {
   "extras.thumbnail": false,
   "extras.description": false,
   "extras.nfo": false,
+  "extras.lyrics": false,
   "extras.transcript": false,
   "transcript.keep": true,
   "extras.listFiles": false,

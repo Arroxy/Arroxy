@@ -85,6 +85,7 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
         "embed.tags",
         "embed.cover",
         "cover.shape",
+        "extras.lyrics",
         "loudness",
         "split.chapters",
         "split.keepWhole",

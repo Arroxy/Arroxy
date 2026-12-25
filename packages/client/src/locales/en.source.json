@@ -379,7 +379,7 @@
       "note": "Notice that the list's own item (its cover or description file, for example) has no part of the requested kind. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle."
     },
     "extra_not_made": {
-      "text": "{output, select, media {The download wasn't made} subtitles {The subtitles weren't made} thumbnail {The thumbnail wasn't made} description {The description wasn't made} metadata {The info file wasn't made} transcript {The transcript wasn't made} list_files {The list's own files weren't made} playlist {The playlist file wasn't made} other {{output}}}",
+      "text": "{output, select, media {The download wasn't made} subtitles {The subtitles weren't made} thumbnail {The thumbnail wasn't made} description {The description wasn't made} metadata {The info file wasn't made} transcript {The transcript wasn't made} lyrics {No lyrics added} list_files {The list's own files weren't made} playlist {The playlist file wasn't made} other {{output}}}",
       "note": "Notice that one requested output could not be produced for the task. {output} selects which: download, subtitles, thumbnail, description, info file, transcript, list's files, playlist file."
     },
     "name_taken": {
@@ -387,7 +387,7 @@
       "note": "Notice that the file was saved under a different name because the wanted name already existed. {name} is the file name actually used."
     },
     "output_missing": {
-      "text": "{output, select, media {The download wasn't found and was made again} subtitles {The subtitles weren't found and were made again} thumbnail {The thumbnail wasn't found and was made again} description {The description wasn't found and was made again} metadata {The info file wasn't found and was made again} transcript {The transcript wasn't found and was made again} list_files {The list's own files weren't found and were made again} playlist {The playlist file wasn't found and was made again} other {{output}}}",
+      "text": "{output, select, media {The download wasn't found and was made again} subtitles {The subtitles weren't found and were made again} thumbnail {The thumbnail wasn't found and was made again} description {The description wasn't found and was made again} metadata {The info file wasn't found and was made again} transcript {The transcript wasn't found and was made again} lyrics {The lyrics weren't found and were made again} list_files {The list's own files weren't found and were made again} playlist {The playlist file wasn't found and was made again} other {{output}}}",
       "note": "Notice that a previously made output had disappeared and was created again. {output} selects which: download, subtitles, thumbnail, description, info file, transcript, list's files, playlist file."
     },
     "file_relocated": {
@@ -403,7 +403,7 @@
       "note": "Notice after the person pointed Find it at a file in a folder Arroxy didn't search before: the folder was added to the folders Arroxy searches for moved or renamed files. {folder} is that folder's path."
     },
     "rework_not_made": {
-      "text": "{output, select, media {The download wasn't made again} subtitles {The subtitles weren't made again} thumbnail {The thumbnail wasn't made again} description {The description wasn't made again} metadata {The info file wasn't made again} transcript {The transcript wasn't made again} list_files {The list's own files weren't made again} playlist {The playlist file wasn't made again} other {{output}}}",
+      "text": "{output, select, media {The download wasn't made again} subtitles {The subtitles weren't made again} thumbnail {The thumbnail wasn't made again} description {The description wasn't made again} metadata {The info file wasn't made again} transcript {The transcript wasn't made again} lyrics {The lyrics weren't made again} list_files {The list's own files weren't made again} playlist {The playlist file wasn't made again} other {{output}}}",
       "note": "Notice that redoing an output failed. {output} selects which: download, subtitles, thumbnail, description, info file, transcript, list's files, playlist file. Names the output only."
     },
     "old_file_kept": {
@@ -575,7 +575,7 @@
       "note": "Notice that deleting a torrent download's result also stopped sharing (seeding) it."
     },
     "change_not_made": {
-      "text": "“{choice}” wasn't changed for {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} list_files {the list's own files} playlist {the playlist file} other {{output}}}, already delivered",
+      "text": "“{choice}” wasn't changed for {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} lyrics {the lyrics} list_files {the list's own files} playlist {the playlist file} other {{output}}}, already delivered",
       "note": "Notice that a changed setting did not affect an already delivered output. {choice} is the setting's name in quotes; {output} selects which: download, subtitles, thumbnail, info file, etc."
     },
     "unmanaged": {
@@ -1118,6 +1118,10 @@
     }
   },
   "extra_end": {
+    "none_found": {
+      "text": "There were none to get",
+      "note": "Reason shown under a notice that a song's lyrics weren't found: the lyrics website has none for this song. ‘None’ means lyrics."
+    },
     "dropped": {
       "text": "You turned it off before it finished",
       "note": "Reason shown under a notice that an extra (subtitles, thumbnail, description…) wasn't made: the person turned that extra off in the download's choices before Arroxy finished making it. 'It' is the extra."
@@ -1311,7 +1315,7 @@
       "note": "Button on a live stream being recorded with no known end; stops the recording now and keeps what was captured so far."
     },
     "drop_extra": {
-      "text": "Don't make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} list_files {the list's own files} playlist {the playlist file} other {{output}}}",
+      "text": "Don't make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} lyrics {the lyrics} list_files {the list's own files} playlist {the playlist file} other {{output}}}",
       "note": "Button that turns off one optional extra output of a download. The choice names it: the download, subtitles, thumbnail, description, info file, transcript, list files or playlist file."
     },
     "discard": {
@@ -1470,6 +1474,18 @@
       "text": "SponsorBlock",
       "note": "Menu item on a downloaded video or sound: opens a dialog that looks up the parts viewers marked as sponsor reads and the like (the SponsorBlock service, a product name: keep it as is) and cuts them out of the file or marks them as chapters. The old file goes to the trash."
     },
+    "get_lyrics": {
+      "text": "Get lyrics from lrclib.net",
+      "note": "Menu item on a downloaded song: looks up the song's words at the website lrclib.net (a name: keep it as is) and puts them into the song and into a file beside it."
+    },
+    "look_again": {
+      "text": "Look for lyrics again",
+      "note": "Menu item on a downloaded song whose words were looked up before, found or not: asks the lyrics website once more."
+    },
+    "remove_lyrics": {
+      "text": "Remove lyrics",
+      "note": "Menu item on a downloaded song that has lyrics: takes the song's words out of the song file and moves the lyrics file beside it to the trash. The song itself stays."
+    },
     "show_setting": {
       "text": "Settings",
       "note": "Button on a notice that opens Settings where the setting it names is kept; it carries which setting. Short, one word like the Settings screen's own name."
@@ -1483,7 +1499,7 @@
       "note": "Button on a failure about the file format; produces the file in another container format. {container} is a file format name such as MP4 or MKV."
     },
     "make_extra": {
-      "text": "Make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} list_files {the list's own files} playlist {the playlist file} other {{output}}}",
+      "text": "Make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} lyrics {the lyrics} list_files {the list's own files} playlist {the playlist file} other {{output}}}",
       "note": "Button that turns on one optional extra output of a download and makes it. The choice names it: the download, subtitles, thumbnail, description, info file, transcript, list files or playlist file."
     },
     "current_versions": {
@@ -1503,7 +1519,7 @@
       "note": "Button that discards partial progress and begins the download again from the beginning."
     },
     "rework": {
-      "text": "Make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} list_files {the list's own files} playlist {the playlist file} other {{output}}} again",
+      "text": "Make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} lyrics {the lyrics} list_files {the list's own files} playlist {the playlist file} other {{output}}} again",
       "note": "Button that remakes one output of a finished download from the delivered file. The choice names it: the download, subtitles, thumbnail, description, info file, transcript or list files. Ends 'again'."
     },
     "undo": {
@@ -2655,7 +2671,7 @@
       "note": "Status beside a setting on a task that is already in progress: changing it takes effect immediately. Short phrase."
     },
     "stops_step": {
-      "text": "Changes now, stopping its {step, select, probe {lookup} entry_probe {item lookup} screen {screening} fetch {download} segments {sponsor segment lookup} pass {processing} deliver {delivery} seed {seeding} other {{step}}} step",
+      "text": "Changes now, stopping its {step, select, probe {lookup} entry_probe {item lookup} screen {screening} fetch {download} segments {sponsor segment lookup} lyrics {lyrics lookup} pass {processing} deliver {delivery} seed {seeding} other {{step}}} step",
       "note": "Status beside a setting on an active task: the change applies now but interrupts the current stage. {step} is the stage (lookup, screening, download, processing, delivery, seeding...)."
     },
     "at_retry": {
@@ -4036,6 +4052,10 @@
           "text": "Info file for media servers (.nfo)",
           "note": "Name of a yes/no setting: save a small information file that media-server programs read to show titles and details. The .nfo extension stays."
         },
+        "lyrics": {
+          "text": "Lyrics",
+          "note": "Name of a yes/no setting: get a song's words and save them with the song. Row label in download or profile settings."
+        },
         "playlist": {
           "text": "Playlist file (.m3u)",
           "note": "Name of a yes/no setting: save a playlist file listing the downloaded items for media players. The .m3u extension stays."
@@ -4304,6 +4324,10 @@
           "text": "text info",
           "note": "Never shown: words people type in the search to find the option “Description as a file” (saves the description under the video as a text file) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
         },
+        "lyrics": {
+          "text": "words karaoke lrc",
+          "note": "Never shown: words people type in the search to find the option “Lyrics” (saves a song's words with the song) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, with spaces between them."
+        },
         "transcript": {
           "text": "text speech",
           "note": "Never shown: words people type in the search to find the option “Transcript made from the sound” (writes down what is said, as a text file) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
@@ -4406,6 +4430,36 @@
       "unanswered": {
         "text": "Couldn't check for updates: no update server answered. If you're online, a VPN or proxy may be needed; Arroxy tries again by itself.",
         "note": "What Arroxy's last check for a newer version of itself found: none of its update servers answered, as on a network that blocks them, so Arroxy can't tell whether a newer version is out. Arroxy can't tell being offline from a network that blocks the servers, so the hint stays conditional. It checks again by itself; there is no command to check now."
+      }
+    },
+    "LyricsState": {
+      "timed": {
+        "text": "Timed",
+        "note": "How a song's lyrics are: each line has the time it is sung at. Shown before where they came from, as in “Timed · from lrclib.net”."
+      },
+      "plain": {
+        "text": "Without times",
+        "note": "How a song's lyrics are: only the words, not when each line is sung. Shown before where they came from, as in “Without times · from lrclib.net”."
+      },
+      "instrumental": {
+        "text": "Instrumental",
+        "note": "A song with no singing, so it has no words. Shown where its lyrics would be."
+      },
+      "none": {
+        "text": "lrclib.net has no lyrics for this song",
+        "note": "Shown where a song's lyrics would be, when the lyrics website lrclib.net (a name: keep it as is) doesn't have them."
+      },
+      "unreachable": {
+        "text": "Couldn't get the lyrics from lrclib.net",
+        "note": "Shown where a song's lyrics would be, when the lyrics website lrclib.net (a name: keep it as is) couldn't be reached."
+      },
+      "refused": {
+        "text": "Arroxy doesn't get lyrics from lrclib.net now",
+        "note": "Shown where a song's lyrics would be, while the app has stopped using the lyrics website lrclib.net. Both are names: keep them as is."
+      },
+      "unasked": {
+        "text": "Not looked up: it has no title or artist to ask by, or is longer than an hour",
+        "note": "Shown where a song's lyrics would be, when the app had nothing to look the song up by."
       }
     },
     "ToolState": {
@@ -5927,6 +5981,10 @@
       "text": "Finding the sponsor segments",
       "note": "Status line while the app looks up the sponsor segments (ads inside a video) to skip or mark."
     },
+    "lyrics": {
+      "text": "Looking up the lyrics",
+      "note": "Status line while the app looks up a song's words at a lyrics website."
+    },
     "lookingUp": {
       "text": "Looking up the link",
       "note": "Status line while the app reads a pasted link to find out what it points to."
@@ -6400,6 +6458,10 @@
         "metadata": {
           "text": "Write the info file for media servers",
           "note": "Name of one step in the lines of a download's steps, shown by `task show`: an NFO file with the item's details, which media servers read, is written beside the media."
+        },
+        "lyrics": {
+          "text": "Save the lyrics",
+          "note": "Name of one step in the lines of a download's steps, shown by `task show`: the song's words are written to a file beside the song."
         },
         "list_files": {
           "text": "Make the list's own files",

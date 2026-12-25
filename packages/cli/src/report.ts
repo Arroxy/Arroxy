@@ -53,6 +53,7 @@ export const nounHelp: { readonly [type: string]: string } = {
   import:
     "After an earlier Arroxy: see what its settings and profiles would become here, and choose what comes over",
   rollback: "After an earlier Arroxy: the steps to go back to it from this install",
+  lyrics: "A downloaded song's lyrics, as its lyrics file has them now",
   notes: "What's new: what changed in this Arroxy and in each release since the one you last saw",
 };
 
@@ -64,6 +65,12 @@ export const showExamples: {
     readonly description: string;
   }>;
 } = {
+  lyrics: [
+    {
+      command: "arroxy lyrics show r1",
+      description: "The lyrics of the song that result r1 is, as `arroxy result list` names it",
+    },
+  ],
   search_suggestions: [
     {
       command: "arroxy search-suggestions show veritasium --site youtube",

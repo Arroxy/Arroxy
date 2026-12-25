@@ -62,7 +62,9 @@ import {
   type PassInput,
   type Split,
   type SplitInput,
+  tagsOf,
 } from "../src/media.ts";
+import type { Lyrics, Song } from "../src/lyrics.ts";
 import type { OutputInput } from "../src/media-outputs.ts";
 import { servedOf } from "../src/media-subtitles.ts";
 import { linesOf, transcriptFile } from "../src/media-transcript.ts";
@@ -520,6 +522,11 @@ const setup = Effect.gen(function* () {
   const fetches = yield* Queue.unbounded<Call<OwnEnded<ReadonlyArray<Fetched>>>>();
   // The second look-ups of a file's link.
   const looks = yield* Queue.unbounded<Call<OwnEnded<LookedAgain>>>();
+  const lyricsCalls = yield* Queue.unbounded<{
+    readonly step: StepRef;
+    readonly song: Song | undefined;
+    readonly end: (e: SiteEnded<Lyrics>) => Effect.Effect<void>;
+  }>();
   const segmentCalls = yield* Queue.unbounded<
     Call<SiteEnded<Segments>> & {
       readonly categories: ReadonlyArray<string>;
@@ -701,6 +708,18 @@ const setup = Effect.gen(function* () {
           categories,
           end: track(step, end),
         });
+        return { _tag: "started" } as const;
+      }),
+    lyrics: (
+      step: StepRef,
+      _site: string,
+      song: Effect.Effect<Song | undefined>,
+      _patient: boolean,
+      end: (e: SiteEnded<Lyrics>) => Effect.Effect<void>,
+    ) =>
+      Effect.gen(function* () {
+        running.add(stepId(step));
+        yield* Queue.offer(lyricsCalls, { step, song: yield* song, end: track(step, end) });
         return { _tag: "started" } as const;
       }),
     speedLimitsChanged: (ids: ReadonlySet<string>) =>
@@ -944,6 +963,8 @@ const setup = Effect.gen(function* () {
         },
       });
     });
+  // Whether the fetched song's own file has words in its tags.
+  const songHasWords = { value: false };
   // How many conversions run on the processor now, as Media counts them.
   const converting = { cpu: 0 };
   const media = {
@@ -955,6 +976,15 @@ const setup = Effect.gen(function* () {
           : undefined;
       }),
     convertingOn: (on: "cpu" | "gpu") => (on === "cpu" ? converting.cpu : 0),
+    toolHold: () => Effect.succeed(undefined),
+    // What Media reads of a song two minutes long, whose file has no tags:
+    // nothing before that file is there.
+    songOf: (input: { readonly files: PassInput["files"] }, source: Parameters<typeof tagsOf>[0]) =>
+      Effect.sync(() => {
+        if (input.files.length !== 1 || !fs.existsSync(input.files[0]!.path)) return undefined;
+        const { title = "", artist = "" } = tagsOf(source);
+        return { title, artist, seconds: 120, own: songHasWords.value };
+      }),
     pass: (step: StepRef, input: PassInput, end: (e: PassEnded) => Effect.Effect<void>) =>
       Effect.gen(function* () {
         const hold = passHolds.next;
@@ -1141,7 +1171,16 @@ const setup = Effect.gen(function* () {
               ? [{ path: write("thumbnail.jpg", fs.readFileSync(input.path, "utf8")) }]
               : input.output === "description"
                 ? [{ path: write("description.txt", input.text) }]
-                : [{ path: write("item.nfo", `<nfo>${input.nfo.id}</nfo>`) }];
+                : input.output === "lyrics"
+                  ? [
+                      {
+                        path: write(
+                          `words${path.extname(input.path)}`,
+                          fs.readFileSync(input.path, "utf8"),
+                        ),
+                      },
+                    ]
+                  : [{ path: write("item.nfo", `<nfo>${input.nfo.id}</nfo>`) }];
         const notices =
           input.output === "subtitles"
             ? input.tracks
@@ -2008,6 +2047,8 @@ const setup = Effect.gen(function* () {
     looks,
     fetches,
     segmentCalls,
+    lyricsCalls,
+    songHasWords,
     fetched,
     offering,
     offered,
@@ -13193,6 +13234,143 @@ it.effect(
       expect(codesOf(yield* h.call("get", { ref: { _tag: "result", id: fake } }))).not.toContain(
         "sponsorblock",
       );
+    }),
+);
+
+// The words below are made up.
+const timedWords = "[00:01.00]A made-up line\n[00:05.50]and another\n";
+const songOffer = (): Offer => ({
+  ...rich(),
+  catalog: { title: "A Song", artist: "Someone", uploader: "Up" },
+});
+
+it.effect(
+  "with Lyrics on, a song waits for its words, has them in its tags and in a file under its own name, and downloaded again asks nobody",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const choices = {
+        folder,
+        kind: "audio",
+        "extras.lyrics": true,
+        "embed.cover": false,
+        duplicates: "again",
+      };
+      const { id } = yield* h.add({ choices });
+      yield* h.probe(songOffer());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const asked = yield* Queue.take(h.lyricsCalls);
+      expect(asked.song).toMatchObject({ title: "A Song", artist: "Someone", seconds: 120 });
+      expect(h.passes).toHaveLength(0);
+      yield* asked.end({ _tag: "done", value: { state: "timed", id: 7, text: timedWords } });
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(h.passes.at(-1)?.lyrics).toEqual({ path: expect.stringMatching(/\.lrc$/) });
+      expect(tree(folder)).toEqual(["A Song [one].lrc", "A Song [one].m4a"]);
+      expect(fs.readFileSync(path.join(folder, "A Song [one].lrc"), "utf8")).toBe(timedWords);
+      const result = done["result"]["ref"]["id"] as string;
+      expect(yield* h.call("get", { ref: { _tag: "result", id: result } })).toMatchObject({
+        lyrics: { state: "timed", source: "lrclib" },
+      });
+      expect(yield* h.call("get", { ref: { _tag: "lyrics", result } })).toMatchObject({
+        lines: [
+          { at: 1000, text: "A made-up line" },
+          { at: 5500, text: "and another" },
+        ],
+      });
+
+      const again = yield* h.add({ choices });
+      yield* h.probe(songOffer());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(again.id, (r) => r["state"]["_tag"] === "done");
+      expect(yield* Queue.size(h.lyricsCalls)).toBe(0);
+      expect(tree(folder)).toHaveLength(4);
+    }),
+);
+
+it.effect(
+  "a song without a match arrives with no file of words and no notice, and one whose own file has words asks nobody",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const run = (folder: string) =>
+        Effect.gen(function* () {
+          const { id } = yield* h.add({
+            choices: {
+              folder,
+              kind: "audio",
+              "extras.lyrics": true,
+              "embed.cover": false,
+              duplicates: "again",
+            },
+          });
+          yield* h.probe(songOffer());
+          yield* h.fetched(yield* Queue.take(h.fetches));
+          const asked = yield* Queue.take(h.lyricsCalls);
+          yield* asked.end({
+            _tag: "done",
+            value: { state: asked.song === undefined ? "unasked" : "none" },
+          });
+          const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+          const ref = done["result"]["ref"];
+          return { done, asked, result: yield* h.call("get", { ref }) };
+        });
+      h.songHasWords.value = true;
+      const own = yield* run(path.join(h.dir, "own"));
+      expect(own.asked.song).toBeUndefined();
+      expect(own.result["lyrics"]).toBeUndefined();
+      h.songHasWords.value = false;
+      const folder = path.join(h.dir, "none");
+      const none = yield* run(folder);
+      expect(none.result["lyrics"]).toMatchObject({ state: "none" });
+      expect(none.done["notices"]).toEqual([]);
+      expect(tree(folder)).toEqual(["A Song [one].m4a"]);
+    }),
+);
+
+it.effect(
+  "Get lyrics on a finished song, with Lyrics off, puts its words in it and beside it; Look again that finds none says so and keeps them; Remove lyrics takes both out",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({ choices: { folder, kind: "audio", "embed.cover": false } });
+      yield* h.probe(songOffer());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(yield* Queue.size(h.lyricsCalls)).toBe(0);
+      const record = h.call("get", { ref: done["result"]["ref"] });
+      const click = (code: string) =>
+        Effect.gen(function* () {
+          const listed = (yield* record)["actions"] as ReadonlyArray<Rec>;
+          const sent = yield* send(
+            h,
+            listed.find((a) => a["code"] === code)!,
+          );
+          return sent["tasks"][0]["ref"]["id"] as string;
+        });
+      const ended = (task: string) => h.until(task, (r) => r["state"]["_tag"] === "done");
+
+      const got = yield* click("get_lyrics");
+      const asked = yield* Queue.take(h.lyricsCalls);
+      yield* asked.end({ _tag: "done", value: { state: "timed", text: timedWords } });
+      yield* ended(got);
+      expect(h.passes.at(-1)?.lyrics).toMatchObject({ path: expect.any(String) });
+      expect(tree(folder)).toEqual(["A Song [one].lrc", "A Song [one].m4a"]);
+      expect((yield* record)["lyrics"]).toMatchObject({ state: "timed" });
+
+      const passes = h.passes.length;
+      const again = yield* click("look_again");
+      yield* (yield* Queue.take(h.lyricsCalls)).end({ _tag: "done", value: { state: "none" } });
+      expect(noticeCodes(yield* ended(again))).toEqual(["extra_not_made"]);
+      expect(h.passes).toHaveLength(passes);
+      expect((yield* record)["lyrics"]).toMatchObject({ state: "timed" });
+      expect(tree(folder)).toEqual(["A Song [one].lrc", "A Song [one].m4a"]);
+
+      yield* ended(yield* click("remove_lyrics"));
+      expect(h.passes.at(-1)?.lyrics).toBe("left_out");
+      expect(tree(folder)).toEqual(["A Song [one].m4a"]);
+      expect((yield* record)["lyrics"]).toBeUndefined();
     }),
 );
 

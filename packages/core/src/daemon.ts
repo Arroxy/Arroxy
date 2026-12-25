@@ -805,6 +805,7 @@ export const runDaemon = (
         () => tasks.entries.heldBy,
         // `rules` is made below, before any result is read.
         (site) => rules.sponsorBlockCovers(site),
+        (site) => sites?.lyricsRefused(site) === true,
       );
       // Host downloads what no step waits for only while the queue goes.
       const queueWant = (want: "go" | "paused") => host.allowUnasked(want === "go");

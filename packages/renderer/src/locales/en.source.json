@@ -3088,6 +3088,10 @@
         "text": "Players show a music or podcast cover square; a video thumbnail is wide, so it would show with bars.",
         "note": "Help text under the option for the shape of a cover picture put into a file. Square suits music and podcast players; a wide video thumbnail shows with bars there."
       },
+      "extras.lyrics": {
+        "text": "Looks each song up at lrclib.net, a free lyrics site. It gets the song's title, artist and length, and your IP address.",
+        "note": "Help text under the switch Lyrics, which saves a song's words with the song. “It” is the website lrclib.net (a name: keep it as is): the text says what that site learns, so nobody turns it on without knowing."
+      },
       "convert.quality": {
         "text": "Arroxy turns this into each encoder's own setting, so it means the same on the graphics card and on the processor.",
         "note": "Help text under the option for how good a converted picture is. An encoder is the program or graphics-card part that makes the picture; the graphics card and the processor are the two places a conversion can run."
@@ -3735,6 +3739,28 @@
       "text": "Not the right file?",
       "note": "Question under a downloaded file that was moved and that Arroxy now has at a new place, just before a button 'Point at the file', with which the person shows Arroxy the right file if it took the wrong one."
     },
+    "lyrics": {
+      "title": {
+        "text": "Lyrics",
+        "note": "Heading over a song's words in the details of a downloaded song."
+      },
+      "from": {
+        "text": "{state} · from {source}",
+        "note": "Line under the heading Lyrics: how the words are (such as “Timed”), then the website they came from."
+      },
+      "showAll": {
+        "text": "{count, plural, one {Show the whole line} other {Show all # lines}}",
+        "note": "Button under the first lines of a song's lyrics: shows all of them."
+      },
+      "showLess": {
+        "text": "Show less",
+        "note": "Button under a song's whole lyrics: shows only the first lines again."
+      },
+      "gone": {
+        "text": "The lyrics file isn't there now",
+        "note": "Shown where a song's lyrics would be, when the file they are in was moved or deleted, or its drive is away."
+      }
+    },
     "extra": {
       "text": "(extra)",
       "note": "Small bracketed label after a file name marking it as an additional file, not the main one."
@@ -3971,6 +3997,10 @@
       "text": "Info file for media servers",
       "note": "Name of a file kind in the file list: an info file that media server programs read to show titles and details."
     },
+    "lyrics": {
+      "text": "Lyrics",
+      "note": "Name of a file kind in the file list: a song's words, in a text file beside the song."
+    },
     "transcript": {
       "text": "Transcript",
       "note": "Name of a file kind in the file list: a text file with the spoken words of the video."
@@ -4008,6 +4038,10 @@
     "segments": {
       "text": "Get SponsorBlock's segments",
       "note": "Name of one step in a download's list of steps: fetching SponsorBlock's list of marked segments (sponsors, intros) for the video."
+    },
+    "lyrics": {
+      "text": "Look up the lyrics",
+      "note": "Name of one step in a download's list of steps: looking up a song's words at a lyrics website."
     },
     "deliver": {
       "text": "Move into its folder",
@@ -4075,6 +4109,10 @@
       "metadata": {
         "text": "Write the info file for media servers",
         "note": "Name of one step in a download's list of steps: an NFO file with the item's details, which media servers read, is written beside the media."
+      },
+      "lyrics": {
+        "text": "Save the lyrics",
+        "note": "Name of one step in a download's list of steps: the song's words are written to a file beside the song."
       },
       "list_files": {
         "text": "Make the list's own files",

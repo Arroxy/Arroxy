@@ -9,6 +9,7 @@
 // this. Under `as_served` the output is the item's own, so nothing narrows.
 
 import type { PartKind } from "@arroxy/engine/values";
+import { hasWords, type LyricsState } from "./lyrics.ts";
 import type { Made } from "./planner.ts";
 
 /** The part kinds each output takes. */
@@ -97,6 +98,8 @@ export const kindActs = (
   switch (key) {
     case "cover.shape":
     case "container.audio":
+    // Words are a song's: a film's score or a video of a concert has none here.
+    case "extras.lyrics":
       return made === "audio";
     case "loudness":
       return sounding(made);
@@ -158,7 +161,12 @@ export const effectOf = (key: string, value?: unknown): ChoiceEffect | undefined
     case "split.chapters":
       return value === true ? "rewrites" : undefined;
   }
-  if (packagingKeys.has(key) || key.startsWith("embed.") || key.startsWith("sponsorBlock."))
+  if (
+    packagingKeys.has(key) ||
+    key.startsWith("embed.") ||
+    key.startsWith("sponsorBlock.") ||
+    key === "extras.lyrics"
+  )
     return "packages";
   return undefined;
 };
@@ -224,12 +232,16 @@ export interface ResultAct {
     | "loudness"
     | "change_container"
     | "embed"
-    | "sponsorblock";
+    | "sponsorblock"
+    | "get_lyrics"
+    | "look_again"
+    | "remove_lyrics";
   // As listed: Loudness as tags, which a dialog may turn into an adjustment
   // that makes a copy, and `plan` says which.
   readonly outcome: "copy" | "in_place";
   readonly set?: Readonly<Record<string, unknown>>;
-  // The choices the action is about, which a client offers first.
+  // The choices the action is about, which a client offers first; none for one
+  // that asks nothing, so a click sends it as it is.
   readonly keys: ReadonlyArray<string>;
 }
 
@@ -248,6 +260,9 @@ export interface ResultAct {
  * changes this file unless the person adds such a pass to it.  None for a
  * file whose parts nobody recorded, an old download's: a pass keeps only
  * the parts it is told of, so it would drop the rest of the person's file.
+ * A song's lyrics are looked up on the person's click alone, whatever the
+ * choice says, and never for a part of a song or a podcast's episode
+ * (`noSong`).
  * For the same reason none that remakes a file no pass made
  * (`asFetched`), whose other streams nobody recorded.
  */
@@ -258,6 +273,9 @@ export const resultActs = (r: {
   readonly loudnessTags?: boolean;
   readonly sponsorBlock?: boolean;
   readonly asFetched?: boolean;
+  readonly lyrics?: LyricsState; // what its last look-up found
+  readonly lyricsRefused?: boolean; // the manifest refuses lrclib.net now
+  readonly noSong?: boolean; // a part of its item, whose words are timed to the whole, or an episode
 }): ReadonlyArray<ResultAct> => {
   if (!timed(r.kind) || r.parts.length === 0) return [];
   const picture = r.parts.some((p) => p.startsWith("picture"));
@@ -320,6 +338,22 @@ export const resultActs = (r: {
       set: { ...keep, "sponsorBlock.mode": "cut" },
       keys: ["sponsorBlock.mode", "sponsorBlock.categories"],
     });
+  if (r.kind === "audio" && r.noSong !== true) {
+    if (r.lyricsRefused !== true)
+      acts.push({
+        code: r.lyrics === undefined ? "get_lyrics" : "look_again",
+        outcome: "in_place",
+        set: { ...keep, "extras.lyrics": true },
+        keys: [],
+      });
+    if (hasWords(r.lyrics))
+      acts.push({
+        code: "remove_lyrics",
+        outcome: "in_place",
+        set: { ...keep, "extras.lyrics": false },
+        keys: [],
+      });
+  }
   return r.asFetched === true ? acts.filter((a) => a.outcome === "copy") : acts;
 };
 

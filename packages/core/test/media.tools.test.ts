@@ -7,6 +7,7 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { beforeAll, describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Layer } from "effect";
@@ -1369,6 +1370,55 @@ describe("Media with the real FFmpeg", () => {
             fs.readFileSync(f.path).includes("ARTISTS"),
           ]),
         ).toEqual(chapters.map(() => ["Ana, Björk\uff0c Jr.", false]));
+      }).pipe(Effect.scoped, Effect.runPromise),
+  );
+
+  // FFmpeg reads an MP3's lyrics frame and writes none: words it carries go to
+  // a frame no player shows, in either version of the tag, which a cover picks.
+  it.each([
+    ["flac", true, "timed"],
+    ["opus", true, "timed"],
+    ["ogg", false, "timed"],
+    ["m4a", true, "plain"],
+    ["mp3", true, "plain"],
+    ["mp3", false, "plain"],
+  ] as const)(
+    "a song's words are its lyrics in %s (with a cover: %s), %s, through a remake too, and gone once taken out",
+    (audio, cover, form) =>
+      Effect.gen(function* () {
+        // Made up; the second line is no Latin-1, and the whole is long
+        // enough to go through a file of FFmpeg's.
+        const lines = Array.from({ length: 300 }, (_, i) => [`Line ${i}`, `Рядок ü ${i}`]).flat();
+        const lrc = lines
+          .map(
+            (l, i) => `[00:0${Math.floor(i / 100) % 10}.${String(i % 100).padStart(2, "0")}]${l}`,
+          )
+          .join("\n");
+        const wanted = form === "timed" ? lrc : lines.join("\n");
+        const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "words-")), "words.lrc");
+        fs.writeFileSync(file, `${lrc}\n`);
+        const read = (at: string) =>
+          Object.entries(tags(probe(at))).filter(([k]) => /lyrics|xxx/i.test(k));
+        const isWords = (at: string) => {
+          const [first, ...more] = read(at);
+          expect(more).toEqual([]);
+          expect(first?.[0]).toMatch(/^lyrics/i);
+          expect(String(first?.[1]).trim()).toBe(wanted);
+          expect(fs.readFileSync(at).includes("USLT")).toBe(audio === "mp3");
+          expect(tags(probe(at))["title"]).toBe("Clip");
+          expect(decodeErrors(at)).toBe("");
+        };
+        const out = yield* pass({ ...song(audio, cover), lyrics: { path: file } });
+        isWords(out.path);
+        const kept = path.join(path.dirname(file), `kept.${audio}`);
+        fs.copyFileSync(out.path, kept);
+        const again = {
+          ...song(audio, cover),
+          files: [{ path: kept, parts: ["sound:en"] }],
+          own: {},
+        };
+        isWords((yield* pass(again)).path);
+        expect(read((yield* pass({ ...again, lyrics: "left_out" })).path)).toEqual([]);
       }).pipe(Effect.scoped, Effect.runPromise),
   );
 

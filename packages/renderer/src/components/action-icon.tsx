@@ -19,6 +19,8 @@ import {
   ListX,
   MessageSquare,
   MessageSquareWarning,
+  MicOff,
+  MicVocal,
   MousePointer2,
   Pause,
   Play,
@@ -63,6 +65,9 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   change_container: FileType,
   embed: Layers,
   sponsorblock: ShieldBan,
+  get_lyrics: MicVocal,
+  look_again: MicVocal,
+  remove_lyrics: MicOff,
   // Where a file that moved is now.
   find_it: FileSearch,
   pick_result_file: MousePointer2,

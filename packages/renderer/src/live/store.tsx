@@ -24,6 +24,7 @@ import {
   ImportRecord,
   NotesRecord,
   SitePageRecord,
+  LyricsRecord,
   ResultRecord,
   TaskRecord,
 } from "@arroxy/contract/records";
@@ -53,6 +54,7 @@ import type {
   FeedbackRead,
   VoteRead,
   ImportRead,
+  Lyrics,
   GoBackRead,
   ResetRead,
   Listed,
@@ -638,6 +640,12 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
     },
     getResult: async (id) =>
       read(ResultRecord, await call("get", { ref: { _tag: "result", id } })) as Result,
+    getLyrics: async (id) => {
+      const r = await call("get", { ref: { _tag: "lyrics", result: id } });
+      return (r as { _tag?: unknown })._tag === "absent"
+        ? undefined
+        : (read(LyricsRecord, r) as Lyrics);
+    },
     resultsUnder: async (lists, narrowed) => {
       const out = new Set<string>();
       const of = finishedUnder(lists, narrowed);

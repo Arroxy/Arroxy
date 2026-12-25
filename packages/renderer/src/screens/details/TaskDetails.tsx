@@ -64,6 +64,7 @@ import {
 } from "@/view/task";
 import { siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
+import { SongLyrics } from "./SongLyrics";
 import { LinkStoppedCard, useNewLink, webPage } from "./LinkStoppedCard";
 import { anotherLinkOf, stoppedCardOf } from "@/view/linkStopped";
 import {
@@ -771,8 +772,9 @@ export function TaskDetails({
           <TabsTrigger value="transcript">{x.t("details.tab.transcript")}</TabsTrigger>
         ) : null}
       </TabsList>
-      <TabsContent value="files" className="pt-2">
+      <TabsContent value="files" className="flex flex-col gap-3 pt-2">
         <Files t={t} />
+        {t.result ? <SongLyrics key={t.result.ref.id} result={t.result.ref.id} /> : null}
       </TabsContent>
       <TabsContent value="choices" className="pt-2">
         <Choices

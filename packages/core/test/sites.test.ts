@@ -3247,6 +3247,44 @@ it.effect(
     }),
 );
 
+// A record of lrclib.net's, as its API gives one (https://lrclib.net/docs);
+// hand-written, its song and words made up.
+const aSong = { title: "A Song", artist: "Someone, Other", first: "Someone", seconds: 200.4 };
+const songRecord = {
+  id: 7,
+  trackName: "A song",
+  artistName: "Someone",
+  albumName: "An Album",
+  duration: 201,
+  instrumental: false,
+  plainLyrics: "A made-up line",
+  syncedLyrics: "[00:01.00] A made-up line",
+};
+it.effect(
+  "a song's lyrics are asked for by its title, artist and length alone, then by its first artist",
+  () =>
+    Effect.gen(function* () {
+      const { sites, set, step, onEnd, end } = yield* setup;
+      const api = yield* proxiedSite;
+      set.route = api.route;
+      api.answers.push({ status: 404 }, { status: 200, body: songRecord });
+      // On the real clock, for the pause between the two requests.
+      yield* TestClock.withLive(
+        sites.lyrics(step("s", "fetch"), "fixture", Effect.succeed(aSong), false, onEnd("s")),
+      );
+      expect((yield* end).e).toEqual({
+        _tag: "done",
+        value: { state: "timed", id: 7, text: "[00:01.00] A made-up line\n" },
+      });
+      expect(
+        api.asked.map((u) => Object.fromEntries(new URL(u, "http://fixture.test").searchParams)),
+      ).toEqual([
+        { track_name: "A Song", artist_name: "Someone, Other", duration: "200" },
+        { track_name: "A Song", artist_name: "Someone", duration: "200" },
+      ]);
+    }),
+);
+
 it.effect("holds an outage for up to 15 minutes, then ends with none", () =>
   Effect.gen(function* () {
     const { sites, set, probe, step, onEnd, end } = yield* setup;
@@ -7697,20 +7735,22 @@ it.effect(
     }),
 );
 
-it.effect("a manifest that refuses SponsorBlock's address sends it no request", () =>
-  Effect.gen(function* () {
-    const { sites, set, step, onEnd, end, refusing } = yield* setup;
-    const api = yield* proxiedSite;
-    set.route = api.route;
-    api.answers.push({ status: 200, body: [] });
-    refusing.patterns = ["fixture\\.test/sponsorblock"];
-    yield* sites.segments(step("v", "fetch"), video, categories, onEnd("v"));
-    expect(yield* end).toMatchObject({
-      task: "v",
-      e: { _tag: "failed", failure: { code: "site_refused" } },
-    });
-    expect(api.asked).toHaveLength(0);
-  }),
+it.effect(
+  "a manifest that refuses SponsorBlock's or lrclib.net's address sends it no request",
+  () =>
+    Effect.gen(function* () {
+      const { sites, set, step, onEnd, end, refusing } = yield* setup;
+      const api = yield* proxiedSite;
+      set.route = api.route;
+      api.answers.push({ status: 200, body: [] });
+      const refused = { _tag: "failed", failure: { code: "site_refused" } };
+      refusing.patterns = ["fixture\\.test/sponsorblock", "fixture\\.test/lrclib"];
+      yield* sites.segments(step("v", "fetch"), video, categories, onEnd("v"));
+      expect(yield* end).toMatchObject({ task: "v", e: refused });
+      yield* sites.lyrics(step("s", "fetch"), "fixture", Effect.succeed(aSong), false, onEnd("s"));
+      expect(yield* end).toMatchObject({ task: "s", e: refused });
+      expect(api.asked).toHaveLength(0);
+    }),
 );
 
 // A refusal that lands while an attempt sets up, past the check before any

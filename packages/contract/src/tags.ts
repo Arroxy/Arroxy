@@ -32,6 +32,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   device: "A device",
   schema: "The contract this core serves",
   thumbnail: "An item's thumbnail",
+  lyrics: "A song's lyrics, from its file",
   search: "Search results",
   channel: "A channel's page",
   playlist: "A playlist's page",

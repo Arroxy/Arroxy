@@ -74,6 +74,8 @@ export interface Inspected {
   readonly song?: SongTags; // absent when its tags say none of it
   // Its tags name several artists each by itself, which a copy joins into one.
   readonly artistsApart?: true;
+  // The song's words its tags hold, and the tool's own key for the tag.
+  readonly lyrics?: { readonly text: string; readonly key: string };
   // The comment its sound track brings into an Ogg copy, a description Arroxy
   // wrote included, which Ogg keeps there; set only for an Ogg file.
   readonly comment?: string;
@@ -218,6 +220,13 @@ export interface Make {
   // The list of artists a sound track brings with it stays behind.  Always so
   // where `tags` isn't `none`.
   readonly artists?: "left_out";
+  // The song's words, written into the file's tags as players look for them
+  // there: over the first input's own, whose key as `inspect` gave it is
+  // `over`.  No `text`: the first input's are taken out.  Absent, they stay
+  // where the container holds them, but from or into an MP3, where they are
+  // lost.  Nothing is written where `tags` is `none` or the container holds
+  // none (Matroska, WebM, WAV).
+  readonly lyrics?: { readonly text?: string; readonly over?: string };
   // Even loudness from each sound track's measured loudness, `measured` in
   // the order the output's sound tracks come out, none for a track too
   // quiet or too odd to measure, which is left as it is.  Each track's

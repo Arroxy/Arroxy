@@ -41,6 +41,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 import { failures, type SiteReason } from "@arroxy/contract/codes";
+import { APP_VERSION } from "@arroxy/contract/handshake";
 import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
 import {
   Cause,
@@ -61,7 +62,7 @@ import {
   Semaphore,
   Stream,
 } from "effect";
-import { HttpClient } from "effect/http";
+import { HttpClient, type HttpClientResponse } from "effect/http";
 import type { SqlClient } from "effect/sql";
 import type {
   Continues,
@@ -151,6 +152,7 @@ import {
   stepId,
   taskOfStepId,
 } from "./model.ts";
+import { asksOf, type Lyrics, lyricsAddress, lyricsIn, type Song } from "./lyrics.ts";
 import { type Gentle, type Route, shippedSettings } from "./settings.ts";
 import {
   type BrowserRead,
@@ -263,6 +265,8 @@ interface SiteRule {
   // shares with some people alone, so no report carries it.
   readonly privateId?: (id: string, u: URL) => boolean;
   readonly sponsorBlock?: string;
+  // The base of the API asked for its songs' lyrics; absent, lrclib.net's.
+  readonly lyrics?: string;
   // What the site calls what its lists hold, where it has one word for them
   // (`entryWordOf`); absent, a list's own kind says, else "items".
   readonly entries?: EntryWord;
@@ -1718,6 +1722,10 @@ const gallerySites: ReadonlyArray<SiteRule> = [
 ];
 
 const SPONSORBLOCK = "sponsorblock";
+const LRCLIB = "lrclib";
+const LRCLIB_API = "https://lrclib.net/api";
+// What Arroxy says it is to lrclib.net, which asks every client to.
+const LRCLIB_AGENT = `Arroxy/${APP_VERSION} (https://arroxy.com)`;
 /**
  * The user agent a site-proof minter's requests go out as, which its page
  * reports too: a current desktop Chrome's, as YouTube's web player runs on.
@@ -1775,6 +1783,8 @@ const fixtureRule = (f: (typeof fixtureSites)[number]): SiteRule => ({
   },
   // Its own SponsorBlock, so the gate covers segments offline.
   sponsorBlock: `http://${f.host}/sponsorblock`,
+  // And its own lrclib.net, whose songs are made up.
+  lyrics: `http://${f.host}/lrclib`,
   thumbnails: { requests: 8, spacing: [0, 0], page: `http://${f.host}/home`, http: true },
 });
 // Every rule this build has (`siteRules`).
@@ -1872,6 +1882,18 @@ const everyRule: ReadonlyArray<SiteRule> = [
     home: false,
     names: () => ({}),
     pacing: { requests: 2, spacing: [200, 500], connections: 1 },
+    signIn: false,
+  },
+  {
+    // lrclib.net, asked for songs of every site.  Its client library keeps to
+    // some 90 requests a minute, one at a time; a look-up may take two
+    // (`LYRICS_GAP`), and one that takes longer to answer goes slower still.
+    site: LRCLIB,
+    name: "lrclib.net",
+    hosts: ["lrclib.net"],
+    home: false,
+    names: () => ({}),
+    pacing: { requests: 1, spacing: [1400, 1600], connections: 1 },
     signIn: false,
   },
 ];
@@ -2035,6 +2057,8 @@ const readerOf = (o: { readonly fixture: boolean }) => {
   const siteProofOf = (site: string) => ruleOf(site)?.siteProof;
   // The base of the SponsorBlock API that covers a site's items.
   const sponsorBlockOf = (site: string) => ruleOf(site)?.sponsorBlock;
+  // The base of the API that knows the lyrics of a site's songs.
+  const lyricsOf = (site: string): string => ruleOf(site)?.lyrics ?? LRCLIB_API;
   // An item's id as its names show it (`{id}`): what the site rule says, or
   // for one keyed by its link's path, at any site, that path's last segment.
   // Only the rendered field; the item is still known by its whole id.
@@ -2328,6 +2352,7 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     refusedAt,
     sponsorBlockCovers,
     sponsorBlockOf,
+    lyricsOf,
     pacingOf,
     thumbnailRuleOf,
     accountOf,
@@ -2613,6 +2638,9 @@ const VERSION = "4"; // of the fetch data's envelope
 const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 // How long a segments step waits out an outage before it ends with none.
 const SEGMENTS_WAIT = 15 * 60 * 1_000_000;
+// The same of a lyrics step a song's download waits on: a song without its
+// words is still the song, and Look again gets them later.
+const LYRICS_WAIT = 2 * 60 * 1_000_000;
 const COOLDOWN = 15 * 60 * 1_000_000; // when a site says slow down but not for how long
 // How many different links to files a site refuses in a row before it is taken
 // to refuse this network, not each link.
@@ -2732,15 +2760,25 @@ export interface SitesSettings {
 
 // The kind of request a step makes, which a cooldown may narrow to: a
 // probe, the media's fetch, subtitles (an extra's, or a subtitles-only
-// task's download), a thumbnail, SponsorBlock's segments or a page read.
-export type Request = "probe" | "fetch" | "subtitles" | "thumbnail" | "segments" | "page";
-// The slot a step's request takes: a probe, SponsorBlock's segments and an
+// task's download), a thumbnail, SponsorBlock's segments, a song's lyrics or
+// a page read.
+export type Request =
+  | "probe"
+  | "fetch"
+  | "subtitles"
+  | "thumbnail"
+  | "segments"
+  | "lyrics"
+  | "page";
+// The slot a step's request takes: a probe, a service's answer and an
 // extra (a thumbnail or subtitles beside the task's main output) take a
 // look-up's slot and no share of the speed limit; the main output's fetch,
 // a subtitles-only task's subtitles included, and a page read take a
 // download's (ARCHITECTURE.md, Waits, "Each resource has slots of its own").
 export const resourceOf = (request: Request, role: "main" | "extra"): Resource =>
-  request === "probe" || request === "segments" || role === "extra" ? "probe" : "network";
+  request === "probe" || request === "segments" || request === "lyrics" || role === "extra"
+    ? "probe"
+    : "network";
 // What one attempt goes out as, which the gate's state is keyed by.
 interface Attempt {
   readonly site: string;
@@ -3298,9 +3336,41 @@ const HOUR = 60 * 60 * 1_000_000;
 // starts anonymous again.
 const KEEP_IDENTITY = 30 * 24 * HOUR;
 
+// What a service Arroxy asks about an item answers one request: its JSON, or
+// undefined for a 404, which says it has none.  A 429 is the service's own
+// limit, on every request to it.
+const serviceAnswer = <E, R>(
+  asked: Effect.Effect<HttpClientResponse.HttpClientResponse, E, R>,
+): Effect.Effect<unknown, DownloaderError, R> =>
+  Effect.gen(function* () {
+    const res = yield* asked.pipe(
+      Effect.mapError((e) => coded("connection", { _tag: "backoff", noAnswer: true }, String(e))),
+    );
+    if (res.status === 404) return undefined;
+    if (res.status === 429) {
+      const after = Number(res.headers["retry-after"]);
+      return yield* Effect.fail(
+        coded("rate_limited", {
+          _tag: "cooldown",
+          on: "site",
+          // At most a day: a longer wait is a server's mistake, and one long
+          // enough is no time the core can store.
+          ...(after >= 0 ? { after: Math.min(after, 86_400) * 1000 } : {}),
+        }),
+      );
+    }
+    if (res.status >= 500) return yield* Effect.fail(coded("unavailable", { _tag: "backoff" }));
+    if (res.status !== 200)
+      return yield* Effect.fail(
+        coded("http_status", { _tag: "downloader", why: "unreadable" }, String(res.status)),
+      );
+    // A body that isn't JSON was an answer all the same.
+    return yield* res.json.pipe(
+      Effect.mapError((e) => coded("connection", { _tag: "backoff" }, String(e))),
+    );
+  });
 // SponsorBlock's API (https://wiki.sponsor.ajay.app/w/API_Docs): the skip
-// segments of the categories asked; 404 means none yet, 429 the API's
-// limit, which is SponsorBlock's site-wide.
+// segments of the categories asked.
 const anyRoute: ReadonlyArray<RouteKind> = ["direct", "http_proxy", "socks_proxy"];
 const sponsorBlock = (
   base: string,
@@ -3314,37 +3384,38 @@ const sponsorBlock = (
   routes: anyRoute,
   attempt: (run) =>
     Effect.gen(function* () {
-      const fail = (cls: DownloaderError) => Effect.fail(cls);
       const url = `${base}/skipSegments?videoID=${encodeURIComponent(id)}&categories=${encodeURIComponent(JSON.stringify(categories))}`;
-      const broke = (e: unknown) =>
-        coded("connection", { _tag: "backoff", noAnswer: true }, String(e));
-      const res = yield* run.http.get(url).pipe(Effect.mapError(broke));
-      if (res.status === 404) return { segments: [], none: "none_yet" } satisfies Segments;
-      if (res.status === 429) {
-        const after = Number(res.headers["retry-after"]);
-        return yield* fail(
-          coded("rate_limited", {
-            _tag: "cooldown",
-            on: "site",
-            // At most a day: a longer wait is a server's mistake, and one long
-            // enough is no time the core can store.
-            ...(after >= 0 ? { after: Math.min(after, 86_400) * 1000 } : {}),
-          }),
-        );
-      }
-      if (res.status >= 500) return yield* fail(coded("unavailable", { _tag: "backoff" }));
-      if (res.status !== 200)
-        return yield* fail(
-          coded("http_status", { _tag: "downloader", why: "unreadable" }, String(res.status)),
-        );
-      // A body that isn't JSON was an answer all the same.
-      const body = yield* res.json.pipe(
-        Effect.mapError((e) => coded("connection", { _tag: "backoff" }, String(e))),
-      );
+      const body = yield* serviceAnswer(run.http.get(url));
+      if (body === undefined) return { segments: [], none: "none_yet" } satisfies Segments;
       const segments = segmentsOf(body, categories, duration);
       return segments.length === 0
         ? ({ segments, none: "none_yet" } satisfies Segments)
         : ({ segments } satisfies Segments);
+    }),
+});
+// lrclib.net's API (https://lrclib.net/docs): the record of one song, by its
+// title, artist and length; 404 means it has none.  It asks that a client say
+// what it is, and searching is never used.
+const LYRICS_GAP = "700 millis"; // between the two requests a look-up may take
+const lrclib = (base: string, song: Effect.Effect<Song | undefined>): Runner<Lyrics> => ({
+  engine: LRCLIB,
+  tools: [],
+  siteProofs: false,
+  routes: anyRoute,
+  attempt: (run) =>
+    Effect.gen(function* () {
+      const of = yield* song;
+      const asks = of === undefined ? [] : asksOf(of);
+      if (asks.length === 0) return { state: "unasked" } satisfies Lyrics;
+      for (const [i, ask] of asks.entries()) {
+        if (i > 0) yield* Effect.sleep(LYRICS_GAP);
+        const found = yield* serviceAnswer(
+          run.http.get(lyricsAddress(base, ask), { headers: { "user-agent": LRCLIB_AGENT } }),
+        );
+        const lyrics = found === undefined ? undefined : lyricsIn(found, ask);
+        if (lyrics !== undefined) return lyrics;
+      }
+      return { state: "none" } satisfies Lyrics;
     }),
 });
 type DownloaderClassOf = Extract<DownloaderError, { readonly _tag: "engine_error" }>["class"];
@@ -4473,6 +4544,7 @@ export const makeSites = Effect.fn(function* (deps: {
     takesSignIn,
     siteProofOf,
     sponsorBlockOf,
+    lyricsOf,
     hostsOf,
     ruled,
   } = reader;
@@ -4544,6 +4616,10 @@ export const makeSites = Effect.fn(function* (deps: {
     const read = readLink(link);
     return host.refuses("_tag" in read ? link : read.u.href);
   };
+  // Whether the manifest refuses each lyrics API, kept until it changes
+  // (`refusalsChanged`): every song's record asks, and a list of them many
+  // times at once.
+  const lyricsRefusals = new Map<string, boolean>();
   const scope = yield* Effect.scope;
   // Each attempt's fiber, by step, and the fibers that have begun
   // reporting their step's end.  A step runs while its fiber is in
@@ -9610,6 +9686,79 @@ export const makeSites = Effect.fn(function* (deps: {
     );
   };
 
+  // One request to a service about an item, as a step of its own, in the
+  // service's own pacing and on the route to its address.  An outage (its
+  // cooldown, a backoff) holds the step for up to `wait` from the first, then
+  // the step ends `without`.
+  const fromService = <A>(
+    step: StepRef,
+    onEnd: (e: SiteEnded<A>) => Effect.Effect<void>,
+    of: {
+      readonly base: string;
+      readonly runner: Runner<A>;
+      readonly request: Request;
+      readonly wait: number;
+      readonly without: A;
+      readonly extra: number;
+      readonly tryAt: Micros | undefined;
+    },
+  ): Effect.Effect<Started> =>
+    Effect.gen(function* () {
+      const end = closing(step, onEnd);
+      const id = stepId(step);
+      const without = Effect.andThen(
+        Effect.sync(() => outages.delete(id)),
+        end({ _tag: "done", value: of.without }),
+      );
+      const at = yield* now;
+      const first = outages.get(id);
+      if (first !== undefined && at >= first + of.wait)
+        return yield* Effect.as(without, { _tag: "ended" } as const);
+      // An outage's hold lifts by the end of the wait at the latest.
+      const outage = (hold: Hold, at: Micros): Hold | undefined => {
+        // A quota lasts past the wait.
+        if (hold.code === "quota") return undefined;
+        if (
+          hold.code !== "cooldown" &&
+          hold.code !== "backoff" &&
+          hold.code !== "no_answer" &&
+          hold.code !== "failing" &&
+          hold.code !== "route_down" &&
+          hold.code !== "proxy_unusable" &&
+          hold.code !== "system_proxy_down"
+        )
+          return hold;
+        const since = outages.get(id) ?? at;
+        outages.set(id, since);
+        const until = since + of.wait;
+        if (at >= until) return undefined;
+        return { ...hold, until: Math.min(hold.until ?? until, until) };
+      };
+      // Paced and limited as the site whose host answers: the service's own,
+      // or the fixture site in a dev or test core.
+      const started = yield* start<A>(
+        step,
+        siteOfHost(new URL(of.base).host),
+        of.runner,
+        of.request,
+        (e) =>
+          Effect.gen(function* () {
+            if (e._tag !== "hold") {
+              outages.delete(id);
+              return yield* end(e);
+            }
+            const hold = outage(e.hold, yield* now);
+            return yield* hold === undefined ? without : end({ _tag: "hold", hold });
+          }),
+        { extra: of.extra, tryAt: of.tryAt, link: of.base },
+      );
+      if (started._tag !== "hold") return started;
+      const hold = outage(started.hold, at);
+      return hold === undefined
+        ? yield* Effect.as(without, { _tag: "ended" } as const)
+        : ({ _tag: "hold", hold } as const);
+    });
+
   return {
     // Every tool a download may run here: each downloader's probe and
     // fetch, and the minter's where a downloader asks for site proofs.  A
@@ -10694,67 +10843,64 @@ export const makeSites = Effect.fn(function* (deps: {
       extra = 0,
       tryAt?: Micros,
     ): Effect.Effect<Started> =>
-      Effect.gen(function* () {
-        const end = closing(step, onEnd);
-        const id = stepId(step);
+      Effect.suspend(() => {
         const base = sponsorBlockOf(item.site);
-        const none = (why?: Segments["none"]) =>
-          Effect.andThen(
-            Effect.sync(() => outages.delete(id)),
-            end({
-              _tag: "done",
-              value: { segments: [], ...(why === undefined ? {} : { none: why }) },
-            }),
+        if (base === undefined)
+          return Effect.as(
+            Effect.andThen(
+              Effect.sync(() => outages.delete(stepId(step))),
+              closing(step, onEnd)({ _tag: "done", value: { segments: [] } }),
+            ),
+            { _tag: "ended" } as const,
           );
-        if (base === undefined) return yield* Effect.as(none(), { _tag: "ended" } as const);
-        const at = yield* now;
-        const first = outages.get(id);
-        if (first !== undefined && at >= first + SEGMENTS_WAIT)
-          return yield* Effect.as(none("unreachable"), { _tag: "ended" } as const);
-        // An outage's hold lifts by the end of the wait at the latest.
-        const outage = (hold: Hold, at: Micros): Hold | undefined => {
-          // A quota lasts past the wait: the segments end as none.
-          if (hold.code === "quota") return undefined;
-          if (
-            hold.code !== "cooldown" &&
-            hold.code !== "backoff" &&
-            hold.code !== "no_answer" &&
-            hold.code !== "failing" &&
-            hold.code !== "route_down" &&
-            hold.code !== "proxy_unusable" &&
-            hold.code !== "system_proxy_down"
-          )
-            return hold;
-          const since = outages.get(id) ?? at;
-          outages.set(id, since);
-          const until = since + SEGMENTS_WAIT;
-          if (at >= until) return undefined;
-          return { ...hold, until: Math.min(hold.until ?? until, until) };
-        };
-        // Paced and limited as the site whose host answers: SponsorBlock's
-        // own, or the fixture site in a dev or test core.
-        const started = yield* start<Segments>(
-          step,
-          siteOfHost(new URL(base).host),
-          sponsorBlock(base, item.id, categories, item.duration),
-          "segments",
-          (e) =>
-            Effect.gen(function* () {
-              if (e._tag !== "hold") {
-                outages.delete(id);
-                return yield* end(e);
-              }
-              const hold = outage(e.hold, yield* now);
-              return yield* hold === undefined ? none("unreachable") : end({ _tag: "hold", hold });
-            }),
-          { extra, tryAt, link: base },
-        );
-        if (started._tag !== "hold") return started;
-        const hold = outage(started.hold, at);
-        return hold === undefined
-          ? yield* Effect.as(none("unreachable"), { _tag: "ended" } as const)
-          : ({ _tag: "hold", hold } as const);
+        return fromService<Segments>(step, onEnd, {
+          base,
+          runner: sponsorBlock(base, item.id, categories, item.duration),
+          request: "segments",
+          wait: SEGMENTS_WAIT,
+          without: { segments: [], none: "unreachable" },
+          extra,
+          tryAt,
+        });
       }),
+
+    // The words of a song of `site`, looked up at lrclib.net, or at the
+    // fixture site for its songs: `song` says what to ask by, read once the
+    // look-up has its turn, and `undefined` from it, or a song nothing can be
+    // asked by, ends `unasked` with nothing sent.  Anonymous, on the route, in
+    // a probe slot, under lrclib.net's own key and pacing.  An outage holds
+    // the step for up to `LYRICS_WAIT` from the first, or `SEGMENTS_WAIT` when
+    // `patient`, as where no download waits on it; then it ends `unreachable`.
+    // A manifest that refuses lrclib.net ends it `site_refused`, nothing sent.
+    lyrics: (
+      step: StepRef,
+      site: string,
+      song: Effect.Effect<Song | undefined>,
+      patient: boolean,
+      onEnd: (e: SiteEnded<Lyrics>) => Effect.Effect<void>,
+      extra = 0,
+      tryAt?: Micros,
+    ): Effect.Effect<Started> =>
+      Effect.suspend(() => {
+        const base = lyricsOf(site);
+        return fromService<Lyrics>(step, onEnd, {
+          base,
+          runner: lrclib(base, song),
+          request: "lyrics",
+          wait: patient ? SEGMENTS_WAIT : LYRICS_WAIT,
+          without: { state: "unreachable" },
+          extra,
+          tryAt,
+        });
+      }),
+    // Whether the manifest refuses lrclib.net now, as it is asked for songs of
+    // `site`: no look-up would be sent.
+    lyricsRefused: (site: string): boolean => {
+      const base = lyricsOf(site);
+      const known = lyricsRefusals.get(base) ?? refused(base);
+      lyricsRefusals.set(base, known);
+      return known;
+    },
 
     // Stops a running step; its end is never reported, so its owner decides.
     // A segments step offered again after a stop waits out an outage afresh.
@@ -10995,13 +11141,14 @@ export const makeSites = Effect.fn(function* (deps: {
     // attempt whose link it now refuses ends refused, its tool stopped, and
     // every step Sites holds is offered again, to meet its refusal.
     refusalsChanged: Effect.andThen(
-      Effect.suspend(() =>
-        Effect.forEach(
+      Effect.suspend(() => {
+        lyricsRefusals.clear();
+        return Effect.forEach(
           [...refusable.values()].filter((r) => refused(r.link)),
           (r) => Deferred.fail(r.refusedNow, refusal(r.link)),
           { discard: true },
-        ),
-      ),
+        );
+      }),
       onKey(REFUSALS_KEY),
     ),
     // Call when the route setting changes: wakes the steps held by a

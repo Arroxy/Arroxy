@@ -70,6 +70,7 @@ export const SAID: { readonly [choice: string]: (value: any) => boolean } = {
   "extras.thumbnail": always,
   "extras.description": always,
   "extras.nfo": always,
+  "extras.lyrics": always,
   "extras.transcript": always,
   "transcript.keep": always,
   "extras.listFiles": always,

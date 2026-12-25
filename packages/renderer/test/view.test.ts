@@ -821,7 +821,7 @@ it("a step, a pass, a state and an output a newer core adds read in general word
     stepStateText(t, "done"),
     stepStateText(t, "throttled"),
     outputText(t, "subtitles", "French"),
-    outputText(t, "lyrics", ""),
+    outputText(t, "storyboard", ""),
     outputStateText(t, "delivered"),
     outputStateText(t, "uploaded"),
   ]).toEqual([

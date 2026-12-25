@@ -22,6 +22,7 @@ import {
   type TagSource,
   tagsOf,
 } from "../src/media.ts";
+import { asksOf } from "../src/lyrics.ts";
 import type { SoundTracks } from "../src/planner.ts";
 import { MAX_CAPTION_BYTES, type OutputInput } from "../src/media-outputs.ts";
 import type { Ended, Hold } from "../src/model.ts";
@@ -82,6 +83,49 @@ it.effect(
       expect(yield* media.keyOf("/m/linked.mp3", byLink)).toEqual({ site: "example", id: "v/2" });
       expect(yield* media.keyOf("/m/bare.opus", byLink)).toBeUndefined();
     }).pipe(Effect.scoped),
+);
+
+it.effect("a song's lyrics are asked for by the artist its site names, never its uploader", () =>
+  Effect.gen(function* () {
+    let tagged: string | undefined;
+    const processor: Processor = {
+      ...breaking,
+      open: () =>
+        Effect.map(breaking.open(), (inst) => ({
+          ...inst,
+          inspect: () =>
+            Effect.succeed({
+              duration: 200,
+              ...(tagged === undefined ? {} : { song: { artist: tagged } }),
+              streams: [{ index: 0, kind: "sound" as const, codec: "aac" as const }],
+            }),
+        })),
+    };
+    const ffmpeg = { tool: "ffmpeg" as const, version: "8.0", dir: "/t", files: {} };
+    const media = yield* makeMedia(
+      { ...hostOf(), readyTool: () => Effect.succeed(ffmpeg) },
+      quiet,
+      processor,
+    );
+    const asks = (catalog: object) =>
+      Effect.map(
+        media.songOf(
+          {
+            files: [{ path: "/m/song.m4a", parts: ["sound"] }],
+            ...(tagged === undefined ? {} : { own: "unrecorded" as const }),
+          },
+          { catalog: { title: "A Song", ...catalog }, link: "https://example.test/v/1" },
+        ),
+        (song) => asksOf(song!),
+      );
+    expect(yield* asks({ artist: "Someone", uploader: "A Channel" })).toEqual([
+      { title: "A Song", artist: "Someone", seconds: 200 },
+    ]);
+    expect(yield* asks({ uploader: "A Channel" })).toEqual([]);
+    // A file Arroxy tagged with the uploader, before it kept what a file said.
+    tagged = "A Channel";
+    expect(yield* asks({ uploader: "A Channel" })).toEqual([]);
+  }).pipe(Effect.scoped),
 );
 
 // A processor whose make writes part of its output, then fails, as FFmpeg

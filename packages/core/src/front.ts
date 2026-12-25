@@ -82,6 +82,7 @@ import {
 import { type Behind, type Change, type Hub, isBehind, type Logged } from "./hub.ts";
 import { madeKinds, uses } from "./kindUses.ts";
 import { type Log, sitesIn } from "./log.ts";
+import { linesOf } from "./lyrics.ts";
 import {
   isResultKey,
   type ItemKey,
@@ -611,6 +612,7 @@ export const makeFront = (deps: {
   readonly results: Pick<
     Library,
     | "resultRecord"
+    | "lyricsText"
     | "selectResults"
     | "pageResults"
     | "groupResults"
@@ -1839,6 +1841,22 @@ export const makeFront = (deps: {
       ? "No thumbnail: it couldn't be fetched"
       : `No thumbnail: the site answered HTTP ${status}`;
   };
+  // A song's words, read from its file outside any snapshot, since its drive
+  // may be slow to answer.
+  const lyricsRecord = (ref: Obj) =>
+    Effect.map(deps.results.lyricsText(String(ref["result"])), (text) =>
+      text === undefined
+        ? absent(ref, "lyrics")
+        : {
+            _tag: "lyrics",
+            ref,
+            revision: createHash("sha256").update(text).digest("hex"),
+            message: "A song's lyrics",
+            notices: [],
+            actions: [],
+            lines: linesOf(text),
+          },
+    );
   // An item's thumbnail, its bytes base64.  None known, or none Sites can
   // fetch now, a hold or a failure, reads as absent with its reason in
   // words, since a picture is never a step a person waits on.
@@ -2008,11 +2026,12 @@ export const makeFront = (deps: {
       };
     });
 
-  // A thumbnail, the diagnostics and the schema hold no rows; every other
+  // A thumbnail, a song's lyrics, the diagnostics and the schema hold no rows; every other
   // record is read in one snapshot, as `recordOf` reads it.
   const get = (ref: Obj, session: Session) => {
     const tag = ref["_tag"];
     if (tag === "thumbnail") return thumbnailRecord(ref);
+    if (tag === "lyrics") return lyricsRecord(ref);
     if (tag === "site_page") return sitePageRecord(ref);
     if (tag === "search_suggestions") return suggestionsRecord(ref);
     if (tag === "diagnostics") return diagnosticsRecord;

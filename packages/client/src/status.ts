@@ -418,6 +418,7 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
   if (run?.kind === "deliver") return { tone: "running", key: "status.delivering" };
   if (run?.kind === "seed") return { tone: "running", key: "status.seeding" };
   if (run?.kind === "segments") return { tone: "running", key: "status.segments" };
+  if (run?.kind === "lyrics") return { tone: "running", key: "status.lyrics" };
   // In line with no wait of its own and nothing running: waiting there, as
   // its section says. One looking up its link may sit in In line too, and
   // reads as looking up; a paste's look-up has no section.

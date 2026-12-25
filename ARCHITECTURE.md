@@ -693,6 +693,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   An extra waits like any step, but one whose step fails ends as a notice whose action makes it again; how one held for what Tasks doesn't wait out ends is Tasks' (`tasks.ts`, "The holds an extra waits out").
   An extra fetched over the network gets a step of its own, which starts from the offer's data like any fetch, and Media never folds a transcript into another output's pass.
   SponsorBlock's segments come in a step of their own; a video with none yet, or whose step is still held after a bounded wait, is delivered at once, uncut, with a notice whose action is Cut again.
+  A song's lyrics do too, and a song whose look-up found none, or waited two minutes for an answer, is delivered without them and without a notice: its result says how the look-up ended, and Look for lyrics again asks once more.
   Why: a rate-limited subtitle never holds back or costs the video, nor keeps its task from done for hours; and a new video's segments, which viewers report after it appears, never hold it back.
 
 ## Library
@@ -839,6 +840,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **A person may follow a list's item record (`followingSince`);** Library creates the record of a list they follow from the Follow's link and title when no task found it, and Subscriptions join the same list by its key.
   The mark is on the record, keyed by the site's id (`docs/adr/0010-items-keyed-by-site-id.md`), so a renamed channel stays followed, and `find` of items with `following` is the Following list.
   Why: a follow is a mark on a list Arroxy knows, kept as long as that list's record; Settings would keep a second copy of each list's key and name.
+
+- **A song's lyrics are looked up only for a person who turned Lyrics on or asked for that song's, and Arroxy keeps none of its own:** the request carries the song's title, artist and length and nothing else (`lyrics.ts`), and the words go into the song's tags and a file beside it.
+  The library records only how the look-up ended, so a song's words are read from its file (`get` on the `lyrics` ref), and no log, report or database holds them.
+  A song with words of its own, from its site's file, isn't looked up, nor is one another download looked up before with an answer (`library.ts`, `lyricsKnown`), and a podcast never is.
+  The signed list can stop every look-up (`sites.ts`, `lyricsRefused`), which also takes Get lyrics off every song.
+  Why: what a person listens to leaves the computer only by their own choice, the words belong to those who wrote them, and the site that gives them is run by others, who may ask Arroxy to stop.
+  Ruled out: searching by words when the exact song isn't found, which brings another song's; and scraping a lyrics site.
 
 ## Library types
 

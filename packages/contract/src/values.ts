@@ -866,6 +866,7 @@ export const OutputCode = annotate(
       thumbnail: "The thumbnail",
       description: "The description",
       metadata: "An NFO file for media servers",
+      lyrics: "The song's lyrics, as LRC when they are timed",
       transcript: "A transcript",
       list_files: "A list's own files, such as tvshow.nfo or an album's cover",
       playlist: "A list's .m3u",
@@ -876,6 +877,7 @@ export const OutputCode = annotate(
       thumbnail: "the thumbnail",
       description: "the description",
       metadata: "the info file",
+      lyrics: "the lyrics",
       transcript: "the transcript",
       list_files: "the list's own files",
       playlist: "the playlist file",
@@ -1172,6 +1174,8 @@ export const choiceMessages = {
   "extras.thumbnail": "The thumbnail, as JPEG",
   "extras.description": "The description, as text",
   "extras.nfo": "An NFO file for media servers",
+  "extras.lyrics":
+    "A song's lyrics, in a file beside it and in its tags: sends its title, artist and length to lrclib.net, so ask the person before turning it on",
   "extras.transcript": "A transcript: text of what's said, from the site's captions",
   "transcript.keep":
     "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for",

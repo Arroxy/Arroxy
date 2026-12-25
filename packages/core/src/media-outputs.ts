@@ -38,6 +38,7 @@ export const outputKeys = [
   "transcript",
   "description",
   "metadata",
+  "lyrics",
   "list_nfo",
   "thumbnail",
 ] as const;
@@ -111,6 +112,8 @@ export type OutputInput =
   | { readonly output: "thumbnail"; readonly path: string; readonly work: string }
   | { readonly output: "description"; readonly text: string; readonly work: string }
   | { readonly output: "metadata"; readonly nfo: NfoInput; readonly work: string }
+  // A song's words, the file its look-up left, as it is.
+  | { readonly output: "lyrics"; readonly path: string; readonly work: string }
   // A list's own NFO, a show's `tvshow.nfo`.
   | { readonly output: "list_nfo"; readonly nfo: ShowNfoInput; readonly work: string };
 
@@ -172,7 +175,7 @@ export interface OutputMaker {
   // a step's fetched files (the tracks a planned part names, or the one
   // picture) and what the pass kept.
   readonly reads: {
-    readonly fetched?: "subtitles" | "thumbnail";
+    readonly fetched?: "subtitles" | "thumbnail" | "lyrics";
     readonly kept?: true;
   };
   // The make's input from the facts, none when what it reads isn't there
@@ -424,6 +427,21 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
     run: (i, ctx) =>
       textMaker<Of<"metadata">>("item.nfo", (x) => nfo(x.nfo))(i as Of<"metadata">, ctx),
     lands: () => ({ ext: "nfo" }),
+  },
+  lyrics: {
+    afterMedia: true,
+    reads: { fetched: "lyrics" },
+    input: (f) =>
+      f.fetched[0] === undefined
+        ? undefined
+        : { output: "lyrics", path: f.fetched[0].path, work: f.work },
+    run: (i, ctx) => {
+      const { path: from, work } = i as Of<"lyrics">;
+      const to = path.join(work, `words${path.extname(from)}`);
+      return ctx.start(work, Effect.as(ctx.disk(ctx.files.copy(from, to)), madeOf(to)));
+    },
+    // Under the song's own name, where players look for it.
+    lands: () => ({}),
   },
   list_nfo: {
     afterMedia: true,

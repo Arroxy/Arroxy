@@ -124,6 +124,7 @@ import {
   ResultOne,
   SchemaOne,
   ThumbnailOne,
+  LyricsOne,
   DiagnosticsOne,
   FeedbackOne,
   ImportOne,
@@ -1183,6 +1184,19 @@ export const Hit = struct({
 // core chooses them, so every client shows the same.
 export const Hits = struct({ count: Tallied, top: arr(Hit) });
 
+// How a song's lyrics were last looked up at lrclib.net, by its title,
+// artist and length.
+export const LyricsState = enumOf("LyricsState", {
+  timed: "Lyrics timed line by line",
+  plain: "Lyrics without times",
+  instrumental: "Instrumental: it has no lyrics",
+  none: "lrclib.net has no lyrics for this song",
+  unreachable: "Couldn't get the lyrics from lrclib.net",
+  refused: "Arroxy doesn't get lyrics from lrclib.net now",
+  unasked: "Not looked up: it has no title or artist to ask by, or is longer than an hour",
+});
+export const LyricsSource = enumOf("LyricsSource", { lrclib: "lrclib.net" });
+
 export const ResultRecord = record("result", SiteText, ResultOne, {
   item: ItemKey,
   kind: opt(Kind), // absent until it holds a main output
@@ -1220,6 +1234,10 @@ export const ResultRecord = record("result", SiteText, ResultOne, {
   // shape, which Trim offers as parts.  Absent for an item with none and
   // for a result delivered before they were kept.
   chapters: opt(arr(struct({ title: opt(SiteText), start: Offset, end: Offset }))),
+  // A song's look-up for its lyrics, whose words are `get` on the `lyrics` ref
+  // of this result; absent for one never looked up, or whose lyrics the person
+  // removed.
+  lyrics: opt(struct({ state: LyricsState, source: LyricsSource, at: Instant })),
   fetched: opt(struct({ engine: OwnText, identity: Identity })), // absent: a file on disk needing no pass
   leftOut: arr(PartId),
   made: Instant,
@@ -1506,6 +1524,14 @@ export const ThumbnailRecord = record("thumbnail", OwnText, ThumbnailOne, {
     "image/avif": "An AVIF image",
   }),
   bytes: OwnText,
+});
+
+// A song's words from its lyrics file, which another app may have changed
+// since, line by line in the order they are sung: `at`, when a line is, in ms
+// from the song's start, absent for one with no time.  A line sung several
+// times is there once for each.
+export const LyricsRecord = record("lyrics", OwnText, LyricsOne, {
+  lines: arr(struct({ at: opt(Offset), text: SiteText })),
 });
 
 // ---- Site pages (ARCHITECTURE.md, Site pages).
@@ -1984,7 +2010,7 @@ export const ResetRecord = record("reset_arroxy", OwnText, ResetOne, {
 });
 
 export const Absent = tagged("absent", {
-  ref: oneOf([Ref, ThumbnailOne]),
+  ref: oneOf([Ref, ThumbnailOne, LyricsOne]),
   message: OwnText,
   nearest: arr(CoreRef),
 });
@@ -2011,6 +2037,7 @@ const known = [
   DeviceRecord,
   SchemaRecord,
   ThumbnailRecord,
+  LyricsRecord,
   SitePageRecord,
   SitePageRowRecord,
   SiteCommentRecord,
@@ -2059,6 +2086,7 @@ export const PassageField = fieldsOf("PassageField", PassageRecord);
 export const SitePageField = fieldsOf("SitePageField", SitePageRecord);
 export const SearchSuggestionsField = fieldsOf("SearchSuggestionsField", SearchSuggestionsRecord);
 export const ThumbnailField = fieldsOf("ThumbnailField", ThumbnailRecord);
+export const LyricsField = fieldsOf("LyricsField", LyricsRecord);
 export const DiagnosticsField = fieldsOf("DiagnosticsField", DiagnosticsRecord);
 export const FeedbackField = fieldsOf("FeedbackField", FeedbackRecord);
 export const VoteField = fieldsOf("VoteField", VoteRecord);
@@ -2089,6 +2117,7 @@ export const recordTypes = {
   site_comment: [SiteCommentRecord],
   search_suggestions: [SearchSuggestionsRecord],
   thumbnail: [ThumbnailRecord],
+  lyrics: [LyricsRecord],
   diagnostics: [DiagnosticsRecord],
   feedback: [FeedbackRecord],
   vote: [VoteRecord],
@@ -2119,6 +2148,7 @@ export const RecordType = enumOf("RecordType", {
   site_comment: "A comment on a video's page",
   search_suggestions: "What a site's search box suggests",
   thumbnail: "An item's thumbnail",
+  lyrics: "A song's lyrics",
   diagnostics: "What a person sends to get help",
   feedback: "What a feedback report may carry",
   vote: "The votes this core sent",

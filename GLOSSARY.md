@@ -268,6 +268,9 @@ What an item says, as text with the time each line was said, made from the site'
 **passage**:
 A paragraph of a transcript with when it starts and ends, broken where the speaker pauses: what reading a transcript answers with.
 
+**lyrics**:
+A song's words, timed line by line where they can be, looked up at a lyrics site by the song's title, artist and length and kept in its tags and in a file beside it.
+
 **spoken language**:
 The language an item's sound is in, as its downloader knows it; the one language a transcript is made in.
 

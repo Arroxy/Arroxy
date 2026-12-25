@@ -873,6 +873,8 @@ export const extraEnds = {
   // Make a transcript asked the site for captions it doesn't have.
   no_captions: c("site", "The site has no captions for this item"),
   no_spoken_captions: c("site", "No captions in the language it's spoken in"),
+  // What was asked for it has none, as a lyrics site of a song.
+  none_found: c("site", "There was none to get"),
 };
 // Rework remakes only a result Arroxy can read as it delivered it, made by
 // the task asking, and never cuts one twice: Download again makes a fresh
@@ -2099,6 +2101,11 @@ export const actions = {
   change_container: a("Change container"),
   embed: a("Embed"),
   sponsorblock: a("SponsorBlock"),
+  // A song's words, looked up by its title, artist and length: with Lyrics
+  // off too, since the click is the person's yes for that song.
+  get_lyrics: a("Get lyrics from lrclib.net"),
+  look_again: a("Look for lyrics again"),
+  remove_lyrics: a("Remove lyrics"),
   // A setting a person looks at, such as where each encoder's numbers are
   // kept: the app opens Settings at it, and a client with no Settings names
   // where to read it.
@@ -2547,6 +2554,9 @@ export const actionOn = {
   change_container: ["result"],
   embed: ["result"],
   sponsorblock: ["result"],
+  get_lyrics: ["result"],
+  look_again: ["result"],
+  remove_lyrics: ["result"],
   use_container: ["task"],
   make_extra: ["task"],
   current_versions: ["task", "add"],

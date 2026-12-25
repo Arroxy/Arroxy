@@ -9,7 +9,9 @@ import { Effect, Option, Schema, Stream } from "effect";
 import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
 import { bytesOf, formatBytes } from "@arroxy/client/bytes";
 import { afterForGood, forGoodOf } from "@arroxy/client/forGood";
+import { lengthText } from "@arroxy/client/length";
 import { typedLink } from "@arroxy/client/links";
+import { lyricsFrom } from "@arroxy/client/lyrics";
 import { dayAhead, startTimeAhead } from "@arroxy/client/startTime";
 import { formatDateTime, formatTime } from "@arroxy/client/format";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
@@ -2452,6 +2454,26 @@ const settingValueOf = (r: Obj, w: Wording) => {
 const stateWords = (state: string): string | undefined =>
   (recordedStates as { readonly [k: string]: string })[state];
 
+// How a song's lyrics were last looked up, and the command that prints them;
+// none for a record that says nothing of any.
+const lyricsState = (r: Obj, w: Wording): ReadonlyArray<string> => {
+  const lyrics = r["_tag"] === "result" ? (r["lyrics"] as Obj | undefined) : undefined;
+  if (lyrics === undefined) return [];
+  const state = String(lyrics["state"]);
+  const read = commandLine(["arroxy", "lyrics", "show", String((r["ref"] as Obj)["id"])]);
+  const from = lyricsFrom(String(lyrics["source"]));
+  const has = state === "timed" || state === "plain";
+  return [`lyrics state: ${w.value("LyricsState", state)}${has ? `, from ${from}: ${read}` : ""}`];
+};
+
+// A song's words, a line each, with when each is sung where it is known.
+const lyricsLines = (r: Obj): ReadonlyArray<string> =>
+  (r["lines"] as ReadonlyArray<Obj>).map((l) =>
+    typeof l["at"] === "number"
+      ? `${lengthText(Math.floor(l["at"] / 1000) * 1000).padStart(5)}  ${String(l["text"])}`.trimEnd()
+      : String(l["text"]),
+  );
+
 const recordText = (
   noun: string,
   n: NounCommands,
@@ -2487,6 +2509,7 @@ const recordText = (
   if (r["_tag"] === "notes") return notesText(r);
   if (r["_tag"] === "passage")
     return [`${named(noun, r["ref"] as Obj)}:`, ...passageLines(r)].join("\n");
+  if (r["_tag"] === "lyrics") return lyricsLines(r).join("\n");
   const acts = placesOf(r);
   const lines = [`${named(noun, r["ref"] as Obj)}: ${recordName(r, w)}`];
   // A site page: who made it and when, then its first rows, or why the site
@@ -2642,6 +2665,7 @@ const recordText = (
         `  ${say("follow.output", { output, fallback: output.replaceAll("_", " "), path: String(f["path"]) })}${gone}`,
       );
     }
+  lines.push(...lyricsState(r, w).map((l) => `  ${l}`));
   // Each field and choice by its flag's name, which sets it, and its value
   // in the words that flag takes.
   // A choice handed to another layer (Make this your default, Update) stays
@@ -3073,6 +3097,7 @@ const ownOutputs = [
   "transcript",
   "description",
   "metadata",
+  "lyrics",
   "list_files",
 ];
 // The key of the words for a pass that makes one file of its own: a list's

@@ -191,6 +191,7 @@ import {
   packagesOnly,
   rewritesSound,
 } from "./kindUses.ts";
+import { hasWords, type Lyrics, type LyricsRecord, lyricsExtension, tagsHold } from "./lyrics.ts";
 import {
   albumArtistOf,
   type Made as MadeFiles,
@@ -1558,6 +1559,7 @@ const stepOfReader: Partial<Record<Reader, string>> = {
   subtitles: "subtitles",
   thumbnail: "thumbnail",
   segments: "segments",
+  lyrics: "lyrics",
   pass: "pass",
   deliver: "deliver",
 };
@@ -1603,6 +1605,7 @@ const readerSteps: Readonly<Record<Reader, StepKind | "main">> = {
   subtitles: "subtitles",
   thumbnail: "thumbnail",
   segments: "segments",
+  lyrics: "lyrics",
   pass: "pass",
   own: "output",
   deliver: "deliver",
@@ -1628,6 +1631,7 @@ const placeOfStep = (k: StepKey): number =>
         subtitles: 2,
         thumbnail: 2,
         segments: 2,
+        lyrics: 2,
         pass: 3,
         split: 4,
         deliver: 5,
@@ -1717,6 +1721,7 @@ const readerKind: Partial<Record<Reader, StepKey>> = {
   subtitles: "subtitles",
   thumbnail: "thumbnail",
   segments: "segments",
+  lyrics: "lyrics",
   pass: "pass",
   deliver: "deliver",
   probe: "probe",
@@ -1737,7 +1742,9 @@ interface Ctx {
   // Its media was delivered this epoch: what is left goes beside its files.
   readonly delivered?: boolean;
   readonly plan?: Plan;
-  readonly running?: (step: "fetch" | "subtitles" | "thumbnail" | "segments" | "pass") => boolean;
+  readonly running?: (
+    step: "fetch" | "subtitles" | "thumbnail" | "segments" | "lyrics" | "pass",
+  ) => boolean;
   // Unended, still looking up what its input is: nothing has started and no
   // answer beyond item or list decided it, so item or list may still move
   // the look-up (`lookUpAgain`). Past that it is fixed.
@@ -3961,9 +3968,12 @@ export const makeTasks = (
     // hash.
     readonly hash?: string;
   }
-  // The target with its media file as the work reads it (`reworkMediaOf`).
+  // The target with its media file as the work reads it (`reworkMediaOf`),
+  // and the file its song's words are in, which its tags are written from
+  // again: a tag may hold them without their times.
   interface ReworkWork extends ReworkOf {
     readonly path: string;
+    readonly lyrics?: string;
   }
   // What a rework must do to the result's media file to reach what the
   // task's container, embedding and SponsorBlock choices give now: the
@@ -4038,7 +4048,11 @@ export const makeTasks = (
     readonly cover: boolean;
     readonly square: boolean;
     readonly loudness: boolean;
+    // The song's words: looked up, or taken out, by the person's click.
+    readonly lyrics?: "look_up" | "left_out";
   }
+  // The step of an action that looks a song's lyrics up, whatever the choice says.
+  const lyricsStep: PlannedStep = { step: "lyrics", main: false, wantedBy: ["extras.lyrics"] };
   const remakeOf = (
     plan: Plan,
     rec: ResultRecord,
@@ -4092,6 +4106,16 @@ export const makeTasks = (
       square !== (had?.square === true) ||
       chapters !== hadChapters ||
       loudness !== hadLoudness;
+    // A part of a song and a podcast's episode have none to look up, whoever asks.
+    const lyrics =
+      own["extras.lyrics"] === false && hasWords(rec.lyrics?.state)
+        ? ("left_out" as const)
+        : own["extras.lyrics"] === true &&
+            plan.made === "audio" &&
+            rec.cut?.section === undefined &&
+            plan.libraryType.value !== "podcasts"
+          ? ("look_up" as const)
+          : undefined;
     const notBuilt =
       hadLoudness && own["loudness"] === "off"
         ? "untag_loudness"
@@ -4114,6 +4138,7 @@ export const makeTasks = (
       cover,
       square,
       loudness,
+      ...(lyrics === undefined ? {} : { lyrics }),
     };
   };
   // What a remake reads of the layers: the container the file has, where it
@@ -4397,7 +4422,7 @@ export const makeTasks = (
       parts: src.parts,
       record: src.record,
     }).steps.some((x) => x.step === "segments");
-    return remake.changes || segments
+    return remake.changes || segments || remake.lyrics !== undefined
       ? ({ outcome: "in_place" } as const)
       : ({ outcome: "nothing" } as const);
   };
@@ -4437,7 +4462,18 @@ export const makeTasks = (
       const outs = yield* delivered(t.id, t.epoch);
       const target = parse<ReworkOf>(t.rework);
       const rework: ReworkWork | undefined =
-        target === undefined ? undefined : { ...target, path: yield* reworkMediaOf(target.result) };
+        target === undefined
+          ? undefined
+          : yield* Effect.gen(function* () {
+              const lyrics = hasWords(target.record.lyrics?.state)
+                ? yield* library.lyricsFile(target.result)
+                : undefined;
+              return {
+                ...target,
+                path: yield* reworkMediaOf(target.result),
+                ...(lyrics === undefined ? {} : { lyrics }),
+              };
+            });
       // An action's remake asks no site and converts nothing: it does what
       // `remakeOf` says of the file.
       const remake =
@@ -4454,13 +4490,17 @@ export const makeTasks = (
           : remake === undefined
             ? reworkNeeds(plan, offer, rework)
             : ((n) => {
-                // An action's remake fetches SponsorBlock's segments alone.
-                const steps = n.steps.filter((x) => x.step === "segments");
+                // An action's remake fetches SponsorBlock's segments and the
+                // song's lyrics alone.
+                const steps: ReadonlyArray<PlannedStep> = [
+                  ...n.steps.filter((x) => x.step === "segments"),
+                  ...(remake.lyrics === "look_up" ? [lyricsStep] : []),
+                ];
                 return {
                   ...n,
                   steps,
                   convert: false,
-                  changes: remake.changes || steps.length > 0,
+                  changes: remake.changes || steps.length > 0 || remake.lyrics !== undefined,
                   cutAgain: false,
                 };
               })(reworkNeeds(plan, offer, rework));
@@ -4519,7 +4559,7 @@ export const makeTasks = (
         ) ?? {};
       // A rework pass that changed nothing returns the result's own file,
       // outside the work folder: its end records it as unchanged.
-      const pass =
+      const passed =
         passRow !== undefined
           ? {
               path: passRow.path,
@@ -4543,7 +4583,7 @@ export const makeTasks = (
         const state: "pending" | "done" | "not_made" =
           end?.state === "not_made"
             ? "not_made"
-            : s.step === "segments"
+            : s.step === "segments" || s.step === "lyrics"
               ? end?.state === "done"
                 ? "done"
                 : "pending"
@@ -4564,14 +4604,47 @@ export const makeTasks = (
         };
       });
       const extraOf = (name: StepKey) => extras.find((e) => e.step.step === name);
+      // What the lyrics step found, once it ended.
+      const lookedUp = extraOf("lyrics");
+      const { own: ownWords, ...found } = (
+        lookedUp?.state === "done" ? (lookedUp.data ?? {}) : {}
+      ) as { readonly own?: true } & Partial<LyricsRecord>;
+      const lyrics =
+        ownWords === true || found.state === undefined ? undefined : (found as LyricsRecord);
+      // What a remake writes of the words in its file's tags, as the file has
+      // them there: what a new look-up found takes the place of those it has,
+      // and one that found none leaves them.
+      const wordsChange =
+        rework !== undefined &&
+        rework.record.embedded?.tags === true &&
+        tagsHold(rework.record.container) &&
+        (remake?.lyrics === "left_out" || hasWords(lyrics?.state));
+      // A click for a song's lyrics that changes nothing in its file, as one
+      // that found none, writes the file no new time and runs no pass.
+      const pass =
+        passed ??
+        (remake?.lyrics !== undefined &&
+        !remake.changes &&
+        !wordsChange &&
+        extras.every((e) => e.step.step === "lyrics" && e.state !== "pending")
+          ? { path: rework!.path, container: rework!.record.container ?? "", arrived: undefined }
+          : undefined);
       const mainDone = list
         ? walked
         : source !== undefined || (main !== undefined && remaining.length === 0);
       // The outputs of their own: files Media makes beside the media, and a
       // subtitles-only task's media, its tracks as files.
-      const own = (rework === undefined ? (plan.outputs ?? []) : []).flatMap(
-        (o): ReadonlyArray<PlannedOutput> =>
-          o.output !== "media"
+      const own = (
+        rework === undefined
+          ? (plan.outputs ?? [])
+          : remake?.lyrics === "look_up"
+            ? [{ output: "lyrics", required: false, from: ["lyrics"] } as const]
+            : []
+      ).flatMap((o): ReadonlyArray<PlannedOutput> =>
+        // A song whose look-up found no words makes no file of them.
+        o.output === "lyrics" && lookedUp?.state === "done" && !hasWords(lyrics?.state)
+          ? []
+          : o.output !== "media"
             ? [o]
             : plan.made !== "subtitles"
               ? []
@@ -4665,6 +4738,8 @@ export const makeTasks = (
         mediaResult: mediaOut?.result ?? undefined,
         extras,
         extraOf,
+        lyrics,
+        wordsChange,
         outputs,
         passEnd,
         passShown,
@@ -4703,10 +4778,11 @@ export const makeTasks = (
   const stepRef = (t: LightRow, name: StepKey): StepRef => refOf(t.id, t.epoch, name);
   // Whether an extra's step stands where the pass, or the task's end,
   // waits for it: running, ready and not held yet, or held on what lifts by
-  // itself soon.  SponsorBlock's segments are always waited for: Sites
-  // bounds their outage.  In a rework every step it needs is waited for.
+  // itself soon.  SponsorBlock's segments and a song's lyrics are always
+  // waited for: Sites bounds their outage.  In a rework every step it needs is waited for.
   const worthWaiting = (t: TaskRow, w: Work, e: Work["extras"][number]) => {
-    if (w.rework !== undefined || e.step.step === "segments") return true;
+    if (w.rework !== undefined || e.step.step === "segments" || e.step.step === "lyrics")
+      return true;
     const ref = stepRef(t, e.step.step);
     if (runningStep(ref)) return true;
     const hold = dispatcher().lastHold(ref);
@@ -4720,6 +4796,7 @@ export const makeTasks = (
         w.rework !== undefined ||
         (e.step.step === "subtitles" && w.plan.embed?.subtitles === true) ||
         (e.step.step === "thumbnail" && w.plan.embed?.cover === true) ||
+        (e.step.step === "lyrics" && w.plan.embed?.tags === true) ||
         e.step.step === "segments",
     );
   // Whether an extra's step is still wanted: an output of its own waits on
@@ -5316,7 +5393,11 @@ export const makeTasks = (
     // rework; a list's, once its walk is complete, the folder it keeps placed
     // by its first own step.
     const begun = w.list ? w.mainDone : t.wf !== null || w.mediaDelivered || w.rework !== undefined;
-    if (begun) for (const e of w.extras) if (extraWanted(w, e)) out.push(e.step.step);
+    // A song's look-up asks by its file's own title, artist and length, so it
+    // waits for the file.
+    const has = (e: Work["extras"][number]) =>
+      e.step.step !== "lyrics" || w.mainDone || w.mediaDelivered || w.rework !== undefined;
+    if (begun) for (const e of w.extras) if (has(e) && extraWanted(w, e)) out.push(e.step.step);
     const passReady =
       w.needsPass &&
       w.pass === undefined &&
@@ -5635,9 +5716,40 @@ export const makeTasks = (
       if (w.outputs.some((x) => x.state !== "delivered" && x.state !== "not_made")) return false;
       if (stepKeys.some((k) => runningStep(stepRef(t, k)))) return false;
       if ((yield* askOf(t, w.a, w.plan)) !== undefined) return false;
+      yield* settleLyrics(t, w);
+      // Asked for by a click, a song's lyrics that weren't found are told of.
+      const found = w.remake?.lyrics === "look_up" ? w.lyrics?.state : undefined;
+      if (found !== undefined && !hasWords(found))
+        yield* noticeOnce(t.id, t.epoch, "extra_not_made", {
+          output: "lyrics",
+          reason:
+            found === "unreachable"
+              ? { code: "no_answer", params: { site: "lrclib" } }
+              : { code: "none_found" },
+        });
       yield* end(t.id, "done");
       return true;
     });
+  // Makes what the task's look-up found the result's own (`setLyrics`), once
+  // its media is delivered: before the file of the words goes beside it, or
+  // as the task ends with none.  A look-up that found no words leaves those
+  // the song has.
+  const settleLyrics = (t: TaskRow, w: Work) =>
+    Effect.gen(function* () {
+      const result = w.mediaResult;
+      if (result === undefined) return;
+      const out = w.remake?.lyrics === "left_out";
+      if (!out) {
+        if (w.lyrics === undefined) return;
+        const had = (yield* library.recordOf(result))?.record.lyrics;
+        if (hasWords(had?.state) && !hasWords(w.lyrics.state)) return;
+      }
+      const kept = yield* library.setLyrics(result, out ? undefined : w.lyrics);
+      if (kept !== undefined) yield* notice(t.id, t.epoch, "old_file_kept", { path: kept });
+    }).pipe(
+      // Its drive went meanwhile: the song is whole, and Look again sets it right.
+      Effect.catch((e) => Effect.logWarning("a song's lyrics weren't recorded", e)),
+    );
 
   // What each fetch of extras is for, by the outputs a person knows it by, as
   // the last `advanceU` found the plan wanting it: once an edit turned one
@@ -5648,6 +5760,7 @@ export const makeTasks = (
     "extras.subtitles": "subtitles",
     "embed.subtitles": "subtitles",
     "extras.transcript": "transcript",
+    "extras.lyrics": "lyrics",
     "extras.thumbnail": "thumbnail",
     "embed.cover": "thumbnail",
   };
@@ -5731,7 +5844,11 @@ export const makeTasks = (
         yield* d.withdraw(step);
         // An extra nothing wants any more, as after an edit turned it off.
         if (
-          (k === "subtitles" || k === "thumbnail" || k === "segments" || k.startsWith("output:")) &&
+          (k === "subtitles" ||
+            k === "thumbnail" ||
+            k === "segments" ||
+            k === "lyrics" ||
+            k.startsWith("output:")) &&
           k !== w?.main?.step &&
           runningStep(step)
         ) {
@@ -7855,6 +7972,59 @@ export const makeTasks = (
       }).pipe(failOnDefect(step.task), Effect.asVoid),
     );
 
+  // A song's lyrics: the words in a file of the work folder, which the pass
+  // and the output read, and what the look-up found as the step's end.  One
+  // that got no answer, or that the manifest refuses, ends the step as well:
+  // a song never waits for its words, nor fails for them.
+  const keepLyrics = (t: TaskRow, got: Lyrics, at: Micros, own = false) =>
+    Effect.gen(function* () {
+      const work = yield* workDirOf(t.id);
+      let state = got.state;
+      if (hasWords(state)) {
+        const file =
+          work === undefined ? undefined : path.join(work, `lyrics.${lyricsExtension(state)}`);
+        const kept =
+          file !== undefined &&
+          (yield* files.write(file, got.text ?? "").pipe(
+            Effect.as(true),
+            Effect.catch(() => Effect.succeed(false)),
+          ));
+        if (kept)
+          yield* sql`
+            INSERT INTO tasks_files (task, epoch, step, path, parts, complete)
+            VALUES (${t.id}, ${t.epoch}, 'lyrics', ${inWork(t.id, file)}, '[]', 1)
+            ON CONFLICT (task, epoch, step, path) DO UPDATE SET complete = 1`;
+        else state = "unreachable";
+      }
+      yield* setStepEnd(t.id, t.epoch, "lyrics", "done", {
+        state,
+        source: "lrclib",
+        ...(got.id === undefined ? {} : { id: got.id }),
+        at,
+        ...(own ? { own } : {}),
+      });
+      yield* hub.publish({ type: "task", key: t.id });
+      yield* advanceU(t.id);
+    });
+  // The look-ups that weren't sent since the song's own file has words.
+  const ownWords = new Set<string>();
+  const onLyricsEnd = (step: StepRef) =>
+    landing(step, (e: SiteEnded<Lyrics>) =>
+      Effect.gen(function* () {
+        const own = ownWords.delete(stepId(step));
+        const t = yield* current(step);
+        if (t === undefined) return;
+        if (e._tag === "hold") {
+          yield* readyHeld(t, step, e.hold);
+          return yield* advanceU(t.id);
+        }
+        const refused = e._tag === "failed" && e.failure.code === "site_refused";
+        const got: Lyrics =
+          e._tag === "done" ? e.value : { state: refused ? "refused" : "unreachable" };
+        yield* keepLyrics(t, got, yield* now, own);
+      }).pipe(failOnDefect(step.task), Effect.asVoid),
+    );
+
   const onPassEnd = (step: StepRef) =>
     landing(step, (e: PassEnded) =>
       Effect.gen(function* () {
@@ -8465,6 +8635,17 @@ export const makeTasks = (
           : rec?.cut?.marked !== undefined && sb.mode === "mark"
             ? { mode: "mark" as const, segments: rec.cut.marked }
             : undefined;
+    // The words the tags are written with: those just looked up, else those the
+    // file being remade came with.
+    const lookedUp = w.extraOf("lyrics")?.files[0]?.path;
+    const words =
+      rm?.lyrics === "left_out"
+        ? ("left_out" as const)
+        : lookedUp !== undefined
+          ? { path: lookedUp }
+          : w.rework?.lyrics !== undefined
+            ? { path: w.rework.lyrics }
+            : undefined;
     const picked = (w.plan.picks ?? []).flatMap((p) => p.parts);
     const partsFrom = w.rework === undefined ? picked : w.rework.parts;
     const parts = [
@@ -8528,6 +8709,7 @@ export const makeTasks = (
               ? {}
               : { loudness: "tags" as const }),
       work,
+      ...(words === undefined ? {} : { lyrics: words }),
       ...(rm !== undefined
         ? {
             embed: {
@@ -9557,7 +9739,8 @@ export const makeTasks = (
 
       if (step.kind === "fetch" || step.kind === "subtitles" || step.kind === "thumbnail") {
         const planned = isMain ? w.main : w.extraOf(step.kind)?.step;
-        if (planned === undefined || planned.step === "segments") return { _tag: "ended" } as const;
+        if (planned === undefined || planned.step === "segments" || planned.step === "lyrics")
+          return { _tag: "ended" } as const;
         // A list's own steps fix none of the choices its entries read.
         if (!w.list) yield* recordStarted(t.id, step.kind, w.plan);
         // What its picks already complete weigh, noted before the download
@@ -9645,12 +9828,74 @@ export const makeTasks = (
         return r;
       }
 
+      if (step.kind === "lyrics") {
+        if (w.extraOf("lyrics") === undefined) return { _tag: "ended" } as const;
+        const planned = passInputOf(w, work);
+        if (planned === undefined) return { _tag: "ended" } as const;
+        const asked = w.remake?.lyrics === "look_up";
+        // Asked for by a click, it is looked up again whatever was found before.
+        const known = asked
+          ? undefined
+          : yield* library.lyricsKnown({ site: t.item_site, id: t.item_id });
+        if (known !== undefined) {
+          const { state, id, at } = known.record;
+          yield* keepLyrics(
+            t,
+            {
+              state,
+              ...(id === undefined ? {} : { id }),
+              ...(known.text === undefined ? {} : { text: known.text }),
+            },
+            at,
+          );
+          return { _tag: "ended" } as const;
+        }
+        // Its title and artist are those its tags are written with, which its
+        // own file may give: FFmpeg reads them.
+        const held = yield* media().toolHold(tryAt);
+        if (held !== undefined) return { _tag: "hold", hold: held } as const;
+        // Delivered before its lyrics were asked for, the song is where it went.
+        const input =
+          w.rework !== undefined || !w.mediaDelivered || w.mediaResult === undefined
+            ? planned
+            : {
+                ...planned,
+                own:
+                  (yield* library.recordOf(w.mediaResult))?.record.own ?? ("unrecorded" as const),
+                files: (yield* library.filesOf(w.mediaResult))
+                  .filter((x) => x.output === "media")
+                  .map((x) => ({ path: x.path, parts: planned.parts })),
+              };
+        yield* recordStarted(t.id, "lyrics", w.plan);
+        const song = media()
+          .songOf(input, { catalog: w.offer.catalog, link: w.offer.link })
+          .pipe(
+            Effect.map((s) => {
+              if (s?.own !== true || asked) return s;
+              ownWords.add(stepId(step));
+              return undefined;
+            }),
+          );
+        const r = yield* sites().lyrics(
+          step,
+          t.item_site,
+          song,
+          asked,
+          onLyricsEnd(step),
+          extra,
+          tryAt,
+        );
+        if (r._tag === "started") yield* hub.publish({ type: "task", key: t.id });
+        return r;
+      }
+
       if (step.kind === "pass") {
         // Each embedded extra the pass goes without, which it never waits
         // for again this epoch: subtitles with Embed now, a cover with its
         // rework (`extraWaitsOut`).
         for (const e of embeddedOf(w)) {
-          if (e.state === "done" || e.without || e.step.step === "segments") continue;
+          if (e.state === "done" || e.without) continue;
+          if (e.step.step === "segments" || e.step.step === "lyrics") continue;
           yield* setStepEnd(t.id, t.epoch, `without:${e.step.step}`, "without");
           if (e.step.step === "subtitles")
             yield* noticeOnce(t.id, t.epoch, "subtitles_not_embedded", {});
@@ -9887,7 +10132,7 @@ export const makeTasks = (
           const d = ownDelivering(w, x, beside);
           return d === undefined ? [] : [d];
         });
-      if (w.rework !== undefined) return yield* deliverRework(t, w, step);
+      if (w.rework !== undefined && !w.mediaDelivered) return yield* deliverRework(t, w, step);
       if (w.list) {
         const target = listTarget(t, w);
         if (target === undefined || extras.length === 0) return { _tag: "ended" } as const;
@@ -9901,6 +10146,7 @@ export const makeTasks = (
           const state = yield* env.folderState(path.dirname(media_.path), yield* now);
           if (state._tag === "hold") return { _tag: "hold", hold: state.hold } as const;
         }
+        if (extras.some((x) => x.output === "lyrics")) yield* settleLyrics(t, w);
         return yield* startDelivery(t, { to: "beside", result, files: extras });
       }
       const mediaFiles: ReadonlyArray<DeliveryFile> =
@@ -9966,6 +10212,7 @@ export const makeTasks = (
           ...passed,
           ...(w.offer.file === undefined ? {} : { sort: w.offer.file.sort }),
           ...(held.length === 0 ? {} : { chapters: held }),
+          ...(w.lyrics === undefined ? {} : { lyrics: w.lyrics }),
           ...((w.split ?? []).length > 0
             ? {
                 split: {
@@ -10247,6 +10494,11 @@ export const makeTasks = (
             INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
             VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${target?.result ?? null},
               ${yield* now})`;
+          // Words taken out of it take their file along, whatever the task's want
+          // is now; new ones are recorded as their file goes beside it.
+          const w = yield* workOf(t);
+          if (w?.remake?.lyrics === "look_up") return yield* advanceU(t.id);
+          if (w?.remake?.lyrics === "left_out") yield* settleLyrics(t, w);
           return yield* end(t.id, "done");
         }
         case "refused": {
@@ -16674,6 +16926,7 @@ export const makeTasks = (
     thumbnail: "extras.thumbnail",
     description: "extras.description",
     metadata: "extras.nfo",
+    lyrics: "extras.lyrics",
     transcript: "extras.transcript",
     list_files: "extras.listFiles",
   };
@@ -16909,6 +17162,8 @@ export const makeTasks = (
           reason === "no_spoken_captions"
         )
           return [];
+        // The song itself offers to look its lyrics up again.
+        if (output === "lyrics" && t.rework !== null) return [];
         // A cover the pass went without is made again by rework.
         if (output === "thumbnail" && plan.choices[key]?.value !== true)
           return plan.choices["embed.cover"]?.value === true ? [reworkAction(t)] : [];
@@ -17703,7 +17958,8 @@ export const makeTasks = (
         x === "thumbnail" ||
         x === "description" ||
         x === "metadata" ||
-        x === "transcript",
+        x === "transcript" ||
+        x === "lyrics",
     ),
     ...(o.vr === undefined ? {} : { vr: o.vr }),
     ...offerTimeline(o),
@@ -18436,6 +18692,7 @@ export const makeTasks = (
           ...(part === undefined ? {} : { part }),
           ...(kind === "probe" ||
           kind === "segments" ||
+          kind === "lyrics" ||
           kind === "fetch" ||
           kind === "subtitles" ||
           kind === "thumbnail"

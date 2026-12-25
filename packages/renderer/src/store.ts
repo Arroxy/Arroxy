@@ -22,6 +22,7 @@ import type {
   ProfileRecord,
   ItemRecord,
   QueueRecord,
+  LyricsRecord,
   ResultRecord,
   SettingRecords,
   SignInRecord,
@@ -68,6 +69,7 @@ export type NotesRead = Read<typeof NotesRecord>;
 export type Add = Read<typeof AddRecord>;
 /** A file the library records, with the actions that fit it. */
 export type Result = Read<typeof ResultRecord>;
+export type Lyrics = Read<typeof LyricsRecord>;
 /** A paragraph of a result's current transcript. */
 export type Passage = Read<typeof PassageRecord>;
 /** One entry a list's question lists, as its walk listed it. */
@@ -425,6 +427,8 @@ export type Store = {
   getAdd: (key: string) => Promise<Add>;
   /** Reads one result as `get` does, its actions as they stand now. */
   getResult: (id: string) => Promise<Result>;
+  /** The words of result `id`'s song, from its lyrics file as it is now; undefined where the file isn't there. */
+  getLyrics: (id: string) => Promise<Lyrics | undefined>;
   /** The results whose files are there, by id, of the finished downloads these lists' tasks have under them that `narrowed`, filters of the core, leaves. */
   resultsUnder: (lists: ReadonlyArray<string>, narrowed: object) => Promise<ReadonlyArray<string>>;
   /** What a feedback report, about the task `about` when given, would carry, as the core shows it; undefined where this core offers no feedback. */

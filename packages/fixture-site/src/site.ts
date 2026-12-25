@@ -77,6 +77,15 @@
 //                                  UUID, videoDuration, locked, votes, description }],
 //                                  or 404 when it has none
 //
+// And lrclib.net's API (https://lrclib.net/docs), which a site rule points
+// at `http://fixture.test/lrclib`; its words are made up:
+//   GET /lrclib/get?track_name=<title>&artist_name=<artist>&duration=<s>
+//                                  the item's own `lyrics`, for its title,
+//                                  its artist and its length within two
+//                                  seconds, as { id, trackName, artistName,
+//                                  albumName, duration, instrumental,
+//                                  plainLyrics, syncedLyrics }, or 404
+//
 // And a BotGuard for the site proof's minter (botguard.ts): its home page at
 // `/botguard/`, its interpreter, and `POST /api/jnn/v1/GenerateIT`.
 //
@@ -221,6 +230,14 @@ export interface Segment {
   readonly actionType?: string; // `skip` when absent
 }
 
+// What lrclib.net knows of a song: words timed line by line (LRC), plain
+// ones, or that it has none.
+export interface Lyrics {
+  readonly timed?: string;
+  readonly plain?: string;
+  readonly instrumental?: true;
+}
+
 // One encoding the site serves.  Codecs are named as sites name them
 // (`avc1.640028`, `mp4a.40.2`); a format with neither a picture nor a
 // sound is a document, served as is, unless it is one of a post's images
@@ -298,6 +315,8 @@ export interface Item {
   readonly live?: true;
   // What SponsorBlock knows of it at the start, under its id.
   readonly segments?: ReadonlyArray<Segment>;
+  // What lrclib.net knows of it, under its artist, title and `duration`.
+  readonly lyrics?: Lyrics;
   // Only a signed-in request sees it (`true`, as an age gate), or only one
   // signed in to one of these accounts (members-only); any other answers
   // 403 `{"error":"sign_in"}`.
@@ -1405,6 +1424,9 @@ export interface Site {
   // How SponsorBlock answers: with the segments it knows (the default), as
   // having none for any video (404), or as down (503).
   readonly sponsorBlock: (mode: "answers" | "none" | "down") => void;
+  // How lrclib.net answers: with the songs it knows (the default), as
+  // knowing none (404), or as down (503).
+  readonly lrclib: (mode: "answers" | "none" | "down") => void;
   // The stand-in for the maintainers' feedback intake (`POST /feedback`, a
   // hand-written wire: JSON, the `x-arroxy-upload: feedback-v1` marker, 201
   // once stored, 429 with `Retry-After` when limiting): the bodies it
@@ -1813,6 +1835,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
   const spents = new Map<string, { readonly until?: string }>();
   const subtitlesLimits = new Map<string, { readonly retryAfter?: number }>();
   let sponsorMode: "answers" | "none" | "down" = "answers";
+  let lrclibMode: "answers" | "none" | "down" = "answers";
   const reports: Array<string> = [];
   const imagesStored: Array<{ report: string; image: number; bytes: string }> = [];
   let intake:
@@ -1832,6 +1855,37 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     res
       .writeHead(429, { "content-type": "application/json" })
       .end(JSON.stringify({ error: "allowance", ...a }));
+
+  // lrclib.net's get: one song by its title, artist and length.
+  const lyricsOf = (q: URLSearchParams, res: http.ServerResponse) => {
+    const json = (status: number, body: unknown) =>
+      res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+    if (lrclibMode === "down") return json(503, { message: "Service Unavailable" });
+    const fold = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
+    const it = [...byId.values()].find(
+      (i) =>
+        i.lyrics !== undefined &&
+        fold(i.catalog?.songTitle ?? i.title) === fold(q.get("track_name")) &&
+        fold(i.catalog?.artist) === fold(q.get("artist_name")) &&
+        Math.abs((i.duration ?? 0) - Number(q.get("duration"))) <= 2,
+    );
+    if (lrclibMode === "none" || it?.lyrics === undefined)
+      return json(404, {
+        message: "Failed to find specified track",
+        name: "TrackNotFound",
+        statusCode: 404,
+      });
+    return json(200, {
+      id: 1,
+      trackName: it.catalog?.songTitle ?? it.title,
+      artistName: it.catalog?.artist,
+      albumName: it.catalog?.album ?? "",
+      duration: it.duration,
+      instrumental: it.lyrics.instrumental === true,
+      plainLyrics: it.lyrics.plain ?? it.lyrics.timed?.replace(/^\[[^\]]*\] ?/gm, "") ?? null,
+      syncedLyrics: it.lyrics.timed ?? null,
+    });
+  };
 
   // SponsorBlock's skipSegments: the categories as a JSON array or repeated
   // `category`, `sponsor` alone by default, and `skip` segments unless
@@ -2118,6 +2172,10 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       skipSegments(url.searchParams, res);
       return;
     }
+    if (url.pathname === "/lrclib/get" && req.method === "GET") {
+      lyricsOf(url.searchParams, res);
+      return;
+    }
     const m =
       /^\/item\/([^/]+)(?:\/(file)(?:\/([^/]+))?|\/subtitle\/([^/]+)\.([a-z0-9]+)|\/thumbnail\/([^/]+))?$/.exec(
         url.pathname,
@@ -2363,6 +2421,9 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     },
     sponsorBlock: (mode) => {
       sponsorMode = mode;
+    },
+    lrclib: (mode) => {
+      lrclibMode = mode;
     },
     feedback: reports,
     feedbackImages: imagesStored,

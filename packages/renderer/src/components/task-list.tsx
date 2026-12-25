@@ -2440,7 +2440,10 @@ function RowMenu({
     <DropdownMenuItem
       key={a.code}
       disabled={a.unavailable !== undefined}
-      onClick={() => record && pane.show({ action: a, result: record })}
+      // One that asks for no choice goes as it is.
+      onClick={() =>
+        a.slots === undefined ? run(a) : record && pane.show({ action: a, result: record })
+      }
     >
       <ActionIcon code={a.code} />
       {text(a)}

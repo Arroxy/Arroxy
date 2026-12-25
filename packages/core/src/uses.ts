@@ -71,6 +71,7 @@ const things = [
   "audio_only",
   "convert",
   "sponsorblock",
+  "lyrics",
   // A report sent about one download, and one sent with links of downloads.
   "report_download",
   "report_links",
@@ -309,6 +310,7 @@ export const usesOfDownload = (d: Downloaded): ReadonlyArray<string> => {
     audio_only: set("kind", (v) => v === "audio"),
     convert: set("convert.missing", yes),
     sponsorblock: set("sponsorBlock.mode", (v) => v !== undefined && v !== "off"),
+    lyrics: set("extras.lyrics", yes),
   };
   return Object.entries(uses).flatMap(([t, is]) => (is === true ? [t] : []));
 };

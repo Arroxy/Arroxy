@@ -853,6 +853,7 @@
       "loudness": "Evens out the sound of the files Arroxy saves. Stable volume, where you pick a download's sound, gets the site's own version with loud parts quieter.",
       "split.chapters": "Copies each chapter into its own numbered file, named and tagged by the chapter's title. No quality lost.",
       "cover.shape": "Players show a music or podcast cover square; a video thumbnail is wide, so it would show with bars.",
+      "extras.lyrics": "Looks each song up at lrclib.net, a free lyrics site. It gets the song's title, artist and length, and your IP address.",
       "convert.quality": "Arroxy turns this into each encoder's own setting, so it means the same on the graphics card and on the processor.",
       "convert.speed": "Slower squeezes more out of the processor; the graphics card is fast either way."
     },
@@ -1056,6 +1057,13 @@
     "listFiles": "Each video you keep from the list becomes a download of its own.",
     "noFiles": "Nothing to show until the link is looked up.",
     "rightFile": "Not the right file?",
+    "lyrics": {
+      "title": "Lyrics",
+      "from": "{state} · from {source}",
+      "showAll": "{count, plural, one {Show the whole line} other {Show all # lines}}",
+      "showLess": "Show less",
+      "gone": "The lyrics file isn't there now"
+    },
     "extra": "(extra)",
     "output": {
       "pending": "Not made yet",
@@ -1123,6 +1131,7 @@
     "thumbnail": "Thumbnail",
     "description": "Description",
     "metadata": "Info file for media servers",
+    "lyrics": "Lyrics",
     "transcript": "Transcript",
     "list_files": "The list's own files",
     "playlist": "Playlist file",
@@ -1134,6 +1143,7 @@
     "screen": "Choose the list's items",
     "fetch": "Download",
     "segments": "Get SponsorBlock's segments",
+    "lyrics": "Look up the lyrics",
     "deliver": "Move into its folder",
     "seed": "Share with other downloaders",
     "pass": {
@@ -1153,6 +1163,7 @@
       "transcript": "Write the transcript",
       "description": "Write the description",
       "metadata": "Write the info file for media servers",
+      "lyrics": "Save the lyrics",
       "list_files": "Make the list's own files",
       "list_nfo": "Write the list's info file",
       "list_image": "Make the list's image"

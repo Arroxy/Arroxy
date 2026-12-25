@@ -76,6 +76,8 @@ import { Format } from "@arroxy/contract/plan";
 import { actions } from "@arroxy/contract/codes";
 import { audioContainers, videoContainers } from "./containers.ts";
 import { resultActs, timed } from "./kindUses.ts";
+import { hasWords, type LyricsRecord } from "./lyrics.ts";
+import { decodeText } from "./media-subtitles.ts";
 import { type CopyFile, type Made, same } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
 
@@ -403,6 +405,10 @@ export interface ResultRecord {
   // What the file's own tags said over its page's (Media's `Passed.own`);
   // absent in a record from before it was kept.
   readonly own?: SongTags;
+  // How the song's lyrics were last looked up; absent for one never looked
+  // up, or whose lyrics the person took out.  The words are in its `lyrics`
+  // file, and in its tags where its container holds them.
+  readonly lyrics?: LyricsRecord;
   // The item's chapters as the file spans them, in ms of its own time: the
   // site's, shifted and trimmed to what its cut kept, which Trim offers as
   // parts.  None for an item with none, or a record from before they were
@@ -1016,6 +1022,7 @@ export interface ResultView {
   readonly sort?: string; // what sort of file its link led straight to
   readonly cut: boolean; // its file was cut, by a section or SponsorBlock's segments
   readonly chapters: ResultRecord["chapters"];
+  readonly lyrics: ResultRecord["lyrics"];
 }
 
 /**
@@ -1847,6 +1854,9 @@ export const makeLibrary = (
   // Whether SponsorBlock covers a site (Sites' rules), which a result's
   // SponsorBlock action needs.
   sponsorBlockCovers: (site: string) => boolean = () => false,
+  // Whether the manifest refuses lrclib.net now (Sites' `lyricsRefused`), so
+  // that a song offers no look-up that would send nothing.
+  lyricsRefused: (site: string) => boolean = () => false,
 ) => {
   // The items the lists hold, nested lists included (`where.list`), which
   // sit above Library; the daemon wires them in.
@@ -2011,6 +2021,23 @@ export const makeLibrary = (
   // file where its volume is mounted now or was last seen, with its own
   // state, and the item's title and gone mark.
   const transcripts = makeTranscripts(sql);
+  const lyricsFile = (result: string) =>
+    Effect.gen(function* () {
+      const f = (yield* sql<{ volume: string; path: string }>`
+        SELECT volume, path FROM library_files WHERE result = ${result} AND output = 'lyrics'
+        ORDER BY path LIMIT 1`)[0];
+      return f === undefined ? undefined : (yield* host.at(f.volume, f.path, 0, true)).path;
+    });
+  // More than any song's words, so a file the person put there is never read whole.
+  const LYRICS_MOST = 1024 * 1024;
+  const lyricsText = (result: string) =>
+    Effect.gen(function* () {
+      const file = yield* lyricsFile(result);
+      const size = file === undefined ? undefined : (yield* disk.stat(file))?.size;
+      if (file === undefined || size === undefined || size > LYRICS_MOST) return undefined;
+      const bytes = yield* disk.read(file);
+      return bytes === undefined ? undefined : decodeText(bytes);
+    }).pipe(Effect.catch(() => Effect.succeed(undefined)));
   const resultView = (id: string) =>
     Effect.gen(function* () {
       const r = (yield* sql<{
@@ -2033,6 +2060,7 @@ export const makeLibrary = (
         loudness_tags: number | null;
         loudness_not_tagged: number | null;
         chapters: string | null;
+        lyrics: string | null;
         container: string | null;
         sort: string | null;
         cut: number;
@@ -2042,6 +2070,7 @@ export const makeLibrary = (
           r.made_from, json_extract(r.record, '$.embedded.loudness') AS loudness_tags,
           json_extract(r.record, '$.embedded.loudnessNotTagged') AS loudness_not_tagged,
           json_extract(r.record, '$.chapters') AS chapters,
+          json_extract(r.record, '$.lyrics') AS lyrics,
           json_extract(r.record, '$.container') AS container,
           json_extract(r.record, '$.sort') AS sort,
           (json_extract(r.record, '$.cut.section') IS NOT NULL
@@ -2125,6 +2154,7 @@ export const makeLibrary = (
         cut: r.cut === 1,
         chapters:
           r.chapters === null ? undefined : (JSON.parse(r.chapters) as ResultRecord["chapters"]),
+        lyrics: r.lyrics === null ? undefined : (JSON.parse(r.lyrics) as LyricsRecord),
       } satisfies ResultView;
     });
 
@@ -8125,6 +8155,9 @@ export const makeLibrary = (
                         container: containerOf(v.files)!,
                         loudnessTags: v.loudnessTags || v.loudnessNotTagged,
                         sponsorBlock: !v.cut && sponsorBlockCovers(v.item.site),
+                        ...(v.lyrics === undefined ? {} : { lyrics: v.lyrics.state }),
+                        lyricsRefused: lyricsRefused(v.item.site),
+                        noSong: v.partCopy || v.libraryType === "podcasts",
                       })
                   ).map((a) => {
                     // A remake names the result at this revision, so that
@@ -8141,7 +8174,9 @@ export const makeLibrary = (
                       code: a.code,
                       message: actions[a.code].message,
                       call,
-                      slots: [{ at: ["choices"], need: "choices", keys: a.keys }],
+                      ...(a.keys.length === 0
+                        ? {}
+                        : { slots: [{ at: ["choices"], need: "choices", keys: a.keys }] }),
                       outcome: a.outcome,
                       // A remake sends the old file to the trash.
                       ...deletesMark(
@@ -8222,6 +8257,15 @@ export const makeLibrary = (
                 : [{ ...(c.title === "" ? {} : { title: c.title }), start, end }];
             }),
           ),
+          ...(v.lyrics === undefined
+            ? {}
+            : {
+                lyrics: {
+                  state: v.lyrics.state,
+                  source: v.lyrics.source,
+                  at: rfc3339(v.lyrics.at),
+                },
+              }),
           ...(v.fetched === undefined ? {} : { fetched: v.fetched }),
           leftOut: v.leftOut,
           made: rfc3339(v.made),
@@ -9021,6 +9065,72 @@ export const makeLibrary = (
       files: ReadonlyArray<WorkFile>,
     ): Effect.Effect<DeliveredToList, unknown> => deliverMore(task, { list }, files),
 
+    // What a look-up of the lyrics of `item`'s song found before, so that
+    // downloading it again asks nobody: its newest result's record, with the
+    // words where its state has some, read from the file they are in.  None
+    // for a song whose look-up got no answer, or whose file isn't there.
+    lyricsKnown: (
+      item: ItemKey,
+    ): Effect.Effect<
+      { readonly record: LyricsRecord; readonly text?: string } | undefined,
+      unknown
+    > =>
+      Effect.gen(function* () {
+        const rows = yield* sql<{ id: string; lyrics: string }>`
+          SELECT id, json_extract(record, '$.lyrics') AS lyrics FROM library_results
+          WHERE item_site = ${item.site} AND item_id = ${item.id}
+            AND json_extract(record, '$.lyrics') IS NOT NULL
+          ORDER BY made DESC, rowid DESC`;
+        for (const r of rows) {
+          const record = JSON.parse(r.lyrics) as LyricsRecord;
+          if (record.state === "instrumental" || record.state === "none") return { record };
+          if (!hasWords(record.state)) continue;
+          const text = yield* lyricsText(r.id);
+          if (text !== undefined) return { record, text };
+        }
+        return undefined;
+      }),
+    // The words in `result`'s lyrics file as it is now, whoever changed it;
+    // none for a result with no such file, or one that can't be read now.
+    lyricsText: (result: string) => lyricsText(result),
+    // Where that file is now.
+    lyricsFile: (result: string) => lyricsFile(result),
+    // Makes `lyrics` what `result` keeps of its look-up, none when they were
+    // taken out, and sends the file its earlier ones are in to the trash; the
+    // new ones' file is then delivered beside it.  Done again, it changes
+    // nothing: a look-up is known by its time.  A file the trash refuses, or
+    // whose drive has none, stays, and is recorded no more: its path is answered.
+    setLyrics: (
+      result: string,
+      lyrics: LyricsRecord | undefined,
+    ): Effect.Effect<string | undefined, unknown> =>
+      Effect.gen(function* () {
+        const r = (yield* sql<{ lyrics: string | null }>`
+          SELECT json_extract(record, '$.lyrics') AS lyrics FROM library_results
+          WHERE id = ${result} AND deleted IS NULL`)[0];
+        const had = r?.lyrics == null ? undefined : (JSON.parse(r.lyrics) as LyricsRecord);
+        if (r === undefined || had?.at === lyrics?.at) return undefined;
+        const file = yield* lyricsFile(result);
+        const trashed =
+          file === undefined || !(yield* disk.exists(file))
+            ? undefined
+            : yield* Effect.exit(host.trash(file));
+        yield* sql.withTransaction(
+          Effect.gen(function* () {
+            yield* sql`DELETE FROM library_files WHERE result = ${result} AND output = 'lyrics'`;
+            yield* sql`UPDATE library_results SET revision = revision + 1, record = ${
+              lyrics === undefined
+                ? sql`json_remove(record, '$.lyrics')`
+                : sql`json_set(record, '$.lyrics', json(${JSON.stringify(lyrics)}))`
+            } WHERE id = ${result}`;
+            yield* changed({ type: "result", key: result });
+          }),
+        );
+        return trashed !== undefined && !(Exit.isSuccess(trashed) && trashed.value === "trashed")
+          ? file
+          : undefined;
+      }).pipe(inResult(result)),
+
     // The outputs `result` holds, by output and part, for what a task had
     // still makes beside it: those whose files are present or offline, so
     // one the user deleted is made again.  `look` off reads them as last
@@ -9470,6 +9580,22 @@ const StoredRecord = Schema.Struct({
       track: optional(Num),
       tracks: optional(Num),
       date: optional(Str),
+    }),
+  ),
+  lyrics: optional(
+    Schema.Struct({
+      state: Schema.Literals([
+        "timed",
+        "plain",
+        "instrumental",
+        "none",
+        "unreachable",
+        "refused",
+        "unasked",
+      ]),
+      source: Schema.Literal("lrclib"),
+      id: optional(Num),
+      at: Num,
     }),
   ),
   chapters: optional(Schema.Array(Schema.Struct({ start: Num, end: optional(Num), title: Str }))),

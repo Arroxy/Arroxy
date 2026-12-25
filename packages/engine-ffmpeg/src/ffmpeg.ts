@@ -31,6 +31,7 @@ import type {
 } from "@arroxy/engine/processor";
 import { LOUDNESS_TARGET, replayGain } from "@arroxy/engine/processor";
 import { ARTISTS_TAG, artistsWay, namesOf, packArtists, splitArtists } from "./artists-tag.ts";
+import { asLyricsFrame, isLyricsKey, LYRICS_LANGUAGE, lyricsKey } from "./lyrics-tag.ts";
 import { boxAt, freeformEdit, type FreeformTag, freeformTags, type TopBox } from "./mp4-tags.ts";
 import {
   Spawner,
@@ -177,6 +178,16 @@ const songOf = (p: Probed): SongTags | undefined => {
     date: text("date") ?? text("year"),
   });
   return Object.keys(song).length === 0 ? undefined : song;
+};
+
+// The words `p`'s tags hold (`Inspected.lyrics`), a line's end in each as one
+// newline.  Ogg keeps the file's tags on its sound track.
+const lyricsOf = (p: Probed): Inspected["lyrics"] => {
+  for (const t of [p.format?.tags, ...(p.streams ?? []).map((s) => s.tags)])
+    for (const [key, v] of Object.entries(t ?? {}))
+      if (isLyricsKey(key) && typeof v === "string" && v.trim() !== "")
+        return { text: v.replace(/\r\n?/g, "\n"), key };
+  return undefined;
 };
 
 // The tag of Arroxy's own holding its key for the item (`Tags.item`).
@@ -392,6 +403,7 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
     streams,
     song: songOf(p),
     artistsApart: hasArtistsApart(p) ? true : undefined,
+    lyrics: lyricsOf(p),
     comment:
       p.format?.format_name === "ogg"
         ? readTag(p.streams?.map((s) => s.tags) ?? [], "comment")
@@ -1228,7 +1240,7 @@ type InputCut = {
 const firstPicture = (m: Pick<Make, "inputs">): number =>
   m.inputs.findIndex((input) => input.streams.some((s) => s.kind === "picture"));
 
-type Tagged = Pick<Make, "tags" | "container" | "cover">;
+type Tagged = Pick<Make, "tags" | "lyrics" | "container" | "cover">;
 // An MP3 with a cover is given ID3v2.3 tags, any other ID3v2.4's.
 const olderId3 = (m: Tagged): boolean => m.cover !== undefined && m.container === "mp3";
 // The artists `m` writes one by one, and how its container holds them; none
@@ -1244,7 +1256,10 @@ const artistsApart = (m: Tagged) => {
 // (movenc.c, id3v2enc.c, vorbiscomment.c, matroskaenc.c).
 const songKeys = new Set(["title", "artist", "album_artist", "album", "track", "date"]);
 const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
-  if (m.tags === undefined || m.tags === "none") return [];
+  const key = lyricsKey(m.container);
+  const text = m.lyrics?.text?.replaceAll("\0", "") ?? "";
+  const words = m.tags === "none" || key === undefined || text === "" ? [] : [[key, text] as const];
+  if (m.tags === undefined || m.tags === "none") return words;
   const t = m.tags;
   const c = m.container;
   const apart = artistsApart(m);
@@ -1273,11 +1288,14 @@ const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
     ...(mp4 ? [] : ([[ITEM_TAG, t.item]] as const)),
   ];
   // No argument and no tag holds a NUL.
-  return pairs.flatMap(([k, v]) => {
-    const text = v === undefined ? "" : String(v).replaceAll("\0", "");
-    const out = v === "" && (k === "artist" || k === "album_artist");
-    return text === "" && !out ? [] : [[k, text] as const];
-  });
+  return [
+    ...pairs.flatMap(([k, v]) => {
+      const text = v === undefined ? "" : String(v).replaceAll("\0", "");
+      const out = v === "" && (k === "artist" || k === "album_artist");
+      return text === "" && !out ? [] : [[k, text] as const];
+    }),
+    ...words,
+  ];
 };
 // The tags that go in the FFMETADATA file, for being too long to be
 // arguments: a Windows command line holds 32,767 characters in all, and an
@@ -1558,7 +1576,15 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
     if (!long.includes(k)) args.push("-metadata", `${k}=${v}`);
     // Ogg keeps the file's tags on its sound track, and FFmpeg writes those a
     // track brings from its input over the file's.  Its other tags stay.
-    if (isOgg(c) && songKeys.has(k)) args.push("-metadata:s:a:0", `${k}=`);
+    if (isOgg(c) && (songKeys.has(k) || k === lyricsKey(c))) args.push("-metadata:s:a:0", `${k}=`);
+  }
+  // The words the first input's tags hold go where others take their place,
+  // under whatever key it has them, and where they are taken out.
+  const over = make.lyrics?.over;
+  if (over !== undefined && make.tags !== "none") {
+    const written = tagPairs(make).some(([k]) => k.toLowerCase() === over.toLowerCase());
+    if (!written) args.push("-metadata", `${over}=`);
+    if (isOgg(c) && !(written && over === lyricsKey(c))) args.push("-metadata:s:a:0", `${over}=`);
   }
   // FFmpeg reads several artists as one value or as the first alone, so
   // those of the file it copies tags from are left out, never written wrong.
@@ -2447,8 +2473,26 @@ const divideArtists = (fsys: FileSystem.FileSystem, m: Make) => {
   ).pipe(Effect.catch(() => Effect.succeed(false)));
 };
 
+// Makes the words of an MP3 just made its lyrics (`asLyricsFrame`); false
+// when it couldn't.
+const frameLyrics = (fsys: FileSystem.FileSystem, m: Make) =>
+  m.container !== "mp3" || !tagPairs(m).some(([k]) => k === LYRICS_LANGUAGE)
+    ? Effect.succeed(true)
+    : Effect.scoped(
+        Effect.gen(function* () {
+          const f = yield* fsys.open(m.output, { flag: "r+" });
+          const patch = yield* asLyricsFrame((at, n) => readFull(f, at, n));
+          if (patch === undefined) return false;
+          yield* f.seek(BigInt(patch.at), "start");
+          yield* f.writeAll(patch.bytes);
+          yield* f.sync;
+          return true;
+        }),
+      ).pipe(Effect.catch(() => Effect.succeed(false)));
+
 // Makes `m`'s file.  One whose artists can't be written one by one is made
-// again with the line alone, never left with a value no player can read.
+// again with the line alone, and one whose words can't be made its lyrics
+// without them, never left with a value no player can read.
 const make = (
   spawn: Spawn,
   fsys: FileSystem.FileSystem,
@@ -2457,10 +2501,17 @@ const make = (
   report: Report,
 ) =>
   Effect.gen(function* () {
-    const done = yield* makeFile(spawn, fsys, m, run, report);
-    if ((yield* divideArtists(fsys, m)) || m.tags === undefined || m.tags === "none") return done;
-    const { artists: _, ...tags } = m.tags;
-    return yield* makeFile(spawn, fsys, { ...m, tags }, run, report);
+    let making = m;
+    for (;;) {
+      const done = yield* makeFile(spawn, fsys, making, run, report);
+      if (!(yield* divideArtists(fsys, making)) && typeof making.tags === "object") {
+        const { artists: _, ...tags } = making.tags;
+        making = { ...making, tags };
+      } else if (!(yield* frameLyrics(fsys, making)) && making.lyrics !== undefined) {
+        const { text: _, ...lyrics } = making.lyrics;
+        making = { ...making, lyrics };
+      } else return done;
+    }
   });
 
 const makeFile = (

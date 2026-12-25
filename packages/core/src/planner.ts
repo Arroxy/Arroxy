@@ -249,6 +249,7 @@ export type Reader =
   | "subtitles"
   | "thumbnail"
   | "segments"
+  | "lyrics"
   | "own"
   | "pass"
   | "deliver"
@@ -307,6 +308,7 @@ export const firstReaders = {
   "extras.thumbnail": "thumbnail",
   "extras.description": "own",
   "extras.nfo": "own",
+  "extras.lyrics": "lyrics",
   "extras.transcript": "own",
   "transcript.keep": "own",
   "extras.listFiles": "own",
@@ -373,6 +375,7 @@ export const builtChoices: ReadonlySet<string> = new Set<ChoiceKey>([
   "extras.thumbnail",
   "extras.description",
   "extras.nfo",
+  "extras.lyrics",
   "extras.transcript",
   "transcript.keep",
   "extras.playlist",
@@ -1129,7 +1132,7 @@ export type SoundTracks =
 // these steps got and from the offer, are Media's to work out from the
 // outputs and `embed`.
 
-export type StepName = "fetch" | "subtitles" | "thumbnail" | "segments";
+export type StepName = "fetch" | "subtitles" | "thumbnail" | "segments" | "lyrics";
 // A step after the probe.  `main`: it gets the main output's files, so
 // Library's `begin` gates it and its failure fails the task.  `wantedBy`:
 // on an extra's step, the choices that want it, each on; an edit that
@@ -1162,6 +1165,12 @@ export type PlannedStep =
       readonly main: false;
       readonly wantedBy: ReadonlyArray<string>;
       readonly categories: ReadonlyArray<string>;
+    }
+  | {
+      // The song's words, which Sites looks up under lrclib.net's own site key.
+      readonly step: "lyrics";
+      readonly main: false;
+      readonly wantedBy: ReadonlyArray<string>;
     };
 
 // One output the task makes.  `media` is the main output, whatever its
@@ -1177,6 +1186,7 @@ export interface PlannedOutput {
     | "thumbnail"
     | "description"
     | "metadata"
+    | "lyrics"
     | "list_files"
     | "transcript";
   readonly required: boolean;
@@ -3614,6 +3624,14 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
         }
       : undefined;
   const description = on("extras.description") && (kept.description ?? "") !== "";
+  // Words are timed to the whole song, so a part of one has none, and neither
+  // has each chapter of a longer sound; a podcast's episode is no song.
+  const lyrics =
+    output === "audio" &&
+    on("extras.lyrics") &&
+    range === undefined &&
+    !on("split.chapters") &&
+    value("libraryType") !== "podcasts";
   // A subtitles-only task makes no playlist (library.ts, "A list's
   // folder, its own files and its `.m3u`"); Library writes it for the
   // innermost list.
@@ -3661,6 +3679,9 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
             categories: sponsorBlock.categories,
           },
         ]),
+    ...(lyrics
+      ? [{ step: "lyrics" as const, main: false as const, wantedBy: ["extras.lyrics"] }]
+      : []),
   ];
   const outputsOf = (from: StepName): ReadonlyArray<PlannedOutput> => [
     ...(output === "transcript"
@@ -3693,6 +3714,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       : []),
     ...(description ? [{ output: "description", required: false, from: [] } as const] : []),
     ...(on("extras.nfo") ? [{ output: "metadata", required: false, from: [] } as const] : []),
+    ...(lyrics ? [{ output: "lyrics", required: false, from: ["lyrics"] } as const] : []),
   ];
   const extras = {
     ...(subtitles === undefined ? {} : { subtitles }),

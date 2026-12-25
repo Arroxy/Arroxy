@@ -108,6 +108,7 @@ import {
   servedOf,
   type SubtitleFormat,
 } from "./media-subtitles.ts";
+import { type Song, tagsHold, wordsOf } from "./lyrics.ts";
 import { isJpeg, type OutputInput, type OutputKey, outputMakers } from "./media-outputs.ts";
 import type { Transcribed } from "./media-transcript.ts";
 import {
@@ -221,6 +222,12 @@ export interface PassInput {
     // The thumbnail, any image format; `square`: cropped square to its middle.
     readonly cover?: { readonly path?: string; readonly square?: true };
   };
+  // The song's words, from a text file, times and all where it has them, for
+  // the tags; without times where players show them as text (MP3, M4A).
+  // `left_out`: the input's own are taken out.  Absent, those stay, but
+  // through a cut, whose times would no longer be the file's.  Nothing is
+  // written while `embed.tags` is absent.
+  readonly lyrics?: { readonly path: string } | "left_out";
   // Marked as chapters whatever `embed.chapters` says, or cut out with the
   // chapters shifted, as `cut` says, as a section's is cut.
   readonly sponsorBlock?: {
@@ -471,6 +478,8 @@ const artistsApart = (c: Catalog): ReadonlyArray<string> | undefined =>
   wide(c.artist) === wide(c.artists.join(", "))
     ? c.artists
     : undefined;
+// The day it is where on Earth it is latest, at `at` (`Facts.today`).
+const latestDay = (at: Micros): string => utcDay(at + 14 * 3_600_000_000);
 // Whether a file's date tag can be a song's: it names a year, none before
 // 1000, as a blank one written `0000` or `0001` does, and none to come.
 const isPast = (date: string, today = "9999-12-31"): boolean => {
@@ -591,6 +600,30 @@ export const tagsOf = (t: TagSource, own: SongTags = {}): Tags => {
   ) as Tags;
 };
 
+// What a pass does with the words in a song's tags (`Make.lyrics`): those of
+// `PassInput.lyrics`, else the input's own, which are named here because an
+// MP3's would be lost (engine-ffmpeg, lyrics-tag.ts), and only for a container
+// whose tags hold them: any other carries them as it does each tag it has no
+// name for.
+const lyricsFor = (
+  input: Pick<PassInput, "lyrics">,
+  facts: Pick<Facts, "lyrics">,
+  own: Inspected["lyrics"],
+  container: Container,
+  cuts: boolean,
+): Make["lyrics"] => {
+  const over = own === undefined ? {} : { over: own.key };
+  const given = input.lyrics === "left_out" ? undefined : facts.lyrics;
+  if (given !== undefined)
+    return {
+      text: container === "mp3" || container === "m4a" ? wordsOf(given) : given.trim(),
+      ...over,
+    };
+  if (own === undefined) return undefined;
+  if (input.lyrics === "left_out" || cuts) return over;
+  return tagsHold(container) ? { text: own.text, ...over } : undefined;
+};
+
 // What an embedded track is written in: no container holds LRC.
 type EmbedFormat = Exclude<SubtitleFormat, "lrc"> | "as_served";
 // The format a subtitle track is written in to be embedded in `container`,
@@ -622,6 +655,7 @@ export interface Facts {
   // kept, or with no text to read (absent here too), is left out and said.
   readonly texts?: ReadonlyArray<string | undefined>;
   readonly coverIsJpeg?: boolean;
+  readonly lyrics?: string; // the text of `lyrics`' file; absent when it can't be read
   readonly today?: string; // the day the pass runs, where on Earth it is latest
   // The picture's keyframes near a copied cut's ends, as `snap` asked.
   readonly keyframes?: ReadonlyArray<number>;
@@ -1508,6 +1542,7 @@ export const decide = (
     inspected[0]?.comment?.includes(said.description) === true;
   const { description: _, ...others } = said ?? {};
   const tags = brought ? others : said;
+  const lyrics = lyricsFor(input, facts, inspected[0]?.lyrics, container, kept !== undefined);
   const ownChapters = embed.chapters === "own" && holdsChapters(container) && kept === undefined;
   const embedded: Embedded = {
     subtitles: embeddedSubs,
@@ -1647,6 +1682,7 @@ export const decide = (
       // sound track brings with it.
       tags: tags ?? "none",
       ...(inspected.some((i) => i.artistsApart === true) ? { artists: "left_out" as const } : {}),
+      ...(tags === undefined || lyrics === undefined ? {} : { lyrics }),
       ...(chapters.length > 0 ? { chapters } : ownChapters ? { chapters: "own" as const } : {}),
       ...(coverPath === undefined ? {} : { cover: coverPath }),
       ...(length === undefined ? {} : { duration: length / 1000 }),
@@ -2592,6 +2628,42 @@ export const makeMedia = Effect.fn(function* (
           }),
         );
       }),
+    // What a look-up of a song's lyrics asks by (`Song`): the title and artist
+    // the pass over `input` writes its tags with from `source`, but never an
+    // uploader for an artist its site names none of, and its file's length.
+    // `own`: its file has words already.  Undefined where its one file can't be
+    // read, which the pass says, or FFmpeg isn't set up (`toolHold`).
+    songOf: (
+      input: Pick<PassInput, "files" | "own">,
+      source: TagSource,
+    ): Effect.Effect<(Song & { readonly own: boolean }) | undefined> =>
+      onProcessor(
+        (inst, run) =>
+          Effect.gen(function* () {
+            const [file, another] = input.files;
+            if (file === undefined || another !== undefined) return undefined;
+            const inspected = yield* inst.inspect({ path: file.path, run });
+            const own = ownSong(input, [inspected], latestDay(yield* now));
+            const tags = tagsOf(source, own);
+            const site = named(source.catalog);
+            // The uploader may stand for the artist in a file Arroxy tagged.
+            const stood = input.own === "unrecorded" && own?.artist === site.uploader;
+            return {
+              title: tags.title ?? "",
+              artist: ((stood ? undefined : own?.artist) || site.artist) ?? "",
+              ...(tags.artists?.[0] === undefined ? {} : { first: tags.artists[0] }),
+              seconds: inspected.duration ?? 0,
+              own: inspected.lyrics !== undefined,
+            };
+          }),
+        "media:lyrics",
+      ),
+    // The hold a pass would wait on for FFmpeg, none once it is ready.
+    toolHold: (tryAt?: Micros): Effect.Effect<Hold | undefined> =>
+      Effect.gen(function* () {
+        const t = yield* host.ensureTool("ffmpeg", yield* now, tryAt);
+        return t._tag === "hold" ? t.hold : undefined;
+      }),
     // Runs the main output's pass, or answers the hold that keeps it from
     // starting: FFmpeg being set up, or a CPU slot for a conversion or an
     // exact cut.  Ends `done` with the output, what it holds and what was
@@ -2650,10 +2722,15 @@ export const makeMedia = Effect.fn(function* (
             ),
           );
           const cover = input.embed?.cover?.path;
+          const lyrics =
+            input.lyrics === undefined || input.lyrics === "left_out"
+              ? undefined
+              : yield* disk(files.read(input.lyrics.path));
           const facts: Facts = {
             served: subtitles.map((f, i) => servedOf(f.path, texts[i])),
             texts,
-            today: utcDay((yield* now) + 14 * 3_600_000_000),
+            today: latestDay(yield* now),
+            ...(lyrics === undefined ? {} : { lyrics: decodeText(lyrics) }),
             ...(cover === undefined ? {} : { coverIsJpeg: isJpeg(yield* disk(pictureOf(cover))) }),
           };
           let d = decide(input, inspected, facts);
