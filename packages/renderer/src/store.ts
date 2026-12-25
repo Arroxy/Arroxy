@@ -212,6 +212,8 @@ export type Prefs = {
   readonly downloadsSide: "right" | "left";
   /** Whether they stand beside that page or over it. */
   readonly downloadsPosition: "beside" | "over";
+  /** The search words typed in the add bar go to, by its key; nothing until the core says. */
+  readonly searchOn: string | undefined;
   /** The preferences the user set, which null puts back to what Arroxy ships. */
   readonly userSet: ReadonlySet<Pref>;
 };

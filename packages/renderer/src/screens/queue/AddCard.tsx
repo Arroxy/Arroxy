@@ -12,6 +12,7 @@
 import { useId } from "react";
 import { Info, ListVideo } from "lucide-react";
 import { fileFacts } from "@arroxy/client/file";
+import { linksIn } from "@arroxy/client/links";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { CodedText, OneLine, TaskTitle } from "@/components/coded";
@@ -292,12 +293,18 @@ export function AddCard({
         {untitled ? (
           <>
             {had?.title === undefined ? (
-              <bdi
-                dir="ltr"
-                className="block h-[1lh] shrink-0 truncate font-mono leading-[calc(5/3)]"
-              >
-                {link}
-              </bdi>
+              linksIn(link).length ? (
+                <bdi
+                  dir="ltr"
+                  className="block h-[1lh] shrink-0 truncate font-mono leading-[calc(5/3)]"
+                >
+                  {link}
+                </bdi>
+              ) : (
+                <span className="block h-[1lh] shrink-0 truncate text-sm">
+                  <OneLine>{link}</OneLine>
+                </span>
+              )
             ) : (
               <span className="block h-[1lh] shrink-0 truncate text-sm font-medium text-foreground">
                 <OneLine>{had.title}</OneLine>

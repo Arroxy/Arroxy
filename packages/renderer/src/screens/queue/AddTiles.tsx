@@ -6,7 +6,7 @@
 // in its look (`rowTile`), Just this once; and what a list's ▾ holds, How
 // many and Add without starting. Each is drawn from what its caller says; none decides what it
 // sends.
-import { type ReactNode, type Ref, useState } from "react";
+import { type ReactNode, type Ref, useId, useState } from "react";
 import { ChevronDown, ChevronRight, Download, ListPlus, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +45,7 @@ export function DownloadTile({
   main,
   disabled,
   sending = false,
+  menuDisabled,
   onClick,
   menu,
   more,
@@ -61,6 +62,8 @@ export function DownloadTile({
   disabled: boolean;
   sending?: boolean;
   onClick: () => void;
+  /** The ▾'s own, where it still helps while the tile can't be pressed; else `disabled`. */
+  menuDisabled?: boolean;
   /** What the ▾ opens, given a way to close it; none for a tile with no ▾. */
   menu?: ((close: () => void) => ReactNode) | undefined;
   /** The ▾'s name. */
@@ -104,7 +107,7 @@ export function DownloadTile({
             render={
               <Button
                 variant={look}
-                disabled={disabled}
+                disabled={menuDisabled ?? disabled}
                 aria-label={more}
                 className={cn(
                   "h-12 min-h-[calc(2lh+0.5rem)] w-10 rounded-s-none rounded-e-md border-s-0 px-0",
@@ -267,6 +270,41 @@ export function PausedItem({
       </span>
       {keyless ? null : <Shortcut keys={keysOf("add.paused")} className="self-start" />}
     </Button>
+  );
+}
+
+/** Where a search's words go, in its tile's ▾: every search the core has, the one they go to (`on`) pressed; `run` searches there. */
+export function SearchOn({
+  searches,
+  on,
+  run,
+}: {
+  searches: ReadonlyArray<{ readonly key: string; readonly name: string }>;
+  on: string | undefined;
+  run: (key: string) => void;
+}) {
+  const x = useText();
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-2 p-1">
+      <PopoverHeader>
+        <PopoverTitle id={id}>{x.pref("searchOn")}</PopoverTitle>
+      </PopoverHeader>
+      <div className="flex flex-wrap gap-1.5">
+        {searches.map((q) => (
+          <Button
+            key={q.key}
+            size="sm"
+            variant="outline"
+            aria-pressed={q.key === on}
+            className={cn(q.key === on && "border-primary bg-primary/10")}
+            onClick={() => run(q.key)}
+          >
+            {q.name}
+          </Button>
+        ))}
+      </div>
+    </div>
   );
 }
 

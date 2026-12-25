@@ -18,6 +18,10 @@
 // paste, and under it Just this once changes single choices
 // (`QuickSettings.tsx`). Choose first… (Enter) opens the paste's question
 // in the side pane, the app's chooser; Several links opens its composer.
+// Words typed in place of a link are the core's to judge (`plan`): where it
+// offers to search for them, Search takes the Download tile's place, its ▾
+// picking the site. It, as Enter, looks the words up as a link is and opens
+// what was found; nothing is asked of a site before.
 // The box never holds a second link: several, however they came, are the side
 // pane's, and links the clipboard watch found wait as one row under the box
 // until the person opens them (`CopiedLinks`).
@@ -41,7 +45,9 @@ import {
   Link as LinkIcon,
   ListChecks,
   ListVideo,
+  type LucideIcon,
   Play,
+  Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -118,7 +124,7 @@ import { cn } from "@/lib/utils";
 import { isListRow, looksUp, type Verdict, VerdictNote } from "./PasteRow";
 import { AddCard, missingOf } from "./AddCard";
 import { CopiedLinks } from "./CopiedLinks";
-import { DownloadTile, HowMany, PausedItem, RowTile } from "./AddTiles";
+import { DownloadTile, HowMany, PausedItem, RowTile, SearchOn } from "./AddTiles";
 import { DownloadWith, useWithText, type With } from "./DownloadWith";
 import {
   type AddFlow,
@@ -158,7 +164,7 @@ export function PasteBar({
   // meanwhile shows once the press is over.
   const [pressing, press] = usePressing();
   const flow = useDrawn(work, pressing);
-  const { text, paste, rows, options, links, cardLink, looking, busy, said } = flow;
+  const { text, paste, rows, options, links, words, cardLink, looking, busy, said } = flow;
   const clear = pasteActions(paste, "clear");
   // Links read for long can be cleared too; not at once, as the button takes Paste's place, where a
   // second click may still land.
@@ -205,9 +211,12 @@ export function PasteBar({
   // with another computer is until its text arrives, changes nothing and is
   // said in a toast, which the next paste takes away.
   const emptyTold = useRef<(() => void) | undefined>(undefined);
-  const pasted = async (got: string) => {
+  const forgetEmpty = () => {
     emptyTold.current?.();
     emptyTold.current = undefined;
+  };
+  const pasted = async (got: string) => {
+    forgetEmpty();
     if (got.trim() === "") emptyTold.current = s.toast({ key: "add.clipboardEmpty" });
     else await flow.take(got);
   };
@@ -304,18 +313,25 @@ export function PasteBar({
   // The profile the bar names, the paste's own pick or one held for the
   // next look-up; else none, and each link gets its site's or the device's.
   const named = options.named;
-  // What the core says the typed links, else the paste's, else the options
+  // Something typed over the paste, so what the bar says is of that.
+  const over = links.length > 0 || words !== undefined;
+  // What the core says the typed links or words, else the paste's, else the options
   // alone, would make with these options and this profile. The last answer
   // stands while the next is on its way, so an edit never flashes the bar
   // empty.
-  const shownLinks = links.length
-    ? links.map((url) => ({ _tag: "link" as const, url }))
-    : flow.awaitedLinks
-      ? flow.awaitedLinks.map((url) => ({ _tag: "link" as const, url }))
+  const typedNow = links.length ? links : words === undefined ? flow.awaitedLinks : [words];
+  // A search the box stands for, whose words the core says where else they can go.
+  const oneInput = flow.mine ? paste[0]?.spec.inputs[0] : undefined;
+  const shownLinks = typedNow
+    ? typedNow.map((url) => ({ _tag: "link" as const, url }))
+    : oneInput?._tag === "search"
+      ? [oneInput]
       : // Planned once all its rows have come: the core plans the whole paste each time.
         rows.length && flow.known
         ? rows.map((t) => t.input)
-        : linksIn(cardLink ?? "").map((url) => ({ _tag: "link" as const, url }));
+        : cardLink === undefined
+          ? []
+          : [{ _tag: "link" as const, url: linksIn(cardLink)[0] ?? cardLink }];
   // Before any link, only while something shows what the options give: a change of them, the
   // picker, or every choice in the side pane. With links there is a plan anyway, so opening the
   // picker or Just this once draws neither the bar nor its links again; it is remembered, for
@@ -347,6 +363,7 @@ export function PasteBar({
     // paste's rows do, which a link may lead to.
     JSON.stringify([
       linesNow(s),
+      s.prefs.searchOn ?? null,
       s.profiles.map((q) => q.revision),
       s.defaults.revision,
       flow.known ? rows.map((t) => t.ref.id) : [],
@@ -362,18 +379,18 @@ export function PasteBar({
   );
   const answer = useHeld(answered, pressing);
   const plans = answer.plan?.planned ?? [];
-  const line = profileLine(plans, links.length ? [] : rows);
+  const line = profileLine(plans, over ? [] : rows);
   const edit = useEdit();
   const keepFor = useKeepFor();
   const pickAgain = usePickFor(
-    [...paste.map((a) => a.ref.key), ...links].join(" "),
+    [...paste.map((a) => a.ref.key), ...links, words ?? ""].join(" "),
     options.profile,
   );
   // Forgetting offers the core's Undo, as Sites does.
   const forget = useForget();
   // Its links' own picks go with the paste's, which leaves them alone.
   const takeBack = () => {
-    const own = links.length ? [] : rows.filter(profilePicked);
+    const own = over ? [] : rows.filter(profilePicked);
     if (own.length)
       void edit(own.map((t) => ({ ref: t.ref, patch: { inheritProfile: true } }) as never));
     if (named !== undefined) options.back();
@@ -386,9 +403,8 @@ export function PasteBar({
   const siteProfile = {
     line,
     // One pasted page whose media is embedded from another site, while the
-    // line is about the paste, not links typed over it.
-    embeddedFrom:
-      links.length === 0 && rows.length === 1 ? rows[0]!.summary?.embeddedFrom : undefined,
+    // line is about the paste, not what is typed over it.
+    embeddedFrom: !over && rows.length === 1 ? rows[0]!.summary?.embeddedFrom : undefined,
     onPick: options.profile,
     onBack: takeBack,
     onKeep: (id: LineId) =>
@@ -401,8 +417,11 @@ export function PasteBar({
         : void edit([{ ref: { _tag: "site", site: q.key }, patch: { profile } } as never]),
   };
   // What the line reads the profile's values and the save offers from: the
-  // links' plans where there are links, else the options' own.
-  const linked = shownLinks.length > 0;
+  // links' plans where there are links, else the options' own, as for words
+  // alone no search was made of yet.
+  const linked =
+    shownLinks.length > 0 &&
+    !(plans.length > 0 && plans.every((p) => p.input?.ignored?.code === "not_a_link"));
   const offers = pasteOffers(plans);
   const lined = linked ? pastePlans(plans)[0] : plans[0];
   const saves = (linked ? offers.plan?.actions : plans[0]?.actions) ?? [];
@@ -423,23 +442,25 @@ export function PasteBar({
       : reach;
   // Each link is one item, as its look-up said, or before it the link itself: a choice about a
   // list's entries then does nothing, and has no row.
-  const oneItem = links.length
+  const oneItem = over
     ? plans.length > 0 && plans.every((p) => p.input?.names === "item")
     : rows.length > 0 && rows.every((t) => t.choicesReach === "task");
   // Where the files go, each folder once: a link's from what its task resolved once the look-up
   // has told its library type, which the plan of the bare link can't know; else its plan's. The
   // plans stand in the rows' places but for links typed or awaited, of which some may have no row.
   const valueText = useValueText();
-  const placed = !links.length && !flow.awaitedLinks;
+  const placed = !over && !flow.awaitedLinks;
   const taskOf = new Map(placed ? plans.map((q, i) => [q, rows[i]] as const) : []);
   const choicesOf = usePasteChoices(rows);
   const folders = pasteFolders(plans, (q) => folderOf(taskOf.get(q)), {
     short: (v) => valueText.bare("folder", v as never),
     full: (v) => v,
   }).length;
+  const wordy = text.trim() !== "" && !linksIn(text).length;
   return (
     <AddFrame
       root={{ ...box, ...press }}
+      icon={wordy ? Search : LinkIcon}
       field={
         <LinkField
           ref={ref}
@@ -450,9 +471,14 @@ export function PasteBar({
             flow.type(e.target.value, e.target.selectionEnd);
           }}
           onPaste={(e) => {
+            const got = e.clipboardData.getData("text");
+            // Words pasted among words go where the caret is, as in any box.
+            const amongWords = words !== undefined || flow.text === "";
+            if (amongWords && got.trim() !== "" && !linksIn(got).length) return forgetEmpty();
             e.preventDefault();
-            void pasted(e.clipboardData.getData("text"));
+            void pasted(got);
           }}
+          wraps={wordy ? "words" : "anywhere"}
           onKeyDown={(e) => {
             // Enter alone is Choose first, as the panel's tile says, or with an empty box the
             // copied links' Open; Shift+Enter after a link starts the next one, in Several links.
@@ -563,7 +589,7 @@ export function PasteBar({
             values={options.values as Draft}
             onChange={options.change}
             // A looked-up link's task knows its library type, which the plan of the bare link can't.
-            resolved={(!links.length && rows[0] && choicesOf(rows[0])) || lined?.choices}
+            resolved={(!over && rows[0] && choicesOf(rows[0])) || lined?.choices}
             planned={lined?.choices}
             varied={pasteVaried(plans, (q) => {
               const t = taskOf.get(q);
@@ -642,11 +668,14 @@ const CHOOSE = "arroxy-add-choose";
  */
 export function AddFrame({
   root,
+  icon: Icon = LinkIcon,
   field,
   trailing,
   children,
 }: {
   root?: React.ComponentProps<"div">;
+  /** What the box holds or takes: a link, unless words stand in it. */
+  icon?: LucideIcon;
   field: ReactNode;
   trailing: ReactNode;
   children?: ReactNode;
@@ -660,7 +689,7 @@ export function AddFrame({
       >
         {/* The field pads itself, so what follows comes 4 px closer. */}
         <div data-link-field className="-mb-1 flex items-start gap-2 ps-1.5">
-          <LinkIcon
+          <Icon
             className="mt-[calc(0.625rem*var(--text-scale,1)-0.25rem)] size-4 shrink-0 text-muted-foreground"
             aria-hidden
           />
@@ -679,15 +708,23 @@ export function AddFrame({
  */
 export function LinkField({
   ref,
+  wraps = "anywhere",
   ...props
-}: React.ComponentProps<typeof Textarea> & { ref?: RefObject<HTMLTextAreaElement | null> }) {
+}: React.ComponentProps<typeof Textarea> & {
+  ref?: RefObject<HTMLTextAreaElement | null>;
+  /** Where a line breaks: a link fills it, `words` keep whole. */
+  wraps?: "anywhere" | "words";
+}) {
   const x = useText();
   return (
     <Textarea
       ref={ref}
       aria-label={x.t("add.label")}
       dir="auto"
-      className="max-h-[calc(3lh+0.5rem)] min-h-0 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-md leading-[calc(4/3)] break-all placeholder:break-normal shadow-none placeholder:indent-0.5 focus-visible:ring-0 dark:bg-transparent"
+      className={cn(
+        "max-h-[calc(3lh+0.5rem)] min-h-0 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-md leading-[calc(4/3)] placeholder:break-normal shadow-none placeholder:indent-0.5 focus-visible:ring-0 dark:bg-transparent",
+        wraps === "words" ? "wrap-anywhere" : "break-all",
+      )}
       {...props}
     />
   );
@@ -794,6 +831,7 @@ const DRAWN = [
   "reading",
   "mine",
   "links",
+  "words",
   "copied",
   "cardLink",
   "awaitedLinks",
@@ -844,7 +882,7 @@ type PausedCode =
   | "download_one_paused"
   | "download_again_paused";
 /** What the tiles are for: what the box's link is, as its look-up found it or as the link says. */
-type Kind = "none" | "pending" | "item" | "list" | "both" | "unsaid";
+type Kind = "none" | "words" | "pending" | "item" | "list" | "both" | "unsaid";
 
 function Panel({
   flow,
@@ -885,7 +923,7 @@ function Panel({
   /** Why the links get the profile it shows, under both. */
   profileWhy: ReactNode;
 }) {
-  const { text, links, copied, mine, paste, rows, reading, options, looking, busy, cardLink } =
+  const { links, words, copied, mine, paste, rows, reading, options, looking, busy, cardLink } =
     flow;
   const s = useStore();
   const x = useText();
@@ -910,24 +948,37 @@ function Panel({
   // What the box's link names before its look-up says, as `plan` reads it: none while the
   // answer standing is still the previous link's.
   const first = plans[0]?.input;
-  const current = links.length === 1 ? links[0] : linksIn(cardLink ?? "")[0];
+  const current = links.length === 1 ? links[0] : (words ?? linksIn(cardLink ?? "")[0]);
   const ip =
     first === undefined
       ? undefined
       : t
-        ? isOf(first, t)
+        ? isOf(first, t) || first.input._tag === "search"
           ? first
           : undefined
         : first.input._tag === "link" && first.input.url === current
           ? first
           : undefined;
   const found = t !== undefined && !looksUp(t);
+  // Words the core offers to search for. Until it has judged them, as it last judged what was
+  // typed, so no letter swaps the tile and back; Search works at once, as Download does on a
+  // link, and asks the core first.
+  const judged = useRef(true);
+  if (words === undefined) judged.current = true;
+  else if (ip) judged.current = ip.actions.some((a) => a.code === "search");
+  const searches = words !== undefined && judged.current;
+  // The searches the core has, as it last said, so Search's title holds while words are typed.
+  const offers = useRef<InputPlan["searches"]>(undefined);
+  if (ip?.searches) offers.current = ip.searches;
+  const searchName = offers.current?.find((q) => q.key === (ip?.on ?? s.prefs.searchOn))?.name;
   // A link straight to a file, which is neither an item of a site nor a list, and reads no profile
   // made for those.
   const isFile = found && t.summary?.sort !== undefined;
   const kind: Kind =
     !mine && links.length === 0 && cardLink === undefined
-      ? "none"
+      ? searches
+        ? "words"
+        : "none"
       : ip?.names === "unsaid" && !isFile
         ? "unsaid"
         : offered("download_item")
@@ -997,11 +1048,13 @@ function Panel({
     !goesOn &&
     (mine
       ? (!flow.known && !failed) || asking.length > 0
-      : links.length > 0 || cardLink !== undefined);
+      : links.length > 0 || searches || cardLink !== undefined);
   const chooseNow = () =>
-    kind === "both" && (!mine || offered("choose_item") || offered("keep_list"))
-      ? setWhich(true)
-      : press({ choose: "one" });
+    words !== undefined && !searches
+      ? undefined
+      : kind === "both" && (!mine || offered("choose_item") || offered("keep_list"))
+        ? setWhich(true)
+        : press({ choose: "one" });
   // Enter in the box.
   useEffect(() => {
     const on = () => chooseNow();
@@ -1029,6 +1082,7 @@ function Panel({
         : ["accept", "answer_paused"];
   const giving = useRef(false);
   const pressMain = () => {
+    if (searches) return flow.search(words);
     const at = takes?.slots?.find((k) => k.need === "link")?.at;
     const link = cardLink ?? links[0];
     if (takes === undefined || at === undefined || link === undefined)
@@ -1047,12 +1101,14 @@ function Panel({
     area: box,
     enabled: () =>
       takes !== undefined ||
+      searches ||
       can(mainCode) ||
       (kind === "none" && copied.length > 0 && !busy && !looking),
   });
   useCommand("add.choose", chooseNow, {
     area: box,
-    enabled: () => !busy && (choosable || (!mine && several && links.length === 0)),
+    enabled: () =>
+      !busy && (choosable || (!mine && several && links.length === 0 && words === undefined)),
   });
   useCommand("add.paused", () => press({ code: pausedPress }), {
     area: box,
@@ -1088,7 +1144,10 @@ function Panel({
       : x.t("pastePane.door", { all: "no", takes: n, of: total });
   };
   // Which part of the list Download takes; none when it takes the whole, which goes unsaid.
-  const listClause = keptOf(kept);
+  const listClause =
+    listKind === "search" && (listing ? limit === 1 : itsFirst && kept === 1)
+      ? x.t("add.does.topResult")
+      : keptOf(kept);
   // Of a list the person has whole the core offers no Download, so the line says what does work.
   const allHad =
     mine &&
@@ -1123,6 +1182,22 @@ function Panel({
       );
     };
   const withText = useWithText();
+  // Where the words are searched, theirs first; a pick searches there at once, and this device
+  // keeps it. None for a list that is no search typed here.
+  const searchOnMenu = (of: string | undefined) => (close: () => void) =>
+    of === undefined || ip?.searches === undefined ? null : (
+      <SearchOn
+        searches={ip.searches}
+        on={ip.on}
+        run={(key) => {
+          close();
+          s.setPrefs({ searchOn: key });
+          flow.search(of, key);
+        }}
+      />
+    );
+  // The box stands for a search, which another site can be asked too.
+  const searchable = mine && ip?.searches !== undefined;
   const howManyMenu = (close: () => void) => (
     <HowMany
       kind={listKind ?? "playlist"}
@@ -1175,14 +1250,21 @@ function Panel({
       }
       more={x.t("add.bar.more", { tile: o.title })}
       note={withText(flow.with)}
-      menu={(close) => (
-        <>
-          {(o.list
-            ? howManyMenu
-            : pausedOf(o.paused ?? "answer_paused", x.t("add.pausedVideoHint")))(close)}
-          <DownloadWith value={flow.with} set={flow.setWith} />
-        </>
-      )}
+      // A search that found nothing can still go to another site.
+      menuDisabled={!can(o.pr) && (busy || !searchable)}
+      menu={(close) =>
+        !can(o.pr) && searchable ? (
+          searchOnMenu(cardLink)(close)
+        ) : (
+          <>
+            {(o.list
+              ? howManyMenu
+              : pausedOf(o.paused ?? "answer_paused", x.t("add.pausedVideoHint")))(close)}
+            {searchOnMenu(mine ? cardLink : undefined)(close)}
+            <DownloadWith value={flow.with} set={flow.setWith} />
+          </>
+        )
+      }
       {...(o.main && kind !== "none" ? { buttonRef: download } : {})}
     />
   );
@@ -1231,6 +1313,26 @@ function Panel({
     );
     // The very link that stopped working is only asked again.
     does = takes === undefined ? x.t("add.does.continues") : null;
+  } else if (kind === "words") {
+    const title = x.t("add.bar.searchFor", {
+      named: searchName === undefined ? "no" : "yes",
+      search: searchName ?? "",
+      words: words ?? "",
+    });
+    tiles = (
+      <DownloadTile
+        key="download"
+        icon={Search}
+        title={title}
+        hint={x.t("add.bar.searchHint")}
+        keys={keysOf("add.now")}
+        main
+        disabled={busy}
+        onClick={pressMain}
+        more={x.pref("searchOn")}
+        menu={searchOnMenu(words)}
+      />
+    );
   } else if (kind === "both") {
     tiles = [
       tile(
@@ -1365,7 +1467,9 @@ function Panel({
         <AddCard
           t={t}
           link={cardLink ?? links[0]!}
-          kind={listKind}
+          kind={
+            listKind ?? (cardLink !== undefined && !linksIn(cardLink)[0] ? "search" : undefined)
+          }
           goesOn={goesOn ? target : undefined}
           verdict={ownVerdict && repeatNote !== undefined ? undefined : verdict}
           item={ip?.item?.key}
@@ -1381,7 +1485,7 @@ function Panel({
           <Said said={typedOne} show={show} />
         </p>
       ) : null}
-      {text.trim() && !links.length && !mine && !looking && cardLink === undefined ? (
+      {words !== undefined && !searches ? (
         <p className="px-1 text-sm text-muted-foreground" role="status">
           {x.t("add.noLinks")}
         </p>
@@ -1458,7 +1562,7 @@ function Panel({
           rows={rows}
           reading={reading}
           known={flow.known}
-          plans={links.length || flow.awaitedLinks ? [] : plans}
+          plans={links.length || words !== undefined || flow.awaitedLinks ? [] : plans}
           shown={shown}
           busy={busy}
           sending={flow.sending !== undefined}

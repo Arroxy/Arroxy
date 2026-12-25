@@ -592,9 +592,9 @@
     "needsYou": "Needs you"
   },
   "add": {
-    "label": "Links to download",
-    "placeholder": "Paste links to download",
-    "placeholderNarrow": "Paste links",
+    "label": "Links to download, or words to search for",
+    "placeholder": "Paste links, or type what to search for",
+    "placeholderNarrow": "Paste links or search",
     "paste": "Paste",
     "pasteHint": "Look up the links you copied",
     "pasteKeys": "Arroxy can't read the clipboard here. Press {keys} to paste.",
@@ -688,6 +688,8 @@
     },
     "bar": {
       "download": "Download",
+      "searchFor": "Search {named, select, yes {{search} } other {}}for “{words}”",
+      "searchHint": "Shows what was found, to pick from. Nothing downloads yet. Enter in the box does it too.",
       "downloadAgain": "Download again",
       "continue": "Continue",
       "continueHint": "Continues the download you have with this link",
@@ -703,7 +705,7 @@
       "allN": "All {count, number}",
       "firstN": "First {count, number}",
       "more": "More ways: {tile}",
-      "howMany": "How many from this {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
+      "howMany": "How many from the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
       "sizeKnown": "It has {count, plural, one {# {word, select, tracks {track} posts {post} items {item} other {video}}} other {# {word, select, tracks {tracks} posts {posts} items {items} other {videos}}}}.",
       "sizeUnknown": "Its size isn't known yet.",
       "anyNumber": "Any number",
@@ -724,6 +726,7 @@
       "inDownloads": "Already in Downloads: Download again adds another copy",
       "allHad": "You already have this whole list. To download any of it again, open “Choose first…”.",
       "list": "Download: {does}",
+      "topResult": "the top result",
       "listFirstOf": "the first {kept, number} of {total, number} (All {total, number} in its ▾)",
       "listFirst": "the first {kept, number}",
       "listFirstSome": "its first {word, select, tracks {tracks} posts {posts} items {items} other {videos}}",
@@ -2658,9 +2661,9 @@
     },
     "textSearch": {
       "name": "Search",
-      "heading": "Search YouTube, YouTube Music and more",
-      "body": "Type what you're looking for instead of a link, or paste names one per line, and Arroxy searches the site you pick and lists what it found to download.",
-      "point1": "A list of song names becomes a list of downloads",
+      "heading": "Turn a list of names into downloads",
+      "body": "Paste names one per line, such as a set list, and Arroxy searches for each one and lists what it found to download. One search at a time works today: type it in the box where links go.",
+      "point1": "Each line finds its own video or song",
       "point2": "Each result shows its length and channel, and a wrong match is one click to swap"
     },
     "aiSummary": {

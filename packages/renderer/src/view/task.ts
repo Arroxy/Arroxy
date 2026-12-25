@@ -3,7 +3,7 @@
 import { TaskSection } from "@arroxy/contract/base";
 import { channelOf } from "@arroxy/contract/order";
 import type { TFunction } from "i18next";
-import type { Action, Task } from "../store";
+import type { Action, Add, Task } from "../store";
 import { codecWords } from "./formats.ts";
 import {
   bytesText,
@@ -62,15 +62,17 @@ export const filesGone = (t: Task): string | undefined => {
   const at = t.result?.state;
   return at === "present" ? undefined : at;
 };
-/** An input as it reads: a link, a file's path, a result's id, or a newer core's own message for a kind this client doesn't know. */
-export const inputText = (i: Task["input"]): string =>
+/** An input as it reads: a link, a search's words, a file's path, a result's id, or a newer core's own message for a kind this client doesn't know. */
+export const inputText = (i: Add["spec"]["inputs"][number] | Task["input"]): string =>
   i._tag === "link"
     ? i.url
-    : i._tag === "file"
-      ? i.path
-      : i._tag === "result"
-        ? i.id
-        : (i.message ?? i.tag);
+    : i._tag === "search"
+      ? i.words
+      : i._tag === "file"
+        ? i.path
+        : i._tag === "result"
+          ? i.id
+          : (i.message ?? i.tag);
 /** The title a row shows: the core's name for the download. */
 export const titleOf = (t: Task) => t.name;
 /** Whether its site gave it a title, which names it; an empty one is none, as for the core's name. */

@@ -43,7 +43,7 @@ test("a pasted link that names a video and its list shows the video on its card,
   await page.keyboard.press("Escape");
   await more(page, "The playlist").click();
   const menu = page.getByRole("dialog");
-  await expect(menu).toContainText("How many from this playlistIt has 5 videos.");
+  await expect(menu).toContainText("How many from the playlistIt has 5 videos.");
   await expect(menu.getByRole("button", { name: "All 5" })).toBeVisible();
   await expect(menu.getByRole("button", { name: /^Add without starting/ })).toBeVisible();
   await page.keyboard.press("Escape");

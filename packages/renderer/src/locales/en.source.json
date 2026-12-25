@@ -2138,15 +2138,15 @@
   },
   "add": {
     "label": {
-      "text": "Links to download",
-      "note": "Accessible name (read by screen readers) of the big text box where the person pastes links to download."
+      "text": "Links to download, or words to search for",
+      "note": "Accessible name (read by screen readers) of the big text box where the person pastes links to download, or types words, such as a song's name, to search a website for."
     },
     "placeholder": {
-      "text": "Paste links to download",
-      "note": "Grey hint text inside the empty box where links are pasted."
+      "text": "Paste links, or type what to search for",
+      "note": "Grey hint text inside the empty box where links are pasted, or words, such as a song's name, typed to search a website for them."
     },
     "placeholderNarrow": {
-      "text": "Paste links",
+      "text": "Paste links or search",
       "note": "Grey hint text inside the empty paste box while a side pane is open beside the queue and the box is narrow. A shorter form of the box's usual hint."
     },
     "paste": {
@@ -2494,6 +2494,14 @@
         "text": "Download",
         "note": "The add bar's main tile: downloads the link in the box with the profile beside it. Verb."
       },
+      "searchFor": {
+        "text": "Search {named, select, yes {{search} } other {}}for “{words}”",
+        "note": "Button in place of Download while the person typed words instead of a link: it searches a website for them and shows what it found. {search} is the website's name, such as YouTube, left out while it isn't known; {words} is what the person typed. Keep quotation marks around {words}, in this language's own style."
+      },
+      "searchHint": {
+        "text": "Shows what was found, to pick from. Nothing downloads yet. Enter in the box does it too.",
+        "note": "Hint of the button that searches a website for the words the person typed."
+      },
       "downloadAgain": {
         "text": "Download again",
         "note": "The add bar's main tile when the library already has the video in the box: downloading makes another copy."
@@ -2555,7 +2563,7 @@
         "note": "Name, for screen readers, of the ▾ beside a tile of the add bar, which opens How many and Add without starting. {tile} is the tile's own title."
       },
       "howMany": {
-        "text": "How many from this {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
+        "text": "How many from the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
         "note": "Title of the popover that asks how many entries of a list to download. {kind} is the list's type."
       },
       "sizeKnown": {
@@ -2631,6 +2639,10 @@
       "list": {
         "text": "Download: {does}",
         "note": "Line under the tiles for a list: what Download will take of it. {does} is one of the list phrases, such as 'the first 100 of 300 (All 300 in its ▾)'."
+      },
+      "topResult": {
+        "text": "the top result",
+        "note": "Part of the sentence “Download: …”, for a search: Download takes only the first thing the search found."
       },
       "listFirstOf": {
         "text": "the first {kept, number} of {total, number} (All {total, number} in its ▾)",
@@ -9413,15 +9425,15 @@
         "limit": 20
       },
       "heading": {
-        "text": "Search YouTube, YouTube Music and more",
+        "text": "Turn a list of names into downloads",
         "note": "Heading of the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
       },
       "body": {
-        "text": "Type what you're looking for instead of a link, or paste names one per line, and Arroxy searches the site you pick and lists what it found to download.",
+        "text": "Paste names one per line, such as a set list, and Arroxy searches for each one and lists what it found to download. One search at a time works today: type it in the box where links go.",
         "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. Written to the person, saying what it will do."
       },
       "point1": {
-        "text": "A list of song names becomes a list of downloads",
+        "text": "Each line finds its own video or song",
         "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. A fact the person can rely on, not a sentence of promotion."
       },
       "point2": {

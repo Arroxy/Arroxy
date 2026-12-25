@@ -459,6 +459,14 @@ export const catalog = (): {
           entries: playlist.map((item) => ({ item, title: `Fixture ${item}` })),
         },
         {
+          // What the site's own search finds for these words.
+          id: "search",
+          kind: "search",
+          title: "lofi mix",
+          words: "lofi mix",
+          entries: playlist.map((item) => ({ item, title: `Fixture ${item}` })),
+        },
+        {
           // The same videos, two to a page, whose pages after the first get
           // no answer until `release slow-list`: a list whose title and total
           // are known while Arroxy hasn't listed it all.

@@ -174,7 +174,7 @@ export const pasteNotes = (
       const lines = byValue.map((group) => {
         const links = group.flatMap(({ add }) => {
           const own = rows.filter((t) => t.add === add.ref.key).map(titleOf);
-          return own.length ? own : add.spec.inputs.map((i) => inputText(i as Task["input"]));
+          return own.length ? own : add.spec.inputs.map((i) => inputText(i));
         });
         const value = group[0]!.value;
         return x.t("add.differs", {
@@ -764,7 +764,7 @@ export const pasteNotAdded = (paste: ReadonlyArray<Add>): ReadonlyArray<NotAdded
       const r = a.repeats.find((p) => p.input === i);
       return {
         n: i + 1,
-        link: inputText(a.spec.inputs[i] as Task["input"]),
+        link: inputText(a.spec.inputs[i]!),
         ...(r ? { repeat: r.of === undefined ? {} : { of: r.of + 1 } } : {}),
       };
     }),

@@ -67,10 +67,10 @@ test("a new user's first start walks language and look, downloads and while you 
   await a11y("first start's You're set");
   await p.getByRole("button", { name: /^Start downloading/ }).click();
   await expect(p.getByTestId("first-start")).toHaveCount(0);
-  await expect(p.getByPlaceholder(/Paste links to download/)).toBeVisible();
+  await expect(p.getByPlaceholder(/Paste links, or type/)).toBeVisible();
   // The core holds that it ended: a new window of the same device starts in the queue.
   await p.reload();
-  await expect(p.getByPlaceholder(/Paste links to download/)).toBeVisible();
+  await expect(p.getByPlaceholder(/Paste links, or type/)).toBeVisible();
   await expect(p.getByTestId("first-start")).toHaveCount(0);
 
   // What the wizard wrote is what Settings shows.

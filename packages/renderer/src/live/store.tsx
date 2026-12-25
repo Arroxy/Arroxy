@@ -189,6 +189,7 @@ const devicePrefs = [
   "hotkey",
   "downloadsSide",
   "downloadsPosition",
+  "searchOn",
 ] as const satisfies ReadonlyArray<Pref>;
 
 const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
@@ -211,6 +212,7 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     hotkeyOn: boolean;
     hotkey: NonNullable<Prefs["hotkey"]>;
     zoom: number;
+    searchOn: string;
   }>;
   // Until the core answers, the colours, text, language and zoom it last gave.
   const kept = d === undefined ? lastShown() : undefined;
@@ -236,6 +238,7 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     downloadsSide: (spec.downloadsSide ?? d?.shipped.downloadsSide) === "left" ? "left" : "right",
     downloadsPosition:
       (spec.downloadsPosition ?? d?.shipped.downloadsPosition) === "over" ? "over" : "beside",
+    searchOn: spec.searchOn ?? d?.shipped.searchOn,
     userSet: new Set<Pref>([
       ...devicePrefs.filter((k) => spec[k] !== undefined),
       ...(engine === null ? [] : (["searchEngine"] as const)),

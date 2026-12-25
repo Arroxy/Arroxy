@@ -1,0 +1,2 @@
+Search from the box where links go
+Type what you're looking for instead of a link, and Arroxy searches YouTube, YouTube Music, X or Bluesky and lists what it found, with the top result ticked. Nothing is searched until you press Search or Enter.

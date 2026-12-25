@@ -13,10 +13,7 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "a pasted link that names a video and its list shows the",
     "a pasted list's pane keeps only the list's own, its profile",
   ],
-  addLookUp: [
-    "an option changed while the links are being looked up",
-    "a link typed into the box starts nothing, not even a",
-  ],
+  addLookUp: ["an option changed while the links are being looked up"],
   addOneLink: [
     "links copied one at a time join one row: the first fills an",
     "Download, pressed as",
@@ -26,6 +23,7 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "a Download pressed while its link is looked up starts it",
     "Clear, pressed after a Download while the pasted link is",
   ],
+  addSearch: ["a link typed into the box, or words put there, look"],
   addSeveral: ["the Several links tile's hint says it takes a list or a"],
   chooser: [
     "Download keeps every video but the one unticked, once more",

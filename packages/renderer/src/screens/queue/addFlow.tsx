@@ -24,6 +24,7 @@ import {
 } from "react";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { linksIn } from "@arroxy/client/links";
+import { SEARCH_WORDS_MAX, searchWordsOf } from "@arroxy/contract/values";
 import { useText } from "@/i18n";
 import { fillSlots } from "@arroxy/client/slots";
 import { startAhead, type With } from "./DownloadWith";
@@ -182,9 +183,11 @@ export type AddFlow = {
   readonly mine: boolean;
   /** The link typed into the box, not looked up yet: none while it stands for its paste or will once it shows. */
   readonly links: ReadonlyArray<string>;
+  /** The box's text where it holds no link and stands for nothing yet: maybe words to search for, which the core says. */
+  readonly words: string | undefined;
   /** The copied links waiting for Open, oldest first; nothing has been looked up of them. */
   readonly copied: ReadonlyArray<string>;
-  /** The one link the card is about: the paste's the box stands for, or will once it shows, or one being looked up. */
+  /** The one link, or the words, the card is about: the paste's the box stands for, or will once it shows, or one being looked up. */
   readonly cardLink: string | undefined;
   /** The links of a look-up of several on its way, or whose paste is still to show: what the bar plans meanwhile. */
   readonly awaitedLinks: ReadonlyArray<string> | undefined;
@@ -272,6 +275,12 @@ export type AddFlow = {
    * taken that one's place.
    */
   readonly press: (press: Press, drawn?: AddFlow) => void;
+  /**
+   * Looks `words` up as a search, which then stands in the box as a link does, and opens what it
+   * found, as Choose first does. `on`: the search they go to; without one the core's word is asked
+   * first, and nothing is looked up unless it offers to search for them.
+   */
+  readonly search: (words: string, on?: string) => void;
   /** Whether a tile pressed now for `code` works: on the paste while it offers it, on a link at once. */
   readonly can: (code: Code) => boolean;
   /** Sends the paste's own `code` now, whatever the box holds, as a paste of several's own Download does; `drawn` as `press`'s. */
@@ -546,7 +555,7 @@ export function AddFlowProvider({
   // The paste of one link stands in the box: one made elsewhere, or before a
   // reload, fills an empty box; once it is gone, the box that stood for it empties.
   const one = pasteIsOne(paste) ? paste[0] : undefined;
-  const oneText = one ? inputText(one.spec.inputs[0] as Task["input"]) : undefined;
+  const oneText = one ? inputText(one.spec.inputs[0]!) : undefined;
   useEffect(() => {
     if (boxPaste?.add === "") return;
     if (one === undefined) {
@@ -720,6 +729,8 @@ export function AddFlowProvider({
     /** The links the person ticked themselves in Several links. */
     readonly turned: ReadonlySet<string>;
   };
+  /** A search among a look-up's links: its words, which stand there for it, and the search they go to, once `send` knows it. */
+  type Searched = { readonly words: string; on?: string | undefined };
   // `stop`: aborted once Clear ends the look-up, which stops what the core still works out for it;
   // one cleared before its add goes out sends none.
   const send = async (
@@ -728,33 +739,51 @@ export function AddFlowProvider({
     stop: AbortSignal,
     over: boolean,
     by: Picks,
+    searched: Searched | undefined,
   ): Promise<Sent> => {
     // A paste put back for its Clear that this look-up's add may set aside again stays set aside,
     // its Undo the new paste's: pressed later, it brings the paste back to stay.
     clearWhenBack.current.clear();
     let out: Sent = { out: "none" };
     const opened = composerOpened.current;
-    const inputs = links.map((url) => ({ _tag: "link" as const, url }));
+    const inputs = () =>
+      links.map((url) =>
+        url === searched?.words && searched.on !== undefined
+          ? { _tag: "search" as const, words: url, on: searched.on }
+          : { _tag: "link" as const, url },
+      );
     await by.options.lookUp(async (choices, own, sends) => {
       const profile = own ?? by.profile;
-      const plan = await s.plan(
-        {
-          of: {
-            _tag: "add",
-            inputs,
-            choices,
-            ...(profile === undefined ? {} : { profile: profile as never }),
-          },
-          light: true,
-        } as PlanPayload,
-        stop,
-      );
+      const planNow = () =>
+        s.plan(
+          {
+            of: {
+              _tag: "add",
+              inputs: inputs(),
+              choices,
+              ...(profile === undefined ? {} : { profile: profile as never }),
+            },
+            light: true,
+          } as PlanPayload,
+          stop,
+        );
+      let plan = await planNow();
+      const offered =
+        searched && plan.inputs?.flatMap((ip) => ip.actions).find((a) => a.code === "search");
+      // Links pasted meanwhile are looked up with the search, which goes where it first went.
+      if (searched && offered) {
+        searched.on = (
+          offered.call as { inputs?: ReadonlyArray<{ on?: string }> } | undefined
+        )?.inputs?.[0]?.on;
+        // The look-up of all of them takes the words only once they are a search.
+        if (links.length > 1) plan = await planNow();
+      }
       if (wantsSeveral(plan.inputs ?? [], ticked)) {
         out = { out: "several" };
         return undefined;
       }
       if (stop.aborted) return undefined;
-      const look = plan.actions?.find((a) => a.code === "look_up");
+      const look = plan.actions?.find((a) => a.code === "look_up") ?? offered;
       if (look?.call?._tag === "add")
         sends((look.call.choices ?? {}) as { readonly [k: string]: unknown });
       // Set before sending: the watch may show the new paste before the add's answer comes. Each
@@ -820,7 +849,8 @@ export function AddFlowProvider({
    * several are the pane's, and the box keeps `left`, which holds no link. Several that make no
    * paste all go to Several links, unsent, `words` being the text they were read from: none is
    * lost, and none is in two places. `asked`: Several links' draft the links were ticked in, which
-   * then comes back, before anything put there meanwhile.
+   * then comes back, before anything put there meanwhile. `searched`: the one of `links` that is
+   * a search's words.
    */
   const lookUp = (
     links: ReadonlyArray<string>,
@@ -829,7 +859,14 @@ export function AddFlowProvider({
       words = links.join("\n"),
       over = false,
       asked,
-    }: { left?: string; words?: string; over?: boolean; asked?: SeveralDraft } = {},
+      searched,
+    }: {
+      left?: string;
+      words?: string;
+      over?: boolean;
+      asked?: SeveralDraft;
+      searched?: Searched;
+    } = {},
   ): Promise<boolean> => {
     // Several links' links, `joined` those pasted since, before anything put there meanwhile.
     const draftBack = (asked: SeveralDraft, joined: string) => {
@@ -898,10 +935,12 @@ export function AddFlowProvider({
         setRead(one === undefined ? { on, count: all.length, before } : undefined);
         setLookingAt(inBox);
         if (asked === undefined) setBox(inBox ?? left);
-        const sent = await send(all, ticked, on.stop.signal, over, by).catch((e: unknown): Sent => {
-          if (!on.cleared) s.toast(unsavedToast(unsavedBy(e)));
-          return { out: refusedBy(e) ? "none" : "unanswered" };
-        });
+        const sent = await send(all, ticked, on.stop.signal, over, by, searched).catch(
+          (e: unknown): Sent => {
+            if (!on.cleared) s.toast(unsavedToast(unsavedBy(e)));
+            return { out: refusedBy(e) ? "none" : "unanswered" };
+          },
+        );
         const made = sent.out === "added" ? sent.add : undefined;
         if (on.cleared) {
           // Cleared meanwhile: the box stays as Clear left it, and the paste goes as it shows,
@@ -1023,11 +1062,13 @@ export function AddFlowProvider({
   };
   const offer = (offered: ReadonlyArray<string>) => {
     const inBox = linksIn(textNow.current);
+    // Words in it are the person's own, maybe a search's.
+    const empty = textNow.current.trim() === "";
     const f = watched();
     const held = new Set([...inBox, ...copiedNow.current]);
     const fresh = [...new Set(offered)].filter((l) => !held.has(l));
     if (!fresh.length) return undefined;
-    if (fresh.length === 1 && !inBox.length && !copiedNow.current.length) {
+    if (fresh.length === 1 && empty && !copiedNow.current.length) {
       const before = textNow.current;
       const after = [before.trim(), fresh[0]!].filter(Boolean).join("\n");
       setText(after);
@@ -1054,7 +1095,7 @@ export function AddFlowProvider({
     const { text: now } = severalNow.current;
     const before = edited.current?.after === now ? edited.current.before : now;
     const held = new Set(linksIn(before));
-    const links = paste.flatMap((a) => a.spec.inputs.map((i) => inputText(i as Task["input"])));
+    const links = paste.flatMap((a) => a.spec.inputs.map((i) => inputText(i)));
     const more = [...new Set(links)].filter((l) => !held.has(l));
     const after = [before.trimEnd(), ...more].filter(Boolean).join("\n");
     edited.current = { before, after };
@@ -1124,7 +1165,7 @@ export function AddFlowProvider({
         if (!current || pasted || b?.add !== "" || b.of !== awaited) return;
         const now = pasteNow.current;
         const shown = pasteIsOne(now) ? now[0] : undefined;
-        const shownText = shown && inputText(shown.spec.inputs[0] as Task["input"]);
+        const shownText = shown && inputText(shown.spec.inputs[0]!);
         const stood = textNow.current === b.text;
         if (stood) setText(shownText ?? "");
         setBoxPaste(
@@ -1163,6 +1204,12 @@ export function AddFlowProvider({
   const links = typed && !mine && !waitsOwn ? linksIn(text) : [];
   const cardLink =
     mine || waitsOwn ? text : lookingAt !== undefined && text === lookingAt ? text : undefined;
+  // Cut well past what a search takes (`SEARCH_WORDS_MAX`), so a whole document pasted by mistake
+  // isn't sent to the core at every change.
+  const words =
+    typed && cardLink === undefined && !looking && links.length === 0
+      ? searchWordsOf(text).slice(0, 5 * SEARCH_WORDS_MAX)
+      : undefined;
   /**
    * Clears the paste; one the user changed is set aside, and the toast offers its Undo for as
    * long. The adds whose Clear the core refuses, as one changed since the window read it, are
@@ -1792,6 +1839,12 @@ export function AddFlowProvider({
       ? box !== drawn.text && linksIn(box).length > 0
       : !drawn?.links.length && replaced(drawn);
     if (over) return sayReplaced();
+    // Words are the box's own: Choose first is their search, and no other press is for them, nor
+    // for a paste or copied links beside them.
+    if (!waits && words !== undefined) {
+      if ("choose" in pr) search(words);
+      return;
+    }
     // Choose first on the paste before the window has read its links waits for them, as after a
     // look-up: it has no link to open yet.
     const now = mine && !("choose" in pr && !known);
@@ -1809,6 +1862,19 @@ export function AddFlowProvider({
       : lookUpBox();
     void lookedUp.then((made) => {
       if (soonNow.current !== waiting) return;
+      setSoonBoth(made === undefined ? undefined : { ...waiting, made });
+    });
+  };
+  const search = (typedWords: string, on?: string) => {
+    // As the core keeps them, so the box holds what its paste says.
+    const kept = searchWordsOf(typedWords);
+    // More than a search takes, which may be cut text: the box keeps the whole.
+    if (onWay.current || [...kept].length > SEARCH_WORDS_MAX) return;
+    const waiting: Soon = { press: { choose: "one" }, lost: options.lost };
+    setSoonBoth(waiting);
+    void lookUp([kept], { searched: { words: kept, on } }).then(() => {
+      if (soonNow.current !== waiting) return;
+      const made = ended.current?.made;
       setSoonBoth(made === undefined ? undefined : { ...waiting, made });
     });
   };
@@ -1846,6 +1912,7 @@ export function AddFlowProvider({
   }, [soon, text, looking, busy, options.lost, paste, rows, known]);
   const can = (code: Code) =>
     !busy &&
+    words === undefined &&
     t?.state._tag !== "failed" &&
     (mine
       ? pasteActions(paste, code).length > 0
@@ -1873,6 +1940,7 @@ export function AddFlowProvider({
     options,
     mine,
     links,
+    words,
     copied,
     cardLink,
     awaitedLinks: awaitedPaste?.links,
@@ -1920,6 +1988,7 @@ export function AddFlowProvider({
     dropCopied: () => setCopied([]),
     lookUpSeveral,
     press,
+    search,
     can,
     sendPaste: (code: Code, drawn?: AddFlow) => {
       if (replaced(drawn)) return sayReplaced();

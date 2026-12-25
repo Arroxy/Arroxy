@@ -832,6 +832,8 @@ It shows "Profile" in small words over the profile's name, inside a field's bord
 Choose first…, Several links and Just this once are 32 px outlined tiles with a chevron, sharing the row beneath them whatever the box holds, so no link moves them; where the profile's tile stands beside Download, Just this once is under it and as wide; for a finger it is 36 px.
 In a narrow bar the three give up their chevrons together, and in a narrower one their icons, so their words stay whole.
 A tile holds its icon, its title and, when it has a menu, its ▾.
+Words typed in place of a link turn the box's link icon into a magnifier and the Download tile into Search, which names the site and the words; its ▾ picks another site, which is searched at once.
+Search and Enter open what was found with the top result ticked, so nothing is downloaded that nobody saw.
 A line at the bar's foot, under every button of it, says what pressing Download does only where the tiles don't, never only in a hint:
 which part of a list it takes, that it makes another copy of what you have, or left out what is already in Downloads, that the link lacks what the profile makes, that a link may be a list, or where a link's own file lands and that the picked profile isn't used for it.
 For one plain video, or a list taken whole, there is none.
@@ -852,7 +854,7 @@ Why: a profile is for every day and a one-time change for now and then, so each 
 Ruled out: both in the profile's picker, where the changes took more room than the profiles; and an icon alone on the add bar, which looks like Choose first…'s and says nothing until pointed at.
 
 **The add bar takes no more height than it needs**, since the downloads under it are what people came to watch: 8 px between its rows and around it, and a row's empty end is used before a new row is added.
-Its box holds one link, a long one wrapped to three lines at most.
+Its box holds one link, or the words of one search, a long one wrapped to three lines at most.
 Copied links waiting for the person are one 44 px row under the box, the same for two or twenty: how many, their sites, Open and ✕; Open is the filled button while the box is empty and no paste waits, the box's Download staying in its place, disabled.
 What a pasted link's look-up found is a 52 px card, its picture beside two lines; where the bar is under 672 px it is 68 px, with a line more for its note.
 A link the person already has gets the same card before any look-up, with the title and picture of what they have, which stay until the look-up's own come.
