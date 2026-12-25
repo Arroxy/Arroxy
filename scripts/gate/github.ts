@@ -44,16 +44,29 @@ interface GitHubJob {
 const NOT_ACQUIRED = /was not acquired by Runner/;
 
 /**
+ * GitHub's annotation on a Mac's job that `release.yml` ended itself, once
+ * another Mac had claimed the build: it names the job's concurrency group.
+ */
+const SPARE = /^Canceling since a higher priority waiting request for spare-mac-/;
+
+/** The jobs of `release.yml` that only end the wait for a Mac nothing needs. */
+const ENDS_WAITS = /^(arrived|spare)\b/;
+
+/**
  * The job of `release.yml` that passes only once every package is on the
- * draft, and after which none can change: it starts when every other job has
- * ended.
+ * draft, and after which none can change: it starts when every job that builds
+ * has ended.
  */
 const LAST = "sums";
 
-/** The jobs of a run that got no runner, and whether its packages are whole without them. */
+/**
+ * The jobs of a run that got no runner, were no longer waited for, or broke
+ * while they only ended such a wait, and whether its packages are whole
+ * without them.
+ */
 export interface NoRunner {
   readonly jobs: ReadonlyArray<string>;
-  /** Whether `LAST` passed: the jobs were Macs asked for beside the one that built. */
+  /** Whether `LAST` passed: nothing the packages need is among the jobs. */
   readonly whole: boolean;
 }
 
@@ -69,9 +82,11 @@ export interface GateGitHub {
   readonly run: (id: number) => Promise<GitHubRun>;
   /**
    * The jobs of ended run `id` that GitHub cancelled because it found no
-   * runner for them, when nothing else kept the run from passing: every
-   * other job passed, or was skipped.  None otherwise, so a failure, a
-   * time limit or someone's cancel anywhere in the run answers none.
+   * runner for them, or because `release.yml` had its Mac already, when
+   * nothing else kept the run from passing: every other job passed, or was
+   * skipped.  None otherwise, so a failure, a time limit or someone's cancel
+   * anywhere in the run answers none, except in the jobs that only end such a
+   * wait, once the packages are whole.
    */
   readonly gotNoRunner: (id: number) => Promise<NoRunner | undefined>;
   /** The Mac that built the packages of run `id`, one of those `release.yml` asks for at once. */
@@ -210,18 +225,22 @@ export const gateGitHub = (repo: string, token: string, get: typeof fetch = fetc
     gotNoRunner: async (id) => {
       const jobs = await jobsOf(id);
       const stopped = jobs.filter((j) => j.conclusion !== "success" && j.conclusion !== "skipped");
+      const whole = jobs.some((j) => j.name === LAST && j.conclusion === "success");
       for (const j of stopped) {
-        if (j.conclusion !== "cancelled" || (j.runner_id ?? 0) !== 0 || j.steps.length > 0)
-          return undefined;
+        if (whole && ENDS_WAITS.test(j.name)) continue;
+        if (j.conclusion !== "cancelled") return undefined;
         const said = await call<ReadonlyArray<{ readonly message: string | null }>>(
           `/check-runs/${j.id}/annotations`,
         );
-        if (!said.some((a) => NOT_ACQUIRED.test(a.message ?? ""))) return undefined;
+        // A spare Mac may come in the moment it is ended.
+        const why =
+          (j.runner_id ?? 0) === 0 && j.steps.length === 0 ? [NOT_ACQUIRED, SPARE] : [SPARE];
+        if (!said.some((a) => why.some((w) => w.test(a.message ?? "")))) return undefined;
       }
       if (stopped.length === 0) return undefined;
       return {
         jobs: stopped.map((j) => j.name),
-        whole: jobs.some((j) => j.name === LAST && j.conclusion === "success"),
+        whole,
       };
     },
     builtOn: async (id) => {
@@ -321,9 +340,9 @@ export const gateGitHubOf = (cwd: string): GateGitHub => {
  * its id stands for Forgejo's run number.  A run past its first attempt
  * is red once it ends, as a Forgejo job run twice is (`judge.ts`); until
  * then it is going, since it may still write to its draft.  One that ended
- * without success only because jobs got no runner (`noRunner`, from
- * `gotNoRunner`) is green when its packages are whole without them, and else
- * gives no verdict and is passed over.
+ * without success only for jobs that `gotNoRunner` names (`noRunner`) is
+ * green when its packages are whole without them, and else gives no verdict
+ * and is passed over.
  */
 export const judgeGitHub = (
   run: GitHubRun,
@@ -357,7 +376,7 @@ export const judgeGitHub = (
             : noRunner.whole
               ? {
                   verdict: "green",
-                  why: `every package built; GitHub says ${status} only as it found no runner for ${noRunner.jobs.join(", ")}, which nothing needed`,
+                  why: `every package built; GitHub says ${status} only for ${noRunner.jobs.join(", ")}, which nothing needed`,
                 }
               : {
                   verdict: "passed_over",

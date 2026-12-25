@@ -20,10 +20,10 @@
 # for every kind at once.  The first to start claims the build by putting a
 # `mac-claim` file on the draft, where a name is taken once; any that starts
 # later finds it and ends at once, before it has checked out any code or seen
-# a key, so one Mac alone signs and uploads.  GitHub ends by itself a job no
-# Mac came for, which leaves the run failed though every package is there:
-# `sums` passes only when they are, and the release gate judges by that
-# (scripts/gate/github.ts).
+# a key, so one Mac alone signs and uploads.  Those still waited for by then are
+# waited for no more (`arrived` and `spare`, scripts/ci-spare-macs.sh), which
+# GitHub calls a cancelled run though every package is there: `sums` passes only
+# when they are, and the release gate judges by that (scripts/gate/github.ts).
 #
 # The Windows packages carry the shell's native module (a Windows-only
 # addon that holds a shutdown until the daemon drains), which the
@@ -237,6 +237,9 @@ jobs:
         runner: [macos-15, macos-26, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
+    concurrency:
+      group: spare-mac-${{ github.run_id }}-${{ matrix.runner }}
+      cancel-in-progress: true
     outputs:
       built: ${{ steps.built.outputs.built }}
     defaults:
@@ -337,6 +340,44 @@ jobs:
         id: built
         if: steps.claim.outputs.mine == 'yes'
         run: echo "built=yes" >>"$GITHUB_OUTPUT"
+  # Which kinds of Mac are still waited for once one builds.
+  arrived:
+    needs: draft
+    runs-on: ubuntu-24.04
+    # Longer than GitHub looks for a Mac, and time for one the account waits for.
+    timeout-minutes: 60
+    permissions:
+      actions: read
+    outputs:
+      waiting: ${{ steps.arrived.outputs.waiting }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # This run's own copy, as a commit older than it has none.
+      - name: arrived
+        id: arrived
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init -q src
+          git -C src fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git -C src show FETCH_HEAD:scripts/ci-spare-macs.sh >"$RUNNER_TEMP/ci-spare-macs.sh"
+          bash "$RUNNER_TEMP/ci-spare-macs.sh" claim
+  # Its concurrency group is what ends the wait.
+  spare:
+    needs: arrived
+    if: needs.arrived.outputs.waiting != '[]'
+    strategy:
+      matrix:
+        runner: ${{ fromJSON(needs.arrived.outputs.waiting) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: spare-mac-${{ github.run_id }}-${{ matrix.runner }}
+      cancel-in-progress: true
+    steps:
+      - run: echo "another Mac builds, so ${{ matrix.runner }} is waited for no more"
   # Once every package is on the draft, though a Mac no one needed any more
   # never came: `always()` lets it start then, and the rest says when.
   sums:

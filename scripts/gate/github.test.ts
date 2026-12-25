@@ -60,6 +60,9 @@ describe("the gate on GitHub", () => {
   // whose macOS job it cancelled after 15 minutes without a runner.
   const NO_RUNNER =
     "The job was not acquired by Runner of type hosted even after multiple attempts";
+  // Its words as a trial run got them, with release.yml's name for the group.
+  const SPARE =
+    "Canceling since a higher priority waiting request for spare-mac-50-macos-15 exists";
   const ran = { conclusion: "success", runner_id: 7, steps: [{}] };
   const waited = { conclusion: "cancelled", runner_id: 0, steps: [] };
   it.each([
@@ -75,6 +78,25 @@ describe("the gate on GitHub", () => {
       NO_RUNNER,
       { jobs: ["mac (macos-15)"], whole: true },
     ],
+    [
+      "stopped waiting for a Mac as another built every package",
+      { sums: "success" },
+      SPARE,
+      { jobs: ["mac (macos-15)"], whole: true },
+    ],
+    [
+      "stopped a Mac that came late as another built every package",
+      { sums: "success", mac: { runner_id: 9, steps: [{}] } },
+      SPARE,
+      { jobs: ["mac (macos-15)"], whole: true },
+    ],
+    [
+      "waited for a Mac to the end, as the job that stops the wait broke",
+      { sums: "success", arrived: "failure" },
+      NO_RUNNER,
+      { jobs: ["mac (macos-15)", "arrived"], whole: true },
+    ],
+    ["stopped waiting for a Mac while a build failed", { linux: "failure" }, SPARE],
     ["gave one job no runner while another failed", { linux: "failure" }, NO_RUNNER],
     ["gave one job no runner while another was cancelled", { linux: "cancelled" }, NO_RUNNER],
     ["had cancelled by someone before a runner came", {}, "The run was canceled by @o."],
@@ -85,7 +107,12 @@ describe("the gate on GitHub", () => {
     "names the jobs that got no runner only when nothing else kept the run from passing: a run GitHub %s",
     async (
       _,
-      { linux = "success", mac = {}, sums = "skipped" }: Record<string, string | object>,
+      {
+        linux = "success",
+        mac = {},
+        sums = "skipped",
+        arrived = "success",
+      }: Record<string, string | object>,
       said,
       answer?: object,
     ) => {
@@ -94,14 +121,19 @@ describe("the gate on GitHub", () => {
         { id: 2, name: "build (linux)", ...ran, conclusion: linux },
         { id: 3, name: "mac (macos-15)", ...waited, ...(mac as object) },
         { id: 4, name: "sums", conclusion: sums, runner_id: null, steps: [] },
+        { id: 5, name: "arrived", ...ran, conclusion: arrived },
       ];
       const get = (async (url: string) => {
         const { pathname } = new URL(url);
         if (pathname === "/repos/o/r/actions/runs/50/jobs")
           return Response.json({ total_count: jobs.length, jobs });
-        if (pathname === "/repos/o/r/check-runs/3/annotations")
+        const job = /^\/repos\/o\/r\/check-runs\/(\d)\/annotations$/.exec(pathname)?.[1];
+        if (job !== undefined)
           return Response.json([
-            { annotation_level: "failure", message: said },
+            {
+              annotation_level: "failure",
+              message: job === "3" ? said : "The run was canceled by @o.",
+            },
             { annotation_level: "notice", message: "Due to capacity constraints, …" },
           ]);
         return Response.json({ message: "Not Found" }, { status: 404 });
