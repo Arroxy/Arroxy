@@ -4969,7 +4969,9 @@ export const makeSites = Effect.fn(function* (deps: {
       (r._tag === "link" && r.list?.kind === "search") ||
       (u !== null &&
         (segments(u).some((s) => /^search/i.test(s)) ||
-          ["q", "query", "search", "search_query", "keyword"].some((k) => u.searchParams.has(k))))
+          ["q", "query", "search", "search_query", "keyword", "s", "term", "text", "wd"].some((k) =>
+            u.searchParams.has(k),
+          )))
     );
   };
   const engines = deps.engines ?? reader.downloaders;
