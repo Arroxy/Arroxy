@@ -1,1 +1,1 @@
-In the command line and for agents, a download, a playlist or a whole add can have a speed limit of its own, such as arroxy add --speed-limit 2M.
+One download, or a whole playlist, can have a speed limit of its own: set it in its details, or with arroxy add --speed-limit 2M.

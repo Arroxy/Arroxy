@@ -1030,6 +1030,8 @@
     "profile": "Profile",
     "profileOwn": "Not the one it was added with",
     "own": "{reach, select, entries {Set for this list} other {Set for this download}}",
+    "speedLimit": "Speed limit",
+    "speedLimitFrom": "{from, select, list {Set on its list} other {Set for everything added with it}}",
     "ownLater": "{reach, select, entries {Set for this list} other {Set for this download}} · {when}",
     "changes": "{count, plural, one {# change} other {# changes}}",
     "clear": "Clear {choice}",

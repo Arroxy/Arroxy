@@ -3655,6 +3655,14 @@
       "text": "{reach, select, entries {Set for this list} other {Set for this download}}",
       "note": "Small caption under an option value meaning the person set it by hand. It applies to either a whole list or one single download, depending on {reach}."
     },
+    "speedLimit": {
+      "text": "Speed limit",
+      "note": "Row of a download's details: the most this one download may use, typed as a number with MB/s after it. Same words as the setting Speed limit."
+    },
+    "speedLimitFrom": {
+      "text": "{from, select, list {Set on its list} other {Set for everything added with it}}",
+      "note": "Small caption under the Speed limit row of a download that has no limit of its own: it follows the one set on the playlist or channel it came from (list), or the one set for all the links added together with it."
+    },
     "ownLater": {
       "text": "{reach, select, entries {Set for this list} other {Set for this download}} · {when}",
       "note": "Caption under an option value set by hand, then a time or condition. {reach} makes it say list or single download; {when} says when the value can still be edited."

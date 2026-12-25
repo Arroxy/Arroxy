@@ -4,7 +4,7 @@
 // value, else what Arroxy ships, and writes through `edit`; Reset is its
 // record's `unset`. A setting a newer core serves that this window doesn't
 // place shows under Other, by its own message.
-import { type ComponentProps, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { isPlace } from "@arroxy/contract/base";
 import {
   ChevronDown,
@@ -54,6 +54,8 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Group, Row, rowControl, SidebarToggle } from "@/components/page";
 import { NoticeLine } from "@/components/notice";
+import { SavedInput } from "@/components/saved-input";
+import { SpeedField } from "@/components/speed-field";
 import { keysText } from "@/components/shortcut";
 import { UpdateDetails } from "@/components/update-details";
 import { keysOf, useCommand } from "@/commands/dispatch";
@@ -1315,12 +1317,10 @@ function ShellLoginRow({ shell, icon }: { shell: Shell; icon?: ReactNode }) {
   );
 }
 
-const MB = 1_000_000;
 // The kinds of the settings this window places, for one that ships unset.
 const switches = new Set(["start_at_login", "app_menu_entry"]);
 const counts = new Set([
   "load_limit",
-  "speed_limit",
   "slots.network",
   "slots.probe",
   "slots.cpu",
@@ -1331,50 +1331,6 @@ const counts = new Set([
 ]);
 // Paths to a file on the core's computer: typed, or chosen in the app's dialog.
 const files = new Set(["cookies_file"]);
-/**
- * A field whose text `save` takes on Enter, which keeps it focused, and as
- * it is left with text not saved yet. It shows `shown`, and again whenever
- * that changes, as a save the core took or a Reset does, unless the person
- * is typing another. A text too long for it shows its end, such as a path's
- * file name.
- */
-function SavedInput({
-  shown,
-  save,
-  ...props
-}: Omit<ComponentProps<typeof Input>, "defaultValue" | "value"> & {
-  shown: string;
-  save: (typed: string) => void;
-}) {
-  const field = useRef<HTMLInputElement>(null);
-  const saved = useRef(shown);
-  useEffect(() => {
-    const el = field.current;
-    if (!el) return;
-    const typing = document.activeElement === el && el.value !== saved.current;
-    saved.current = shown;
-    if (typing) return;
-    if (el.value !== shown) el.value = shown;
-    el.scrollLeft = el.scrollWidth;
-  }, [shown]);
-  const send = (typed: string) => {
-    saved.current = typed;
-    save(typed);
-  };
-  return (
-    <Input
-      {...props}
-      ref={field}
-      defaultValue={shown}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" && !e.nativeEvent.isComposing) send(e.currentTarget.value);
-      }}
-      onBlur={(e) => {
-        if (e.target.value !== saved.current) send(e.target.value);
-      }}
-    />
-  );
-}
 
 function SwitchControl({
   on,
@@ -1492,9 +1448,18 @@ function Control({
         press={press}
       />
     );
-  if (placedHere && counts.has(k)) {
-    const speed = k === "speed_limit";
-    const unit = speed ? x.t("settings.mbps") : undefined;
+  if (placedHere && k === "speed_limit")
+    return (
+      <SpeedField
+        value={own as number | undefined}
+        placeholder={unsetWords}
+        name={name}
+        disabled={disabled}
+        unsaved={unsaved}
+        set={set}
+      />
+    );
+  if (placedHere && counts.has(k))
     return (
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <SavedInput
@@ -1505,17 +1470,14 @@ function Control({
           aria-label={name}
           aria-invalid={refused || unsaved !== undefined || undefined}
           aria-describedby={refused ? `${k}-refused` : unsaved}
-          shown={own === undefined ? "" : String(speed ? (own as number) / MB : own)}
+          shown={own === undefined ? "" : String(own)}
           placeholder={r.shipped !== undefined ? x.number(r.shipped as number) : unsetWords}
           save={(typed) => {
-            const n = numberTyped(typed, unit ? [unit, "MB/s"] : []);
+            const n = numberTyped(typed, []);
             setRefused(!n.ok);
-            if (!n.ok) return;
-            if (n.value === undefined) set(undefined);
-            else set(speed ? Math.round(n.value * MB) : Math.round(n.value));
+            if (n.ok) set(n.value === undefined ? undefined : Math.round(n.value));
           }}
         />
-        {unit}
         {refused ? (
           <span id={`${k}-refused`} className="basis-full text-xs text-destructive">
             {x.t("settings.notANumber")}
@@ -1523,7 +1485,6 @@ function Control({
         ) : null}
       </span>
     );
-  }
   if (placedHere && files.has(k))
     return (
       <span className="flex flex-wrap items-center gap-2">

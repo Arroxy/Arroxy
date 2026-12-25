@@ -80,10 +80,12 @@ import { trashAction, useTrash, withFiles } from "@/view/trash";
 import { fileActions } from "@/view/fileActions";
 import { clearKept, keptAt, useKept } from "@/view/kept";
 import { useDoubleClick } from "@/components/list-grid";
-import { unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
+import { unsaved, type Unsaved, unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
 import { siteLinkOf } from "@/view/link";
 import { NoticeLine } from "@/components/notice";
+import { SpeedField } from "@/components/speed-field";
+import { UnsavedLine } from "@/view/said";
 import {
   CodedText,
   PathEnd,
@@ -118,6 +120,9 @@ export type Step = {
  * answer, focus on the title; by an arrow, focus keeps its place there.
  */
 export type Came = "choose" | "before" | "after";
+
+// The states a download ends in.
+const endStates: ReadonlySet<string> = new Set(["done", "failed", "cancelled"]);
 
 // The failures of a site's own that a downloader may cause, by not reading it.
 const unread = new Set([
@@ -1027,6 +1032,7 @@ function Choices({ t, onChange, back }: { t: Task; onChange: () => void; back: b
             </dd>
           </div>
         )}
+        <SpeedLimit t={t} />
         {/* Exact formats set for this download are its picks: one row says them. */}
         {rows.some(([k]) => k === "quality.formats") ? null : <Formats t={t} />}
         {rows.map(([k, r]) => {
@@ -1115,6 +1121,55 @@ function Choices({ t, onChange, back }: { t: Task; onChange: () => void; back: b
 
 // Where a task's half-made edit is kept (`useKept`): its changes, as `layerPatch` gives them.
 const editKey = (task: string) => `edit.${task}`;
+
+// The download's own speed limit, or a list's for the downloads under it,
+// changed in place: it is no choice, so the editor below doesn't hold it.
+// Empty, it shows the one it follows instead, and whose that is.  A download
+// that ended takes none.
+function SpeedLimit({ t }: { t: Task }) {
+  const x = useText();
+  const s = useStore();
+  const [why, setWhy] = useState<Unsaved>();
+  const whyId = useId();
+  if (endStates.has(t.state._tag) && t.choicesReach !== "entries") return null;
+  const own = t.spec.speedLimit;
+  const follows = t.followsSpeedLimit;
+  const from = own === undefined ? follows?.from : "own";
+  const name = x.t("details.speedLimit");
+  // What wasn't saved stays in the field, saying why under it, until the next change.
+  const set = (v: number | undefined) => {
+    setWhy(undefined);
+    void unsaved(
+      s.edit([{ ref: t.ref, patch: { speedLimit: v ?? null }, revision: t.revision }]),
+    ).then(setWhy);
+  };
+  return (
+    <div className="flex items-baseline gap-3 py-1.5">
+      <dt className="w-36 shrink-0 text-muted-foreground">{name}</dt>
+      <dd className="min-w-0 flex-1">
+        <SpeedField
+          value={own}
+          placeholder={
+            follows === undefined || from === "own"
+              ? x.t(codeKey("value", "UnsetMeaning.no_limit"))
+              : String(follows.limit / 1_000_000)
+          }
+          name={name}
+          unsaved={why === undefined ? undefined : whyId}
+          set={set}
+        />
+        {why === undefined ? null : <UnsavedLine why={why} id={whyId} />}
+        {from === undefined ? null : (
+          <span className="block text-xs text-muted-foreground">
+            {from === "own"
+              ? x.t("details.own", { reach: t.choicesReach })
+              : x.t("details.speedLimitFrom", { from })}
+          </span>
+        )}
+      </dd>
+    </div>
+  );
+}
 
 // "Change for this download…" in the pane: the download's own layer
 // as a draft over what lies beneath it, each change's cost from `plan`, and
