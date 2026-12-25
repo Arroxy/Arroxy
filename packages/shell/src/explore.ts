@@ -18,6 +18,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
+  app,
   BrowserWindow,
   clipboard,
   Menu,
@@ -220,6 +221,13 @@ export const explore = (opts: {
   const allowed = new Set(["fullscreen", "clipboard-sanitized-write"]);
   ses.setPermissionRequestHandler((_wc, p, answer) => answer(allowed.has(p)));
   ses.setPermissionCheckHandler((_wc, p) => allowed.has(p));
+
+  // A site that asks for a certificate of the computer's gets none, and the
+  // page goes on without: a certificate names its owner.
+  app.on("select-client-certificate", (e, _wc, _url, _list, answer) => {
+    e.preventDefault();
+    answer();
+  });
 
   const keptFile = path.join(opts.folder, "explore.json");
   let kept: Kept = {};

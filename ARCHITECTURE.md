@@ -1772,6 +1772,7 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
 - **A page in Explore does nothing outside itself that the person didn't just ask for.**
   A window it opens is Arroxy's own (`explorePopup.ts`): framed, on the screen, its site in its title, and only within 5 s of a click or key in the page, one for each, so a sign-in window that comes a moment after its click opens.
   A download begins by itself on the same terms, one for each press; any other waits under the toolbar for the person's word.
+  A site that asks for a certificate of the computer's gets none.
 
 **Ruled out:**
 
