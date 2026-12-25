@@ -211,7 +211,8 @@ export interface ResultAct {
  * so a page of results reads no file: its kind, the part kinds it holds, its
  * media file's container, and whether its loudness is tags (`loudnessTags`):
  * the file holds them, or its pass was asked for them and wrote none.
- * SponsorBlock is listed for a video or sound of a site SponsorBlock covers
+ * SponsorBlock is listed for a video of a site SponsorBlock covers, never
+ * for a sound, on which it doesn't act (`kindActs`), and only for one
  * whose file no cut has touched (`sponsorBlock`), since segments are times
  * of the whole item: it fetches them and cuts them out, or marks them.  Whether one would change anything is `plan`'s, which
  * reads the file.  An action named for a change to this file (Loudness,
@@ -285,7 +286,7 @@ export const resultActs = (r: {
       set: keep,
       keys: ["embed.subtitles", "embed.chapters", "embed.tags", "embed.cover"],
     });
-  if (r.sponsorBlock === true && (r.kind === "video" || r.kind === "audio"))
+  if (r.sponsorBlock === true && r.kind === "video")
     acts.push({
       code: "sponsorblock",
       outcome: "in_place",

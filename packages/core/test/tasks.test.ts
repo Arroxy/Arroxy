@@ -12968,7 +12968,7 @@ it.effect(
 );
 
 it.effect(
-  "a finished video of a site SponsorBlock covers lists SponsorBlock, which fetches its segments and cuts them out of the file in place, moving its chapters; one of a site it doesn't cover, or a file already cut, lists none",
+  "a finished video of a site SponsorBlock covers lists SponsorBlock, which fetches its segments and cuts them out of the file in place, moving its chapters; a sound, one of a site it doesn't cover, or a file already cut, lists none",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -13028,6 +13028,17 @@ it.effect(
       ]);
       // Cut now: its segments' times are no longer the file's.
       expect(codesOf(yield* record)).not.toContain("sponsorblock");
+      // A sound, on which SponsorBlock doesn't act: its task would change nothing.
+      const sound = yield* h.add({
+        inputs: [{ _tag: "link", url: "https://fixture.test/two" }],
+        choices: { folder, kind: "audio", "embed.cover": false },
+      });
+      yield* h.probe(rich(), "fixture", "two");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const heard = yield* h.until(sound.id, (r) => r["state"]["_tag"] === "done");
+      const heardResult = yield* h.call("get", { ref: heard["result"]["ref"] });
+      expect(heardResult).toMatchObject({ kind: "audio" });
+      expect(codesOf(heardResult)).not.toContain("sponsorblock");
       // A site SponsorBlock doesn't cover.
       const fake = yield* finished(h, path.join(h.dir, "fake"), false, { duplicates: "again" });
       expect(codesOf(yield* h.call("get", { ref: { _tag: "result", id: fake } }))).not.toContain(
