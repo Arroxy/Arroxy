@@ -321,8 +321,14 @@ How much a device's windows let through of the light behind them, in four steps 
 **profile**:
 A saved, named set of typed choices describing the result the user wants, in Arroxy's terms rather than any engine's, holding only the choices it sets, kept as versions.
 
+**Profiles for links**:
+The list, a page of Settings, of which profile a link gets when no one picks one for it: the first of its lines that fits the link.
+
+**line** (of Profiles for links):
+One entry of that list: what links it is about and the profile they get. A site's; a kind of link's, music or podcasts; Everything else, which is the device's own profile; and, for a link whose profile takes nothing of it, Only pictures and Only sound. A line that is off keeps its profile and passes its links to the next.
+
 **site's profile**:
-The profile a site's links get when an add names none, kept by the site apart from its sign-in, above the device's own profile. Set by Remember for this site beside the add bar's picker, or in Sites.
+The profile in a site's line, kept by the site apart from its sign-in. Set on the list, or by using a picked profile for the site's links under the add bar.
 
 **profile group**:
 A named group the profiles are sorted in, such as Video or For TVs, the same on every client. Each profile is in one: the one the user put it in, else the one it starts in. Arroxy's own groups, the starting groups, always exist, and the user may rename and move them; the user makes, names, moves and removes groups of their own. Never "group" alone where a set's `groupBy` group could be meant.

@@ -491,10 +491,10 @@ The whole sentence ("Replaces Built in: 1080p", "Built into 1080p video") and wh
 Each layer colour reaches 4.5:1 as text on the page in both themes, so the same token colours the source words and the 1 px stripe at a row's start.
 
 **A site's profile is violet.**
-Where the profile shown is a site's, the add bar's picker, its chip naming the site, the Per site button and the Sites screen's picker of a site that remembers one wear `site`, a violet ring and words.
+Where the profile shown is a site's, the add bar's picker, its chip naming the site, the Per link button and the profile the Sites screen names for a site wear `site`, a violet ring and words.
 Violet is the hue of your changes to a profile: both are a profile you chose to keep, while the primary blue marks this download and the actions, and a pick for this download only stays grey.
 It is a token of its own holding `layer-profile`'s values, so the two can part without a search through every violet.
-The words always come with it: the chip names the site, and the box beside says Remembered.
+The words always come with it: the chip names the site, and so does the line under the add bar.
 
 **What a profile asks stands on top, in amber.**
 The choices a profile or Your defaults ask themselves, such as a profile set to ask for the HDR, are why a download waits: their rows stand together above the search, under one amber heading that says who asks ("Your profile asks"), with an amber stripe, and aren't repeated below.
