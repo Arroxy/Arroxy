@@ -8409,26 +8409,43 @@ export const makeTasks = (
   // an offer never looks at a work folder (ARCHITECTURE.md, Waits): it begins a
   // look and answers `wait`.  The look runs the offer again under the
   // task's lock, up to the work folder, which it looks at
-  // (`workFolderFor`), and answers through the offer's `reply`, as the
+  // (`workFolderFor`) once FFmpeg isn't known to be refused, which may start
+  // it, and answers through the offer's `reply`, as the
   // offer would have: a hold it meets, its end, or the folder it can use,
   // which the step's next offer is given (`Found`) and takes while the
   // task's revision is as it was, so an edit meanwhile looks again; a new
   // epoch's step is another step.
   type Found = { readonly work: string; readonly revision: number };
   type Looked = { readonly _tag: "looked"; readonly found: Found };
+  // When a person last asked for a task: its add, or what they pressed since.
+  const askedAt = (t: TaskFacts) =>
+    Effect.map(addRow(t.add_key), (a) =>
+      Math.max(a?.added ?? 0, a?.want_at ?? 0, t.want_at ?? 0, t.try_at ?? 0),
+    );
   const lookAt = (step: StepRef, reply: Reply): Effect.Effect<Offered> =>
     Effect.gen(function* () {
       looksOn.set(step.task, (looksOn.get(step.task) ?? 0) + 1);
       const look = locked(step.task)(
         offerIn<Looked>(step, (t, w, isMain) =>
-          Effect.map(workFolderFor(t, w, step, isMain), (g) =>
-            g._tag === "go"
+          Effect.gen(function* () {
+            // A pass that can't run fails the download before its bytes come:
+            // a list would fetch every video whole for nothing.
+            const refused =
+              isMain && step.kind === "fetch" && w.needsPass
+                ? yield* media().refused(yield* askedAt(t))
+                : undefined;
+            if (refused !== undefined) {
+              yield* end(t.id, "failed", refused);
+              return { _tag: "ended" } as const;
+            }
+            const g = yield* workFolderFor(t, w, step, isMain);
+            return g._tag === "go"
               ? ({
                   _tag: "looked",
                   found: { work: g.work, revision: t.revision },
                 } satisfies Looked)
-              : g,
-          ),
+              : g;
+          }),
         ),
       );
       yield* forkFree(

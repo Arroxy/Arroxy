@@ -451,6 +451,7 @@ const setup = Effect.gen(function* () {
       }),
     running: (step: StepRef) => making.has(stepId(step)),
     roomFor: () => 0,
+    refused: () => Effect.succeed(undefined),
     waitingForRoom: () => [],
     stop: () => Effect.void,
     progressOf: () => undefined,

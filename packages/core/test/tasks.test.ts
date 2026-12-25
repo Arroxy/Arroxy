@@ -740,13 +740,17 @@ const setup = Effect.gen(function* () {
   // conversion does.
   // `lacks`: the next pass finds its one input holds only these parts.
   // `with`: the failure the next pass ends with.
+  // `refused`: the system refused to run FFmpeg, as Media knows by now;
+  // `asked`: when a person asked for each download that asks it.
   const fail: {
     next: boolean;
     corrupt: number;
     conversion: boolean;
     lacks?: ReadonlyArray<string>;
     with?: { readonly code: string; readonly params: Rec };
-  } = { next: false, corrupt: 0, conversion: false };
+    refused: boolean;
+    asked: Array<number>;
+  } = { next: false, corrupt: 0, conversion: false, refused: false, asked: [] };
   // `next`: the next pass holds as it is offered.
   const passHolds: { next?: Hold } = {};
   // The room each pass's last run lacked, by its step.
@@ -910,6 +914,13 @@ const setup = Effect.gen(function* () {
   // How many conversions run on the processor now, as Media counts them.
   const converting = { cpu: 0 };
   const media = {
+    refused: (asked: number) =>
+      Effect.sync((): Failed | undefined => {
+        fail.asked.push(asked);
+        return fail.refused
+          ? { code: "tool_refused", params: { tool: "ffmpeg", windows: true } }
+          : undefined;
+      }),
     convertingOn: (on: "cpu" | "gpu") => (on === "cpu" ? converting.cpu : 0),
     pass: (step: StepRef, input: PassInput, end: (e: PassEnded) => Effect.Effect<void>) =>
       Effect.gen(function* () {
@@ -10742,6 +10753,32 @@ it.effect.each([["takes it as its own"], ["follows its add's again"]] as const)(
       );
       expect(out).toMatchObject({ notices: [{ code: "path_too_long", params: { count: 1 } }] });
       expect((yield* h.record(id))["resolved"]["names.item"]).toMatchObject(keptNames);
+    }),
+);
+
+// Bug: with FFmpeg refused by Windows, a list fetched each of its videos
+// whole before each failed.
+it.effect(
+  "a video whose pass would fail, the system refusing FFmpeg, fails before it is fetched, naming the tool, and its Retry fetches it once FFmpeg runs",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.fail.refused = true;
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      const failed = yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["state"]["failure"]).toMatchObject({
+        code: "tool_refused",
+        params: { tool: "ffmpeg" },
+      });
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      h.fail.refused = false;
+      yield* h.write(id, { retry: true });
+      yield* h.probe(separate);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      // Media tries FFmpeg again for what was asked after its last trial.
+      expect(h.fail.asked.at(-1)).toBeGreaterThan(h.fail.asked[0]!);
     }),
 );
 

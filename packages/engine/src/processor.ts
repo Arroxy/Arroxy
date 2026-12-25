@@ -334,6 +334,11 @@ export interface ProcessorInstance {
     readonly keep?: ReadonlyArray<Kept>;
     readonly run: ProcessorRun;
   }) => Effect.Effect<Loudness | undefined, ProcessorError, Scope.Scope>;
+  // Starts each of the tool's programs for a moment, for its version alone:
+  // fails as a run of it would where the system refuses to run one.
+  readonly starts: (a: {
+    readonly run: ProcessorRun;
+  }) => Effect.Effect<void, ProcessorError, Scope.Scope>;
   // The graphics cards' encoders the tool was built with.
   readonly encoders: (a: {
     readonly run: ProcessorRun;

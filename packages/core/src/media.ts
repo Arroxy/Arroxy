@@ -22,7 +22,18 @@
 import * as os from "node:os";
 import * as path from "node:path";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Cause, Effect, Exit, type Fiber, FiberMap, Layer, Option, Schedule, Scope } from "effect";
+import {
+  Cause,
+  Effect,
+  Exit,
+  type Fiber,
+  FiberMap,
+  Layer,
+  Option,
+  Schedule,
+  Scope,
+  Semaphore,
+} from "effect";
 import { languageKey } from "@arroxy/engine/media";
 import type {
   Chapter,
@@ -46,6 +57,7 @@ import type {
   Catalog,
   ProcessorError,
   SpawnError,
+  ToolRef,
   VideoCodec,
 } from "@arroxy/engine/values";
 import { ffmpeg } from "@arroxy/engine-ffmpeg/ffmpeg";
@@ -1797,9 +1809,18 @@ export const makeMedia = Effect.fn(function* (
         return yield* work(inst, run);
       }),
     );
-  // Runs `work` on a processor of its own, outside any step, once FFmpeg
-  // is set up: it never starts FFmpeg's setup, which Host's setup ahead
-  // owns, so a paused queue downloads nothing for it.
+  // Runs `work` on a processor of its own with this FFmpeg, outside any step.
+  const processing = <A, E>(
+    ffmpeg: ToolRef,
+    work: (inst: ProcessorInstance, run: ProcessorRun) => Effect.Effect<A, E, Scope.Scope>,
+    scope = "media:trial",
+  ) =>
+    Effect.scoped(
+      Effect.flatMap(processor.open(), (inst) => work(inst, { tools: { ffmpeg } })),
+    ).pipe(Effect.provide(layer), Effect.provideService(SpawnScope, scope));
+  // `processing` with the newest FFmpeg, once it is set up: it never starts
+  // its setup, which Host's setup ahead owns, so a paused queue downloads
+  // nothing for it.
   const onProcessor = <A>(
     work: (inst: ProcessorInstance, run: ProcessorRun) => Effect.Effect<A, unknown, Scope.Scope>,
     scope = "media:encoders",
@@ -1807,12 +1828,20 @@ export const makeMedia = Effect.fn(function* (
     Effect.gen(function* () {
       const ffmpeg = yield* host.readyTool("ffmpeg", yield* now);
       if (ffmpeg === undefined) return undefined;
-      const run: ProcessorRun = { tools: { ffmpeg } };
-      return yield* Effect.scoped(Effect.flatMap(processor.open(), (inst) => work(inst, run))).pipe(
-        Effect.provide(layer),
-        Effect.provideService(SpawnScope, scope),
-      );
+      return yield* processing(ffmpeg, work, scope);
     }).pipe(Effect.orElseSucceed(() => undefined));
+  // The least time between two trials of a refused FFmpeg: Windows shows the
+  // person a message at each, and one Retry of hundreds of downloads asks for
+  // each a moment after the last.
+  const TRIAL_GAP = 10_000_000;
+  const oneTrial = Semaphore.makeUnsafe(1).withPermits(1);
+  // The FFmpeg the last pass was given, and what one failed with when the system
+  // refused to run it, until a trial sees it run or another takes its place;
+  // `seen`: when a trial last met the refusal, none before the first.
+  let given: ToolRef | undefined;
+  let refusal:
+    | { readonly tool: ToolRef; readonly failure: Failed; readonly seen?: Micros }
+    | undefined;
   // What a pass held for a CPU slot read of its inputs, by its key, for its
   // next wake: taken then, and used while the inputs are the same files,
   // by path, size and change time.
@@ -2054,7 +2083,11 @@ export const makeMedia = Effect.fn(function* (
       // next attempt's `ensureTool` checks it again and sets it up again.
       if (e._tag === "spawn_error") {
         const refused = refusedTool(e);
-        if (refused !== undefined) return { _tag: "failed", failure: refused } as const;
+        if (refused !== undefined) {
+          if (given !== undefined && refusal?.tool.version !== given.version)
+            refusal = { tool: given, failure: refused };
+          return { _tag: "failed", failure: refused } as const;
+        }
         return e.reason.startsWith("missing") && passed !== undefined
           ? ({ _tag: "hold", hold: yield* backOff(passed, undefined) } as const)
           : failed(output);
@@ -2202,6 +2235,7 @@ export const makeMedia = Effect.fn(function* (
       }
       const gate = yield* backedOff(tryAt);
       if (gate._tag === "hold") return gate;
+      given = tool.ref;
       const run: ProcessorRun = { tools: { ffmpeg: tool.ref } };
       return { _tag: "ready", run, passed: gate.passed } as const;
     });
@@ -2229,6 +2263,31 @@ export const makeMedia = Effect.fn(function* (
     // The tools its processor runs, which Host sets up ahead:
     // FFmpeg, which the pass of every video, audio or picture download runs.
     tools: processor.tools,
+    // Why a pass can't run now, for a download to ask before it fetches
+    // gigabytes a pass then can't use: the refusal, once a pass met it and a
+    // trial met it again, since one refusal alone may be a passing one.  A
+    // download a person asked for (`asked`) after the last trial has FFmpeg
+    // tried again; any other takes the last trial's word.  A trial starts
+    // FFmpeg, so ask this away from an offer.
+    refused: (asked: Micros) =>
+      oneTrial(
+        Effect.gen(function* () {
+          if (refusal === undefined) return undefined;
+          const { tool, failure, seen } = refusal;
+          // None is set up while a pass runs an older one than the newest.
+          const next = yield* host.versionSetUp("ffmpeg");
+          if (next !== undefined && next !== tool.version) return (refusal = undefined);
+          if (seen !== undefined && (asked <= seen || (yield* now) - seen < TRIAL_GAP))
+            return failure;
+          const still = yield* processing(tool, (inst, run) => inst.starts({ run })).pipe(
+            Effect.timeoutOption("20 seconds"),
+            Effect.map((r) => (Option.isNone(r) ? failure : undefined)),
+            Effect.catch((e) => Effect.succeed(refusedTool(e))),
+          );
+          refusal = still === undefined ? undefined : { tool, failure: still, seen: yield* now };
+          return still;
+        }),
+      ),
     // Convert's encoders on this computer, as the queue's record lists
     // them: the processor's for each codec, then each graphics card's FFmpeg
     // has, with its trial's result under the key it was last tested.

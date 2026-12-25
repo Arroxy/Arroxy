@@ -958,6 +958,16 @@ export const hardwareEncoders = (lines: ReadonlyArray<string>): ReadonlyArray<Ha
     return m === null ? [] : [{ encoder: name!, codec: m[1] as Encode["codec"] }];
   });
 
+const startsOf = (spawn: Spawn, run: ProcessorRun) =>
+  Effect.flatMap(toolOf(run), (tool) =>
+    Effect.forEach(
+      ["ffmpeg", "ffprobe"],
+      (file) =>
+        execute(spawn, { tool, file, args: ["-version"], cwd: tool.dir }, () => Effect.void),
+      { discard: true },
+    ),
+  );
+
 const encodersOf = (spawn: Spawn, run: ProcessorRun) =>
   Effect.gen(function* () {
     const tool = yield* toolOf(run);
@@ -2949,6 +2959,7 @@ export const ffmpeg: Processor = {
         make: ({ make: m, run, report }) => make(spawn, fsys, m, run, report),
         still: ({ still: s, run }) => still(spawn, s, run),
         loudness: ({ path, stream, keep, run }) => loudness(spawn, path, stream, keep, run),
+        starts: ({ run }) => startsOf(spawn, run),
         encoders: ({ run }) => encodersOf(spawn, run),
         trial: ({ encoder, run }) => trialOf(spawn, encoder, run),
         keyframes: ({ path, index, near, length, run }) =>

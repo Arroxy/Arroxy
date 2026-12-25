@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber, Option, Queue } from "effect";
+import { Clock, Deferred, Effect, Fiber, Option, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import type { Report } from "@arroxy/engine/downloader";
 import type { About, Inspected, Make, MakeDone, Processor, Tags } from "@arroxy/engine/processor";
@@ -104,6 +104,7 @@ const breaking: Processor = {
       still: () => Effect.void,
       loudness: () => Effect.succeed(undefined),
       keyframes: () => Effect.succeed({ times: [] }),
+      starts: () => Effect.void,
       encoders: () => Effect.succeed([]),
       trial: () => Effect.void,
     }),
@@ -177,7 +178,9 @@ const passWith = (
 // `missing`, FFmpeg's file gone as it starts, as antivirus quarantine
 // leaves it; or `refused`, FFmpeg the system won't run.  `keys`
 // are the keys Media wakes; `disk.full` fills the work folder's disk;
-// `inspecting.busy` fails the next inspect as `backoff`.
+// `inspecting.busy` fails the next inspect as `backoff`;
+// `inspecting.refused`: the system won't run FFmpeg outside a merge either;
+// `ready`: the FFmpeg to run.
 const flaky = (
   script: Array<
     "backoff" | "later" | "final" | "ok" | "wait" | "lag" | "slow" | "missing" | "refused"
@@ -191,7 +194,7 @@ const flaky = (
     for (const f of ["picture.mp4", "sound.m4a"]) fs.writeFileSync(path.join(work, f), "x");
     const release = yield* Deferred.make<void>();
     const lagging = yield* Deferred.make<void>();
-    const inspecting = { busy: false };
+    const inspecting = { busy: false, refused: false };
     // Each make as it begins.
     const making = yield* Queue.unbounded<void>();
     const busy = { _tag: "engine_error", code: "busy", class: { _tag: "backoff" } } as const;
@@ -200,6 +203,15 @@ const flaky = (
       open: () =>
         Effect.map(breaking.open(), (inst) => ({
           ...inst,
+          starts: (a) =>
+            inspecting.refused
+              ? Effect.fail({
+                  _tag: "spawn_error",
+                  tool: "ffmpeg",
+                  reason: "ffmpeg.exe won't run (0xc0e90002)",
+                  refused: true,
+                } as unknown as ProcessorError)
+              : inst.starts(a),
           inspect: (a) => {
             if (!inspecting.busy) return inst.inspect(a);
             inspecting.busy = false;
@@ -241,6 +253,7 @@ const flaky = (
             }),
         })),
     };
+    const ready = { tool: "ffmpeg" as const, version: "1", dir: work, files: {} };
     const base = hostOf();
     const disk = { full: false };
     const host = {
@@ -259,6 +272,8 @@ const flaky = (
           _tag: "ready" as const,
           ref: { tool: "ffmpeg" as const, version: "1", dir: work, files: {} },
         }),
+      readyTool: () => Effect.succeed({ ...ready }),
+      versionSetUp: () => Effect.succeed(ready.version),
     };
     const keys = yield* Queue.unbounded<string>();
     const media = yield* makeMedia(
@@ -290,7 +305,7 @@ const flaky = (
           yield* Effect.raceFirst(Queue.take(making), Effect.asVoid(Deferred.await(ended)));
         return { r, step, ended: Deferred.await(ended) };
       });
-    return { media, pass, keys, release, lagging, disk, inspecting };
+    return { media, pass, keys, release, lagging, disk, inspecting, ready };
   });
 const S = 1_000_000; // a second, in the core's microseconds
 // The hold a pass ended with.
@@ -456,6 +471,34 @@ it.effect(
         _tag: "failed",
         failure: { code: "tool_refused", params: { tool: "ffmpeg" } },
       });
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "once the system refuses FFmpeg twice, a download that needs it is told so, until one asked for later finds it running or another FFmpeg is the one to run",
+  () =>
+    Effect.gen(function* () {
+      const { media, pass, inspecting, ready } = yield* flaky(["refused", "refused", "refused"]);
+      const told = { code: "tool_refused", params: { tool: "ffmpeg" } };
+      const asks = Effect.flatMap(Clock.currentTimeMillis, (ms) => media.refused(ms * 1000));
+      expect(yield* asks).toBeUndefined();
+      yield* (yield* pass("t1")).ended;
+      // A passing refusal, such as Windows short of memory, fails that one alone.
+      expect(yield* asks).toBeUndefined();
+      yield* (yield* pass("t2")).ended;
+      inspecting.refused = true;
+      const before = (yield* Clock.currentTimeMillis) * 1000;
+      expect(yield* asks).toMatchObject(told);
+      inspecting.refused = false;
+      yield* TestClock.adjust("1 minute");
+      // Windows shows a message at each start, so nothing asked before starts it.
+      expect(yield* media.refused(before)).toMatchObject(told);
+      expect(yield* asks).toBeUndefined();
+      yield* (yield* pass("t3")).ended;
+      inspecting.refused = true;
+      expect(yield* asks).toMatchObject(told);
+      ready.version = "the user's own";
+      expect(yield* asks).toBeUndefined();
     }).pipe(Effect.scoped),
 );
 
