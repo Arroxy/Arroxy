@@ -73,10 +73,11 @@ export type Code =
   | "download_one_paused"
   | "download_again"
   | "download_again_paused";
-/** A tile's press: its action, a list's how many with it, or Choose first's way in. */
+/** A tile's press: its action, a list's how many with it, or Choose first's way in, `back` being
+ * to the list a video was pasted in. */
 export type Press =
   | { readonly code: Code; readonly howMany?: number | "all" }
-  | { readonly choose: "one" | "item" | "list" };
+  | { readonly choose: "one" | "item" | "list" | "back" };
 /** What a send came to: Choose first's tasks to open at `at`, or a Download that took the paste. */
 type Pressed =
   | { readonly chose: { readonly ids: ReadonlyArray<string>; readonly at: string } }
@@ -1460,13 +1461,21 @@ export function AddFlowProvider({
     }
   };
   // Choose first: a paste of several shows in the side pane; a video looked up as its list is
-  // switched first to the video alone, with nothing started, or kept as the list, each one call
-  // the core composes; then the paste's links that can still ask open, at its one link (`at`).
-  const choose = async (how: "one" | "item" | "list", at = t): Promise<Pressed> => {
+  // switched first to the video alone, with nothing started, or kept as the list, and one taken as
+  // the video is switched back to its list, each one call the core composes; then the paste's links
+  // that can still ask open, at its one link (`at`).
+  const choose = async (how: "one" | "item" | "list" | "back", at = t): Promise<Pressed> => {
     if (severalPasted && !mine) return void pane({ open: "paste" });
     if (!at) return;
     if (!options.settled) return (await saved()) ? latest.current.choose(how, at) : undefined;
-    const sw = how === "item" ? "choose_item" : how === "list" ? "keep_list" : undefined;
+    const sw =
+      how === "item"
+        ? "choose_item"
+        : how === "list"
+          ? "keep_list"
+          : how === "back"
+            ? "choose_list"
+            : undefined;
     const a = sw ? pasteActions(paste, sw)[0]?.action : undefined;
     if (a) {
       setBusy(true);

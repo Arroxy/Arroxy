@@ -2403,6 +2403,10 @@
         "text": "Choose first…",
         "note": "Tile under the add bar's download tiles: opens the link's choices (a list's entries, a video's formats) in the side pane before anything starts."
       },
+      "openListHint": {
+        "text": "Go back to the list this was pasted from, and choose from it. Nothing starts yet.",
+        "note": "Hint of the tile under Choose first… that reads, such as, 'Open the playlist': the person pasted a video inside a list and picked the video alone; the tile brings the list back, so they can choose its entries."
+      },
       "chooseFirstHint": {
         "text": "Pick what to download, its formats and files, before anything starts. Enter in the box does it too.",
         "note": "Hint of Choose first…, naming that Enter in the link box opens it as well."

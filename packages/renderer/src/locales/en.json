@@ -661,6 +661,7 @@
       "anyNumber": "Any number",
       "howManyLabel": "How many {word, select, tracks {tracks} posts {posts} items {items} other {videos}}",
       "chooseFirst": "Choose first…",
+      "openListHint": "Go back to the list this was pasted from, and choose from it. Nothing starts yet.",
       "chooseFirstHint": "Pick what to download, its formats and files, before anything starts. Enter in the box does it too.",
       "itsFormats": "This {word, select, tracks {track} posts {post} items {item} other {video}}'s formats",
       "itsFormatsHint": "Its quality, sound and files",

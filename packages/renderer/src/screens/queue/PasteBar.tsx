@@ -799,6 +799,8 @@ function Panel({
   // The paste's one link, while the box stands for it.
   const t = mine && rows.length === 1 ? rows[0] : undefined;
   const offered = (code: string) => mine && pasteActions(paste, code).length > 0;
+  const toList = mine ? pasteActions(paste, "choose_list")[0]?.action : undefined;
+  const actionText = useActionText();
   // What the box's link names before its look-up says, as `plan` reads it: none while the
   // answer standing is still the previous link's.
   const first = plans[0]?.input;
@@ -1306,6 +1308,16 @@ function Panel({
           pressed={side.shows === "several"}
           onClick={onSeveral}
         />
+        {/* A video taken out of the list it was pasted in: the way back, under Choose first. */}
+        {toList ? (
+          <RowTile
+            icon={ListVideo}
+            title={actionText(toList)}
+            hint={x.t("add.bar.openListHint")}
+            disabled={busy}
+            onClick={() => press({ choose: "back" })}
+          />
+        ) : null}
       </AddFoot>
       {several ? (
         <SeveralPaste
