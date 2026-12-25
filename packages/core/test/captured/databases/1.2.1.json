@@ -1,0 +1,74 @@
+{
+  "provenance": "captured: Arroxy 1.2.1's core, 2026-12-25, at commit d98a46059b4defc311dd395d9aa081acbec9499e, by `node scripts/save-database.ts 1.2.1`: the dev scenario ended-downloads, then a paused add, a new profile and the gentle setting, all through the contract; the daemon stopped, the file checkpointed and VACUUMed",
+  "schema": 15,
+  "migrations": [
+    "c03eeb8f72751fe1aa04a83ccb0ccb05bd25e0f1b53b9f927a737605e94ce3dc",
+    "b8162dff6d0ea58898027f8582ca3cf45c9d5673993b05b18dc5c2a7874d41d6",
+    "f6819b5dbc862e10128d0d0594ece9992bca771a9214e5a1cb5b7308b4ef00c6",
+    "787e5ae15654a97ae9ca2719e1ba2b68fb1845eb0f28353d0161c31843161487",
+    "619f222dc23f1fc3386aca9b247a7095c7b7908f35135469bc49e318d4d71726",
+    "0efeaa486e226c284e68e8528818838166bed9c305c87c18ac47fdadf24c67c1",
+    "be8e26169a9fae3ca2c2458dd0a3b61c8d3d936bf171e24d461349e6aee5528b",
+    "4281bbc27b6ee35e0e6994594206463ce3a7041a8c17f3da4d34eff0998eac07",
+    "273df35367ef2e68a3d5c5a3e469470376c3e69c37698dd899a5f189ac5fe1cb",
+    "0d3d5ea61c36f07aafc06f0467ce1617f14e3782f84b2fcfd7a69c01e6a0ffc6",
+    "5b2cd65d68b08ae0f34ff38a6f1d562f709ca43f7a8004f42a9c73c40b9dfe13",
+    "52582a17dc8d43fe40162509b4d8f79e21ec45a86d9f62e3dba2836249838c39",
+    "4e40416a52d3b061242d99e9768b6342b3e49e370abadc58427e55b9ce874758",
+    "d45f85def9db18925c4a19bd4051af24e76f67049008a5dc29ea5fb97540fab5",
+    "4866e7f28e02c4d878823d68397fa57681776134490a70464076c9e6a59680f0"
+  ],
+  "inventory": {
+    "tasks": [
+      {
+        "id": "t_m4extzbz7x4n6a8g",
+        "state": "done",
+        "wait": null,
+        "link": "http://fixture.test/item/q001"
+      },
+      {
+        "id": "t_smpqgakxghqfgnh2",
+        "state": "done",
+        "wait": null,
+        "link": "http://fixture.test/item/q002"
+      },
+      {
+        "id": "t_3kyrre4ng433xhtv",
+        "state": "cancelled",
+        "wait": null,
+        "link": "http://fixture.test/item/q003"
+      },
+      {
+        "id": "t_0vfbsys44srj0a5t",
+        "state": "failed",
+        "wait": null,
+        "link": "http://fixture.test/item/q004"
+      },
+      {
+        "id": "t_bnb17xtkvz7gzd0q",
+        "state": "queued",
+        "wait": {
+          "_tag": "paused",
+          "by": "add"
+        },
+        "link": "http://fixture.test/item/later"
+      }
+    ],
+    "results": ["Fixture q002", "Fixture q001"],
+    "profiles": [
+      {
+        "key": "p_nvcz6gzd84974rer",
+        "name": "Saved profile",
+        "layer": {
+          "quality.height": {
+            "value": 720,
+            "source": "set"
+          }
+        }
+      }
+    ],
+    "settings": {
+      "gentle": "careful"
+    }
+  }
+}
