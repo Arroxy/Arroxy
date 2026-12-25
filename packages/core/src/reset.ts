@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { Cause, Effect, Schedule } from "effect";
 import type { SqlClient } from "effect/sql";
-import { actions, notices, type ResetPart, resetParts } from "@arroxy/contract/codes";
+import { actions, notices, type ResetPart, resetPartNames } from "@arroxy/contract/codes";
 import { english } from "./english.ts";
 import type { ResetItem, Settings } from "./settings.ts";
 import type { SignIns } from "./signins.ts";
@@ -345,7 +345,7 @@ export const makeReset = (deps: {
                 code,
                 params: { parts },
                 message: english(notices[code], {
-                  parts: parts.map((p) => resetParts[p]).join("; "),
+                  parts: parts.map((p) => resetPartNames[p]).join(", "),
                 }),
                 cause: notices[code].cause,
                 at,

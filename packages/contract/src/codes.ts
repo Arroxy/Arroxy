@@ -1055,6 +1055,13 @@ export const resetParts = {
   settings: "Settings and defaults, with the built-in profiles",
 } as const;
 export const ResetPart = enumOf("ResetPart", resetParts);
+/** Each part's name inside a message. */
+export const resetPartNames = {
+  downloads: "downloads list",
+  sign_ins: "sign-ins",
+  profiles: "own profiles",
+  settings: "settings",
+} as const;
 
 // Going back to old Arroxy (the `rollback` record), one step each, in the
 // order a person takes them: what stays as it was, what to undo here
@@ -2729,9 +2736,10 @@ export const skips = {
     parts: Schema.Array(Schema.Struct({ part: ResetPart.strict, count: Tallied })),
   }),
   // A part of Reset Arroxy that stayed as it was, or stopped before its end.
-  reset_part_failed: e("Couldn't reset all of this: {part}. Try it again", {
-    part: ResetPart.strict,
-  }),
+  reset_part_failed: worded(
+    e("Couldn't reset all of this: {part}. Try it again", { part: ResetPart.strict }),
+    { part: resetPartNames },
+  ),
   // Another Reset Arroxy is under way.
   reset_running: e("Arroxy is being reset already"),
   // A report's send whose `links` the person's yes doesn't cover
