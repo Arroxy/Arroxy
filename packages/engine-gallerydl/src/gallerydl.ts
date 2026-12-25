@@ -2184,6 +2184,8 @@ const compared = (fs: FileSystem.FileSystem, run: Run, path: string, url: string
 // which gallery-dl may put right as it finishes one, with the address each was
 // the same at.  `spent`: the `.part` files whose address serves gallery-dl
 // alone, or a single request: from then on each is gallery-dl's alone to use.
+// Notes there but not to be read, as while antivirus holds them, are waited
+// for: without `goneOn` a file joined from two addresses would be kept.
 interface Notes {
   readonly tried: ReadonlyArray<string>;
   readonly spent: ReadonlyArray<string>;
@@ -2194,7 +2196,15 @@ const PART = ".part";
 const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
   Effect.gen(function* () {
     const file = `${folder}/${NOTES}`;
-    const text = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => ""));
+    const text = yield* fs
+      .readFileString(file)
+      .pipe(
+        Effect.catch((e) =>
+          e.reason._tag === "NotFound"
+            ? Effect.succeed("")
+            : Effect.fail(engineError("write", backoff, String(e))),
+        ),
+      );
     let read: Partial<Notes> = {};
     try {
       read = JSON.parse(text) as Partial<Notes>;
@@ -2204,19 +2214,23 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     const tried = new Set(read.tried ?? []);
     const spent = new Set(read.spent ?? []);
     const goneOn = new Map(Object.entries(read.goneOn ?? {}));
-    const keep = Effect.suspend(() =>
-      tried.size === 0 && spent.size === 0 && goneOn.size === 0
-        ? fs.remove(file, { force: true })
-        : fs.writeFileString(
-            file,
-            JSON.stringify({
-              tried: [...tried],
-              spent: [...spent],
-              goneOn: Object.fromEntries(goneOn),
-            }),
-          ),
-    ).pipe(Effect.ignore);
-    return { tried, spent, goneOn, keep };
+    // Fails when it can't be written.  Written beside it and renamed over it,
+    // or in place where Windows refuses that, as yt-dlp's adapter does, so a
+    // crash mid-write never loses a note made before.
+    const write = Effect.suspend(() => {
+      if (tried.size === 0 && spent.size === 0 && goneOn.size === 0)
+        return fs.remove(file, { force: true });
+      const text = JSON.stringify({
+        tried: [...tried],
+        spent: [...spent],
+        goneOn: Object.fromEntries(goneOn),
+      });
+      return Effect.andThen(
+        fs.writeFileString(`${file}.new`, text),
+        Effect.catch(fs.rename(`${file}.new`, file), () => fs.writeFileString(file, text)),
+      );
+    }).pipe(Effect.mapError((e) => engineError("write", backoff, String(e))));
+    return { tried, spent, goneOn, write, keep: Effect.ignore(write) };
   });
 
 // Whether a refusal is the address's, not a busy site's.
@@ -2355,7 +2369,8 @@ const instance = (
         // It goes before its file is fetched again, so nothing can join the two.
         if (!notes.goneOn.has(stem)) yield* clear(fs, `${folder}/${n}`);
       }
-      yield* notes.keep;
+      // Nothing is gone on from unnoted, nor compared by a note of a file since cleared.
+      yield* notes.write;
       const spacing = yield* run.spacing.get;
       const config = yield* keyConfig(run);
       const rate = yield* run.rate.get;
@@ -2441,8 +2456,13 @@ const instance = (
         const stem = stemOf(p!.split(/[/\\]/).at(-1)!);
         const url = notes.goneOn.get(stem);
         if (url === undefined) continue;
+        // A site that gives no answer says nothing against it; a drive that
+        // gives none, as while antivirus holds the file, is waited for.
         const is = yield* compared(fs, run, p!, url).pipe(
-          Effect.orElseSucceed(() => "yes" as const),
+          Effect.catchTag("PlatformError", (e) =>
+            Effect.fail(engineError("write", backoff, String(e))),
+          ),
+          Effect.catchTag(["NotServed", "NoAnswer"], () => Effect.succeed("yes" as const)),
         );
         if (is === "another") yield* clear(fs, p!);
         notes.goneOn.delete(stem);

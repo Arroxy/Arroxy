@@ -14,7 +14,17 @@ import { tmpdir } from "node:os";
 import { NodeFileSystem } from "@effect/platform-node";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { describe, expect, it } from "@effect/vitest";
-import { Cause, Effect, type Exit, Fiber, Layer, Sink, Stream } from "effect";
+import {
+  Cause,
+  Effect,
+  type Exit,
+  Fiber,
+  FileSystem,
+  Layer,
+  PlatformError,
+  Sink,
+  Stream,
+} from "effect";
 import { TestClock } from "effect/testing";
 import type { ProbeReport } from "@arroxy/engine/downloader";
 import { type Entry, type Json, type ListHeader, type Run, Spawner } from "@arroxy/engine/values";
@@ -3189,9 +3199,32 @@ describe("a fetch", () => {
       });
     }),
   );
-  it.effect(
-    "never keeps a file whose post gave gallery-dl another address than the one it began at",
-    () =>
+  // Bug: while antivirus held its notes or the file itself for a moment, the file
+  // counted as one never gone on from, or as compared.
+  // One go at the file: how gallery-dl ends, and what antivirus holds meanwhile.
+  type Attempt = { readonly exit?: number; readonly held?: "notes" | "note" | "file" };
+  // As Windows answers while it does.
+  const busy = (f: string) =>
+    Effect.fail(
+      PlatformError.systemError({
+        _tag: "Busy",
+        module: "FileSystem",
+        method: "open",
+        pathOrDescriptor: f,
+      }),
+    );
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["in one go", []],
+    [
+      "stopped before it was compared, its notes then held for a moment",
+      [{ exit: 1 }, { held: "notes" }],
+    ],
+    ["its note first refused", [{ held: "note" }]],
+    ["held itself for a moment as it is compared", [{ held: "file" }]],
+  ] as ReadonlyArray<readonly [string, ReadonlyArray<Attempt>]>)(
+    "never keeps a file whose post gave gallery-dl another address than the one it began at, %s",
+    ([, before]) =>
       Effect.gen(function* () {
         const old = Uint8Array.from({ length: 200_000 }, (_, i) => (i * 31 + 5) % 251);
         const post = { category: "patreon", id: 7, title: "one" };
@@ -3214,6 +3247,7 @@ describe("a fetch", () => {
         const { data } = w.probe.probed;
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-gdl-"));
         const [file, part] = [path.join(dir, "1_1.png"), path.join(dir, "1_1.png.part")];
+        const notes = `${dir}/compared.json`;
         fs.writeFileSync(part, old.subarray(0, 100_000));
         // The old address still has the old file.
         const http = HttpClient.make((request) =>
@@ -3226,46 +3260,75 @@ describe("a fetch", () => {
             );
           }),
         );
-        const got = yield* Effect.flatMap(
-          gallerydl.open({ identity: { _tag: "anonymous" }, route: { _tag: "direct" } }),
-          (inst) =>
-            inst.fetch({
-              data,
-              picks: [{ format: "1", parts: ["image:1"] }],
-              folder: dir,
-              run: { ...runOf(), http },
-              ending: Effect.never,
-              report: {
-                progress: () => Effect.void,
-                notice: () => Effect.void,
-                strategy: () => Effect.void,
-              },
-            }),
-        ).pipe(
-          Effect.scoped,
-          Effect.provide(
-            Layer.merge(
-              Layer.succeed(Spawner, {
-                spawn: (c) =>
-                  Effect.sync(() => {
-                    // As gallery-dl does: the new file's rest after what is there.
-                    const had = fs.readFileSync(part);
-                    fs.rmSync(part);
-                    fs.writeFileSync(file, Buffer.concat([had, Buffer.alloc(100_000, 1)]));
-                    const mark = c.args[c.args.indexOf("--Print") + 1]!.replace("prepare:", "");
-                    return {
-                      stdin: Sink.drain,
-                      stdout: Stream.make(mark.replace("{filename}", "1"), file),
-                      stderr: Stream.empty,
-                      exit: Effect.succeed(0),
-                    };
-                  }),
+        const attempt = (as: Attempt = {}) =>
+          Effect.flatMap(
+            gallerydl.open({ identity: { _tag: "anonymous" }, route: { _tag: "direct" } }),
+            (inst) =>
+              inst.fetch({
+                data,
+                picks: [{ format: "1", parts: ["image:1"] }],
+                folder: dir,
+                run: { ...runOf(), http },
+                ending: Effect.never,
+                report: {
+                  progress: () => Effect.void,
+                  notice: () => Effect.void,
+                  strategy: () => Effect.void,
+                },
               }),
-              NodeFileSystem.layer,
+          ).pipe(
+            Effect.scoped,
+            Effect.provide(
+              Layer.merge(
+                Layer.succeed(Spawner, {
+                  spawn: (c) =>
+                    Effect.sync(() => {
+                      // As gallery-dl does: the new file's rest after what is
+                      // there, and a whole file left as it is.
+                      const whole = fs.existsSync(file);
+                      if (!whole) {
+                        const had = fs.readFileSync(part);
+                        fs.rmSync(part);
+                        fs.writeFileSync(file, Buffer.concat([had, Buffer.alloc(100_000, 1)]));
+                      }
+                      const mark = c.args[c.args.indexOf("--Print") + 1]!.replace("prepare:", "");
+                      return {
+                        stdin: Sink.drain,
+                        stdout: Stream.make(
+                          mark.replace("{filename}", "1"),
+                          whole ? `# ${file}` : file,
+                        ),
+                        stderr: Stream.empty,
+                        exit: Effect.succeed(as.exit ?? 0),
+                      };
+                    }),
+                }),
+                Layer.effect(
+                  FileSystem.FileSystem,
+                  Effect.map(FileSystem.FileSystem, (real) => ({
+                    ...real,
+                    readFileString: (f: string, encoding?: string) =>
+                      as.held === "notes" && f === notes
+                        ? busy(f)
+                        : real.readFileString(f, encoding),
+                    writeFileString: (f: string, text: string) =>
+                      as.held === "note" && f.startsWith(notes)
+                        ? busy(f)
+                        : real.writeFileString(f, text),
+                    stat: (f: string) =>
+                      as.held === "file" && f === file ? busy(f) : real.stat(f),
+                  })),
+                ).pipe(Layer.provide(NodeFileSystem.layer)),
+              ),
             ),
-          ),
-          Effect.flip,
-        );
+            Effect.flip,
+          );
+        for (const as of before) {
+          const e = yield* attempt(as);
+          if (as.held !== undefined)
+            expect(e).toMatchObject({ code: "write", class: { _tag: "backoff" } });
+        }
+        const got = yield* attempt();
         const left = fs.existsSync(file);
         fs.rmSync(dir, { recursive: true, force: true });
         expect(got).toMatchObject({ code: "files_changed", class: { _tag: "reprobe" } });
