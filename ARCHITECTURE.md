@@ -760,6 +760,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Its plan leaves out what only picks among what a site serves, such as a resolution, since nothing changes the file to match it.
   It keeps every sound track the file holds, whatever the profile or the defaults take, unless its own choices pick some: those layers chose what to download, and a track left out unseen is lost with the original.
   A type that holds one track, such as MP3, takes the one Automatic would, as Automatic's own type of the tracks that come in it, and the plan and the task say which it leaves out.
+  A file may hold more sound tracks than its site told of, as one behind a direct link does: the download's pass then picks among the file's own by the Sound tracks choice and says which it leaves out (`media.ts`, `PassInput.soundTracks`).
+  Every later pass over the result keeps them, though its record names one: a copy says what its type can't hold, and a remake into such a type makes nothing, since the file it would replace goes to the trash.
   The result itself stays recorded as what it was made for, which having compares with what the site offers.
   A video or sound file no pass made, delivered as it was fetched because it lacks such a part, is only ever copied, never remade in place: what else it holds, such as another sound track, is on no record, and the old file would go to the trash with it.
   Its task reads no site: the probe checks the result's file through Library and makes the offer from what Library records, so a copy fetches nothing from a site and its file is the source's, read where it is now and checked again before the pass.

@@ -556,7 +556,6 @@
     "reset_part_failed": "Não foi possível redefinir por completo: {part}. Tente novamente",
     "reset_running": "O Arroxy já está sendo redefinido",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Isso adiciona {count, number} downloads pausados} other {Isso adiciona muitos downloads pausados, ou um número desconhecido}}} other {{known, select, true {Isso inicia {count, number} downloads} other {Isso inicia muitos downloads, ou um número desconhecido}}}}: confirme primeiro",
-    "rework_refused": "Não é possível refazer a partir do arquivo entregue: {why, select, not_found {o arquivo não está onde o Arroxy o colocou} deleted {o resultado foi removido} changed {o arquivo mudou desde então} cut {o arquivo já está cortado} nothing {não há nada para refazer} other_task {outro download criou esse arquivo} split {foi dividido em capítulos} other {{why}}}",
     "not_settable": "Não pode ser definido aqui",
     "want_in_batch": "Um lote managedBy nunca grava desejos",
     "with_add_only": "Removido apenas junto com sua adição",

@@ -2122,6 +2122,48 @@ describe("Media with the real FFmpeg", () => {
     }),
   );
 
+  // Bug: every sound track but the first of a film from a direct link, whose
+  // site tells of one, was lost and nothing said so.
+  it.live(
+    "a film whose site told of one sound track keeps them all, the one it plays first in front, and Automatic takes that one, never its commentary",
+    () =>
+      Effect.gen(function* () {
+        const film = path.join(tempFolder("film"), "film.mkv");
+        const languages = ["ita", "eng", "fre"].flatMap((l, i) => [
+          `-metadata:s:a:${i}`,
+          `language=${l}`,
+        ]);
+        const marks = ["default+comment", "0", "default"].flatMap((d, i) => [
+          `-disposition:a:${i}`,
+          d,
+        ]);
+        const from = ["-i", s("picture.mp4"), "-i", s("sound.m4a")];
+        const maps = ["0:v", "1:a", "1:a", "1:a"].flatMap((m) => ["-map", m]);
+        run([...from, ...maps, "-c", "copy", ...languages, ...marks, film]);
+        const heard = (_tag: "all" | "auto") =>
+          Effect.map(
+            pass({
+              files: [{ path: film, parts: ["picture", "sound:und"] }],
+              parts: ["picture", "sound:und"],
+              languages: {},
+              container: { video: "mp4" },
+              soundTracks: { choice: { _tag }, language: "de" },
+            }),
+            (out) => ({
+              tracks: (probe(out.path)["streams"] as ReadonlyArray<Obj>)
+                .filter((x) => x["codec_type"] === "audio")
+                .map((x) => (x["tags"] as Obj)["language"]),
+              said: out.notices.map((n) => n.code),
+            }),
+          );
+        expect(yield* heard("all")).toEqual({ tracks: ["fre", "ita", "eng"], said: [] });
+        expect(yield* heard("auto")).toEqual({
+          tracks: ["fre"],
+          said: ["sound_tracks_left_out"],
+        });
+      }),
+  );
+
   // Bug: a copied end ran on past the section by the frames B-frames
   // reorder, and skipped one before them.  Bug: out of Matroska,
   // FFmpeg's seek landed on the keyframe 2 s early, and the copy kept it.

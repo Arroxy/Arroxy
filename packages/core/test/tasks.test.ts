@@ -770,6 +770,7 @@ const setup = Effect.gen(function* () {
     corrupt: number;
     conversion: boolean;
     lacks?: ReadonlyArray<string>;
+    oneTrack?: true; // the next pass's type can't hold the file's tracks
     with?: { readonly code: string; readonly params: Rec };
     refused: boolean;
     asked: Array<number>;
@@ -984,6 +985,12 @@ const setup = Effect.gen(function* () {
               notices: [],
               unchanged: true,
             },
+          });
+        } else if (fail.oneTrack === true) {
+          delete fail.oneTrack;
+          yield* end({
+            _tag: "one_track",
+            failure: { code: "pass_failed", params: { tool: "passing", output: "media" } },
           });
         } else if (fail.lacks !== undefined) {
           const has = fail.lacks;
@@ -13368,6 +13375,40 @@ it.effect(
     }),
 );
 
+// Bug: what its file held beyond the one sound track its site told of was lost
+// at the download, and would be lost at each later pass over the file.
+it.effect(
+  "a download whose site told of one sound track has its file's tracks picked by its own choice, and a copy or a remake of its file keeps them all, but those a copy picks",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({
+        choices: { "embed.cover": false, soundTracks: { _tag: "single" } },
+      });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const choice = () => {
+        const told = h.passes.at(-1)!.soundTracks;
+        return told !== undefined && "choice" in told ? told.choice : undefined;
+      };
+      expect(choice()).toEqual({ _tag: "single" });
+      const { comes } = copying(h, done["result"]["ref"]["id"] as string);
+      expect(yield* comes({ "container.audio": "mp3" })).toBe("made");
+      expect(choice()).toEqual({ _tag: "all" });
+      const picked = { _tag: "selected", languages: ["de"] };
+      expect(yield* comes({ "container.audio": "opus", soundTracks: picked })).toBe("made");
+      expect(choice()).toEqual(picked);
+      yield* h.write(id, {
+        choices: { "container.video": "mkv" },
+        retry: true,
+        rework: ["media"],
+      });
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      expect(h.passes.at(-1)!.soundTracks).toEqual({ replaces: true });
+    }),
+);
+
 // Bug: a copy was judged had as a download of its item is, which compares no
 // container, bitrate or loudness, so once an MP3 was made of a video, Opus of
 // it ended as a duplicate and made nothing.
@@ -16111,6 +16152,40 @@ it.effect("ends a rework done, the file as the user left it, when it changed aft
     expect(tree(folder)).toEqual(["One [one].mp4"]);
     expect(done["outputs"][0]).toMatchObject({ state: "delivered", files: [file] });
   }),
+);
+
+// Bug: a finished file with two sound tracks remade as MP3 went to the trash
+// with the track its MP3 couldn't hold.
+it.effect(
+  "a finished file stays where a remake's type can't hold its sound tracks, saying so and offering no such remake again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({ choices: { kind: "audio", folder, "embed.cover": false } });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const before = tree(folder);
+      h.fail.oneTrack = true;
+      yield* h.write(id, {
+        choices: { "container.audio": "mp3" },
+        retry: true,
+        rework: ["media"],
+      });
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      expect(done["notices"]).toContainEqual(
+        expect.objectContaining({
+          code: "rework_not_made",
+          params: {
+            output: "media",
+            reason: { code: "rework_refused", params: { why: "one_track" } },
+          },
+        }),
+      );
+      expect(actionOfNotice(done, "rework_not_made", "rework")).toBeUndefined();
+      expect(tree(folder)).toEqual(before);
+    }),
 );
 
 // A delivery whose drive stops answering holds on its folder, the move it

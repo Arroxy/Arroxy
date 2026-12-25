@@ -556,7 +556,6 @@
     "reset_part_failed": "Kon niet volledig worden gereset: {part}. Probeer het opnieuw",
     "reset_running": "Arroxy wordt al gereset",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Dit voegt {count, number} downloads gepauzeerd toe} other {Dit voegt veel downloads gepauzeerd toe, of een onbekend aantal}}} other {{known, select, true {Dit start {count, number} downloads} other {Dit start veel downloads, of een onbekend aantal}}}}: bevestig het eerst",
-    "rework_refused": "Kan het niet opnieuw maken uit het afgeleverde bestand: {why, select, not_found {het bestand staat niet waar Arroxy het heeft neergezet} deleted {het resultaat ervan is verwijderd} changed {het bestand is sindsdien gewijzigd} cut {het bestand is al ingekort} nothing {er is niets om opnieuw te maken} other_task {een andere download heeft dat bestand gemaakt} split {het is in hoofdstukken gesplitst} other {{why}}}",
     "not_settable": "Hier niet in te stellen",
     "want_in_batch": "Een managedBy-batch schrijft nooit wensen",
     "with_add_only": "Alleen samen met de toevoeging te verwijderen",

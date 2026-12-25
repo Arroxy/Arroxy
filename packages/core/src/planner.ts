@@ -1441,7 +1441,7 @@ const spokenLanguage = (o: Offer): string | undefined => {
 // every track is (`dubbed`): the add's language's, else the original, else
 // the one the site plays first, else the first plain one.
 const plain = (p: Part) => p.aiDubbed !== true && p.audioDescription !== true;
-const tracks = (
+export const tracks = (
   served: ReadonlyArray<Part>,
   choice: SoundTracks,
   known: Some<Known, "language">,

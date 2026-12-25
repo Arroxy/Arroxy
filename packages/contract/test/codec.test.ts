@@ -386,6 +386,11 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
     why: one(r, ["another_file", "not_working", "cannot_continue"]),
     ...(r() < 0.5 ? {} : { size: int(r, 0, 1e12) }),
   }),
+  "reset_finished.parts": (r) => some(r, 3, (x) => one(x, ["downloads", "sign_ins", "profiles"])),
+  "reset_not_finished.parts": (r) =>
+    some(r, 3, (x) => one(x, ["downloads", "sign_ins", "profiles"])),
+  "sound_tracks_left_out.named": (r) => one(r, ["all", "some", "none"]),
+  "sound_tracks_left_out.why": (r) => one(r, ["choice", "type", "both"]),
   "started_over.why": (r) => one(r, ["cannot_continue", "file_changed"]),
   "started_over_often.why": (r) => one(r, ["cannot_continue", "file_changed"]),
   "extra_not_made.reason": (r) => {

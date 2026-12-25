@@ -556,7 +556,6 @@
     "reset_part_failed": "No se pudo restablecer por completo: {part}. Inténtalo de nuevo",
     "reset_running": "Arroxy ya se está restableciendo",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Agrega {count, number} descargas en pausa} other {Agrega muchas descargas en pausa, o un número desconocido}}} other {{known, select, true {Inicia {count, number} descargas} other {Inicia muchas descargas, o un número desconocido}}}}: confírmalo primero",
-    "rework_refused": "No se puede rehacer a partir del archivo entregado: {why, select, not_found {el archivo no está donde Arroxy lo dejó} deleted {se eliminó su resultado} changed {el archivo cambió desde entonces} cut {el archivo ya está recortado} nothing {no hay nada que rehacer} other_task {otra descarga creó ese archivo} split {se dividió en capítulos} other {{why}}}",
     "not_settable": "No se puede ajustar aquí",
     "want_in_batch": "Un lote managedBy nunca registra lo que la persona quiere descargar",
     "with_add_only": "Solo se quita junto con el grupo con que se agregó",

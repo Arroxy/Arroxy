@@ -7660,6 +7660,14 @@ export const makeTasks = (
           return yield* readyHeld(t, step, e.hold);
         }
         const rework = t.rework !== null;
+        // The finished file stays, and an edit's rework says why; an action's
+        // remake is a task of its own, which only a failure ends.
+        if (e._tag === "one_track")
+          return yield* end(
+            t.id,
+            "failed",
+            remakes(t) ? e.failure : { code: "rework_refused", params: { why: "one_track" } },
+          );
         if (e._tag === "lacks") {
           // The file holds less than the offer said, as a direct link's
           // whose codecs its downloader couldn't name, and the pass couldn't
@@ -7892,7 +7900,11 @@ export const makeTasks = (
   const onSplitEnd = (step: StepRef) =>
     landing(
       step,
-      (e: Ended<Split> | { readonly _tag: "corrupt" | "lacks"; readonly failure: Failed }) =>
+      (
+        e:
+          | Ended<Split>
+          | { readonly _tag: "corrupt" | "lacks" | "one_track"; readonly failure: Failed },
+      ) =>
         Effect.gen(function* () {
           const t = yield* current(step);
           if (t === undefined) return;
@@ -8177,6 +8189,18 @@ export const makeTasks = (
       // Only a finished file that has a cover has one to lose.
       ...(w.rework?.record.embedded?.cover === true ? {} : { coverOptional: true as const }),
       languages,
+      // A file tells of more sound tracks than its offer did only where that
+      // knew of one.  A finished file made again keeps all it holds.
+      ...(w.rework !== undefined
+        ? { soundTracks: { replaces: true as const } }
+        : offer.parts.filter((p) => p.kind === "sound").length === 1
+          ? {
+              soundTracks: {
+                choice: w.plan.soundTracks.value,
+                language: w.a.language ?? env.locale,
+              },
+            }
+          : {}),
       container: w.plan.container,
       bitrate: Number(w.plan.audioBitrate.value) * 1000,
       // A rework converts only to remake the picture in Convert's codec.

@@ -556,7 +556,6 @@
     "reset_part_failed": "未能完全重置：{part}。请重试",
     "reset_running": "Arroxy 已在重置中",
     "size_unconfirmed": "{paused, select, true {{known, select, true {这将添加 {count, number} 项已暂停的下载} other {这将添加大量已暂停的下载，或数量未知的下载}}} other {{known, select, true {这将启动 {count, number} 次下载} other {这将启动大量下载，或数量未知的下载}}}}：请先确认",
-    "rework_refused": "无法根据已交付的文件重新生成：{why, select, not_found {文件不在 Arroxy 放置的位置} deleted {其结果已被移除} changed {文件此后已被更改} cut {文件已按时间段截取过} nothing {没有可重新生成的内容} other_task {该文件由另一个下载任务生成} split {它已按章节拆分} other {{why}}}",
     "not_settable": "此处无法设置",
     "want_in_batch": "managedBy 批次从不写入下载意愿记录",
     "with_add_only": "只能随创建它的那次添加一并移除",

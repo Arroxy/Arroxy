@@ -556,7 +556,6 @@
     "reset_part_failed": "完全にはリセットできませんでした：{part}。もう一度お試しください",
     "reset_running": "Arroxy はすでにリセット中です",
     "size_unconfirmed": "{paused, select, true {{known, select, true {{count, number} 件のダウンロードが一時停止状態で追加されます} other {多数または件数不明のダウンロードが一時停止状態で追加されます}}} other {{known, select, true {{count, number} 件のダウンロードが開始されます} other {多数または件数不明のダウンロードが開始されます}}}}：先に確認してください",
-    "rework_refused": "ダウンロード済みのファイルから作り直せません：{why, select, not_found {Arroxy が保存した場所にファイルがありません} deleted {出力ファイルは削除されています} changed {ファイルがその後変更されています} cut {ファイルは既にカットされています} nothing {作り直すものがありません} other_task {そのファイルは別のダウンロードが作成したものです} split {チャプターごとに分割されています} other {{why}}}",
     "not_settable": "ここでは設定できません",
     "want_in_batch": "managedBy バッチは wants を書き込みません",
     "with_add_only": "作成元の追加と一緒にしか削除できません",

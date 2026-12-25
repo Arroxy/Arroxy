@@ -853,6 +853,8 @@ const ReworkRefused = phrasesOf("ReworkRefused", {
   nothing: "nothing to remake",
   other_task: "another task made the file; this one had it",
   split: "it was split into chapters",
+  one_track:
+    "the file type picked holds one sound track and this file has several, so pick one that holds them all, such as M4A",
 });
 // Why a rework ended without making its output again: the failure that
 // ended it, with that code's own params, or this.
@@ -1410,6 +1412,29 @@ export const notices = {
     container: OwnText,
     languages: Schema.Array(SiteText),
   }),
+  // A file came with more sound tracks than its site told of, as a direct
+  // link's may, and not all were taken: `count` were left out, `languages`
+  // names some of theirs, `named` says whether that is all of them.  `why`:
+  // the sound tracks choice, a file type that holds one (`container`), or both.
+  sound_tracks_left_out: c(
+    "choice",
+    "{count, plural, one {# sound track of this file was left out} other {# sound tracks of this file were left out}}{named, select, all {: {languages}} some {, among them {languages}} none {} other {}}. {why, select, type {{container} holds one: to keep them, pick a type that holds several, such as M4A} choice {To keep them, set Sound tracks to All of them and download it again} both {To keep them, set Sound tracks to All of them, pick a type that holds several, such as M4A, as {container} holds one, and download it again} other {}}",
+    {
+      count: Tallied,
+      languages: Schema.Array(SiteText),
+      named: enumOf("TracksNamed", {
+        all: "Every one left out is named",
+        some: "Some of those left out are named",
+        none: "The file says no language of those left out",
+      }).strict,
+      why: enumOf("TracksLeftOutBy", {
+        choice: "By the Sound tracks choice",
+        type: "The file type holds one sound track",
+        both: "Both the choice and the file type",
+      }).strict,
+      container: Schema.optionalKey(OwnText),
+    },
+  ),
   // Picked subtitle tracks the item no longer serves; the rest are taken.
   subtitle_tracks_gone: c("site", "Some subtitle tracks picked are gone at the site", goneTracks), // actions pick_tracks_again, use_track_languages
   subtitles_not_embedded: c("choice", "Subtitles weren't embedded"), // action rework (Embed now)

@@ -45,6 +45,10 @@ export interface Stream {
   readonly channels?: number;
   readonly language?: string; // BCP 47; absent when the file says none or und
   readonly title?: string;
+  // A sound's marks: the one its file says to play first, and one that is no
+  // plain sound of the picture, as a commentary or a description of it.
+  readonly plays?: true;
+  readonly aside?: true;
 }
 // What a file's own tags say of a song: its artist as the one line they
 // hold.  A blank one is absent, and so is one whose text can't be read; a

@@ -556,7 +556,6 @@
     "reset_part_failed": "Tamamen sıfırlanamadı: {part}. Yeniden deneyin",
     "reset_running": "Arroxy zaten sıfırlanıyor",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Bu işlem {count, number} indirmeyi duraklatılmış olarak ekler} other {Bu işlem çok sayıda ya da bilinmeyen sayıda indirmeyi duraklatılmış olarak ekler}}} other {{known, select, true {Bu işlem {count, number} indirme başlatır} other {Bu işlem çok sayıda ya da bilinmeyen sayıda indirme başlatır}}}}: önce onaylayın",
-    "rework_refused": "Teslim edilen dosyadan yeniden oluşturulamaz: {why, select, not_found {dosya Arroxy'nin koyduğu yerde değil} deleted {sonucu kaldırıldı} changed {dosya o zamandan beri değişti} cut {dosya zaten kesilmiş} nothing {yeniden oluşturulacak bir şey yok} other_task {o dosyayı başka bir indirme oluşturdu} split {bölümlere ayrıldı} other {{why}}}",
     "not_settable": "Buradan ayarlanamaz",
     "want_in_batch": "Bir managedBy toplu işi asla istek yazmaz",
     "with_add_only": "Yalnızca onu ekleyen işlemle birlikte kaldırılır",

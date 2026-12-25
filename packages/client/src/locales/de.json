@@ -556,7 +556,6 @@
     "reset_part_failed": "Konnte nicht vollständig zurückgesetzt werden: {part}. Versuchen Sie es erneut",
     "reset_running": "Arroxy wird bereits zurückgesetzt",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Damit werden {count, number} Downloads pausiert hinzugefügt} other {Damit werden viele Downloads oder eine unbekannte Anzahl pausiert hinzugefügt}}} other {{known, select, true {Damit werden {count, number} Downloads gestartet} other {Damit werden viele Downloads oder eine unbekannte Anzahl gestartet}}}}: Bestätigen Sie dies zuerst",
-    "rework_refused": "Aus der gelieferten Datei nicht neu erstellbar: {why, select, not_found {die Datei ist nicht dort, wo Arroxy sie abgelegt hat} deleted {ihr Ergebnis wurde entfernt} changed {die Datei wurde seitdem geändert} cut {die Datei ist bereits geschnitten} nothing {es gibt nichts neu zu erstellen} other_task {ein anderer Download hat diese Datei erstellt} split {sie wurde in Kapitel aufgeteilt} other {{why}}}",
     "not_settable": "Hier nicht einstellbar",
     "want_in_batch": "Ein managedBy-Stapel legt nie fest, was heruntergeladen werden soll",
     "with_add_only": "Nur zusammen mit seinem Hinzufügevorgang entfernbar",

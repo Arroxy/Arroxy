@@ -22,6 +22,7 @@ import {
   type TagSource,
   tagsOf,
 } from "../src/media.ts";
+import type { SoundTracks } from "../src/planner.ts";
 import type { OutputInput } from "../src/media-outputs.ts";
 import type { Ended, Hold } from "../src/model.ts";
 import { now } from "../src/time.ts";
@@ -993,6 +994,153 @@ it("a clip that lacks the sound its site offered is cut and tagged with its pict
   expect(cut.notices).toContainEqual({ code: "taken_as_served", params: { kind: "video" } });
   // A second sound track, which no part names.
   expect(decide(asked, holding("sound", "sound"))._tag).toBe("lacks");
+});
+
+// Bug: a direct link's offer names one sound track, since its site tells of no
+// other, and the pass took that one alone, so a film's second track was lost
+// and nothing said so.
+describe("a file that holds more sound tracks than its site told of", () => {
+  type Heard = {
+    readonly language?: string;
+    readonly plays?: true;
+    readonly aside?: true;
+    readonly codec?: "aac" | "mp3";
+  };
+  const pass = (
+    choice: SoundTracks,
+    sounds: ReadonlyArray<Heard>,
+    more: Partial<PassInput> = {},
+  ) => {
+    const language = "de";
+    const d = decide(one({ soundTracks: { choice, language }, ...more }), [
+      {
+        duration: 60,
+        streams: [
+          { index: 0, kind: "picture", codec: "h264" },
+          ...sounds.map((s, i) => ({
+            index: i + 1,
+            kind: "sound" as const,
+            codec: "aac" as const,
+            ...s,
+          })),
+        ],
+      },
+    ]);
+    if (d._tag !== "make" && d._tag !== "none") throw new Error("expected a pass");
+    return {
+      took: d._tag === "none" ? "as sent" : d.make.inputs[0]?.streams.map((s) => s.index),
+      said: d.notices,
+    };
+  };
+  const left = (count: number, languages: ReadonlyArray<string>, named: string, more = {}) => ({
+    code: "sound_tracks_left_out",
+    params: { count, languages, named, why: "choice", ...more },
+  });
+  const all = { _tag: "all" } as const;
+  const auto = { _tag: "auto" } as const;
+  const en = { language: "en" };
+  const fr = { language: "fr" };
+  const de = { language: "de" };
+
+  it("is left as its site sent it where every track is asked for", () => {
+    expect(pass(all, [en, fr, {}])).toEqual({ took: "as sent", said: [] });
+  });
+  it("keeps every track asked for through a pass, the one it plays first in front", () => {
+    const mkv = { container: { video: "mkv" } };
+    expect(pass(all, [en, { ...fr, plays: true }], mkv)).toEqual({ took: [0, 2, 1], said: [] });
+  });
+  it.each([
+    ["the add's language's", [en, fr, de], 3, left(2, ["en", "fr"], "all")],
+    ["else the one the file plays first", [en, { ...fr, plays: true }], 2, left(1, ["en"], "all")],
+    ["else its first", [en, fr], 1, left(1, ["fr"], "all")],
+    [
+      "never a commentary or a description",
+      [{ ...de, aside: true }, { ...en, plays: true, aside: true }, fr],
+      3,
+      left(2, ["de", "en"], "all"),
+    ],
+    ["one of several with no language", [{}, {}, en], 1, left(2, ["en"], "some")],
+  ] as const)("gives Automatic %s, and says what it leaves out", (_, sounds, took, said) => {
+    expect(pass(auto, sounds)).toEqual({ took: [0, took], said: [said] });
+  });
+  it("gives the languages picked, and says when one isn't there", () => {
+    const picked = { _tag: "selected", languages: ["fr", "it"] } as const;
+    expect(pass(picked, [en, fr, de])).toEqual({
+      took: [0, 2],
+      said: [
+        { code: "not_honored", params: { choice: "soundTracks" } },
+        left(2, ["en", "de"], "all"),
+      ],
+    });
+  });
+  const audio = (type: string) =>
+    ({ made: "audio", parts: ["sound"], container: { audio: type } }) as const;
+  it.each([
+    [
+      "the add's language's, for all asked for",
+      all,
+      "mp3",
+      [en, fr, de],
+      [3],
+      ["en", "fr"],
+      "type",
+    ],
+    [
+      "one that comes in the type its first makes",
+      all,
+      "auto",
+      [{ ...en, codec: "mp3" }, de],
+      [1],
+      ["de"],
+      "type",
+    ],
+    [
+      "the one Automatic takes, which leaves out the rest too",
+      auto,
+      "mp3",
+      [en, fr],
+      [1],
+      ["fr"],
+      "both",
+    ],
+  ] as const)(
+    "gives a type that holds one track %s, and says what limits it",
+    (_, choice, type, sounds, took, languages, why) => {
+      expect(pass(choice, sounds, audio(type))).toEqual({
+        took,
+        said: [left(languages.length, languages, "all", { why, container: "mp3" })],
+      });
+    },
+  );
+  it("keeps every track in a type that holds several", () => {
+    expect(pass(all, [en, fr, de], audio("m4a"))).toEqual({ took: [1, 2, 3], said: [] });
+  });
+  it("is never replaced by a type that holds one track, and keeps each track's own language", () => {
+    const finished = (type: string, sounds: ReadonlyArray<Heard>) =>
+      decide(
+        one({
+          ...audio(type),
+          own: {},
+          languages: { sound: "en" },
+          soundTracks: { replaces: true },
+        }),
+        [
+          {
+            duration: 60,
+            streams: sounds.map((s, index) => ({
+              index,
+              kind: "sound" as const,
+              codec: "aac" as const,
+              ...s,
+            })),
+          },
+        ],
+      );
+    expect(finished("mp3", [en, de])).toEqual({ _tag: "holds_one", container: "mp3" });
+    expect(made(finished("mp3", [de])).make.inputs[0]?.streams).toEqual([
+      { index: 0, kind: "sound", language: "de" },
+    ]);
+  });
 });
 
 describe("embedding subtitles", () => {

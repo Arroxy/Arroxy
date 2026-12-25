@@ -286,7 +286,7 @@ const sayingWhy = ["entries_wrong_kind", "nothing_kept"];
 // A notice is said when it says why or offers a fix.
 const ofAFile = ["started_over", "mark_not_kept"];
 // What any download's file lacks of what was asked.
-const notInFile = ["one_sound_track"];
+const notInFile = ["one_sound_track", "sound_tracks_left_out"];
 const worthSaying = (n: Obj) =>
   sayingWhy.includes(String(n["code"])) ||
   ofAFile.includes(String(n["code"])) ||

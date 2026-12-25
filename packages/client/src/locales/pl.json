@@ -556,7 +556,6 @@
     "reset_part_failed": "Nie udało się w pełni zresetować: {part}. Spróbuj ponownie",
     "reset_running": "Resetowanie Arroxy już trwa",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Spowoduje to dodanie wstrzymanych pobierań (liczba: {count, number})} other {Spowoduje to dodanie wielu wstrzymanych pobierań lub nieznanej ich liczby}}} other {{known, select, true {Spowoduje to rozpoczęcie pobierań (liczba: {count, number})} other {Spowoduje to rozpoczęcie wielu pobierań lub nieznanej ich liczby}}}}: najpierw to potwierdź",
-    "rework_refused": "Nie można utworzyć tego ponownie z pobranego pliku: {why, select, not_found {plik nie jest tam, gdzie umieściło go Arroxy} deleted {jego wynik został usunięty} changed {plik od tego czasu się zmienił} cut {plik jest już przycięty} nothing {nie ma czego tworzyć ponownie} other_task {ten plik utworzyło inne pobieranie} split {został podzielony na rozdziały} other {{why}}}",
     "not_settable": "Nie można tego ustawić tutaj",
     "want_in_batch": "Pakiet managedBy nigdy nie zapisuje tego, co chcesz pobrać",
     "with_add_only": "Można usunąć tylko razem z pakietem, który go utworzył",

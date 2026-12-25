@@ -113,7 +113,13 @@ interface Probed {
     readonly bit_rate?: string;
     readonly channels?: number;
     readonly tags?: { readonly language?: string; readonly title?: string } & TagsRead;
-    readonly disposition?: { readonly attached_pic?: number };
+    readonly disposition?: {
+      readonly attached_pic?: number;
+      readonly default?: number;
+      readonly comment?: number;
+      readonly visual_impaired?: number;
+      readonly descriptions?: number;
+    };
   }>;
   readonly format?: {
     readonly format_name?: string;
@@ -355,6 +361,16 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
         channels: kind === "sound" ? numberOf(s.channels) : undefined,
         language: kind === "cover" ? undefined : languageOf(s.tags?.language),
         title: kind === "subtitle" || kind === "sound" ? s.tags?.title : undefined,
+        plays: kind === "sound" && s.disposition?.default === 1 ? true : undefined,
+        aside:
+          kind === "sound" &&
+          [
+            s.disposition?.comment,
+            s.disposition?.visual_impaired,
+            s.disposition?.descriptions,
+          ].includes(1)
+            ? true
+            : undefined,
       }),
     ];
   });

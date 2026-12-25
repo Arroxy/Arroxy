@@ -556,7 +556,6 @@
     "reset_part_failed": "Impossible de réinitialiser entièrement : {part}. Réessayez",
     "reset_running": "Arroxy est déjà en cours de réinitialisation",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Cela ajoute {count, number} téléchargements en pause} other {Cela ajoute de nombreux téléchargements en pause, ou un nombre inconnu}}} other {{known, select, true {Cela lance {count, number} téléchargements} other {Cela lance de nombreux téléchargements, ou un nombre inconnu}}}} : confirmez d'abord",
-    "rework_refused": "Impossible de le refaire à partir du fichier livré : {why, select, not_found {le fichier n'est pas là où Arroxy l'a mis} deleted {son résultat a été supprimé} changed {le fichier a changé depuis} cut {le fichier est déjà découpé} nothing {il n'y a rien à refaire} other_task {un autre téléchargement a créé ce fichier} split {il a été divisé en chapitres} other {{why}}}",
     "not_settable": "Non modifiable ici",
     "want_in_batch": "Un lot managedBy n'écrit jamais de souhaits",
     "with_add_only": "Supprimé seulement avec son ajout",
