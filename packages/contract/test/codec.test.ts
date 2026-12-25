@@ -32,6 +32,7 @@ import {
   SignedInGives,
   SubtitleKind,
   VideoCodec,
+  lineSettings,
 } from "../src/values.ts";
 import { Failure, Hold, Notice, Wait } from "../src/outcomes.ts";
 
@@ -392,6 +393,8 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "reset_not_finished.parts": (r) =>
     some(r, 3, (x) => one(x, ["downloads", "sign_ins", "profiles"])),
   "sound_tracks_left_out.named": (r) => one(r, ["all", "some", "none"]),
+  "link_profiles.sites": (r) => int(r, 0, 1000),
+  "profile_removed_lines.lines": (r) => some(r, 4, (x) => one(x, Object.values(lineSettings))),
   "frame_rate_converted.to": (r) => int(r, 1, 240),
   "frame_rate_converted.from": (r) => int(r, 1, 240),
   "frame_rate_converted.height": (r) => int(r, 1, 4320),

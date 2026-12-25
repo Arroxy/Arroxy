@@ -1212,7 +1212,8 @@ it.effect(
         ],
       );
       // Music the site rules picked for a YouTube Music link, set in no
-      // layer; the channel's own link, which the call adds, picks General.
+      // layer; the channel's own link, which the call adds, picks General, and
+      // keeps the profile the line for music gave it.
       const h2 = yield* setup;
       const picked = yield* h2.add("https://music.youtube.com/channel/UCdj");
       const c2 = yield* h2.probeOf(picked.id);
@@ -1223,7 +1224,7 @@ it.effect(
         {
           _tag: "add",
           inputs: [{ _tag: "link", url: linkOf("CH") }],
-          profile: "plain",
+          profile: "builtin.audio",
           again: true,
           choices: { libraryType: "music", "filter.tab": ["videos"], duplicates: "skip_present" },
         },
