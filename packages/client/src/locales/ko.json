@@ -765,6 +765,7 @@
   "boot_failure": {
     "database_newer": "더 새로운 버전의 Arroxy에서 만든 데이터베이스입니다(데이터베이스 버전 {schema})",
     "migration_failed": "데이터베이스 버전 {schema}에서 데이터베이스 업데이트에 실패했습니다",
+    "no_room": "디스크 공간이 부족하여 Arroxy의 데이터베이스를 업데이트할 수 없습니다. 약 {missing}의 공간을 확보한 다음 다시 시도하세요. 다운로드와 설정은 이전 그대로입니다",
     "network_filesystem": "데이터 폴더가 네트워크 드라이브에 있습니다",
     "data_folder_unwritable": "데이터 폴더에 쓸 수 없습니다",
     "database_corrupt": "데이터베이스가 손상되었습니다",

@@ -765,6 +765,7 @@
   "boot_failure": {
     "database_newer": "資料庫來自較新版的 Arroxy（資料庫版本 {schema}）",
     "migration_failed": "更新資料庫時在版本 {schema} 失敗",
+    "no_room": "磁碟空間不足，無法更新 Arroxy 的資料庫。請釋出約 {missing} 的空間，然後再試一次。您的下載和設定維持原樣",
     "network_filesystem": "存放資料的資料夾位於網路磁碟機上",
     "data_folder_unwritable": "無法寫入存放資料的資料夾",
     "database_corrupt": "資料庫已損毀",

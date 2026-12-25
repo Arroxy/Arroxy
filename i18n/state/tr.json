@@ -13536,6 +13536,17 @@
       "review": "ok",
       "back": "Windows: Windows does not allow the tool to run. Smart App Control or an antivirus program may be blocking it. Other systems: This computer does not allow the tool to run.",
       "polished": true
+    },
+    "boot_failure.no_room": {
+      "hash": "8b1094d82aebeb64",
+      "meaning": "898c55f1d22bb25d",
+      "terms": {
+        "download": "İndirme",
+        "update": "Güncelleme"
+      },
+      "review": "ok",
+      "back": "The disk has too little space to update Arroxy's database. Make about {missing} of room and try again. Your downloads and settings are still as they were",
+      "notes": "Use «değişmedi» to make the reassurance more concise."
     }
   },
   "renderer": {
@@ -24775,13 +24786,6 @@
       "meaning": "71a51cc2239d7a2e",
       "review": "ok",
       "back": "Changes this file; the old one goes to the trash."
-    },
-    "actionPane.nothing": {
-      "hash": "9659a954313d06a1",
-      "meaning": "bdf2d30ace5b6aab",
-      "review": "ok",
-      "back": "Nothing to change: the file already matches the outcome of this action.",
-      "polished": true
     },
     "actionPane.notNow.being_made": {
       "hash": "014f270b9ca08072",

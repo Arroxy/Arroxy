@@ -765,6 +765,7 @@
   "boot_failure": {
     "database_newer": "数据库来自更新版本的 Arroxy（数据库版本 {schema}）",
     "migration_failed": "数据库更新到版本 {schema} 时失败",
+    "no_room": "驱动器空间不足，无法更新 Arroxy 的数据库。请腾出约 {missing} 的空间，然后重试。你的下载和设置保持原样",
     "network_filesystem": "数据文件夹位于网络驱动器上",
     "data_folder_unwritable": "无法写入数据文件夹",
     "database_corrupt": "数据库已损坏",

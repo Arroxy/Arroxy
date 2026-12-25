@@ -13647,6 +13647,16 @@
       },
       "review": "ok",
       "back": "On Windows: Windows refuses to run {tool}. Smart App Control or antivirus software may have blocked it. Otherwise: This computer refuses to run {tool}."
+    },
+    "boot_failure.no_room": {
+      "hash": "8b1094d82aebeb64",
+      "meaning": "898c55f1d22bb25d",
+      "terms": {
+        "download": "下载",
+        "update": "更新"
+      },
+      "review": "ok",
+      "back": "The drive is low on space, so Arroxy's database can't be updated. Please clear around {missing} of space, then retry. Your downloads and settings are unchanged"
     }
   },
   "renderer": {
@@ -25162,13 +25172,6 @@
       "meaning": "71a51cc2239d7a2e",
       "review": "ok",
       "back": "Modifies this file. The old file will go to the recycle bin."
-    },
-    "actionPane.nothing": {
-      "hash": "9659a954313d06a1",
-      "meaning": "bdf2d30ace5b6aab",
-      "review": "ok",
-      "back": "No changes needed: the file already meets the current settings.",
-      "polished": true
     },
     "actionPane.notNow.being_made": {
       "hash": "014f270b9ca08072",

@@ -765,6 +765,7 @@
   "boot_failure": {
     "database_newer": "データベースはより新しいバージョンの Arroxy のものです（データベースバージョン {schema}）",
     "migration_failed": "データベースの更新がバージョン {schema} で失敗しました",
+    "no_room": "ディスクの空き容量が足りないため、Arroxy のデータベースを更新できません。約 {missing} の空き容量を確保してから、もう一度お試しください。ダウンロードと設定は元のままです",
     "network_filesystem": "データフォルダーがネットワークドライブ上にあります",
     "data_folder_unwritable": "データフォルダーに書き込めません",
     "database_corrupt": "データベースが破損しています",

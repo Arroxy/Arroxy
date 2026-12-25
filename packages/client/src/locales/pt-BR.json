@@ -765,6 +765,7 @@
   "boot_failure": {
     "database_newer": "O banco de dados é de uma versão mais recente do Arroxy (versão do banco de dados {schema})",
     "migration_failed": "A atualização do banco de dados falhou na versão {schema}",
+    "no_room": "Não há espaço suficiente no disco para atualizar o banco de dados do Arroxy. Libere cerca de {missing} e tente novamente. Seus downloads e suas configurações continuam como estavam",
     "network_filesystem": "A pasta de dados está em uma unidade de rede",
     "data_folder_unwritable": "Não é possível gravar na pasta de dados",
     "database_corrupt": "O banco de dados está danificado",

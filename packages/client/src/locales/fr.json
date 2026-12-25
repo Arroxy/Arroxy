@@ -765,6 +765,7 @@
   "boot_failure": {
     "database_newer": "La base de données provient d'une version plus récente d'Arroxy (version de base de données {schema})",
     "migration_failed": "La mise à jour de la base de données a échoué à la version {schema}",
+    "no_room": "Il n'y a pas assez d'espace sur le disque pour mettre à jour la base de données d'Arroxy. Libérez environ {missing}, puis réessayez. Vos téléchargements et vos paramètres sont restés tels quels",
     "network_filesystem": "Le dossier de données se trouve sur un disque réseau",
     "data_folder_unwritable": "Impossible d'écrire dans le dossier de données",
     "database_corrupt": "La base de données est endommagée",

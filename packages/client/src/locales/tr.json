@@ -765,6 +765,7 @@
   "boot_failure": {
     "database_newer": "Veritabanı daha yeni bir Arroxy sürümünden (veritabanı sürümü {schema})",
     "migration_failed": "Veritabanı güncellemesi {schema} sürümünde başarısız oldu",
+    "no_room": "Diskte Arroxy'nin veritabanını güncellemek için yeterli yer yok. Yaklaşık {missing} yer açıp yeniden deneyin. İndirmeleriniz ve ayarlarınız olduğu gibi duruyor",
     "network_filesystem": "Veri klasörü bir ağ sürücüsünde",
     "data_folder_unwritable": "Veri klasörüne yazılamıyor",
     "database_corrupt": "Veritabanı hasarlı",

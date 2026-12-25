@@ -13554,6 +13554,16 @@
       },
       "review": "ok",
       "back": "On Windows: Windows is refusing to run {tool}. Smart App Control or antivirus software might be blocking it. Otherwise: This computer is refusing to run {tool}."
+    },
+    "boot_failure.no_room": {
+      "hash": "8b1094d82aebeb64",
+      "meaning": "898c55f1d22bb25d",
+      "terms": {
+        "download": "ダウンロード",
+        "update": "アップデート"
+      },
+      "review": "ok",
+      "back": "Arroxy's database can't be updated because the disk is low on free space. Make sure about {missing} is free before trying again. Downloads and settings are still in their original state"
     }
   },
   "renderer": {
@@ -24771,14 +24781,6 @@
       "meaning": "71a51cc2239d7a2e",
       "review": "ok",
       "back": "This file is modified. The original file goes to the Trash.",
-      "polished": true
-    },
-    "actionPane.nothing": {
-      "hash": "9659a954313d06a1",
-      "meaning": "bdf2d30ace5b6aab",
-      "review": "ok",
-      "back": "There is nothing to change. The file already matches this operation's result.",
-      "notes": "«変更は不要です» makes the first sentence more direct.",
       "polished": true
     },
     "actionPane.notNow.being_made": {

@@ -14195,6 +14195,16 @@
       },
       "review": "ok",
       "back": "On Windows: Windows will not let {tool} start. Smart App Control or an antivirus program may be blocking it. Otherwise: This computer will not let {tool} start."
+    },
+    "boot_failure.no_room": {
+      "hash": "8b1094d82aebeb64",
+      "meaning": "898c55f1d22bb25d",
+      "terms": {
+        "download": "Download",
+        "update": "Update"
+      },
+      "review": "ok",
+      "back": "There is too little space on the storage drive to update Arroxy's database. Clear roughly {missing} and then try once more. Your downloads and settings are unchanged"
     }
   },
   "renderer": {
@@ -26152,13 +26162,6 @@
       "meaning": "71a51cc2239d7a2e",
       "review": "ok",
       "back": "Edits this file; the old one is moved to the recycle bin."
-    },
-    "actionPane.nothing": {
-      "hash": "9659a954313d06a1",
-      "meaning": "bdf2d30ace5b6aab",
-      "review": "ok",
-      "back": "Nothing to change: the file already matches the result.",
-      "polished": true
     },
     "actionPane.notNow.being_made": {
       "hash": "014f270b9ca08072",

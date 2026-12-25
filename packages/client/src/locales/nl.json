@@ -765,6 +765,7 @@
   "boot_failure": {
     "database_newer": "De database is van een nieuwere versie van Arroxy (databaseversie {schema})",
     "migration_failed": "Bijwerken van de database mislukt bij versie {schema}",
+    "no_room": "Er is niet genoeg ruimte op de schijf om de database van Arroxy bij te werken. Maak ongeveer {missing} vrij en probeer het opnieuw. Je downloads en instellingen zijn ongewijzigd",
     "network_filesystem": "De gegevensmap staat op een netwerkschijf",
     "data_folder_unwritable": "Kan niet schrijven naar de gegevensmap",
     "database_corrupt": "De database is beschadigd",

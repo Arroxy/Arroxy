@@ -14621,6 +14621,17 @@
       },
       "review": "ok",
       "back": "On Windows: Windows does not let {tool} start. Smart App Control or an antivirus program might be blocking it. Otherwise: This computer does not let {tool} start."
+    },
+    "boot_failure.no_room": {
+      "hash": "8b1094d82aebeb64",
+      "meaning": "898c55f1d22bb25d",
+      "terms": {
+        "download": "pobieranie",
+        "update": "aktualizacja"
+      },
+      "review": "ok",
+      "back": "The disk has insufficient space to update Arroxy's database. Clear roughly {missing} and then retry. Your downloads and settings stayed unchanged",
+      "notes": "Rephrase the last sentence to avoid the awkward plural „pobierania” while retaining the glossary term."
     }
   },
   "renderer": {
@@ -26940,12 +26951,6 @@
       "review": "ok",
       "back": "Changes this file; the previous version goes to the trash.",
       "polished": true
-    },
-    "actionPane.nothing": {
-      "hash": "9659a954313d06a1",
-      "meaning": "bdf2d30ace5b6aab",
-      "review": "ok",
-      "back": "There is nothing to change because the file is already in that form."
     },
     "actionPane.notNow.being_made": {
       "hash": "014f270b9ca08072",
