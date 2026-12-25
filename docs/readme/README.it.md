@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
+<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
 
 <div align="center">
 
@@ -641,7 +641,7 @@ Ancora nessuna data. Le ultime tre funzioni dell'elenco non sono ancora decise: 
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy non richiede un account e tiene download, profili e accessi sul tuo computer. Invia report di utilizzo anonimi: dove la legge lo prevede, prima ti chiede il permesso; altrove ti informa, e puoi disattivarli in qualsiasi momento. Indicano la versione di Arroxy, come e quando è stato installato, il tuo sistema e la tua lingua, con quale frequenza i download hanno funzionato su ogni sito e se vi avevi effettuato l'accesso, com'è andata la configurazione dei suoi strumenti e, solo per nome, le funzioni che hai usato e le impostazioni che hai modificato; mai i tuoi link, file, dati di accesso o il valore di un'impostazione. Il nostro server conteggia anche il tuo Paese. Il feedback parte solo quando premi Invia, e il modulo mostra esattamente che cosa viene inviato. Ti chiede il permesso prima di aggiungere qualsiasi link.
+Arroxy non richiede un account e tiene download, profili e accessi sul tuo computer. Invia report di utilizzo anonimi: dove la legge lo prevede, prima ti chiede il permesso; altrove sono attivi. Puoi disattivarli in qualsiasi momento. Indicano la versione di Arroxy, come e quando è stato installato, il tuo sistema e la tua lingua, con quale frequenza i download hanno funzionato su ogni sito e se vi avevi effettuato l'accesso, e com'è andata la configurazione dei suoi strumenti. Indicano anche come lo usi, riportando solo i nomi: le funzioni e i pulsanti che hai usato (comprese la riga di comando e le app di agenti IA), le impostazioni che hai modificato e se sono comparse le sue richieste, ad esempio di dare una stella su GitHub o di lasciare un feedback, e se hai risposto di sì. Non contengono mai i tuoi link, file, dati di accesso o il valore di un'impostazione. Il nostro server conteggia anche il tuo Paese. Il feedback parte solo quando premi Invia, e il modulo mostra esattamente che cosa viene inviato. Ti chiede il permesso prima di aggiungere qualsiasi link.
 
 ## <a id="help"></a>💬 Aiuto e feedback
 

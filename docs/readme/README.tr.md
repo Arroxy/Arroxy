@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
+<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
 
 <div align="center">
 
@@ -641,7 +641,7 @@ Henüz tarih yok. Son üçü için henüz karar verilmedi: uygulamada vereceğin
 
 ## <a id="privacy"></a>🔒 Gizlilik
 
-Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde bunu size bildirir; raporları istediğiniz zaman kapatabilirsiniz. Bu raporlar Arroxy'nin sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını, Arroxy'nin araçlarının hazırlanmasının nasıl sonuçlandığını ve kullandığınız özelliklerin ve değiştirdiğiniz ayarların yalnızca adlarını içerir; bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Sunucumuz ülkenizi de sayıma katar. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir. Herhangi bir bağlantı eklemeden önce size sorar.
+Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde raporlar açıktır. Raporları istediğiniz zaman kapatabilirsiniz. Bu raporlar Arroxy'nin sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve Arroxy'nin araçlarının hazırlanmasının nasıl sonuçlandığını içerir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zekâ ajanı uygulamaları dahil), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Bu raporlar bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Sunucumuz ülkenizi de sayıma katar. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir. Herhangi bir bağlantı eklemeden önce size sorar.
 
 ## <a id="help"></a>💬 Yardım ve geri bildirim
 

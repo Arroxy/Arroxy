@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
+<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
 
 <div align="center">
 
@@ -641,7 +641,7 @@ Todavía no hay fechas. Las tres últimas funciones aún no están decididas: tu
 
 ## <a id="privacy"></a>🔒 Privacidad
 
-Arroxy no usa cuentas y guarda tus descargas, perfiles e inicios de sesión en tu equipo. Envía informes de uso anónimos: donde la ley lo exige, primero te pide permiso; en los demás lugares te avisa, y puedes desactivarlos cuando quieras. Indican la versión de Arroxy, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste y los ajustes que cambiaste; nunca tus enlaces, archivos, datos de inicio de sesión ni el valor de un ajuste. Nuestro servidor también contabiliza tu país. Los comentarios solo se envían cuando presionas Enviar, y el formulario muestra exactamente qué incluyen. Te pide permiso antes de agregar cualquier enlace.
+Arroxy no usa cuentas y guarda tus descargas, perfiles e inicios de sesión en tu equipo. Envía informes de uso anónimos: donde la ley lo exige, primero te pide permiso; en los demás lugares están activados. Puedes desactivarlos cuando quieras. Indican la versión de Arroxy, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, y cómo resultó la preparación de las herramientas de Arroxy. También indican cómo lo usas, solo por nombre: las funciones y los botones que usaste (también la línea de comandos y las aplicaciones de agentes de IA), los ajustes que cambiaste y si Arroxy te mostró solicitudes, como la de dar una estrella en GitHub o la de dejar comentarios, y si las aceptaste. Nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de un ajuste. Nuestro servidor también contabiliza tu país. Los comentarios solo se envían cuando presionas Enviar, y el formulario muestra exactamente qué incluyen. Te pide permiso antes de agregar cualquier enlace.
 
 ## <a id="help"></a>💬 Ayuda y comentarios
 

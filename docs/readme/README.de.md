@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
+<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
 
 <div align="center">
 
@@ -641,7 +641,7 @@ Termine gibt es noch keine. Über die letzten drei Punkte ist noch nicht entschi
 
 ## <a id="privacy"></a>🔒 Datenschutz
 
-Arroxy kommt ohne Konto aus und behält Ihre Downloads, Profile und Anmeldungen auf Ihrem Computer. Es sendet anonyme Nutzungsberichte: Wo das Gesetz es verlangt, fragt es vorher; anderswo weist es Sie darauf hin, und Sie können die Berichte jederzeit deaktivieren. Sie enthalten die Version von Arroxy, Ihr System und Ihre Sprache, Angaben dazu, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung der Arroxy-Tools verlaufen ist, sowie ausschließlich die Namen der von Ihnen verwendeten Funktionen und geänderten Einstellungen, aber niemals Ihre Links, Dateien, Anmeldedaten oder Einstellungswerte. Unser Server zählt außerdem Ihr Land mit. Feedback wird nur gesendet, wenn Sie auf „Senden“ klicken, und das Formular zeigt genau, was es enthält. Es fragt Sie, bevor es einen Link hinzufügt.
+Arroxy kommt ohne Konto aus und behält Ihre Downloads, Profile und Anmeldungen auf Ihrem Computer. Es sendet anonyme Nutzungsberichte: Wo das Gesetz es verlangt, fragt es vorher; anderswo sind sie aktiviert. Sie können sie jederzeit deaktivieren. Sie enthalten die Version von Arroxy, Ihr System und Ihre Sprache, Angaben dazu, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung der Arroxy-Tools verlaufen ist. Außerdem geben sie an, wie Sie Arroxy nutzen, und nennen dabei nur die Namen: welche Funktionen und Schaltflächen Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), welche Einstellungen Sie geändert haben und ob Bitten von Arroxy angezeigt wurden, etwa um einen Stern auf GitHub oder um Feedback, und ob Sie Ja dazu gesagt haben. Sie enthalten niemals Ihre Links, Dateien, Anmeldedaten oder Einstellungswerte. Unser Server zählt außerdem Ihr Land mit. Feedback wird nur gesendet, wenn Sie auf „Senden“ klicken, und das Formular zeigt genau, was es enthält. Es fragt Sie, bevor es einen Link hinzufügt.
 
 ## <a id="help"></a>💬 Hilfe und Feedback
 

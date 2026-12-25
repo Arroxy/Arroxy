@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
+<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
 
 <div align="center">
 
@@ -641,7 +641,7 @@ Pas encore de dates. Les trois dernières fonctionnalités ne sont pas encore d�
 
 ## <a id="privacy"></a>🔒 Confidentialité
 
-Arroxy fonctionne sans compte et garde vos téléchargements, vos profils et vos connexions sur votre ordinateur. Il envoie des rapports d'utilisation anonymes : là où la loi l'exige, il demande d'abord votre accord ; ailleurs, il vous en informe, et vous pouvez les désactiver à tout moment. Ils indiquent la version d'Arroxy, comment et quand il a été installé, votre système et votre langue, à quelle fréquence les téléchargements ont fonctionné sur chaque site et si vous y étiez connecté, comment s'est passée la mise en place de ses outils et, uniquement par leur nom, les fonctionnalités que vous avez utilisées et les paramètres que vous avez modifiés, sans jamais inclure vos liens, vos fichiers, vos identifiants de connexion ni la valeur d'un paramètre. Notre serveur comptabilise aussi votre pays. Vos commentaires ne partent que lorsque vous cliquez sur Envoyer, et le formulaire montre exactement ce qui est envoyé. Il demande votre accord avant d'ajouter le moindre lien.
+Arroxy fonctionne sans compte et garde vos téléchargements, vos profils et vos connexions sur votre ordinateur. Il envoie des rapports d'utilisation anonymes : là où la loi l'exige, il demande d'abord votre accord ; ailleurs, ils sont activés. Vous pouvez les désactiver à tout moment. Ils indiquent la version d'Arroxy, comment et quand il a été installé, votre système et votre langue, à quelle fréquence les téléchargements ont fonctionné sur chaque site et si vous y étiez connecté, et comment s'est passée la mise en place de ses outils. Ils indiquent aussi comment vous l'utilisez, en se limitant aux noms : les fonctionnalités et les boutons que vous avez utilisés (y compris la ligne de commande et les applications d'agents IA), les paramètres que vous avez modifiés, et si ses demandes, par exemple de donner une étoile sur GitHub ou de laisser un commentaire, se sont affichées et si vous les avez acceptées. Ils ne contiennent jamais vos liens, vos fichiers, vos identifiants de connexion ni la valeur d'un paramètre. Notre serveur comptabilise aussi votre pays. Vos commentaires ne partent que lorsque vous cliquez sur Envoyer, et le formulaire montre exactement ce qui est envoyé. Il demande votre accord avant d'ajouter le moindre lien.
 
 ## <a id="help"></a>💬 Aide et commentaires
 

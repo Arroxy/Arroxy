@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
+<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
 
 <div align="center">
 
@@ -641,7 +641,7 @@ Na razie bez dat. W sprawie trzech ostatnich pozycji decyzja jeszcze nie zapadł
 
 ## <a id="privacy"></a>🔒 Prywatność
 
-Arroxy nie wymaga konta i przechowuje pobierania, profile i logowania na Twoim komputerze. Wysyła anonimowe statystyki użytkowania: tam, gdzie wymaga tego prawo, najpierw pyta o zgodę, a gdzie indziej informuje o tym, i w każdej chwili możesz je wyłączyć. Zawierają wersję Arroxy, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach i czy odbywało się po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy, a także same nazwy użytych funkcji i zmienionych ustawień; nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień. Nasz serwer zlicza też kraje, w tym Twój. Opinia jest wysyłana dopiero po naciśnięciu „Wyślij”, a formularz pokazuje dokładnie, co zawiera. Przed dodaniem jakiegokolwiek linku pyta o zgodę.
+Arroxy nie wymaga konta i przechowuje pobierania, profile i logowania na Twoim komputerze. Wysyła anonimowe statystyki użytkowania: tam, gdzie wymaga tego prawo, najpierw pyta o zgodę, a gdzie indziej są one włączone. W każdej chwili możesz je wyłączyć. Zawierają wersję Arroxy, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach i czy odbywało się po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Mówią też, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień. Nasz serwer zlicza też kraje, w tym Twój. Opinia jest wysyłana dopiero po naciśnięciu „Wyślij”, a formularz pokazuje dokładnie, co zawiera. Przed dodaniem jakiegokolwiek linku pyta o zgodę.
 
 ## <a id="help"></a>💬 Pomoc i opinie
 
