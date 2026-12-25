@@ -9964,10 +9964,12 @@ export const makeTasks = (
         return { inheritProfile: true };
       case "ticked":
         return { ticked: v.write.ticked };
+      case "speedLimit":
       case "remove":
         return {};
     }
   };
+  const verbSlots = (v: Verb) => (v.slots === undefined ? {} : { slots: v.slots });
   // A verb's action on task `t`, marked as the call deletes for this task:
   // a Retry of an action's remake trashes its file again.  `loses`: what
   // `losesFiles` says, for its Remove.
@@ -9985,6 +9987,7 @@ export const makeTasks = (
       message: actionMessage(v.code),
       ...deletesMarkOver(call, 1, deleteFactsOf(t, call), v.code === "remove" && loses),
       call,
+      ...verbSlots(v),
     };
   };
 
@@ -11900,6 +11903,7 @@ export const makeTasks = (
           ...(keys.size === 0 ? { unavailable: "being_made" as const } : {}),
           call,
           ...marks,
+          ...verbSlots(v),
         });
       }
       const keep = (r: Reach) => {
@@ -14491,6 +14495,8 @@ export const makeTasks = (
         return p.inheritProfile === true;
       case "ticked":
         return p.ticked === v.write.ticked;
+      case "speedLimit":
+        return p.speedLimit !== undefined;
     }
   };
 

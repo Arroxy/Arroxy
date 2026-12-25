@@ -33,7 +33,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, type Task, useCountsOnce, useWhole } from "@/store";
-import { useActionText } from "@/view/action";
+import { opensPane, useActionText } from "@/view/action";
 import { type DoneSort, menuSorts } from "@/view/doneSort";
 import { rowsBy, type WholeList } from "@/view/downloadRows";
 import {
@@ -229,7 +229,9 @@ export function DownloadsBar({
           ) : null}
           {found?.map((a) => {
             // Those that take downloads away are a selection's; a Retry that remakes a file is no such one.
-            if ((a.deletes && a.code !== "retry") || (a.reach?.count ?? 0) === 0) return null;
+            // One that asks for a value first is a menu's.
+            if ((a.deletes && a.code !== "retry") || (a.reach?.count ?? 0) === 0 || opensPane(a))
+              return null;
             const Icon = actionIcons[a.code];
             return (
               <Hinted

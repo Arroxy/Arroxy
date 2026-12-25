@@ -133,6 +133,7 @@ describe("one task", () => {
         "resume",
         "start_now",
         "cancel",
+        "limit_speed",
       ]);
 
       yield* act(task, "resume");
@@ -193,6 +194,7 @@ describe("the queue's switch", () => {
           "pause",
           "start_now",
           "cancel",
+          "limit_speed",
           "resume_downloads",
         ]);
 

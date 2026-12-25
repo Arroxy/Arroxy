@@ -13,7 +13,7 @@ import { fixAfterText } from "@arroxy/client/text";
 import { oncePressed } from "@/live/onePress";
 import { useText } from "@/i18n";
 import { unmarked } from "@/lib/direction";
-import { useFeedbackPane, useGo, useImportPane, useNotesPane } from "./nav";
+import { useActionPane, useFeedbackPane, useGo, useImportPane, useNotesPane } from "./nav";
 import { usePick } from "./pick";
 import { inDownloadsToast } from "./again";
 import {
@@ -26,7 +26,7 @@ import {
   unsavedToast,
 } from "./refused";
 import { leftBy, retriedBy } from "./retried";
-import { filesGone } from "./task";
+import { filesGone, questionOf } from "./task";
 import { openPicks, slotValue, standingFills, type Suggestion } from "./slots";
 
 /**
@@ -73,7 +73,8 @@ export const ofList = (set: ReadonlyArray<Action>): ReadonlyArray<Action> =>
 /**
  * The actions on all that is still to come of the list `id`, once read,
  * followed by the list, so a download that ends leaves them as they are;
- * none without one.
+ * none without one. Its Limit speed… is the list's own task's, whose limit
+ * what it adds later follows too.
  */
 export function useListActions(id: string | undefined): ReadonlyArray<Action> {
   const [set] = useRefSets(
@@ -81,8 +82,18 @@ export function useListActions(id: string | undefined): ReadonlyArray<Action> {
       ? []
       : [{ _tag: "task", where: { origin: [id], state: ["queued", "active"] } }],
   );
-  return ofList(set?.actions ?? []);
+  return ofList(set?.actions ?? []).map((a) => {
+    if (id === undefined || !opensPane(a)) return a;
+    const { reach: _, ...plain } = a;
+    return {
+      ...plain,
+      call: { _tag: "edit", batch: [{ ref: { _tag: "task", id }, patch: {} }] },
+    } as Action;
+  });
 }
+
+/** Whether `a` asks for its value before it is sent, beside the list it was pressed in. */
+export const opensPane = (a: Action) => a.code === "limit_speed";
 
 /**
  * Shows a file or folder in the file manager, or says why the window can't:
@@ -180,6 +191,7 @@ export function useAct() {
   const feedback = useFeedbackPane();
   const importPane = useImportPane();
   const notesPane = useNotesPane();
+  const actionPane = useActionPane();
   const word = useSuggestionText();
   const reveal = useReveal();
   const pick = usePick();
@@ -353,6 +365,16 @@ export function useAct() {
         .catch((e: unknown) =>
           s.toast({ key: "action.notUpdated", values: { reason: x.failure(e) } }),
         ));
+    }
+    // A speed limit: one download's, or a list's, is a row of its details; several's, the side
+    // pane asks for and sends back here filled, as it does for one whose details ask a question.
+    if (opensPane(a) && fills.length === 0) {
+      const one = (a.call as { batch?: ReadonlyArray<{ ref?: { id?: string } }> } | undefined)
+        ?.batch?.[0]?.ref?.id;
+      const asks = s.tasks.some((t) => t.ref.id === one && questionOf(t) !== undefined);
+      if (a.reach !== undefined || one === undefined || asks)
+        return void actionPane.show({ action: a });
+      return void go("queue", { task: one, speedLimit: true });
     }
     // One only a person can do that this window doesn't know how to carry out.
     if (a.call === undefined)

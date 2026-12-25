@@ -4430,6 +4430,10 @@
       "text": "{count, plural, other {Try # now}}",
       "note": "Button or menu item that tries a group of downloads now instead of waiting for the next automatic attempt. # is how many downloads it affects."
     },
+    "limit_speed": {
+      "text": "{count, plural, other {Limit speed of #…}}",
+      "note": "Button or menu item that opens a side pane to set the speed limit of a group of downloads. # is how many downloads it affects; the ellipsis says it asks for the limit first."
+    },
     "cancel": {
       "text": "{count, plural, other {Cancel #}}",
       "note": "Button or menu item that cancels a group of downloads. # is how many downloads it affects."
@@ -8638,6 +8642,32 @@
     "filtered": {
       "text": "Filtered: “{query}”",
       "note": "Accessible name and hint of a closed search circle on a phone, where the list is filtered by what the person typed. {query} is that text, as typed."
+    }
+  },
+  "speedPane": {
+    "label": {
+      "text": "Limit speed",
+      "note": "Accessible name of the side pane where the person sets the speed limit of the downloads they selected, or of one download."
+    },
+    "close": {
+      "text": "Close",
+      "note": "Accessible name of the button that closes the speed limit side pane without changing anything."
+    },
+    "reach": {
+      "text": "{count, plural, one {# download} other {# downloads}}",
+      "note": "Line under the speed limit pane's title: how many downloads the limit will be set on."
+    },
+    "caption": {
+      "text": "Each one downloads no faster than this, and all of them together stay within the Speed limit setting.",
+      "note": "Help under the speed limit field, in megabytes a second. 'Speed limit' is the name of the setting that limits all downloads at once; use that setting's translation."
+    },
+    "none": {
+      "text": "No limit",
+      "note": "Button of the speed limit side pane beside Apply: takes the downloads' own speed limits away."
+    },
+    "apply": {
+      "text": "Apply",
+      "note": "Main button of the speed limit side pane: sets the typed limit on the downloads."
     }
   },
   "actionPane": {

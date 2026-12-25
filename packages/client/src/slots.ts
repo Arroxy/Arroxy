@@ -22,7 +22,8 @@ export type Fill = { readonly at: SlotAt; readonly value: unknown };
  * each list an add's Download takes keeps, its first, or all.  `choices` are the choices a
  * result's action is given beside its own, by key; they go over the ones the
  * core wrote in the call.  `link`: a new link to the file a download holds
- * part of (`new_link`).  `message`, `contact`, `diagnostics` and `images`
+ * part of (`new_link`).  `byteRate` is a speed, such as Limit speed's limit,
+ * in bytes per second, or `null` for none.  `message`, `contact`, `diagnostics` and `images`
  * are a feedback send's (the feedback record's `send_report`): `diagnostics`
  * `false` sends none, and a contact of only spaces clears the kept one.
  * `links` (`send_report_with_links`): the tasks whose link goes, which the
@@ -46,6 +47,7 @@ export interface SlotValues {
   readonly images?: ReadonlyArray<string>;
   readonly links?: ReadonlyArray<Obj>;
   readonly reset?: Obj;
+  readonly byteRate?: number | null;
 }
 
 /**
@@ -59,7 +61,15 @@ export type SlotBad =
   | { readonly kind: "row"; readonly row: string; readonly rows: ReadonlyArray<string> }
   | {
       readonly kind: "takes_no";
-      readonly need: "folder" | "file" | "name" | "to" | "omit" | "choices" | "howMany";
+      readonly need:
+        | "folder"
+        | "file"
+        | "name"
+        | "to"
+        | "omit"
+        | "choices"
+        | "howMany"
+        | "byteRate";
     };
 
 /**
@@ -113,6 +123,8 @@ export const fillSlots = (
       if (values.sizeOk !== undefined) fills.push({ at, value: values.sizeOk });
     } else if (need === "howMany") {
       if (values.howMany !== undefined) fills.push({ at, value: values.howMany });
+    } else if (need === "byteRate") {
+      if (values.byteRate !== undefined) fills.push({ at, value: values.byteRate });
     } else if (need === "name") {
       if (values.name !== undefined) fills.push({ at, value: values.name });
     } else if (need === "link") {
@@ -175,6 +187,8 @@ export const fillSlots = (
     return { bad: { kind: "takes_no", need: "choices" } };
   if (values.howMany !== undefined && !needs.includes("howMany"))
     return { bad: { kind: "takes_no", need: "howMany" } };
+  if (values.byteRate !== undefined && !needs.includes("byteRate"))
+    return { bad: { kind: "takes_no", need: "byteRate" } };
   return { fills };
 };
 

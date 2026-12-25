@@ -98,7 +98,8 @@ export const isEnded = (s: TaskState) => s === "done" || s === "failed" || s ===
 // versions (`versions: {to}`, up to the pin the reader was shown), Try now
 // (`tryAt: now`), `retry` with the duplicates choice set to download again
 // (`again`), the `inheritProfile` intent, a quiet look-up's tick
-// (`ticked`), or the task's removal.
+// (`ticked`), its own speed limit (`speedLimit`, which the action's slot
+// carries: its call as composed writes none), or the task's removal.
 export type Write =
   | { readonly _tag: "want"; readonly want: TaskWant }
   | { readonly _tag: "retry" }
@@ -107,6 +108,7 @@ export type Write =
   | { readonly _tag: "again" }
   | { readonly _tag: "inheritProfile" }
   | { readonly _tag: "ticked"; readonly ticked: boolean }
+  | { readonly _tag: "speedLimit" }
   | { readonly _tag: "remove" };
 
 export interface Verb {
@@ -119,6 +121,12 @@ export interface Verb {
   readonly deletes: boolean;
   // Moves a waiting task on: what a hold waiting on that task offers.
   readonly moves?: true;
+  // The value its call leaves to the person (contract `Slot`), at this
+  // path of the call, which the call as composed lacks.
+  readonly slots?: ReadonlyArray<{
+    readonly at: ReadonlyArray<string | number>;
+    readonly need: string;
+  }>;
   readonly applies: (f: Facts) => boolean;
 }
 
@@ -195,6 +203,14 @@ const defs = [
     write: { _tag: "versions" },
     applies: (f) => live(f) && f.older === true,
   },
+  // Its own speed limit, or none, which the person gives at the action's
+  // slot; a paste's look-up downloads nothing to limit.
+  {
+    code: "limit_speed",
+    write: { _tag: "speedLimit" },
+    slots: [{ at: ["batch", 0, "patch", "speedLimit"], need: "byteRate" }],
+    applies: (f) => live(f) && f.quiet !== true,
+  },
   // A profile of its own, which a list's answer or an edit gave a task, goes
   // back to its list's, else its add's.
   {
@@ -221,6 +237,10 @@ const defs = [
   readonly code: string;
   readonly write: Write;
   readonly moves?: true;
+  readonly slots?: ReadonlyArray<{
+    readonly at: ReadonlyArray<string | number>;
+    readonly need: string;
+  }>;
   readonly applies: (f: Facts) => boolean;
 }>;
 type Defs = typeof defs;

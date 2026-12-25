@@ -1182,6 +1182,10 @@
       "text": "Try now",
       "note": "Button on a download waiting before an automatic retry; retries immediately instead of waiting out the delay."
     },
+    "limit_speed": {
+      "text": "Limit speed…",
+      "note": "Button or menu item on downloads; asks for a speed limit, then sets it as each download's own. The ellipsis says it asks first."
+    },
     "new_link": {
       "text": "New link…",
       "note": "Button on a download whose link stopped working; opens the place to paste a new link to the same file, which the download then continues with. The three dots say something opens first."
@@ -6160,11 +6164,15 @@
       },
       "needsFlag": {
         "text": "{label} needs --{flag}",
-        "note": "Usage error when an action needs a folder or a file and the flag for it is missing. {label} is the action; {flag} is the flag's name, folder or file."
+        "note": "Usage error when an action needs a value and the flag for it is missing. {label} is the action; {flag} is the flag's name: folder, file or speed-limit."
       },
       "choiceTaken": {
         "text": "{action}: {flags} {count, plural, one {is a choice} other {are choices}} here, which --set writes: --set {first}='<'JSON value'>'",
         "note": "Usage error when flags given to an action on a downloaded file name choices that only --set can write there. {action} is the action's subcommand as typed, such as extract-audio; {flags} lists the flags as typed; {first} is the first one's name; --set and <JSON value> stay as typed; the quotes keep < and > as they are."
+      },
+      "speedLimitExpected": {
+        "text": "a speed above 0, such as 5M or 500K, or none for no limit",
+        "note": "What Limit speed's --speed-limit flag takes, shown in the error when its value is not one. 5M is 5 megabytes a second and 500K 500 kilobytes; keep the examples and none as they are typed."
       },
       "cantSupply": {
         "text": "{label} needs a value this CLI can't supply ({missing}): update the CLI",

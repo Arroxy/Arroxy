@@ -850,6 +850,7 @@ Nothing is reachable only by hover or drag: a row's actions take focus, a border
   On a touch screen none show until a long-press on a row picks it and starts a selection; while it is on, a tap adds or removes a row, and every row shows its box until the last is deselected or ✕ ends it, as a phone's own lists do: a box on every picture all the time read as clutter.
   A row's checkbox sits over the start of its picture, and a trouble's row, which has none, keeps that place free before its state's icon: a column of its own stayed empty wherever the checkbox hid, and on a phone it pushed every row's title a checkbox's width in.
   While several are selected, except while a list's row is picked alone, which shows its list's details, the bulk bar takes the filters' place on their one line, and the rows hide their own buttons: ✕ (Deselect, with Escape in its hint) and the count, the two actions that apply to the most rows, the rest under More, and those that delete last, after a gap.
+  An action that asks for a value in the side pane first, such as Limit speed…, is always under More.
   In less room the two go under More one by one, and then those that delete, last in it after a separator, so no action is ever cut off.
   An action that applies to fewer rows than are selected says how many ("Pause 8"), and its hint names them.
 - _Long lists_ select their rows not drawn yet, in ranges and select-all alike.

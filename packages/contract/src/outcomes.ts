@@ -103,6 +103,9 @@ export const Slot = annotate(
         // `linksOk` beside it is the person's yes to the same ones.
         links:
           "The tasks of the record's links the person said may go, as refs; as written, none goes",
+        // A speed, such as Limit speed's limit: the call as composed
+        // holds none there, and the core refuses it unfilled.
+        byteRate: "A speed in bytes per second, or null for none",
       }),
     ),
     prompt: opt(Schema.Int), // for an answer: the prompt's index in the question

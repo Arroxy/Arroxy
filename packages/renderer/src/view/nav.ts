@@ -26,6 +26,8 @@ export type At = {
   readonly task?: string;
   /** With `task`: its details open on the field for a new link. */
   readonly newLink?: true;
+  /** With `task`: its details open on its speed limit. */
+  readonly speedLimit?: true;
   /** With `signIns`: the site whose row shows, as a sign-in's Sign in on Sites names it. */
   readonly site?: string;
   /** With `signIns`: Sign in to a site… opens, as Choose sites does. */
@@ -88,11 +90,15 @@ export const NotesPaneCtx = createContext<{ readonly open: boolean; readonly sho
 export const useNotesPane = () => useContext(NotesPaneCtx);
 
 /**
- * An action on a downloaded file in the side pane (screens/actions), which
- * a row's menu opens beside any screen: the action and the result it acts on,
- * as the menu read them; the pane follows the result from there.
+ * An action that asks in the side pane (screens/actions) beside any screen:
+ * one on a downloaded file, with the result it acts on, both as the row's
+ * menu read them, the pane following the result from there; or, with no
+ * result, Limit speed… on several downloads.
  */
-export type ActionShown = { readonly action: Action; readonly result: Result };
+export type ActionShown = { readonly action: Action; readonly result?: Result };
+/** What tells one shown action from another, so a new one opens fresh. */
+export const shownKey = (a: ActionShown) =>
+  `${a.result?.ref.id ?? JSON.stringify(a.action.call)} ${a.action.code}`;
 export const ActionPaneCtx = createContext<{
   readonly shown: ActionShown | undefined;
   readonly show: (a: ActionShown) => void;

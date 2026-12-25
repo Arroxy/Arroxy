@@ -69,7 +69,7 @@ import {
   useStoreNow,
 } from "@/store";
 import { useText } from "@/i18n";
-import { useActionText, useListActions, useOpenFile } from "@/view/action";
+import { opensPane, useActionText, useListActions, useOpenFile } from "@/view/action";
 import { placeActions, type Placing, shownActions } from "@/view/bar";
 import { heldWhy, isHeld } from "@/view/held";
 import { escapeIsFree } from "@/components/pane";
@@ -543,7 +543,8 @@ export function useTaskList({
     trash: files.trash,
     /**
      * Runs an action from the bulk bar, which closes once the window shows it done; one the
-     * core refused, or that failed, leaves the selection to press again.
+     * core refused, that failed, or that asks in the side pane first leaves the selection to press
+     * again.
      */
     onSet: (a: Action) => {
       const sent = run(a, undefined, { tasks: pickedTasks });
@@ -2093,12 +2094,18 @@ export function BulkBar({
   const last = actions.filter((a) => a.deletes);
   // Placed as the core's answer brings them, so a button never moves under the pointer.
   const [ranked, setRanked] = useState<Placing>({ selection: "", codes: [] });
-  const placing = placeActions(ranked, selection, kept);
+  const placing = placeActions(
+    ranked,
+    selection,
+    kept.filter((a) => !opensPane(a)),
+  );
   if (placing !== ranked) setRanked(placing);
   // As many of the two as the bar holds, and below none, those that delete go
-  // under More too; a resize tries two again.
+  // under More too; a resize tries two again, and measures again even where
+  // it already held two, as when a side pane opens beside the list.
   const bar = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(2);
+  const [, setWidth] = useState(0);
   useLayoutEffect(() => {
     const el = bar.current;
     // A button at work is wider by its spinner, and folding it away would hide that.
@@ -2108,7 +2115,10 @@ export function BulkBar({
   useEffect(() => {
     const el = bar.current;
     if (!el) return;
-    const watch = new ResizeObserver(() => setRoom(2));
+    const watch = new ResizeObserver(([e]) => {
+      setRoom(2);
+      setWidth(e?.contentRect.width ?? 0);
+    });
     watch.observe(el);
     return () => watch.disconnect();
   }, [selection]);
@@ -2175,7 +2185,7 @@ export function BulkBar({
       onClick={() => {
         void onRun(a);
         // Its menu closes with the press, so nothing here could show it at work.
-        if (!a.confirm) onDeselect();
+        if (!a.confirm && !opensPane(a)) onDeselect();
       }}
     >
       {every(a) ? (

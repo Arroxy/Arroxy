@@ -6263,6 +6263,36 @@ it("plan of a link you have, where the plan offers Download again, gives the com
   );
 });
 
+it("task limit-speed sends --speed-limit at its slot, 2M as bytes per second and none as no limit, and names the flag when it is missing or not a speed", async () => {
+  // Hand-written, modeled on the core's Limit speed… action on one task.
+  const limit = {
+    code: "limit_speed",
+    message: "Limit speed…",
+    call: {
+      _tag: "edit",
+      batch: [{ ref: { _tag: "task", id: "7" }, patch: {}, revision: "3" }],
+    },
+    slots: [{ at: ["batch", 0, "patch", "speedLimit"], need: "byteRate" }],
+  };
+  const answer = (m: string) => (m === "get" ? { ...task7, actions: [limit] } : changed);
+  const patchOf = (r: Awaited<ReturnType<typeof run>>) =>
+    (r.calls[1]!.payload["batch"] as Array<{ patch: Obj }>)[0]!.patch;
+  const limited = await run(["task", "limit-speed", "7", "--speed-limit", "2M"], answer);
+  expect(patchOf(limited)).toEqual({ speedLimit: 2_000_000 });
+  const cleared = await run(["task", "limit-speed", "7", "--speed-limit", "none"], answer);
+  expect(patchOf(cleared)).toEqual({ speedLimit: null });
+  const missing = await run(["task", "limit-speed", "7"], answer);
+  expect([missing.code, missing.calls.length]).toEqual([2, 1]);
+  expect(missing.printed).toContain("needs --speed-limit");
+  const errors: Array<string> = [];
+  vi.spyOn(console, "error").mockImplementation((e) => void errors.push(String(e)));
+  const typo = await run(["task", "limit-speed", "7", "--speed-limit", "fast"], answer);
+  expect([typo.code, typo.calls.length]).toEqual([2, 0]);
+  expect(errors.join("\n")).toContain(
+    'Invalid value for flag --speed-limit: "fast". Expected: a speed above 0, such as 5M or 500K, or none for no limit',
+  );
+});
+
 // Hand-written, modeled on PlanAnswer (plan.ts) with its Look up, and on a
 // look-up's task (records.ts) waiting on its list question.
 it("plan --look-up sends the plan's Look up, waits for it, and prints what each link holds: its title, and a list's kind, tab and size, its plan saying nothing is known only once looked up; with nothing to look up it says so and fails; the help's example of seeing what a link holds looks it up", async () => {

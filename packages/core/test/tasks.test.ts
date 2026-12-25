@@ -5604,13 +5604,13 @@ it.effect(
         if (o.step.task === extras.id && o.step.kind === "thumbnail" && o.tag === "hold") break;
       }
       yield* h.until(extras.id, (r) => r["state"]["_tag"] === "active");
-      expect(codesOf(yield* h.record(extras.id))).toEqual(["pause", "cancel"]);
+      expect(codesOf(yield* h.record(extras.id))).toEqual(["pause", "cancel", "limit_speed"]);
       const waiting = yield* h.add();
       yield* heldAt(h, waiting.id, heldBy("no_answer", true), "two");
       // Its look-up runs, its download still ahead of it.
       const looking = yield* h.add();
       const look = yield* Queue.take(h.probes);
-      expect(codesOf(yield* h.record(running.id))).toEqual(["pause", "cancel"]);
+      expect(codesOf(yield* h.record(running.id))).toEqual(["pause", "cancel", "limit_speed"]);
       expect(codesOf(yield* h.record(waiting.id))).toContain("start_now");
       expect(codesOf(yield* h.record(looking.id))).toContain("start_now");
       const set = yield* h.call("find", { of: { _tag: "task", where: {} } });
@@ -16214,6 +16214,51 @@ it.effect(
 // Bug: Use their languages instead unset the tracks on the task's own layer
 // only, so the tracks an add of several links picked still held over the
 // languages it wrote.
+it.effect(
+  "Limit speed… on several downloads, or on one, writes the limit given at its slot as each one's own, none to clear it, and its call sent unfilled changes nothing",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const a = yield* h.add({ speedLimit: 400_000 });
+      const b = yield* h.add();
+      const limitOf = (id: string) => Effect.map(h.record(id), (r) => r["followsSpeedLimit"]);
+      const offered = (actions: ReadonlyArray<Rec>) =>
+        actions.find((x) => x["code"] === "limit_speed") as Rec;
+      const sent = (act: Rec, value: number | null | undefined) => {
+        const slot = (act["slots"] as ReadonlyArray<Rec>).find((s) => s["need"] === "byteRate")!;
+        const { method, payload } = forward(
+          act["call"],
+          value === undefined ? [] : [{ at: slot["at"], value }],
+        );
+        return h.call(method, payload);
+      };
+
+      const set = offered((yield* h.tasks.setActions({ ids: [a.id, b.id] })).actions);
+      expect(set["reach"]["count"]).toBe(2);
+      // Sent as the core wrote it, as by a client that doesn't know the
+      // slot, it writes nothing, and the core refuses it.
+      expect((yield* sent(set, undefined))["results"][0]["outcome"]).toBe("refused");
+      // An add of one link keeps its limit as its download's own.
+      expect([yield* limitOf(a.id), yield* limitOf(b.id)]).toEqual([
+        { limit: 400_000, from: "own" },
+        undefined,
+      ]);
+      yield* sent(set, 150_000);
+      expect([yield* limitOf(a.id), yield* limitOf(b.id)]).toEqual([
+        { limit: 150_000, from: "own" },
+        { limit: 150_000, from: "own" },
+      ]);
+
+      // One download's own, from its record; none clears it.
+      const one = offered((yield* h.record(b.id))["actions"]);
+      expect((yield* sent(one, undefined))["results"][0]["outcome"]).toBe("refused");
+      yield* sent(one, 90_000);
+      expect(yield* limitOf(b.id)).toEqual({ limit: 90_000, from: "own" });
+      yield* sent(offered((yield* h.record(b.id))["actions"]), null);
+      expect(yield* limitOf(b.id)).toBeUndefined();
+    }),
+);
+
 it.effect(
   "Use their languages instead turns the picked tracks off for its download, whichever layer picked them",
   () =>

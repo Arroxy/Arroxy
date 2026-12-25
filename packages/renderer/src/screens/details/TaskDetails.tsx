@@ -68,6 +68,7 @@ import { LinkStoppedCard, useNewLink, webPage } from "./LinkStoppedCard";
 import { anotherLinkOf, stoppedCardOf } from "@/view/linkStopped";
 import {
   ofList,
+  opensPane,
   useAct,
   useActionText,
   useOpenFile,
@@ -161,6 +162,7 @@ export function TaskDetails({
   onAnswered,
   came,
   newLink,
+  atSpeedLimit,
 }: {
   t: Task;
   onClose: () => void;
@@ -169,6 +171,8 @@ export function TaskDetails({
   came?: Came | undefined;
   /** Each new value brings focus to the field for a new link, while the download waits for one. */
   newLink?: object | undefined;
+  /** Each new one opens the choices at the speed limit. */
+  atSpeedLimit?: object | undefined;
 }) {
   const t = useTaskDetail(watched);
   const x = useText();
@@ -217,6 +221,12 @@ export function TaskDetails({
   const [opened, setOpened] = useState(false);
   // A kept edit's details, once it is let go, are the choices it changed.
   const [tab, setTab] = useState(editing === undefined ? "files" : "choices");
+  useEffect(() => {
+    if (atSpeedLimit === undefined) return;
+    // Its row is among the details, not in the editor, whose half-done edit stays kept.
+    setEditing(undefined);
+    setTab("choices");
+  }, [atSpeedLimit]);
   // Back from the editor, focus returns to the button that opened it.
   const [back, setBack] = useState(false);
   const doneEditing = () => {
@@ -231,6 +241,8 @@ export function TaskDetails({
     .filter(
       (a) =>
         !isFollow(a) &&
+        // Its row below is where it leads.
+        (q !== undefined || !opensPane(a)) &&
         (t.state._tag !== "failed" || !t.state.failure.actions.some((f) => f.code === a.code)),
     )
     .map((a) => offered(a, reached));
@@ -754,6 +766,7 @@ export function TaskDetails({
             setEditing(t.ref.id);
           }}
           back={back}
+            atSpeedLimit={atSpeedLimit}
         />
       </TabsContent>
       <TabsContent value="steps" className="pt-2">
@@ -937,7 +950,17 @@ const isFollow = (a: Action) => a.code === "inherit_profile" || a.code === "foll
 
 // What the task resolved, choice by choice, with where each value comes
 // from; the download's own values say so and clear.
-function Choices({ t, onChange, back }: { t: Task; onChange: () => void; back: boolean }) {
+function Choices({
+  t,
+  onChange,
+  back,
+  atSpeedLimit,
+}: {
+  t: Task;
+  onChange: () => void;
+  back: boolean;
+  atSpeedLimit: object | undefined;
+}) {
   const x = useText();
   const s = useStore();
   const value = useValueText();
@@ -1032,7 +1055,7 @@ function Choices({ t, onChange, back }: { t: Task; onChange: () => void; back: b
             </dd>
           </div>
         )}
-        <SpeedLimit t={t} />
+        <SpeedLimit t={t} focus={atSpeedLimit} />
         {/* Exact formats set for this download are its picks: one row says them. */}
         {rows.some(([k]) => k === "quality.formats") ? null : <Formats t={t} />}
         {rows.map(([k, r]) => {
@@ -1126,7 +1149,7 @@ const editKey = (task: string) => `edit.${task}`;
 // changed in place: it is no choice, so the editor below doesn't hold it.
 // Empty, it shows the one it follows instead, and whose that is.  A download
 // that ended takes none.
-function SpeedLimit({ t }: { t: Task }) {
+function SpeedLimit({ t, focus }: { t: Task; focus: object | undefined }) {
   const x = useText();
   const s = useStore();
   const [why, setWhy] = useState<Unsaved>();
@@ -1156,6 +1179,7 @@ function SpeedLimit({ t }: { t: Task }) {
           }
           name={name}
           unsaved={why === undefined ? undefined : whyId}
+          focus={focus}
           set={set}
         />
         {why === undefined ? null : <UnsavedLine why={why} id={whyId} />}

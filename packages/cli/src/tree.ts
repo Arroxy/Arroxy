@@ -7,7 +7,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Effect, Option, Schema, Stream } from "effect";
 import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
-import { formatBytes } from "@arroxy/client/bytes";
+import { bytesOf, formatBytes } from "@arroxy/client/bytes";
 import { afterForGood, forGoodOf } from "@arroxy/client/forGood";
 import { typedLink } from "@arroxy/client/links";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
@@ -394,7 +394,7 @@ const fillsFor = (
         ? { bad: { key: "tree.takesNoChoices", values: {} } }
         : b.need === "omit"
           ? { bad: { key: "tree.takesNoOmit", values: {} } }
-          : takesNo(`--${flagName(b.need)}`);
+          : takesNo(b.need === "byteRate" ? "--speed-limit" : `--${flagName(b.need)}`);
 };
 
 // The flags every action command has; its params' and the filters' come
@@ -410,6 +410,7 @@ const actionFixed = (t: TypeInfo) => [
   "name",
   "omit",
   "include",
+  ...(t.type === "task" ? ["speed-limit"] : []),
   ...(t.type === "entry" ? entryFlagNames : []),
   ...(t.type === "add" ? ["how-many"] : []),
   ...(t.type === "result" ? ["for-good"] : []),
@@ -638,13 +639,19 @@ const commandText = (
       : (p.from ?? (sends(keys) === 1 ? undefined : "own"));
   if (sends(keys, from) > 1 && p.action["call"] !== undefined)
     return callCommand(p.action["call"] as Obj);
-  // A file or a folder the action asks for is the person's to give: its
-  // flag is shown with a placeholder, so the command shown is one that runs.
+  // A file, a folder or a speed the action asks for is the person's to give:
+  // its flag is shown with a placeholder, so the command shown is one that runs.
   const asks = [
     ...new Set(
       ((p.action["slots"] ?? []) as ReadonlyArray<Obj>)
         .map((s) => s["need"])
-        .filter((need): need is "file" | "folder" => need === "file" || need === "folder"),
+        .flatMap((need) =>
+          need === "file" || need === "folder"
+            ? [`--${need} <${need}>`]
+            : need === "byteRate" && code === "limit_speed"
+              ? ["--speed-limit <speed>"]
+              : [],
+        ),
     ),
   ];
   return (
@@ -657,7 +664,7 @@ const commandText = (
       ...(from === undefined ? [] : ["--from", from]),
     ]) +
     (takesLink ? ' "<link>"' : "") +
-    asks.map((need) => ` --${need} <${need}>`).join("")
+    asks.map((flag) => ` ${flag}`).join("")
   );
 };
 
@@ -943,6 +950,8 @@ const run = (
       }));
     if ("missing" in f && (f.missing === "folder" || f.missing === "file"))
       return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: f.missing }));
+    if (action["code"] === "limit_speed" && o.byteRate === undefined)
+      return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: "speed-limit" }));
     if ("missing" in f) {
       const why = say("tree.cantSupply", { label: label(), missing: f.missing });
       yield* emit("error", { code: "cant_fill", need: f.missing, action }, () => why);
@@ -2108,6 +2117,24 @@ const actionCommand = (
             ),
           }
         : {}),
+      ...(t.type === "task"
+        ? {
+            speedLimit: Flag.String("speed-limit").pipe(
+              Flag.withDescription(
+                "Limit speed: each download's own speed limit, such as 5M or 500K, or none for no limit of its own",
+              ),
+              Flag.filterMap(
+                (text) => {
+                  if (text.trim().toLowerCase() === "none") return Option.some<number | null>(null);
+                  const n = bytesOf(text);
+                  return n !== undefined && n > 0 ? Option.some<number | null>(n) : Option.none();
+                },
+                () => say("tree.speedLimitExpected"),
+              ),
+              Flag.optional,
+            ),
+          }
+        : {}),
     },
     (input) =>
       Effect.gen(function* () {
@@ -2118,6 +2145,9 @@ const actionCommand = (
         const counted = howMany === undefined ? undefined : howManyValue(howMany);
         if (howMany !== undefined && !Schema.is(HowMany.strict)(counted))
           return yield* usageSay("tree.howManyBad", { given: howMany });
+        const byteRate = Option.getOrUndefined(
+          (i["speedLimit"] ?? Option.none()) as Option.Option<number | null>,
+        );
         const params = flags.own.values(i);
         const where: Mutable = flags.filters.values(i);
         const choices: Mutable = choiceFlags.values(i);
@@ -2180,6 +2210,7 @@ const actionCommand = (
           ...listField("include", i),
           ...(counted === undefined ? {} : { howMany: counted as number | "all" }),
           ...(Object.keys(choices).length === 0 ? {} : { choices }),
+          ...(byteRate === undefined ? {} : { byteRate }),
         };
         const singleton = byType(t);
         // A set: the tasks or records a filter names, and its own action.

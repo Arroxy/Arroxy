@@ -1845,6 +1845,7 @@ export const actions = {
   start_now: a("Start now"),
   back_in_line: a("Back in line"), // `want: go` on a task started now: back to its turn
   try_now: a("Try now"),
+  limit_speed: a("Limit speed…", {}, "input"), // a slot for the limit, bytes/s or null
   cancel: a("Cancel"),
   retry: a("Retry"), // the `retry` intent: a new attempt epoch, making only what is missing
   check_again: a("Check again"), // gone: a Retry under its own code, since it may not work
@@ -2390,6 +2391,7 @@ export const actionOn = {
   start_now: ["task"],
   back_in_line: ["task"],
   try_now: ["task"],
+  limit_speed: ["task"],
   cancel: ["task"],
   retry: ["task", "queue"],
   check_again: ["task"],

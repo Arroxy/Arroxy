@@ -1247,6 +1247,7 @@
     "start_now": "{count, plural, other {Start # now}}",
     "retry": "{count, plural, other {Retry #}}",
     "try_now": "{count, plural, other {Try # now}}",
+    "limit_speed": "{count, plural, other {Limit speed of #…}}",
     "cancel": "{count, plural, other {Cancel #}}",
     "remove": "{count, plural, other {Remove # from list}}"
   },
@@ -2449,6 +2450,14 @@
   },
   "find": {
     "filtered": "Filtered: “{query}”"
+  },
+  "speedPane": {
+    "label": "Limit speed",
+    "close": "Close",
+    "reach": "{count, plural, one {# download} other {# downloads}}",
+    "caption": "Each one downloads no faster than this, and all of them together stay within the Speed limit setting.",
+    "none": "No limit",
+    "apply": "Apply"
   },
   "actionPane": {
     "label": "Act on a file",

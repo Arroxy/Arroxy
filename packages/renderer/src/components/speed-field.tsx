@@ -17,6 +17,7 @@ export function SpeedField({
   name,
   disabled,
   unsaved,
+  focus,
   set,
 }: {
   value: number | undefined;
@@ -25,6 +26,8 @@ export function SpeedField({
   disabled?: boolean;
   /** The id of the line saying why the core didn't save the last change, while it shows. */
   unsaved?: string | undefined;
+  /** Each new one brings the focus here. */
+  focus?: object | undefined;
   set: (v: number | undefined) => void;
 }) {
   const x = useText();
@@ -44,6 +47,7 @@ export function SpeedField({
         aria-describedby={refused ? refusedId : unsaved}
         shown={value === undefined ? "" : String(value / MB)}
         placeholder={placeholder}
+        focus={focus}
         save={(typed) => {
           const n = numberTyped(typed, [unit, "MB/s"]);
           setRefused(!n.ok);

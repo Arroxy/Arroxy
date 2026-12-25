@@ -54,6 +54,7 @@ import { UpgradeImport } from "@/screens/upgrade/UpgradeImport";
 import { GoBack } from "@/screens/upgrade/GoBack";
 import { WhatsNew } from "@/screens/upgrade/WhatsNew";
 import { ActionPane } from "@/screens/actions/ActionPane";
+import { SpeedPane } from "@/screens/actions/SpeedPane";
 import { SidebarAsk } from "@/screens/feedback/AskCard";
 import { StartupScreen } from "@/screens/startup/StartupScreen";
 import { FirstStart, welcomeOf } from "@/screens/firstStart/FirstStart";
@@ -81,6 +82,7 @@ import {
   NotesPaneCtx,
   ActionPaneCtx,
   type ActionShown,
+  shownKey,
   type Screen,
 } from "@/view/nav";
 import { MainFeet, useMainFootHeight } from "@/components/main-foot";
@@ -517,7 +519,7 @@ function Frame({
   );
   // The editor of a profile or your defaults covers the side pane, whatever it shows, which
   // stays as it is under it; anything that takes the side pane after the editor opened ends it.
-  const paneNow = `${screen}|${selected ?? ""}|${pasteShows ?? ""}|${feedbackOpen}|${importOpen}|${goBackOpen}|${notesOpen}|${actionShown ? `${actionShown.result.ref.id} ${actionShown.action.code}` : ""}`;
+  const paneNow = `${screen}|${selected ?? ""}|${pasteShows ?? ""}|${feedbackOpen}|${importOpen}|${goBackOpen}|${notesOpen}|${actionShown ? shownKey(actionShown) : ""}`;
   const paneAtOpen = useRef(paneNow);
   const edit = useEditHost(() => {
     paneAtOpen.current = paneNow;
@@ -758,7 +760,11 @@ function Frame({
                                       : notesOpen
                                         ? x.t("whatsNew.title")
                                         : actionShown
-                                          ? x.t("actionPane.label")
+                                          ? x.t(
+                                              actionShown.result
+                                                ? "actionPane.label"
+                                                : "speedPane.label",
+                                            )
                                           : !picked && pasteShows
                                             ? x.t(
                                                 pasteShows === "several"
@@ -863,11 +869,17 @@ function Frame({
                                         <GoBack onClose={() => setGoBackOpen(false)} />
                                       ) : notesOpen ? (
                                         <WhatsNew onClose={() => setNotesOpen(false)} />
-                                      ) : actionShown ? (
+                                      ) : actionShown?.result ? (
                                         <ActionPane
-                                          key={`${actionShown.result.ref.id} ${actionShown.action.code}`}
+                                          key={shownKey(actionShown)}
                                           action={actionShown.action}
                                           result={actionShown.result}
+                                          onClose={() => setActionShown(undefined)}
+                                        />
+                                      ) : actionShown ? (
+                                        <SpeedPane
+                                          key={shownKey(actionShown)}
+                                          action={actionShown.action}
                                           onClose={() => setActionShown(undefined)}
                                         />
                                       ) : picked ? (
@@ -883,6 +895,11 @@ function Frame({
                                             at.newLink &&
                                             at.task === picked.ref.id &&
                                             edit.shown === undefined
+                                              ? at
+                                              : undefined
+                                          }
+                                          atSpeedLimit={
+                                            at.speedLimit && at.task === picked.ref.id
                                               ? at
                                               : undefined
                                           }
