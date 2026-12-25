@@ -447,7 +447,8 @@ export type Reworkable =
     };
 
 // How a rework's replace ended: the new file in place, `kept` naming the
-// old one when the trash refused it, so it stays beside the new file;
+// old one when it stays beside the new file: the trash refused it, or the
+// drive failed as the new file got its name, which may be lost;
 // refused, the delivered file as it was, since it changed, is gone or its
 // result was deleted; `offline` while its volume isn't mounted, the journal
 // kept for when it is; `lost` when the remade file went before it moved;
@@ -2719,12 +2720,16 @@ export const makeLibrary = (
       return yield* Effect.die(`no name stays free beside ${old}`);
     });
 
+  // The results whose replace met a drive that failed as it was given the
+  // remade file's name.
+  const unnamed = new Set<string>();
   // Carries a journaled replace through from wherever it stopped
   // (`replace`), never failing: while the new file isn't at its place, the
   // delivered file must still hold the hash Library recorded and its result
   // not be deleted, or the replace is refused; then the new file goes in its
   // place, renamed over the old one, or put beside it with the old one sent
-  // to the trash, which, refusing, leaves it there as `kept`; then the
+  // to the trash, which, refusing, leaves it there as `kept`, as does a drive
+  // that fails as the new file gets its name; then the
   // records follow.  A refused or failed replace drops the journal and the
   // remade file, leaving the delivered file as it was; one whose volume
   // isn't mounted is left for when it is.  A revoked one goes no further
@@ -2772,6 +2777,7 @@ export const makeLibrary = (
           yield* release(j.task, src);
           if (!isKept) yield* disk.remove(source);
           yield* sql`DELETE FROM library_replacing WHERE result = ${result}`;
+          unnamed.delete(result);
           return r as Finished;
         });
       const run = Effect.gen(function* () {
@@ -2842,6 +2848,14 @@ export const makeLibrary = (
           inPlace = true;
           if (dest !== source && !isKept) yield* disk.remove(source);
         }
+        // On the drive before the old file goes, which stays for good where
+        // the drive didn't take the new one's name: a later flush of it says
+        // nothing of what this one lost.
+        const named = yield* Effect.result(disk.syncNames([dest]));
+        if (named._tag === "Failure") {
+          unnamed.add(result);
+          if (isOffline(named.failure)) return yield* Effect.fail(named.failure);
+        }
         const rel = path.relative(mount, dest);
         // Its identity is left to the next check: the time comes from the
         // made file, never its place, which a drive leaving may have taken.
@@ -2888,7 +2902,9 @@ export const makeLibrary = (
         // one: Library never deletes a file of the user's for good.
         const old2 = aside ?? (dest !== old ? old : undefined);
         if (old2 !== undefined && (yield* disk.exists(old2))) {
-          const trashed = yield* Effect.exit(host.trash(old2));
+          const trashed = unnamed.has(result)
+            ? Exit.succeed("no_trash" as const)
+            : yield* Effect.exit(host.trash(old2));
           if (
             (trashed._tag === "Failure" || trashed.value === "no_trash") &&
             (yield* disk.exists(old2))
@@ -2896,6 +2912,7 @@ export const makeLibrary = (
             kept = old2;
         }
         yield* sql`DELETE FROM library_replacing WHERE result = ${result}`;
+        unnamed.delete(result);
         return { _tag: "replaced", path: dest, ...(kept === undefined ? {} : { kept }) } as const;
       });
       return yield* run.pipe(
@@ -6529,6 +6546,18 @@ export const makeLibrary = (
           placed.push(g);
           delivered.push({ output: f.output, path: g.at, renamed: r.renamed });
         }
+        // A drive that breaks now may lose their names, so none is made,
+        // as after a drive that gave no answer.
+        const named = yield* Effect.result(disk.syncNames(placed.map((g) => g.at)));
+        if (named._tag === "Failure") {
+          if (isOffline(named.failure)) return yield* Effect.fail(named.failure);
+          const reason = {
+            code: "engine_error",
+            params: { engine: "arroxy", output: String(named.failure) },
+          };
+          for (const g of placed.splice(0)) notMade.push({ from: g.f.at, reason });
+          delivered.length = 0;
+        }
         const ats = new Map<
           Member,
           {
@@ -7553,6 +7582,9 @@ export const makeLibrary = (
           }
           stem = undefined;
         }
+        // On the drive before a record says they are there, a delivery a
+        // crash cut short included, whose files have their names already.
+        yield* disk.syncNames(group.map((g) => g.at));
         const id = randomId("r");
         // Every file sits beside the stem, or in a folder beside it, on its volume.
         const v = yield* host.volumeOf(path.dirname(stem));

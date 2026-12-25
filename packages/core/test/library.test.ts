@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import nodeFs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { openDatabase } from "../src/db.ts";
@@ -618,6 +618,102 @@ it.effect(
       }
     }),
 );
+
+// Windows flushes no folder.
+describe.skipIf(process.platform === "win32")("a finished file's name", () => {
+  // Runs `body` while the drive answers each flush of `folder` by `answer`.
+  const flushing = <A, E>(folder: string, answer: () => void, body: Effect.Effect<A, E>) =>
+    Effect.suspend(() => {
+      const real = fs.promises.open;
+      const handle = { sync: async () => answer(), close: async () => {} };
+      fs.promises.open = ((at: string, ...how: [string]) =>
+        at === folder ? Promise.resolve(handle) : real(at, ...how)) as typeof real;
+      return Effect.ensuring(
+        body,
+        Effect.sync(() => void (fs.promises.open = real)),
+      );
+    });
+  const saying = (code: string) => () => {
+    throw Object.assign(new Error(code), { code });
+  };
+
+  // Bug: a file was finished while its new name was in memory alone, so a
+  // drive that broke or was pulled out seconds later had lost it.
+  it.effect(
+    "is on its drive before the download is finished, and a drive that breaks then never leaves it finished",
+    () =>
+      Effect.gen(function* () {
+        const { library, folder, making, attempt, db } = yield* setup;
+        const finished = () => db.sql`SELECT 1 FROM library_results`;
+        yield* library.begin(making("t1"), 1);
+        const broke = yield* Effect.exit(flushing(folder, saying("EIO"), attempt("t1")));
+        expect(Exit.isSuccess(broke)).toBe(false);
+        expect(yield* finished()).toEqual([]);
+        const named: Array<ReadonlyArray<string>> = [];
+        const above: Array<ReadonlyArray<string>> = [];
+        const again = yield* attempt("t1", "One", "").pipe(
+          (body) => flushing(folder, () => void named.push(filesIn(folder)), body),
+          // The folder is new too, so its own name goes to the drive with the file's.
+          (body) => flushing(path.dirname(folder), () => void above.push(filesIn(folder)), body),
+        );
+        expect(again).toMatchObject({ _tag: "delivered" });
+        expect(named).toEqual([["One.mp4"]]);
+        expect(above).toEqual([["One.mp4"]]);
+        expect(filesIn(folder)).toEqual(["One.mp4"]);
+      }),
+  );
+
+  // As some network shares answer.
+  it.effect("that its folder can't flush still finishes the download", () =>
+    Effect.gen(function* () {
+      const { library, folder, making, attempt } = yield* setup;
+      yield* library.begin(making("t1"), 1);
+      expect(yield* flushing(folder, saying("EINVAL"), attempt("t1"))).toMatchObject({
+        _tag: "delivered",
+      });
+    }),
+  );
+
+  it.effect(
+    "that a breaking drive may have lost leaves a remade file's old one beside it, out of the trash",
+    () =>
+      Effect.gen(function* () {
+        const { library, folder, making, deliver } = yield* setup;
+        yield* library.begin(making("t1"), 1);
+        const d = yield* deliver("t1");
+        const from = path.join(folder, ".arroxy-t1", "media.mp4");
+        fs.mkdirSync(path.dirname(from), { recursive: true });
+        fs.writeFileSync(from, "remade");
+        const beside = path.join(folder, "One (2).mp4");
+        expect(
+          yield* flushing(
+            folder,
+            saying("EIO"),
+            library.replace("t1", d.result, { from, ext: "mp4" }, { container: "mp4" }),
+          ),
+        ).toMatchObject({ _tag: "replaced", kept: beside });
+        expect(fs.readFileSync(beside, "utf8")).toBe("fetched");
+        expect(fs.readFileSync(path.join(folder, "One.mp4"), "utf8")).toBe("remade");
+      }),
+  );
+
+  it.effect(
+    "that a breaking drive may have lost reports an extra not made, never failing its download",
+    () =>
+      Effect.gen(function* () {
+        const { library, folder, making, deliver } = yield* setup;
+        yield* library.begin(making("t1"), 1);
+        const d = yield* deliver("t1");
+        const from = path.join(folder, ".arroxy-t1", "a.srt");
+        fs.mkdirSync(path.dirname(from), { recursive: true });
+        fs.writeFileSync(from, "en");
+        const extra = [{ output: "subtitles", parts: ["subtitle:en"], from, tag: "en" }];
+        expect(
+          yield* flushing(folder, saying("EIO"), library.deliverBeside("t1", d.result, extra)),
+        ).toMatchObject({ files: [], notMade: [{ from, reason: { code: "engine_error" } }] });
+      }),
+  );
+});
 
 // A delivery's record is kept while its drive is away at start, and
 // lands where the drive comes back.

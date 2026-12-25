@@ -407,8 +407,8 @@
       "note": "Notice that redoing an output failed. {output} selects which: download, subtitles, thumbnail, description, info file, transcript, list's files, playlist file. Names the output only."
     },
     "old_file_kept": {
-      "text": "The old file stays at {path}: it couldn't go to the trash",
-      "note": "Notice that replacing a file left the old copy in place because moving it to the trash failed. {path} is the old file's location."
+      "text": "Arroxy kept the old file at {path}. Check that the new one works before you delete it.",
+      "note": "Notice that a file was made again and the old one was kept beside the new one, since it couldn't go to the trash or the drive failed while the new one was saved. The new file may be damaged or missing, so the person should try it before deleting the old one. {path} is where the old file is now; its name may have changed."
     },
     "result_not_found": {
       "text": "The files of the earlier result weren't found; downloading",

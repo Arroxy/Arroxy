@@ -118,7 +118,7 @@
     "file_differs": "This file differs from the one Arroxy made",
     "look_in_added": "Arroxy now looks in {folder} for moved files",
     "rework_not_made": "{output, select, media {The download wasn't made again} subtitles {The subtitles weren't made again} thumbnail {The thumbnail wasn't made again} description {The description wasn't made again} metadata {The info file wasn't made again} transcript {The transcript wasn't made again} list_files {The list's own files weren't made again} playlist {The playlist file wasn't made again} other {{output}}}",
-    "old_file_kept": "The old file stays at {path}: it couldn't go to the trash",
+    "old_file_kept": "Arroxy kept the old file at {path}. Check that the new one works before you delete it.",
     "result_not_found": "The files of the earlier result weren't found; downloading",
     "older_versions": "Read an older profile or defaults version",
     "path_too_long": "{count, plural, one {# task kept its old name, which fits} other {# tasks kept their old names, which fit}}",

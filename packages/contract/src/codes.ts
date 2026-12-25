@@ -1370,11 +1370,16 @@ export const notices = {
     ...output,
     reason: ReworkReason,
   }), // action rework, or download_again when refused
-  // A rework's new container is delivered, but the old file couldn't go to
-  // the trash: it stays where it was, beside the new one.
-  old_file_kept: c("folder", "The old file stays at {path}: it couldn't go to the trash", {
-    path: SitePathText,
-  }),
+  // A rework's new file is delivered, but the old one stays beside it, under a
+  // free name where the new file took its own: it couldn't go to the trash, or
+  // the drive failed as the new file got its name, so the new one may be missing.
+  old_file_kept: c(
+    "folder",
+    "Arroxy kept the old file at {path}. Check that the new one works before you delete it.",
+    {
+      path: SitePathText,
+    },
+  ),
   result_not_found: c(
     "library",
     "The files of the earlier result weren't found; downloading",

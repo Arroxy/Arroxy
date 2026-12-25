@@ -210,6 +210,23 @@ export const fileOps = {
     await handle.close();
     return "flushed";
   },
+  // Flushes a folder's own list of names, which no flush of a file sees to.
+  // `unable` wherever that says nothing of the files: a drive or a share that
+  // can't, a folder this user may only write in.  Fails only as a drive does
+  // that broke, is full or was made read-only.
+  syncFolder: async (dir: string): Promise<Flushed> => {
+    let handle: fs.promises.FileHandle | undefined;
+    try {
+      handle = await fs.promises.open(dir, "r");
+      await handle.sync();
+      return "flushed";
+    } catch (e) {
+      if (driveFailed.has(codeOf(e))) throw e;
+      return "unable";
+    } finally {
+      await handle?.close().catch(() => undefined);
+    }
+  },
   // Whether two folder paths that differ only in case are one folder, found
   // by asking the drive each folder they differ in is on: both spellings
   // there say so by being the same file; with neither made yet, a name
@@ -268,6 +285,9 @@ const noLinks = new Set(["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "E
 // What a drive answers a flush it can't do, and a file one it won't take.
 const unsyncable = new Set(["EINVAL", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]);
 const closedToFlush = new Set(["EPERM", "EACCES", "EBUSY", "EROFS"]);
+// What a drive that broke, is full or was made read-only for it answers a
+// flush.
+const driveFailed = new Set(["EIO", "ENXIO", "ENODEV", "ENOSPC", "EROFS"]);
 // What Windows answers a call on a file another program holds.
 const held = new Set(["EPERM", "EACCES", "EBUSY"]);
 /** `call`, tried again for about a second while Windows answers that another program, such as a virus scanner, holds its file. */
@@ -477,6 +497,12 @@ export type Gone = (p: string) => Effect.Effect<boolean>;
 // sees to for a drive that left; false at once when none is out.
 export type Answered = (p: string) => Effect.Effect<boolean>;
 
+// The folders that took a new folder, whose name no flush has put on its
+// drive yet (`syncNames`).  Shared by every service here: Host makes folders
+// through a raw one on a volume that can't leave.  Each with a mark of its
+// latest folder, so a flush forgets none made while it ran.
+const tookFolders = new Map<string, symbol>();
+
 export const makeFiles = (
   guard: Guard = unguarded,
   platform: NodeJS.Platform = process.platform,
@@ -655,6 +681,9 @@ export const makeFiles = (
             dir,
             mode === undefined ? { recursive: true } : { recursive: true, mode },
           );
+          if (first !== undefined && platform !== "win32")
+            for (let made = path.resolve(dir); made.startsWith(first); made = path.dirname(made))
+              tookFolders.set(path.dirname(made), Symbol());
           return { first: first === undefined || platform !== "win32" ? first : plainPath(first) };
         } catch (e) {
           if (tooLong(codeOf(e))) return "too_long" as const;
@@ -993,6 +1022,40 @@ export const makeFiles = (
           ),
         ),
       ),
+    // Puts the names these files have on their drives, so that a power cut, or
+    // a drive pulled out right after, leaves them there: a rename alone may
+    // stay in memory for half a minute.  Each folder is flushed once, however
+    // many of the files it holds, as one flush takes about as long as a small
+    // file's own; the names of folders this process made on the way to them
+    // are flushed with them.  Does nothing where a folder can't be flushed, as
+    // on Windows.  Fails where the drive does, and `Offline` where it left or
+    // gives no answer: the names may be lost, even where a later flush succeeds.
+    syncNames: (files: ReadonlyArray<string>): Effect.Effect<void, unknown> => {
+      if (platform === "win32") return Effect.void;
+      const dirs = new Set(files.map((file) => path.dirname(file)));
+      for (const dir of tookFolders.keys())
+        if ([...dirs].some((d) => d.startsWith(path.join(dir, path.sep)))) dirs.add(dir);
+      const flush = (dir: string) =>
+        flushes.withPermits(1)(
+          checked(
+            [dir],
+            // A drive that left can answer as one that can't.
+            (flushed) => flushed === "unable",
+            on(dir, () => fileOps.syncFolder(dir), FLUSH_MS),
+          ),
+        );
+      return Effect.forEach(
+        dirs,
+        (dir) =>
+          Effect.suspend(() => {
+            const latest = tookFolders.get(dir);
+            return Effect.map(flush(dir), () => {
+              if (tookFolders.get(dir) === latest) tookFolders.delete(dir);
+            });
+          }),
+        { discard: true },
+      );
+    },
     // Whether its drive is known to have lost some of a file (`sync`).
     isLost: (file: string): Effect.Effect<boolean, unknown> =>
       Effect.suspend(() =>

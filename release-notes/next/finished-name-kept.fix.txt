@@ -1,0 +1,1 @@
+On Linux and macOS, a finished download no longer disappears when its drive is pulled out seconds after it says Finished.
