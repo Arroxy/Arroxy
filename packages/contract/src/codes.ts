@@ -546,8 +546,8 @@ export const holds = {
   // A backoff from the second time in a row that `tool` ended with the same
   // error, other than no answer: `times` counts them, `said` is the tool's
   // own words for the latest, a site's text, bounded as `Tried`'s is, which
-  // a client shows as plain text.  Tried again at `until`, for as long as it
-  // goes on.
+  // a client shows as plain text.  Tried again at `until`, until it gives up
+  // (`kept_failing`).
   failing: h("site", "arroxy", "Failed {times} times in a row; trying {site} again", {
     ...site,
     ...triedMaybe,
@@ -555,6 +555,14 @@ export const holds = {
     times: Tallied,
     said: Schema.optionalKey(SiteText),
   }),
+  // Nothing at the site gets through, so those that haven't tried are let in
+  // one by one: this one goes on once any gets through, or when its turn comes.
+  site_failing: h(
+    "site",
+    "arroxy",
+    "Downloads from {site} keep failing; they go on once one works",
+    site,
+  ),
   // A person's own link to one file leads to it no more, and bytes of the file
   // are here: only a new link to the same file, or that link working again,
   // goes on from them (ARCHITECTURE.md, Failures, "A link that stopped
@@ -844,6 +852,23 @@ export const failures = {
   section_no_part: fl("choice", "This section can't be downloaded alone: {reason}", noPart),
   // An unrecognized error is final; the engine's raw output travels only here.
   engine_error: fl("tool", "{engine} failed", { engine: OwnText, output: SiteText }),
+  // It ended with the same error of `tool` every time, for as long as the
+  // `give_up_after` setting has it try; or, with `others`, five times while
+  // others from the site got through.  `said`: the tool's own words for the
+  // last, a site's text.  Arroxy retries it by itself once `tool` has another
+  // version than `version`, the one that failed.
+  kept_failing: fl(
+    "tool",
+    "{others, select, true {Failed {times} times in a row, though other downloads from {site} worked} other {Failed {times} times in a row}}",
+    {
+      ...site,
+      tool: OwnText,
+      times: Tallied,
+      others: Schema.Boolean,
+      said: Schema.optionalKey(SiteText),
+      version: Schema.optionalKey(OwnText),
+    },
+  ),
   // A look-up a downloader answered, whose own link no site rule can key: the
   // rules and the downloader disagree, a bug of Arroxy's that no retry or
   // sign-in mends.  The core's log holds the link.

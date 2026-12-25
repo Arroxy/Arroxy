@@ -929,6 +929,7 @@ const waitsOut = {
   backoff: true,
   no_answer: true,
   failing: true,
+  site_failing: true,
   tool_setup: true,
   tool_retry: true,
   no_connection: true,

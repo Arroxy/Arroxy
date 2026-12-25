@@ -59,6 +59,7 @@ import {
 import { TestClock } from "effect/testing";
 import { openDatabase } from "../src/db.ts";
 import { shiftedClock } from "../src/clock.ts";
+import type { GiveUpAfter } from "../src/giving-up.ts";
 import { folderOffline, type Host, type HostSettings, makeHost } from "../src/host.ts";
 import { makeStampClock } from "../src/clock.ts";
 import { linkHostMissing, type NameAnswer } from "../src/hostNames.ts";
@@ -318,6 +319,7 @@ const setupWith = (
       route: Route;
       // The route to one address, where it isn't `route`.
       routeOf?: (link: string) => Route | undefined;
+      giveUpAfter: GiveUpAfter;
       gentle: Gentle;
       connections?: number;
       siteKeys: Record<string, string>;
@@ -333,6 +335,7 @@ const setupWith = (
       };
     } = {
       route: { _tag: "direct" },
+      giveUpAfter: "day",
       gentle: "balanced",
       siteKeys: {},
       hostAnswers: true,
@@ -345,6 +348,7 @@ const setupWith = (
     } = {};
     const settings = {
       routeTo: (link: string) => Effect.sync(() => set.routeOf?.(link) ?? set.route),
+      giveUpAfter: Effect.sync(() => set.giveUpAfter),
       gentle: Effect.suspend(() => {
         const p = pause.next;
         if (p === undefined) return Effect.succeed(set.gentle);
@@ -539,12 +543,14 @@ const setupWith = (
       // extra beside the task's main output.
       readonly request?: "subtitles" | "thumbnail";
       readonly role?: "extra";
+      // The entry a list's look-up is of.
+      readonly on?: string;
       // The download's own speed limit.
       readonly speedLimit?: number | OwnLimit;
     };
     const offerProbe = (task: string, link: string, x: Options = {}) =>
       sites.probe(
-        step(task, "probe", x.epoch),
+        { ...step(task, "probe", x.epoch), ...(x.on === undefined ? {} : { on: x.on }) },
         {
           link,
           ...(x.walk === undefined ? {} : { walk: x.walk }),
@@ -1242,6 +1248,250 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
+// Downloads at the fixture site, which spaces nothing, each offered when its
+// hold's time comes or one of its keys wakes, as the Dispatcher does, the
+// rest held on the same keys left once one gets that hold again: `works`
+// says whether a try gets through at a time (s).  Answers each one's failure,
+// and when each tried.
+const goingOn = (
+  works: (id: string, at: number) => boolean,
+  adds: ReadonlyArray<readonly [id: string, at: number]>,
+  until: number,
+  x: { readonly after?: GiveUpAfter; readonly restartAt?: number } = {},
+) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    h.set.giveUpAfter = x.after ?? "day";
+    const from = yield* Clock.currentTimeMillis;
+    const nowS = Effect.map(Clock.currentTimeMillis, (ms) => (ms - from) / 1000);
+    const waiting = new Map<string, { at?: number; keys: ReadonlyArray<string> }>(
+      adds.map(([id, at]) => [id, { at, keys: [] }]),
+    );
+    const failures = new Map<string, unknown>();
+    const holds = new Map<string, string>();
+    const tries: Array<readonly [id: string, at: number]> = [];
+    let restarted = x.restartAt === undefined;
+    let woken = 0;
+    for (;;) {
+      const at = yield* nowS;
+      if (!restarted && at >= x.restartAt!) {
+        restarted = true;
+        yield* h.restart;
+        for (const w of waiting.values()) w.at ??= at;
+      }
+      const keys = h.keys.slice(woken);
+      woken = h.keys.length;
+      for (const w of waiting.values()) if (w.keys.some((k) => keys.includes(k))) w.at = at;
+      const [next] = [...waiting]
+        .filter(([, w]) => w.at !== undefined)
+        .toSorted((a, b) => a[1].at! - b[1].at!);
+      if (waiting.size === 0 || (next?.[1].at ?? at) > until)
+        return { ...h, failures, holds, tries, waiting };
+      // Only a key wakes any of them, which time may bring.
+      if (next === undefined) {
+        yield* TestClock.adjust("1 minute");
+        continue;
+      }
+      const [id, w] = next;
+      if (w.at! > at) {
+        // A minute at most: a key may wake one before then.
+        yield* TestClock.adjust(Math.min(Math.ceil((w.at! - at) * 1000), 60_000));
+        continue;
+      }
+      const link = `http://fixture.test/item/${id}`;
+      const offered = yield* h.probe(id, link);
+      const e =
+        offered._tag === "started"
+          ? (yield* Effect.gen(function* () {
+              tries.push([id, at]);
+              return yield* h.finish(
+                yield* h.call,
+                works(id, at)
+                  ? { ok: probed(link) }
+                  : {
+                      error: {
+                        _tag: "engine_error",
+                        code: "unknown",
+                        class: { _tag: "backoff" },
+                        said: "broken",
+                      },
+                    },
+              );
+            })).e
+          : offered;
+      waiting.delete(id);
+      if (e._tag === "failed") failures.set(id, (e as { failure: unknown }).failure);
+      if (e._tag !== "hold") continue;
+      const { hold } = e as { readonly hold: Hold };
+      holds.set(id, hold.code);
+      if (hold.spends === true)
+        for (const x of waiting.values())
+          if (x.keys.length > 0 && String(x.keys) === String(hold.keys)) delete x.at;
+      waiting.set(id, {
+        ...(hold.until === undefined ? {} : { at: hold.until / S - from / 1000 }),
+        keys: hold.keys,
+      });
+    }
+  });
+const minutes = (n: number) => n * 60;
+
+// The person's own line or drive, bad for a quarter of an hour, gives every
+// download the tool's general error, but lets none through meanwhile.
+it.effect(
+  "a line that is bad for a quarter of an hour ends no download, whenever it goes bad while downloads come in and get through",
+  () =>
+    Effect.gen(function* () {
+      const adds = Array.from({ length: 40 }, (_, i) => [`t${i}`, minutes(i)] as const);
+      for (const from of [0, 1, 6, 36, 61, 156, 400, 756])
+        for (const long of [13, 15]) {
+          const bad = (at: number) => at >= from && at < from + minutes(long);
+          const { failures, waiting } = yield* goingOn((_, at) => !bad(at), adds, minutes(120));
+          expect([from, long, [...failures]]).toEqual([from, long, []]);
+          expect(waiting.size).toBe(0);
+        }
+    }),
+);
+
+it.effect(
+  "a download that fails the same way five times ends with the tool's words once others at its site got through since the time before, across a restart too, and never where the user keeps trying",
+  () =>
+    Effect.gen(function* () {
+      const adds = [
+        ["bad", 0] as const,
+        ...Array.from({ length: 20 }, (_, k) => [`t${k}`, minutes(k)] as const),
+      ];
+      const works = (id: string) => id !== "bad";
+      const failure = {
+        code: "kept_failing",
+        params: { site: "fixture", tool: "fake", times: 5, others: true, said: "broken" },
+      };
+      const got = yield* goingOn(works, adds, minutes(60), { restartAt: 300 });
+      expect([...got.failures]).toMatchObject([["bad", failure]]);
+      expect(got.tries.filter(([id]) => id === "bad").map(([, at]) => at)).toEqual([
+        0, 5, 35, 155, 755,
+      ]);
+      const kept = yield* goingOn(works, adds, minutes(60 * 24 * 9), { after: "never" });
+      expect([...kept.failures]).toEqual([]);
+      expect(kept.holds.get("bad")).toBe("failing");
+    }),
+);
+
+it.effect(
+  "entries of one list that fail once each, others getting through between them, all try again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      for (let i = 0; i < 12; i++) {
+        const link = `http://fixture.test/item/e${i}`;
+        yield* TestClock.adjust("1 minute");
+        expect(yield* h.probe("list", link, { on: `e${i}` })).toEqual({ _tag: "started" });
+        const { e } = yield* h.finish(
+          yield* h.call,
+          i % 2 === 0 ? { error: failing({ _tag: "backoff" }) } : { ok: probed(link) },
+        );
+        expect(e).toMatchObject(
+          i % 2 === 0 ? { _tag: "hold", hold: { code: "backoff" } } : { _tag: "done" },
+        );
+      }
+    }),
+);
+
+it.effect(
+  "where nothing at a site gets through, hundreds of downloads are let in one by one, less and less often, and only those that tried for a day end; the first that gets through lets all go",
+  () =>
+    Effect.gen(function* () {
+      const adds = Array.from({ length: 300 }, (_, i) => [`t${i}`, i / 10] as const);
+      const back = minutes(60 * 30);
+      const works = (_: string, at: number) => at >= back;
+      const { failures, tries, holds, waiting } = yield* goingOn(works, adds, back - 1);
+      const ended = [...failures.values()];
+      expect(ended).toEqual(
+        ended.map(() => ({
+          code: "kept_failing",
+          params: { site: "fixture", tool: "fake", times: 30, others: false, said: "broken" },
+        })),
+      );
+      expect(ended.length).toBeGreaterThanOrEqual(3);
+      expect(ended.length).toBeLessThan(60);
+      expect(new Set(tries.map(([id]) => id)).size).toBeLessThan(80);
+      expect(tries.length).toBeLessThan(2000);
+      expect([...holds.values()].filter((c) => c === "site_failing").length).toBeGreaterThan(200);
+      const after = yield* goingOn(works, adds, back + minutes(120));
+      expect(after.failures.size).toBe(ended.length);
+      expect(after.waiting.size).toBe(0);
+      expect(waiting.size).toBe(300 - ended.length);
+    }),
+);
+
+it.effect(
+  "a dozen dead downloads ahead of good ones hold those up for minutes, however long they are tried for, one paused in its turn included",
+  () =>
+    Effect.gen(function* () {
+      const dead = Array.from({ length: 12 }, (_, i) => [`d${i}`, 0] as const);
+      const good = Array.from({ length: 30 }, (_, i) => [`g${i}`, 50 + i] as const);
+      const works = (id: string) => id.startsWith("g");
+      const { tries, failures, waiting } = yield* goingOn(works, [...dead, ...good], minutes(60), {
+        after: "never",
+      });
+      expect(tries.filter(([id, at]) => works(id) && at > minutes(25))).toEqual([]);
+      expect([...waiting.keys()].toSorted()).toEqual(dead.map(([id]) => id).toSorted());
+      expect(failures.size).toBe(0);
+      // One paused in its turn leaves the next its own.
+      const h = yield* setup;
+      const probe = (id: string) => h.probe(id, `http://fixture.test/item/${id}`);
+      for (const [id] of dead.slice(0, 3)) {
+        yield* probe(id);
+        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
+      }
+      expect(yield* probe("g0")).toMatchObject({ hold: { code: "site_failing", tryNow: true } });
+      yield* TestClock.adjust("2 minutes");
+      expect(yield* probe("g0")).toEqual({ _tag: "started" });
+      yield* h.sites.stop(h.step("g0", "probe"));
+      expect(yield* probe("g1")).toMatchObject({ hold: { code: "site_failing" } });
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* probe("g1")).toEqual({ _tag: "started" });
+    }),
+);
+
+it.effect(
+  "a file that breaks off at the same place every time ends too, a restart between, and names the version of the downloader that kept failing",
+  () =>
+    Effect.gen(function* () {
+      const calls = yield* Queue.unbounded<Call>();
+      const h = yield* setupWith(
+        undefined,
+        [{ ...fake(calls), id: "yt-dlp", tools: { probe: ["yt-dlp"], fetch: ["yt-dlp"] } }],
+        undefined,
+        {
+          ensureTool: (tool) =>
+            Effect.succeed({
+              _tag: "ready",
+              ref: { tool, version: "7", dir: "/tools", files: {} },
+            }),
+        },
+      );
+      const link = "http://fixture.test/item/f";
+      yield* h.probe("f", link);
+      const { e } = yield* h.finish(yield* Queue.take(calls), { ok: probed(link) });
+      const data = (e as { value: Probed }).value.fetchData;
+      const ends: Array<unknown> = [];
+      for (let i = 0; i < 5; i++) {
+        yield* TestClock.adjust("1 hour");
+        yield* h.fetch("other", "fixture", data);
+        yield* h.finish(yield* Queue.take(calls), { ok: [] });
+        if (i === 2) yield* h.restart;
+        yield* h.fetch("f", "fixture", data);
+        const c = yield* Queue.take(calls);
+        yield* c.report.progress({ unit: "bytes", done: 5, total: 10 });
+        const end = yield* h.finish(c, { error: failing({ _tag: "backoff" }) });
+        ends.push(end.e);
+      }
+      expect(ends.at(-1)).toMatchObject({
+        failure: { code: "kept_failing", params: { tool: "yt-dlp", version: "7", others: true } },
+      });
+    }),
+);
+
 // Bug: a backoff carried no route, so a new route, such as a dead proxy
 // cleared, never freed a step backing off on the old one.
 it.effect(
@@ -1585,6 +1835,10 @@ it.effect(
         yield* h.probe(task, item(task));
         const { e } = yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
         if (task === "e") firstWait = waitOf(e);
+        // Another gets through, so none waits for one that does.
+        const other = `${task}-other`;
+        yield* h.probe(other, item(other));
+        yield* h.finish(yield* h.call, { ok: probed(item(other)) });
       }
       expect(yield* kept).toEqual(["a", "b", "c", "d", "e", "g", "x"]);
       yield* TestClock.adjust("5 seconds");
@@ -1608,7 +1862,7 @@ it.effect(
       yield* h.finish(yield* h.call, { ok: probed(item("d")) });
       // Quiet for days: offered again, e's step starts its ladder over, and
       // g's go as another step's are written.
-      yield* TestClock.adjust("2 days");
+      yield* TestClock.adjust("8 days");
       yield* h.probe("e", item("e"));
       const { e } = yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
       expect(waitOf(e)).toBe(firstWait);

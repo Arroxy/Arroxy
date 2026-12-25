@@ -78,7 +78,7 @@ import { readOsRegion } from "@arroxy/os/region";
 import { makeSettings } from "./settings.ts";
 import { makeSizedLog } from "./sizedLog.ts";
 import { makeVotes } from "./votes.ts";
-import { readBuiltIn } from "./tools.ts";
+import { readBuiltIn, toolKey } from "./tools.ts";
 import { makeMedia, type Media } from "./media.ts";
 import { oldSignIns } from "./old-sign-ins.ts";
 import { makeSignIns } from "./signins.ts";
@@ -683,7 +683,12 @@ export const runDaemon = (
           hostsOf: (site) => rules.hostsOf(site),
         },
       });
-      const wake = (key: string) => (dispatcher === undefined ? Effect.void : dispatcher.wake(key));
+      const newer = yield* Latch.make(false);
+      const wake = (key: string) =>
+        Effect.andThen(
+          key.startsWith(toolKey("")) ? newer.open : Effect.void,
+          dispatcher === undefined ? Effect.void : dispatcher.wake(key),
+        );
       const host = makeHost(
         wake,
         {
@@ -1050,6 +1055,18 @@ export const runDaemon = (
       yield* Effect.forkIn(Effect.andThen(host.lookForOldData, host.bringOldData), core);
       yield* tasks.resumeAll.pipe(
         Effect.catchCause((c) => log("resume_failed", { cause: String(c) })),
+      );
+      yield* Effect.forkIn(
+        Effect.gen(function* () {
+          for (;;) {
+            yield* newer.close;
+            yield* tasks.downloaderMayBeNewer.pipe(
+              Effect.catchCause((c) => log("retry_failed", { cause: String(c) })),
+            );
+            yield* newer.await;
+          }
+        }),
+        core,
       );
       // Beside the tasks, never before them: a share's playlist can take
       // seconds.

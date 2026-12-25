@@ -160,6 +160,7 @@ const placed = new Set([
   "start_at_login",
   "app_menu_entry",
   "remove_done",
+  "give_up_after",
   "related_videos",
   "incoming_port",
   "usage_reports",
@@ -797,6 +798,7 @@ function Downloads({ go }: { go: (k: Page) => void }) {
       <Defaults page="downloads" only="again" legend={false} />
       <Group title={x.t("settings.downloadList")}>
         <SettingRow k="remove_done" />
+        <SettingRow k="give_up_after" />
       </Group>
       <Others />
     </>
@@ -1570,6 +1572,23 @@ function Control({
           ))}
         </ToggleGroup>
       </span>
+    );
+  }
+  if (k === "give_up_after") {
+    const word = (v: unknown) => x.t(`code.choice.give_up_after.${String(v)}`);
+    return (
+      <Select value={String(value)} onValueChange={(v) => v !== null && set(v)} disabled={disabled}>
+        <SelectTrigger size="sm" aria-label={name} className="min-w-44">
+          <SelectValue>{word(value)}</SelectValue>
+        </SelectTrigger>
+        <SelectContent align="end" alignItemWithTrigger={false}>
+          {["hour", "day", "week", "never"].map((v) => (
+            <SelectItem key={v} value={v}>
+              {word(v)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     );
   }
   if (k === "encoder")

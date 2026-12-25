@@ -564,6 +564,8 @@ const setup = Effect.gen(function* () {
   const stopping = yield* Queue.unbounded<StepRef>();
   // Each task whose end the core told Sites of.
   const ended: Array<string> = [];
+  // The version each downloader runs now.
+  const toolVersions = new Map<string, string>();
   // Each item Get it signed in sent to Sites, with the epoch it applies from.
   const signedIn: Array<{ task: string; epoch: number; item: { site: string; id: string } }> = [];
   // `next`: the next fetch holds; `byKind`: every fetch of an extra's kind
@@ -774,6 +776,7 @@ const setup = Effect.gen(function* () {
       ),
     itemMoves: () => Effect.void,
     taskRemoved: () => Effect.void,
+    versionOf: (engine: string) => Effect.succeed(toolVersions.get(engine)),
     goSignedIn: (task: string, epoch: number, item: { site: string; id: string }) =>
       Effect.sync(() => void signedIn.push({ task, epoch, item })),
     madeBy: (d: FetchData) => ({ engine: d.downloader, identity: d.identity }),
@@ -1964,6 +1967,7 @@ const setup = Effect.gen(function* () {
       return [...got].map((e) => ("change" in e ? `${e.change.type}:${e.change.key}` : e._tag));
     }).pipe(Effect.scoped);
   return {
+    toolVersions,
     leavesOut: (f: Unfit) => void (unfit = f),
     thumbnails,
     pages,
@@ -2785,6 +2789,37 @@ it.effect.each(["site_answered", "gone_or_closed", "nothing_signed_out", "previe
       expect(shown["actions"][0]["params"]["source"]).toEqual({ _tag: "browser" });
       yield* mode("off");
       expect(codesOf(yield* failure)).toEqual(["turn_on_sign_in"]);
+    }),
+);
+
+it.effect(
+  "a download that kept failing is tried again by itself once its downloader has another version, once for each",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const stateOf = (id: string) => Effect.map(h.record(id), (r) => r["state"]["_tag"]);
+      const failsNext = (id: string, version: string) =>
+        Effect.gen(function* () {
+          yield* h.probe(separate, "fake", id);
+          const f = yield* Queue.take(h.fetches);
+          const params = { site: "fake", tool: "fake", times: 5, others: true, version };
+          yield* f.end({ _tag: "failed", failure: { code: "kept_failing", params } });
+          yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+        });
+      const newer = (version: string) =>
+        Effect.suspend(() => {
+          h.toolVersions.set("fake", version);
+          return h.tasks.downloaderMayBeNewer;
+        });
+      const { id } = yield* h.add();
+      yield* failsNext(id, "1");
+      yield* newer("1");
+      expect(yield* stateOf(id)).toBe("failed");
+      yield* newer("2");
+      expect(yield* stateOf(id)).not.toBe("failed");
+      yield* failsNext(id, "2");
+      yield* newer("2");
+      expect(yield* stateOf(id)).toBe("failed");
     }),
 );
 

@@ -235,6 +235,7 @@
     "after_trial": "Waiting while one download tries {site}; this one follows if it gets through",
     "looking_up": "Waiting for another lookup of the same item on {site}",
     "failing": "Failed {times, plural, one {# time} other {# times}} in a row; trying {site} again",
+    "site_failing": "Downloads from {site} keep failing; they go on once one works",
     "backoff": "Trying {site} again shortly",
     "no_answer": "No answer from {site}",
     "link_stopped": "This link stopped working",
@@ -298,6 +299,7 @@
     "section_no_part": "This section can't be downloaded alone: {reason, select, no_index {the site serves it as one file that can't be cut while downloading} unsupported {the way the site serves it doesn't let a part be downloaded} other {{reason}}}",
     "link_not_recognized": "Arroxy couldn't tell what this link leads to. The fault is Arroxy's, not the link's or the site's",
     "engine_error": "{engine} failed",
+    "kept_failing": "{others, select, true {Failed {times, plural, one {# time} other {# times}} in a row, though other downloads from {site} worked} other {Failed {times, plural, one {# time} other {# times}} in a row}}",
     "own_tool_missing": "Your own {tool} isn't at {path}",
     "subtitle_tracks_gone": "The subtitle tracks you picked are gone at the site: {tracks}",
     "started_over_often": "{why, select, cannot_continue {The download broke off, and {site} can't continue a file from the middle} file_changed {The file at {site} keeps changing} other {The download broke off too often}}",
@@ -980,6 +982,7 @@
     },
     "no_connection": "No answer from {tool}'s download server. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
     "failing": "Arroxy goes on trying by itself.",
+    "site_failing": "Arroxy tries one from time to time by itself.",
     "blocked_signed_out": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off or change its location.",
     "blocked": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off or change its location.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off or change its location; Arroxy tries again by itself.}}",
     "no_answer": "If you're online, a VPN or proxy may be needed to reach {site}: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
@@ -997,6 +1000,7 @@
   "failure_help": {
     "preview_only": "{signedIn, select, true {The account you're signed in with gets only the preview. Sign in with another account, then press Retry.} other {The full version is for paying members. If you have a membership, sign in with that account, then press Retry.}}",
     "not_read": "The page may have changed. Arroxy gets newer downloaders as they come out.",
+    "kept_failing": "Arroxy tries it again by itself when {tool} is updated.",
     "started_over_often": "{count, plural, one {Arroxy started it over once. Retry starts it from the beginning again.} other {Arroxy started it over # times. Retry starts it from the beginning again.}}"
   },
   "tried": {
@@ -1694,6 +1698,12 @@
       "balanced": "Gently",
       "careful": "Very gently"
     },
+    "give_up_after": {
+      "hour": "Stop after an hour",
+      "day": "Stop after a day",
+      "week": "Stop after a week",
+      "never": "Keep trying"
+    },
     "inherit": "As the layers below give it",
     "place": {
       "downloads": "Downloads folder",
@@ -1834,6 +1844,8 @@
     "route": "Connect",
     "gentle": "Go easy on sites",
     "gentleHint": "Longer waits between requests make a site less likely to block you.",
+    "give_up_after": "When a download keeps failing",
+    "give_up_afterHint": "It stops sooner if the site's other downloads work. Being offline, a full drive or a site asking to slow down never counts.",
     "sign_in_mode": "Where sign-ins come from",
     "sign_in_use": "Use your sign-in",
     "cookies_file": "cookies.txt file",

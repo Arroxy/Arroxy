@@ -278,6 +278,8 @@ const setup = Effect.gen(function* () {
   const running = new Set<string>();
   const stopped: Array<string> = [];
   const refusing = new Set<string>();
+  // The version every downloader runs now.
+  const toolVersion = { now: "1" };
   // `slotted.on`: each probe takes one of Host's probe slots, as Sites'
   // does, held while every slot (and the `extra` its lane may run past
   // them) is taken; off, every probe starts.
@@ -428,6 +430,7 @@ const setup = Effect.gen(function* () {
     taskEnded: () => Effect.void,
     itemMoves: () => Effect.void,
     taskRemoved: () => Effect.void,
+    versionOf: () => Effect.succeed(toolVersion.now),
     madeBy: (d: FetchData) => ({ engine: d.downloader, identity: d.identity }),
     // The manifest's refusal, by host: a test refuses a site by adding it.
     refuses: (link: string) => refusing.has(new URL(link).host),
@@ -742,6 +745,7 @@ const setup = Effect.gen(function* () {
     session,
     played,
     refusing,
+    toolVersion,
     slotted,
     spaced,
     requests,
@@ -6662,6 +6666,39 @@ it.effect(
       yield* f.end({ _tag: "failed", failure });
       const failed = yield* h.until(other.id, (x) => x["state"]["_tag"] === "failed");
       expect(failed["state"]["failure"]).toMatchObject(failure);
+    }),
+);
+
+it.effect(
+  "a new version of a downloader tries again what kept failing on it in a playlist, but not in one cancelled since",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const failure = {
+        code: "kept_failing",
+        params: { site: SITE, tool: "fake", times: 5, others: true, version: "1" },
+      } as const;
+      // A playlist whose first video kept failing, its second going on.
+      const failedIn = (list: string, from: number) =>
+        Effect.gen(function* () {
+          const { id, key } = yield* h.add(linkOf(list));
+          const c = yield* h.probeOf(id);
+          yield* walk(c, list, header(list), [items(from, from + 1)]);
+          yield* c.end(listed(list, header(list)));
+          const [first, second] = (yield* h.entryTasks(key, id)).filter((t) => t.id !== id);
+          yield* (yield* h.probeOf(first!.id)).end({ _tag: "failed", failure });
+          yield* h.until(first!.id, (r) => r["state"]["_tag"] === "failed");
+          return { video: first!.id, other: second!.id };
+        });
+      const goes = yield* failedIn("PL", 1);
+      const cancelled = yield* failedIn("PM", 11);
+      yield* TestClock.adjust("1 second");
+      yield* h.write(cancelled.other, { want: "cancelled" });
+      yield* h.until(cancelled.other, (r) => r["state"]["_tag"] === "cancelled");
+      h.toolVersion.now = "2";
+      yield* h.tasks().downloaderMayBeNewer;
+      yield* h.until(goes.video, (r) => r["state"]["_tag"] !== "failed");
+      expect((yield* h.record(cancelled.video))["state"]["_tag"]).toBe("failed");
     }),
 );
 

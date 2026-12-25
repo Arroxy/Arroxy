@@ -67,6 +67,7 @@ import { Hotkey as HotkeyDef, type HotkeyOs, hotkeyRefusal } from "@arroxy/contr
 import * as path from "node:path";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
+import type { GiveUpAfter } from "./giving-up.ts";
 import type { Change, Hub } from "./hub.ts";
 import { commandLine, jsonWord } from "@arroxy/os/commandLine";
 import { idFrom, randomId } from "./ids.ts";
@@ -267,6 +268,7 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
   speed_limit: "settings",
   route: "keep",
   gentle: "settings",
+  give_up_after: "settings",
   sign_in_mode: "sign_ins",
   sign_in_use: "sign_ins",
   cookies_file: "sign_ins",
@@ -299,6 +301,7 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
 export const shippedSettings: Obj = {
   route: { _tag: "system" },
   gentle: "balanced",
+  give_up_after: "day",
   "slots.probe": 2,
   load_limit: 100, // old Arroxy's
   // The core's, which the app applies to the OS where it runs.
@@ -3555,6 +3558,10 @@ export const makeSettings = (
     // computer sends around its proxy goes directly.
     routeTo,
     gentle: Effect.map(read("gentle"), (r) => (r.value ?? shippedSettings["gentle"]) as Gentle),
+    giveUpAfter: Effect.map(
+      read("give_up_after"),
+      (r) => (r.value ?? shippedSettings["give_up_after"]) as GiveUpAfter,
+    ),
     connections: Effect.map(read("connections"), (r) => r.value as number | undefined),
     siteKey: (site: string) =>
       Effect.map(read(`site_key.${site}` as SettingKey), (r) =>

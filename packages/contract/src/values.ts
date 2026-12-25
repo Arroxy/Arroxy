@@ -1103,6 +1103,14 @@ export const Gentle = anyOf([
     factor: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(1, takesNote("number_one_or_more"))),
   }),
 ]);
+// For how long a download that fails the same way every time is tried
+// (ARCHITECTURE.md, Failures, "A download that keeps failing gives up").
+export const GiveUpAfter = enumOf("GiveUpAfter", {
+  hour: "Stop after an hour of trying",
+  day: "Stop after a day of trying",
+  week: "Stop after a week of trying",
+  never: "Keep trying until it works",
+});
 // Every level a library type names (ARCHITECTURE.md, Library types, "Each
 // level a library type names"): the choice `names.<level>`, its value the
 // level's name template.  Adding one is a contract change.
@@ -1231,6 +1239,7 @@ export const settingFields = {
   speed_limit: ByteRate,
   route: Route, // for every site and Host's own downloads
   gentle: Gentle,
+  give_up_after: GiveUpAfter,
   sign_in_mode: GlobalSignInMode, // each site's sign-in spec may pick its own
   // When a site's downloads go out signed in; each site's sign-in spec may
   // pick its own.
@@ -1325,6 +1334,8 @@ export const settingKeyMessages = {
   speed_limit: "The download speed limit, in bytes per second",
   route: "The route every site goes out on",
   gentle: "Go easy on sites: how much slower than the site rules requests go",
+  give_up_after:
+    "When a download that keeps failing the same way gives up; sooner where the site's other downloads work, but with never",
   sign_in_mode: "Which sign-in source sites use",
   sign_in_use:
     "When downloads use the sign-in: only when a site requires it, also for a better file, or always",

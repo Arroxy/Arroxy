@@ -50,6 +50,7 @@ import { appearance } from "./migrations/appearance.ts";
 import { askMarks } from "./migrations/ask-marks.ts";
 import { betterTold } from "./migrations/better-told.ts";
 import { colours } from "./migrations/colours.ts";
+import { failing } from "./migrations/failing.ts";
 import { first } from "./migrations/first.ts";
 import { reset } from "./migrations/front-reset.ts";
 import { driveErrors } from "./migrations/drive-errors.ts";
@@ -96,6 +97,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   driveErrors,
   oldFiles,
   reportsWords,
+  failing,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

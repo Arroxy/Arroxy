@@ -7740,6 +7740,7 @@ export const makeTasks = (
     "failing",
     "no_answer",
     "quota",
+    "site_failing",
     "turned_away",
   ]);
   // Whether such a hold refuses the new link of `s`: a long one, or a second.
@@ -14087,6 +14088,59 @@ export const makeTasks = (
       return true;
     });
 
+  // The downloads that gave up on a downloader (`kept_failing`) which has
+  // another version since, each retried once for it: failing again, one keeps
+  // the new version.  One at a time, so thousands hold up nothing.  Looked at
+  // again with each version and at each start.
+  const retryKeptFailing = Effect.gen(function* () {
+    const rows = yield* sql<{ id: string; ended: number; tool: string; version: string | null }>`
+      SELECT id, ended, json_extract(failure_params, '$.tool') AS tool,
+        json_extract(failure_params, '$.version') AS version
+      FROM tasks_tasks WHERE failure_code = 'kept_failing' AND end_state = 'failed'
+      ORDER BY added, rowid`;
+    const versions = new Map<string, string | undefined>();
+    for (const tool of new Set(rows.map((r) => r.tool)))
+      versions.set(tool, yield* sites().versionOf(tool));
+    // A list whose downloads the user paused, all that are left of them,
+    // keeps this one too until they go on; one they cancelled since this one
+    // failed, all that were left, keeps it for good.
+    const rests = new Map<string, { readonly paused: boolean; readonly cancelled: number }>();
+    const listRests = (list: string) =>
+      Effect.gen(function* () {
+        const known = rests.get(list);
+        if (known !== undefined) return known;
+        const [r] = yield* sql<{ left: number; resting: number; cancelled: number | null }>`
+          SELECT count(*) FILTER (WHERE t.ended IS NULL) AS left,
+            count(*) FILTER (WHERE t.ended IS NULL AND t.want IN ('paused', 'cancelled')) AS resting,
+            max(t.ended) FILTER (WHERE t.end_state = 'cancelled') AS cancelled
+          FROM tasks_decisions d JOIN tasks_tasks t ON t.id = d.task
+          WHERE d.walk_task = ${list}`;
+        const { left = 0, resting = 0, cancelled = null } = r ?? {};
+        const it = {
+          paused: left > 0 && resting === left,
+          cancelled: left === 0 ? (cancelled ?? -Infinity) : -Infinity,
+        };
+        rests.set(list, it);
+        return it;
+      });
+    for (const { id, ended, tool, version } of rows) {
+      yield* Effect.yieldNow;
+      const now_ = versions.get(tool);
+      if (now_ === undefined || version === null || now_ === version) continue;
+      const list = yield* lists.parentOf(id);
+      if (list !== undefined) {
+        const rest = yield* listRests(list);
+        if (rest.paused || rest.cancelled >= ended) continue;
+      }
+      yield* locked(id)(
+        Effect.gen(function* () {
+          const t = yield* taskRow(id);
+          if (t?.end_state === "failed" && t.failure_code === "kept_failing")
+            yield* restart(id, { device: "", client: "core" }, false);
+        }),
+      );
+    }
+  });
   // Rework: a new epoch on a done task that remakes its result's media
   // file where it is, from what the result records plus what its choices
   // change, keeping the offer and moving no pin (ARCHITECTURE.md, Library,
@@ -17634,6 +17688,7 @@ export const makeTasks = (
     drive_error: none,
     no_answer: showRoute,
     failing: none,
+    site_failing: none,
     // A site that refuses whoever isn't signed in may read as one that
     // refuses the network.  Whether Sites tried the account by itself or not
     // (ARCHITECTURE.md, Failures, "A bare refusal tries the sign-in once"),
@@ -17904,6 +17959,7 @@ export const makeTasks = (
     section_no_part: (_p, t) => [downloadWhole(t)],
     link_not_recognized: none,
     engine_error: none,
+    kept_failing: none, // retry is the task's verb
     conversion_failed: (_p, t) => [keepUnconverted(t)],
     short_output: none, // retry is the task's verb
     action_no_change: none,
@@ -22967,6 +23023,9 @@ export const makeTasks = (
     // without one of its own: the tasks whose sign-in fixes follow it show
     // them again.
     signInModeChanged: (site?: string) => fixesChanged(site),
+    // A downloader may have another version, as at the start or once one is
+    // set up: what gave up on the last one is tried again.
+    downloaderMayBeNewer: retryKeptFailing,
     // A step got a hold, or its hold lifted, which `record` records: its
     // record shows it, so the task is marked changing until that is logged,
     // and an extra's hold may let the pass, or the task's end, stop waiting

@@ -141,6 +141,7 @@ import type { ItemKey, ListedRow } from "./library.ts";
 import { makeFeed } from "./feed.ts";
 import { type AccountWait, makeAccountTries } from "./account-tries.ts";
 import { makeTries, untried, updated, type Versions } from "./site-tries.ts";
+import { type GiveUpAfter, makeGivingUp, waitAfter } from "./giving-up.ts";
 import { isOwnVersion, LOOK_KEY, toolKey } from "./tools.ts";
 import {
   type Ended,
@@ -2635,7 +2636,6 @@ export interface Segments {
 }
 
 const VERSION = "4"; // of the fetch data's envelope
-const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 // How long a segments step waits out an outage before it ends with none.
 const SEGMENTS_WAIT = 15 * 60 * 1_000_000;
 // The same of a lyrics step a song's download waits on: a song without its
@@ -2678,6 +2678,10 @@ const ACCOUNT_CHECK = 60 * 60 * 1_000_000; // until a held account is tried agai
 // them, as when its task is paused or its end came while no daemon ran: a
 // step quiet that long starts its ladder over.
 const FORGET = 24 * 60 * 60 * 1_000_000;
+// The same for failures that count (`Failing.counted`): longer than a
+// computer is off over a weekend, so a download that keeps failing gives up
+// there too.
+const FORGET_FAILING = 7 * FORGET;
 // What fresh offers may hold at once, in characters of their JSON: a
 // YouTube video's yt-dlp data is a few hundred kB, a post's a few.  Past it
 // the oldest go, and their items are probed again.
@@ -2773,6 +2777,7 @@ export interface SitesSettings {
   readonly routeTo: (link: string) => Effect.Effect<Route, unknown>;
   readonly gentle: Effect.Effect<Gentle, unknown>; // what the user set, else what it ships as
   readonly connections: Effect.Effect<number | undefined, unknown>; // unset: each tool's own
+  readonly giveUpAfter: Effect.Effect<GiveUpAfter, unknown>; // what the user set, else what it ships as
   // The user's own key for a site (`site_key.<site>`), never served or logged;
   // unset, the downloader's shared one.
   readonly siteKey: (site: string) => Effect.Effect<string | undefined, unknown>;
@@ -4220,33 +4225,52 @@ class CoreFault {
 }
 
 // A step's own retries since it last got an answer: its backoffs in a row,
-// which pick its next wait from `BACKOFFS`, the fresh probes it asked for,
+// which pick its next wait (`waitAfter`), the fresh probes it asked for,
 // never more than one past its backoffs, and the backoff it last met, which holds it
 // until `until` on `route` alone (its key): on another route the step
 // goes, its ladder starting over there.  `drive`: the errors of its drive's
 // own in a row, whose waits climb apart, 0 where that backoff is the site's;
 // `driveFolder`: the folder it met them in, since another may be on another
-// drive.
+// drive.  `failing`: how those since its last other end went.
 interface Retries {
   readonly backoffs: number;
   readonly reprobes: number;
   readonly drive: number;
   readonly driveFolder?: string;
   readonly backoff?: Span & { readonly route: string };
+  readonly failing?: Failing;
 }
 const noRetries: Retries = { backoffs: 0, reprobes: 0, drive: 0 };
+// The most an attempt got: its bytes, or what it counts.
+interface Most {
+  readonly unit: Progress["unit"];
+  readonly done: number;
+}
 // A step's attempts in a row that `engine` ended with the same error, one
 // that may pass and isn't a missing answer: how many, and its words for the
-// latest.
+// latest.  `counted`: those of them after which it may give up (giving-up.ts).
 interface Failing {
   readonly engine: string;
   readonly code: string;
   readonly times: number;
+  readonly counted: number;
   readonly said?: string;
+  // The most any of its attempts got (`report`), across a restart too.
+  readonly most?: Most;
 }
+// The errors of a downloader that count toward giving up: those that may
+// pass, or a run stopped at a ceiling.  Never a site that gives no answer or
+// asks to slow down, which says how long, nor a refusal or the drive's own.
+const wearsOut = (e: DownloaderError, noAnswer: boolean) =>
+  e._tag === "engine_error" &&
+  !noAnswer &&
+  !ofDrive(e) &&
+  (e.class._tag === "backoff"
+    ? e.class.after === undefined
+    : e.class._tag === "downloader" && (e.class.why === "too_many" || e.class.why === "too_slow"));
 // `quiet`: the step's requests in a row that got no answer (`silent`); from
 // the second the backoff holds as `no_answer`.
-// `same`: its attempts in a row that ended the same way (`failing`); from
+// `same`: its attempts in a row that ended the same way (`Failing`); from
 // the second the backoff holds as `failing`, which says so and why.
 // `tried`: the turn of the Try now that didn't get through, which started it.
 const backoffHold = (
@@ -4275,6 +4299,9 @@ const backoffHold = (
   };
 };
 
+// The wait after each error in a row of the drive a step saves to, the last
+// but one before it fails.
+const DRIVE_WAITS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 // A step waiting to try again after an error of its drive's own.  `work`: its
 // work folder.
 const driveHold = (work: string, b: Span, a: Attempt): Hold => ({
@@ -4700,7 +4727,7 @@ export const makeSites = Effect.fn(function* (deps: {
   // in, until the step ends (a step run again, as a fetch after its file
   // came corrupt, starts from nothing) or its task does: progress is the
   // site answering only past it.
-  const reached = new Map<string, { readonly unit: Progress["unit"]; readonly done: number }>();
+  const reached = new Map<string, Most>();
   // Each fetch's size as its downloader last gave it, by step, marked an
   // estimate while it is the downloader's own and not the site's: kept past
   // the attempt, so the step's pass and delivery weigh by it, until its task
@@ -4870,10 +4897,10 @@ export const makeSites = Effect.fn(function* (deps: {
     // than if they were written now, their backoff `rebased`, so they
     // still go; every hold itself is rebased as it is read.
     yield* sql`UPDATE sites_retries
-      SET expires = max(${at}, coalesce(until - max(0, since - ${at}), ${at})) + ${FORGET}
-      WHERE expires > max(${at}, coalesce(until - max(0, since - ${at}), ${at})) + ${FORGET}`.pipe(
-      Effect.orDie,
-    );
+      SET expires = max(${at}, coalesce(until - max(0, since - ${at}), ${at}))
+        + iif(failing IS NULL, ${FORGET}, ${FORGET_FAILING})
+      WHERE expires > max(${at}, coalesce(until - max(0, since - ${at}), ${at}))
+        + iif(failing IS NULL, ${FORGET}, ${FORGET_FAILING})`.pipe(Effect.orDie);
     yield* sql`DELETE FROM sites_cooldowns WHERE until <= ${at}`.pipe(Effect.orDie);
     yield* sql`DELETE FROM sites_retries WHERE expires <= ${at}`.pipe(Effect.orDie);
     // One a download still waits on stays until that download ends.
@@ -5030,7 +5057,14 @@ export const makeSites = Effect.fn(function* (deps: {
   // A playback's steps keep retries of their own: a play or a caption fetch
   // that backs off or finds its data stale says nothing of the task's real
   // fetch or subtitles.
-  const retryRowOf = (step: StepRef) => (step.playing === true ? `${step.kind}:play` : step.kind);
+  // A list's look-up of one entry keeps its own, so one that fails neither
+  // holds its siblings nor counts for them.
+  const retryRowOf = (step: StepRef) =>
+    step.playing === true
+      ? `${step.kind}:play`
+      : step.on === undefined
+        ? step.kind
+        : `${step.kind}.${step.on}`;
   const retriesOf = (step: StepRef, at: Micros) =>
     Effect.gen(function* () {
       const rows = yield* sql<{
@@ -5045,7 +5079,8 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly stamp: number | null;
         readonly route: string | null;
         readonly expires: number;
-      }>`SELECT epoch, step, backoffs, reprobes, drive, drive_folder, since, until, stamp, route, expires
+        readonly failing: string | null;
+      }>`SELECT epoch, step, backoffs, reprobes, drive, drive_folder, since, until, stamp, route, expires, failing
         FROM sites_retries WHERE task = ${step.task}`.pipe(Effect.orDie);
       if (rows.some((r) => r.epoch < step.epoch))
         yield* sql`DELETE FROM sites_retries WHERE task = ${step.task} AND epoch < ${step.epoch}`.pipe(
@@ -5068,6 +5103,7 @@ export const makeSites = Effect.fn(function* (deps: {
         ...(r.since === null || r.until === null || r.stamp === null || r.route === null
           ? {}
           : { backoff: { since: r.since, until: r.until, stamp: r.stamp, route: r.route } }),
+        ...(r.failing === null ? {} : { failing: JSON.parse(r.failing) as Failing }),
       };
       if (retries.backoff === undefined || retries.backoff.since <= at) return retries;
       const moved: Retries = { ...retries, backoff: rebased(retries.backoff, at) };
@@ -5084,13 +5120,15 @@ export const makeSites = Effect.fn(function* (deps: {
         sql`DELETE FROM sites_retries WHERE expires <= ${at}`,
         sql`INSERT INTO sites_retries
         (task, epoch, step, backoffs, reprobes, drive, drive_folder, since, until, stamp, route,
-          expires)
+          expires, failing)
         VALUES (${step.task}, ${step.epoch}, ${retryRowOf(step)}, ${r.backoffs}, ${r.reprobes}, ${r.drive}, ${r.driveFolder ?? null},
           ${r.backoff?.since ?? null}, ${r.backoff?.until ?? null}, ${r.backoff?.stamp ?? null},
-          ${r.backoff?.route ?? null}, ${Math.max(at, r.backoff?.until ?? at) + FORGET})
+          ${r.backoff?.route ?? null}, ${Math.max(at, r.backoff?.until ?? at) + (r.failing === undefined ? FORGET : FORGET_FAILING)},
+          ${r.failing === undefined ? null : JSON.stringify(r.failing)})
         ON CONFLICT (task, epoch, step) DO UPDATE SET backoffs = excluded.backoffs,
           reprobes = excluded.reprobes, drive = excluded.drive, drive_folder = excluded.drive_folder, since = excluded.since, until = excluded.until,
-          stamp = excluded.stamp, route = excluded.route, expires = excluded.expires`,
+          stamp = excluded.stamp, route = excluded.route, expires = excluded.expires,
+          failing = excluded.failing`,
       ),
     );
   // A step's end that leaves nothing to retry, done, failed or gone,
@@ -5106,7 +5144,6 @@ export const makeSites = Effect.fn(function* (deps: {
                 followed.delete(stepId(step));
                 accountChecks.delete(stepId(step));
                 silent.delete(stepId(step));
-                failing.delete(stepId(step));
                 failedTries.delete(stepId(step));
                 reached.delete(stepId(step));
                 backToSignedOut.delete(stepId(step));
@@ -6217,7 +6254,8 @@ export const makeSites = Effect.fn(function* (deps: {
   // start over (`Retries`).  An attempt that gets no further than an
   // earlier one, as one that fetches the same files again and meets the
   // same error, is no answer, so its ladder climbs.  The most is kept
-  // while the core runs: after a restart a step's first progress answers.
+  // while the core runs, and with the count of a step that keeps failing:
+  // after a restart another step's first progress answers.
   const report = (step: StepRef, answered: Effect.Effect<void>): ProbeReport => {
     // The bytes, or what it counts, this attempt last had.
     let last: number | undefined;
@@ -6332,6 +6370,10 @@ export const makeSites = Effect.fn(function* (deps: {
       // Try now let the step past its own backoff or a cooldown, a trial,
       // and no bytes have come yet.
       readonly trying?: () => boolean;
+      // Where the step's failures count toward giving up (`wearsAt`).
+      readonly wears?: string;
+      // The version of the downloader's tool that ran.
+      readonly version?: string;
     },
   ): Effect.Effect<SiteEnded<never> | Again | Elsewhere> =>
     Effect.andThen(
@@ -6374,35 +6416,47 @@ export const makeSites = Effect.fn(function* (deps: {
     // bytes have come, or it holds a cooldown's trial, bytes or not.
     const tryingNow = () =>
       signed.trying?.() === true || [...limits.values()].some((l) => l.trial === id);
-    // What Arroxy expects to lift is a hold, never a failure: past the
-    // last step of the ladder it keeps trying at the longest wait.  From
-    // its second request in a row that got no answer, the step holds
+    // What Arroxy expects to lift is a hold, never a failure, until the same
+    // error says otherwise (giving-up.ts): past the last step of the ladder
+    // it keeps trying at the longest wait.  From its second request in a row
+    // that got no answer, the step holds
     // `no_answer`, which says a VPN or proxy may be needed.
     // `fromSite`: the site's own error or silence brought it, which a trial's turn names.
     const backoff = (after?: number, noAnswer?: true, fromSite?: true) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
         const n = retries.backoffs;
-        const wait = waitAsked(after) ?? BACKOFFS[Math.min(n, BACKOFFS.length - 1)]!;
         const quiet = noAnswer === true ? (silent.get(id) ?? 0) + 1 : 0;
         if (quiet === 0) silent.delete(id);
         else silent.set(id, quiet);
-        const last = failing.get(id);
+        const last = retries.failing;
+        const most = reached.get(id);
         const said = saidOf(e._tag === "engine_error" ? e.said : undefined);
         // Where the last downloader had no reader for the link, its error isn't
         // what the attempt met.
         const unread =
           e._tag === "engine_error" && e.class._tag === "downloader" && e.class.why === "no_reader";
+        // A try the user pressed for counts for nothing: pressing often ends
+        // no download sooner.
+        const pressed = tryingNow();
+        const counts = signed.wears !== undefined && !pressed && wearsOut(e, noAnswer === true);
+        const again =
+          e._tag === "engine_error" && last?.engine === engine && last.code === e.code
+            ? last
+            : undefined;
         const same: Failing | undefined =
           e._tag !== "engine_error" || noAnswer === true || unread
             ? undefined
             : {
                 engine,
                 code: e.code,
-                times: last?.engine === engine && last.code === e.code ? last.times + 1 : 1,
+                times: (again?.times ?? 0) + 1,
+                counted: (again?.counted ?? 0) + (counts ? 1 : 0),
                 ...(said === undefined ? {} : { said }),
+                ...(most === undefined ? {} : { most }),
               };
-        if (same === undefined) failing.delete(id);
-        else failing.set(id, same);
+        const { failing: _, ...others } = retries;
+        const kept: Retries = same === undefined ? others : { ...others, failing: same };
+        const wait = waitAsked(after) ?? waitAfter(n + 1, same?.counted ?? 0);
         // Once its host is quiet, the step waits on it with every other
         // step bound there, never on a backoff of its own (routes.ts, host
         // liveness).
@@ -6436,7 +6490,7 @@ export const makeSites = Effect.fn(function* (deps: {
         // on where it was once the host answers.
         if (onHost !== undefined) {
           if (tried !== undefined) failedTries.set(id, { tried, since: onHost.since });
-          const { backoff: _, ...rest } = retries;
+          const { backoff: _, ...rest } = kept;
           // The site answered a check just before, so what is silent may be
           // the server its links name, as one of YouTube's media servers:
           // new links may name another.
@@ -6449,8 +6503,39 @@ export const makeSites = Effect.fn(function* (deps: {
           } satisfies SiteEnded<never>;
         }
         const span = { since: at, until: at + wait, stamp: yield* stamped, route: a.route };
+        if (signed.wears !== undefined && pressed) givingUp.spent(signed.wears, span.stamp);
+        if (signed.wears !== undefined && counts) {
+          const over = givingUp.failed(
+            signed.wears,
+            failerOf(step),
+            {
+              tries: same?.counted ?? 0,
+              before: again === undefined ? undefined : retries.backoff?.stamp,
+              at,
+              stamp: span.stamp,
+            },
+            yield* settings.giveUpAfter.pipe(Effect.orDie),
+          );
+          if (over !== undefined) {
+            const { version } = signed;
+            return {
+              _tag: "failed",
+              failure: {
+                code: "kept_failing",
+                params: {
+                  site,
+                  tool: engine,
+                  times: same?.times ?? 1,
+                  others: over === "own",
+                  ...(said === undefined ? {} : { said }),
+                  ...(version === undefined ? {} : { version }),
+                },
+              },
+            } satisfies SiteEnded<never>;
+          }
+        }
         if (tried !== undefined) failedTries.set(id, { tried, since: span.since });
-        yield* keepRetries(step, { ...retries, backoffs: n + 1, drive: 0, backoff: span }, at);
+        yield* keepRetries(step, { ...kept, backoffs: n + 1, drive: 0, backoff: span }, at);
         return {
           _tag: "hold",
           hold: backoffHold(site, span, a, quiet, same, tried),
@@ -6462,15 +6547,15 @@ export const makeSites = Effect.fn(function* (deps: {
     const driveWait = (work: string) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
         silent.delete(id);
-        failing.delete(id);
         failedTries.delete(id);
         const met = Math.max(0, retries.drive - (tryingNow() ? 1 : 0));
-        const wait = BACKOFFS[met];
+        const wait = DRIVE_WAITS[met];
         if (wait === undefined) return failedWith(e);
         const span = { since: at, until: at + wait, stamp: yield* stamped, route: a.route };
+        const { failing: _, ...others } = retries;
         yield* keepRetries(
           step,
-          { ...retries, drive: met + 1, driveFolder: path.dirname(work), backoff: span },
+          { ...others, drive: met + 1, driveFolder: path.dirname(work), backoff: span },
           at,
         );
         return { _tag: "hold", hold: driveHold(work, span, a) } satisfies SiteEnded<never>;
@@ -7283,7 +7368,8 @@ export const makeSites = Effect.fn(function* (deps: {
       case "cooldown": {
         // The site of the host that gave it, which may not be the step's.
         const on = e.class.on;
-        failing.delete(id);
+        const { failing: ended_, ...rest } = retries;
+        const unlike = ended_ === undefined ? Effect.void : keepRetries(step, rest, at);
         const l: LimitOn = {
           site: e.class.host === undefined ? site : siteOfHost(e.class.host),
           route: a.route,
@@ -7292,10 +7378,12 @@ export const makeSites = Effect.fn(function* (deps: {
           ...(e.class.blocked === true ? { blocked: true as const } : {}),
         };
         const length = waitAsked(e.class.after) ?? COOLDOWN;
+        const oneFile = e.class.oneFile === true;
         return Effect.flatMap(
-          l.blocked === true
-            ? bareRefusal(l, length, e.class.oneFile === true)
-            : Effect.succeed(undefined),
+          Effect.andThen(
+            unlike,
+            l.blocked === true ? bareRefusal(l, length, oneFile) : Effect.succeed(undefined),
+          ),
           (next) => (next === undefined ? limited(l, length) : Effect.succeed(next)),
         );
       }
@@ -7594,7 +7682,6 @@ export const makeSites = Effect.fn(function* (deps: {
           // Its own object: the row stays until bytes come, which drop it.
           retries = { ...noRetries };
           silent.delete(stepId(step));
-          failing.delete(stepId(step));
           failedTries.delete(stepId(step));
         }
         // Its files go to another folder since, which may be on a good drive.
@@ -7604,6 +7691,8 @@ export const makeSites = Effect.fn(function* (deps: {
           retries.driveFolder !== path.dirname(folder)
         )
           retries = { ...noRetries };
+        const most = retries.failing?.most;
+        if (most !== undefined && !reached.has(stepId(step))) reached.set(stepId(step), most);
         const b = retries.backoff;
         if (b !== undefined && b.until > at && !triesPast(a, tryAt, b))
           return {
@@ -7616,7 +7705,7 @@ export const makeSites = Effect.fn(function* (deps: {
                     b,
                     a,
                     silent.get(stepId(step)) ?? 0,
-                    failing.get(stepId(step)),
+                    retries.failing,
                     triedOn(stepId(step), b),
                   ),
           } as const;
@@ -7624,21 +7713,65 @@ export const makeSites = Effect.fn(function* (deps: {
         // host below: a trial, until bytes come, or past a cooldown until
         // its attempt ends (`tryingNow`).
         let trying = b !== undefined && b.until > at;
+        // Where nothing at the site gets through, those that haven't tried
+        // are let in one by one, but a look-up a person waits on goes.  What
+        // they watch isn't counted, nor what a service is asked of an item,
+        // which has a limit of its own (`fromService`).
+        const wears =
+          opts.watching === true ||
+          opts.noSlot === true ||
+          request === "segments" ||
+          request === "lyrics"
+            ? undefined
+            : wearsAt(a, folder);
+        const failer = failerOf(step);
+        const let_ =
+          wears === undefined ||
+          opts.lookUp === true ||
+          givingUp.mayTry(wears, failer, a.identity === "anonymous" ? tryAt : undefined, at);
+        if (let_ === "by_press") trying = true;
+        if (wears !== undefined && !let_) {
+          yield* letIn(wears);
+          return {
+            _tag: "hold",
+            hold: {
+              code: "site_failing",
+              params: { site },
+              since: at,
+              keys: [wears, ROUTE_KEY],
+              startNow: false,
+              tryNow: a.identity === "anonymous",
+              spends: true,
+            },
+          } as const;
+        }
         const routeDown = yield* host.routeGate(route, at);
         if (routeDown !== undefined) return { _tag: "hold", hold: routeDown } as const;
         const origin = originOf(opts.link);
         // Its first bytes or any word from the site: the host answers, which
         // wakes every step waiting on it at once, not when this one ends.
+        // The others at the site go on once it does.
+        let flowing = false;
+        const flows = Effect.suspend(() => {
+          if (flowing || wears === undefined) return Effect.void;
+          flowing = true;
+          return givingUp.flows(wears, failer) ? onKey(wears) : Effect.void;
+        });
+        const finished = Effect.gen(function* () {
+          if (wears !== undefined && givingUp.finished(wears, failer, yield* stamped))
+            yield* onKey(wears);
+        });
         const answered = Effect.suspend(() => {
           trying = false;
           refusedFiles.delete(refusedFilesKey(a));
           accountChecks.delete(stepId(step));
           silent.delete(stepId(step));
-          failing.delete(stepId(step));
-          const heard =
+          const heard = Effect.andThen(
+            flows,
             origin === undefined
               ? Effect.void
-              : host.hostEnded(id, { _tag: "answered", route, origin });
+              : host.hostEnded(id, { _tag: "answered", route, origin }),
+          );
           if (retries === noRetries) return heard;
           retries = noRetries;
           return Effect.andThen(heard, forgetRetries(step));
@@ -7658,6 +7791,8 @@ export const makeSites = Effect.fn(function* (deps: {
           yield* ended(tools);
           return { _tag: "ended" } as const;
         }
+        const main = toolOf(runner.engine);
+        const version = main === undefined ? undefined : tools.tools[main]?.version;
         // The site proof's minter: a step whose identity it serves holds
         // while it is set up, and goes on without proofs when it can't be,
         // each ask then answered none.
@@ -7851,6 +7986,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const cleanup = Effect.suspend(() => {
           if (refusable.get(id)?.refusedNow === refusedNow) refusable.delete(id);
           cutBack.delete(id);
+          if (wears !== undefined) givingUp.stops(wears, failer);
           return leave;
         });
         const sent = accountTries.asked();
@@ -7878,7 +8014,7 @@ export const makeSites = Effect.fn(function* (deps: {
             if (end === "through") refusedFiles.delete(refusedFilesKey(a));
             return Effect.andThen(
               Effect.andThen(
-                settle(id, end),
+                end === "through" ? Effect.andThen(finished, settle(id, end)) : settle(id, end),
                 // Never a fetch: a file's own server often takes what the
                 // site refuses.
                 end === "through" && request === "probe" && !ruled(site)
@@ -8153,6 +8289,8 @@ export const makeSites = Effect.fn(function* (deps: {
                               ...(folder === undefined ? {} : { folder }),
                               ...(origin === undefined ? {} : { origin }),
                               trying: () => trying,
+                              ...(wears === undefined ? {} : { wears }),
+                              ...(version === undefined ? {} : { version }),
                               ...(opts.fromList === true ? { fromList: true } : {}),
                               ...(opts.role === "extra" || opts.noSlot === true
                                 ? { beside: true }
@@ -8462,9 +8600,36 @@ export const makeSites = Effect.fn(function* (deps: {
   // A step's requests in a row that got no answer, in memory alone: after a
   // restart the step says `no_answer` again from its second such request.
   const silent = new Map<string, number>();
-  // A step's attempts in a row that ended with the same error, in memory
-  // alone too: after a restart its hold is plain until the second.
-  const failing = new Map<string, Failing>();
+  // Which downloads that keep failing give up (giving-up.ts), and where:
+  // `wearsAt` names those that would fail alike, a fetch by the folder it
+  // writes beside others in too.
+  const givingUp = makeGivingUp();
+  const wearsAt = (a: Attempt, folder: string | undefined) =>
+    `failing:${JSON.stringify([a.site, a.route, a.identity, a.request, ...(folder === undefined ? [] : [path.dirname(folder)])])}`;
+  // The step's name there, one for all its epochs: a download started over
+  // three times is no three downloads.
+  const failerOf = (step: StepRef) => stepId({ ...step, epoch: 0 });
+  // Wakes those that wait at `key`, where none gets through, once the next is
+  // let in.  Each one held asks for it, so nothing runs where none waits.
+  const lettingIn = new Set<string>();
+  const letIn = (key: string) =>
+    Effect.gen(function* () {
+      if (lettingIn.has(key)) return;
+      lettingIn.add(key);
+      yield* Effect.forkIn(
+        Effect.gen(function* () {
+          for (;;) {
+            const left = givingUp.nextIn(key, yield* now);
+            if (left === 0) break;
+            // A minute at most, since that time moves as one fails.
+            yield* Effect.sleep(Duration.micros(BigInt(Math.min(left, 60_000_000))));
+          }
+          lettingIn.delete(key);
+          yield* onKey(key);
+        }),
+        scope,
+      );
+    });
   // The links to files each site refused, by site and route, since an attempt
   // there last got bytes or got through.
   const refusedFiles = new Map<string, Set<string>>();
@@ -11064,6 +11229,12 @@ export const makeSites = Effect.fn(function* (deps: {
         for (const k of new Set(gone.map((x) => x.split("\0")[2]!)))
           yield* onKey(allowanceWakeKey(site, k));
       }),
+    // The version downloader `engine` runs now, where it runs a tool: what a
+    // download it kept failing is tried again by.
+    versionOf: (engine: string) => {
+      const tool = toolOf(engine);
+      return tool === undefined ? Effect.succeed(undefined) : host.versionSetUp(tool);
+    },
     triedOf: (step: StepRef) => wireTried(trails.get(stepId(step))?.turns ?? []),
     // Call when a task ends, done, failed or cancelled, or goes: its steps'
     // saved retries, and what they go on from (an offer handed off, the
@@ -11082,7 +11253,6 @@ export const makeSites = Effect.fn(function* (deps: {
             followed,
             accountChecks,
             silent,
-            failing,
             sized,
             versions,
             betterKept,

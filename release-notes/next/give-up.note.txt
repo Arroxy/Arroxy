@@ -1,0 +1,1 @@
+A download that fails the same way again and again now stops after a day, or sooner if other downloads from its site work, and says why. You choose how long it tries in Settings, under Downloads.

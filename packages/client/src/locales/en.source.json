@@ -868,6 +868,10 @@
       "text": "Failed {times, plural, one {# time} other {# times}} in a row; trying {site} again",
       "note": "Queue status of a waiting download: each of the last {times} attempts (two or more) ended with an error, and Arroxy goes on trying by itself; the time of the next try may follow. {site} is the website's name."
     },
+    "site_failing": {
+      "text": "Downloads from {site} keep failing; they go on once one works",
+      "note": "Queue status of a waiting download: many downloads from this website failed one after another, so Arroxy tries only one of them by itself now and then, and the rest go on as soon as one works. {site} is the website's name."
+    },
     "backoff": {
       "text": "Trying {site} again shortly",
       "note": "Queue status: a request to the site failed and Arroxy will retry shortly. {site} is the website's name."
@@ -1107,6 +1111,10 @@
     "engine_error": {
       "text": "{engine} failed",
       "note": "Error: a download engine failed. {engine} is the engine or tool name, such as yt-dlp."
+    },
+    "kept_failing": {
+      "text": "{others, select, true {Failed {times, plural, one {# time} other {# times}} in a row, though other downloads from {site} worked} other {Failed {times, plural, one {# time} other {# times}} in a row}}",
+      "note": "Why a download failed for good: it met the same error {times} times in a row (five or more). 'true': meanwhile other downloads from the same website ({site}) worked, so the trouble is this one's own."
     },
     "own_tool_missing": {
       "text": "Your own {tool} isn't at {path}",
@@ -3472,6 +3480,10 @@
       "text": "Arroxy goes on trying by itself.",
       "note": "Help sentence under a waiting download whose status says it failed several times in a row. The downloader's own words for the error follow it, as in: yt-dlp said: “…”."
     },
+    "site_failing": {
+      "text": "Arroxy tries one from time to time by itself.",
+      "note": "Help sentence under a waiting download whose status says that downloads from its website keep failing and go on once one works."
+    },
     "blocked_signed_out": {
       "text": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off or change its location.",
       "note": "Help sentence under a download whose status says the website refused this network, when Arroxy holds what may be the person's sign-in at the website and downloads go without it. Arroxy can't tell which it was: the website may show the item only to signed-in people, or may refuse this internet connection, as many do for VPNs. A button beside it reads 'Always use your {site} sign-in'. {site} is the website's name."
@@ -3521,6 +3533,10 @@
     "not_read": {
       "text": "The page may have changed. Arroxy gets newer downloaders as they come out.",
       "note": "Help sentence under a failed download that no downloader could read: the site's page may have changed, and later Arroxy updates may fix it. Retry is offered beside it."
+    },
+    "kept_failing": {
+      "text": "Arroxy tries it again by itself when {tool} is updated.",
+      "note": "Help sentence under a failed download that met the same error of the downloader many times. {tool} is the downloader's name, such as yt-dlp. The downloader's own words for the error follow it, as in: yt-dlp said: “…”."
     },
     "started_over_often": {
       "text": "{count, plural, one {Arroxy started it over once. Retry starts it from the beginning again.} other {Arroxy started it over # times. Retry starts it from the beginning again.}}",
@@ -5668,6 +5684,24 @@
         "note": "Option for how gently to treat sites: wait much longer between requests. A stronger step than 'Gently'. Segmented button; short."
       }
     },
+    "give_up_after": {
+      "hour": {
+        "text": "Stop after an hour",
+        "note": "Option of the setting 'When a download keeps failing': Arroxy gives up after an hour of trying."
+      },
+      "day": {
+        "text": "Stop after a day",
+        "note": "Option of the setting 'When a download keeps failing': Arroxy gives up after a day of trying."
+      },
+      "week": {
+        "text": "Stop after a week",
+        "note": "Option of the setting 'When a download keeps failing': Arroxy gives up after a week of trying."
+      },
+      "never": {
+        "text": "Keep trying",
+        "note": "Option of the setting 'When a download keeps failing': Arroxy never gives up."
+      }
+    },
     "inherit": {
       "text": "As the layers below give it",
       "note": "Value of a setting that is not set at this level, so it takes whatever the more general settings (such as the app-wide or site settings) say."
@@ -6114,6 +6148,14 @@
     "gentleHint": {
       "text": "Longer waits between requests make a site less likely to block you.",
       "note": "Explanation under that setting: the app waits longer between requests, so sites are less likely to block the person."
+    },
+    "give_up_after": {
+      "text": "When a download keeps failing",
+      "note": "Label of a setting: what Arroxy does with a download that fails with the same error every time. The options follow it, such as 'Stop after a day'."
+    },
+    "give_up_afterHint": {
+      "text": "It stops sooner if the site's other downloads work. Being offline, a full drive or a site asking to slow down never counts.",
+      "note": "Explanation under the setting 'When a download keeps failing'."
     },
     "sign_in_mode": {
       "text": "Where sign-ins come from",
