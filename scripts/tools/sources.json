@@ -1770,23 +1770,13 @@
     ]
   },
   "gallery-dl": {
-    "version": "2026.10.31",
-    "note": "gallery-dl at 8b3f5ee361, the master commit gdl-org/builds' 2026.10.31 nightly was built from (its release notes name it), from its GitHub mirror, whose .github/workflows/executables.yml is the recipe; gdl-org/builds at that tag, which holds only the releases. The workflow installs the bundled packages unpinned; those under a copyleft licence at the versions PyPI served that night, which gallery-dl's requirements/versions also names: mutagen (GPL-2.0-or-later) and certifi (MPL-2.0). Arroxy's own builds for darwin-x64 and linux-arm64 are put together from gallery-dl at that commit, python-build-standalone's runtime, built from CPython's release tarball by python-build-standalone's repository at its 20261110 tag, and PyPI's wheels of requests (Apache-2.0), urllib3 (MIT), idna (BSD-3-Clause), charset-normalizer (MIT), certifi (MPL-2.0, its source above) and PySocks (BSD-3-Clause).",
+    "version": "1.32.23",
+    "note": "gallery-dl's own source archive of the release, whose SHA-256 its author signs beside the wheel's (its GitHub mirror's tag of that name is another tree), and what Arroxy's build of it is put together from beside that: python-build-standalone's runtime, built from CPython's release tarball by its repository at the 20261215 tag, and PyPI's wheels of requests (Apache-2.0), urllib3 (MIT), idna (BSD-3-Clause), charset-normalizer (MIT), certifi (MPL-2.0, its source here), PySocks (BSD-3-Clause) and Brotli (MIT).",
     "items": [
       {
-        "git": "https://github.com/mikf/gallery-dl.git",
-        "commit": "8b3f5ee361ee44187b71e310282837be4b1a0a2e",
-        "path": "gallery-dl"
-      },
-      {
-        "git": "https://github.com/gdl-org/builds.git",
-        "commit": "490a5ed2cae01d74be458dca7c365c9e06d3653c",
-        "path": "gdl-org-builds"
-      },
-      {
-        "url": "https://files.pythonhosted.org/packages/df/70/1675da133ea92227da41bf5b24e1c66be597ff736a1533ade41da986852f/mutagen-1.48.1.tar.gz",
-        "sha256": "8f95637ab9f6f305cec6bd1294e197debe207998e3e068596563c74f86b0a173",
-        "path": "mutagen-1.48.1.tar.gz"
+        "url": "https://files.pythonhosted.org/packages/71/9e/85db2196ceed4a07b0fbcb5dcf9226375bee59b2b0a24399d50fc4aeaa26/gallery_dl-1.32.23.tar.gz",
+        "sha256": "b965261f9f5680313683c6f50b8f55b4add428206f7a400ac6755eb02111f378",
+        "path": "gallery_dl-1.32.23.tar.gz"
       },
       {
         "url": "https://files.pythonhosted.org/packages/fd/11/b524cbd9bbdaca58608e4cf4053fd463417549e1959fa8d3aa18319f9555/certifi-2026.10.23.tar.gz",
@@ -1794,37 +1784,16 @@
         "path": "certifi-2026.10.23.tar.gz"
       },
       {
-        "url": "https://archive.ubuntu.com/ubuntu/pool/main/r/readline/readline_8.2-4build1.dsc",
-        "sha256": "442c688eb851652987a0b1a7f85d236c6fa445757f188bc275ec475d0fabf22f",
-        "path": "readline_8.2-4build1.dsc",
-        "platforms": ["linux-x64"],
-        "note": "GNU Readline (GPL-3.0-or-later), which the Linux build bundles as libreadline.so.8 for Python's readline module: the build ran on GitHub's ubuntu-latest, and its file is byte for byte Ubuntu 24.04's libreadline8t64 8.2-4build1 for amd64, whose source package is this .dsc with the two files it names."
-      },
-      {
-        "url": "https://archive.ubuntu.com/ubuntu/pool/main/r/readline/readline_8.2.orig.tar.gz",
-        "sha256": "3feb7171f16a84ee82ca18a36d7b9be109a52c04f492a053331d7d1095007c35",
-        "path": "readline_8.2.orig.tar.gz",
-        "platforms": ["linux-x64"]
-      },
-      {
-        "url": "https://archive.ubuntu.com/ubuntu/pool/main/r/readline/readline_8.2-4build1.debian.tar.xz",
-        "sha256": "d3b4bfa92d0026f5d3f5d2b21e2bf6d8ae163f9ccdebdcef20afde77901c7b70",
-        "path": "readline_8.2-4build1.debian.tar.xz",
-        "platforms": ["linux-x64"]
-      },
-      {
-        "url": "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tar.xz",
-        "sha256": "abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68",
-        "path": "Python-3.13.18.tar.xz",
-        "platforms": ["darwin-x64", "linux-arm64"],
-        "note": "CPython 3.13.18 (PSF-2.0), python.org's release tarball (its SHA-256 as python.org lists it), which python-build-standalone builds the runtime from."
+        "url": "https://www.python.org/ftp/python/3.14.11/Python-3.14.11.tar.xz",
+        "sha256": "700b6544c39dab58dcde2d9358e77a3408995aa1bf9fa6eb51105432fe4e6335",
+        "path": "Python-3.14.11.tar.xz",
+        "note": "CPython 3.14.11 (PSF-2.0), python.org's release tarball at the SHA-256 python-build-standalone pins, which it builds the runtime from."
       },
       {
         "git": "https://github.com/astral-sh/python-build-standalone.git",
-        "commit": "9244801782b78e4c4afc5c82a4524aa2101d3298",
+        "commit": "e71e6429170678ded6b7c5033cb9a71254df6260",
         "path": "python-build-standalone",
-        "platforms": ["darwin-x64", "linux-arm64"],
-        "note": "python-build-standalone (MPL-2.0) at its 20261110 tag: the recipe and patches the runtime is built with, and in pythonbuild/downloads.json the pinned source of every library it links in."
+        "note": "python-build-standalone (MPL-2.0) at its 20261215 tag: the recipe and patches the runtime is built with, and in pythonbuild/downloads.json the pinned source of every library it links in."
       }
     ]
   }

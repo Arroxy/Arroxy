@@ -30,9 +30,9 @@ const sha256 = (file: string) =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
 // Runs `file` and waits for it, so the archives packing meanwhile keep on.
-const run = (file: string, argv: ReadonlyArray<string>) =>
+const run = (file: string, argv: ReadonlyArray<string>, cwd?: string) =>
   new Promise<void>((resolve, reject) =>
-    spawn(file, argv, { stdio: "inherit" })
+    spawn(file, argv, { stdio: "inherit", cwd })
       .on("error", reject)
       .on("exit", (code, signal) =>
         code === 0 ? resolve() : reject(new Error(`${file} ${argv.join(" ")}: ${signal ?? code}`)),
@@ -41,6 +41,10 @@ const run = (file: string, argv: ReadonlyArray<string>) =>
 
 const unpack = async (archive: string, into: string) => {
   fs.mkdirSync(into, { recursive: true });
+  // Named from the folder it unpacks in: the tar Git brings to Windows takes
+  // what stands before a colon, as in `D:\…`, for another computer's name.
+  const untar = (how: string) =>
+    run("tar", [how, path.relative(into, archive).replaceAll("\\", "/")], into);
   if (archive.endsWith(".zip")) {
     try {
       await run("unzip", ["-q", archive, "-d", into]);
@@ -50,12 +54,12 @@ const unpack = async (archive: string, into: string) => {
   } else if (archive.endsWith(".whl"))
     // A wheel is a zip: its files go where an installer would put them.
     await run("unzip", ["-q", archive, "-d", into]);
-  else if (archive.endsWith(".tar.xz")) await run("tar", ["-xJf", archive, "-C", into]);
-  else if (/\.(?:tar\.gz|tgz)$/.test(archive)) await run("tar", ["-xzf", archive, "-C", into]);
-  else if (archive.endsWith(".tar")) await run("tar", ["-xf", archive, "-C", into]);
+  else if (archive.endsWith(".tar.xz")) await untar("-xJf");
+  else if (/\.(?:tar\.gz|tgz)$/.test(archive)) await untar("-xzf");
+  else if (archive.endsWith(".tar")) await untar("-xf");
   else if (/\.(?:gz|bz2|xz|7z|rar)$/.test(archive))
     throw new Error(`unknown archive type: ${archive}`);
-  // A bare executable, as gallery-dl's builds are: kept under its own name.
+  // A bare executable: kept under its own name.
   else {
     const to = path.join(into, path.basename(archive).replace(/^\d+-/, ""));
     fs.copyFileSync(archive, to);
