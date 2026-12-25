@@ -2234,7 +2234,6 @@
       "hadLinks": "Bu bağlantılardan {count, plural, one {# tanesinin} other {# tanesinin}} yönlendirdiği içerik zaten sizde",
       "inDownloadsLinks": "{count, plural, one {Bu bağlantılardan # tanesi zaten İndirmeler ekranında: {command} veya --again ile yeniden ekleyin} other {Bu bağlantılardan # tanesi zaten İndirmeler ekranında, ilki: {command} veya --again ile yeniden ekleyin}}",
       "addedOutcome": "{outcome, select, partial {{count, plural, one {# indirme eklendi; geri kalanı dışarıda bırakıldı} other {# indirme eklendi; geri kalanı dışarıda bırakıldı}}} existing {Zaten bir abonelik: seçenekleri güncellendi} refused {Hiçbir şey eklenmedi} other {{count, plural, one {# indirme eklendi} other {# indirme eklendi}}}}",
-      "profile": "profil: {profile} ({from, select, download {bu indirme için seçildi} site {{site} sitesinin profili} other {profiliniz}})",
       "output": "{output, select, media {indirme} metadata {bilgi dosyası} list_files {listenin kendi dosyaları} playlist {oynatma listesi dosyası} other {{fallback}}}: {path}",
       "unreadUnknown": "{fields}: Arroxy bağlantıyı sorguladığında belli olur",
       "unsaid": "bağlantı: {images, select, yes {tek öğe mi yoksa galeri mi} other {tek video mu yoksa liste mi}} olduğu belli değil. Arroxy sorguladığında anlaşılacak",

@@ -24,7 +24,7 @@ import {
   triesSameAccount,
   troubleFixes,
 } from "@arroxy/client/status";
-import type { Coded } from "@arroxy/client/text";
+import { type Coded, profileFromText } from "@arroxy/client/text";
 import { FindPage } from "@arroxy/contract/calls";
 import { placeNames, recordedStates } from "@arroxy/contract/base";
 import { skips } from "@arroxy/contract/codes";
@@ -39,6 +39,7 @@ import { decidedLegend, picksText } from "./why.ts";
 import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
 import { feedbackSend, feedbackText, noAddress } from "./feedback.ts";
+import { lineValueWords } from "./links.ts";
 import { askCommand, voteFeature, voteLanguage, voteText } from "./vote.ts";
 import { resetCommand } from "./reset.ts";
 import { importBring, importedParts, importText, noQuestion } from "./import.ts";
@@ -73,7 +74,7 @@ import {
   sizeText,
   updateLines,
 } from "./report.ts";
-import { language, say } from "./say.ts";
+import { language, say, wordsFor } from "./say.ts";
 import { howManyValue, setPairs, stateOf, usage, usageSay } from "./values.ts";
 import {
   inputText,
@@ -2484,7 +2485,7 @@ const unsetValue = (r: Obj, w: Wording) => {
 // A setting's value in the words Settings shows it in, with the value
 // `setting set` takes beside it; undefined where Settings shows no words.
 const settingWords = (key: string, value: unknown, w: Wording) => {
-  const words = w.settingValue(key, value);
+  const words = lineValueWords(key, value, w) ?? w.settingValue(key, value);
   return words === undefined ? undefined : `${words} (${valueText(value)})`;
 };
 // A setting record's value as `setting show` and `setting list` say it:
@@ -2772,7 +2773,9 @@ const recordText = (
       lines.push(
         `  ${flagName("startAt")}: ${formatDateTime(language(), (v as Obj)["at"] as string)}`,
       );
-    else lines.push(`  ${flagName(k)}: ${valueText(v)}`);
+    // A task's profile has its line below, with why it has that one.
+    else if (k !== "profile" || typeof r["readsProfile"] !== "string")
+      lines.push(`  ${flagName(k)}: ${valueText(v)}`);
   // The speed limit a task follows that isn't its own, and whose it is.
   const follows = r["followsSpeedLimit"] as Obj | undefined;
   if (typeof follows?.["limit"] === "number" && follows["from"] !== "own") {
@@ -2804,7 +2807,14 @@ const recordText = (
   if (reads !== undefined) {
     const named =
       profileName === undefined || profileName === reads ? reads : `${profileName} (${reads})`;
-    lines.push(`  profile: ${named}`);
+    // From a core older than the lines, its name alone.
+    const from = r["profileFrom"];
+    const site = String((r["line"] as Obj | undefined)?.["site"] ?? r["site"] ?? "");
+    lines.push(
+      typeof from === "string"
+        ? `  ${say("follow.profile", { why: profileFromText(wordsFor(), from, { profile: named, site: w.name.site(site) }) })}`
+        : `  profile: ${named}`,
+    );
     const resolved = (r["resolved"] as Obj | undefined) ?? {};
     const fromIt = Object.entries(resolved).filter(
       ([c, x]) =>

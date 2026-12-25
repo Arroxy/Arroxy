@@ -871,6 +871,18 @@ export const settingValueText = (
 };
 
 /**
+ * Which profile a link or a download has and why: "Audio only, because this
+ * is music".  `from`: the contract's `ProfileFrom`, or `every` for the profile
+ * of a device that gives every link one; `site`: the name of the site whose
+ * line it is, read for one a site's line gave alone.
+ */
+export const profileFromText = (
+  t: Translate,
+  from: string,
+  names: { readonly profile: string; readonly site: string },
+): string => t(`code.profileFrom.${from}`, { ...names, defaultValue: names.profile });
+
+/**
  * One value of a choice in the catalog's words, for the values a choice
  * offers as plain words, numbers and switches; `message`, the core's
  * English, for a value this catalog has no words for, as a newer core sends.

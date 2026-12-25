@@ -2234,7 +2234,6 @@
       "hadLinks": "Je hebt de inhoud waar {count, plural, one {# van deze links naartoe leidt} other {# van deze links naartoe leiden}} al",
       "inDownloadsLinks": "{count, plural, one {# van deze links staat al in Downloads: {command}, of voeg hem opnieuw toe met --again} other {# van deze links staan al in Downloads, de eerste: {command}, of voeg ze opnieuw toe met --again}}",
       "addedOutcome": "{outcome, select, partial {{count, plural, one {# download toegevoegd; de rest is weggelaten} other {# downloads toegevoegd; de rest is weggelaten}}} existing {Al een abonnement: de keuzes zijn bijgewerkt} refused {Niets toegevoegd} other {{count, plural, one {# download toegevoegd} other {# downloads toegevoegd}}}}",
-      "profile": "profiel: {profile} ({from, select, download {gekozen voor deze download} site {profiel van {site}} other {je profiel}})",
       "output": "{output, select, media {download} metadata {infobestand} list_files {eigen bestanden van de lijst} playlist {afspeellijstbestand} other {{fallback}}}: {path}",
       "unreadUnknown": "{fields}: bekend zodra Arroxy de link opzoekt",
       "unsaid": "link: nog niet te zien of het {images, select, yes {één item of een galerij} other {één video of een lijst}} is. Dat blijkt zodra Arroxy hem opzoekt",

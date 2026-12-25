@@ -2234,7 +2234,6 @@
       "hadLinks": "您已有{count, plural, other {這些連結中 # 個連結}}所指向的內容",
       "inDownloadsLinks": "{count, plural, =1 {其中 # 個連結已在「下載」中：{command}，或使用 --again 重新新增} other {其中 # 個連結已在「下載」中，第一個：{command}，或使用 --again 重新新增}}",
       "addedOutcome": "{outcome, select, partial {{count, plural, other {已新增 # 項下載；其餘已略過}}} existing {已是訂閱項目：選項已更新} refused {未新增任何內容} other {{count, plural, other {已新增 # 項下載}}}}",
-      "profile": "預設集：{profile}（{from, select, download {為此下載選擇} site {{site} 的預設集} other {您的預設集}}）",
       "output": "{output, select, media {下載內容} metadata {資訊檔案} list_files {清單本身的檔案} playlist {播放清單檔案} other {{fallback}}}：{path}",
       "unreadUnknown": "{fields}：Arroxy 查詢連結後才會知道",
       "unsaid": "連結：無法判斷是{images, select, yes {單一項目還是圖庫} other {單一影片還是清單}}，Arroxy 查詢後即可得知",

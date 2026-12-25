@@ -2234,7 +2234,6 @@
       "hadLinks": "Sie haben bereits die Inhalte, zu denen {count, plural, one {# dieser Links führt} other {# dieser Links führen}}",
       "inDownloadsLinks": "{count, plural, one {# dieser Links ist bereits in „Downloads“: {command}, oder mit --again erneut hinzufügen} other {# dieser Links sind bereits in „Downloads“, der erste: {command}, oder mit --again erneut hinzufügen}}",
       "addedOutcome": "{outcome, select, partial {{count, plural, one {# Download hinzugefügt; der Rest wurde ausgelassen} other {# Downloads hinzugefügt; der Rest wurde ausgelassen}}} existing {Bereits ein Abonnement: seine Optionen wurden aktualisiert} refused {Nichts hinzugefügt} other {{count, plural, one {# Download hinzugefügt} other {# Downloads hinzugefügt}}}}",
-      "profile": "Profil: {profile} ({from, select, download {für diesen Download gewählt} site {Profil von {site}} other {Ihr Profil}})",
       "output": "{output, select, media {Download} metadata {Infodatei} list_files {eigene Dateien der Liste} playlist {Playlist-Datei} other {{fallback}}}: {path}",
       "unreadUnknown": "{fields}: bekannt, sobald Arroxy den Link abgefragt hat",
       "unsaid": "Link: Es ist nicht erkennbar, ob er auf {images, select, yes {ein Element oder eine Galerie} other {ein Video oder eine Liste}} führt; das zeigt sich, sobald Arroxy ihn abfragt",

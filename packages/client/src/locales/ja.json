@@ -2234,7 +2234,6 @@
       "hadLinks": "これらのリンクのうち{count, plural, other {#件}}は、リンク先を入手済みです",
       "inDownloadsLinks": "{count, plural, =1 {これらのリンクのうち # 件はすでに「ダウンロード」にあります：{command}。--again でもう一度追加することもできます} other {これらのリンクのうち # 件はすでに「ダウンロード」にあります。最初の 1 件：{command}。--again でもう一度追加することもできます}}",
       "addedOutcome": "{outcome, select, partial {{count, plural, other {#件のダウンロードを追加しました。残りは除外しました}}} existing {既に購読しています。設定項目を更新しました} refused {何も追加されませんでした} other {{count, plural, other {#件のダウンロードを追加しました}}}}",
-      "profile": "プロファイル：{profile}（{from, select, download {このダウンロード用に選択} site {{site} のプロファイル} other {あなたのプロファイル}}）",
       "output": "{output, select, media {ダウンロード} metadata {情報ファイル} list_files {リスト自体のファイル} playlist {再生リストファイル} other {{fallback}}}：{path}",
       "unreadUnknown": "{fields}：Arroxy がリンクを解析すると判明します",
       "unsaid": "リンク：{images, select, yes {アイテム 1 件かギャラリーか} other {動画 1 本かリストか}}は不明です。Arroxy が解析するとわかります",

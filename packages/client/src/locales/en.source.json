@@ -631,8 +631,8 @@
       "note": "Notice after deleting a profile (a saved set of download settings) that devices were using. {count} is the number of devices; {profile} is the replacement profile name."
     },
     "profile_removed_sites": {
-      "text": "{count, plural, one {# site remembered this profile and forgot it} other {# sites remembered this profile and forgot it}}",
-      "note": "Notice after deleting a profile (a saved set of download settings) that some websites were set to use. {count} is the number of websites; they now use the person's own profile."
+      "text": "{count, plural, one {# site used this profile, and its line is off now} other {# sites used this profile, and their lines are off now}}",
+      "note": "Notice after hiding or deleting a profile (a saved set of download settings) that some websites had a line for in the list Profiles for links. {count} is the number of websites; the lines stay in the list, switched off, and those links go by the lines below."
     },
     "device_profile_removed": {
       "text": "Its profile {profile} was removed, so it uses {now}",
@@ -745,6 +745,14 @@
     "started_over": {
       "text": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}",
       "note": "Note on a download of a file that Arroxy began again from the beginning by itself. {why}: cannot_continue when the site only sends a file whole; file_changed when the file at the site is no longer the one the download began with; other when the reason isn't known."
+    },
+    "profile_removed_lines": {
+      "text": "{count, plural, one {# line of Profiles for links used this profile, and is off now} other {# lines of Profiles for links used this profile, and are off now}}",
+      "note": "Notice after hiding or deleting a profile that lines of the list Profiles for links used which aren't about a website, such as Music. {count} is the number of lines; they stay in the list, switched off. Profiles for links is that list's name, as translated in Settings."
+    },
+    "link_profiles": {
+      "text": "New: Arroxy can pick the profile by itself",
+      "note": "Notice in Downloads, for a person who used the app before it could choose a profile (a saved set of download settings) by what a link is, such as a song. A sentence saying what would change follows; its buttons are Try it, See the list and Not now."
     },
     "started_over_drive": {
       "text": "Started over: the drive lost part of the file while it was being saved",
@@ -1870,6 +1878,10 @@
     "use_own_key": {
       "text": "Use your own {site} key",
       "note": "Button on a paused download whose shared downloader key is used up: it opens the setting where the person adds their own key for the website. {site} is the website's name."
+    },
+    "turn_on_link_profiles": {
+      "text": "Try it",
+      "note": "Button of the notice that the app can pick a profile by itself: switches that on. A message with Undo follows."
     }
   },
   "action_on": {
@@ -6316,6 +6328,22 @@
         "text": "Folders Arroxy looks in for moved files",
         "note": "Name of a setting: folders on this computer where Arroxy looks for a downloaded file that was moved or renamed, besides the folders it downloads into. Shown by the command line and in Settings."
       }
+    },
+    "music_profile": {
+      "text": "Music",
+      "note": "Name of a line in the list Profiles for links: which profile links to music get."
+    },
+    "podcasts_profile": {
+      "text": "Podcasts",
+      "note": "Name of a line in the list Profiles for links: which profile links to podcasts get."
+    },
+    "pictures_profile": {
+      "text": "Only pictures",
+      "note": "Name of a line in the list Profiles for links: which profile a link gets that holds only pictures, where its own profile, such as one for video, takes none."
+    },
+    "sound_profile": {
+      "text": "Only sound",
+      "note": "Name of a line in the list Profiles for links: which profile a link gets that holds only sound, where its own profile, such as one for video, takes none."
     }
   },
   "cli": {
@@ -8091,8 +8119,8 @@
         "note": "First line printed after `arroxy add`, saying how the add went. {outcome} is a code: partial (some links were added and the rest skipped, each listed below), existing (the link was already a subscription, which keeps it and takes the new choices), refused (nothing was added; the reasons are listed below), or anything else for all added. {count} is how many downloads it started."
       },
       "profile": {
-        "text": "profile: {profile} ({from, select, download {picked for this download} site {{site}'s profile} other {your profile}})",
-        "note": "Line of `arroxy plan` naming the profile a link would get and why. {profile} is the profile's name; {from} says where it came from: picked for this add, the profile the link's website remembers ({site} is the website, such as instagram.com), or the person's own profile."
+        "text": "profile: {why}",
+        "note": "Line of `arroxy plan` and `arroxy task show` naming the profile a link gets. {why} is its name and why, such as 'Audio only, because this is music'."
       },
       "output": {
         "text": "{output, select, media {download} metadata {info file} list_files {list's own files} playlist {playlist file} other {{fallback}}}: {path}",
@@ -8193,6 +8221,56 @@
       "profile": {
         "text": "profile {profile}",
         "note": "Lowercase part of a website's line in `arroxy signin list`, after a middle dot: the website has its own profile, the set of download choices its links get. {profile} is that profile's name."
+      }
+    },
+    "links": {
+      "heading": {
+        "text": "Which profile a link gets: the first line that fits it",
+        "note": "Which profile a link gets, listed by `arroxy links`. Its heading; the lines follow."
+      },
+      "oneProfile": {
+        "text": "Every link gets one profile; the other lines are kept",
+        "note": "Which profile a link gets, listed by `arroxy links`. Its heading when the person chose one profile for every link: the lines for websites and kinds of link stay stored but do nothing."
+      },
+      "sites": {
+        "text": "Sites",
+        "note": "Which profile a link gets, listed by `arroxy links`. Heading of the lines for websites."
+      },
+      "kinds": {
+        "text": "Kinds of link",
+        "note": "Which profile a link gets, listed by `arroxy links`. Heading of the lines for music and podcasts."
+      },
+      "rest": {
+        "text": "All the rest",
+        "note": "Which profile a link gets, listed by `arroxy links`. Heading of the last line, for every link no line above fits."
+      },
+      "only": {
+        "text": "If that profile finds nothing to take",
+        "note": "Which profile a link gets, listed by `arroxy links`. Heading of the lines for a link that holds only pictures or only sound, which act when the profile it got, such as one for video, can take nothing of it."
+      },
+      "value": {
+        "text": "{profile}{state, select, off {, off} asks {: off, Arroxy asks you} other {}}",
+        "note": "Which profile a link gets, listed by `arroxy links`. One line's value. {profile} is the profile's name; after it, whether the line is switched off, and for the lines about a link with only pictures or only sound that Arroxy asks the person instead."
+      },
+      "how": {
+        "text": "To change a line: {set}, or {off}",
+        "note": "Which profile a link gets, listed by `arroxy links`. Last row, how to change it. {set} and {off} are commands, which stay as they are."
+      },
+      "howBack": {
+        "text": "To go by the lines again: {all}",
+        "note": "Which profile a link gets, listed by `arroxy links`. Last row while every link gets one profile. {all} is a command, which stays as it is."
+      },
+      "restStays": {
+        "text": "That line is always on. To give it another profile: {command}",
+        "note": "Refusal of `arroxy links off everything-else`: that line is for every link nothing else fits, so it can't be switched off. {command} is a command, which stays as it is."
+      },
+      "staysOff": {
+        "text": "Only a site's line can be removed; switch this one off: {command}",
+        "note": "Refusal of `arroxy links remove` for a line that isn't a website's. {command} is a command, which stays as it is."
+      },
+      "noLine": {
+        "text": "{line} has no line of its own. To give it one: {command}",
+        "note": "Refusal of `arroxy links on`, `off` and `remove` for a website that has no line in the list. {line} is what the person typed, such as vimeo. {command} is a command, which stays as it is."
       }
     }
   },
@@ -8390,6 +8468,40 @@
     "exactly_one_of": {
       "text": "exactly one of {names}",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a value sent to Arroxy that left out a part it needs). A phrase, no capital, no final period; several can be joined as alternatives. {names} is the names, which stay as they are, of which one must be given: the value gave none of them."
+    }
+  },
+  "profileFrom": {
+    "download": {
+      "text": "{profile}, picked for this download",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The person picked it for this download alone."
+    },
+    "site": {
+      "text": "{profile}, your profile for {site}",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The person gave a website a line in the list Profiles for links. {site} is the website, such as Instagram."
+    },
+    "music": {
+      "text": "{profile}, because this is music",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The link is to music, and links to music have a line of their own in that list."
+    },
+    "podcasts": {
+      "text": "{profile}, because this is a podcast",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The link is to a podcast, and podcasts have a line of their own in that list."
+    },
+    "yours": {
+      "text": "{profile}, your profile for everything else",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. No line of that list fits the link, so it gets the person's own profile."
+    },
+    "pictures": {
+      "text": "{profile}, because there are only pictures",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The link holds only pictures, and the profile it would get, such as one for video, takes none."
+    },
+    "sound": {
+      "text": "{profile}, because there is only sound",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The link holds only sound, and the profile it would get, such as one for video, takes none."
+    },
+    "every": {
+      "text": "{profile}, your profile for every link",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The person chose one profile for every link."
     }
   }
 }

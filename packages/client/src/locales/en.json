@@ -174,7 +174,7 @@
     "download_folder_unanswered": "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
     "start_at_login_unanswered": "Open Arroxy when you log in? It then goes on with downloads and checks subscriptions without you opening it. Until you answer, it doesn't start at login",
     "profile_removed_active": "{count, plural, one {# device used this profile and now uses {profile}} other {# devices used this profile and now use {profile}}}",
-    "profile_removed_sites": "{count, plural, one {# site remembered this profile and forgot it} other {# sites remembered this profile and forgot it}}",
+    "profile_removed_sites": "{count, plural, one {# site used this profile, and its line is off now} other {# sites used this profile, and their lines are off now}}",
     "device_profile_removed": "Its profile {profile} was removed, so it uses {now}",
     "language_offer": "Want Arroxy in {language}?",
     "earlier_entries": "The edit applies from today; earlier items can be added once",
@@ -203,6 +203,8 @@
     "one_sound_track": "{container} holds one sound track, so these were left out: {languages}",
     "sound_tracks_left_out": "{count, plural, one {# sound track of this file was left out} other {# sound tracks of this file were left out}}{named, select, all {: {languages}} some {, among them {languages}} none {} other {}}. {why, select, type {{container} holds one: to keep them, pick a type that holds several, such as M4A} choice {To keep them, set Sound tracks to All of them and download it again} both {To keep them, set Sound tracks to All of them, pick a type that holds several, such as M4A, as {container} holds one, and download it again} other {}}",
     "started_over": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}",
+    "profile_removed_lines": "{count, plural, one {# line of Profiles for links used this profile, and is off now} other {# lines of Profiles for links used this profile, and are off now}}",
+    "link_profiles": "New: Arroxy can pick the profile by itself",
     "started_over_drive": "Started over: the drive lost part of the file while it was being saved"
   },
   "hold": {
@@ -495,7 +497,8 @@
     "use_found_tool_and_retry": "Use your {tool} at {path} and retry",
     "pick_tracks_again": "Pick the subtitles again",
     "use_track_languages": "Use the subtitles in {languages} instead",
-    "use_own_key": "Use your own {site} key"
+    "use_own_key": "Use your own {site} key",
+    "turn_on_link_profiles": "Try it"
   },
   "action_on": {
     "add": {
@@ -1891,7 +1894,11 @@
     },
     "library": {
       "look_in": "Folders Arroxy looks in for moved files"
-    }
+    },
+    "music_profile": "Music",
+    "podcasts_profile": "Podcasts",
+    "pictures_profile": "Only pictures",
+    "sound_profile": "Only sound"
   },
   "cli": {
     "tree": {
@@ -2366,7 +2373,7 @@
       "hadLinks": "You already have what {count, plural, one {# of these links leads} other {# of these links lead}} to",
       "inDownloadsLinks": "{count, plural, one {# of these links is already in Downloads: {command}, or add it again with --again} other {# of these links are already in Downloads, the first: {command}, or add them again with --again}}",
       "addedOutcome": "{outcome, select, partial {{count, plural, one {Added # download; the rest was left out} other {Added # downloads; the rest was left out}}} existing {Already a subscription: its choices are updated} refused {Added nothing} other {{count, plural, one {Added # download} other {Added # downloads}}}}",
-      "profile": "profile: {profile} ({from, select, download {picked for this download} site {{site}'s profile} other {your profile}})",
+      "profile": "profile: {why}",
       "output": "{output, select, media {download} metadata {info file} list_files {list's own files} playlist {playlist file} other {{fallback}}}: {path}",
       "unreadUnknown": "{fields}: known once Arroxy looks the link up",
       "unsaid": "link: doesn't say if it is {images, select, yes {one item or a gallery} other {one video or a list}}, known once Arroxy looks it up",
@@ -2395,6 +2402,20 @@
       "ownSource": "sign-in from {source}",
       "ownUse": "{use, select, needed {only when required} better {also for a better file} always {for every download} other {{use}}}",
       "profile": "profile {profile}"
+    },
+    "links": {
+      "heading": "Which profile a link gets: the first line that fits it",
+      "oneProfile": "Every link gets one profile; the other lines are kept",
+      "sites": "Sites",
+      "kinds": "Kinds of link",
+      "rest": "All the rest",
+      "only": "If that profile finds nothing to take",
+      "value": "{profile}{state, select, off {, off} asks {: off, Arroxy asks you} other {}}",
+      "how": "To change a line: {set}, or {off}",
+      "howBack": "To go by the lines again: {all}",
+      "restStays": "That line is always on. To give it another profile: {command}",
+      "staysOff": "Only a site's line can be removed; switch this one off: {command}",
+      "noLine": "{line} has no line of its own. To give it one: {command}"
     }
   },
   "refusal": {
@@ -2448,5 +2469,15 @@
     "at_most_one_of": "at most one of {names}",
     "field_or_part": "one of {fields}, or a part of one by a dotted path, such as {example}",
     "exactly_one_of": "exactly one of {names}"
+  },
+  "profileFrom": {
+    "download": "{profile}, picked for this download",
+    "site": "{profile}, your profile for {site}",
+    "music": "{profile}, because this is music",
+    "podcasts": "{profile}, because this is a podcast",
+    "yours": "{profile}, your profile for everything else",
+    "pictures": "{profile}, because there are only pictures",
+    "sound": "{profile}, because there is only sound",
+    "every": "{profile}, your profile for every link"
   }
 }

@@ -17,7 +17,7 @@ import type { SchemaView } from "@arroxy/client/schema";
 import { checksLink, keptOf } from "@arroxy/client/status";
 import { dayAhead, startTimeAhead } from "@arroxy/client/startTime";
 import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
-import { type Coded, codeKey } from "@arroxy/client/text";
+import { type Coded, codeKey, profileFromText } from "@arroxy/client/text";
 import { commandLine, jsonTyped } from "@arroxy/os/commandLine";
 import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
@@ -1985,28 +1985,6 @@ export const planCommand = (view: SchemaView) => {
             `  ${say("follow.unsaidAll", { images, command: add("all") })}`,
           ];
         };
-        // Each profile's name and each site's host, as the window shows them.
-        const names = new Map<string, string>();
-        for (const p of answer.planned) {
-          if (leftOut(p) !== undefined) continue;
-          const ask = (ref: Obj, key: string) =>
-            names.has(key)
-              ? Effect.void
-              : Effect.map(core.call("get", { ref }), (r) => {
-                  const got = r as Obj;
-                  names.set(
-                    key,
-                    got["_tag"] === "profile"
-                      ? recordName(got, w)
-                      : String((got["hosts"] as ReadonlyArray<string> | undefined)?.[0] ?? ""),
-                  );
-                });
-          if (p.profile !== null)
-            yield* ask({ _tag: "profile", key: p.profile.key }, p.profile.key);
-          const site = (p.input as Obj | undefined)?.["site"];
-          if (p.profileFrom === "site" && typeof site === "string")
-            yield* ask({ _tag: "site", site }, `site:${site}`);
-        }
         yield* emit("plan", json, () =>
           answer.planned
             .map((p) =>
@@ -2026,11 +2004,10 @@ export const planCommand = (view: SchemaView) => {
                       ? []
                       : [
                           say("follow.profile", {
-                            profile: names.get(p.profile.key) ?? p.profile.key,
-                            from: p.profileFrom,
-                            site:
-                              names.get(`site:${String((p.input as Obj | undefined)?.["site"])}`) ||
-                              String((p.input as Obj | undefined)?.["site"] ?? ""),
+                            why: profileFromText(wordsFor(), p.profileFrom, {
+                              profile: w.name.profile(p.profile.key),
+                              site: w.name.site(p.line?.site ?? ""),
+                            }),
                           }),
                         ]),
                     ...p.names.map((n) => {

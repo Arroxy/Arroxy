@@ -42,6 +42,7 @@ import { readSchema, type SchemaView, SchemaUnreadable } from "@arroxy/client/sc
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { Core, daemon, raw, refused } from "./fixed.ts";
 import { addCommand, planCommand } from "./follow.ts";
+import { linksCommand } from "./links.ts";
 import { answerCommand } from "./questions.ts";
 import { changedLines, fromSchema, headline, offeredCommand } from "./tree.ts";
 import {
@@ -321,6 +322,7 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
       addCommand(view),
       planCommand(view),
       answerCommand(view),
+      linksCommand,
       daemon,
       agents(),
       mcpListed(),

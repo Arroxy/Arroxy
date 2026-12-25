@@ -2234,7 +2234,6 @@
       "hadLinks": "你已拥有其中 {count, plural, other {# 个链接所指向的内容}}",
       "inDownloadsLinks": "{count, plural, =1 {其中 # 个链接已在“下载”中：{command}，或用 --again 重新添加} other {其中 # 个链接已在“下载”中，第一个：{command}，或用 --again 重新添加}}",
       "addedOutcome": "{outcome, select, partial {{count, plural, other {已添加 # 个下载任务；其余已略过}}} existing {已是订阅：其选项已更新} refused {未添加任何内容} other {{count, plural, other {已添加 # 个下载任务}}}}",
-      "profile": "预设：{profile}（{from, select, download {为此下载选定} site {{site} 的预设} other {你的预设}}）",
       "output": "{output, select, media {下载} metadata {信息文件} list_files {列表自身的文件} playlist {播放列表文件} other {{fallback}}}：{path}",
       "unreadUnknown": "{fields}：Arroxy 查询链接后才能得知",
       "unsaid": "链接：无法判断是{images, select, yes {一个项目还是图集} other {一个视频还是列表}}，Arroxy 查询后即可知道",
