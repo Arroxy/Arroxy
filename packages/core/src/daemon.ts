@@ -117,7 +117,9 @@ const log = (event: string, fields: object = {}) =>
     ),
   );
 
-// How many such connections the daemon holds at once; one more is closed.
+// How many connections still proving themselves each listener holds at once;
+// one more is closed.  Counted apart, so however many wait on the loopback
+// WebSocket, the private socket lets the CLI, the MCP adapter and the shell in.
 const MAX_PROVING = 16;
 
 // How long a stop waits for its sessions to be told.
@@ -472,20 +474,28 @@ export const runDaemon = (
       process.once(signal, () => runFork(Deferred.succeed(stop, undefined)));
     const sessions = new Set<Fiber.Fiber<unknown, unknown>>();
     const watches = makeWatches();
-    // Connections still proving themselves, which hold what they sent.
-    let proving = 0;
     // Read before the first connection, which no start of the OS's should wait on.
     const handshakeMs = startSeconds(runsTranslated()) * 1000;
 
-    // One connection, from either listener: the handshake, then a session
-    // or a stop.
-    const serve = (conn: Duplex) => {
+    // One listener's connection: the handshake, then a session or a stop.
+    // `places`: that listener's connections still proving themselves, or
+    // refused and not closed yet, which hold what they sent.
+    const serve = (places: { proving: number }) => (conn: Duplex) => {
       // A client that hangs up mid-write is that connection's end, never the daemon's.
       conn.on("error", () => conn.destroy());
-      if (proving >= MAX_PROVING) return void conn.destroy();
-      proving++;
-      // So no client holds a connection open without proving itself.
+      if (places.proving >= MAX_PROVING) return void conn.destroy();
+      places.proving++;
+      // So no client holds a connection open without proving itself, one that
+      // was refused and never hangs up included.
       const timer = setTimeout(() => conn.destroy(), handshakeMs);
+      let held = true;
+      const leave = () => {
+        if (!held) return;
+        held = false;
+        clearTimeout(timer);
+        places.proving--;
+      };
+      conn.once("close", leave);
       void lookAtScript()
         .then(() =>
           handshake(conn, {
@@ -498,10 +508,11 @@ export const runDaemon = (
             ...(loopback === undefined ? {} : { loopback: loopback.port }),
           }),
         )
-        .finally(() => proving--)
         .then(
           (o) => {
-            clearTimeout(timer);
+            // `handshake` ended the connection, which leaves once it closed.
+            if (o._tag === "closed") return;
+            leave();
             if (o._tag === "stop") runFork(Deferred.succeed(stop, undefined));
             if (o._tag !== "session") return;
             // The state the handshake read may have moved on to stopping since.
@@ -571,7 +582,7 @@ export const runDaemon = (
           () => conn.destroy(),
         );
     };
-    const server = net.createServer(serve);
+    const server = net.createServer(serve({ proving: 0 }));
     // The loopback WebSocket a browser reaches the daemon on (loopback.ts).
     let loopback: Loopback | undefined;
     let playing: Playing | undefined;
@@ -594,7 +605,7 @@ export const runDaemon = (
         Effect.andThen(
           Effect.tap(
             listenLoopback(
-              serve,
+              serve({ proving: 0 }),
               (e) => runFork(log("loopback_error", { error: String(e) })),
               (req, res) => playback.handle(req, res),
             ),

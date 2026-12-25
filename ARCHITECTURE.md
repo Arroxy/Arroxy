@@ -1404,6 +1404,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A failed state's reason is one coded piece nested in its params, `{code, params, message}`, as the contract's other reasons are, so its message shows even for a boot failure code a client doesn't know.
   The client then opens a session, which needs a ready daemon and matching contract versions, or sends `stop` or `update`, which work in every state.
   These frames and the discovery file never change shape: fields are only added and never reused, readers ignore unknown ones, the daemon answers an unknown frame with `unsupported`, and a test pins their bytes.
+  Before its proof a client may send only a few unknown frames and 64 KB in all, past which the daemon closes the connection (`handshake.ts` in the core).
   Why: `docs/adr/0003-frozen-handshake-one-contract-number.md`; the same instability of `effect/rpc` is why the workspace pins Effect's minor and treats each minor bump as a migration.
 - **One integer contract version, matched exactly:**
   separate from the app version and bumped only by a breaking change, which the contract-change check (`scripts/contract-check.ts`, in the gate) enforces from release 1 on, against the contract saved when the last release was cut;

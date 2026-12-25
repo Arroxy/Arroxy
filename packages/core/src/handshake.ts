@@ -62,13 +62,24 @@ export type Outcome =
   | { readonly _tag: "stop" }
   | { readonly _tag: "closed" };
 
+// What a connection may send before the client proved itself: 64 KB in all,
+// and this many unknown frames, each answered `unsupported`, so a newer
+// client can still ask for a frame this daemon doesn't know.  Past either
+// the connection ends, since any program on the computer can open one, and
+// reading its frames would hold the thread that everything else runs on.
+const UNPROVED_BYTES = MAX_FRAME_LINE;
+const UNPROVED_UNKNOWN = 8;
+
 const decode = Schema.decodeUnknownSync(ClientFrame as unknown as Schema.Codec<unknown, unknown>);
 
 // Reads frames one line at a time; what follows the last frame read goes
-// back to the connection for effect/rpc.
-const lines = (socket: Duplex) => {
+// back to the connection for effect/rpc.  `trusted`: the client proved itself.
+const lines = (socket: Duplex, trusted: () => boolean) => {
   const reader = lineReader();
+  let unproved = 0;
   const onData = (chunk: Buffer) => {
+    // Dropped unread: a line already whole is read even once the connection closed.
+    if (!trusted() && (unproved += chunk.length) > UNPROVED_BYTES) return void socket.destroy();
     reader.push(chunk);
     if (reader.partial() > MAX_FRAME_LINE) socket.destroy();
   };
@@ -102,8 +113,11 @@ const frameOf = (
 // On one connection, a local socket or named pipe, or a loopback
 // WebSocket's stream, which carries the same lines.
 export const handshake = async (socket: Duplex, view: DaemonView): Promise<Outcome> => {
-  const reader = lines(socket);
+  let trusted = false;
+  const reader = lines(socket, () => trusted);
   const send = (frame: object) => socket.write(encodeFrame(frame));
+  // Also once the client hung up: a WebSocket's stream closes only when both
+  // its sides ended.
   const close = () => {
     socket.end();
     return { _tag: "closed" } as const;
@@ -112,14 +126,16 @@ export const handshake = async (socket: Duplex, view: DaemonView): Promise<Outco
     send({ _tag: "refused", code, message, ...extra });
     return close();
   };
+  let unknown = 0;
   const expect = async <T extends string>(tag: T) => {
     for (;;) {
       const f = frameOf(await reader.next());
       if (f === undefined) return undefined;
       if (f._tag === tag) return f;
-      // An unknown frame gets `unsupported`; a known one out of order ends the connection.
-      if (f._tag === "unknown") send({ _tag: "unsupported", frame: String(f["tag"] ?? "") });
-      else return undefined;
+      // An unknown frame gets `unsupported`; a known one out of order, or one
+      // unknown too many before the proof, ends the connection.
+      if (f._tag !== "unknown" || (!trusted && ++unknown > UNPROVED_UNKNOWN)) return undefined;
+      send({ _tag: "unsupported", frame: String(f["tag"] ?? "") });
     }
   };
 
@@ -143,9 +159,10 @@ export const handshake = async (socket: Duplex, view: DaemonView): Promise<Outco
   const want = await proofMac(view.token, "client", clientNonce, daemonNonce);
   if (proof === undefined || !sameMac(String(proof["mac"]), want))
     return refuse("proof_failed", "The proof didn't match");
+  trusted = true;
 
   const hello = await expect("hello");
-  if (hello === undefined) return { _tag: "closed" };
+  if (hello === undefined) return close();
   const state = view.state();
   const update = view.update();
   send({
@@ -167,7 +184,7 @@ export const handshake = async (socket: Duplex, view: DaemonView): Promise<Outco
 
   for (;;) {
     const f = frameOf(await reader.next());
-    if (f === undefined) return { _tag: "closed" };
+    if (f === undefined) return close();
     if (f._tag === "stop") {
       send({ _tag: "stopping" });
       return { _tag: "stop" };
@@ -210,6 +227,6 @@ export const handshake = async (socket: Duplex, view: DaemonView): Promise<Outco
       };
     }
     if (f._tag === "unknown") send({ _tag: "unsupported", frame: String(f["tag"] ?? "") });
-    else return { _tag: "closed" };
+    else return close();
   }
 };

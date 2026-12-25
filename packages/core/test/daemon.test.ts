@@ -574,6 +574,70 @@ it.effect("opens its loopback WebSocket only to the renderer's origin at a loopb
   }),
 );
 
+// Any program on the computer can reach the WebSocket's port, so what it
+// holds open there never keeps the CLI, the MCP adapter or the shell out.
+it.effect(
+  "a client gets in over the private socket while silent connections fill the loopback WebSocket's places",
+  () =>
+    Effect.gen(function* () {
+      const data = yield* folder;
+      yield* heldDatabase(data);
+      const daemon = yield* inProcess(data);
+      const { loopback } = yield* daemon.next("listening");
+      // Whether a silent connection was closed at once, or holds a place.
+      const silent = Effect.callback<"held" | "closed">((resume) => {
+        const ws = new NodeWS.WebSocket(`ws://127.0.0.1:${String(loopback)}`, {
+          origin: RENDERER_ORIGIN,
+        });
+        ws.once("error", () => {});
+        ws.once("close", () => resume(Effect.succeed("closed")));
+        // A connection past the last place closes before it answers a ping.
+        ws.once("open", () => ws.ping());
+        ws.once("pong", () => resume(Effect.succeed("held")));
+      });
+      let held = 0;
+      while ((yield* silent) === "held") held++;
+      expect(held).toBeGreaterThan(0);
+      const c = yield* greetIn(data);
+      expect(c.hello).toMatchObject({ _tag: "hello" });
+      c.send({ _tag: "stop" });
+      expect(yield* Fiber.join(daemon.fiber)).toBe(0);
+    }),
+);
+
+// Bug: the window greets the daemon on a connection of its own at each try
+// while it starts, and leaves; each kept a place for the handshake's whole
+// time, so the next tries were shut out.
+it.effect(
+  "a client that said hello over the loopback WebSocket and left gives its place back at once",
+  () =>
+    Effect.gen(function* () {
+      const data = yield* folder;
+      yield* heldDatabase(data);
+      const daemon = yield* inProcess(data);
+      const { loopback } = yield* daemon.next("listening");
+      const { token } = readDiscovery(data)!;
+      const hello = Effect.promise(async () => {
+        const ws = new NodeWS.WebSocket(`ws://127.0.0.1:${String(loopback)}`, {
+          origin: RENDERER_ORIGIN,
+        });
+        const left = new Promise<void>((r) => ws.once("close", () => r()));
+        const stream = NodeWS.createWebSocketStream(ws);
+        stream.on("error", () => {});
+        const c = await greet(stream, token);
+        ws.close();
+        await left;
+        return c.hello?._tag;
+      });
+      const greeted: Array<string | undefined> = [];
+      for (let i = 0; i < 40; i++) greeted.push(yield* hello);
+      expect(greeted).toEqual(Array.from({ length: 40 }, () => "hello"));
+      const c = yield* greetIn(data);
+      c.send({ _tag: "stop" });
+      expect(yield* Fiber.join(daemon.fiber)).toBe(0);
+    }),
+);
+
 it.effect("a stop during its start drains it, leaving nothing behind", () =>
   Effect.gen(function* () {
     const data = yield* folder;
