@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
+<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
 
 <div align="center">
 
@@ -252,7 +252,7 @@ Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람�
 <details>
 <summary><strong>📝 자막과 부가 항목</strong></summary>
 
-- 자막은 SRT, WebVTT, ASS로 저장합니다. 사람이 작성한 자막이든 자동 생성 자막이든 동영상에 있는 모든 언어로 받을 수 있고, 원하는 트랙만 고를 수도 있습니다.
+- 자막은 SRT, WebVTT, ASS, LRC로 저장합니다. 사람이 작성한 자막이든 자동 생성 자막이든 동영상에 있는 모든 언어로 받을 수 있고, 원하는 트랙만 고를 수도 있습니다.
 - 자막은 동영상 안이나 동영상 옆, 자막 폴더에 저장할 수 있습니다. **자막만** 프로필을 쓰면 자막만 다운로드합니다.
 - **SponsorBlock**: 스폰서 구간, 인트로 등을 그대로 두거나, 챕터로 표시하거나, 잘라낼 수 있습니다.
 - 동영상의 일부만 받을 때는 타임라인에서 챕터를 고르거나 시간을 입력합니다. 가장 가까운 키프레임에서 자르거나 지정한 시간에 정확하게 자를 수 있습니다.
@@ -401,6 +401,8 @@ Windows와 Linux 빌드는 64비트 Intel 및 AMD 프로세서(x64)용입니다.
 1. **추가 정보** (More info)를 클릭합니다.
 2. **실행** (Run anyway)을 클릭합니다.
 
+**스마트 앱 컨트롤**(Smart App Control)은 더 엄격한 보호 기능으로, 일부 새 Windows 11 PC에서는 이 기능이 켜져 있습니다. 켜져 있으면 Arroxy나 Arroxy에 필요한 도구가 서명되지 않았다는 이유로 Windows가 실행을 거부할 수 있으며, 이때는 **실행** (Run anyway) 버튼도 나오지 않습니다. Arroxy가 이를 우회할 수는 없습니다.
+
 Microsoft Defender가 서명되지 않은 앱을 위협으로 표시할 때도 있습니다. 파일이 제거되었다면 **Windows 보안 › 바이러스 및 위협 방지 › 보호 기록**에서 복원하세요.
 
 Arroxy는 반드시 [릴리스 페이지](https://github.com/Arroxy/arroxy/releases/latest)에서만 다운로드하세요. 다른 곳에서 받은 파일은 삭제하고 릴리스 페이지에서 다시 받으세요.
@@ -511,6 +513,8 @@ Linux 빌드는 x64 전용이므로 Raspberry Pi 같은 ARM 컴퓨터에서는 �
 Arroxy를 열어 둘 필요는 없습니다. 에이전트가 처음 요청하면 창을 띄우지 않고 시작됩니다(Flatpak에서는 Arroxy를 먼저 열어 두세요). Windows 무설치 버전은 연결할 수 없으니 설치 프로그램을 사용하세요. 삭제는 별도 단계라 에이전트 앱이 매번 삭제할지 먼저 물어볼 수 있습니다.
 
 **직접 추가하기**: MCP를 지원하는 다른 앱에서는 앱 설정의 MCP 서버에 다음 내용을 넣으세요. `you`라고 된 곳에는 내 사용자 이름을 적으세요. 내 설치 환경에 맞는 정확한 항목은 **에이전트**에 표시됩니다.
+
+**VSCodium**에서는 Cline이나 Roo Code처럼 사용 중인 에이전트 확장 프로그램을 연결하세요. MCP 서버 목록은 확장 프로그램마다 따로 있습니다. [Claude Code와 Codex용 한 줄](#agent)을 확장 프로그램에 붙여 넣거나, 확장 프로그램의 MCP 설정에 다음 내용을 넣으세요.
 
 <details>
 <summary><strong>Windows</strong></summary>

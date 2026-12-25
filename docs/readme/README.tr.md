@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
+<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
 
 <div align="center">
 
@@ -252,7 +252,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 <details>
 <summary><strong>📝 Altyazılar ve ekstralar</strong></summary>
 
-- SRT, WebVTT veya ASS olarak altyazılar: insanların yazdığı veya otomatik, videoda bulunan her dilde ya da tam olarak işaretlediğiniz parçalar.
+- SRT, WebVTT, ASS veya LRC olarak altyazılar: insanların yazdığı veya otomatik, videoda bulunan her dilde ya da tam olarak işaretlediğiniz parçalar.
 - Videonun içinde, yanında veya bir altyazı klasöründe; **Yalnızca altyazı** ise sadece altyazıları indirir.
 - **SponsorBlock**: sponsorlu kısımları, girişleri ve diğer parçaları olduğu gibi bırakın, bölüm olarak işaretleyin veya kesip çıkarın.
 - Videonun bir parçası: zaman çizelgesinde bölümleri seçin veya zamanları yazın; en yakın anahtar kareden veya tam yerinden kesin.
@@ -401,6 +401,8 @@ Yükleyiciyi veya kurulumsuz sürümü ilk kez açtığınızda Windows **“Win
 1. **Ek bilgi** (More info) bağlantısına tıklayın.
 2. **Yine de çalıştır** (Run anyway) düğmesine tıklayın.
 
+**Akıllı Uygulama Denetimi** (Smart App Control) daha sıkı bir korumadır ve Windows 11 yüklü bazı yeni bilgisayarlarda açıktır. Açıkken Windows, Arroxy'yi veya Arroxy'nin ihtiyaç duyduğu bir aracı çalıştırmayı reddedebilir ve **Yine de çalıştır** seçeneğini sunmaz, çünkü bunlar imzalı değildir. Arroxy bu engeli aşamaz.
+
 Microsoft Defender da bazen imzasız uygulamaları işaretler. Dosyayı kaldırırsa **Windows Güvenliği › Virüs ve tehdit koruması › Koruma geçmişi** bölümünden geri yükleyin.
 
 Arroxy'yi yalnızca kendi [sürümler sayfasından](https://github.com/Arroxy/arroxy/releases/latest) indirin. Dosyayı başka bir yerden aldıysanız silin ve bu sayfadan yeniden indirin.
@@ -511,6 +513,8 @@ Sonra kendi cümlelerinizle isteyin, örneğin:
 Arroxy'nin açık olması gerekmez: ajanınızın ilk isteği Arroxy'yi pencere açmadan başlatır (Flatpak'ta önce Arroxy'yi açın). Windows için kurulumsuz sürümü ajana bağlayamazsınız: yükleyiciyi kullanın. Silme ayrı bir adımdır. Böylece ajanınızın uygulaması her seferinde önceden onayınızı isteyebilir.
 
 **Elle**, MCP destekleyen başka herhangi bir uygulama için: uygulamanın ayarlarındaki MCP sunucularına şunu ekleyin. `you` yazan yere kendi kullanıcı adınızı girin. Kurulumunuz için gereken girdinin tam hâlini **Ajanlar** ekranında bulabilirsiniz.
+
+**VSCodium**'da, Cline veya Roo Code gibi kullandığınız ajan uzantısını bağlayın: her uzantının kendi MCP sunucu listesi vardır. [Claude Code ve Codex için verilen satırı](#agent) uzantıya yapıştırın veya uzantının MCP ayarlarına şunu ekleyin.
 
 <details>
 <summary><strong>Windows</strong></summary>

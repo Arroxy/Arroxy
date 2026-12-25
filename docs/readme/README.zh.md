@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
+<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
 
 <div align="center">
 
@@ -252,7 +252,7 @@
 <details>
 <summary><strong>📝 字幕和附加内容</strong></summary>
 
-- 字幕可存为 SRT、WebVTT 或 ASS，人工制作和自动生成的都行；视频有的语言都能选，也可以直接勾选具体的字幕轨道。
+- 字幕可存为 SRT、WebVTT、ASS 或 LRC，人工制作和自动生成的都行；视频有的语言都能选，也可以直接勾选具体的字幕轨道。
 - 字幕可以嵌入视频、放在视频旁边，或放进字幕文件夹；**仅字幕**则只下载字幕。
 - **SponsorBlock**：赞助片段、片头等部分可以保留、标记为章节，或直接剪掉。
 - 只下载视频的一部分：在时间轴上选择章节，或输入时间；可以在最近的关键帧处剪切，也可以精确剪切。
@@ -401,6 +401,8 @@ Windows 和 Linux 版本适用于 64 位 Intel 和 AMD 处理器（x64）。
 1. 点击**更多信息**（More info）。
 2. 点击**仍要运行**（Run anyway）。
 
+**智能应用控制**（Smart App Control）是一种更严格的保护，在一些新的 Windows 11 电脑上已开启。开启后，Windows 可能会拒绝运行 Arroxy 或 Arroxy 需要的工具，也不提供**仍要运行**按钮，因为它们没有签名。Arroxy 无法绕过这一限制。
+
 Microsoft Defender 有时也会把未签名的应用标记为威胁。如果它删除了文件，可以在 **Windows 安全中心 › 病毒和威胁防护 › 保护历史记录**中还原。
 
 请只从 Arroxy 的[发布页面](https://github.com/Arroxy/arroxy/releases/latest)下载。如果文件是从别处得到的，请删除它，再到那里重新下载。
@@ -511,6 +513,8 @@ Windows 安装程序、Linux 安装脚本和 Homebrew cask 会添加 `arroxy` �
 Arroxy 不必一直开着：收到智能体的第一个请求就会启动，不会弹出窗口（用 Flatpak 安装的，请先打开 Arroxy）。Windows 免安装版无法连接，请改用安装程序。删除是单独的一步，这样智能体应用每次都能先征求你的同意。
 
 **手动添加**，适用于其他支持 MCP 的应用：请把下面的内容加到应用设置中的 MCP 服务器里。出现 `you` 的地方，请填写你自己的用户名。**智能体**会显示与你的安装方式完全对应的条目。
+
+在 **VSCodium** 中，请连接你使用的智能体扩展，例如 Cline 或 Roo Code：每个扩展都有自己的 MCP 服务器列表。把[给 Claude Code 和 Codex 用的那行文字](#agent)粘贴给它，或者把下面的内容加到它的 MCP 设置里。
 
 <details>
 <summary><strong>Windows</strong></summary>

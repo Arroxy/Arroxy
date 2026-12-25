@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
+<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
 
 <div align="center">
 
@@ -252,7 +252,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 <details>
 <summary><strong>📝 Sous-titres et suppléments</strong></summary>
 
-- Des sous-titres en SRT, WebVTT ou ASS, créés par des humains ou automatiques, dans toutes les langues disponibles pour la vidéo, ou les pistes précises que vous cochez.
+- Des sous-titres en SRT, WebVTT, ASS ou LRC, créés par des humains ou automatiques, dans toutes les langues disponibles pour la vidéo, ou les pistes précises que vous cochez.
 - Dans la vidéo, à côté ou dans un dossier de sous-titres ; **Sous-titres uniquement** ne télécharge qu'eux.
 - **SponsorBlock** : laissez les passages sponsorisés, les intros et d'autres parties dans la vidéo, marquez-les comme chapitres ou coupez-les.
 - Une partie d'une vidéo : choisissez des chapitres sur une frise ou saisissez le début et la fin ; coupez à l'image clé la plus proche, ou exactement.
@@ -401,6 +401,8 @@ Quand vous ouvrez pour la première fois le programme d'installation ou la versi
 1. Cliquez sur **Informations complémentaires** (More info).
 2. Cliquez sur **Exécuter quand même** (Run anyway).
 
+**Smart App Control** est une protection plus stricte, activée sur certains PC neufs sous Windows 11. Quand elle est active, Windows peut refuser d'exécuter Arroxy ou un outil dont Arroxy a besoin, sans proposer l'option **Exécuter quand même**, car ils ne sont pas signés. Arroxy ne peut pas contourner ce blocage.
+
 Microsoft Defender signale parfois aussi les applications non signées. S'il supprime le fichier, restaurez-le depuis **Sécurité Windows › Protection contre les virus et menaces › Historique de protection**.
 
 Téléchargez Arroxy uniquement depuis sa [page des versions](https://github.com/Arroxy/arroxy/releases/latest). Si votre fichier vient d'ailleurs, supprimez-le et téléchargez-le à nouveau depuis cette page.
@@ -511,6 +513,8 @@ Demandez ensuite ce que vous voulez, avec vos propres mots. Par exemple :
 Arroxy n'a pas besoin d'être ouvert : la première demande de votre agent le démarre sans ouvrir de fenêtre (avec le Flatpak, ouvrez d'abord Arroxy). La version Windows sans installation ne peut pas être connectée à votre agent : utilisez le programme d'installation. La suppression est une étape à part : l'application de votre agent peut ainsi vous demander votre accord à chaque fois.
 
 **À la main**, pour toute autre application compatible MCP : ajoutez ceci aux serveurs MCP dans ses paramètres. Là où figure `you`, mettez votre propre nom d'utilisateur. **Agents** affiche l'entrée exacte pour votre installation.
+
+Dans **VSCodium**, connectez l'extension d'agent que vous utilisez, comme Cline ou Roo Code : chacune a sa propre liste de serveurs MCP. Collez [la ligne pour Claude Code et Codex](#agent) dans l'extension, ou ajoutez ceci à ses paramètres MCP.
 
 <details>
 <summary><strong>Windows</strong></summary>

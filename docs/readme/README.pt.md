@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
+<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
 
 <div align="center">
 
@@ -252,7 +252,7 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
 <details>
 <summary><strong>📝 Legendas e extras</strong></summary>
 
-- Legendas em SRT, WebVTT ou ASS, feitas por pessoas ou automáticas, em qualquer idioma que o vídeo tenha, ou as faixas exatas que você marcar.
+- Legendas em SRT, WebVTT, ASS ou LRC, feitas por pessoas ou automáticas, em qualquer idioma que o vídeo tenha, ou as faixas exatas que você marcar.
 - Dentro do vídeo, ao lado dele ou em uma pasta de legendas; **Só legendas** baixa apenas isso.
 - **SponsorBlock**: mantenha os segmentos de patrocínio, as introduções e outras partes, marque-os como capítulos ou corte-os.
 - Parte de um vídeo: escolha capítulos em uma linha do tempo ou digite os tempos; corte no quadro-chave mais próximo ou com exatidão.
@@ -401,6 +401,8 @@ Na primeira vez que você abrir o instalador ou a versão sem instalação, o Wi
 1. Clique em **Mais informações** (More info).
 2. Clique em **Executar assim mesmo** (Run anyway).
 
+O **Controle Inteligente de Aplicativos** (Smart App Control) é uma proteção mais rígida, ativada em alguns PCs novos com Windows 11. Com ele ativado, o Windows pode se recusar a executar o Arroxy ou uma ferramenta de que o Arroxy precisa, sem oferecer a opção **Executar assim mesmo**, porque eles não são assinados. O Arroxy não consegue contornar isso.
+
 Às vezes o Microsoft Defender também sinaliza aplicativos sem assinatura. Se ele remover o arquivo, restaure-o em **Segurança do Windows › Proteção contra vírus e ameaças › Histórico de proteção**.
 
 Baixe o Arroxy somente da [página de versões](https://github.com/Arroxy/arroxy/releases/latest). Se você obteve o arquivo em qualquer outro lugar, exclua-o e baixe-o de novo por essa página.
@@ -511,6 +513,8 @@ Depois, é só pedir com as suas palavras, por exemplo:
 O Arroxy não precisa estar aberto: o primeiro pedido do seu agente inicia o Arroxy sem abrir uma janela (com o Flatpak, abra o Arroxy antes). A versão sem instalação para Windows não pode ser conectada ao agente: use o instalador. Excluir é uma etapa à parte, então o aplicativo do seu agente pode pedir a sua confirmação todas as vezes.
 
 **À mão**, para qualquer outro aplicativo compatível com MCP: adicione isto aos servidores MCP nas configurações dele. Onde aparece `you`, coloque o seu nome de usuário. **Agentes** mostra a entrada exata para a sua instalação.
+
+No **VSCodium**, conecte a extensão de agente que você usa, como Cline ou Roo Code: cada uma tem a sua própria lista de servidores MCP. Cole [a linha para o Claude Code e o Codex](#agent) na extensão ou adicione isto às configurações de MCP dela.
 
 <details>
 <summary><strong>Windows</strong></summary>

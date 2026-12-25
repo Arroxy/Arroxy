@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
+<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
 
 <div align="center">
 
@@ -252,7 +252,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 <details>
 <summary><strong>📝 Ondertiteling en extra's</strong></summary>
 
-- Ondertiteling als SRT, WebVTT of ASS, door mensen gemaakt of automatisch, in elke taal die de video heeft, of precies de sporen die je aanvinkt.
+- Ondertiteling als SRT, WebVTT, ASS of LRC, door mensen gemaakt of automatisch, in elke taal die de video heeft, of precies de sporen die je aanvinkt.
 - In de video, ernaast of in een ondertitelingsmap; **Alleen ondertiteling** downloadt niets anders.
 - **SponsorBlock**: laat sponsorsegmenten, intro's en andere delen staan, markeer ze als hoofdstukken of knip ze weg.
 - Deel van een video: kies hoofdstukken op een tijdlijn of typ de tijden; geknipt bij het dichtstbijzijnde keyframe, of precies.
@@ -401,6 +401,8 @@ De eerste keer dat je het installatieprogramma of de versie zonder installatie o
 1. Klik op **Meer informatie** (More info).
 2. Klik op **Toch uitvoeren** (Run anyway).
 
+**Smart App Control** is een strengere beveiliging, die op sommige nieuwe Windows 11-pc's aanstaat. Dan kan Windows weigeren om Arroxy of een hulpprogramma dat Arroxy nodig heeft uit te voeren, zonder **Toch uitvoeren** aan te bieden, omdat ze niet ondertekend zijn. Arroxy kan die blokkade niet omzeilen.
+
 Ook Microsoft Defender ziet niet-ondertekende apps soms als verdacht. Als het bestand daardoor wordt verwijderd, zet je het terug via **Windows-beveiliging › Virus- en bedreigingsbeveiliging › Beveiligingsgeschiedenis**.
 
 Download Arroxy alleen van de [releasepagina](https://github.com/Arroxy/arroxy/releases/latest). Heb je het bestand ergens anders vandaan, verwijder het dan en download het daar opnieuw.
@@ -511,6 +513,8 @@ Vraag daarna in je eigen woorden wat je wilt, bijvoorbeeld:
 Arroxy hoeft niet open te zijn: het eerste verzoek van je agent start Arroxy zonder venster (gebruik je de Flatpak, open Arroxy dan eerst zelf). De Windows-versie zonder installatie kun je niet koppelen: gebruik het installatieprogramma. Verwijderen is een aparte stap, zodat de app van je agent elke keer vooraf om toestemming kan vragen.
 
 **Handmatig**, voor elke andere app die MCP ondersteunt: voeg dit toe aan de MCP-servers in de instellingen van die app. Waar `you` staat, vul je je eigen gebruikersnaam in. **Agents** toont de exacte vermelding voor jouw installatie.
+
+Koppel in **VSCodium** de agentextensie die je gebruikt, zoals Cline of Roo Code: elke extensie heeft een eigen lijst met MCP-servers. Plak [de regel voor Claude Code en Codex](#agent) in de extensie of voeg dit toe aan de MCP-instellingen van die extensie.
 
 <details>
 <summary><strong>Windows</strong></summary>

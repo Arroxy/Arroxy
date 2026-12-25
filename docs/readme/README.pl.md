@@ -1,4 +1,4 @@
-<!-- Translated from README.md at 00bfa868da418c39b5fd0c5bdab634e527f0f5ff. -->
+<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
 
 <div align="center">
 
@@ -252,7 +252,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 <details>
 <summary><strong>📝 Napisy i dodatki</strong></summary>
 
-- Napisy w formacie SRT, WebVTT lub ASS, tworzone przez ludzi lub automatyczne, w każdym języku dostępnym dla filmu, albo dokładnie te ścieżki, które zaznaczysz.
+- Napisy w formacie SRT, WebVTT, ASS lub LRC, tworzone przez ludzi lub automatyczne, w każdym języku dostępnym dla filmu, albo dokładnie te ścieżki, które zaznaczysz.
 - W pliku filmu, obok niego lub w folderze na napisy; **Tylko napisy** pobiera same napisy.
 - **SponsorBlock**: zostaw segmenty sponsorowane, czołówki i inne części, oznacz je jako rozdziały albo wytnij.
 - Fragment filmu: wybierz rozdziały na osi czasu lub wpisz czasy; cięcie na najbliższej klatce kluczowej albo dokładnie we wskazanym miejscu.
@@ -401,6 +401,8 @@ Gdy pierwszy raz otwierasz instalator lub wersję bez instalacji, może pojawić
 1. Kliknij **Więcej informacji** (More info).
 2. Kliknij **Uruchom mimo to** (Run anyway).
 
+**Inteligentna kontrola aplikacji** (Smart App Control) to bardziej restrykcyjne zabezpieczenie, włączone na niektórych nowych komputerach z Windows 11. Gdy jest włączone, Windows może nie pozwolić uruchomić Arroxy albo narzędzia, którego Arroxy potrzebuje, i nie proponuje opcji **Uruchom mimo to**, ponieważ nie są podpisane. Arroxy nie może tego obejść.
+
 Microsoft Defender też czasem oznacza niepodpisane aplikacje jako podejrzane. Jeśli usunie plik, przywróć go w aplikacji **Zabezpieczenia Windows › Ochrona przed wirusami i zagrożeniami › Historia ochrony**.
 
 Pobieraj Arroxy tylko ze strony [wydań](https://github.com/Arroxy/arroxy/releases/latest). Jeśli masz plik z innego miejsca, usuń go i pobierz nowy z tej strony.
@@ -511,6 +513,8 @@ Potem poproś własnymi słowami, na przykład:
 Arroxy nie musi być otwarte: agent uruchomi je bez otwierania okna, gdy użyje go po raz pierwszy (w przypadku Flatpaka najpierw otwórz Arroxy). Wersji bez instalacji dla Windows nie da się połączyć z agentem: użyj instalatora. Usuwanie to osobny krok, więc aplikacja Twojego agenta może za każdym razem najpierw zapytać Cię o zgodę.
 
 **Ręcznie**, w każdej innej aplikacji obsługującej MCP: dodaj to do serwerów MCP w jej ustawieniach. Tam, gdzie jest `you`, wpisz swoją nazwę użytkownika. Dokładny wpis dla Twojej instalacji znajdziesz na ekranie **Agenci**.
+
+W **VSCodium** połącz rozszerzenie agenta, którego używasz, takie jak Cline lub Roo Code: każde ma własną listę serwerów MCP. Wklej [linijkę dla Claude Code i Codex](#agent) w rozmowie z agentem w tym rozszerzeniu albo dodaj to do jego ustawień MCP.
 
 <details>
 <summary><strong>Windows</strong></summary>
