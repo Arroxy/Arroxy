@@ -4102,9 +4102,9 @@ describe("error table", () => {
     expect(classify([none], true)).toMatchObject({ class: { why: "unreadable" } });
   });
 
-  // Hand-written from yt-dlp's source (2026.12.12, `common.py`, `vimeo.py`).
+  // Hand-written from yt-dlp's source (2026.12.12, `common.py`).
   // Bug: one expired link to a file held every other download at its site.
-  it("a refused link that names a file is refused alone, while any other page's refusal is its site's", () => {
+  it("a refused link that names a file, a video's too, is told from a page's refusal and from one by a reader of the site's own", () => {
     const classOf = (link: string, extractor = "generic") => {
       const e = probeFailed({
         stderr: [`ERROR: [${extractor}] Unable to download webpage: HTTP Error 403: Forbidden`],
@@ -4112,16 +4112,23 @@ describe("error table", () => {
       });
       return e._tag === "engine_error" ? e.class : e;
     };
-    for (const link of ["https://share.test/d/photos.zip?key=1", "https://share.test/one.iso"])
-      expect(classOf(link)).toEqual({ _tag: "downloader", why: "refused" });
+    const blocked = { _tag: "cooldown", on: "site", blocked: true };
+    for (const link of [
+      "https://share.test/d/photos.zip?key=1",
+      "https://share.test/one.iso",
+      "https://share.test/CLIP.MP4?key=1",
+      "https://share.test/song.mp3",
+    ])
+      expect(classOf(link)).toEqual({ ...blocked, oneFile: true });
     for (const [link, extractor] of [
       ["https://share.test/watch/1", "generic"],
-      ["https://share.test/clip.mp4", "generic"],
-      ["https://rumble.com/notes.zip", "Rumble"],
+      ["https://share.mov/watch?file=clip.mp4", "generic"],
+      ["https://rumble.com/clip.mp4", "Rumble"],
     ] as const)
-      expect(classOf(link, extractor)).toEqual({ _tag: "cooldown", on: "site", blocked: true });
+      expect(classOf(link, extractor)).toEqual(blocked);
   });
 
+  // Hand-written from yt-dlp's source (2026.12.12, `common.py`, `vimeo.py`).
   it("a look-up that failed at a page's video names the video's link, but not one that needs its page, nor where its reader failed before naming one", () => {
     const stopped = (extractor: string, link: string, line: string) =>
       (probeFailed({ stderr: [line], reading: { extractor, link } }) as { stoppedAt?: string })

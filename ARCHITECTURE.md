@@ -484,6 +484,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A step on the same cooldown under another identity, which wasn't tried, names no turn; Sites keeps the turn in memory alone, so after a restart the hold reads as one no try started.
   It never passes a backoff or a cooldown on a signed-in step.
   Why: one trial tests the site for every task bound there, and a site that told an account to stop never gets a request from it until the cooldown ends.
+- **A refused link to a file counts against that link alone, until its site refuses three different ones in a row** (`sites.ts`, `judged`).
+  A 403 to a page, or met by a reader made for the site, says at once that the site refuses this network, and holds every step there on the route (`blocked`).
+  One to a link that ends as a file does, a video's or a sound's included, and that only yt-dlp's reader for any site reads, is a refusal of that look-up, as any downloader's is, and the site's other steps go on.
+  The third different link in a row holds the site as a page's does, once in a count: each link refused after it, new or not, is refused alone, until an attempt there gets bytes or gets through, which starts the count over; so does a restart, since the count is in memory alone.
+  So where the site does refuse the network, each such link ends in its own wait for a sign-in, which another network doesn't lift, and which Try now passes unless an account was refused too.
+  Why: an expired link held every download at its site, and anew after each wait, for as long as it stayed in Downloads; yet a site that refuses a VPN refuses its files too.
+  Ruled out: each new link after the third holding it again, which made a good link behind fifty dead ones wait half a day.
 - **Start now jumps the queue but never risks an account:** its lane passes the queue's pause and the turn, Sites lifts the site's request cap, and Host lets it run up to 3 past each of the network's and the probe's slots but only into the next free CPU or GPU slot.
   A step in the question lane runs the same way, within the same 3, though one that fills in a question takes turns with the turn keys (see A question holds back only the step that uses its answer).
   Such a step runs past the slots first, taking a slot only once 3 run past them, stays past them until it ends or Back in line moves it into its turn, and until then never counts under the cap, so a slot or a place under the cap that frees is the queue's (`host.ts`, `lease`; `sites.ts`, `pacing`).
@@ -532,7 +539,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   `turned_away` isn't `blocked`, which holds every step at the site, signed in or not, until its time.
   A block on a look-up that went signed out, at a site the person has a sign-in for, offers to always use it, from the next try on, since a site that shows an item only signed in may refuse the same way.
   One on a fetch doesn't, since a fetch goes out as its data was looked up, nor does one whose next try would go signed out anyway (`Hold.followsUse`).
-  Arroxy never tries the account by itself, which a site that did refuse the network may punish.
+  Arroxy never tries the account by itself at a block, which a site that did refuse the network may punish; a link to a file refused alone goes on as any refusal does, to a sign-in at hand (see A refused link to a file).
   Why: a page no downloader reads is most often one a site changed, which a newer version fixes within days and an account doesn't; the tries meanwhile heal a page the site served broken or half made, which passes by itself; hundreds that wait at one site then ask it once, not hundreds of times; and a page with nothing to download still ends.
 - **A tool's fix retries every task that tool failed: Set up again, Use Arroxy's own and Use your tool each retry every task failed with a failure naming that tool, and the write's report says how many** (`tasks.ts`, `toolFixCall`).
   Why: the tool is every task's, so fixing it from one failed row leaves none of the others failed for it.

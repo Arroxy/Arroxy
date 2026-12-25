@@ -1877,6 +1877,46 @@ it.effect(
     }),
 );
 
+// Bug: one expired link to a file held every download at its site, and anew
+// after each wait, for as long as it stayed in Downloads.
+it.effect(
+  "a refused link to a file holds no other download at its site, until the site refuses three different ones in a row, which holds it as a block; a download that gets through starts the count over, and neither a link refused again after the wait nor new ones hold the site anew, however many come before a good one",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const file = (name: string) => `https://example.org/${name}.mp4`;
+      const look = (task: string, name: string) =>
+        Effect.andThen(TestClock.adjust("1 minute"), h.probe(task, file(name)));
+      const refused = (task: string, name: string) =>
+        Effect.gen(function* () {
+          expect(yield* look(task, name)).toEqual({ _tag: "started" });
+          const { e } = yield* h.finish(yield* h.call, {
+            error: failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true }),
+          });
+          return (e as { readonly hold: Hold }).hold.code;
+        });
+      const works = (task: string) =>
+        Effect.gen(function* () {
+          expect(yield* look(task, task)).toEqual({ _tag: "started" });
+          yield* h.finish(yield* h.call, { ok: probed(file(task)) });
+        });
+      expect(yield* refused("a", "a")).toBe("sign_in");
+      // The same link again, in another download, is no second one.
+      expect(yield* refused("a2", "a")).toBe("sign_in");
+      expect(yield* refused("b", "b")).toBe("sign_in");
+      yield* works("ok");
+      expect(yield* refused("c", "c")).toBe("sign_in");
+      expect(yield* refused("d", "d")).toBe("sign_in");
+      expect(yield* refused("e", "e")).toBe("blocked");
+      expect(yield* look("f", "f")).toMatchObject({ _tag: "hold", hold: { code: "blocked" } });
+      yield* TestClock.adjust("15 minutes");
+      expect(yield* refused("e", "e")).toBe("sign_in");
+      for (const more of ["g", "i", "j", "k", "l", "m", "n"])
+        expect(yield* refused(more, more)).toBe("sign_in");
+      yield* works("f");
+    }),
+);
+
 // Bug: YouTube's refusal of a request it can't verify, for want of a site
 // proof, read only as "YouTube refused this network", whose help sent the
 // person to change networks; yt-dlp's 403 reads the same for both.

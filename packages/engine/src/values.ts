@@ -151,6 +151,11 @@ export type DownloaderClass =
       // where the site shows the item only signed in, a sign-in.  Held as
       // any cooldown is, worded as a block.
       readonly blocked?: true;
+      // Only with `blocked`: what it refused is a link that names a file and
+      // that no reader made for its site reads, so the refusal may be that
+      // link's alone, as an expired share link's.  Sites tells which, by the
+      // site's answers to other links.
+      readonly oneFile?: true;
     }
   // A premiere, an item the site serves later; `liveRecording`: an ended live
   // stream whose recording the site is still making.

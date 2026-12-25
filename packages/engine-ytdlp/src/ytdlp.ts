@@ -1232,8 +1232,7 @@ interface Reading {
 // fails while it is set up has named none.  A link yt-dlp packed more into for
 // its next extractor (`smuggle_url`), as the page a Vimeo video may be played
 // on, is none to ask for alone.  A 403 to a link that names a file and that no
-// extractor of its site's reads is that link's alone, as an expired share
-// link's is, not the site refusing this network.
+// extractor of its site's reads says so (`oneFile`): it may be that link's alone.
 export const probeFailed = (ran: {
   readonly stderr: ReadonlyArray<string>;
   readonly reading: Reading | undefined;
@@ -1251,8 +1250,8 @@ export const probeFailed = (ran: {
         e.class._tag === "cooldown" &&
         e.class.blocked === true &&
         reading.extractor === "generic" &&
-        fileOfLink(reading.link) !== undefined
-          ? { class: refused }
+        namesFile(reading.link)
+          ? { class: { ...e.class, oneFile: true } }
           : {}),
         stoppedAt: reading.link,
       };
@@ -1416,6 +1415,10 @@ const soundOnly =
 const pictured =
   /^(?:3g2|3gp|asf|avi|divx|f4v|flv|m2t|m2ts|m2v|m4v|mk3d|mkv|mov|mp4|mpe|mpeg|mpg|mxf|ogg|ogm|ogv|ogx|qt|rm|ts|vob|webm|wmv)$/;
 const isMedia = (ext: string) => soundOnly.test(ext) || pictured.test(ext);
+// The ending of the file a link's path names, never its host's (`https://a.mov`).
+const endingOf = (link: string) =>
+  /^[^/?#]+\/\/[^/?#]+\/[^?#]*\.([a-z0-9]+)(?:[?#]|$)/i.exec(link)?.[1]?.toLowerCase();
+const namesFile = (link: string) => fileOfLink(link) !== undefined || isMedia(endingOf(link) ?? "");
 // What an answer tells of the item, never of its file.  yt-dlp lays the format
 // it fetches over the item, so a list left in the format would undo a change
 // made to the item's own, as the one thumbnail a fetch asks for.
@@ -1442,7 +1445,7 @@ const withFormats = (j: Json): Json => {
   if (Array.isArray(j["entries"])) return { ...j, entries: j["entries"].map(withFormats) };
   const url = str(j, "url");
   const named = str(j, "ext");
-  const ending = /^[^?#]*\.([a-z0-9]+)(?:[?#]|$)/i.exec(url ?? "")?.[1]?.toLowerCase();
+  const ending = endingOf(url ?? "");
   const ext = named === "unknown_video" && ending !== undefined && isMedia(ending) ? ending : named;
   if (
     (str(j, "_type") ?? "video") !== "video" ||

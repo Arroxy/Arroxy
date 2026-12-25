@@ -2611,6 +2611,9 @@ const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 // How long a segments step waits out an outage before it ends with none.
 const SEGMENTS_WAIT = 15 * 60 * 1_000_000;
 const COOLDOWN = 15 * 60 * 1_000_000; // when a site says slow down but not for how long
+// How many different links to files a site refuses in a row before it is taken
+// to refuse this network, not each link.
+const FILES_REFUSED = 3;
 // A limit set for longer than this is a quota, not a request to slow down:
 // its hold says when it resets (`holdOf`).
 const QUOTA_FROM = 60 * 60 * 1_000_000;
@@ -6967,6 +6970,7 @@ export const makeSites = Effect.fn(function* (deps: {
         // wakes every step waiting on it at once, not when this one ends.
         const answered = Effect.suspend(() => {
           trying = false;
+          refusedFiles.delete(refusedFilesKey(a));
           accountChecks.delete(stepId(step));
           silent.delete(stepId(step));
           failing.delete(stepId(step));
@@ -7245,9 +7249,13 @@ export const makeSites = Effect.fn(function* (deps: {
                   Effect.andThen(
                     Effect.andThen(
                       Effect.andThen(
-                        // A person's own link that led nowhere, or elsewhere,
-                        // says nothing sure of the site's limits.
-                        settle(id, endedOwn(value) ? "stopped" : "through"),
+                        Effect.suspend(() => {
+                          // A person's own link that led nowhere, or elsewhere,
+                          // says nothing sure of the site's limits.
+                          if (endedOwn(value)) return settle(id, "stopped");
+                          refusedFiles.delete(refusedFilesKey(a));
+                          return settle(id, "through");
+                        }),
                         origin === undefined
                           ? Effect.void
                           : host.hostEnded(id, { _tag: "answered", route, origin }),
@@ -7321,7 +7329,7 @@ export const makeSites = Effect.fn(function* (deps: {
                           Effect.flatMap(upgraded(), (back) =>
                             back !== undefined
                               ? Effect.succeed(back)
-                              : outcomeOf(step, a, runner.engine, e, at, retries, {
+                              : outcomeOf(step, a, runner.engine, judged(a, link, e), at, retries, {
                                   ...(who === undefined ? {} : { who }),
                                   ...(credential === undefined ? {} : { credential }),
                                   ...(siteKey === undefined ? {} : { usedKey: siteKey }),
@@ -7639,6 +7647,28 @@ export const makeSites = Effect.fn(function* (deps: {
   // A step's attempts in a row that ended with the same error, in memory
   // alone too: after a restart its hold is plain until the second.
   const failing = new Map<string, Failing>();
+  // The links to files each site refused, by site and route, since an attempt
+  // there last got bytes or got through.
+  const refusedFiles = new Map<string, Set<string>>();
+  const refusedFilesKey = (a: Attempt) => `${a.site}\0${a.route}`;
+  // `e`, or, where it refused a link to a file (`oneFile`), that link's own
+  // refusal, but for the one that makes `FILES_REFUSED` different ones in a row
+  // (ARCHITECTURE.md, Waits, "A refused link to a file counts").
+  const judged = (a: Attempt, link: string | undefined, e: DownloaderError): DownloaderError => {
+    if (
+      link === undefined ||
+      e._tag !== "engine_error" ||
+      e.class._tag !== "cooldown" ||
+      e.class.oneFile !== true
+    )
+      return e;
+    const links = refusedFiles.get(refusedFilesKey(a)) ?? new Set();
+    const known = links.has(link);
+    refusedFiles.set(refusedFilesKey(a), links.add(link));
+    return !known && links.size === FILES_REFUSED
+      ? e
+      : { ...e, class: { _tag: "downloader", why: "refused" } };
+  };
   // The turn of each step's Try now that didn't get through, which started
   // its backoff again or its wait on the quiet host, in memory alone: after
   // a restart its hold says only that it tries again.  Kept with the start
