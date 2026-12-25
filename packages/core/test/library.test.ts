@@ -1774,6 +1774,76 @@ it.effect(
     }),
 );
 
+// Bug: with a large list downloading, each video stayed on "Moving to its
+// folder" through the writes of all those that finished before it.
+it.effect(
+  "a list's video is done once a .m3u naming it is written, whatever finishes after it, and the next one waiting makes a write that was interrupted or refused",
+  () =>
+    Effect.gen(function* () {
+      const { library, folder, making, work, heard } = yield* setup;
+      const ids = ["a", "b", "c", "d", "e"];
+      yield* listed(library, five, "Five", ids);
+      for (const id of ids) yield* library.begin(entryOf(making, id, id, five, "Five"), 1);
+      const read = () => fs.readFileSync(path.join(folder, "Five", "Five.m3u"), "utf8");
+      const upTo = (n: number) =>
+        m3u(...ids.slice(0, n).map((id) => [-1, `Title ${id}`, `Title ${id}.mp4`] as const));
+      // Each write of the playlist stops where it makes its file, until let go.
+      // Host's clock stands still, which gives up on a drive that doesn't answer.
+      const timers = manualTimers();
+      const real = fileOps.createNew;
+      const writes = yield* Queue.unbounded<(refused?: "refused") => void>();
+      fileOps.createNew = async (p, text) => {
+        const as = p.endsWith(".m3u")
+          ? await new Promise((go) => void Queue.offerUnsafe(writes, go))
+          : undefined;
+        if (as === "refused")
+          throw Object.assign(new Error("EACCES"), { code: "EACCES", syscall: "open" });
+        return real(p, text);
+      };
+      const recorded = yield* Queue.unbounded<string>();
+      heard.on = (key) => void Queue.offerUnsafe(recorded, key);
+      const finish = (id: string) =>
+        Effect.gen(function* () {
+          yield* Queue.clear(recorded);
+          const video = yield* Effect.forkChild(deliverEntry(library, work, id, id));
+          while (!(yield* Queue.take(recorded)).endsWith(id));
+          return video;
+        });
+      yield* Effect.gen(function* () {
+        const a = yield* finish("a");
+        yield* Queue.take(writes);
+        const b = yield* finish("b");
+        const c = yield* finish("c");
+        const d = yield* finish("d");
+        // a's write is cut short, and b's, the next, refused: c makes one,
+        // which names d too.
+        yield* Fiber.interrupt(a);
+        (yield* Queue.take(writes))("refused");
+        const third = yield* Queue.take(writes);
+        const e = yield* finish("e");
+        third();
+        // e's write is held: none of the others waits for it.
+        const fourth = yield* Queue.take(writes);
+        expect([b, c, d].map((video) => video.pollUnsafe()?._tag)).toEqual([
+          "Success",
+          "Success",
+          "Success",
+        ]);
+        expect(read()).toBe(upTo(4));
+        fourth();
+        yield* Fiber.join(e);
+        expect(read()).toBe(upTo(5));
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            fileOps.createNew = real;
+            timers.restore();
+          }),
+        ),
+      );
+    }),
+);
+
 // Bug: in the Flatpak, a list first downloaded into a folder its sandbox
 // doesn't share had its .m3u written there, in memory, for good.
 it.effect(

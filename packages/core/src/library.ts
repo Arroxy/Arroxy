@@ -2971,7 +2971,7 @@ export const makeLibrary = (
   // of that kind for one of its entries, or a new path for one's file.  The
   // result marks it in the transaction that records either
   // (`markPlaylists`), and its delivery waits for its own lists' rewrite
-  // (`writeDue`), which writes every mark
+  // (`writeDue`), one begun since the mark, which writes every mark
   // that piled up for the list, under a lock of the list's own; a mark a
   // crash, an offline drive or a refused write left is written at the next
   // start or the list's next result.  It lists each entry's file of that
@@ -5650,13 +5650,17 @@ export const makeLibrary = (
 
   // A list's playlists are written one at a time: each write reads what
   // Library last wrote there, which another write mustn't change meanwhile.
-  // Each list has its own lock, so no list waits on another's.
-  const listLocks = new Map<string, Semaphore.Semaphore>();
-  const listLock = (list: ItemKey) => {
+  // Each list has its own lock, so no list waits on another's.  `begun`
+  // counts the list's writes, and `done` is the last one that settled every
+  // mark it read.
+  type ListWrites = { readonly lock: Semaphore.Semaphore; begun: number; done: number };
+  const listWrites = new Map<string, ListWrites>();
+  const writesOf = (list: ItemKey): ListWrites => {
     const key = `${list.site}/${list.id}`;
-    let s = listLocks.get(key);
-    if (s === undefined) listLocks.set(key, (s = Semaphore.makeUnsafe(1)));
-    return s;
+    let w = listWrites.get(key);
+    if (w === undefined)
+      listWrites.set(key, (w = { lock: Semaphore.makeUnsafe(1), begun: 0, done: 0 }));
+    return w;
   };
 
   const hashText = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -5692,7 +5696,7 @@ export const makeLibrary = (
   // never to be written, as a name that can't fit in its folder or a first
   // playlist whose folder is gone; not while its folder's volume isn't
   // mounted or is offline, or a file system refuses the write, which leave
-  // the mark for the next rewrite.  Under its list's lock (`listLock`).
+  // the mark for the next rewrite.  Under its list's lock (`writesOf`).
   const writePlaylist = (
     list: ItemKey,
     kind: string,
@@ -5869,50 +5873,71 @@ export const makeLibrary = (
         : yield* markPlaylists({ site: r.item_site, id: r.item_id }, r.kind);
     });
 
-  // Writes every playlist marked for each of `lists`, under its
-  // list's lock, clearing each mark it settled
+  // Answers once every playlist marked for each of `lists` before the call
+  // is written, under its list's lock.  A write clears each mark it settled
   // unless a newer one came meanwhile, which the next write takes: marks
-  // that piled up while a write ran are one write.  A list whose write
-  // fails otherwise, as the database refusing, keeps its marks, logged, and
-  // fails no delivery; a defect still dies.
+  // that piled up while a write ran are one write.  So a caller waits for
+  // the first write begun after its call, whoever makes it, and no later
+  // one, however many of the list's downloads finish meanwhile.  A write
+  // refused, failed or interrupted serves nobody but its maker: the next
+  // caller waiting tries again, once each.  A list whose write fails
+  // otherwise, as the database refusing, keeps its marks, logged, and fails
+  // no delivery; a defect still dies.
   const writeDue = (lists: ReadonlyArray<ItemKey>) =>
     Effect.forEach(
       lists,
       (list) =>
-        listLock(list)
-          .withPermits(1)(
-            Effect.gen(function* () {
-              const due = yield* sql<{
-                kind: string;
-                marks: number;
-                dir: string | null;
-                base: string | null;
-                second: number | null;
-              }>`SELECT kind, marks, dir, base, second FROM library_playlists_due
-                WHERE list_site = ${list.site} AND list_id = ${list.id}`;
-              for (const d of due) {
-                const create =
-                  d.dir === null || d.base === null
-                    ? undefined
-                    : {
-                        dir: yield* host.follow(d.dir),
-                        base: yield* host.follow(d.base),
-                        second: d.second === 1,
-                      };
-                if (yield* writePlaylist(list, d.kind, create))
-                  yield* sql`DELETE FROM library_playlists_due
-                    WHERE list_site = ${list.site} AND list_id = ${list.id} AND kind = ${d.kind}
-                      AND marks = ${d.marks}`;
-              }
-            }),
-          )
-          .pipe(
-            Effect.catch((e) =>
-              Effect.logWarning(`playlist of ${list.site}/${list.id} not written`, e),
-            ),
-          ),
+        Effect.suspend(() => {
+          const writes = writesOf(list);
+          const awaited = writes.begun + 1;
+          return writes.lock
+            .withPermits(1)(
+              Effect.suspend(() => {
+                if (writes.done >= awaited) return Effect.void;
+                const write = ++writes.begun;
+                return Effect.map(writeMarked(list), (settled) => {
+                  if (settled) writes.done = write;
+                });
+              }),
+            )
+            .pipe(
+              Effect.catch((e) =>
+                Effect.logWarning(`playlist of ${list.site}/${list.id} not written`, e),
+              ),
+            );
+        }),
       { discard: true },
     );
+  // Writes the list's marked playlists, for `writeDue`; answers whether it
+  // settled every mark it read.
+  const writeMarked = (list: ItemKey) =>
+    Effect.gen(function* () {
+      const due = yield* sql<{
+        kind: string;
+        marks: number;
+        dir: string | null;
+        base: string | null;
+        second: number | null;
+      }>`SELECT kind, marks, dir, base, second FROM library_playlists_due
+        WHERE list_site = ${list.site} AND list_id = ${list.id}`;
+      let settled = true;
+      for (const d of due) {
+        const create =
+          d.dir === null || d.base === null
+            ? undefined
+            : {
+                dir: yield* host.follow(d.dir),
+                base: yield* host.follow(d.base),
+                second: d.second === 1,
+              };
+        if (yield* writePlaylist(list, d.kind, create))
+          yield* sql`DELETE FROM library_playlists_due
+            WHERE list_site = ${list.site} AND list_id = ${list.id} AND kind = ${d.kind}
+              AND marks = ${d.marks}`;
+        else settled = false;
+      }
+      return settled;
+    });
 
   // The day a delivery's name waits on: its entry's, when the name reads
   // its place on a newest-first list before its list counted that day,
