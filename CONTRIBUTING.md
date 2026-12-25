@@ -50,6 +50,7 @@ The most common defect is a change that works on the path you tested and is miss
 - Transports: each one in the glossary that exists behaves differently.
 - Engines: a downloader-shaped feature needs a decision per downloader, even if it is "not supported".
 - Reverse states: a way in needs a way out and a way to see it. Pause needs resume; turning start at login on needs turning it off.
+- Usage reports: a new feature brings its own mark, its name alone, so that we can see whether anyone uses it.
 
 # Use it cold
 
