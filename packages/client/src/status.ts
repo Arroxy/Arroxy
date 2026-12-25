@@ -9,7 +9,33 @@ import type { Coded, CodeKind, Translate } from "./text.ts";
 import en from "./locales/en.json" with { type: "json" };
 
 /** A task as the core sends it. */
-export type Task = Read<typeof TaskRecord>;
+export type WholeTask = Read<typeof TaskRecord>;
+/** The choices a list's row shows or is ordered by, of all a task resolved. */
+export const rowChoiceKeys = [
+  "folder",
+  "libraryType",
+  "quality.height",
+  "quality.formats",
+  "container.audio",
+] as const;
+export type RowChoiceKey = (typeof rowChoiceKeys)[number];
+type Resolved = WholeTask["resolved"];
+type RowChoices = {
+  readonly [K in RowChoiceKey]?: {
+    readonly value: NonNullable<Resolved[K]>["value"];
+    /** There where the choice doesn't act on what the task makes. */
+    readonly inactive?: { readonly code: string };
+  };
+};
+/** A task as a list holds it: of the choices it resolved only a row's, all while something asked for it whole. */
+export type Task = Omit<WholeTask, "resolved"> &
+  Partial<Pick<WholeTask, "resolved">> & {
+    /** What a list's copy has in place of `resolved`: read both with `rowChoice`. */
+    readonly rowChoices?: RowChoices;
+  };
+/** What `t`, a list's copy or a whole one, resolved for a choice a row shows; undefined, or without a value, where it has none. */
+export const rowChoice = <K extends RowChoiceKey>(t: Task, key: K): RowChoices[K] | undefined =>
+  (t.resolved?.[key] as RowChoices[K]) ?? t.rowChoices?.[key];
 
 export type Tone =
   | "running"

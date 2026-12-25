@@ -4,12 +4,13 @@
 // options it takes. The core decides which adds and tasks belong; this
 // orders and gathers them, and writes the bar's options to them.
 import { lists } from "../lib/direction";
+import { rowChoice } from "@arroxy/client/status";
 import { isPlace } from "@arroxy/contract/base";
 import type { Action, Add, Plan, Store, Task } from "@/store";
 import { useEffect, useRef, useState } from "react";
 import { AddGone } from "../live/addGone";
 import { useLayerWrites } from "./layer";
-import { inputText, titleOf } from "./task";
+import { inputText, questionOf, titleOf } from "./task";
 import {
   givenOf,
   isAccepted,
@@ -42,6 +43,49 @@ export const pasteRows = (paste: ReadonlyArray<Add>, tasks: ReadonlyArray<Task>)
  */
 export const marksCopy = (t: Task) =>
   (t.spec.choices as { readonly duplicates?: unknown } | undefined)?.duplicates === "again";
+
+/** The folder a paste's link resolved, as its row says it. */
+export const folderOf = (t: Task | undefined): unknown => t && rowChoice(t, "folder")?.value;
+
+/** For a paste's rows, by id, the row whose resolved choices are read for each. */
+export type Stands = ReadonlyMap<Task["ref"]["id"], Task["ref"]["id"]>;
+
+/**
+ * For each row whose link is looked up, by id, the row whose resolved choices
+ * tell its own as the paste's settings compare them: one for all links of an
+ * add, a site, a profile, a library type, a kind and a folder; a row with
+ * choices of its own stands for itself. So a paste of thousands asks for a few
+ * whole. One that stood in `last` goes on standing.
+ */
+export const standIns = (rows: ReadonlyArray<Task>, last: Stands = new Map()): Stands => {
+  const alike = new Map<string, Array<Task["ref"]["id"]>>();
+  for (const t of rows) {
+    if (t.summary === undefined) continue;
+    const own =
+      questionOf(t)?.savedAnswer !== undefined ||
+      // The core itself marks a link it found the person has (`marksCopy`).
+      Object.keys(t.spec.choices ?? {}).some((k) => k !== "duplicates");
+    const key = own
+      ? t.ref.id
+      : [
+          t.add,
+          t.site,
+          t.readsProfile,
+          t.kind,
+          rowChoice(t, "libraryType")?.value,
+          folderOf(t),
+        ].join("\n");
+    const of = alike.get(key);
+    if (of) of.push(t.ref.id);
+    else alike.set(key, [t.ref.id]);
+  }
+  return new Map(
+    [...alike.values()].flatMap((ids) => {
+      const stood = ids.find((id) => last.get(id) === id) ?? ids[0]!;
+      return ids.map((id) => [id, stood] as const);
+    }),
+  );
+};
 
 /** Whether the paste is one link, whose buttons its row holds, not several, whose buttons the paste holds. */
 export const pasteIsOne = (paste: ReadonlyArray<Add>) =>
@@ -539,6 +583,24 @@ const unused = (key: string, choices: object | undefined) => {
     (row?.inactive !== undefined && row.subtitles === undefined && givenOf(row) === undefined)
   );
 };
+// Why a link has no use for a choice where every link it stands for (`standIns`) has none either:
+// they share its kind and its site. Any other reason, as no chapters, is its own item's.
+const sharedWhy: ReadonlySet<string | undefined> = new Set(["not_for_kind", "not_covered"]);
+const whyUnused = (key: string, choices: object | undefined) =>
+  (choices as { readonly [k: string]: Row | undefined } | undefined)?.[key]?.inactive?.code;
+
+// The choices read for the links, each once, with a plan's own where they stand for several links.
+const readOnce = (
+  plans: ReadonlyArray<Planned>,
+  resolved: (plan: Planned) => object | undefined,
+): ReadonlyMap<object | undefined, object | undefined> => {
+  const read = new Map<object | undefined, object | undefined>();
+  for (const q of pastePlans(plans)) {
+    const c = resolved(q) ?? q.choices;
+    read.set(c, read.has(c) ? q.choices : undefined);
+  }
+  return read;
+};
 
 /**
  * Whether the profiles of the paste's links give a choice different values
@@ -546,7 +608,8 @@ const unused = (key: string, choices: object | undefined) => {
  * equal to the first link's is then a change for another. A link that has no
  * use for the choice doesn't count. `resolved` is what
  * a link's task resolved, once its look-up told its library type; else its
- * plan's own choices are read.
+ * plan's own choices are read. Links given the same object are told of by one
+ * of them: where that one alone has no use for the choice, a plan of theirs says it.
  */
 export const pasteVaried = (
   plans: ReadonlyArray<Planned>,
@@ -555,14 +618,17 @@ export const pasteVaried = (
   // Thousands of links are read at the first question, those with the same choices as one, and each
   // choice is judged once: a bar with nothing changed asks none, while Just this once asks several
   // times of every row it draws.
-  let links: ReadonlyArray<object | undefined> | undefined;
+  let links: ReadonlyMap<object | undefined, object | undefined> | undefined;
   const told = new Map<string, boolean>();
   return (key) => {
     const known = told.get(key);
     if (known !== undefined) return known;
-    links ??= [...new Set(pastePlans(plans).map((q) => resolved(q) ?? q.choices))];
-    const first = profileGives(key, links[0]);
-    const varies = links.some((c) => !unused(key, c) && !same(first, profileGives(key, c)));
+    links ??= readOnce(plans, resolved);
+    const read = [...links].map(([c, plan]) =>
+      plan !== undefined && unused(key, c) && !sharedWhy.has(whyUnused(key, c)) ? plan : c,
+    );
+    const first = profileGives(key, read[0]);
+    const varies = read.some((c) => !unused(key, c) && !same(first, profileGives(key, c)));
     told.set(key, varies);
     return varies;
   };

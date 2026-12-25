@@ -32,7 +32,7 @@ import { Hinted } from "@/components/hint";
 import { type More, Pane, type PaneFoot, SplitButton } from "@/components/pane";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bar, StatusBar, ToneIcon, useListLine } from "@/components/task-bits";
-import type { Task } from "@/store";
+import { isWhole, type Task, type WholeTask } from "@/store";
 import { linksOf, pasteLinkOf } from "@/view/paste";
 import { useAddFlow } from "@/screens/queue/addFlow";
 import { usePastePane } from "@/screens/queue/pastePane";
@@ -811,6 +811,7 @@ export function TaskDetails({
         key={at}
         q={q}
         keep={t.ref.id}
+        revision={t.revision}
         // An answer that lands once another row is picked, or once its question has gone, leaves
         // the pane open.
         onDone={() => {
@@ -825,7 +826,12 @@ export function TaskDetails({
     );
   }
   if (editing === t.ref.id)
-    return <ChoicesEditor t={t} frame={frame} onDone={doneEditing} opened={opened} />;
+    // Nothing to edit until its choices are in: an edit is told from them.
+    return isWhole(t) ? (
+      <ChoicesEditor t={t} frame={frame} onDone={doneEditing} opened={opened} />
+    ) : (
+      frame(null)
+    );
   return frame(
     <Tabs
       value={tab}
@@ -848,15 +854,17 @@ export function TaskDetails({
         {t.result ? <SongLyrics key={t.result.ref.id} result={t.result.ref.id} /> : null}
       </TabsContent>
       <TabsContent value="choices" className="pt-2">
-        <Choices
-          t={t}
-          onChange={() => {
-            setOpened(true);
-            setEditing(t.ref.id);
-          }}
-          back={back}
-          atRow={atRow}
-        />
+        {isWhole(t) ? (
+          <Choices
+            t={t}
+            onChange={() => {
+              setOpened(true);
+              setEditing(t.ref.id);
+            }}
+            back={back}
+            atRow={atRow}
+          />
+        ) : null}
       </TabsContent>
       <TabsContent value="steps" className="pt-2">
         <Steps t={t} />
@@ -1084,8 +1092,8 @@ type Resolved = {
   editable?: { code: string; message: string; params?: unknown };
   inactive?: { code: string; message: string; params?: unknown };
 };
-const resolvedOf = (t: Task, k: Key) =>
-  t.resolved[k as keyof Task["resolved"]] as Resolved | undefined;
+const resolvedOf = (t: WholeTask, k: Key) =>
+  t.resolved[k as keyof WholeTask["resolved"]] as Resolved | undefined;
 
 // Follow, which names the profile it goes back to following: its list's, else its add's.
 const isFollow = (a: Action) => a.code === "inherit_profile" || a.code === "follow_profile";
@@ -1098,7 +1106,7 @@ function Choices({
   back,
   atRow,
 }: {
-  t: Task;
+  t: WholeTask;
   onChange: () => void;
   back: boolean;
   atRow: { readonly row?: ChoicesRow } | undefined;
@@ -1426,7 +1434,7 @@ function ChoicesEditor({
   onDone,
   opened,
 }: {
-  t: Task;
+  t: WholeTask;
   frame: (body: ReactNode, foot?: PaneFoot) => ReactNode;
   onDone: () => void;
   /** The person opened it here, rather than came back to its half-made edit. */
@@ -1574,7 +1582,7 @@ function ChoicesEditor({
 }
 
 // The formats the core picked for each part, once it looked the link up, and why.
-function Formats({ t }: { t: Task }) {
+function Formats({ t }: { t: WholeTask }) {
   const x = useText();
   const s = useStore();
   const list = useFormatsText();

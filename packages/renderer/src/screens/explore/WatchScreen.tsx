@@ -57,6 +57,7 @@ import {
   type Toast,
   useAdds,
   useStore,
+  useWholeTask,
 } from "@/store";
 import { codeKey } from "@arroxy/client/text";
 import { useText } from "@/i18n";
@@ -378,7 +379,8 @@ function Failure({ t, label: area }: { t: Task; label: string }) {
  * its add offers them, and the task's status line, which says what the
  * library has and how the download goes once started.
  */
-function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string }) {
+function WatchDownload({ t: listed, add, address }: { t: Task; add: Add; address: string }) {
+  const t = useWholeTask(listed);
   const s = useStore();
   const x = useText();
   const statusText = useStatusText();

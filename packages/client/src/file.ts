@@ -15,7 +15,8 @@ export interface FileTask {
         readonly link: string;
       }
     | undefined;
-  readonly resolved?: { readonly [choice: string]: unknown };
+  /** What it resolved, as a whole record has it: a list's copy doesn't. */
+  readonly resolved: { readonly [choice: string]: unknown };
 }
 
 /** "Disk image", in the client's language; a sort a newer core sends reads as any file. */
@@ -30,7 +31,7 @@ export const sortText = (t: Translate, sort: string): string =>
  */
 export const fileFacts = (
   x: Parameters<typeof bytesText>[0],
-  task: FileTask,
+  task: Pick<FileTask, "summary">,
 ): ReadonlyArray<string> | undefined => {
   const { summary } = task;
   if (summary?.sort === undefined) return undefined;
@@ -48,7 +49,7 @@ export const fileFacts = (
  * its kind, its folder and its names don't act on the file.
  */
 export const profileUnused = (task: FileTask): boolean => {
-  const kind = task.resolved?.["kind"] as
+  const kind = task.resolved["kind"] as
     | { readonly layer?: string; readonly inactive?: { readonly code?: string } }
     | undefined;
   return (

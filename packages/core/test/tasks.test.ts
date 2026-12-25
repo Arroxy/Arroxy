@@ -47,7 +47,7 @@ import {
 import type { FoundTool } from "../src/found-tools.ts";
 import type { InstallCommand } from "../src/install-commands.ts";
 import type { LeftOut, Unfit } from "../src/fitted.ts";
-import { makeFront } from "../src/front.ts";
+import { makeFront, partOf } from "../src/front.ts";
 import { type Change, isBehind, KEEP, makeHub } from "../src/hub.ts";
 import { dataFolderFiles, type FileStat, fileOps, makeFiles, Offline } from "../src/files.ts";
 import { manualTimers } from "./timers.ts";
@@ -4390,7 +4390,7 @@ it.effect(
     }),
 );
 it.effect(
-  "a watch or a find that names no fields hears which downloads changed, or which there are, and the set's actions, no record read for it; a watch that names a field hears that field",
+  "a watch or a find that names no fields hears which downloads changed, or which there are, and the set's actions, no record read for it; a watch that names a field hears that field and the view it was read at",
   () =>
     Effect.gen(function* () {
       const { h, ids, all, write, stops } = yield* twoRunning;
@@ -4418,8 +4418,13 @@ it.effect(
       const wants = yield* h.watch({ of: all, fields: ["want"] });
       const start = yield* eventsUntil(wants, (e) => e["_tag"] === "live");
       expect(
-        start.flatMap((e) => (e["_tag"] === "projected" ? [e["record"]["fields"]] : [])),
-      ).toEqual([{ want: "paused" }, { want: "paused" }]);
+        start.flatMap((e) =>
+          e["_tag"] === "projected" ? [[e["record"]["fields"], typeof e["view"]]] : [],
+        ),
+      ).toEqual([
+        [{ want: "paused" }, "number"],
+        [{ want: "paused" }, "number"],
+      ]);
     }),
 );
 it.effect(
@@ -12573,9 +12578,28 @@ it.effect(
       const state = whole["fields"]["state"];
       const [row] = (yield* h.call("find", {
         of,
-        fields: ["state._tag", "state.nope", "want._tag.deeper"],
+        fields: [
+          "state._tag",
+          "state.nope",
+          "want._tag.deeper",
+          "resolved.quality.height.value",
+          "resolved.quality.height.nope",
+        ],
       }))["projected"] as [Rec];
-      expect(row["fields"]).toStrictEqual({ "state._tag": state["_tag"] });
+      expect(row["fields"]).toStrictEqual({
+        "state._tag": state["_tag"],
+        "resolved.quality.height.value": (yield* h.record(id))["resolved"]["quality.height"][
+          "value"
+        ],
+      });
+      // Where a path fits two ways, the longest name wins at each step, and no other is tried.
+      const both = { a: { b: { c: 1, d: 2 }, "b.c": { e: 3 } } };
+      expect(["a.b.c", "a.b.d", "a.b.c.e", "a.b.c.d"].map((p) => partOf(both, p)?.value)).toEqual([
+        { e: 3 },
+        2,
+        3,
+        undefined,
+      ]);
 
       yield* h.probe(
         video([{ id: "v1080", carries: ["picture"], height: 1080, videoCodec: "vp9", size: 10 }]),

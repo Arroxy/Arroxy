@@ -8,6 +8,7 @@ import { codecWords } from "./formats.ts";
 import {
   bytesText,
   inBytes,
+  rowChoice,
   type Status,
   statusOf,
   type Words as StatusWords,
@@ -299,12 +300,12 @@ export const overDownloads = (t: Task, a: Action) =>
 
 /** What `key` is set to for a download, unless it is known not to act on what the download makes. */
 export const chosen = (t: Task, key: "quality.height" | "container.audio" | "folder") => {
-  const r = t.resolved[key];
+  const r = rowChoice(t, key);
   return r === undefined || r.inactive !== undefined ? undefined : r.value;
 };
 
 /** Whether a person picked the very formats it takes. */
 export const exact = (t: Task) => {
-  const formats = t.resolved["quality.formats"]?.value;
+  const formats = rowChoice(t, "quality.formats")?.value;
   return typeof formats === "object" && formats !== null;
 };

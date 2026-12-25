@@ -251,16 +251,22 @@ export const isRefusal = (e: unknown): e is Refusal =>
   );
 
 // What `find`'s `fields` entry names in `rec`: a field, or a part of one by a
-// dotted path (`state.question.prompts`), which reaches only into objects.
+// dotted path (`state.question.prompts`), which reaches only into objects.  A
+// part's own name may hold dots, as a choice's does
+// (`resolved.quality.height.value`): at each step the part whose name takes up
+// the most of what is left of the path is meant, and no other is tried.
 // None when the record has no such field or part.
-const partOf = (rec: Obj, path: string): { readonly value: unknown } | undefined => {
-  const [head, ...rest] = path.split(".");
+export const partOf = (rec: Obj, path: string): { readonly value: unknown } | undefined => {
+  const [head, ...names] = path.split(".");
   if (head === undefined || !(head in rec)) return undefined;
   let value: unknown = rec[head];
-  for (const key of rest) {
+  for (let at = 0; at < names.length;) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
-    if (!Object.hasOwn(value, key)) return undefined;
-    value = (value as Obj)[key];
+    let to = names.length;
+    while (to > at && !Object.hasOwn(value, names.slice(at, to).join("."))) to--;
+    if (to === at) return undefined;
+    value = (value as Obj)[names.slice(at, to).join(".")];
+    at = to;
   }
   return { value };
 };
@@ -5649,6 +5655,7 @@ export const makeFront = (deps: {
                         ? {
                             _tag: "projected",
                             cursor: cursor(seq),
+                            ...(fields.length === 0 ? {} : { view: got.view }),
                             record: projectionOf(got.record, fields),
                           }
                         : {

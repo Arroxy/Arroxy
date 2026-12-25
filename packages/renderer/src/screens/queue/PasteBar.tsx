@@ -69,13 +69,14 @@ import { type Add, type Plan, type PlanPayload, type Task, useNamedTasks, useSto
 import { codeKey } from "@arroxy/client/text";
 import { useText } from "@/i18n";
 import { type PlanWait, usePlanWait, useWaited } from "@/view/plan";
-import { resolvedNow } from "@/view/question";
+import { usePasteChoices } from "@/view/pasteTasks";
 import { beneathFrom } from "@/view/choices";
 import { questionOf, titleOf } from "@/view/task";
 import { startedAny } from "@/view/started";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { TaskTitle } from "@/components/coded";
 import {
+  folderOf,
   marksCopy,
   linksOf,
   pasteActions,
@@ -419,7 +420,8 @@ export function PasteBar({
   const valueText = useValueText();
   const placed = !links.length && !flow.awaitedLinks;
   const taskOf = new Map(placed ? plans.map((q, i) => [q, rows[i]] as const) : []);
-  const folders = pasteFolders(plans, (q) => taskOf.get(q)?.resolved["folder"]?.value, {
+  const choicesOf = usePasteChoices(rows);
+  const folders = pasteFolders(plans, (q) => folderOf(taskOf.get(q)), {
     short: (v) => valueText.bare("folder", v as never),
     full: (v) => v,
   }).length;
@@ -538,6 +540,7 @@ export function PasteBar({
         }}
         onEdit={flow.editPaste}
         shown={shown}
+        choicesOf={choicesOf}
         profileCard={
           <QuickSettings
             card
@@ -546,11 +549,11 @@ export function PasteBar({
             values={options.values as Draft}
             onChange={options.change}
             // A looked-up link's task knows its library type, which the plan of the bare link can't.
-            resolved={!links.length && rows[0] ? resolvedNow(rows[0]) : lined?.choices}
+            resolved={(!links.length && rows[0] && choicesOf(rows[0])) || lined?.choices}
             planned={lined?.choices}
             varied={pasteVaried(plans, (q) => {
               const t = taskOf.get(q);
-              return t && resolvedNow(t);
+              return t && choicesOf(t);
             })}
             folders={folders}
             saves={saves}
@@ -833,6 +836,7 @@ function Panel({
   onSeveral,
   onEdit,
   shown,
+  choicesOf,
   profileCard,
   profileWhy,
 }: {
@@ -852,6 +856,8 @@ function Panel({
   onEdit: () => void;
   /** The task the side pane shows, if any. */
   shown: string | undefined;
+  /** What a link of the paste resolved, once read (`usePasteChoices`). */
+  choicesOf: ReturnType<typeof usePasteChoices>;
   /** The profile card beside the tiles. */
   profileCard: ReactNode;
   /** Why the links get the profile it shows, under both. */
@@ -1295,12 +1301,13 @@ function Panel({
   }
   // A link straight to a file: where it lands, and that a profile made for
   // something else isn't used, which no tile or card says.
-  if (does === null && isFile) {
-    const at = t.resolved.folder?.value;
+  const resolved = isFile ? choicesOf(t) : undefined;
+  if (does === null && isFile && resolved) {
+    const at = folderOf(t);
     const folder = typeof at === "string" ? folderName(x, at) : "";
     const profile = profileNameOf(x.t, s.profiles, t.readsProfile);
     if (folder !== "")
-      does = profileUnused(t)
+      does = profileUnused({ summary: t.summary, resolved })
         ? x.t("add.does.fileNoProfile", { folder, profile })
         : x.t("add.does.file", { folder });
     if (t.summary.restarts === true)

@@ -357,7 +357,10 @@ const fileLines = (task: Obj, w: Wording): ReadonlyArray<string> => {
   const facts = w.file(task);
   return [
     ...(facts === undefined ? [] : [facts]),
-    ...(profileUnused(task as unknown as FileTask)
+    ...(profileUnused({
+      summary: task["summary"] as FileTask["summary"],
+      resolved: (task["resolved"] as Obj | undefined) ?? {},
+    })
       ? [say("follow.asItIs", { profile: w.name.profile(String(task["readsProfile"])) })]
       : []),
     ...(facts === undefined ? [] : restartLine(task)),

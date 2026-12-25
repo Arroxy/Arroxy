@@ -154,7 +154,7 @@ export function Thumb({
     );
   }
   const total = t.summary?.list?.total;
-  const kind = t.resolved.kind?.value;
+  const { kind } = t;
   const Icon =
     small && total
       ? null

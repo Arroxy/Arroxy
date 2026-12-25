@@ -2,10 +2,11 @@
 // carries, kept current by the client's `rereader` (`@arroxy/client/detail`).
 import { useEffect, useRef, useState } from "react";
 import { type Rereader, rereader, withDetail } from "@arroxy/client/detail";
-import { type Task, useStore } from "@/store";
+import { type Task, useStore, useWholeTask } from "@/store";
 
-/** The task with its offer, picks and profile actions, where the store reads them apart. */
-export function useTaskDetail(t: Task): Task {
+/** The task with its resolved choices, offer, picks and profile actions, which the store reads apart from its lists. */
+export function useTaskDetail(listed: Task): Task {
+  const t = useWholeTask(listed);
   const s = useStore();
   const [got, setGot] = useState<Task>();
   const reader = useRef<Rereader>(undefined);

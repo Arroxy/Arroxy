@@ -343,12 +343,14 @@ export const AddReport = struct({
 // A field `find` or `get` may name, or a part of one by a dotted path
 // (`state.question.prompts`): the path's first name is one of the type's own
 // fields, a later one a key of letters, digits, `_` and `-`, and a part the
-// record lacks is left out of the answer.  It reaches only into objects,
-// never an array's entries.  A refusal names the type's own fields in its
+// record lacks is left out of the answer.  A key that holds dots itself is named
+// as it is, as a choice's is in `resolved.quality.height.value`; where a path
+// fits two ways, the longest key wins at each step.  It reaches only into
+// objects, never an array's entries.  A refusal names the type's own fields in its
 // note, since the pattern can't list them as an enum does.
 const KEY = "[A-Za-z0-9_-]+";
 /** Whether a dotted path can name `key` as a part, after a field's name. */
-export const isPartKey = (key: string) => new RegExp(`^${KEY}$`).test(key);
+export const isPartKey = (key: string) => new RegExp(`^${KEY}(?:\\.${KEY})*$`).test(key);
 const fieldOrPart = <F extends Field>(fields: F) => {
   const names = (
     fields as unknown as { readonly strict: { readonly literals: ReadonlyArray<string> } }
@@ -533,7 +535,8 @@ export const WatchPayload = annotate(anyOf(watches), { identifier: "WatchPayload
 export const WatchEvent = oneOf([
   tagged("reset", { cursor: Cursor }),
   tagged("record", { cursor: Cursor, view: View, record: AnyRecord }),
-  tagged("projected", { cursor: Cursor, record: Projected }),
+  // `view`: as a whole record's, absent from one with no fields.
+  tagged("projected", { cursor: Cursor, view: opt(View), record: Projected }),
   // Removed, no longer in the set, or one the core can't send (ARCHITECTURE.md,
   // Contract and handshake, "One record the contract refuses").  After a resume it may name a record
   // the client doesn't hold, since the core can't tell which records the

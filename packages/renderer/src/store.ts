@@ -3,6 +3,7 @@
 // the actions the core composed and the calls the contract defines, never a
 // verb of their own.
 import { useSyncExternalStore } from "react";
+import type { Task, WholeTask } from "@arroxy/client/status";
 import type { In, Read } from "@arroxy/contract/codec";
 import type { Action as ActionDef } from "@arroxy/contract/outcomes";
 import type { PlanAnswer, PlanPayload as PlanDef } from "@arroxy/contract/plan";
@@ -32,7 +33,6 @@ import type {
   SitePageRecord,
   SitePageRow,
   SiteRecord,
-  TaskRecord,
   TypeDefaultsRecord,
 } from "@arroxy/contract/records";
 import type { WriteReport as ReportDef } from "@arroxy/contract/calls";
@@ -58,7 +58,9 @@ import type {
   ExploreVerb,
 } from "@arroxy/client/explore";
 
-export type Task = Read<typeof TaskRecord>;
+export type { Task, WholeTask };
+/** Whether a task came with its resolved choices, as only one asked for whole does (`useWholeTask`). */
+export const isWhole = (t: Task): t is WholeTask => t.resolved !== undefined;
 /** What a feedback report carries beside the person's words, as the core shows it. */
 export type FeedbackRead = Read<typeof FeedbackRecord>;
 export type VoteRead = Read<typeof VoteRecord>;
@@ -440,7 +442,7 @@ export type Store = {
    * Reads one task as `get` does, with what only `get` carries: its offer,
    * its picks and its profile actions.
    */
-  getTask: (id: string) => Promise<Task>;
+  getTask: (id: string) => Promise<WholeTask>;
   /** The revision the core holds now of each of these tasks, by id; one it no longer has is left out. */
   taskRevisions: (ids: ReadonlyArray<string>) => Promise<ReadonlyMap<string, string>>;
   /** Reads one add as `get` does, its actions as they stand now; one the core doesn't have rejects with `AddGone`. */
@@ -556,6 +558,7 @@ export {
   useListed,
   useResultNow,
   useNamedTasks,
+  useWholeTask,
   usePaged,
   useWhole,
   useCountsOnce,

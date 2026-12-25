@@ -1,7 +1,8 @@
 // The paste's rows as a screen reads them from the live store.
-import { useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { type Add, type Task, useNamedTasks, usePasteRead, useStore } from "@/store";
-import { linksTaken, pasteRows } from "./paste";
+import { linksTaken, pasteRows, standIns, type Stands } from "./paste";
+import { resolvedNow } from "./question";
 
 /**
  * The paste's rows, the ended ones too, such as a link that failed: what the
@@ -42,4 +43,37 @@ export function usePasteTasks(paste: ReadonlyArray<Add>): {
   const rows = answered ? pasteRows(paste, own.tasks) : held;
   const known = all || answered;
   return { rows, known, reading: paste.length > 0 && !known && rows.length === 0 };
+}
+
+/**
+ * What the task of each of a paste's `rows` resolved, which the rows
+ * themselves leave out: read from the few of them that stand for all
+ * (`standIns`), and the first row's from itself. Undefined for a link still
+ * to be looked up, and until the core has first answered for it: while other
+ * rows come to stand for the links, each keeps the choices it had.
+ */
+export function usePasteChoices(rows: ReadonlyArray<Task>): (t: Task) => Task["resolved"] {
+  const last = useRef<Stands>(new Map());
+  const [first] = rows;
+  const stands = useMemo(() => {
+    const of = new Map(standIns(rows, last.current));
+    if (first) of.set(first.ref.id, first.ref.id);
+    return (last.current = of);
+  }, [rows, first]);
+  const { tasks, complete } = useNamedTasks({ ids: [...new Set(stands.values())], whole: true });
+  const read = useMemo(
+    () => ({ stands, whole: new Map(tasks.map((t) => [t.ref.id, t] as const)) }),
+    [stands, tasks],
+  );
+  // What the last watch answered, for as long as the next hasn't.
+  const before = useRef(read);
+  useEffect(() => {
+    if (complete) before.current = read;
+  }, [complete, read]);
+  const choicesIn = ({ stands, whole }: typeof read, t: Task) => {
+    const id = stands.get(t.ref.id);
+    const one = id === undefined ? undefined : whole.get(id);
+    return one && resolvedNow(one);
+  };
+  return (t) => choicesIn(read, t) ?? (complete ? undefined : choicesIn(before.current, t));
 }

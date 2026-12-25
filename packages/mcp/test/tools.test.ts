@@ -640,7 +640,7 @@ describe("get", () => {
         _tag: "queued",
         question: { plan: { x: "x".repeat(15_000) }, offer: { x: "x".repeat(9_000) } },
       },
-      // Too big to read alone, and no dotted path splits them: an array, and keys a path can't name.
+      // Too big to read alone: an array, which no dotted path splits, and choices, which one does.
       steps: ["x".repeat(20_500)],
       resolved: { "container.audio": "x".repeat(21_000) },
     };
@@ -653,12 +653,12 @@ describe("get", () => {
     expect(text.length).toBeLessThanOrEqual(RESULT_LIMIT);
     expect(got.result.isError).toBeUndefined();
     const { omitted, ...kept } = got.result.structuredContent as Record<string, any>;
-    // The state, too big to read alone, stays with its tag, opened; the others go whole, the biggest first.
-    expect(Object.keys(kept)).toEqual(["_tag", "ref", "revision", "message", "state"]);
+    // The state and the choices, too big to read alone, stay, opened; the steps go whole.  The biggest go first.
+    expect(Object.keys(kept)).toEqual(["_tag", "ref", "revision", "message", "state", "resolved"]);
     expect(kept["state"]["_tag"]).toBe("queued");
     expect(Object.keys(kept["state"]["question"])).toEqual(["offer"]);
     expect(omitted).toEqual(
-      ["resolved", "steps", "state.question.plan"].map((field) => ({
+      ["resolved.container.audio", "steps", "state.question.plan"].map((field) => ({
         fields: [field],
         read: { tool: "get", arguments: { ref, fields: [field] } },
       })),

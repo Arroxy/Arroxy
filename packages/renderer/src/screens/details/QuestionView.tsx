@@ -17,7 +17,16 @@ import { eachWords } from "@arroxy/client/formats";
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { listLevel } from "@arroxy/contract/choices";
-import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { refKey } from "@arroxy/client/live";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { type More, PaneCommand, type PaneFoot, PaneFooter, SplitButton } from "@/components/pane";
 import { keysOf } from "@/commands/dispatch";
 import { useEdit } from "@/view/edit";
@@ -205,6 +214,7 @@ function EachLine({ text }: { text: string }) {
 export function QuestionView({
   q,
   keep,
+  revision,
   onDone,
   onSending,
   onBack = onDone,
@@ -217,6 +227,8 @@ export function QuestionView({
    * under it for the window's life, so closing the details loses none.
    */
   keep: string;
+  /** The task's revision that `q` was read at. */
+  revision: string;
   onDone: () => void;
   /** An answer that ends the question goes out, and later lands or is refused. */
   onSending: (on: boolean) => void;
@@ -609,8 +621,14 @@ export function QuestionView({
     );
   };
   const profile = s.profiles.find((r) => r.ref.key === key);
+  // The answer's call, its keys in one order: a list's copy of the task and the pane's own whole
+  // one hold the same call in two, and are the same question.
+  const call = useMemo(
+    () => (answer?.call ? (JSON.parse(refKey(answer.call)) as unknown) : undefined),
+    [answer?.call],
+  );
   // The answer as Accept would send it, as `plan`'s draft; asked again when the profile changes.
-  const sent = answer?.call ? forward(answer.call as never, fills as never) : undefined;
+  const sent = call ? forward(call as never, fills as never) : undefined;
   const forAllProfile =
     forAll === undefined ? undefined : s.profiles.find((r) => r.ref.key === forAll.key);
   const draftWait = usePlanWait(
@@ -649,8 +667,10 @@ export function QuestionView({
         "section.range"
       ]?.refused
     : undefined;
-  // A pasted link's Download waits while the paste bar's change to it is on its way.
-  const barWrites = quiet && pasteSide.writing;
+  // A pasted link's Download waits while the paste bar's change to it is on its way. The bar goes
+  // by the lists' copy of the task and `q` is of the pane's own, whole one, so it waits for that
+  // one to come too: the core refuses an answer to a task it has moved past.
+  const barWrites = quiet && (pasteSide.writing || own.revision !== revision);
   // Or while the bar shows a value the core refuses, which the foot and the button then say.
   const barRefused = quiet ? pasteSide.refused : undefined;
   const whyHeld =
@@ -672,9 +692,7 @@ export function QuestionView({
   // The formats the quality rule picks under the answer as it stands, ticks
   // aside: the grid starts over at them when a choice changes them.
   const ruledCall =
-    answer?.call && formatsAt >= 0
-      ? forward(answer.call as never, fillsOf(answer, formatsAt) as never)
-      : sent;
+    call && formatsAt >= 0 ? forward(call as never, fillsOf(answer, formatsAt) as never) : sent;
   const ruled = usePlan(
     {
       of: ruledCall
@@ -712,7 +730,7 @@ export function QuestionView({
       : undefined;
   // The ask holds only for the picks and the question it was asked of: a
   // pick, Undo or the question listing more drops it.
-  const askedOf = JSON.stringify([fills, answer?.size, answer?.call]);
+  const askedOf = JSON.stringify([fills, answer?.size, call]);
   const asking = sized?.fills === askedOf ? sized.size : undefined;
   // A changed pick or question drops the ask for good, and what the last
   // send said, so neither comes back when the picks come back.

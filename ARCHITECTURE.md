@@ -1509,7 +1509,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A client that holds a record from more than one watch keeps the copy with the larger view in every set those watches fill, whatever each watch is doing;
   a read by `get` or a page of `find` carries no view, so it is no copy to keep or to replace, and a page's record stays as read until its own watch sends it;
   views of different starts of the daemon don't compare, so a client drops what it kept at each new session.
-  A core that sends a record without its `view` is not read by this client.
+  A core that sends a whole record without its `view` is not read by this client; a cut one without it, from an older core, counts as the newest.
+  A window asks for its lists of downloads with `fields`, without each one's resolved choices (`live.ts`, `leftOut`): they are about nine tenths of a record. The few a row shows or is ordered by, such as the folder and the most height, are asked for alone (`status.ts`, `rowChoiceKeys`).
+  What shows a download's choices, such as its details or a question, watches that download whole.
+  What the add panel's settings show of a paste is read whole from the few links that stand for all (`paste.ts`, `standIns`).
+  Whole and cut copies are kept apart, each newest among its own kind by its `view`, so none ever takes the other's place and the choices on screen never go missing;
+  a row and its download's details may differ until the next event.
+  The CLI and agents ask without `fields` and get whole records.
   Why: a client never applies one start's events to another's state, two sets on a screen never show different copies of one task for longer than the next event takes,
   the older copy of a task never replaces a newer one however the watches are paced,
   an agent watching a 10,000-task add reads counts, a client that slept through a task's end sees it done, not stuck, a burst of changes, such as a list's next entries, costs a round trip per batch rather than per record, and a stalled client costs the daemon at most a batch per watch.

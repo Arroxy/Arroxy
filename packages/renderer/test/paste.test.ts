@@ -7,6 +7,7 @@ import { expect, it, vi } from "vitest";
 import i18next from "i18next";
 import ICU from "i18next-icu";
 import { catalogs } from "@arroxy/client/catalogs";
+import type { Task } from "@arroxy/client/status";
 import en from "../src/locales/en.json" with { type: "json" };
 import {
   pasteDiffers,
@@ -16,6 +17,7 @@ import {
   pasteNotes,
   pasteOffers,
   pasteVaried,
+  standIns,
 } from "../src/view/paste.ts";
 
 // The bar's writes need the window's store, which no test here reaches.
@@ -170,6 +172,45 @@ it("a setting that the profiles of the paste's links give different values is to
   expect(
     pasteVaried(two, (q) => looked[(two as ReadonlyArray<unknown>).indexOf(q)])("folder"),
   ).toBe(true);
+  // One link read for several has no chapters, which says nothing of the others' videos.
+  const split = (value: string, more: object = {}) => ({
+    "split.chapters": { value, layer: "shipped", source: "automatic", ...more },
+  });
+  const [by, not] = [plan("/a", { choices: split("on") }), split("off")];
+  const none = split("off", { inactive: { code: "no_chapters" } });
+  const others = [plan("/b", { choices: not }), plan("/c", { choices: not })];
+  const splits = (...links: ReadonlyArray<ReturnType<typeof plan>>) =>
+    pasteVaried(links, (q) => (q === by ? undefined : none))("split.chapters");
+  expect(splits(by, ...others)).toBe(true);
+  // A link read for itself alone has no use for it.
+  expect(splits(by, others[0]!)).toBe(false);
+});
+
+it("of a paste's thousands of links a few are read for all, never one for another whose add, library type or own choices differ, and one not looked up for none", () => {
+  const row = (id: string, more: object = {}) =>
+    ({
+      ref: { _tag: "task", id },
+      add: "one",
+      site: "youtube",
+      readsProfile: "p",
+      kind: "video",
+      summary: {},
+      spec: { choices: {} },
+      state: { _tag: "queued" },
+      rowChoices: { folder: { value: "all" }, libraryType: { value: "video" } },
+      ...more,
+    }) as unknown as Task;
+  const rows = [
+    row("a"),
+    row("b", { rowChoices: { folder: { value: "all" }, libraryType: { value: "music" } } }),
+    row("c"),
+    row("d", { spec: { choices: { folder: "x" } } }),
+    row("e", { add: "two" }),
+    row("f", { summary: undefined }),
+  ];
+  expect(Object.fromEntries(standIns(rows))).toEqual({ a: "a", b: "b", c: "a", d: "d", e: "e" });
+  // The one read goes on standing as links join before it, so nothing is read twice.
+  expect(standIns([row("z"), ...rows], standIns(rows)).get("z" as Task["ref"]["id"])).toBe("a");
 });
 
 it("the bar offers saving where every link would save the same, and else names which links would save what", () => {

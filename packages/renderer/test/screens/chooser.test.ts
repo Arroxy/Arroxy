@@ -5,7 +5,7 @@ import type { Browser, Locator } from "playwright";
 import { Effect, Stream } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
-import { journey, openDetails } from "./journey.ts";
+import { journey, openDetails, routeCore } from "./journey.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -134,6 +134,9 @@ test("Download keeps every video but the one unticked, once more are listed, the
 
 test("a list's Download that would start an unknown number of downloads asks the yes in place first: Back or Escape steps back to the question", async () => {
   const { page, a11y } = await journey(browser, "uncounted-question");
+  const core = await routeCore(page);
+  // The pane's own copy of the list's task, whole, comes only once the yes is asked.
+  const whole = core.hold((asks) => /"of":\{"_tag":"task","id":/.test(asks));
   const details = await openDetails(page);
   const download = details.getByRole("button", { name: "Download", exact: true });
   const ask = details.getByRole("group", { name: "Start an unknown number of downloads?" });
@@ -143,6 +146,9 @@ test("a list's Download that would start an unknown number of downloads asks the
   await expect(ask).toHaveAccessibleDescription("Arroxy can't count them before they start.");
   // Not Start them: a second Enter on Download must start nothing.
   await expect(ask.getByRole("button", { name: "Back" })).toBeFocused();
+  expect(whole.asked).toBeGreaterThan(0);
+  whole.release();
+  await core.answered();
   await a11y("a list's answer asking the yes to its size");
 
   await ask.getByRole("button", { name: "Back" }).click();

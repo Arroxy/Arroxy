@@ -77,6 +77,7 @@ import type {
   SitePage,
   Store,
   Task,
+  WholeTask,
   Toast,
   TypeDefaults,
   WriteReport,
@@ -600,7 +601,7 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       return (log ?? []).map((l) => read(LogLine, l));
     },
     getTask: async (id) =>
-      read(TaskRecord, await call("get", { ref: { _tag: "task", id } })) as Task,
+      read(TaskRecord, await call("get", { ref: { _tag: "task", id } })) as WholeTask,
     taskRevisions: async (ids) => {
       const out = new Map<string, string>();
       for (let after: string | undefined, first = true; first || after !== undefined;) {
@@ -1292,14 +1293,16 @@ const tasksIn = (sets: ReadonlyArray<LiveState["sets"][string]>): ReadonlyArray<
  * holds, such as the list a task was picked in, or the caller's last watch
  * held, and `complete` is false: a named task missing then may still come.
  * After it, this watch alone says which tasks there are;
- * a record's copy is the newest the window holds, whichever watch sent it
- * (live.ts, `newest`). `reading`: the core has neither answered this watch
+ * a record's copy is the newest the window holds of its cut, whichever watch
+ * sent it (live.ts, `newest`). `reading`: the core has neither answered this watch
  * nor refused it.
  */
 export function useNamedTasks(where: {
   readonly ids?: ReadonlyArray<string>;
   readonly add?: ReadonlyArray<string>;
   readonly quietLookUp?: boolean;
+  /** Each with its resolved choices too, which the list otherwise leaves out. */
+  readonly whole?: true;
 }): {
   readonly tasks: ReadonlyArray<Task>;
   readonly complete: boolean;
@@ -1317,9 +1320,10 @@ export function useNamedTasks(where: {
       ...(where.quietLookUp === undefined ? {} : { quietLookUp: where.quietLookUp }),
     },
   };
-  const name = `named ${refKey(of)}`;
+  const as = where.whole ? "whole" : undefined;
+  const name = `named ${as ?? ""} ${refKey(of)}`;
   useEffect(
-    () => (named ? l.follow(name, of) : undefined),
+    () => (named ? l.follow(name, of, as) : undefined),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of`
     [l, name, named],
   );
@@ -1368,6 +1372,21 @@ export function useNamedTasks(where: {
     if (shown.complete) last.current = shown.tasks;
   }, [shown]);
   return shown;
+}
+
+/**
+ * `t` with its resolved choices, which no list's tasks carry, kept current
+ * while the calling screen shows it; `t` as given until they are in, which
+ * `isWhole` tells.
+ */
+export function useWholeTask(t: Task): Task {
+  const l = useCore();
+  const { id } = t.ref;
+  const name = `whole ${id}`;
+  useEffect(() => l.follow(name, { _tag: "task", id }, "whole"), [l, name, id]);
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  const [own] = set?.records.values() ?? [];
+  return (own as unknown as Task | undefined) ?? t;
 }
 
 /**

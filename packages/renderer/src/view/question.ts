@@ -98,9 +98,9 @@ export const savedChoices = (q: Question): Drafted =>
 
 /**
  * A task's resolved choices under its open question's answer as it stands: its
- * saved answer, else its preselections; with no question open, the task's own.
- * It is read by the question's own terms (`acts`, `actsUnasked`), never by a
- * plan of the answer.
+ * saved answer, else its preselections; with no question open, the task's own;
+ * undefined until the task is whole. It is read by the question's own terms
+ * (`acts`, `actsUnasked`), never by a plan of the answer.
  *
  * An asked choice holds its saved pick, as the person's. The core gives its
  * `inactive` under the preselection, so a choice the answer makes act loses
@@ -121,7 +121,7 @@ const readNow = new WeakMap<Task, Task["resolved"]>();
 
 const readResolved = (t: Task): Task["resolved"] => {
   const q = questionOf(t);
-  if (q === undefined) return t.resolved;
+  if (q === undefined || t.resolved === undefined) return t.resolved;
   const picks = savedChoices(q);
   const at = (k: string) => q.prompts.findIndex((p) => p._tag === "choice" && p.choice === k);
   type Row = {
