@@ -8543,6 +8543,40 @@ it.effect.each([
     }),
 );
 
+// Bug: its 403 read as the site letting a download through, so every download
+// the site had asked to wait went out at once.
+it.effect(
+  "a file's link that no longer works, let out by Try now while its site holds every download, ends with the site's wait as it was",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const blocked = failing({ _tag: "cooldown", on: "site", blocked: true });
+      yield* h.probe("a", "https://example.org/a");
+      yield* h.finish(yield* h.call, { error: blocked });
+      yield* TestClock.adjust("1 minute");
+      yield* h.sites.lookAgain(
+        h.step("b", "probe"),
+        {
+          link: "https://example.org/os.iso?key=1",
+          item: { site: "example.org", id: "os" },
+          downloader: "fake",
+          picks: [{ format: "f", parts: ["file:1"] }],
+          folder: h.dir,
+          newLink: false,
+        },
+        h.onEnd("b") as never,
+        0,
+        30 * S,
+      );
+      expect((yield* h.finish(yield* h.call, { error: blocked })).e).toEqual({ _tag: "stopped" });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("c", "https://example.org/c")).toMatchObject({
+        _tag: "hold",
+        hold: { code: "blocked", until: 900 * S },
+      });
+    }),
+);
+
 // Bug: a Retry, or a new link, of a file only an account may download said that
 // its link stopped working, since each is asked signed out first.
 it.effect(

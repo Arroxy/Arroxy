@@ -2798,6 +2798,7 @@ const ownEndOf = (e: DownloaderError, looking: boolean): OwnEnd | undefined => {
 };
 const isOwnEnd = (v: object): v is OwnEnd =>
   "_tag" in v && (v._tag === "stopped" || v._tag === "start_over");
+const endedOwn = (v: unknown): boolean => typeof v === "object" && v !== null && isOwnEnd(v);
 const runnerOf = <A>(
   d: Downloader,
   call: "probe" | "fetch",
@@ -7244,7 +7245,9 @@ export const makeSites = Effect.fn(function* (deps: {
                   Effect.andThen(
                     Effect.andThen(
                       Effect.andThen(
-                        settle(id, "through"),
+                        // A person's own link that led nowhere, or elsewhere,
+                        // says nothing sure of the site's limits.
+                        settle(id, endedOwn(value) ? "stopped" : "through"),
                         origin === undefined
                           ? Effect.void
                           : host.hostEnded(id, { _tag: "answered", route, origin }),
