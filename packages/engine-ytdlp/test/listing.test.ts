@@ -614,6 +614,44 @@ it.effect(
     }),
 );
 
+// The rows are captured: yt-dlp 2026.12.12, 2026-12-26, `--flat-playlist -J` of a
+// page made for it with two of Vimeo's embeds, its address since changed.
+it.effect(
+  "each of a page's several Vimeo videos is asked for with the site it plays on, all its link keeps of the page",
+  () =>
+    Effect.gen(function* () {
+      const page = "https://films.example.org/post?key=1";
+      const site = "https://films.example.org/";
+      const packed = (link: string, referer: string) =>
+        `${link}#${new URLSearchParams({ __youtubedl_smuggle: JSON.stringify({ referer }) })}`;
+      const videos = [
+        "https://player.vimeo.com/video/505682113?h=0123456789&title=0",
+        "https://player.vimeo.com/video/505682114",
+      ];
+      const rows = videos.map((v, i) => ({
+        ie_key: "Vimeo",
+        _type: "url",
+        // An embed's own fragment comes before what is packed in.
+        url: packed(i === 0 ? v : `${v}#t=30s`, page),
+        extractor: "vimeo",
+        extractor_key: "Vimeo",
+        playlist_webpage_url: page,
+        playlist_index: i + 1,
+      }));
+      const listed = yield* list(page, [{ stdout: lines(rows) }]);
+      const links = listed.rows.map((r) => r.link);
+      const named = encodeURIComponent(site);
+      expect(links).toEqual([
+        `${videos[0]}&referrer=${named}`,
+        `${videos[1]}?referrer=${named}#t=30s`,
+      ]);
+      for (const [i, link] of links.entries()) {
+        const { commands } = yield* list(link, [{ stdout: lines([rows[i]!]) }]);
+        expect(commands[0]?.args.at(-1)).toBe(packed(videos[i]!, site));
+      }
+    }),
+);
+
 it.each([
   ["https://www.youtube.com/playlist?list=OLAK5uy_fixture", "album", false],
   ["https://www.youtube.com/playlist?list=UUfixturewoodAAAAAAAAAAA", "uploads", true],

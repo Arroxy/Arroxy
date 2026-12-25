@@ -2199,7 +2199,7 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
   ];
 
   return compact<Offer>({
-    link: archivedLink(info) ?? str(info, "webpage_url") ?? link,
+    link: archivedLink(info) ?? linkFrom(str(info, "webpage_url") ?? link),
     siteId: siteIdOf(info),
     catalog: catalogOf(info),
     parts,
@@ -4467,9 +4467,10 @@ const youtubeListOf = (link: string): YoutubeList | undefined => {
 // episode as the playlist or the video it shows.  yt-dlp (2026.12.12) reads
 // `/podcast/<id>` as an empty list and fails on `/browse/MPED<id>` and
 // `/show/VL<id>`; it does read `/browse/MPSP<id>`, as that same playlist.
+// And a Vimeo video with the page it plays on (`linkFor`).
 const askedLink = (link: string): string => {
   const parsed = parseYoutubeLink(link);
-  if (parsed?.podcast !== true) return link;
+  if (parsed?.podcast !== true) return linkFor(link);
   const { page, list } = parsed;
   if (page.page === "video" && page.video !== undefined)
     return `https://www.youtube.com/watch?${new URLSearchParams({
@@ -4690,22 +4691,54 @@ const LIVE: { readonly [status: string]: Entry["live"] } = {
   post_live: "was_live",
 };
 const SMUGGLED = /#__youtubedl_smuggle=.*$/;
-// The id yt-dlp smuggled in a row's link for the item's own extractor
-// (`force_videoid`), as the generic extractor does a feed item's GUID
-// (utils' `smuggle_url`: the JSON, form-encoded in the fragment).
-const smuggledId = (raw: string): string | undefined => {
-  const at = raw.indexOf("#");
+// What yt-dlp smuggled in a link for the item's own extractor (utils'
+// `smuggle_url`: the JSON, form-encoded in a last fragment), by its name there.
+const smuggled = (raw: string, name: string): string | undefined => {
+  const at = raw.lastIndexOf("#");
   if (at < 0) return undefined;
   try {
     const data = JSON.parse(
       new URLSearchParams(raw.slice(at + 1)).get("__youtubedl_smuggle") ?? "",
     );
-    return isObj(data) && typeof data["force_videoid"] === "string" && data["force_videoid"] !== ""
-      ? data["force_videoid"]
-      : undefined;
+    return isObj(data) ? str(data, name) : undefined;
   } catch {
     return undefined;
   }
+};
+// The id of a row's item (`force_videoid`), as the generic extractor smuggles a
+// feed item's GUID.
+const smuggledId = (raw: string) => smuggled(raw, "force_videoid");
+
+// A Vimeo video whose owner lets it play only on sites they chose is refused
+// where the request names none of them, which yt-dlp reports as a network
+// Vimeo blocks.  yt-dlp smuggles the page it met the video on in the video's
+// link; outside this module the link names that page's site as a parameter of
+// its own (`PAGE`), so the video can be asked for by itself, now or after a
+// restart.  The site alone, as a browser tells Vimeo: the page's address may
+// hold a key, and the link goes into the library and the file's tags.
+const VIMEO_HOST = /^(?:www\.|player\.)?vimeo\.com$/;
+const PAGE = "referrer";
+/** A link yt-dlp gave, as the core takes it. */
+const linkFrom = (raw: string): string => {
+  const link = raw.replace(SMUGGLED, "");
+  const page = smuggled(raw, "referer");
+  if (page === undefined || !URL.canParse(page) || !URL.canParse(link)) return link;
+  const u = new URL(link);
+  if (!VIMEO_HOST.test(u.hostname)) return link;
+  u.searchParams.set(PAGE, `${new URL(page).origin}/`);
+  return u.href;
+};
+/** Such a link, as yt-dlp takes it. */
+const linkFor = (link: string): string => {
+  if (!URL.canParse(link)) return link;
+  const u = new URL(link);
+  const page = u.searchParams.get(PAGE);
+  if (!VIMEO_HOST.test(u.hostname) || page === null || !/^https?:\/\//.test(page)) return link;
+  u.searchParams.delete(PAGE);
+  u.hash = new URLSearchParams({
+    __youtubedl_smuggle: JSON.stringify({ referer: page }),
+  }).toString();
+  return u.href;
 };
 
 // A row as an entry.  A row the extractor resolved whole (a `video`, with
@@ -4719,7 +4752,7 @@ const entryOf = (row: Obj, position: number, dump: Dump, route: Route): Entry | 
   if (raw === undefined) return undefined;
   const id = str(row, "id");
   const archived = flat ? undefined : archivedLink(row);
-  const link = archived ?? raw.replace(SMUGGLED, "");
+  const link = archived ?? linkFrom(raw);
   // The list's own id for the row: a feed's item's GUID, which no link of
   // it carries, or the id of a row that carries its list's own link, as a
   // post's attachments do, so each is an entry of its own.
