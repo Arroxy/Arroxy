@@ -12,6 +12,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type ReactNode,
@@ -135,6 +136,7 @@ import {
 } from "@/components/downloads-table";
 import { qualityOf, sizeOf } from "@/view/doneSort";
 import { rowsWithin } from "@/view/downloads";
+import { movedUnder, type Seen } from "@/view/place";
 import { alike, sameRow } from "@/view/sameRow";
 import { bareWords, valueText } from "@/view/value";
 import {
@@ -850,6 +852,62 @@ export function TaskGrid({
       ].sort((a, b) => a - b);
     },
   });
+  // Rows that come or go above the view leave those in view where they are, but not at the very
+  // top, where what is new shows at once, nor while the person scrolls, nor as another order
+  // starts from its top.  The browser's own scroll anchoring is off (`overflow-anchor`), or both
+  // would move the list.
+  const seen = useRef<{
+    readonly at: number;
+    readonly rows: ReadonlyArray<Seen>;
+    /** Noted while the person scrolled, who may have gone on from there since. */
+    readonly passing: boolean;
+  }>({ at: 0, rows: [], passing: false });
+  const placed = useRef({ items, order });
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- any draw may move or measure rows; it redraws only after moving the view, which the next run finds in place
+  useLayoutEffect(() => {
+    const el = list.grid.current;
+    if (!el) return;
+    const last = placed.current;
+    placed.current = { items, order };
+    // Takes in the sizes of rows measured as they were drawn just now.
+    v.getVirtualItems();
+    const startOf = (i: number) => v.measurementsCache[i]?.start;
+    const offset = v.scrollOffset ?? 0;
+    // A scroll whose event is still to come, as to a row the keys went to, stands: the place it
+    // leaves is none to keep.  Where the list got too short for its place, the browser moved it
+    // up to its end, which is no scroll of anyone's.
+    const past = el.scrollTop - offset;
+    const goes = past > 1 || (past < -1 && el.scrollTop < el.scrollHeight - el.clientHeight - 1);
+    const scrolling = v.scrollDirection !== null;
+    const still = !scrolling && !seen.current.passing && !goes;
+    if (still && last.order === order && !alike(last.items, items)) {
+      const by = movedUnder(seen.current.rows, ({ key, index }) =>
+        startOf(items[index] === key ? index : items.indexOf(key)),
+      );
+      // From the place the rows were seen at: the virtualizer has already made up for some of
+      // the sizes that `by` holds whole.
+      const to = by === undefined ? offset : seen.current.at + by;
+      if (Math.abs(to - offset) >= 1) {
+        el.scrollTop = to;
+        // Told at once, or a row it measures before the scroll's event would scroll from the old place.
+        v.scrollOffset = el.scrollTop;
+        // The rows near the new place are drawn before anything shows, not with that event.
+        redraw();
+      }
+    }
+    // The rows in view by their places, not by what is drawn, which is still around the old one
+    // after a write above.
+    const at = v.scrollOffset ?? 0;
+    const rows: Array<Seen> = [];
+    if (at >= (v.measurementsCache[0]?.end ?? 0))
+      for (let i = v.getVirtualItemForOffset(at)?.index ?? items.length; i < items.length; i++) {
+        const start = startOf(i);
+        if (start === undefined || start >= at + el.clientHeight) break;
+        if (!heads.has(i)) rows.push({ key: items[i]!, index: i, start });
+      }
+    seen.current = { at, rows, passing: scrolling };
+  });
   // A pane opened beside the list turns the table into cards, whose rows are taller, and closed
   // turns them back: they are measured again, and the row the person was at stays in view, the
   // one with focus, else the first that showed.
@@ -929,7 +987,7 @@ export function TaskGrid({
                     className={cn(
                       // A place as tall as what it holds counts one row of it, under the headings of a
                       // table: `flex-1`, whose basis is a percentage, would count them all.
-                      "shrink grow basis-0 pb-6",
+                      "shrink grow basis-0 pb-6 [overflow-anchor:none]",
                       table ? "min-h-24" : "min-h-14",
                       table
                         ? "scroll-pt-8 overflow-auto px-2 *:min-w-[var(--cols-min)]"
@@ -1528,6 +1586,7 @@ function ListRow({
   const end = p.bulk ? null : (
     <RowMenu
       rowKey={p.row.key}
+      name={title}
       actions={actions}
       tasks={[...kids, ...(whole ?? [])]}
       label={x.t("queue.moreForList")}
@@ -1656,6 +1715,7 @@ function FinishedListRow({
   const end = p.bulk ? null : (
     <RowMenu
       rowKey={p.row.key}
+      name={title}
       actions={actions}
       tasks={[]}
       label={x.t("queue.moreForList")}
@@ -1805,6 +1865,7 @@ function TroubleRow({
     buttons && trouble.actions.length > 0 ? (
       <RowMenu
         rowKey={p.row.key}
+        name={x.t("queue.troubleCount", { count: trouble.count })}
         actions={trouble.actions}
         tasks={trouble.tasks}
         label={x.t("queue.moreForTrouble")}
@@ -2059,6 +2120,7 @@ function TaskRow({
   const end = p.bulk ? null : (
     <RowMenu
       rowKey={p.row.key}
+      name={x.name.homeShort(title)}
       actions={menu}
       tasks={[t]}
       label={x.t("queue.moreFor", { title: x.name.homeShort(title) })}
@@ -2594,6 +2656,7 @@ export function BulkBar({
               setMenu({ ...menu, open: false });
             }}
           >
+            <MenuName>{x.t("queue.troubleCount", { count: ids.length })}</MenuName>
             {items(kept, links.length > 0, last)}
           </DropdownMenuContent>
         </DropdownMenu>
@@ -2605,14 +2668,26 @@ export function BulkBar({
   );
 }
 
+/** A menu's first line, on one line: what it acts on, since it covers part of the row it is for. */
+function MenuName({ children }: { children: string }) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel title={children}>
+        <OneLine>{children}</OneLine>
+      </DropdownMenuLabel>
+    </DropdownMenuGroup>
+  );
+}
+
 /**
- * A row's ⋯ menu, which a right click on the row opens too: its actions; for
+ * A row's ⋯ menu, which a right click on the row opens too: what it is for, its actions; for
  * a finished download, the actions on its file, the copies first, then,
  * under Change this file, those that remake it, each opening in the side
  * pane; then, for a download with a link, Copy link and Open at the site.
  */
 function RowMenu({
   rowKey,
+  name,
   actions,
   tasks,
   label,
@@ -2624,6 +2699,8 @@ function RowMenu({
   files,
 }: {
   rowKey: string;
+  /** What it acts on, its first line: a download's or a list's name, or how many downloads. */
+  name: string;
   actions: ReadonlyArray<Action>;
   /** The downloads its actions reach. */
   tasks: ReadonlyArray<Task>;
@@ -2740,6 +2817,7 @@ function RowMenu({
         <MoreHorizontal aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52" {...place(at)}>
+        <MenuName>{name}</MenuName>
         {actions
           // Its details say why a file can't be made again; its ways on are here.
           .filter((a) => a.refused === undefined)

@@ -616,6 +616,10 @@ A heading sorts only by what the core can order, and looks like one that sorts o
 Each column's edge is at its start, since the name takes what the others leave: the edge then follows the pointer.
 Why: cards read best for a few downloads, and with thousands a person compares sizes, channels and dates.
 
+**Rows in view keep their place** when a download joins, ends or goes above them.
+At the very top nothing is held, so a new download shows at once; nor while the person scrolls, nor as another sort or filter starts from the top.
+Why: among thousands a person loses the row they were reading, and the pointer comes to rest on another download.
+
 **A filter never hides trouble.**
 While a filter hides a download or a notice that needs the person, one line says how many, with Show all, which takes every filter off.
 The app opens on All, and adding a download in this window shows everything again, so the new row is in sight; a filter otherwise lasts until it is taken off, also when the person goes to another screen and back.
@@ -774,6 +778,8 @@ Why: when fields, selects and toggles took the buttons' pill too (the `base-rhea
 - Icons come from one set, Lucide's outlines: 16 px in rows and buttons, 12 px in extra-small buttons.
 - Each section of the choices has its icon, the same wherever it shows: a choice group's heading in a profile, a list or a download's own choices, and the same section's heading in a download's question (part to download, subtitles, picture, sound, picture and sound together).
 - Every item of a ⋯ menu starts with its verb's icon, the one that verb has wherever it shows, an action's button and a row's own button included (`components/action-icon.tsx`, by the action's code): a column of marks lets the eye find a verb without reading the list, and one icon per verb is learned once.
+- A row's ⋯ menu begins with what it acts on, small and on one line: the download's or the list's name, or how many downloads.
+  Why: the menu covers part of its row, and in the table the name is at the other end of a wide line, while Remove and Move to trash are in it.
 - Making a value your default, or several, is a bookmark, wherever it stands: the pin is a pinned choice's alone, so each means one thing.
 - The one exception is a service's or app's own mark, where a row or a button is about that service or app (About's GitHub and Discord, the browser tab of first start's demonstration, drawn as a browser draws one, and Agents' Add to an app buttons and its list of coding agents):
   Lucide has no glyph for a brand, so it is the single-colour mark, 16 px, in the text's colour: muted in a row, the label's on a button.
