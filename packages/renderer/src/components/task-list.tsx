@@ -2418,17 +2418,19 @@ function RowMenu({
       setRecord(undefined);
     };
   }, [open, result, now]);
-  const { copies, remakes, away, find } = fileActions(
+  const { copies, remakes, adds, away, find } = fileActions(
     record?.ref.id === result ? (record?.actions ?? []) : [],
     record?.state,
   );
-  const onFile = [...copies, ...remakes];
-  const finds = find.map((a) => (
-    <DropdownMenuItem key={a.code} onClick={() => run(a)}>
+  const onFile = [...copies, ...remakes, ...adds];
+  // One that opens no pane: there is nothing to choose.
+  const atOnce = (a: Action) => (
+    <DropdownMenuItem key={a.code} disabled={a.unavailable !== undefined} onClick={() => run(a)}>
       <ActionIcon code={a.code} />
       {text(a)}
     </DropdownMenuItem>
-  ));
+  );
+  const finds = find.map(atOnce);
   const fileItem = (a: Action) => (
     <DropdownMenuItem
       key={a.code}
@@ -2503,10 +2505,12 @@ function RowMenu({
                 </DropdownMenuLabel>
                 {finds}
                 {copies.map(fileItem)}
+                {adds.map(atOnce)}
               </DropdownMenuGroup>
             ) : (
               <>
                 {copies.map(fileItem)}
+                {adds.map(atOnce)}
                 {finds}
               </>
             )}

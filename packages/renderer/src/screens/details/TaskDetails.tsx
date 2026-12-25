@@ -106,6 +106,7 @@ import { useFormatsText } from "./FormatGrid";
 import { exactText } from "@/view/value";
 import { profileNameOf } from "@/view/profile";
 import type { Exact } from "@/view/formats";
+import { Transcript, useTranscriptOf } from "./Transcript";
 import { WhyPick } from "./WhyPick";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useMakeDefault } from "@/view/makeDefault";
@@ -232,6 +233,7 @@ export function TaskDetails({
     setEditing(undefined);
     setTab("choices");
   }, [atRow]);
+  const transcript = useTranscriptOf(t);
   // Back from the editor, focus returns to the button that opened it.
   const [back, setBack] = useState(false);
   const doneEditing = () => {
@@ -759,6 +761,9 @@ export function TaskDetails({
         <TabsTrigger value="files">{x.t("details.tab.files")}</TabsTrigger>
         <TabsTrigger value="choices">{x.t("details.tab.choices")}</TabsTrigger>
         <TabsTrigger value="steps">{x.t("details.tab.steps")}</TabsTrigger>
+        {transcript ? (
+          <TabsTrigger value="transcript">{x.t("details.tab.transcript")}</TabsTrigger>
+        ) : null}
       </TabsList>
       <TabsContent value="files" className="pt-2">
         <Files t={t} />
@@ -777,6 +782,11 @@ export function TaskDetails({
       <TabsContent value="steps" className="pt-2">
         <Steps t={t} />
       </TabsContent>
+      {transcript ? (
+        <TabsContent value="transcript" className="pt-2">
+          <Transcript t={t} result={transcript} />
+        </TabsContent>
+      ) : null}
     </Tabs>,
   );
 }

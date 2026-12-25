@@ -1027,7 +1027,30 @@
     "tab": {
       "files": "Files",
       "choices": "Choices",
-      "steps": "Steps"
+      "steps": "Steps",
+      "transcript": "Transcript"
+    },
+    "transcript": {
+      "source": {
+        "uploaded": "From the uploader's captions",
+        "automatic": "From the site's automatic captions"
+      },
+      "made": "made {when}",
+      "find": "Find in the transcript",
+      "copy": "Copy text",
+      "copied": "Copied the transcript",
+      "notCopied": "Couldn't copy the transcript",
+      "show": "Show the transcript file",
+      "noMatch": "Nothing said matches those words.",
+      "unchecked": "This download has no transcript.",
+      "why": {
+        "no_captions": "The site has no captions for this video.",
+        "no_spoken_captions": "The site has no captions in the language this video is spoken in.",
+        "captions_not_sent": "The site didn't send its captions. Try again later."
+      },
+      "sourceOther": "From another source",
+      "unread": "Couldn't read the transcript.",
+      "empty": "This transcript has no words."
     },
     "listFiles": "Each video you keep from the list becomes a download of its own.",
     "noFiles": "Nothing to show until the link is looked up.",
@@ -1124,6 +1147,7 @@
     "output": {
       "subtitles": "Write the subtitle files",
       "thumbnail": "Make the thumbnail",
+      "transcript": "Write the transcript",
       "description": "Write the description",
       "metadata": "Write the info file for media servers",
       "list_files": "Make the list's own files",

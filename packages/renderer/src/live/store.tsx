@@ -975,6 +975,52 @@ export function useCountsOnce(
 }
 
 /**
+ * Every record `of` names, read with `find` a page at a time, and again
+ * whenever `changes` does; undefined until the first read is whole, or while
+ * `of` is undefined, the last read while the next is on its way, and null when
+ * the core refuses it.  For a set the core serves by `find` alone, such as
+ * one result's passages, which a watch doesn't carry: `changes` is what moves
+ * when they do, such as their result's revision.
+ */
+export function useRead<T>(
+  of: object | undefined,
+  changes: unknown,
+): ReadonlyArray<T> | null | undefined {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useRead outside StoreProvider");
+  const l = c.core;
+  const key = of === undefined ? undefined : refKey([of, changes]);
+  const [got, setGot] = useState<ReadonlyArray<T> | null>();
+  useEffect(() => {
+    if (of === undefined || key === undefined) return;
+    let stale = false;
+    const read = async () => {
+      const all: Array<T> = [];
+      let after: unknown;
+      do {
+        const page = { limit: PAGE, ...(after === undefined ? {} : { after }) };
+        const r = (await l.call("find", { of, page })) as {
+          readonly records?: ReadonlyArray<T>;
+          readonly next?: unknown;
+        };
+        all.push(...(r.records ?? []));
+        after = r.next;
+      } while (!stale && after !== undefined);
+      return all;
+    };
+    read().then(
+      (all) => stale || setGot(all),
+      () => stale || setGot(null),
+    );
+    return () => {
+      stale = true;
+    };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `of` and `changes`
+  }, [l, key]);
+  return key === undefined ? undefined : got;
+}
+
+/**
  * The sites Explore's Home offers past the ones you download from, as the
  * core serves them, read once when the caller mounts: undefined until the
  * core answers, and none when the find is refused.
@@ -1241,17 +1287,22 @@ export function useListed(of: unknown): ReadonlyArray<Listed> | undefined {
 /**
  * The result `id` names as the core holds it now, followed while the calling
  * component shows it: undefined until the watch's first snapshot is live, or
- * when the core refuses the watch; null once the result isn't there.
+ * when the core refuses the watch, or for no `id`; null once the result isn't there.
  */
-export function useResultNow(id: string): Result | null | undefined {
+export function useResultNow(id: string | undefined): Result | null | undefined {
   const c = useContext(Ctx);
   if (!c) throw new Error("useResultNow outside StoreProvider");
   const l = c.core;
   const of = { _tag: "result", id };
-  const name = `result ${refKey(of)}`;
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `id`
-  useEffect(() => l.follow(name, of), [l, name]);
-  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  const name = id === undefined ? undefined : `result ${refKey(of)}`;
+  useEffect(
+    () => (name === undefined ? undefined : l.follow(name, of)),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `id`
+    [l, name],
+  );
+  const set = useSyncExternalStore(l.subscribe, () =>
+    name === undefined ? undefined : l.get().sets[name],
+  );
   return set === undefined || set.refused !== undefined
     ? undefined
     : (([...set.records.values()][0] as unknown as Result | undefined) ?? null);

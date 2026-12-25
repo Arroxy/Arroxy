@@ -3643,6 +3643,80 @@
       "steps": {
         "text": "Steps",
         "note": "Tab name in the download details showing the steps taken and attempts made for this download."
+      },
+      "transcript": {
+        "text": "Transcript",
+        "note": "Tab name in the download details showing what the video says, as text with the time of each paragraph."
+      }
+    },
+    "transcript": {
+      "source": {
+        "uploaded": {
+          "text": "From the uploader's captions",
+          "note": "First part of the line above a transcript, saying where its words came from: the captions the uploader wrote."
+        },
+        "automatic": {
+          "text": "From the site's automatic captions",
+          "note": "First part of the line above a transcript, saying where its words came from: captions the site made by itself, which may have mistakes."
+        }
+      },
+      "made": {
+        "text": "made {when}",
+        "note": "Last part of the line above a transcript, saying on what day it was made. {when} is a short date such as 7 Dec."
+      },
+      "find": {
+        "text": "Find in the transcript",
+        "note": "Name of the box in a transcript's tab where a person types words to find in what the video says."
+      },
+      "copy": {
+        "text": "Copy text",
+        "note": "Name of the button in a transcript's tab that copies the transcript's words to the clipboard."
+      },
+      "copied": {
+        "text": "Copied the transcript",
+        "note": "Short message shown after the transcript's words were copied to the clipboard."
+      },
+      "notCopied": {
+        "text": "Couldn't copy the transcript",
+        "note": "Short message shown when the transcript's words could not be copied to the clipboard."
+      },
+      "show": {
+        "text": "Show the transcript file",
+        "note": "Name of the button in a transcript's tab that shows the transcript's text file in the computer's file manager."
+      },
+      "noMatch": {
+        "text": "Nothing said matches those words.",
+        "note": "Message in a transcript's tab when the words a person searched for are not in it."
+      },
+      "unchecked": {
+        "text": "This download has no transcript.",
+        "note": "Message in a transcript's tab when a download has no transcript and Arroxy has no reason to give."
+      },
+      "why": {
+        "no_captions": {
+          "text": "The site has no captions for this video.",
+          "note": "Message in a transcript's tab: the site offers no captions, so no transcript could be made."
+        },
+        "no_spoken_captions": {
+          "text": "The site has no captions in the language this video is spoken in.",
+          "note": "Message in a transcript's tab: the site has captions, but none in the language spoken, so no transcript was made."
+        },
+        "captions_not_sent": {
+          "text": "The site didn't send its captions. Try again later.",
+          "note": "Message in a transcript's tab: the site did not send its captions when asked, so no transcript was made yet."
+        }
+      },
+      "sourceOther": {
+        "text": "From another source",
+        "note": "First part of the line above a transcript when Arroxy has no words for where its text came from."
+      },
+      "unread": {
+        "text": "Couldn't read the transcript.",
+        "note": "Message in a transcript's tab when the core refused to give the transcript's text."
+      },
+      "empty": {
+        "text": "This transcript has no words.",
+        "note": "Message in a transcript's tab when it exists but holds no text."
       }
     },
     "listFiles": {
@@ -3977,6 +4051,10 @@
       "thumbnail": {
         "text": "Make the thumbnail",
         "note": "Name of one step in a download's list of steps: the download's cover picture is made as a JPEG file beside the media."
+      },
+      "transcript": {
+        "text": "Write the transcript",
+        "note": "Name of one step in a download's list of steps: the text of what is said, made from the site's captions, is written."
       },
       "description": {
         "text": "Write the description",

@@ -17,6 +17,7 @@ import type {
   ResetRecord,
   NotesRecord,
   ListedRecord,
+  PassageRecord,
   ProfileGroupRecord,
   ProfileRecord,
   ItemRecord,
@@ -67,6 +68,8 @@ export type NotesRead = Read<typeof NotesRecord>;
 export type Add = Read<typeof AddRecord>;
 /** A file the library records, with the actions that fit it. */
 export type Result = Read<typeof ResultRecord>;
+/** A paragraph of a result's current transcript. */
+export type Passage = Read<typeof PassageRecord>;
 /** One entry a list's question lists, as its walk listed it. */
 export type Listed = Read<typeof ListedRecord>;
 export type Queue = Read<typeof QueueRecord>;
@@ -528,6 +531,7 @@ export {
   usePaged,
   useWhole,
   useCountsOnce,
+  useRead,
   usePaste,
   usePopular,
   useOff,

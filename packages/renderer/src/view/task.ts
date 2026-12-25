@@ -123,7 +123,14 @@ export const stepText = (
   if (own !== undefined) return t(`step.output.${own}`);
   return t(`step.pass.${s.op ?? "other"}`, { defaultValue: t("step.pass.other") });
 };
-const ownOutputs = ["subtitles", "thumbnail", "description", "metadata", "list_files"];
+const ownOutputs = [
+  "subtitles",
+  "thumbnail",
+  "transcript",
+  "description",
+  "metadata",
+  "list_files",
+];
 // The key of the words for a pass that makes one file of its own: a list's
 // two files read apart by their part, and a subtitles-only task's tracks,
 // whose output is its media, by theirs.

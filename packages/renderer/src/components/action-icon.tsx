@@ -23,6 +23,7 @@ import {
   Play,
   RotateCcw,
   Scissors,
+  ScrollText,
   ShieldBan,
   Star,
   Trash2,
@@ -63,6 +64,7 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   // Where a file that moved is now.
   find_it: FileSearch,
   pick_result_file: MousePointer2,
+  make_transcript: ScrollText,
 };
 
 /** The icon of the verb `code`, decorative beside its words; none for a verb without one. */
