@@ -6952,6 +6952,108 @@
         "text": "No {words} matches",
         "note": "Status line when a search found nothing. {words} is the item's kind in English words, plural."
       },
+      "itemFolder": {
+        "text": "in {folder}",
+        "note": "Under a playlist's name in the command line's `library show`: the folder its files are in. {folder} is a path."
+      },
+      "itemHas": {
+        "text": "has {have, number} of the {kept, number} you chose",
+        "note": "Under a playlist's name in the command line's `library show`: of the videos or songs the person chose from it, how many Arroxy has files of."
+      },
+      "libraryEmpty": {
+        "text": "Nothing here yet: what you download shows here",
+        "note": "Printed by the command line's `library list` while the Library holds nothing."
+      },
+      "libraryHolds": {
+        "text": "{count, plural, one {# in it} other {# in it}}",
+        "note": "After a playlist's or an album's name in the command line's `library list`: how many videos, songs or other things of it the person has."
+      },
+      "libraryTakenOut": {
+        "text": "{count, plural, one {# taken out} other {# taken out}}",
+        "note": "After a playlist's name in the command line's `library list`: how many things of it the person took out of the Library, which hides them and keeps their files."
+      },
+      "trashGoes": {
+        "text": "{count, plural, =0 {Nothing of it would go to the trash} one {# file would go to the trash} other {# files would go to the trash}}",
+        "note": "First line of what the command line's `library remove` prints before it asks: how many files of a video, playlist or album it would move to the trash."
+      },
+      "trashGone": {
+        "text": "  {count, plural, one {# file is no longer there} other {# files are no longer there}}",
+        "note": "Under how many files `library remove` would move to the trash: how many more it knows of that the person has deleted or moved since. The yes takes them off the list too. Keep the two spaces at the start."
+      },
+      "trashStays": {
+        "text": "  Stays: {title} ({why})",
+        "note": "Under how many files go to the trash, a line for each thing whose files stay. {title} is its name, {why} one of the reasons under trashWhy. Keep the two spaces at the start."
+      },
+      "trashStaysMore": {
+        "text": "  {count, plural, one {# more stays} other {# more stay}}",
+        "note": "After the first things that stay, how many more do. Keep the two spaces at the start."
+      },
+      "trashUnknown": {
+        "text": "  {count, plural, one {# was} other {# were}} here before Arroxy kept track of what you added yourself, so {count, plural, one {it stays} other {they stay}}. To move {count, plural, one {it} other {them}} too, add --unknown-too",
+        "note": "In the question of `library remove`: things of the playlist from before an update, of which Arroxy can't tell whether the person downloaded them by themselves. The flag --unknown-too stays as typed. Keep the two spaces at the start."
+      },
+      "trashAsk": {
+        "text": "{count, plural, =0 {Remove it from the Library?} one {Move this file to the trash?} other {Move these # files to the trash?}}",
+        "note": "Question asked on the terminal by `library remove`, after the lines that say what goes and what stays; with 0, none of its files is there any more, or their drive has no trash, so only its entry goes. The answer is typed y or n after it."
+      },
+      "trashWhy": {
+        "direct": {
+          "text": "you got it by itself too",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: the person downloaded this one by itself too, not only with the playlist."
+        },
+        "unknown": {
+          "text": "it is in another playlist you may have added yourself",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: another playlist holds it, and Arroxy can't tell whether the person added that one."
+        },
+        "taken_out": {
+          "text": "you took it out of the Library by itself",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: the person hid this one from the Library by itself; its file stays."
+        },
+        "held": {
+          "text": "another playlist has it",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: another playlist or album the person has holds it too."
+        },
+        "busy": {
+          "text": "it is still downloading",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: a download of it hasn't ended."
+        },
+        "offline": {
+          "text": "its drive isn't connected",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: its file is on a drive or share that isn't connected now."
+        },
+        "unseen": {
+          "text": "its file wasn't found, and Arroxy can't look into the folder it was in",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: the file isn't there, and its folder can't be read now, so the file may still be somewhere."
+        },
+        "folder_gone": {
+          "text": "the folder its file was in isn't there",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: the whole folder is gone, moved or renamed, so the file may be with it."
+        },
+        "changed": {
+          "text": "its file changed since Arroxy made it, and the trash won't take it",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: the person or a program changed the file, and the trash won't take it."
+        },
+        "no_trash": {
+          "text": "the trash takes no files from its folder",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: the trash takes no files from the folder it is in, as on a drive without one."
+        },
+        "trash_off": {
+          "text": "its drive's trash is turned off",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: the person turned the recycle bin off for that drive."
+        },
+        "too_large": {
+          "text": "it is too large for its drive's trash",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: the drive's recycle bin can't hold a file that large."
+        },
+        "long_path": {
+          "text": "its file's path is too long for the trash",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: Windows' recycle bin takes no file whose folder and name together are that long."
+        },
+        "odd_name": {
+          "text": "a name in its file's path ends in a dot or a space, which the trash can't take",
+          "note": "Why something stays when a playlist or a video moves to the trash, in brackets after its name: the file's own name or a folder's ends in a dot or a space, which Windows' recycle bin refuses."
+        }
+      },
       "fileOnDrive": {
         "text": "On {drive}, not connected",
         "note": "Shown in brackets after a file's path in the command line's `result show`: the file is on a drive or network share that isn't connected now. {drive} is the drive's name, such as Media or E:, the last folder of where it was connected or its drive letter."

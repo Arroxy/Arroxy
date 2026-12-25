@@ -2184,6 +2184,120 @@ it("sends nothing for a set's action the core lists with nothing to reach, and s
   );
 });
 
+it("library remove moves nothing before a yes: it says how many files would go and what stays and why, then sends back what it listed; what its drive has no trash for goes only on a yes to that", async () => {
+  // Hand-written, modeled on the dry run and the removal of a playlist one of
+  // whose videos the person got by itself too (calls.ts, `TrashQuestion`).
+  const ref = { _tag: "item", site: "youtube", id: "PL1" };
+  const noReach = {
+    tasks: { count: 0, of: { _tag: "task", where: { ids: [] } } },
+    adds: { count: 0, of: { _tag: "add", where: { ids: [] } } },
+  };
+  const report = (more: Obj) => ({
+    ref,
+    outcome: "removed",
+    changed: [],
+    skipped: [],
+    reach: noReach,
+    notices: [],
+    ...more,
+  });
+  const listed = { batch: [{ ref, revision: "3", listed: "q_1" }] };
+  const item = {
+    _tag: "item",
+    ref,
+    revision: "3",
+    message: "Bread",
+    notices: [],
+    actions: [
+      {
+        code: "move_to_trash",
+        message: "Move to trash",
+        call: { _tag: "remove", batch: [{ ref, revision: "3" }], dryRun: true },
+      },
+    ],
+  };
+  const trash = {
+    listed: "q_1",
+    things: 4,
+    files: 4,
+    notFound: 1,
+    stays: [{ item: { ...ref, id: "v2" }, title: "Rolls", why: "direct" }],
+    staying: 1,
+  };
+  const yes = {
+    code: "trash_listed",
+    message: "Move to trash",
+    call: { _tag: "remove", ...listed },
+  };
+  const remove = (args: ReadonlyArray<string>, typed?: readonly [string, string], q: Obj = {}) =>
+    run(
+      ["library", "remove", "youtube/PL1", ...args],
+      (m, p) =>
+        m === "get"
+          ? item
+          : p["dryRun"] === true
+            ? {
+                dryRun: true,
+                results: [
+                  report({ actions: [yes], ...q, trash: { ...trash, ...(q["trash"] as Obj) } }),
+                ],
+                notices: [],
+              }
+            : { dryRun: false, results: [report({})], notices: [] },
+      [],
+      typed === undefined ? undefined : [typed],
+    );
+  const sent = (r: { calls: ReadonlyArray<{ method: string; payload: Obj }> }) =>
+    r.calls.filter((c) => c.method === "remove" && c.payload["dryRun"] !== true);
+  const stays = "Stays: Rolls (you got it by itself too)";
+  for (const r of [await remove(["--no-input"]), await remove([], ["these 3 files", "n"])]) {
+    expect(sent(r)).toEqual([]);
+    expect(r.code).toBe(2);
+    // One of the four is gone already.
+    expect(r.printed).toContain("3 files would go to the trash");
+    expect(r.printed).toContain("1 file is no longer there");
+    expect(r.printed).toContain(stays);
+  }
+  for (const r of [await remove(["--yes"]), await remove([], ["these 3 files", "y"])]) {
+    expect(sent(r).map((c) => c.payload)).toEqual([listed]);
+    expect(r.code).toBe(0);
+    expect(r.printed).toContain(stays);
+  }
+
+  // On a drive with no trash, nothing goes but for good, which --yes never says.
+  const forGood = { batch: [{ ref, revision: "3", forGood: ["/nas/Bread.mp4"] }] };
+  const noTrash = {
+    outcome: "refused",
+    trash: { files: 0, notFound: 0, stays: [{ item: ref, title: "Bread", why: "no_trash" }] },
+    skipped: [
+      {
+        code: "goes_for_good",
+        message: "/nas/Bread.mp4 would be deleted for good: Its drive has no trash",
+        params: { path: "/nas/Bread.mp4", why: "no_trash" },
+        count: 1,
+        of: { _tag: "result", id: "r1" },
+      },
+    ],
+    actions: [
+      {
+        code: "delete_for_good",
+        message: "Delete for good",
+        deletes: true,
+        confirm: true,
+        call: { _tag: "remove", ...forGood },
+      },
+    ],
+  };
+  const scripted = await remove(["--yes", "--no-input"], undefined, noTrash);
+  expect(sent(scripted)).toEqual([]);
+  expect(scripted.printed).toContain(commandLine(["arroxy", "call", "remove", jsonWord(forGood)]));
+  for (const r of [
+    await remove(["--for-good"], undefined, noTrash),
+    await remove([], ["for good?", "y"], noTrash),
+  ])
+    expect(sent(r).map((c) => c.payload)).toEqual([forGood]);
+});
+
 it("deletes files their drive's trash won't take only on a typed yes or --for-good, never --yes, and reports the whole removal", async () => {
   // Hand-written, modeled on a set's removal in front.ts (`resultRemoval`):
   // one of two went to the trash, and the other's drive has none.

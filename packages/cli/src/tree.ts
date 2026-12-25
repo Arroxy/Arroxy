@@ -453,10 +453,28 @@ const actionFixed = (t: TypeInfo) => [
   ...(t.type === "entry" ? entryFlagNames : []),
   ...(t.type === "add" ? ["how-many"] : []),
   ...(t.type === "result" ? ["for-good"] : []),
+  ...(t.type === "item" ? ["unknown-too", "for-good"] : []),
 ];
 
 // The flags every `list` command has; the filters' come after them.
 const listFixed = ["set", "sort", "reverse", "limit", "after", "count-by"];
+
+type Verbs = { readonly [code: string]: string };
+/**
+ * A second noun over one record type: the same commands, over the part of
+ * its records a person means by the noun.
+ */
+interface Shelf {
+  readonly noun: string;
+  readonly help: string;
+  /** The actions it has, each by its verb here. */
+  readonly verbs: Verbs;
+  /** What `list` keeps where no flag says otherwise. */
+  readonly where: Obj;
+  readonly sort: string;
+  readonly line: (r: Obj) => string;
+  readonly none: () => ReadonlyArray<string>;
+}
 
 // What a type's noun has, for printing commands a user can run: its own
 // subcommands, which an action code with one of their names gives way to
@@ -478,13 +496,13 @@ const actionFlags = (t: TypeInfo, params: ReadonlyArray<Field>) => {
   const own = fieldFlags(params, actionFixed(t));
   return { own, filters: fieldFlags(t.filters ?? [], [...actionFixed(t), ...own.names]) };
 };
-const nounCommands = (t: TypeInfo): NounCommands => ({
+const nounCommands = (t: TypeInfo, verbs: Verbs = {}): NounCommands => ({
   own: ownSubcommands(t),
   filterFlagsOf: (code) =>
     actionFlags(t, t.actions.find((a) => a.code === code)?.params ?? []).filters,
   paramFlagsOf: (code) => actionFlags(t, t.actions.find((a) => a.code === code)?.params ?? []).own,
   paramKeysOf: (code) => (t.actions.find((a) => a.code === code)?.params ?? []).map((f) => f.key),
-  verb: (code) => verbOf(t, code),
+  verb: (code) => verbs[code] ?? verbOf(t, code),
   setTakes: setTakesOf([t]),
 });
 // An action's subcommand: its code in kebab case, less a last word that
@@ -517,6 +535,8 @@ const makesNoDownload: ReadonlySet<string> = new Set([
   "use_this_file",
   "open_file",
   "open_with",
+  "show_folder",
+  "download_again",
   "get_transcript",
   "stop_text",
   "save_transcript",
@@ -913,6 +933,60 @@ const noSleepText = (queue: Obj, w: Wording): string | undefined =>
       })
     : undefined;
 
+// Move to trash of a thing or a list: `asked` is its dry run's answer, which
+// says what would go and what stays; the yes, here or as `--yes`, sends back
+// what it listed.  Things nobody recorded who asked for stay, but with
+// `--unknown-too`.  Where no file may go to the trash, those that may go for
+// good are asked about, as after a removal.
+const trashItem = (
+  asked: Obj,
+  o: { readonly yes: boolean; readonly unknownToo: boolean; readonly forGood: boolean },
+) =>
+  Effect.gen(function* () {
+    const result = (asked["results"] as ReadonlyArray<Obj>)[0]!;
+    const q = result["trash"] as Obj | undefined;
+    if (q === undefined) return yield* reportWrite(asked);
+    const w = yield* Wording;
+    const unknown = q["unknown"] as Obj | undefined;
+    const code = o.unknownToo && unknown !== undefined ? "trash_unknown_too" : "trash_listed";
+    const yes = (result["actions"] as ReadonlyArray<Obj>).find((a) => a["code"] === code);
+    const sum = (k: string) => Number(q[k]) + (o.unknownToo ? Number(unknown?.[k] ?? 0) : 0);
+    const gone = sum("notFound");
+    const files = sum("files") - gone;
+    const stays = q["stays"] as ReadonlyArray<Obj>;
+    const left = Number(q["staying"]) - stays.length;
+    const text = [
+      say("tree.trashGoes", { count: files }),
+      ...(gone > 0 ? [say("tree.trashGone", { count: gone })] : []),
+      ...stays.map((x) =>
+        say("tree.trashStays", {
+          title: String(x["title"]),
+          why: say(`tree.trashWhy.${String(x["why"])}`),
+        }),
+      ),
+      ...(left > 0 ? [say("tree.trashStaysMore", { count: left })] : []),
+      ...(unknown === undefined || o.unknownToo || Number(unknown["things"]) === 0
+        ? []
+        : [say("tree.trashUnknown", { count: unknown["things"] })]),
+    ];
+    const label = w.code("action", (yes ?? {}) as Coded);
+    // What the yes sends may be of unknown origin alone, with no file for the trash.
+    const nothing = files + gone === 0 && code === "trash_listed";
+    if (yes === undefined || nothing) {
+      if (forGoodOf(asked) === undefined) {
+        yield* emit("write", asked, () => text.join("\n"));
+        return yield* new Exit({ code: exitCodes.failed });
+      }
+      if (!(yield* Json)) yield* emit("write", asked, () => text.join("\n"));
+      return yield* reportRemoval(asked, o.forGood);
+    }
+    if (!(o.yes && (yield* Json))) yield* emit("write", asked, () => text.join("\n"));
+    if (!(yield* confirmed(say("tree.trashAsk", { count: files }), o.yes)))
+      return yield* usageSay("tree.needsYes", () => ({ label }));
+    const { _tag: _, ...payload } = yes["call"] as Obj;
+    yield* reportRemoval((yield* (yield* Core).call("remove", payload)) as Obj, o.forGood);
+  });
+
 // Sends the one action that matches the code and the params given.
 const run = (
   noun: string,
@@ -924,9 +998,10 @@ const run = (
   o: {
     readonly yes: boolean;
     readonly at?: { readonly from: string; readonly all: ReadonlyArray<Placed> } | undefined;
-    // A result's Remove: the person's yes to files the trash
-    // won't take, which `--yes` never is.
+    // A result's Remove and an item's Move to trash: the person's yes to
+    // files the trash won't take, which `--yes` never is.
     readonly forGood?: boolean;
+    readonly unknownToo?: boolean; // Move to trash's (`trashItem`)
     // An action that is an add, followed as `arroxy add` follows one.
     readonly noWait?: boolean;
     readonly timeout?: number | undefined;
@@ -1092,6 +1167,12 @@ const run = (
     const answer = yield* core.call(method, payload);
     if (code === "new_link") return yield* reportNewLink(ref, answer, o.link!);
     if (code === "look_for_update") return yield* reportLook(ref, answer, lookedBefore);
+    if (code === "move_to_trash")
+      return yield* trashItem(answer as Obj, {
+        yes: o.yes,
+        unknownToo: o.unknownToo === true,
+        forGood: o.forGood === true,
+      });
     // An offered add answers as `add` does, not as a write.  An action on a
     // result is followed as `arroxy add` follows one; any other, such as a
     // notice's fix, returns once it is sent, as every verb does: its tasks
@@ -1463,14 +1544,14 @@ const triedNow = (answer: Obj, w: Wording) =>
     }
   });
 
-const commandsFor = (view: SchemaView, t: TypeInfo) => {
-  const noun = nounOf(t.type);
+const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
+  const noun = shelf?.noun ?? nounOf(t.type);
   const words = wordsOf(noun);
   const filters = t.filters ?? [];
   const settable = t.variants.some((v) => v.spec.length > 0);
   const hasChoices = t.variants.some((v) => v.spec.some((f) => f.key === "choices"));
-  const n = nounCommands(t);
-  const refArg = Argument.String(noun).pipe(
+  const n = nounCommands(t, shelf?.verbs);
+  const refArg = Argument.String(shelf === undefined ? noun : nounOf(t.type)).pipe(
     Argument.withDescription(
       takesLanguage(t)
         ? `The language to read the ${words} in, a tag such as de or pt-BR (the one this terminal shows by default)`
@@ -1619,7 +1700,16 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
               )
             : undefined;
         yield* emit("record", record, () =>
-          recordText(noun, n, record, w, listOf(view), profileName, valueLines, troubles),
+          recordText(
+            noun,
+            n,
+            record,
+            w,
+            listOf(view, shelf?.noun),
+            profileName,
+            valueLines,
+            troubles,
+          ),
         );
         if (record["_tag"] === "absent") return yield* new Exit({ code: exitCodes.failed });
       }).pipe(Effect.catchTag("Refused", (r) => refused(r, { fields: "field" }))),
@@ -1701,19 +1791,25 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             const limit = Option.getOrUndefined(i["limit"] as Option.Option<number>);
             const after = Option.getOrUndefined(i["after"] as Option.Option<string>);
             const countBy = (i["countBy"] as ReadonlyArray<string> | undefined) ?? [];
-            const { json, page } = yield* findPage(t.type, where, {
-              ...(sort === undefined ? {} : { sort }),
-              ...(i["reverse"] === true ? { reverse: true } : {}),
-              ...(countBy.length === 0 ? {} : { groupBy: countBy }),
-              ...(limit === undefined && after === undefined
-                ? {}
-                : {
-                    page: {
-                      ...(limit === undefined ? {} : { limit }),
-                      ...(after === undefined ? {} : { after }),
-                    },
-                  }),
-            });
+            const counts = countBy.length > 0;
+            const order = sort ?? (counts ? undefined : shelf?.sort);
+            const { json, page } = yield* findPage(
+              t.type,
+              { ...shelf?.where, ...where },
+              {
+                ...(order === undefined ? {} : { sort: order }),
+                ...(i["reverse"] === true ? { reverse: true } : {}),
+                ...(countBy.length === 0 ? {} : { groupBy: countBy }),
+                ...(limit === undefined && after === undefined
+                  ? {}
+                  : {
+                      page: {
+                        ...(limit === undefined ? {} : { limit }),
+                        ...(after === undefined ? {} : { after }),
+                      },
+                    }),
+              },
+            );
             const next = page._tag === "unknown" || page._tag === "groups" ? undefined : page.next;
             // A profile's line names the group it is in, by the name that group shows.
             const groups =
@@ -1735,7 +1831,12 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             const signIns =
               t.type === "signin" && json["_tag"] === "records" && !(yield* Json)
                 ? yield* signInLines(json, where, w)
-                : undefined;
+                : shelf === undefined
+                  ? undefined
+                  : {
+                      of: shelf.line,
+                      ...(Object.keys(where).length === 0 ? { none: shelf.none() } : {}),
+                    };
             // Counts by trouble say each in one of its tasks' words.
             const troubles =
               json["_tag"] === "groups" && countBy.includes("trouble") && !(yield* Json)
@@ -1759,7 +1860,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             };
             yield* emit("page", json, () =>
               [
-                pageText(noun, json, next, listOf(view), w, groups, troubles, lines),
+                pageText(noun, json, next, listOf(view, shelf?.noun), w, groups, troubles, lines),
                 ...(none && json["problem"] === undefined ? unmatched(noun, where) : []),
               ].join("\n"),
             );
@@ -2217,6 +2318,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
   const fromNotices: Array<Built> = [];
   for (const a of t.actions) {
     if (a.code === "answer" || a.code === "save_answer") continue;
+    if (shelf !== undefined && shelf.verbs[a.code] === undefined) continue;
     // The feedback record's send is `feedback send`, which fills its slots.
     if (a.code === "send_report" || a.code === "send_report_with_links") continue;
     // A report about a download is `feedback send --about`, as `show` prints it.
@@ -2249,7 +2351,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
       ? ""
       : ` (${clashing.join(", ")}: an action, not this command's own; send it with arroxy call, from what show prints)`;
   return Command.make(noun).pipe(
-    Command.withDescription(`${nounHelp[t.type] ?? t.description ?? noun}${also}`),
+    Command.withDescription(`${shelf?.help ?? nounHelp[t.type] ?? t.description ?? noun}${also}`),
     Command.withSubcommands(
       fromNotices.length === 0
         ? commands
@@ -2318,12 +2420,22 @@ const actionCommand = (
         Flag.optional,
       ),
       yes: Flag.Boolean("yes").pipe(Flag.withDescription("Confirm it"), Flag.withDefault(false)),
-      ...(t.type !== "result" || a.code !== "remove"
+      ...((t.type !== "result" || a.code !== "remove") && a.code !== "move_to_trash"
         ? {}
         : {
             forGood: Flag.Boolean("for-good").pipe(
               Flag.withDescription(
                 "Delete a file for good where the trash won't take it, without asking",
+              ),
+              Flag.withDefault(false),
+            ),
+          }),
+      ...(a.code !== "move_to_trash"
+        ? {}
+        : {
+            unknownToo: Flag.Boolean("unknown-too").pipe(
+              Flag.withDescription(
+                "Also move what was here before Arroxy kept track of what you added yourself",
               ),
               Flag.withDefault(false),
             ),
@@ -2474,6 +2586,7 @@ const actionCommand = (
         const o = {
           yes: i["yes"] as boolean,
           forGood: i["forGood"] === true,
+          unknownToo: i["unknownToo"] === true,
           ...(!follows
             ? {}
             : {
@@ -2643,11 +2756,11 @@ const listField = (key: string, i: Obj) => {
 
 // The command that lists a set a record counts, such as a queue section's
 // tasks: its type's `list` with the filters' flags.
-const listOf = (view: SchemaView) => (of: Obj) => {
+const listOf = (view: SchemaView, noun?: string) => (of: Obj) => {
   const type = view.types.find((x) => x.type === of["_tag"]);
   return commandLine([
     "arroxy",
-    nounOf(String(of["_tag"])),
+    noun ?? nounOf(String(of["_tag"])),
     "list",
     ...targetWords(of, fieldFlags(type?.filters ?? [], listFixed)),
   ]);
@@ -2922,6 +3035,28 @@ const recordText = (
       );
     }
   lines.push(...lyricsState(r, w).map((l) => `  ${l}`));
+  // Of one the Library shows, its files, by the command that shows them, or
+  // looks for one not found; and what a list has of all its adds kept, and where.
+  if (r["_tag"] === "item" && r["library"] !== undefined) {
+    for (const g of (r["results"] as ReadonlyArray<Obj> | undefined) ?? [])
+      for (const x of g["results"] as ReadonlyArray<Obj>) {
+        const at = String(g["state"]);
+        const verb = at === "not_found" ? "find-it" : "show";
+        lines.push(
+          `  ${w.value("Kind", String(g["kind"]))}: ${w.value("RecordedState", at, stateWords(at))}  (arroxy result ${verb} ${refText(x)})`,
+        );
+      }
+    const list = r["list"] as Obj | undefined;
+    const tallies = ((list?.["completeness"] as ReadonlyArray<Obj> | undefined) ?? []).map(
+      (c) => c["completeness"] as Obj,
+    );
+    const total = (k: string) =>
+      tallies.reduce((n, c) => n + Number((c[k] as Obj | undefined)?.["count"] ?? 0), 0);
+    if (total("kept") > 0)
+      lines.push(`  ${say("tree.itemHas", { have: total("have"), kept: total("kept") })}`);
+    for (const f of (list?.["folders"] as ReadonlyArray<Obj> | undefined) ?? [])
+      lines.push(`  ${say("tree.itemFolder", { folder: String(f["folder"]) })}`);
+  }
   // Each field and choice by its flag's name, which sets it, and its value
   // in the words that flag takes.
   // A choice handed to another layer (Make this your default, Update) stays
@@ -3590,4 +3725,38 @@ export const headline = (r: Obj, w: Wording) =>
 
 // One command per record type the core serves.
 export const fromSchema = (view: SchemaView): ReadonlyArray<Built> =>
-  view.types.map((t) => (t.type === "reset_arroxy" ? resetCommand : commandsFor(view, t)));
+  view.types.flatMap((t) => [
+    // The Library, where the core serves it, comes before what it is made of.
+    ...(t.type === "item" && t.actions.some((a) => a.code === "take_out")
+      ? [commandsFor(view, t, library)]
+      : []),
+    t.type === "reset_arroxy" ? resetCommand : commandsFor(view, t),
+  ]);
+
+// The Library: each thing the person has files of, once, a playlist with
+// what it holds as one (ARCHITECTURE.md, Library, "The Library shows each
+// thing it has files of once").
+const library: Shelf = {
+  noun: "library",
+  help: "What you have: each video, song or document once, and each playlist or album with what it holds. `library remove` moves files to the trash and asks first; `library take-out` hides a thing and keeps its files",
+  verbs: {
+    take_out: "take-out",
+    put_back: "put-back",
+    get_missing: "get-missing",
+    move_to_trash: "remove",
+  },
+  where: { shown: ["entry"] },
+  sort: "newest",
+  line: (r) => {
+    const l = (r["library"] as Obj | undefined) ?? {};
+    const facts = [
+      ...(Number(l["things"] ?? 0) > 0 ? [say("tree.libraryHolds", { count: l["things"] })] : []),
+      ...(Number(l["takenOut"] ?? 0) > 0
+        ? [say("tree.libraryTakenOut", { count: l["takenOut"] })]
+        : []),
+    ];
+    const name = String(r["message"]);
+    return facts.length === 0 ? name : `${name}  (${facts.join(", ")})`;
+  },
+  none: () => [say("tree.libraryEmpty")],
+};

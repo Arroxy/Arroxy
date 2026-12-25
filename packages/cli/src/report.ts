@@ -35,7 +35,8 @@ type Obj = { readonly [k: string]: unknown };
 export const nounOf = (type: string) => (type === "add" ? "request" : type.replaceAll("_", "-"));
 // A noun as a sentence says it, in the glossary's words: `profile group`
 // for the command's `profile-group`.
-export const wordsOf = (noun: string) => noun.replaceAll("-", " ");
+// What the library holds are items.
+export const wordsOf = (noun: string) => (noun === "library" ? "item" : noun.replaceAll("-", " "));
 
 // Each noun's line in the help, in a user's words; a record type a newer
 // core adds shows the contract's own message.
