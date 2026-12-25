@@ -3987,6 +3987,25 @@ describe("error table", () => {
   });
 
   // Hand-written from yt-dlp's source (2026.12.12, `common.py`, `vimeo.py`).
+  // Bug: one expired link to a file held every other download at its site.
+  it("a refused link that names a file is refused alone, while any other page's refusal is its site's", () => {
+    const classOf = (link: string, extractor = "generic") => {
+      const e = probeFailed({
+        stderr: [`ERROR: [${extractor}] Unable to download webpage: HTTP Error 403: Forbidden`],
+        reading: { extractor, link },
+      });
+      return e._tag === "engine_error" ? e.class : e;
+    };
+    for (const link of ["https://share.test/d/photos.zip?key=1", "https://share.test/one.iso"])
+      expect(classOf(link)).toEqual({ _tag: "downloader", why: "refused" });
+    for (const [link, extractor] of [
+      ["https://share.test/watch/1", "generic"],
+      ["https://share.test/clip.mp4", "generic"],
+      ["https://rumble.com/notes.zip", "Rumble"],
+    ] as const)
+      expect(classOf(link, extractor)).toEqual({ _tag: "cooldown", on: "site", blocked: true });
+  });
+
   it("a look-up that failed at a page's video names the video's link, but not one that needs its page, nor where its reader failed before naming one", () => {
     const stopped = (extractor: string, link: string, line: string) =>
       (probeFailed({ stderr: [line], reading: { extractor, link } }) as { stoppedAt?: string })

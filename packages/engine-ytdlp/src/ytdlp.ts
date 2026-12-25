@@ -1230,7 +1230,9 @@ interface Reading {
 // extractor that failed is the one whose link the run named last: one that
 // fails while it is set up has named none.  A link yt-dlp packed more into for
 // its next extractor (`smuggle_url`), as the page a Vimeo video may be played
-// on, is none to ask for alone.
+// on, is none to ask for alone.  A 403 to a link that names a file and that no
+// extractor of its site's reads is that link's alone, as an expired share
+// link's is, not the site refusing this network.
 export const probeFailed = (ran: {
   readonly stderr: ReadonlyArray<string>;
   readonly reading: Reading | undefined;
@@ -1242,7 +1244,17 @@ export const probeFailed = (ran: {
     reading.link.includes("#__youtubedl_smuggle") ||
     extractorOf(errorLines(ran.stderr).at(-1) ?? "") !== reading.extractor
     ? e
-    : { ...e, stoppedAt: reading.link };
+    : {
+        ...e,
+        ...(e._tag === "engine_error" &&
+        e.class._tag === "cooldown" &&
+        e.class.blocked === true &&
+        reading.extractor === "generic" &&
+        fileOfLink(reading.link) !== undefined
+          ? { class: refused }
+          : {}),
+        stoppedAt: reading.link,
+      };
 };
 
 // `requests`: the probe's, raised by each request note.
