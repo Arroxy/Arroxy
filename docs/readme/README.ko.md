@@ -1,21 +1,22 @@
-<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
+<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy. 링크를 붙여 넣거나 그냥 둘러보세요. 재생목록에 있는 동영상의 링크를 붙여 넣자 동영상만 받을지 재생목록 전체를 받을지 고르는 화면과, 채널 페이지를 연 ‘탐색’" width="1200">
+<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy. 링크를 붙여 넣거나 그냥 둘러보세요. 재생목록에 있는 동영상의 링크를 붙여 넣자 동영상만 받을지 재생목록 전체를 받을지 고르는 화면과, 채널 페이지를 연 ‘탐색’" width="1200">
 
 # Arroxy
 
 YouTube를 비롯한 수천 개 사이트를 지원하는 무료 오픈 소스 다운로더입니다. 브라우저가 내장되어 있고 명령줄에서도 쓸 수 있습니다. Windows, macOS, Linux를 지원합니다.
+
+광고도, 회원 가입도, 유료 요금제도, 사용량 제한도 없습니다.
 
 **링크를 붙여 넣거나 AI 에이전트에게 부탁하세요:** Claude, Codex, VS Code, LM Studio 등을 지원합니다. [1분 만에 연결하기 →](#agent)
 
 [**↓ Arroxy 설치**](#install) &nbsp;·&nbsp; [**웹사이트**](https://arroxy.com)
 
 <p>
-<a href="#use"><img src="ko/way-paste-dark.webp" alt="링크 붙여 넣기: 재생목록에 있는 동영상의 링크를 Arroxy에 붙여 넣은 모습. 이 동영상만 받거나 재생목록 전체를 받을 수 있다" width="415"></a>
-<a href="#agent"><img src="ko/way-ask-dark.webp" alt="에이전트에게 부탁하기: 영화 세 편을 다운로드해 달라는 요청과, Arroxy가 다운로드를 마친 뒤 에이전트가 한 답변" width="415"></a>
-<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
+<a href="#agent"><img src="ko/way-ask-dark.webp" alt="AI 에이전트 지원: Claude, Codex, VS Code, LM Studio. 영화 세 편을 다운로드해 달라는 요청과, Arroxy가 다운로드를 마친 뒤 에이전트가 한 답변" width="462"></a>
+<a href="#use"><img src="ko/way-paste-dark.webp" alt="링크 붙여 넣기: Arroxy에 붙여 넣은 동영상 링크와 1080p부터 8K까지의 해상도 선택지. 해상도마다 파일 크기가 표시되어 있다" width="368"></a>
 </p>
 
 <p>
@@ -41,8 +42,6 @@ YouTube를 비롯한 수천 개 사이트를 지원하는 무료 오픈 소스 �
 [Windows에서 처음 실행하기](#windows-first-launch) · [Linux에서 처음 실행하기](#linux-first-launch) · [다운로드한 파일 확인](#check)
 
 [![릴리스](https://img.shields.io/github/v/release/Arroxy/arroxy?label=릴리스&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![라이선스](https://img.shields.io/badge/라이선스-AGPL--3.0--or--later-blue)](../../LICENSE) ![언어](https://img.shields.io/badge/언어-16-blue)
-
-광고도, 회원 가입도, 유료 요금제도, 사용량 제한도 없습니다.
 
 [![Discord 커뮤니티 참여](https://img.shields.io/badge/Discord%20커뮤니티%20참여-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
 
@@ -88,7 +87,7 @@ Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람�
   </p>
 
   <p>
-  <img src="ko/editor-dark.webp" alt="‘프로필’에서 연 ‘1080p 동영상’ 프로필. 폴더, 다운로드 대상, 최고 품질, 자막 언어가 있고 각 값의 출처가 함께 표시되어 있다">
+  <img src="ko/editor-dark.webp" alt="‘프로필’에서 연 ‘1080p 동영상’ 프로필. 다운로드 대상, 최고 품질, 자막, 폴더가 맨 위에 고정되어 있고, 나머지 옵션은 모두 아래 섹션에 있다">
   </p>
 
 - **동영상의 일부만 다운로드**하거나, 재생목록이나 채널에서 받을 동영상을 고를 수 있습니다.
@@ -123,7 +122,20 @@ Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람�
 
   터미널에서는 `arroxy result list`로 파일 목록을 볼 수 있고, 다음 명령은 그중 한 파일에서 1분만 잘라 사본을 만듭니다: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
+  <p>
+  <img src="ko/fileMenu-dark.webp" alt="완료된 동영상의 메뉴. ‘구간 자르기’, ‘오디오 추출’, ‘변환’이 있고, ‘이 파일 변경’ 아래에 ‘음량’, ‘파일 형식 변경’, ‘파일에 삽입’, ‘SponsorBlock’이 있다">
+  </p>
+
+  <p>
+  <img src="ko/fileConvert-dark.webp" alt="완료된 동영상의 ‘변환’ 화면. 동영상 코덱으로 H.265가 선택되어 있고, 사본은 같은 폴더에 저장되며 원래 파일은 그대로 남는다는 안내가 있다">
+  </p>
+
 - **취향대로 꾸미세요.** 여덟 가지 테마 중에서 낮과 밤에 쓸 테마를 하나씩 고르고, 강조 색상, 대비, 글꼴, 텍스트 크기도 원하는 대로 바꿀 수 있습니다. Aurora는 어두운 모드에서는 밤하늘의 오로라를, 밝은 모드에서는 햇살 가득한 바다를 보여 줍니다. 어떤 테마에든 유리 효과를 줄 수 있습니다.
+
+  <p>
+  <img src="themes.webp" alt="일곱 가지 테마로 본 ‘다운로드’ 화면. Aurora는 어두운 모드와 밝은 모드 둘 다, 나머지 여섯 테마는 각각 절반은 어둡게, 절반은 밝게 나와 있다">
+  </p>
+
 - **명령줄에서도 쓸 수 있습니다.** 스크립트나 AI 에이전트의 터미널에서도 앱과 똑같은 다운로드와 옵션을 그대로 사용합니다.
 - **AI 에이전트에게 다운로드를 맡기세요.** Claude, Codex 같은 에이전트에게 평소 말하듯 부탁하면, Arroxy로 링크의 콘텐츠와 재생목록을 다운로드하고 파일이 저장될 때까지 진행 상황을 확인해 줍니다. 일시 중지하거나 다시 시도해 달라고 부탁할 수도 있습니다. [AI 에이전트에게 부탁하기](#agent)를 참고하세요.
 
@@ -469,11 +481,15 @@ Linux 빌드는 x64 전용이므로 Raspberry Pi 같은 ARM 컴퓨터에서는 �
 앱에서는 ‘다운로드’의 입력란에 링크를 붙여 넣고 Enter 키를 누르세요. 다운로드가 대기열에 나타나고, 결정이 필요하면 질문이 표시되며, 완료된 뒤에도 대기열에 남아 끝난 날짜 아래에 표시됩니다.
 
 <p>
-<img src="ko/downloads-dark.webp" alt="‘다운로드’ 화면. 링크를 붙여 넣는 입력란, 옵션 선택을 기다리는 재생목록, 동영상 60개 중 14개가 완료된 재생목록, 진행 중인 다른 다운로드 2개와 대기 중인 다운로드 2개">
+<img src="ko/downloads-dark.webp" alt="‘다운로드’ 화면. 링크를 붙여 넣는 입력란, 옵션 선택을 기다리는 재생목록, 동영상 60개 중 14개가 완료된 재생목록, 진행 중인 다른 다운로드 2개와 대기 중인 다운로드 2개, 그리고 ‘오늘’ 아래에 완료된 다운로드">
 </p>
 
 <p>
-<img src="ko/done-dark.webp" alt="‘완료’ 화면. 한 재생목록에서 완료된 동영상 14개가 한 줄로 묶여 있고, 완료된 다른 다운로드 4개가 있으며, 그중 하나의 메뉴가 열려 ‘폴더에서 보기’가 보인다">
+<img src="ko/done-dark.webp" alt="‘다운로드’ 화면에서 완료된 항목만 표시한 모습. 오늘 완료된 다운로드 4개가 있고, 그중 하나의 메뉴가 열려 ‘폴더에서 보기’가 보인다">
+</p>
+
+<p>
+<img src="ko/table-dark.webp" alt="같은 다운로드를 표로 표시한 모습. 다운로드마다 상태, 크기, 채널, 완료 시각이 나와 있다">
 </p>
 
 터미널에서도 똑같이 할 수 있습니다. Windows에서는 PowerShell이나 명령 프롬프트를, macOS와 Linux에서는 아무 셸이나 사용하세요.
@@ -603,6 +619,8 @@ Flatpak의 경우(에이전트가 사용하기 전에 Arroxy를 먼저 열어 �
 ```
 
 </details>
+
+<sub>맨 위 이미지에 나오는 영화: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 
 ## <a id="coming"></a>🗺 앞으로 나올 기능
 

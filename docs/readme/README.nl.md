@@ -1,21 +1,22 @@
-<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
+<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy. Plak een link of kijk gewoon rond. Een geplakte link naar een video uit een afspeellijst, met de keuze tussen de video en de hele afspeellijst, naast Verkennen op de pagina van een kanaal" width="1200">
+<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy. Plak een link of kijk gewoon rond. Een geplakte link naar een video uit een afspeellijst, met de keuze tussen de video en de hele afspeellijst, naast Verkennen op de pagina van een kanaal" width="1200">
 
 # Arroxy
 
 Gratis opensource-downloader voor YouTube en duizenden andere sites, met een ingebouwde browser en een opdrachtregel. Voor Windows, macOS en Linux.
+
+Geen advertenties, geen account, geen betaalde versie en geen gebruikslimieten.
 
 **Plak een link of vraag het je AI-agent:** Claude, Codex, VS Code, LM Studio en andere. [Koppel in een minuut →](#agent)
 
 [**↓ Arroxy installeren**](#install) &nbsp;·&nbsp; [**Website**](https://arroxy.com)
 
 <p>
-<a href="#use"><img src="nl/way-paste-dark.webp" alt="Plak een link: in Arroxy staat een link naar een video uit een afspeellijst. Je kunt deze video of de hele afspeellijst kiezen." width="415"></a>
-<a href="#agent"><img src="nl/way-ask-dark.webp" alt="Vraag het je agent: een verzoek om drie films te downloaden en het antwoord van de agent zodra Arroxy ze heeft gedownload" width="415"></a>
-<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
+<a href="#agent"><img src="nl/way-ask-dark.webp" alt="Werkt met AI-agents: Claude, Codex, VS Code en LM Studio. Een verzoek om drie films te downloaden en het antwoord van de agent zodra Arroxy ze heeft gedownload" width="462"></a>
+<a href="#use"><img src="nl/way-paste-dark.webp" alt="Plak een link: Arroxy toont een link naar een video en de beschikbare resoluties van 1080p tot 8K, met bij elke optie de bestandsgrootte" width="368"></a>
 </p>
 
 <p>
@@ -41,8 +42,6 @@ Gratis opensource-downloader voor YouTube en duizenden andere sites, met een ing
 [Eerste keer starten op Windows](#windows-first-launch) · [Eerste keer starten op Linux](#linux-first-launch) · [Je download controleren](#check)
 
 [![Release](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Release&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licentie](https://img.shields.io/badge/licentie-AGPL--3.0--or--later-blue)](../../LICENSE) ![Talen](https://img.shields.io/badge/talen-16-blue)
-
-Geen advertenties, geen account, geen betaalde versie en geen gebruikslimieten.
 
 [![Word lid van de Discord-community](https://img.shields.io/badge/Word%20lid%20van%20de%20Discord--community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
 
@@ -88,7 +87,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
   </p>
 
   <p>
-  <img src="nl/editor-dark.webp" alt="Het profiel 1080p-video in Profielen: de map, wat je downloadt, de hoogste kwaliteit en de ondertitelingstalen, met bij elke keuze waar die vandaan komt">
+  <img src="nl/editor-dark.webp" alt="Het profiel 1080p-video in Profielen: wat je downloadt, de hoogste kwaliteit, de ondertiteling en de map bovenaan vastgezet, en alle andere keuzes in secties eronder">
   </p>
 
 - **Download een deel van een video**, of kies welke video's je van een afspeellijst of kanaal wilt.
@@ -123,7 +122,20 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 
   In een terminal toont `arroxy result list` je bestanden, en deze opdracht maakt van een daarvan een kopie van één minuut: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
+  <p>
+  <img src="nl/fileMenu-dark.webp" alt="Het menu van een voltooide video: Bijknippen, Audio extraheren en Converteren, en onder “Dit bestand wijzigen”: Luidheid, Container wijzigen, Insluiten en SponsorBlock">
+  </p>
+
+  <p>
+  <img src="nl/fileConvert-dark.webp" alt="Converteren bij een voltooide video: H.265 gekozen als videocodec, met de opmerking dat de kopie naast het bestand komt en dat het bestand zelf blijft zoals het is">
+  </p>
+
 - **Pas het aan je smaak aan.** Acht thema's: kies er één voor overdag en één voor 's nachts, met je eigen accentkleur, contrast, lettertype en tekstgrootte. Aurora heeft noorderlicht in de donkere modus en een zonnige zee in de lichte, en elk thema kan een glaseffect krijgen.
+
+  <p>
+  <img src="themes.webp" alt="Downloads in zeven van de thema's: Aurora in donkere en lichte modus, en nog zes, elk half donker en half licht">
+  </p>
+
 - **Gebruik het vanaf de opdrachtregel**, in een script of in de terminal van een AI-agent, met dezelfde downloads en dezelfde keuzes als in de app.
 - **Laat je AI-agent ermee werken.** Vertel Claude, Codex of een andere agent in je eigen woorden wat je wilt. Met Arroxy downloadt je agent via links en afspeellijsten. Hij volgt de downloads tot de bestanden er zijn en kan ze pauzeren of opnieuw proberen. Zie [Vraag het je AI-agent](#agent).
 
@@ -469,11 +481,15 @@ Wil je een second opinion, upload het bestand dan naar [VirusTotal](https://www.
 Plak in de app een link in het vak bij Downloads en druk op Enter. Arroxy toont de download in de wachtrij, vraagt het je als er iets te beslissen valt en laat hem in de lijst staan als hij klaar is, onder de dag waarop hij is voltooid.
 
 <p>
-<img src="nl/downloads-dark.webp" alt="Downloads: het vak om links in te plakken, een afspeellijst die op jouw keuzes wacht, een afspeellijst van 60 video's waarvan er 14 klaar zijn, nog twee lopende downloads en twee in de rij">
+<img src="nl/downloads-dark.webp" alt="Downloads: het vak om links in te plakken, een afspeellijst die op jouw keuzes wacht, een afspeellijst van 60 video's waarvan er 14 klaar zijn, nog twee lopende downloads, twee in de rij en onder “Vandaag” wat al voltooid is">
 </p>
 
 <p>
-<img src="nl/done-dark.webp" alt="Voltooid: de 14 voltooide video's van een afspeellijst in één rij, vier andere voltooide downloads en het geopende menu van een rij met “Weergeven in map”">
+<img src="nl/done-dark.webp" alt="Downloads, met alleen de voltooide: vier van vandaag en het geopende menu van één ervan met “Weergeven in map”">
+</p>
+
+<p>
+<img src="nl/table-dark.webp" alt="Dezelfde downloads als tabel: van elke download de status, de grootte, het kanaal en het tijdstip van voltooiing">
 </p>
 
 Hetzelfde kan ook vanuit een terminal: PowerShell of Opdrachtprompt op Windows, elke shell op macOS en Linux.
@@ -603,6 +619,8 @@ Met de `tar.gz`, na de eerste start:
 ```
 
 </details>
+
+<sub>Films in de afbeelding bovenaan: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 
 ## <a id="coming"></a>🗺 Op komst
 

@@ -1,21 +1,22 @@
-<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
+<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy. Cole um link ou simplesmente navegue. Um link recém-colado, de um vídeo que está em uma playlist, com a opção de baixar o vídeo ou a playlist inteira; ao lado, a tela Explorar na página de um canal" width="1200">
+<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy. Cole um link ou simplesmente navegue. Um link recém-colado, de um vídeo que está em uma playlist, com a opção de baixar o vídeo ou a playlist inteira; ao lado, a tela Explorar na página de um canal" width="1200">
 
 # Arroxy
 
 Programa gratuito e de código aberto para baixar do YouTube e de milhares de outros sites, com navegador integrado e linha de comando. Para Windows, macOS e Linux.
+
+Sem anúncios, sem conta, sem plano pago e sem limites de uso.
 
 **Cole um link ou peça ao seu agente de IA:** Claude, Codex, VS Code, LM Studio e outros. [Conecte o seu em um minuto →](#agent)
 
 [**↓ Instalar o Arroxy**](#install) &nbsp;·&nbsp; [**Site**](https://arroxy.com)
 
 <p>
-<a href="#use"><img src="pt-BR/way-paste-dark.webp" alt="Cole um link: no Arroxy, o link colado é de um vídeo de uma playlist. Dá para baixar só esse vídeo ou a playlist inteira." width="415"></a>
-<a href="#agent"><img src="pt-BR/way-ask-dark.webp" alt="Peça ao seu agente: um pedido para baixar três filmes e a resposta do agente quando o Arroxy termina de baixar" width="415"></a>
-<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
+<a href="#agent"><img src="pt-BR/way-ask-dark.webp" alt="Funciona com agentes de IA: Claude, Codex, VS Code e LM Studio. Um pedido para baixar três filmes e a resposta do agente quando o Arroxy termina de baixar" width="462"></a>
+<a href="#use"><img src="pt-BR/way-paste-dark.webp" alt="Cole um link: o Arroxy mostra o link de um vídeo e as resoluções disponíveis, de 1080p a 8K, com o tamanho do arquivo para cada opção" width="368"></a>
 </p>
 
 <p>
@@ -41,8 +42,6 @@ Programa gratuito e de código aberto para baixar do YouTube e de milhares de ou
 [Primeira execução no Windows](#windows-first-launch) · [Primeira execução no Linux](#linux-first-launch) · [Verifique o seu download](#check)
 
 [![Versão](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Versão&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licença](https://img.shields.io/badge/licença-AGPL--3.0--or--later-blue)](../../LICENSE) ![Idiomas](https://img.shields.io/badge/idiomas-16-blue)
-
-Sem anúncios, sem conta, sem plano pago e sem limites de uso.
 
 [![Entre na comunidade do Discord](https://img.shields.io/badge/Entre%20na%20comunidade%20do%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
 
@@ -88,7 +87,7 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
   </p>
 
   <p>
-  <img src="pt-BR/editor-dark.webp" alt="O perfil Vídeo 1080p em Perfis: a pasta, o que baixar, a qualidade máxima e os idiomas das legendas, cada opção com a indicação de onde vem">
+  <img src="pt-BR/editor-dark.webp" alt="O perfil Vídeo 1080p em Perfis: o que baixar, a qualidade máxima, as legendas e a pasta fixados no topo, e todas as outras opções em seções abaixo">
   </p>
 
 - **Baixe uma parte de um vídeo**, ou escolha quais vídeos de uma playlist ou de um canal você quer.
@@ -123,7 +122,20 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
 
   No terminal, `arroxy result list` mostra os seus arquivos, e este comando cria uma cópia de um minuto de um deles: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
+  <p>
+  <img src="pt-BR/fileMenu-dark.webp" alt="O menu de um vídeo já baixado: Cortar, Extrair áudio e Converter e, no grupo Alterar este arquivo, Volume, Trocar contêiner, Incorporar e SponsorBlock">
+  </p>
+
+  <p>
+  <img src="pt-BR/fileConvert-dark.webp" alt="A opção Converter para um vídeo já baixado: H.265 escolhido como codec de vídeo e um aviso de que a cópia fica ao lado do arquivo, que continua como está">
+  </p>
+
 - **Deixe com a sua cara.** Oito temas: escolha um para o dia e outro para a noite, com a cor de destaque, o contraste, a fonte e o tamanho de texto que preferir. O Aurora tem uma aurora boreal no modo escuro e um mar ensolarado no claro, e qualquer tema pode ter efeito de vidro.
+
+  <p>
+  <img src="themes.webp" alt="Downloads em sete dos temas: Aurora no modo escuro e no modo claro, e mais seis, cada um metade escuro e metade claro">
+  </p>
+
 - **Use pela linha de comando**, em um script ou no terminal de um agente de IA, com os mesmos downloads e as mesmas opções do aplicativo.
 - **Deixe o seu agente de IA usar o Arroxy.** Peça ao Claude, ao Codex ou a outro agente, com as suas palavras, e ele baixa o conteúdo de links e playlists com o Arroxy, acompanha tudo até os arquivos ficarem prontos, pausa downloads e tenta de novo os que falharam. Veja [Peça ao seu agente de IA](#agent).
 
@@ -469,11 +481,15 @@ Se quiser uma segunda opinião, envie o arquivo ao [VirusTotal](https://www.viru
 No aplicativo, cole um link na caixa em Downloads e pressione Enter. O Arroxy mostra o download na fila, pergunta se precisar de uma decisão e o mantém na mesma lista depois de concluído, no dia em que terminou.
 
 <p>
-<img src="pt-BR/downloads-dark.webp" alt="Downloads: a caixa para colar links, uma playlist que precisa das suas escolhas, outra de 60 vídeos com 14 concluídos, mais dois downloads em andamento e dois na fila">
+<img src="pt-BR/downloads-dark.webp" alt="Downloads: a caixa para colar links, uma playlist que precisa das suas escolhas, outra de 60 vídeos com 14 concluídos, mais dois downloads em andamento, dois na fila e, em Hoje, os que já foram concluídos">
 </p>
 
 <p>
-<img src="pt-BR/done-dark.webp" alt="Concluídos: os 14 vídeos concluídos de uma playlist em uma só linha, outros quatro downloads concluídos e o menu de uma linha aberto em Mostrar na pasta">
+<img src="pt-BR/done-dark.webp" alt="Downloads, só com os concluídos: quatro de hoje e o menu de um deles aberto em Mostrar na pasta">
+</p>
+
+<p>
+<img src="pt-BR/table-dark.webp" alt="Os mesmos downloads em uma tabela: status, tamanho, canal e horário de conclusão de cada um">
 </p>
 
 A mesma coisa pelo terminal: PowerShell ou Prompt de Comando no Windows, qualquer shell no macOS e no Linux.
@@ -603,6 +619,8 @@ Com o `tar.gz`, depois de iniciá-lo pela primeira vez:
 ```
 
 </details>
+
+<sub>Filmes na imagem do topo: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 
 ## <a id="coming"></a>🗺 O que vem por aí
 

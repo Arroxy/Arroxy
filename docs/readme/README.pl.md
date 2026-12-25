@@ -1,21 +1,22 @@
-<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
+<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy. Wklej link albo po prostu przeglądaj. Wklejony link do filmu z playlisty, z wyborem między filmem a całą playlistą, a obok „Odkrywaj” na stronie kanału" width="1200">
+<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy. Wklej link albo po prostu przeglądaj. Wklejony link do filmu z playlisty, z wyborem między filmem a całą playlistą, a obok „Odkrywaj” na stronie kanału" width="1200">
 
 # Arroxy
 
 Darmowy program o otwartym kodzie do pobierania z YouTube i tysięcy innych witryn, z wbudowaną przeglądarką i obsługą z wiersza polecenia. Dla systemów Windows, macOS i Linux.
+
+Bez reklam, bez konta, bez płatnej wersji i bez limitów użycia.
 
 **Wklej link albo poproś agenta AI:** Claude, Codex, VS Code, LM Studio i inne. [Podłącz go w minutę →](#agent)
 
 [**↓ Zainstaluj Arroxy**](#install) &nbsp;·&nbsp; [**Strona internetowa**](https://arroxy.com)
 
 <p>
-<a href="#use"><img src="pl/way-paste-dark.webp" alt="Wklej link: w Arroxy wklejono link do filmu z playlisty. Do wyboru jest ten film albo cała playlista." width="415"></a>
-<a href="#agent"><img src="pl/way-ask-dark.webp" alt="Poproś agenta: prośba o pobranie trzech filmów i odpowiedź agenta, gdy Arroxy już je pobrało" width="415"></a>
-<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
+<a href="#agent"><img src="pl/way-ask-dark.webp" alt="Działa z agentami AI: Claude, Codex, VS Code i LM Studio. Prośba o pobranie trzech filmów i odpowiedź agenta, gdy Arroxy już je pobrało" width="462"></a>
+<a href="#use"><img src="pl/way-paste-dark.webp" alt="Wklej link: w Arroxy widać link do filmu i dostępne rozdzielczości od 1080p do 8K. Przy każdej opcji podano rozmiar pliku" width="368"></a>
 </p>
 
 <p>
@@ -41,8 +42,6 @@ Darmowy program o otwartym kodzie do pobierania z YouTube i tysięcy innych witr
 [Pierwsze uruchomienie w Windows](#windows-first-launch) · [Pierwsze uruchomienie w Linuksie](#linux-first-launch) · [Sprawdź pobrany plik](#check)
 
 [![Wydanie](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Wydanie&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licencja](https://img.shields.io/badge/licencja-AGPL--3.0--or--later-blue)](../../LICENSE) ![Języki](https://img.shields.io/badge/języki-16-blue)
-
-Bez reklam, bez konta, bez płatnej wersji i bez limitów użycia.
 
 [![Dołącz do społeczności na Discordzie](https://img.shields.io/badge/Dołącz%20do%20społeczności%20na%20Discordzie-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
 
@@ -88,7 +87,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
   </p>
 
   <p>
-  <img src="pl/editor-dark.webp" alt="Profil „Film 1080p” na ekranie „Profile”: folder, co pobrać, najwyższa jakość i języki napisów, a przy każdej opcji informacja, skąd pochodzi">
+  <img src="pl/editor-dark.webp" alt="Profil „Film 1080p” na ekranie „Profile”: co pobrać, najwyższa jakość, napisy i folder przypięte u góry, a wszystkie pozostałe opcje w sekcjach poniżej">
   </p>
 
 - **Pobierz fragment filmu** albo wybierz, które filmy z playlisty lub kanału chcesz mieć.
@@ -123,7 +122,20 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 
   W terminalu `arroxy result list` wyświetla Twoje pliki, a to polecenie tworzy kopię jednego z nich skróconą do minuty: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
+  <p>
+  <img src="pl/fileMenu-dark.webp" alt="Menu pobranego filmu: „Przytnij”, „Wyodrębnij audio” i „Konwertuj”, a pod nagłówkiem „Zmień ten plik”: „Głośność”, „Zmień kontener”, „Osadź” i „SponsorBlock”">
+  </p>
+
+  <p>
+  <img src="pl/fileConvert-dark.webp" alt="„Konwertuj” dla pobranego filmu: wybrany kodek wideo H.265 i informacja, że kopia trafi obok pliku, a sam plik pozostanie bez zmian">
+  </p>
+
 - **Dopasuj wygląd do siebie.** Osiem motywów: wybierz jeden na dzień i jeden na noc, z własnym kolorem akcentu, kontrastem, czcionką i rozmiarem tekstu. Aurora to zorza polarna w trybie ciemnym i słoneczne morze w jasnym, a każdy motyw może mieć efekt szkła.
+
+  <p>
+  <img src="themes.webp" alt="Ekran „Pobieranie” w siedmiu motywach: Aurora w trybie ciemnym i jasnym oraz sześć innych, każdy w połowie ciemny, a w połowie jasny">
+  </p>
+
 - **Używaj z wiersza polecenia**, w skrypcie lub w terminalu agenta AI: pobierania i opcje są te same co w aplikacji.
 - **Oddaj Arroxy w ręce agenta AI.** Powiedz Claude’owi, Codexowi lub innemu agentowi własnymi słowami, czego chcesz. Za pomocą Arroxy może pobierać materiały z linków i playlist, śledzić pobieranie do chwili, gdy pliki są gotowe, oraz wstrzymywać i ponawiać pobieranie. Zobacz [Poproś agenta AI](#agent).
 
@@ -469,11 +481,15 @@ Jeśli chcesz zasięgnąć drugiej opinii, prześlij plik do [VirusTotal](https:
 W aplikacji wklej link w pole na ekranie „Pobieranie” i naciśnij Enter. Arroxy pokaże pobieranie w kolejce, zapyta, jeśli trzeba o czymś zdecydować, a po zakończeniu zostawi je na tej samej liście, pod datą zakończenia.
 
 <p>
-<img src="pl/downloads-dark.webp" alt="„Pobieranie”: pole do wklejania linków, playlista czekająca na Twój wybór, playlista z 60 filmami, z których 14 jest gotowych, dwa kolejne pobierania w toku i dwa w kolejce">
+<img src="pl/downloads-dark.webp" alt="„Pobieranie”: pole do wklejania linków, playlista czekająca na Twój wybór, playlista z 60 filmami, z których 14 jest gotowych, dwa kolejne pobierania w toku, dwa w kolejce, a pod nagłówkiem „Dzisiaj” te już ukończone">
 </p>
 
 <p>
-<img src="pl/done-dark.webp" alt="„Ukończone”: 14 gotowych filmów z playlisty w jednym wierszu, cztery inne ukończone pobierania i otwarte menu jednego z nich na pozycji „Pokaż w folderze”">
+<img src="pl/done-dark.webp" alt="„Pobieranie”, widok samych ukończonych pobierań: cztery dzisiejsze i otwarte menu jednego z nich na pozycji „Pokaż w folderze”">
+</p>
+
+<p>
+<img src="pl/table-dark.webp" alt="Te same pobierania w tabeli: stan, rozmiar, kanał i godzina ukończenia każdego z nich">
 </p>
 
 To samo zrobisz w terminalu: w systemie Windows w PowerShellu lub Wierszu polecenia, a w macOS i Linuksie w dowolnej powłoce.
@@ -603,6 +619,8 @@ Dla wersji `tar.gz`, po jej pierwszym uruchomieniu:
 ```
 
 </details>
+
+<sub>Filmy wymienione na grafice u góry strony: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 
 ## <a id="coming"></a>🗺 Co dalej
 

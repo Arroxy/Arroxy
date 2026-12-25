@@ -1,21 +1,22 @@
-<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
+<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy。粘贴链接，或者直接浏览。图中粘贴的链接指向播放列表中的一个视频，可以选择下载这个视频或整个播放列表；旁边是“探索”，打开着一个频道的页面" width="1200">
+<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy。粘贴链接，或者直接浏览。图中粘贴的链接指向播放列表中的一个视频，可以选择下载这个视频或整个播放列表；旁边是“探索”，打开着一个频道的页面" width="1200">
 
 # Arroxy
 
 免费开源的下载器，支持 YouTube 和其他数千个网站，自带浏览器和命令行。适用于 Windows、macOS 和 Linux。
+
+没有广告，无需注册，没有付费版，也没有使用限制。
 
 **粘贴链接，或者交给你的 AI 智能体**：支持 Claude、Codex、VS Code、LM Studio 等。[一分钟完成连接 →](#agent)
 
 [**↓ 安装 Arroxy**](#install) &nbsp;·&nbsp; [**网站**](https://arroxy.com)
 
 <p>
-<a href="#use"><img src="zh-Hans/way-paste-dark.webp" alt="粘贴链接：把播放列表中一个视频的链接粘贴到 Arroxy，可以选择下载这个视频或整个播放列表" width="415"></a>
-<a href="#agent"><img src="zh-Hans/way-ask-dark.webp" alt="交给智能体：一条下载三部影片的请求，以及 Arroxy 下载完成后智能体的答复" width="415"></a>
-<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
+<a href="#agent"><img src="zh-Hans/way-ask-dark.webp" alt="支持 AI 智能体：Claude、Codex、VS Code 和 LM Studio。一条下载三部影片的请求，以及 Arroxy 下载完成后智能体的答复" width="462"></a>
+<a href="#use"><img src="zh-Hans/way-paste-dark.webp" alt="粘贴链接：Arroxy 中显示一个视频的链接，以及从 1080p 到 8K 的分辨率选项，每项都标有文件大小" width="368"></a>
 </p>
 
 <p>
@@ -41,8 +42,6 @@
 [Windows 首次启动](#windows-first-launch) · [Linux 首次启动](#linux-first-launch) · [校验下载的文件](#check)
 
 [![发布版本](https://img.shields.io/github/v/release/Arroxy/arroxy?label=发布版本&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![许可证](https://img.shields.io/badge/许可证-AGPL--3.0--or--later-blue)](../../LICENSE) ![语言](https://img.shields.io/badge/语言-16-blue)
-
-没有广告，无需注册，没有付费版，也没有使用限制。
 
 [![加入 Discord 社区](https://img.shields.io/badge/加入%20Discord%20社区-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
 
@@ -88,7 +87,7 @@
   </p>
 
   <p>
-  <img src="zh-Hans/editor-dark.webp" alt="“预设”中的“1080p 视频”预设：文件夹、下载内容、最高质量和字幕语言，每一项都注明了来源">
+  <img src="zh-Hans/editor-dark.webp" alt="“预设”中的“1080p 视频”预设：下载内容、最高质量、字幕和文件夹固定在顶部，其他所有选项都在下方的各个分区里">
   </p>
 
 - **只下载视频的一部分**，或者选择要下载播放列表或频道中的哪些视频。
@@ -123,7 +122,20 @@
 
   在终端中，`arroxy result list` 会列出你的文件，下面这条命令会从其中一个文件截取一分钟，另存为副本：`arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
+  <p>
+  <img src="zh-Hans/fileMenu-dark.webp" alt="已完成视频的菜单：“截取”、“提取音频”和“转换”，“更改此文件”下面还有“响度”、“更改封装格式”、“嵌入”和“SponsorBlock”">
+  </p>
+
+  <p>
+  <img src="zh-Hans/fileConvert-dark.webp" alt="对已完成的视频使用“转换”：视频编码选了 H.265，并注明副本会保存在原文件旁边，原文件保持不变">
+  </p>
+
 - **外观由你定**。共有八个主题，白天和夜晚各选一个，强调色、对比度、字体和文字大小都能自己调。Aurora 在深色模式下是北极光，在浅色模式下是阳光灿烂的大海；任何主题都可以换上玻璃效果。
+
+  <p>
+  <img src="themes.webp" alt="七个主题下的“下载”界面：Aurora 的深色和浅色模式，以及另外六个主题，每个都是一半深色、一半浅色">
+  </p>
+
 - **在命令行中使用**，也可以写进脚本，或在 AI 智能体的终端里运行，下载和选项都与应用中的一样。
 - **让你的 AI 智能体用 Arroxy**。像平时说话一样，告诉 Claude、Codex 或其他智能体你想下载什么。它会用 Arroxy 下载链接里的内容和播放列表，一直跟进到文件保存好，也能暂停或重试下载。详见[交给你的 AI 智能体](#agent)。
 
@@ -469,11 +481,15 @@ Linux 版本仅支持 x64，因此无法在树莓派等 ARM 电脑上运行。
 在应用中，把链接粘贴到“下载”的输入框，然后按 Enter。Arroxy 会在队列中显示这个下载，需要你做决定时会询问，完成后它仍留在队列中，归在结束的那一天。
 
 <p>
-<img src="zh-Hans/downloads-dark.webp" alt="“下载”：粘贴链接的输入框，一个需要你选择的播放列表，一个有 60 个视频、已完成 14 个的播放列表，另外两个正在进行的下载和两个排队中的下载">
+<img src="zh-Hans/downloads-dark.webp" alt="“下载”：粘贴链接的输入框，一个需要你选择的播放列表，一个有 60 个视频、已完成 14 个的播放列表，另外两个正在进行的下载，两个排队中的下载，以及“今天”下方已完成的下载">
 </p>
 
 <p>
-<img src="zh-Hans/done-dark.webp" alt="“已完成”：一个播放列表的 14 个已完成视频合为一行，还有另外四个已完成的下载，其中一行打开了菜单，可以看到“在文件夹中显示”">
+<img src="zh-Hans/done-dark.webp" alt="“下载”中只显示已完成的下载：今天的四个，其中一个打开了菜单，可以看到“在文件夹中显示”">
+</p>
+
+<p>
+<img src="zh-Hans/table-dark.webp" alt="以表格显示的同一批下载：每个下载的状态、大小、频道和完成时间">
 </p>
 
 在终端里也能做同样的事：Windows 上用 PowerShell 或命令提示符，macOS 和 Linux 上用任意 shell。
@@ -603,6 +619,8 @@ Arroxy 不必一直开着：收到智能体的第一个请求就会启动，不�
 ```
 
 </details>
+
+<sub>页面顶部图片中的影片： <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 
 ## <a id="coming"></a>🗺 未来功能
 

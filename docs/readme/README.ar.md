@@ -1,21 +1,22 @@
-<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
+<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
 
 <div align="center" dir="rtl">
 
-<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy. الصق رابطًا، أو تصفّح فحسب. رابط ملصق لفيديو ضمن قائمة تشغيل، مع خيار تنزيل الفيديو وحده أو قائمة التشغيل كاملة، وبجانبه «استكشاف» على صفحة قناة" width="1200">
+<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy. الصق رابطًا، أو تصفّح فحسب. رابط ملصق لفيديو ضمن قائمة تشغيل، مع خيار تنزيل الفيديو وحده أو قائمة التشغيل كاملة، وبجانبه «استكشاف» على صفحة قناة" width="1200">
 
 # Arroxy
 
 برنامج مجاني ومفتوح المصدر للتنزيل من YouTube وآلاف المواقع الأخرى، مع متصفح مدمج وسطر أوامر. يعمل على Windows وmacOS وLinux.
+
+بلا إعلانات، وبلا حساب، وبلا نسخة مدفوعة، وبلا حدود للاستخدام.
 
 **الصق رابطًا، أو اطلب من وكيل الذكاء الاصطناعي:** Claude أو Codex أو VS Code أو LM Studio أو غيرها. [اربط وكيلك في دقيقة ←](#agent)
 
 [**↓ تثبيت Arroxy**](#install) &nbsp;·&nbsp; [**الموقع الإلكتروني**](https://arroxy.com)
 
 <p>
-<a href="#use"><img src="ar/way-paste-dark.webp" alt="الصق رابطًا: رابط فيديو من قائمة تشغيل في Arroxy، مع خيار تنزيل الفيديو وحده أو قائمة التشغيل كاملة" width="415"></a>
-<a href="#agent"><img src="ar/way-ask-dark.webp" alt="اطلب من وكيلك: طلب لتنزيل ثلاثة أفلام، وردّ الوكيل بعد أن نزّلها Arroxy" width="415"></a>
-<br><sub dir="ltr"><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
+<a href="#agent"><img src="ar/way-ask-dark.webp" alt="يعمل مع وكلاء الذكاء الاصطناعي: Claude وCodex وVS Code وLM Studio. طلب لتنزيل ثلاثة أفلام، وردّ الوكيل بعد أن نزّلها Arroxy" width="462"></a>
+<a href="#use"><img src="ar/way-paste-dark.webp" alt="الصق رابطًا: رابط فيديو في Arroxy، وخيارات الدقة من 1080p إلى 8K، مع حجم الملف لكل خيار" width="368"></a>
 </p>
 
 <p>
@@ -41,8 +42,6 @@
 [التشغيل الأول على Windows](#windows-first-launch) · [التشغيل الأول على Linux](#linux-first-launch) · [التحقق من الملف](#check)
 
 [![الإصدار](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Release&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![الترخيص](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](../../LICENSE) ![اللغات](https://img.shields.io/badge/languages-16-blue)
-
-بلا إعلانات، وبلا حساب، وبلا نسخة مدفوعة، وبلا حدود للاستخدام.
 
 [![Discord](https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white) **انضم إلى مجتمع Discord**](https://discord.gg/ueGvXwQH8y)
 
@@ -105,7 +104,7 @@
 </p>
 
 <p>
-<img src="ar/editor-dark.webp" alt="ملف التعريف «فيديو 1080p» في «ملفات التعريف»: المجلد، وما يتم تنزيله، وأعلى جودة، ولغات الترجمة، مع بيان مصدر كل قيمة">
+<img src="ar/editor-dark.webp" alt="ملف التعريف «فيديو 1080p» في «ملفات التعريف»: ما يتم تنزيله وأعلى جودة والترجمة والمجلد مثبّتة في الأعلى، وبقية الخيارات كلها في أقسام أسفلها">
 </p>
 
 
@@ -152,10 +151,22 @@
 
 في الطرفية، يعرض الأمر <code dir="ltr">arroxy result list</code> ملفاتك، ويُنشئ الأمر التالي نسخة من أحدها مدتها دقيقة واحدة: <code dir="ltr">arroxy result trim &lt;id&gt; --section.range-from 0:30 --section.range-to 1:30</code>
 
+<p>
+<img src="ar/fileMenu-dark.webp" alt="قائمة فيديو اكتمل تنزيله: «قص» و«استخراج الصوت» و«تحويل»، وتحت «تغيير هذا الملف»: «شدة الصوت» و«تغيير الحاوية» و«تضمين» و«SponsorBlock»">
+</p>
+
+<p>
+<img src="ar/fileConvert-dark.webp" alt="«تحويل» لفيديو اكتمل تنزيله: تم اختيار H.265 كبرنامج ترميز الفيديو، مع ملاحظة بأن النسخة توضع بجانب الملف الذي يبقى كما هو">
+</p>
+
 </li>
 <li>
 
 **اجعل مظهر Arroxy على ذوقك.** ثماني سمات: اختر واحدة للنهار وأخرى لليل، مع لون التمييز والتباين والخط وحجم النص كما تفضّل. وتعرض سمة Aurora أضواء الشفق القطبي في الوضع الداكن، وبحرًا مشمسًا في الوضع الفاتح، ويمكن إضافة تأثير الزجاج إلى أي سمة.
+
+<p>
+<img src="themes.webp" alt="«التنزيلات» بسبع من السمات: Aurora في الوضع الداكن وفي الوضع الفاتح، وست سمات أخرى، نصف كل منها داكن ونصفها الآخر فاتح">
+</p>
 
 </li>
 <li>
@@ -634,11 +645,15 @@ tar xzf Arroxy-linux-x64.tar.gz
 في التطبيق، الصق رابطًا في الخانة الموجودة في «التنزيلات» واضغط Enter. يعرض Arroxy التنزيل في قائمة الانتظار، ويسألك إن احتاج إلى قرار، ثم يُبقيه في القائمة بعد اكتماله، ضمن تنزيلات يوم انتهائه.
 
 <p>
-<img src="ar/downloads-dark.webp" alt="«التنزيلات»: خانة لصق الروابط، وقائمة تشغيل في انتظار خياراتك، وقائمة تشغيل من 60 فيديو اكتمل منها 14، وتنزيلان آخران جاريان، واثنان بانتظار دورهما">
+<img src="ar/downloads-dark.webp" alt="«التنزيلات»: خانة لصق الروابط، وقائمة تشغيل في انتظار خياراتك، وقائمة تشغيل من 60 فيديو اكتمل منها 14، وتنزيلان آخران جاريان، واثنان بانتظار دورهما، وتحت «اليوم» ما اكتمل من التنزيلات">
 </p>
 
 <p>
-<img src="ar/done-dark.webp" alt="«المنتهية»: 14 فيديو مكتملًا من قائمة تشغيل في صف واحد، وأربعة تنزيلات أخرى منتهية، وقائمة أحد الصفوف مفتوحة عند «إظهار في المجلد»">
+<img src="ar/done-dark.webp" alt="«التنزيلات» مع إظهار المكتملة فقط: أربعة تنزيلات من اليوم، وقائمة أحدها مفتوحة عند «إظهار في المجلد»">
+</p>
+
+<p>
+<img src="ar/table-dark.webp" alt="التنزيلات نفسها في جدول: حالة كل منها وحجمه وقناته ووقت اكتماله">
 </p>
 
 ويمكنك فعل الشيء نفسه من الطرفية: PowerShell أو موجه الأوامر على Windows، وأي صدفة (shell) على macOS وLinux.
@@ -812,6 +827,8 @@ tar xzf Arroxy-linux-x64.tar.gz
 </div>
 
 </details>
+
+<sub>الأفلام الظاهرة في الصورة أعلى الصفحة: <span dir="ltr"><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></span></sub>
 
 ## <a id="coming"></a>🗺 ميزات قادمة
 

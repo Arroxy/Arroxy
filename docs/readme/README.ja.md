@@ -1,21 +1,22 @@
-<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
+<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy。リンクを貼り付けるか、そのままブラウズ。再生リスト内の動画のリンクを貼り付けて、動画だけか再生リスト全体かを選ぶ画面と、チャンネルのページを開いた「探索」" width="1200">
+<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy。リンクを貼り付けるか、そのままブラウズ。再生リスト内の動画のリンクを貼り付けて、動画だけか再生リスト全体かを選ぶ画面と、チャンネルのページを開いた「探索」" width="1200">
 
 # Arroxy
 
 YouTube をはじめ数千のサイトに対応した、無料でオープンソースのダウンローダーです。ブラウザーを内蔵し、コマンドラインからも使えます。Windows、macOS、Linux 対応。
+
+広告なし、アカウント登録なし、有料プランなし、利用制限なし。
 
 **リンクを貼り付けるか、AI エージェントに頼むだけ：** Claude、Codex、VS Code、LM Studio などに対応しています。[1 分で接続する →](#agent)
 
 [**↓ Arroxy をインストール**](#install) &nbsp;·&nbsp; [**ウェブサイト**](https://arroxy.com)
 
 <p>
-<a href="#use"><img src="ja/way-paste-dark.webp" alt="リンクを貼り付ける：再生リスト内の動画のリンクを Arroxy に貼り付けたところ。この動画だけか、再生リスト全体かを選べる" width="415"></a>
-<a href="#agent"><img src="ja/way-ask-dark.webp" alt="エージェントに頼む：映画 3 本のダウンロードを頼むメッセージと、Arroxy でのダウンロードが終わったあとのエージェントの返事" width="415"></a>
-<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
+<a href="#agent"><img src="ja/way-ask-dark.webp" alt="AI エージェント対応：Claude、Codex、VS Code、LM Studio。映画 3 本のダウンロードを頼むメッセージと、Arroxy でのダウンロードが終わったあとのエージェントの返事" width="462"></a>
+<a href="#use"><img src="ja/way-paste-dark.webp" alt="リンクを貼り付ける：動画のリンクを Arroxy に貼り付けたところ。1080p から 8K までの解像度が並び、それぞれのファイルサイズも表示されている" width="368"></a>
 </p>
 
 <p>
@@ -41,8 +42,6 @@ YouTube をはじめ数千のサイトに対応した、無料でオープンソ
 [Windows での初回起動](#windows-first-launch) · [Linux での初回起動](#linux-first-launch) · [ダウンロードしたファイルの確認](#check)
 
 [![リリース](https://img.shields.io/github/v/release/Arroxy/arroxy?label=リリース&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![ライセンス](https://img.shields.io/badge/ライセンス-AGPL--3.0--or--later-blue)](../../LICENSE) ![言語](https://img.shields.io/badge/言語-16-blue)
-
-広告なし、アカウント登録なし、有料プランなし、利用制限なし。
 
 [![Discord コミュニティに参加](https://img.shields.io/badge/Discord%20コミュニティに参加-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
 
@@ -88,7 +87,7 @@ Arroxy が時間の節約に役立ったら、⭐ を付けていただけると
   </p>
 
   <p>
-  <img src="ja/editor-dark.webp" alt="「プロファイル」で開いた「1080p動画」。フォルダー、ダウンロードする内容、最高品質、字幕の言語が並び、それぞれの値がどこから来たかも表示されている">
+  <img src="ja/editor-dark.webp" alt="「プロファイル」で開いた「1080p動画」。ダウンロードする内容、最高品質、字幕、フォルダーが上部に固定され、そのほかの設定はすべて下のセクションに分かれている">
   </p>
 
 - **動画の一部だけをダウンロード**したり、再生リストやチャンネルからダウンロードする動画を選んだりできます。
@@ -123,7 +122,20 @@ Arroxy が時間の節約に役立ったら、⭐ を付けていただけると
 
   ターミナルでは、`arroxy result list` でファイルの一覧を表示できます。次のコマンドは、そのうちの 1 つから 1 分間だけを切り出したコピーを作成します：`arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
+  <p>
+  <img src="ja/fileMenu-dark.webp" alt="完了した動画のメニュー。「トリミング」「音声を抽出」「変換」があり、「このファイルを変更」の下に「音量」「コンテナーを変更」「埋め込み」「SponsorBlock」が並んでいる">
+  </p>
+
+  <p>
+  <img src="ja/fileConvert-dark.webp" alt="完了した動画の「変換」画面。動画コーデックに H.265 が選ばれ、コピーは元のファイルと同じ場所に保存され、元のファイルはそのまま残るという説明がある">
+  </p>
+
 - **見た目を自分好みにできます。** テーマは 8 種類。昼用と夜用に 1 つずつ選べて、アクセントカラー、コントラスト、フォント、文字サイズも好みに合わせられます。Aurora は、ダークでは夜空のオーロラ、ライトでは陽光あふれる海になります。どのテーマもガラス風にできます。
+
+  <p>
+  <img src="themes.webp" alt="7 種類のテーマで表示した「ダウンロード」画面。Aurora はダークとライトの両方、ほかの 6 種類はそれぞれ半分ずつダークとライトで表示">
+  </p>
+
 - **コマンドラインからも使えます。** スクリプトや AI エージェントのターミナルからでも、アプリと同じダウンロードと同じ設定項目を扱えます。
 - **AI エージェントに任せられます。** Claude や Codex などのエージェントに普段の言葉で頼めば、リンク先のコンテンツや再生リストを Arroxy でダウンロードし、ファイルが保存されるまで進み具合を確認してくれます。一時停止や再試行も頼めます。詳しくは「[AI エージェントに頼む](#agent)」をご覧ください。
 
@@ -469,11 +481,15 @@ Linux 版は x64 専用のため、Raspberry Pi などの ARM コンピュータ
 アプリでは、「ダウンロード」の入力欄にリンクを貼り付けて Enter キーを押します。ダウンロードがキューに表示され、判断が必要なら質問が出ます。完了後もそのままキューに残り、終了した日のところに表示されます。
 
 <p>
-<img src="ja/downloads-dark.webp" alt="「ダウンロード」画面。リンクを貼り付ける入力欄、設定項目の選択を待っている再生リスト、60 本中 14 本が完了した再生リスト、進行中のダウンロードがほかに 2 件、順番待ちが 2 件">
+<img src="ja/downloads-dark.webp" alt="「ダウンロード」画面。リンクを貼り付ける入力欄、設定項目の選択を待っている再生リスト、60 本中 14 本が完了した再生リスト、進行中のダウンロードがほかに 2 件、順番待ちが 2 件、「今日」の下に完了したダウンロード">
 </p>
 
 <p>
-<img src="ja/done-dark.webp" alt="「完了」画面。再生リストの完了した動画 14 本が 1 行にまとまり、ほかに完了したダウンロードが 4 件あり、そのうち 1 件のメニューが開いて「フォルダーで表示」が見えている">
+<img src="ja/done-dark.webp" alt="「ダウンロード」画面で完了済みだけを表示したところ。今日完了したダウンロードが 4 件あり、そのうち 1 件のメニューが開いて「フォルダーで表示」が見えている">
+</p>
+
+<p>
+<img src="ja/table-dark.webp" alt="同じダウンロードをテーブルで表示したところ。それぞれの状態、サイズ、チャンネル、完了日時が並んでいる">
 </p>
 
 ターミナルからも同じことができます。Windows では PowerShell かコマンド プロンプト、macOS と Linux では好きなシェルを使ってください。
@@ -603,6 +619,8 @@ Flatpak の場合（エージェントから使う前に Arroxy を開いてお�
 ```
 
 </details>
+
+<sub>ページ上部の画像に登場する映画： <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 
 ## <a id="coming"></a>🗺 今後の予定
 

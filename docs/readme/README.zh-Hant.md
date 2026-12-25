@@ -1,21 +1,22 @@
-<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
+<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy。貼上連結，或直接瀏覽就好。圖中貼上的連結是播放清單裡的一部影片，可選擇下載這部影片或整份播放清單；旁邊是「探索」，正開著一個頻道的頁面" width="1200">
+<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy。貼上連結，或直接瀏覽就好。圖中貼上的連結是播放清單裡的一部影片，可選擇下載這部影片或整份播放清單；旁邊是「探索」，正開著一個頻道的頁面" width="1200">
 
 # Arroxy
 
 免費的開源下載器，支援 YouTube 和其他數千個網站，內建瀏覽器，也有命令列。適用於 Windows、macOS 和 Linux。
+
+沒有廣告、不必註冊、沒有付費版，也沒有用量限制。
 
 **貼上連結，或交給您的 AI 代理程式**：支援 Claude、Codex、VS Code、LM Studio 等。[一分鐘完成連接 →](#agent)
 
 [**↓ 安裝 Arroxy**](#install) &nbsp;·&nbsp; [**網站**](https://arroxy.com)
 
 <p>
-<a href="#use"><img src="zh-Hant/way-paste-dark.webp" alt="貼上連結：把播放清單中一部影片的連結貼到 Arroxy，可以選擇下載這部影片或整份播放清單" width="415"></a>
-<a href="#agent"><img src="zh-Hant/way-ask-dark.webp" alt="交給代理程式：一則下載三部電影的請求，以及 Arroxy 下載完畢後代理程式的回覆" width="415"></a>
-<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
+<a href="#agent"><img src="zh-Hant/way-ask-dark.webp" alt="支援 AI 代理程式：Claude、Codex、VS Code 和 LM Studio。一則下載三部電影的請求，以及 Arroxy 下載完畢後代理程式的回覆" width="462"></a>
+<a href="#use"><img src="zh-Hant/way-paste-dark.webp" alt="貼上連結：Arroxy 中顯示一部影片的連結，以及從 1080p 到 8K 的解析度選項，每個選項都標示檔案大小" width="368"></a>
 </p>
 
 <p>
@@ -41,8 +42,6 @@
 [Windows 首次啟動](#windows-first-launch) · [Linux 首次啟動](#linux-first-launch) · [驗證下載的檔案](#check)
 
 [![發行版本](https://img.shields.io/github/v/release/Arroxy/arroxy?label=發行版本&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![授權條款](https://img.shields.io/badge/授權條款-AGPL--3.0--or--later-blue)](../../LICENSE) ![語言](https://img.shields.io/badge/語言-16-blue)
-
-沒有廣告、不必註冊、沒有付費版，也沒有用量限制。
 
 [![加入 Discord 社群](https://img.shields.io/badge/加入%20Discord%20社群-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
 
@@ -88,7 +87,7 @@
   </p>
 
   <p>
-  <img src="zh-Hant/editor-dark.webp" alt="「預設集」中的「1080p 影片」：資料夾、下載內容、最高品質和字幕語言，每一項都標明設定來自哪裡">
+  <img src="zh-Hant/editor-dark.webp" alt="「預設集」中的「1080p 影片」：下載內容、最高品質、字幕和資料夾固定在頂端，其他所有選項都在下方的各個區段">
   </p>
 
 - **只下載影片的一部分**，或從播放清單、頻道中挑選要下載的影片。
@@ -123,7 +122,20 @@
 
   在終端機中，`arroxy result list` 會列出您的檔案，下面這行命令則會從其中一個檔案擷取一分鐘，另存成複本：`arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
+  <p>
+  <img src="zh-Hant/fileMenu-dark.webp" alt="已完成影片的選單：「修剪」、「擷取音訊」和「轉換」，「變更此檔案」底下還有「響度」、「變更容器格式」、「內嵌」和「SponsorBlock」">
+  </p>
+
+  <p>
+  <img src="zh-Hant/fileConvert-dark.webp" alt="對已完成的影片使用「轉換」：影片編解碼器選了 H.265，並註明副本會儲存在與原檔案相同的資料夾，原檔案維持不變">
+  </p>
+
 - **外觀由您決定**。共有八個主題，白天和晚上各選一個，強調色、對比、字型和文字大小都能自己調整。Aurora 在深色模式是北極光，在淺色模式是陽光燦爛的大海；任何主題都能換上玻璃效果。
+
+  <p>
+  <img src="themes.webp" alt="七個主題下的「下載」畫面：Aurora 的深色和淺色模式，以及另外六個主題，每個都是一半深色、一半淺色">
+  </p>
+
 - **從命令列使用**，也可以寫進指令碼，或在 AI 代理程式的終端機中執行，下載和選項都與應用程式相同。
 - **讓您的 AI 代理程式使用 Arroxy**。用平常說話的方式告訴 Claude、Codex 或其他代理程式您要下載什麼。它會用 Arroxy 下載連結中的內容和播放清單，一路追蹤到檔案存好，也能暫停或重試下載。詳情請參閱[交給您的 AI 代理程式](#agent)。
 
@@ -469,11 +481,15 @@ Linux 版本僅支援 x64，因此無法在 Raspberry Pi 等 ARM 電腦上執行
 在應用程式中，把連結貼到「下載」的輸入框，再按 Enter。Arroxy 會在佇列中顯示這項下載，需要您決定時會詢問，完成後仍會留在佇列中，歸在結束的那一天。
 
 <p>
-<img src="zh-Hant/downloads-dark.webp" alt="「下載」：貼上連結的輸入框、一份需要您選擇的播放清單、一份有 60 部影片且已完成 14 部的播放清單，另外還有兩項進行中和兩項排隊中的下載">
+<img src="zh-Hant/downloads-dark.webp" alt="「下載」：貼上連結的輸入框、一份需要您選擇的播放清單、一份有 60 部影片且已完成 14 部的播放清單，另外還有兩項進行中和兩項排隊中的下載，「今天」下方則是已完成的下載">
 </p>
 
 <p>
-<img src="zh-Hant/done-dark.webp" alt="「已完成」：一份播放清單的 14 部已完成影片合為一列，另有四項已完成的下載，其中一列開著選單，可以看到「在資料夾中顯示」">
+<img src="zh-Hant/done-dark.webp" alt="「下載」中只顯示已完成的下載：今天的四項，其中一項開著選單，可以看到「在資料夾中顯示」">
+</p>
+
+<p>
+<img src="zh-Hant/table-dark.webp" alt="以表格顯示的同一批下載：每項下載的狀態、大小、頻道和完成時間">
 </p>
 
 在終端機裡也能做同樣的事：Windows 上用 PowerShell 或命令提示字元，macOS 和 Linux 上用任何 shell 都可以。
@@ -603,6 +619,8 @@ Arroxy 不必一直開著：收到代理程式的第一個請求就會啟動，�
 ```
 
 </details>
+
+<sub>頁面頂端圖片中的影片： <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 
 ## <a id="coming"></a>🗺 即將推出
 

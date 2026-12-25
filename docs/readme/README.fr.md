@@ -1,21 +1,22 @@
-<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
+<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy. Collez un lien, ou naviguez, tout simplement. Un lien collé vers une vidéo d'une playlist, avec le choix entre la vidéo et toute la playlist, à côté d'« Explorer » ouvert sur la page d'une chaîne" width="1200">
+<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy. Collez un lien, ou naviguez, tout simplement. Un lien collé vers une vidéo d'une playlist, avec le choix entre la vidéo et toute la playlist, à côté d'« Explorer » ouvert sur la page d'une chaîne" width="1200">
 
 # Arroxy
 
 Téléchargeur gratuit et open source pour YouTube et des milliers d'autres sites, avec un navigateur intégré et une ligne de commande. Pour Windows, macOS et Linux.
+
+Sans publicité, sans compte, sans formule payante et sans limite d'utilisation.
 
 **Collez un lien, ou demandez à votre agent IA :** Claude, Codex, VS Code, LM Studio et d'autres. [Connectez le vôtre en une minute →](#agent)
 
 [**↓ Installer Arroxy**](#install) &nbsp;·&nbsp; [**Site web**](https://arroxy.com)
 
 <p>
-<a href="#use"><img src="fr/way-paste-dark.webp" alt="Collez un lien : un lien vers une vidéo a été collé dans Arroxy. L'application propose de télécharger la vidéo ou la playlist entière." width="415"></a>
-<a href="#agent"><img src="fr/way-ask-dark.webp" alt="Demandez à votre agent : une demande de téléchargement de trois films, suivie de la réponse de l'agent une fois les téléchargements terminés dans Arroxy." width="415"></a>
-<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
+<a href="#agent"><img src="fr/way-ask-dark.webp" alt="Compatible avec les agents IA : Claude, Codex, VS Code et LM Studio. Une demande de téléchargement de trois films, suivie de la réponse de l'agent une fois qu'Arroxy les a téléchargés" width="462"></a>
+<a href="#use"><img src="fr/way-paste-dark.webp" alt="Collez un lien : un lien vers une vidéo a été collé dans Arroxy, qui affiche les résolutions disponibles, de 1080p à 8K, et la taille du fichier pour chacune" width="368"></a>
 </p>
 
 <p>
@@ -41,8 +42,6 @@ Téléchargeur gratuit et open source pour YouTube et des milliers d'autres site
 [Premier lancement sous Windows](#windows-first-launch) · [Premier lancement sous Linux](#linux-first-launch) · [Vérifier votre téléchargement](#check)
 
 [![Version](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Version&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licence](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](../../LICENSE) ![Langues](https://img.shields.io/badge/langues-16-blue)
-
-Sans publicité, sans compte, sans formule payante et sans limite d'utilisation.
 
 [![Rejoindre la communauté Discord](https://img.shields.io/badge/Rejoindre%20la%20communauté%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
 
@@ -88,7 +87,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
   </p>
 
   <p>
-  <img src="fr/editor-dark.webp" alt="Le profil Vidéo 1080p dans « Profils » : son dossier, ce qu'il télécharge, la qualité maximale et les langues des sous-titres, avec l'origine de chaque option">
+  <img src="fr/editor-dark.webp" alt="Le profil Vidéo 1080p dans « Profils » : ce qu'il télécharge, la qualité maximale, les sous-titres et le dossier épinglés en haut, et toutes les autres options dans des sections en dessous">
   </p>
 
 - **Téléchargez une partie d'une vidéo**, ou choisissez les vidéos à prendre dans une playlist ou une chaîne.
@@ -123,7 +122,20 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 
   Dans un terminal, `arroxy result list` affiche vos fichiers, et cette commande crée une copie d'une minute de l'un d'eux : `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
+  <p>
+  <img src="fr/fileMenu-dark.webp" alt="Le menu d'une vidéo terminée : « Couper », « Extraire l'audio » et « Convertir », et sous « Modifier ce fichier », « Volume », « Changer de conteneur », « Intégrer » et « SponsorBlock »">
+  </p>
+
+  <p>
+  <img src="fr/fileConvert-dark.webp" alt="« Convertir » pour une vidéo terminée : H.265 choisi comme codec vidéo, et une note précisant que la copie est placée à côté du fichier, qui reste tel quel">
+  </p>
+
 - **Mettez-le à votre goût.** Huit thèmes : choisissez-en un pour le jour et un pour la nuit, avec la couleur d'accentuation, le contraste, la police et la taille de texte qui vous plaisent. Aurora montre une aurore boréale en mode sombre et une mer ensoleillée en mode clair, et n'importe quel thème peut prendre un effet de verre.
+
+  <p>
+  <img src="themes.webp" alt="« Téléchargements » dans sept des thèmes : Aurora en mode sombre et en mode clair, et six autres, chacun moitié sombre, moitié clair">
+  </p>
+
 - **Utilisez-le en ligne de commande**, dans un script ou depuis le terminal d'un agent IA, avec les mêmes téléchargements et les mêmes options que dans l'application.
 - **Confiez-le à votre agent IA.** Dites ce que vous voulez à Claude, à Codex ou à un autre agent, avec vos propres mots. Avec Arroxy, il télécharge à partir de liens et de playlists, suit les téléchargements jusqu'à ce que les fichiers soient prêts, et peut les mettre en pause ou les relancer. Voir [Demandez à votre agent IA](#agent).
 
@@ -469,11 +481,15 @@ Pour un deuxième avis, envoyez le fichier à [VirusTotal](https://www.virustota
 Dans l'application, collez un lien dans le champ de « Téléchargements » et appuyez sur Entrée. Arroxy affiche le téléchargement dans la file d'attente, vous pose une question s'il a besoin d'une décision, puis le garde dans la même liste une fois terminé, au jour où il s'est terminé.
 
 <p>
-<img src="fr/downloads-dark.webp" alt="« Téléchargements » : le champ où coller des liens, une playlist qui attend vos choix, une playlist de 60 vidéos dont 14 terminées, deux autres téléchargements en cours et deux en file d'attente">
+<img src="fr/downloads-dark.webp" alt="« Téléchargements » : le champ où coller des liens, une playlist qui attend vos choix, une playlist de 60 vidéos dont 14 terminées, deux autres téléchargements en cours, deux en file d'attente et, sous « Aujourd'hui », ceux qui sont terminés">
 </p>
 
 <p>
-<img src="fr/done-dark.webp" alt="« Terminés » : les 14 vidéos terminées d'une playlist sur une seule ligne, quatre autres téléchargements terminés, et le menu d'une ligne ouvert sur Afficher dans le dossier">
+<img src="fr/done-dark.webp" alt="« Téléchargements », avec seulement ceux qui sont terminés : quatre d'aujourd'hui, et le menu de l'un d'eux ouvert sur Afficher dans le dossier">
+</p>
+
+<p>
+<img src="fr/table-dark.webp" alt="Les mêmes téléchargements sous forme de tableau : l'état, la taille, la chaîne et l'heure de fin de chacun">
 </p>
 
 La même chose dans un terminal : PowerShell ou l'invite de commandes sous Windows, n'importe quel shell sous macOS et Linux.
@@ -603,6 +619,8 @@ Avec le `tar.gz`, après son premier démarrage :
 ```
 
 </details>
+
+<sub>Films visibles dans l'image en haut de la page : <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 
 ## <a id="coming"></a>🗺 À venir
 

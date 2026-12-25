@@ -1,19 +1,20 @@
 <div align="center">
 
-<img src="build/banners/en-5fc4c7252d.jpg" alt="Arroxy. Paste a link, or just browse. A pasted link to a video in a playlist, offering the video or the whole playlist, beside Explore on a channel's page" width="1200">
+<img src="build/banners/en-c66ae84cdf.jpg" alt="Arroxy. Paste a link, or just browse. A pasted link to a video in a playlist, offering the video or the whole playlist, beside Explore on a channel's page" width="1200">
 
 # Arroxy
 
 Free and open-source downloader for YouTube and thousands of other sites, with a built-in browser and a command line. For Windows, macOS and Linux.
+
+No ads, no account, no paid tier and no usage limits.
 
 **Paste a link, or ask your AI agent:** Claude, Codex, VS Code, LM Studio and others. [Connect yours in a minute →](#agent)
 
 [**↓ Install Arroxy**](#install) &nbsp;·&nbsp; [**Website**](https://arroxy.com)
 
 <p>
-<a href="#use"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/way-paste-light.webp"><img src="docs/readme/way-paste-dark.webp" alt="Paste a link: a video from a playlist pasted into Arroxy, which offers the video or the whole playlist" width="415"></picture></a>
-<a href="#agent"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/way-ask-light.webp"><img src="docs/readme/way-ask-dark.webp" alt="Ask your agent: a request to download three films, and the agent's answer once Arroxy has them" width="415"></picture></a>
-<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
+<a href="#agent"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/way-ask-light.webp"><img src="docs/readme/way-ask-dark.webp" alt="Works with AI agents: Claude, Codex, VS Code and LM Studio. A request to download three films, and the agent's answer once Arroxy has them" width="462"></picture></a>
+<a href="#use"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/way-paste-light.webp"><img src="docs/readme/way-paste-dark.webp" alt="Paste a link: a video's link in Arroxy, and its picture sizes from 1080p to 8K, each with the size of its file" width="368"></picture></a>
 </p>
 
 <p>
@@ -39,8 +40,6 @@ Free and open-source downloader for YouTube and thousands of other sites, with a
 [Windows first launch](#windows-first-launch) · [Linux first launch](#linux-first-launch) · [Check your download](#check)
 
 [![Release](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Release&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licence](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](LICENSE) ![Languages](https://img.shields.io/badge/languages-16-blue)
-
-No ads, no account, no paid tier and no usage limits.
 
 [![Join the Discord community](https://img.shields.io/badge/Join%20the%20Discord%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
 
@@ -97,7 +96,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   <p>
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/editor-light.webp">
-    <img src="docs/readme/editor-dark.webp" alt="The 1080p video profile in Profiles: its folder, what to download, highest quality and subtitle languages, each saying where it comes from">
+    <img src="docs/readme/editor-dark.webp" alt="The 1080p video profile in Profiles: what to download, highest quality, subtitles and folder pinned at the top, and every other choice in sections below">
   </picture>
   </p>
 
@@ -151,7 +150,26 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
   In a terminal, `arroxy result list` shows your files, and this makes a one-minute copy of one: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/fileMenu-light.webp">
+    <img src="docs/readme/fileMenu-dark.webp" alt="A finished video's menu: Trim, Extract audio and Convert, and under Change this file, Loudness, Change container, Embed and SponsorBlock">
+  </picture>
+  </p>
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/fileConvert-light.webp">
+    <img src="docs/readme/fileConvert-dark.webp" alt="Convert on a finished video: H.265 picked as the video codec, and a note that the copy goes beside the file, which stays as it is">
+  </picture>
+  </p>
+
 - **Make it yours.** Eight themes: pick one for day and one for night, with your own accent colour, contrast, font and text size. Aurora has northern lights in dark and a sunny sea in light, and any theme can be glass.
+
+  <p>
+  <img src="docs/readme/themes.webp" alt="Downloads in seven of the themes: Aurora in dark and in light, and six more, each half dark and half light">
+  </p>
+
 - **Use it from the command line**, from a script or from an AI agent's terminal, with the same downloads and the same choices as the app.
 - **Let your AI agent use it.** Ask Claude, Codex or another agent in your own words, and it downloads links and playlists with Arroxy, follows them to their files, and pauses or retries them: see [Ask your AI agent](#agent).
 
@@ -520,14 +538,21 @@ In the app, paste a link into the box on Downloads and press Enter. Arroxy shows
 <p>
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/downloads-light.webp">
-  <img src="docs/readme/downloads-dark.webp" alt="Downloads: the box to paste links in, a playlist that needs your choices, a playlist of 60 videos with 14 done, two more downloads running and two in line">
+  <img src="docs/readme/downloads-dark.webp" alt="Downloads: the box to paste links in, a playlist that needs your choices, a playlist of 60 videos with 14 done, two more downloads running, two in line, and under Today what has finished">
 </picture>
 </p>
 
 <p>
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/done-light.webp">
-  <img src="docs/readme/done-dark.webp" alt="Done: a playlist's 14 finished videos in one row, four other finished downloads, and one row's menu open on Show in folder">
+  <img src="docs/readme/done-dark.webp" alt="Downloads with only the finished ones: four of today's, and one's menu open on Show in folder">
+</picture>
+</p>
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/table-light.webp">
+  <img src="docs/readme/table-dark.webp" alt="The same downloads as a table: each one's status, size, channel and when it finished">
 </picture>
 </p>
 
@@ -661,6 +686,8 @@ With the `tar.gz`, after its first start:
 ```
 
 </details>
+
+<sub>Films in the picture at the top: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 
 ## <a id="coming"></a>🗺 What's coming
 

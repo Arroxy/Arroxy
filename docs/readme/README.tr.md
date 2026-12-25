@@ -1,21 +1,22 @@
-<!-- Translated from README.md at 01e1a80d14959f3535b97acc48fda8f2ad136d1f. -->
+<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-5fc4c7252d.jpg" alt="Arroxy. Bağlantı yapıştırın ya da yalnızca gezinin. Oynatma listesindeki bir videonun yapıştırılmış bağlantısı, video ile listenin tamamı arasında seçim, yanında da bir kanalın sayfasında Keşfet" width="1200">
+<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy. Bağlantı yapıştırın ya da yalnızca gezinin. Oynatma listesindeki bir videonun yapıştırılmış bağlantısı, video ile listenin tamamı arasında seçim, yanında da bir kanalın sayfasında Keşfet" width="1200">
 
 # Arroxy
 
 YouTube ve binlerce başka site için ücretsiz ve açık kaynaklı indirici. Yerleşik tarayıcısı ve komut satırı var. Windows, macOS ve Linux için.
+
+Reklam yok, hesap yok, ücretli sürüm yok, kullanım sınırı yok.
 
 **Bağlantı yapıştırın ya da yapay zekâ ajanınızdan isteyin:** Claude, Codex, VS Code, LM Studio ve diğerleri. [Ajanınızı bir dakikada bağlayın →](#agent)
 
 [**↓ Arroxy'yi yükleyin**](#install) &nbsp;·&nbsp; [**Web sitesi**](https://arroxy.com)
 
 <p>
-<a href="#use"><img src="tr/way-paste-dark.webp" alt="Bağlantı yapıştırın: oynatma listesindeki bir videonun bağlantısı Arroxy'ye yapıştırılmış. Arroxy bu videoyu ya da listenin tamamını indirme seçeneği sunuyor." width="415"></a>
-<a href="#agent"><img src="tr/way-ask-dark.webp" alt="Ajanınızdan isteyin: üç filmi indirme isteği ve Arroxy filmleri indirince ajanın verdiği yanıt" width="415"></a>
-<br><sub><a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
+<a href="#agent"><img src="tr/way-ask-dark.webp" alt="Yapay zekâ ajanlarıyla çalışır: Claude, Codex, VS Code ve LM Studio. Üç filmi indirme isteği ve Arroxy filmleri indirince ajanın verdiği yanıt" width="462"></a>
+<a href="#use"><img src="tr/way-paste-dark.webp" alt="Bağlantı yapıştırın: Arroxy'de bir video bağlantısı, 1080p'den 8K'ya kadar çözünürlük seçenekleri ve her seçenek için dosya boyutu" width="368"></a>
 </p>
 
 <p>
@@ -41,8 +42,6 @@ YouTube ve binlerce başka site için ücretsiz ve açık kaynaklı indirici. Ye
 [Windows'ta ilk açılış](#windows-first-launch) · [Linux'ta ilk açılış](#linux-first-launch) · [İndirdiğiniz dosyayı doğrulayın](#check)
 
 [![Sürüm](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Sürüm&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Lisans](https://img.shields.io/badge/lisans-AGPL--3.0--or--later-blue)](../../LICENSE) ![Diller](https://img.shields.io/badge/diller-16-blue)
-
-Reklam yok, hesap yok, ücretli sürüm yok, kullanım sınırı yok.
 
 [![Discord topluluğuna katılın](https://img.shields.io/badge/Discord%20topluluğuna%20katılın-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
 
@@ -88,7 +87,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
   </p>
 
   <p>
-  <img src="tr/editor-dark.webp" alt="Profiller ekranında “1080p video” profili: klasörü, ne indirileceği, en yüksek kalite ve altyazı dilleri; her birinin nereden geldiği yazıyor">
+  <img src="tr/editor-dark.webp" alt="Profiller ekranında “1080p video” profili: ne indirileceği, en yüksek kalite, altyazılar ve klasör üste sabitlenmiş, diğer tüm seçenekler alttaki bölümlerde">
   </p>
 
 - **Videonun yalnızca bir parçasını indirin** ya da bir oynatma listesinden veya kanaldan hangi videoları alacağınızı seçin.
@@ -123,7 +122,20 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 
   Terminalde `arroxy result list` dosyalarınızı listeler; şu komut da bunlardan birinin bir dakikalık kopyasını oluşturur: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
 
+  <p>
+  <img src="tr/fileMenu-dark.webp" alt="İndirmesi tamamlanan bir videonun menüsü: “Kırp”, “Sesi ayıkla” ve “Dönüştür”; “Bu dosyayı değiştir” altında “Ses yüksekliği”, “Dosya türünü değiştir”, “Göm” ve “SponsorBlock”">
+  </p>
+
+  <p>
+  <img src="tr/fileConvert-dark.webp" alt="İndirmesi tamamlanan bir video için “Dönüştür”: video kodeği olarak H.265 seçili ve kopyanın dosyanın yanına kaydedileceğini, dosyanın ise olduğu gibi kalacağını belirten bir not var">
+  </p>
+
 - **Görünümü siz belirleyin.** Sekiz tema var: gündüz için bir tane, gece için bir tane seçin; vurgu rengini, kontrastı, yazı tipini ve metin boyutunu da kendinize göre ayarlayın. Aurora'da koyu modda kuzey ışıkları, açık modda güneşli bir deniz var. Üstelik her temaya cam efekti verebilirsiniz.
+
+  <p>
+  <img src="themes.webp" alt="İndirmeler ekranı yedi temada: Aurora'nın koyu ve açık hâli ile her birinin yarısı koyu, yarısı açık gösterilen altı tema daha">
+  </p>
+
 - **Komut satırından kullanın**: bir betikten veya yapay zekâ ajanının terminalinden, uygulamadakiyle aynı indirmeler ve aynı seçeneklerle.
 - **Yapay zekâ ajanınız da kullansın.** Ne istediğinizi Claude, Codex veya başka bir ajana kendi sözlerinizle söyleyin. Ajanınız bağlantılardaki ve oynatma listelerindeki içerikleri Arroxy ile indirir, dosyalar hazır olana kadar indirmeleri takip eder ve indirmeleri duraklatabilir veya yeniden deneyebilir. Bkz. [Yapay zekâ ajanınızdan isteyin](#agent).
 
@@ -469,11 +481,15 @@ Her sürümün sağlama toplamları [`SHA256SUMS`](https://github.com/Arroxy/arr
 Uygulamada bağlantıyı İndirmeler ekranındaki kutuya yapıştırıp Enter'a basın. Arroxy indirmeyi kuyrukta gösterir, karar vermeniz gereken bir şey varsa sorar ve bittiğinde onu aynı listede, tamamlandığı günün altında tutar.
 
 <p>
-<img src="tr/downloads-dark.webp" alt="İndirmeler: bağlantıların yapıştırıldığı kutu, seçiminizi bekleyen bir oynatma listesi, 60 videosundan 14'ü tamamlanmış bir oynatma listesi, süren iki indirme daha ve sırada iki indirme">
+<img src="tr/downloads-dark.webp" alt="İndirmeler: bağlantıların yapıştırıldığı kutu, seçiminizi bekleyen bir oynatma listesi, 60 videosundan 14'ü tamamlanmış bir oynatma listesi, süren iki indirme daha, sırada iki indirme ve “Bugün” başlığının altında tamamlananlar">
 </p>
 
 <p>
-<img src="tr/done-dark.webp" alt="Tamamlananlar: bir oynatma listesinin tamamlanan 14 videosu tek satırda, dört tamamlanmış indirme daha ve satırlardan birinin açık menüsünde “Klasörde göster”">
+<img src="tr/done-dark.webp" alt="İndirmeler, yalnızca tamamlananlar: bugünkü dört indirme ve birinin açık menüsünde “Klasörde göster”">
+</p>
+
+<p>
+<img src="tr/table-dark.webp" alt="Aynı indirmeler tablo olarak: her birinin durumu, boyutu, kanalı ve tamamlanma zamanı">
 </p>
 
 Aynı işi terminalden de yapabilirsiniz: Windows'ta PowerShell veya Komut İstemi, macOS ve Linux'ta herhangi bir kabuk.
@@ -603,6 +619,8 @@ Flatpak ile (ajanınız kullanmadan önce Arroxy'yi açın):
 ```
 
 </details>
+
+<sub>En üstteki görselde yer alan filmler: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
 
 ## <a id="coming"></a>🗺 Sırada ne var?
 
