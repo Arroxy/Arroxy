@@ -16,11 +16,13 @@
 
 import { type FolderShare, folderShare, thisFlatpak, writableXdgPlaces } from "@arroxy/os/flatpak";
 import { inertOpener, type Opened, type Opener, openFile, systemOpener } from "@arroxy/os/opening";
+import { spawn } from "@arroxy/os/spawn";
 import { type Place, placeNames } from "@arroxy/contract/base";
-import { execFile } from "node:child_process";
+import { type ChildProcessWithoutNullStreams, execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import * as os from "node:os";
 import * as path from "node:path";
+import { createInterface } from "node:readline";
 import {
   Clock,
   Duration,
@@ -463,7 +465,7 @@ export interface HostOptions {
   readonly desktopTrash?: (file: string) => Promise<void>;
   // Sends a file to Windows' Recycle Bin, `recycleBin` by default; a test
   // sets its own; only the test of `recycleBin` itself touches the real one.
-  readonly recycle?: (file: string, volume?: string) => Promise<"trashed" | "no_trash">;
+  readonly recycle?: typeof recycleBin;
   // What a drive's Recycle Bin takes, `binLimit` by default.
   readonly binLimit?: (root: string, volume?: string) => Promise<number | undefined>;
   // Whether a site's host answers on a route: a HEAD through it by default
@@ -741,8 +743,8 @@ export const redact = <T>(
 };
 
 // Sends a file to Windows' Recycle Bin, through PowerShell, which reaches it
-// with no native binary of Arroxy's built or shipped; the path goes in an
-// environment variable, never into the command.  Wherever the call would
+// with no native binary of Arroxy's built or shipped; the path goes in on its
+// input, never into the command (`recycler`).  Wherever the call would
 // delete the file for good, it touches nothing and answers `no_trash`: a
 // drive that isn't fixed, as a network share or a removable drive, has no
 // Recycle Bin, and on `volume` (its `{GUID}`, from the mount table, else
@@ -750,8 +752,8 @@ export const redact = <T>(
 // set theirs to delete at once, or too small to take the file.  A policy, the
 // user's or the computer's (`NoRecycleFiles`, on when it isn't 0), can turn
 // every bin off.  Fails when PowerShell does, and when Windows won't let it
-// read one of these settings (the `throw` in the call: without it PowerShell
-// goes on past a failed read, to the delete); `Offline` when it gives no
+// read one of these settings (the `throw` in `BIN_CAP`: without it `binLimit`'s
+// PowerShell goes on past a failed read, to a wrong answer); `Offline` when it gives no
 // answer in a while, as on a drive that stopped answering; PowerShell is
 // stopped then.
 // `binLimit` makes the same checks before a file is sent, for a caller that
@@ -764,14 +766,13 @@ export const redact = <T>(
 const RECYCLE_MS = 60_000;
 const NO_RECYCLE_BIN = 3;
 // Leaves in `$cap` the most bytes a file may have for the bin of `$root` to
-// take it, none where that drive has no bin; an error where a setting can't
-// be read.
+// take it, none where that drive has no bin; an error where a setting can't be
+// read.  `$v` is the drive's volume where the caller knows it, else empty.
 // A bin whose size the user never set holds 10% of its drive's first 40 GB
 // and 5% of the rest (Windows Vista on): 5% of the drive is never more.
 const BIN_CAP =
   "$cap = $null; " +
   "try { $d = [System.IO.DriveInfo]::new($root) } catch { $d = $null }; " +
-  "$v = $env:ARROXY_VOLUME; " +
   "if ($null -ne $d -and $d.DriveType -eq 'Fixed') { " +
   "if (-not $v -and \"$(mountvol $root /L)\" -match '\\{[0-9a-fA-F-]+\\}') { $v = $Matches[0] }; " +
   "if ($v) { " +
@@ -798,7 +799,7 @@ const BIN_CAP =
 // at a 64-bit process's offsets (x64, ARM64, the only Windows Arroxy ships
 // for): `wFunc` 8, `pFrom` 16 (the path, ended by two NULs), `fFlags` 32,
 // `fAnyOperationsAborted` 36, 56 bytes in all, the rest zero.
-const SEND_TO_BIN =
+const BIN_CALL =
   "$m = [System.Runtime.InteropServices.Marshal]; " +
   "$b = [System.Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly(" +
   "[System.Reflection.AssemblyName]::new('ArroxyRecycle'), 'Run')." +
@@ -806,10 +807,14 @@ const SEND_TO_BIN =
   "$b.DefinePInvokeMethod('SHFileOperationW', 'shell32.dll', 'Public, Static, PinvokeImpl', " +
   "'Standard', [int], [Type[]]@([IntPtr]), 'Winapi', 'Unicode').SetImplementationFlags('PreserveSig'); " +
   "$shell = $b.CreateType(); " +
-  "$op = $m::AllocHGlobal(56); $m::Copy([byte[]]::new(56), 0, $op, 56); " +
-  "$m::WriteInt32($op, 8, 3); $m::WriteIntPtr($op, 16, $m::StringToHGlobalUni($f + [char]0)); " +
+  "$op = $m::AllocHGlobal(56); ";
+const SEND_TO_BIN =
+  "$from = $m::StringToHGlobalUni($f + [char]0); " +
+  "$m::Copy([byte[]]::new(56), 0, $op, 56); " +
+  "$m::WriteInt32($op, 8, 3); $m::WriteIntPtr($op, 16, $from); " +
   "$m::WriteInt16($op, 32, [int16]0x654); " +
-  "$r = $shell::SHFileOperationW($op); if ($r -eq 0 -and $m::ReadInt32($op, 36) -ne 0) { $r = 1223 }; ";
+  "$r = $shell::SHFileOperationW($op); if ($r -eq 0 -and $m::ReadInt32($op, 36) -ne 0) { $r = 1223 }; " +
+  "$m::FreeHGlobal($from); ";
 const inPowerShell = (script: string, env: Readonly<Record<string, string>>, about: string) =>
   new Promise<{ readonly out: string; readonly noBin: boolean }>((resolve, reject) =>
     execFile(
@@ -824,28 +829,131 @@ const inPowerShell = (script: string, env: Readonly<Record<string, string>>, abo
             : reject(error.killed ? new Offline({ path: about }) : error),
     ),
   );
-export const recycleBin = async (
-  file: string,
-  volume?: string,
-): Promise<"trashed" | "no_trash"> => {
-  const { noBin } = await inPowerShell(
-    "$f = [System.IO.Path]::GetFullPath($env:ARROXY_RECYCLE); " +
-      "$root = [System.IO.Path]::GetPathRoot($f); " +
-      BIN_CAP +
-      `if ($null -eq $cap -or [System.IO.FileInfo]::new($f).Length -gt $cap) { exit ${NO_RECYCLE_BIN} }; ` +
-      SEND_TO_BIN +
-      "if ($r -ne 0) { throw ('SHFileOperation: ' + $r) }",
-    { ARROXY_RECYCLE: file, ARROXY_VOLUME: volume ?? "" },
-    file,
-  );
-  return noBin ? "no_trash" : "trashed";
+// Takes each line of its input as one file, its path and volume in base64 of
+// UTF-8, since a console's code page lacks some letters, and answers each with
+// one line: `trashed`, `no_trash`, or `error` with why in the same base64.
+// The shell keeps a bin's size as it was at the process's first file, and
+// deletes for good what is over it: once the drive's bin is another or takes
+// another size, the answer is `again`, the file left for a new process.
+const RECYCLER =
+  "$u = [System.Text.Encoding]::UTF8; " +
+  BIN_CALL +
+  "while ($null -ne ($line = [Console]::In.ReadLine())) { " +
+  "try { " +
+  "$f, $v = foreach ($p in $line.Split(' ')) { $u.GetString([Convert]::FromBase64String($p)) }; " +
+  "$f = [System.IO.Path]::GetFullPath($f); $root = [System.IO.Path]::GetPathRoot($f); " +
+  BIN_CAP +
+  "if ($null -eq $cap -or [System.IO.FileInfo]::new($f).Length -gt $cap) { $a = 'no_trash' } " +
+  "elseif ($null -ne $began -and $began -ne \"$v $cap\") { $a = 'again' } " +
+  `else { $began = "$v $cap"; ${SEND_TO_BIN}if ($r -ne 0) { throw ('SHFileOperation: ' + $r) }; $a = 'trashed' } ` +
+  "} catch { $a = 'error ' + [Convert]::ToBase64String($u.GetBytes($_.Exception.Message)) }; " +
+  "[Console]::Out.WriteLine($a) }";
+// How long PowerShell waits for another file before it ends.
+const RECYCLER_IDLE_MS = 5_000;
+// Sends files to the bin one after another, through one PowerShell: its start
+// takes most of a second, and a removal may send thousands.  It starts at the
+// first file, and ends once none came for `RECYCLER_IDLE_MS`, as when the core
+// ends, which closes its input.
+const recycler = () => {
+  interface Running {
+    readonly child: ChildProcessWithoutNullStreams;
+    // The file it is asked for now, if any.
+    answer?: { readonly take: (line: string) => void; readonly fail: (e: unknown) => void };
+  }
+  let running: Running | undefined;
+  let idle: NodeJS.Timeout | undefined;
+  let last: Promise<unknown> = Promise.resolve();
+  const start = (): Running => {
+    const child = spawn(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-InputFormat", "None", "-Command", RECYCLER],
+      // Never in a folder of the user's, which it would hold open.
+      { cwd: process.env["SystemRoot"], windowsHide: true, stdio: "pipe" },
+    );
+    const r: Running = { child };
+    let said = "";
+    const ended = (e: unknown) => {
+      if (running === r) running = undefined;
+      r.answer?.fail(e);
+    };
+    child.stderr.setEncoding("utf8").on("data", (s: string) => (said = (said + s).slice(-2000)));
+    createInterface({ input: child.stdout }).on("line", (line) => r.answer?.take(line));
+    child.stdin.on("error", () => {}); // its end tells
+    child.once("error", ended);
+    child.once("close", (code) => ended(new Error(`PowerShell ended (${code}): ${said.trim()}`)));
+    return r;
+  };
+  const send = (file: string, volume: string) =>
+    new Promise<"trashed" | "no_trash">((resolve, reject) => {
+      const r = (running ??= start());
+      const done = () => {
+        clearTimeout(late);
+        delete r.answer;
+      };
+      const late = setTimeout(() => {
+        done();
+        running = undefined;
+        r.child.kill();
+        reject(new Offline({ path: file }));
+      }, RECYCLE_MS);
+      r.answer = {
+        take: (line) => {
+          done();
+          if (line === "trashed" || line === "no_trash") return resolve(line);
+          if (line === "again") {
+            running = undefined;
+            r.child.stdin.end();
+            return resolve(send(file, volume));
+          }
+          const why = Buffer.from(line.replace(/^error /, ""), "base64").toString("utf8");
+          reject(new Error(why));
+        },
+        fail: (e) => {
+          done();
+          reject(e);
+        },
+      };
+      const words = [file, volume].map((s) => Buffer.from(s, "utf8").toString("base64"));
+      r.child.stdin.write(`${words.join(" ")}\n`);
+    });
+  return (file: string, volume?: string, signal?: AbortSignal): Promise<"trashed" | "no_trash"> => {
+    const sent = last.then(async () => {
+      signal?.throwIfAborted();
+      clearTimeout(idle);
+      try {
+        return await send(file, volume ?? "");
+      } finally {
+        const r = running;
+        idle = setTimeout(() => {
+          if (running === r) running = undefined;
+          r?.child.stdin.end();
+        }, RECYCLER_IDLE_MS);
+      }
+    });
+    last = sent.catch(() => {});
+    return sent;
+  };
+};
+// One for each drive, so a drive that stopped answering holds up only its own
+// files.
+const recyclers = new Map<string, ReturnType<typeof recycler>>();
+/**
+ * Sends a file to its drive's Recycle Bin, or leaves it, `no_trash`, where that
+ * wouldn't take it.  A file still waiting behind others when `signal` aborts
+ * stays where it is.
+ */
+export const recycleBin: ReturnType<typeof recycler> = (file, volume, signal) => {
+  const drive = path.parse(file).root.toLowerCase();
+  let send = recyclers.get(drive);
+  if (send === undefined) recyclers.set(drive, (send = recycler()));
+  return send(file, volume, signal);
 };
 // The most bytes a file may have for the Recycle Bin of the drive `root`
 // (`D:\\`) to take it, none where it has no bin, by the checks `recycleBin`
 // makes; fails as it does where they can't be made.
 export const binLimit = async (root: string, volume?: string): Promise<number | undefined> => {
   const { out, noBin } = await inPowerShell(
-    `$root = $env:ARROXY_ROOT; ${BIN_CAP}if ($null -eq $cap) { exit ${NO_RECYCLE_BIN} }; "$cap"`,
+    `$root = $env:ARROXY_ROOT; $v = $env:ARROXY_VOLUME; ${BIN_CAP}if ($null -eq $cap) { exit ${NO_RECYCLE_BIN} }; "$cap"`,
     { ARROXY_ROOT: root, ARROXY_VOLUME: volume ?? "" },
     root,
   );
@@ -874,14 +982,18 @@ export const trashFile = (
   home: string,
   files: Files,
   dataHome = path.join(home, ".local", "share"), // XDG_DATA_HOME
-  recycle: (file: string) => Promise<"trashed" | "no_trash"> = recycleBin,
+  recycle: (file: string, signal: AbortSignal) => Promise<"trashed" | "no_trash"> = (f, signal) =>
+    recycleBin(f, undefined, signal),
   uid: number = process.getuid?.() ?? 0,
 ): Effect.Effect<"trashed" | "no_trash", unknown> =>
   Effect.gen(function* () {
     const st = yield* files.stat(file);
     if (st === undefined) return "trashed";
     if (platform === "win32") {
-      const r = yield* Effect.tryPromise({ try: () => recycle(file), catch: (e) => e });
+      const r = yield* Effect.tryPromise({
+        try: (signal) => recycle(file, signal),
+        catch: (e) => e,
+      });
       if (r === "trashed" && (yield* files.exists(file)))
         return yield* Effect.fail(new Error(`${file} is still there`));
       return r;
@@ -2607,13 +2719,14 @@ export const makeHost = (
       Effect.gen(function* () {
         if (options.sandboxed === true)
           return yield* trashFromSandbox(file, files, options.desktopTrash ?? desktopTrash);
-        let recycle = options.recycle ?? recycleBin;
+        const bin = options.recycle ?? recycleBin;
+        let volume: string | undefined;
         if (platform === "win32") {
           const drive = binDrive(file, yield* mountTable());
           if (drive === undefined) return "no_trash";
-          const bin = recycle;
-          recycle = (f) => bin(f, drive.volume);
+          volume = drive.volume;
         }
+        const recycle = (f: string, signal: AbortSignal) => bin(f, volume, signal);
         return yield* options.home !== undefined
           ? trashFile(file, platform, options.home, files, undefined, recycle)
           : trashFile(

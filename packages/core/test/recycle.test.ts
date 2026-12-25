@@ -56,6 +56,21 @@ const binOffByPolicy = () => {
   }
 };
 
+// Gives the bin of the drive `root` this size, in MB, on a machine thrown away
+// afterwards.
+const binOf = (root: string, mb: number) => {
+  const volume = /\{[0-9a-f-]+\}/i.exec(
+    execFileSync("mountvol.exe", [root, "/L"], { encoding: "utf8" }),
+  )![0];
+  const key = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume`;
+  for (const [name, value] of Object.entries({ MaxCapacity: mb, NukeOnDelete: 0 }))
+    execFileSync(
+      "reg.exe",
+      ["add", `${key}\\${volume}`, "/v", name, "/t", "REG_DWORD", "/d", String(value), "/f"],
+      { stdio: "ignore" },
+    );
+};
+
 describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
   it("takes a file Explorer can restore", async () => {
     // Its long path, as the bin records it, though the temp folder's may be
@@ -91,6 +106,48 @@ describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
       expect(fs.readFileSync(file, "utf8")).toBe("kept");
     },
   );
+
+  // The shell keeps a bin's size for as long as its process lives, and deletes
+  // for good what is over it.  On GitHub's own machines alone, as above.
+  it.runIf(process.env["RUNNER_ENVIRONMENT"] === "github-hosted")(
+    "takes a file its bin was only just made big enough for",
+    async () => {
+      const folder = fs.realpathSync.native(tempFolder("recycle"));
+      const files = ["Small.mp4", "Big.mp4"].map((n) => path.join(folder, n));
+      fs.writeFileSync(files[0]!, "small");
+      fs.writeFileSync(files[1]!, Buffer.alloc(8 * 1024 * 1024));
+      binOf(path.parse(folder).root, 3);
+      expect(await recycleBin(files[0]!)).toBe("trashed");
+      binOf(path.parse(folder).root, 500);
+      expect(await recycleBin(files[1]!)).toBe("trashed");
+      expect(files.map((f) => fs.existsSync(binned(f)?.data ?? ""))).toEqual([true, true]);
+    },
+  );
+
+  // One PowerShell takes them all, so nothing of one file may reach the next.
+  it("takes several files asked for at once, each answered for itself, whatever letters its name has", async () => {
+    const folder = fs.realpathSync.native(tempFolder("recycle"));
+    const files = ["Ж 日本 ’1’.mp4", "Gone.mp4", "$(exit) $HOME; 'two'.mp4"].map((n) =>
+      path.join(folder, n),
+    );
+    for (const f of [files[0]!, files[2]!]) fs.writeFileSync(f, path.basename(f));
+    const answers = await Promise.allSettled(files.map((f) => recycleBin(f)));
+    const held = files.map((f) => binned(f));
+    onTestFinished(() => {
+      for (const h of held)
+        for (const f of h === undefined ? [] : [h.data, h.info]) fs.rmSync(f, { force: true });
+    });
+    expect(answers).toMatchObject([
+      { status: "fulfilled", value: "trashed" },
+      { status: "rejected" },
+      { status: "fulfilled", value: "trashed" },
+    ]);
+    expect(held.map((h) => h !== undefined && fs.readFileSync(h.data, "utf8"))).toEqual([
+      path.basename(files[0]!),
+      false,
+      path.basename(files[2]!),
+    ]);
+  });
 
   it("fails when the shell moves nothing", async () => {
     const file = path.join(fs.realpathSync.native(tempFolder("recycle")), "Gone.mp4");
