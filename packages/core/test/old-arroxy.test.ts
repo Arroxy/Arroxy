@@ -957,7 +957,7 @@ it.effect(
           f.common.exploreSearchEngine = "google";
         }),
       );
-      expect(yield* value("route")).toEqual({ _tag: "proxy", url: "socks5://127.0.0.1:1080" });
+      expect(yield* value("route")).toEqual({ _tag: "proxy", url: "socks5h://127.0.0.1:1080" });
       expect(yield* value("speed_limit")).toBe(2 * 1024 * 1024); // "2M", as yt-dlp counts
       expect(yield* value("load_limit")).toBe(250);
       for (const key of ["gentle", "slots.network", "connections", "slots.probe"] as const)
@@ -1516,7 +1516,11 @@ it.effect(
       const group = (g: string) => q?.groups.find((x) => x.group === g);
       expect(group("network")?.changes).toEqual(
         expect.arrayContaining([
-          { on: "setting", key: "route", value: { _tag: "proxy", url: "socks5://127.0.0.1:1080" } },
+          {
+            on: "setting",
+            key: "route",
+            value: { _tag: "proxy", url: "socks5h://127.0.0.1:1080" },
+          },
           { on: "setting", key: "speed_limit", value: 2 * 1024 * 1024 },
         ]),
       );
