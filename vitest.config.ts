@@ -278,14 +278,21 @@ export const budgets: Readonly<Record<string, number>> = {
 export default defineConfig({
   plugins: [globsUncached],
   test: {
-    // Five files at a time on a tight Linux machine, else vitest's default:
+    // Outside CI, at most six files at a time, as a developer's machine runs
+    // other work beside: on an 18-core Mac six took the core's tests 3.3 GB in
+    // place of 5.9, and no longer (2026-12-24).
+    // In CI, five files at a time on a tight Linux machine, else vitest's default:
     // at seven, the default on the runners' eight cores, the first minute of
     // the groups before the screens took the guest to 7.8 of its 8 GB, and
     // four runs were killed there (exit 137, 2026-12-09).  Summed over the
     // run's processes (an 18-core Mac, screens three at a time, 2026-12-10),
     // that minute peaked 0.5 GB lower at six and 0.8 GB lower at five, which
     // took under a minute more: five leaves the guest about 1 GB.
-    ...(tightLinux ? { maxWorkers: 5 } : {}),
+    ...(tightLinux
+      ? { maxWorkers: 5 }
+      : process.env["CI"] === "true"
+        ? {}
+        : { maxWorkers: Math.min(6, Math.max(1, os.availableParallelism() - 1)) }),
     testTimeout: 60_000,
     hookTimeout: 60_000,
     // A title keeps the whole of a row's `$name`: vitest cuts it at 40
