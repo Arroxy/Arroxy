@@ -331,6 +331,12 @@
       "failed": "No se pudo actualizar"
     }
   },
+  "sleep": {
+    "label": "Suspender el equipo al terminar",
+    "in": "Las descargas terminaron. El equipo se suspenderá en {seconds, plural, one {# segundo} many {# de segundos} other {# segundos}}.",
+    "soon": "Las descargas terminaron. El equipo se suspenderá en un minuto.",
+    "cancel": "Cancelar"
+  },
   "queue": {
     "label": "Descargas",
     "speed": "{speed}/s",
@@ -566,6 +572,15 @@
     "pausedAllHint": "Esperan, en pausa, en Descargas",
     "noLinks": "No se encontró ningún enlace. Un enlace empieza por https://, como https://www.youtube.com/watch?v=…",
     "pausedHint": "Los agrega en pausa; «Reanudar» los inicia",
+    "with": {
+      "startAt": "Hora de inicio",
+      "startNow": "Quitar la hora de inicio",
+      "today": "Hoy",
+      "tomorrow": "Mañana",
+      "starts": "Inicio: {time}",
+      "upTo": "hasta {speed}",
+      "toast": "Agregado. Inicio de las descargas: {time}"
+    },
     "moreWays": "Más formas de agregar",
     "pasteLabel": "Enlaces pegados",
     "removeLink": "Quitar {link}",
@@ -1027,6 +1042,12 @@
     "profile": "Perfil",
     "profileOwn": "No es con el que se agregó",
     "own": "{reach, select, entries {Fijado para esta lista} other {Fijado para esta descarga}}",
+    "speedLimit": "Límite de velocidad",
+    "startTime": "Hora de inicio",
+    "startNow": "Quitar la hora de inicio: las descargas empiezan ahora",
+    "startTimeOfAll": "Para todo lo agregado a la vez",
+    "speedLimitFrom": "{from, select, list {Fijado en su lista} other {Fijado para todo lo agregado a la vez}}",
+    "speedLimitLater": "{why, select, begins_again {Cuando esta descarga vuelva a iniciarse: un cambio ahora podría hacer que el archivo empiece de nuevo} looked_up_again {Cuando esta descarga vuelva a iniciarse: hay que volver a consultar su enlace} other {En cuanto este sitio acepte otra solicitud}}",
     "ownLater": "{reach, select, entries {Fijado para esta lista} other {Fijado para esta descarga}} · {when}",
     "changes": "{count, plural, one {# cambio} many {# de cambios} other {# cambios}}",
     "clear": "Quitar {choice}",
@@ -1240,6 +1261,7 @@
     "start_now": "{count, plural, one {Iniciar # ahora} many {Iniciar # ahora} other {Iniciar # ahora}}",
     "retry": "{count, plural, one {Reintentar #} many {Reintentar #} other {Reintentar #}}",
     "try_now": "{count, plural, one {Intentar # ahora} many {Intentar # ahora} other {Intentar # ahora}}",
+    "limit_speed": "{count, plural, one {Limitar la velocidad de #…} many {Limitar la velocidad de #…} other {Limitar la velocidad de #…}}",
     "cancel": "{count, plural, one {Cancelar #} many {Cancelar #} other {Cancelar #}}",
     "remove": "{count, plural, one {Quitar # de la lista} many {Quitar # de la lista} other {Quitar # de la lista}}"
   },
@@ -2412,6 +2434,14 @@
   },
   "find": {
     "filtered": "Filtrado: “{query}”"
+  },
+  "speedPane": {
+    "label": "Limitar la velocidad",
+    "close": "Cerrar",
+    "reach": "{count, plural, one {# descarga} many {# de descargas} other {# descargas}}",
+    "caption": "Cada descarga va como máximo a esta velocidad, y todas juntas se mantienen dentro del valor de «Límite de velocidad» en Configuración.",
+    "none": "Sin límite",
+    "apply": "Aplicar"
   },
   "actionPane": {
     "label": "Acción sobre un archivo",

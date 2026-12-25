@@ -331,6 +331,12 @@
       "failed": "Échec de mise à jour"
     }
   },
+  "sleep": {
+    "label": "Mettre en veille à la fin",
+    "in": "Les téléchargements sont terminés. L'ordinateur se mettra en veille dans {seconds, plural, one {# seconde} many {# de secondes} other {# secondes}}.",
+    "soon": "Les téléchargements sont terminés. L'ordinateur se mettra en veille dans une minute.",
+    "cancel": "Annuler"
+  },
   "queue": {
     "label": "Téléchargements",
     "speed": "{speed}/s",
@@ -566,6 +572,15 @@
     "pausedAllHint": "Les éléments attendent, en pause, dans Téléchargements",
     "noLinks": "Aucun lien trouvé. Un lien commence par https://, comme https://www.youtube.com/watch?v=…",
     "pausedHint": "Les ajoute en pause ; Reprendre les lance",
+    "with": {
+      "startAt": "Heure de démarrage",
+      "startNow": "Effacer l'heure de démarrage",
+      "today": "Aujourd'hui",
+      "tomorrow": "Demain",
+      "starts": "Démarrage : {time}",
+      "upTo": "jusqu'à {speed}",
+      "toast": "Ajouté. Démarrage des téléchargements : {time}"
+    },
     "moreWays": "Autres façons d'ajouter",
     "pasteLabel": "Liens collés",
     "removeLink": "Retirer {link}",
@@ -1027,6 +1042,12 @@
     "profile": "Profil",
     "profileOwn": "Pas celui avec lequel il a été ajouté",
     "own": "{reach, select, entries {Défini pour cette liste} other {Défini pour ce téléchargement}}",
+    "speedLimit": "Limite de vitesse",
+    "startTime": "Heure de démarrage",
+    "startNow": "Effacer l'heure de démarrage : les téléchargements démarrent maintenant",
+    "startTimeOfAll": "Pour tout ce qui a été ajouté en même temps",
+    "speedLimitFrom": "{from, select, list {Définie pour sa liste} other {Définie pour tout ce qui a été ajouté en même temps}}",
+    "speedLimitLater": "{why, select, begins_again {Au prochain démarrage de ce téléchargement : un changement maintenant pourrait faire recommencer le fichier depuis le début} looked_up_again {Au prochain démarrage de ce téléchargement : son lien doit être analysé à nouveau} other {Dès que ce site acceptera une autre requête}}",
     "ownLater": "{reach, select, entries {Défini pour cette liste} other {Défini pour ce téléchargement}} · {when}",
     "changes": "{count, plural, one {# modification} many {# de modifications} other {# modifications}}",
     "clear": "Effacer votre valeur pour {choice}",
@@ -1240,6 +1261,7 @@
     "start_now": "{count, plural, one {Démarrer # maintenant} many {Démarrer # maintenant} other {Démarrer # maintenant}}",
     "retry": "{count, plural, one {Réessayer #} many {Réessayer #} other {Réessayer #}}",
     "try_now": "{count, plural, one {Essayer # maintenant} many {Essayer # maintenant} other {Essayer # maintenant}}",
+    "limit_speed": "{count, plural, one {Limiter la vitesse de #…} many {Limiter la vitesse de #…} other {Limiter la vitesse de #…}}",
     "cancel": "{count, plural, one {Annuler #} many {Annuler #} other {Annuler #}}",
     "remove": "{count, plural, one {Retirer # de la liste} many {Retirer # de la liste} other {Retirer # de la liste}}"
   },
@@ -2412,6 +2434,14 @@
   },
   "find": {
     "filtered": "Filtré : « {query} »"
+  },
+  "speedPane": {
+    "label": "Limiter la vitesse",
+    "close": "Fermer",
+    "reach": "{count, plural, one {# téléchargement} many {# de téléchargements} other {# téléchargements}}",
+    "caption": "Chaque téléchargement ne dépasse pas cette vitesse, et tous ensemble respectent le paramètre « Limite de vitesse ».",
+    "none": "Sans limite",
+    "apply": "Appliquer"
   },
   "actionPane": {
     "label": "Agir sur un fichier",

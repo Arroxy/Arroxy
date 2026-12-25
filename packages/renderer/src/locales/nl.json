@@ -331,6 +331,12 @@
       "failed": "Update mislukt"
     }
   },
+  "sleep": {
+    "label": "Slaapstand als alles klaar is",
+    "in": "De downloads zijn klaar. De computer gaat over {seconds, plural, one {# seconde} other {# seconden}} in de slaapstand.",
+    "soon": "De downloads zijn klaar. De computer gaat over een minuut in de slaapstand.",
+    "cancel": "Annuleren"
+  },
   "queue": {
     "label": "Downloads",
     "speed": "{speed}/s",
@@ -566,6 +572,15 @@
     "pausedAllHint": "Ze wachten gepauzeerd in Downloads",
     "noLinks": "Geen link gevonden. Een link begint met https://, zoals https://www.youtube.com/watch?v=…",
     "pausedHint": "Voegt ze gepauzeerd toe; Hervatten start ze",
+    "with": {
+      "startAt": "Starttijd",
+      "startNow": "Starttijd wissen",
+      "today": "Vandaag",
+      "tomorrow": "Morgen",
+      "starts": "Start: {time}",
+      "upTo": "tot {speed}",
+      "toast": "Toegevoegd. Start van de downloads: {time}"
+    },
     "moreWays": "Meer manieren om toe te voegen",
     "pasteLabel": "Geplakte links",
     "removeLink": "{link} verwijderen",
@@ -1027,6 +1042,12 @@
     "profile": "Profiel",
     "profileOwn": "Niet het profiel waarmee de download is toegevoegd",
     "own": "{reach, select, entries {Ingesteld voor deze lijst} other {Ingesteld voor deze download}}",
+    "speedLimit": "Snelheidslimiet",
+    "startTime": "Starttijd",
+    "startNow": "Starttijd wissen: downloads starten nu",
+    "startTimeOfAll": "Voor alle samen toegevoegde downloads",
+    "speedLimitFrom": "{from, select, list {Ingesteld voor de bijbehorende lijst} other {Ingesteld voor alle samen toegevoegde downloads}}",
+    "speedLimitLater": "{why, select, begins_again {Vanaf de volgende start van de download: bij een wijziging nu kan het downloaden van het bestand opnieuw beginnen} looked_up_again {Vanaf de volgende start van de download: de link moet opnieuw worden opgezocht} other {Zodra deze site weer een verzoek accepteert}}",
     "ownLater": "{reach, select, entries {Ingesteld voor deze lijst} other {Ingesteld voor deze download}} · {when}",
     "changes": "{count, plural, one {# wijziging} other {# wijzigingen}}",
     "clear": "{choice} wissen",
@@ -1240,6 +1261,7 @@
     "start_now": "{count, plural, one {# nu starten} other {# nu starten}}",
     "retry": "{count, plural, one {# opnieuw proberen} other {# opnieuw proberen}}",
     "try_now": "{count, plural, one {# nu proberen} other {# nu proberen}}",
+    "limit_speed": "{count, plural, one {Snelheid van # beperken…} other {Snelheid van # beperken…}}",
     "cancel": "{count, plural, one {# annuleren} other {# annuleren}}",
     "remove": "{count, plural, one {# uit lijst verwijderen} other {# uit lijst verwijderen}}"
   },
@@ -2412,6 +2434,14 @@
   },
   "find": {
     "filtered": "Gefilterd: “{query}”"
+  },
+  "speedPane": {
+    "label": "Snelheid beperken",
+    "close": "Sluiten",
+    "reach": "{count, plural, one {# download} other {# downloads}}",
+    "caption": "Geen enkele download gaat sneller dan dit, en samen blijven ze binnen de instelling “Snelheidslimiet”.",
+    "none": "Geen limiet",
+    "apply": "Toepassen"
   },
   "actionPane": {
     "label": "Actie uitvoeren op een bestand",

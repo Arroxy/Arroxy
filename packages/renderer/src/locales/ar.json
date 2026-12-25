@@ -331,6 +331,12 @@
       "failed": "فشل التحديث"
     }
   },
+  "sleep": {
+    "label": "السكون عند الانتهاء",
+    "in": "اكتملت التنزيلات. سيدخل الكمبيوتر في وضع السكون بعد {seconds, plural, zero {# ثانية} one {ثانية واحدة} two {ثانيتين} few {# ثوانٍ} many {# ثانية} other {# ثانية}}.",
+    "soon": "اكتملت التنزيلات. سيدخل الكمبيوتر في وضع السكون بعد دقيقة.",
+    "cancel": "إلغاء"
+  },
   "queue": {
     "label": "التنزيلات",
     "speed": "{speed}/ث",
@@ -566,6 +572,15 @@
     "pausedAllHint": "تنتظر متوقفة مؤقتًا في التنزيلات",
     "noLinks": "لم يتم العثور على أي رابط. يبدأ الرابط بـ https://، مثل https://www.youtube.com/watch?v=…",
     "pausedHint": "تُضاف متوقفة مؤقتًا؛ وتبدأ عبر «استئناف»",
+    "with": {
+      "startAt": "وقت البدء",
+      "startNow": "مسح وقت البدء",
+      "today": "اليوم",
+      "tomorrow": "غدًا",
+      "starts": "البدء في {time}",
+      "upTo": "حتى {speed}",
+      "toast": "تمت الإضافة. تبدأ التنزيلات في {time}"
+    },
     "moreWays": "طرق أخرى للإضافة",
     "pasteLabel": "الروابط الملصقة",
     "removeLink": "إزالة {link}",
@@ -1027,6 +1042,12 @@
     "profile": "ملف التعريف",
     "profileOwn": "ليس ملف التعريف الذي أُضيف به",
     "own": "{reach, select, entries {مضبوط لهذه القائمة} other {مضبوط لهذا التنزيل}}",
+    "speedLimit": "حد السرعة",
+    "startTime": "وقت البدء",
+    "startNow": "مسح وقت البدء: تبدأ التنزيلات الآن",
+    "startTimeOfAll": "لكل التنزيلات المُضافة معًا",
+    "speedLimitFrom": "{from, select, list {مضبوط لقائمته} other {مضبوط لكل التنزيلات المُضافة معًا}}",
+    "speedLimitLater": "{why, select, begins_again {من البدء التالي للتنزيل: قد يؤدي التغيير الآن إلى بدء تنزيل الملف من جديد} looked_up_again {من البدء التالي للتنزيل: يجب الاستعلام عن رابطه مجددًا} other {بمجرد أن يقبل هذا الموقع طلبًا آخر}}",
     "ownLater": "{reach, select, entries {مضبوط لهذه القائمة} other {مضبوط لهذا التنزيل}} · {when}",
     "changes": "{count, plural, zero {# تغيير} one {تغيير واحد} two {تغييران} few {# تغييرات} many {# تغييرًا} other {# تغيير}}",
     "clear": "مسح {choice}",
@@ -1240,6 +1261,7 @@
     "start_now": "{count, plural, zero {بدء # الآن} one {بدء # الآن} two {بدء # الآن} few {بدء # الآن} many {بدء # الآن} other {بدء # الآن}}",
     "retry": "{count, plural, zero {إعادة محاولة #} one {إعادة محاولة #} two {إعادة محاولة #} few {إعادة محاولة #} many {إعادة محاولة #} other {إعادة محاولة #}}",
     "try_now": "{count, plural, zero {محاولة # الآن} one {محاولة # الآن} two {محاولة # الآن} few {محاولة # الآن} many {محاولة # الآن} other {محاولة # الآن}}",
+    "limit_speed": "{count, plural, zero {تقييد سرعة #…} one {تقييد سرعة #…} two {تقييد سرعة #…} few {تقييد سرعة #…} many {تقييد سرعة #…} other {تقييد سرعة #…}}",
     "cancel": "{count, plural, zero {إلغاء #} one {إلغاء #} two {إلغاء #} few {إلغاء #} many {إلغاء #} other {إلغاء #}}",
     "remove": "{count, plural, zero {إزالة # من القائمة} one {إزالة # من القائمة} two {إزالة # من القائمة} few {إزالة # من القائمة} many {إزالة # من القائمة} other {إزالة # من القائمة}}"
   },
@@ -2412,6 +2434,14 @@
   },
   "find": {
     "filtered": "تمت التصفية: «{query}»"
+  },
+  "speedPane": {
+    "label": "تقييد السرعة",
+    "close": "إغلاق",
+    "reach": "{count, plural, zero {# تنزيل} one {تنزيل واحد} two {تنزيلان} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}}",
+    "caption": "لا يتجاوز أي تنزيل هذه السرعة، وتبقى كل التنزيلات معًا ضمن إعداد «حد السرعة».",
+    "none": "بلا حد",
+    "apply": "تطبيق"
   },
   "actionPane": {
     "label": "إجراء على ملف",

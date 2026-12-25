@@ -331,6 +331,12 @@
       "failed": "Błąd aktualizacji"
     }
   },
+  "sleep": {
+    "label": "Uśpij po zakończeniu",
+    "in": "Pobieranie zakończone. Komputer zostanie uśpiony za {seconds, plural, one {# sekundę} few {# sekundy} many {# sekund} other {# sekundy}}.",
+    "soon": "Pobieranie zakończone. Komputer zostanie uśpiony za minutę.",
+    "cancel": "Anuluj"
+  },
   "queue": {
     "label": "Pobieranie",
     "speed": "{speed}/s",
@@ -566,6 +572,15 @@
     "pausedAllHint": "Czekają wstrzymane na ekranie „Pobieranie”",
     "noLinks": "Nie znaleziono linku. Link zaczyna się od https://, na przykład https://www.youtube.com/watch?v=…",
     "pausedHint": "Dodaje bez uruchamiania; „Wznów” je uruchamia",
+    "with": {
+      "startAt": "Godzina rozpoczęcia",
+      "startNow": "Wyczyść godzinę rozpoczęcia",
+      "today": "Dzisiaj",
+      "tomorrow": "Jutro",
+      "starts": "Początek: {time}",
+      "upTo": "do {speed}",
+      "toast": "Dodano. Początek pobierania: {time}"
+    },
     "moreWays": "Więcej sposobów dodania",
     "pasteLabel": "Wklejone linki",
     "removeLink": "Usuń {link}",
@@ -1027,6 +1042,12 @@
     "profile": "Profil",
     "profileOwn": "Inny niż ten, z którym je dodano",
     "own": "{reach, select, entries {Ustawione dla tej listy} other {Ustawione dla tego pobierania}}",
+    "speedLimit": "Limit prędkości",
+    "startTime": "Godzina rozpoczęcia",
+    "startNow": "Wyczyść godzinę rozpoczęcia: pobieranie rozpocznie się teraz",
+    "startTimeOfAll": "Dla wszystkich pobierań dodanych jednocześnie",
+    "speedLimitFrom": "{from, select, list {Ustawione dla listy, z której pochodzi} other {Ustawione dla wszystkich pobierań dodanych jednocześnie}}",
+    "speedLimitLater": "{why, select, begins_again {Od następnego rozpoczęcia pobierania: zmiana teraz mogłaby rozpocząć pobieranie pliku od nowa} looked_up_again {Od następnego rozpoczęcia pobierania: link trzeba ponownie sprawdzić} other {Gdy tylko ta witryna przyjmie kolejne żądanie}}",
     "ownLater": "{reach, select, entries {Ustawione dla tej listy} other {Ustawione dla tego pobierania}} · {when}",
     "changes": "{count, plural, one {# zmiana} few {# zmiany} many {# zmian} other {# zmiany}}",
     "clear": "Wyczyść: {choice}",
@@ -1240,6 +1261,7 @@
     "start_now": "{count, plural, one {Uruchom teraz #} few {Uruchom teraz #} many {Uruchom teraz #} other {Uruchom teraz #}}",
     "retry": "{count, plural, one {Ponów #} few {Ponów #} many {Ponów #} other {Ponów #}}",
     "try_now": "{count, plural, one {Spróbuj teraz #} few {Spróbuj teraz #} many {Spróbuj teraz #} other {Spróbuj teraz #}}",
+    "limit_speed": "{count, plural, one {Ogranicz prędkość dla #…} few {Ogranicz prędkość dla #…} many {Ogranicz prędkość dla #…} other {Ogranicz prędkość dla #…}}",
     "cancel": "{count, plural, one {Anuluj #} few {Anuluj #} many {Anuluj #} other {Anuluj #}}",
     "remove": "{count, plural, one {Usuń # z listy} few {Usuń # z listy} many {Usuń # z listy} other {Usuń # z listy}}"
   },
@@ -2412,6 +2434,14 @@
   },
   "find": {
     "filtered": "Filtr: „{query}”"
+  },
+  "speedPane": {
+    "label": "Ogranicz prędkość",
+    "close": "Zamknij",
+    "reach": "{count, plural, one {# pobieranie} few {# pobierania} many {# pobierań} other {# pobierania}}",
+    "caption": "Żadne pobieranie nie przekroczy tej prędkości, a wszystkie razem zmieszczą się w ustawieniu „Limit prędkości”.",
+    "none": "Bez limitu",
+    "apply": "Zastosuj"
   },
   "actionPane": {
     "label": "Działanie na pliku",

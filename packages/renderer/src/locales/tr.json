@@ -331,6 +331,12 @@
       "failed": "Güncelleme başarısız"
     }
   },
+  "sleep": {
+    "label": "Bitince uyku moduna geç",
+    "in": "İndirmeler tamamlandı. Bilgisayar {seconds, plural, one {# saniye} other {# saniye}} sonra uyku moduna geçecek.",
+    "soon": "İndirmeler tamamlandı. Bilgisayar bir dakika sonra uyku moduna geçecek.",
+    "cancel": "İptal"
+  },
   "queue": {
     "label": "İndirmeler",
     "speed": "{speed}/sn",
@@ -566,6 +572,15 @@
     "pausedAllHint": "İndirmeler ekranında duraklatılmış olarak beklerler",
     "noLinks": "Bağlantı bulunamadı. Bağlantılar https:// ile başlar, örneğin https://www.youtube.com/watch?v=…",
     "pausedHint": "Bağlantıları duraklatılmış olarak ekler; “Devam ettir” ile başlarlar",
+    "with": {
+      "startAt": "Başlangıç saati",
+      "startNow": "Başlangıç saatini temizle",
+      "today": "Bugün",
+      "tomorrow": "Yarın",
+      "starts": "Başlangıç: {time}",
+      "upTo": "en fazla {speed}",
+      "toast": "Eklendi. İndirmelerin başlangıcı: {time}"
+    },
     "moreWays": "Diğer ekleme yolları",
     "pasteLabel": "Yapıştırılan bağlantılar",
     "removeLink": "{link} bağlantısını kaldır",
@@ -1027,6 +1042,12 @@
     "profile": "Profil",
     "profileOwn": "Eklendiği profil değil",
     "own": "{reach, select, entries {Bu liste için ayarlandı} other {Bu indirme için ayarlandı}}",
+    "speedLimit": "Hız sınırı",
+    "startTime": "Başlangıç saati",
+    "startNow": "Başlangıç saatini temizleyin: indirmeler hemen başlar",
+    "startTimeOfAll": "Birlikte eklenen tüm indirmeler için",
+    "speedLimitFrom": "{from, select, list {Listesi için ayarlandı} other {Birlikte eklenen tüm indirmeler için ayarlandı}}",
+    "speedLimitLater": "{why, select, begins_again {İndirme bir daha başladığında geçerli olur: şimdi değiştirmek dosyanın indirilmesini baştan başlatabilir} looked_up_again {İndirme bir daha başladığında geçerli olur: bağlantısının yeniden sorgulanması gerekiyor} other {Bu site bir istek daha kabul eder etmez geçerli olur}}",
     "ownLater": "{reach, select, entries {Bu liste için ayarlandı} other {Bu indirme için ayarlandı}} · {when}",
     "changes": "{count, plural, one {# değişiklik} other {# değişiklik}}",
     "clear": "{choice} seçeneğini temizle",
@@ -1240,6 +1261,7 @@
     "start_now": "{count, plural, one {# tanesini şimdi başlat} other {# tanesini şimdi başlat}}",
     "retry": "{count, plural, one {# tanesini yeniden dene} other {# tanesini yeniden dene}}",
     "try_now": "{count, plural, one {# tanesini şimdi dene} other {# tanesini şimdi dene}}",
+    "limit_speed": "{count, plural, one {# indirmenin hızını sınırla…} other {# indirmenin hızını sınırla…}}",
     "cancel": "{count, plural, one {# tanesini iptal et} other {# tanesini iptal et}}",
     "remove": "{count, plural, one {# tanesini listeden kaldır} other {# tanesini listeden kaldır}}"
   },
@@ -2412,6 +2434,14 @@
   },
   "find": {
     "filtered": "Filtrelendi: “{query}”"
+  },
+  "speedPane": {
+    "label": "Hızı sınırla",
+    "close": "Kapat",
+    "reach": "{count, plural, one {# indirme} other {# indirme}}",
+    "caption": "Her indirme en fazla bu hızda iner, hepsinin toplam hızı da “Hız sınırı” ayarını aşmaz.",
+    "none": "Sınır yok",
+    "apply": "Uygula"
   },
   "actionPane": {
     "label": "Dosyada işlem yap",

@@ -331,6 +331,12 @@
       "failed": "更新失敗"
     }
   },
+  "sleep": {
+    "label": "完成後睡眠",
+    "in": "下載已完成。電腦將在 {seconds, plural, other {# 秒}}後進入睡眠。",
+    "soon": "下載已完成。電腦將在一分鐘後進入睡眠。",
+    "cancel": "取消"
+  },
   "queue": {
     "label": "下載",
     "speed": "{speed}/秒",
@@ -566,6 +572,15 @@
     "pausedAllHint": "這些下載會在「下載」中維持暫停等候",
     "noLinks": "找不到連結。連結以 https:// 開頭，例如 https://www.youtube.com/watch?v=…",
     "pausedHint": "以暫停狀態新增；按「繼續」即可開始",
+    "with": {
+      "startAt": "開始時間",
+      "startNow": "清除開始時間",
+      "today": "今天",
+      "tomorrow": "明天",
+      "starts": "{time} 開始",
+      "upTo": "最高 {speed}",
+      "toast": "已新增。下載將於 {time} 開始"
+    },
     "moreWays": "更多新增方式",
     "pasteLabel": "已貼上的連結",
     "removeLink": "移除 {link}",
@@ -1027,6 +1042,12 @@
     "profile": "預設集",
     "profileOwn": "不是加入時使用的預設集",
     "own": "{reach, select, entries {已為此清單設定} other {已為此下載設定}}",
+    "speedLimit": "速度限制",
+    "startTime": "開始時間",
+    "startNow": "清除開始時間：下載立即開始",
+    "startTimeOfAll": "適用於一起新增的所有下載",
+    "speedLimitFrom": "{from, select, list {已為所屬清單設定} other {已為一起新增的所有下載設定}}",
+    "speedLimitLater": "{why, select, begins_again {下次開始時生效：現在變更可能會使檔案從頭開始下載} looked_up_again {下次開始時生效：需要重新查詢其連結} other {此網站接受下一個要求後生效}}",
     "ownLater": "{reach, select, entries {已為此清單設定} other {已為此下載設定}} · {when}",
     "changes": "{count, plural, other {# 項變更}}",
     "clear": "清除「{choice}」",
@@ -1240,6 +1261,7 @@
     "start_now": "{count, plural, other {立即開始 # 個}}",
     "retry": "{count, plural, other {重試 # 個}}",
     "try_now": "{count, plural, other {立即嘗試 # 個}}",
+    "limit_speed": "{count, plural, other {限制 # 個下載的速度…}}",
     "cancel": "{count, plural, other {取消 # 個}}",
     "remove": "{count, plural, other {從清單中移除 # 個}}"
   },
@@ -2412,6 +2434,14 @@
   },
   "find": {
     "filtered": "已篩選：「{query}」"
+  },
+  "speedPane": {
+    "label": "限制速度",
+    "close": "關閉",
+    "reach": "{count, plural, other {# 個下載}}",
+    "caption": "每個下載的速度都不會超過此值，所有下載的總速度也不會超過「速度限制」設定的值。",
+    "none": "無限制",
+    "apply": "套用"
   },
   "actionPane": {
     "label": "對檔案執行動作",

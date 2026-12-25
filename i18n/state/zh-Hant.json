@@ -9134,7 +9134,7 @@
       "back": "{label} will start {size}: add --yes."
     },
     "cli.tree.needsFlag": {
-      "hash": "6c8dadc4f9a35c3c",
+      "hash": "550311f0b6c39ee8",
       "meaning": "03922b01bbeb3844",
       "review": "ok",
       "back": "{label} needs --{flag}."
@@ -14647,6 +14647,213 @@
       },
       "review": "ok",
       "back": "There's too little disk space to update Arroxy's database. Please free around {missing} of space and then try once more. Your downloads and settings have stayed the same"
+    },
+    "shell.notice.notSlept": {
+      "hash": "dd3dc5b34d459e54",
+      "meaning": "0c3ee84fd6b9df17",
+      "terms": {
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "The computer was unable to go to sleep"
+    },
+    "shell.notice.sleepSoon": {
+      "hash": "e7bb5b1eb6879646",
+      "meaning": "22f9c9e2dc1b31d1",
+      "terms": {
+        "download": "下載",
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "The downloads are complete. The computer will go to sleep in one minute"
+    },
+    "shell.notice.sleepSoonBody": {
+      "hash": "5a535dead9d2c036",
+      "meaning": "07557716daa1bcc9",
+      "review": "ok",
+      "back": "Open Arroxy to cancel"
+    },
+    "shell.notice.sleepOff": {
+      "hash": "c72ec554c389701b",
+      "meaning": "b4b99b81e53e3b36",
+      "review": "ok",
+      "back": "“Sleep after completion” was turned off"
+    },
+    "hold.starts_at": {
+      "hash": "583b735bd9e160d1",
+      "meaning": "367504ab1bbe4abe",
+      "review": "ok",
+      "back": "Will start at {at}"
+    },
+    "action.change_start_time": {
+      "hash": "970558cf13f8b295",
+      "meaning": "461e55fb2b9dacb0",
+      "review": "ok",
+      "back": "Change the start time…"
+    },
+    "action.limit_speed": {
+      "hash": "625b0ba1d2164bb5",
+      "meaning": "b648f862b1047ab4",
+      "terms": {
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "Limit speed…"
+    },
+    "action.sleep_when_done": {
+      "hash": "753dd809412d2206",
+      "meaning": "7ec9ba6782791ad6",
+      "review": "ok",
+      "back": "Sleep after completion"
+    },
+    "action.dont_sleep": {
+      "hash": "c6475096a2c586ae",
+      "meaning": "2c179a19fd81ab94",
+      "review": "ok",
+      "back": "Do not go to sleep"
+    },
+    "skip.sleep_unavailable": {
+      "hash": "fe63d49a1be96898",
+      "meaning": "6cf8cd73887e14fd",
+      "terms": {
+        "download": "下載",
+        "app": "應用程式",
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "{why, select, server {Cannot sleep after completion: Arroxy runs on a server and never puts servers to sleep} no_app {Open the Arroxy app on the computer doing the downloads so it can sleep after completion} other {Cannot sleep after completion: {why}}}",
+      "notes": "Use 進入睡眠 when describing what the computer can do.",
+      "polished": true
+    },
+    "skip.not_sleeping": {
+      "hash": "5c9850b730d1c0a5",
+      "meaning": "7a6922a7fbc523e3",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "The computer was not put to sleep: {why, select, off {“Sleep after completion” is off} not_done {The downloads are not complete yet} too_soon {The countdown has not ended yet} too_late {The countdown ended long ago} other {{why}}}"
+    },
+    "skip.app_only": {
+      "hash": "23236ed5eaa7b8c4",
+      "meaning": "cf6a11aa4fa0e761",
+      "terms": {
+        "app": "應用程式",
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "Only the Arroxy app on the computer running Arroxy can send this request"
+    },
+    "problem.sleep_never_atomic": {
+      "hash": "391ead5352db9f50",
+      "meaning": "19726b0fb9231bc3",
+      "terms": {
+        "part": "部分"
+      },
+      "review": "ok",
+      "back": "“Sleep after completion” cannot be included in an all-or-nothing (atomic) change",
+      "notes": "Use 全部套用或全部不套用 to make the all-or-nothing condition read naturally.",
+      "polished": true
+    },
+    "status.queue.sleepWaits": {
+      "hash": "896a05fdf9cd74de",
+      "meaning": "af0ba596bad882fa",
+      "terms": {
+        "download": "下載",
+        "video": "影片"
+      },
+      "review": "ok",
+      "back": "{what, select, downloads {Sleep after finishing. Waiting for {count, plural, other {# downloads}}} start_time {Sleep after finishing. Waiting for downloads that start later} playing {Sleep after finishing. A video is playing} setup {Sleep after finishing. Arroxy is still preparing something} files {",
+      "notes": "Use ‘下載項目’ after the count and smooth the phrase about Arroxy’s preparation."
+    },
+    "cli.tree.startAtExpected": {
+      "hash": "d347e8bddd5d8138",
+      "meaning": "2f14f6d0e5b9258b",
+      "terms": {
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "The local time on this computer, for example 02:00 or 2026-12-08 02:00, or use none to mean start immediately",
+      "polished": true
+    },
+    "cli.tree.speedLimitExpected": {
+      "hash": "c867d8db2db32718",
+      "meaning": "cc1dd9470223f7c5",
+      "terms": {
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "a speed greater than 0, for example 5M or 500K, or use none for unlimited speed"
+    },
+    "cli.tree.speedLimitLater": {
+      "hash": "31c555645a5f44de",
+      "meaning": "54e1a6408238e763",
+      "terms": {
+        "download": "下載",
+        "link": "連結",
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "{why, select, begins_again {The new speed limit will take effect the next time this download starts: changing it now may make the file download from the beginning} looked_up_again {The new speed limit will take effect the next time this download starts: its link needs to be looked up again} other {T",
+      "notes": "Smooth the word order around the download’s next start and use ‘請求’ for a network request."
+    },
+    "cli.tree.speedLimitOfAdd": {
+      "hash": "c5d67f5c351b4f63",
+      "meaning": "788378a541340e46",
+      "terms": {
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "speed limit: {limit}, set for all downloads added together"
+    },
+    "cli.tree.speedLimitOfList": {
+      "hash": "b2ae6245886e36c9",
+      "meaning": "762a876b6e533052",
+      "terms": {
+        "list": "清單",
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "speed limit: {limit}, set for the list it belongs to, which you can view with {command}"
+    },
+    "cli.tree.doneForNow": {
+      "hash": "5d1f43d887b9f49a",
+      "meaning": "3fa70307eab74b95",
+      "review": "ok",
+      "back": "finished for now: no downloads are in progress, and none will start automatically within an hour"
+    },
+    "cli.tree.sleepsAt": {
+      "hash": "6bc9ee90d8910fc3",
+      "meaning": "b721bfc88ece6539",
+      "terms": {
+        "queue": "佇列",
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "Will go to sleep at {at}: run arroxy queue dont-sleep to keep the computer from going to sleep",
+      "notes": "Use a briefer phrase for keeping the computer awake."
+    },
+    "cli.follow.startAtExpected": {
+      "hash": "40509b2e6ab27aef",
+      "meaning": "522df8b33046ac38",
+      "terms": {
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "The local time on this computer, for example 02:00 or 2026-12-08 02:00",
+      "polished": true
+    },
+    "cli.follow.speedExpected": {
+      "hash": "b8523dfa9acfe65f",
+      "meaning": "49a16db5486cbbbf",
+      "review": "ok",
+      "back": "a speed expressed in bytes per second, for example 5M, 500K or 1.5G"
+    },
+    "takes.bytes_per_second": {
+      "hash": "7239aac681e6c2a9",
+      "meaning": "67ad97978217fb44",
+      "review": "ok",
+      "back": "a number of bytes per second greater than 0"
     },
     "notice.one_sound_track": {
       "hash": "3b1d5883b13e8c26",
@@ -29180,52 +29387,6 @@
       "review": "ok",
       "back": "Each result shows its length and channel, and if the match is wrong, one click changes it to another result"
     },
-    "coming.scheduler.name": {
-      "hash": "d6741f0bf05488a9",
-      "meaning": "c357621e77fe8665",
-      "terms": {
-        "download": "下載"
-      },
-      "review": "ok",
-      "back": "Scheduled downloads"
-    },
-    "coming.scheduler.heading": {
-      "hash": "f75a764cd22391de",
-      "meaning": "87d1dbd4d41c1de0",
-      "terms": {
-        "download": "下載"
-      },
-      "review": "ok",
-      "back": "Start downloads at the time you choose"
-    },
-    "coming.scheduler.body": {
-      "hash": "810df020f5e83e84",
-      "meaning": "95e6cfbe8ba6c205",
-      "terms": {
-        "download": "下載",
-        "queue": "佇列"
-      },
-      "review": "ok",
-      "back": "Set a start time for a download, such as night-time, and it waits in the queue until then before starting."
-    },
-    "coming.scheduler.point1": {
-      "hash": "debe8d6ed192c0c8",
-      "meaning": "a23e5b252755d443",
-      "terms": {
-        "download": "下載"
-      },
-      "review": "ok",
-      "back": "You can lower the speed of only the downloads you select"
-    },
-    "coming.scheduler.point2": {
-      "hash": "a00d3f0d2cc1a6dd",
-      "meaning": "9eebd4dcc3712efa",
-      "terms": {
-        "computer": "電腦"
-      },
-      "review": "ok",
-      "back": "When everything is complete, the computer goes to sleep automatically"
-    },
     "coming.aiSummary.name": {
       "hash": "53f6a8206f6df899",
       "meaning": "16b5b29ff8eaa145",
@@ -30988,6 +31149,197 @@
       "back": "Do you want to move the files for these downloads to the trash?",
       "notes": "Use 「這些下載項目的檔案」 to make the relationship to the downloads easier to read.",
       "polished": true
+    },
+    "sleep.label": {
+      "hash": "26962da9d3d9dc0e",
+      "meaning": "7ec9ba6782791ad6",
+      "review": "ok",
+      "back": "Sleep after completion"
+    },
+    "sleep.in": {
+      "hash": "eeef7f169023908a",
+      "meaning": "9d705f5f2960f7cd",
+      "terms": {
+        "download": "下載",
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "The downloads are complete. The computer will go to sleep in # seconds."
+    },
+    "sleep.soon": {
+      "hash": "09226a5624e6765b",
+      "meaning": "5198aaa27f53c581",
+      "terms": {
+        "download": "下載",
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "The downloads are complete. The computer will go to sleep in one minute."
+    },
+    "sleep.cancel": {
+      "hash": "fc358262c09dee83",
+      "meaning": "ee3eb6e02cd8772b",
+      "review": "ok",
+      "back": "Cancel"
+    },
+    "add.with.startAt": {
+      "hash": "39481d18ffb5804d",
+      "meaning": "bf2e4b8dee6ad89d",
+      "review": "ok",
+      "back": "Start time"
+    },
+    "add.with.startNow": {
+      "hash": "f0982721cc117233",
+      "meaning": "61f3d00bb8e3c571",
+      "review": "ok",
+      "back": "Clear the start time"
+    },
+    "add.with.today": {
+      "hash": "92e8355a9544a1ab",
+      "meaning": "7b10a8bc136b317c",
+      "review": "ok",
+      "back": "Today"
+    },
+    "add.with.tomorrow": {
+      "hash": "4238a5cb14a760de",
+      "meaning": "67442417a0f61a4a",
+      "review": "ok",
+      "back": "Tomorrow"
+    },
+    "add.with.starts": {
+      "hash": "30eeffafca74fdf9",
+      "meaning": "6d3e5e19f2045deb",
+      "review": "ok",
+      "back": "Start at {time}"
+    },
+    "add.with.upTo": {
+      "hash": "0d77037a8ac93436",
+      "meaning": "3cc2bf7176a389c7",
+      "review": "ok",
+      "back": "Maximum {speed}"
+    },
+    "add.with.toast": {
+      "hash": "6036f4f3656f3c7b",
+      "meaning": "6d7824f2e148dfd9",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "Added. The downloads will start at {time}"
+    },
+    "details.speedLimit": {
+      "hash": "c403dbe794305259",
+      "meaning": "963dd13edff83945",
+      "terms": {
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "Speed limit"
+    },
+    "details.startTime": {
+      "hash": "03239167091206be",
+      "meaning": "e0fa42ee9beca17e",
+      "review": "ok",
+      "back": "Start time"
+    },
+    "details.startNow": {
+      "hash": "94ce191974bfdf6d",
+      "meaning": "1c2a0e1fc133a879",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "Clear the start time: the downloads will start immediately"
+    },
+    "details.startTimeOfAll": {
+      "hash": "38d19a485f9178e8",
+      "meaning": "656001cd90424ccc",
+      "review": "ok",
+      "back": "Applies to all downloads added together"
+    },
+    "details.speedLimitFrom": {
+      "hash": "8564d778ff18959f",
+      "meaning": "67cd9224230c3157",
+      "terms": {
+        "list": "清單"
+      },
+      "review": "ok",
+      "back": "{from, select, list {Set for the list it belongs to} other {Set for all downloads added together}}"
+    },
+    "details.speedLimitLater": {
+      "hash": "26ae7779026453d3",
+      "meaning": "f1a39b05d04c9c97",
+      "terms": {
+        "download": "下載",
+        "link": "連結"
+      },
+      "review": "ok",
+      "back": "{why, select, begins_again {Takes effect the next time it starts: changing it now may make the file download from the beginning} looked_up_again {Takes effect the next time it starts: its link needs to be looked up again} other {Takes effect after this site accepts the next request}}",
+      "notes": "Use ‘請求’ for a network request and shorten the wording about the link."
+    },
+    "set.limit_speed": {
+      "hash": "ed60da4089603c04",
+      "meaning": "57e6cb609190bac1",
+      "terms": {
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "{count, plural, other {Limit the speed of # downloads…}}",
+      "notes": "Use ‘下載項目’ so the count reads naturally.",
+      "polished": true
+    },
+    "speedPane.label": {
+      "hash": "a9f087a2fd278e48",
+      "meaning": "ac16b337718940d1",
+      "terms": {
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "Limit speed"
+    },
+    "speedPane.close": {
+      "hash": "64028db734397911",
+      "meaning": "b539b71b98c3530f",
+      "review": "ok",
+      "back": "Close"
+    },
+    "speedPane.reach": {
+      "hash": "d1d326c75739cacc",
+      "meaning": "e5bc40aa48e79523",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "# downloads",
+      "notes": "Use 筆 as the counter for downloads.",
+      "polished": true
+    },
+    "speedPane.caption": {
+      "hash": "e5e93d9ecdc85739",
+      "meaning": "8add0e4d664b382c",
+      "terms": {
+        "download": "下載",
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "Each download stays at or below this speed, and the combined speed of all downloads stays within the Speed limit setting.",
+      "notes": "Use 設定值 to make the reference to the configured limit more concise.",
+      "polished": true
+    },
+    "speedPane.none": {
+      "hash": "123836278c197491",
+      "meaning": "629559ec7f4d4422",
+      "terms": {
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "No limit"
+    },
+    "speedPane.apply": {
+      "hash": "c5450c182acb4956",
+      "meaning": "eb7af8624ec4baf0",
+      "review": "ok",
+      "back": "Apply"
     },
     "details.rightFile": {
       "hash": "12b9970d886d2981",

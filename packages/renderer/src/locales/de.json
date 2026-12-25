@@ -331,6 +331,12 @@
       "failed": "Update fehlgeschlagen"
     }
   },
+  "sleep": {
+    "label": "Standby nach Abschluss",
+    "in": "Die Downloads sind abgeschlossen. Der Computer wechselt in {seconds, plural, one {# Sekunde} other {# Sekunden}} in den Standby.",
+    "soon": "Die Downloads sind abgeschlossen. Der Computer wechselt in einer Minute in den Standby.",
+    "cancel": "Abbrechen"
+  },
   "queue": {
     "label": "Downloads",
     "speed": "{speed}/s",
@@ -566,6 +572,15 @@
     "pausedAllHint": "Sie bleiben unter „Downloads“ pausiert",
     "noLinks": "Kein Link gefunden. Ein Link beginnt mit https://, z. B. https://www.youtube.com/watch?v=…",
     "pausedHint": "Fügt sie pausiert hinzu; „Fortsetzen“ startet sie",
+    "with": {
+      "startAt": "Startzeit",
+      "startNow": "Startzeit entfernen",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "starts": "Start: {time}",
+      "upTo": "bis zu {speed}",
+      "toast": "Hinzugefügt. Start der Downloads: {time}"
+    },
     "moreWays": "Weitere Möglichkeiten zum Hinzufügen",
     "pasteLabel": "Eingefügte Links",
     "removeLink": "{link} entfernen",
@@ -1027,6 +1042,12 @@
     "profile": "Profil",
     "profileOwn": "Nicht das Profil, mit dem er hinzugefügt wurde",
     "own": "{reach, select, entries {Für diese Liste festgelegt} other {Für diesen Download festgelegt}}",
+    "speedLimit": "Geschwindigkeitslimit",
+    "startTime": "Startzeit",
+    "startNow": "Startzeit entfernen: Downloads starten jetzt",
+    "startTimeOfAll": "Für alle zusammen hinzugefügten Downloads",
+    "speedLimitFrom": "{from, select, list {Für die zugehörige Liste festgelegt} other {Für alle zusammen hinzugefügten Downloads festgelegt}}",
+    "speedLimitLater": "{why, select, begins_again {Ab dem nächsten Start des Downloads: Bei einer sofortigen Änderung könnte der Download der Datei von vorn beginnen} looked_up_again {Ab dem nächsten Start des Downloads: Der Link muss erneut abgefragt werden} other {Sobald diese Website eine weitere Anfrage annimmt}}",
     "ownLater": "{reach, select, entries {Für diese Liste festgelegt} other {Für diesen Download festgelegt}} · {when}",
     "changes": "{count, plural, one {# Änderung} other {# Änderungen}}",
     "clear": "{choice} zurücksetzen",
@@ -1240,6 +1261,7 @@
     "start_now": "{count, plural, one {# jetzt starten} other {# jetzt starten}}",
     "retry": "{count, plural, one {# wiederholen} other {# wiederholen}}",
     "try_now": "{count, plural, one {# jetzt versuchen} other {# jetzt versuchen}}",
+    "limit_speed": "{count, plural, one {Geschwindigkeit von # begrenzen…} other {Geschwindigkeit von # begrenzen…}}",
     "cancel": "{count, plural, one {# abbrechen} other {# abbrechen}}",
     "remove": "{count, plural, one {# aus der Liste entfernen} other {# aus der Liste entfernen}}"
   },
@@ -2412,6 +2434,14 @@
   },
   "find": {
     "filtered": "Gefiltert: „{query}“"
+  },
+  "speedPane": {
+    "label": "Geschwindigkeit begrenzen",
+    "close": "Schließen",
+    "reach": "{count, plural, one {# Download} other {# Downloads}}",
+    "caption": "Kein Download ist schneller als dieser Wert, und alle zusammen bleiben innerhalb der Einstellung „Geschwindigkeitslimit“.",
+    "none": "Kein Limit",
+    "apply": "Übernehmen"
   },
   "actionPane": {
     "label": "Aktion für eine Datei",

@@ -331,6 +331,12 @@
       "failed": "업데이트 실패"
     }
   },
+  "sleep": {
+    "label": "완료 후 절전",
+    "in": "다운로드가 완료되었습니다. {seconds, plural, other {#초}} 후 컴퓨터가 절전 모드로 전환됩니다.",
+    "soon": "다운로드가 완료되었습니다. 1분 후 컴퓨터가 절전 모드로 전환됩니다.",
+    "cancel": "취소"
+  },
   "queue": {
     "label": "다운로드",
     "speed": "{speed}/s",
@@ -566,6 +572,15 @@
     "pausedAllHint": "다운로드 화면에서 일시 중지된 상태로 대기합니다",
     "noLinks": "링크를 찾을 수 없습니다. 링크는 https://로 시작합니다(예: https://www.youtube.com/watch?v=…)",
     "pausedHint": "일시 중지된 상태로 추가합니다. 재개하면 시작됩니다",
+    "with": {
+      "startAt": "시작 시간",
+      "startNow": "시작 시간 지우기",
+      "today": "오늘",
+      "tomorrow": "내일",
+      "starts": "{time}에 시작",
+      "upTo": "최대 {speed}",
+      "toast": "추가했습니다. 다운로드가 {time}에 시작됩니다"
+    },
     "moreWays": "다른 추가 방법",
     "pasteLabel": "붙여넣은 링크",
     "removeLink": "{link} 제거",
@@ -1027,6 +1042,12 @@
     "profile": "프로필",
     "profileOwn": "추가할 때 사용한 프로필이 아님",
     "own": "{reach, select, entries {이 목록에 설정됨} other {이 다운로드에 설정됨}}",
+    "speedLimit": "속도 제한",
+    "startTime": "시작 시간",
+    "startNow": "시작 시간 지우기: 다운로드가 바로 시작됩니다",
+    "startTimeOfAll": "함께 추가된 모든 다운로드에 적용",
+    "speedLimitFrom": "{from, select, list {이 다운로드가 속한 목록에 설정됨} other {함께 추가된 모든 다운로드에 설정됨}}",
+    "speedLimitLater": "{why, select, begins_again {다운로드가 다음에 시작될 때 적용: 지금 변경하면 파일을 처음부터 다시 다운로드하게 될 수 있습니다} looked_up_again {다운로드가 다음에 시작될 때 적용: 링크를 다시 조회해야 합니다} other {이 사이트에서 다음 요청을 받는 즉시 적용}}",
     "ownLater": "{reach, select, entries {이 목록에 설정됨} other {이 다운로드에 설정됨}} · {when}",
     "changes": "{count, plural, other {#개 변경}}",
     "clear": "{choice} 지우기",
@@ -1240,6 +1261,7 @@
     "start_now": "{count, plural, other {#개를 지금 시작}}",
     "retry": "{count, plural, other {#개 다시 시도}}",
     "try_now": "{count, plural, other {#개를 지금 시도}}",
+    "limit_speed": "{count, plural, other {다운로드 #개의 속도 제한 설정…}}",
     "cancel": "{count, plural, other {#개 취소}}",
     "remove": "{count, plural, other {목록에서 #개 제거}}"
   },
@@ -2412,6 +2434,14 @@
   },
   "find": {
     "filtered": "필터링됨: “{query}”"
+  },
+  "speedPane": {
+    "label": "속도 제한 설정",
+    "close": "닫기",
+    "reach": "{count, plural, other {다운로드 #개}}",
+    "caption": "각 다운로드는 이 속도를 넘지 않으며, 모든 다운로드를 합친 속도도 ‘속도 제한’ 설정을 넘지 않습니다.",
+    "none": "제한 없음",
+    "apply": "적용"
   },
   "actionPane": {
     "label": "파일 작업",

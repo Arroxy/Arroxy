@@ -331,6 +331,12 @@
       "failed": "アップデート失敗"
     }
   },
+  "sleep": {
+    "label": "完了後にスリープ",
+    "in": "ダウンロードが完了しました。コンピューターは {seconds, plural, other {# 秒}}後にスリープします。",
+    "soon": "ダウンロードが完了しました。コンピューターは 1 分後にスリープします。",
+    "cancel": "キャンセル"
+  },
   "queue": {
     "label": "ダウンロード",
     "speed": "{speed}/秒",
@@ -566,6 +572,15 @@
     "pausedAllHint": "「ダウンロード」で一時停止中のまま待機します",
     "noLinks": "リンクが見つかりません。リンクは https:// で始まります（例：https://www.youtube.com/watch?v=…）。",
     "pausedHint": "一時停止状態で追加します。「再開」で開始します",
+    "with": {
+      "startAt": "開始時刻",
+      "startNow": "開始時刻をクリア",
+      "today": "今日",
+      "tomorrow": "明日",
+      "starts": "{time} に開始",
+      "upTo": "最大 {speed}",
+      "toast": "追加しました。ダウンロードは {time} に開始します"
+    },
     "moreWays": "その他の追加方法",
     "pasteLabel": "貼り付けたリンク",
     "removeLink": "{link} を削除",
@@ -1027,6 +1042,12 @@
     "profile": "プロファイル",
     "profileOwn": "追加時とは別のプロファイル",
     "own": "{reach, select, entries {このリストに設定} other {このダウンロードに設定}}",
+    "speedLimit": "速度の上限",
+    "startTime": "開始時刻",
+    "startNow": "開始時刻をクリア：ダウンロードをすぐに開始",
+    "startTimeOfAll": "一緒に追加されたすべてのダウンロードに適用",
+    "speedLimitFrom": "{from, select, list {元のリストに設定} other {一緒に追加されたすべてのダウンロードに設定}}",
+    "speedLimitLater": "{why, select, begins_again {次回の開始時に適用：今変更すると、ファイルのダウンロードが最初からやり直しになる可能性があります} looked_up_again {次回の開始時に適用：リンクをもう一度解析する必要があります} other {このサイトが次のリクエストを受け付けしだい適用}}",
     "ownLater": "{reach, select, entries {このリストに設定} other {このダウンロードに設定}}・{when}",
     "changes": "{count, plural, other {#件の変更}}",
     "clear": "{choice}をクリア",
@@ -1240,6 +1261,7 @@
     "start_now": "{count, plural, other {# 件を今すぐ開始}}",
     "retry": "{count, plural, other {# 件を再試行}}",
     "try_now": "{count, plural, other {# 件を今すぐ試行}}",
+    "limit_speed": "{count, plural, other {# 件のダウンロードの速度を制限…}}",
     "cancel": "{count, plural, other {# 件をキャンセル}}",
     "remove": "{count, plural, other {# 件をリストから削除}}"
   },
@@ -2412,6 +2434,14 @@
   },
   "find": {
     "filtered": "絞り込み中：「{query}」"
+  },
+  "speedPane": {
+    "label": "速度の上限を設定",
+    "close": "閉じる",
+    "reach": "{count, plural, other {# 件のダウンロード}}",
+    "caption": "各ダウンロードの速度はこの値を超えず、全体の合計速度も「速度の上限」の設定を超えません。",
+    "none": "上限なし",
+    "apply": "適用"
   },
   "actionPane": {
     "label": "ファイルに対する操作",

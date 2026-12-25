@@ -331,6 +331,12 @@
       "failed": "更新失败"
     }
   },
+  "sleep": {
+    "label": "完成后睡眠",
+    "in": "下载已完成。电脑将在 {seconds, plural, other {# 秒}}后进入睡眠。",
+    "soon": "下载已完成。电脑将在一分钟后进入睡眠。",
+    "cancel": "取消"
+  },
   "queue": {
     "label": "下载",
     "speed": "{speed}/秒",
@@ -566,6 +572,15 @@
     "pausedAllHint": "它们会在“下载”中暂停等待",
     "noLinks": "未找到链接。链接以 https:// 开头，例如 https://www.youtube.com/watch?v=…",
     "pausedHint": "添加为已暂停；点“继续”即可开始",
+    "with": {
+      "startAt": "开始时间",
+      "startNow": "清除开始时间",
+      "today": "今天",
+      "tomorrow": "明天",
+      "starts": "{time} 开始",
+      "upTo": "最高 {speed}",
+      "toast": "已添加。下载将于 {time} 开始"
+    },
     "moreWays": "更多添加方式",
     "pasteLabel": "已粘贴的链接",
     "removeLink": "移除 {link}",
@@ -1027,6 +1042,12 @@
     "profile": "预设",
     "profileOwn": "不是添加时使用的预设",
     "own": "{reach, select, entries {为此列表设置} other {为此下载设置}}",
+    "speedLimit": "速度限制",
+    "startTime": "开始时间",
+    "startNow": "清除开始时间：下载立即开始",
+    "startTimeOfAll": "适用于一起添加的所有下载",
+    "speedLimitFrom": "{from, select, list {已为所属列表设置} other {已为一起添加的所有下载设置}}",
+    "speedLimitLater": "{why, select, begins_again {下次开始时生效：现在更改可能会使文件从头开始下载} looked_up_again {下次开始时生效：需要重新查询其链接} other {此网站接受下一个请求后生效}}",
     "ownLater": "{reach, select, entries {为此列表设置} other {为此下载设置}} · {when}",
     "changes": "{count, plural, other {# 处更改}}",
     "clear": "清除{choice}",
@@ -1240,6 +1261,7 @@
     "start_now": "{count, plural, other {立即开始 # 个}}",
     "retry": "{count, plural, other {重试 # 个}}",
     "try_now": "{count, plural, other {立即尝试 # 个}}",
+    "limit_speed": "{count, plural, other {限制 # 个下载的速度…}}",
     "cancel": "{count, plural, other {取消 # 个}}",
     "remove": "{count, plural, other {从列表中移除 # 个}}"
   },
@@ -2412,6 +2434,14 @@
   },
   "find": {
     "filtered": "已筛选：“{query}”"
+  },
+  "speedPane": {
+    "label": "限制速度",
+    "close": "关闭",
+    "reach": "{count, plural, other {# 个下载}}",
+    "caption": "每个下载的速度都不会超过此值，所有下载的总速度也不会超过“速度限制”设置的值。",
+    "none": "不限",
+    "apply": "应用"
   },
   "actionPane": {
     "label": "处理文件",
