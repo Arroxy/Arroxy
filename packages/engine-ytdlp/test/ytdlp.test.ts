@@ -1798,6 +1798,63 @@ describe("fetch", () => {
     }),
   );
 
+  // Bug: it read as a file nothing was noted of, so it was deleted and came
+  // again from its start.
+  it.effect(
+    "a stopped file whose notes can't be read for a moment is kept, its notes too, and goes on once they can",
+    () =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const [file, part] = [`${folder}/137.mp4`, `${folder}/137.mp4.part`];
+        const notes = `${folder}/sizes.json`;
+        nodeFs.writeFileSync(part, kept);
+        const noted = JSON.stringify({
+          "137": {
+            size: 1_000_000,
+            at: "https://rr3---sn-q4fl6n6s.googlevideo.com/videoplayback",
+            tag: '"a"',
+          },
+        });
+        nodeFs.writeFileSync(notes, noted);
+        const met: Array<boolean> = [];
+        const attempt = (held: boolean) =>
+          fetchWith(
+            folder,
+            {
+              stdout: [`ARXFILE "137" ${JSON.stringify(file)}`],
+              sized: [[file, 1]],
+              started: () => met.push(nodeFs.existsSync(part)),
+            },
+            [{ format: "137", parts: ["picture"] }],
+            {
+              http: siteAnswering(says({ etag: '"a"' })),
+              // As Windows answers while antivirus holds the file.
+              fs: (fs) => ({
+                readFileString: (p, e) =>
+                  held && p === notes
+                    ? Effect.fail(
+                        PlatformError.systemError({
+                          _tag: "Busy",
+                          module: "FileSystem",
+                          method: "readFileString",
+                          pathOrDescriptor: p,
+                        }),
+                      )
+                    : fs.readFileString(p, e),
+              }),
+            },
+          );
+        expect(errorOf((yield* attempt(true)).result)).toMatchObject({
+          code: "write",
+          class: { _tag: "backoff" },
+        });
+        expect(nodeFs.existsSync(part)).toBe(true);
+        expect(nodeFs.readFileSync(notes, "utf8")).toBe(noted);
+        yield* attempt(false);
+        expect(met).toEqual([true]);
+      }),
+  );
+
   // Bugs: a computer that started before its network was up lost what it had
   // at the second try, no site ever reached; and a site that lets yt-dlp in but
   // refuses the adapter's TLS handshake never got a second look.

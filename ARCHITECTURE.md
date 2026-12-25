@@ -810,7 +810,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **The engine interface is a package of its own, `engine`,** depending only on Effect: `core` imports it, and each engine package imports `engine` and `youtube-links` (a site's link shapes, which Sites and its engine both read) and no other package of Arroxy's, nor any module that starts a process; lint enforces both.
   Why: an internal interface tied to the wire would put every engine change through the contract-change check.
 - **Engines own no task's state between calls but their resume notes;** Tasks keeps each task's state and work folder.
-  A downloader's resume notes are its own files in the work folder, beside the partial files they describe: created, moved and deleted with them, ignored when the downloader can't read them, and written so that a crash mid-write never loses a note already made.
+  A downloader's resume notes are its own files in the work folder, beside the partial files they describe: created, moved and deleted with them, taken for none when they make no sense, waited for when their file can't be read for now, and written so that a crash mid-write never loses a note already made.
   A stopped call can't tell a pause from a cancel; resuming makes the same call with the same folder, as after a crash.
   How far a partial file counts is the core's to say, never the file's length, which after a power cut covers bytes that were never written: a fetch's files are flushed and their lengths noted every few seconds and at its end, and cut back to the note before the next (`partials.ts`).
   The engine only names what it left and, for a stream, how many pieces its file holds (`Downloader.leaves`).

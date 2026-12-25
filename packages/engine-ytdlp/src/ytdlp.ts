@@ -2608,8 +2608,11 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     const doubted = new Set<string>();
     const unsure = new Set<string>();
     const read = yield* Effect.result(fs.readFileString(sizesFile));
-    // There, but not to be read, as while antivirus holds it.
-    const unread = Result.isFailure(read) && read.failure.reason._tag !== "NotFound";
+    // Why it can't be read though it is there, as while antivirus holds it.
+    const unread =
+      Result.isFailure(read) && read.failure.reason._tag !== "NotFound"
+        ? String(read.failure)
+        : undefined;
     const text = Result.isSuccess(read) ? read.success : "{}";
     let noted: Json = {};
     try {
@@ -2659,7 +2662,9 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     const keep = Effect.suspend(() => {
       const ids = Object.keys(sizes);
       if (ids.length === 0)
-        return unread ? Effect.void : fs.remove(sizesFile, { force: true }).pipe(Effect.ignore);
+        return unread !== undefined
+          ? Effect.void
+          : fs.remove(sizesFile, { force: true }).pipe(Effect.ignore);
       const text = JSON.stringify(
         Object.fromEntries(
           ids.map((id) => [
@@ -2924,6 +2929,9 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       }),
     );
     const notes = yield* notesIn(c.fs, c.folder);
+    // Without them a good part would read as one that can't be gone on from.
+    if (notes.unread !== undefined && !fresh)
+      return yield* Effect.fail(engineError("write", backoff, { raw: notes.unread }));
     const { sizes, seen, mixed, doubted, unsure, forget } = notes;
     const looks = yield* FiberSet.make<void>();
     const asked = (id: string) => askedOf(c.run, formatIn(c.data, id));
@@ -5556,7 +5564,8 @@ const instance = (
       if (!isObj(data)) return yield* Effect.fail(engineError("bad_data", notReadable));
       const notes = yield* notesIn(fs, folder);
       // Without them a good file would read as one that can't go on.
-      if (notes.unread) return yield* Effect.fail(engineError("write", backoff));
+      if (notes.unread !== undefined)
+        return yield* Effect.fail(engineError("write", backoff, { raw: notes.unread }));
       const names = yield* fs
         .readDirectory(folder)
         .pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
