@@ -46,6 +46,8 @@ export type ExploreState = {
   readonly signingIn?: string | undefined;
   /** What the person came to that site to do, where it isn't signing in. */
   readonly signInAction?: AccessAction | undefined;
+  /** The download they came from, by its ref's id, where one sent them. */
+  readonly signInTask?: string | undefined;
   readonly problem?: ExploreProblem | undefined;
   /**
    * A download the page began with no click or key of the person's in it just
@@ -95,13 +97,15 @@ export const ExploreVerb = Schema.Union([
    * `get_access`, `confirm_at_site`): its `params.page`, for its
    * `params.site`.  `clear`: the action's `params.clear`, the hosts whose
    * cookies Explore removes first, so it can sign in as another account.
-   * `action`: which of them it is, where it isn't a sign-in.
+   * `action`: which of them it is, where it isn't a sign-in; `task`, the
+   * download whose fix it is.
    */
   Schema.TaggedStruct("signIn", {
     page: Schema.String,
     site: Schema.String,
     clear: Schema.optionalKey(Schema.Array(Schema.String)),
     action: Schema.optionalKey(AccessAction),
+    task: Schema.optionalKey(Schema.String),
   }),
   /** The person's word on what a page asks to download (`asks`), by its id. */
   Schema.TaggedStruct("answerDownload", { id: Schema.Finite, take: Schema.Boolean }),

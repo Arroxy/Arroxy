@@ -3390,8 +3390,9 @@ const namedOf = (x: DownloaderError, site: string, signedIn: boolean): Failed | 
 // (`refused`), the account that can't see the item, one not old enough or
 // not a member, or a source that doesn't know its browser.
 // `refusedSignIn`: the account the site refused the item
-// (`signInAccount`), kept with a switch either way, so it never asks
-// again; only another account lifts it.
+// (`signInAccount`), kept with a switch either way, so the item never goes
+// out with it again by itself: another account lifts the wait, and a Try now
+// passes it (`triesRefused`).
 export interface SignInWhy {
   readonly why:
     | HeldWall
@@ -3406,6 +3407,12 @@ export interface SignInWhy {
     | "user_agent";
   readonly tried: ReadonlyArray<Tried>;
   readonly refusedSignIn?: string;
+  // When it last refused the item, on the stamp clock: a Try now since then
+  // is a new one.  None in a row an older core kept, whose own time stands in.
+  readonly refusedAt?: Micros;
+  // A Try now passed that refusal: the item goes out with the account until
+  // the site answers, which keeps a refusal anew.
+  readonly passed?: true;
   // The switch was a better file's upgrade of an item that already has its
   // signed-out offer, which stands when the sign-in can't give it
   // (`upgradeOf`), as after a restart or once the sign-in is gone.
@@ -3534,6 +3541,21 @@ export type HeldWhy = SignInWhy["why"] | "expired";
 // The waits Try now passes, by trying the item without a sign-in: the cause
 // is Arroxy's inference, or the user's own choice.
 const triable: ReadonlySet<HeldWhy> = new Set(["unknown", "connection", "chosen"]);
+// The waits for another account that Try now passes by asking once more with
+// the one the site refused: the person may have joined, or confirmed their
+// age, since, which nothing tells Arroxy.
+const accountRefusals: ReadonlySet<HeldWhy> = new Set([
+  "refused",
+  "no_access",
+  "account_age",
+  "account_members",
+]);
+// What such a wait says once that account is gone.
+const withNoAccount: { readonly [why in HeldWhy]?: HeldWhy } = {
+  no_access: "private",
+  account_age: "age",
+  account_members: "members",
+};
 // The failures that say what was tried before them; `site_answered` does too,
 // made with its turns (`understood`).
 const triedCodes: ReadonlySet<string> = new Set([
@@ -5384,9 +5406,13 @@ export const makeSites = Effect.fn(function* (deps: {
   // The why an item's row kept for the task's steps.
   const whyOf = (step: StepRef, key: string) =>
     Effect.map(
-      sql<{ readonly why: string | null }>`SELECT why FROM sites_identities
+      sql<{ readonly why: string | null; readonly at: Micros }>`SELECT why, at
+        FROM sites_identities
         WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${key}`.pipe(Effect.orDie),
-      (rows) => keptWhy(rows[0]?.why),
+      (rows) => {
+        const why = keptWhy(rows[0]?.why);
+        return why?.refusedSignIn === undefined ? why : { refusedAt: rows[0]!.at, ...why };
+      },
     );
   // What a step's hold for a sign-in says it waits for: the reason kept with
   // the switch, else, for an item that never switched, that the user chose
@@ -5396,6 +5422,8 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly why: HeldWhy;
       readonly tried: ReadonlyArray<Tried>;
       readonly refusedSignIn?: string;
+      readonly refusedAt?: Micros;
+      readonly passed?: true;
       readonly orGone?: true;
       readonly orFails?: Failed;
     }> {
@@ -5418,13 +5446,23 @@ export const makeSites = Effect.fn(function* (deps: {
   // because the user chose a better file (`sign_in_use`): if the signed-in
   // attempt fails, the signed-out offer stands.
   const betterKept = new Map<string, Probed>();
+  // Whether the site's sign-in is the account it refused the item.
+  const refusedThis = (
+    st: SignInState,
+    why: { readonly refusedSignIn?: string; readonly passed?: true },
+  ) =>
+    st._tag === "signed_in" &&
+    why.passed !== true &&
+    why.refusedSignIn !== undefined &&
+    why.refusedSignIn === signInAccount(st.credential);
   // Waiting for a sign-in to the site: only a person lifts it, by signing
   // in, which "site signed in" says; one only the browser could bring is
   // asked for again when Sign-ins says.
   // `why`: what the sign-in is for, with the turns before it, as the hold
-  // says it to every client; `tryNow`: a hold whose cause Arroxy only inferred
-  // (`unknown`, `connection`) or the user chose is one Try now passes, by
-  // trying the item without the sign-in.
+  // says it to every client; `tryNow`: with no sign-in there, a hold whose
+  // cause Arroxy only inferred (`unknown`, `connection`) or the user chose is
+  // one Try now passes, by trying the item without the sign-in; with the
+  // account the site refused there, by asking once more with it.
   const signInHold = (
     site: string,
     at: Micros,
@@ -5432,19 +5470,46 @@ export const makeSites = Effect.fn(function* (deps: {
     why: {
       readonly why: HeldWhy;
       readonly tried: ReadonlyArray<Tried>;
+      readonly refusedSignIn?: string;
+      readonly passed?: true;
       readonly orGone?: true;
       readonly orFails?: Failed;
     },
     probing = false,
   ): Hold => ({
     code: "sign_in",
-    params: { site, why: why.why, tried: wireTried(why.tried) },
+    params: {
+      site,
+      // With no account there, what it waits for is any that may see it.
+      why: st._tag === "signed_in" ? why.why : (withNoAccount[why.why] ?? why.why),
+      tried: wireTried(why.tried),
+    },
     since: at,
     ...(st._tag !== "signed_in" && st.askAgainAt !== undefined ? { until: st.askAgainAt } : {}),
-    keys: [signInKey(site), ...(endWithoutSignIn(why) === undefined ? [] : [saidKey(site)])],
+    keys: [
+      signInKey(site),
+      ...(endWithoutSignIn(why) === undefined ? [] : [saidKey(site)]),
+      // What tells it from a wait the sign-in there would lift, which it says
+      // nothing of (`spends`).
+      ...(refusedThis(st, why) ? [`refused:${site}:${why.refusedSignIn}`] : []),
+    ],
     startNow: false,
-    tryNow: probing && triable.has(why.why),
+    tryNow: refusedThis(st, why) ? accountRefusals.has(why.why) : probing && triable.has(why.why),
+    ...(refusedThis(st, why) ? { spends: true } : {}),
   });
+  // Try now on an item that waits for another account than the one the site
+  // refused, which is there still: the refusal is passed, so the item goes
+  // out with that account from its ladder's top, as with a new one, and what
+  // the site answers decides anew.
+  const triesRefused = (step: StepRef, site: string, who: Who, tryAt: Micros | undefined) =>
+    Effect.gen(function* () {
+      if (tryAt === undefined || who.identity !== "signed_in") return;
+      const kept = yield* whyOf(step, who.key);
+      if (kept === undefined || !accountRefusals.has(kept.why)) return;
+      if (!refusedThis(yield* signIns.credential(site), kept) || tryAt <= kept.refusedAt!) return;
+      yield* keepWho(step, who.key, "signed_in", yield* now, { ...kept, passed: true });
+      trailEnded(stepId(step));
+    });
   // The main tool of a downloader by its id.
   const toolOf = (engine: string): ToolName | undefined => {
     const d = engines.find((x) => x.id === engine);
@@ -5844,8 +5909,8 @@ export const makeSites = Effect.fn(function* (deps: {
     });
   // Waiting for the person to confirm at the site that the signed-in
   // account is theirs: confirming there changes the site's sign-in, which
-  // lifts it, as does an hour passing; never Try now, which passes nothing
-  // on a signed-in step.  Any change of the sign-in lifts it,
+  // lifts it, as does an hour passing; never Try now, since a try before the
+  // person confirmed would only spend the account.  Any change of the sign-in lifts it,
   // so a step may meet the check once more before the person confirms.
   // `wait`: an hour, or for a sign-in the browser gives, which tells no one
   // it changed, the browser's 5 minutes doubling each time the step meets
@@ -6588,6 +6653,7 @@ export const makeSites = Effect.fn(function* (deps: {
             const bare = (yield* whyOf(step, who.key))?.bare;
             yield* keepWho(step, who.key, "signed_in", at, {
               ...w,
+              ...(w.refusedSignIn === undefined ? {} : { refusedAt: yield* stamped }),
               ...(bare === undefined ? {} : { bare }),
             });
             // A fetch goes out as its data's probe did, so one that went out
@@ -6817,10 +6883,12 @@ export const makeSites = Effect.fn(function* (deps: {
             yield* tryEnded(id, mineNow, "same");
             const wait = yield* waitOf(waiting, true);
             if (wait.rounds >= ROUNDS) return notRead(site);
-            const { refusedSignIn, bare } = (yield* whyOf(step, who.key)) ?? {};
+            const { refusedSignIn, passed, bare } = (yield* whyOf(step, who.key)) ?? {};
             yield* keepWho(step, who.key, as, at, {
               ...why,
-              ...(refusedSignIn === undefined ? {} : { refusedSignIn }),
+              // One passed says nothing of this wait, which the same account's
+              // next try may end.
+              ...(refusedSignIn === undefined || passed === true ? {} : { refusedSignIn }),
               ...(bare === undefined ? asksLater : { bare }),
               wait,
             });
@@ -7388,13 +7456,13 @@ export const makeSites = Effect.fn(function* (deps: {
             } as const;
           }
           // The account the site already refused this item waits for
-          // another, so it never asks again, a rotation of its cookies
-          // included; a wait for a sign-in that knows its browser, for one
-          // with its user agent.
+          // another, a rotation of its cookies included, or for Try now; a
+          // wait for a sign-in that knows its browser, for one with its user
+          // agent.
+          if (who !== undefined) yield* triesRefused(step, site, who, tryAt);
           const kept = yield* signInHeld(step, who, st);
           if (
-            (kept.refusedSignIn !== undefined &&
-              kept.refusedSignIn === signInAccount(st.credential)) ||
+            refusedThis(st, kept) ||
             (kept.why === "user_agent" && st.credential.userAgent === undefined)
           )
             return { _tag: "hold", hold: signInHold(site, at, st, kept) } as const;
@@ -9691,6 +9759,7 @@ export const makeSites = Effect.fn(function* (deps: {
             const turn = yield* accountTurn(step, site, routeKey(route), who, tryAt);
             if (turn._tag === "hold") return turn;
             who = turn.who;
+            yield* triesRefused(step, site, who, tryAt);
             // Try now past a wait for a sign-in Arroxy only guessed at, or the
             // user chose: the item goes out without it, once, its signed-out
             // ladder starting again from its top.

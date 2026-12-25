@@ -954,10 +954,10 @@
       "expired": "Your sign-in to {site} has expired. Sign in again, and the download goes on by itself.",
       "chosen": "You chose to download from {site} signed in, and Arroxy has no sign-in to {site}. Sign in, or let this one try without.",
       "own_list": "This is your own list at {site}, which {site} shows only to you. Sign in to {site}, and the download goes on by itself.",
-      "refused": "{site} didn't show this to your account. It may not have access, or its sign-in may have ended. Sign in again, or with another account, and the download goes on by itself.",
-      "no_access": "The account you're signed in to {site} with can't see this. Sign in with another account, and the download goes on by itself.",
-      "account_age": "{site} shows this only to accounts old enough to see it, and yours isn't one. Sign in with one that is, and the download goes on by itself.",
-      "account_members": "{site} shows this only to the channel's members, and your account isn't one. Sign in with one that is, and the download goes on by itself.",
+      "refused": "{site} didn't show this to your account. It may not have access, or its sign-in may have ended. Sign in again, or with another account, and the download goes on by itself. If your account has access now, try again.",
+      "no_access": "The account you're signed in to {site} with can't see this. If it can by now, try again. Or sign in with another account, and the download goes on by itself.",
+      "account_age": "{site} shows this only to accounts old enough to see it, and yours isn't one. Confirm your age at {site} and try again. Or sign in with another account, and the download goes on by itself.",
+      "account_members": "{site} shows this only to the channel's members, and your account isn't one. Join the channel and try again. Or sign in with a member's account, and the download goes on by itself.",
       "user_agent": "{site} wants a sign-in from a source that knows its browser. Sign in through Explore, and the download goes on by itself."
     },
     "page_unread": {
@@ -1019,6 +1019,7 @@
   "tried_said": "{turn} {engine} said: “{said}”",
   "fix_after": {
     "hold": "Arroxy checks again by itself",
+    "access": "Then try the download again",
     "failure": "Then retry the download"
   },
   "place": {

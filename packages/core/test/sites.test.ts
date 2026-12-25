@@ -7034,6 +7034,109 @@ it.effect(
     }),
 );
 
+// Bug: someone who joined the channel, as Arroxy asked, had to add the link
+// again: the account it was refused with was never asked again.
+it.effect(
+  "a download whose account the site refused asks once more with it for each Try now, as after joining, and never by itself, across a restart too",
+  () =>
+    Effect.gen(function* () {
+      const may = ["bob"];
+      const site = yield* fixtureSiteOf([gated("members", may)]);
+      const h = yield* setupWith(undefined, [fixture]);
+      h.set.route = viaProxy(site);
+      yield* h.push("fixture", [site.signIn("alice")]);
+      const link = fixtureSite.link("members");
+      const waits = {
+        _tag: "hold",
+        hold: { code: "sign_in", params: { why: "no_access" }, tryNow: true },
+      };
+      const asked = () => signedPaths(site).filter((x) => x.startsWith("/item/")).length;
+      const probe = (tryAt?: number) =>
+        Effect.andThen(
+          TestClock.adjust("1 minute"),
+          h.probe("a", link, tryAt === undefined ? {} : { tryAt }),
+        );
+      const before = yield* h.stamp;
+      yield* probe(before);
+      expect(yield* h.end).toMatchObject({ e: waits });
+      expect(asked()).toBe(1);
+      // By itself, and by a press older than the refusal, it asks nothing.
+      expect(yield* probe()).toMatchObject(waits);
+      expect(yield* probe(before)).toMatchObject(waits);
+      yield* h.restart;
+      expect(yield* probe(before)).toMatchObject(waits);
+      expect(asked()).toBe(1);
+      // Refused again, the press is spent.
+      const first = yield* h.stamp;
+      expect(yield* probe(first)).toEqual({ _tag: "started" });
+      expect(yield* h.end).toMatchObject({ e: waits });
+      expect(asked()).toBe(2);
+      expect(yield* probe(first)).toMatchObject(waits);
+      yield* h.restart;
+      expect(yield* probe(first)).toMatchObject(waits);
+      // Nor is one pressed before the refusal in a row an older core kept.
+      yield* h.sql`UPDATE sites_identities SET why = json_remove(why, '$.refusedAt')`;
+      expect(yield* probe(first)).toMatchObject(waits);
+      expect(asked()).toBe(2);
+      // The same account has joined since.
+      may.push("alice");
+      yield* probe(yield* h.stamp);
+      expect(yield* h.end).toMatchObject({ e: { _tag: "done" } });
+    }),
+);
+
+// A download at a site with no rule whose account was refused by `wall`, then
+// tried again with it, which the site answers with `answer`.
+const triedAgain = (wall: "members" | "age", answer: DownloaderClass) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const link = "https://example.org/a";
+    const code = wall === "members" ? "members_only" : "age_restricted";
+    const sid = { name: "sid", value: "v", domain: ".example.org", path: "/" };
+    yield* h.push("example.org", [sid], "a browser");
+    for (const signedIn of [false, true]) {
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("a", link);
+      const c = yield* h.call;
+      expect(c.run.cookies !== undefined).toBe(signedIn);
+      yield* h.finish(c, {
+        error: { _tag: "engine_error", code, class: { _tag: "wall", reason: wall } },
+      });
+    }
+    yield* TestClock.adjust("1 minute");
+    const tryAt = yield* h.stamp;
+    expect(yield* h.probe("a", link, { tryAt })).toEqual({ _tag: "started" });
+    const { e } = yield* h.finish(yield* h.call, { error: failing(answer) });
+    return { ...h, e, offered: h.probe("a", link, { tryAt }) };
+  });
+
+// The refusal such a try passed holds nothing after: turned away as a
+// connection, the download goes on with the account when its time comes.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["members", "age"] as const)(
+  "a download tried again with an account the site refused for its %s goes on with it at its time where the site then turns the connection away",
+  (wall) =>
+    Effect.gen(function* () {
+      const h = yield* triedAgain(wall, { _tag: "downloader", why: "turned_away" });
+      expect(h.e).toMatchObject({ _tag: "hold", hold: { code: "turned_away" } });
+      yield* TestClock.adjust("31 minutes");
+      expect(yield* h.offered).toEqual({ _tag: "started" });
+      expect((yield* h.call).run.cookies).toBeDefined();
+    }),
+);
+
+it.effect(
+  "a download tried again with an account the site refused, and taken for a bot, waits for the person again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* triedAgain("members", { _tag: "downloader", why: "bot_check" });
+      const waits = { _tag: "hold", hold: { code: "sign_in", tryNow: true } };
+      expect(h.e).toMatchObject(waits);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.offered).toMatchObject(waits);
+    }),
+);
+
 // Bug: a site that refused every request, signed in too, read as one that
 // refused the account, and the wait for another never ended by itself.
 const awaySignedIn = Effect.gen(function* () {

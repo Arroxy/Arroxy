@@ -127,6 +127,9 @@ export type Hold = HoldReason & {
   // changes nothing, as for an item that waited signed out before, which stays
   // so, or where a site other than the one asked blocks.
   readonly followsUse?: true;
+  // Though Try now passes it, a step held on the same keys gets it again
+  // (Dispatcher, `spend`): Try now readies its own steps without their hold.
+  readonly spends?: true;
 };
 
 export type Failed = Coded<typeof failures>;

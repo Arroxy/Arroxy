@@ -14,7 +14,7 @@ import { dayAhead, startTimeAhead } from "@arroxy/client/startTime";
 import { formatDateTime, formatTime } from "@arroxy/client/format";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
 import type { ActionInfo, Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
-import { checksLink, keptOf, troubleFixes } from "@arroxy/client/status";
+import { checksLink, keptOf, triesSameAccount, troubleFixes } from "@arroxy/client/status";
 import type { Coded } from "@arroxy/client/text";
 import { FindPage } from "@arroxy/contract/calls";
 import { placeNames, recordedStates } from "@arroxy/contract/base";
@@ -2574,7 +2574,8 @@ const recordText = (
     if (help !== undefined) lines.push(`  to do: ${help}`);
     const hold = wait["hold"] as Coded | undefined;
     if (hold !== undefined) lines.push(...triedLines(w.tried(hold)));
-    // A wait Arroxy only guessed at lets Try now pass it, by trying without a sign-in.
+    // A wait Arroxy only guessed at lets Try now pass it, by trying without
+    // a sign-in, and one for another account by asking again with this one.
     const heldHold = wait["hold"] as Obj | undefined;
     // A shared key's spent allowance ends at once with a key of the person's
     // own, where the core offers one, which is typed or piped, never written
@@ -2602,7 +2603,9 @@ const recordText = (
     const tryNow = trying.find((p) => p.action["code"] === "try_now");
     if (tryNow !== undefined)
       lines.push(
-        `  or try without a sign-in: ${commandText(noun, r["ref"] as Obj, n, tryNow, acts)}`,
+        `  or try ${
+          triesSameAccount(hold as Coded) ? "again" : "without a sign-in"
+        }: ${commandText(noun, r["ref"] as Obj, n, tryNow, acts)}`,
       );
   }
   // An ended task's result, whether its files are still there, and what the

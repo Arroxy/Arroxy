@@ -73,6 +73,7 @@ import {
   type ExploreState,
   useExploreState,
 } from "@/store";
+import { useAct } from "@/view/action";
 import { useGo } from "@/view/nav";
 import { showEverything } from "@/view/picked";
 import { activeProfileOf, profileName } from "@/view/profile";
@@ -561,6 +562,7 @@ export function ExploreScreen() {
   const s = useStore();
   const x = useText();
   const go = useGo();
+  const act = useAct(); // for a visit's download, tried again
   const [spare, setSpare] = useState(!spareSeen());
   const explore = s.explore;
   const area = useRef<HTMLDivElement>(null);
@@ -759,6 +761,10 @@ export function ExploreScreen() {
   const profile = activeProfileOf(s.profiles, planned?.profile?.key ?? s.prefs.activeProfile);
   const site = e.signingIn ? x.name.site(e.signingIn) : "";
   const { asks } = e;
+  // The download a visit for access is for, tried again by its own action.
+  const visitor =
+    e.signInAction === "get_access" ? s.tasks.find((t) => t.ref.id === e.signInTask) : undefined;
+  const tryAgain = visitor?.actions.find((a) => a.code === "try_now" || a.code === "retry");
   const offered = (code: string) => page?.actions.find((a) => a.code === code);
   const [item, list, download, ask, addPaused] = [
     "download_item",
@@ -1184,9 +1190,28 @@ export function ExploreScreen() {
             <span className="min-w-0 flex-1">
               {x.t(signInLines[e.signInAction ?? "sign_in"], { site })}
             </span>
-            <Button size="xs" variant="outline" className="shrink-0" onClick={() => go("signIns")}>
-              {x.t("explore.backToSignIns")}
-            </Button>
+            {visitor && tryAgain ? (
+              <Button
+                size="xs"
+                className="shrink-0"
+                onClick={() => {
+                  void act(tryAgain);
+                  void explore.do({ _tag: "endSignIn" });
+                  go("queue", { task: visitor.ref.id });
+                }}
+              >
+                {x.t("explore.tryAgain")}
+              </Button>
+            ) : (
+              <Button
+                size="xs"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => go("signIns")}
+              >
+                {x.t("explore.backToSignIns")}
+              </Button>
+            )}
             <Button
               size="icon-xs"
               variant="ghost"

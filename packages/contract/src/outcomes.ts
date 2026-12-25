@@ -274,7 +274,7 @@ export const Hold = annotate(
     check: opt(struct({ last: Instant, next: opt(Instant), now: opt(Yes) })),
     passes: struct({
       startNow: Schema.Boolean, // Start now passes it
-      tryNow: Schema.Boolean, // Try now passes it (never for a signed-in step)
+      tryNow: Schema.Boolean, // Try now passes it
     }),
     progress: opt(Progress), // a tool or model being set up
     actions: arr(Action),

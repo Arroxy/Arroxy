@@ -3926,6 +3926,10 @@
     "tryWithoutSignIn": {
       "text": "Try without a sign-in",
       "note": "Button on a download waiting for a sign-in that Arroxy only guessed was needed: it runs the download again without the sign-in."
+    },
+    "trySameAccount": {
+      "text": "Try again",
+      "note": "Button on a download the site refused to the signed-in account, such as a members-only video: once the person has joined, it asks the site once more with the same account."
     }
   },
   "source": {
@@ -6762,6 +6766,10 @@
     "gettingAccess": {
       "text": "Get access at {site} on this page, with the account you are signed in with there.",
       "note": "Banner shown in Explore when the person opened a site there because the signed-in account may not see a video yet (a membership, a purchase, an age check); {site} is the website's name."
+    },
+    "tryAgain": {
+      "text": "Try the download again",
+      "note": "Button on the banner above (gettingAccess): the person has got access at the site by now, so Arroxy asks for the download once more with the same account."
     },
     "backToSignIns": {
       "text": "Back to Sites",

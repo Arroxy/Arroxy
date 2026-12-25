@@ -399,8 +399,10 @@ it("words every source a sign-in's fix can name, the browser with its profile", 
   expect(words("sign_in_other_account", "explore")).toBe("Sign in with another account");
   // What follows, by where the fix sits: a failure's Retry, a hold's own
   // recheck only where the browser gives the sign-in, nothing for Explore's.
-  const on = (kind: string, where: "hold" | "failure" | undefined) =>
-    fixAfterText(t, { source: source[kind] }, where);
+  const on = (kind: string, where: "hold" | "failure" | undefined, code = "sign_in") =>
+    fixAfterText(t, { code, params: { source: source[kind] } }, where);
+  // Access got for the account is told to no one, so the person tries again.
+  expect(on("browser", "hold", "get_access")).toBe("Then try the download again");
   expect([
     on("browser", "hold"),
     on("browser", "failure"),

@@ -419,7 +419,7 @@ Running a task beside the queue rather than in its turn.
 The `retry` intent on an ended task, which restarts it in a new attempt epoch.
 
 **Try now**:
-Letting a step's next attempt through a backoff or a cooldown now.
+Letting a step's next attempt through a backoff or a cooldown now, or past a wait whose end nothing tells Arroxy, as when the site lets an account in that it refused.
 
 **trial**:
 The one step Try now lets through a cooldown at a time, whose end decides for every step the cooldown holds: it succeeding ends the cooldown, the site asking to slow down again or refusing the network again starts it again, longer, and an error or no answer leaves it as long.

@@ -3384,20 +3384,20 @@
         "note": "Help sentence under a paused download: the link is the person's own list (such as their saved items), which only their signed-in account can see; the download continues automatically after signing in. {site} is the website's name."
       },
       "refused": {
-        "text": "{site} didn't show this to your account. It may not have access, or its sign-in may have ended. Sign in again, or with another account, and the download goes on by itself.",
-        "note": "Help sentence under a download waiting for a sign-in: the site turned the signed-in person away without a reason Arroxy can tell. Their account may not be allowed to see this item, or the saved sign-in may have stopped working. {site} is the website's name."
+        "text": "{site} didn't show this to your account. It may not have access, or its sign-in may have ended. Sign in again, or with another account, and the download goes on by itself. If your account has access now, try again.",
+        "note": "Help sentence under a download waiting for a sign-in: the site turned the signed-in person away without a reason Arroxy can tell. Their account may not be allowed to see this item, or the saved sign-in may have stopped working. {site} is the website's name. \"Try again\" is the button beside it, which asks the site once more with the same account."
       },
       "no_access": {
-        "text": "The account you're signed in to {site} with can't see this. Sign in with another account, and the download goes on by itself.",
-        "note": "Help sentence under a download waiting for a sign-in: the signed-in account can't see this item; another account may. {site} is the website's name."
+        "text": "The account you're signed in to {site} with can't see this. If it can by now, try again. Or sign in with another account, and the download goes on by itself.",
+        "note": "Help sentence under a download waiting for a sign-in: the signed-in account can't see this item; another account may. {site} is the website's name. \"Try again\" is the button beside it, which asks the site once more with the same account."
       },
       "account_age": {
-        "text": "{site} shows this only to accounts old enough to see it, and yours isn't one. Sign in with one that is, and the download goes on by itself.",
-        "note": "Help sentence under a download waiting for a sign-in: the signed-in account is too young for this item. {site} is the website's name."
+        "text": "{site} shows this only to accounts old enough to see it, and yours isn't one. Confirm your age at {site} and try again. Or sign in with another account, and the download goes on by itself.",
+        "note": "Help sentence under a download waiting for a sign-in: the signed-in account is too young for this item. {site} is the website's name. \"Try again\" is the button beside it, which asks the site once more with the same account."
       },
       "account_members": {
-        "text": "{site} shows this only to the channel's members, and your account isn't one. Sign in with one that is, and the download goes on by itself.",
-        "note": "Help sentence under a download waiting for a sign-in: the item is for a channel's paying members, and the signed-in account isn't one. {site} is the website's name."
+        "text": "{site} shows this only to the channel's members, and your account isn't one. Join the channel and try again. Or sign in with a member's account, and the download goes on by itself.",
+        "note": "Help sentence under a download waiting for a sign-in: the item is for a channel's paying members, and the signed-in account isn't one. {site} is the website's name. \"Try again\" is the button beside it, which asks the site once more with the same account."
       },
       "user_agent": {
         "text": "{site} wants a sign-in from a source that knows its browser. Sign in through Explore, and the download goes on by itself.",
@@ -3597,6 +3597,10 @@
     "hold": {
       "text": "Arroxy checks again by itself",
       "note": "Note under a sign-in fix done in the browser, for a paused download: after the person signs in, Arroxy rechecks automatically without action."
+    },
+    "access": {
+      "text": "Then try the download again",
+      "note": "Note under Get access for a paused download, done in the person's own browser: once they have joined the channel or confirmed their age there, they press Try now on the download."
     },
     "failure": {
       "text": "Then retry the download",

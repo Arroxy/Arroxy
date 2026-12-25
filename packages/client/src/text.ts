@@ -370,17 +370,20 @@ export const takesText = (
 /**
  * What follows a sign-in fix done at its source, in words, by where
  * the fix sits: on a failure, the person's Retry; on a hold the browser
- * gives the sign-in of, Arroxy checking again by itself. None for Explore's
- * fix, which a window opens, or where nothing follows by itself.
+ * gives the sign-in of, Arroxy checking again by itself, but for access got
+ * for the account, which nothing tells it: the person tries again. None for
+ * Explore's fix, which a window opens, or where nothing follows by itself.
  */
 export const fixAfterText = (
   t: Translate,
-  params: unknown,
+  fix: { readonly code?: string; readonly params?: unknown },
   on: "hold" | "failure" | undefined,
 ): string | undefined => {
-  const kind = (params as { readonly source?: { readonly _tag?: unknown } } | undefined)?.source
+  const kind = (fix.params as { readonly source?: { readonly _tag?: unknown } } | undefined)?.source
     ?._tag;
   if (kind === undefined || kind === "explore" || on === undefined) return undefined;
+  if (on === "hold" && fix.code === "get_access")
+    return t("code.fix_after.access", { defaultValue: "" }) || undefined;
   if (on === "hold" && kind !== "browser") return undefined;
   return t(`code.fix_after.${on}`, { defaultValue: "" }) || undefined;
 };

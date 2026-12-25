@@ -314,7 +314,8 @@ export const TryAnswer = enumOf("TryAnswer", {
 // sign-in expired, the user chose signed-in downloads, the item is an
 // account's own list, or the site refused the account it had (`refused`,
 // `no_access`, `account_age`, `account_members`, `user_agent`), which only
-// another sign-in lifts.
+// another sign-in lifts by itself; Try now asks once more with the refused
+// one, but for `user_agent`, as after the person got access for it.
 export const SignInWhy = enumOf("SignInWhy", {
   sign_in: "The site shows this only to people who are signed in",
   age: "The site shows this only to accounts old enough to see it",

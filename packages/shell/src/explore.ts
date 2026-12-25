@@ -257,7 +257,12 @@ export const explore = (opts: {
   let attached: BrowserWindow | undefined;
   let placed: Bounds | undefined;
   let signingIn:
-    | { readonly site: string; readonly since: number; readonly action?: AccessAction }
+    | {
+        readonly site: string;
+        readonly since: number;
+        readonly action?: AccessAction;
+        readonly task?: string;
+      }
     | undefined;
   let adBlock = kept.adBlock === true;
   let pageZoom = zooms.includes(kept.pageZoom ?? 0) ? kept.pageZoom! : 100;
@@ -285,7 +290,11 @@ export const explore = (opts: {
       pageZoom,
       ...(signingIn === undefined
         ? {}
-        : { signingIn: signingIn.site, signInAction: signingIn.action }),
+        : {
+            signingIn: signingIn.site,
+            signInAction: signingIn.action,
+            signInTask: signingIn.task,
+          }),
       ...(problem === undefined ? {} : { problem }),
       ...(asks[0] === undefined
         ? {}
@@ -902,12 +911,15 @@ export const explore = (opts: {
       {
         of: { _tag: "signin", where: {} },
         // One Explore must clear is cleared now; a sign-in Explore was
-        // opened for ends once Explore signed the site in.
+        // opened for ends once Explore signed the site in, but a visit for
+        // access, where the account is signed in all along and its cookies
+        // rotate meanwhile, only once the person ends it.
         f: (r: Record<string, unknown>) => {
           const s = read(SignInRecord, r);
           if (waitsForExplore(s)) void pushes.now();
           if (
             signingIn !== undefined &&
+            signingIn.action !== "get_access" &&
             s.ref.site === signingIn.site &&
             signedInHere(s, signingIn.since)
           ) {
@@ -1011,6 +1023,7 @@ export const explore = (opts: {
             site: verb.site,
             since: Date.now(),
             ...(verb.action === undefined ? {} : { action: verb.action }),
+            ...(verb.task === undefined ? {} : { task: verb.task }),
           };
           go(verb.page);
           return tell();

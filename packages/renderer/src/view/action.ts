@@ -201,8 +201,10 @@ export function useTellReport() {
  * write that retried more than one task says how many (`retriedBy`) in a
  * toast. New link… without a link opens the details at its field; Choose sites opens Sites, Sign in on Sites the site's row there, Send feedback the form in the
  * side pane, Report this the same form about its download, and Star on GitHub its page before its call.
+ * `task`: the download whose actions these are, which Explore offers to try
+ * again once the person has got access at its site.
  */
-export function useAct() {
+export function useAct(task?: string) {
   const now = useStoreNow();
   const go = useGo();
   const feedback = useFeedbackPane();
@@ -319,7 +321,7 @@ export function useAct() {
       // nothing.
       const named = (a.params as { readonly page?: unknown } | undefined)?.page;
       if (named === undefined) {
-        const after = fixAfterText(x.t, a.params, on);
+        const after = fixAfterText(x.t, a, on);
         return void s.toast({
           key: "action.atSource",
           values: { action: after === undefined ? x.action(a) : `${x.action(a)}. ${after}` },
@@ -348,6 +350,7 @@ export function useAct() {
           : a.code === "confirm_at_site"
             ? { action: "confirm_at_site" }
             : {}),
+        ...(task === undefined ? {} : { task }),
       });
       return void go("explore");
     }

@@ -2,7 +2,7 @@
 // pickers, then its files, choices and steps, with what to do about it in the
 // pane's footer. Every button is one of the record's actions, labelled by its code.
 import { fileFacts } from "@arroxy/client/file";
-import { checksLink } from "@arroxy/client/status";
+import { checksLink, triesSameAccount } from "@arroxy/client/status";
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -196,7 +196,7 @@ export function TaskDetails({
   const st = counted ? listStatusOf(t, under) : statusOf(t, "pane");
   const q = questionOf(t);
   const by = byOf(t);
-  const run = useAct();
+  const run = useAct(t.ref.id);
   // What deletes the task leaves nothing here to look at; what deletes its
   // list's downloads leaves the list.
   const ran = (a: Action) => {
@@ -314,7 +314,8 @@ export function TaskDetails({
   ];
   // The reason a wait or a failure gives, with what Arroxy tried, in a card
   // that holds the actions the reason leads to: a wait for a sign-in Arroxy
-  // only guessed at lets Try now pass it (Try without a sign-in).
+  // only guessed at lets Try now pass it (Try without a sign-in), as does one
+  // for another account than the site refused (Try again).
   const failure = t.state._tag === "failed" ? t.state.failure : undefined;
   const reasonOf = hold ?? failure;
   const tried = x.tried(reasonOf);
@@ -662,7 +663,11 @@ export function TaskDetails({
                 />
                 {tryOwn ? (
                   <Button variant="outline" onClick={() => act(tryOwn)}>
-                    {x.t("details.tryWithoutSignIn")}
+                    {x.t(
+                      triesSameAccount(hold)
+                        ? "details.trySameAccount"
+                        : "details.tryWithoutSignIn",
+                    )}
                   </Button>
                 ) : null}
               </div>

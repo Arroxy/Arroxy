@@ -548,7 +548,7 @@ export const shownInTerminal = (
     source["_tag"] !== "explore" &&
     params["page"] === undefined
   ) {
-    const after = fixAfterText(wordsFor(), params, on);
+    const after = fixAfterText(wordsFor(), { code: String(a["code"]), params }, on);
     return {
       code: "sign_in_source",
       params: { site: params["site"], source },

@@ -502,6 +502,19 @@ export const triesFirst = (hold: { readonly code: string } | undefined): boolean
   hold?.code === "page_unread" || hold?.code === "turned_away";
 
 /**
+ * Whether Try now passes a wait for a sign-in by asking once more with the
+ * account the site refused, rather than without one.
+ */
+export const triesSameAccount = (hold: {
+  readonly code: string;
+  readonly params?: unknown;
+}): boolean =>
+  hold.code === "sign_in" &&
+  ["refused", "no_access", "account_age", "account_members"].includes(
+    String((hold.params as { readonly why?: unknown } | undefined)?.why),
+  );
+
+/**
  * A trouble's fixes among the actions on its set: what the details of
  * `one` of its tasks lead with, the fix that lifts the trouble first.
  * First the codes it offers on its failure or its hold, in their order,

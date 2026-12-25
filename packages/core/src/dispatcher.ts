@@ -97,6 +97,7 @@ export type Answer =
   | { readonly _tag: "again"; readonly found: unknown };
 export type Reply = (a: Answer) => Effect.Effect<void>;
 
+const spends = (h: Hold) => !h.tryNow || h.spends === true;
 // A hold a step got, by each of its keys and then by all of them: it says a
 // step held on those keys, and maybe others, would get the same hold again.
 interface SpentHold {
@@ -551,7 +552,7 @@ export const makeDispatcher = Effect.fn(function* (
           const lifted = r.hold.keys.filter((k) => (keyWoke.get(k) ?? 0) > wakesBefore);
           // A hold Try now passes doesn't spend its keys: the next step may
           // carry a Try now that passes it, which the Dispatcher can't see.
-          if (!r.hold.tryNow && lifted.length === 0) spend(r.hold.keys);
+          if (spends(r.hold) && lifted.length === 0) spend(r.hold.keys);
           if (current) yield* hold(e, r.hold);
           if (current && r.found !== undefined) e.found = r.found;
           if (current && lifted.length > 0) {
@@ -607,7 +608,7 @@ export const makeDispatcher = Effect.fn(function* (
       const h = a.hold;
       if (a.found !== undefined) e.found = a.found;
       const lifted = h.keys.filter((k) => (keyWoke.get(k) ?? 0) > (e.askedAt ?? 0));
-      if (!h.tryNow && lifted.length === 0) running?.spend(h.keys);
+      if (spends(h) && lifted.length === 0) running?.spend(h.keys);
       yield* hold(e, h);
       // Lifted before it landed: offered again, still showing it.
       if (lifted.length > 0) {
