@@ -9,6 +9,7 @@ import {
   resetText,
   resetYes,
 } from "@arroxy/client/reset";
+import { ConnectError } from "@arroxy/client/session";
 import { RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Row } from "@/components/page";
@@ -31,6 +32,8 @@ import { questions, setAsks } from "@/view/asking";
 import { skipsOf, unsavedBy, unsavedToast } from "@/view/refused";
 
 const HOUR = 3_600_000;
+// This window keeps its own "Don't ask again" answers, which go with the settings.
+const askAgain = () => questions.forEach((q) => setAsks(q, true));
 
 export function Reset() {
   const s = useStore();
@@ -88,14 +91,23 @@ export function Reset() {
       }, 500);
       const report = await s
         .edit([{ ref: { _tag: "reset_arroxy" }, patch: resetYes(shown, picked) as never }])
+        .catch((e: unknown) => {
+          // The core ended under it: the next start finishes a reset that had
+          // begun, and says so (`reset_finished`).
+          if (e instanceof ConnectError && e.code === "closed") return undefined;
+          throw e;
+        })
         .finally(() => {
           clearTimeout(slow);
           went();
         });
+      if (report === undefined) {
+        if (picked.includes("settings")) askAgain();
+        return void s.toast({ key: "code.reset.cut" });
+      }
       const result = report.results[0];
       const done = (result?.changed ?? []).map((c) => String(c[1]));
-      // This window keeps its own "Don't ask again" answers.
-      if (done.includes("settings")) for (const q of questions) setAsks(q, true);
+      if (done.includes("settings")) askAgain();
       if (done.length > 0)
         s.toast({ key: "code.reset.done", values: { what: resetNames(x.t, x.lang, done) } });
       const skipped = result?.skipped ?? [];

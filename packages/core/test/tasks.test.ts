@@ -20624,7 +20624,7 @@ const resetShown = (h: Effect.Success<typeof setup>) =>
 // Reset Arroxy takes a person's settings, sign-ins and downloads at once, so
 // nothing goes they weren't told of, and what it says stays does.
 it.effect(
-  "Reset Arroxy does nothing without a yes to what each part holds then, nor in a call that must not delete; with it, every download goes, a running one too, and sign-ins, own profiles, settings and defaults are Arroxy's own again, while finished files, results, folders and the proxy stay",
+  "Reset Arroxy counts the downloads that keep some of their file, one it can't look at among them, and does nothing without a yes to what each part holds then, nor in a call that must not delete; with it, every download goes, a running one too, and sign-ins, own profiles, settings and defaults are Arroxy's own again, while finished files, results, folders and the proxy stay",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -20661,15 +20661,27 @@ it.effect(
       yield* h.fetched(yield* Queue.take(h.fetches));
       const done = yield* h.until(one.id, (x) => x["state"]["_tag"] === "done");
       const file = done["outputs"][0]["files"][0] as string;
-      yield* h.add({ inputs: [{ _tag: "link", url: "https://fake.test/two" }] });
-      yield* h.probe(separate, "fake", "two");
-      yield* Queue.take(h.fetches);
+      // All run: one has some of its file, one nothing yet but its folder, and
+      // one a drive that is away for now.
+      let away = "";
+      for (const [item, bytes] of [
+        ["two", "v"],
+        ["three", ""],
+        ["four", ""],
+      ] as const) {
+        yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${item}` }] });
+        yield* h.probe(separate, "fake", item);
+        const f = yield* Queue.take(h.fetches);
+        fs.writeFileSync(path.join(f.work, "v.part"), bytes);
+        away = f.work;
+      }
 
       const ref = { _tag: "reset_arroxy" };
+      h.offline.add(away);
       const parts = Effect.map(h.call("get", { ref }), (r) => r["parts"] as ReadonlyArray<Rec>);
       const { parts: shown, revision } = yield* h.call("get", { ref });
       expect(shown).toMatchObject([
-        { part: "downloads", count: 2, running: 1, unfinished: 1 },
+        { part: "downloads", count: 4, running: 3, unfinished: 2 },
         // Two sites and the global Off.
         { part: "sign_ins", count: 3, settings: 1 },
         { part: "profiles", count: 1 },
@@ -20689,6 +20701,7 @@ it.effect(
         yield* Effect.flip(reset({ parts: ["profiles"], shown: revision }, { noDelete: true })),
       ).toMatchObject({ problems: [{ code: "would_delete" }] });
       expect(yield* parts).toEqual(shown);
+      h.offline.delete(away);
 
       expect(yield* reset({ parts: every, shown: revision })).toMatchObject({
         outcome: "changed",

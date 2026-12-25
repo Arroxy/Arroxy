@@ -3549,20 +3549,13 @@ export const makeTasks = (
       const names = yield* orOffline(files.readdir(at.path), undefined);
       return names === undefined || names.some((n) => !isNote(n));
     });
-  // Whether Remove of the task, which failed, deletes some of its download: a
-  // file a step recorded, or one a downloader left with bytes in it.  One that
-  // can't be looked at may hold any.  `holds`: what `holdsFiles` said.
-  const losesFiles = (t: { readonly id: string; readonly state: TaskState }, holds: boolean) =>
+  // Whether a work folder holds a file a downloader left with bytes in it.
+  // One that can't be looked at, for whatever reason, may hold any.
+  const holdsBytes = (wf: Pick<WorkFolder, "volume" | "path">, fresh = true) =>
     Effect.gen(function* () {
-      if (t.state !== "failed" || !holds) return false;
-      const rows = yield* sql<{
-        n: number;
-      }>`SELECT count(*) AS n FROM tasks_files WHERE task = ${t.id}`;
-      if ((rows[0]?.n ?? 0) > 0) return true;
-      const wf = yield* workFolderOf(t.id);
-      const at = wf === undefined ? undefined : yield* workAt(wf);
-      if (at === undefined || at._tag === "offline") return true;
-      const names = yield* orOffline(files.readdir(at.path), undefined);
+      const at = yield* workAt(wf, fresh);
+      if (at._tag === "offline") return true;
+      const names = yield* Effect.orElseSucceed(files.readdir(at.path), () => undefined);
       if (names === undefined) return true;
       for (const name of names) {
         if (!isDownloaded(name)) continue;
@@ -3574,6 +3567,21 @@ export const makeTasks = (
       }
       return false;
     });
+  // Whether the task keeps some of its download: a file a step recorded, or
+  // one left in its work folder.
+  const keepsDownload = (id: string) =>
+    Effect.gen(function* () {
+      const rows = yield* sql<{
+        n: number;
+      }>`SELECT count(*) AS n FROM tasks_files WHERE task = ${id}`;
+      if ((rows[0]?.n ?? 0) > 0) return true;
+      const wf = yield* workFolderOf(id);
+      return wf !== undefined && (yield* holdsBytes(wf));
+    });
+  // Whether Remove of the task, which failed, deletes some of its download.
+  // `holds`: what `holdsFiles` said.
+  const losesFiles = (t: { readonly id: string; readonly state: TaskState }, holds: boolean) =>
+    t.state === "failed" && holds ? keepsDownload(t.id) : Effect.succeed(false);
   // A queued task none of whose making steps started: the choices it reads
   // from its layers are all still its to take.  Its first probe, which
   // records the walk's steps when its link may name a list, starts none.
@@ -14149,15 +14157,12 @@ export const makeTasks = (
         link_state: string | null;
         origin: string | null;
         counts: number;
-        unfinished: number;
       }>(
         `
         SELECT t.id, t.epoch, t.touched, ifnull(a.want_at, 0) AS paused, t.link_state,
           (SELECT json_object('task', d.walk_task, 'epoch', d.walk_epoch) FROM tasks_decisions d
             WHERE d.task = t.id ORDER BY d.at LIMIT 1) AS origin,
-          NOT ${headedWhere} AS counts,
-          t.end_state IS NOT 'done' AND EXISTS (
-            SELECT 1 FROM tasks_work_folders w WHERE w.task = t.id) AS unfinished
+          NOT ${headedWhere} AS counts
         FROM tasks_tasks t JOIN tasks_adds a ON a.key = t.add_key
         WHERE ${id === undefined ? "" : "t.id = ? AND "}${resetWhere} ORDER BY t.id`,
         id === undefined ? [] : [id],
@@ -14169,7 +14174,6 @@ export const makeTasks = (
         const link = state?.tries ?? state?.link;
         return {
           counts: t.counts === 1,
-          unfinished: t.unfinished === 1,
           row: {
             id: t.id,
             epoch: t.epoch,
@@ -14261,8 +14265,7 @@ export const makeTasks = (
     });
   // What `removeAll` would take, as Reset Arroxy says it: `rows`, and of them
   // `count`, a list its own downloads stand for not counted beside them, as
-  // Downloads counts them; `running`, those with a step running now; and
-  // `unfinished`, those with files so far.
+  // Downloads counts them; and `running`, those with a step running now.
   const removable = Effect.gen(function* () {
     const rows = yield* removables();
     const begun = yield* readFacts(
@@ -14272,8 +14275,45 @@ export const makeTasks = (
       rows: rows.map((t) => t.row),
       count: rows.filter((t) => t.counts).length,
       running: begun.filter(ownStepRuns).length,
-      unfinished: rows.filter((t) => t.unfinished).length,
     };
+  });
+  // The looks into work folders `removableUnfinished` may have out at once,
+  // however often it is asked: a drive that hangs holds a file thread for each.
+  const looksInside = Semaphore.makeUnsafe(2);
+  // How many of those keep some of their download (`keepsDownload`), which
+  // goes with them.  It looks into the work folder of each with no file on
+  // record, so only the question asks for it, and for a moment only, those not
+  // looked at by then counted as keeping some.  A look already out is left to
+  // end by itself: interrupted, it would keep its file thread all the same,
+  // and Host would never learn that its drive hangs.
+  const removableUnfinished = Effect.gen(function* () {
+    const begun = yield* sql.unsafe<{ volume: string; path: string; files: number }>(
+      `SELECT w.volume, w.path,
+          EXISTS (SELECT 1 FROM tasks_files f WHERE f.task = t.id) AS files
+        FROM tasks_tasks t JOIN tasks_work_folders w ON w.task = t.id
+        WHERE t.end_state IS NOT 'done' AND ${resetWhere}`,
+    );
+    let empty = 0;
+    let over = false;
+    const looking = yield* Effect.forkDetach(
+      Effect.forEach(
+        begun.filter((w) => w.files !== 1),
+        (w) =>
+          Effect.suspend(() =>
+            over
+              ? Effect.void
+              : Effect.map(holdsBytes(w, false), (holds) => {
+                  if (!holds) empty += 1;
+                }),
+          ).pipe(looksInside.withPermits(1)),
+        { concurrency: 2, discard: true },
+      ),
+    );
+    yield* Effect.ensuring(
+      Effect.timeoutOption(Fiber.join(looking), "2 seconds"),
+      Effect.sync(() => (over = true)),
+    );
+    return begun.length - empty;
   });
 
   // The choices an edit changed that a task can't take now: fixed by a
@@ -22637,6 +22677,7 @@ export const makeTasks = (
     removeAdd,
     removeAll,
     removable,
+    removableUnfinished,
     preview,
     copyOf,
     recheckVersions,

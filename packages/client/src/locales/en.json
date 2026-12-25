@@ -668,7 +668,8 @@
     "grown": "Something changed meanwhile. Check the numbers and confirm once more.",
     "going": "Resetting. You can go on using Arroxy.",
     "done": "Reset: {what}.",
-    "stayed": "Not reset, since something changed meanwhile: {what}."
+    "stayed": "Not reset, since something changed meanwhile: {what}.",
+    "cut": "Arroxy stopped during the reset. If the reset had begun, it goes on by itself once Arroxy runs again, and a notice says what was reset."
   },
   "rollback": {
     "kept": "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in {folder} are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again",

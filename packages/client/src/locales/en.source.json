@@ -2473,6 +2473,10 @@
     "stayed": {
       "text": "Not reset, since something changed meanwhile: {what}.",
       "note": "Said after a reset, when the person has left the settings screen: these parts stayed as they were, since something was added to them, or started again, after the person saw the numbers. {what} is a list of parts, as in \"settings and sign-ins\"."
+    },
+    "cut": {
+      "text": "Arroxy stopped during the reset. If the reset had begun, it goes on by itself once Arroxy runs again, and a notice says what was reset.",
+      "note": "Brief pop-up said when Arroxy's background service ended, as in a crash, while it was resetting what the person picked. It isn't known here whether the reset had begun. One that had is finished by itself at the next start, and a notice then lists what was reset; one that hadn't is gone, and the person may press Reset again."
     }
   },
   "rollback": {
