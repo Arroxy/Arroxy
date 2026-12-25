@@ -5147,22 +5147,32 @@ export const makeLists = (deps: ListsDeps) => {
 
     // Decisions in the order decided, what `find` of entries and
     // completeness read: every field ANDs, an absent one doesn't narrow.
-    // One query.
+    // One query, which names only the conditions given, since one written for
+    // all three reads every decision even for one add or entry.
     decisionsOf: (w: {
       readonly adds?: ReadonlyArray<string>;
       readonly lists?: ReadonlyArray<ItemKey>;
       readonly entries?: ReadonlyArray<string>;
     }) => {
-      const json = (x: unknown) => (x === undefined ? null : JSON.stringify(x));
-      return Effect.map(
-        sql<DecisionDb>`SELECT d.* FROM tasks_decisions d
-          WHERE (${json(w.adds)} IS NULL OR d.add_key IN (SELECT value FROM json_each(${json(w.adds)})))
-            AND (${json(w.entries)} IS NULL
-              OR d.entry IN (SELECT value FROM json_each(${json(w.entries)})))
-            AND (${json(w.lists)} IS NULL OR EXISTS (SELECT 1 FROM json_each(${json(w.lists)}) l
+      const given = (
+        [
+          [w.adds, `d.add_key IN (SELECT value FROM json_each(?))`],
+          [w.entries, `d.entry IN (SELECT value FROM json_each(?))`],
+          [
+            w.lists,
+            `EXISTS (SELECT 1 FROM json_each(?) l
               WHERE json_extract(l.value, '$.site') = d.list_site
-                AND json_extract(l.value, '$.id') = d.list_id))
+                AND json_extract(l.value, '$.id') = d.list_id)`,
+          ],
+        ] as const
+      ).filter(([these]) => these !== undefined);
+      return Effect.map(
+        sql.unsafe<DecisionDb>(
+          `SELECT d.* FROM tasks_decisions d
+          ${given.length === 0 ? "" : `WHERE ${given.map(([, one]) => one).join(" AND ")}`}
           ORDER BY d.at, d.position`,
+          given.map(([these]) => JSON.stringify(these)),
+        ),
         (rows) => rows.map(decisionOfDb),
       );
     },
