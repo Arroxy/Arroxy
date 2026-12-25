@@ -699,7 +699,7 @@ No dates yet. The last three aren't decided yet: a vote in the app helps.
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere it tells you, and you can turn them off at any time. They say its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used and settings you changed, by name only; never your links, files, sign-ins or a setting's value. Our server also counts your country. Feedback is sent only when you press Send, and the form shows exactly what it carries. It asks before it adds any link.
+Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere they are on. You can turn them off at any time. They say its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. They also say how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. They never hold your links, files, sign-ins or a setting's value. Our server also counts your country. Feedback is sent only when you press Send, and the form shows exactly what it carries. It asks before it adds any link.
 
 ## <a id="help"></a>💬 Help and feedback
 
