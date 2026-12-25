@@ -1862,9 +1862,9 @@ describe("What's new", () => {
       );
     });
 
-  // The asks are Host's wiring of Asks (asks.ts has the rules): a core with
-  // no feedback address asks nothing; with one, a sent report answers the
-  // ask, and a dismiss answers it beside What's new.
+  // The asks are Host's wiring of Asks (ARCHITECTURE.md, What Arroxy asks by
+  // itself): a core with no feedback address asks nothing; with one, a sent
+  // report answers the ask, and a dismiss answers it beside What's new.
   it.effect(
     "asks for feedback at the 10th finished download only with a feedback address, a sent report or a dismiss answers it",
     () =>

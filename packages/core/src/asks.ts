@@ -1,34 +1,11 @@
 // Asks: what the core asks a person at milestones of finished
 // downloads, for feedback and for a star on GitHub.  Asks owns the count,
 // the milestones, which ask stands and how an answer ends it; Host composes
-// it and shows its notices, Tasks tells it of each finished download, and
-// Feedback tells it of a sent report.
+// it and shows its notices, Tasks tells it of each finished download, in the
+// transaction that ends the task, and Feedback tells it of a sent report.
 //
-// **Feedback asks:** the core asks a person for feedback at the 10th
-// finished download, the 100th, then every 100th, and for a star on GitHub
-// at the 25th and once more at the 250th after Not now.  One ask stands at
-// a time, feedback first, and the star ask waits for a download finished
-// after an answer.  Not now dismisses the ask's id; a sent report answers
-// the feedback ask; closing the form unsent answers nothing.  Star on
-// GitHub's call dismisses its own id, `star_ask:starred`, which the queue's
-// `dismiss` takes beside the notices it carries, and ends star asks for
-// good.  `feedback_ask:<n>` and `star_ask:<n>` answer only when `n` is a
-// milestone of that ask and at most the standing one, so a stale lower
-// real id answers the standing ask: the person answered the ask they saw,
-// and a milestone reached since is the same ask again.  A finished
-// download is an item task that ends done, counted once: never a list, a
-// rework or a duplicate, and Download again doesn't count it again.  Tasks
-// tells Asks in its end transaction, so the count and the task's end commit
-// together.  The asks stand only in a person's clients, the renderer and
-// the phone web app (an allow-list, since client kinds are open), never an
-// agent's, and never in the diagnostics record; a core without
-// `--feedback-url` asks neither.  Why: an agent can't answer for the
-// person, and nagging a script is noise; two asks at once is nagging, and
-// feedback is what the maintainers most need; after an answer the next ask
-// waits for the next time the person uses Arroxy; Arroxy can't see a star,
-// so asking again could ask someone who already did; only a release build
-// is set up to be asked, and a dev, test or source core isn't anyone's real
-// use.
+// When each comes, who sees it and what ends it: ARCHITECTURE.md, What
+// Arroxy asks by itself, "Feedback and a star are asked one at a time".
 //
 // The counts live in the one-row `asks` table and are read from it each
 // time, never cached, so a rolled-back transaction can't leave memory ahead
