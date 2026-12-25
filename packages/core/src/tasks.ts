@@ -7012,18 +7012,21 @@ export const makeTasks = (
   ) =>
     Effect.gen(function* () {
       const s = linkStateOf(t);
+      // Goes on as what was just written says.  This step leaves the line
+      // first: `advance` would leave it there, and its end here then drops it.
+      const goOn = Effect.gen(function* () {
+        yield* hub.publish({ type: "task", key: t.id });
+        yield* dispatcher().withdraw(step);
+        yield* advanceU(t.id);
+        return { _tag: "ended" } as const;
+      });
       if (s.for !== undefined) {
         const u = yield* taskRow(s.for);
         const at = u === undefined ? undefined : yield* workFolderOf(u.id);
         const kept = at === undefined ? undefined : yield* workAt(at);
         const uw = u !== undefined && awaitsLink(u) ? yield* workOf(u) : undefined;
         const its = parse<FetchData>(u?.fetch_data ?? null)?.downloader;
-        const alone = Effect.gen(function* () {
-          yield* writeLinkState(t, onItsOwn(s));
-          yield* hub.publish({ type: "task", key: t.id });
-          yield* advanceU(t.id);
-          return { _tag: "ended" } as const;
-        });
+        const alone = Effect.andThen(writeLinkState(t, onItsOwn(s)), goOn);
         if (kept?._tag !== "mounted" || uw === undefined || its === undefined) return yield* alone;
         const r = yield* sites().lookAgain(
           step,
@@ -7049,9 +7052,7 @@ export const makeTasks = (
         yield* sql`UPDATE tasks_tasks SET offer = NULL, fetch_data = NULL,
           link_state = ${link === undefined ? null : JSON.stringify({ link })}
           WHERE id = ${t.id} AND epoch = ${t.epoch}`;
-        yield* hub.publish({ type: "task", key: t.id });
-        yield* advanceU(t.id);
-        return { _tag: "ended" } as const;
+        return yield* goOn;
       }
       const r = yield* sites().lookAgain(
         step,
@@ -7069,9 +7070,7 @@ export const makeTasks = (
       );
       if (r._tag !== "hold" || !refusesNew(s, r.hold, yield* now)) return r;
       yield* refuseLink(t, s, { why: "not_working" });
-      yield* hub.publish({ type: "task", key: t.id });
-      yield* advanceU(t.id);
-      return { _tag: "ended" } as const;
+      return yield* goOn;
     });
   // The hold of a file's link: until a person acts, once it stopped working,
   // or for the wait before its site is asked again.

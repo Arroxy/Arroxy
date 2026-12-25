@@ -544,7 +544,7 @@ const setup = Effect.gen(function* () {
   const signedIn: Array<{ task: string; epoch: number; item: { site: string; id: string } }> = [];
   // `next`: the next fetch holds; `byKind`: every fetch of an extra's kind
   // holds while it is set, as a cooldown on subtitles does.
-  const fetchHolds: { next?: Hold; byKind?: { [kind: string]: Hold } } = {};
+  const fetchHolds: { next?: Hold; look?: Hold; byKind?: { [kind: string]: Hold } } = {};
   // `next`: the next probe holds as it is offered.
   // `room`: the next probe waits in line until this key wakes, and `inLine`
   // is told once it does.
@@ -616,6 +616,11 @@ const setup = Effect.gen(function* () {
       end: (e: OwnEnded<LookedAgain>) => Effect.Effect<void>,
     ) =>
       Effect.gen(function* () {
+        const hold = fetchHolds.look;
+        if (hold !== undefined) {
+          delete fetchHolds.look;
+          return { _tag: "hold", hold } as const;
+        }
         running.add(stepId(step));
         yield* Queue.offer(looks, {
           step,
@@ -6986,18 +6991,24 @@ it.effect(
       yield* refusedAs("another_file");
       yield* h.write(f.id, { newLink: "https://away.test/os.iso" });
       const at = (yield* Clock.currentTimeMillis) * 1000;
-      yield* (yield* Queue.take(h.looks)).end({
-        _tag: "hold",
-        hold: {
-          code: "no_answer",
-          params: { site: "away.test" },
-          since: at,
-          until: at + 300_000_000,
-          keys: [],
-          startNow: false,
-          tryNow: true,
-        },
-      } as never);
+      const away = {
+        code: "no_answer",
+        params: { site: "away.test" },
+        since: at,
+        until: at + 300_000_000,
+        keys: [],
+        startNow: false,
+        tryNow: true,
+      } as const;
+      yield* (yield* Queue.take(h.looks)).end({ _tag: "hold", hold: away } as never);
+      yield* refusedAs("not_working");
+      // Bug: at a site other downloads had found away, so that none was asked,
+      // it stayed at "Checking the link" for good.
+      yield* h.write(f.id, { newLink: "https://fake.test/newer.iso" });
+      yield* f.looked(yield* Queue.take(h.looks), f.offer("newer.iso", 12), "another");
+      yield* refusedAs("another_file");
+      h.fetchHolds.look = away;
+      yield* h.write(f.id, { newLink: "https://away.test/again.iso" });
       yield* refusedAs("not_working");
       expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
       // Its own link works again: Try now asks that one, never the refused.
@@ -7007,6 +7018,19 @@ it.effect(
       yield* f.looked(own, f.offer("os.iso", 10), "yes");
       expect((yield* Queue.take(h.fetches)).more?.own?.fresh).toBe(false);
     }),
+);
+
+// Bug: it stayed in the queue for good.
+it.effect("a stopped download whose part is gone from the disk is looked up as a new one", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const f = yield* partOfAFile(h);
+    yield* f.stop;
+    fs.rmSync(f.partial);
+    yield* h.write(f.id, { tryAt: true });
+    yield* h.probe(f.offer("os.iso", 10));
+    expect((yield* Queue.take(h.fetches)).more?.own?.fresh).toBe(false);
+  }),
 );
 
 // Bug: such a link took the place of the wait for a new link, with no way to
