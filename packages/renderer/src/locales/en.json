@@ -312,6 +312,7 @@
     "resizeHint": "Drag, or use the arrow keys; double-click to reset"
   },
   "common": {
+    "close": "Close",
     "asksFirst": "{label}…",
     "clear": "Clear",
     "loading": "Loading",

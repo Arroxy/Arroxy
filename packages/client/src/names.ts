@@ -364,8 +364,8 @@ export const homeShortIn = (served: string | undefined): Namer["homeShort"] => {
   };
 };
 
-/** `n`'s names through `t`, whose words are in `lang`, the language lists and languages read in. */
-export const namer = (t: Translate, n: Names, lang = "en"): Namer => {
+/** `n`'s names through `t`, whose words are in `lang`, the language sizes, lists and languages read in. */
+export const namer = (t: Translate, n: Names, lang = t.lang ?? "en"): Namer => {
   const site = (key: string) => t(`code.site.${key}`, { defaultValue: n.sites.get(key) ?? key });
   // A brand needs no entry, but a name in words, such as the JavaScript
   // runtime's, a translation gives.

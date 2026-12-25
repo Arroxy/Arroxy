@@ -254,7 +254,7 @@ it("a start a newer app's core refuses, whether its boot failed or it runs a new
             type: "error",
             message:
               "A newer version of Arroxy started Arroxy's core, which couldn't start. Restart it from that version.",
-            detail: "The database is damaged\npath: /data/arroxy.db",
+            detail: "The database is damaged\n/data/arroxy.db",
           },
           answers: ["quit"],
         },

@@ -96,10 +96,14 @@ export const takesOf = (p: Problem): ReadonlyArray<string> =>
     : [];
 
 /** A translator over the mounted catalogs, such as i18next's `t`. */
-export type Translate = (
-  key: string,
-  values: { readonly defaultValue: string; readonly [param: string]: unknown },
-) => string;
+export type Translate = {
+  (
+    key: string,
+    values: { readonly defaultValue: string; readonly [param: string]: unknown },
+  ): string;
+  /** The language it speaks, where it says: what a `namer` given none reads sizes and lists in. */
+  readonly lang?: string;
+};
 
 /**
  * How a client words a coded thing under its catalog kind: `text` in a
@@ -942,7 +946,7 @@ export const translator = (lang: string, from: { readonly [lang: string]: Catalo
     }
     return formats.get(key);
   };
-  return (key, values) => {
+  const words = (key: string, values: Parameters<Translate>[1]) => {
     try {
       const f = formatOf(key);
       return f === undefined
@@ -952,4 +956,5 @@ export const translator = (lang: string, from: { readonly [lang: string]: Catalo
       return values.defaultValue;
     }
   };
+  return Object.assign(words, { lang });
 };

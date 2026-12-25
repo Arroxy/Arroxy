@@ -1155,6 +1155,10 @@
     }
   },
   "common": {
+    "close": {
+      "text": "Close",
+      "note": "Accessible label of the X that closes a dialog or a side panel without acting."
+    },
     "asksFirst": {
       "text": "{label}…",
       "note": "Pattern for a button label whose action will ask the person to confirm first; the ellipsis signals this. {label} is the action's own label, such as Delete files."
