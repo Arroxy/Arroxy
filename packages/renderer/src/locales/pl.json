@@ -673,7 +673,6 @@
       "listFirst": "pierwsze {kept, number}",
       "listFirstSome": "pierwsze {word, select, tracks {utwory} posts {posty} items {elementy} other {filmy}}",
       "listUpTo": "do {limit, number} pierwszych pozycji",
-      "both": "Ten {word, select, tracks {utwór} posts {post} items {element} other {film}}: tylko ten jeden · {list}: {does}",
       "unsaid": "Jeszcze nie wiadomo, czy to lista: {images, select, yes {„Jeden element” pobiera jeden (pierwszy z galerii) · „Galeria” pobiera} other {„Jeden film” pobiera jeden (pierwszy z listy) · „Playlista” pobiera}} {all, select, yes {całość} no {do {limit, number} pierwszych pozycji} other {pierwsze pozycje}}",
       "unsaidList": "To lista: pierwszy przycisk pobiera jedną pozycję · drugi pobiera {does}",
       "missing": "„Pobierz” zostawi to pobieranie w „Czeka na Ciebie”, dopóki nie wybierzesz, co z nim zrobić",

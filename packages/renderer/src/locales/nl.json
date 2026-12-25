@@ -673,7 +673,6 @@
       "listFirst": "de eerste {kept, number}",
       "listFirstSome": "de eerste {word, select, tracks {nummers} posts {posts} items {items} other {video's}}",
       "listUpTo": "maximaal de eerste {limit, number}",
-      "both": "{word, select, tracks {Dit nummer: alleen dit} posts {Deze post: alleen deze} items {Dit item: alleen dit} other {Deze video: alleen deze}} · {list}: {does}",
       "unsaid": "Nog niet bekend of het een lijst is: {images, select, yes {‘Eén item’ neemt er één (de eerste van een galerij) · ‘Een galerij’ neemt} other {‘Eén video’ neemt er één (de eerste van een lijst) · ‘Een afspeellijst’ neemt}} {all, select, yes {alles} no {maximaal de eerste {limit, number}} other {de eerste}}",
       "unsaidList": "Het is een lijst: de eerste tegel neemt er één · de tweede {does}",
       "missing": "‘Downloaden’ laat het bij ‘Wacht op jou’ staan tot je kiest wat je ermee doet",

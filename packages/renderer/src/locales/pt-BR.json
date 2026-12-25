@@ -673,7 +673,6 @@
       "listFirst": "os primeiros {kept, number}",
       "listFirstSome": "{word, select, tracks {as primeiras faixas} posts {as primeiras publicações} items {os primeiros itens} other {os primeiros vídeos}}",
       "listUpTo": "até os primeiros {limit, number}",
-      "both": "{word, select, tracks {Esta faixa: só ela} posts {Esta publicação: só ela} items {Este item: só ele} other {Este vídeo: só ele}} · {list}: {does}",
       "unsaid": "Ainda não se sabe se é uma lista: {images, select, yes {“Um item” baixa um (o primeiro da galeria) · “Uma galeria” baixa} other {“Um vídeo” baixa um (o primeiro da lista) · “Uma playlist” baixa}} {all, select, yes {tudo} no {até os primeiros {limit, number}} other {os primeiros}}",
       "unsaidList": "É uma lista: o primeiro botão baixa um · o segundo baixa {does}",
       "missing": "“Baixar” deixa o download em “Aguardando você” até você escolher o que fazer com ele",

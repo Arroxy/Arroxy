@@ -2466,8 +2466,8 @@
         "note": "Phrase inside the line under the tiles before the list's look-up has counted it: Download keeps at most its first {limit} entries."
       },
       "both": {
-        "text": "This {word, select, tracks {track} posts {post} items {item} other {video}}: just this one · {list}: {does}",
-        "note": "Line under the two tiles of a link to a video inside a list: what each tile takes. {list} is the second tile's title, such as 'The playlist'; {does} a list phrase, such as 'the first 100 of 300 (All 300 in its ▾)'."
+        "text": "{list}: {does}",
+        "note": "Line under the two tiles of a link to a video inside a list, while the second tile takes only a part of the list: which part. {list} is that tile's title, such as 'The playlist'; {does} a list phrase, such as 'the first 100 of 300 (All 300 in its ▾)'."
       },
       "unsaid": {
         "text": "Not known yet if it's a list: {images, select, yes {One item takes one (a gallery's first) · A gallery takes} other {One video takes one (a list's first) · A playlist takes}} {all, select, yes {all of it} no {up to the first {limit, number}} other {its first ones}}",
@@ -2475,7 +2475,7 @@
       },
       "unsaidList": {
         "text": "It's a list: the first tile takes one · the second {does}",
-        "note": "Line under the two tiles once the look-up found the link is a list. {does} is a list phrase, such as 'all 24'."
+        "note": "Line under the two tiles once the look-up found the link is a list and Download takes only a part of it. {does} is a list phrase, such as 'the first 100 of 300 (All 300 in its ▾)'."
       },
       "missing": {
         "text": "Download leaves it in Needs you until you pick what to make of it",

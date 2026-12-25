@@ -673,7 +673,6 @@
       "listFirst": "前 {kept, number} 個",
       "listFirstSome": "前幾{word, select, tracks {首曲目} posts {則貼文} items {個項目} other {部影片}}",
       "listUpTo": "最多前 {limit, number} 個",
-      "both": "此{word, select, tracks {曲目} posts {貼文} items {項目} other {影片}}：僅此一項 · {list}：{does}",
       "unsaid": "尚未確認是否為清單：{images, select, yes {「單一項目」下載一個（圖庫的第一個） · 「圖庫」下載} other {「單一影片」下載一個（清單的第一個） · 「播放清單」下載}}{all, select, yes {全部} no {最多前 {limit, number} 個} other {前幾個}}",
       "unsaidList": "這是清單：第一個按鈕下載一個 · 第二個下載{does}",
       "missing": "「下載」會將它留在「需要您處理」中，直到您選擇要如何處理",

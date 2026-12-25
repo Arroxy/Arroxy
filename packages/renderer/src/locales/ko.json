@@ -673,7 +673,6 @@
       "listFirst": "처음 {kept, number}개",
       "listFirstSome": "앞에서부터 {word, select, tracks {트랙} posts {게시물} items {항목} other {동영상}}",
       "listUpTo": "앞에서 최대 {limit, number}개",
-      "both": "이 {word, select, tracks {트랙} posts {게시물} items {항목} other {동영상}}: 이것만 · {list}: {does}",
       "unsaid": "목록인지 아직 알 수 없음: {images, select, yes {“항목 1개”는 1개(갤러리면 첫 번째) · “갤러리”는} other {“동영상 1개”는 1개(목록이면 첫 번째) · “재생목록”은}} {all, select, yes {전체} no {앞에서 최대 {limit, number}개} other {앞에서부터(개수 미정)}}",
       "unsaidList": "목록입니다: 첫 번째 타일은 1개 · 두 번째 타일은 {does}",
       "missing": "“다운로드”를 누르면 처리 방법을 고를 때까지 “확인 필요”에 남아 있습니다.",

@@ -1114,7 +1114,7 @@ function Panel({
         "list",
       ),
     ];
-    does = listClause && x.t("add.does.both", { word, list: theList, does: listClause });
+    does = listClause && x.t("add.does.both", { list: theList, does: listClause });
   } else if (kind === "unsaid") {
     const isList = found && isListRow(t);
     const isItem = found && !isList;

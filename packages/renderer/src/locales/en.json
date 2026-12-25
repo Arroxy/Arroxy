@@ -678,7 +678,7 @@
       "listFirst": "the first {kept, number}",
       "listFirstSome": "its first {word, select, tracks {tracks} posts {posts} items {items} other {videos}}",
       "listUpTo": "up to the first {limit, number}",
-      "both": "This {word, select, tracks {track} posts {post} items {item} other {video}}: just this one · {list}: {does}",
+      "both": "{list}: {does}",
       "unsaid": "Not known yet if it's a list: {images, select, yes {One item takes one (a gallery's first) · A gallery takes} other {One video takes one (a list's first) · A playlist takes}} {all, select, yes {all of it} no {up to the first {limit, number}} other {its first ones}}",
       "unsaidList": "It's a list: the first tile takes one · the second {does}",
       "missing": "Download leaves it in Needs you until you pick what to make of it",

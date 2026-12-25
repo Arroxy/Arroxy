@@ -673,7 +673,6 @@
       "listFirst": "die ersten {kept, number}",
       "listFirstSome": "die ersten {word, select, tracks {Titel} posts {Beiträge} items {Elemente} other {Videos}}",
       "listUpTo": "höchstens die ersten {limit, number}",
-      "both": "{word, select, tracks {Dieser Titel: nur dieser} posts {Dieser Beitrag: nur dieser} items {Dieses Element: nur dieses} other {Dieses Video: nur dieses}} · {list}: {does}",
       "unsaid": "Noch unklar, ob es eine Liste ist: {images, select, yes {„Ein Element“ nimmt eines (das erste einer Galerie) · „Eine Galerie“ nimmt} other {„Ein Video“ nimmt eines (das erste einer Liste) · „Eine Playlist“ nimmt}} {all, select, yes {alles} no {höchstens die ersten {limit, number}} other {die ersten}}",
       "unsaidList": "Es ist eine Liste: Die erste Kachel nimmt eines · die zweite {does}",
       "missing": "„Herunterladen“ lässt es unter „Wartet auf Sie“, bis Sie entscheiden, was daraus werden soll",

@@ -673,7 +673,6 @@
       "listFirst": "ilk {kept, number}",
       "listFirstSome": "ilk {word, select, tracks {şarkıları} posts {gönderileri} items {öğeleri} other {videoları}}",
       "listUpTo": "en fazla ilk {limit, number}",
-      "both": "Bu {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}: yalnızca bu · {list}: {does}",
       "unsaid": "Liste olup olmadığı henüz bilinmiyor: {images, select, yes {“Tek öğe” bir tane alır (galerinin ilkini) · “Galeri”} other {“Tek video” bir tane alır (listenin ilkini) · “Oynatma listesi”}} {all, select, yes {tümünü alır} no {en fazla ilk {limit, number} tanesini alır} other {ilk olanları alır}}",
       "unsaidList": "Bu bir liste: ilk kutucuk bir tane alır · ikincisi: {does}",
       "missing": "“İndir”, ne yapılacağını siz seçene kadar bunu “Sizi bekleyenler” içinde bırakır",
