@@ -299,13 +299,13 @@ const viewOnly = new Set(
 );
 
 // The types a file may have where the opener types by content
-// (`Opener.typeOf`), and its app is picked by that type: media, which a
-// player shows, but not what a browser or a player runs or follows (an SVG's
-// script, a playlist's links); a document's own; plain text and subtitles.
-// Never XML, which a browser renders as a page.
+// (`Opener.typeOf`), and its app is picked by that type: video and sound, but
+// not a playlist, whose links a player follows; a picture's, a document's own;
+// plain text and subtitles.  Never XML, which a browser renders as a page.
+// Pictures are named one by one, by every name the type databases give them,
+// since many a drawing's type is a picture's by its name (`image/…`) while its
+// app runs what it holds: SVG, PostScript, and formats few have heard of.
 const notShown = new Set([
-  "image/svg+xml",
-  "image/svg+xml-compressed",
   "audio/x-mpegurl",
   "audio/mpegurl",
   "application/x-mpegurl",
@@ -316,6 +316,28 @@ const notShown = new Set([
   "audio/x-ms-asx",
 ]);
 const shown = new Set([
+  "image/jpeg",
+  "image/pjpeg",
+  "image/png",
+  "image/apng",
+  "image/vnd.mozilla.apng",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/avif-sequence",
+  "image/heif",
+  "image/heif-sequence",
+  "image/heic",
+  "image/heic-sequence",
+  "image/bmp",
+  "image/x-bmp",
+  "image/x-ms-bmp",
+  "image/tiff",
+  "image/jxl",
+  "image/vnd.djvu",
+  "image/vnd.djvu+multipage",
+  "image/x-djvu",
+  "image/x.djvu",
   "application/pdf",
   "application/x-pdf",
   "application/epub+zip",
@@ -339,7 +361,7 @@ const shown = new Set([
   "application/ttml+xml",
 ]);
 const isShown = (type: string) =>
-  shown.has(type) || (/^(video|audio|image)\//.test(type) && !notShown.has(type));
+  shown.has(type) || (/^(video|audio)\//.test(type) && !notShown.has(type));
 
 /**
  * Opens `given` in its app.  The link's target decides, since that is what

@@ -1558,7 +1558,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The core decides what is opened, never the client: `@arroxy/os/opening` opens only a file, by its real path, of a kind on an allow-list that an app only shows or plays, and never a network path; a folder, a program or any other kind is revealed in the file manager instead,
   which selects it and never runs it, even a package kind such as `.pkg` (`not_opened` as `shown`), and nothing that runs is ever started.
   Host starts the system's own launcher (`open`, `xdg-open`, Windows' shell) and reads its exit: a file no app takes is revealed, and a dry run asks the same policy through an opener that starts nothing.
-  On Linux, where `xdg-open` may type a file by its content, the opener's own `xdg-mime` type must be one an app only shows or plays (not XML, SVG or a playlist), or the file is only revealed, so a site-written `.txt` that starts with `#!` is never handed to what runs scripts.
+  On Linux, where `xdg-open` may type a file by its content, the opener's own `xdg-mime` type must be one an app only shows or plays (a usual picture, not a drawing such as SVG or PostScript; not XML or a playlist), or the file is only revealed, so a site-written `.txt` that starts with `#!` is never handed to what runs scripts.
   A Linux computer with no display answers `failed` rather than let `xdg-open` start `$BROWSER` or a text browser, and an atomic edit holding an `open` is refused, since it starts a program no rollback takes back.
   The desktop app's window sends the same edit as the CLI.
   Why: a paired phone must not make the computer open files, while every client on the computer reaches Open once, through the contract.

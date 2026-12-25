@@ -94,6 +94,7 @@ it.each([
   ["notes.txt", "text/xml"],
   ["talk.ttml", "application/xml"],
   ["clip.jpg", "image/svg+xml"],
+  ["clip.png", "image/x-eps"],
   ["clip.mp3", "audio/x-mpegurl"],
   ["notes.txt", "text/x-csrc"],
 ])("a %s the opener types as %s is revealed, never started", async (name, type) => {
