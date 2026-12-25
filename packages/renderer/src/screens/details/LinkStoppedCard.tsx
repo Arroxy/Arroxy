@@ -80,7 +80,8 @@ export function useNewLink(): NewLinkField {
           setLink("");
           setSettled(true);
         } catch (e) {
-          s.toast(unsavedToast(unsavedBy(e)));
+          const why = unsavedBy(e);
+          s.toast("lines" in why ? { key: "toast.notAdded", lines: why.lines } : unsavedToast(why));
         }
       }),
   };

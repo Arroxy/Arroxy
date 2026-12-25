@@ -14,6 +14,7 @@ import {
   givenOf,
   isAccepted,
   type Key,
+  laidOver,
   layerPatch,
   withoutAccepted,
   withoutHanded,
@@ -167,10 +168,6 @@ export const pasteNotes = (
 type LookUp = (choices: Options, profile: string | undefined) => Promise<string | undefined>;
 
 type Options = { readonly [k: string]: unknown };
-
-/** `was` with `changes` laid over it, a null one unset. */
-const laidOver = (was: Options, changes: Options): Options =>
-  Object.fromEntries(Object.entries({ ...was, ...changes }).filter(([, v]) => v !== null));
 
 /**
  * A look-up sent for the bar, until its paste shows: the draft and the

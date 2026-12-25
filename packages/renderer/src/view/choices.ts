@@ -222,6 +222,13 @@ export const layerPatch = (
   ),
 });
 
+/** `was` with `changes` (`layerPatch`'s) laid over it, a null one unset. */
+export const laidOver = (
+  was: { readonly [k: string]: unknown },
+  changes: { readonly [k: string]: unknown },
+): { readonly [k: string]: unknown } =>
+  Object.fromEntries(Object.entries({ ...was, ...changes }).filter(([, v]) => v !== null));
+
 type Source = "set" | "built_in" | "automatic";
 type Coded = {
   readonly code: string;

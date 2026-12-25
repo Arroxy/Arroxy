@@ -35,7 +35,14 @@ import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
 import { SetMark } from "@/screens/choices/SetMark";
 import { useLayerName, useValueText } from "@/screens/choices/words";
 import { type Draft } from "@/view/choices";
-import { beneathFrom, choiceGroups, type Key, layerPatch, withoutAccepted } from "@/view/choices";
+import {
+  beneathFrom,
+  choiceGroups,
+  type Key,
+  laidOver,
+  layerPatch,
+  withoutAccepted,
+} from "@/view/choices";
 import { usePlanWait, useWaited } from "@/view/plan";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -197,7 +204,8 @@ export function TaskDetails({
     keptAt(editKey(t.ref.id)) === undefined ? undefined : t.ref.id,
   );
   const [opened, setOpened] = useState(false);
-  const [tab, setTab] = useState("files");
+  // A kept edit's details, once it is let go, are the choices it changed.
+  const [tab, setTab] = useState(editing === undefined ? "files" : "choices");
   // Back from the editor, focus returns to the button that opened it.
   const [back, setBack] = useState(false);
   const doneEditing = () => {
@@ -1096,12 +1104,12 @@ function Choices({ t, onChange, back }: { t: Task; onChange: () => void; back: b
   );
 }
 
+// Where a task's half-made edit is kept (`useKept`): its changes, as `layerPatch` gives them.
+const editKey = (task: string) => `edit.${task}`;
+
 // "Change for this download…" in the pane: the download's own layer
 // as a draft over what lies beneath it, each change's cost from `plan`, and
 // Apply sending the difference as one edit.
-// Where a task's half-made edit is kept (`useKept`).
-const editKey = (task: string) => `edit.${task}`;
-type HalfMade = { readonly base: Draft; readonly draft: Draft };
 
 function ChoicesEditor({
   t,
@@ -1122,22 +1130,35 @@ function ChoicesEditor({
   const [problem, setProblem] = useState<ReactNode>();
   const layerName = useLayerName(s.profiles.find((r) => r.ref.key === t.readsProfile));
   const makeDefault = useMakeDefault(t.profileActions);
-  // The download's own values as the editor opened, so a change made
-  // elsewhere meanwhile goes out only where the person changed the same
-  // choice here; a key its profile took over isn't its own.
-  const [halfMade, setHalfMade] = useKept<HalfMade | undefined>(editKey(t.ref.id), undefined);
-  const [now] = useState(
-    () =>
-      Object.fromEntries(
-        Object.entries(withoutAccepted(t.spec.choices ?? {})).filter(
-          ([k]) => resolvedOf(t, k as Key)?.own,
-        ),
-      ) as Draft,
+  // What can't change for this download any more isn't offered; a list's
+  // entries not yet started still take it.
+  const fixed = new Set(
+    t.choicesReach === "entries"
+      ? []
+      : editorKeys.filter((k) => resolvedOf(t, k)?.editable?.code === "fixed"),
   );
-  const { base, draft } = halfMade ?? { base: now, draft: now };
-  const setDraft = (d: Draft) =>
-    setHalfMade(Object.keys(layerPatch(base, d)).length === 0 ? undefined : { base, draft: d });
+  // The download's own values as they are now, with the person's changes
+  // over them, so a change made elsewhere shows, and goes out only where the
+  // person changed the same choice here; a key its profile took over isn't
+  // its own.
+  const [kept, setKept] = useKept<Draft | undefined>(editKey(t.ref.id), undefined);
+  const base = Object.fromEntries(
+    Object.entries(withoutAccepted(t.spec.choices ?? {})).filter(
+      ([k]) => resolvedOf(t, k as Key)?.own,
+    ),
+  ) as Draft;
+  // A change to a choice fixed since it was made is told and not sent.
+  const changes = Object.entries(kept ?? {});
+  const late = changes.filter(([k]) => fixed.has(k as Key));
+  const draft = laidOver(
+    base,
+    Object.fromEntries(changes.filter(([k]) => !fixed.has(k as Key))),
+  ) as Draft;
   const patch = layerPatch(base, draft);
+  const setDraft = (d: Draft) => {
+    const now = { ...Object.fromEntries(late), ...layerPatch(base, d) };
+    setKept(Object.keys(now).length === 0 ? undefined : (now as Draft));
+  };
   const changeCount = Object.keys(patch).length;
   const change = { ref: t.ref, patch: { choices: patch }, revision: t.revision };
   const answer = usePlanWait(
@@ -1148,13 +1169,6 @@ function ChoicesEditor({
   const resolved = answer.plan?.planned[0]?.choices as
     | Readonly<Record<string, Resolved>>
     | undefined;
-  // What can't change for this download any more isn't offered; a list's
-  // entries not yet started still take it.
-  const fixed = new Set(
-    t.choicesReach === "entries"
-      ? []
-      : editorKeys.filter((k) => resolvedOf(t, k)?.editable?.code === "fixed"),
-  );
   // Opened in place of the details, focus starts at its title, as a page's
   // does; come back to with its row, focus stays in the list.
   const title = useRef<HTMLHeadingElement>(null);
@@ -1176,6 +1190,14 @@ function ChoicesEditor({
           {x.t("details.changeTitle")}
         </h3>
         <p className="text-xs text-muted-foreground">{x.t("details.profileStays")}</p>
+        {late.map(([k]) => (
+          <p key={k} className="text-xs text-muted-foreground">
+            {x.joined([
+              x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k }),
+              x.code("editable", resolvedOf(t, k as Key)!.editable!),
+            ])}
+          </p>
+        ))}
       </div>
       <ChoiceEditor
         values={draft}
