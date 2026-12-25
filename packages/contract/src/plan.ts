@@ -489,14 +489,23 @@ export const Planned = annotate(
     // for H.264, whose file is SDR.  `source`, the format the card's pick
     // takes, the target's own where the site serves it there, and `parts`,
     // what that pick takes, as `quality.formats` names it; `converts`,
-    // it isn't; `size`, what the picks come to with it, counted as `size`.
+    // it isn't, or it is above the frame-rate cap; `size`, what the picks come
+    // to with it, counted as `size`.  A card's `codec` is its file's where
+    // that isn't the cards' own, and its `frameRate` the cap it is brought
+    // down to.  Under a cap alone the cards show only where some picture is
+    // above it (`frameRate`), and `codec` is what those are made in.  `slow`:
+    // no graphics card on this computer makes it, so the processor does.
     converted: opt(
       struct({
         codec: ConvertTarget,
+        frameRate: opt(Schema.Int),
+        slow: opt(Yes),
         cards: arr(
           struct({
             height: opt(Schema.Int),
             hdr: opt(Yes),
+            codec: opt(VideoCodec),
+            frameRate: opt(Schema.Int),
             source: FormatId,
             parts: arr(PartId),
             converts: opt(Yes),

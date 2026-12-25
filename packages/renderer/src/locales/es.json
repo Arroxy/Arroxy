@@ -2141,10 +2141,7 @@
       "atLeast": "al menos {size}"
     },
     "convert": {
-      "box": "Convertir a {codec} si el sitio no lo tiene",
-      "best": "No se convierte nada.",
-      "off": "Si el sitio no tiene {codec}, se toma otro códec; no se convierte nada.",
-      "on": "Todos los archivos acaban en {codec}: si el sitio no lo tiene, la tarjeta lo indica y Arroxy convierte el archivo tras la descarga; eso lleva tiempo y el archivo pierde algo de calidad."
+      "best": "No se convierte nada."
     }
   },
   "codec": {

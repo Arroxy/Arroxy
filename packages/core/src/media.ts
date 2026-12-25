@@ -120,8 +120,9 @@ import {
   stepId,
   taskOfStepId,
 } from "./model.ts";
-import { type Convert, type SoundTracks, tracks } from "./planner.ts";
+import { type Convert, rateCodec, type SoundTracks, tracks } from "./planner.ts";
 import { endsAt } from "./progress.ts";
+import { overCap } from "./ranking.ts";
 import { type Micros, now, utcDay } from "./time.ts";
 import { refusedTool, SpawnScope } from "./spawner.ts";
 import { saidOf } from "./redaction.ts";
@@ -201,7 +202,8 @@ export interface PassInput {
   // H.264 with Convert (the planner's `soundCodec`).
   readonly soundCodec?: "aac";
   // The picture Convert asks for (the planner's `convert`): re-encoded
-  // when it isn't that codec, or for H.264 isn't one every app plays.
+  // when it isn't that codec, for H.264 isn't one every app plays, or is
+  // above the frame-rate cap.
   readonly convert?: Convert;
   // Even loudness (the planner's `loudness`): each sound track's
   // ReplayGain tags, or its sound adjusted to the target where the pass
@@ -291,6 +293,16 @@ export type MediaNotice =
       readonly params: { readonly from: VideoCodec; readonly to: Encode["codec"] };
     }
   | { readonly code: "picture_made_playable"; readonly params: Record<string, never> }
+  | {
+      readonly code: "frame_rate_converted";
+      readonly params: {
+        readonly to: number;
+        readonly from: number;
+        readonly why: "site" | "download";
+        readonly height?: number;
+        readonly motion: "even" | "uneven";
+      };
+    }
   | { readonly code: "taken_as_served"; readonly params: { readonly kind: PassInput["made"] } }
   | { readonly code: "not_honored"; readonly params: { readonly choice: "soundTracks" } }
   | {
@@ -657,6 +669,7 @@ export interface Facts {
   readonly coverIsJpeg?: boolean;
   readonly lyrics?: string; // the text of `lyrics`' file; absent when it can't be read
   readonly today?: string; // the day the pass runs, where on Earth it is latest
+  readonly cards?: ReadonlyArray<string>; // the codecs a graphics card here converts to
   // The picture's keyframes near a copied cut's ends, as `snap` asked.
   readonly keyframes?: ReadonlyArray<number>;
 }
@@ -849,12 +862,32 @@ export const onEncoder = (
 
 // The frame rates editors and players expect; a picture's average within
 // 3 % of one takes the nearest.
-const standardRates = [24000 / 1001, 24, 25, 30000 / 1001, 30, 48, 50, 60000 / 1001, 60];
+const standardRates = [
+  24000 / 1001,
+  24,
+  25,
+  30000 / 1001,
+  30,
+  48,
+  50,
+  60000 / 1001,
+  60,
+  120000 / 1001,
+  120,
+];
 const steadyRate = (avg: number): number => {
   const off = (r: number) => Math.abs(avg - r) / r;
   const near = standardRates.reduce((a, b) => (off(b) < off(a) ? b : a));
   return off(near) <= 0.03 ? near : Math.round(avg);
 };
+
+// The rate a picture at `from` is brought down to for the cap `cap`: the cap,
+// or for a picture at a broadcast rate, 1000/1001 of a whole one, the cap's own
+// such rate, which reads as the cap: 59.94 at 30 is 29.97, every second
+// picture, where 30 would now and then keep two neighbours.
+const broadcast = [24000 / 1001, 30000 / 1001, 60000 / 1001, 120000 / 1001];
+const cappedRate = (from: number, cap: number): number =>
+  broadcast.includes(from) && [24, 30, 48, 60].includes(cap) ? (cap * 1000) / 1001 : cap;
 
 // How few bits a codec needs for the same look, by rank: the same rate in a
 // codec ranked lower looks visibly worse.
@@ -899,11 +932,14 @@ const pictureRate = (s: Stream, file: Inspected | undefined): number | undefined
 // efficient than its own is held to its own rate, so Automatic and Smaller
 // never make the picture larger than the download's; Higher, and a picture
 // going into a less efficient codec, which the same rate would visibly
-// spoil, may grow, and the pass's notice says so.
+// spoil, may grow, and the pass's notice says so.  A picture above the cap
+// `c.frameRate` is brought down to it, for that alone in the codec `rateCodec`
+// gives.  `on`: what that reads of this computer and the output.
 export const encodeOf = (
   c: Convert,
   s: Stream,
   rate?: number,
+  on: { readonly cards: ReadonlyArray<string>; readonly container?: string } = { cards: [] },
 ):
   | {
       readonly encode: Encode;
@@ -911,19 +947,58 @@ export const encodeOf = (
       readonly holdTo?: number;
     }
   | undefined => {
-  const spec = encoderSpecs[softwareEncoder[c.to]]!;
+  const deep = s.hdr === true || (s.bitDepth ?? 8) > 8;
+  const over = overCap(s.frameRate, c.frameRate);
+  const to =
+    c.to ??
+    (over
+      ? rateCodec(s.codec, {
+          deep: deep || (s.chroma !== undefined && s.chroma !== "420"),
+          cards: on.cards,
+          container: on.container,
+        })
+      : undefined);
+  if (to === undefined) return undefined;
+  const spec = encoderSpecs[softwareEncoder[to]]!;
   const from = (s.codec ?? "other") as VideoCodec;
-  const capped =
-    c.quality !== "higher" && rate !== undefined && efficiency[c.to] >= efficiency[from];
-  const base = { codec: c.to, quality: spec.quality[c.quality], speed: spec.speed![c.speed] };
+  const capped = c.quality !== "higher" && rate !== undefined && efficiency[to] >= efficiency[from];
+  const base = { codec: to, quality: spec.quality[c.quality], speed: spec.speed![c.speed] };
   const held = capped ? { holdTo: rate } : {};
-  if (c.to !== "h264") {
-    if (s.codec === c.to) return undefined;
-    const deep = s.hdr === true || (s.bitDepth ?? 8) > 8;
+  const steady = s.frameRate === undefined ? undefined : steadyRate(s.frameRate);
+  const lower = over ? cappedRate(steady!, c.frameRate!) : undefined;
+  // A picture whose frames come at varying times has no steady rate of its own.
+  const lowered =
+    s.variableFrameRate === true || lower === undefined ? {} : { loweredFrom: steady! };
+  const slowed: ReadonlyArray<MediaNotice> =
+    lower === undefined
+      ? []
+      : [
+          {
+            code: "frame_rate_converted",
+            params: {
+              to: c.frameRate!,
+              from: Math.round(steady!),
+              ...(c.served === undefined ? { why: "download" } : { why: "site", height: c.served }),
+              motion:
+                Math.abs(steady! / lower - Math.round(steady! / lower)) < 0.01 ? "even" : "uneven",
+            },
+          },
+        ];
+  // Only a codec picked is a reason of its own to convert.
+  const changed: ReadonlyArray<MediaNotice> =
+    c.to === undefined || s.codec === to
+      ? []
+      : [{ code: "picture_converted", params: { from, to } }];
+  if (to !== "h264") {
+    if (s.codec === to && !over) return undefined;
     return {
       ...held,
-      encode: { ...base, depth: deep ? 10 : 8 },
-      notices: [{ code: "picture_converted", params: { from, to: c.to } }],
+      encode: {
+        ...base,
+        depth: deep ? 10 : 8,
+        ...(lower === undefined ? {} : { frameRate: lower, ...lowered }),
+      },
+      notices: [...changed, ...slowed],
     };
   }
   const unplayable =
@@ -931,7 +1006,7 @@ export const encodeOf = (
     (s.bitDepth !== undefined && s.bitDepth !== 8) ||
     (s.chroma !== undefined && s.chroma !== "420") ||
     s.variableFrameRate === true;
-  if (s.codec === "h264" && !unplayable) return undefined;
+  if (s.codec === "h264" && !unplayable && !over) return undefined;
   const sdr = s.hdr === true;
   return {
     ...held,
@@ -939,12 +1014,14 @@ export const encodeOf = (
       ...base,
       depth: 8,
       ...(sdr ? { sdr: true as const } : {}),
-      ...(s.frameRate === undefined ? {} : { frameRate: steadyRate(s.frameRate) }),
+      ...(steady === undefined ? {} : { frameRate: lower ?? steady }),
+      ...lowered,
     },
     notices: [
-      s.codec === "h264"
-        ? { code: "picture_made_playable", params: {} }
-        : { code: "picture_converted", params: { from, to: "h264" } },
+      ...(s.codec === "h264" && unplayable && c.to !== undefined
+        ? [{ code: "picture_made_playable", params: {} } as const]
+        : changed),
+      ...slowed,
       ...(sdr ? [{ code: "made_sdr", params: {} } as const] : []),
     ],
   };
@@ -1199,6 +1276,10 @@ export const decide = (
           input.convert,
           picTake.stream,
           pictureRate(picTake.stream, inspected[picTake.file]),
+          {
+            cards: facts.cards ?? [],
+            ...(input.container.video === undefined ? {} : { container: input.container.video }),
+          },
         );
   const encode = conversion?.encode;
   const pic = encode?.codec ?? picStream?.codec;
@@ -1923,6 +2004,8 @@ export const makeMedia = Effect.fn(function* (
   // (Matroska for a styled subtitle an Automatic choice would put in MP4),
   // kept as `ops` is.
   const containers = new Map<string, Container>();
+  // The codec a pass converts its picture to, by its key, kept as `ops` is.
+  const codecs = new Map<string, Encode["codec"]>();
   // The encoder converting a pass's picture, by its key: the one that ran
   // last, kept as `ops` is.
   const encoders = new Map<string, { readonly on: "cpu" | "gpu"; readonly name: string }>();
@@ -2045,6 +2128,19 @@ export const makeMedia = Effect.fn(function* (
       }
     });
   const settingsNow = deps.settings ?? Effect.succeed({ encoder: "auto" as const, numbers: [] });
+  let never = false;
+  const readNever = Effect.map(settingsNow, (s) => {
+    never = s.encoder === "cpu";
+  });
+  yield* readNever;
+  // The codecs a graphics card on this computer may convert to: those whose
+  // encoder hasn't failed its trial, which a conversion tries first; none
+  // while the setting leaves the cards out, and `undefined` until FFmpeg has
+  // listed them.
+  const cards = (): ReadonlyArray<string> | undefined =>
+    never
+      ? []
+      : found?.cards.filter((e) => results?.passed[e.encoder] !== false).map((e) => e.codec);
   // The encoder a conversion to `codec` runs on: the first graphics card's
   // that passed its trial, under Automatic, else the processor's.  A card
   // not known to have failed is tried in the GPU slot `gpu` leases, which
@@ -2579,6 +2675,10 @@ export const makeMedia = Effect.fn(function* (
           return still;
         }),
       ),
+    cards,
+    // Convert's settings changed: whether a graphics card may convert is
+    // read again, which `cards` says.
+    settingsChanged: readNever,
     // Convert's encoders on this computer, as the queue's record lists
     // them: the processor's for each codec, then each graphics card's FFmpeg
     // has, with its trial's result under the key it was last tested.
@@ -2690,6 +2790,9 @@ export const makeMedia = Effect.fn(function* (
         // Inspecting is quick and copies nothing, so it needs no slot; the
         // CPU slot is leased once a conversion is decided, before anything
         // is written, and a pass held for it keeps what it read.
+        // `using`: the codecs the graphics cards may convert to.
+        // None once one failed this picture, whose result `retest` clears.
+        let using = fellBack.has(id) ? [] : (cards() ?? []);
         const work = Effect.gen(function* () {
           // Added first, so they run last: a pass that fails or is stopped
           // leaves no temp file, and counts as converting no more until then.
@@ -2736,6 +2839,7 @@ export const makeMedia = Effect.fn(function* (
             texts,
             today: latestDay(yield* now),
             ...(lyrics === undefined ? {} : { lyrics: decodeText(lyrics) }),
+            cards: using,
             ...(cover === undefined ? {} : { coverIsJpeg: isJpeg(yield* disk(pictureOf(cover))) }),
           };
           let d = decide(input, inspected, facts);
@@ -2820,6 +2924,29 @@ export const makeMedia = Effect.fn(function* (
               ? d.make.picture
               : onEncoder(d.make.picture, chosen.encoder, words!, chosen.numbers);
           const onCard = chosen !== undefined && encoderSpecs[chosen.encoder]?.on === "gpu";
+          // A cap alone makes AV1 for its card, so where the card can't, the
+          // picture is decided again without one, unless its file holds no other
+          // codec: the processor's AV1 is the slowest.
+          const processors =
+            words?.to === undefined && encode?.codec === "av1" && using.includes("av1")
+              ? decide(input, inspected, {
+                  ...facts,
+                  cards: [],
+                  ...(keyframes === undefined ? {} : { keyframes }),
+                })
+              : undefined;
+          const forCard =
+            processors?._tag === "make" && processors.make.picture?.codec !== encode?.codec;
+          const withoutCard = Effect.suspend(() => {
+            looked.set(id, {
+              stamp,
+              inspected,
+              ...(keyframes === undefined ? {} : { keyframes }),
+            });
+            return Effect.fail({ _tag: "without_card" as const });
+          });
+          if (forCard && !onCard) return yield* withoutCard;
+          if (onCard) fellBack.delete(id);
           let held: Lease | undefined =
             chosen?.lease !== undefined
               ? chosen.lease
@@ -2873,6 +3000,7 @@ export const makeMedia = Effect.fn(function* (
             encoders.set(id, { on: spec.on, name: spec.name });
           }
           containers.set(id, d.make.container);
+          if (encode !== undefined) codecs.set(id, encode.codec);
           ops.set(
             id,
             encode !== undefined
@@ -2949,6 +3077,10 @@ export const makeMedia = Effect.fn(function* (
                     yield* retest(run, chosen!.encoder);
                     fellBack.set(id, chosen!.encoder);
                     if (held !== undefined) yield* held.release;
+                    if (forCard) {
+                      yield* disk(files.remove(temp));
+                      return yield* withoutCard;
+                    }
                     held = yield* slot("cpu");
                     const software = softwareEncoder[encode!.codec];
                     encoders.set(id, { on: "cpu", name: encoderSpecs[software]!.name });
@@ -2961,7 +3093,7 @@ export const makeMedia = Effect.fn(function* (
             .pipe(
               // A conversion that stops for any reason but a broken input or
               // the disk is the conversion's failure, which keeps the input.
-              Effect.mapError((e): PassError =>
+              Effect.mapError((e): PassError | { readonly _tag: "without_card" } =>
                 encode !== undefined && e._tag === "engine_error" && e.code === "ffmpeg"
                   ? {
                       _tag: "converting",
@@ -3105,12 +3237,16 @@ export const makeMedia = Effect.fn(function* (
           } satisfies Passed;
         });
         const fetched = new Set(input.files.map((f) => f.path));
+        const passing = Effect.catchTag(work, "without_card", () => {
+          using = [];
+          return Effect.catchTag(work, "without_card", Effect.die);
+        });
         return yield* start(
           step,
           id,
           "media",
           input.work,
-          Effect.mapError(work, fetchAgain(fetched)),
+          Effect.mapError(passing, fetchAgain(fetched)),
           onEnd,
           input.room,
           t.passed,
@@ -3486,12 +3622,14 @@ export const makeMedia = Effect.fn(function* (
     opOf: (step: StepRef) => ops.get(keyOf(step)),
     // The container a running pass makes its file in, for the step's name.
     containerOf: (step: StepRef) => containers.get(keyOf(step)),
+    // The codec it converts its picture to, which a cap alone leaves to it.
+    codecOf: (step: StepRef) => codecs.get(keyOf(step)),
     // What converts a running pass's picture: the processor or the
     // graphics card, and the encoder's name for people.
     encoderOf: (step: StepRef) => encoders.get(keyOf(step)),
     // A removed task's: what its steps did, which no row reads any more.
     forget: (task: string) => {
-      for (const m of [ops, containers, encoders, fellBack, full])
+      for (const m of [ops, containers, codecs, encoders, fellBack, full])
         for (const k of m.keys()) if (k.startsWith(`${task}.`)) m.delete(k);
     },
     // The item a file's tags say it holds: Arroxy's key, which tagging writes

@@ -2141,10 +2141,7 @@
       "atLeast": "minstens {size}"
     },
     "convert": {
-      "box": "Converteren naar {codec} als de site het niet heeft",
-      "best": "Er wordt niets geconverteerd.",
-      "off": "Heeft de site geen {codec}, dan wordt een bestand in een andere codec gedownload; er wordt niets geconverteerd.",
-      "on": "Elk bestand wordt opgeslagen in {codec}: heeft de site die codec niet, dan staat dat op de kaart en converteert Arroxy na het downloaden. Dat kost tijd en er gaat wat kwaliteit verloren."
+      "best": "Er wordt niets geconverteerd."
     }
   },
   "codec": {

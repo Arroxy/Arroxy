@@ -2141,10 +2141,7 @@
       "atLeast": "co najmniej {size}"
     },
     "convert": {
-      "box": "Konwertuj do {codec}, gdy witryna go nie ma",
-      "best": "Nic nie jest konwertowane.",
-      "off": "Gdy witryna nie ma {codec}, pobierany jest inny kodek; nic nie jest konwertowane.",
-      "on": "Każdy plik będzie w {codec}: gdy witryna go nie ma, karta o tym informuje, a Arroxy konwertuje plik po pobraniu, co zajmuje czas i nieco obniża jakość."
+      "best": "Nic nie jest konwertowane."
     }
   },
   "codec": {

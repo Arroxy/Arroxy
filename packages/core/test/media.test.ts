@@ -2408,6 +2408,47 @@ describe("Convert", () => {
     expect(made?.notices ?? []).toEqual(notices);
   });
 
+  const slowed = (to: number, from: number, motion: string, why: object = { why: "download" }) => ({
+    code: "frame_rate_converted",
+    params: { to, from, motion, ...why },
+  });
+  const NTSC = 60_000 / 1001;
+  it.each([
+    ["60 to 30: every second picture", 60, 30, 30, slowed(30, 60, "even")],
+    // Exactly 30 would now and then keep two neighbouring pictures.
+    ["59.94 to 30: 29.97, which reads as 30", NTSC, 30, 30_000 / 1001, slowed(30, 60, "even")],
+    ["119.88 to 60: 59.94", 2 * NTSC, 60, NTSC, slowed(60, 120, "even")],
+    ["60 to 24: unevenly, said", 60, 24, 24, slowed(24, 60, "uneven")],
+    ["30.5 to 30: as it is", 30.5, 30, undefined, undefined],
+    ["61.2, a drifting 60, to 60: as it is", 61.2, 60, undefined, undefined],
+    ["24 to 30: never up", 24, 30, undefined, undefined],
+    ["a rate the file doesn't say: as it is", undefined, 30, undefined, undefined],
+  ] as const)("under a frame-rate cap, converts %s", (_, from, cap, made, notice) => {
+    const { frameRate: _rate, ...still } = pic({ codec: "h264", ...sdr });
+    const e = encodeOf(
+      { ...words, frameRate: cap },
+      from === undefined ? still : { ...still, frameRate: from },
+    );
+    expect(e?.encode.frameRate).toBe(made);
+    expect(e?.notices ?? []).toEqual(notice === undefined ? [] : [notice]);
+  });
+  it.each([
+    ["H.265 with its HDR", { codec: "hevc", ...hdr }, [], "hevc", 10],
+    ["VP9 into a card's AV1", { codec: "vp9", ...sdr }, ["av1"], "av1", 8],
+    ["VP9 into H.264 where no card makes AV1", { codec: "vp9", ...sdr }, ["h264"], "h264", 8],
+    ["HDR VP9 into H.265, which keeps it", { codec: "vp9", ...hdr }, ["h264"], "hevc", 10],
+  ] as const)("lowers the frame rate of %s", (_, source, cards, codec, depth) => {
+    const e = encodeOf(
+      { ...words, frameRate: 30, served: 1080 },
+      pic({ ...source, frameRate: 60 }),
+      undefined,
+      { cards },
+    );
+    expect(e?.encode).toMatchObject({ codec, depth, frameRate: 30 });
+    // The codec wasn't asked for, so it isn't given as the reason.
+    expect(e?.notices).toEqual([slowed(30, 60, "even", { why: "site", height: 1080 })]);
+  });
+
   // Bug: "AV1 video", whose line promises smaller files, made a 2.5 MB
   // download 5 MB at Automatic.  Below Higher, a picture re-encoded into a
   // codec no less efficient than its own spends no more than the download's
@@ -2826,7 +2867,7 @@ describe("Convert on the graphics card", () => {
   // picture at 250 kbit/s a byte.
   const cardMedia = (o: {
     readonly cards: ReadonlyArray<Card>;
-    readonly to?: "h264" | "av1";
+    readonly to?: "h264" | "av1" | "frame rate";
     readonly failsTrial?: ReadonlyArray<string>;
     readonly make?: (m: Make) => Effect.Effect<void, ProcessorError>;
     readonly settings?: { readonly encoder: "auto" | "cpu"; readonly numbers: EncoderNumbers };
@@ -2946,7 +2987,11 @@ describe("Convert on the graphics card", () => {
                 { path: path.join(work, "sound.m4a"), parts: ["sound"] },
               ],
               container: { video: "auto" },
-              convert: { to: o.to ?? "h264", quality: "auto", speed: "auto" },
+              convert: {
+                ...(o.to === "frame rate" ? { frameRate: 24 } : { to: o.to ?? "h264" }),
+                quality: "auto",
+                speed: "auto",
+              },
               soundCodec: "aac",
               work: own,
             }),
@@ -2985,6 +3030,41 @@ describe("Convert on the graphics card", () => {
       ]);
       expect(ended._tag === "done" && fs.readFileSync(ended.value.path, "utf8")).toBe("123");
     }).pipe(Effect.scoped),
+  );
+
+  // The processor's AV1 is the slowest of all, and nobody asked for AV1.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["its trial", { failsTrial: ["av1_nvenc"] }, []],
+    ["the picture", {}, ["av1_nvenc"]],
+  ] as const)(
+    "under a frame-rate cap alone, a card that fails %s leaves the processor H.264, never its own AV1",
+    ([, fails, first]) =>
+      Effect.gen(function* () {
+        const m = yield* cardMedia({
+          cards: [{ encoder: "av1_nvenc", codec: "av1" }],
+          to: "frame rate",
+          ...fails,
+          make: (x) =>
+            x.picture?.encoder === "av1_nvenc"
+              ? Effect.fail({
+                  _tag: "engine_error",
+                  code: "ffmpeg",
+                  class: { _tag: "final" },
+                } as const)
+              : Effect.sync(() => fs.writeFileSync(x.output, "1")),
+        });
+        // The first conversion finds the card, still to be tested.
+        yield* m.pass("t0");
+        m.made.length = 0;
+        const { ended, step } = yield* m.pass("t1");
+        expect(m.made.map((x) => x.picture?.encoder ?? x.picture?.codec)).toEqual([
+          ...first,
+          "h264",
+        ]);
+        expect(ended).toMatchObject({ _tag: "done" });
+        expect(m.media.codecOf(step)).toBe("h264");
+      }).pipe(Effect.scoped),
   );
 
   it.effect(

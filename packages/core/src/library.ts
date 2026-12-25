@@ -446,8 +446,10 @@ export type Reworkable =
       readonly libraryType: string;
       readonly partCopy: boolean;
       readonly record: ResultRecord;
-      // The picture's and the sound's codec as the file arrived, when it said.
+      // The picture's and the sound's codec, and the picture's frame rate, as
+      // the file arrived, when it said.
       readonly codec?: string;
+      readonly frameRate?: number;
       readonly soundCodec?: string;
       // The file's hash as Library recorded it, which a remake of it is
       // made from (`replace`'s `from`).
@@ -774,6 +776,16 @@ const asFetched = (
   r: { readonly kind: string; readonly parts: ReadonlyArray<string> },
   container: string | undefined,
 ): boolean => container === undefined && r.parts.length > 0 && timed(r.kind as Made);
+
+// The picture's frame rate as the file arrived.
+const frameRateOf = (arrived: string | null): { readonly frameRate?: number } => {
+  try {
+    const v = arrived === null ? undefined : (JSON.parse(arrived) as { frameRate?: unknown });
+    return typeof v?.frameRate === "number" ? { frameRate: v.frameRate } : {};
+  } catch {
+    return {};
+  }
+};
 
 // The picture recorded as the file arrived: its size (`pictureSize`), and
 // its own width and height.
@@ -8361,6 +8373,7 @@ export const makeLibrary = (
           ...(r.made_from === null ? {} : { from: JSON.parse(r.made_from) as MadeFrom }),
           ...(codec === undefined ? {} : { codec }),
           ...(soundCodec === undefined ? {} : { soundCodec }),
+          ...frameRateOf(f?.arrived ?? null),
         };
       }),
 
@@ -9230,6 +9243,7 @@ export const makeLibrary = (
           ...(soundCodecOf(f.arrived) === undefined
             ? {}
             : { soundCodec: soundCodecOf(f.arrived)! }),
+          ...frameRateOf(f.arrived),
           hash: f.hash,
         } as const;
       }),

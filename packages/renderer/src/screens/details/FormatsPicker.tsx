@@ -74,22 +74,29 @@ const findSounds = 5;
 const findSubtitles = 8;
 
 /**
- * Video codec as buttons, then the box that converts to it where the site
- * doesn't serve it (shown while the core plans Convert under that codec),
- * and one sentence saying what the file will be.
+ * Video codec as buttons, then the box that converts to it, or down to the
+ * frame-rate cap, where the site doesn't serve it (shown while the core
+ * plans Convert under that codec or cap), and what the file will be.
+ * `slow`: the core says no graphics card here makes it.
  */
 function CodecLead({
   value,
   convert,
   convertActs,
+  frameRate,
+  slow,
   set,
-}: NonNullable<Parameters<typeof FormatsPicker>[0]["codec"]>) {
+}: NonNullable<Parameters<typeof FormatsPicker>[0]["codec"]> & { readonly slow: boolean }) {
   const x = useText();
   const codec = value ?? "any";
   const words = buttonWords(x, "quality.codec", codec);
   const named = buttonWords(x, "quality.codec", codec).short;
   const boxId = useId();
   const on = convertActs && convert === true;
+  const cap = typeof frameRate === "number" ? frameRate : undefined;
+  // Best and VP9 name no codec to convert to, so there the box is the cap's.
+  const makes = cap === undefined ? "codec" : codec === "any" || codec === "vp9" ? "rate" : "both";
+  const said = { codec: named, fps: cap ?? 0, makes };
   return (
     <div className="mb-2 flex flex-col gap-1.5">
       <ButtonsField
@@ -107,14 +114,15 @@ function CodecLead({
             checked={on}
             onCheckedChange={(c) => set({ "convert.missing": c === true })}
           />
-          <Label htmlFor={boxId}>{x.t("picker.convert.box", { codec: named })}</Label>
+          <Label htmlFor={boxId}>{x.t("picker.convert.box", said)}</Label>
         </span>
       ) : null}
       <p id={`${boxId}-said`} className="text-xs text-muted-foreground">
         {words.hint}{" "}
-        {codec === "any"
+        {codec === "any" && !convertActs
           ? x.t("picker.convert.best")
-          : x.t(on ? "picker.convert.on" : "picker.convert.off", { codec: named })}
+          : x.t(on ? "picker.convert.on" : "picker.convert.off", said)}
+        {on && slow ? ` ${x.t("picker.convert.slow")}` : ""}
       </p>
     </div>
   );
@@ -147,13 +155,14 @@ export type FormatsPickerProps = {
   /**
    * Video codec and Convert, which open the Picture section: each one's
    * value as the download's choices resolve it, whether the core plans
-   * Convert under that codec, and their write (the answer where the question
+   * Convert under that codec or the frame-rate cap, that cap, and their write (the answer where the question
    * asks them, the download's own layer otherwise).
    */
   codec?: {
     readonly value: unknown;
     readonly convert: unknown;
     readonly convertActs: boolean;
+    readonly frameRate: unknown;
     readonly set: (c: Readonly<Record<string, unknown>>) => void;
   };
 };
@@ -327,7 +336,11 @@ export function FormatsPicker(props: FormatsPickerProps) {
       value={now}
       preselected={dots}
       vr={offer.vr === true}
-      lead={of === "picture" && codec ? <CodecLead {...codec} /> : undefined}
+      lead={
+        of === "picture" && codec ? (
+          <CodecLead {...codec} slow={(drafted ?? planned)?.converted?.slow === true} />
+        ) : undefined
+      }
       converted={
         of === "picture" && codec?.convertActs && codec.convert === true
           ? (drafted?.converted ?? planned?.converted)

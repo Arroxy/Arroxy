@@ -53,6 +53,7 @@ import {
   type PartKind,
   type Pick,
   type Range,
+  type VideoCodec,
 } from "@arroxy/engine/values";
 import { kindActs, madeKinds, moving, partKindsOf, timed } from "./kindUses.ts";
 import {
@@ -74,6 +75,7 @@ import {
   closest,
   cover,
   orderOf,
+  overCap,
   type PartWhy,
   type RankReason,
   type Rule,
@@ -179,6 +181,9 @@ export interface Known {
   readonly copies?: true;
   // The task takes a list, whatever offer it is resolved over.
   readonly list?: true;
+  // The codecs a graphics card on this computer converts to (Media's
+  // `cards`); absent, nobody knows yet.
+  readonly cards?: ReadonlyArray<string>;
 }
 
 // One list on an entry's origin, as names read it: what Library keeps of
@@ -903,9 +908,15 @@ export type Made =
 // the task as the notice of its code.  `not_honored` names the choice
 // unmet and, when another choice ranked above it, the one that won (`won`).
 // `subtitles_missing` names the languages asked that no track serves.
-// Convert's picture, as the plan asks Media for it.
+// Convert's picture, as the plan asks Media for it.  `to`: the codec picked;
+// absent, the picture is converted for its frame rate alone, in the codec
+// `rateCodec` gives.  `frameRate`: the cap, which a picture above it is
+// brought down to; `served`, the height at which the site serves none under
+// it.
 export interface Convert {
-  readonly to: (typeof convertTargets)[keyof typeof convertTargets];
+  readonly to?: ConvertTarget;
+  readonly frameRate?: number;
+  readonly served?: number;
   readonly quality: "auto" | "higher" | "smaller";
   readonly speed: "auto" | "faster" | "slower";
 }
@@ -1004,29 +1015,36 @@ export interface Inactive {
 
 // One height (a picture's size, `pictureSize`) and range of the file Convert
 // makes: the stream it is made from, whether it converts, and what the
-// picks come to with it.
+// picks come to with it.  `codec`: the file's, where it isn't the cards' own;
+// `frameRate`: the cap the stream is brought down to.
 export interface ConvertedCard {
   readonly height?: number;
   readonly hdr?: true;
+  readonly codec?: string;
+  readonly frameRate?: number;
   readonly source: string;
   readonly parts: ReadonlyArray<string>; // what the source's pick takes
   readonly converts?: true;
   readonly size: PlanSize;
 }
-// The picker's file under Convert to `codec`: one card per height the
+// The picker's file under Convert to `codec`, or, with none, under a
+// frame-rate cap alone (`fileOf`: what a stream's file is): one card per height the
 // offer's pictures have, highest first, and per range, SDR before HDR;
 // H.264's file is SDR, so it has no HDR cards, an HDR stream standing for a
-// height no SDR stream has.  A card's source is the stream the rule ranks
-// first there among the target's own, else, for H.264, among the SDR ones,
-// else among all; it takes the picture, the picks' other parts ranked again
-// beside it (`around`), and its size is what they come to, as `size`
-// counts them.
+// height no SDR stream has.  A card's source is the format picked by hand
+// (`named`) where it is there, else the stream the rule ranks first there, for H.264 among the SDR ones where there are any, then among
+// those at or under the cap, then among the target's own; it takes the
+// picture, the picks' other parts ranked again beside it (`around`), and its
+// size is what they come to, as `size` counts them.
 const convertedCards = (
   o: Offer,
   picks: ReadonlyArray<Pick>,
   subtitles: ReadonlyArray<Pick>,
   section: Range | undefined,
-  codec: (typeof convertTargets)[keyof typeof convertTargets],
+  codec: ConvertTarget | undefined,
+  own: ConvertTarget,
+  fileOf: (f: Format) => { readonly codec?: string; readonly frameRate?: number },
+  named: string | undefined,
   ranked: (fs: ReadonlyArray<Format>) => Format | undefined,
   // The picks with `source` taking the picture: the rest ranked again as
   // the plan would rank them, the source counted as picked.
@@ -1040,10 +1058,17 @@ const convertedCards = (
     const key = `${pictureSize(f) ?? -1}|${!sdrOnly && f.hdr === true ? 1 : 0}`;
     groups.set(key, [...(groups.get(key) ?? []), f]);
   }
-  const sourceOf = (g: ReadonlyArray<Format>) => {
-    const own = g.filter((f) => f.videoCodec === codec);
-    const sdr = g.filter((f) => f.hdr !== true);
-    return ranked(own.length > 0 ? own : sdrOnly && sdr.length > 0 ? sdr : g) ?? g[0]!;
+  const sourceOf = (all: ReadonlyArray<Format>) => {
+    const byHand = all.find((f) => f.id === named);
+    if (byHand !== undefined) return byHand;
+    const among = (fs: ReadonlyArray<Format>, keep: (f: Format) => boolean) => {
+      const kept = fs.filter(keep);
+      return kept.length > 0 ? kept : fs;
+    };
+    const ranged = sdrOnly ? among(all, (f) => f.hdr !== true) : all;
+    const under = among(ranged, (f) => fileOf(f).frameRate === undefined);
+    const g = among(under, (f) => f.videoCodec === codec);
+    return ranked(g) ?? g[0]!;
   };
   return [...groups.values()]
     .map(sourceOf)
@@ -1059,12 +1084,17 @@ const convertedCards = (
       );
       const parts = withSource.find((p) => p.format === f.id)?.parts ?? [];
       const height = pictureSize(f);
+      const file = fileOf(f);
       return {
         ...(height === undefined ? {} : { height }),
         ...(!sdrOnly && f.hdr === true ? { hdr: true as const } : {}),
+        ...(file.codec === undefined || file.codec === own ? {} : { codec: file.codec }),
+        ...(file.frameRate === undefined ? {} : { frameRate: file.frameRate }),
         source: f.id,
         parts,
-        ...(f.videoCodec === codec ? {} : { converts: true as const }),
+        ...(f.videoCodec === file.codec && file.frameRate === undefined
+          ? {}
+          : { converts: true as const }),
         size: planSize(o, withSource, subtitles, section),
       };
     });
@@ -1337,9 +1367,13 @@ export interface Plan {
   readonly size?: PlanSize;
   // Under Convert, once the offer is known: the file each height and range
   // gives in the codec Convert makes (`convertedCards`), which the picker
-  // shows in place of the site's streams.
+  // shows in place of the site's streams.  Under a frame-rate cap alone, only
+  // where some picture is above it, and `codec` is what those are made in.
+  // `slow`: no graphics card here makes it, so the processor does.
   readonly converted?: {
-    readonly codec: (typeof convertTargets)[keyof typeof convertTargets];
+    readonly codec: ConvertTarget;
+    readonly frameRate?: number;
+    readonly slow?: true;
     readonly cards: ReadonlyArray<ConvertedCard>;
   };
   readonly notices?: ReadonlyArray<PlanNotice>;
@@ -2208,6 +2242,7 @@ export interface Acts {
   readonly noLanguages: boolean; // subtitles.languages names none, and no question asks them
   readonly subtitles: boolean; // the item has subtitle tracks, machine-translated ones aside
   readonly convertible: boolean; // quality.codec names a codec Convert makes
+  readonly capped: boolean; // quality.frameRate is a cap, which Convert brings a picture down to
   readonly converting: boolean; // convert.missing is on, or asked
   readonly embedCover: boolean; // embed.cover is on, or asked
   // An audio file's type is one its sound is encoded for at a bitrate, or
@@ -2243,13 +2278,14 @@ export const actsOn = (key: string, made: Made, on: Acts): boolean => {
           key === "subtitles.tracks"))
     );
   switch (key) {
-    // Convert makes H.264, H.265 or AV1, never VP9 nor Best; its quality
-    // and speed act only while it does.
+    // Convert makes H.264, H.265 or AV1, never VP9 nor Best, and brings any
+    // picture's frame rate down to a cap; its quality and speed act only
+    // while it does.
     case "convert.missing":
-      return on.convertible;
+      return on.convertible || on.capped;
     case "convert.quality":
     case "convert.speed":
-      return on.convertible && on.converting;
+      return (on.convertible || on.capped) && on.converting;
     // Only an audio file's cover is cropped: a video's and the thumbnail
     // file stay as served.
     case "cover.shape":
@@ -2299,7 +2335,7 @@ const inactiveWhy = (key: string, made: Made, on: Acts): InactiveWhy => {
       : { code: "subtitles_off" };
   }
   if (key.startsWith("convert."))
-    return !on.convertible
+    return !on.convertible && !on.capped
       ? { code: "no_convert_codec" }
       : { code: "needs_choice", params: { choice: "convert.missing" } };
   if (key === "cover.shape") return { code: "needs_choice", params: { choice: "embed.cover" } };
@@ -2332,6 +2368,32 @@ type Switched = Omit<Acts, "sponsorBlock" | "subtitles" | "noLanguages" | "chapt
 };
 // The codecs Convert makes, by `quality.codec`'s values.
 export const convertTargets = { h264: "h264", h265: "hevc", av1: "av1" } as const;
+export type ConvertTarget = (typeof convertTargets)[keyof typeof convertTargets];
+/**
+ * The codec a picture held in `codec` is made in when only its frame rate
+ * makes Convert re-encode it.  H.264 and H.265 stay what they are.  Any other
+ * is AV1 where a graphics card here makes it (`cards`), which is no larger;
+ * else H.264, which plays everywhere, where the file type holds it and
+ * nothing of the picture is lost (`deep`: HDR or more than 8 bits); else
+ * H.265; and AV1 on the processor, the slowest, only where neither goes in.
+ */
+export const rateCodec = (
+  codec: string | undefined,
+  o: {
+    readonly deep: boolean;
+    readonly cards: ReadonlyArray<string>;
+    readonly container: string | undefined; // set by a layer, else `auto` or absent
+  },
+): ConvertTarget => {
+  if (codec === "hevc" || (codec === "h264" && !o.deep)) return codec;
+  const holds = (to: ConvertTarget) =>
+    o.container === undefined ||
+    o.container === "auto" ||
+    fits(o.container as Container, to) === "copy";
+  if (o.cards.includes("av1")) return "av1";
+  if (!o.deep && holds("h264")) return "h264";
+  return holds("hevc") ? "hevc" : "av1";
+};
 // Whether an audio file of this type (`container.audio`) has its sound encoded at a bitrate.
 const hasBitrate = (type: unknown) => type === "m4a" || type === "mp3" || type === "opus";
 const convertible = (v: unknown) => typeof v === "string" && Object.hasOwn(convertTargets, v);
@@ -2353,17 +2415,32 @@ export const convertCodecOf = (
     : undefined;
 };
 /**
- * Whether Convert, under these resolved choices, re-encodes a picture held
- * in `codec`: never when either codec is unknown, so a file whose codec
- * went unrecorded is never said to need it.
+ * The frame-rate cap Convert brings a picture of an output `made` down to,
+ * under these resolved choices; none when it makes no picture, Convert is off
+ * or nobody set a cap.
+ */
+export const convertRateOf = (
+  choices: Parameters<typeof convertCodecOf>[0],
+  made: string | undefined,
+): number | undefined =>
+  (made === "video" || made === "picture") && choices["convert.missing"]?.value === true
+    ? capOf(choices["quality.frameRate"]?.value)
+    : undefined;
+/**
+ * Whether Convert, under these resolved choices, re-encodes the picture
+ * `held`: never for a codec or a frame rate that is unknown, so a file whose
+ * own went unrecorded is never said to need it.
  */
 export const convertsPicture = (
   choices: Parameters<typeof convertCodecOf>[0],
   made: string | undefined,
-  codec: string | undefined,
+  held: { readonly codec?: string | undefined; readonly frameRate?: number | undefined },
 ): boolean => {
   const to = convertCodecOf(choices, made);
-  return to !== undefined && codec !== undefined && codec !== to;
+  return (
+    (to !== undefined && held.codec !== undefined && held.codec !== to) ||
+    overCap(held.frameRate, convertRateOf(choices, made))
+  );
 };
 // `affects`: the choices whose acting what it sets can change, which
 // `actsOn` reads it for; a question weighs only those switches for each
@@ -2405,6 +2482,10 @@ const switches: {
     sets: (v) => ({ convertible: convertible(v) }),
     affects: (k) => k.startsWith("convert."),
   },
+  "quality.frameRate": {
+    sets: (v) => ({ capped: typeof v === "number" }),
+    affects: (k) => k.startsWith("convert."),
+  },
   "convert.missing": {
     sets: (v) => ({ converting: v === true }),
     affects: (k) => k === "convert.quality" || k === "convert.speed",
@@ -2432,6 +2513,7 @@ const switchedBy = (value: (key: string) => unknown): Switched =>
     embedSubtitles: false,
     exactTracks: false,
     convertible: false,
+    capped: false,
     converting: false,
     embedCover: false,
     splitting: false,
@@ -3483,6 +3565,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       choices["subtitles.languages"]?.asked === undefined,
     takes,
     convertible: convertible(value("quality.codec")),
+    capped: frameRate !== undefined,
     // Asked, Convert may turn on, so its quality and speed show with it.
     converting:
       value("convert.missing") === true || choices["convert.missing"]?.asked !== undefined,
@@ -3844,7 +3927,16 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   }
   const ranked = cover(kept, rest, rule, target, output === "video");
   picks = [...picks, ...ranked.picks];
-  for (const u of ranked.unmet) notices.push({ code: "not_honored", params: { ...u } });
+  // Convert honors a frame-rate cap no format meets.
+  const cap = convertRateOf(choices, output);
+  const pictureOf = () =>
+    kept.formats.find(
+      (f) => f.id === picks.find((p) => p.parts.some((x) => x.startsWith("picture")))?.format,
+    );
+  const slowed = overCap(pictureOf()?.frameRate, cap);
+  for (const u of ranked.unmet)
+    if (!slowed || u.choice !== "quality.frameRate")
+      notices.push({ code: "not_honored", params: { ...u } });
   // A type that holds one sound track takes the one Automatic would, as
   // Automatic's own type of those that come in it, and says what it leaves out.
   const typeOfSound = (pk: Pick | undefined) =>
@@ -3928,12 +4020,40 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     converting && rule.codec !== "any" && rule.codec !== "vp9"
       ? convertTargets[rule.codec]
       : undefined;
+  // What a stream's file is: in the codec Convert makes, at the cap where
+  // the stream is above it.
+  const fileOf = (f: Format): { readonly codec?: string; readonly frameRate?: number } => {
+    const over = overCap(f.frameRate, cap);
+    const codec =
+      convertTo ??
+      // One the site doesn't say may be one that stays as it is.
+      (over && f.videoCodec !== undefined
+        ? rateCodec(f.videoCodec, {
+            deep: f.hdr === true,
+            cards: known.cards ?? [],
+            container: set,
+          })
+        : f.videoCodec);
+    return {
+      ...(codec === undefined ? {} : { codec }),
+      ...(over ? { frameRate: cap! } : {}),
+    };
+  };
+  const made =
+    picture === undefined ? undefined : (fileOf(picture).codec as VideoCodec | undefined);
+  const pictures = kept.formats.filter((f) => f.carries.some((c) => c.startsWith("picture")));
+  // The height the site serves no picture at or under the cap at.
+  const size = picture === undefined ? undefined : pictureSize(picture);
+  const servedOver =
+    slowed &&
+    size !== undefined &&
+    pictures.every((f) => pictureSize(f) !== size || overCap(f.frameRate, cap));
   const ex =
     output === "video" || output === "audio" || output === "picture"
       ? containerFor(
           output,
           h264 && converting ? mp4First(container) : container,
-          convertTo ?? picture?.videoCodec,
+          made ?? convertTo,
           sound,
         )
       : undefined;
@@ -3941,6 +4061,29 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     notices.push({ code: "container_may_not_play", params: { container: set } });
   if (ex?.replaced !== undefined)
     notices.push({ code: "container_replaced", params: { ...ex.replaced } });
+  // What the cards are made in: under a cap alone, the pick's where it is
+  // converted, else the best of those that are: the ones above the cap at a
+  // height and range the site serves nothing under it at.
+  const over = pictures.filter(
+    (f) =>
+      overCap(f.frameRate, cap) &&
+      (f === picture ||
+        !pictures.some(
+          (g) =>
+            pictureSize(g) === pictureSize(f) &&
+            (g.hdr === true) === (f.hdr === true) &&
+            !overCap(g.frameRate, cap),
+        )),
+  );
+  const convertedIn =
+    convertTo ??
+    (over.length === 0
+      ? undefined
+      : (fileOf(
+          slowed
+            ? picture!
+            : (bestOf(over, "picture", rule, target, output === "video") ?? over[0]!),
+        ).codec as ConvertTarget | undefined));
   // A container whose sound conversion can't make AAC defeats H.264's.
   if (toAac && ex !== undefined && fits(ex.container, undefined, "aac") !== "copy")
     notices.push({ code: "not_honored", params: { choice: "convert.missing" } });
@@ -4021,7 +4164,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     // has a kind").
     ...names,
     ...(() => {
-      const codec = convertTo ?? picture?.videoCodec;
+      const codec = made ?? convertTo;
       const text = codec === undefined ? undefined : codecLabels[codec];
       return video && text !== undefined && names.typed === undefined
         ? { label: { text, codec: codec! } }
@@ -4030,11 +4173,13 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     ...(ex === undefined ? {} : { expected: ex.container }),
     ...(offer.file === undefined ? {} : { ending: savedEnding(offer.file.ending) }),
     ...(toAac ? { soundCodec: "aac" as const } : {}),
-    ...(convertTo === undefined
+    ...(convertTo === undefined && cap === undefined
       ? {}
       : {
           convert: {
-            to: convertTo,
+            ...(convertTo === undefined ? {} : { to: convertTo }),
+            ...(cap === undefined ? {} : { frameRate: cap }),
+            ...(servedOver ? { served: size } : {}),
             quality: value<Convert["quality"]>("convert.quality") ?? "auto",
             speed: value<Convert["speed"]>("convert.speed") ?? "auto",
           },
@@ -4083,17 +4228,26 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
         }),
     size: planSize(kept, picks, fetchPicks, section),
     ...(transcriptChecked === undefined ? {} : { transcriptChecked }),
-    ...(convertTo === undefined
+    ...(convertedIn === undefined
       ? {}
       : {
           converted: {
-            codec: convertTo,
+            codec: convertedIn,
+            ...(pictures.some((f) => overCap(f.frameRate, cap)) ? { frameRate: cap! } : {}),
+            ...(known.cards === undefined || known.cards.includes(convertedIn)
+              ? {}
+              : { slow: true as const }),
             cards: convertedCards(
               kept,
               picks,
               subtitlePicks,
               section,
               convertTo,
+              convertedIn,
+              fileOf,
+              formats.some((x) => x.parts.some((c) => c.startsWith("picture")))
+                ? picture?.id
+                : undefined,
               (fs) => bestOf(fs, "picture", rule, target, output === "video"),
               (source, picture) => {
                 // A format named by hand stays for the parts it takes.
@@ -4258,7 +4412,7 @@ export const copyFileOf = (plan: Plan, offer: Offer): CopyFile | undefined => {
   return {
     container,
     ...(plan.convert !== undefined &&
-    (picture === undefined || convertsPicture(plan.choices, plan.made, picture))
+    (picture === undefined || convertsPicture(plan.choices, plan.made, { codec: picture }))
       ? { convert: plan.convert }
       : {}),
     ...(encoded && codec !== "flac" && codec !== "pcm" ? { bitrate } : {}),
@@ -4337,9 +4491,10 @@ export const strip = (
     const codec = f?.videoCodec ?? p.seen?.codec;
     const rate = f?.frameRate ?? p.seen?.frameRate;
     put("quality.height", (f === undefined ? undefined : pictureSize(f)) ?? p.seen?.height);
-    put("quality.frameRate", rate === undefined ? undefined : Math.round(rate));
-    // Under Convert the file is the codec the layers name, whatever the
-    // stream it was made from.
+    // Under Convert the file is at the cap and in the codec the layers name,
+    // whatever the stream it was made from.
+    if (out["convert.missing"] !== true || !overCap(rate, capOf(out["quality.frameRate"])))
+      put("quality.frameRate", rate === undefined ? undefined : Math.round(rate));
     if (out["convert.missing"] !== true)
       put(
         "quality.codec",

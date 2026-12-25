@@ -1003,7 +1003,7 @@ export const runDaemon = (
         cancelUpdate: update.cancel,
         routeChanged,
         settingsChanged: Effect.all(
-          [hostSettings, signIns.settingsChanged, tasks.settingsChanged],
+          [hostSettings, signIns.settingsChanged, media.settingsChanged, tasks.settingsChanged],
           {
             discard: true,
           },

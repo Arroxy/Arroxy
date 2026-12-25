@@ -146,6 +146,13 @@ export const pictureSize = (p: {
   return usual ?? frame;
 };
 
+/**
+ * Whether a picture at `rate` is above the frame-rate cap `cap`; never when
+ * either is unknown.  A little above still meets it, since sites round their
+ * rates and a file's average drifts: 24.2 is 24, and 61.5 is 60.
+ */
+export const overCap = (rate: number | undefined, cap: number | undefined): boolean =>
+  rate !== undefined && cap !== undefined && rate > Math.max(cap + 1, cap * 1.03);
 const within = (v: number | undefined, cap: number, unknown: number) =>
   v === undefined ? unknown : v <= cap ? 1 : 0;
 // At or under the cap, the highest; above it, the closest; unknown, last.
@@ -234,7 +241,7 @@ const picture = (rule: Rule, target: Container | undefined): ReadonlyArray<Crite
         {
           code: "frame_rate_cap" as const,
           choice: "quality.frameRate",
-          score: (f: Format) => within(f.frameRate, rule.frameRate!, 1),
+          score: (f: Format) => (overCap(f.frameRate, rule.frameRate) ? 0 : 1),
           reads: (f: Format) => f.frameRate,
           full: 1,
           ...honored(rule, "quality.frameRate", "always"),

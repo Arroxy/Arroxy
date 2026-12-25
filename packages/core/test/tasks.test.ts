@@ -1207,9 +1207,12 @@ const setup = Effect.gen(function* () {
     progressOf: (step: StepRef) => progress.get(stepId(step)),
     opOf: (step: StepRef) => passOps.get(stepId(step)),
     encoderOf: (step: StepRef) => passEncoders.get(stepId(step)),
+    cards: () => [],
+    settingsChanged: Effect.void,
     waitOf: (step: StepRef) => passSilent.get(stepId(step)),
     forget: () => {},
     containerOf: (step: StepRef) => passContainers.get(stepId(step)),
+    codecOf: () => undefined,
   };
 
   // Folders on a drive that is unplugged: each reads offline, as does
@@ -13026,6 +13029,69 @@ it.effect(
       expect(
         noticeCodes(yield* h.until(second.id, (x) => x["state"]["_tag"] === "done")),
       ).not.toContain("no_h264");
+    }),
+);
+
+it.effect(
+  "a finished 60 fps video whose frame rate is capped with Convert on is remade at the cap from the file it has, and a cap it meets offers nothing; added again under the cap it is still had",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({ choices: { folder, "embed.cover": false } });
+      const fast = video([
+        {
+          id: "v1080",
+          carries: ["picture"],
+          height: 1080,
+          videoCodec: "vp9",
+          frameRate: 60,
+          size: 10,
+        },
+        { id: "a", carries: ["sound"], audioCodec: "opus", size: 10 },
+      ]);
+      yield* h.probe(fast);
+      h.passArrived.next = { height: 1080, videoCodec: "vp9", frameRate: 60 };
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const editable = (cap: number) =>
+        Effect.map(
+          h.call("plan", {
+            of: {
+              _tag: "edit",
+              batch: [
+                {
+                  ref: { _tag: "task", id },
+                  patch: { choices: { "quality.frameRate": cap, "convert.missing": true } },
+                },
+              ],
+            },
+          }),
+          (r) => r["planned"][0]["choices"]["quality.frameRate"]["editable"]["code"] as string,
+        );
+      expect(yield* editable(60)).toBe("fixed");
+      expect(yield* editable(30)).toBe("rework");
+      const again = yield* h.add({
+        inputs: [{ _tag: "link", url: "https://fake.test/same-video" }],
+        again: undefined,
+        choices: { folder, "quality.frameRate": 30, "convert.missing": true },
+      });
+      yield* h.probe(fast);
+      const skipped = yield* h.until(again.id, (r) => r["state"]["_tag"] === "done");
+      expect(noticeCodes(skipped)).toContain("duplicate");
+      expect(h.passes).toHaveLength(1);
+      h.passArrived.next = { height: 1080, videoCodec: "h264", frameRate: 30 };
+      yield* h.write(id, {
+        choices: { "quality.frameRate": 30, "convert.missing": true },
+        retry: true,
+        rework: ["media"],
+      });
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done" && x["epoch"] === 2);
+      expect(h.passes.at(-1)).toMatchObject({
+        convert: { frameRate: 30 },
+        files: [{ path: path.join(folder, "One [one].mp4") }],
+      });
+      expect(yield* Queue.size(h.fetches)).toBe(0);
     }),
 );
 

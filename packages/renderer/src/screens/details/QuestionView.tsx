@@ -399,6 +399,7 @@ export function QuestionView({
     return {
       value: valueOf("quality.codec"),
       convert: valueOf("convert.missing"),
+      frameRate: valueOf("quality.frameRate"),
       convertActs:
         j >= 0
           ? actsUnder(q.prompts[j]!, q.prompts, picks)

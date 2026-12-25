@@ -2141,10 +2141,7 @@
       "atLeast": "mindestens {size}"
     },
     "convert": {
-      "box": "In {codec} konvertieren, wenn die Website es nicht anbietet",
-      "best": "Es wird nichts konvertiert.",
-      "off": "Wo die Website kein {codec} anbietet, wird ein anderer Codec genommen; nichts wird konvertiert.",
-      "on": "Jede Datei liegt am Ende in {codec} vor: Wo die Website es nicht anbietet, weist die Karte darauf hin, und Arroxy konvertiert nach dem Download – das dauert und kostet etwas Qualität."
+      "best": "Es wird nichts konvertiert."
     }
   },
   "codec": {

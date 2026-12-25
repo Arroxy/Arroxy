@@ -2141,10 +2141,7 @@
       "atLeast": "en az {size}"
     },
     "convert": {
-      "box": "Sitede yoksa {codec} kodeğine dönüştür",
-      "best": "Hiçbir şey dönüştürülmez.",
-      "off": "Sitede {codec} olmadığında başka bir kodek alınır; hiçbir şey dönüştürülmez.",
-      "on": "Tüm dosyalar {codec} kodeğiyle kaydedilir: sitede bulunmadığında kart bunu belirtir ve Arroxy indirmeden sonra dönüştürür. Bu işlem zaman alır ve kaliteyi biraz düşürür."
+      "best": "Hiçbir şey dönüştürülmez."
     }
   },
   "codec": {

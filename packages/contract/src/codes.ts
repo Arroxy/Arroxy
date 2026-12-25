@@ -1539,6 +1539,27 @@ export const notices = {
     "Converted the picture to {to}: the site serves this video only as {from}",
     converted,
   ),
+  // Convert brought the picture's frame rate, `from`, down to the cap, `to`.
+  // `why`: the site serves none at or under it at the picture's `height`, or
+  // only the download is known to be above it.  `motion`: `from` isn't a multiple of
+  // `to`, so the pictures left come at uneven times.
+  frame_rate_converted: c(
+    "choice",
+    "Converted the picture to {to} fps: {why, select, site {the site serves {height}p only at {from} fps} download {the download was at {from} fps} other {}}{motion, select, uneven {. Motion may stutter, as {from} pictures a second don't divide evenly into {to}} even {} other {}}",
+    {
+      to: Schema.Int,
+      from: Schema.Int,
+      why: enumOf("FrameRateOver", {
+        site: "The site serves this height only above the cap",
+        download: "The download is above the cap",
+      }).strict,
+      height: Schema.optionalKey(Schema.Int),
+      motion: enumOf("Motion", {
+        even: "Every picture kept comes at an even time",
+        uneven: "The pictures kept come at uneven times",
+      }).strict,
+    },
+  ),
   // An H.264 picture converted again so every app plays it: its frame rate
   // varied, or it wasn't 8-bit 4:2:0.
   picture_made_playable: c(
@@ -3174,7 +3195,9 @@ export const inactive = {
   on_a_part: e("Not used for a part of the item"),
   no_cut: e("Used only to cut a part or SponsorBlock's segments"),
   // Convert, and its quality and speed, under a codec it never makes.
-  no_convert_codec: e("Used only with AV1, H.264 or H.265 as the video codec"),
+  no_convert_codec: e(
+    "Used only with AV1, H.264 or H.265 as the video codec, or with a frame rate cap",
+  ),
   // A file name, which one file takes.
   list_has_files: e("Not used for a list, whose files each need a name of their own"),
   // A file name, where the file made is named after the one it goes beside.

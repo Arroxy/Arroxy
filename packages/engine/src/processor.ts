@@ -148,7 +148,8 @@ export interface Kept {
 // bits, which every player decodes; 10 is 4:2:0 at 10 bits, which keeps an
 // HDR picture's range.  `sdr`: an HDR picture tone-mapped to SDR (BT.709).
 // `frameRate`: every frame at this constant rate, frames dropped or
-// repeated as the timing asks.
+// repeated as the timing asks; `loweredFrom`: the picture's own steady rate,
+// which `frameRate` is under, so the frames kept are spread evenly.
 export interface Encode {
   readonly codec: "h264" | "hevc" | "av1";
   // A graphics card's encoder by the tool's own name, such as
@@ -165,6 +166,7 @@ export interface Encode {
   readonly depth: 8 | 10;
   readonly sdr?: true;
   readonly frameRate?: number;
+  readonly loweredFrom?: number;
 }
 
 // What one pass makes: the given streams of its inputs, in order, in one

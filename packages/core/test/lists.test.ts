@@ -473,9 +473,12 @@ const setup = Effect.gen(function* () {
     progressOf: () => undefined,
     opOf: () => undefined,
     encoderOf: () => undefined,
+    cards: () => [],
+    settingsChanged: Effect.void,
     waitOf: () => undefined,
     forget: () => {},
     containerOf: () => undefined,
+    codecOf: () => undefined,
   };
   const homes = homesOf("linux", path.join(dir, "home"));
   let tasks: Tasks;

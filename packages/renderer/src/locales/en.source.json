@@ -3111,6 +3111,10 @@
       "convert.speed": {
         "text": "Slower squeezes more out of the processor; the graphics card is fast either way.",
         "note": "Help text under the option for how long a conversion may take. Slower makes smaller files on the processor; the graphics card's speed does not change."
+      },
+      "convert.missing": {
+        "text": "Where a site has no format in the codec you pick, or only a higher frame rate than you allow, Arroxy converts the picture after the download. The graphics card is fast; the processor can take longer than the video itself.",
+        "note": "Hint under the switch 'Convert when the site doesn't have it' in Settings and in a profile: it covers the video codec and the highest frame rate, and is slow without a suitable graphics card."
       }
     },
     "mixed": {
@@ -8102,20 +8106,24 @@
     },
     "convert": {
       "box": {
-        "text": "Convert to {codec} when the site doesn't have it",
-        "note": "Label of a checkbox: if the site lacks the chosen video codec, Arroxy converts after downloading. {codec} is a codec name such as AV1."
+        "text": "Convert to {makes, select, rate {{fps} fps} both {{codec} at {fps} fps} other {{codec}}} when the site doesn't have it",
+        "note": "Label of a checkbox: if the site lacks the chosen video codec, or has only a higher frame rate than the limit set, Arroxy converts after downloading. {codec} is a codec name such as AV1; {fps} is the frame rate limit, such as 30; {makes} says which of the two apply."
       },
       "best": {
         "text": "Nothing is converted.",
         "note": "Short note under the convert option when the best available choice is picked: no conversion will take place."
       },
       "off": {
-        "text": "Where the site has no {codec}, another codec is taken; nothing is converted.",
-        "note": "Note under the unchecked convert option: if the site has no file in {codec} (a codec name), another codec is downloaded as is and not converted."
+        "text": "{makes, select, rate {Where the site has only a higher frame rate, the file keeps it; nothing is converted.} other {Where the site has no {codec}, another codec is taken; nothing is converted.}}",
+        "note": "Note under the unchecked convert option: if the site has no file in {codec} (a codec name), another codec is downloaded as is; with only a frame rate limit set (rate), the higher frame rate is kept. Nothing is converted."
       },
       "on": {
-        "text": "Every file ends up in {codec}: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.",
-        "note": "Note under the checked convert option. {codec} is a codec name. Where the site lacks it, the choice card says so and Arroxy converts afterwards, slower with a little quality loss."
+        "text": "{makes, select, rate {Every file ends up at {fps} fps or less: where the site has only a higher frame rate, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} both {Every file ends up in {codec} at {fps} fps or less: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} other {Every file ends up in {codec}: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.}}",
+        "note": "Note under the checked convert option. {codec} is a codec name. Where the site lacks it, the choice card says so and Arroxy converts afterwards, slower with a little quality loss. With a frame rate limit alone (rate) or beside the codec (both), {fps} is that limit."
+      },
+      "slow": {
+        "text": "The processor makes this one, which can take longer than the video itself.",
+        "note": "Added after the note under the checked convert option when the computer's processor will do the conversion, not its graphics card, so it is slow."
       }
     }
   },

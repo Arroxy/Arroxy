@@ -844,9 +844,20 @@ const ownParams: Readonly<Record<Encode["codec"], string>> = {
   av1: "-svtav1-params:v:0",
 };
 
-// The filters of a conversion's picture: even sizes, and SDR when asked.
+// The filters of a conversion's picture: a lower frame rate and SDR when
+// asked, and even sizes.  A lower rate is made here, the frames first put at
+// their own steady rate: `-r` alone keeps two neighbours at the start and ends
+// two frames after the sound, and one `fps` keeps frames at uneven steps where
+// the file rounds its times to the millisecond, as WebM does (measured with
+// FFmpeg 9.0.2).
 const convertFilter = (e: Encode): string =>
-  e.sdr === true ? [evenSize, toSdr, ...dropHdr10].join(",") : evenSize;
+  [
+    ...(e.loweredFrom === undefined || e.frameRate === undefined
+      ? []
+      : [`fps=${e.loweredFrom}`, `fps=${e.frameRate}`]),
+    evenSize,
+    ...(e.sdr === true ? [toSdr, ...dropHdr10] : []),
+  ].join(",");
 
 // The output picture's options for a conversion, each for its first
 // picture stream alone, so a cover stays copied.  `filtered`: the picture
@@ -1410,6 +1421,8 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
           ? []
           : ["-ss", micros(firstFrame ?? one.from, Math.ceil)]),
         ...(one?.to === undefined ? [] : ["-to", micros(one.to, Math.floor)]),
+        // Its end is given as well as filtered: without it a lowered frame rate
+        // (`convertFilter`) repeats the last picture kept up to the input's end.
         ...(stretched?.at(-1)?.to === undefined || firstPicture(make) !== i
           ? []
           : ["-to", micros(stretched.at(-1)!.to!, Math.ceil)]),

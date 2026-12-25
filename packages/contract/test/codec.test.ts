@@ -390,6 +390,11 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "reset_not_finished.parts": (r) =>
     some(r, 3, (x) => one(x, ["downloads", "sign_ins", "profiles"])),
   "sound_tracks_left_out.named": (r) => one(r, ["all", "some", "none"]),
+  "frame_rate_converted.to": (r) => int(r, 1, 240),
+  "frame_rate_converted.from": (r) => int(r, 1, 240),
+  "frame_rate_converted.height": (r) => int(r, 1, 4320),
+  "frame_rate_converted.why": (r) => one(r, ["site", "download"]),
+  "frame_rate_converted.motion": (r) => one(r, ["even", "uneven"]),
   "sound_tracks_left_out.why": (r) => one(r, ["choice", "type", "both"]),
   "started_over.why": (r) => one(r, ["cannot_continue", "file_changed"]),
   "started_over_often.why": (r) => one(r, ["cannot_continue", "file_changed"]),

@@ -508,6 +508,101 @@ describe("a file name of a download's own", () => {
   });
 });
 
+describe("Convert under a frame-rate cap", () => {
+  // As YouTube serves a 60 fps video: 30 fps only up to 480p.
+  const rate = (
+    id: string,
+    height: number,
+    videoCodec: "vp9" | "h264" | "av1",
+    frameRate: number,
+  ) => f(id, ["picture"], { height, videoCodec, frameRate, size: height });
+  const fast = offer(
+    [picture, en],
+    [
+      rate("v480", 480, "vp9", 30),
+      rate("h1080", 1080, "h264", 60),
+      rate("v1080", 1080, "vp9", 60),
+      aac,
+    ],
+  );
+  const cap = { "quality.frameRate": 30 };
+  const on = { ...cap, "convert.missing": true };
+  const of = (
+    choices: NonNullable<Draft["defaults"]>,
+    o = fast,
+    cards: ReadonlyArray<string> = [],
+  ) => resolve(layers({ defaults: choices }), o, known({ cards }));
+  const unmet = (p: ReturnType<typeof of>) =>
+    (p.notices ?? []).filter((n) => n.code === "not_honored").map((n) => n.params["choice"]);
+
+  it("brings the best picture down to the cap where the site serves none under it at its height, and says so no more as a cap not met", () => {
+    const p = of(on);
+    expect(p.picks?.[0]?.format).toMatch(/1080$/);
+    expect(p.convert).toMatchObject({ frameRate: 30, served: 1080 });
+    expect(unmet(p)).toEqual([]);
+    // Off, the cap is only a preference, as before.
+    expect(of(cap).convert).toBeUndefined();
+    expect(unmet(of(cap))).toEqual(["quality.frameRate"]);
+  });
+  it("takes a served format at the cap as it is, one a little above it too, and says nothing of it", () => {
+    const both = offer(
+      [picture, en],
+      [rate("v30", 1080, "vp9", 30), rate("v60", 1080, "vp9", 60), aac],
+    );
+    const p = of(on, both);
+    expect([p.picks?.[0]?.format, p.converted, p.convert?.served]).toEqual([
+      "v30",
+      undefined,
+      undefined,
+    ]);
+    const film = of(
+      { ...on, "quality.frameRate": 24 },
+      offer([picture, en], [rate("film", 1080, "vp9", 24.2), aac]),
+    );
+    expect([film.converted, unmet(film)]).toEqual([undefined, []]);
+  });
+  it("shows what a format picked by hand above the cap becomes, where the site has one under it too", () => {
+    const both = offer(
+      [picture, en],
+      [rate("v30", 1080, "vp9", 30), rate("v60", 1080, "vp9", 60), aac],
+    );
+    const p = of({ ...on, "quality.formats": [{ format: "v60", parts: ["picture"] }] }, both);
+    expect(p.picks?.[0]?.format).toBe("v60");
+    // Its card, in place of the one the site has at the cap, so the grid shows the pick.
+    expect(
+      p.converted?.cards.map((c) => [c.source, c.codec ?? p.converted?.codec, c.frameRate]),
+    ).toEqual([["v60", "h264", 30]]);
+  });
+  // What the picker shows: each height's file, its codec where it isn't the
+  // others', and the rate it is brought down to.
+  const at480 = [480, "vp9", undefined, false];
+  it.each([
+    ["AV1 on a card that makes it", ["av1", "h264"], {}, ["av1", false]],
+    ["else H.264 on the card", ["h264", "hevc"], {}, ["h264", false]],
+    ["else H.264 by the processor", [], {}, ["h264", true]],
+    ["AV1 where the file type holds no other", [], { "container.video": "webm" }, ["av1", true]],
+    ["the codec picked", ["hevc"], { "quality.codec": "h265" }, ["hevc", false]],
+  ] as const)("makes a VP9 picture %s", (_, using, more, [codec, slow]) => {
+    const only = offer(
+      [picture, en],
+      [rate("v480", 480, "vp9", 30), rate("v1080", 1080, "vp9", 60), aac],
+    );
+    const c = of({ ...on, ...more }, only, using).converted;
+    expect([c?.codec, c?.slow === true, c?.frameRate]).toEqual([codec, slow, 30]);
+    const low = "quality.codec" in more ? [480, undefined, undefined, true] : at480;
+    expect(c?.cards.map((k) => [k.height, k.codec, k.frameRate, k.converts === true])).toEqual([
+      [1080, undefined, 30, true],
+      low,
+    ]);
+  });
+  it("shows its box and its quality wherever a cap is set, whatever the codec", () => {
+    expect(of(cap).choices["convert.missing"]).toBeDefined();
+    expect(of(cap).choices["convert.quality"]).toBeUndefined();
+    expect(of(on).choices["convert.quality"]).toBeDefined();
+    expect(of({}).choices["convert.missing"]).toBeUndefined();
+  });
+});
+
 describe("Convert", () => {
   // As the fixture video serves it: AV1 from 1080p down, with an HDR copy
   // at 1080p, and only VP9 and H.264 at 480p and 240p.

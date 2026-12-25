@@ -2545,6 +2545,37 @@ describe("Media with the real FFmpeg", () => {
       }),
   );
 
+  it.live(
+    "brings a 60 fps picture down to a cap of 30, every second picture kept, sound copied",
+    () =>
+      Effect.gen(function* () {
+        const fast = s("fast.mp4");
+        run([
+          ..."-f lavfi -i testsrc2=size=320x240:rate=60:duration=4 -f lavfi -i sine=duration=4".split(
+            " ",
+          ),
+          ..."-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac".split(" "),
+          fast,
+        ]);
+        const made = yield* pass({
+          files: [{ path: fast, parts: ["picture", "sound:en"] }],
+          convert: { frameRate: 30, served: 240, quality: "auto", speed: "faster" },
+        });
+        const [video, sound] = probe(made.path)["streams"];
+        expect([video["codec_name"], video["avg_frame_rate"]]).toEqual(["h264", "30/1"]);
+        expect(sound["bit_rate"]).toBe(probe(fast)["streams"][1]["bit_rate"]);
+        const shown = frameTimes(made.path, "v:0");
+        const before = frameTimes(fast, "v:0").filter((_, i) => i % 2 === 0);
+        expect(shown).toHaveLength(before.length);
+        shown.forEach((t, i) => expect(Math.abs(t - before[i]!)).toBeLessThan(0.002));
+        expect(decodeErrors(made.path)).toBe("");
+        expect(made.notices).toContainEqual({
+          code: "frame_rate_converted",
+          params: { to: 30, from: 60, why: "site", height: 240, motion: "even" },
+        });
+      }),
+  );
+
   // Bug: a phone's H.264 whose frames come late now and then, its average
   // rate the nominal one, was taken for a steady picture and left as it was.
   it.live("makes a phone's H.264 with frames at varying times a constant 30 a second", () =>

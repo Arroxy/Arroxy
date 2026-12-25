@@ -1823,11 +1823,13 @@ const withShape = (record: ResultRecord, square: boolean | undefined): ResultRec
     ? { ...record, embedded: { ...record.embedded, square: true } }
     : record;
 // What a done task's rework remakes: its container, embedding, SponsorBlock,
-// and the picture's codec, which Convert makes from the delivered file.
+// and the picture's codec and frame rate, which Convert makes from the
+// delivered file.
 const reworked = (key: string) =>
   key === "container.video" ||
   key === "container.audio" ||
   key === "quality.codec" ||
+  key === "quality.frameRate" ||
   key === "convert.missing" ||
   key.startsWith("embed.") ||
   key === "cover.shape" ||
@@ -3471,6 +3473,10 @@ export const makeTasks = (
     );
   // The home folders, the add's language, the site rules' library type for
   // the link, the stored pick and the item's key, which names read.
+  const cardsKnown = (): Pick<Known, "cards"> => {
+    const cards = media().cards();
+    return cards === undefined ? {} : { cards };
+  };
   const knownOf = (t: TaskFacts, a: AddRow): Known => {
     const r = sites().rules.recognize(inputUrl(t));
     const siteType = r._tag === "link" ? r.libraryType : undefined;
@@ -3482,6 +3488,7 @@ export const makeTasks = (
       ...(isListTask(t) ? { list: true as const } : {}),
       ...(sourceOf(t) === undefined || remakes(t) ? {} : { copies: true as const }),
       language: a.language ?? env.locale,
+      ...cardsKnown(),
       ...(siteType === undefined ? {} : { siteType }),
       ...(r._tag === "link" ? { names: r.names } : {}),
       ...(r._tag === "link" && r.guessed ? { guessed: true as const } : {}),
@@ -4029,8 +4036,9 @@ export const makeTasks = (
     readonly result: string;
     readonly parts: ReadonlyArray<string>;
     readonly record: ResultRecord;
-    // The delivered picture's codec, as the file arrived.
+    // The delivered picture's codec and frame rate, as the file arrived.
     readonly codec?: string;
+    readonly frameRate?: number;
     readonly soundCodec?: string;
     // The kind its file holds, which it is remade as; absent in a target
     // stored before it was kept.
@@ -4091,8 +4099,9 @@ export const makeTasks = (
         (s.step === "thumbnail" && thumbnail) ||
         (s.step === "segments" && segments),
     );
-    // Convert's codec, where the delivered picture isn't in it.
-    const convert = convertsPicture(plan.choices, plan.made, r.codec);
+    // Convert's codec, where the delivered picture isn't in it, or its cap,
+    // where that is above it.
+    const convert = convertsPicture(plan.choices, plan.made, r);
     return {
       steps,
       convert,
@@ -4307,6 +4316,7 @@ export const makeTasks = (
         sponsorBlock: false,
         beside: place.beside,
         item: rec.item,
+        ...cardsKnown(),
       };
       // More of what its item's link has, made beside the result and changing
       // no file, planned over its own choices alone (`layersOf`).  A part of
@@ -4473,7 +4483,7 @@ export const makeTasks = (
                   convertsPicture(
                     { ...plan.choices, "convert.missing": { value: true } },
                     plan.made,
-                    src.codec,
+                    { codec: src.codec },
                   )),
             ),
           ),
@@ -4629,6 +4639,7 @@ export const makeTasks = (
       const passShown = parse<{
         op?: string;
         encoder?: { readonly on: "cpu" | "gpu"; readonly name: string };
+        codec?: string;
         converted?: Converted;
       }>(ends.get("pass:shown")?.data ?? null);
       // The bytes its stopped download had (`keepBytes`), while the picks
@@ -8337,6 +8348,7 @@ export const makeTasks = (
             // records.
             const op = media().opOf(step);
             const encoder = media().encoderOf(step);
+            const codec = media().codecOf(step);
             const began = passStarted.get(stepId(step));
             passStarted.delete(stepId(step));
             const sizes = e.value.converted;
@@ -8359,6 +8371,7 @@ export const makeTasks = (
               yield* setStepEnd(t.id, t.epoch, "pass:shown", "done", {
                 ...(op === undefined ? {} : { op }),
                 ...(encoder === undefined ? {} : { encoder }),
+                ...(codec === undefined ? {} : { codec }),
                 ...(converted === undefined ? {} : { converted }),
               });
             if (e.value.replaced !== undefined)
@@ -8389,7 +8402,7 @@ export const makeTasks = (
     return (
       w.source === undefined &&
       w.plan.made === "video" &&
-      w.plan.convert === undefined &&
+      w.plan.convert?.to === undefined &&
       (codec === "any" || codec === "h264") &&
       delivered !== undefined &&
       delivered !== "h264" &&
@@ -9117,7 +9130,8 @@ export const makeTasks = (
               }),
           ...(addsTo === undefined ? {} : { addsTo }),
           ...(w.plan.split === undefined ? {} : { split: true as const }),
-          ...(w.plan.convert === undefined ? {} : { codec: w.plan.convert.to }),
+          // A cap alone makes nothing not had: a file above it stays had.
+          ...(w.plan.convert?.to === undefined ? {} : { codec: w.plan.convert.to }),
           ...(yield* listsOfPlan(t.id, w.plan)),
           ...(delivers ? { delivers } : {}),
         },
@@ -9396,6 +9410,7 @@ export const makeTasks = (
             kind: v.kind,
             hash: v.hash,
             ...(v.codec === undefined ? {} : { codec: v.codec }),
+            ...(v.frameRate === undefined ? {} : { frameRate: v.frameRate }),
             ...(v.soundCodec === undefined ? {} : { soundCodec: v.soundCodec }),
           })} WHERE id = ${t.id}`;
         }
@@ -14749,6 +14764,7 @@ export const makeTasks = (
         record: r.record,
         kind: r.kind,
         ...(r.codec === undefined ? {} : { codec: r.codec }),
+        ...(r.frameRate === undefined ? {} : { frameRate: r.frameRate }),
         hash: r.hash,
       };
       {
@@ -18863,16 +18879,19 @@ export const makeTasks = (
           : undefined;
         const encoder =
           kind === "pass" ? (media().encoderOf(ref) ?? w?.passShown?.encoder) : undefined;
-        // A conversion names what it makes: the plan's codec and, for a
+        // A conversion names what it makes: the plan's codec, or for a cap
+        // alone the one Media chose, and, for a
         // video, the file its end recorded, else the one Media chose for the
         // running pass (it may replace an Automatic choice), else the one the
         // plan expects.
         const into = w?.passEnd?.container ?? media().containerOf(ref) ?? plan.expected;
+        const makes =
+          plan.convert?.to ?? media().codecOf(ref) ?? w?.passShown?.codec ?? plan.converted?.codec;
         const converts =
-          kind !== "pass" || op !== "convert_picture" || plan.convert === undefined
+          kind !== "pass" || op !== "convert_picture" || makes === undefined
             ? {}
             : {
-                to: plan.convert.to,
+                to: makes,
                 ...(plan.made === "video" && into !== undefined ? { into } : {}),
               };
         const state =

@@ -1139,11 +1139,12 @@ export const choiceMessages = {
   kind: "What the main output is and the parts it is made from",
   "quality.height":
     "The cap on a picture's size, the height of the smallest 16:9 frame that holds it (1920x804 is 1080, and cinema's 4096x2160 is 2160), or any",
-  "quality.frameRate": "The frame rate cap, or any",
+  "quality.frameRate":
+    "The frame rate cap, or any; the height goes first, so only `convert.missing` keeps to it everywhere; an action on a finished download leaves the rate as it is, and an edit of the download brings it down with `convert.missing` on",
   "quality.hdr": "HDR: auto, prefer or avoid",
   "quality.codec": "Which video codec to pick from what the site serves; never converts by itself",
   "convert.missing":
-    "Convert the picture to the codec picked when the site doesn't serve it; for H.264 the sound becomes AAC too",
+    "Convert the picture to the codec picked when the site doesn't serve it, and down to the frame rate cap when it serves none under it at the height picked; a cap alone keeps H.264 and H.265, and makes any other codec AV1, H.264 or H.265; for H.264 the sound becomes AAC too",
   "convert.quality": "How good a converted picture looks, in words each encoder maps",
   "convert.speed": "How long a picture conversion may take for a smaller file",
   "quality.sound": "The sound: best, smallest or lossless",
