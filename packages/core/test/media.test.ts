@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
 import { Clock, Deferred, Effect, Fiber, Option, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import type { Report } from "@arroxy/engine/downloader";
@@ -626,6 +626,44 @@ it.effect(
         expect(fs.readFileSync(path.join(p.work, "media.mp4"), "utf8")).toBe("file 1");
       }),
     ),
+);
+
+// Bug: on Linux a tool writes on, told of no error, into its file on a drive
+// that was pulled out, and the shorter one on the drive as it came back got
+// its finished name.
+it.effect(
+  "a file made while its drive was pulled out and put back is never taken for whole, and is made again",
+  () =>
+    Effect.gen(function* () {
+      let mount = 1n;
+      const real = fs.promises.stat;
+      const stat = vi.spyOn(fs.promises, "stat").mockImplementation((async (p, o) => {
+        const st = await real(p, o);
+        return Object.assign(st, { dev: typeof st.dev === "bigint" ? mount : Number(mount) });
+      }) as typeof real);
+      let made = 0;
+      const pulled = (): Processor => ({
+        ...breaking,
+        open: () =>
+          Effect.map(breaking.open(), (inst) => ({
+            ...inst,
+            make: ({ make }) =>
+              Effect.sync(() => {
+                if (++made === 1) mount = 2n;
+                fs.writeFileSync(make.output, `file ${made}`);
+                return {};
+              }),
+          })),
+      });
+      yield* Effect.gen(function* () {
+        const p = yield* passWith(pulled);
+        expect(holdOf(yield* Deferred.await(p.ended)).code).toBe("folder_offline");
+        expect(fs.existsSync(path.join(p.work, "media.mp4"))).toBe(false);
+        const next = yield* passWith(pulled, () => ({}), p.work);
+        expect(yield* Deferred.await(next.ended)).toMatchObject({ _tag: "done" });
+        expect(fs.readFileSync(path.join(p.work, "media.mp4"), "utf8")).toBe("file 2");
+      }).pipe(Effect.ensuring(Effect.sync(() => stat.mockRestore())));
+    }).pipe(Effect.scoped),
 );
 
 // A second flush after one that failed succeeds, on Linux at least, though

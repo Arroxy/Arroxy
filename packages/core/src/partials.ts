@@ -42,9 +42,20 @@
 // unfinished file starts over, and what earlier runs fetched of it goes too,
 // since the drive may tell late of bytes it lost and the tool may have started
 // the file over itself.  A drive that goes away counts as such a failure however
-// the run ends, but in success: the OS may have taken bytes for it that never
-// got there.  Where the drive is gone by then, the next fetch does it, by a mark
-// the core keeps in its own data folder (`marked`), so also after a restart.
+// the run ends: the OS may have taken bytes for it that never got there.  Where
+// the drive is gone by then, the next fetch does it, by a mark the core keeps in
+// its own data folder (`marked`), so also after a restart.
+//
+// A drive pulled out while a tool writes may be back before the tool ends.  On
+// Linux the tool goes on into its open file on the drive as it was, is told of
+// no error, and ends by giving its finished name to the shorter file on the
+// drive as it is now.  So a run whose work folder is on another mount than it
+// began on (`FileStat.dev`, which the OS gives no two mounts at once) has
+// failed at the drive, whatever its tool says, and the next fetch goes on from
+// the last length noted, or begins a file again that its tool may have
+// rewritten.  A file of the right length proves nothing there, as
+// its bytes may not have come with it.  A union of folders can give one number
+// for all its drives: there only a tool's own count tells (`Wrote`).
 //
 // Known limit: a download may finish with zeros in its file where a share's
 // server lost power meanwhile and no write or flush failed.  Seen on Linux, on
@@ -139,6 +150,11 @@ export interface Folder {
   // last of it, which can be minutes on a slow one.
   readonly fetched: Effect.Effect<void>;
 }
+/** A finished file, and how many bytes its tool says it holds, where it counts them. */
+export interface Wrote {
+  readonly path: string;
+  readonly bytes?: number;
+}
 /** What the fetch fails with when the folder can't be made safe, and how. */
 interface Failures<E> {
   // By the error of the file that couldn't be.
@@ -198,6 +214,21 @@ const putBack = (o: Folder, file: string, text: string) =>
     is === text ? Effect.void : o.files.write(path.join(o.folder, file), text),
   );
 
+// Gives a file its unfinished name again where `note` knows it by that alone:
+// its tool finished it, but nothing says its drive has it whole.  One its tool
+// may have rewritten since (`Left.unfinished`) goes with what the note doesn't
+// know: cut and gone on from, it would be of the right length and damaged.
+const takeBack = (o: Folder, note: Note) =>
+  Effect.gen(function* () {
+    const names = yield* o.files.readdir(o.folder);
+    for (const l of o.leaves(names)) {
+      const was = l.unfinished;
+      if (was === undefined || Object.hasOwn(note, l.file) || names.includes(was)) continue;
+      if (Object.hasOwn(note, was))
+        yield* o.files.rename(path.join(o.folder, l.file), path.join(o.folder, was));
+    }
+  });
+
 /**
  * Leaves in the folder only what a fetch may go on from, answering how many
  * bytes went.  Runs while no tool writes there; does the same again if it was
@@ -206,6 +237,7 @@ const putBack = (o: Folder, file: string, text: string) =>
 const mend = (o: Folder, note: Note | undefined) =>
   Effect.gen(function* () {
     let cut = 0;
+    if (note !== undefined) yield* takeBack(o, note);
     for (const l of o.leaves(yield* o.files.readdir(o.folder))) {
       const file = path.join(o.folder, l.file);
       const size = (yield* o.files.stat(file))?.size;
@@ -257,8 +289,11 @@ const mend = (o: Folder, note: Note | undefined) =>
 // flushing thousands at each save would take too long; the last flush
 // asked for, which goes on when its save is stopped; what the first one that
 // failed said; and the names there when the run began (`first`).
+// `mount`: the one the run began on, and `moved` once the folder is on another.
 interface Run {
   watch: boolean;
+  mount?: number | undefined;
+  moved?: boolean;
   first: ReadonlySet<string>;
   flushing?: Fiber.Fiber<unknown, unknown>;
   readonly flushed: Map<string, ReadonlyArray<number>>;
@@ -276,6 +311,16 @@ const stampOf = (st: FileStat) => `${st.id} ${st.changed} ${st.mtime}`;
 const answered = (run: Run, flushed: Flushed) => {
   if (flushed !== "refused") run.unable = run.unable === true || flushed === "unable";
 };
+
+// Whether the folder is on another mount than the run began on, which loses the
+// run.  One that gives no answer isn't another.
+const isMoved = (o: Folder, run: Run) =>
+  Effect.map(o.files.stat(o.folder), (st) => {
+    if (st === undefined || run.mount === undefined || st.dev === run.mount) return false;
+    run.moved = true;
+    run.lost ??= { error: new Error("the drive left while a download wrote to it") };
+    return true;
+  });
 
 // How far an unfinished file is sure while its tool still writes: the length
 // before the last two.
@@ -387,6 +432,9 @@ const lookIn = (o: Folder, run: Run) =>
 const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "failed", run: Run) =>
   Effect.gen(function* () {
     if (when === "running" && run.lost !== undefined) return before;
+    // Before a finished name is taken for a proof.
+    if (when === "failed" && ((yield* isMoved(o, run)) || run.lost !== undefined))
+      yield* takeBack(o, before);
     const look = lookIn(o, run);
     // A flush of its own fiber: an OS may tell of lost bytes once, so its
     // answer is heard though its save is stopped.
@@ -444,8 +492,16 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
       const st = l.state === "whole" ? yield* o.files.stat(file) : undefined;
       const stamp = st === undefined ? undefined : stampOf(st);
       // The note tells of the file that was flushed, not of one fetched since.
-      if (stamp !== undefined && when !== "start" && run.whole.get(l.file) !== stamp)
+      // Another mount may tell of the same file in other words.
+      if (
+        stamp !== undefined &&
+        when !== "start" &&
+        run.moved !== true &&
+        run.whole.get(l.file) !== stamp
+      )
         delete note[l.file];
+      // Its tool may have written it since on the drive as it was.
+      if (l.state === "note" && run.moved === true) continue;
       if (l.state === "note") {
         const text = yield* textOf(o, l.file);
         if (text !== undefined) note[l.file] = { text };
@@ -517,6 +573,7 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
     // Only once the note is made: until then the pairs before these are what
     // the next save can prove.
     const learned = () => unproven.forEach((pair, file) => run.unproven.set(file, pair));
+    if ((when === "running" || when === "ended") && (yield* isMoved(o, run))) return before;
     if (when === "failed") {
       let cut = 0;
       // Once more when only the note's own flush told that the drive can't.
@@ -545,7 +602,10 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
  * nothing, when the folder's drive won't let what is there be made safe; a
  * note that can't be made costs nothing but the bytes it would have saved.
  */
-export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect<A, E, R>) =>
+export const fetchInto = <A, E, R>(
+  o: Folder & Failures<E> & { readonly wrote?: (a: A) => ReadonlyArray<Wrote> },
+  fetch: Effect.Effect<A, E, R>,
+) =>
   Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       let note: Note = {};
@@ -592,6 +652,7 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
               }
             }
             run.first = new Set(yield* o.files.readdir(o.folder));
+            run.mount = (yield* o.files.stat(o.folder))?.dev;
           }).pipe(Effect.retry({ while: isHeld, ...REFUSED })),
         ),
         o.unsafe,
@@ -646,7 +707,26 @@ export const fetchInto = <A, E, R>(o: Folder & Failures<E>, fetch: Effect.Effect
       // for their flush, however long a slow drive takes, unless it is stopped.
       if (Exit.isSuccess(exit)) {
         yield* o.fetched;
-        yield* restore(Effect.ignore(Effect.retry(ended, { while: o.files.askAgain(o.folder) })));
+        const settled = Effect.gen(function* () {
+          for (const f of o.wrote?.(exit.value) ?? [])
+            if (f.bytes !== undefined && ((yield* o.files.stat(f.path))?.size ?? 0) < f.bytes) {
+              // A save may have noted it as whole.
+              run.whole.delete(path.basename(f.path));
+              run.lost ??= { error: new Error("a file is shorter than its tool wrote it") };
+            }
+          yield* ended;
+        });
+        yield* restore(
+          settled.pipe(
+            Effect.retry({ while: o.files.askAgain(o.folder) }),
+            // Gone with the last of it: what its drive has isn't known.
+            Effect.catch((e) =>
+              Effect.sync(() => {
+                if (isOffline(e)) run.lost ??= { error: e };
+              }),
+            ),
+          ),
+        );
       } else if (written && run.lost === undefined)
         // First the lengths of the last save: the flush of the rest may take
         // longer than there is, and no write failed.

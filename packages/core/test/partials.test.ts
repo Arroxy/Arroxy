@@ -14,11 +14,11 @@ import {
   makeFiles,
   Offline,
 } from "../src/files.ts";
-import { fetchInto } from "../src/partials.ts";
+import { fetchInto, type Wrote } from "../src/partials.ts";
 
 // A work folder as yt-dlp fills it, fetching one whole file (137), one
 // stream in pieces (hls) and a sound (140).
-const setup = (connections = 1, cut: Array<number> = []) => {
+const setup = (connections = 1, cut: Array<number> = [], data: { direct?: true } = {}) => {
   let folder = fs.mkdtempSync(path.join(os.tmpdir(), "partials-"));
   const marks = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "data-")), "failed-writes");
   let core = { fetchInto };
@@ -38,15 +38,17 @@ const setup = (connections = 1, cut: Array<number> = []) => {
     body: Effect.Effect<A, "refused" | "disk" | "unsafe">,
     files: Files = dataFolderFiles,
     picks: ReadonlyArray<string> = ["137", "hls", "140"],
+    wrote: () => ReadonlyArray<Wrote> = () => [],
   ) =>
     core.fetchInto(
       {
+        wrote,
         files,
         folder,
         marks,
         name: "fetch",
         leaves: ytdlp.leaves({
-          data: {},
+          data,
           picks: picks.map((format) => ({ format, parts: [] })),
           connections,
         }),
@@ -118,6 +120,8 @@ const setup = (connections = 1, cut: Array<number> = []) => {
   // A file its downloader gives another name, in place of one there.
   const named = (from: string, to: string) => fs.renameSync(at(from), at(to));
   return {
+    at,
+    fetch,
     put,
     named,
     joined,
@@ -674,6 +678,135 @@ describe("what a stopped fetch left", () => {
         left: { "137.mp4.part": "abcde" },
       });
     }),
+  );
+
+  // Bug: on Linux a tool writes on, told of no error, into the file it has open
+  // on a drive that was pulled out, and gives its finished name to the shorter
+  // file on the drive as it came back: it counted as whole.
+  it.effect(
+    "a download whose drive was pulled out and put back while it ran is never finished: the next keeps what was finished before, goes on from what the drive is known to have of a file a link leads straight to, and begins again one its downloader may have rewritten",
+    () =>
+      Effect.gen(function* () {
+        const pulled = (
+          how: "ends well" | "fails" | "is paused" | "ends well before it is back",
+          data: { direct?: true },
+        ) =>
+          Effect.gen(function* () {
+            const t = setup(1, [], data);
+            const noted = yield* Queue.unbounded<void>();
+            let mount = 1;
+            let there = true;
+            const seen = notedOn(noted);
+            const gone = (p: string) => Effect.fail(new Offline({ path: p }));
+            const files: Files = {
+              ...seen,
+              readdir: (dir) => (there ? seen.readdir(dir) : gone(dir)),
+              stat: (p) =>
+                !there
+                  ? gone(p)
+                  : Effect.map(dataFolderFiles.stat(p), (st) =>
+                      st === undefined ? st : { ...st, dev: mount, id: `${mount}:${st.ino}` },
+                    ),
+            };
+            const end = yield* Deferred.make<void, "disk">();
+            const fetching = yield* t.running(
+              {
+                "sizes.json": "f",
+                "140.m4a": "sound",
+                "137.mp4.part": "f",
+                "hls.mp4.part": "onetwo",
+                "hls.mp4.ytdl": ytdl(2),
+                "hls.mp4.part-Frag3.part": "th",
+              },
+              files,
+              Deferred.await(end),
+            );
+            for (const film of ["fi", "fil", "film"]) {
+              yield* TestClock.adjust("4 seconds");
+              yield* Queue.take(noted);
+              t.put({ "137.mp4.part": film, "sizes.json": film });
+            }
+            yield* TestClock.adjust("4 seconds");
+            yield* Queue.take(noted);
+            mount = 2;
+            there = how !== "ends well before it is back";
+            t.put({ "sizes.json": "{}" });
+            t.named("137.mp4.part", "137.mp4");
+            t.named("hls.mp4.part", "hls.mp4");
+            fs.rmSync(t.at("hls.mp4.ytdl"));
+            if (how === "is paused") {
+              // Longer than a save takes to come, and to note a file as whole.
+              yield* TestClock.adjust("8 seconds");
+              yield* Fiber.interrupt(fetching);
+            } else {
+              yield* how === "fails"
+                ? Deferred.fail(end, "disk")
+                : Deferred.succeed(end, undefined);
+              expect((yield* Fiber.await(fetching))._tag).toBe("Failure");
+            }
+            there = true;
+            return yield* t.nextOn(files);
+          });
+        for (const how of [
+          "ends well",
+          "fails",
+          "is paused",
+          "ends well before it is back",
+        ] as const) {
+          const left = { "sizes.json": "film", "140.m4a": "sound" };
+          expect(yield* pulled(how, {})).toEqual(left);
+          expect(yield* pulled(how, { direct: true })).toMatchObject({
+            ...left,
+            "137.mp4.part": "fi",
+          });
+        }
+      }),
+  );
+
+  it.effect(
+    "a finished file shorter than its tool wrote it fails its download and is fetched again, one of any other length is taken as it is, and a drive silent at the last flush is waited for",
+    () =>
+      Effect.gen(function* () {
+        const ending = (bytes: number | undefined, files: Files = dataFolderFiles) =>
+          Effect.gen(function* () {
+            const t = setup();
+            const wrote = [{ path: t.at("137.mp4"), ...(bytes === undefined ? {} : { bytes }) }];
+            const body = Effect.sync(() => t.put({ "137.mp4": "film" }));
+            const exit = yield* Effect.exit(t.fetch(body, files, ["137"], () => wrote));
+            return [exit._tag, yield* t.next];
+          });
+        expect(yield* ending(5)).toEqual(["Failure", {}]);
+        // Nor when a save met it under its finished name before.
+        const t = setup();
+        const noted = yield* Queue.unbounded<void>();
+        const end = yield* Deferred.make<void>();
+        const wrote = [{ path: t.at("137.mp4"), bytes: 5 }];
+        const body = Effect.andThen(
+          Effect.sync(() => t.put({ "137.mp4": "film" })),
+          Deferred.await(end),
+        );
+        const fetching = yield* Effect.forkChild(
+          t.fetch(body, notedOn(noted), ["137"], () => wrote),
+        );
+        yield* Queue.take(noted).pipe(
+          Effect.raceFirst(Effect.forever(TestClock.adjust("4 seconds"))),
+        );
+        yield* Deferred.succeed(end, undefined);
+        expect((yield* Fiber.await(fetching))._tag).toBe("Failure");
+        expect(yield* t.next).toEqual({});
+        const whole = ["Success", { "137.mp4": "film" }];
+        for (const bytes of [4, 3, undefined]) expect(yield* ending(bytes)).toEqual(whole);
+        let silent = 2;
+        const files: Files = {
+          ...dataFolderFiles,
+          askAgain: () => (e) => Effect.succeed(e instanceof Offline),
+          stat: (p) =>
+            p.endsWith("137.mp4") && silent-- > 0
+              ? Effect.fail(new Offline({ path: p }))
+              : dataFolderFiles.stat(p),
+        };
+        expect(yield* ending(4, files)).toEqual(whole);
+      }),
   );
 
   // Bug: the last flush was given up on, and the file counted as whole.

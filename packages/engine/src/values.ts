@@ -645,6 +645,9 @@ export interface Fetched {
   readonly format: string;
   readonly parts: ReadonlyArray<string>;
   readonly path: string; // inside the work folder
+  // The bytes the tool counted as it wrote the file, where nothing rewrites it
+  // after: a shorter one lost some.  Never what the site said of its length.
+  readonly bytes?: number;
   // A live recording's stretch: what it covers, so each gap is a notice.
   readonly covers?: { readonly from: string; readonly to: string };
   // Set on each part's file when the fetch was given a range: the item's

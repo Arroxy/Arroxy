@@ -10309,6 +10309,7 @@ export const makeSites = Effect.fn(function* (deps: {
                           unsafe,
                           atSite: failedAtSite,
                           fetched: offSite,
+                          wrote: (files) => files,
                           cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
                         },
                         beganAgain((fresh) =>

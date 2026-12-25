@@ -2285,6 +2285,35 @@ describe("fetch", () => {
     }),
   );
 
+  it.effect(
+    "a file a link leads straight to comes with the length yt-dlp wrote, and with none where a fixup may rewrite it or yt-dlp says none",
+    () =>
+      Effect.gen(function* () {
+        const bytesOf = (info: Readonly<Record<string, unknown>>, finished: string) =>
+          Effect.gen(function* () {
+            const folder = yield* tempFolder;
+            const file = `${folder}/0.unknown_video`;
+            const { result } = yield* fetchWith(
+              folder,
+              {
+                stdout: [
+                  `ARXPROG {"status": "finished"${finished}, "total_bytes": 9} "0"`,
+                  `ARXFILE "0" ${JSON.stringify(file)}`,
+                ],
+                contents: [[file, new TextEncoder().encode("film")]],
+              },
+              imageOf,
+              { http: siteAnswering(page(200)), info },
+            );
+            return result._tag === "Success" ? result.value.map((f) => f.bytes) : errorOf(result);
+          });
+        const counted = `, "downloaded_bytes": 7`;
+        expect(yield* bytesOf(image, counted)).toEqual([7]);
+        expect(yield* bytesOf(image, "")).toEqual([undefined]);
+        expect(yield* bytesOf({ ...image, direct: false }, counted)).toEqual([undefined]);
+      }),
+  );
+
   // Bug: of a link good for its look-up alone, the page came out as the file.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
   it.effect.each(["\n<!DOCTYPE html><title>Expired</title>", "<title>Expired</title>"])(

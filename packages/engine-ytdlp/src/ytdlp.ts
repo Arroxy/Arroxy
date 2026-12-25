@@ -3053,6 +3053,9 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
     // the site has by their end.
     const single = new Set<string>();
     for (let run = 0; ; run++) {
+      // How long yt-dlp says each file is that it wrote, of a link straight to
+      // one, which no fixup rewrites.
+      const wrote = new Map<string, number>();
       const progress = progressTracker(ids, c.report, offeredSizes(c.data));
       const files = new Map<string, string>();
       // The site is asked what it says of a file as its transfer begins, once
@@ -3090,6 +3093,9 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         const p = JSON.parse(prog[1]!) as Json;
         if (!isObj(p)) return Effect.void;
         const id = JSON.parse(prog[2]!) as string;
+        const done = num(p, "downloaded_bytes");
+        if (straight(c.data) && whole.has(id) && str(p, "status") === "finished" && done)
+          wrote.set(id, done);
         if (!whole.has(id) || str(p, "status") !== "downloading") return progress(p, id);
         // The site served it from its start after all: another one is begun,
         // or a web page in its place.  Its noted size stays, which tells them
@@ -3205,6 +3211,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
           format: id,
           parts: [...(parts.get(id) ?? [])],
           path: files.get(id)!,
+          ...compact<{ readonly bytes?: number }>({ bytes: wrote.get(id) }),
         }));
       }
       for (const id of stitched) mixed.add(id);
@@ -5660,7 +5667,7 @@ const instance = (
 // fails at once, and a piece is asked for only once the one before it is
 // written and flushed, so a new file of the next piece proves the number.
 const leavesOf =
-  (picks: ReadonlyArray<Pick | ThumbnailPick>, connections: number): Leaves =>
+  (data: Json, picks: ReadonlyArray<Pick | ThumbnailPick>, connections: number): Leaves =>
   (names) => {
     const stems = picks.flatMap((p) =>
       "thumbnail" in p
@@ -5673,7 +5680,10 @@ const leavesOf =
     const left = own.flatMap((n): ReadonlyArray<Left> => {
       if (PIECE.test(n)) return [{ file: n, state: "piece" }];
       if (n.endsWith(".ytdl")) return [];
-      if (!n.endsWith(".part")) return [{ file: n, state: "whole" }];
+      if (!n.endsWith(".part"))
+        return isObj(data) && straight(data)
+          ? [{ file: n, state: "whole", unfinished: `${n}.part` }]
+          : [{ file: n, state: "whole" }];
       const ytdl = `${n.slice(0, -".part".length)}.ytdl`;
       const piecesOf = (all: Iterable<string>) =>
         Array.from(all).flatMap((x) => {
@@ -5733,7 +5743,7 @@ const SIZES = "sizes.json";
 
 export const ytdlp: Downloader = {
   id: "yt-dlp",
-  leaves: ({ picks, connections }) => leavesOf(picks, connections),
+  leaves: ({ data, picks, connections }) => leavesOf(data, picks, connections),
   claims: (link) => (/^https?:\/\//i.test(link) && URL.canParse(link) ? "catch_all" : "no"),
   routes: ["direct", "http_proxy", "socks_proxy"],
   tools: { probe: ["yt-dlp", "js-runtime"], fetch: ["yt-dlp", "js-runtime", "ffmpeg"] },

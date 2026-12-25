@@ -74,7 +74,7 @@ import {
   subtitleAs,
   subtitleFit,
 } from "./containers.ts";
-import { isFull, isOffline } from "./files.ts";
+import { isFull, isOffline, Offline } from "./files.ts";
 import {
   folderFailure,
   folderFull,
@@ -1640,15 +1640,29 @@ export const makeMedia = Effect.fn(function* (
       yield* onProgress(step);
     });
     const over = Effect.suspend(() => (waits.delete(id) ? onProgress(step) : Effect.void));
-    return {
-      waited: <A>(at: string, call: Effect.Effect<A, unknown>): Effect.Effect<A, PassError> =>
-        disk(
-          call.pipe(
-            Effect.tapError((e) => (isOffline(e) ? silent : Effect.void)),
-            Effect.retry({ while: files.askAgain(at) }),
-            Effect.ensuring(over),
-          ),
+    const waited = <A>(at: string, call: Effect.Effect<A, unknown>): Effect.Effect<A, PassError> =>
+      disk(
+        call.pipe(
+          Effect.tapError((e) => (isOffline(e) ? silent : Effect.void)),
+          Effect.retry({ while: files.askAgain(at) }),
+          Effect.ensuring(over),
         ),
+      );
+    const mount = Effect.map(waited(folder, files.stat(folder)), (st) => st?.dev);
+    return {
+      waited,
+      // Asked before a tool makes a file: what it answers, run once the tool
+      // has ended, tells whether the folder is on the drive the tool wrote to.
+      // One pulled out and put back meanwhile holds a shorter file, which its
+      // tool was told no error of (partials.ts): the step is held as for a
+      // drive that left, and makes the file again.
+      onOneDrive: Effect.map(mount, (began) =>
+        Effect.flatMap(mount, (is) =>
+          is === undefined || is === began
+            ? Effect.void
+            : Effect.fail<PassError>({ _tag: "file", error: new Offline({ path: folder }) }),
+        ),
+      ),
       rename: (from: string, to: string) =>
         disk(Effect.ensuring(files.finish(from, to, silent), over)),
     };
@@ -2403,7 +2417,7 @@ export const makeMedia = Effect.fn(function* (
           );
           const temps: Array<string> = [];
           yield* removeAtEnd(temps);
-          const { waited, rename } = keeping(step, input.work);
+          const { waited, onOneDrive, rename } = keeping(step, input.work);
           const inst = yield* processor.open();
           const stamp = yield* stampOf(input.files);
           const kept = looked.get(id);
@@ -2594,6 +2608,7 @@ export const makeMedia = Effect.fn(function* (
           const again = path.join(input.work, `media.again.${ext}`);
           temps.push(temp, again);
           for (const f of [temp, again]) yield* disk(files.remove(f));
+          const stayed = yield* onOneDrive;
           // A sound too quiet to measure gets no tags and isn't adjusted; one
           // FFmpeg can't measure, such as a codec it copies but can't
           // decode, gets neither, with a notice: even loudness is an extra.
@@ -2686,6 +2701,7 @@ export const makeMedia = Effect.fn(function* (
             converted.add(id);
             yield* held.release;
           });
+          yield* stayed;
           const made =
             d.holdTo === undefined ? undefined : yield* inst.inspect({ path: temp, run });
           const madePicture = made?.streams.find((t) => t.kind === "picture");
@@ -2734,6 +2750,7 @@ export const makeMedia = Effect.fn(function* (
           const short = d.whole && !overstates ? shortBy(d.make.duration, out.duration) : undefined;
           if (short !== undefined) return yield* Effect.fail({ _tag: "short", ...short } as const);
           yield* slotFree;
+          yield* stayed;
           yield* rename(temp, final);
           const untagged: ReadonlyArray<MediaNotice> =
             unmeasured || done.untagged === true
@@ -2866,7 +2883,7 @@ export const makeMedia = Effect.fn(function* (
         const work = Effect.gen(function* () {
           const temps: Array<string> = [];
           yield* removeAtEnd(temps);
-          const { waited, rename } = keeping(step, input.work);
+          const { waited, onOneDrive, rename } = keeping(step, input.work);
           const inst = yield* processor.open();
           ops.set(id, "inspect");
           const whole = yield* inst.inspect({ path: input.path, run });
@@ -3044,6 +3061,7 @@ export const makeMedia = Effect.fn(function* (
             const temp = path.join(input.work, `chapter.${c.number}.pass.${ext}`);
             temps.push(temp);
             yield* waited(temp, files.remove(temp));
+            const stayed = yield* onOneDrive;
             const cut = yield* inst.make({
               make: {
                 inputs: [
@@ -3072,6 +3090,7 @@ export const makeMedia = Effect.fn(function* (
               run,
               report: quiet,
             });
+            yield* stayed;
             if (cut.endedEarly?.includes(input.path) === true) {
               const got = (yield* inst.inspect({ path: temp, run })).duration ?? 0;
               const by = shortBy(span === undefined ? undefined : span / 1000, got);
@@ -3093,6 +3112,7 @@ export const makeMedia = Effect.fn(function* (
                   );
             if (measured === undefined || measured.every((m) => m === undefined)) {
               if (measured !== undefined && measured.length > 0) untagged = true;
+              yield* stayed;
               yield* rename(temp, final);
             } else {
               const tagged = path.join(input.work, `chapter.${c.number}.tags.${ext}`);
@@ -3117,6 +3137,7 @@ export const makeMedia = Effect.fn(function* (
                 report: quiet,
               });
               if (done.untagged === true) untagged = true;
+              yield* stayed;
               yield* rename(tagged, final);
             }
             const out = yield* inst.inspect({ path: final, run });

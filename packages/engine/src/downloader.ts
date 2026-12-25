@@ -282,6 +282,10 @@ export type PlayIndex =
 export interface Left {
   readonly file: string;
   readonly state: "whole" | "partial" | "piece" | "note";
+  // The name a finished file had until it was, where it holds the same bytes
+  // for good: one a fixup may have rewritten has none, since no fetch can go
+  // on from it.
+  readonly unfinished?: string;
   // The downloader's own note, a file of its own, that must say how far the
   // partial file goes.
   readonly beside?: {
