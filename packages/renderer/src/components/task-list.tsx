@@ -126,6 +126,7 @@ import { alike, sameRow } from "@/view/sameRow";
 import { bareWords, valueText } from "@/view/value";
 import {
   allAmong,
+  countedOf,
   type DownloadRow,
   type Group,
   isOver,
@@ -565,6 +566,8 @@ export function useTaskList({
     /** The tasks the screen read, and any pick it didn't, by id. */
     known,
     pickedTasks,
+    /** The ids picked, as a person counts them (`countedOf`). */
+    counted: countedOf(sel, rows),
     sel,
     bulk,
     /** What a bulk selection can do; none until the core says. */
@@ -709,12 +712,13 @@ export function TaskGrid({
     "row.remove",
     () => {
       const tasks = list.pickedTasks;
-      const count = sel.picked.size;
+      const count = list.counted.size;
       const hidden = list.hiddenCount;
+      const one = tasks.find((t) => list.counted.has(t.ref.id));
       // What no row shown says: the one download's name, or that a filter hides some.
       const what =
-        count === 1 && tasks[0]
-          ? titleOf(tasks[0])
+        count === 1 && one
+          ? titleOf(one)
           : hidden
             ? x.t("queue.selectedHidden", { count, hidden })
             : undefined;
@@ -2064,8 +2068,8 @@ function TaskRow({
  * apart. An action that takes fewer rows than are selected says how many,
  * and its hint names them. `filter`: the filter shown, when it isn't All.
  * `copyLinks`: offers Copy links, which puts the selected downloads' links
- * on the clipboard, one to a line, a list's row standing for its entries; it sits under More
- * where the bar is narrow.
+ * on the clipboard, one to a line, an open finished list's row standing for its entries and
+ * a closed one's giving the list's own link; it sits under More where the bar is narrow.
  */
 export function BulkBar({
   list,
@@ -2077,7 +2081,7 @@ export function BulkBar({
   copyLinks?: boolean;
 }) {
   const ids = [...list.sel.picked];
-  const { hiddenCount, deselect: onDeselect, onSet: onRun } = list;
+  const { counted, hiddenCount, deselect: onDeselect, onSet: onRun } = list;
   const s = useStore();
   const x = useText();
   const label = useActionText();
@@ -2126,19 +2130,14 @@ export function BulkBar({
   const more = kept.filter((a) => !most.has(a.code));
   const apart = room < 0 ? [] : last;
   const under = room < 0 ? last : [];
-  const every = (a: Action) => (a.reach?.count ?? ids.length) >= ids.length;
+  const every = (a: Action) => (a.reach?.count ?? counted.size) >= counted.size;
   const text = (a: Action) => label(every(a) ? unreached(a) : a);
   // The rows an action takes, those of the selection whose record offers it, and how many in all.
   const named = (a: Action) => {
     const on = list.known.filter(
       (t) =>
-        list.sel.picked.has(t.ref.id) &&
-        // Its videos are picked with it, and it is they that go.
-        !(
-          a.code === "remove" &&
-          standsForList(t) &&
-          list.pickedTasks.some((o) => o.origin[0]?.task === t.ref.id)
-        ) &&
+        // Where an open list's videos are picked with it, it is they that go.
+        (a.code === "remove" ? counted : list.sel.picked).has(t.ref.id) &&
         t.actions.some((b) => b.code === a.code && !isHeld(b) && !overDownloads(t, b)),
     );
     const shown = on.slice(0, 3);
@@ -2204,7 +2203,7 @@ export function BulkBar({
     ? [
         ...new Map(
           [...list.rows.flatMap((r) => (r.task ? [r.task] : (r.kids ?? []))), ...list.known]
-            .filter((t) => list.sel.picked.has(t.ref.id))
+            .filter((t) => counted.has(t.ref.id))
             .map((t) => [t.ref.id, t] as const),
         ).values(),
       ].flatMap((t) => siteLinkOf(t) ?? [])
@@ -2248,7 +2247,7 @@ export function BulkBar({
       ) : null}
     </>
   );
-  const counted = { count: ids.length, hidden: hiddenCount, filter };
+  const said = { count: counted.size, hidden: hiddenCount, filter };
   return (
     <div
       ref={bar}
@@ -2288,7 +2287,7 @@ export function BulkBar({
         <X aria-hidden />
       </Hinted>
       <span className="shrink-0 font-medium" aria-live="polite">
-        {x.t(`queue.selected${filter ? "In" : ""}${hiddenCount ? "Hidden" : ""}`, counted)}
+        {x.t(`queue.selected${filter ? "In" : ""}${hiddenCount ? "Hidden" : ""}`, said)}
       </span>
       {kept.filter((a) => most.has(a.code)).map(button)}
       {showCopy ? (

@@ -410,6 +410,17 @@ const without = (ids: ReadonlySet<string>, gone: ReadonlySet<string>) =>
   new Set([...ids].filter((id) => !gone.has(id)));
 
 /**
+ * What a selection holds as a person counts it, by id: an open finished list's row is no
+ * download beside those picked under it; a closed one's is one, whatever else is picked of
+ * that list.
+ */
+export const countedOf = (s: Selection, rows: ReadonlyArray<DownloadRow>): ReadonlySet<string> =>
+  without(
+    s.picked,
+    new Set(openLists(rows).flatMap((l) => (l.under.some((id) => s.picked.has(id)) ? [l.id] : []))),
+  );
+
+/**
  * `choose` on a selection as `withUnder` gives it. A download unpicked under a picked
  * list's row leaves the others picked, without the row; a range that ends among them takes
  * those it covers, one that ends on the row them all. Unpicking the row unpicks them all.
