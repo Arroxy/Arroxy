@@ -2236,20 +2236,23 @@ describe("Media with the real FFmpeg", () => {
     const key = packets.find((p) => p.flags.startsWith("K"))!;
     return Math.ceil((4 - Number(key.pts_time)) * 1000 - 1e-6);
   };
-  // On keyframes, its end moves onto the nearest, at 8 s.
+  // On keyframes, its end is the file's own, at 9 s: nearer than the last
+  // keyframe, at 8 s, which would lose the last second asked for.
   it.live("cuts a section yt-dlp fetched alone, on keyframes, its subtitles by the section", () =>
     Effect.gen(function* () {
       const out = yield* sectionAlone("keyframes");
       expect(Math.abs(out.cut!.section!.from - 4_000)).toBeLessThanOrEqual(2);
-      expect(out.cut?.section?.to).toBeCloseTo(8_000, -1);
+      expect(out.cut!.section!.to).toBeGreaterThan(8_950);
       expect(out.cut?.kept?.[0]?.from).toBe(out.cut!.section!.from);
       // The cue at 7 s, 3 s into a file that starts at 4 s, to a millisecond.
       expect(subtitlesOf(out.path)).toMatch(
         /^1\n00:00:0(2,999|3,00[01]) --> 00:00:0(3,999|4,00[01])\nWelt\n\n$/,
       );
-      // The pictures shown from the keyframe at 4 s, at 30 a second, the
-      // sound with them.
-      expect(Math.abs(frameTimes(out.path, "v:0").length - 120)).toBeLessThanOrEqual(1);
+      // Every picture the file has from the keyframe at 4 s, the sound with
+      // them.
+      const fetched = frameTimes(s("ranged.mp4"), "v:0").length;
+      expect(fetched).toBeGreaterThanOrEqual(150);
+      expect(Math.abs(frameTimes(out.path, "v:0").length - fetched)).toBeLessThanOrEqual(1);
       inStep(out.path);
       expect(decodeErrors(out.path)).toBe("");
     }),

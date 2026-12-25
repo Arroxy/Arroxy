@@ -1705,6 +1705,46 @@ describe("SponsorBlock and sections", () => {
     const none = made(decide(asked, muxed(), { keyframes: [8_000, 14_000] }));
     expect(none.make.inputs[0]?.keep).toEqual([{ from: 5_000, to: 14_000 }]);
   });
+
+  // Bug: a file's own end is no keyframe, so a section up to it went back to
+  // the last keyframe and lost what comes after that one, unsaid.
+  it.each([
+    ["the video's own end", {}, 60_000, undefined],
+    ["nearer to the video's end than to its last keyframe", {}, 57_500, undefined],
+    ["nearer to the last keyframe", {}, 56_000, 55_000],
+    ["the picture's end, before the sound's", { sound: 75 }, 60_000, 60_000],
+    ["the end of the stretch its files hold", { starts: 100_000 }, 160_000, 160_000],
+    [
+      "the end of the sound's stretch, before the picture's",
+      { starts: 100_000, sound: 58.0004 },
+      157_500,
+      158_000,
+    ],
+  ] as const)(
+    "a section cut on keyframes that ends at %s ends at the nearest place a copy can",
+    (_, file: { readonly starts?: number; readonly sound?: number }, to, ends) => {
+      const { starts, sound = 60 } = file;
+      const from = (starts ?? 0) + 50_000;
+      const at = starts === undefined ? {} : { starts };
+      const d = made(
+        decide(
+          one({
+            files: [
+              { path: "/w/picture.mp4", parts: ["picture"], ...at },
+              { path: "/w/sound.m4a", parts: ["sound"], ...at },
+            ],
+            section: { from, to, cut: "keyframes" },
+          }),
+          [
+            { duration: 60, streams: [{ index: 0, kind: "picture", codec: "h264" }] },
+            { duration: sound, streams: [{ index: 0, kind: "sound", codec: "aac" }] },
+          ],
+          { keyframes: [40_000, 45_000, 50_000, 55_000] },
+        ),
+      );
+      expect(d.cut.kept).toEqual([{ from, ...(ends === undefined ? {} : { to: ends }) }]);
+    },
+  );
 });
 
 // ---- files of their own, made with no tool but for a thumbnail

@@ -1074,7 +1074,9 @@ export const decide = (
   // (`snapKept`), and a section's start onto the keyframe the copy begins on,
   // at or before it, and its end onto the one nearest it past its start, so no
   // copy runs on past the end or stops mid-way, and the stretch kept is the
-  // one the file holds.
+  // one the file holds.  The file's own end, where a copy stops as cleanly,
+  // counts as one: no keyframe marks it, and the stretch after the last
+  // keyframe would be lost.
   // Keyframes are read in the picture file's own time, which for a file
   // that starts part way into the item is shifted by where it starts.
   const sectionEnd = asked?.[0]?.to;
@@ -1090,6 +1092,31 @@ export const decide = (
     sectionEnd !== undefined
       ? nearestAfter(facts.keyframes, sectionEnd - offset, asked![0]!.from - offset)
       : undefined;
+  const ranged = picture !== undefined && input.files[picture.file]?.starts !== undefined;
+  const pictureLength = picture === undefined ? undefined : secondsOf(picture);
+  const wholeEnd = Math.round(durationMs ?? 0);
+  // The other places a copy may stop, to the millisecond of the item's time:
+  // a whole file's end and its picture's own, or of files that each hold a
+  // stretch, where any of them ends, so no sound that ends before the picture
+  // leaves a silent tail.
+  const stops = ranged
+    ? takes.flatMap(({ file }) => {
+        const [starts, length] = [startOf(file), inspected[file]?.duration];
+        return starts === undefined || length === undefined
+          ? []
+          : [Math.round(starts + length * 1000)];
+      })
+    : [Math.round((pictureLength ?? 0) * 1000), wholeEnd];
+  // The one nearest the end asked, the later of two as near.
+  const nearest =
+    end === undefined
+      ? sectionEnd
+      : [end + offset, ...stops.filter((s) => s > asked![0]!.from + 1)].reduce((best, s) => {
+          const by = Math.abs(s - sectionEnd!) - Math.abs(best - sectionEnd!);
+          return by < 0 || (by === 0 && s > best) ? s : best;
+        });
+  // A whole file cut to its end has no `to`, as one asked without an end.
+  const to = end !== undefined && !ranged && nearest === wholeEnd ? undefined : nearest;
   const start =
     section !== undefined && onKeyframes && facts.keyframes !== undefined
       ? keyframeAtOrBefore(facts.keyframes, asked![0]!.from - offset)
@@ -1106,11 +1133,7 @@ export const decide = (
         : [
             {
               from: start === undefined ? asked![0]!.from : start + offset,
-              ...(end === undefined
-                ? sectionEnd === undefined
-                  ? {}
-                  : { to: sectionEnd }
-                : { to: end + offset }),
+              ...(to === undefined ? {} : { to }),
             },
           ];
   const kept = snapped === undefined || snapped.length === 0 ? undefined : snapped;
@@ -1127,7 +1150,6 @@ export const decide = (
     }));
   };
   const cutsMedia = takes.some((t) => keepOf(t.file) !== undefined);
-  const pictureLength = picture === undefined ? undefined : secondsOf(picture);
   const snap =
     onKeyframes && facts.keyframes === undefined
       ? {
