@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { placeNames } from "@arroxy/contract/base";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -2289,6 +2289,48 @@ describe("a user's own tools", () => {
     }),
   );
 });
+
+it.effect(
+  "no download goes to a folder the computer starts things from by itself, inside one or through a link to one, and nothing is made there; the folders around it and others of a like name take downloads",
+  () =>
+    Effect.gen(function* () {
+      const host = makeHost(() => Effect.void);
+      const home = path.join(tmp(), "home");
+      const agents = path.join(home, "Library", "LaunchAgents");
+      fs.mkdirSync(agents, { recursive: true });
+      const link = path.join(home, "Films");
+      fs.symlinkSync(agents, link, "junction");
+      const under = (p: string) => path.join(home, ...p.split("/"));
+      // Windows' short name of it (`LAUNCH~1`).
+      const short = () =>
+        spawnSync("cmd.exe", ["/d", "/c", `for %I in ("${agents}") do @echo %~sI`], {
+          encoding: "utf8",
+          windowsVerbatimArguments: true,
+        }).stdout.trim();
+      if (process.platform === "win32") expect(short()).not.toBe(agents);
+      for (const folder of [
+        agents,
+        ...(process.platform === "win32" ? [short()] : []),
+        under("library/launchagents/Films"),
+        link,
+        path.join(link, "Films"),
+        under(".config/autostart"),
+        under(".config/systemd/user"),
+        under(".bashrc.d"),
+        under("AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup"),
+        under("Documents/WindowsPowerShell"),
+        ...(process.platform === "win32" ? [] : ["/etc/cron.d"]),
+      ]) {
+        const refused = { _tag: "failed", path: folder };
+        expect(yield* host.folderState(folder, 0), folder).toMatchObject(refused);
+        expect(yield* host.ensureFolder(folder, 0), folder).toMatchObject(refused);
+      }
+      expect(fs.readdirSync(agents)).toEqual([]);
+      expect(fs.existsSync(under(".config"))).toBe(false);
+      for (const folder of ["Library", ".config", "Documents", "Startup", "LaunchAgents", "etc"])
+        expect(yield* host.ensureFolder(under(folder), 0), folder).toMatchObject({ _tag: "ready" });
+    }),
+);
 
 describe("mount looks", () => {
   // One turn of the event loop, so every answer already given lands.

@@ -87,6 +87,9 @@ export interface LibraryHost {
   readonly ensureFolder: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
   // The same look, which makes nothing.
   readonly folderState: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
+  // Whether the computer starts things from a folder (start-places.ts), which
+  // the two calls above fail for: asked of the folders a name puts under one.
+  readonly startsThings: (folder: string) => Effect.Effect<boolean>;
   // Where a folder choice is now: followed to its drive's new mount point,
   // otherwise itself.  Every other call takes a path as given.
   readonly follow: (folder: string) => Effect.Effect<string>;
@@ -158,7 +161,7 @@ export interface LibraryHost {
 
 // What `begin` looks at on the drives, which it records in its first pass
 // and answers from in its transaction.
-type Looks = Pick<LibraryHost, "ensureFolder" | "follow" | "volumeOf" | "mountOf">;
+type Looks = Pick<LibraryHost, "ensureFolder" | "follow" | "volumeOf" | "mountOf" | "startsThings">;
 
 // The duplicates choice (ARCHITECTURE.md, Library, "Duplicates is a choice").
 export type Duplicates = "skip_present" | "skip_ever_had" | "again";
@@ -3191,6 +3194,13 @@ export const makeLibrary = (
             if (f._tag === "too_long") return { _tag: "too_long", where, shown } as const;
             dir = joinRecorded(where, ...f.dirs);
             place = f.dirs;
+          }
+          // A list whose folder would be one the computer starts things from
+          // has none: its files go to the folder chosen.
+          if (dir !== where && (yield* looks.startsThings(dir))) {
+            dir = where;
+            shown = [];
+            place = undefined;
           }
         }
         const out: Placed = {
@@ -6379,6 +6389,7 @@ export const makeLibrary = (
       volumeOf: via("volumeOf", live.volumeOf),
       mountOf: via("mountOf", live.mountOf),
       ensureFolder: via("ensureFolder", live.ensureFolder),
+      startsThings: via("startsThings", live.startsThings),
     };
   };
 
@@ -7354,7 +7365,7 @@ export const makeLibrary = (
           const rendered = !pathRefused && fitted._tag === "fits";
           if (fitted._tag === "too_long")
             fitted = yield* fitUnder(titleOnly(m.item_id), m.folder, undefined, split);
-          const f =
+          const chosen =
             fitted._tag === "fits"
               ? fitted
               : {
@@ -7362,6 +7373,13 @@ export const makeLibrary = (
                   stem: m.item_id.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, NAME_FLOOR),
                   shortened: true,
                 };
+          // Without the name's folders where they would lead to one the
+          // computer starts things from.
+          const f =
+            chosen.dirs.length > 0 &&
+            (yield* host.startsThings(path.join(m.folder, ...chosen.dirs)))
+              ? { ...chosen, dirs: [] }
+              : chosen;
           const dir = path.join(m.folder, ...f.dirs);
           if ((yield* disk.mkdir(dir)) === "too_long")
             return { _tag: "too_long", dest: path.join(dir, f.stem) } as const;
