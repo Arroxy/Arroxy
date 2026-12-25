@@ -2249,7 +2249,7 @@ it("says a verb doesn't apply and lists what a record (what deletes last) or a f
     "--ended-after",
     "2026-11-01T00:00:00Z",
     "--set",
-    'origin=["12"]',
+    `origin=${jsonWord(["12"])}`,
   ];
   const set = await run(["task", "cancel", ...filter], () => page);
   expect(set.code).toBe(1);
@@ -5495,7 +5495,7 @@ it("an item no site's rule claims is named as its link reads, its host in the sc
       : absent;
   const shown = await run(["item", "show", "пример.com/a"], answer);
   // Quoted as a shell takes it back.
-  expect(shown.printed).toContain("No item 'пример.com/a'\n");
+  expect(shown.printed).toContain(`No item ${shellWord("пример.com/a")}\n`);
   // Typed back, it is the same item.
   expect((await run(["item", "show", "пример.com/a"], answer)).calls.at(-1)).toEqual({
     method: "get",
@@ -5787,7 +5787,8 @@ it("names in a noun's help each action code its own subcommand takes, to send wi
 // Words as a shell splits them: a POSIX shell's, which ends a single-quoted
 // word at the next `'` and keeps the character after a bare `\`, or
 // PowerShell's, which reads a doubled quote, `'` or a curly one, inside a
-// single-quoted word as one.
+// single-quoted word as one, and takes a word in double quotes as it is where
+// it holds nothing to expand, as the CLI's hold nothing.
 const quotedWords = (line: string, posix: boolean) => {
   const quote = (c: string | undefined) => (posix ? c === "'" : /['‘’‚‛]/.test(c ?? ""));
   const words: Array<string> = [];
@@ -5803,6 +5804,9 @@ const quotedWords = (line: string, posix: boolean) => {
         if (!quote(line[i])) word += line[i];
         else if (!posix && quote(line[i + 1])) word += line[++i];
         else break;
+    } else if (!posix && c === '"') {
+      word ??= "";
+      for (i++; i < line.length && line[i] !== '"'; i++) word += line[i];
     } else if (posix && c === "\\") word = (word ?? "") + line[++i];
     else word = (word ?? "") + c;
   }
@@ -5873,10 +5877,10 @@ it.each([
     flagLines: 1,
   },
   {
-    name: "a path and a version holding what PowerShell expands after --%",
-    // Hand-written: as above, with `%PATH%`, which Windows PowerShell
-    // expands after `--%`, in the path the call line carries and
-    // the version `--set` carries.
+    name: "a path and a version holding what Command Prompt expands",
+    // Hand-written: as above, with `%PATH%`, which Command Prompt expands
+    // even in quotes, in the path the call line carries and the version
+    // `--set` carries.
     found: [
       { tool: "yt-dlp", path: "C:\\Tools\\%PATH%\\yt-dlp.exe" },
       { tool: "yt-dlp", path: "C:\\Tools\\%PATH%\\yt-dlp.exe", version: "%PATH%" },
@@ -6303,7 +6307,7 @@ it("plan of a link you have, where the plan offers Download again, gives the com
   }));
   expect(r.code).toBe(0);
   expect(r.printed).toBe(
-    "you have it already\n  download it again: arroxy add --item-or-list item --again 'https://x.test/v?list=L'\ndownload: /out/one.mp4\n",
+    `you have it already\n  download it again: arroxy add --item-or-list item --again ${shellWord("https://x.test/v?list=L")}\ndownload: /out/one.mp4\n`,
   );
 });
 
@@ -6417,7 +6421,9 @@ it("plan --look-up sends the plan's Look up, waits for it, and prints what each 
   ).toBe(true);
   // The look-up below says what the plan couldn't know; the adds of one or of all stay.
   expect(text).not.toContain("known once");
-  expect(text).toContain(`the whole list, if it is one: arroxy add --how-many all '${url}'`);
+  expect(text).toContain(
+    `the whole list, if it is one: arroxy add --how-many all ${shellWord(url)}`,
+  );
 
   const none = await run(["plan", "--look-up", url], () => plan([]));
   expect(none.code).toBe(1);
@@ -6496,7 +6502,7 @@ it("plan of a link that doesn't say whether it is one video or a list says so fi
     () => ({ planned: [planned("https://x.test/page/7", "unsaid")] }),
   );
   expect(own.printed).toContain(
-    `  just one video, the list's first if it is one: ${commandLine(["arroxy", "add", "--profile", "music", "--kind", "audio", "--names.item", "<title>", "--how-many", "1", "https://x.test/page/7", "--set", 'names.list={"a":1}'])}\n`,
+    `  just one video, the list's first if it is one: ${commandLine(["arroxy", "add", "--profile", "music", "--kind", "audio", "--names.item", "<title>", "--set", `names.list=${jsonWord({ a: 1 })}`, "--how-many", "1", "https://x.test/page/7"])}\n`,
   );
 });
 
@@ -9358,7 +9364,7 @@ it("shows this computer's encoders under the encoders setting, each by name with
       "    a higher number is a better picture and a larger file",
       "    conversion quality: higher 70, auto 62, smaller 50",
       "    Test again: arroxy queue test-encoder",
-      `  change a number: ${commandLine(["arroxy", "setting", "set", "encoders", "--set", `value=${JSON.stringify(own)}`])}`,
+      `  change a number: ${commandLine(["arroxy", "setting", "set", "encoders", "--set", `value=${jsonWord(own)}`])}`,
       "    your numbers as they are now: change one or add more; an encoder or a word left out takes Arroxy's",
       "    encoders as --set names them, in the order above: libx264, libx265, h264_videotoolbox",
     ].join("\n"),
@@ -9366,7 +9372,7 @@ it("shows this computer's encoders under the encoders setting, each by name with
   expect(table).not.toContain("value:");
   // With none of the user's own, the change is an example.
   expect(await shown("encoders", undefined)).toContain(
-    `  change a number: ${commandLine(["arroxy", "setting", "set", "encoders", "--set", 'value=[{"encoder":"libx264","quality":{"auto":22}}]'])}\n    an example: your numbers replace all you set before; an encoder or a word left out takes Arroxy's`,
+    `  change a number: ${commandLine(["arroxy", "setting", "set", "encoders", "--set", `value=${jsonWord([{ encoder: "libx264", quality: { auto: 22 } }])}`])}\n    an example: your numbers replace all you set before; an encoder or a word left out takes Arroxy's`,
   );
   // The encoder left unset says what Arroxy ships above the cards, as any setting does.
   const unset = await run(["setting", "show", "encoder"], (_, payload) =>

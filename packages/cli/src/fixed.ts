@@ -7,6 +7,7 @@ import { connect, forceStop, hello, stop } from "@arroxy/client/node/connect";
 import type { Refused, Session } from "@arroxy/client/session";
 import { type Coded, type Problem, takesOf } from "@arroxy/client/text";
 import { CONTRACT_VERSION } from "@arroxy/contract/calls";
+import { jsonTyped } from "@arroxy/os/commandLine";
 import { coreStopped, dataFolder, noCore, saidOnce } from "./core.ts";
 import { flagOfPath, isPartPath, namesField, type Renames } from "./flags.ts";
 import {
@@ -134,7 +135,8 @@ const breakOf = (text: string) => {
 // it, which an editor may save and JSON lets a reader skip, is skipped.
 const jsonArg = (s: string) =>
   Effect.gen(function* () {
-    const text = (s === "-" ? yield* Effect.promise(stdinText) : s).replace(/^\uFEFF/, "");
+    const given = s === "-" ? yield* Effect.promise(stdinText) : jsonTyped(s);
+    const text = given.replace(/^\uFEFF/, "");
     try {
       return JSON.parse(text) as unknown;
     } catch {

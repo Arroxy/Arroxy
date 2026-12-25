@@ -57,6 +57,7 @@ import {
   stdout,
 } from "./out.ts";
 import { inEnglish, language, say } from "./say.ts";
+import { typedWords } from "@arroxy/os/commandLine";
 import { hostCommand, hostConfig, hostLine, hostPrompt } from "@arroxy/os/hostCommand";
 import { thisInstall } from "@arroxy/os/installKind";
 import { checkout } from "@arroxy/os/dataFolder";
@@ -556,7 +557,7 @@ export const exitCode = (exit: EffectExit.Exit<unknown, unknown>): number => {
 };
 
 if (import.meta.main) {
-  const fiber = Effect.runFork(program(process.argv.slice(2)));
+  const fiber = Effect.runFork(program(typedWords(process.argv.slice(2))));
   process.once("SIGINT", () => Effect.runFork(Fiber.interrupt(fiber)));
   // A reader that stops early, as `head` does, ends the run quietly: what
   // ran stops, and the exit is 0.  A Unix tool dies of SIGPIPE (141) here;

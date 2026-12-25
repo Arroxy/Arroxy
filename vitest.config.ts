@@ -187,6 +187,7 @@ const startsProcesses = [
   "packages/engine-ytdlp/test/capture.test.ts",
   "packages/journey/test/journey.test.ts",
   "packages/mcp/test/replace.test.ts",
+  "packages/os/test/commandLine.test.ts",
   "packages/os/test/launch.test.ts",
   "packages/os/test/os.test.ts",
   "packages/shell/test/bundle.test.ts",

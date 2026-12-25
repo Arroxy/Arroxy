@@ -142,7 +142,7 @@ export const hostConfig = (c: Runs): string =>
  * The command and its arguments as one line a host runs, without its
  * variables.  A host starts a program without a shell, so on Windows the
  * line is a program's command line (a path with a space in double quotes),
- * never PowerShell's `& '…'`; elsewhere it is a POSIX shell's, which fits
+ * never PowerShell's `& "…"`; elsewhere it is a POSIX shell's, which fits
  * both a host and a terminal.
  */
 export const hostLine = (c: Runs, platform: NodeJS.Platform = process.platform): string =>

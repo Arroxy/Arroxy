@@ -27,6 +27,7 @@ import {
 import { TestClock } from "effect/testing";
 import { NodeFileSystem } from "@effect/platform-node";
 import { browserProfiles } from "@arroxy/engine-ytdlp/ytdlp";
+import { shellWord } from "@arroxy/os/commandLine";
 import { NoDisplay, NotTaken } from "@arroxy/os/opening";
 import { openDatabase } from "../src/db.ts";
 import { filledChapters, shiftChapters } from "../src/media-cuts.ts";
@@ -3461,8 +3462,7 @@ it.effect(
           {
             code: "this_device_only",
             params: {
-              command:
-                "arroxy setting set browser --value-name firefox --value-profile '~/ff/work'",
+              command: `arroxy setting set browser --value-name firefox --value-profile ${shellWord("~/ff/work")}`,
             },
           },
         ],

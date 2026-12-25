@@ -18,7 +18,7 @@ import { checksLink, keptOf } from "@arroxy/client/status";
 import { startTimeTyped } from "@arroxy/client/startTime";
 import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
 import { type Coded, codeKey } from "@arroxy/client/text";
-import { commandLine } from "@arroxy/os/commandLine";
+import { commandLine, jsonTyped } from "@arroxy/os/commandLine";
 import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
 import { AddReport, WaitAnswer } from "@arroxy/contract/calls";
@@ -1049,7 +1049,7 @@ const optionNamed = (p: Obj, text: string, w: Wording): Obj | undefined => {
   const options = (p["options"] as ReadonlyArray<Obj> | undefined) ?? [];
   let parsed: unknown = text;
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(jsonTyped(text));
   } catch {
     // the text itself
   }
@@ -1131,7 +1131,8 @@ export const pickOption = (
   const options = p["options"] as ReadonlyArray<Obj> | undefined;
   if (options === undefined) {
     try {
-      return { value: JSON.parse(text) };
+      // Text in single quotes of its own, such as a names pattern, is no JSON.
+      return { value: JSON.parse(/^\s*[[{]/.test(text) ? jsonTyped(text) : text) };
     } catch {
       return { value: text };
     }
@@ -1973,15 +1974,13 @@ export const planCommand = (view: SchemaView) => {
         const againCommand = (i: NonNullable<(typeof answer.planned)[number]["input"]>) => {
           const call = i.actions.find((a) => a.code === "download_again")?.call as Obj | undefined;
           const words = flags.words((call?.["choices"] as Obj | undefined) ?? {});
-          // A `--set` stays last (`FieldFlags.words`).
           return commandLine([
             "arroxy",
             "add",
             ...(profile === undefined ? [] : ["--profile", profile]),
-            ...words.filter(([f]) => f !== "--set").flat(),
+            ...words.flat(),
             "--again",
             String((i.input as Obj)["url"] ?? ""),
-            ...words.filter(([f]) => f === "--set").flat(),
           ]);
         };
         const verdictLine = (v: NonNullable<(typeof answer.planned)[number]["input"]>["verdict"]) =>
@@ -2007,19 +2006,16 @@ export const planCommand = (view: SchemaView) => {
           const images = i.list?.kind === "gallery" ? "yes" : "no";
           const url = String((i.input as Obj)["url"] ?? "");
           const { howMany: _, ...rest } = choices;
-          const words = flags.words(rest);
-          // A `--set` stays last (`FieldFlags.words`).
-          const set = words.filter(([f]) => f === "--set").flat();
+          const words = flags.words(rest).flat();
           const add = (n: string) =>
             commandLine([
               "arroxy",
               "add",
               ...(profile === undefined ? [] : ["--profile", profile]),
-              ...words.filter(([f]) => f !== "--set").flat(),
+              ...words,
               "--how-many",
               n,
               url,
-              ...set,
             ]);
           return [
             say("follow.unsaid", { images }),

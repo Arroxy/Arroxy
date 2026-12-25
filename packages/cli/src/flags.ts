@@ -368,11 +368,8 @@ export const fieldFlags = (
           out[x.of.whole] = taggedValue(x.field, out[x.of.whole] as Obj);
       return out;
     },
-    // A `--set` comes last: on Windows its JSON's `"` puts it and every
-    // word after it past PowerShell's `--%` (commandLine.ts), where only
-    // `jsonWord`'s JSON is safe.
-    words: (values) => {
-      const pairs = Object.entries(values).flatMap(([k, v]) => {
+    words: (values) =>
+      Object.entries(values).flatMap(([k, v]) => {
         const all = Array.isArray(v) ? v : [v];
         const whole = kept.find((x) => typesWhole(x) && x.field.key === k);
         if (whole !== undefined && all.every((x) => scalar(x) || x === null))
@@ -399,9 +396,7 @@ export const fieldFlags = (
         )
           return named.flatMap((n) => n.xs.map((x) => [`--${n.flag!.name}`, String(x)] as const));
         return [["--set", `${k}=${jsonWord(v)}`] as const];
-      });
-      return [...pairs.filter(([f]) => f !== "--set"), ...pairs.filter(([f]) => f === "--set")];
-    },
+      }),
   };
 };
 
