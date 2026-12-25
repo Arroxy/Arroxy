@@ -2,7 +2,7 @@
 // controls, and a body that scrolls; and the titled groups of labelled rows
 // settings-like screens are made of.
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import {
   FindScope,
   type FoundBy,
@@ -92,10 +92,16 @@ function Toggle() {
  */
 export function ScreenBar({
   title,
+  under,
   children,
   className,
 }: {
   title: string;
+  /**
+   * The screen this is a page of, as a list's page of the Library: named
+   * before the title, which then always shows, and the way back to it.
+   */
+  under?: { readonly name: string; readonly go: () => void };
   children?: ReactNode;
   className?: string;
 }) {
@@ -112,11 +118,32 @@ export function ScreenBar({
       )}
     >
       <SidebarToggle />
+      {under ? (
+        <>
+          <Button
+            variant="link"
+            size="sm"
+            // In little room the title keeps it, and the way back is an arrow.
+            className="shrink-0 px-1 text-base font-semibold"
+            aria-label={under.name}
+            onClick={under.go}
+          >
+            <ChevronLeft aria-hidden className="hidden rtl:-scale-x-100 @max-2xl/bar:block" />
+            <span className="@max-2xl/bar:hidden">{under.name}</span>
+          </Button>
+          <ChevronRight
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100 @max-2xl/bar:hidden"
+          />
+        </>
+      ) : null}
       <h1
         className={cn(
           "min-w-0 truncate text-base font-semibold",
-          !isMobile && state !== "collapsed" && "sr-only",
+          !under && !isMobile && state !== "collapsed" && "sr-only",
         )}
+        // A page's title, a list's own, may be cut.
+        title={under ? title : undefined}
       >
         {title}
       </h1>

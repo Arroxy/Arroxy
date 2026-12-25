@@ -14,7 +14,7 @@ import {
 } from "react";
 import type { OffParts } from "@arroxy/contract/areas";
 import { FindPage, WriteReport as WriteReportDef } from "@arroxy/contract/calls";
-import { forward, read } from "@arroxy/contract/decode";
+import { forward, read, readProjected } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
 import {
   AddRecord,
@@ -56,6 +56,8 @@ import type {
   Defaults,
   Device,
   Followed,
+  ActedOn,
+  LibraryItem,
   FeedbackRead,
   VoteRead,
   ImportRead,
@@ -1522,6 +1524,139 @@ export function useRead<T>(of: object | undefined, changes: unknown, most?: numb
   return key === undefined ? unread : got;
 }
 const unread: Reading<never> = { records: undefined, whole: false };
+
+/**
+ * How many records `of` holds for each value of `by`, kept current while the
+ * calling component shows them: undefined until the core's first count, or
+ * when it refuses. For a set of items or results, whose counts the core
+ * sends again as they change.
+ */
+export function useCounts(of: object, by: string): ReadonlyArray<Counted> | undefined {
+  const l = useCore();
+  const name = `counts ${by} ${refKey(of)}`;
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of` and `by`
+  useEffect(() => l.follow(name, of, { groupBy: by }), [l, name]);
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  return set?.refused === undefined
+    ? (set?.groups as ReadonlyArray<Counted> | undefined)
+    : undefined;
+}
+
+/** The device's text size, for what is laid out by it: its caller is drawn again only when that changes. */
+export function useTextSize(): number {
+  const l = useCore();
+  return useSyncExternalStore(l.subscribe, () => prefsOf(deviceOf(l.get()), null).textSize);
+}
+
+/** Reads the result `id` names once, for a press that acts on its file; undefined for one gone. */
+export function useReadResult(): (id: string) => Promise<Result | undefined> {
+  const l = useCore();
+  return useCallback(
+    async (id) => {
+      const r = await l.call("get", { ref: { _tag: "result", id } });
+      return (r as { _tag?: unknown })._tag === "absent"
+        ? undefined
+        : (read(ResultRecord, r) as Result);
+    },
+    [l],
+  );
+}
+
+/**
+ * The items `keys` name, followed while the calling component shows them, so
+ * a row says what became of its files and offers what the core offers now;
+ * one the library has no record of is absent. `read` is false until the
+ * core's first snapshot of these keys; until then those read before stay.
+ */
+export function useItems(keys: ReadonlyArray<{ readonly site: string; readonly id: string }>): {
+  readonly items: ReadonlyArray<LibraryItem>;
+  readonly read: boolean;
+} {
+  const l = useCore();
+  const ids = keys
+    .map(({ site, id }) => ({ site, id }))
+    .toSorted((a, b) => (refKey(a) < refKey(b) ? -1 : 1));
+  const of = { _tag: "item", where: { ids } };
+  const name = `items ${refKey(of)}`;
+  const none = keys.length === 0;
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `keys`
+  useEffect(() => (none ? undefined : l.follow(name, of)), [l, name, none]);
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  const last = useRef<ReadonlyArray<LibraryItem>>([]);
+  return useMemo(() => {
+    if (none) return { items: [], read: true };
+    if (set === undefined || set.refused !== undefined)
+      return { items: last.current, read: set !== undefined };
+    last.current = [...set.records.values()] as unknown as ReadonlyArray<LibraryItem>;
+    return { items: last.current, read: true };
+  }, [set, none]);
+}
+
+/** How many items one ask names: thousands picked are read some at a time. */
+const NAMED = 200;
+
+/**
+ * What each of the items `keys` name offers, read once as it joins them, so
+ * thousands picked one page after another are each read once: undefined until
+ * all are in.  One the library has no record of is absent.
+ */
+export function useActedOn(
+  keys: ReadonlyArray<{ readonly site: string; readonly id: string }>,
+): ReadonlyArray<ActedOn> | undefined {
+  const l = useCore();
+  const [known, setKnown] = useState<ReadonlyMap<string, ActedOn | undefined>>(new Map());
+  const asked = useRef(new Set<string>());
+  const names = keys.map((k) => refKey({ site: k.site, id: k.id }));
+  const all = names.join(" ");
+  useEffect(() => {
+    const fresh = keys.filter((_, i) => !asked.current.has(names[i]!));
+    for (let at = 0; at < fresh.length; at += NAMED) {
+      const some = fresh.slice(at, at + NAMED).map(({ site, id }) => ({ site, id }));
+      for (const k of some) asked.current.add(refKey(k));
+      const page = async (after?: string): Promise<ReadonlyArray<ActedOn>> => {
+        const r = (await l.call("find", {
+          of: { _tag: "item", where: { ids: some } },
+          fields: ["message", "actions"],
+          page: { limit: NAMED, ...(after === undefined ? {} : { after }) },
+        })) as { readonly next?: string };
+        const answer = read(FindPage, r);
+        const got =
+          answer._tag !== "projected"
+            ? []
+            : answer.projected.map(
+                (p) =>
+                  ({ ...readProjected(p), ref: p.ref, revision: p.revision }) as unknown as ActedOn,
+              );
+        return r.next === undefined ? got : [...got, ...(await page(r.next))];
+      };
+      void page().then(
+        (got) =>
+          setKnown((was) => {
+            const now = new Map(was);
+            for (const k of some) now.set(refKey(k), undefined);
+            for (const i of got) now.set(refKey({ site: i.ref.site, id: i.ref.id }), i);
+            return now;
+          }),
+        // Asked for again with the next pick.
+        () => {
+          for (const k of some) asked.current.delete(refKey(k));
+        },
+      );
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `all` stands for `keys`
+  }, [l, all]);
+  return useMemo(
+    () =>
+      names.every((k) => known.has(k))
+        ? names.flatMap((k) => {
+            const i = known.get(k);
+            return i === undefined ? [] : [i];
+          })
+        : undefined,
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `all` stands for `names`
+    [known, all],
+  );
+}
 
 /**
  * The sites Explore's Home offers past the ones you download from, as the

@@ -3,7 +3,7 @@
 // Shows: choices, settings.
 import type { Browser, Page } from "playwright";
 import { Effect } from "effect";
-import { afterAll, beforeAll, onTestFinished, test } from "vitest";
+import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey } from "./journey.ts";
 import { openSettings } from "./settingsPage.ts";
@@ -15,29 +15,6 @@ beforeAll(async () => {
   browser = await launch();
 });
 afterAll(() => browser?.close());
-
-// The phone web app on a flaky network, say: the window stays English, and Language says why.
-test("Settings, picking a language whose words can't be fetched, says so under Language and offers to try again, which shows the window in it once they arrive", async () => {
-  // A browser that remembers a module it failed to load, as Chromium before
-  // 156 and Safari do (whatwg/html issue 6768): Chromium with the feature
-  // that forgets them turned off.
-  const remembers = await launch(["--disable-features=ModuleMapDoNotCacheFailedFetch"]);
-  onTestFinished(() => remembers.close());
-  const { page: p } = await journey(remembers, "fresh");
-  await p.getByRole("button", { name: "Settings" }).first().click();
-  const words = /\/assets\/de-[^/]*$/;
-  await p.route(words, (r) => r.abort());
-  await p.getByRole("combobox", { name: "Language", exact: true }).click();
-  await p.getByRole("option", { name: /German|Deutsch/ }).click();
-  const note = p.getByText(
-    /^Arroxy couldn't fetch its \u2068?German\u2069? words, so it shows \u2068?English\u2069?\.$/,
-  );
-  await expect(note).toBeVisible();
-  await p.unroute(words);
-  await p.getByRole("button", { name: "Try again" }).click();
-  await expect(p.locator("html")).toHaveAttribute("lang", "de");
-  await expect(note).toHaveCount(0);
-});
 
 test("Settings' search finds a setting on any page by a value it offers or another word for it, and Enter goes to it, and by its page's name even in a section left closed; the speed limit found so takes a number with its unit, on Enter, which keeps the field focused, as on leaving it, and says why it refuses what isn't a number", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");

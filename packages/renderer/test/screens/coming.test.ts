@@ -18,7 +18,7 @@ const sidebar = (p: Page) => p.getByRole("navigation");
 // The one sidebar entry, as wide or as an icon, that opens the menu of what is coming.
 const coming = (p: Page) => sidebar(p).getByRole("button", { name: "Coming soon", exact: true });
 const menu = (p: Page) => p.getByRole("menu");
-// A voted entry's name goes on with its mark's ("Library Vote for Library sent").
+// A voted entry's name goes on with its mark's ("Subscriptions Vote for Subscriptions sent").
 const entry = (p: Page, name: string) =>
   menu(p).getByRole("menuitem", { name: new RegExp(`^${name}(?: Vote for .* sent)?$`) });
 /** Opens the Coming soon menu and picks the feature `name`. */
@@ -33,13 +33,13 @@ const reports = async (scenario: { pull: (l: string) => Promise<unknown> }) =>
 // A vote is feedback, so it is the person's to send: nothing leaves before the yes.
 test("I want this asks first, and a vote reaches Feedback only after the yes", async () => {
   const { page: p, scenario, a11y } = await journey(browser, "feedback-intake");
-  await open(p, "Library");
+  await open(p, "Subscriptions");
   const want = page(p).getByRole("button", { name: "I want this" });
   await want.click();
   // It says exactly what the vote carries, and has sent nothing.
   await expect(
     page(p).getByText(
-      "Tell Arroxy's makers you want Library? It sends the feature's name, your Arroxy version, your system and your language, and nothing else.",
+      "Tell Arroxy's makers you want Subscriptions? It sends the feature's name, your Arroxy version, your system and your language, and nothing else.",
     ),
   ).toBeVisible();
   await a11y("the vote's question");
@@ -53,8 +53,8 @@ test("I want this asks first, and a vote reaches Feedback only after the yes", a
   await expect(want).toBeVisible();
   // Leaving the question unanswered sends nothing either.
   await want.click();
+  await open(p, "Your own themes");
   await open(p, "Subscriptions");
-  await open(p, "Library");
   await expect(want).toBeVisible();
   expect(await reports(scenario)).toEqual([]);
   // A held Enter opens the question, and its repeats never answer it.
@@ -76,15 +76,15 @@ test("I want this asks first, and a vote reaches Feedback only after the yes", a
   const sent = await reports(scenario);
   expect(sent).toHaveLength(1);
   const wire = JSON.parse(sent[0] ?? "{}");
-  expect(wire).toMatchObject({ message: "I want this: library" });
+  expect(wire).toMatchObject({ message: "I want this: subscriptions" });
   // Only the feature's name beside the app and machine line: no diagnostics, no contact.
   expect(wire).not.toHaveProperty("diagnostics");
   expect(wire).not.toHaveProperty("contact");
   // The page of another entry has its own vote, and a vote sent stays noted.
-  await open(p, "Subscriptions");
+  await open(p, "Your own themes");
   await expect(page(p).getByRole("button", { name: "I want this" })).toBeVisible();
   await p.reload();
-  await open(p, "Library");
+  await open(p, "Subscriptions");
   await expect(page(p).getByText("Noted. Thank you.")).toBeVisible();
   await expect(page(p).getByRole("button", { name: "I want this" })).toHaveCount(0);
   expect(await reports(scenario)).toHaveLength(1);

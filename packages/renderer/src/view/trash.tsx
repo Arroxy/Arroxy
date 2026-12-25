@@ -52,6 +52,23 @@ const removal = (batch: ReadonlyArray<unknown>) =>
 /** How many files the question names; the rest are counted. */
 const SHOWN = 8;
 
+/** The files a yes deletes for good, each with why the trash won't take it: the first few by name. */
+export function FilesForGood({ files }: { files: ForGood["files"] }) {
+  const x = useText();
+  return files.length === 0 ? null : (
+    <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto text-xs text-muted-foreground">
+      {files.slice(0, SHOWN).map((f) => (
+        <li key={f.path} className="[overflow-wrap:anywhere]">
+          <CodedText kind="skip" c={{ code: "goes_for_good", message: f.path, params: { ...f } }} />
+        </li>
+      ))}
+      {files.length > SHOWN ? (
+        <li>{x.t("confirm.forGood.more", { count: files.length - SHOWN })}</li>
+      ) : null}
+    </ul>
+  );
+}
+
 type Asking =
   // `results`: none while a list's are still read, as a long one's take a moment.
   | { readonly _tag: "several"; readonly results: ReadonlyArray<string> | undefined }
@@ -170,21 +187,7 @@ export function useTrash(
             {x.t(`confirm.${words}.body`, { count })}
           </DialogDescription>
         </DialogHeader>
-        {files.length > 0 ? (
-          <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto text-xs text-muted-foreground">
-            {files.slice(0, SHOWN).map((f) => (
-              <li key={f.path} className="[overflow-wrap:anywhere]">
-                <CodedText
-                  kind="skip"
-                  c={{ code: "goes_for_good", message: f.path, params: { ...f } }}
-                />
-              </li>
-            ))}
-            {files.length > SHOWN ? (
-              <li>{x.t("confirm.forGood.more", { count: files.length - SHOWN })}</li>
-            ) : null}
-          </ul>
-        ) : null}
+        <FilesForGood files={files} />
         <DialogFooter>
           <Button variant="outline" onClick={close}>
             {x.t("confirm.keep", { count })}

@@ -1,0 +1,289 @@
+// The Library: every thing downloaded, once, a list as one entry with what
+// it has and lacks, newest first, as pictures; and a list's own page.  The
+// search stands in the top row, the chips and the filters over the pictures.
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  type ChipOption,
+  Chips,
+  type FilterGroup,
+  FilterMenu,
+  PickedChip,
+} from "@/components/filter-bar";
+import { FindBox } from "@/components/find-box";
+import { Mascot } from "@/components/mascot";
+import { ScreenBar } from "@/components/page";
+import { Button } from "@/components/ui/button";
+import { useText } from "@/i18n";
+import { type LibraryItem, useCounts, useCountsOnce, usePaged } from "@/store";
+import {
+  type Chip,
+  chipCounts,
+  everything,
+  filtered,
+  keyOf,
+  kinds,
+  newestFirst,
+  pick,
+  type Picked,
+  shownBy,
+  underChips,
+  usePicked,
+  withSpan,
+} from "@/view/libraryEntries";
+import type { At } from "@/view/nav";
+import { type Span, spans } from "@/view/span";
+import { ListPage } from "./ListPage";
+import { PickedBar, PickedMenu } from "./PickedBar";
+import { PictureGrid } from "./PictureGrid";
+import { useItemActs } from "./useItemActs";
+import { usePicks } from "./usePicks";
+
+export function LibraryScreen({ list }: { list: At["list"] }) {
+  const picked = usePicked();
+  // Followed on a list's page too, so what was read by then is there on the way back.
+  const read = usePaged<LibraryItem>(shownBy(picked), "newest");
+  return list ? (
+    <ListPage key={keyOf(list)} list={list} />
+  ) : (
+    <Entries picked={picked} read={read} />
+  );
+}
+
+/** What is typed in a search, and what of it is asked, a moment after typing stops. */
+export function useTyped(text: string, ask: (text: string) => void) {
+  const [typed, setTyped] = useState(text);
+  useEffect(() => {
+    if (typed.trim() === text) return;
+    const later = setTimeout(() => ask(typed.trim()), 250);
+    return () => clearTimeout(later);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `ask` is a new one each time and does the same
+  }, [typed, text]);
+  // Emptied from elsewhere, as by Show all, it empties too.
+  useEffect(() => {
+    if (text === "") setTyped("");
+  }, [text]);
+  return [typed, setTyped] as const;
+}
+
+function Entries({
+  picked,
+  read,
+}: {
+  picked: Picked;
+  read: ReturnType<typeof usePaged<LibraryItem>>;
+}) {
+  const x = useText();
+  const [typed, setTyped] = useTyped(picked.text, (text) => pick({ text }));
+  // A span's start holds until this computer's next midnight: Today is then the new day.
+  useEffect(() => {
+    if (picked.span === "any") return;
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    const later = setTimeout(
+      () => pick(withSpan(picked, picked.span, new Date())),
+      midnight.getTime() - Date.now(),
+    );
+    return () => clearTimeout(later);
+  }, [picked]);
+  const groups = useCounts(underChips(picked), "chip");
+  const counts = useMemo(() => (groups ? chipCounts(picked, groups) : undefined), [groups, picked]);
+  const items = useMemo(() => (read ? newestFirst(read.records, read.ahead) : []), [read]);
+  const rows = useMemo(
+    () => items.map((i) => ({ key: keyOf(i.ref), ids: [keyOf(i.ref)] })),
+    [items],
+  );
+  const more = read?.refused ? undefined : read?.more;
+  const picks = usePicks(rows, { complete: read !== undefined && more === undefined, more });
+  const { acts, dialog } = useItemActs(picks.drop);
+  const chosen = picks.bulk ? items.filter((i) => picks.picked(keyOf(i.ref))) : [];
+  const total = counts?.[picked.chip];
+  // The chips that hold something, and the one picked.
+  const options = ([...kinds] as Chip[]).filter((c) => counts?.[c] || c === picked.chip);
+  const chip = (key: Chip): ChipOption<Chip> => ({
+    key,
+    label: x.t(`library.chip.${key}`),
+    count: counts === undefined ? undefined : (counts[key] ?? 0),
+    unit: x.t("library.unit", { count: counts?.[key] ?? 0 }),
+  });
+  const media = [chip("media"), ...options.map(chip)];
+  const files = counts?.files || picked.chip === "files" ? [chip("files")] : [];
+  const chips = (options: ReadonlyArray<ChipOption<Chip>>, label: string) => (
+    <Chips
+      label={label}
+      options={options}
+      short={false}
+      wrap
+      picked={picked.chip}
+      onPick={(to) => pick({ chip: to })}
+    />
+  );
+  // Called by the filter menu, once it is open.
+  const useGroups = () => useFilterGroups(picked);
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <ScreenBar title={x.t("nav.library")}>
+        <FindBox
+          value={typed}
+          onChange={setTyped}
+          placeholder={x.t("library.search")}
+          label={x.t("library.searchLabel")}
+          className="min-w-32 flex-1"
+          cover="@max-lg/bar:inset-x-2 @max-lg/bar:inset-y-1.5 @max-lg/bar:ms-(--clear-start) @max-lg/bar:me-(--clear-end)"
+        />
+      </ScreenBar>
+      <div data-ground="stage" data-column="list" className="flex min-h-0 flex-1 flex-col">
+        <div className="@container/bar relative flex min-h-9 items-start gap-2 px-4 pt-2 pb-3">
+          {picks.bulk ? (
+            <PickedBar
+              items={chosen}
+              count={picks.sel.picked.size}
+              hidden={picks.sel.picked.size - chosen.length}
+              acts={acts}
+              onDrop={picks.drop}
+            />
+          ) : (
+            <>
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                {chips(media, x.t("queue.show"))}
+                {files.length > 0 ? chips(files, x.t("library.chip.files")) : null}
+              </div>
+              <div className="ms-auto flex items-center gap-2">
+                <FilterMenu on={filtered(picked)} useGroups={useGroups} />
+              </div>
+            </>
+          )}
+        </div>
+        <PickedLine picked={picked} />
+        {items.length > 0 ? (
+          <PictureGrid
+            // Another pick is another list, read from its top.
+            key={JSON.stringify(picked)}
+            items={items}
+            rows={rows}
+            acts={acts}
+            picks={picks}
+            label={x.t("nav.library")}
+            total={total}
+            more={more}
+            foot={total === undefined ? null : x.t("library.inAll", { count: total })}
+            saysOut={!picked.takenOut}
+            bulkMenu={(at) => <PickedMenu items={chosen} acts={acts} place={at} />}
+          />
+        ) : read === undefined || counts === undefined ? null : (
+          <Nothing picked={picked} counts={counts} />
+        )}
+      </div>
+      {dialog}
+    </div>
+  );
+}
+
+function useFilterGroups(picked: Picked): ReadonlyArray<FilterGroup> {
+  const x = useText();
+  const sites = useCountsOnce(shownBy({ ...picked, sites: [] }), "site");
+  const counts = new Map(sites?.map((g) => [g.key["site"]!, g.count]));
+  return [
+    {
+      key: "site",
+      label: x.t("queue.filterSite"),
+      options: [...new Set([...picked.sites, ...counts.keys()])]
+        .map((key) => ({ key, label: x.name.site(key), count: counts.get(key) }))
+        .sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label)),
+      many: true,
+      picked: picked.sites,
+      onPick: (to) => pick({ sites: to }),
+    },
+    {
+      key: "when",
+      label: x.t("library.when"),
+      options: spans.map((v) => ({ key: v, label: x.t(`done.span.${v}`) })),
+      picked: picked.span,
+      onPick: (v) => pick(withSpan(picked, v as Span, new Date())),
+    },
+    {
+      key: "shown",
+      label: x.t("library.hidden"),
+      options: [{ key: "taken_out", label: x.t("library.takenOut") }],
+      many: true,
+      picked: picked.takenOut ? ["taken_out"] : [],
+      onPick: (to) => pick({ takenOut: to.length > 0 }),
+    },
+  ];
+}
+
+/** The filters picked, each a chip its ✕ takes off; under Taken out, what being there means. */
+function PickedLine({ picked }: { picked: Picked }) {
+  const x = useText();
+  if (!filtered(picked)) return null;
+  const taken: ReadonlyArray<{ readonly name: string; readonly without: Partial<Picked> }> = [
+    ...picked.sites.map((site) => ({
+      name: x.name.site(site),
+      without: { sites: picked.sites.filter((k) => k !== site) },
+    })),
+    ...(picked.span === "any"
+      ? []
+      : [
+          {
+            name: x.t(`done.span.${picked.span}`),
+            without: { span: "any", after: undefined } as const,
+          },
+        ]),
+    ...(picked.takenOut ? [{ name: x.t("library.takenOut"), without: { takenOut: false } }] : []),
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-4 pb-3 text-xs text-muted-foreground">
+      {taken.map((t) => (
+        <PickedChip key={t.name} name={t.name} onOff={() => pick({ ...t.without })} />
+      ))}
+      {picked.takenOut ? <span>{x.t("library.takenOutHint")}</span> : null}
+    </div>
+  );
+}
+
+/** What the Library says with nothing to show for what is picked. */
+function Nothing({
+  picked,
+  counts,
+}: {
+  picked: Picked;
+  counts: Readonly<Partial<Record<Chip, number>>>;
+}) {
+  const x = useText();
+  const searched = picked.text !== "";
+  // Plain files alone: the first view is empty, and what there is stands under Files.
+  const files = picked.chip === "media" && !filtered(picked) && !searched ? (counts.files ?? 0) : 0;
+  const said: { readonly text: string; readonly body?: string; readonly button?: ReactNode } =
+    searched || picked.sites.length > 0 || picked.span !== "any"
+      ? {
+          text: searched
+            ? x.t("library.empty.search", { text: picked.text })
+            : x.t("library.empty.filter"),
+          button: (
+            <Button variant="outline" size="sm" onClick={() => pick(everything)}>
+              {x.t("queue.showAll")}
+            </Button>
+          ),
+        }
+      : picked.takenOut
+        ? { text: x.t("library.empty.takenOut"), body: x.t("library.empty.takenOutBody") }
+        : files > 0
+          ? {
+              text: x.t("library.empty.media"),
+              button: (
+                <Button variant="outline" size="sm" onClick={() => pick({ chip: "files" })}>
+                  {x.t("library.empty.toFiles", { count: files })}
+                </Button>
+              ),
+            }
+          : picked.chip === "media"
+            ? { text: x.t("library.empty.all"), body: x.t("library.empty.allBody") }
+            : { text: x.t("library.empty.chip") };
+  return (
+    <div className="flex flex-col items-center gap-3 px-4 py-20 text-center text-sm text-muted-foreground">
+      {searched || filtered(picked) ? null : <Mascot pose="hi" className="h-24" />}
+      <p className="font-medium text-foreground">{said.text}</p>
+      {said.body ? <p className="max-w-md text-pretty">{said.body}</p> : null}
+      {said.button}
+    </div>
+  );
+}

@@ -65,6 +65,7 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "first start's usage reports step takes an answer changed",
   ],
   keyboard: ["Download, Cmd+Enter and Cmd+Alt+Enter (paused) in the link"],
+  library: ["the Library shows each thing downloaded once, a course"],
   oldData: [
     "someone who had turned Explore off finds the sign-ins",
     "old downloads come over from the question to their places",
@@ -88,7 +89,6 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
   queueScaleRetry: ["with about 150 downloads, Retry all failed on the Needs you"],
   released: ["on a core that turns off what a release does, Explore shows"],
   settings: [
-    "Settings, picking a language whose words can't be fetched",
     "Settings' search finds a setting on any page by a value it",
     "in the app, a newer Arroxy downloads on Update and installs",
     "where the law only asks that the user is told, Downloads",

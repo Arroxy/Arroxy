@@ -8,6 +8,7 @@ import {
   Compass,
   Download,
   KeyRound,
+  Library,
   Lightbulb,
   ScrollText,
   Settings,
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useText } from "@/i18n";
 import { useOff } from "@/store";
+import { useLibraryOn } from "@/view/libraryEntries";
 import { cn } from "@/lib/utils";
 import { useTopOfSidebar } from "@/view/topRow";
 import { ComingNav } from "@/screens/coming/ComingNav";
@@ -49,9 +51,13 @@ export function ScreensNav({
   const top = useTopOfSidebar();
   const x = useText();
   const off = useOff();
+  const library = useLibraryOn();
   const transcripts = off !== undefined && !off.has("transcripts");
   const nav = [
     { id: "queue", icon: Download, badge: needs, says: "nav.needYou", warn: true },
+    ...(library
+      ? ([{ id: "library", icon: Library, badge: 0, says: "", warn: false }] as const)
+      : []),
     ...(transcripts
       ? ([{ id: "transcripts", icon: ScrollText, badge: 0, says: "", warn: false }] as const)
       : []),

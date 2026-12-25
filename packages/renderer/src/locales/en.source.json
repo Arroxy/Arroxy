@@ -29,6 +29,11 @@
       "text": "{screen}, {count}",
       "note": "Accessible label for a sidebar item that has a badge. {screen} is the screen name, such as Downloads, and {count} is the already-written phrase such as the number that need you."
     },
+    "library": {
+      "text": "Library",
+      "note": "Sidebar item and heading of the screen that shows everything the person downloaded, each thing once: videos, albums, courses, documents. Same word as in the Coming group.",
+      "limit": 15
+    },
     "profiles": {
       "text": "Profiles",
       "note": "Sidebar item that opens the screen of download profiles (saved sets of quality, format and folder choices). Names a screen."
@@ -98,6 +103,470 @@
     "canDo": {
       "text": "What Arroxy can do",
       "note": "Entry at the foot of the sidebar, with a light bulb, and the title of the page it opens: every feature with a short animation."
+    }
+  },
+  "library": {
+    "search": {
+      "text": "Title, artist or file",
+      "note": "Placeholder of the search box at the top of the Library screen: what a search finds. Keep it short, since a phone shows it whole."
+    },
+    "searchLabel": {
+      "text": "Search the Library",
+      "note": "Accessible name of the search box at the top of the Library screen."
+    },
+    "searchThese": {
+      "text": "Search these {word, select, lessons {lessons} tracks {tracks} episodes {episodes} videos {videos} other {items}}",
+      "note": "Placeholder and name of the search box on the page of one course, album, podcast or playlist: it searches only the things in it. {word} is what the list's things are called: lessons of a course, tracks of an album, episodes of a podcast or show, videos of a playlist or channel, else items."
+    },
+    "unit": {
+      "text": "{count, plural, one {thing} other {things}}",
+      "note": "Read by a screen reader after a number on a button of the Library, as in 'Music 14 things': what the number counts. Never shown."
+    },
+    "chip": {
+      "media": {
+        "text": "Media",
+        "note": "Button over the Library that shows everything but plain files: videos, music, podcasts, courses, documents. The first one, picked at the start.",
+        "limit": 12
+      },
+      "videos": {
+        "text": "Videos",
+        "note": "Button over the Library that shows only videos.",
+        "limit": 12
+      },
+      "music": {
+        "text": "Music",
+        "note": "Button over the Library that shows only music.",
+        "limit": 12
+      },
+      "podcasts": {
+        "text": "Podcasts",
+        "note": "Button over the Library that shows only podcasts.",
+        "limit": 12
+      },
+      "shows": {
+        "text": "Shows",
+        "note": "Button over the Library that shows only series (TV shows).",
+        "limit": 12
+      },
+      "films": {
+        "text": "Films",
+        "note": "Button over the Library that shows only films.",
+        "limit": 12
+      },
+      "courses": {
+        "text": "Courses",
+        "note": "Button over the Library that shows only courses, such as a playlist of lessons.",
+        "limit": 12
+      },
+      "books": {
+        "text": "Books",
+        "note": "Button over the Library that shows only books and manga.",
+        "limit": 12
+      },
+      "pictures": {
+        "text": "Pictures",
+        "note": "Button over the Library that shows only pictures.",
+        "limit": 12
+      },
+      "documents": {
+        "text": "Documents",
+        "note": "Button over the Library that shows only documents, such as PDFs.",
+        "limit": 14
+      },
+      "files": {
+        "text": "Files",
+        "note": "Button over the Library, apart from the others, that shows plain files: archives, apps, disk images.",
+        "limit": 12
+      }
+    },
+    "sort": {
+      "course": {
+        "text": "Course",
+        "note": "What an entry of the Library is, under its name: a course, a list of lessons."
+      },
+      "album": {
+        "text": "Album",
+        "note": "What an entry of the Library is, under its name: a music album, a list of tracks."
+      },
+      "podcast": {
+        "text": "Podcast",
+        "note": "What an entry of the Library is, under its name: a podcast, a list of episodes."
+      },
+      "show": {
+        "text": "Show",
+        "note": "What an entry of the Library is, under its name: a TV show, a list of episodes."
+      },
+      "channel": {
+        "text": "Channel",
+        "note": "What an entry of the Library is, under its name: a site's channel, whose videos were downloaded."
+      },
+      "playlist": {
+        "text": "Playlist",
+        "note": "What an entry of the Library is, under its name: a playlist."
+      },
+      "videos": {
+        "text": "Video",
+        "note": "What an entry of the Library is, under its name, when nobody is named as its maker: one video."
+      },
+      "music": {
+        "text": "Song",
+        "note": "What an entry of the Library is, under its name, when nobody is named as its maker: one song or sound file."
+      },
+      "podcasts": {
+        "text": "Episode",
+        "note": "What an entry of the Library is, under its name, when nobody is named as its maker: one episode of a podcast."
+      },
+      "shows": {
+        "text": "Episode",
+        "note": "What an entry of the Library is, under its name, when nobody is named as its maker: one episode of a TV show."
+      },
+      "films": {
+        "text": "Film",
+        "note": "What an entry of the Library is, under its name, when nobody is named as its maker: one film."
+      },
+      "courses": {
+        "text": "Lesson",
+        "note": "What an entry of the Library is, under its name, when nobody is named as its maker: one lesson of a course."
+      },
+      "books": {
+        "text": "Book",
+        "note": "What an entry of the Library is, under its name: one book or manga."
+      },
+      "pictures": {
+        "text": "Picture",
+        "note": "What an entry of the Library is, under its name, when nobody is named as its maker: one picture or set of pictures."
+      },
+      "documents": {
+        "text": "Document",
+        "note": "What an entry of the Library is, under its name: one document, such as a PDF."
+      },
+      "files": {
+        "text": "File",
+        "note": "What an entry of the Library is, under its name: one plain file, such as an archive or an app."
+      }
+    },
+    "things": {
+      "text": "{count, plural, one {# {word, select, lessons {lesson} tracks {track} episodes {episode} videos {video} other {item}}} other {# {word, select, lessons {lessons} tracks {tracks} episodes {episodes} videos {videos} other {items}}}}",
+      "note": "How many things a course, album, podcast or playlist in the Library holds, such as 10 tracks. {word} is what the list's things are called: lessons of a course, tracks of an album, episodes of a podcast or show, videos of a playlist or channel, else items."
+    },
+    "thingsOf": {
+      "text": "{count} of {total, plural, one {# {word, select, lessons {lesson} tracks {track} episodes {episode} videos {video} other {item}}} other {# {word, select, lessons {lessons} tracks {tracks} episodes {episodes} videos {videos} other {items}}}}",
+      "note": "How many things of a list arrived, out of all it holds, such as 22 of 24 lessons. {word} is what the list's things are called: lessons of a course, tracks of an album, episodes of a podcast or show, videos of a playlist or channel, else items."
+    },
+    "ofAll": {
+      "text": "{count} of {total}",
+      "note": "In the corner of a list's picture in the Library: how many of its things arrived out of all, such as 22 of 24. Very little room."
+    },
+    "missing": {
+      "text": "{count, plural, one {# didn't arrive} other {# didn't arrive}}",
+      "note": "Under a list's name in the Library: how many of its videos or songs were never downloaded, because their downloads failed or were cancelled."
+    },
+    "coming": {
+      "text": "{count, plural, one {# on its way} other {# on their way}}",
+      "note": "Under a list's name in the Library: how many of its videos or songs are being downloaded or wait in line."
+    },
+    "today": {
+      "text": "today",
+      "note": "Under a thing's name in the Library, after a separator dot: it was downloaded today. Lowercase, as part of a line."
+    },
+    "notFound": {
+      "text": "Not found",
+      "note": "Under a thing's name in the Library: its file isn't where it was saved anymore, as after the person moved it."
+    },
+    "someNotFound": {
+      "text": "{count, plural, one {# not found} other {# not found}}",
+      "note": "Under a list's name in the Library: how many of its files aren't where they were saved anymore."
+    },
+    "onDrive": {
+      "text": "On “{drive}”, not connected",
+      "note": "Under a thing's name in the Library: its files are on a drive that isn't connected now. {drive} is the drive's name."
+    },
+    "someOnDrive": {
+      "text": "{count, plural, one {# on “{drive}”, not connected} other {# on “{drive}”, not connected}}",
+      "note": "Under a list's name in the Library: how many of its files are on a drive that isn't connected now. {drive} is the drive's name."
+    },
+    "someOffline": {
+      "text": "{count, plural, one {# on a drive that isn't connected} other {# on a drive that isn't connected}}",
+      "note": "Under a list's name in the Library: how many of its files are on a drive that isn't connected now, whose name isn't known."
+    },
+    "goneFrom": {
+      "text": "No longer on {site}",
+      "note": "Under a thing's name in the Library: the site removed it since it was downloaded; the person still has it. {site} is a site's name, such as YouTube."
+    },
+    "takenOut": {
+      "text": "Taken out",
+      "note": "The state of a thing the person hid from the Library with Take out of the Library; its files stay. Also the name of the filter that shows only those."
+    },
+    "takenOutHint": {
+      "text": "Their files stay where they are.",
+      "note": "Beside the filter Taken out in the Library, while only the things the person hid from it show."
+    },
+    "countTakenOut": {
+      "text": "{count, plural, one {# taken out} other {# taken out}}",
+      "note": "On a list's page in the Library: how many of its things the person hid from the Library."
+    },
+    "countGone": {
+      "text": "{count, plural, one {# gone at its site} other {# gone at their site}}",
+      "note": "On a list's page in the Library: how many of its things the site removed before they could be downloaded."
+    },
+    "when": {
+      "text": "Downloaded",
+      "note": "Heading in the Library's filter menu over the time spans Any time, Today, Past 7 days, Past 30 days: when the thing was downloaded."
+    },
+    "hidden": {
+      "text": "Hidden",
+      "note": "Heading in the Library's filter menu over the filter Taken out: things the person hid from the Library."
+    },
+    "inAll": {
+      "text": "{count, number} in all",
+      "note": "Line under the last picture in the Library: how many things there are."
+    },
+    "selection": {
+      "text": "Picked in the Library",
+      "note": "Accessible name of the bar of buttons for the things picked in the Library."
+    },
+    "takes": {
+      "text": "{label} ({count})",
+      "note": "A button for several picked things that only some of them take. {label} is the button's words, such as Take out of the Library; {count}, how many it takes."
+    },
+    "openList": {
+      "text": "Show what's in it",
+      "note": "Menu item of a course, album or playlist in the Library: opens its page."
+    },
+    "showThem": {
+      "text": "{count, plural, one {Show its {word, select, lessons {lesson} tracks {track} episodes {episode} videos {video} other {item}}} other {Show its # {word, select, lessons {lessons} tracks {tracks} episodes {episodes} videos {videos} other {items}}}}",
+      "note": "Main button in the details of a course, album or playlist in the Library: opens its page. {word} is what the list's things are called: lessons of a course, tracks of an album, episodes of a podcast or show, videos of a playlist or channel, else items."
+    },
+    "getMissing": {
+      "text": "{count, plural, one {Get the missing one} other {Get the # missing}}",
+      "note": "Button of a course, album or playlist in the Library: downloads those of its things that never arrived."
+    },
+    "getAll": {
+      "text": "Get all that is missing",
+      "note": "Name of the question, for a screen reader, that asks before many downloads of a list start."
+    },
+    "atSite": {
+      "text": "Open on {site}",
+      "note": "Menu item of a thing in the Library: opens its page in the browser. {site} is a site's name, such as YouTube."
+    },
+    "missingOnly": {
+      "text": "Missing",
+      "note": "Button on a list's page in the Library, beside All: shows only the things of the list that didn't arrive.",
+      "limit": 12
+    },
+    "didntArrive": {
+      "text": "Didn't arrive",
+      "note": "On a row of a list's page in the Library: this video or song was never downloaded, and its download is gone, so nothing says why."
+    },
+    "standing": {
+      "taken_out": {
+        "text": "Taken out",
+        "note": "On a row of a list's page in the Library: the person hid this one from the Library; its file stays."
+      },
+      "coming": {
+        "text": "On its way",
+        "note": "On a row of a list's page in the Library: this one is being downloaded or waits in line."
+      },
+      "trashed": {
+        "text": "Its files were removed",
+        "note": "On a row of a list's page in the Library: this one was downloaded, and its files were moved to the trash since."
+      }
+    },
+    "listGone": {
+      "text": "It isn't in the Library anymore.",
+      "note": "Shown in place of a thing's details or a list's page once it left the Library, as after its files went to the trash."
+    },
+    "empty": {
+      "all": {
+        "text": "Nothing here yet",
+        "note": "Heading of the empty Library: nothing was downloaded yet."
+      },
+      "allBody": {
+        "text": "Everything you download shows here once it's done: each video, song or document, and each playlist, album or course as one.",
+        "note": "Under the heading of the empty Library: what it will hold."
+      },
+      "media": {
+        "text": "No videos, music or documents yet",
+        "note": "Heading of the Library when only plain files were downloaded, which stand under Files."
+      },
+      "toFiles": {
+        "text": "{count, plural, one {Show # file} other {Show # files}}",
+        "note": "Button of the Library when only plain files were downloaded: shows them."
+      },
+      "chip": {
+        "text": "Nothing of this kind",
+        "note": "The Library when the picked kind, such as Podcasts, holds nothing anymore."
+      },
+      "search": {
+        "text": "Nothing matches “{text}”",
+        "note": "The Library or a list's page when the search finds nothing. {text} is what the person typed."
+      },
+      "filter": {
+        "text": "Nothing matches these filters",
+        "note": "The Library when the picked sites and time leave nothing."
+      },
+      "takenOut": {
+        "text": "Nothing is taken out",
+        "note": "The Library under the filter Taken out when the person hid nothing."
+      },
+      "takenOutBody": {
+        "text": "What you take out of the Library waits here, with its files, until you put it back.",
+        "note": "Under the heading 'Nothing is taken out'."
+      },
+      "missing": {
+        "text": "Nothing is missing",
+        "note": "A list's page in the Library, showing only what is missing, when all of it arrived."
+      },
+      "list": {
+        "text": "Nothing in this list",
+        "note": "A list's page in the Library when it holds nothing to show."
+      }
+    },
+    "fact": {
+      "sort": {
+        "text": "Kind",
+        "note": "Label in a Library entry's details: whether it is an album, a course, a playlist and so on."
+      },
+      "has": {
+        "text": "Has",
+        "note": "Label in a list's details in the Library: how many of its things are there, such as 22 of 24 lessons."
+      },
+      "state": {
+        "text": "State",
+        "note": "Label in a thing's details in the Library: what is wrong with its file, such as Not found."
+      },
+      "by": {
+        "text": "By",
+        "note": "Label in a Library entry's details: the channel or artist who made it."
+      },
+      "from": {
+        "text": "From",
+        "note": "Label in a Library entry's details: the site it was downloaded from."
+      },
+      "newest": {
+        "text": "Downloaded",
+        "note": "Label in a Library entry's details: the day it, or the newest thing of a list, was downloaded."
+      },
+      "length": {
+        "text": "Length",
+        "note": "Label in a Library entry's details: how long it plays, all of a list's together."
+      },
+      "size": {
+        "text": "Size",
+        "note": "Label in a Library entry's details: how much room its files take."
+      },
+      "folder": {
+        "text": "Folder",
+        "note": "Label in a list's details in the Library: the folder its files are in."
+      },
+      "files": {
+        "text": "{count, plural, one {File} other {Files}}",
+        "note": "Label in a thing's details in the Library: where its files are."
+      }
+    },
+    "pane": {
+      "close": {
+        "text": "Close details",
+        "note": "Name of the button that closes the details beside the Library."
+      },
+      "label": {
+        "text": "Details from the Library",
+        "note": "Accessible name of the side pane that shows the details of a thing in the Library."
+      }
+    },
+    "trash": {
+      "counting": {
+        "text": "Move to the trash?",
+        "note": "Heading of the question before files of the Library go to the trash, while they are still counted."
+      },
+      "title": {
+        "text": "{count, plural, one {Move # file to the trash?} other {Move # files to the trash?}}",
+        "note": "Heading of the question before files of the Library go to the trash: how many would go."
+      },
+      "none": {
+        "text": "Nothing of it can go to the trash",
+        "note": "Heading in place of the trash question when every file stays, with why under it."
+      },
+      "body": {
+        "text": "{count, plural, one {It leaves the Library too.} other {They leave the Library too.}}",
+        "note": "Under the heading of the trash question: the picked things won't show in the Library after."
+      },
+      "gone": {
+        "text": "{count, plural, one {# file is no longer there.} other {# files are no longer there.}}",
+        "note": "In the trash question: how many of the files can't be found, so nothing of them goes to the trash."
+      },
+      "staying": {
+        "text": "{count, plural, one {# stays} other {# stay}}",
+        "note": "In the trash question, over a list of the things whose files won't go to the trash, with why."
+      },
+      "stays": {
+        "text": "{title}: {why}",
+        "note": "A line of the trash question: a thing whose file stays. {title} is its name, {why} one of the reasons such as 'another playlist has it'."
+      },
+      "more": {
+        "text": "{count, plural, one {and # more} other {and # more}}",
+        "note": "Last line of the list of things that stay, in the trash question: how many aren't named."
+      },
+      "unknown": {
+        "text": "{count, plural, =0 {Move older ones too} one {Move # older one too} other {Move # older ones too}}",
+        "note": "Checkbox in the trash question of a list, off at first: also moves videos downloaded before Arroxy kept track of which ones the person added by themselves."
+      },
+      "unknownWhy": {
+        "text": "{count, plural, one {It was here before Arroxy kept track of what you added yourself, so it stays unless you say so.} other {They were here before Arroxy kept track of what you added yourself, so they stay unless you say so.}}",
+        "note": "Under the checkbox that moves older videos too, in the trash question of a list."
+      },
+      "why": {
+        "direct": {
+          "text": "you got it by itself too",
+          "note": "Why a thing stays when its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+        },
+        "unknown": {
+          "text": "it is in another playlist you may have added yourself",
+          "note": "Why a thing stays when its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+        },
+        "taken_out": {
+          "text": "you took it out of the Library by itself",
+          "note": "Why a thing stays when its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+        },
+        "held": {
+          "text": "another playlist has it",
+          "note": "Why a thing stays when its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+        },
+        "busy": {
+          "text": "it is still downloading",
+          "note": "Why a thing stays when it or its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+        },
+        "offline": {
+          "text": "its drive isn't connected",
+          "note": "Why a thing stays when it or its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+        },
+        "unseen": {
+          "text": "its file wasn't found, nor the folder it was in",
+          "note": "Why a thing stays when it or its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+        },
+        "changed": {
+          "text": "its file changed since Arroxy made it, and the trash won't take it",
+          "note": "Why a thing stays when it or its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+        },
+        "no_trash": {
+          "text": "the trash takes no files from its folder",
+          "note": "Why a thing stays when it or its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+        },
+        "too_large": {
+          "text": "it is too large for its drive's trash",
+          "note": "Why a thing stays when it or its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+        }
+      }
+    },
+    "toast": {
+      "takenOut": {
+        "text": "{count, plural, one {“{title}” is taken out of the Library. Its files stay.} other {# taken out of the Library. Their files stay.}}",
+        "note": "Message after Take out of the Library, with the button Put back. {title} is the thing's name."
+      },
+      "getting": {
+        "text": "{count, plural, one {Getting the missing one} other {Getting the # missing}}",
+        "note": "Message after the button that downloads all that is missing of a list, with the button Show, which opens Downloads."
+      }
     }
   },
   "transcripts": {

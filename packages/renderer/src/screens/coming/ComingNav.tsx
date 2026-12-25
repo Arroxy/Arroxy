@@ -21,7 +21,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useText } from "@/i18n";
-import { COMING, inStage, STAGES } from "@/view/coming";
+import { COMING, STAGES } from "@/view/coming";
+import { useLibraryOn } from "@/view/libraryEntries";
 import type { At, Screen } from "@/view/nav";
 import { useAsks } from "@/view/asking";
 import { useVote, useVotes, useVoting, voteKey } from "@/view/votes";
@@ -119,6 +120,10 @@ export function ComingNav({
 }) {
   const x = useText();
   const here = screen === "coming" ? at.coming : undefined;
+  // One that has come, in a core that turned it on, is on its own line above.
+  const library = useLibraryOn();
+  const coming = COMING.filter((c) => !(library && c.id === "library"));
+  const stages = STAGES.filter((stage) => coming.some((c) => c.stage === stage));
   return (
     <SidebarGroup className="py-0">
       <NotedLive />
@@ -139,16 +144,18 @@ export function ComingNav({
               <Rocket aria-hidden />
               <span>{x.t("nav.coming")}</span>
               <span aria-hidden className="ms-auto text-xs tabular-nums">
-                {x.number(COMING.length)}
+                {x.number(coming.length)}
               </span>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="inline-end" align="start" className="w-max min-w-52">
-              {STAGES.map((stage) => (
+              {stages.map((stage) => (
                 <DropdownMenuGroup key={stage}>
                   <DropdownMenuLabel>{x.t(`coming.stage.${stage}`)}</DropdownMenuLabel>
-                  {inStage(stage).map(({ id, icon }) => (
-                    <MenuEntry key={id} id={id} icon={icon} here={here === id} go={go} />
-                  ))}
+                  {coming
+                    .filter((c) => c.stage === stage)
+                    .map(({ id, icon }) => (
+                      <MenuEntry key={id} id={id} icon={icon} here={here === id} go={go} />
+                    ))}
                 </DropdownMenuGroup>
               ))}
             </DropdownMenuContent>

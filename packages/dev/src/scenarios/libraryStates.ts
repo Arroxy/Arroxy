@@ -36,6 +36,8 @@ const got = (ctx: Context, url: string, libraryType: string, cancelled?: string)
       );
       if (Option.isNone(one)) return yield* Effect.fail(new Error(`${cancelled} isn't listed`));
       yield* cancelFetching(ctx, one.value["record"]["ref"]);
+      // Gotten again, it arrives.
+      yield* ctx.pull("unstall", cancelled);
     }
     // A list ends once all it lists has.
     yield* ctx.call("wait", { ref });

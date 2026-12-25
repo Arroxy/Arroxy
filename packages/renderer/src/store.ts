@@ -11,6 +11,7 @@ import type {
   AddRecord,
   DefaultsRecord,
   DeviceRecord,
+  EntryRecord,
   FeedbackRecord,
   VoteRecord,
   ImportRecord,
@@ -107,6 +108,14 @@ export type Comments = {
 };
 /** A list the person follows, as its item record shows it. */
 export type Followed = Read<typeof ItemRecord>;
+/** A thing the library knows, as the Library's screen reads it: a list's completeness, which names its every entry, left out. */
+export type LibraryItem = Omit<Followed, "list" | "tasks"> & {
+  readonly list?: Pick<NonNullable<Followed["list"]>, "libraryType" | "newestFirst" | "folders">;
+};
+/** What an entry's own actions need of it. */
+export type ActedOn = Pick<LibraryItem, "ref" | "revision" | "message" | "actions">;
+/** One entry of a list, with what its adds decided of it. */
+export type Entry = Read<typeof EntryRecord>;
 /** Which rows `pageRows` reads: a page's, or Following's (`refresh`: check the followed channels now). */
 export type RowsOf =
   | { readonly page: string }
@@ -591,6 +600,11 @@ export {
   useRead,
   type Pages,
   usePages,
+  useCounts,
+  useActedOn,
+  useItems,
+  useReadResult,
+  useTextSize,
   usePaste,
   usePasteComing,
   usePasteRead,

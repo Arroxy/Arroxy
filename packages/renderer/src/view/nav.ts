@@ -2,11 +2,13 @@
 import { createContext, useContext, useEffect, useRef } from "react";
 import type { Feature } from "@arroxy/contract/features";
 import { Covered } from "@/components/cover";
+import { shared } from "@/lib/shared";
 import type { Action, Result } from "@/store";
 import type { LineId } from "./siteProfile";
 
 export type Screen =
   | "queue"
+  | "library"
   | "profiles"
   | "signIns"
   | "explore"
@@ -36,6 +38,8 @@ export type At = {
   readonly lines?: ReadonlyArray<LineId>;
   /** With `settings: "links"`: the profile whose page led there, which the page leads back to. */
   readonly from?: string;
+  /** With `library`: the list whose page shows, such as a course; none, the entries. */
+  readonly list?: { readonly site: string; readonly id: string };
   /** With `queue`: the download whose details open, such as the copy Watch's Already in Downloads shows. */
   readonly task?: string;
   /** With `task`: its details open on the field for a new link. */
@@ -149,6 +153,11 @@ export const NotesPaneCtx = createContext<{ readonly open: boolean; readonly sho
   show: () => {},
 });
 export const useNotesPane = () => useContext(NotesPaneCtx);
+
+// The Library entry whose details the side pane shows, by its key (view/libraryEntries.ts).
+const itemShown = shared<string | undefined>(undefined);
+/** The Library entry whose details show beside the Library, and what shows another's, or with none closes them. */
+export const useItemPane = () => ({ shown: itemShown.use(), show: itemShown.set });
 
 /**
  * An action that asks in the side pane (screens/actions) beside any screen:

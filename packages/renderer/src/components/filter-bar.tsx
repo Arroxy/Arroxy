@@ -80,9 +80,12 @@ export function Chips<K extends string>({
   picked,
   onPick,
   short,
+  wrap = false,
 }: {
   label: string;
   short: boolean;
+  /** For chips that may be more than a wide bar holds: they wrap in any room, not only a phone's. */
+  wrap?: boolean;
   options: ReadonlyArray<ChipOption<K>>;
   picked: K;
   onPick: (to: K) => void;
@@ -97,8 +100,14 @@ export function Chips<K extends string>({
       spacing={0}
       aria-label={label}
       data-chips=""
-      // In a phone's room the chips tighten, then wrap within their group.
-      className="min-w-0 @max-lg/bar:flex-wrap"
+      // In a phone's room the chips tighten, then wrap within their group.  Each
+      // then has a whole border of its own, laid over its neighbours', so a
+      // line that starts with one is closed there too.
+      className={cn(
+        "min-w-0 @max-lg/bar:flex-wrap @max-lg/bar:ps-px @max-lg/bar:pt-px @max-lg/bar:*:-ms-px @max-lg/bar:*:-mt-px @max-lg/bar:*:border-s!",
+        wrap && "flex-wrap ps-px pt-px *:-ms-px *:-mt-px *:border-s!",
+        "*:aria-pressed:z-1",
+      )}
     >
       {options.map((o) => (
         <Chip key={o.key} value={o.key} hint={short && o.icon && o.key !== picked ? o.label : null}>

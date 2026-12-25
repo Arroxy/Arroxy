@@ -39,6 +39,9 @@ import { dirOf, useText } from "@/i18n";
 import { useTranslation } from "react-i18next";
 import { showLanguage } from "@/lib/i18n";
 import { QueueScreen } from "@/screens/queue/QueueScreen";
+import { ItemPane } from "@/screens/library/ItemPane";
+import { LibraryScreen } from "@/screens/library/LibraryScreen";
+import { LibraryTrash } from "@/view/libraryTrash";
 import { ProfilesScreen } from "@/screens/profiles/ProfilesScreen";
 import { SettingsScreen } from "@/screens/settings/SettingsScreen";
 import { SignInsScreen } from "@/screens/signins/SignInsScreen";
@@ -86,6 +89,7 @@ import {
   ActionPaneCtx,
   type ActionShown,
   ScreenCtx,
+  useItemPane,
   shownKey,
   type Screen,
   UncoverCtx,
@@ -481,9 +485,21 @@ function Frame({
     }),
     [actionShown, onExplore],
   );
+  // The Library entry whose details show, beside the Library alone. Opening one takes the
+  // pane; what opens after covers it, and leaves it there again as it closes.
+  const { shown: itemShown, show: showItem } = useItemPane();
+  const item = screen === "library" ? itemShown : undefined;
+  useEffect(() => {
+    if (itemShown === undefined) return;
+    setFeedbackOpen(false);
+    setImportOpen(false);
+    setGoBackOpen(false);
+    setNotesOpen(false);
+    setActionShown(undefined);
+  }, [itemShown]);
   // The editor of a profile or your defaults covers the side pane, whatever it shows, which
   // stays as it is under it; anything that takes the side pane after the editor opened ends it.
-  const paneNow = `${screen}|${selected ?? ""}|${pasteShows ?? ""}|${feedbackOpen}|${importOpen}|${goBackOpen}|${notesOpen}|${actionShown ? shownKey(actionShown) : ""}`;
+  const paneNow = `${screen}|${selected ?? ""}|${pasteShows ?? ""}|${feedbackOpen}|${importOpen}|${goBackOpen}|${notesOpen}|${actionShown ? shownKey(actionShown) : ""}|${item ?? ""}`;
   const paneAtOpen = useRef(paneNow);
   const edit = useEditHost(() => {
     paneAtOpen.current = paneNow;
@@ -657,6 +673,7 @@ function Frame({
     picked !== undefined ||
     alone !== undefined ||
     reading ||
+    item !== undefined ||
     (pasteShows !== undefined && screen === "queue");
   useEffect(() => {
     sideOpen.current = sideShows;
@@ -685,9 +702,10 @@ function Frame({
                     )
                   : picked && paneName(picked)
                     ? x.t(paneName(picked)!.key, paneName(picked)!.values)
-                    : x.t("details.label");
+                    : x.t(!picked && !reading && item ? "library.pane.label" : "details.label");
   const closeSide = () => {
     closeOthers();
+    showItem(undefined);
     setLeft(at);
     select(undefined);
   };
@@ -710,7 +728,9 @@ function Frame({
                       ? "pane:action"
                       : picked || alone || reading
                         ? "pane:details"
-                        : "pane:paste"
+                        : item
+                          ? "pane:item"
+                          : "pane:paste"
           }
           {...(picked ? { at: picked.ref.id } : {})}
           feedback={!feedbackOpen}
@@ -771,6 +791,8 @@ function Frame({
             />
           ) : reading ? (
             <DetailsReading onClose={() => select(undefined)} />
+          ) : item ? (
+            <ItemPane key={item} of={item} onClose={() => showItem(undefined)} />
           ) : pasteShows && screen === "queue" ? (
             <PastePaneSlot setSlot={setThisSlot} setForm={setThisForm} />
           ) : null}
@@ -912,6 +934,8 @@ function Frame({
                                   <UncoverCtx.Provider value={uncover}>
                                     <QueueScreen selected={selected} onSelect={select} />
                                   </UncoverCtx.Provider>
+                                ) : screen === "library" ? (
+                                  <LibraryScreen list={at.list} />
                                 ) : screen === "profiles" ? (
                                   <ProfilesScreen key={at.profile} at={at.profile} />
                                 ) : screen === "signIns" ? (
@@ -977,6 +1001,7 @@ function Frame({
                     </TopArea>
                   </SidebarInset>
                   <Toasts over={over} />
+                  <LibraryTrash />
                 </SidebarProvider>
               </ActionPaneCtx.Provider>
             </NotesPaneCtx.Provider>

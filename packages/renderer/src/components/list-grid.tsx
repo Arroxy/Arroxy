@@ -274,6 +274,7 @@ export function ListGrid({
   className,
   style,
   sections = false,
+  columns,
   children,
 }: {
   /** A grid when rows hold buttons, a listbox when they don't. */
@@ -307,6 +308,13 @@ export function ListGrid({
   textOf?: (key: string) => string | undefined;
   /** Whether its rows sit in `ListSection`s, the list then a group of them. */
   sections?: boolean;
+  /**
+   * How many rows stand side by side, for one drawn as pictures: the up and
+   * down arrows then move by a line of them and the left and right ones by
+   * one, so what a picture's buttons do its menu does too.  Not with
+   * `sections`: the lines are counted over all its rows as one block.
+   */
+  columns?: number;
   /** The list's element, which scrolls its rows. */
   elementRef?: React.RefObject<HTMLDivElement | null>;
   className?: string;
@@ -438,9 +446,16 @@ export function ListGrid({
         const i = rows.findIndex((r) => r.key === key);
         const onRow = onList || e.target === row;
         const tall = (row ?? ref.current?.querySelector<HTMLElement>("[data-key]"))?.offsetHeight;
-        const page = tall
-          ? Math.max(1, Math.floor((ref.current?.clientHeight ?? 0) / tall) - 1)
-          : 1;
+        const page =
+          (columns ?? 1) *
+          (tall ? Math.max(1, Math.floor((ref.current?.clientHeight ?? 0) / tall) - 1) : 1);
+        // A line up or down, staying put past the first and the last line.
+        const line = (by: number) => {
+          if (columns === undefined) return i + by;
+          const last = Math.floor((rows.length - 1) / columns);
+          const to = Math.floor(i / columns) + by;
+          return to < 0 || to > last ? i : i + by * columns;
+        };
         const move = (n: number) => {
           e.preventDefault();
           const to = rows[Math.min(rows.length - 1, Math.max(0, n))]?.key;
@@ -476,9 +491,15 @@ export function ListGrid({
           return;
         }
         typed.current = { text: "", at: -Infinity };
-        if (e.key === "ArrowDown") move(i + 1);
-        else if (e.key === "ArrowUp") move(i - 1);
-        else if (e.key === "Home") move(0);
+        const sideways = e.key === "ArrowRight" || e.key === "ArrowLeft";
+        const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+        if (e.key === "ArrowDown") move(line(1));
+        else if (e.key === "ArrowUp") move(line(-1));
+        else if (sideways && columns !== undefined && onRow) {
+          // With one of these it is a command's key, as Alt+Left is Back.
+          if (e.altKey || e.metaKey || e.ctrlKey) return;
+          move(i + ((e.key === "ArrowRight") !== rtl ? 1 : -1));
+        } else if (e.key === "Home") move(0);
         else if (e.key === "End") move(rows.length - 1);
         else if (e.key === "PageDown") move(i + page);
         else if (e.key === "PageUp") move(i - page);
@@ -489,7 +510,7 @@ export function ListGrid({
           // With Cmd or Ctrl it is a command's key (Download), not Open.
           e.preventDefault();
           onOpen(key);
-        } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        } else if (sideways) {
           if (!row) return;
           // Only those shown: a button a narrow window hides takes no focus.
           const stops = [
@@ -497,7 +518,6 @@ export function ListGrid({
             ...[...row.querySelectorAll<HTMLElement>("button:not(:disabled)")].filter(isRendered),
           ];
           const at = stops.indexOf(e.target as HTMLElement);
-          const rtl = getComputedStyle(row).direction === "rtl";
           const next = stops[at + ((e.key === "ArrowRight") !== rtl ? 1 : -1)];
           if (at < 0 || !next) return;
           e.preventDefault();

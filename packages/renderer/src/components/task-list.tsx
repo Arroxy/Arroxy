@@ -1289,7 +1289,7 @@ const PRESS_SLOP = 10;
  * for `LONG_PRESS_MS`; a move past `PRESS_SLOP`, a lift or a cancel first
  * calls nothing.
  */
-function useLongPress(then: () => void) {
+export function useLongPress(then: () => void) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const from = useRef<{ x: number; y: number }>(undefined);
   const stop = () => {
