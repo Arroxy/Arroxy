@@ -5,7 +5,7 @@
 // A call that gives no answer for 5 s, not counting a long read that keeps
 // reading, makes its volume offline: it fails `Offline`, and so does every
 // later call on that volume, at once, until the stuck one answers, so
-// calls on a quiet volume don't pile up on libuv's few threads; calls
+// calls on a quiet volume don't pile up on the daemon's file threads; calls
 // already out when it went quiet still hold theirs (Host's guard, host.ts).
 // A flush has `FLUSH_MS` instead, since it says nothing until it is done.
 // Every volume is watched, a local disk too, and a call is keyed by the
@@ -145,12 +145,13 @@ const flipCase = (name: string) =>
 const FLUSH_MS = 5 * 60_000;
 // How long a new folder waits to be hidden on Windows (`hide`).
 const HIDE_MS = 3_000;
-// How many flushes run at once.  Each holds one of libuv's 4 threads until
-// it is done, and with all of them held every other call would wait past its
-// own limit and make a drive that is there offline.  Two, so one slow flush
-// doesn't hold up the next.  A flush whose caller gave up, as on Cancel,
+// How many flushes run at once: half of the daemon's file threads
+// (`FILE_THREADS`, packages/os/src/environment.ts), or of the 4 Node has where
+// a server's runner set none.  Each holds a thread until it is done, and with
+// all of them held every other call would wait past its own limit and make a
+// drive that is there offline.  A flush whose caller gave up, as on Cancel,
 // lets the next go while its thread is still held.
-const FLUSHES = 2;
+const FLUSHES = Math.max(1, Math.floor((Number(process.env["UV_THREADPOOL_SIZE"]) || 4) / 2));
 
 /** What came of a flush (`Files.sync`). */
 export type Flushed = "flushed" | "unable" | "refused";

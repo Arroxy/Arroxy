@@ -8,6 +8,16 @@ import { INSTALL_VARIABLES } from "./installKind.ts";
 import { proxyVariables } from "./systemProxy.ts";
 
 /**
+ * How many file calls a daemon has under way at once: each holds a thread
+ * until its drive answers, and with all of them held no file call goes on,
+ * whatever drive it is on.  Node's own 4 were too few: one silent drive took
+ * them all, and the daemon answered nobody.  Room, not a guarantee, as many
+ * downloads to silent drives can still take 16; reads of a hard disk gain
+ * nothing from more.  Set before the daemon starts, since Node reads it once.
+ */
+export const FILE_THREADS = 16;
+
+/**
  * A daemon's environment with `home` as its home folder: the folder every
  * choice left Automatic, such as the download folder, falls under.  It
  * keeps from this process only what finds programs and the OS's own
@@ -42,8 +52,8 @@ import { proxyVariables } from "./systemProxy.ts";
  * process runs in a Flatpak or a Snap, which the core knows by their files
  * and paths instead, so a dev daemon started from a sandboxed terminal
  * never takes itself for sandboxed; zypak's, which it may inherit, only
- * put zypak's folder first on its PATH.  `platform` is this process's but
- * in a test.
+ * put zypak's folder first on its PATH.  `FILE_THREADS` it adds itself.
+ * `platform` is this process's but in a test.
  */
 export const daemonEnvironment = (
   home: string,
@@ -52,6 +62,7 @@ export const daemonEnvironment = (
   const own = accountHome(home, platform);
   const env: NodeJS.ProcessEnv = {
     PATH: process.env["PATH"],
+    UV_THREADPOOL_SIZE: String(FILE_THREADS),
     HOME: home,
     USERPROFILE: home,
     TMPDIR: os.tmpdir(),

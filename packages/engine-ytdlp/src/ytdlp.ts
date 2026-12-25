@@ -6494,7 +6494,7 @@ const answered = <A>(
 const ROOT_WAIT = Duration.seconds(5);
 // Each root's search still in flight, which a search of it started meanwhile
 // waits on rather than search it again: a file call under a root that doesn't
-// answer goes on after the search passes it over, holding one of libuv's few
-// threads (4 by default, shared with `dns.lookup` and the other file calls)
+// answer goes on after the search passes it over, holding one of the
+// daemon's few file threads (shared with `dns.lookup` and the other file calls)
 // until the root answers, so a second search would hold another.
 const searching = new Map<string, Deferred.Deferred<unknown>>();

@@ -1,0 +1,1 @@
+A drive that stops answering is now far less likely to freeze Arroxy or hold up downloads to your other drives.
