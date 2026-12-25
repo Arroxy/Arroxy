@@ -99,6 +99,11 @@ it("a computer that couldn't be put to sleep gives its own reason, never the com
       failing({ code: 50, stdout: "Not supported.\r\n", stderr: "#< CLIXML <Objs/>" }),
     ),
   ).rejects.toThrow(/^Not supported\.$/);
+  const blocked =
+    "Error: GDBus.Error:org.freedesktop.login1.BlockedByInhibitorLock: Operation denied due to active block inhibitor\n";
+  await expect(
+    sleepNow("linux", failing({ code: 1, stdout: "", stderr: blocked })),
+  ).rejects.toThrow(/^Operation denied due to active block inhibitor$/);
   await expect(sleepNow("linux", failing({ code: 1, stdout: "", stderr: "" }))).rejects.toThrow(
     /^\/usr\/bin\/gdbus: 1$/,
   );

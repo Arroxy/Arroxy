@@ -247,8 +247,10 @@ export const sleepNow = async (
       // Its error's message is the whole command line; PowerShell's own errors
       // come as XML.
       why =
-        [e.stdout, e.stderr].map((s) => s?.trim() ?? "").find((s) => /^[^#]/.test(s)) ??
-        `${file}: ${String(e.code)}`;
+        [e.stdout, e.stderr]
+          // gdbus puts the error's D-Bus name before logind's own words.
+          .map((s) => s?.trim().replace(/^Error: GDBus\.Error:[\w.]+: /, "") ?? "")
+          .find((s) => /^[^#]/.test(s)) ?? `${file}: ${String(e.code)}`;
       if (e.code !== "ENOENT") break;
     }
   }
