@@ -152,7 +152,7 @@
     "manifest_stale": "Arroxy couldn't check for newer tools",
     "database_held": "Another program is holding Arroxy's database; downloads go on when it lets go",
     "reset_finished": "Arroxy stopped in the middle of a reset and has finished it: {parts}",
-    "reset_not_finished": "Arroxy stopped in the middle of a reset, and this wasn't reset: {parts}. You can still reset it in Settings › About",
+    "reset_not_finished": "Arroxy stopped in the middle of a reset, and this wasn't reset: {parts}. You can still reset it in Settings › About and privacy",
     "tool_blocked": "Something on this computer removes {tool} from {path}",
     "tool_changed": "Something on this computer keeps changing {tool} in {path}",
     "tool_check_failed": "{tool} keeps arriving damaged",

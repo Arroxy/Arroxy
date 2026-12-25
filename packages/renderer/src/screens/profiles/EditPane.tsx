@@ -1,7 +1,7 @@
 // Editing a profile or your defaults is the side pane beside the screen the
 // user is on, with Done, which returns there, and for a profile Open in
 // Profiles. It holds the choice editor on the layer's live record, as Profiles
-// and Settings do, so a change is an `edit` the moment it is made.
+// does, so a change is an `edit` the moment it is made.
 import { useEffect, useRef } from "react";
 import { Pane, SplitButton } from "@/components/pane";
 import { type Profile, useKindUses, useStore } from "@/store";
@@ -16,8 +16,8 @@ import { useGo } from "@/view/nav";
 import { profileName, profileNameOf } from "@/view/profile";
 import { EditAtCtx, type EditTarget } from "@/view/editLayer";
 
-/** The user's defaults in the choices editor. `search`: false in Settings, whose own search finds these rows. */
-export function DefaultsEditors({ search }: { search?: boolean }) {
+/** The user's defaults as a choices editor reads and writes them, on their live record. */
+export function useDefaultsLayer() {
   const s = useStore();
   const layerName = useLayerName();
   const own = (s.defaults.spec.choices ?? {}) as Draft;
@@ -57,16 +57,18 @@ export function DefaultsEditors({ search }: { search?: boolean }) {
       ];
     }),
   );
-  return (
-    <ChoiceEditor
-      notes={notes}
-      values={layer.values}
-      beneath={beneathFrom(layer.answer, layer.plan?.choices, "defaults", layerName)}
-      onChange={layer.onChange}
-      here="defaults"
-      {...(search === undefined ? {} : { search })}
-    />
-  );
+  return {
+    notes,
+    values: layer.values,
+    beneath: beneathFrom(layer.answer, layer.plan?.choices, "defaults", layerName),
+    onChange: layer.onChange,
+    here: "defaults" as const,
+  };
+}
+
+/** The user's defaults in the choices editor; Settings shows them on its pages (settings/Defaults.tsx). */
+export function DefaultsEditor() {
+  return <ChoiceEditor {...useDefaultsLayer()} />;
 }
 
 /** A profile's choices in the choices editor, on the profile's live record. */
@@ -171,7 +173,7 @@ export function EditPane({
         </p>
         <EditAtCtx.Provider value={at}>
           {defaults ? (
-            <DefaultsEditors />
+            <DefaultsEditor />
           ) : profile ? (
             <ProfileEditor key={profile.ref.key} p={profile} />
           ) : null}

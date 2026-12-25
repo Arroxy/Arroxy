@@ -1552,8 +1552,6 @@
     "defaultsHint": "各プロファイルで未設定の設定項目に使われます。",
     "profileFolder": "{profile} は専用のフォルダーに保存します：{folder}",
     "speed": "速度",
-    "more": "設定をさらに表示",
-    "fewer": "主な設定のみ表示",
     "advanced": "詳細設定",
     "connection": "接続",
     "connectionHint": "ダウンロード、ログイン、アップデートに使用します。",

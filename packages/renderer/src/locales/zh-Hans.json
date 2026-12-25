@@ -1552,8 +1552,6 @@
     "defaultsHint": "各预设中未设置的选项所采用的值。",
     "profileFolder": "{profile} 会把下载的文件保存到它自己的文件夹：{folder}",
     "speed": "速度",
-    "more": "更多设置",
-    "fewer": "收起额外设置",
     "advanced": "高级",
     "connection": "连接",
     "connectionHint": "用于下载、登录和更新。",

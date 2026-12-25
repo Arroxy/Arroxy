@@ -1552,8 +1552,6 @@
     "defaultsHint": "Lo que usa cada perfil para las opciones que no define.",
     "profileFolder": "{profile} guarda en su propia carpeta: {folder}",
     "speed": "Velocidad",
-    "more": "Más ajustes",
-    "fewer": "Menos ajustes",
     "advanced": "Avanzado",
     "connection": "Conexión",
     "connectionHint": "Para descargas, inicios de sesión y actualizaciones.",

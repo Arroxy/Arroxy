@@ -543,8 +543,8 @@
       "note": "Notice after a restart: the app was closed or crashed while it reset itself, and has now finished. {parts} is a list of what was reset, such as \"downloads list and sign-ins\"."
     },
     "reset_not_finished": {
-      "text": "Arroxy stopped in the middle of a reset, and this wasn't reset: {parts}. You can still reset it in Settings › About",
-      "note": "Notice after a restart: the app was closed or crashed while it reset itself, and these parts stayed as they were. {parts} is a list, such as \"sign-ins\". Settings and About are the names of a screen and its section."
+      "text": "Arroxy stopped in the middle of a reset, and this wasn't reset: {parts}. You can still reset it in Settings › About and privacy",
+      "note": "Notice after a restart: the app was closed or crashed while it reset itself, and these parts stayed as they were. {parts} is a list, such as \"sign-ins\". Settings and About and privacy are the names of a screen and its page."
     },
     "tool_blocked": {
       "text": "Something on this computer removes {tool} from {path}",

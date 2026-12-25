@@ -93,7 +93,7 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
   released: ["on a core that turns off what a release does, Explore shows"],
   settings: [
     "Settings, picking a language whose words can't be fetched",
-    "the speed limit takes a number with its unit, on Enter",
+    "Settings' search finds a setting on any page by a value it",
     "in the app, a newer Arroxy downloads on Update and installs",
     "where the law only asks that the user is told, Downloads",
   ],

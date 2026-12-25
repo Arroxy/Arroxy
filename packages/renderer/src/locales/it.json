@@ -1552,8 +1552,6 @@
     "defaultsHint": "Cosa usa ogni profilo per le opzioni che non imposta.",
     "profileFolder": "{profile} salva nella propria cartella: {folder}",
     "speed": "Velocità",
-    "more": "Altre impostazioni",
-    "fewer": "Meno impostazioni",
     "advanced": "Avanzate",
     "connection": "Connessione",
     "connectionHint": "Per download, accessi e aggiornamenti.",

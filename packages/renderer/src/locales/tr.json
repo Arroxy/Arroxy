@@ -1552,8 +1552,6 @@
     "defaultsHint": "Her profilin ayarlamadığı seçenekler için kullandığı değerler.",
     "profileFolder": "{profile} kendi klasörüne kaydeder: {folder}",
     "speed": "Hız",
-    "more": "Diğer ayarlar",
-    "fewer": "Daha az ayar",
     "advanced": "Gelişmiş",
     "connection": "Ağ bağlantısı",
     "connectionHint": "İndirmeler, oturumlar ve güncellemeler için.",

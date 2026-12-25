@@ -469,8 +469,8 @@ It leads with the choices pinned to its top, under the heading Pinned, one line 
 It starts with the three or four most people change, by what the download makes, so an audio download leads with its file type; a person adds and takes away their own, and the same pins hold in every editor, on every device.
 A pin at a row's end, blue and filled while it holds, moves the row to the top, a starting one to its place there and any other after them, or back to its section; the focus goes with the row.
 Once any pin is changed, a small button beside the heading goes back to the starting ones.
-Under them stands every other choice in its section, such as Picture or Library, with nothing to open before the sections themselves.
-A section folds, and stays open or closed as the person left it, in every editor of that window and over a restart; one never touched is closed.
+Under them stands every other choice in its section, such as Picture or Library (Settings has pages for these, below), with nothing to open before the sections themselves.
+A section folds, and stays open or closed as the person left it, in every editor of that window (Settings remembers its own, below) and over a restart; one never touched is closed.
 Why: all open, some forty rows take too long to scroll past; behind one door, no one saw what lay there; and which few matter differs from person to person.
 Closed, its heading says what is set inside: the word of its layer in that layer's colour, then the names.
 A choice that can't matter here has no row, pinned or not: a video's download has no choices about lists, unless one of those is set on it, which then reads dimmed with its reason.
@@ -635,7 +635,7 @@ A thumbs-up beside each entry of the menu votes for it: a voted entry keeps a sm
 A first vote asks, on the entry's page, and says what a vote carries; it sends only on the user's yes, and "Don't ask again" in it makes later votes one click.
 A vote sent says "Noted" for a few seconds in a chip in the entry's row of the menu, which stays open for it, never a toast and with no count; a vote that fails does say so in a toast. A vote is sent once: while it is on its way its thumb is disabled wherever the entry shows. The page says where asking is turned back on: Settings, This computer, "Before sending a vote".
 Where the core can send no feedback there are no thumbs and no button.
-A language Arroxy has no words for gets the same vote as a small outline button, "Ask for {language}", at the end of the line that says so (Settings, Language; the import's preview).
+A language Arroxy has no words for gets the same vote as a small outline button, "Ask for {language}", at the end of the line that says so (Settings, Appearance; the import's preview).
 First start offers it once, as a line of its own, "Want Arroxy in {language}?", with Dismiss, while its Language row says the rest.
 Either way: the same first question and "Don't ask again", "Noted" for a few seconds in its place, then "Asked", with no count.
 Why: products that promise nothing look dead, and the entry is shown to excite users, so it stays below what works and never competes with it.
@@ -717,11 +717,21 @@ Why: a title bar over a row that names the same screen spent two rows on one, an
 Why: a pane's footer and a settings row put their action at the end, so a toast in the window's end corner covered Apply, Retry, More and Install until it went.
 
 **Settings take T3 Code's settings layout**, a layout people already know:
-the sections, each with its icon, in groups down a column with Settings' search at its top and its key shown;
-over the page, a header saying where it is (`Settings / Appearance`, the section's name alone in a narrow header) with Restore this device's settings at its end;
+the pages, each with its icon, under a few headings down a column with Settings' search at its top and its key shown;
+over the page, a header saying where it is (`Settings / Appearance`, the page's name alone in a narrow header) with Restore this device's settings at its end;
 the page a centred column of titled groups, each a rounded card of rows divided by lines, a row its name, what it does under it and its control at the end.
 A row the user set, where Arroxy ships a value, has a reset mark beside its name.
-The header repeats the picked section on purpose: it is the page's place, and in less room the only one shown.
+The header repeats the picked page on purpose: it is where the person is, and in less room the only one shown.
+
+**Settings has many short pages, each for one question a person comes with**, such as where files go, why it is slow or which subtitles, and none is much longer than a screen and a half.
+The user's defaults have a heading of their own over their pages, each of which says first what defaults are; the folder and names stand on Downloads all the same, where people look for them.
+The first of them is Pinned: the pinned choices of every choices editor, the one set they all share, with the same pin and the same way back to the starting ones.
+A pinned choice stands on its own page too, its pin lit, since Pinned is another page here and not the top of the same one: without it Video and sound would lack the quality people come there for.
+The sections of these pages fold as every choices editor's do, but one never touched is open: a short page of closed headings would show no choice at all.
+So Settings remembers them apart: a section opened for a look in a profile and closed again stays open here.
+One named as its page, as Subtitles is, has no heading of its own and doesn't fold.
+Downloads names the pages of what 1.2.0 had there.
+Why: one page of every default was six screens long, so a setting was hard to find beside pages of one row.
 
 **A profile stands right beside the list it was picked from**, one column of at most 768 px at every width, the room past it left empty.
 Why: centred, it drifted away from its list as the window grew.
@@ -871,7 +881,9 @@ Keys are matched behind one module over TanStack Hotkeys' pure functions, so let
 Keys a widget handles inside itself, such as a grid's arrows, stay the widget's.
 
 **A screen with more rows than fit has a search.**
-Settings' search matches every row's label and hint in the user's language, and your defaults by their values and other words for them.
+Settings' search looks inside every page: it finds a row by its name, what it says, a value it offers or another word for it ("vpn" finds Connect), in the user's language; a new row brings its words.
+One letter alone is looked for in names, there and in every choices editor, and past them only where no name has it: it starts half of all values and other words. A digit, or a Chinese, Japanese or Korean character, is looked for everywhere.
+A page that is named by what is typed comes first, then the others by their best row, and Enter goes to the best one.
 A search over rows forgives a typing slip, but shows a guess only where nothing fits as typed, and says so ("Closest to …"); a word with a digit is never guessed, since H.264 is not H.265.
 
 **Menus, popovers and tooltips render outside their container** (a portal), so a scrolling list never clips them.

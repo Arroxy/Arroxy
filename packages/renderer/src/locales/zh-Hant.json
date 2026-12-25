@@ -1552,8 +1552,6 @@
     "defaultsHint": "每個預設集未設定的選項所使用的值。",
     "profileFolder": "「{profile}」會儲存到自己的資料夾：{folder}",
     "speed": "速度",
-    "more": "更多設定",
-    "fewer": "較少設定",
     "advanced": "進階",
     "connection": "連線",
     "connectionHint": "用於下載、登入及更新。",

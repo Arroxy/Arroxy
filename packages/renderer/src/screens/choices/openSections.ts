@@ -1,5 +1,6 @@
 // Which sections of choices, such as Picture or Library, the person opened or
-// closed, in every editor at once: a convenience of this window, kept across
+// closed, in every editor at once (Settings' own, which start open, are kept
+// apart: `Section` in ChoiceEditor.tsx): a convenience of this window, kept across
 // starts and never sent to the core, as which profile groups show closed is
 // (profiles/closedGroups.ts).
 import { useEffect, useSyncExternalStore } from "react";
@@ -33,7 +34,7 @@ export function useSectionLeft(
     try {
       localStorage.setItem(key, JSON.stringify(left));
     } catch {
-      // Not kept: next time it opens closed.
+      // Not kept: next time it is as if never touched.
     }
   };
   return [typeof open === "boolean" ? open : undefined, leave];

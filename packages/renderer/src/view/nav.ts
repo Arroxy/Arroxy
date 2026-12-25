@@ -14,7 +14,7 @@ export type Screen =
   // A checkout's app's contact sheet (dev/Scenarios.tsx), never in a package's.
   | "scenarios";
 /** Where on a screen to land, such as the profile a pencil edits. */
-/** `settings`: `defaults` opens the user's defaults; `route`, the proxy's row; `about`, About; `encoders`, Converting video; `updates`, Updates and tools; `site_key.<site>`, that site's own key's row. */
+/** `settings`: `about` and `updates`, the pages that hold them; `route`, the proxy's row; `encoders`, the row that converts on the graphics card; `asks.vote`, the switch of a vote's question; `site_key.<site>`, that site's own key's row. */
 /** `coming`: the id of the coming entry (view/coming.ts) whose page shows. */
 export type At = {
   readonly profile?: string;
@@ -35,7 +35,6 @@ export type At = {
 };
 /** Where Settings opens: see `At.settings`. */
 export type SettingsAt =
-  | "defaults"
   | "route"
   | "about"
   | "asks.vote"

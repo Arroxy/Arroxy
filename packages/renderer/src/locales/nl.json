@@ -1552,8 +1552,6 @@
     "defaultsHint": "Wat elk profiel gebruikt voor de keuzes die het niet instelt.",
     "profileFolder": "{profile} slaat op in een eigen map: {folder}",
     "speed": "Snelheid",
-    "more": "Meer instellingen",
-    "fewer": "Minder instellingen",
     "advanced": "Geavanceerd",
     "connection": "Verbinding",
     "connectionHint": "Voor downloads, aanmeldingen en updates.",

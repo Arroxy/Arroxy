@@ -76,6 +76,7 @@ export function LibrarySection() {
     <Group title={x.t("settings.movedFiles")}>
       <Row
         label={name}
+        also={x.t("settings.also.library.look_in")}
         hint={
           r.managedBy ? x.t("settings.managed", { owner: r.managedBy }) : x.t("settings.lookInHint")
         }

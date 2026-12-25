@@ -625,7 +625,10 @@ function UseRadios() {
   const r = s.settings.find((q) => q.ref.key === "sign_in_use");
   const value = useEverySite(s);
   const title = x.t("signIns.useTitle");
-  const found = useFound(title, x.t("signIns.use.risk"));
+  const found = useFound(title, {
+    hint: x.t("signIns.use.risk"),
+    also: x.t("settings.also.sign_in_use"),
+  });
   if (!r) return null;
   return (
     <div className="flex flex-col gap-3 py-2" data-found={title} {...found}>

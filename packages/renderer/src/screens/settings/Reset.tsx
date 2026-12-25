@@ -122,6 +122,7 @@ export function Reset() {
         icon={<RotateCcw aria-hidden />}
         label={resetText(x.t, "row")}
         hint={resetText(x.t, "row_hint")}
+        also={x.t("settings.also.reset")}
       >
         <Button
           size="sm"

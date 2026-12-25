@@ -151,6 +151,7 @@ function ToolLine({ tool }: { tool: string }) {
   return (
     <Row
       label={name}
+      also={`${x.name.about(tool) ?? ""} ${x.t("settings.also.tools")}`}
       hint={
         <>
           {about ? <span className="block">{about}</span> : null}
