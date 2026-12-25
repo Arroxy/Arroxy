@@ -288,6 +288,7 @@ const setupOn = () =>
         {
           ...host,
           ...usb.volumes,
+          volumeNamed: usb.volumes.volumeOf,
           ensureFolder: state(host.ensureFolder),
           folderState: state(host.folderState),
           trash: (file) =>
@@ -3535,6 +3536,41 @@ it.effect.each([
       expect(fs.existsSync(mine)).toBe(true);
     }),
 );
+// Old Arroxy may have downloaded to the home folder itself.
+it.effect(
+  "an old download found by its file alone never has Arroxy watch the whole home folder, only the folder it is in below it",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const home = path.join(s.dir, "home");
+      const watched = Promise.withResolvers<void>();
+      s.watches.armed.push(watched.resolve);
+      for (const [id, folder] of [
+        ["one", home],
+        ["two", path.join(home, "Videos")],
+      ] as const) {
+        const file = path.join(folder, `${id}.mp4`);
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(file, id);
+        const found = yield* s.library.recordEarlier({
+          id: `r_${id}`,
+          item: { site: "fixture", id },
+          link: `https://fixture.test/${id}`,
+          kind: "video",
+          partCopy: false,
+          libraryType: "general",
+          files: [{ output: "media", path: file }],
+        });
+        yield* found.write;
+      }
+      yield* startedOn(s);
+      yield* Effect.promise(() => watched.promise);
+      expect(s.watches.folders[0]!.map((f) => path.relative(s.dir, f))).toEqual([
+        path.join("home", "Videos"),
+      ]);
+    }),
+);
+
 // ---- Two results recorded at one path (ARCHITECTURE.md, Library, "Library
 // stores each recorded file's last check").
 

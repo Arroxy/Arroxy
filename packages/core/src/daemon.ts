@@ -53,6 +53,7 @@ import {
 import { itemKeyOf, makeHub } from "./hub.ts";
 import { exploreWasOff, findOldArroxy, oldArroxyQuestion, oldStyle } from "./old-arroxy.ts";
 import { oldDownloads } from "./old-downloads.ts";
+import { makeOldFiles } from "./old-files.ts";
 import { oldLook } from "./old-look.ts";
 import { goBackSteps } from "./go-back.ts";
 import type { NotesData } from "./release-notes.ts";
@@ -807,6 +808,21 @@ export const runDaemon = (
         (site) => rules.sponsorBlockCovers(site),
         (site) => sites?.lyricsRefused(site) === true,
       );
+      // As with old downloads: only a user's own core looks (`--old-arroxy`).
+      const oldFiles =
+        oldArroxy === undefined
+          ? undefined
+          : yield* makeOldFiles({
+              sql,
+              host,
+              library,
+              from: host.upgradedFrom,
+              typeOf: (link) => {
+                const r = rules.recognize(link);
+                return r._tag === "link" ? r.libraryType : undefined;
+              },
+              platform: process.platform,
+            }).pipe(Scope.provide(core));
       // Host downloads what no step waits for only while the queue goes.
       const queueWant = (want: "go" | "paused") => host.allowUnasked(want === "go");
       const tasks = makeTasks(
@@ -826,6 +842,7 @@ export const runDaemon = (
           tell: activity.tell,
           playing: () => playing!,
           feedback: host.feedback !== undefined,
+          ...(oldFiles === undefined ? {} : { oldFiles }),
         },
         // Sign-ins is made after Tasks; nothing asks before then.
         {
@@ -978,7 +995,7 @@ export const runDaemon = (
               install,
               arch: process.arch,
               data: dataFolder,
-              ...from,
+              ...(from.old === undefined ? {} : { old: from.old }),
               startsAtLogin,
             }),
             startsAtLogin,

@@ -771,24 +771,29 @@ export const makeFiles = (
       ),
     // The names in a folder, with what each is; none when nothing is
     // there.  A file in its place fails, as something in the way.
-    entries: (dir: string): Effect.Effect<ReadonlyArray<Entry>, unknown> =>
+    // `within`: how long, in ms, it may give no answer before its volume
+    // counts as offline, where the usual 5 s would be too short.
+    entries: (dir: string, within?: number): Effect.Effect<ReadonlyArray<Entry>, unknown> =>
       checked(
         [dir],
         (es) => es.length === 0,
-        on(dir, () =>
-          fs.promises.readdir(dir, { withFileTypes: true }).then(
-            (es) =>
-              es.map((e) => ({
-                name: e.name,
-                dir: e.isDirectory(),
-                file: e.isFile(),
-                link: e.isSymbolicLink(),
-              })),
-            (e: unknown) => {
-              if (codeOf(e) === "ENOENT") return [];
-              throw e;
-            },
-          ),
+        on(
+          dir,
+          () =>
+            fs.promises.readdir(dir, { withFileTypes: true }).then(
+              (es) =>
+                es.map((e) => ({
+                  name: e.name,
+                  dir: e.isDirectory(),
+                  file: e.isFile(),
+                  link: e.isSymbolicLink(),
+                })),
+              (e: unknown) => {
+                if (codeOf(e) === "ENOENT") return [];
+                throw e;
+              },
+            ),
+          within,
         ),
       ),
     // A file's bytes, or its first `bytes` of them; undefined when nothing

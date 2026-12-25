@@ -261,6 +261,7 @@ import type {
   ResultState,
 } from "./library.ts";
 import { type Ended, type Failed, goneAt, type Hold, type StepRef } from "./model.ts";
+import type { OldFiles } from "./old-files.ts";
 import {
   budgetOf,
   canon,
@@ -627,6 +628,9 @@ export interface ListsDeps {
   readonly pastedAs: (
     add: string,
   ) => Effect.Effect<ReadonlyArray<{ readonly item: ItemKey; readonly input: number }>, unknown>;
+  // The files old Arroxy downloaded, which a list's entries may be had by
+  // (old-files.ts).  Absent where this core looks for none.
+  readonly oldFiles?: OldFiles;
 }
 
 // One entry decision, as `decisionsOf` and `decisionOf` read it.
@@ -3118,6 +3122,8 @@ export const makeLists = (deps: ListsDeps) => {
             id: listing.id,
             fromTop: listing.fromTop,
           });
+          // Before the rows are screened, so each is judged with its file.
+          if (deps.oldFiles !== undefined) yield* deps.oldFiles.bring(list, rows);
           return yield* deps.locked(step.task)(
             writing(step.task, (added) =>
               Effect.gen(function* () {
@@ -3640,6 +3646,8 @@ export const makeLists = (deps: ListsDeps) => {
     Effect.gen(function* () {
       if (leadsToOwnList(yield* decisionOfTask(c.task))) return undefined;
       if (!walksFirst(c.plan.choices, names)) return undefined;
+      // The site takes a moment to answer, in which the look goes on.
+      if (names === "list" && deps.oldFiles !== undefined) yield* deps.oldFiles.look;
       return yield* startWalk(step, c);
     });
 

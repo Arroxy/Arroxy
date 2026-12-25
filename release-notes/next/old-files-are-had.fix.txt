@@ -1,0 +1,1 @@
+Add a playlist again after coming from old Arroxy, and the videos old Arroxy already saved are left out, even those you had cleared from its list. Arroxy goes by the files' names and changes nothing in their folders.

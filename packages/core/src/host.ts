@@ -634,7 +634,8 @@ export type Imported = typeof ImportedSchema.strict.Type;
 // most once, with the import's report, which the `updated` notice
 // carries, never one that failed but for an old Arroxy gone since
 // (`mayYetCome`), the browser whose sign-ins came over but no site reads yet, and
-// the folders old Arroxy downloaded to, kept for the library.  A record
+// the folders old Arroxy downloaded to, for when its own settings can't be
+// read any more (old-files.ts).  A record
 // with no `place` was written by a core that imported as it built the
 // database, so it holds its answer.  Host knows nothing of old Arroxy: the
 // question and the report come finished, in the contract's terms.
@@ -3045,10 +3046,13 @@ export const makeHost = (
       }),
     // Whether this core's database was built beside old Arroxy's folder,
     // and that folder where the record kept it: what going back to old
-    // Arroxy is offered on.
+    // Arroxy is offered on, with the folders an answer to the import's
+    // question found old Arroxy downloaded to, none before it.
     upgradedFrom: Effect.map(toldNow, (t) => {
       const u = Option.getOrUndefined(t.upgrade);
-      return u === undefined ? undefined : u.place === undefined ? {} : { old: u.place };
+      return u === undefined
+        ? undefined
+        : { ...(u.place === undefined ? {} : { old: u.place }), folders: u.folders };
     }),
     // Whether the import's question, the first or the second, is open,
     // answered, or never asked.

@@ -251,6 +251,7 @@ import {
 } from "./model.ts";
 import type { Log } from "./log.ts";
 import { numbered, type Segment } from "./names.ts";
+import type { OldFiles } from "./old-files.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
 import {
   type Homes,
@@ -670,6 +671,8 @@ export interface TasksEnv {
   readonly playing?: () => Playing;
   // Whether this core can send feedback, which a failed task then offers.
   readonly feedback?: boolean;
+  // Files old Arroxy downloaded, for each list's entries (`ListsDeps`).
+  readonly oldFiles?: OldFiles;
   // The queue's want, as it stands at start and after each change.
   readonly queueWant?: (want: "go" | "paused") => Effect.Effect<void>;
   // An item task's end, called inside its end transaction when the task made
@@ -7276,6 +7279,7 @@ export const makeTasks = (
     locked,
     advance: (id) => Effect.andThen(advanceU(id), hub.publish({ type: "task", key: id })),
     entryMaker: (id, profile) => entryMakerOf(id, profile),
+    ...(env.oldFiles === undefined ? {} : { oldFiles: env.oldFiles }),
   });
 
   // ---- How each step's end lands.

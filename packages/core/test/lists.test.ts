@@ -38,6 +38,7 @@ import {
   taskOfStepId,
 } from "../src/model.ts";
 import { titleOnly } from "../src/names.ts";
+import { makeOldFiles } from "../src/old-files.ts";
 import { makeSettings } from "../src/settings.ts";
 import {
   type FetchData,
@@ -481,6 +482,14 @@ const setup = Effect.gen(function* () {
     codecOf: () => undefined,
   };
   const homes = homesOf("linux", path.join(dir, "home"));
+  // Old Arroxy's folder, there once a test makes it, and a folder of its
+  // downloads on a drive that gives no answer, each listing of it `asked`,
+  // until the test opens the gate.
+  const oldPlace = path.join(dir, "old-arroxy");
+  const silent = new Map<
+    string,
+    { readonly asked: Deferred.Deferred<void>; readonly open: Deferred.Deferred<void> }
+  >();
   let tasks: Tasks;
   // Each start's Dispatcher lives in its own scope, which a restart closes,
   // as a crash ends the process: no Dispatcher of an earlier start acts.
@@ -519,6 +528,34 @@ const setup = Effect.gen(function* () {
     if (life !== undefined) yield* Scope.close(life, Exit.void);
     life = yield* Scope.make();
     let own: Dispatcher | undefined;
+    const oldFiles = yield* makeOldFiles({
+      sql: db.sql,
+      host: {
+        ...host,
+        homes: Effect.succeed(homes),
+        files: {
+          ...host.files,
+          entries: (folder) => {
+            const gate = silent.get(folder);
+            return gate === undefined
+              ? host.files.entries(folder)
+              : Effect.andThen(
+                  Effect.andThen(
+                    Deferred.succeed(gate.asked, undefined),
+                    Deferred.await(gate.open),
+                  ),
+                  host.files.entries(folder),
+                );
+          },
+        },
+      },
+      library,
+      from: Effect.sync(() =>
+        fs.existsSync(oldPlace) ? { old: oldPlace, folders: [] } : undefined,
+      ),
+      typeOf: () => undefined,
+      platform: process.platform,
+    }).pipe(Scope.provide(life));
     const t = makeTasks(
       db.sql,
       makeStampClock(db.sql),
@@ -542,6 +579,7 @@ const setup = Effect.gen(function* () {
         tell: (what) => Effect.sync(() => void told.push(what)),
         snapshot: db.snapshot,
         playing: () => playing,
+        oldFiles,
       },
       {
         signedIn: () => Effect.succeed(false),
@@ -709,6 +747,7 @@ const setup = Effect.gen(function* () {
     requests,
     offline,
     slow,
+    silent,
     cut,
   };
 });
@@ -4794,6 +4833,138 @@ it.effect(
       // listed with only sound.
       const pt = yield* served("PT", rows(["sound"], undefined), { kind: "video" });
       expect(yield* marksOf(pt)).toEqual([0, [false, false]]);
+    }),
+);
+
+// ---- Files old Arroxy downloaded (old-files.ts).  Its folders are made up
+// here, as 0.7.4 writes its settings and its playlists' folders.
+
+// The id of a video as YouTube's are.
+const oldId = (n: number) => `aB3dE-fGh_${n}`;
+// Old Arroxy, which downloads to `out`, with `files` where it put them.
+const oldArroxy = (
+  h: Effect.Success<typeof setup>,
+  files: { readonly [file: string]: string },
+  more: { readonly settings?: string; readonly playlist?: string } = {},
+) => {
+  const put = (file: string, text: string) => {
+    const at = path.join(h.dir, file);
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.writeFileSync(at, text);
+  };
+  put(
+    "old-arroxy/settings.json",
+    more.settings ?? JSON.stringify({ common: { defaultOutputDir: path.join(h.dir, "out") } }),
+  );
+  if (more.playlist !== undefined) {
+    const outputDir = path.join(h.dir, more.playlist);
+    const items = [{ videoId: oldId(1), title: "One" }];
+    put(
+      "old-arroxy/playlist-manifests.json",
+      JSON.stringify({
+        byGroup: { g1: { playlistGroupId: "g1", playlistTitle: "Talks", outputDir, items } },
+      }),
+    );
+  }
+  for (const [file, text] of Object.entries(files)) put(file, text);
+};
+// A playlist of videos with `ids`, asked which of them to download, and which
+// are marked as downloaded.
+const askedOf = (h: Effect.Success<typeof setup>, list: string, ids: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { id } = yield* h.add(linkOf(list), { choices: { entries: "ask", kind: "video" } });
+    const c = yield* h.probeOf(id);
+    const rows = items(1, ids.length, (n) => ids[n - 1]!);
+    yield* walk(c, list, header(list), [rows.map((r) => ({ ...r, title: "T", duration: 1000 }))]);
+    yield* c.end(listed(list, header(list)));
+    const shown = yield* listedOf(h, yield* openQuestion(h, id));
+    return shown.map((e) => e["had"] === true);
+  });
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["a playlist's folder in its download folder", "out/Talks/One", {}],
+  ["the folder it kept for a playlist elsewhere", "far/Talks/One", { playlist: "far/Talks" }],
+  ["the system's Downloads, its settings lost", "home/Downloads/One", { settings: "{" }],
+] as const)(
+  "a playlist's video that old Arroxy downloaded, on no list of its, is marked as downloaded, and one it didn't isn't: in %s",
+  ([, file, more]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      oldArroxy(h, { [`${file} [${oldId(1)}].mp4`]: "one" }, more);
+      expect(yield* askedOf(h, "PL", [oldId(1), oldId(2)])).toEqual([true, false]);
+    }),
+);
+
+it.effect(
+  "a folder of old Arroxy's on a drive that gives no answer holds a playlist up two seconds in all, and its videos are marked once it answers",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const gate = { asked: yield* Deferred.make<void>(), open: yield* Deferred.make<void>() };
+      h.silent.set(path.join(h.dir, "out"), gate);
+      oldArroxy(h, { [`out/One [${oldId(1)}].mp4`]: "one" });
+      const { id } = yield* h.add(linkOf("PL"), { choices: { entries: "ask" } });
+      const c = yield* h.probeOf(id);
+      const l = header("PL");
+      yield* c.walk!.list({ site: SITE, id: "PL" }, l);
+      const rows = items(1, 2, oldId).map((r) => ({ ...r, title: "T", duration: 1000 }));
+      const page = yield* Effect.forkChild(c.walk!.entries([rows[0]!], "c1", [], 0));
+      yield* Deferred.await(gate.asked);
+      const from = yield* Clock.currentTimeMillis;
+      yield* Effect.raceFirst(
+        Fiber.join(page),
+        Effect.forever(Effect.andThen(TestClock.adjust(100), Effect.yieldNow)),
+      );
+      // Nothing moves the clock from here on, so a second wait would never end.
+      const waited = (yield* Clock.currentTimeMillis) - from;
+      expect(waited).toBeGreaterThanOrEqual(2000);
+      expect(waited).toBeLessThan(4000);
+      yield* c.walk!.entries([rows[1]!], "c2", [], 0, true);
+      yield* c.end(listed("PL", l));
+      expect(entriesPrompt(yield* openQuestion(h, id))["had"]).toBe(0);
+      yield* Deferred.succeed(gate.open, undefined);
+      yield* h.until(id, (x) => entriesPrompt(x["state"]["question"])["had"] === 1);
+    }),
+);
+
+it.effect(
+  "a folder of old Arroxy's that wasn't there is looked in after a later start, and one looked in never again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      oldArroxy(h, { [`out/One [${oldId(1)}].mp4`]: "one" }, { playlist: "away/Talks" });
+      expect(yield* askedOf(h, "PL", [oldId(1), oldId(2)])).toEqual([true, false]);
+      yield* h.restart;
+      oldArroxy(
+        h,
+        {
+          [`away/Talks/Two [${oldId(2)}].mp4`]: "two",
+          [`out/Three [${oldId(3)}].mp4`]: "three",
+        },
+        { playlist: "away/Talks" },
+      );
+      expect(yield* askedOf(h, "PM", [oldId(2), oldId(3)])).toEqual([true, false]);
+    }),
+);
+
+it.effect(
+  "old Arroxy's file marks only the video whose id its name ends with, whole and of the kind asked for, never by text that is hardly an id, and not once the person removed it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      oldArroxy(h, {
+        [`out/Sound [${oldId(1)}].mp3`]: "sound",
+        [`out/Clip [${oldId(2)}] [10s-20s].mp4`]: "clip",
+        [`out/Empty [${oldId(3)}].mp4`]: "",
+        "out/Film [1080p].mp4": "film",
+        [`out/Whole [${oldId(4)}].mp4`]: "whole",
+      });
+      const ids = [oldId(1), oldId(2), oldId(3), "1080p", oldId(4)];
+      expect(yield* askedOf(h, "PL", ids)).toEqual([false, false, false, false, true]);
+      // As Remove leaves it, but for the trash, which is this computer's own.
+      yield* h.sql`UPDATE library_results SET deleted = made WHERE item_id = ${oldId(4)}`;
+      expect(yield* askedOf(h, "PM", [oldId(4)])).toEqual([false]);
     }),
 );
 

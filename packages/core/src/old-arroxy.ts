@@ -194,7 +194,8 @@ const norm = (p: string, platform: string) => {
 };
 const samePath = (a: string, b: string, platform: string) =>
   norm(a, platform) === norm(b, platform);
-const inside = (p: string, folder: string, platform: string) => {
+/** Whether `p` is `folder` or under it. */
+export const inside = (p: string, folder: string, platform: string) => {
   const a = norm(p, platform);
   const f = norm(folder, platform);
   const sep = api(platform).sep;
@@ -1809,7 +1810,8 @@ export const readOldArroxy = (o: {
  * off, unless the user answered them here, so a failed import never lets one
  * go out on old Arroxy's behalf; one whose file has them off writes that too,
  * for a first start that couldn't read it.  Start fresh, nothing ticked,
- * reads nothing.
+ * reads nothing here; the files old Arroxy downloaded count all the same
+ * (old-files.ts).
  */
 export const oldArroxyQuestion = (o: {
   readonly sql: SqlClient.SqlClient;

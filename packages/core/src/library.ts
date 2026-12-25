@@ -838,6 +838,17 @@ export const makingKey = (site: string, id: string) => `making:${site}/${id}`;
 // replace is still there, woken once it is gone or revoked.
 export const replacingKey = (result: string) => `replacing:${result}`;
 
+/**
+ * Whether a walk of a person's folders never enters the folder `name` in
+ * `dir`: a hidden one, as Arroxy's work folders and the trash on macOS and
+ * Linux are; Windows' Recycle Bin; and macOS's Library in the home folder
+ * (`LibraryHost.folderAt`'s `~`).
+ */
+export const passedOver = (dir: string, name: string, home: string) =>
+  name.startsWith(".") ||
+  name.toLowerCase() === "$recycle.bin" ||
+  path.join(dir, name) === path.join(home, "Library");
+
 // The shortest a learned name limit goes.
 const NAME_FLOOR = 64;
 // How many times one delivery may choose its stem again before it gives up.
@@ -847,6 +858,13 @@ const FORECAST_NUMBERS = 20;
 // How long a delivery a quiet volume held up waits before it tries again,
 // as a folder's offline hold does.
 const RETRY_MS = 30_000;
+
+/**
+ * What a look at a file an earlier Arroxy made found (`recordEarlier`): the
+ * file, one with nothing in it, none on a drive that is there, or nothing it
+ * can tell by, as with its drive away or a folder this user may not read.
+ */
+export type EarlierFile = "there" | "empty" | "gone" | "unseen";
 
 interface Found {
   readonly id: string;
@@ -4023,19 +4041,30 @@ export const makeLibrary = (
   // list's folders; and those the user added (`lookIn`), resolved as a
   // folder choice is (`LibraryHost.folderAt`).  A result's on a volume not
   // mounted is left out; a list's or the user's folder that isn't there
-  // walks as empty.
+  // walks as empty.  The home folder, one above it and a drive's root are left
+  // out where only a result with no task names them: nobody chose them for this
+  // Arroxy's downloads, and a walk or a watch there takes in all a person has.
   const lookInFolders = Effect.gen(function* () {
     const mounts = new Map<string, string | undefined>();
     const folders: Array<string> = [];
-    for (const r of yield* sql<{ volume: string; within: string; own: number }>`
-      SELECT DISTINCT root_volume AS volume, root AS within, 0 AS own FROM library_results
-        WHERE deleted IS NULL AND root IS NOT NULL
-      UNION SELECT DISTINCT volume, stem, 1 FROM library_results
+    const home = yield* host.folderAt("~");
+    for (const r of yield* sql<{
+      volume: string;
+      within: string;
+      own: number;
+      untasked: number;
+    }>`
+      SELECT DISTINCT root_volume AS volume, root AS within, 0 AS own, 0 AS untasked
+        FROM library_results WHERE deleted IS NULL AND root IS NOT NULL
+      UNION SELECT DISTINCT volume, stem, 1, task IS NULL FROM library_results
         WHERE deleted IS NULL AND root IS NULL`) {
       if (!mounts.has(r.volume)) mounts.set(r.volume, yield* host.mountOf(r.volume));
       const mount = mounts.get(r.volume);
-      if (mount !== undefined)
-        folders.push(path.join(mount, r.own === 1 ? path.dirname(r.within) : r.within));
+      if (mount === undefined) continue;
+      const within = r.own === 1 ? path.dirname(r.within) : r.within;
+      const folder = path.join(mount, within);
+      if (r.untasked === 1 && (within === "." || isWithin(home, folder))) continue;
+      folders.push(folder);
     }
     for (const l of yield* sql<{ folder: string; names: string }>`
       SELECT DISTINCT folder, names FROM library_list_folders`)
@@ -4169,13 +4198,6 @@ export const makeLibrary = (
     };
   })();
 
-  // Folders a walk never enters: hidden ones, which hold Arroxy's work
-  // folders and the trash on macOS and Linux; Windows' Recycle Bin; and
-  // macOS's Library in the home folder (`LibraryHost.folderAt`'s `~`).
-  const passedOver = (dir: string, name: string, home: string) =>
-    name.startsWith(".") ||
-    name.toLowerCase() === "$recycle.bin" ||
-    path.join(dir, name) === path.join(home, "Library");
   // Whether `p`, under the look-in folder `folder`, is a path no walk
   // indexes: one in a folder passed over, or a file of the OS's own.
   const unindexed = (folder: string, p: string, home: string) => {
@@ -8112,8 +8134,9 @@ export const makeLibrary = (
         });
       const watchFolders = host.watchFolders;
       let watch: { readonly watched: ReadonlyArray<string>; close(): void } | undefined;
-      // Every file of a result lies under a look-in folder, and so does
-      // each place a file moved within one goes.
+      // Every file of a result lies under a look-in folder, but one in a
+      // folder `lookInFolders` leaves out, and so does each place a file
+      // moved within one goes.
       const watchAgain = (at: ReadonlyMap<string, string | undefined>) =>
         watchFolders === undefined
           ? Effect.void
@@ -9031,17 +9054,22 @@ export const makeLibrary = (
       }),
 
     // Looks for the files of a download an earlier Arroxy finished, then
-    // answers whether its main file is `gone` from a drive that is there,
-    // and the writes that record it, for the caller's transaction (`write`):
-    // its item, unless the library knows it, which then stays as it is, and its
-    // result, made by `task` at `made`.  The writes answer the result: the
-    // one that already has the main file at that path, where a later
-    // download put its own there, else this one; and `known`, that this one
-    // was recorded before, whatever became of it since, which writes nothing.
-    // It runs only for a download not here yet (Tasks' `addEarlier`).  A file gone from its drive is recorded as not found, so every client
-    // says so and Find it takes another place for it; one whose drive isn't
-    // there, or gives no answer, is offline until the drive is back, or a
-    // person's pick says where it is now (`neverHere`).
+    // answers what it found of its main file (`EarlierFile`), and the writes
+    // that record it, for the caller's transaction (`write`): its item, or
+    // only the title it lacks where the library knows it, and its result,
+    // made by `task` at `made`; with neither, a file only its name tells of
+    // (old-files.ts), made when its drive says.  The writes answer the
+    // result: the one that already has the main file at that path, as where
+    // a later download put its own there, else this one; and `known`, that
+    // this download was recorded before, whatever became of it since, which
+    // writes nothing.  A result at that path with no task is this download,
+    // known now for what it was: it becomes this task's, of its kind, date
+    // and other files, since a task's record finds its size and its file's
+    // actions by the result it made.  A file gone from its drive is recorded
+    // as not found, so every client says so and Find it takes another place
+    // for it; one whose drive isn't there, or gives no answer, is offline
+    // until the drive is back, or a person's pick says where it is now
+    // (`neverHere`).
     //
     // What nobody recorded isn't guessed: its parts stay empty
     // (`holdsParts`), and its files' hashes `""`, not read yet, since
@@ -9050,14 +9078,14 @@ export const makeLibrary = (
     // hash, and no pass remakes it (`source`).
     recordEarlier: (r: {
       readonly id: string;
-      readonly task: string;
+      readonly task?: string;
       readonly item: ItemKey;
       readonly link: string;
       readonly title?: string;
       readonly kind: Made;
       readonly partCopy: boolean;
       readonly libraryType: string;
-      readonly made: Micros;
+      readonly made?: Micros;
       readonly files: ReadonlyArray<{
         readonly output: string;
         readonly path: string;
@@ -9065,7 +9093,8 @@ export const makeLibrary = (
       }>;
     }): Effect.Effect<
       {
-        readonly gone: boolean;
+        /** Absent for a download with no file. */
+        readonly found?: EarlierFile;
         readonly write: Effect.Effect<{ readonly result?: string; readonly known?: true }, unknown>;
       },
       unknown
@@ -9077,56 +9106,92 @@ export const makeLibrary = (
             // Its folder's, which many share: Host keeps what it resolves.
             const v = yield* host.volumeNamed(path.dirname(f.path));
             const st = yield* Effect.result(disk.stat(f.path));
-            const there = st._tag === "Success" && st.success?.file === true;
+            const seen =
+              st._tag === "Success" && st.success?.file === true ? st.success : undefined;
+            const found: EarlierFile =
+              seen !== undefined
+                ? seen.size > 0
+                  ? "there"
+                  : "empty"
+                : st._tag === "Success" && (yield* host.mountOf(v.key)) !== undefined
+                  ? "gone"
+                  : "unseen";
             return {
               ...f,
               v: { ...v, within: path.join(v.within, path.basename(f.path)) },
-              st: there ? st.success : undefined,
-              gone: !there && st._tag === "Success" && (yield* host.mountOf(v.key)) !== undefined,
+              st: seen,
+              found,
             };
           }),
         );
+        const main = files[0];
         const write = Effect.gen(function* () {
           if ((yield* sql`SELECT 1 FROM library_results WHERE id = ${r.id}`).length > 0)
             return { result: r.id, known: true } as const;
-          const item = yield* sql`SELECT 1 FROM library_items
+          const [item] = yield* sql<{ link: string; title: string | null }>`
+            SELECT link, catalog ->> '$.title' AS title FROM library_items
             WHERE site = ${r.item.site} AND id = ${r.item.id}`;
-          if (item.length === 0)
+          if (item === undefined || (item.title === null && r.title !== undefined))
             yield* recordItem(
               r.item,
-              r.link,
+              item?.link ?? r.link,
               r.title === undefined ? {} : { title: r.title },
               "keeps",
             );
-          const main = files[0];
           if (main === undefined) return {};
+          const record = (result: string) =>
+            Effect.gen(function* () {
+              for (const [i, f] of files.entries())
+                yield* sql`
+                  INSERT OR IGNORE INTO library_files
+                    (result, output, part, path, volume, size, hash, mtime, seen, file_id, not_found)
+                  VALUES (${result}, ${f.output}, ${i === 0 ? "" : String(i)}, ${f.v.within}, ${f.v.key},
+                    ${f.st?.size ?? f.size ?? 0}, '', ${f.st?.mtime ?? 0},
+                    ${f.st === undefined ? null : at}, ${f.st?.id ?? null},
+                    ${f.found === "gone" ? at : null})`;
+              yield* changed({ type: "result", key: result });
+              return { result };
+            });
+          const drive = main.st?.birth ?? main.st?.mtime;
+          const made =
+            r.made ?? (drive === undefined ? at : Math.min(at, Math.max(0, drive * 1000)));
           // One that lost the place (`lostPlace`) has no file there.
-          const has = (yield* sql<{ result: string }>`
-            SELECT f.result FROM library_files f JOIN library_results x ON x.id = f.result
+          const has = (yield* sql<{ result: string; task: string | null }>`
+            SELECT f.result, x.task FROM library_files f JOIN library_results x ON x.id = f.result
             WHERE f.volume = ${main.v.key} AND f.path = ${main.v.within} AND x.deleted IS NULL
               AND ${keepsPlace}
             ORDER BY x.made DESC LIMIT 1`)[0];
-          if (has !== undefined) return { result: has.result };
+          if (has !== undefined) {
+            if (r.task !== undefined && has.task === r.task)
+              return { result: has.result, known: true } as const;
+            if (r.task === undefined || has.task !== null) return { result: has.result };
+            yield* sql`UPDATE library_results SET task = ${r.task}, epoch = 1, kind = ${r.kind},
+              part_copy = ${r.partCopy ? 1 : 0}, made = ${made}, revision = revision + 1
+              WHERE id = ${has.result}`;
+            return yield* record(has.result);
+          }
           const { within } = main.v;
           yield* sql`
             INSERT INTO library_results
               (id, item_site, item_id, kind, part_copy, library_type, task, epoch, made, volume, stem)
             VALUES (${r.id}, ${r.item.site}, ${r.item.id}, ${r.kind}, ${r.partCopy ? 1 : 0},
-              ${r.libraryType}, ${r.task}, 1, ${r.made}, ${main.v.key},
-              ${within.slice(0, within.length - path.extname(within).length)})`;
-          for (const [i, f] of files.entries())
-            yield* sql`
-              INSERT OR IGNORE INTO library_files
-                (result, output, part, path, volume, size, hash, mtime, seen, file_id, not_found)
-              VALUES (${r.id}, ${f.output}, ${i === 0 ? "" : String(i)}, ${f.v.within}, ${f.v.key},
-                ${f.st?.size ?? f.size ?? 0}, '', ${f.st?.mtime ?? 0},
-                ${f.st === undefined ? null : at}, ${f.st?.id ?? null},
-                ${f.gone ? at : null})`;
-          yield* changed({ type: "result", key: r.id });
-          return { result: r.id };
+              ${r.libraryType}, ${r.task ?? null}, ${r.task === undefined ? null : 1}, ${made},
+              ${main.v.key}, ${within.slice(0, within.length - path.extname(within).length)})`;
+          return yield* record(r.id);
         });
-        return { gone: files[0]?.gone === true, write };
+        return { ...(main === undefined ? {} : { found: main.found }), write };
       }),
+
+    // Of `items`, those the library has no result of, whatever its kind and
+    // a removed one counted, nor one being made; a part copy is neither.
+    without: (items: ReadonlyArray<ItemKey>): Effect.Effect<ReadonlyArray<ItemKey>, unknown> =>
+      sql<ItemKey>`
+        SELECT DISTINCT i.value ->> 0 AS site, i.value ->> 1 AS id
+        FROM json_each(${JSON.stringify(items.map((i) => [i.site, i.id]))}) i
+        WHERE NOT EXISTS (SELECT 1 FROM library_results r WHERE r.item_site = i.value ->> 0
+            AND r.item_id = i.value ->> 1 AND r.part_copy = 0)
+          AND NOT EXISTS (SELECT 1 FROM library_making m WHERE m.item_site = i.value ->> 0
+            AND m.item_id = i.value ->> 1 AND m.part_copy = 0)`,
 
     // Marks the item gone at its site (`at`), as a task ended `gone` for it
     // learned, recording it with `link` when the library didn't know it

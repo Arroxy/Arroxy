@@ -597,7 +597,7 @@ export const oldDownloads = (o: {
               if (state._tag === "unfinished") came.unfinished += 1;
               else {
                 came.finished += 1;
-                if (made.gone) came.missing += 1;
+                if (made.found === "gone") came.missing += 1;
               }
               return {
                 id: task,

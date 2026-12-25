@@ -20585,6 +20585,35 @@ it.effect(
 );
 
 it.effect(
+  "an old download whose file a playlist already found becomes that file's, with its size and its Open and Show in folder, and the file is recorded once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const file = oldFile(h, "Found.mp4");
+      const found = yield* h.library.recordEarlier({
+        id: "r_found",
+        item: { site: "fake.test", id: "/found" },
+        link: "https://fake.test/found",
+        kind: "video",
+        partCopy: false,
+        libraryType: "general",
+        files: [{ output: "media", path: file.artifacts[0]!.path }],
+      });
+      yield* found.write;
+      yield* oldList(h, [{ id: "found", ...file }]);
+      const old = (yield* oldTasks(h)).of("found");
+      expect(old["result"]).toMatchObject({
+        ref: { _tag: "result", id: "r_found" },
+        state: "present",
+        size: "old Found.mp4".length,
+      });
+      const codes = (old["actions"] as ReadonlyArray<Rec>).map((a) => a["code"]);
+      expect(codes).toEqual(expect.arrayContaining(["open_file", "show_folder"]));
+      expect(yield* h.sql`SELECT made FROM library_results`).toEqual([{ made: OLD_END }]);
+    }),
+);
+
+it.effect(
   "unfinished old downloads wait paused and look nothing up, a failed one saying why until it is resumed; before it, each shows the quality and the part of its video it was to have; resumed, each goes to the folder and kind it had, and takes only its part",
   () =>
     Effect.gen(function* () {

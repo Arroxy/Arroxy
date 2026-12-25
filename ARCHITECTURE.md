@@ -747,7 +747,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Offline is read live from Host's mount table.
   Why: a stat per file per read can't page or count a large library and wakes a network drive's disks, while a timer finds nothing an event wouldn't.
 - **A missing media file is searched for in the look-in folders, never onto a file another result records or a delivery is placing, and relocated when it is the same file; a name alone is only a candidate** (`library.ts`, `search` and `locate`):
-  the look-in folders are every folder choice a result was delivered under, each list's folders, and each folder the user added or pointed Find it at, the last kept in the setting `library.look_in` as given and resolved as a folder choice is; the rest are learned from the results and lists, never stored.
+  the look-in folders are every folder choice a result was delivered under, each list's folders, and each folder the user added or pointed Find it at, the last kept in the setting `library.look_in` as given and resolved as a folder choice is; the rest are learned from the results and lists, never stored;
+  the home folder and a drive's root are left out where only a file of old Arroxy's with no task is in them.
   Library's search fiber, apart from its checks, searches when a check finds a media file newly missing, at the start for every one not found on a mounted volume, and after a mount change or a watch's event; Find it searches at once.
   A search reads an index of every file under the look-in folders by size, file ID and name, kept in memory while the core runs: each folder is walked, names and one stat per file, hidden folders, the trash and macOS's Library passed over, once per start or mount, and a watch's event walks only the path it names, none in a folder passed over; Find it walks every folder again.
   A file the index holds is read again before it is taken, so one moved away since, with another saved at its path, is never taken for it.
@@ -1790,6 +1791,15 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
   The sites of old sign-ins go to the person's clients alone, never to a log, a report or the diagnostics.
   The question opens only where Host's upgrade record kept old Arroxy's folder, so wherever it is open the `rollback` record is too, and every client says beside it that old Arroxy's settings stay as they were, the CLI naming `arroxy rollback show` for going back; a change that narrows `rollback` narrows the question with it.
   Why: an old list can hold thousands of downloads, and no answer or start may wait for them; the new profiles differ enough from old Arroxy's that a user should see what each becomes before anything is written, and choose; a question kept in Host's record asks again after a restart and never twice once answered.
+- **What old Arroxy downloaded counts as had even where its list no longer names it, whatever the import's question was answered** (`old-files.ts`).
+  Its list held only what the person hadn't cleared, and it left out a playlist's videos by the files in its folder, named by their ids.
+  So the first list listed has the core look once in the folders old Arroxy downloaded to, by names alone, in the background and one folder at a time on each drive; it changes nothing there.
+  A file whose name ends with the id of a list's entry becomes a result with no task, once it is seen to be there, and every rule about results then holds for it; the import, where it brings that download later, takes the result over.
+  A list waits two seconds in all for this, however slow the drive.
+  Why: a person who updates and adds a playlist again would else download what they have.
+  **Ruled out:** a second rule in `had`, which reads the names itself, since a gate, a count, a mark and a playlist would each have to agree with it;
+  recording every file as it is found, since a name says an item's id and not its site;
+  bringing the files into Downloads as finished, which refills the list the person cleared.
 - **Going back to old Arroxy is explained, never done.**
   Where the core's database was built beside old Arroxy's folder, the `rollback` record gives the steps for this install's kind (`go-back.ts`), which every client shows the same:
   what stays as it was, what to undo here first (Start at login, the `arroxy` command), the file of old Arroxy's last release, 0.7.4, for this kind with what keeps a package manager from bringing this release back, the 0.7.4 banner's trap, and how to remove this Arroxy.
