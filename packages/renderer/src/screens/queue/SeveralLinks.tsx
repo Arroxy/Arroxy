@@ -423,10 +423,13 @@ export function SeveralLinksPane({
                 <li key={g.key} className="flex flex-col">
                   <div className="flex items-center gap-2 px-3 py-2">
                     <Checkbox
-                      checked={g.all}
-                      indeterminate={g.ticked > 0 && !g.all}
-                      // On, it leaves the links you have as they are, as a playlist's Tick all does.
-                      onCheckedChange={(on) => setDraft(turn(draft, on ? g.reach : g.links, on))}
+                      checked={g.ticked === g.links.length}
+                      indeterminate={g.ticked > 0 && g.ticked < g.links.length}
+                      // It leaves the links you have unticked, as a playlist's Tick all does, so a
+                      // press with all the others ticked unticks them.
+                      onCheckedChange={() =>
+                        setDraft(turn(draft, g.all ? g.links : g.reach, !g.all))
+                      }
                       aria-label={name}
                     />
                     <Button

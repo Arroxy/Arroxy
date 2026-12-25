@@ -546,6 +546,8 @@ export function EntryList({
   const inUse = new Set(entries.map(profileOf));
   const showable = choices.filter((c) => inUse.has(c.key) || c.key === show);
   const anyOn = count.listed > 0 || count.rest || count.unlisted > 0;
+  // Every row on, those you have too, which `allOn` leaves out.
+  const everyOn = allOn && tickable.every((r) => isTicked(ticks, r.original, restOf));
   // What Untick all would act on: the rows shown with a filter on, else every row.
   const anyShownOn = filtered ? shownTicked.length > 0 : anyOn;
   const [focusAt, setFocusAt] = useState<string>();
@@ -674,9 +676,10 @@ export function EntryList({
         <>
           <div className="flex items-center gap-2 ps-3 text-xs text-muted-foreground">
             <Checkbox
-              checked={allOn && anyOn}
-              indeterminate={anyOn && !allOn}
-              onCheckedChange={(c) => tickAll(c)}
+              checked={anyOn && everyOn}
+              indeterminate={anyOn && !everyOn}
+              // A press with only those you have left unticked unticks the rest.
+              onCheckedChange={() => tickAll(!(allOn && anyOn))}
               aria-label={x.t("chooser.tickAll", { entryWord: p.list.entryWord })}
             />
             <span aria-live="polite">

@@ -2706,11 +2706,11 @@
       "note": "Menu item that ticks only playlists and unticks single videos."
     },
     "nothingNew": {
-      "text": "Nothing new: you have these already, or they are in Downloads. Tick one to download it again.",
+      "text": "You have these already, or they are in Downloads. To download one again, tick it.",
       "note": "Shown over a list of pasted links with checkboxes, none of them ticked, when the person has already downloaded every one of them or has it in the Downloads list. Says what they can still do. Downloads is the screen's name; 'Tick' means putting a check mark in a link's checkbox."
     },
     "nothingNewChoose": {
-      "text": "Nothing new: you have these already, or they are in Downloads. Open Choose… to tick one and download it again.",
+      "text": "You have these already, or they are in Downloads. To download one again, tick it under Choose…",
       "note": "In the row that sums up several pasted links, when the person has already downloaded every one of them or has it in the Downloads list, so the Download button beside it is off. Downloads is the screen's name; Choose… is the button beside it (`pastePane.choose`), which opens the list of links with checkboxes."
     },
     "allButHad": {

@@ -180,6 +180,7 @@ export function PastePane({
   // Not added shows none of them.
   const shownRows = notAdded.length && filter === "notAdded" ? [] : titled;
   const anyOn = shownRows.some((t) => !t.unticked);
+  const anyOff = shownRows.some((t) => t.unticked);
   // The tick over the rows leaves those you have as they are, as a playlist's Tick all does.
   const reach = reachOf(shownRows, (t) => had.has(t.ref.id));
   const allOn = reach.length > 0 && reach.every((t) => !t.unticked);
@@ -485,8 +486,8 @@ export function PastePane({
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             <Checkbox
-              checked={allOn}
-              indeterminate={anyOn && !allOn}
+              checked={anyOn && !anyOff}
+              indeterminate={anyOn && anyOff}
               disabled={!shownRows.length}
               onCheckedChange={turnAll}
               aria-label={turnAllText}
