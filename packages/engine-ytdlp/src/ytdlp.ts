@@ -100,6 +100,7 @@ import {
   type Asked,
   cameWhole,
   continues,
+  isEmpty,
   look as lookAt,
   see,
   type Seen,
@@ -3102,6 +3103,22 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         // Its formats come in turn, so the first without a file is the one.
         const at = ids.find((id) => !files.has(id));
         const error = classify(ran.stderr);
+        // An empty file ends as a cut connection does; its site tells them
+        // apart, but for one it ever gave a size or a byte of, which is only
+        // empty for now.
+        const from = at === undefined ? undefined : asked(at);
+        const size = at === undefined ? undefined : measure(formatIn(c.data, at), "filesize");
+        if (
+          straight(c.data) &&
+          at !== undefined &&
+          from !== undefined &&
+          !had.has(at) &&
+          size === undefined &&
+          !((sizes[at] ?? 0) > 0) &&
+          ran.stderr.some((l) => /Did not get any data blocks/i.test(l)) &&
+          (yield* isEmpty(from))
+        )
+          return yield* Effect.fail(engineError("no_files", final));
         // Whatever else went wrong goes first, as a write that failed beside it.
         const refused = error._tag === "engine_error" && error.code === "media_url_refused";
         if (refused && at !== undefined && answered.has(at) && !came.has(at)) {

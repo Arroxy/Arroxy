@@ -34,6 +34,7 @@ export interface Seen {
   readonly tag?: string;
   readonly date?: string;
   readonly page?: true; // called a web page, as some scripts call any file
+  readonly empty?: true; // of no bytes
 }
 
 /** Where to ask, on the call's own route and as its identity. */
@@ -58,6 +59,7 @@ export class NotServed extends Data.TaggedError("NotServed")<{
   readonly status: number;
   readonly page?: true;
   readonly agreed?: true;
+  readonly empty?: true; // refused as a range of a file of no bytes
 }> {}
 /** A comparison's answer, with what the site said as it was made, to note where nothing was noted. */
 export interface Compared {
@@ -168,7 +170,13 @@ const ask = (
       res = yield* hop(address);
     }
     const { status, headers } = res;
-    if (status !== 200 && status !== 206) return yield* new NotServed({ status });
+    if (status !== 200 && status !== 206)
+      return yield* new NotServed({
+        status,
+        ...(status === 416 && /^bytes \*\/0$/.test(headers["content-range"] ?? "")
+          ? { empty: true }
+          : {}),
+      });
     const range = /^bytes (\d+)-\d+\/(\d+|\*)$/.exec(headers["content-range"] ?? "");
     const packed = !/^(?:identity)?$/i.test((headers["content-encoding"] ?? "").trim());
     const ranged = !packed && status === 206 && range !== null && Number(range[1]) === from;
@@ -183,6 +191,7 @@ const ask = (
     const seen: Seen = {
       at: address.replace(/[?#].*$/s, ""),
       ...(!packed && Number.isSafeInteger(size) && size > 0 ? { size } : {}),
+      ...(status === 200 && headers["content-length"] === "0" ? { empty: true } : {}),
       ...(tag === undefined || tag === "" ? {} : { tag }),
       ...(date === undefined || date === "" ? {} : { date }),
       ...(page ? { page } : {}),
@@ -234,6 +243,13 @@ const ask = (
 /** What the site says of the file now, by one byte of it. */
 export const see = (a: Asked): Effect.Effect<Seen, NotServed | NoAnswer> =>
   Effect.map(ask(a, 0, 0), (s) => s.seen);
+
+/** Whether the site says the file has no bytes; a site that gives no answer doesn't. */
+export const isEmpty = (a: Asked): Effect.Effect<boolean> =>
+  see(a).pipe(
+    Effect.map((s) => s.empty === true),
+    Effect.catch((e) => Effect.succeed(e._tag === "NotServed" && e.empty === true)),
+  );
 
 /** What a site's one small answer says of the file a link leads to. */
 export interface Looked {
