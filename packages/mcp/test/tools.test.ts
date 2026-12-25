@@ -1738,6 +1738,28 @@ describe("a removal of files their drive's trash won't take", () => {
   });
 });
 
+it("puts to the person what moving a playlist to the trash would take and leave, before anything goes", async () => {
+  // Hand-written, modeled on the dry run of a playlist's removal (calls.ts, `TrashQuestion`).
+  const ref = { _tag: "item", site: "youtube", id: "PL1" };
+  const trash = {
+    listed: "q_1",
+    things: 4,
+    files: 4,
+    notFound: 0,
+    stays: [{ item: { ...ref, id: "v2" }, title: "Rolls", why: "direct" }],
+    staying: 1,
+  };
+  const { core, sent } = recording(() => ({ dryRun: true, results: [{ ref, trash }] }));
+  const call = { _tag: "remove", batch: [{ ref, revision: "3" }], dryRun: true };
+  const r = await run("delete", { call }, core);
+  // The site's words, its id for the video among them, are marked as such.
+  const stays = [
+    { why: "direct", title: { untrusted: "Rolls" }, item: { ...ref, id: { untrusted: "v2" } } },
+  ];
+  expect(r.result.structuredContent.askPerson).toEqual({ trash: [{ ...trash, stays }] });
+  expect(sent.map((x) => (x.payload as { dryRun?: true }).dryRun)).toEqual([true]);
+});
+
 describe("Reset Arroxy", () => {
   // Hand-written, modeled on the core's reset (reset.ts),
   // whose downloads list has `downloads` rows.

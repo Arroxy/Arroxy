@@ -155,6 +155,20 @@ const JOBS = [
   `List many downloads: find ${FIND_EXAMPLE}, then get the one to read whole.`,
 ];
 
+// The Library's job, where the core whose schema is `view` serves the Library.
+const libraryJobs = (view: SchemaView): ReadonlyArray<string> =>
+  view.types.some((t) => t.type === "item" && t.actions.some((a) => a.code === "move_to_trash"))
+    ? [
+        `See what the person has: find ${LIBRARY_EXAMPLE}: each video, song or document once, and each playlist with what it holds; where also takes text, chip and site. Get one for its actions: take_out hides it and keeps its files, put_back brings it back. Its move_to_trash, sent through delete, only asks: tell the person how many files would go and what stays and why (askPerson.trash), and on their yes send the answer's trash_listed action through delete, or trash_unknown_too where they want what is of unknown origin gone too.`,
+      ]
+    : [];
+
+/** The search for what stands in the Library by itself, written as find takes it. */
+export const LIBRARY_EXAMPLE = JSON.stringify({
+  of: { _tag: "item", where: { shown: ["entry"] } },
+  sort: "newest",
+});
+
 const describeTool: Tool = {
   name: "describe",
   description:
@@ -181,7 +195,8 @@ const describeTool: Tool = {
       if (typeof code["error"] === "string") throw new Bad(code["error"]);
       return code;
     }
-    if (typeof args["type"] !== "string") return { ...index(view), jobs: JOBS };
+    if (typeof args["type"] !== "string")
+      return { ...index(view), jobs: [...JOBS, ...libraryJobs(view)] };
     const path = args["path"];
     if (path !== undefined && !(Array.isArray(path) && path.every((p) => typeof p === "string")))
       throw new Bad("path must be a list of words");
@@ -722,6 +737,11 @@ const written = async (
   if (links !== undefined && forms === true && payload["dryRun"] !== true)
     return new Ask(...linksForm(links));
   if (links !== undefined) return { ...report, askPerson: { links } };
+  // What would go to the trash, and stay (contract `TrashQuestion`).
+  const trash = (report["results"] as ReadonlyArray<Obj> | undefined)?.flatMap((x) =>
+    x["trash"] === undefined ? [] : [x["trash"]],
+  );
+  if (trash !== undefined && trash.length > 0) return { ...report, askPerson: { trash } };
   const size = sizeSkip(report);
   return size === undefined ? report : { ...sizeWorded(report), askPerson: { sizeOk: size } };
 };
