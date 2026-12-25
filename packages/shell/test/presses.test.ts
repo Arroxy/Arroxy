@@ -41,3 +41,14 @@ it("with no click heard, a window opens on Chromium's word alone, which says not
   page.loads("https://example.com/", false);
   expect(page.window(true)).toBe(false);
 });
+
+it("one click serves a window or a download, never both", () => {
+  const page = made();
+  page.click();
+  expect([page.window(false), page.takes("https://example.com/a.zip", true)]).toEqual([
+    true,
+    false,
+  ]);
+  page.click();
+  expect([page.takes("https://example.com/b.zip", true), page.window(true)]).toEqual([true, false]);
+});

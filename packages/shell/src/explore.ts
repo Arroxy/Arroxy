@@ -42,6 +42,7 @@ import { profileName } from "@arroxy/client/names";
 import { inGroups } from "@arroxy/client/profiles";
 import type {
   AccessAction,
+  ExploreAsk,
   Bounds,
   ExplorePlace,
   ExploreProblem,
@@ -94,6 +95,8 @@ const signInGapless = 5 * 60_000;
 // and a failed fetch is tried again five minutes on.
 const listsFor = 7 * 24 * 3600_000;
 const listsRetry = 5 * 60_000;
+// The most downloads of one site that wait for the person's word at once.
+const mostAsks = 10;
 // A proxy no connection reaches: a route Explore can't take loads nothing
 // rather than going out direct.
 const nowhere = "http://0.0.0.0:0";
@@ -254,6 +257,10 @@ export const explore = (opts: {
   let proxyAuth: { readonly username?: string; readonly password?: string } = {};
   let routeProblem: ExploreProblem | undefined;
   let pageProblem: ExploreProblem | undefined;
+  // What pages asked to download by themselves, the first shown, and what
+  // adds it.
+  let asks: ReadonlyArray<ExploreAsk & { readonly url: string; readonly call: unknown }> = [];
+  let asked = 0;
   let adProblem: ExploreProblem | undefined;
 
   const state = (): ExploreState => {
@@ -270,6 +277,9 @@ export const explore = (opts: {
         ? {}
         : { signingIn: signingIn.site, signInAction: signingIn.action }),
       ...(problem === undefined ? {} : { problem }),
+      ...(asks[0] === undefined
+        ? {}
+        : { asks: { id: asks[0].id, site: asks[0].site, name: asks[0].name } }),
     };
   };
   const tell = () => tellRenderer(opts.window(), "arroxy:explore-state", state());
@@ -471,7 +481,17 @@ export const explore = (opts: {
     const d = pageDownload(url, savingAs.delete(url), from?.getURL() ?? "");
     if (d._tag === "save") return;
     e.preventDefault();
-    addAfterPush(d.call);
+    if (
+      from !== undefined &&
+      pressed.get(from)?.takes(item.getURLChain()[0] ?? url, item.hasUserGesture())
+    )
+      return addAfterPush(d.call);
+    const site = URL.parse(from?.getURL() ?? "")?.host || new URL(url).host;
+    // A site that asks on and on for the same, or for ever more, adds nothing.
+    if (asks.filter((a) => a.site === site).length >= mostAsks || asks.some((a) => a.url === url))
+      return;
+    asks = [...asks, { id: ++asked, site, name: item.getFilename(), url, call: d.call }];
+    tell();
   });
 
   // The profiles and their groups as the core holds them, by key, for the
@@ -840,6 +860,7 @@ export const explore = (opts: {
     // come last, so a write that fails stops nothing else from being cleared.
     kept = { ...kept, url: undefined };
     await closePages();
+    asks = [];
     tell();
     await ses.clearStorageData();
     await ses.clearData();
@@ -977,6 +998,13 @@ export const explore = (opts: {
           };
           go(verb.page);
           return tell();
+        case "answerDownload": {
+          const ask = asks.find((a) => a.id === verb.id);
+          asks = asks.filter((a) => a !== ask);
+          if (ask !== undefined && verb.take) addAfterPush(ask.call);
+          tell();
+          return;
+        }
         case "endSignIn":
           signingIn = undefined;
           return tell();

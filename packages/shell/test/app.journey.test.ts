@@ -668,57 +668,63 @@ const clickIn = (app: ElectronApplication, url: string) =>
 // In a page: runs `f` once it has painted, since Chromium drops a click before.
 const painted = (f: string) =>
   `new PerformanceObserver(() => { ${f} }).observe({ type: "paint", buffered: true });`;
-// Where the page's part of these journeys lies.
+// Where the page's part of these journeys lies, and how long a slow machine may take over it.
 const bounds = { x: 0, y: 0, width: 400, height: 300 };
+const slow = { timeout: 30_000 };
 
 // A site's own Download button, modeled on a page whose script starts the
 // download of a file its server sends as an attachment.
-it("a download a page starts itself in Explore becomes Arroxy's download of its link, never a file Electron saves", async () => {
-  const { scenario, page } = await open("held-step");
-  const site = http.createServer((req, res) =>
-    req.url === "/report.zip"
-      ? res
-          .writeHead(200, {
-            "content-type": "application/zip",
-            "content-disposition": 'attachment; filename="report.zip"',
-          })
-          .end("PK")
-      : res
-          .writeHead(200, { "content-type": "text/html" })
-          .end('<a id="d" href="/report.zip">Download</a><script>d.click()</script>'),
-  );
-  await new Promise<void>((ok) => site.listen(0, "127.0.0.1", ok));
-  onTestFinished(
-    () =>
-      new Promise<void>((ok) => {
-        site.close(() => ok());
-        site.closeAllConnections();
-      }),
-  );
-  const { port } = site.address() as AddressInfo;
-  // Explore goes out on the core's route, here straight to the page's
-  // server on this computer.
-  await Effect.runPromise(
-    Effect.scoped(
-      Effect.flatMap(connect(scenario.data, "test"), (s) =>
-        s.call("edit", {
-          batch: [{ ref: { _tag: "setting", key: "route" }, patch: { value: { _tag: "direct" } } }],
-        }),
-      ),
+it("a download a page in Explore starts on a click becomes Arroxy's download of its link, never a file Electron saves, and one it starts by itself waits for Download", async () => {
+  const { scenario, app, page } = await open("held-step");
+  const attached =
+    (name: string): http.RequestListener =>
+    (_req, res) =>
+      void res
+        .writeHead(200, {
+          "content-type": "application/zip",
+          "content-disposition": `attachment; filename="${name}"`,
+        })
+        .end("PK");
+  let shows = () => {};
+  const showed = new Promise<void>((ok) => (shows = ok));
+  const site = await siteOf(scenario, {
+    "/": html(
+      `Files<a id="own" href="/own.zip"></a><a id="here" href="/here.zip"></a><a id="tab" href="/tab.zip" target="_blank"></a>
+      <script>
+        own.click();
+        const next = [here, tab];
+        onclick = (e) => {
+          if (e.isTrusted) next.shift().click();
+        };
+        ${painted('fetch("/painted")')}
+      </script>`,
     ),
-  );
-  const file = `http://127.0.0.1:${port}/report.zip`;
-  await explore(page, "do", { _tag: "go", url: `http://127.0.0.1:${port}/` });
-  await page.getByText(shown(file)).first().waitFor();
-  // The core holds it as an add of that link.
-  const tasks = await Effect.runPromise(
-    Effect.scoped(
-      Effect.flatMap(connect(scenario.data, "test"), (s) =>
-        s.call("find", { of: { _tag: "task", where: {} } }),
+    "/painted": (_req, res) => (shows(), void res.writeHead(204).end()),
+    "/own.zip": attached("own.zip"),
+    "/here.zip": attached("here.zip"),
+    "/tab.zip": attached("tab.zip"),
+  });
+  const adds = async () =>
+    JSON.stringify(
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.flatMap(connect(scenario.data, "test"), (s) =>
+            s.call("find", { of: { _tag: "task", where: {} } }),
+          ),
+        ),
       ),
-    ),
-  );
-  expect(JSON.stringify(tasks)).toContain(file);
+    );
+  await page.getByRole("button", { name: "Explore" }).first().click();
+  await explore(page, "do", { _tag: "go", url: `${site}/` });
+  const ask = page.getByRole("status").filter({ hasText: "own.zip" });
+  await Promise.all([ask.waitFor(), showed]);
+  for (const file of ["/here.zip", "/tab.zip"]) {
+    await clickIn(app, `${site}/`);
+    await expect.poll(adds, slow).toContain(file);
+  }
+  expect(await adds()).not.toContain("/own.zip");
+  await ask.getByRole("button", { name: "Download" }).click();
+  await expect.poll(adds, slow).toContain("/own.zip");
 });
 
 // Modeled on "Sign in with …": the site opens its window a moment after the

@@ -47,7 +47,16 @@ export type ExploreState = {
   /** What the person came to that site to do, where it isn't signing in. */
   readonly signInAction?: AccessAction | undefined;
   readonly problem?: ExploreProblem | undefined;
+  /**
+   * A download the page began with no click or key of the person's in it just
+   * before, which waits for their word (`answerDownload`).  More of them wait
+   * behind it.
+   */
+  readonly asks?: ExploreAsk | undefined;
 };
+
+/** A download a page asks for: the page's site, and the name its file would have. */
+export type ExploreAsk = { readonly id: number; readonly site: string; readonly name: string };
 
 /** A cookie by what names it in a jar. */
 export const ExploreCookieId = Schema.Struct({
@@ -91,6 +100,8 @@ export const ExploreVerb = Schema.Union([
     clear: Schema.optionalKey(Schema.Array(Schema.String)),
     action: Schema.optionalKey(AccessAction),
   }),
+  /** The person's word on what a page asks to download (`asks`), by its id. */
+  Schema.TaggedStruct("answerDownload", { id: Schema.Finite, take: Schema.Boolean }),
   /**
    * Hands Explore's cookies to the core now, settling once they are there,
    * so an add sent right after goes out with a sign-in just made.
