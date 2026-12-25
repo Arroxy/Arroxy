@@ -12,12 +12,13 @@
 import { forGoodOf } from "@arroxy/client/forGood";
 import { type Names, names, namesQuery, noNames } from "@arroxy/client/names";
 import { readSchema, type SchemaView } from "@arroxy/client/schema";
-import { forward } from "@arroxy/contract/decode";
+import { decodeStrict, forward } from "@arroxy/contract/decode";
 import { catalog } from "@arroxy/contract/codes";
 import { served } from "@arroxy/contract/served";
-import { isPartKey } from "@arroxy/contract/calls";
+import { FindQuery, isPartKey } from "@arroxy/contract/calls";
 import { offInRelease } from "@arroxy/contract/areas";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/server";
+import { Result } from "effect";
 import { CallFailed, type Core } from "./core.ts";
 import { describeCode, describeType, index } from "./describe.ts";
 import { sizeSkip, sizeWorded } from "./form.ts";
@@ -35,6 +36,16 @@ type Obj = { readonly [k: string]: unknown };
 
 /** Records a `find` lists when its call names no page size. */
 const PAGE = 10;
+
+/**
+ * The find that describe's jobs and find's own description show an agent for
+ * listing many records, written as find takes it: a page of the fields it
+ * names, where a page of whole records holds few (a download's is 16 KB).
+ */
+const FIND_EXAMPLE = JSON.stringify({
+  of: { _tag: "task", where: {} },
+  fields: ["message", "state"],
+});
 
 export interface Tool {
   readonly name: string;
@@ -111,6 +122,7 @@ const JOBS = [
         "Read what a download says: find passages of its result; with none, the result's transcriptChecked says why.",
         "Search downloads for words said in them: find results by text; those whose transcript says the words come with their hits.",
       ]),
+  `List many downloads: find ${FIND_EXAMPLE}, then get the one to read whole.`,
 ];
 
 const describeTool: Tool = {
@@ -364,14 +376,36 @@ const fittedPage = (a: Obj): Obj => {
   return { ...a, records: [fittedRecord(records[0] as Obj, room)] };
 };
 
+// Whether the contract's find takes `fields` for these records, asked of the
+// contract itself: a page of a site's rows or comments takes none.
+const takesFields = (of: unknown) =>
+  Result.isSuccess(decodeStrict(FindQuery, { of, fields: [] } as never));
+
+// What a page cut to fit one result says of itself: that it is cut, so its
+// length is no sign of the list's end, and how one call lists more, where
+// the query has a way.
+const fewer = (held: number, projected: boolean, of: unknown) =>
+  `Only ${held} ${held === 1 ? "record" : "records"}, to fit one result.${
+    projected
+      ? " To list more in one call, name fewer fields, or a part of one by a dotted path."
+      : takesFields(of)
+        ? " Whole records are big: to list more in one call, name the ones to read in fields; describe lists a type's."
+        : ""
+  }`;
+
 // A page of records that fits one result, by its size, never cut: when the
 // answer is over the limit, the same page is asked again at half its size,
 // and a page of one record over it has the record fitted as get fits it.
+// A page whose rows the smaller size cut says so in `fewer`, the one field
+// here that is the adapter's own, so that an agent neither takes a short page
+// for the end of the list nor reads whole records one call at a time.  One
+// projected row that fits only without that sentence, which nothing here
+// makes smaller, goes without it.
 const find: Tool = {
   ...read(
     "find",
     "find",
-    "Find a page of records by any filter, with counts by group: which downloads are stuck, failed, done, added since, or from which site; the queue, the library, profiles and settings. A record too big for one result comes as a page of one without its biggest parts, as get's does; read a part of a field by a dotted path in fields, such as state.question.prompts.",
+    `Find a page of records by any filter, with counts by group: which downloads are stuck, failed, done, added since, or from which site; the queue, the library, profiles and settings. Whole records are big, so a result holds few: to list many, name the fields to read, as find ${FIND_EXAMPLE} does; describe lists a type's. A record too big for one result comes as a page of one without its biggest parts, as get's does; read a part of a field by a dotted path in fields, such as state.question.prompts.`,
   ),
   run: async (args, core, { signal }) => {
     // The schema's own query takes no page; every record's does.
@@ -381,14 +415,18 @@ const find: Tool = {
     // A limit that is no number goes to the core as it is, which refuses it.
     if (page["limit"] !== undefined && typeof page["limit"] !== "number")
       return answer(core, "find", args, signal);
-    let limit = typeof page["limit"] === "number" ? Math.min(page["limit"], 50) : PAGE;
+    const asked = typeof page["limit"] === "number" ? Math.min(page["limit"], 50) : PAGE;
+    let limit = asked;
     for (;;) {
       const a = await answer(core, "find", { ...args, page: { ...page, limit } }, signal);
-      if (JSON.stringify(a).length <= RESULT_LIMIT) return a;
+      const rows = a["records"] ?? a["projected"];
+      // A page short of the smaller size it was asked for ended by itself.
+      const cut = limit < asked && Array.isArray(rows) && rows.length === limit;
+      const said = cut ? { ...a, fewer: fewer(rows.length, a["records"] === undefined, of) } : a;
+      if (size(said) <= RESULT_LIMIT) return said;
       // A page may hold fewer records than its limit: halve what it holds.
-      const records = a["records"];
-      const held = Array.isArray(records) ? records.length : limit;
-      if (held <= 1 || limit === 1) return fittedPage(a);
+      const held = Array.isArray(rows) ? rows.length : limit;
+      if (held <= 1 || limit === 1) return a["records"] === undefined ? a : fittedPage(said);
       limit = Math.max(1, Math.floor(Math.min(limit, held) / 2));
     }
   },

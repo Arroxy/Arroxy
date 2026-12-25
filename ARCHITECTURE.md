@@ -1477,7 +1477,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Where neither can (no command, as in an AppImage, a Flatpak or the portable build), the call says to restart the server in the host instead, and the adapter ends.
   The adapter is one bundled file that imports nothing but Node's own modules, so an update that replaces the app's files under a running adapter never mixes two builds in it.
   Why: an agent host starts its servers with its own start, often while Arroxy isn't running, more than once and pins one that dies within seconds, and keeps them running across Arroxy's updates.
-- **A result is JSON that fits 20,000 characters, never cut:** a page of records is asked again at half its size until it fits, an add asks for a page of its tasks, and has its skips grouped by reason and link (Adds, above),
+- **A result is JSON that fits 20,000 characters, never cut:** a page of records is asked again at half its size until it fits, saying in `fewer` that it was and how one call lists more, an add asks for a page of its tasks, and has its skips grouped by reason and link (Adds, above),
   a record that alone passes it comes from `get`, or as `find`'s page of one, without its biggest parts, biggest first, until it fits, each named in its `omitted` with the `get` that reads it:
   a field, or, inside a field too big to read alone that a dotted path splits, a part of it by its path,
   so an asking download whose question passes the limit keeps its state's tag and its question's prompts, and an agent reads a download's state, actions and files in one call;

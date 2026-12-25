@@ -13,6 +13,7 @@ import { PROGRESS_MS, type Response } from "../src/wait.ts";
 import { unwrap } from "../src/untrusted.ts";
 import { instructions } from "../src/server.ts";
 import { Result } from "effect";
+import { FindQuery } from "@arroxy/contract/calls";
 import { AddPayload } from "@arroxy/contract/writes";
 import { PlanPayload } from "@arroxy/contract/plan";
 import { decodeStrict } from "@arroxy/contract/decode";
@@ -359,7 +360,7 @@ describe("the reads", () => {
     ]);
   });
 
-  it("keep a page of records under the result limit by asking for fewer, never cutting one, and a lone record over it without its biggest fields, each named with the get that reads it, a projection whole or too big", async () => {
+  it("keep a page of records under the result limit by asking for fewer, never cutting one, and saying how one call lists more, and a lone record over it without its biggest fields, each named with the get that reads it, a projection whole or too big", async () => {
     const record = { text: "x".repeat(3_000) };
     const { core, sent } = recording((s) => ({
       records: Array.from({ length: s.payload.page.limit }, () => record),
@@ -368,6 +369,16 @@ describe("the reads", () => {
     const text = (r.result.content[0] as { text: string }).text;
     expect(text.length).toBeLessThanOrEqual(RESULT_LIMIT);
     expect(sent.map((s) => s.payload.page.limit)).toEqual([10, 5]);
+    expect(r.result.structuredContent.fewer).toMatch(
+      /^Only 5 records, .*name the ones to read in fields/,
+    );
+    // A site page's rows are found whole, so nothing tells an agent to name fields.
+    const rows = await run(
+      "find",
+      { of: { _tag: "site_page_row", where: { page: "https://example.com/" } } },
+      core,
+    );
+    expect(rows.result.structuredContent.fewer).toBe("Only 5 records, to fit one result.");
     // A last page holds fewer records than its limit, so asking at half the limit changes nothing until it is below what the page holds.
     const tail = recording((s) => ({
       records: Array.from({ length: Math.min(s.payload.page.limit, 5) }, () => ({
@@ -1271,6 +1282,27 @@ describe("what the adapter tells an agent", () => {
     expect(prop("wait", "timeout").description).toContain(String(WAIT_LIMIT_MS));
     // The tool's own words stand in for the contract's, whose default isn't this tool's.
     expect(prop("wait", "timeout").description).not.toMatch(/only once settled/);
+  });
+
+  it("names, for a record type, the fields its find reads, and shows a find of some, each of which the core takes", async () => {
+    const said = async (args: object) =>
+      (await run("describe", args as never, recording().core)).result.structuredContent;
+    const text = [tool("find").description, ...(await said({})).jobs].join("\n");
+    const shown = [...text.matchAll(/\bfind (\{.*?\})(?=,? then\b| does\b)/g)].map((m) =>
+      JSON.parse(m[1]!),
+    );
+    expect(shown).toHaveLength(2);
+    const names = (await said({ type: "task" })).find.fields as ReadonlyArray<string>;
+    // As a whole download shows them.
+    expect(names).toEqual(
+      expect.arrayContaining(["message", "state", "steps", "outputs", "result", "notices"]),
+    );
+    for (const args of [...shown, { of: { _tag: "task", where: {} }, fields: names }]) {
+      const r = recording(() => ({ _tag: "projected", projected: [] }));
+      await run("find", args, r.core);
+      expect(r.sent[0]!.payload.fields.length).toBeGreaterThan(0);
+      expect(Result.isSuccess(decodeStrict(FindQuery, r.sent[0]!.payload))).toBe(true);
+    }
   });
 
   it("shows an add, in the server's instructions and in describe's jobs, that the core takes once the add tool sends it", async () => {
