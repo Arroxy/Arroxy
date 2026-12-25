@@ -1197,9 +1197,12 @@ const baseArgs = (a: {
   "--no-js-runtimes",
   "--js-runtimes",
   `node:${a.tools.node}`,
-  ...(a.tools.ffmpeg === undefined
-    ? []
-    : ["--ffmpeg-location", a.tools.ffmpeg.files["ffmpeg"] ?? a.tools.ffmpeg.dir]),
+  // Without an FFmpeg of Arroxy's, a location that is no file: yt-dlp then uses
+  // none, warning so (`NO_FFMPEG`), where with no location it looks for one.
+  "--ffmpeg-location",
+  a.tools.ffmpeg === undefined
+    ? path.join(a.run.scratch, "no-ffmpeg")
+    : (a.tools.ffmpeg.files["ffmpeg"] ?? a.tools.ffmpeg.dir),
   ...(a.run.cookies === undefined ? [] : ["--cookies", a.run.cookies.file]),
   ...(a.run.cookies?.userAgent === undefined ? [] : ["--user-agent", a.run.cookies.userAgent]),
   ...(a.spacing === undefined ? [] : ["--sleep-requests", String(a.spacing / 1000)]),
@@ -1361,7 +1364,7 @@ const runOnce = <E>(
     // kept apart (`reading`).
     let reading: Reading | undefined;
     const own = (l: string) => {
-      if (l.startsWith("[debug] ")) return true;
+      if (l.startsWith("[debug] ") || NO_FFMPEG.test(l)) return true;
       const starts = /^\[([^\]]+)\] Extracting URL: (.+)$/.exec(l);
       if (starts !== null) {
         reading = { extractor: starts[1]!, link: starts[2]! };
@@ -1398,6 +1401,9 @@ const runOnce = <E>(
     );
     return { exit, stderr, printed, reading: reading as Reading | undefined };
   });
+// What yt-dlp says of the location `baseArgs` gives a call that needs no FFmpeg.
+const NO_FFMPEG =
+  /^WARNING: ffmpeg-location .*[\\/]no-ffmpeg does not exist! Continuing without ffmpeg/;
 const CHALLENGE = /caused by Cloudflare anti-bot challenge/i;
 // How the generic extractor goes out as a browser: its TLS fingerprint and
 // headers, through the curl_cffi every pinned build bundles.
@@ -3861,13 +3867,10 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
     const spacing = yield* c.run.spacing.get;
     // yt-dlp may not start FFmpeg itself: a stream its own downloader can't
     // take is handed to it, and it connects outside the route, with no limit.
-    // Left with no location it looks for one on the PATH, so it is given one
-    // that is no file: it goes without FFmpeg, and that stream fails.
+    // It goes without FFmpeg (`baseArgs`), and that stream fails.
     const { ffmpeg: _ffmpeg, ...bare } = c.tools;
     const base = (infoFile: string) => [
       ...baseArgs({ route: c.route, run: c.run, tools: bare, spacing }),
-      "--ffmpeg-location",
-      `${c.folder}/no-ffmpeg`,
       "--fixup",
       "never",
       "--load-info-json",

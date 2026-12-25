@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import * as path from "node:path";
-import { afterAll, beforeAll, expect, it } from "@effect/vitest";
+import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Layer, Stream } from "effect";
 import type { HttpClient } from "effect/http";
@@ -176,3 +176,51 @@ it.effect("a run that can't read its proxy never asks the site directly, and is 
     expect(result).toMatchObject({ code: "write", class: { _tag: "backoff" } });
   }).pipe(Effect.scoped),
 );
+
+// A look-up needs no FFmpeg, and is told to use none.  Windows runs no script
+// by a program's name, so there is none to stand in there.
+describe.skipIf(process.platform === "win32")("on POSIX", () => {
+  it.effect("a look-up runs no FFmpeg that is on the computer's PATH", () =>
+    Effect.gen(function* () {
+      const bin = tempFolder("bin");
+      const ran = path.join(bin, "ran");
+      for (const name of ["ffmpeg", "ffprobe"])
+        fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "$0" >> '${ran}'\n`, {
+          mode: 0o755,
+        });
+      const onPath = Layer.effect(
+        Spawner,
+        Effect.map(Spawner, (real) => ({
+          spawn: (c) =>
+            real.spawn({
+              ...c,
+              env: { ...c.env, PATH: `${bin}${path.delimiter}${process.env["PATH"] ?? ""}` },
+            }),
+        })),
+      ).pipe(Layer.provide(spawner));
+      const nothing = () => Effect.void;
+      const result = yield* ytdlp
+        .open({ identity: { _tag: "anonymous" }, route: { _tag: "proxy", url: site.proxy } })
+        .pipe(
+          Effect.flatMap((inst) =>
+            inst.probe({
+              link: fixture.mediaLink("ep1.m4a"),
+              run: runOf(),
+              report: {
+                progress: nothing,
+                notice: nothing,
+                strategy: nothing,
+                waiting: nothing,
+                requests: nothing,
+                list: nothing,
+                entries: () => Effect.succeed("more" as const),
+              },
+            }),
+          ),
+          Effect.provide(Layer.merge(NodeFileSystem.layer, onPath)),
+        );
+      expect(result._tag).toBe("probed");
+      expect(fs.existsSync(ran)).toBe(false);
+    }).pipe(Effect.scoped),
+  );
+});
