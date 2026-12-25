@@ -1615,7 +1615,18 @@ export const reportAdded = (
 export const addCommand = (view: SchemaView) => {
   const flags = fieldFlags(
     view.choices,
-    ["profile", "remember", "ask", "again", "paused", "speed-limit", "start-at", "no-wait", "timeout", "set"],
+    [
+      "profile",
+      "remember",
+      "ask",
+      "again",
+      "paused",
+      "speed-limit",
+      "start-at",
+      "no-wait",
+      "timeout",
+      "set",
+    ],
     {
       ask: true,
     },
@@ -1806,7 +1817,10 @@ export const addCommand = (view: SchemaView) => {
       { command: "arroxy add --no-wait <link>", description: "Add it and return at once" },
       { command: "arroxy add --paused <link>", description: "Add it without starting it" },
       { command: "arroxy add --speed-limit 2M <link>", description: "At most 2 MB a second" },
-      { command: "arroxy add --start-at 02:00 <link>", description: "Look it up now, download it at 2 in the morning" },
+      {
+        command: "arroxy add --start-at 02:00 <link>",
+        description: "Look it up now, download it at 2 in the morning",
+      },
     ]),
   );
 };

@@ -548,8 +548,12 @@ function Frame({
     () => ({ open: feedbackOpen, show: openFeedback, offered }),
     [feedbackOpen, openFeedback, offered],
   );
+  // The visit whose task the person has left since: coming back to that one is no new visit,
+  // so no field of its details takes the focus again.
+  const [left, setLeft] = useState<At>();
   // Opening a task outside the steps leaves them.
   const select = (id: string | undefined, through?: ReadonlyArray<string>) => {
+    if (id !== at.task) setLeft(at);
     if (id !== undefined) {
       setPasteShows(undefined);
       setFeedbackOpen(false);
@@ -617,6 +621,7 @@ function Frame({
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs as the step's task goes
   }, [gone]);
   const picked = selected === undefined ? undefined : taskOf(selected);
+  const ledTo = at !== left && at.task === picked?.ref.id ? at : undefined;
   // A side pane already open stays open, empty, while a picked download no list here holds is
   // read, so picking another never closes the pane; that it is gone, or can't be read, does.
   // A closed one waits, since the download may be gone.
@@ -892,17 +897,11 @@ function Frame({
                                           came={steps?.came}
                                           newLink={
                                             // Its field can take focus once the pane shows.
-                                            at.newLink &&
-                                            at.task === picked.ref.id &&
-                                            edit.shown === undefined
-                                              ? at
+                                            ledTo?.newLink && edit.shown === undefined
+                                              ? ledTo
                                               : undefined
                                           }
-                                          atSpeedLimit={
-                                            at.speedLimit && at.task === picked.ref.id
-                                              ? at
-                                              : undefined
-                                          }
+                                          atRow={ledTo?.row && ledTo}
                                         />
                                       ) : reading ? (
                                         <DetailsReading onClose={() => select(undefined)} />

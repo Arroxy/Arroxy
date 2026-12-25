@@ -2072,6 +2072,36 @@
       "text": "Adds them paused; Resume starts them",
       "note": "Hint line under the menu item that adds the pasted links without starting them. Resume is the button name in Downloads that starts a paused download."
     },
+    "with": {
+      "startAt": {
+        "text": "Start at",
+        "note": "Label of a time field in the menu beside Download: the downloads wait until that time of day. A time box follows it."
+      },
+      "startNow": {
+        "text": "Clear the start time",
+        "note": "Hint and accessible name of the ✕ beside the start time in the menu beside Download; with none, downloads start at once."
+      },
+      "today": {
+        "text": "Today",
+        "note": "Beside the start time typed in the menu beside Download: that time of day next comes today."
+      },
+      "tomorrow": {
+        "text": "Tomorrow",
+        "note": "Beside the start time typed in the menu beside Download: that time of day next comes tomorrow."
+      },
+      "starts": {
+        "text": "Starts at {time}",
+        "note": "Second line of the Download button once a start time is set for it. {time} is a time of day, such as 02:00. Keep it short: the button is narrow."
+      },
+      "upTo": {
+        "text": "up to {speed}",
+        "note": "Second line of the Download button once a speed limit is set for it, alone or after 'Starts at 02:00 · '. {speed} is a speed, such as 2 MB/s. Keep it short: the button is narrow."
+      },
+      "toast": {
+        "text": "Added. Downloads start {time}",
+        "note": "Toast after pressing Download with a start time set. {time} is a day and time, such as Dec 8, 2026, 2:00 AM."
+      }
+    },
     "moreWays": {
       "text": "More ways to add",
       "note": "Tooltip or accessible name of a small menu button next to Download that offers other ways to add the links."
@@ -3658,6 +3688,18 @@
     "speedLimit": {
       "text": "Speed limit",
       "note": "Row of a download's details: the most this one download may use, typed as a number with MB/s after it. Same words as the setting Speed limit."
+    },
+    "startTime": {
+      "text": "Start time",
+      "note": "Row of a download's details while it waits for the time the person set: a time field, with the day beside it."
+    },
+    "startNow": {
+      "text": "Clear the start time: downloads start now",
+      "note": "Hint and accessible name of the ✕ beside the start time in a download's details."
+    },
+    "startTimeOfAll": {
+      "text": "For everything added with it",
+      "note": "Small caption under the Start time row: the time is shared by all the links that were added together, so changing it changes theirs too."
     },
     "speedLimitFrom": {
       "text": "{from, select, list {Set on its list} other {Set for everything added with it}}",

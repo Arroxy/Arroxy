@@ -23,7 +23,9 @@ import {
 } from "react";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { linksIn } from "@arroxy/client/links";
+import { useText } from "@/i18n";
 import { fillSlots } from "@arroxy/client/slots";
+import { startAhead, type With } from "./DownloadWith";
 import {
   type Action,
   type Add,
@@ -90,6 +92,7 @@ export type SizeQuestion = {
   readonly code: Code;
   readonly asked: ReadonlyMap<string, Size>;
   readonly howMany?: number | "all";
+  readonly with: With;
   /** Asked about an Add it again, whose yes adds again too. */
   readonly again?: true;
   /** The adds its yes sends; all of the paste when absent. */
@@ -103,6 +106,8 @@ type Repeat = {
   readonly code: Code;
   readonly asked?: ReadonlyMap<string, Size>;
   readonly howMany?: number | "all";
+  /** What was set for it, where its tile shows that no more; absent, what the tile shows now. */
+  readonly with?: With;
   readonly adds: ReadonlySet<string>;
   readonly of: ReadonlyArray<Task["ref"]["id"]>;
 };
@@ -167,6 +172,9 @@ export type AddFlow = {
   readonly said: Omit<Toast, "id"> | undefined;
   /** Takes away `said`, but not a newer one. */
   readonly dismissSaid: () => void;
+  /** When the paste's downloads start and how fast each may go, set for its next send alone. */
+  readonly with: With;
+  readonly setWith: (w: With) => void;
   /** The size question the core asked about the paste's Download, while the paste holds an add it asked about. */
   readonly sizing: SizeQuestion | undefined;
   /** Starts what the size question asked about, under the yes to the sizes it showed. */
@@ -1132,7 +1140,14 @@ export function AddFlowProvider({
   // The paste's one link, while the box stands for it.
   const t = mine && rows.length === 1 ? rows[0] : undefined;
   // The size question: a newer paste replaces the one it asked about, and the question goes with it.
+  const x = useText();
   const [sizeAsk, setSizing] = useState<SizeQuestion>();
+  const [sendWith, setSendWith] = useState<With>({});
+  // It was this paste's: with nothing left in the bar, the next starts with none.
+  const nothingHeld = text === "" && paste.length === 0;
+  useEffect(() => {
+    if (nothingHeld) setSendWith({});
+  }, [nothingHeld]);
   const sizing = sizeAsk && paste.some((a) => sizeAsk.asked.has(a.ref.key)) ? sizeAsk : undefined;
   // Asked while another screen shows, the question waits in Downloads, which a toast says.
   // That toast goes once the question does or Downloads shows.
@@ -1183,12 +1198,14 @@ export function AddFlowProvider({
     o: {
       readonly asked?: ReadonlyMap<string, Size>;
       readonly howMany?: number | "all";
+      readonly with?: With;
       readonly again?: true;
       readonly adds?: ReadonlySet<string>;
     } = {},
   ): Promise<Pressed> => {
     if (!options.settled) return (await saved()) ? latest.current.run(code, o) : undefined;
-    const { asked, howMany } = o;
+    const { asked, howMany, with: using = sendWith } = o;
+    const startAt = startAhead(using);
     // Add it again: by the action the Download was sent as, where the add still offers it, as
     // This video's, whose switch is left out with its Download; else by the add's own Download.
     const only = o.adds;
@@ -1210,6 +1227,7 @@ export function AddFlowProvider({
       return void ask({
         code,
         asked: new Map(asks.map((x) => [x.add.ref.key, x.action.size!])),
+        with: using,
         ...(o.again ? { again: true as const } : {}),
         ...(only === undefined ? {} : { adds: only }),
       });
@@ -1221,6 +1239,8 @@ export function AddFlowProvider({
         {
           ...(seen ? { sizeOk: seen as never } : {}),
           ...(howMany === undefined ? {} : { howMany }),
+          ...(startAt === undefined ? {} : { startAt }),
+          ...(using.speedLimit === undefined ? {} : { byteRate: using.speedLimit }),
         },
         (path) => path,
       );
@@ -1245,6 +1265,7 @@ export function AddFlowProvider({
           ? {
               code,
               asked: new Map(sized),
+              with: using,
               ...(howMany === undefined ? {} : { howMany }),
               ...(o.again
                 ? { again: true as const, adds: new Set(sized.map(([key]) => key)) }
@@ -1263,6 +1284,9 @@ export function AddFlowProvider({
           code,
           ...(asked === undefined ? {} : { asked }),
           ...(howMany === undefined ? {} : { howMany }),
+          ...(reports.some((r) => sizeSkipped(r) === undefined && startedAny(r))
+            ? { with: using }
+            : {}),
           adds: new Set(repeats.map((r) => r.add.ref.key)),
           of: repeats.flatMap((r) => r.of),
         });
@@ -1319,6 +1343,7 @@ export function AddFlowProvider({
       // The choices were the paste's: once it is downloaded, they go, and the box empties, unless
       // the person changed it while it was sent.
       for (const d of done) gone.current.add(d.add.ref.key);
+      setSendWith({});
       pane({ hide: "choices" });
       const box = boxPasteNow.current;
       if (box !== undefined && done.some((d) => d.add.ref.key === box.add)) {
@@ -1358,24 +1383,28 @@ export function AddFlowProvider({
       }
       s.toast({
         key: starting
-          ? counted
-            ? "pastePane.downloading"
-            : "add.downloading"
+          ? startAt !== undefined
+            ? "add.with.toast"
+            : counted
+              ? "pastePane.downloading"
+              : "add.downloading"
           : "toast.addedPaused",
         values:
-          counted && starting
-            ? {
-                counted: params?.count === undefined ? "no" : "yes",
-                count: params?.count ?? 0,
-                leftOut: params?.leftOut ?? 0,
-              }
-            : {
-                count:
-                  (counted ? params?.count : undefined) ??
-                  downloadsOf(done.map((a) => a.action)) ??
-                  params?.count ??
-                  rows.filter((t) => done.some((d) => d.add.ref.key === t.add)).length,
-              },
+          starting && startAt !== undefined
+            ? { time: x.dateTime(startAt) }
+            : counted && starting
+              ? {
+                  counted: params?.count === undefined ? "no" : "yes",
+                  count: params?.count ?? 0,
+                  leftOut: params?.leftOut ?? 0,
+                }
+              : {
+                  count:
+                    (counted ? params?.count : undefined) ??
+                    downloadsOf(done.map((a) => a.action)) ??
+                    params?.count ??
+                    rows.filter((t) => done.some((d) => d.add.ref.key === t.add)).length,
+                },
         // Taken in part: what it left out, under what it started.
         ...(skips.length ? { lines: skips } : {}),
         actions: pauses.flatMap((b) => b ?? []),
@@ -1538,11 +1567,14 @@ export function AddFlowProvider({
     busy,
     said,
     dismissSaid: () => setSaid((now) => (now === said ? undefined : now)),
+    with: sendWith,
+    setWith: setSendWith,
     sizing,
     answerSize: () => {
       if (sizing === undefined) return;
       void run(sizing.code, {
         asked: sizing.asked,
+        with: sizing.with,
         ...(sizing.howMany === undefined ? {} : { howMany: sizing.howMany }),
         ...(sizing.again ? { again: true as const } : {}),
         ...(sizing.adds === undefined ? {} : { adds: sizing.adds }),
@@ -1555,6 +1587,8 @@ export function AddFlowProvider({
       void run(repeat.code, {
         ...(repeat.asked === undefined ? {} : { asked: repeat.asked }),
         ...(repeat.howMany === undefined ? {} : { howMany: repeat.howMany }),
+        with:
+          repeat.with === undefined || Object.keys(sendWith).length > 0 ? sendWith : repeat.with,
         again: true,
         adds: repeat.adds,
       }).then(() => {

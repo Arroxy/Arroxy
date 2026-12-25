@@ -26,7 +26,7 @@ import {
   unsavedToast,
 } from "./refused";
 import { leftBy, retriedBy } from "./retried";
-import { filesGone, questionOf } from "./task";
+import { filesGone, questionOf, waitOf } from "./task";
 import { openPicks, slotValue, standingFills, type Suggestion } from "./slots";
 
 /**
@@ -91,6 +91,14 @@ export function useListActions(id: string | undefined): ReadonlyArray<Action> {
     } as Action;
   });
 }
+
+/** The action that changes the start time `t` waits for, while it does. */
+export const startTimeAction = (t: Task): Action | undefined => {
+  const w = waitOf(t);
+  return w?._tag === "held"
+    ? w.hold.actions.find((a) => a.code === "change_start_time")
+    : undefined;
+};
 
 /** Whether `a` asks for its value before it is sent, beside the list it was pressed in. */
 export const opensPane = (a: Action) => a.code === "limit_speed";
@@ -374,7 +382,14 @@ export function useAct() {
       const asks = s.tasks.some((t) => t.ref.id === one && questionOf(t) !== undefined);
       if (a.reach !== undefined || one === undefined || asks)
         return void actionPane.show({ action: a });
-      return void go("queue", { task: one, speedLimit: true });
+      return void go("queue", { task: one, row: "speedLimit" });
+    }
+    // An add's start time is a row of each download that waits for it.
+    if (a.code === "change_start_time" && fills.length === 0) {
+      const key = (a.call as { batch?: ReadonlyArray<{ ref?: { key?: string } }> } | undefined)
+        ?.batch?.[0]?.ref?.key;
+      const one = s.tasks.find((t) => t.add === key && startTimeAction(t) !== undefined);
+      if (one !== undefined) return void go("queue", { task: one.ref.id, row: "startTime" });
     }
     // One only a person can do that this window doesn't know how to carry out.
     if (a.call === undefined)

@@ -69,6 +69,7 @@ import { anotherLinkOf, stoppedCardOf } from "@/view/linkStopped";
 import {
   ofList,
   opensPane,
+  startTimeAction,
   useAct,
   useActionText,
   useOpenFile,
@@ -85,7 +86,11 @@ import { unsaved, type Unsaved, unsavedBy, unsavedToast, useUnsavedText } from "
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
 import { siteLinkOf } from "@/view/link";
 import { NoticeLine } from "@/components/notice";
+import { SavedInput } from "@/components/saved-input";
 import { SpeedField } from "@/components/speed-field";
+import { startTimeTyped } from "@arroxy/client/startTime";
+import type { ChoicesRow } from "@/view/nav";
+import { slotOf } from "@/view/slots";
 import { UnsavedLine } from "@/view/said";
 import {
   CodedText,
@@ -162,7 +167,7 @@ export function TaskDetails({
   onAnswered,
   came,
   newLink,
-  atSpeedLimit,
+  atRow,
 }: {
   t: Task;
   onClose: () => void;
@@ -171,8 +176,8 @@ export function TaskDetails({
   came?: Came | undefined;
   /** Each new value brings focus to the field for a new link, while the download waits for one. */
   newLink?: object | undefined;
-  /** Each new one opens the choices at the speed limit. */
-  atSpeedLimit?: object | undefined;
+  /** Each new one opens the choices at its row. */
+  atRow?: { readonly row?: ChoicesRow } | undefined;
 }) {
   const t = useTaskDetail(watched);
   const x = useText();
@@ -222,11 +227,11 @@ export function TaskDetails({
   // A kept edit's details, once it is let go, are the choices it changed.
   const [tab, setTab] = useState(editing === undefined ? "files" : "choices");
   useEffect(() => {
-    if (atSpeedLimit === undefined) return;
+    if (atRow === undefined) return;
     // Its row is among the details, not in the editor, whose half-done edit stays kept.
     setEditing(undefined);
     setTab("choices");
-  }, [atSpeedLimit]);
+  }, [atRow]);
   // Back from the editor, focus returns to the button that opened it.
   const [back, setBack] = useState(false);
   const doneEditing = () => {
@@ -766,7 +771,7 @@ export function TaskDetails({
             setEditing(t.ref.id);
           }}
           back={back}
-            atSpeedLimit={atSpeedLimit}
+          atRow={atRow}
         />
       </TabsContent>
       <TabsContent value="steps" className="pt-2">
@@ -954,12 +959,12 @@ function Choices({
   t,
   onChange,
   back,
-  atSpeedLimit,
+  atRow,
 }: {
   t: Task;
   onChange: () => void;
   back: boolean;
-  atSpeedLimit: object | undefined;
+  atRow: { readonly row?: ChoicesRow } | undefined;
 }) {
   const x = useText();
   const s = useStore();
@@ -1055,7 +1060,8 @@ function Choices({
             </dd>
           </div>
         )}
-        <SpeedLimit t={t} focus={atSpeedLimit} />
+        <StartTime t={t} focus={atRow?.row === "startTime" ? atRow : undefined} />
+        <SpeedLimit t={t} focus={atRow?.row === "speedLimit" ? atRow : undefined} />
         {/* Exact formats set for this download are its picks: one row says them. */}
         {rows.some(([k]) => k === "quality.formats") ? null : <Formats t={t} />}
         {rows.map(([k, r]) => {
@@ -1144,6 +1150,71 @@ function Choices({
 
 // Where a task's half-made edit is kept (`useKept`): its changes, as `layerPatch` gives them.
 const editKey = (task: string) => `edit.${task}`;
+
+// The start time it waits for, which is its add's, so a change moves every
+// download added with it. Typed as a time of day, the next one is meant, or
+// for one more than a day ahead, that time on the same day.
+function StartTime({ t, focus }: { t: Task; focus: object | undefined }) {
+  const x = useText();
+  const run = useAct();
+  const a = startTimeAction(t);
+  const w = waitOf(t);
+  if (a === undefined || w?._tag !== "held") return null;
+  const at = (w.hold.params as { readonly at?: string } | undefined)?.at;
+  const slot = slotOf(a, "startAt");
+  if (at === undefined || slot === undefined) return null;
+  const name = x.t("details.startTime");
+  const send = (value: string | null) => void run(a, [{ at: slot.at, value }]);
+  const on = new Date(at);
+  const two = (n: number) => String(n).padStart(2, "0");
+  const day =
+    on.getTime() - Date.now() > 24 * 3_600_000
+      ? `${on.getFullYear()}-${two(on.getMonth() + 1)}-${two(on.getDate())} `
+      : "";
+  return (
+    <div className="flex items-baseline gap-3 py-1.5" data-slot="start-time">
+      <dt className="w-36 shrink-0 text-muted-foreground">{name}</dt>
+      <dd className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <SavedInput
+            type="time"
+            className="h-8 w-auto shrink-0"
+            aria-label={name}
+            focus={focus}
+            shown={`${two(on.getHours())}:${two(on.getMinutes())}`}
+            save={(typed) => {
+              const next = typed === "" ? undefined : startTimeTyped(`${day}${typed}`);
+              if (next !== undefined) send(next);
+            }}
+          />
+          <span className="text-xs text-muted-foreground">{x.day(at)}</span>
+          <Hinted
+            hint={x.t("details.startNow")}
+            render={
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                className="ms-auto shrink-0"
+                aria-label={x.t("details.startNow")}
+                onClick={(e) => {
+                  send(null);
+                  // The row goes with its time.
+                  e.currentTarget
+                    .closest("[data-slot=start-time]")
+                    ?.nextElementSibling?.querySelector("input")
+                    ?.focus();
+                }}
+              />
+            }
+          >
+            <X aria-hidden />
+          </Hinted>
+        </span>
+        <span className="block text-xs text-muted-foreground">{x.t("details.startTimeOfAll")}</span>
+      </dd>
+    </div>
+  );
+}
 
 // The download's own speed limit, or a list's for the downloads under it,
 // changed in place: it is no choice, so the editor below doesn't hold it.

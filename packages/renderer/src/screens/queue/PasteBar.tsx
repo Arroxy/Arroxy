@@ -101,6 +101,7 @@ import { isListRow, looksUp, type Verdict, VerdictNote } from "./PasteRow";
 import { AddCard, missingOf } from "./AddCard";
 import { CopiedLinks } from "./CopiedLinks";
 import { DownloadTile, HowMany, PausedItem, RowTile } from "./AddTiles";
+import { DownloadWith, useWithText, type With } from "./DownloadWith";
 import {
   type AddFlow,
   type Code,
@@ -994,6 +995,7 @@ function Panel({
         />
       );
     };
+  const withText = useWithText();
   const howManyMenu = (close: () => void) => (
     <HowMany
       kind={listKind ?? "playlist"}
@@ -1039,9 +1041,15 @@ function Panel({
         press({ code: o.pr, ...(o.howMany === undefined ? {} : { howMany: o.howMany }) })
       }
       more={x.t("add.bar.more", { tile: o.title })}
-      menu={
-        o.list ? howManyMenu : pausedOf(o.paused ?? "answer_paused", x.t("add.pausedVideoHint"))
-      }
+      note={withText(flow.with)}
+      menu={(close) => (
+        <>
+          {(o.list
+            ? howManyMenu
+            : pausedOf(o.paused ?? "answer_paused", x.t("add.pausedVideoHint")))(close)}
+          <DownloadWith value={flow.with} set={flow.setWith} />
+        </>
+      )}
       {...(o.main && kind !== "none" ? { buttonRef: download } : {})}
     />
   );
@@ -1307,6 +1315,8 @@ function Panel({
           shown={shown}
           busy={busy}
           run={flow.sendPaste}
+          with={flow.with}
+          setWith={flow.setWith}
           sizing={sizing !== undefined}
           download={download}
           onChoose={(id) => onChoose(asking, id)}
@@ -1337,6 +1347,8 @@ function SeveralPaste({
   shown,
   busy,
   run,
+  with: sendWith,
+  setWith,
   sizing,
   download,
   onChoose,
@@ -1352,6 +1364,8 @@ function SeveralPaste({
   shown: string | undefined;
   busy: boolean;
   run: (code: Code) => void;
+  with: With;
+  setWith: (w: With) => void;
   /** The size question stands in the bar's tiles' place. */
   sizing: boolean;
   download: RefObject<HTMLButtonElement | null>;
@@ -1376,6 +1390,7 @@ function SeveralPaste({
     }),
   );
   const accepts = pasteActions(paste, "accept");
+  const withText = useWithText();
   const starts = downloadsOf(accepts.map((a) => a.action));
   const can = accepts.length > 0 && starts !== 0 && !busy;
   // A paste of several's Choose…, which the row of the paste shows once no pane holds it.
@@ -1415,14 +1430,18 @@ function SeveralPaste({
       disabled={!can}
       onClick={() => run("accept")}
       more={x.t("add.moreWays")}
+      note={withText(sendWith)}
       menu={(close) => (
-        <PausedItem
-          hint={x.t(starts === 1 ? "add.pausedVideoHint" : "add.pausedHint")}
-          onClick={() => {
-            close();
-            run("answer_paused");
-          }}
-        />
+        <>
+          <PausedItem
+            hint={x.t(starts === 1 ? "add.pausedVideoHint" : "add.pausedHint")}
+            onClick={() => {
+              close();
+              run("answer_paused");
+            }}
+          />
+          <DownloadWith value={sendWith} set={setWith} />
+        </>
       )}
     />
   );

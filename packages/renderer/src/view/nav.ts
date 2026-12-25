@@ -26,8 +26,8 @@ export type At = {
   readonly task?: string;
   /** With `task`: its details open on the field for a new link. */
   readonly newLink?: true;
-  /** With `task`: its details open on its speed limit. */
-  readonly speedLimit?: true;
+  /** With `task`: its details open on that row of its choices. */
+  readonly row?: ChoicesRow;
   /** With `signIns`: the site whose row shows, as a sign-in's Sign in on Sites names it. */
   readonly site?: string;
   /** With `signIns`: Sign in to a site… opens, as Choose sites does. */
@@ -42,6 +42,8 @@ export type SettingsAt =
   | "encoders"
   | "updates"
   | `site_key.${string}`;
+/** The rows of a download's choices that an action asking for a value leads to. */
+export type ChoicesRow = "speedLimit" | "startTime";
 export const GoCtx = createContext<(s: Screen, at?: At) => void>(() => {});
 /** Shows another of the window's screens, at `at` when given. */
 export const useGo = () => useContext(GoCtx);

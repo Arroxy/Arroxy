@@ -41,10 +41,13 @@ export function DownloadTile({
   onClick,
   menu,
   more,
+  note,
   buttonRef,
 }: {
   icon?: LucideIcon;
   title: string;
+  /** What it sends beside its title, on a line of its own under it. */
+  note?: string | undefined;
   hint: string;
   keys?: Keys | undefined;
   main: boolean;
@@ -77,7 +80,12 @@ export function DownloadTile({
         }
       >
         <Icon aria-hidden />
-        <span className="line-clamp-2 min-w-0 flex-1 leading-tight whitespace-normal">{title}</span>
+        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+          <span className={cn("whitespace-normal", note ? "line-clamp-1" : "line-clamp-2")}>
+            {title}
+          </span>
+          {note ? <span className="truncate text-xs font-normal">{note}</span> : null}
+        </span>
       </Hinted>
       {menu ? (
         <Popover open={open} onOpenChange={setOpen}>
@@ -96,7 +104,7 @@ export function DownloadTile({
           >
             <ChevronDown aria-hidden />
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 gap-2 p-2">
+          <PopoverContent align="end" aria-label={more} className="w-80 gap-2 p-2">
             {menu(() => setOpen(false))}
           </PopoverContent>
         </Popover>
