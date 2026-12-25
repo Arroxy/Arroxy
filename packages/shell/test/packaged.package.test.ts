@@ -10,13 +10,15 @@ import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { _electron as electron, type Page } from "playwright";
+import { type ElectronApplication, _electron as electron, type Page } from "playwright";
 import { Effect, Stream } from "effect";
 import { expect, it, onTestFinished } from "vitest";
 import { connect, hello, released, stop } from "@arroxy/client/node/connect";
 import { readRegistryText } from "@arroxy/core/host";
 import { logGains } from "@arroxy/dev/logged";
+import { finishFirstStart } from "@arroxy/dev/scenarios";
 import { userDataFolder } from "@arroxy/os/dataFolder";
 import { lockHeld } from "@arroxy/os/lock";
 import { unpackedFolder } from "../package/config.ts";
@@ -24,6 +26,7 @@ import { nsisKeys } from "../package/install.ts";
 import { appFolder, osPlace } from "../src/command.ts";
 import { updaterCacheRoot } from "../src/updater.ts";
 import { opensWindow } from "../../../scripts/app-window.ts";
+import { rendererPage } from "./rendererPage.ts";
 import { keepUserPath, rawUserPath, setUserPath } from "./userPath.ts";
 
 const run = promisify(execFile);
@@ -358,11 +361,39 @@ const offered = (data: string, proxy: string) =>
       }),
     ),
   );
-// Resolves once the window of `page` shows the newer version, as a person
-// sees it before pressing anything: Install, which goes through the app's
-// own connection to its core, fails until there is one.
-const shownInWindow = (page: Page) =>
-  page.getByText("0.0.1-next").filter({ visible: true }).first().waitFor();
+// Ends the first start of the app on `data`, which covers the window of a new
+// data folder and shows no update, then resolves once `page` shows the newer
+// version, as a person sees it before pressing anything: Install, which goes
+// through the app's own connection to its core, fails until there is one.
+// Where it never shows, the output says what each window did show, and a red
+// CI job keeps their pictures (scripts/ci-evidence.ts).
+const shownInWindow = async (app: ElectronApplication, page: Page, data: string) => {
+  await Effect.runPromise(finishFirstStart(data));
+  try {
+    await page.getByText("0.0.1-next").filter({ visible: true }).first().waitFor();
+  } catch (e) {
+    const logs = fileURLToPath(new URL("../../../reports/logs/", import.meta.url));
+    fs.mkdirSync(logs, { recursive: true });
+    for (const [i, w] of app.windows().entries()) {
+      const text = await w.evaluate("document.body.innerText").catch(String);
+      console.error(`${w === page ? "the page" : "another window"}, ${w.url()}:\n${String(text)}`);
+      await w
+        .screenshot({ path: path.join(logs, `update-window-${i}.png`), timeout: 5_000 })
+        .catch((why: unknown) => console.error(`no picture of it: ${String(why)}`));
+    }
+    throw e;
+  }
+};
+// Calls the preload's Install, which the window's Restart to update calls, and
+// resolves once `proc`, the app, has ended for the installer; an Install the
+// app refuses fails with its error.  The app quitting may cut the call short.
+const installAndQuit = async (page: Page, proc: ChildProcess) => {
+  const gone = new Promise<void>((r) => proc.once("exit", () => r()));
+  await page.evaluate("window.arroxyShell.update.install()").catch((e: unknown) => {
+    if (!/has been closed|context was destroyed/.test(String(e))) throw e;
+  });
+  await gone;
+};
 
 it.runIf(process.platform === "linux")(
   "Install downloads the newer release the feed lists, Quit drains the daemon, the installer replaces the AppImage and the app starts again",
@@ -397,20 +428,13 @@ it.runIf(process.platform === "linux")(
       });
       for (const out of [app.process().stdout, app.process().stderr])
         out?.on("data", (d: Buffer) => (output += d.toString()));
-      const page = await app.firstWindow();
+      const page = await rendererPage(app);
       const first = await ready(s.data);
       const before = first.daemon.startId;
       await offered(s.data, proxy.url);
-      await shownInWindow(page);
+      await shownInWindow(app, page, s.data);
       const from = logged(s.data);
-      const gone = new Promise((r) => app.process().once("exit", r));
-      // The preload's Install, which the window's Restart to update calls.
-      // The app quitting under the call rejects it, as does a page that
-      // can't make it: a failed run's output says which.
-      void page
-        .evaluate("window.arroxyShell.update.install()")
-        .catch((e: unknown) => (output += `\ninstall() rejected: ${String(e)}\n`));
-      await gone;
+      await installAndQuit(page, app.process());
       // The new app's daemon: another start of the same data folder.
       const after = await ready(s.data, from);
       expect(after.daemon.startId).not.toBe(before);
@@ -552,15 +576,13 @@ it.runIf(onCiWindows)(
     launched = proc;
     for (const out of [proc.stdout, proc.stderr])
       out?.on("data", (d: Buffer) => (output += d.toString()));
-    const page = await app.firstWindow();
+    const page = await rendererPage(app);
     await ready(s.data);
     await offered(s.data, proxy.url);
-    await shownInWindow(page);
+    await shownInWindow(app, page, s.data);
     // Before Install, so the relaunched app's `ready` can't come first.
     const fromDefault = logged(defaultData());
-    const gone = new Promise((r) => proc.once("exit", r));
-    void page.evaluate("window.arroxyShell.update.install()").catch(() => {});
-    await gone;
+    await installAndQuit(page, proc);
     // Quit drained it: no daemon holds the folder when the installer runs.
     expect(lockHeld(s.data)).toBe(false);
     // The installer starts the new app as a user's own, with no word of the
@@ -654,7 +676,7 @@ it.runIf(onCiWindows)(
     });
     const proc = app.process();
     killApp = () => endTree(proc);
-    const page = await app.firstWindow();
+    const page = await rendererPage(app);
     expect(await page.evaluate("window.arroxyShell.command.install()")).toMatchObject({
       _tag: "installed",
     });
@@ -752,7 +774,7 @@ it.runIf(process.platform === "linux")(
     const proc = app.process();
     for (const out of [proc.stdout, proc.stderr])
       out?.on("data", (d: Buffer) => (output += d.toString()));
-    const page = await app.firstWindow();
+    const page = await rendererPage(app);
     expect(await page.evaluate("window.arroxyShell.command.install()")).toMatchObject({
       _tag: "installed",
     });
@@ -958,7 +980,7 @@ it.runIf(onCiWindows)(
       });
       const proc = app.process();
       killApp = () => endTree(proc);
-      const page = await app.firstWindow();
+      const page = await rendererPage(app);
       const ended = new Promise((r) => proc.once("exit", r));
       const state = await page.evaluate("window.arroxyShell.command.install()");
       expect(state).toMatchObject({ _tag: "installed" });

@@ -38,6 +38,7 @@ import { type Hint, hintValue, type UaValues, uaHints } from "../src/clientHints
 import { startDaemon } from "../src/daemon.ts";
 import { opensWindow } from "../../../scripts/app-window.ts";
 import { hintSite, type ScenarioName, scenarios, type Seen } from "./hintSite.ts";
+import { rendererPage } from "./rendererPage.ts";
 
 opensWindow(import.meta.filename);
 
@@ -291,27 +292,6 @@ const launch = async (
   await app.context().tracing.start({ screenshots: true, snapshots: true });
   return { scenario: r.scenario, app, proc, ...asked(app) };
 };
-
-/**
- * The app's own window, once it has begun loading the renderer.  Windows
- * also reports a hidden window, which hears the end of the OS session
- * (`quitOnSessionEnd`) on the blank page journey.preload.cjs gives it, and
- * may report it first.
- */
-const rendererPage = (app: ElectronApplication) =>
-  new Promise<Page>((resolve, reject) => {
-    const look = (p: Page) =>
-      void p
-        .waitForURL((u) => u.href.startsWith(RENDERER_ORIGIN), { timeout: 0, waitUntil: "commit" })
-        .then(
-          () => resolve(p),
-          // A window that closed, or the app that ended, before it loaded the renderer.
-          () => {},
-        );
-    app.on("window", look);
-    app.once("close", () => reject(new Error("The app ended before its window loaded")));
-    for (const p of app.windows()) look(p);
-  });
 
 /** The app on the data folder of the scenario `name`, with its window loaded; `opts` as `launch`'s. */
 const open = async (name: string, opts?: Parameters<typeof launch>[1]) => {
