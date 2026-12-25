@@ -34,11 +34,13 @@ import { spawn } from "@arroxy/os/spawn";
 // time.  Rosetta took 18 s on an x64 app's first start, and over 10 s on
 // later ones on a busy Mac.
 const silenceOf = (translated: boolean) => `${startSeconds(translated)} seconds` as const;
-// The core's own log lines go to a log of the core's (`--own-log`), so this
-// one holds its lifecycle lines and what a crash printed.
 // Past this size, a start that may take the data folder moves the log to
 // `daemon.previous.log`, so the log keeps a crash's record and stays small.
-const LOG_LIMIT = 1 << 20;
+// It holds the daemon's lifecycle lines, about 500 bytes a start, and what a
+// crash printed, as the core's own lines have a log of their own
+// (`--own-log`).  So this is about a hundred starts: a larger limit would
+// keep for years what an older Arroxy wrote here, the core's lines included.
+const LOG_LIMIT = 1 << 16;
 
 /** The log the app's daemon writes all its output to, in its data folder. */
 export const daemonLog = (dataFolder: string) => path.join(dataFolder, "daemon.log");
