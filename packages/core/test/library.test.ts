@@ -1182,6 +1182,26 @@ it.effect("a whole path refused as too long lowers no name limit", () =>
   }),
 );
 
+it.effect(
+  "a file whose name's folders, or whose list's folder, would be one the computer starts things from at sign-in goes to the folder chosen instead",
+  () =>
+    Effect.gen(function* () {
+      const { library, folder, making, work } = yield* setup;
+      const chosen = path.join(folder, "Library");
+      const name = [{ text: "LaunchAgents/" }, { text: "One" }];
+      yield* library.begin(making("t1", { folder: chosen, name }), 1);
+      const alone = yield* deliverEntry(library, work, "t1", "one", name);
+      expect(alone).toMatchObject({ files: [{ path: path.join(chosen, "One.mp4") }] });
+
+      yield* listed(library, five, "LaunchAgents", ["two"]);
+      const entry = entryOf(making, "t2", "two", five, "LaunchAgents", { folder: chosen });
+      yield* library.begin(entry, 3);
+      const listing = yield* deliverEntry(library, work, "t2", "two");
+      expect(listing).toMatchObject({ files: [{ path: path.join(chosen, "Title two.mp4") }] });
+      expect(fs.existsSync(path.join(chosen, "LaunchAgents"))).toBe(false);
+    }),
+);
+
 it.effect("begin fails path_too_long before making the folder when no name can fit", () =>
   Effect.gen(function* () {
     const { library, folder, making } = yield* setup;

@@ -177,6 +177,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
   In the Flatpak the core offers only the places its sandbox can write (`host.ts`, "The usual folders a client may offer").
   Any other folder is taken there only where the sandbox shares it with the computer, told by the mount it is on (`host.ts`, `inSandbox`): one it doesn't share can be written too, in memory, and goes with its files when Arroxy closes.
   Why: a profile or default means the same folder on every computer, and the places a client offers are the core's, not its device's.
+- **No download goes where the computer starts things from:** a folder it reads by itself at sign-in, on a timer or as a shell opens, such as `~/Library/LaunchAgents`, is one no download can use (`start-places.ts`), whichever client chose it and whether by its path or through a link: the plan asks for another folder and a download ends with `pick_folder`.
+  A name or a list whose folders would lead into one loses them, and its files go to the folder chosen.
+  Why: a site names the files Arroxy saves, so one saved there would run as the person.
 - **Reset Arroxy puts back what a person ticks of four parts, and touches nothing its question doesn't name** (`reset.ts`):
   the settings and defaults, with the built-in profiles and the asking device's look; the user's own profiles; the sign-ins, with where they come from and when they are used; and the downloads list.
   Kept, whatever is ticked: downloaded files and the library, every folder choice, the proxy, Start at login, the usage reports choice, links still being looked up to choose from, the queue's pause, other devices' looks and followed channels; a device or site that used a profile of the user's own moves off it, as with any profile removed.
@@ -1426,6 +1429,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Ruled out: tools built at run time from the schema, as the CLI's commands are.
 - **A tool's annotations say whether it reads, adds or destroys, and only `delete` destroys:** `add` and `write` send `noDelete`, and the core refuses any part of such a call that would delete something that can't come back, as `would_delete`, by the one judgment of which writes delete, from which every action's `deletes` is derived.
   Why: the agent host asks the person before a destructive tool, from its annotations alone, so a destructive write through a tool marked additive would skip the person's yes.
+  `write` says it reaches the open world, as `add` does, since it sends an add's call too: a host that asks by that asks for both, before a Pause as well, unless its person lets the tool run unasked.
   Ruled out: marking every write destructive, which has the host ask before every Pause, and a table of deleting writes in the adapter, which would drift from the core's.
 - **The MCP adapter starts nothing until a tool is called:** it lists its tools and answers `describe` from its own code, and its first call that needs the core opens a session through `connect()`, which starts the app as for any client.
   It runs as `arroxy mcp` over stdio, calls share one session and one start of the app, and no token is ever in an agent host's config.

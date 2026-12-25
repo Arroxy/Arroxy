@@ -542,7 +542,7 @@ const write: Tool = {
     readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: false,
-    openWorldHint: false,
+    openWorldHint: true,
   },
   inputSchema: {
     type: "object",

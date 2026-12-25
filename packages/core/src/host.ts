@@ -89,6 +89,7 @@ import { type FoundTool, makeFoundTools, type NoInstall, toolFolders } from "./f
 import { type InstallCommand, managerPlaces } from "./install-commands.ts";
 import { pathLimit } from "./names.ts";
 import { type Reap, reapLeftovers, refusedTool, SpawnScope, spawnerLayer } from "./spawner.ts";
+import { startsThings } from "./start-places.ts";
 import { type Micros, now, utcDay } from "./time.ts";
 import { afterRead } from "./db.ts";
 import { APP_VERSION } from "@arroxy/contract/handshake";
@@ -2065,6 +2066,17 @@ export const makeHost = (
       } satisfies FolderState;
     });
 
+  // Whether a folder, its links resolved, is one the computer starts things
+  // from (start-places.ts).  Reads only.
+  const startsIn = (folder: string) =>
+    Effect.map(locate(folder), ({ abs, real }) => startsThings(abs) || startsThings(real));
+  // `look` for a folder downloads go to: one the computer starts things from
+  // is none this machine can use for them.
+  const downloadLook = (folder: string, at: Micros, need: number) =>
+    Effect.flatMap(startsIn(folder), (starts) =>
+      starts ? Effect.succeed(failed(folder)) : look(folder, at, need),
+    );
+
   // Fails as the OS refuses a file in `root`.  Windows tells it no other way:
   // a write-protected drive reads as writable, and a drive's root may take
   // folders, so a download's work folder too, but not its finished file, as
@@ -2605,8 +2617,10 @@ export const makeHost = (
     // seen mounted closer to it isn't mounted now, which is looked at again
     // after a while, and fails as never seen when the nearest folder that
     // exists is where volumes mount, or a drive's root is missing.
+    // One the computer starts things from fails too.
     folderState: (folder: string, at: Micros, need = 0): Effect.Effect<FolderState> =>
-      look(folder, at, need),
+      downloadLook(folder, at, need),
+    startsThings: startsIn,
 
     // Where a folder choice is now: under a point a drive was last
     // seen mounted at, which nothing holds now, the same folder under where
@@ -2631,7 +2645,7 @@ export const makeHost = (
     // `begin` calls it, with the folder where it is now (`follow`).
     ensureFolder: (folder: string, at: Micros, need = 0): Effect.Effect<FolderState> =>
       Effect.gen(function* () {
-        const state = yield* look(folder, at, need);
+        const state = yield* downloadLook(folder, at, need);
         if (state._tag !== "ready") return state;
         // Made (checked, so a volume that went meanwhile reads offline),
         // too long, or the code the OS refused it with.
