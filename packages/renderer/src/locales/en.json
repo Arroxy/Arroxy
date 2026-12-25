@@ -1584,6 +1584,10 @@
     "languageUnsupported": "Arroxy has no {language} words yet, so it shows {shown}.",
     "closeToTrayHint": "Arroxy stays in the menu bar or notification area. Quit it there.",
     "hotkeyHint": "Downloads the copied link from any app, with the profile that link gets.",
+    "loginOff": {
+      "system": "Arroxy is switched off in this Mac's settings, so it doesn't open at login. Switch it on in System Settings, under General, Login Items.",
+      "setting": "Arroxy is switched off in this computer's own startup settings, so it doesn't open at login. Turn this off and on again to bring it back."
+    },
     "loginHintNoShortcut": "Arroxy waits in the menu bar or notification area.",
     "loginHintNoTray": "This desktop has no notification area to wait in, so Arroxy opens its window.",
     "hotkeyChange": "Change",

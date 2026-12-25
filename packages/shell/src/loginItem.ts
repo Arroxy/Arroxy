@@ -15,6 +15,7 @@ import {
   loginUnsupported,
   thisComputer,
 } from "@arroxy/os/installKind";
+import type { LoginOff } from "@arroxy/client/bridge";
 import { APP_ID, LOGIN_AGENT, PRODUCT_NAME } from "./identity.ts";
 
 /**
@@ -65,7 +66,10 @@ export const loginItem = (h: {
 
 /** The OS's login items, as Electron's `app` keeps them on macOS and Windows. */
 export interface LoginItems {
-  readonly get: (of: LoginItemOf) => { readonly openAtLogin: boolean; readonly status?: string };
+  readonly get: (of: LoginItemOf) => {
+    readonly openAtLogin: boolean;
+    readonly status?: string;
+  };
   readonly set: (s: LoginItemOf & { readonly openAtLogin: boolean }) => void;
 }
 /** One of them: by default the app itself, on Windows as `path` with `args`. */
@@ -127,6 +131,32 @@ export const execWord = (w: string) =>
 export const RUN_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 export const RUN_VALUE = APP_ID;
 
+// Where Task Manager and Settings keep whether an entry of `RUN_KEY` runs, a
+// binary value under the entry's name; none is one nobody switched off.
+const APPROVED_KEY =
+  "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
+/**
+ * What `reg query` prints of whether Windows runs the app's login item;
+ * undefined where it has no such value, or not on Windows.
+ */
+export const readStartupApproval = (platform: NodeJS.Platform, systemRoot = "C:\\Windows") =>
+  platform !== "win32"
+    ? Promise.resolve(undefined)
+    : new Promise<string | undefined>((resolve) =>
+        execFile(
+          path.win32.join(systemRoot, "System32", "reg.exe"),
+          ["query", APPROVED_KEY, "/v", RUN_VALUE],
+          { timeout: 2000, windowsHide: true },
+          (e, out) => resolve(e === null ? out : undefined),
+        ),
+      );
+// Its first byte is odd for one switched off (03, 07) and even for one that
+// runs (02, 06), of which Electron's own answer takes 06 for switched off.
+const startupOff = (approval: string | undefined) => {
+  const first = /REG_BINARY\s+([0-9A-F]{2})/i.exec(approval ?? "")?.[1];
+  return first !== undefined && parseInt(first, 16) % 2 === 1;
+};
+
 /** The XDG autostart entry `linuxAutostart` writes in `configHome`. */
 export const autostartFile = (configHome: string) =>
   path.join(configHome, "autostart", `${APP_ID}.desktop`);
@@ -185,6 +215,37 @@ export const linuxAutostart = (
     ].join("\n"),
   );
   fs.writeFileSync(how.written, here);
+};
+
+/**
+ * Whether the person switched `item`, which the app turned on, off in the
+ * system, and where it goes on again.  `startupApproval`: what
+ * `readStartupApproval` answered on Windows.  An entry the desktop's settings
+ * removed counts too, since the app doesn't write it again by itself; a
+ * system that doesn't say counts as on.
+ */
+export const loginSwitchedOff = (
+  item: LoginItem,
+  items: Pick<LoginItems, "get">,
+  configHome: string,
+  startupApproval: string | undefined,
+): LoginOff | undefined => {
+  if (item._tag === "none") return undefined;
+  if (item._tag === "autostart") {
+    const now = readOrNone(autostartFile(configHome));
+    const off = /^(Hidden=true|X-GNOME-Autostart-enabled=false)\s*$/m;
+    return now === undefined || off.test(now) ? "setting" : undefined;
+  }
+  if (item.agent === undefined) {
+    const own = { ...(item.path === undefined ? {} : { path: item.path }), args: [...item.args] };
+    return items.get(own).openAtLogin && startupOff(startupApproval) ? "setting" : undefined;
+  }
+  const agent = items.get({ type: "agentService", serviceName: item.agent }).status;
+  if (agent === "enabled") return undefined;
+  if (agent === "requires-approval") return "system";
+  // An earlier Arroxy's item, the app itself, which the agent replaces once
+  // the setting is turned on again (`applyLoginItem`).
+  return items.get({}).status === "requires-approval" ? "setting" : undefined;
 };
 
 /** The XDG config folder: `XDG_CONFIG_HOME` when absolute, else `~/.config`. */

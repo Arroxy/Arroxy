@@ -488,6 +488,7 @@ const shell: Shell | undefined = shellBridge && {
   restartToUpdate: shellBridge.update.install,
   app: shellBridge.app,
   tray: shellBridge.tray,
+  login: shellBridge.login,
   hotkey: shellBridge.hotkey,
   notifications: shellBridge.notifications,
   versions: shellBridge.versions,

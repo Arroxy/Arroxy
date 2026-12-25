@@ -259,6 +259,7 @@ export type Shell = {
   readonly restartToUpdate: () => Promise<void>;
   readonly app: ShellBridge["app"];
   readonly tray: () => Promise<boolean>;
+  readonly login: ShellBridge["login"];
   readonly hotkey: ShellBridge["hotkey"];
   readonly notifications: ShellBridge["notifications"];
   readonly versions: ShellBridge["versions"];

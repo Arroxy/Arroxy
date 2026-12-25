@@ -125,6 +125,13 @@ export type NotKilled =
     };
 
 /**
+ * Where the person lets a login start Arroxy again once they switched it off
+ * in the system: only in the `system`'s own settings, or by turning the
+ * `setting` off and on as well.
+ */
+export type LoginOff = "system" | "setting";
+
+/**
  * The device's global shortcut, Download the copied link, as the app holds
  * it with the OS: `registered` and working; `taken`, refused by the OS, as
  * when another app holds those keys, until other keys, or none, come
@@ -253,6 +260,18 @@ export type ShellBridge = {
    * false when no terminal could start; rejects when the core offers none now.
    */
   readonly installTool: (tool: string) => Promise<boolean>;
+  /** Start at login as the system holds it, for Settings beside its switch. */
+  readonly login: {
+    /**
+     * Set while the setting is on but the person switched Arroxy off in the
+     * system, as Task Manager, System Settings or the desktop's startup
+     * settings do.  Nothing tells the app of such a change: read it again
+     * when the person comes back to the window.
+     */
+    readonly switchedOff: () => Promise<LoginOff | undefined>;
+    /** Calls `f` each time the app applied the setting; answers a function that stops it. */
+    readonly on: (f: () => void) => () => void;
+  };
   /** The device's global shortcut, for Settings beside its keys. */
   readonly hotkey: {
     /** How it stands now. */

@@ -109,6 +109,7 @@ type Single = {
   readonly "arroxy:show-logs": ShellBridge["showLogs"];
   readonly "arroxy:install-tool": ShellBridge["installTool"];
   readonly "arroxy:tray": ShellBridge["tray"];
+  readonly "arroxy:login-off": ShellBridge["login"]["switchedOff"];
   readonly "arroxy:hotkey": ShellBridge["hotkey"]["state"];
   readonly "arroxy:hotkey-pause": ShellBridge["hotkey"]["pause"];
   readonly "arroxy:hotkey-ask": ShellBridge["hotkey"]["ask"];
@@ -194,6 +195,8 @@ type Heard<B> = B extends { readonly on: (f: (payload: infer P) => void) => unkn
  */
 export type Told = {
   readonly "arroxy:app-question": Heard<ShellBridge["app"]>;
+  // The app applied Start at login: no payload.
+  readonly "arroxy:login-applied": undefined;
   readonly "arroxy:hotkey-state": Heard<ShellBridge["hotkey"]>;
   // A press of the shortcut while the wizard tries it: no payload.
   readonly "arroxy:hotkey-caught": undefined;

@@ -108,6 +108,12 @@ const arroxyShell = {
   // command; rejects when the core offers no install of `tool` now, as
   // once the tool was set up meanwhile.
   installTool: (tool) => invoke("arroxy:install-tool", tool),
+  // Start at login as the system holds it (loginItem.ts): `on` hears each
+  // time the app applied the setting.
+  login: {
+    switchedOff: () => invoke("arroxy:login-off"),
+    on: (f) => listen("arroxy:login-applied", f),
+  },
   // The device's global shortcut (hotkey.ts): `state` is how it stands
   // now, `on` hears each change, answering a function that stops listening;
   // `pause` lets the window have its keys while Settings records new ones.

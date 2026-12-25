@@ -66,6 +66,9 @@ import {
   launchedByLoginWindow,
   linuxAutostart,
   loginItem,
+  type LoginItems,
+  loginSwitchedOff,
+  readStartupApproval,
 } from "./loginItem.ts";
 import { applyMenuEntry, dataDirs, dataHome } from "./menuEntry.ts";
 import { oldArroxyArgs } from "./oldArroxy.ts";
@@ -500,26 +503,29 @@ const appIcon = path.join(assets, "icon.png");
 // Start at login as the core's setting says, wherever a login can start
 // this app again (loginItem.ts).
 let loginOn: boolean | undefined;
-const applyStartAtLogin = (on: boolean) => {
-  const turnedOn = on && loginOn === false;
-  loginOn = on;
-  const item = loginItem({
+const thisLoginItem = () =>
+  loginItem({
     packaged: app.isPackaged,
     execPath: process.execPath,
     env: process.env,
     platform: process.platform,
     ownDataFolder: isUserDataFolder(dataFolder),
   });
+const loginItems: LoginItems = {
+  get: (of) => app.getLoginItemSettings(of),
+  set: (s) => app.setLoginItemSettings(s),
+};
+const applyStartAtLogin = (on: boolean) => {
+  const turnedOn = on && loginOn === false;
+  loginOn = on;
+  const item = thisLoginItem();
   if (item._tag === "autostart")
     linuxAutostart(configHome(process.env, os.homedir()), on ? item.exec : undefined, {
       turnedOn,
       written: path.join(app.getPath("userData"), "login-entry"),
     });
-  else if (item._tag === "item")
-    applyLoginItem(item, on, turnedOn, {
-      get: (of) => app.getLoginItemSettings(of),
-      set: (s) => app.setLoginItemSettings(s),
-    });
+  else if (item._tag === "item") applyLoginItem(item, on, turnedOn, loginItems);
+  tellRenderer(window, "arroxy:login-applied", undefined);
 };
 
 // The AppImage's own app-menu entry as the core's setting says, wherever
@@ -1002,6 +1008,17 @@ const main = async () => {
   answerInstallTool();
   answerRenderer("arroxy:tray", showsTray);
   answerRenderer("arroxy:capture", () => captureWindow(window));
+  answerRenderer("arroxy:login-off", async () => {
+    const approval = await readStartupApproval(process.platform, process.env["SystemRoot"]);
+    return loginOn === true
+      ? loginSwitchedOff(
+          thisLoginItem(),
+          loginItems,
+          configHome(process.env, os.homedir()),
+          approval,
+        )
+      : undefined;
+  });
   answerRenderer("arroxy:hotkey", tray.hotkey);
   answerRenderer("arroxy:hotkey-pause", (paused) => tray.pauseHotkey(paused === true));
   answerRenderer("arroxy:hotkey-ask", tray.askHotkey);

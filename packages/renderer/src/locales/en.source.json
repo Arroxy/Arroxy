@@ -5605,6 +5605,16 @@
       "text": "Downloads the copied link from any app, with the profile that link gets.",
       "note": "Explanatory line under the shortcut option. The shortcut downloads the copied link with the profile Arroxy picks for that link, such as Music for a song, as “Profiles for links” sets it."
     },
+    "loginOff": {
+      "system": {
+        "text": "Arroxy is switched off in this Mac's settings, so it doesn't open at login. Switch it on in System Settings, under General, Login Items.",
+        "note": "Explanatory line under the switch that opens Arroxy when the person logs in, while that switch is on but the person turned Arroxy off in macOS itself, where alone it can be turned on again. System Settings, General and Login Items are macOS's names: use the ones macOS shows in this language."
+      },
+      "setting": {
+        "text": "Arroxy is switched off in this computer's own startup settings, so it doesn't open at login. Turn this off and on again to bring it back.",
+        "note": "Explanatory line under the switch that opens Arroxy when the person logs in, while that switch is on but the person turned Arroxy off in Windows' Task Manager or in the Linux desktop's startup settings. 'This' is the switch above the line."
+      }
+    },
     "loginHintNoShortcut": {
       "text": "Arroxy waits in the menu bar or notification area.",
       "note": "Explanatory line under the switch that opens Arroxy when the person logs in, shown whenever Arroxy can't promise the download shortcut from the start: the desktop can't give one, another app holds its keys, the person turned it off, the app couldn't tell how it stands, or the window is a browser's, which has no shortcut of its own. The app waits as an icon in the menu bar (Mac) or notification area (Windows, Linux) of the computer it runs on."

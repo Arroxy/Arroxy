@@ -35,6 +35,7 @@ import type {
   AppResult,
   CommandState,
   HotkeyState,
+  LoginOff,
 } from "@arroxy/client/bridge";
 import type {
   ExploreCookie,
@@ -72,6 +73,8 @@ export type Answer = {
   readonly question?: Omit<AppQuestion, "id"> | null;
   /** Where the core listens for this window, in place of the dev server's path. */
   readonly endpoint?: string;
+  /** Whether the system has Arroxy switched off at login, and where it goes on again. */
+  readonly loginOff?: LoginOff | undefined;
   /** How the OS holds the download shortcut now, told to the window as the shell tells it. */
   readonly hotkey?: HotkeyState;
   /** Whether the shell answers the window's read of how the shortcut stands: `never` leaves it waiting, `refused` rejects it. */
@@ -207,6 +210,7 @@ function standInMain() {
   let restart: AppResult = { _tag: "restarting" };
   let forceStop: AppResult = { _tag: "restarting" };
   let endpoint: string | undefined;
+  let loginOff: LoginOff | undefined;
   let hotkey: HotkeyState = { _tag: "off" };
   let tried: HotkeyState | undefined;
   let hotkeyRead: "answers" | "never" | "refused" = "answers";
@@ -340,6 +344,7 @@ function standInMain() {
     }),
     "arroxy:no-graphics": async () => undefined,
     "arroxy:clipboard-listen": async () => {},
+    "arroxy:login-off": async () => loginOff,
     "arroxy:hotkey": async () => {
       if (hotkeyRead === "never") return new Promise<HotkeyState>(() => {});
       if (hotkeyRead === "refused") throw new Error("The shell can't say how the shortcut stands");
@@ -447,6 +452,10 @@ function standInMain() {
         if (a.forceStop !== undefined) forceStop = a.forceStop;
         if (a.endpoint !== undefined) endpoint = a.endpoint;
         if ("appRefused" in a) appRefused = a.appRefused;
+        if ("loginOff" in a) {
+          loginOff = a.loginOff;
+          send("arroxy:login-applied");
+        }
         if (a.hotkey !== undefined) send("arroxy:hotkey-state", (hotkey = a.hotkey));
         if (a.tried !== undefined) tried = a.tried;
         if (a.hotkeyRead !== undefined) hotkeyRead = a.hotkeyRead;

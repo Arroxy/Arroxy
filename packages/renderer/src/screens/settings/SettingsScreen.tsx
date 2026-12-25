@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { LoginOff } from "@arroxy/client/bridge";
 import { isPlace } from "@arroxy/contract/base";
 import {
   Captions,
@@ -1553,6 +1554,8 @@ export function SettingRow({
  * shell, which can't hold one, but keeps its text while the shell hasn't
  * answered, and `off` while the shortcut is on, so it doesn't flick at start.
  * Where the desktop has no tray to wait in, it says the window opens.
+ * Switched off in the system comes before all of these, since a login then
+ * doesn't start Arroxy at all.
  */
 export function LoginRow({ shell, icon }: { shell: Shell | undefined; icon?: ReactNode }) {
   const x = useText();
@@ -1563,11 +1566,39 @@ export function LoginRow({ shell, icon }: { shell: Shell | undefined; icon?: Rea
   );
 }
 
+// Whether the person switched Arroxy off in the system while the setting is
+// on (`login.switchedOff`), read again as they come back to the window.
+function useLoginOff(shell: Shell) {
+  const [off, setOff] = useState<LoginOff>();
+  useEffect(() => {
+    let shown = true;
+    // Only the newest read counts: an older one may answer after it.
+    let newest = 0;
+    const read = () => {
+      const mine = ++newest;
+      void shell.login.switchedOff().then(
+        (o) => shown && mine === newest && setOff(o),
+        () => {},
+      );
+    };
+    const stop = shell.login.on(read);
+    read();
+    window.addEventListener("focus", read);
+    return () => {
+      shown = false;
+      stop();
+      window.removeEventListener("focus", read);
+    };
+  }, [shell]);
+  return off;
+}
+
 function ShellLoginRow({ shell, icon }: { shell: Shell; icon?: ReactNode }) {
   const x = useText();
   const { state: held, failed } = useHotkeyReading(shell);
   const noTray = useTray(shell) === false;
   const { prefs } = useStore();
+  const off = useLoginOff(shell);
   // `off` while the preferences want the shortcut is the shell catching up
   // with them, as at start: the hint keeps what it says, so it doesn't flick.
   const notWorking =
@@ -1578,11 +1609,13 @@ function ShellLoginRow({ shell, icon }: { shell: Shell; icon?: ReactNode }) {
       k="start_at_login"
       icon={icon}
       hint={
-        noTray
-          ? x.t("settings.loginHintNoTray")
-          : notWorking
-            ? x.t("settings.loginHintNoShortcut")
-            : undefined
+        off !== undefined
+          ? x.t(`settings.loginOff.${off}`)
+          : noTray
+            ? x.t("settings.loginHintNoTray")
+            : notWorking
+              ? x.t("settings.loginHintNoShortcut")
+              : undefined
       }
     />
   );
