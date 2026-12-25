@@ -6592,7 +6592,7 @@ it.effect(
 // Bug: a list answered "Add without starting", its task paused by the
 // answer, sent Download the rest and listed nothing until Resume.
 it.effect(
-  "Download the rest of a list its question's Add without starting paused lists the rest through that pause, the entries it adds held by it",
+  "Download the rest of a list its question's Add without starting paused lists the rest through that pause, the entries it adds held by it, until a Pause of a set that names it holds it too",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -6612,14 +6612,31 @@ it.effect(
       const answered = yield* h.until(id, (x) => notice(x, "kept_first") !== undefined);
       expect(answered["state"]).toMatchObject({ wait: { _tag: "paused", by: "task" } });
       const [rest] = notice(answered, "kept_first")!["actions"] as ReadonlyArray<Rec>;
-      const take = itemOf(rest!);
-      yield* send(h, {
+      // Of no revision: the Pause between its two sends moves the list's.
+      const take = { ...itemOf(rest!), revision: undefined };
+      const downloadTheRest = send(h, {
         ...take,
         patch: {
           ...take.patch,
           rest: { ...(take.patch["rest"] as Obj), sizeOk: true },
         } as TaskPatch,
       });
+      yield* downloadTheRest;
+      yield* h.probeOf(id);
+      expect((yield* h.record(id))["state"]["wait"]).toBeUndefined();
+      yield* h
+        .tasks()
+        .writeItem(
+          { _tag: "task", where: { ids: [id] } },
+          { want: "paused" },
+          undefined,
+          h.session,
+          false,
+        );
+      expect((yield* h.record(id))["state"]).toMatchObject({
+        wait: { _tag: "paused", by: "task" },
+      });
+      yield* downloadTheRest;
       // It lists on from where it stopped, and the entries it adds wait.
       const more = yield* h.probeOf(id);
       expect(more.walk?.cursor).toBe("c1");
@@ -8277,6 +8294,51 @@ it.effect(
       const second = yield* removed(outer.of["IN"]!);
       expect(yield* rowsOf(h)).toEqual(["n2", "v1", "n1"]);
       for (const id of [inner["n1"]!, inner["n2"]!]) expect(second).toContain(`task:${id}`);
+    }),
+);
+
+// Bug: the pause wrote each download again after its own list had paused it, so
+// it read as one paused by itself.
+it.effect(
+  "Pause on a set that reaches a list and its downloads, then Resume on the list, lets its downloads go, but for one paused by itself before; one resumed in a paused list is paused again by a Pause that names the list, the download or the outer list, and goes with the list",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const outer = yield* listOf(h, "OUT", ["v1", "IN"]);
+      const inner = outer.of["IN"]!;
+      const c = yield* h.probeOf(inner);
+      yield* walk(c, "IN", header("IN"), [items(1, 3, (n) => `n${n}`)]);
+      const tasks = yield* h.sql<{ id: string; input: string }>`
+        SELECT t.id, t.input FROM tasks_tasks t JOIN tasks_decisions d ON d.task = t.id
+        WHERE d.walk_task = ${inner}`;
+      const [n1, n2] = ["n1", "n2"].map(
+        (n) => tasks.find((t) => nameOf((JSON.parse(t.input) as { url: string }).url) === n)!.id,
+      ) as [string, string];
+      const paused = Effect.forEach([outer.of["v1"]!, inner, n1, n2], (id) =>
+        Effect.map(h.record(id), (r) => r["state"]["wait"]?.["_tag"] === "paused"),
+      );
+      const pauseSet = (where: { origin: Array<string> } | { ids: Array<string> }) =>
+        h
+          .tasks()
+          .writeItem({ _tag: "task", where }, { want: "paused" }, undefined, h.session, false);
+      yield* h.write(n2, { want: "paused" });
+      yield* pauseSet({ origin: [outer.id] });
+      expect(yield* paused).toEqual([true, true, true, true]);
+      yield* h.write(inner, { want: "go" });
+      expect(yield* paused).toEqual([true, false, false, true]);
+      for (const where of [
+        { ids: [inner, outer.of["v1"]!] },
+        { ids: [n1, inner] },
+        { origin: [outer.id] },
+      ]) {
+        yield* h.write(inner, { want: "paused" });
+        yield* h.write(n1, { want: "go" });
+        expect(yield* paused).toEqual([true, true, false, true]);
+        yield* pauseSet(where);
+        expect(yield* paused).toEqual([true, true, true, true]);
+        yield* h.write(inner, { want: "go" });
+        expect(yield* paused).toEqual([true, false, false, true]);
+      }
     }),
 );
 

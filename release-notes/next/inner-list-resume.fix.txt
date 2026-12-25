@@ -1,0 +1,1 @@
+Pausing a list that holds another list, then resuming only the inner one, starts the inner list's downloads again. They used to stay paused.

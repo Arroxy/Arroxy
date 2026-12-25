@@ -33,9 +33,12 @@
 // "Wants are stored on their own records"); the verbs that write them,
 // and which apply to which task, are in verbs.ts.  A want's stamp on a
 // task is written even when the value is unchanged, and a write through a
-// set stamps each task it reaches as a write on that task would.  Why:
-// only a stamp newer than an end or a hold acts, so a want written again
-// acts on one that came since.
+// set stamps each task it reaches as a write on that task would, all with one
+// stamp, but for a task already paused by itself, which a set's Pause leaves as
+// it is.  Why: only a stamp newer than an end or a hold acts, so a want written
+// again acts on one that came since; and a list's Resume lifts what its own
+// Pause wrote, told by the stamp, also where one press paused both, and never
+// a task paused by itself before.
 //
 // Which choices a task reads (ARCHITECTURE.md, Choices, profiles and
 // settings, "A task reads the profile's"), and on top the values its steps
@@ -12085,40 +12088,97 @@ export const makeTasks = (
   // ---- Writes: choices, versions, restarts, wants and removal, on one
   // task, a set or an add.
 
+  // When a want was written, and from where.
+  type Stamped = {
+    readonly at: Micros;
+    readonly device: string | null;
+    readonly client: string | null;
+  };
+  const stampedBy = (at: Micros, { device, client }: Session): Stamped => ({ at, device, client });
   // A want written on a list's task also goes to the unended downloads under
   // it: Pause to each not paused already, Cancel to all, and a want lifting
   // its pause to those that copied that pause (`pausedOf`).
-  const writeWant = (id: string, want: TaskWant, session: Session) =>
+  // `pressed`: the stamp of the set's write it is part of.  A set's Pause
+  // leaves a task already paused its own pause, and gives that one to what
+  // ran under it until this press, in whatever order the set names them, so
+  // that task's Resume lets both go; but one that lists on through its pause,
+  // or has a list under it that would, takes the new one, since only a newer
+  // pause holds it.
+  const writeWant = (
+    id: string,
+    want: TaskWant,
+    session: Session,
+    pressed?: Effect.Effect<Micros, unknown>,
+  ) =>
     Effect.gen(function* () {
       const was = yield* taskRow(id);
-      const at = yield* stamp;
-      yield* setWant(id, want, at, session);
+      type Under = Pick<TaskRow, "id" | "epoch" | "rest_at" | "ended"> &
+        Pick<TaskRow, "want" | "want_at" | "want_device" | "want_client">;
+      // Those unended, in the order they were added.
+      const under = Effect.gen(function* () {
+        const ids = (yield* lists.under([id])).filter((u) => u !== id);
+        if (ids.length === 0) return [];
+        const rows = yield* sql<Under>`
+          SELECT id, epoch, rest_at, ended, want, want_at, want_device, want_client FROM tasks_tasks
+          WHERE ended IS NULL AND id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+        const of = new Map(rows.map((t) => [t.id, t]));
+        return ids.flatMap((u) => of.get(u) ?? []);
+      });
+      const holds = (t: Under, p: Stamped) =>
+        t.want === "paused" &&
+        t.want_at === p.at &&
+        t.want_device === p.device &&
+        t.want_client === p.client;
+      const press = stampedBy(yield* pressed ?? stamp, session);
+      const before: Stamped | undefined =
+        was?.want === "paused" && was.want_at !== null
+          ? { at: was.want_at, device: was.want_device, client: was.want_client }
+          : undefined;
       // One paused by itself stays paused past the list's Resume; one the
       // list paused takes each new pause of the list's, stamp included.
-      const copied = (t: TaskRow) =>
-        t.want === "paused" &&
-        t.want_at === was?.want_at &&
-        t.want_device === was.want_device &&
-        t.want_client === was.want_client;
-      const reaches = (t: TaskRow) =>
+      const copied = (t: Under) => before !== undefined && holds(t, before);
+      const pausable = (t: Under) =>
+        t.want !== "cancelled" && (t.want !== "paused" || t.want_at === press.at || copied(t));
+      const keeps =
+        pressed !== undefined &&
+        want === "paused" &&
+        was !== undefined &&
+        before !== undefined &&
+        !(yield* listsPast(before.at, [was, ...(yield* under).filter(pausable)]));
+      const by = keeps ? before : press;
+      if (!keeps) yield* setWant(id, want, by);
+      const reaches = (t: Under) =>
         want === "cancelled"
           ? t.want !== "cancelled"
           : want === "paused"
-            ? t.want !== "cancelled" && (t.want !== "paused" || copied(t))
-            : was?.want === "paused" && copied(t);
-      for (const u of yield* lists.under([id])) {
-        if (u === id) continue;
-        const t = yield* taskRow(u);
+            ? pausable(t) && !holds(t, by)
+            : copied(t);
+      for (const u of (yield* under).filter(reaches)) {
+        // Read again: the writes before it may have ended or changed it.
+        const t = yield* taskRow(u.id);
         if (t !== undefined && t.ended === null && reaches(t))
-          yield* locked(u)(setWant(u, want, at, session));
+          yield* locked(u.id)(setWant(u.id, want, by));
       }
     });
-  const setWant = (id: string, want: TaskWant, at: Micros, session: Session) =>
+  // Whether the walk of any of `ts` was asked to list through a pause of `at`
+  // (`walkRestOf`).
+  const listsPast = (at: Micros, ts: ReadonlyArray<Pick<TaskRow, "id" | "epoch" | "rest_at">>) =>
+    Effect.gen(function* () {
+      const asked = yield* stampedOf(ts);
+      for (const t of ts)
+        if (
+          asked.has(t.id) &&
+          Math.max(t.rest_at ?? -1, (yield* lists.restAtOfWalk(t.id, t.epoch)) ?? -1) > at
+        )
+          return true;
+      return false;
+    });
+  const setWant = (id: string, want: TaskWant, by: Stamped) =>
     Effect.gen(function* () {
       const was = yield* wantRow(id);
       yield* sql`
-        UPDATE tasks_tasks SET want = ${want}, want_at = ${at}, want_device = ${session.device},
-          want_client = ${session.client}, revision = revision + 1
+        UPDATE tasks_tasks SET want = ${want}, want_at = ${by.at}, want_device = ${by.device},
+          want_client = ${by.client}, revision = revision + 1
         WHERE id = ${id}`;
       // Going, it no longer waits because it had failed (`addEarlier`).
       if (want === "go" || want === "now")
@@ -12700,7 +12760,7 @@ export const makeTasks = (
       if (t.ended !== null || !finishingMove(t)) return yield* removeNow(id);
       removing.add(id);
       // It alone: what a removed list added goes on by itself.
-      yield* setWant(id, "cancelled", yield* stamp, session);
+      yield* setWant(id, "cancelled", stampedBy(yield* stamp, session));
     });
   // A task its cancel leaves unended, its move to finish, goes once it ends.
   const removeNow = (id: string): Effect.Effect<void, unknown> =>
@@ -13918,6 +13978,14 @@ export const makeTasks = (
       if (verb !== undefined && !fits(verb, p)) return { outcomes, notBuilt, misfit: true };
 
       const asWritten = p;
+      // One stamp for all a set's write reaches, taken at its first want.
+      let press: Micros | undefined;
+      const pressed =
+        "id" in ref
+          ? undefined
+          : Effect.gen(function* () {
+              return (press ??= yield* stamp);
+            });
       const body = (m: Member, p: TaskPatch): Effect.Effect<Outcome, unknown> =>
         Effect.gen(function* () {
           const q = yield* queueRow;
@@ -14193,7 +14261,7 @@ export const makeTasks = (
             } as const;
           if (verdict === "unchanged") {
             // The want's stamp, unchanged or not ("Wants are written", above).
-            if (p.want !== undefined && !dry) yield* writeWant(m.id, p.want, session);
+            if (p.want !== undefined && !dry) yield* writeWant(m.id, p.want, session, pressed);
             return { _tag: "unchanged" } as const;
           }
           if (p.remove === true) {
@@ -14356,7 +14424,7 @@ export const makeTasks = (
                 p.want !== "cancelled" &&
                 (w === "apply" || w === "unchanged")
               ) {
-                yield* writeWant(m.id, p.want, session);
+                yield* writeWant(m.id, p.want, session, pressed);
                 wanted = true;
               }
               const keys = answerKeys;
@@ -14510,7 +14578,7 @@ export const makeTasks = (
           if (p.want !== undefined) {
             const v = next("want");
             if (v === "apply" || v === "unchanged") {
-              if (!dry && !wanted) yield* writeWant(m.id, p.want, session);
+              if (!dry && !wanted) yield* writeWant(m.id, p.want, session, pressed);
               if (v === "apply") paths.push(["want"]);
             }
           }
