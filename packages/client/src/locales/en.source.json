@@ -896,6 +896,10 @@
       "text": "Arroxy's Flatpak can't reach this folder. Pick another, or share it: in Flatseal, add {share} to Arroxy's Other files and restart Arroxy, or run this and restart it: {command}",
       "note": "Why a download failed, on Linux: Arroxy was installed as a Flatpak, which may use only the folders shared with it, and not the one picked. Flatseal is an app that changes what a Flatpak may use, and Other files is the name of its list of folders: write it as Flatseal shows it in your language, or in English where Flatseal isn't translated. {share} is a folder as that list takes it, such as ~/Documents/Test:create; {command} is a terminal command that does the same."
     },
+    "folder_never_shared": {
+      "text": "Arroxy's Flatpak can't reach this folder, and Flatpak can't share it. Pick another",
+      "note": "Why a download failed, on Linux: Arroxy was installed as a Flatpak, which may use only the folders shared with it. This one can't be shared: it is the Flatpak's own, such as /tmp, or its name holds a character Flatpak's settings can't. So the person has to pick another folder."
+    },
     "no_downloader_on_route": {
       "text": "No downloader can go out on {route}",
       "note": "Error: no downloader can work through the selected network route. {route} is the route's name, such as a VPN or proxy."

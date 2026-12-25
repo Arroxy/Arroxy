@@ -268,12 +268,14 @@ export type FolderState =
  * `folder` when given, such as the folder choice it was found by.
  */
 export const folderFailure = (
-  { path: at, share }: Extract<FolderState, { readonly _tag: "failed" }>,
+  { path: at, state, share }: Extract<FolderState, { readonly _tag: "failed" }>,
   folder = at,
 ) =>
-  share === undefined
+  state !== "not_shared"
     ? { code: "pick_folder" as const, params: { path: folder } }
-    : { code: "folder_not_shared" as const, params: { path: folder, ...share } };
+    : share === undefined
+      ? { code: "folder_never_shared" as const, params: { path: folder } }
+      : { code: "folder_not_shared" as const, params: { path: folder, ...share } };
 
 // Where removable volumes mount: a missing folder right under one of these
 // is on a drive that isn't plugged in.

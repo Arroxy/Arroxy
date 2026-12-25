@@ -593,6 +593,13 @@ export const failures = {
     "Arroxy's Flatpak can't reach this folder. Pick another, or share it: in Flatseal, add {share} to Arroxy's Other files and restart Arroxy, or run this and restart it: {command}",
     { path: OwnText, share: OwnText, command: OwnText },
   ),
+  // The same for one no share helps, such as the sandbox's own `/tmp`, or
+  // whose name Flatpak's settings can't hold.
+  folder_never_shared: fl(
+    "folder",
+    "Arroxy's Flatpak can't reach this folder, and Flatpak can't share it. Pick another",
+    { path: OwnText },
+  ),
   no_downloader_on_route: fl("network", "No downloader can go out on {route}", {
     route: OwnText,
   }),

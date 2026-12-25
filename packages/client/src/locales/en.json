@@ -245,6 +245,7 @@
     "already_subscribed": "Another subscription has this list and kind",
     "pick_folder": "This machine can't use the folder",
     "folder_not_shared": "Arroxy's Flatpak can't reach this folder. Pick another, or share it: in Flatseal, add {share} to Arroxy's Other files and restart Arroxy, or run this and restart it: {command}",
+    "folder_never_shared": "Arroxy's Flatpak can't reach this folder, and Flatpak can't share it. Pick another",
     "no_downloader_on_route": "No downloader can go out on {route}",
     "age_restricted": "{site} shows this only to accounts old enough to see it",
     "members_only": "{site} shows this only to the channel's members",

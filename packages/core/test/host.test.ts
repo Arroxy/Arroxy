@@ -350,7 +350,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
   // The table is a real Flatpak's (flatpak 1.16.6, `/proc/self/mountinfo`,
   // 2026-12-24), its folders moved under the test's own.
   it.effect(
-    "in the Flatpak, a folder is taken only where the sandbox shares it with the computer, whether by the app's permissions, one given by hand or the system's folder picker",
+    "in the Flatpak, a folder is taken only where the sandbox shares it with the computer, whether by the app's permissions, one given by hand or the system's folder picker, and any other says it can't be reached, with how to share it where that can be done",
     () =>
       Effect.gen(function* () {
         const home = tmp();
@@ -388,13 +388,21 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
           under("media", "Backup", "New"),
           under("run", "user", "1000", "doc", "df4886d2", "Talks"),
         ];
-        const lost = [home, under("Documents"), under("Documents", "New"), under("tmp", "New")];
+        // The last one's name can't be given to Flatpak's settings.
+        const never = under("Documents", "A; B");
+        const lost = [
+          home,
+          under("Documents"),
+          under("Documents", "New"),
+          under("tmp", "New"),
+          never,
+        ];
         for (const folder of shared)
           expect([folder, yield* state(true, folder)]).toEqual([folder, "ready"]);
         for (const folder of lost) {
           const there = fs.existsSync(folder);
           expect(yield* state(true, folder)).toMatchObject({
-            code: "folder_not_shared",
+            code: folder === never ? "folder_never_shared" : "folder_not_shared",
             params: { path: folder },
           });
           expect(fs.existsSync(folder)).toBe(there);

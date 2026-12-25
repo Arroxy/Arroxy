@@ -11625,6 +11625,7 @@ export const makeTasks = (
     "no_answer",
     "pick_folder",
     "folder_not_shared",
+    "folder_never_shared",
     "path_too_long",
     "no_downloader_on_route",
     ...toolFailures,
@@ -15788,6 +15789,7 @@ export const makeTasks = (
     already_subscribed: none, // remove: not built
     pick_folder: folderPick,
     folder_not_shared: folderPick,
+    folder_never_shared: folderPick,
     no_downloader_on_route: none,
     // The tools folder too, for an antivirus exclusion.
     tool_blocked: setUpAgainOrShow,
