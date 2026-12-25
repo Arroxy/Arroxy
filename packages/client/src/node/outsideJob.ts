@@ -29,7 +29,7 @@
 import type { ChildProcess } from "node:child_process";
 import * as path from "node:path";
 import { argv } from "@arroxy/os/commandLine";
-import { osProgram } from "@arroxy/os/processes";
+import { dotNetOnly, osProgram } from "@arroxy/os/processes";
 import { spawn } from "@arroxy/os/spawn";
 
 // The PowerShell's exit code when neither WMI nor its own start could run
@@ -42,13 +42,17 @@ const unstarted = 126;
 // start it with this environment (WMI gives the process only the variables it
 // is handed, so all of them), and falls back to starting it as a child of its
 // own when WMI refuses, as the client would have.  It ends when the app does.
+// That start is a command, named with its module so PowerShell looks through
+// no other: where a company's policy restricts scripts, .NET is refused, and
+// WMI with it, but the command isn't.
 const script = `
+${dotNetOnly}
 $ErrorActionPreference = 'Stop'
 $file = $env:ARROXY_START_FILE
 $arguments = $env:ARROXY_START_ARGUMENTS
 $folder = $env:ARROXY_START_FOLDER
 $hidden = $env:ARROXY_START_HIDDEN -eq 'yes'
-Remove-Item Env:ARROXY_START_FILE, Env:ARROXY_START_ARGUMENTS, Env:ARROXY_START_FOLDER, Env:ARROXY_START_HIDDEN
+$env:ARROXY_START_FILE = $env:ARROXY_START_ARGUMENTS = $env:ARROXY_START_FOLDER = $env:ARROXY_START_HIDDEN = $null
 $id = $null
 try {
   $startup = ([wmiclass]'Win32_ProcessStartup').CreateInstance()
@@ -64,9 +68,11 @@ if ($null -eq $id) {
   $started = @{ FilePath = $file; WorkingDirectory = $folder; PassThru = $true }
   if ($hidden) { $started.WindowStyle = 'Hidden' }
   if ($arguments -ne '') { $started.ArgumentList = $arguments }
-  try { $id = (Start-Process @started).Id } catch { exit ${unstarted} }
+  $PSModuleAutoLoadingPreference = 'ModuleQualified'
+  try { $id = (Microsoft.PowerShell.Management\\Start-Process @started).Id } catch { exit ${unstarted} }
 }
-$app = Get-Process -Id $id -ErrorAction SilentlyContinue
+$app = $null
+try { $app = [Diagnostics.Process]::GetProcessById($id) } catch { }
 if ($app) { [void]$app.Handle; $app.WaitForExit(); exit $app.ExitCode }
 `;
 

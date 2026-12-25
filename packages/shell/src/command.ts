@@ -57,7 +57,7 @@ import {
   hostPrompt,
 } from "@arroxy/os/hostCommand";
 import { type Install, installKind, thisComputer } from "@arroxy/os/installKind";
-import { osProgram } from "@arroxy/os/processes";
+import { dotNetOnly, osProgram } from "@arroxy/os/processes";
 import { windowsTerminalPath } from "@arroxy/os/terminalPath";
 import { spawn } from "@arroxy/os/spawn";
 import { MAC_COMMAND } from "./identity.ts";
@@ -568,7 +568,7 @@ export const osPlace = (
   platform: NodeJS.Platform = process.platform,
 ): CommandPlace => {
   if (platform === "win32") {
-    const userPath = userPathAt("HKCU:\\Environment", true);
+    const userPath = userPathAt("Environment", true);
     const exts = (process.env["PATHEXT"] ?? ".COM;.EXE;.BAT;.CMD")
       .split(";")
       .filter((e) => e !== "");
@@ -860,12 +860,12 @@ export const userPathJoin = (userPath: UserPath): PathJoin => {
 };
 
 /**
- * The user's PATH as the registry holds it at `key` (`HKCU:\Environment`),
- * `%VARIABLES%` unexpanded, so a write changes nothing but the command's
- * folder.  It crosses PowerShell both ways as base64 of UTF-16, never in
- * the console's code page, which would garble a folder named in another
- * script, such as a Cyrillic user name, and write it back so.  With
- * `broadcast`, a write tells running programs, as Windows' own settings
+ * The user's PATH as the registry holds it at `key` (`Environment`) under
+ * the user's own root, `%VARIABLES%` unexpanded, so a write changes nothing
+ * but the command's folder.  It crosses PowerShell both ways as base64 of
+ * UTF-16, never in the console's code page, which would garble a folder named
+ * in another script, such as a Cyrillic user name, and write it back so.
+ * With `broadcast`, a write tells running programs, as Windows' own settings
  * do, by setting and clearing a variable of Arroxy's through .NET.
  */
 export const userPathAt = (key: string, broadcast: boolean): UserPath => {
@@ -873,7 +873,7 @@ export const userPathAt = (key: string, broadcast: boolean): UserPath => {
   return {
     read: () =>
       powershell(
-        `$v = (Get-Item -LiteralPath ${at}).GetValue('Path', '', 'DoNotExpandEnvironmentNames'); ` +
+        `$v = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey(${at}).GetValue('Path', '', 'DoNotExpandEnvironmentNames'); ` +
           "[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($v))",
       ).then(fromBase64),
     write: async (value) => {
@@ -881,7 +881,7 @@ export const userPathAt = (key: string, broadcast: boolean): UserPath => {
         [
           "$b = $env:ARROXY_PATH",
           "$v = if ($b) { [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($b)) } else { '' }",
-          `Set-ItemProperty -LiteralPath ${at} -Name Path -Type ExpandString -Value $v`,
+          `[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey(${at}, $true).SetValue('Path', $v, 'ExpandString')`,
           ...(broadcast
             ? [
                 "[Environment]::SetEnvironmentVariable('ARROXY_PATH_CHANGED', '1', 'User')",
@@ -901,7 +901,12 @@ const powershell = (script: string, env: NodeJS.ProcessEnv = {}) =>
   new Promise<string>((resolve, reject) =>
     execFile(
       osProgram("powershell"),
-      ["-NoProfile", "-NonInteractive", "-Command", script],
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `${dotNetOnly}$ErrorActionPreference = 'Stop'; ${script}`,
+      ],
       // Ended after 30 s, so the installer that waits on it never hangs.
       { windowsHide: true, timeout: 30_000, env: { ...process.env, ...env } },
       (e, out) => (e === null ? resolve(out.trim()) : reject(e)),

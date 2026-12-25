@@ -10,7 +10,7 @@
 // Node only.
 
 import { execFile } from "node:child_process";
-import { osProgram } from "./processes.ts";
+import { dotNetOnly, osProgram } from "./processes.ts";
 
 /**
  * The new terminal's search path on Windows; rejects when PowerShell fails
@@ -24,8 +24,8 @@ export const windowsTerminalPath = (): Promise<ReadonlyArray<string>> =>
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        "$m = [Environment]::GetEnvironmentVariable('Path', 'Machine'); " +
-          "$u = (Get-Item -LiteralPath 'HKCU:\\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames'); " +
+        `${dotNetOnly}$m = [Environment]::GetEnvironmentVariable('Path', 'Machine'); ` +
+          "$u = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames'); " +
           '$v = [Environment]::ExpandEnvironmentVariables("$m;$u"); ' +
           "[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($v))",
       ],

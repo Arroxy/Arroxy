@@ -4,7 +4,7 @@
 // user removed it, and it never takes the name from another program.  On
 // Windows the shim is the launcher, built here as packaging builds it.
 
-import { execFile, spawn, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -839,38 +839,35 @@ it.each([
   },
 );
 
-// PowerShell, for a check of what the registry holds.
-const powershell = (script: string) =>
-  new Promise<string>((resolve, reject) =>
-    execFile(
-      osProgram("powershell"),
-      ["-NoProfile", "-NonInteractive", "-Command", script],
-      { windowsHide: true },
-      (e, out) => (e === null ? resolve(out.trim()) : reject(e)),
-    ),
+// Windows' own registry tool, for a check of what the registry holds.
+const reg = (...args: ReadonlyArray<string>) =>
+  execFileSync(
+    path.win32.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "reg.exe"),
+    [...args],
+    { encoding: "latin1", windowsHide: true },
   );
 
 it.runIf(windows)(
   "the user's PATH is read and written as the registry holds it, a folder in Cyrillic, a %VARIABLE% and an empty PATH included, kept expandable",
   async () => {
-    const key = `HKCU:\\Software\\Arroxy test ${process.pid}`;
-    await powershell(`New-Item -Path '${key}' -Force | Out-Null`);
+    const key = `Software\\Arroxy test ${process.pid}`;
+    reg("add", `HKCU\\${key}`, "/f");
     try {
       const userPath = userPathAt(key, false);
       const value = "C:\\Users\\Олена\\bin;%USERPROFILE%\\tools;;D:\\Ünïcode";
       const absent = await userPath.read();
       await userPath.write(value);
       const read = await userPath.read();
-      const kind = await powershell(`(Get-Item -LiteralPath '${key}').GetValueKind('Path')`);
+      const kind = /REG_\w+/.exec(reg("query", `HKCU\\${key}`, "/v", "Path"))?.[0];
       await userPath.write("");
       expect({ absent, read, kind, emptied: await userPath.read() }).toEqual({
         absent: "",
         read: value,
-        kind: "ExpandString",
+        kind: "REG_EXPAND_SZ",
         emptied: "",
       });
     } finally {
-      await powershell(`Remove-Item -LiteralPath '${key}' -Recurse -Force`);
+      reg("delete", `HKCU\\${key}`, "/f");
     }
   },
 );

@@ -137,7 +137,7 @@ it("takes a download's quarantine off the bundle its own binary runs from, and o
 // goes on past that, nothing was closed: exit code 4.  The calls are declared
 // in memory, as `Add-Type` would compile them into a temp folder whose path
 // its compiler can't write when it has letters the code page lacks; and the
-// client's path is quoted, as `Start-Process` joins its arguments unquoted.
+// client's path is quoted, as a process takes its arguments as one line.
 const terminal = `
 $ErrorActionPreference = 'Stop'
 $b = [Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly([Reflection.AssemblyName]::new('Job'), 'Run').DefineDynamicModule('Job').DefineType('Job', 'Public, Abstract, Sealed')
@@ -156,7 +156,9 @@ $limits = [Runtime.InteropServices.Marshal]::AllocHGlobal(144)
 [Runtime.InteropServices.Marshal]::WriteInt32($limits, 16, 0x2000)
 if (-not $job::SetInformationJobObject($handle, 9, $limits, 144)) { exit 2 }
 if (-not $job::AssignProcessToJobObject($handle, $job::GetCurrentProcess())) { exit 3 }
-[void](Start-Process -WindowStyle Hidden $env:NODE -ArgumentList ('"' + $env:CLIENT + '"'))
+$client = [Diagnostics.ProcessStartInfo]::new($env:NODE, '"' + $env:CLIENT + '"')
+$client.WindowStyle = 'Hidden'
+[void][Diagnostics.Process]::Start($client)
 [void][Console]::In.ReadLine()
 [void]$job::CloseHandle($handle)
 exit 4

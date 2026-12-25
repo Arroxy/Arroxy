@@ -69,9 +69,11 @@ const posixScript = (command: string): string =>
   ].join("\n");
 
 // The PowerShell the Windows terminal runs: the command as typed, then the
-// command.  PowerShell's single quote also ends at a curly one.
+// command.  The first is a bare string, which PowerShell prints: it may take
+// half a minute to find `Write-Host` (`dotNetOnly`, os/processes.ts).  Its
+// single quote also ends at a curly one.
 const powershellScript = (command: string): string =>
-  `Write-Host '> ${command.replace(/['‘’‚‛]/g, "$&$&")}'\n${command}\n`;
+  `'> ${command.replace(/['‘’‚‛]/g, "$&$&")}'\n${command}\n`;
 
 // Linux's terminals, the user's default first: xdg-terminal-exec (the
 // freedesktop proposal) and Debian's x-terminal-emulator, then each
