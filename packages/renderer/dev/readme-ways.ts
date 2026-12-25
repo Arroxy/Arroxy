@@ -1,10 +1,11 @@
 // The two boxes at the README's top, the two ways to get a video with Arroxy:
-// `way-paste`, a link just pasted into the app's window, and `way-ask`, a
-// request to an AI agent, the first sentence of its answer and what it got.
-// The first is the `readme` dev scenario's window, as the README's other shots
-// are (readme.ts).  The second is a recorded session of a real agent with a
-// released Arroxy (agent-session/session.json says which and how), its words in
-// the reader's language.
+// `way-ask`, the agents that can use it and a request to one, the first
+// sentence of its answer and what it got; and `way-paste`, a link pasted into
+// the app and the sizes it offers of the video there.
+// The first is a recorded session of a real agent with a released Arroxy
+// (agent-session/session.json says which and how), its words in the reader's
+// language.  The second is cut from the window of the `readme-asks` dev
+// scenario, as the README's other shots are (readme.ts).
 //
 //   node packages/renderer/dev/readme-ways.ts [--lang <language>,...|all]
 //
@@ -22,24 +23,32 @@ import type { Browser } from "playwright";
 import { createServer } from "vite";
 import { buildRenderer } from "@arroxy/dev/app";
 import { shippedLanguages } from "@arroxy/client/language";
+import { readme, readmeAsked } from "@arroxy/dev/catalog";
 import { launch } from "../test/screens/window.ts";
-import { pasteInList } from "./screens.ts";
+import { chooseVideo } from "./screens.ts";
 import {
   appCss,
+  held,
   languagesNamed,
+  pointAway,
   savePicture,
   type Scheme,
   schemes,
+  scrolledTo,
+  type Shot,
   take,
   withWindow,
 } from "./shots.ts";
 
 type Words = Record<"paste" | "pasteLine" | "ask" | "request" | "used" | "answer", string>;
 type Film = {
+  /** What the request calls it. */
+  readonly name: string;
   readonly title: string;
   readonly site: string;
-  readonly bytes: number;
   readonly thumbnail: string;
+  /** Its terms, then whose it is. */
+  readonly licence: string;
 };
 
 const here = import.meta.dirname;
@@ -91,28 +100,72 @@ const escaped = (s: string) =>
 const data = (type: string, bytes: Buffer) =>
   `data:image/${type};base64,${bytes.toString("base64")}`;
 
-const pasteBox = (w: Words, window: Buffer) =>
-  `<h2>${escaped(w.paste)}</h2><p class="line">${escaped(w.pasteLine)}</p>` +
-  `<img class="window" src="${data("png", window)}" alt="">`;
+const askBox = (w: Words, line: string) =>
+  `<h2>${escaped(w.ask)}</h2><div class="agents">${line}</div>` +
+  `<p class="request">${escaped(w.request)}</p>` +
+  `<div><p class="used">${escaped(w.used)}</p><p class="answer">${escaped(w.answer)}</p></div>` +
+  `<ul class="films">${session.films.map(filmCard).join("")}</ul>`;
 
-const askBox = (w: Words, language: string, line: string) => {
-  const size = new Intl.NumberFormat(language, {
-    style: "unit",
-    unit: "megabyte",
-    maximumFractionDigits: 0,
-  });
+// A film by its name alone, the start of the title its site gives it, and its credit.
+const filmCard = ({ name, thumbnail, licence }: Film) => {
+  const [terms, owner] = licence.split(", ");
   return (
-    `<h2>${escaped(w.ask)}</h2><p class="request">${escaped(w.request)}</p>` +
-    `<p class="used">${escaped(w.used)}</p><p>${escaped(w.answer)}</p><ul class="films">` +
-    session.films
-      .map(
-        (f) =>
-          `<li><img src="${data("webp", read(`agent-session/${f.thumbnail}`))}" alt=""><div>` +
-          `<b><bdi>${escaped(f.title)}</bdi></b><small><bdi>${f.site}</bdi> · <bdi>${size.format(f.bytes / 1e6)}</bdi></small></div></li>`,
-      )
-      .join("") +
-    `</ul><div class="agents">${line}</div>`
+    `<li><img src="${data("webp", read(`agent-session/${thumbnail}`))}" alt="">` +
+    `<bdi>${escaped(name)}</bdi><small><bdi>© ${owner}</bdi><br><bdi>${terms}</bdi></small></li>`
   );
+};
+
+const pasteBox = (w: Words, link: Buffer, sizes: Buffer) =>
+  `<div><h2>${escaped(w.paste)}</h2><p class="line">${escaped(w.pasteLine)}</p></div>` +
+  `<div class="link"><img src="${data("png", link)}" alt=""></div>` +
+  `<div class="sizes"><img src="${data("png", sizes)}" alt=""></div>`;
+
+// The add bar's field holding the link of the video whose sizes the box shows.
+const LINK = `https://${readme.host}/item/${readmeAsked.quality.id}`;
+const link: Shot = {
+  cut: true,
+  to: async (p) => {
+    // So wide that the field shows the link at about the size of the box's words.
+    await p.setViewportSize({ width: 480, height: 700 });
+    await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await p.evaluate((l) => navigator.clipboard.writeText(l), LINK);
+    await p.getByRole("button", { name: "Paste", exact: true }).click();
+    await p.getByText(readmeAsked.quality.title).first().waitFor();
+    await pointAway(p);
+    const field = await held(p.locator("[data-link-field]"));
+    return async () => (await field.boundingBox())!;
+  },
+};
+
+// The video's sizes in SDR: the names of its first two codecs, and the rows
+// down to the one the profile picks.
+const ROWS = 4;
+const sizes: Shot = {
+  cut: true,
+  to: async (p) => {
+    await chooseVideo(p, readmeAsked.quality.title);
+    const table = await held(p.locator("table[role=radiogroup]").first());
+    const codecs = await held(p.locator("table[role=radiogroup] thead tr:last-child").first());
+    return async () => {
+      await scrolledTo(codecs);
+      return table.evaluate((t, rows) => {
+        const row = t.querySelectorAll("tbody tr")[rows - 1]!;
+        const label = row.children[0]!.getBoundingClientRect();
+        // The row's cards, not its cells: another codec's in it may be taller.
+        const last = row.children[2]!.querySelector("button")!.getBoundingClientRect();
+        const top = t.querySelector("thead tr:last-child")!.getBoundingClientRect().top;
+        // Room for the pick's dot, which stands out of its card.
+        const dot = 5;
+        const x = Math.min(label.left, last.left - dot);
+        return {
+          x,
+          y: top,
+          width: Math.max(label.right, last.right + dot) - x,
+          height: last.bottom + 2 - top,
+        };
+      }, ROWS);
+    };
+  },
 };
 
 // TypeScript's Intl.Locale has no getTextInfo yet; Node's does.
@@ -123,10 +176,26 @@ const directionOf = (language: string) =>
     }
   ).getTextInfo().direction;
 
-/** `box` drawn in `scheme` on the window's server at `url`, which has the app's stylesheet and font. */
-const drawn = async (b: Browser, url: string, scheme: Scheme, language: string, box: string) => {
+// The boxes' sizes: as high as each other, and at the README's widths for
+// them (462 and 368) at the same scale.  Each of those widths fills a phone,
+// so there the two stand one under the other, as wide as each other.
+const SIZES = {
+  "way-ask": { width: 720, height: 660 },
+  "way-paste": { width: 574, height: 660 },
+} as const;
+type Way = keyof typeof SIZES;
+
+/** The box `name` drawn in `scheme` on the window's server at `url`, which has the app's stylesheet and font. */
+const drawn = async (
+  b: Browser,
+  url: string,
+  scheme: Scheme,
+  language: string,
+  name: Way,
+  box: string,
+) => {
   const context = await b.newContext({
-    viewport: { width: 720, height: 570 },
+    viewport: SIZES[name],
     deviceScaleFactor: 2,
     colorScheme: scheme,
   });
@@ -139,22 +208,22 @@ const drawn = async (b: Browser, url: string, scheme: Scheme, language: string, 
         .replace("{{LANG}}", language)
         .replace("{{DIR}}", directionOf(language))
         .replace("{{CSS}}", appCss())
+        .replace("{{WAY}}", name)
         .replace("{{BOX}}", () => box),
     );
     await page.evaluate(async () => {
       await document.fonts.ready;
       await Promise.all([...document.images].map((i) => i.decode()));
     });
-    const last = page.locator(".agents");
-    // The agents' names are the box's last line: a longer translation must not push them out.
-    if (
-      (await last.count()) > 0 &&
-      !(await last.evaluate((e) => {
-        const [mine, around] = [e, e.parentElement!].map((x) => x.getBoundingClientRect());
-        return mine!.bottom <= around!.bottom - 20 && e.scrollWidth <= e.clientWidth;
-      }))
-    )
-      throw new Error(`${language}: the words of way-ask don't fit its box`);
+    // A longer translation must not push anything out of its box, or out of its line.
+    const cut = await page.locator(".box, .box *:not(svg *)").evaluateAll((all) =>
+      all
+        .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
+        .filter((e) => getComputedStyle(e).display !== "inline")
+        .map((e) => e.className || e.textContent),
+    );
+    if (cut.length > 0)
+      throw new Error(`${language}: the words of ${name} don't fit: ${cut.join(", ")}`);
     return await page.locator(".box").screenshot({ omitBackground: true });
   } finally {
     await context.close();
@@ -177,30 +246,22 @@ try {
     const its = languages.filter((l) => scheme === "dark" || l === "en");
     if (its.length === 0) continue;
     // A window of its own for each theme: the paste stays in the box.
-    await withWindow(browser, "readme", async ({ url, data: folder }) => {
-      const pasted = await take(
-        browser,
-        { url, data: folder },
-        scheme,
-        { to: pasteInList },
-        {
-          languages: its,
-          size: { width: 640, height: 520 },
-          shadow: false,
-        },
-      );
+    await withWindow(browser, "readme-asks", async (up) => {
+      const look = { languages: its, size: { width: 766, height: 706 } };
+      const offered = await take(browser, up, scheme, sizes, look);
+      const pasted = await take(browser, up, scheme, link, look);
       for (const language of its) {
         const w = words[language]!;
         for (const [name, box] of [
-          ["way-paste", pasteBox(w, pasted.get(language)!)],
-          ["way-ask", askBox(w, language, line)],
+          ["way-ask", askBox(w, line)],
+          ["way-paste", pasteBox(w, pasted.get(language)!, offered.get(language)!)],
         ] as const)
           await savePicture(
             browser,
             name,
             scheme,
             language,
-            await drawn(browser, url, scheme, language, box),
+            await drawn(browser, up.url, scheme, language, name, box),
           );
       }
     });

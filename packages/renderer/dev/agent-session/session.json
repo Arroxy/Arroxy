@@ -4,6 +4,7 @@
   "answer": "All three downloads are complete. Arroxy saved the MP4s in `/home/sam/Downloads`.",
   "films": [
     {
+      "name": "Singularity",
       "title": "SINGULARITY - Painterly Space Adventure",
       "site": "video.blender.org",
       "bytes": 236955361,
@@ -12,6 +13,7 @@
       "licence": "CC BY-SA, Blender Studio"
     },
     {
+      "name": "Spring",
       "title": "Spring - Blender Open Movie",
       "site": "video.blender.org",
       "bytes": 110481476,
@@ -20,6 +22,7 @@
       "licence": "CC BY, Blender Foundation"
     },
     {
+      "name": "Cosmos Laundromat",
       "title": "Cosmos Laundromat - First Cycle. Official Blender Foundation release.",
       "site": "video.blender.org",
       "bytes": 229902677,

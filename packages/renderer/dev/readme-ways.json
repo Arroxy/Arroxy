@@ -1,128 +1,128 @@
 {
   "en": {
     "paste": "Paste a link",
-    "pasteLine": "Pick this video or the whole playlist.",
-    "ask": "Ask your agent",
+    "pasteLine": "Pick any quality, up to 8K.",
+    "ask": "Works with AI agents",
     "request": "Download Singularity, Spring and Cosmos Laundromat from video.blender.org in 1080p, and tell me when they're done.",
     "used": "Codex used Arroxy",
     "answer": "All three downloads are complete."
   },
   "ar": {
     "paste": "الصق رابطًا",
-    "pasteLine": "اختر هذا الفيديو أو القائمة كاملة.",
-    "ask": "اطلب من وكيلك",
+    "pasteLine": "اختر الجودة التي تناسبك، حتى 8K.",
+    "ask": "يعمل مع وكلاء الذكاء الاصطناعي",
     "request": "نزّل Singularity وSpring وCosmos Laundromat من video.blender.org بدقة 1080p، وأخبرني عندما تنتهي.",
     "used": "استخدم Codex تطبيق Arroxy",
     "answer": "اكتملت التنزيلات الثلاثة."
   },
   "de": {
     "paste": "Link einfügen",
-    "pasteLine": "Dieses Video oder die ganze Playlist wählen.",
-    "ask": "Agenten beauftragen",
+    "pasteLine": "Qualität frei wählen, bis zu 8K.",
+    "ask": "Funktioniert mit KI-Agenten",
     "request": "Lade Singularity, Spring und Cosmos Laundromat von video.blender.org in 1080p runter und sag mir, wenn sie da sind.",
     "used": "Codex hat Arroxy verwendet",
     "answer": "Alle drei Downloads sind fertig."
   },
   "es": {
     "paste": "Pega un enlace",
-    "pasteLine": "Elige este video o la lista completa.",
-    "ask": "Pídeselo a tu agente",
+    "pasteLine": "Elige la calidad, hasta 8K.",
+    "ask": "Funciona con agentes de IA",
     "request": "Descarga Singularity, Spring y Cosmos Laundromat de video.blender.org en 1080p y avísame cuando terminen.",
     "used": "Codex usó Arroxy",
     "answer": "Las tres descargas ya terminaron."
   },
   "fr": {
     "paste": "Collez un lien",
-    "pasteLine": "Cette vidéo ou toute la playlist ?",
-    "ask": "Demandez à votre agent",
+    "pasteLine": "Qualité au choix, jusqu'à 8K.",
+    "ask": "Compatible avec les agents IA",
     "request": "Télécharge Singularity, Spring et Cosmos Laundromat sur video.blender.org en 1080p et dis-moi quand c’est fini.",
     "used": "Codex a utilisé Arroxy",
     "answer": "Les trois téléchargements sont terminés."
   },
   "it": {
     "paste": "Incolla un link",
-    "pasteLine": "Scegli questo video o tutta la playlist.",
-    "ask": "Chiedi al tuo agente",
+    "pasteLine": "Scegli la qualità, fino a 8K.",
+    "ask": "Funziona con gli agenti IA",
     "request": "Scarica Singularity, Spring e Cosmos Laundromat da video.blender.org in 1080p e avvisami quando sono pronti.",
     "used": "Codex ha usato Arroxy",
     "answer": "Tutti e tre i download sono completati."
   },
   "ja": {
     "paste": "リンクを貼り付ける",
-    "pasteLine": "この動画か、再生リスト全体を選べます。",
-    "ask": "エージェントに頼む",
+    "pasteLine": "好きな画質を選べます。最大 8K。",
+    "ask": "AI エージェント対応",
     "request": "video.blender.org から Singularity、Spring、Cosmos Laundromat を 1080p でダウンロードして。終わったら教えて。",
     "used": "Codex が Arroxy を使用",
     "answer": "3 本ともダウンロードが完了しました。"
   },
   "ko": {
     "paste": "링크 붙여 넣기",
-    "pasteLine": "이 동영상만 또는 재생목록 전체를 고르세요.",
-    "ask": "에이전트에게 부탁하기",
+    "pasteLine": "원하는 화질을 고르세요. 최대 8K.",
+    "ask": "AI 에이전트 지원",
     "request": "video.blender.org에서 Singularity, Spring, Cosmos Laundromat 1080p로 받아 줘. 다 받으면 알려 줘.",
     "used": "Codex가 Arroxy를 사용함",
     "answer": "세 편 모두 다운로드됐습니다."
   },
   "nl": {
     "paste": "Plak een link",
-    "pasteLine": "Kies deze video of de hele afspeellijst.",
-    "ask": "Vraag het je agent",
+    "pasteLine": "Kies de kwaliteit, tot 8K.",
+    "ask": "Werkt met AI-agents",
     "request": "Download Singularity, Spring en Cosmos Laundromat van video.blender.org in 1080p en zeg het me als ze klaar zijn.",
     "used": "Codex heeft Arroxy gebruikt",
     "answer": "Alle drie de downloads zijn klaar."
   },
   "pl": {
     "paste": "Wklej link",
-    "pasteLine": "Wybierz ten film albo całą playlistę.",
-    "ask": "Poproś agenta",
+    "pasteLine": "Wybierz jakość do 8K.",
+    "ask": "Działa z agentami AI",
     "request": "Pobierz Singularity, Spring i Cosmos Laundromat z video.blender.org w 1080p i daj mi znać, gdy będą gotowe.",
     "used": "Codex użył Arroxy",
     "answer": "Wszystkie trzy filmy zostały pobrane."
   },
   "pt-BR": {
     "paste": "Cole um link",
-    "pasteLine": "Escolha este vídeo ou a playlist inteira.",
-    "ask": "Peça ao seu agente",
+    "pasteLine": "Escolha a qualidade, até 8K.",
+    "ask": "Funciona com agentes de IA",
     "request": "Baixe Singularity, Spring e Cosmos Laundromat do video.blender.org em 1080p e me avise quando terminar.",
     "used": "O Codex usou o Arroxy",
     "answer": "Os três downloads foram concluídos."
   },
   "ru": {
     "paste": "Вставьте ссылку",
-    "pasteLine": "Выберите это видео или весь плейлист.",
-    "ask": "Попросите агента",
+    "pasteLine": "Качество на выбор — до 8K.",
+    "ask": "Работает с ИИ-агентами",
     "request": "Скачай Singularity, Spring и Cosmos Laundromat с video.blender.org в 1080p и скажи, когда всё будет готово.",
     "used": "Codex использовал Arroxy",
     "answer": "Все три загрузки завершены."
   },
   "tr": {
     "paste": "Bağlantı yapıştırın",
-    "pasteLine": "Bu videoyu ya da tüm listeyi seçin.",
-    "ask": "Ajanınızdan isteyin",
+    "pasteLine": "Kaliteyi siz seçin, 8K’ya kadar.",
+    "ask": "Yapay zekâ ajanlarıyla çalışır",
     "request": "video.blender.org’dan Singularity, Spring ve Cosmos Laundromat’ı 1080p olarak indir, bitince haber ver.",
     "used": "Codex Arroxy’yi kullandı",
     "answer": "Üç indirme de tamamlandı."
   },
   "uk": {
     "paste": "Вставте посилання",
-    "pasteLine": "Виберіть це відео або весь плейлист.",
-    "ask": "Попросіть агента",
+    "pasteLine": "Якість на вибір — до 8K.",
+    "ask": "Працює з ШІ-агентами",
     "request": "Завантаж Singularity, Spring і Cosmos Laundromat з video.blender.org у 1080p і скажи, коли все буде готово.",
     "used": "Codex використав Arroxy",
     "answer": "Усі три завантаження завершено."
   },
   "zh-Hans": {
     "paste": "粘贴链接",
-    "pasteLine": "选这个视频或整个播放列表。",
-    "ask": "交给智能体",
+    "pasteLine": "任选画质，最高 8K。",
+    "ask": "支持 AI 智能体",
     "request": "从 video.blender.org 下载 Singularity、Spring 和 Cosmos Laundromat，1080p，下完告诉我。",
     "used": "Codex 使用了 Arroxy",
     "answer": "三部影片都下载完成了。"
   },
   "zh-Hant": {
     "paste": "貼上連結",
-    "pasteLine": "選這部影片或整份播放清單。",
-    "ask": "交給代理程式",
+    "pasteLine": "任選畫質，最高 8K。",
+    "ask": "支援 AI 代理程式",
     "request": "幫我從 video.blender.org 下載 Singularity、Spring、Cosmos Laundromat，1080p，好了跟我說。",
     "used": "Codex 使用了 Arroxy",
     "answer": "三部影片都下載完成了。"
