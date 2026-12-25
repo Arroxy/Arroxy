@@ -48,14 +48,13 @@ const reachedIds = (of: unknown): ReadonlyArray<string> => {
  * before. With `planned`, where the editor's plan says why, a refused value
  * stays in its field until the person changes it; without, it goes back
  * with a toast, as a choice the core skipped, or that never reached it,
- * does. `write` sends any other patch, such as an
- * add's profile, in the same line. `saving`: a change is on its way, or a
- * target doesn't show it yet. `settled`: nothing is on its way, every
- * target shows the last write, and every task a write reached shows a newer
- * revision than the window held when it was sent, so an action read from
- * any of them now, such as a pasted list's own Download, isn't refused as
- * changed since. `lost`: how many times a toast said a write, or part of
- * one, wasn't saved.
+ * does. `write` sends any other patch, such as an add's profile, in the same
+ * line. `saving`: a change is on its way, or a target doesn't show it yet.
+ * `settled`: nothing is on its way, every target shows the last write, and the
+ * window holds every task a write reached as the core holds it, so an action
+ * read from any of them now, such as a pasted list's own Download, isn't
+ * refused as changed since. `lost`: how many times a toast said a write, or
+ * part of one, wasn't saved.
  */
 export function useLayerWrites<V extends Values>(
   targets: ReadonlyArray<Target>,
@@ -69,10 +68,12 @@ export function useLayerWrites<V extends Values>(
   // Laid over `own`, by choice: a value, or null for one unset.
   const [over, setOver] = useState<{ at: string; values: Values }>({ at, values: {} });
   const mine = over.at === at ? over.values : {};
-  // The records as last shown, for a write sent from a callback.
+  // The records and the tasks as last shown, for a write sent from a callback.
   const latest = useRef(targets);
+  const tasks = useRef(s.tasks);
   useEffect(() => {
     latest.current = targets;
+    tasks.current = s.tasks;
   });
   // By record: the newest revision this window's writes answered, and every
   // revision they sent or answered: while the record shows one of those,
@@ -81,9 +82,15 @@ export function useLayerWrites<V extends Values>(
   // The write on its way, and the one waiting behind it.
   const line = useRef<{ now?: Write | undefined; next: Write[] }>({ next: [] });
   // By task id: a task a write reached (an add's change moves its tasks on),
-  // with the revision the window held of it when the write was sent, until
-  // the window shows another.
-  const moved = useRef(new Map<string, string>());
+  // until the window shows it as the last write left it. After one write that
+  // is any revision but `was`, the one the window held when it was sent. After
+  // one sent before the window showed the last, a newer revision may be either
+  // write's, and an answer names no task's: it is then the one the core holds
+  // (`now`), asked for once no write is on its way. `held`: what the window
+  // showed then; once it shows another that isn't `now`, the core is asked again.
+  const moved = useRef(
+    new Map<string, { was?: string; held?: string; now?: string; asking?: true }>(),
+  );
   const lost = useRef(0);
   const tell = (told: Omit<Toast, "id">) => {
     lost.current += 1;
@@ -163,8 +170,11 @@ export function useLayerWrites<V extends Values>(
       return { t, revision: was?.seen.has(t.revision) ? was.revision : t.revision };
     });
     if (!items.length) return;
-    // The tasks as the window holds them now, which a change it reaches moves past.
-    const before = new Map<string, string>(s.tasks.map((t) => [t.ref.id, String(t.revision)]));
+    // The tasks as the window holds them now, but those it doesn't yet show as
+    // the write before left them.
+    const before = new Map<string, string>(
+      tasks.current.filter((t) => !moved.current.has(t.ref.id)).map((t) => [t.ref.id, t.revision]),
+    );
     l.now = w;
     setTurn((n) => n + 1);
     const keys = Object.keys(w.patch.choices ?? {});
@@ -174,7 +184,7 @@ export function useLayerWrites<V extends Values>(
         for (const one of r.results)
           for (const id of reachedIds(one.reach.tasks.of)) {
             const was = before.get(id);
-            if (was !== undefined) moved.current.set(id, was);
+            moved.current.set(id, was === undefined ? {} : { was });
           }
         r.results.forEach((one, i) => {
           const { t, revision } = items[i]!;
@@ -223,10 +233,37 @@ export function useLayerWrites<V extends Values>(
         if (next) send(next);
       });
   };
-  for (const [id, was] of moved.current) {
-    const t = s.tasks.find((x) => x.ref.id === id);
-    if (t === undefined || String(t.revision) !== was) moved.current.delete(id);
-  }
+  const shows = new Map<string, string>(
+    moved.current.size ? s.tasks.map((t) => [t.ref.id, t.revision]) : [],
+  );
+  for (const [id, m] of moved.current)
+    if (!shows.has(id) || (m.was === undefined ? shows.get(id) === m.now : shows.get(id) !== m.was))
+      moved.current.delete(id);
+  useEffect(() => {
+    if (line.current.now) return;
+    const ask = [...moved.current].filter(
+      ([id, m]) =>
+        m.was === undefined && !m.asking && (m.now === undefined || m.held !== shows.get(id)),
+    );
+    if (!ask.length) return;
+    for (const [id, m] of ask) Object.assign(m, { asking: true, held: shows.get(id) });
+    const gone = (id: string, m: object) => moved.current.get(id) === m && moved.current.delete(id);
+    void s
+      .taskRevisions(ask.map(([id]) => id))
+      .then(
+        (now) => {
+          for (const [id, m] of ask) {
+            delete m.asking;
+            const revision = now.get(id);
+            if (revision === undefined) gone(id, m);
+            else m.now = revision;
+          }
+        },
+        // With no answer, what the window shows is all it has to go by.
+        () => ask.forEach(([id, m]) => gone(id, m)),
+      )
+      .finally(() => setTurn((n) => n + 1));
+  });
   // A change on its way, or not yet shown by every target.
   const saving = !(
     line.current.now === undefined &&

@@ -92,13 +92,17 @@ test("a pasted list's pane keeps only the list's own, its profile and choices th
   await expect(details.getByRole("button", { name: "These downloads' choices" })).toHaveCount(0);
   await expect(details.getByRole("combobox", { name: "Highest quality" })).toHaveCount(0);
   // The line stays, and its change reaches every video the pane's Download starts. The change
-  // moves the list's task on, and until the window has the task as it left it, the pane's
-  // Download waits, even once the line's own write has landed: it would answer the task the
-  // core has moved past, and be refused.
-  const task = core.holdEvents((frame) => frame.includes('"record":{"_tag":"task"'));
+  // moves the list's task on, and until the window has the task as the last change left it, the
+  // pane's Download waits, even once the line's own writes have landed: it would answer the
+  // task the core has moved past, and be refused. Here the window has it as the first change
+  // left it only once the second is written.
+  const taskAt = (revision: string) =>
+    core.holdRecord((r: any) => r._tag === "task" && r.revision === revision);
+  const [first, second] = [taskAt("1"), taskAt("2")];
   const picker = await openPicker(page);
   await picker.getByRole("button", { name: /^Highest quality(?!:)/ }).click();
   await picker.getByRole("radio", { name: "720p", exact: true }).click();
+  await expect.poll(() => first.asked).toBeGreaterThan(0);
   await picker
     .locator("button[aria-expanded]")
     .filter({ hasText: /^Subtitles/ })
@@ -115,8 +119,14 @@ test("a pasted list's pane keeps only the list's own, its profile and choices th
   ).toBeVisible();
   await expect(settingsLine(page)).toHaveAttribute("aria-busy", "false");
   const download = details.getByRole("button", { name: "Download 5 videos" });
+  await expect.poll(() => second.asked).toBeGreaterThan(0);
+  first.release();
+  // The window draws what it was sent.
+  await page.evaluate(
+    () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+  );
   await expect(download).toBeDisabled();
-  task.release();
+  second.release();
   await download.and(page.getByRole("button", { disabled: false })).click();
   await expect(
     page.locator("[role=row][data-key^='list:']").filter({ hasText: "Fixture playlist" }),

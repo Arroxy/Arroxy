@@ -1,0 +1,1 @@
+Changing two settings of a pasted playlist and pressing Download right away starts it, instead of saying it changed since you last saw it.

@@ -525,6 +525,27 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       read(NotesRecord, await call("get", { ref: { _tag: "notes", language } })) as NotesRead,
     getTask: async (id) =>
       read(TaskRecord, await call("get", { ref: { _tag: "task", id } })) as Task,
+    taskRevisions: async (ids) => {
+      const out = new Map<string, string>();
+      for (let after: string | undefined, first = true; first || after !== undefined;) {
+        first = false;
+        const found = read(
+          FindPage,
+          await call("find", {
+            of: { _tag: "task", where: { ids } },
+            // Each comes with its revision beside its one short field, so a thousand fit one answer.
+            fields: ["added"],
+            page: { limit: 1000, ...(after === undefined ? {} : { after }) },
+          }),
+        );
+        if (found._tag !== "projected")
+          throw new Error("The core's answer to tasks' revisions wasn't the fields asked for");
+        for (const { ref, revision } of found.projected)
+          if (ref._tag === "task" && "id" in ref) out.set(ref.id, revision);
+        after = found.next;
+      }
+      return out;
+    },
     getAdd: async (key) => {
       const r = await call("get", { ref: { _tag: "add", key } });
       if ((r as { _tag?: unknown })._tag === "absent") throw new AddGone(key);

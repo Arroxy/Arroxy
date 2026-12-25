@@ -414,6 +414,8 @@ export type Store = {
    * its picks and its profile actions.
    */
   getTask: (id: string) => Promise<Task>;
+  /** The revision the core holds now of each of these tasks, by id; one it no longer has is left out. */
+  taskRevisions: (ids: ReadonlyArray<string>) => Promise<ReadonlyMap<string, string>>;
   /** Reads one add as `get` does, its actions as they stand now; one the core doesn't have rejects with `AddGone`. */
   getAdd: (key: string) => Promise<Add>;
   /** Reads one result as `get` does, its actions as they stand now. */
