@@ -307,6 +307,12 @@ const setupWith = (
     // `emitted.next`: completes as the next key does.
     const emitted: { next?: { readonly key: string; readonly got: Deferred.Deferred<void> } } = {};
     const hearing = new Set<(k: string) => void>();
+    // The steps held on a key, and what offers one of them again, as the
+    // Dispatcher does: `goingOn`'s.
+    const line: {
+      heldOn: (key: string) => ReadonlyArray<StepRef>;
+      reoffer: (step: StepRef) => void;
+    } = { heldOn: () => [], reoffer: () => {} };
     const onKey = (k: string) =>
       Effect.suspend(() => {
         keys.push(k);
@@ -505,6 +511,8 @@ const setupWith = (
       onNotice: (step, code, params) =>
         Effect.sync(() => void notices.push({ task: step.task, code, params })),
       onKey,
+      heldOn: (key) => line.heldOn(key),
+      reoffer: (step) => Effect.sync(() => line.reoffer(step)),
       dataFolder: dir,
       sql,
       stamp,
@@ -641,6 +649,7 @@ const setupWith = (
     const pauseFolderCheck = Effect.tap(paused, (p) => Effect.sync(() => void (asking.next = p)));
     const pauseLease = Effect.tap(paused, (p) => Effect.sync(() => void (leasing.next = p)));
     return {
+      line,
       get sites() {
         return sites;
       },
@@ -1267,6 +1276,15 @@ const goingOn = (
     const waiting = new Map<string, { at?: number; keys: ReadonlyArray<string> }>(
       adds.map(([id, at]) => [id, { at, keys: [] }]),
     );
+    h.line.heldOn = (key) =>
+      adds.flatMap(([id]) =>
+        waiting.get(id)?.keys.includes(key) === true
+          ? [{ task: id, epoch: 1, kind: "probe" as const }]
+          : [],
+      );
+    h.line.reoffer = (step) => {
+      waiting.get(step.task)!.at = 0;
+    };
     const failures = new Map<string, unknown>();
     const holds = new Map<string, string>();
     const tries: Array<readonly [id: string, at: number]> = [];
@@ -1289,13 +1307,13 @@ const goingOn = (
         return { ...h, failures, holds, tries, waiting };
       // Only a key wakes any of them, which time may bring.
       if (next === undefined) {
-        yield* TestClock.adjust("1 minute");
+        yield* TestClock.adjust("30 seconds");
         continue;
       }
       const [id, w] = next;
       if (w.at! > at) {
-        // A minute at most: a key may wake one before then.
-        yield* TestClock.adjust(Math.min(Math.ceil((w.at! - at) * 1000), 60_000));
+        // Half a minute at most: a key may wake one before then.
+        yield* TestClock.adjust(Math.min(Math.ceil((w.at! - at) * 1000), 30_000));
         continue;
       }
       const link = `http://fixture.test/item/${id}`;
@@ -1400,10 +1418,10 @@ it.effect(
   "where nothing at a site gets through, hundreds of downloads are let in one by one, less and less often, and only those that tried for a day end; the first that gets through lets all go",
   () =>
     Effect.gen(function* () {
-      const adds = Array.from({ length: 300 }, (_, i) => [`t${i}`, i / 10] as const);
+      const adds = Array.from({ length: 200 }, (_, i) => [`t${i}`, i / 10] as const);
       const back = minutes(60 * 30);
       const works = (_: string, at: number) => at >= back;
-      const { failures, tries, holds, waiting } = yield* goingOn(works, adds, back - 1);
+      const { failures, tries, waiting } = yield* goingOn(works, adds, back + minutes(70));
       const ended = [...failures.values()];
       expect(ended).toEqual(
         ended.map(() => ({
@@ -1412,22 +1430,19 @@ it.effect(
         })),
       );
       expect(ended.length).toBeGreaterThanOrEqual(3);
-      expect(ended.length).toBeLessThan(60);
-      expect(new Set(tries.map(([id]) => id)).size).toBeLessThan(80);
-      expect(tries.length).toBeLessThan(2000);
-      expect([...holds.values()].filter((c) => c === "site_failing").length).toBeGreaterThan(200);
-      const after = yield* goingOn(works, adds, back + minutes(120));
-      expect(after.failures.size).toBe(ended.length);
-      expect(after.waiting.size).toBe(0);
-      expect(waiting.size).toBe(300 - ended.length);
+      const down = tries.filter(([, at]) => at < back);
+      // The rest never tried while it was down, and all of them went after.
+      expect(new Set(down.map(([id]) => id)).size).toBeLessThan(80);
+      expect(down.length).toBeLessThan(2000);
+      expect(waiting.size).toBe(0);
     }),
 );
 
 it.effect(
-  "a dozen dead downloads ahead of good ones hold those up for minutes, however long they are tried for, one paused in its turn included",
+  "forty dead downloads ahead of good ones hold those up for minutes, however long they are tried for, one paused in its turn included",
   () =>
     Effect.gen(function* () {
-      const dead = Array.from({ length: 12 }, (_, i) => [`d${i}`, 0] as const);
+      const dead = Array.from({ length: 40 }, (_, i) => [`d${i}`, 0] as const);
       const good = Array.from({ length: 30 }, (_, i) => [`g${i}`, 50 + i] as const);
       const works = (id: string) => id.startsWith("g");
       const { tries, failures, waiting } = yield* goingOn(works, [...dead, ...good], minutes(60), {

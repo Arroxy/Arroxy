@@ -892,6 +892,8 @@ export const runDaemon = (
         onQuiet: (step) => Effect.asVoid(hub.publish({ type: "task", key: step.task })),
         onNotice: tasks.onNotice,
         onKey: wake,
+        heldOn: (key) => dispatcher!.heldOn(key),
+        reoffer: (step) => dispatcher!.reoffer(step),
         dataFolder,
         sql,
         stamp,

@@ -4299,8 +4299,8 @@ const backoffHold = (
   };
 };
 
-// The wait after each error in a row of the drive a step saves to, the last
-// but one before it fails.
+// The waits after a step's errors in a row of the drive it saves to; past the
+// last, it fails.
 const DRIVE_WAITS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 // A step waiting to try again after an error of its drive's own.  `work`: its
 // work folder.
@@ -4558,6 +4558,10 @@ export const makeSites = Effect.fn(function* (deps: {
     params: { readonly [k: string]: Json },
   ) => Effect.Effect<void>;
   readonly onKey: (key: string) => Effect.Effect<void>;
+  // The ready steps held on a key, those readied first ahead, and the offer
+  // of one of them again, whatever holds the others (Dispatcher).
+  readonly heldOn: (key: string) => ReadonlyArray<StepRef>;
+  readonly reoffer: (step: StepRef) => Effect.Effect<void>;
   readonly dataFolder: string;
   readonly sql: SqlClient.SqlClient;
   readonly stamp: Effect.Effect<Micros, unknown>;
@@ -8609,8 +8613,11 @@ export const makeSites = Effect.fn(function* (deps: {
   // The step's name there, one for all its epochs: a download started over
   // three times is no three downloads.
   const failerOf = (step: StepRef) => stepId({ ...step, epoch: 0 });
-  // Wakes those that wait at `key`, where none gets through, once the next is
-  // let in.  Each one held asks for it, so nothing runs where none waits.
+  // Calls one of those held at `key`, where none gets through, each time the
+  // next is let in, and another where that one doesn't try, as one that waits
+  // for a slot, until none is held there.  Each one held asks for it.  Called
+  // by itself, never by a key of its own: a woken key offers one step and
+  // spares the rest the same hold only while they all name the same keys.
   const lettingIn = new Set<string>();
   const letIn = (key: string) =>
     Effect.gen(function* () {
@@ -8619,13 +8626,19 @@ export const makeSites = Effect.fn(function* (deps: {
       yield* Effect.forkIn(
         Effect.gen(function* () {
           for (;;) {
-            const left = givingUp.nextIn(key, yield* now);
-            if (left === 0) break;
-            // A minute at most, since that time moves as one fails.
-            yield* Effect.sleep(Duration.micros(BigInt(Math.min(left, 60_000_000))));
+            // From a second, for the hold that asked to land, to a minute,
+            // since that time moves as one fails, and for the one called to
+            // try.
+            const left = givingUp.nextIn(key, yield* now) || 60_000_000;
+            yield* Effect.sleep(
+              Duration.micros(BigInt(Math.max(1_000_000, Math.min(left, 60_000_000)))),
+            );
+            const held = deps.heldOn(key);
+            if (held.length === 0) break;
+            if (givingUp.nextIn(key, yield* now) !== 0) continue;
+            yield* deps.reoffer(givingUp.turnOf(key, held)!);
           }
           lettingIn.delete(key);
-          yield* onKey(key);
         }),
         scope,
       );
