@@ -1207,12 +1207,12 @@ export function useFollowed(): ReadonlyArray<Followed> | undefined {
  * The name Library gives the list `key` names (its item record's message),
  * followed while the calling component shows it, for the downloads a list
  * made once its own task is gone, which no task record names any more;
- * undefined with no key, until the core's first snapshot, or for a list
- * Library doesn't know.
+ * null for a list Library has no name for or the core refuses to read, and
+ * undefined with no key or until the core has answered.
  */
 export function useListName(
   key: { readonly site: string; readonly id: string } | undefined,
-): string | undefined {
+): string | null | undefined {
   const c = useContext(Ctx);
   if (!c) throw new Error("useListName outside StoreProvider");
   const l = c.core;
@@ -1229,9 +1229,10 @@ export function useListName(
   const set = useSyncExternalStore(l.subscribe, () =>
     name === undefined ? undefined : l.get().sets[name],
   );
-  if (set === undefined || set.refused !== undefined) return undefined;
+  if (set === undefined) return undefined;
+  if (set.refused !== undefined) return null;
   const r = [...set.records.values()][0] as { readonly message?: unknown } | undefined;
-  return typeof r?.message === "string" ? r.message : undefined;
+  return typeof r?.message === "string" ? r.message : null;
 }
 
 const tasksIn = (sets: ReadonlyArray<LiveState["sets"][string]>): ReadonlyArray<Task> =>

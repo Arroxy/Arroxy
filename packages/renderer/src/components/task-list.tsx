@@ -49,6 +49,7 @@ import { Hinted, isCut } from "@/components/hint";
 import { keysText } from "@/components/shortcut";
 import { keysOf, runCommand, useArea, useCommand } from "@/commands/dispatch";
 import { ariaKeys, type Keys } from "@/commands/keys";
+import { Skeleton } from "@/components/ui/skeleton";
 import { NoticeIcon } from "@/components/notice";
 import {
   ListGrid,
@@ -79,6 +80,7 @@ import { placeActions, type Placing, shownActions } from "@/view/bar";
 import { heldWhy, isHeld } from "@/view/held";
 import { escapeIsFree } from "@/components/pane";
 import { columnOfRows } from "@/components/page";
+import { useWaited } from "@/view/plan";
 import { cn } from "@/lib/utils";
 import {
   type How,
@@ -284,10 +286,12 @@ export function useTaskList({
   const elsewhere = useNamedTasks({
     ids: [
       ...[...chosen.picked].filter((id) => !read.has(id)),
-      ...all.flatMap((t) => {
-        const head = t.origin.at(-1)?.task;
-        return head !== undefined && !read.has(head) ? [head] : [];
-      }),
+      // A list's one row is its outermost list's, any other its innermost's.
+      ...all.flatMap((t) =>
+        [t.origin[0]?.task, t.origin.at(-1)?.task].flatMap((head) =>
+          head !== undefined && !read.has(head) ? [head] : [],
+        ),
+      ),
     ],
   });
   // What each open list's one row has in the finished part: read from the
@@ -570,8 +574,8 @@ export function useTaskList({
     };
   return {
     selected,
-    /** Whether every list's task still there was read, so one missing is gone. */
-    headsRead: elsewhere.complete,
+    /** Whether the core has answered or refused the read of the lists' tasks: one missing then is gone. */
+    headsRead: !elsewhere.reading,
     run,
     runAsking,
     within,
@@ -1376,7 +1380,7 @@ function ListRow({
   ...p
 }: RowProps & {
   head: Task | undefined;
-  /** Whether every list's task still there was read, so one missing is gone. */
+  /** Whether the core has answered or refused the read of the lists' tasks: one missing then is gone. */
   headsRead: boolean;
   kids: ReadonlyArray<Task>;
   whole: ReadonlyArray<Task> | undefined;
@@ -1444,8 +1448,17 @@ function ListRow({
   const ButtonIcon = button ? (actionIcons[button.code] ?? Zap) : Zap;
   // Its list's task removed, its downloads are still that list's, once the
   // read of the heads `all` doesn't hold says it is gone.
-  const named = useListName(head || !headsRead ? undefined : kids[0]?.origin.at(-1)?.list);
-  const title = head ? titleOf(head) : (named ?? x.t("queue.aList"));
+  const list = kids[0]?.origin.find((o) => o.task === p.row.listTask)?.list;
+  const named = useListName(head || !headsRead ? undefined : list);
+  // The heads are read again as another list or pick comes or goes: what was found once, a name
+  // or that there is none, stays through that.
+  const found = useRef<string | null>(undefined);
+  if (named !== undefined) found.current = named;
+  // The generic words show only for a list nothing names any more. Until that is known, a bar
+  // holds the title's place, and a screen reader hears them.
+  const coming = !head && found.current === undefined && (!headsRead || list !== undefined);
+  const cue = useWaited(coming, 100);
+  const title = head ? titleOf(head) : (found.current ?? x.t("queue.aList"));
   const table = useContext(TableCtx) !== undefined;
   const record = useRecordCells();
   const need =
@@ -1453,7 +1466,16 @@ function ListRow({
       ? x.t("done.also", { what: x.t("nav.needYou", { count: whole.length }) })
       : undefined;
   const chevron = <EntriesChevron open={open} onToggle={onToggle} />;
-  const name = head ? <TaskTitle t={head} /> : <OneLine>{title}</OneLine>;
+  const name = head ? (
+    <TaskTitle t={head} />
+  ) : coming ? (
+    <>
+      <span className="sr-only">{title}</span>
+      <Skeleton className={cn("inline-block h-3.5 w-40 align-middle", !cue && "invisible")} />
+    </>
+  ) : (
+    <OneLine>{title}</OneLine>
+  );
   const end = p.bulk ? null : (
     <RowMenu
       rowKey={p.row.key}

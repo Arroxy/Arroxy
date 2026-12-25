@@ -1436,7 +1436,7 @@
     },
     "aList": {
       "text": "A list",
-      "note": "Fallback title for a list row (such as a playlist) when its real name is not yet known. Reads as a generic noun phrase, also used in a sentence about where a download came from."
+      "note": "Title of a list row (such as a playlist) whose real name nothing knows any more. Reads as a generic noun phrase, also used in a sentence about where a download came from."
     },
     "listRow": {
       "text": "{count, plural, one {# download} other {# downloads}} · {status}",

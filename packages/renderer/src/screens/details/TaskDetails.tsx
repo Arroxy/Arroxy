@@ -286,7 +286,7 @@ export function TaskDetails({
   const from = useNamedTasks({ ids: origin ? [origin.task] : [] });
   const list = from.tasks[0];
   // Its task removed, the list keeps its name, once the read says it is gone.
-  const listName = useListName(list || !from.complete ? undefined : origin?.list);
+  const listName = useListName(list || from.reading ? undefined : origin?.list);
   const link = siteLinkOf(t);
   // The footer's actions lead with what the pane is about: a failure's fixes,
   // or what gets past a hold (its own actions, then Try now); then the
@@ -727,8 +727,14 @@ export function TaskDetails({
         {another ? (
           <LinkStoppedCard stopped={another} field={newLinkField} focus={newLink} />
         ) : null}
+        {/* Its place is held, unseen, until the list's name is read. */}
         {origin ? (
-          <p className="text-xs text-muted-foreground">
+          <p
+            className={cn(
+              "text-xs text-muted-foreground",
+              !list && listName === undefined && "invisible",
+            )}
+          >
             {x.t("details.fromList", {
               place: origin.numbers.place,
               list: list ? titleOf(list) : (listName ?? x.t("queue.aList")),
