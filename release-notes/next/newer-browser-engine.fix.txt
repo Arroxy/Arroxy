@@ -1,0 +1,1 @@
+Explore runs on a newer browser engine, with the security fixes Chromium got from early November to mid-December.
