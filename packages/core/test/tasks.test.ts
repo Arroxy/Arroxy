@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { callDeletes, namingTask } from "../src/deletes.ts";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, StatementSync } from "node:sqlite";
 import { AddReport, RefReport } from "@arroxy/contract/calls";
 import { PlanAnswer } from "@arroxy/contract/plan";
 import { decodeStrict, forward } from "@arroxy/contract/decode";
@@ -19563,6 +19563,54 @@ it.effect(
         batch: [{ ref: { _tag: "task", where: { ids: [one!] } }, patch: { want: "now" } }],
       });
       expect(yield* heard).toBe(1);
+    }),
+);
+
+// Bug: 5,000 links added at once and paused kept the window at "Starting
+// Arroxy…" for minutes: each one's record read all the add's links and
+// downloads again.
+it.effect(
+  "reading every paused download of one add reads no more from the database for each of 80 than for each of 20",
+  () =>
+    Effect.gen(function* () {
+      const readFor = (many: number) =>
+        Effect.gen(function* () {
+          const h = yield* setup;
+          yield* h.call("add", {
+            inputs: Array.from({ length: many }, (_, i) => ({
+              _tag: "link",
+              url: `https://fake.test/n${i}`,
+            })),
+            want: "paused",
+          });
+          let read = 0;
+          let records = 0;
+          yield* Effect.acquireUseRelease(
+            Effect.sync(() => {
+              const all = StatementSync.prototype.all;
+              StatementSync.prototype.all = function (this: StatementSync, ...args) {
+                const rows = all.apply(this, args as Parameters<typeof all>);
+                read += JSON.stringify(rows).length;
+                return rows;
+              };
+              return all;
+            }),
+            () =>
+              Effect.gen(function* () {
+                const next = yield* h.watch({ of: { _tag: "task", where: {} } });
+                for (;;) {
+                  const e = yield* next;
+                  if (e["_tag"] === "record") records++;
+                  if (e["_tag"] === "live") return;
+                }
+              }),
+            (all) => Effect.sync(() => void (StatementSync.prototype.all = all)),
+          );
+          expect(records).toBe(many);
+          return read / many;
+        });
+      const few = yield* readFor(20);
+      expect(yield* readFor(80)).toBeLessThan(few * 1.1);
     }),
 );
 

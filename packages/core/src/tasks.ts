@@ -922,6 +922,12 @@ interface WantRow {
   readonly want_at: number | null;
   readonly ended: number | null;
 }
+// The downloads an add's pause holds by the one pause rule, and which of
+// them have a walk that may list through it (`stampedOf`).
+interface HeldByAdd {
+  readonly ids: ReadonlyArray<string>;
+  readonly stamped: ReadonlySet<string>;
+}
 // Inside `toldOnce`: the adds whose pause its writes moved a download into or
 // out of, the pastes whose links are told of another's change, and the lists
 // above what they changed.
@@ -2804,6 +2810,7 @@ export const makeTasks = (
   const letGo = setTimeout(() => {
     lastEvery = undefined;
     lastFinished = undefined;
+    askedOfAdds = new WeakMap();
   }, KEPT_FOR).unref();
   const everyTask = (kept = false) =>
     Effect.gen(function* () {
@@ -2934,10 +2941,48 @@ export const makeTasks = (
       return by;
     },
   );
+  // What snapshots have asked of adds, by the data they hold (`sameData`), so
+  // two that hold different data each keep their own.  Each download's record
+  // asks the same of its add, whose row holds every link it was given and
+  // whose pause may hold every one of its downloads, so a paste of thousands
+  // read a record at a time would cost their square.
+  interface AskedOfAdds {
+    readonly rows: Map<string, AddRow | undefined>;
+    readonly held: Map<string, HeldByAdd>;
+  }
+  let askedOfAdds = new WeakMap<object, AskedOfAdds>();
+  // `ask`'s answer about add `key`, kept in `kept` for every snapshot of the
+  // same data.  Outside a snapshot it asks each time, since a write's own
+  // transaction may have changed it.  `ask` reads the database alone, and
+  // `key` alone says what it asks.
+  const keptPerData = <A, E>(
+    kept: (asked: AskedOfAdds) => Map<string, A>,
+    key: string,
+    ask: Effect.Effect<A, E>,
+  ) =>
+    Effect.gen(function* () {
+      const data = yield* sameData;
+      if (data === undefined) return yield* ask;
+      let asked = askedOfAdds.get(data);
+      if (asked === undefined) {
+        asked = { rows: new Map(), held: new Map() };
+        askedOfAdds.set(data, asked);
+      }
+      letGo.refresh();
+      const answers = kept(asked);
+      if (answers.has(key)) return answers.get(key)!;
+      const answer = yield* ask;
+      answers.set(key, answer);
+      return answer;
+    });
   const addRow = (key: string) =>
-    Effect.map(
-      sql<AddRow>`SELECT * FROM tasks_adds WHERE key = ${key}`,
-      (r) => r[0] && profileShown(r[0]),
+    keptPerData(
+      (asked) => asked.rows,
+      key,
+      Effect.map(
+        sql<AddRow>`SELECT * FROM tasks_adds WHERE key = ${key}`,
+        (r) => r[0] && profileShown(r[0]),
+      ),
     );
   const addsOf = (keys: ReadonlyArray<string>) =>
     Effect.map(
@@ -3032,7 +3077,15 @@ export const makeTasks = (
   // Retry still restarts the task.  Worked out from the inputs the add was
   // given, which never change, so removing a task never moves where
   // another's go.
-  const oneInput = (a: AddRow) => (JSON.parse(a.inputs) as ReadonlyArray<unknown>).length === 1;
+  const oneInput = (a: AddRow) => {
+    let one = oneInputs.get(a);
+    if (one === undefined) {
+      one = (JSON.parse(a.inputs) as ReadonlyArray<unknown>).length === 1;
+      oneInputs.set(a, one);
+    }
+    return one;
+  };
+  const oneInputs = new WeakMap<AddRow, boolean>();
   // Where a task's own edits and answers land: its add's layer when the add
   // has one input and no list added the task, else its own (ARCHITECTURE.md,
   // Lists, "An entry's task").
@@ -11895,25 +11948,32 @@ export const makeTasks = (
       sql<WantRow>`SELECT add_key, want, want_at, ended FROM tasks_tasks WHERE id = ${id}`,
       (r) => r[0],
     );
-  // The ids of the downloads an add's pause holds, as each shows it
-  // (`pauseShown`); `heldByAdd`, how many.
-  const heldIdsOf = (a: AddRow) =>
+  // The ids of the downloads add `key`'s pause holds, as each shows it
+  // (`pauseShown`); `heldCount`, how many.
+  const heldIdsOf = (key: string) =>
     Effect.gen(function* () {
-      const held = (yield* sql<WantRow & { id: string; epoch: number; rest_at: number | null }>`
-        SELECT id, add_key, want, want_at, ended, epoch, rest_at FROM tasks_tasks
-        WHERE add_key = ${a.key} AND ended IS NULL`).filter((r) => heldIn(r, a));
-      const stamped = yield* stampedOf(held);
-      if (stamped.size === 0) return held.map((r) => r.id);
+      const { ids, stamped } = yield* keptPerData((asked) => asked.held, key, heldByAdd(key));
+      if (stamped.size === 0) return ids;
+      const a = (yield* addRow(key))!;
       const q = yield* queueRow;
       const out: Array<string> = [];
-      for (const r of held) {
-        const t = stamped.has(r.id) ? yield* taskRow(r.id) : undefined;
-        if (t === undefined || (yield* pauseShown(t, a, q, true))("add") === "add") out.push(r.id);
+      for (const id of ids) {
+        const t = stamped.has(id) ? yield* taskRow(id) : undefined;
+        if (t === undefined || (yield* pauseShown(t, a, q, true))("add") === "add") out.push(id);
       }
       return out;
     });
-  const heldByAdd = (a: AddRow) => Effect.map(heldIdsOf(a), (ids) => ids.length);
-  // Each download an add's pause holds counts them all (`heldByAdd`), so a
+  const heldByAdd = (key: string) =>
+    Effect.gen(function* () {
+      const a = yield* addRow(key);
+      if (a === undefined) return { ids: [], stamped: new Set<string>() };
+      const held = (yield* sql<WantRow & { id: string; epoch: number; rest_at: number | null }>`
+        SELECT id, add_key, want, want_at, ended, epoch, rest_at FROM tasks_tasks
+        WHERE add_key = ${key} AND ended IS NULL`).filter((r) => heldIn(r, a));
+      return { ids: held.map((r) => r.id), stamped: yield* stampedOf(held) } satisfies HeldByAdd;
+    });
+  const heldCount = (key: string) => Effect.map(heldIdsOf(key), (ids) => ids.length);
+  // Each download an add's pause holds counts them all (`heldCount`), so a
   // write that moves task `id`, as `was` read before it, into that pause or
   // out of it publishes them again: at once, or, inside `toldOnce`,
   // once its writes are done.
@@ -11949,9 +12009,7 @@ export const makeTasks = (
   // would have its whole record read again, which counts them all.
   const publishHeld = (add: string) =>
     Effect.gen(function* () {
-      const a = yield* addRow(add);
-      if (a === undefined) return;
-      const held = (yield* heldIdsOf(a)).filter((id) => !readying.has(id));
+      const held = (yield* heldIdsOf(add)).filter((id) => !readying.has(id));
       yield* sql.afterCommit(events.publishAll(held.map((key) => ({ type: "task", key }))));
     });
   // Runs a write of many tasks so that what sums them is told once, at its
@@ -12047,7 +12105,7 @@ export const makeTasks = (
       const named = { ...f, ...(yield* profileNamed("follow_profile", to)) };
       return acts.map((x) => (x === f ? named : x));
     });
-  // `resumes`: how many downloads the add's Resume lets go, which a task's record says (`heldByAdd`).
+  // `resumes`: how many downloads the add's Resume lets go, which a task's record says (`heldCount`).
   const waysPast = (a: AddRow, q: QueueRow, f: Facts, resumes?: number) => [
     ...(f.pausedBy === "add"
       ? [
@@ -19382,7 +19440,7 @@ export const makeTasks = (
         ownStepRuns: ownStepRuns(t),
       });
       const taskFacts = { ...facts, pausedBy: shown(facts.pausedBy) };
-      const resumes = taskFacts.pausedBy === "add" ? yield* heldByAdd(a) : undefined;
+      const resumes = taskFacts.pausedBy === "add" ? yield* heldCount(a.key) : undefined;
       const offered = [
         ...(yield* followNamed(
           t,
