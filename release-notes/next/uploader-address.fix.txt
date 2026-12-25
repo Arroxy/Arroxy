@@ -1,0 +1,1 @@
+New files, folders and .nfo files no longer carry an uploader's email address, which some sites, such as the Internet Archive, give for a name.
