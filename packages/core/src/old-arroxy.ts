@@ -868,7 +868,7 @@ export const translate = (input: {
       if (v !== undefined && v !== shipped) choice(key, v);
     }
 
-  // Read as a typed address is (`readProxyAddress`), kept with its scheme.
+  // Read as a typed address is (`readProxyAddress`), kept in its tools' form.
   // One no request can go out on, such as a SOCKS4 one, comes over as it
   // was: every request then waits and says why (routes.ts), where leaving it
   // behind would send them out directly and show the person's own address.

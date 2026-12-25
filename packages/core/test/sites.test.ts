@@ -80,6 +80,7 @@ import {
 } from "../src/signins.ts";
 import { fileOps, makeFiles } from "../src/files.ts";
 import { flatpakOf } from "@arroxy/os/flatpak";
+import { toolsRoute } from "../src/routes.ts";
 import {
   type FetchData,
   guardedLookup,
@@ -1201,6 +1202,22 @@ it.effect(
       expect(held._tag === "hold" && held.hold.keys.some((k) => keys.includes(k))).toBe(true);
       expect(yield* probe("a", "http://fixture.test/item/a")).toEqual({ _tag: "started" });
     }).pipe(Effect.scoped),
+);
+
+// gallery-dl looks the names of a `socks5://` proxy up on this computer's
+// own network, which tells it the sites the person reads.
+it.each([
+  "socks5://me:pw@127.0.0.1:1080",
+  "SOCKS5H://me:pw@127.0.0.1:1080",
+  "socks://me:pw@127.0.0.1:1080",
+])(
+  "a SOCKS5 proxy given as %s goes to the downloaders in the form that has the proxy look names up",
+  (url) => {
+    expect(toolsRoute({ _tag: "proxy", url })).toEqual({
+      _tag: "proxy",
+      url: "socks5h://me:pw@127.0.0.1:1080",
+    });
+  },
 );
 
 // Bug: only the Dispatcher kept a backoff, so a step offered again before

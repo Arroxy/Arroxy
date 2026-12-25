@@ -1,7 +1,7 @@
 // What a proxy route's address means, read the one way the core, its
 // tools and the shell's Explore all go out on it.  The route setting keeps
-// the address as the person typed it, or as old Arroxy's settings carried
-// it; this reads it at each use.  It has no imports, so the shell's
+// the address as the person typed it, or, from old Arroxy's settings, in
+// the form its tools take (`tools`); this reads it at each use.  It has no imports, so the shell's
 // Explore rules read it too.
 
 import type { RouteAddressRefusal } from "@arroxy/contract/values";
@@ -15,8 +15,10 @@ export type ProxyAddress =
       // SOCKS5 form, which always has the proxy resolve names.
       readonly scheme: "http" | "https" | "socks5";
       // For yt-dlp and gallery-dl: the address with its scheme, `http://`
-      // where none was typed, and `socks5h://` for `socks://`, which
-      // neither takes.
+      // where none was typed, and `socks5h://` for every SOCKS5 form:
+      // yt-dlp reads `socks://` as SOCKS4 and gallery-dl refuses it, and
+      // gallery-dl looks a `socks5://` proxy's names up on the person's
+      // own network.
       readonly tools: string;
       // For the core's own HTTP client (undici), which takes SOCKS5 only as
       // `socks5://` and sends it the names to resolve, as `socks5h` asks.
@@ -40,7 +42,7 @@ const schemes: Record<
 > = {
   http: { scheme: "http" },
   https: { scheme: "https" },
-  socks5: { scheme: "socks5" },
+  socks5: { scheme: "socks5", tools: "socks5h" },
   socks5h: { scheme: "socks5" },
   socks: { scheme: "socks5", tools: "socks5h" },
 };
