@@ -831,14 +831,15 @@ describe("Media with the real FFmpeg", () => {
   // place, failed the whole video.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
   it.live.each([
-    ["a page in a picture's place", () => "<html><body>Not found</body></html>".repeat(20)],
+    ["a page in a picture's place", (): string => "<html><body>Not found</body></html>".repeat(20)],
     [
       "a JPEG broken off before its size",
-      () => {
+      (): Uint8Array => {
         run(["-i", s("thumbnail.webp"), "-frames:v", "1", s("whole-cover.jpg")]);
         return fs.readFileSync(s("whole-cover.jpg")).subarray(0, 100);
       },
     ],
+    ["a list naming another picture", (): string => "ffconcat version 1.0\nfile picture.mp4\n"],
   ] as const)(
     "makes a video without a cover it can't read and says so, but fails a remake for its cover: %s",
     ([, bytes]) =>
@@ -889,6 +890,42 @@ describe("Media with the real FFmpeg", () => {
             },
           },
         });
+      }),
+  );
+
+  // A list of other files is told by its content, whatever the file is named.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.live.each's Effect.gen
+  it.live.each([
+    [
+      "a DASH manifest",
+      (to: string): string => {
+        const dir = tempFolder("dash");
+        const at = (f: string) => path.join(dir, f);
+        run(["-i", s("picture.mp4"), "-c", "copy", "-f", "dash", at("clip.mpd")]);
+        for (const f of fs.readdirSync(dir)) fs.copyFileSync(at(f), path.join(to, f));
+        return "clip.mpd";
+      },
+    ],
+    [
+      "a list of files to join",
+      (to: string): string => {
+        fs.copyFileSync(s("picture.mp4"), path.join(to, "other.mp4"));
+        fs.writeFileSync(path.join(to, "clip.ffconcat"), "ffconcat version 1.0\nfile other.mp4\n");
+        return "clip.ffconcat";
+      },
+    ],
+  ] as const)(
+    "refuses a downloaded video that is really %s, and makes nothing of them",
+    ([, make]) =>
+      Effect.gen(function* () {
+        const dir = tempFolder("list");
+        const file = path.join(dir, "clip.mp4");
+        fs.renameSync(path.join(dir, make(dir)), file);
+        const { e } = yield* passEnd({
+          files: [{ path: file, parts: ["picture"] }],
+          parts: ["picture"],
+        });
+        expect(e).toMatchObject({ _tag: "corrupt", path: file });
       }),
   );
 
