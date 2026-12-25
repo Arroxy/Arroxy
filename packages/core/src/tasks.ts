@@ -3235,6 +3235,8 @@ export const makeTasks = (
       const at = (yield* landsOnAdd(t, a)) ? ("add" as const) : ("task" as const);
       return { at, layer: at === "add" ? addLayerOf(a) : yield* storedLayerOf(t.id, t) };
     });
+  // Whether the task's own layer makes it a copy (`markCopy`).
+  const copyMarked = (t: TaskRow) => parse<Obj>(t.choices)?.["duplicates"] === "again";
   // Download again's copy: task `t`'s own layer (`ownLayerOf`) with the
   // duplicates choice `again`, so it makes another copy of what it repeats
   // and its record says so; `at`, where that layer is.
@@ -7402,8 +7404,13 @@ export const makeTasks = (
         if (goes === undefined) continue;
         const stays = goes === late ? early : late;
         // The one that stays takes the tick of either: what was ticked
-        // is still downloaded.
-        if (goes.unticked === null && stays.unticked === 1)
+        // is still downloaded, but one that would make a copy only by the
+        // tick of one that would too (`untickHad`).
+        if (
+          goes.unticked === null &&
+          stays.unticked === 1 &&
+          (copyMarked(goes) || !copyMarked(stays))
+        )
           yield* sql`UPDATE tasks_tasks SET unticked = NULL, revision = revision + 1
             WHERE id = ${stays.id}`;
         // Recorded before the removal, which a running step may defer.
@@ -7493,8 +7500,10 @@ export const makeTasks = (
                 t.input_index !== null &&
                 t.item_site === null &&
                 named._tag === "link" &&
-                named.names !== "both" &&
-                (named.item?.site !== item.site || named.item.id !== item.id)
+                // Of a link naming both, the list it took was just its video.
+                (named.names === "both"
+                  ? took === true
+                  : named.item?.site !== item.site || named.item.id !== item.id)
               )
                 yield* untickHad([(yield* taskRow(t.id))!], a);
               // Of a link naming both, which way its probe went: a list it
@@ -11131,8 +11140,8 @@ export const makeTasks = (
 
   // ---- A paste set aside (ARCHITECTURE.md, Adds and subscriptions, "A
   // paste is one look-up add").  A paste the person changed, a link of it
-  // unticked or an answer saved, isn't removed when a new paste or its
-  // Clear replaces it: it is set aside, out of the device's paste and
+  // unticked, one they have ticked or an answer saved, isn't removed when a
+  // new paste or its Clear replaces it: it is set aside, out of the device's paste and
   // offering nothing, its links' look-ups going on as they were, until its
   // Undo brings it back or `UNDO_FOR` passes and its links still looked up
   // go as Clear removes them, after a restart too.  One level: setting a
@@ -11477,11 +11486,14 @@ export const makeTasks = (
   // It is marked a copy at once, so ticked, it downloads again.  Judged
   // once, when its item is first known: as the paste is made where the link
   // names it, else, or where the link leads to another, as its look-up
-  // ends.  What you come to have later moves no tick.
+  // ends.  What you come to have later moves no tick, and one a Download
+  // covers by then, or the person unticked, stays as it is: it never
+  // becomes a copy nobody asked for.
   const untickHad = (ts: ReadonlyArray<TaskFacts>, a: AddRow) =>
     Effect.gen(function* () {
       if (ts.length === 0 || oneInput(a) || !(yield* isPaste(a.key))) return;
-      for (const t of yield* hadAmong(ts, a)) {
+      const open = ts.filter((t) => t.quiet === 1 && t.unticked !== 1);
+      for (const t of yield* hadAmong(open, a)) {
         yield* markCopy(t, a);
         yield* sql`UPDATE tasks_tasks SET unticked = 1 WHERE id = ${t.id}`;
       }

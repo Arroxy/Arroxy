@@ -8913,6 +8913,46 @@ it.effect(
     }),
 );
 
+it.effect(
+  "no copy nobody asked for is made of a video you have: by a paste's Download pressed before a look-up finds the link leads to it, nor by its link pasted beside its Mix, which turns out to be just that video and leaves it unticked",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const choices = { folder: h.drive.point, "embed.cover": false };
+      const video = "dQw4w9WgXcQ";
+      const watch = `https://www.youtube.com/watch?v=${video}`;
+      const had = yield* h.add({ inputs: [{ _tag: "link", url: watch }], choices });
+      yield* h.probe(rich(), "youtube", video);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(had.id, (r) => r["state"]["_tag"] === "done");
+      const probed = (ids: ReadonlyArray<string>) =>
+        Effect.gen(function* () {
+          const left = new Set(ids);
+          while (left.size > 0) {
+            const c = yield* Queue.take(h.probes);
+            if (left.delete(c.step.task)) yield* h.probed(c, rich(), "youtube", video);
+          }
+        });
+      const early = yield* paste(h.call, "https://fake.test/a", "https://fake.test/b");
+      for (const patch of [{ choices }, { accept: {} }])
+        yield* h.call("edit", { batch: [{ ref: { _tag: "add", key: early.key }, patch }] });
+      yield* probed(early.ids);
+      const kept = yield* h.until(early.ids[0]!, (r) => r["state"]["_tag"] === "done");
+      expect(noticeCodes(kept)).toContain("duplicate");
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+
+      for (const links of [
+        [watch, mixOf(video)],
+        [mixOf(video), watch],
+      ]) {
+        const p = yield* paste(h.call, ...links);
+        yield* probed(p.ids);
+        yield* gone(h, p.ids[1]!);
+        expect((yield* h.record(p.ids[0]!))["unticked"]).toBe(true);
+      }
+    }),
+);
+
 // Bug: a link you have, typed or put in the add box by the clipboard watch,
 // offered a plain Download before its look-up, which ended as a duplicate.
 it.effect(

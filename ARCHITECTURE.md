@@ -292,7 +292,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   the clipboard watch, which reads what was copied as the window gains focus and offers it when it is nothing but links, only fills the link box or its row of copied links ("The link box holds one link" below); the hotkey and the browser extension add a list link as a plain add.
   Why: the paste row shows a list's name, count and what the user has before they choose, a list nobody chose yet never calls every device back, and no client copies the quiet rule to place a row.
 - **The link box holds one link; several always live in the side pane, however they came:**
-  pasted, typed, dropped, opened from a file or copied elsewhere, they meet the same ticks, with those of sites Arroxy doesn't know unticked.
+  pasted, typed, dropped, opened from a file or copied elsewhere, they meet the same ticks, with those of sites Arroxy doesn't know and those you have unticked.
   A second link that joins one the person typed takes it along, so none is lost: typed, both move to Several links with the caret; pasted, both are looked up as one paste, or go to Several links when a site is unknown.
   Links pasted while a look-up runs join it the same way, and when that look-up makes no paste, all of them go to Several links together.
   A link the core has answered for, by its paste or by saying why it refused it, gives way to the next one pasted.
@@ -336,6 +336,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   a light `plan` (`light`, of links or an add draft) answers only that much for each link and the Look up, fast for a file of thousands;
   links a person names one by one are sent as they are.
   Each link still looked up has a tick (`ticked`): the Download leaves an unticked one out and removes it, as Clear does, and a tick counts in its task's revision alone, so it stales no client's Download.
+  In a paste of several, a link to an item you have or have in Downloads starts unticked, as a playlist's entry does, and ticked, it downloads again: the core judges it once, when its item is first known, and marks its task a copy then (`tasks.ts`, `untickHad`), so no Download makes duplicates of it or a copy nobody asked for.
   Its question can save its answer without answering (`savedAnswer`, on the task and on its question):
   kept on the open round, it is what that question's answer and Accept are composed from, so the Download sends it, judged then as any answer is, with its size counted from it;
   it goes with its round, a new attempt epoch included, and nothing is decided before the Download, so entry decisions stay final (`questions.ts`, "A saved answer is a deferred answer").
@@ -345,7 +346,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   and its Download's report says what it started and how many unticked links it removed (`paste_downloading`), so no client sums its rows.
   A client finds and watches the pastes still waiting for their Download through the add filter `offersDownload`, true while it has a link still looked up that no Download covered, ticked or not, its Download offered while one of those is ticked, with `device` for those its own device made.
   A device's open paste is those adds, and a Look up it makes replaces it: once the new add is made, each task of the device's other look-up adds still looked up quietly goes, as their Clear removes it, each add going with its last task, while what a Download covered or started stays; so the bar holds one paste, and a link pasted again is looked up afresh.
-  A paste the person changed (a link unticked, an answer saved) isn't removed by a new paste or by its own Clear but set aside:
+  A paste the person changed (a link unticked, one they have ticked, an answer saved) isn't removed by a new paste or by its own Clear but set aside:
   out of the device's paste and offering nothing, its look-ups going on, until its Undo brings it back as it was and clears the paste waiting then, or until 15 seconds pass and its links still looked up go as Clear removes them, after a restart too (`tasks.ts`, "A paste set aside").
   Its Undo is on the paste that replaced it, or in its Clear's report, with that time, so every client offers it exactly as long; one paste is set aside at a time.
   Why: one Download covers the paste however far each link got, the paste's Download and a row's never disagree, no client needs to know which questions are open, a reload, a second window or a Download from anywhere shows the same paste, and a video's link and its playlist's own link pasted apart never both wait for a Download that would walk the playlist twice.

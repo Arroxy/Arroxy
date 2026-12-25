@@ -37,7 +37,7 @@ import {
   usePaste,
   useStore,
 } from "@/store";
-import { pasteActions, pasteFigures, pasteIsOne, usePasteOptions } from "@/view/paste";
+import { marksCopy, pasteActions, pasteFigures, pasteIsOne, usePasteOptions } from "@/view/paste";
 import { usePasteTasks } from "@/view/pasteTasks";
 import { isSizeAsk, type Size, sizeSkipped } from "@/view/size";
 import { againFills, inDownloadsOf } from "@/view/again";
@@ -613,6 +613,8 @@ export function AddFlowProvider({
     readonly aside: boolean;
     readonly profile?: string | undefined;
     readonly had: number;
+    /** The links the person ticked themselves in Several links. */
+    readonly turned: ReadonlySet<string>;
   };
   // `live`: whether the look-up still stands, checked before its add goes out; one cleared by
   // then sends none.
@@ -672,7 +674,7 @@ export function AddFlowProvider({
         links.length > 1
           ? tickedAgain(
               plan.inputs ?? [],
-              ticked,
+              by.turned,
               new Set((sent?.skipped ?? []).map((k) => Number(k.path?.[1]))),
               added,
             )
@@ -754,7 +756,11 @@ export function AddFlowProvider({
     const rounds = async (): Promise<boolean> => {
       let all = links;
       let text = words;
-      const from = { had: linksNow.current, aside: asked !== undefined };
+      const from = {
+        had: linksNow.current,
+        aside: asked !== undefined,
+        turned: new Set(links.filter((l) => asked?.turned[l] === true)),
+      };
       let by: Picks = { options, ...from };
       for (;;) {
         const one = all.length === 1 ? all[0] : undefined;
@@ -919,7 +925,17 @@ export function AddFlowProvider({
     const more = [...new Set(links)].filter((l) => !held.has(l));
     const after = [before.trimEnd(), ...more].filter(Boolean).join("\n");
     edited.current = { before, after };
-    setSeveral((d) => ({ ...d, text: after }));
+    // A link unticked there, or one of their own they ticked, stays as they left it.
+    const turned = Object.fromEntries(
+      rows.flatMap((t) => {
+        // As the draft holds the link: the core cleans a task's.
+        const input = paste.find((a) => a.ref.key === t.add)?.spec.inputs[t.inputIndex ?? 0];
+        return input !== undefined && (t.unticked || marksCopy(t))
+          ? [[inputText(input as Task["input"]), t.unticked !== true] as const]
+          : [];
+      }),
+    );
+    setSeveral((d) => ({ ...d, text: after, turned: { ...d.turned, ...turned } }));
     pane({ open: "several" });
   };
   const openCopied = async (): Promise<boolean> => {

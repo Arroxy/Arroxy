@@ -75,6 +75,7 @@ import { startedAny } from "@/view/started";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { TaskTitle } from "@/components/coded";
 import {
+  marksCopy,
   pasteActions,
   pasteFigures,
   pasteFolders,
@@ -1381,12 +1382,15 @@ function SeveralPaste({
   const side = usePastePane();
   // What the core says a new add of each row's link would repeat, from its
   // plan, while the answer is for the row's link, not one kept from before.
+  // One the core found so only as it looked the link up is told by its mark.
   const verdicts = new Map(
     rows.flatMap((t, i) => {
       const ip = plans[i]?.input;
       return ip?.verdict && JSON.stringify(ip.input) === JSON.stringify(t.input)
         ? [[t.ref.id, ip.verdict] as const]
-        : [];
+        : marksCopy(t)
+          ? [[t.ref.id, { _tag: "had" } as Verdict] as const]
+          : [];
     }),
   );
   const accepts = pasteActions(paste, "accept");

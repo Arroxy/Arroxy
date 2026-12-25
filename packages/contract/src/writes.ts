@@ -474,8 +474,9 @@ export const TaskW = writable(
     // revision and changes none.  Beside another intent, `not_settable`.
     savedAnswer: struct({ choices: opt(PlainLayerPatch), pick: opt(Pick) }),
     // A quiet look-up's tick in its paste: false leaves it out of its add's
-    // Download, which removes it as Clear does.  On any other task,
-    // `not_settable`.
+    // Download, which removes it as Clear does.  In a paste of several, a
+    // link you have or have in Downloads starts unticked; true downloads it
+    // again.  On any other task, `not_settable`.
     ticked: Schema.Boolean,
     // Download the rest, on a list's task: lifts one list's budget and
     // walks it on past the entries its add decided, within the current walk
@@ -570,10 +571,10 @@ export const AddW = writable(
     remember: Yes,
     // On a paste: removes its links still looked up, its started
     // downloads kept, the add going with its last task; a paste the person
-    // changed (a link unticked, an answer saved) is set aside instead, and
-    // the report offers its Undo (`restore_paste`) until a time the core
-    // sets (ARCHITECTURE.md, Adds and subscriptions, "A paste is one
-    // look-up add").  Beside another intent, `conflict`.
+    // changed (a link unticked, one they have ticked, an answer saved) is
+    // set aside instead, and the report offers its Undo (`restore_paste`)
+    // until a time the core sets (ARCHITECTURE.md, Adds and subscriptions,
+    // "A paste is one look-up add").  Beside another intent, `conflict`.
     clear: Yes,
     // Undo, on a paste set aside: brings it back as it was, and removes the
     // links of the device's paste waiting now, as Clear would.  Once its

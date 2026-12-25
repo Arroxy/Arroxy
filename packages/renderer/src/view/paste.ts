@@ -36,6 +36,13 @@ export const pasteRows = (paste: ReadonlyArray<Add>, tasks: ReadonlyArray<Task>)
       .toSorted((p, q) => (p.inputIndex ?? 0) - (q.inputIndex ?? 0)),
   );
 
+/**
+ * Whether the core found that the person has the link's item, or has it in Downloads, and so left
+ * it unticked, its task marked to download again once ticked.
+ */
+export const marksCopy = (t: Task) =>
+  (t.spec.choices as { readonly duplicates?: unknown } | undefined)?.duplicates === "again";
+
 /** Whether the paste is one link, whose buttons its row holds, not several, whose buttons the paste holds. */
 export const pasteIsOne = (paste: ReadonlyArray<Add>) =>
   paste.length === 1 && paste[0]!.spec.inputs.length === 1;
