@@ -319,6 +319,36 @@
         "text": "Anonymous usage reports can now say which features you use and which settings you change, by name only. You can turn all reports off in Settings.",
         "note": "A thing worth knowing in Arroxy 1.1.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       }
+    },
+    "v1_2_1": {
+      "agents-ask-you_lead": {
+        "text": "Agents ask you.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.1's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "agents-ask-you": {
+        "text": "An AI agent connected to Arroxy can't choose which programs Arroxy uses. It shows you the command instead, and you decide.",
+        "note": "A highlight in Arroxy 1.2.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "care-with-files_lead": {
+        "text": "More care with files.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.1's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "care-with-files": {
+        "text": "Arroxy is stricter about which files it opens and converts, and a file that could start something on your computer gets .download at the end of its name.",
+        "note": "A highlight in Arroxy 1.2.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "commands-paste-anywhere": {
+        "text": "On Windows, commands Arroxy shows you to copy now work in Command Prompt too.",
+        "note": "A fix in Arroxy 1.2.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "safer-explore_lead": {
+        "text": "A safer Explore.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.1's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "safer-explore": {
+        "text": "Explore runs on a newer browser engine, with security fixes from November and December. A window a site opens always shows that site's address, and a download a page starts by itself asks you first.",
+        "note": "A highlight in Arroxy 1.2.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      }
     }
   }
 }

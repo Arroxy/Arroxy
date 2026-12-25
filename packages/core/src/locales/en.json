@@ -85,6 +85,15 @@
       "time-left_lead": "See how long is left.",
       "time-left": "For each download, and for all of them together.",
       "usage-marks": "Anonymous usage reports can now say which features you use and which settings you change, by name only. You can turn all reports off in Settings."
+    },
+    "v1_2_1": {
+      "agents-ask-you_lead": "Agents ask you.",
+      "agents-ask-you": "An AI agent connected to Arroxy can't choose which programs Arroxy uses. It shows you the command instead, and you decide.",
+      "care-with-files_lead": "More care with files.",
+      "care-with-files": "Arroxy is stricter about which files it opens and converts, and a file that could start something on your computer gets .download at the end of its name.",
+      "commands-paste-anywhere": "On Windows, commands Arroxy shows you to copy now work in Command Prompt too.",
+      "safer-explore_lead": "A safer Explore.",
+      "safer-explore": "Explore runs on a newer browser engine, with security fixes from November and December. A window a site opens always shows that site's address, and a download a page starts by itself asks you first."
     }
   }
 }
