@@ -11261,7 +11261,7 @@ export const makeTasks = (
     dry: boolean,
   ): Effect.Effect<WriteResult, unknown> =>
     Effect.gen(function* () {
-      const refused = (code: string, path?: Path, revision?: number): WriteResult => ({
+      const refused = (code: SkipCode, path?: Path, revision?: number): WriteResult => ({
         outcome: "refused",
         ...(revision === undefined ? {} : { revision: String(revision) }),
         changed: [],
@@ -11270,8 +11270,8 @@ export const makeTasks = (
       });
       const a0 = yield* addRow(key);
       if (a0 === undefined) return refused("not_found");
-      if (Object.keys(p).length !== 1) return refused("conflict", ["patch"]);
-      if (!(yield* isPaste(key))) return refused("conflict", ["patch"]);
+      if (Object.keys(p).length !== 1) return refused("not_settable", ["patch"]);
+      if (!(yield* isPaste(key))) return refused("not_settable", ["patch"]);
       return yield* lockingAll(
         [...(yield* pasteTasksOf(a0.device)), ...(yield* tasksOfAdd(key)).map((t) => t.id)],
         Effect.gen(function* () {
@@ -14105,7 +14105,7 @@ export const makeTasks = (
   const removeAdd = (key: string, expected: string | undefined, session: Session, dry: boolean) =>
     Effect.gen(function* () {
       const a = yield* addRow(key);
-      const refused = (code: string, revision?: number): WriteResult => ({
+      const refused = (code: SkipCode, revision?: number): WriteResult => ({
         outcome: "refused",
         ...(revision === undefined ? {} : { revision: String(revision) }),
         changed: [],
@@ -16224,7 +16224,7 @@ export const makeTasks = (
       let p0 = patch;
       const at = yield* now;
       const a = yield* addRow(key);
-      const refused = (code: string, path?: Path, revision?: number): WriteResult => ({
+      const refused = (code: SkipCode, path?: Path, revision?: number): WriteResult => ({
         outcome: "refused",
         ...(revision === undefined ? {} : { revision: String(revision) }),
         changed: [],
@@ -16245,7 +16245,7 @@ export const makeTasks = (
           p0.versions !== undefined ||
           p0.back !== undefined)
       )
-        return refused("conflict", ["patch", "accept"]);
+        return refused("not_settable", ["patch", "accept"]);
       // An add of several links holds no choice of one download's own.
       const own1 = oneInput(a) ? undefined : ofOneLink(p0.choices);
       if (own1 !== undefined)
