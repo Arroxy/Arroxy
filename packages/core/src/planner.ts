@@ -44,6 +44,7 @@ import { languageKey, takesLanguage } from "@arroxy/engine/media";
 import type { Container } from "@arroxy/engine/processor";
 import {
   bytesOf,
+  counted,
   type Catalog,
   type Filter,
   type Format,
@@ -1329,6 +1330,9 @@ export interface Plan {
   // picture that isn't that already.
   readonly convert?: Convert;
   readonly need?: number; // bytes the fetch and its passes write, as far as the offer says
+  // Bytes the largest file they write takes at least, 0 where that isn't known:
+  // never from an estimate, which would refuse a file that fits (`SURE`).
+  readonly largest?: number;
   // What the picks come to once the offer is known (`planSize`).
   readonly size?: PlanSize;
   // Under Convert, once the offer is known: the file each height and range
@@ -3945,6 +3949,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     return bytesOf(f) ?? 0;
   };
   const fetched = picks.reduce((sum, p) => sum + sizeOf(p.format), 0);
+  const took = picks.map((p) => kept.formats.find((x) => x.id === p.format));
   // A section clamped to the item's length, where the offer says it.
   const to =
     range?.to === undefined
@@ -4037,6 +4042,29 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     // A pass writes a copy of what it reads before its inputs go, and a
     // split one more.
     need: fetched * (split === undefined ? 2 : 3),
+    // The parts of one video end in one file, as large as both unless a pass
+    // makes one of them again or cuts it.  A section's size isn't known, and an
+    // action's sizes are those of the file it reads where that is.
+    ...(section !== undefined || known.beside !== undefined
+      ? {}
+      : {
+          largest: Math.floor(
+            SURE *
+              (video &&
+              split === undefined &&
+              convertTo === undefined &&
+              sponsorBlock?.mode !== "cut" &&
+              took.every(
+                (f) =>
+                  counted(f?.size) !== undefined &&
+                  (f?.audioCodec === undefined ||
+                    ex === undefined ||
+                    !encodesSound(ex.container, f.audioCodec, toAac ? "aac" : undefined)),
+              )
+                ? took.reduce((sum, f) => sum + (counted(f?.size) ?? 0), 0)
+                : Math.max(0, ...took.map((f) => counted(f?.size) ?? 0))),
+          ),
+        }),
     // The formats prompt keeps on show what the person and the plan pick.
     ...(prompts === undefined
       ? {}
@@ -4199,6 +4227,9 @@ export interface CopyFile {
   // what had been cut from it.  Tasks adds it, from Library's record.
   readonly source?: Readonly<Record<string, unknown>>;
 }
+// How much of a size its site says is sure, since some say it rounded, as
+// "4.3 GB", which a downloader reads as bytes.
+const SURE = 0.98;
 /**
  * The copy `plan` makes over its action's `offer`; none for a plan that makes
  * no video or sound.  A codec the offer doesn't say may be converted, so its

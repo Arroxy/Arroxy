@@ -1,0 +1,1 @@
+A file over 4 GB can't go on a FAT32 drive, such as many USB sticks. On macOS and Linux, Arroxy now says so, often before it downloads anything, and offers another folder.

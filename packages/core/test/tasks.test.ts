@@ -260,6 +260,8 @@ const setup = Effect.gen(function* () {
     // Real, as the paths Host matches against its mounts are.
     point: path.join(fs.realpathSync(dir), "drive"),
     plugged: true,
+    // Its filesystem, as the mount table names it.
+    type: "exfat",
     unplug: () => {
       fs.renameSync(drive.point, `${drive.point}.away`);
       fs.mkdirSync(drive.point);
@@ -310,7 +312,7 @@ const setup = Effect.gen(function* () {
     recycle,
     mounts: Effect.sync(() => [
       { point: "/", type: "apfs", source: "/dev/disk1" },
-      ...(drive.plugged ? [{ point: drive.point, type: "exfat", source: "test-drive" }] : []),
+      ...(drive.plugged ? [{ point: drive.point, type: drive.type, source: "test-drive" }] : []),
     ]),
     fsId: (m) => Effect.succeed(m.source === "test-drive" ? "test-drive" : undefined),
     mountParents: [path.join(path.dirname(drive.point), "mnt")],
@@ -369,9 +371,9 @@ const setup = Effect.gen(function* () {
         marks.answer === undefined
           ? host.markDownloaded(paths, link)
           : Effect.succeed(paths.map(() => marks.answer!)),
-      ensureFolder: (folder, at, need) => {
+      ensureFolder: (folder, at, need, largest) => {
         needs.push(need ?? 0);
-        return host.ensureFolder(folder, at, need);
+        return host.ensureFolder(folder, at, need, largest);
       },
       mountOf: (key, fresh) =>
         volume.unplugged?.() === true || volume.lost?.() === true
@@ -1232,17 +1234,17 @@ const setup = Effect.gen(function* () {
   const slowFolder: {
     next?: { under: string; entered: Deferred.Deferred<void>; go: Deferred.Deferred<void> };
   } = {};
-  const folderState: typeof host.folderState = (folder, at, need) => {
+  const folderState: typeof host.folderState = (folder, at, need, largest) => {
     const slow = slowFolder.next;
     if (slow === undefined || !under(new Set([slow.under]), folder))
-      return folderStateNow(folder, at, need);
+      return folderStateNow(folder, at, need, largest);
     delete slowFolder.next;
     return Effect.andThen(
       Effect.andThen(Deferred.succeed(slow.entered, undefined), Deferred.await(slow.go)),
-      folderStateNow(folder, at, need),
+      folderStateNow(folder, at, need, largest),
     );
   };
-  const folderStateNow: typeof host.folderState = (folder, at, need) =>
+  const folderStateNow: typeof host.folderState = (folder, at, need, largest) =>
     broken.has(folder)
       ? Effect.succeed({ _tag: "failed", path: folder, state: "invalid" })
       : volume.unplugged?.() === true || under(offline, folder) || under(quiet, folder)
@@ -1258,7 +1260,7 @@ const setup = Effect.gen(function* () {
               tryNow: false,
             },
           })
-        : host.folderState(folder, at, need);
+        : host.folderState(folder, at, need, largest);
   // A path within a volume reads as the folders do: offline where they are.
   // Each fresh look that finds a volume mounted runs the next of
   // `afterFreshAt` once it has answered, as a drive that goes right after.
@@ -6696,6 +6698,31 @@ it.effect(
         [hold("cooldown", "fake.test"), 2],
         [hold("slot", "probe"), 1],
       ]);
+    }),
+);
+
+it.effect(
+  "a video whose picture and sound come to more than a FAT32 drive takes as one file fails before anything of it is fetched, and goes on in a folder picked on another drive",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.type = "vfat";
+      yield* TestClock.adjust("2 seconds");
+      const { id } = yield* h.add({ choices: { folder: h.drive.point } });
+      const formats = separate.formats.map((f) => ({ ...f, size: 2.5e9 }));
+      yield* h.probe({ ...separate, formats }, "fake", "one");
+      const failed = yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["state"]["failure"]).toMatchObject({
+        code: "file_too_big",
+        params: { path: h.drive.point },
+      });
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      expect(fs.readdirSync(h.drive.point)).toEqual([]);
+      const folder = path.join(h.dir, "out");
+      yield* h.write(id, { choices: { folder }, retry: true });
+      // Small now, as this drive's room is the test machine's own.
+      yield* h.probe(separate, "fake", "one");
+      expect(path.dirname((yield* Queue.take(h.fetches)).work)).toBe(folder);
     }),
 );
 

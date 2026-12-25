@@ -266,7 +266,8 @@ export type FolderState =
       readonly path: string;
       // `not_shared`: the Flatpak's sandbox doesn't share it
       // (`HostOptions.sandboxed`), and how to, where a person can.
-      readonly state: "never_seen" | "invalid" | "not_shared";
+      // `too_big`: its drive takes no file as large as the one asked for.
+      readonly state: "never_seen" | "invalid" | "not_shared" | "too_big";
       readonly share?: FolderShare;
     };
 
@@ -278,11 +279,19 @@ export const folderFailure = (
   { path: at, state, share }: Extract<FolderState, { readonly _tag: "failed" }>,
   folder = at,
 ) =>
-  state !== "not_shared"
-    ? { code: "pick_folder" as const, params: { path: folder } }
-    : share === undefined
-      ? { code: "folder_never_shared" as const, params: { path: folder } }
-      : { code: "folder_not_shared" as const, params: { path: folder, ...share } };
+  state === "too_big"
+    ? { code: "file_too_big" as const, params: { path: folder } }
+    : state !== "not_shared"
+      ? { code: "pick_folder" as const, params: { path: folder } }
+      : share === undefined
+        ? { code: "folder_never_shared" as const, params: { path: folder } }
+        : { code: "folder_not_shared" as const, params: { path: folder, ...share } };
+
+// FAT32 and older FAT, as Linux's and macOS's mount tables name them, and the
+// largest file they hold.  Windows' table names no filesystem, and the Flatpak's
+// none for a picked folder: there the write that goes past it fails instead.
+const FAT: ReadonlySet<string> = new Set(["vfat", "msdos"]);
+const FAT_LARGEST = 2 ** 32 - 1;
 
 // Where removable volumes mount: a missing folder right under one of these
 // is on a drive that isn't plugged in.
@@ -2049,8 +2058,9 @@ export const makeHost = (
       return l.existing === undefined && (l.listed || points.has(l.here.point));
     });
 
-  // A folder's state.  Reads only.
-  const look = (folder: string, at: Micros, need: number) =>
+  // A folder's state.  Reads only.  `largest`: the bytes of the largest file to
+  // be written there, 0 where that isn't known for sure.
+  const look = (folder: string, at: Micros, need: number, largest: number) =>
     Effect.gen(function* () {
       // A Windows path on macOS or Linux, which the contract takes on
       // every OS, names no folder here: it would be made in the daemon's
@@ -2070,6 +2080,7 @@ export const makeHost = (
       const free = room.value;
       const v = yield* record(here, at);
       answered.set(here.point, v.key);
+      if (largest > FAT_LARGEST && FAT.has(here.type)) return failed(folder, "too_big");
       if (need > 0 && free < need) return heldFull(folder, at, need, free);
       return {
         _tag: "ready",
@@ -2085,9 +2096,9 @@ export const makeHost = (
     Effect.map(locate(folder), ({ abs, real }) => startsThings(abs) || startsThings(real));
   // `look` for a folder downloads go to: one the computer starts things from
   // is none this machine can use for them.
-  const downloadLook = (folder: string, at: Micros, need: number) =>
+  const downloadLook = (folder: string, at: Micros, need: number, largest: number) =>
     Effect.flatMap(startsIn(folder), (starts) =>
-      starts ? Effect.succeed(failed(folder)) : look(folder, at, need),
+      starts ? Effect.succeed(failed(folder)) : look(folder, at, need, largest),
     );
 
   // Fails as the OS refuses a file in `root`.  Windows tells it no other way:
@@ -2413,7 +2424,7 @@ export const makeHost = (
       if (found._tag === "bad" && found.why === "missing") {
         // Looked at only when the file is gone: a folder the user can't
         // write, such as /usr/bin, is no folder to pick.
-        const folder = yield* look(dir, at, 0);
+        const folder = yield* look(dir, at, 0, 0);
         if (folder._tag === "hold") return offline;
       }
       yield* seeOwn(tool, found._tag === "ready");
@@ -2631,8 +2642,8 @@ export const makeHost = (
     // after a while, and fails as never seen when the nearest folder that
     // exists is where volumes mount, or a drive's root is missing.
     // One the computer starts things from fails too.
-    folderState: (folder: string, at: Micros, need = 0): Effect.Effect<FolderState> =>
-      downloadLook(folder, at, need),
+    folderState: (folder: string, at: Micros, need = 0, largest = 0): Effect.Effect<FolderState> =>
+      downloadLook(folder, at, need, largest),
     startsThings: startsIn,
 
     // Where a folder choice is now: under a point a drive was last
@@ -2656,9 +2667,9 @@ export const makeHost = (
     // `folderState`, making the folder when it is ready, and failing for a
     // drive's root on Windows that takes no files (`takesFile`).  Only Library's
     // `begin` calls it, with the folder where it is now (`follow`).
-    ensureFolder: (folder: string, at: Micros, need = 0): Effect.Effect<FolderState> =>
+    ensureFolder: (folder: string, at: Micros, need = 0, largest = 0): Effect.Effect<FolderState> =>
       Effect.gen(function* () {
-        const state = yield* downloadLook(folder, at, need);
+        const state = yield* downloadLook(folder, at, need, largest);
         if (state._tag !== "ready") return state;
         // Made (checked, so a volume that went meanwhile reads offline),
         // too long, or the code the OS refused it with.
@@ -3562,7 +3573,10 @@ const noSpawner = Layer.succeed(Spawner, {
     }),
 });
 
-const failed = (folder: string, state: "never_seen" | "invalid" = "invalid"): FolderState => ({
+const failed = (
+  folder: string,
+  state: "never_seen" | "invalid" | "too_big" = "invalid",
+): FolderState => ({
   _tag: "failed",
   path: folder,
   state,

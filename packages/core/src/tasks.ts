@@ -642,7 +642,12 @@ export interface TasksEnv {
   // The areas this core turns off, whose choices act on nothing; none, as
   // in a dev or test core.
   readonly off?: ReadonlyArray<Area>;
-  readonly folderState: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
+  readonly folderState: (
+    folder: string,
+    at: Micros,
+    need?: number,
+    largest?: number,
+  ) => Effect.Effect<FolderState>;
   readonly follow: (folder: string) => Effect.Effect<string>;
   // A work folder is kept as its volume and its path within it, which `at`
   // puts where the volume is mounted now, and `volumeOf` takes apart.
@@ -9095,6 +9100,7 @@ export const makeTasks = (
           libraryType,
           folder: fixed,
           need,
+          ...(w.plan.largest === undefined ? {} : { largest: w.plan.largest }),
           ...(duplicates === undefined ? {} : { duplicates }),
           name: w.plan.name,
           work: wf === undefined ? workPathOf(fixed, t.id) : yield* workPathNow(wf),
@@ -20550,9 +20556,9 @@ export const makeTasks = (
 
   // The folder's state as `plan` shows it, read only: the folder is never
   // made until `begin`.
-  const folderView = (folder: string, at: Micros, need: number) =>
+  const folderView = (folder: string, at: Micros, need: number, largest: number) =>
     Effect.map(
-      env.follow(folder).pipe(Effect.flatMap((f) => env.folderState(f, at, need))),
+      env.follow(folder).pipe(Effect.flatMap((f) => env.folderState(f, at, need, largest))),
       (f) => ({
         path: folder,
         ...(f._tag === "ready"
@@ -21085,10 +21091,12 @@ export const makeTasks = (
         o.plan.folder.value,
         o.at,
         o.offer === "task" ? (o.plan.need ?? 0) : 0,
+        o.offer === "task" ? (o.plan.largest ?? 0) : 0,
       );
       // A folder this machine can't use, or one its names can't fit, needs another.
       const usable =
-        !["invalid", "never_seen", "not_shared"].includes(folder.state.code) && names.fits;
+        !["invalid", "never_seen", "not_shared", "too_big"].includes(folder.state.code) &&
+        names.fits;
       return {
         ...(o.input === undefined ? {} : { input: o.input }),
         ...(o.task === undefined ? {} : { task: { _tag: "task", id: o.task } }),

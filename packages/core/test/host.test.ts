@@ -413,6 +413,39 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
       }),
   );
 
+  // Bug: a file of 4 GB or more was fetched up to the most a FAT32 stick takes
+  // before the download said that it can't go there.
+  it.effect(
+    "a file larger than a FAT32 drive takes is refused there before anything is written, however much room is free, and one that fits, or on another drive, isn't",
+    () =>
+      Effect.gen(function* () {
+        const home = tmp();
+        const at = (name: string, type: string): Mount => {
+          const point = path.join(home, name);
+          fs.mkdirSync(point);
+          return { point, type, source: `/dev/${name}` };
+        };
+        const mounts = Effect.succeed([at("linux", "vfat"), at("mac", "msdos"), at("ex", "exfat")]);
+        const host = makeHost(() => Effect.void, undefined, {
+          mounts,
+          fsId: () => Effect.succeed(undefined),
+        });
+        const took = (name: string, largest: number) => {
+          const folder = path.join(home, name, "New");
+          return Effect.map(host.ensureFolder(folder, 0, 0, largest), (s) => [
+            s._tag === "failed" ? folderFailure(s).code : s._tag,
+            fs.existsSync(folder),
+          ]);
+        };
+        const most = 4 * 1024 ** 3 - 1;
+        for (const name of ["linux", "mac"]) {
+          expect(yield* took(name, most + 1)).toEqual(["file_too_big", false]);
+          expect(yield* took(name, most)).toEqual(["ready", true]);
+        }
+        expect(yield* took("ex", most + 1)).toEqual(["ready", true]);
+      }),
+  );
+
   // Bug: a folder on a network share or under an automounter was read with
   // synchronous calls, so a share that stopped answering hung the core.
   // Bug: only a path Host knew to be on a share was watched, so a drive

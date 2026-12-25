@@ -783,7 +783,8 @@
     "full": "Not enough room",
     "never_seen": "On a volume this core has never seen mounted",
     "invalid": "A path this machine's OS can't hold",
-    "not_shared": "Arroxy's Flatpak can't reach it"
+    "not_shared": "Arroxy's Flatpak can't reach it",
+    "too_big": "The file is too big for its drive"
   },
   "if_stopped": {
     "checks_stop": "{count, plural, one {# subscription stops being checked until Arroxy runs again} other {# subscriptions stop being checked until Arroxy runs again}}",

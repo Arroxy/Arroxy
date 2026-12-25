@@ -2837,6 +2837,10 @@
     "not_shared": {
       "text": "Arroxy's Flatpak can't reach it",
       "note": "Status of a download folder ('it'), on Linux: Arroxy was installed as a Flatpak, which may use only the folders shared with it, and not this one."
+    },
+    "too_big": {
+      "text": "The file is too big for its drive",
+      "note": "Status of a download folder in the plan of a download that hasn't started: the folder's drive has an older format (FAT32) that holds no file over 4 GB, and this file is larger, however much room is free. 'Its' is the folder's."
     }
   },
   "if_stopped": {

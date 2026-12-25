@@ -1662,16 +1662,20 @@ const progressReader = (duration: number | undefined, report: Report) => {
 
 // A full drive, in FFmpeg's words.
 const NO_SPACE = /No space left on device/i;
+// A file past the largest its drive takes, 4 GB on FAT32, in the system's,
+// which end the line: a file may have them in its name.
+const TOO_BIG = /: File too large\s*$/i;
 // What FFmpeg's stderr says went wrong, in order: the first code whose
 // pattern matches any line wins.  Patterns are FFmpeg's own messages:
 // movenc.c, matroskaenc.c (WebM), mp3enc.c, oggenc.c and riffenc.c refuse
 // a codec their container can't hold; demuxers and decoders report a
 // broken input.  None is transient: the same inputs fail the same way.
 export const ffmpegErrors: ReadonlyArray<{
-  readonly code: "no_space" | "container" | "corrupt_input";
+  readonly code: "no_space" | "file_too_big" | "container" | "corrupt_input";
   readonly pattern: RegExp;
 }> = [
   { code: "no_space", pattern: NO_SPACE },
+  { code: "file_too_big", pattern: TOO_BIG },
   {
     code: "container",
     pattern:
@@ -1790,7 +1794,8 @@ export const classify = (
   const line = hit === undefined ? undefined : stderr.find((l) => hit.pattern.test(l));
   switch (hit?.code) {
     case "no_space":
-      return final("no_space");
+    case "file_too_big":
+      return final(hit.code);
     case "container":
       return final("container", {
         params: { container: make.container },

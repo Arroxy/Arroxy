@@ -114,6 +114,26 @@ const fileOffer = (name: string): Offer => {
 const textOf = (p: Plan) => (p.name ?? []).map((s) => s.text).join("");
 const profile = (values: Layers["types"][string]) => ({ values, builtIn: new Set<string>() });
 
+it("the largest file a download writes is known only from sizes its site gives exactly, a video's picture and sound as one file", () => {
+  const of = (sizes: Partial<Format>, l: Draft = {}) =>
+    plan(
+      l,
+      offer(
+        [picture, en],
+        [f("137", ["picture"], { height: 1080, videoCodec: "h264", ...sizes }), aac],
+      ),
+    ).largest;
+  // Less a little, as a site may have rounded them.
+  expect(of({ size: 900 })).toBe(980);
+  // An estimate may refuse a file that fits.
+  expect(of({ sizeApprox: 900 })).toBe(98);
+  // Which part of it a section takes isn't known.
+  expect(of({ size: 900 }, { task: { "section.range": { to: 60_000 } } })).toBeUndefined();
+  // An action reads the file where it is: its size says nothing of the new one's.
+  const made = offer([picture, en], [f("22", ["picture", "sound:en"], { size: 900 })]);
+  expect(resolve(layers({}), made, known({ beside: { stem: "One" } })).largest).toBeUndefined();
+});
+
 describe("a link that leads straight to a file", () => {
   const video = profile({
     kind: "video",

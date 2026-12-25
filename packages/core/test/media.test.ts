@@ -911,7 +911,7 @@ it.effect("a pass that fails while its folder is held or unusable ends as the fo
 // so a drive with room for its inputs, but not for its pieces too, failed it,
 // and Retry failed the same way.
 it.effect(
-  "a cut that runs out of room waits for more than it had written, and longer each time where that much is free already",
+  "a cut that runs out of room waits for more than it had written, and longer each time where that much is free already, and one whose file is past the largest its drive takes fails, naming the folder the work folder is in",
   () =>
     Effect.gen(function* () {
       const work = yield* Effect.acquireRelease(
@@ -919,7 +919,7 @@ it.effect(
         (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
       );
       for (const f of ["picture.mp4", "sound.m4a"]) fs.writeFileSync(path.join(work, f), "x");
-      const disk = { free: 150, fills: true };
+      const disk: { free: number; fails?: string } = { free: 150, fails: "no_space" };
       const processor: Processor = {
         ...breaking,
         open: () =>
@@ -930,10 +930,10 @@ it.effect(
                 const piece = `${make.output}.piece0.mkv`;
                 yield* Effect.addFinalizer(() => Effect.sync(() => fs.rmSync(piece)));
                 for (const f of [piece, make.output]) fs.writeFileSync(f, "x".repeat(100));
-                if (!disk.fills) return {};
+                if (disk.fails === undefined) return {};
                 return yield* Effect.fail({
                   _tag: "engine_error",
-                  code: "no_space",
+                  code: disk.fails,
                   class: { _tag: "final" },
                 } as const);
               }),
@@ -981,7 +981,13 @@ it.effect(
       expect(lengthOf((again as { hold: Hold }).hold)).toBe(
         2 * lengthOf((first as { hold: Hold }).hold),
       );
-      disk.fills = false;
+      disk.fails = "file_too_big";
+      yield* offered;
+      expect(yield* Queue.take(ends)).toMatchObject({
+        _tag: "failed",
+        failure: { code: "file_too_big", params: { path: path.dirname(work) } },
+      });
+      delete disk.fails;
       yield* offered;
       expect(yield* Queue.take(ends)).toMatchObject({ _tag: "done" });
       expect(media.roomFor(step)).toBe(0);

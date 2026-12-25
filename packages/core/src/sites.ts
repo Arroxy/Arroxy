@@ -7369,15 +7369,19 @@ export const makeSites = Effect.fn(function* (deps: {
     left: number,
     otherwise: () => Effect.Effect<SiteEnded<never> | X>,
   ): Effect.Effect<SiteEnded<never> | X> =>
-    Effect.flatMap(host.folderState(folder, at, left), (state) => {
-      if (state._tag === "hold") return Effect.succeed({ _tag: "hold", hold: state.hold } as const);
-      if (state._tag === "failed")
-        return Effect.succeed({
-          _tag: "failed",
-          failure: folderFailure(state),
-        } as const);
-      return otherwise();
-    });
+    Effect.flatMap(
+      host.folderState(folder, at, left),
+      (state): Effect.Effect<SiteEnded<never> | X> => {
+        if (state._tag === "hold")
+          return Effect.succeed({ _tag: "hold", hold: state.hold } as const);
+        if (state._tag === "failed")
+          return Effect.succeed({
+            _tag: "failed",
+            failure: folderFailure(state),
+          } as const);
+        return otherwise();
+      },
+    );
 
   // Passes the gate, leases its slot and starts the attempt, or answers the
   // hold.  `extra`: how many past the network's slots it may run, for Start

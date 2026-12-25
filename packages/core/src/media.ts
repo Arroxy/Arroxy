@@ -2433,6 +2433,11 @@ export const makeMedia = Effect.fn(function* (
         const fail = cause.reasons.find((r) => r._tag === "Fail");
         const e = fail?.error as PassError | undefined;
         if (e !== undefined && ranOut(e)) return fullEnd(step, key, folder, need, wrote);
+        if (e?._tag === "engine_error" && e.code === "file_too_big")
+          return Effect.succeed({
+            _tag: "failed",
+            failure: { code: "file_too_big", params: { path: path.dirname(folder) } },
+          });
         if (e?._tag === "file")
           return isOffline(e.error)
             ? Effect.map(now, (at) => ({ _tag: "hold", hold: folderOffline(folder, at) }))

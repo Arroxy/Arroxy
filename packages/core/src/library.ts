@@ -86,7 +86,12 @@ import { pictureSize } from "./ranking.ts";
 // file's path is kept from its volume's mount point, so a share mounted
 // again elsewhere still holds it.
 export interface LibraryHost {
-  readonly ensureFolder: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
+  readonly ensureFolder: (
+    folder: string,
+    at: Micros,
+    need?: number,
+    largest?: number,
+  ) => Effect.Effect<FolderState>;
   // The same look, which makes nothing.
   readonly folderState: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
   // Whether the computer starts things from a folder (start-places.ts), which
@@ -255,6 +260,7 @@ export interface Making {
   readonly libraryType: string;
   readonly folder: string; // the task's fixed folder once it has a work folder
   readonly need: number; // bytes the steps will write, when the offer says
+  readonly largest?: number; // `Plan.largest`
   // The resolved choice; until Tasks passes it, Arroxy's shipped value.
   readonly duplicates?: Duplicates;
   // The planner's rendering of the names choice, which `begin` checks can
@@ -6388,7 +6394,7 @@ export const makeLibrary = (
           failure: { code: "path_too_long", params: { path: folder } },
         });
       const lists = m.lists === undefined ? null : JSON.stringify(m.lists);
-      const ready = yield* looks.ensureFolder(where, at, m.need);
+      const ready = yield* looks.ensureFolder(where, at, m.need, m.largest);
       if (ready._tag === "ready") begunInFolder(where, ready.volume);
       if (ready._tag === "hold") return answer({ _tag: "hold", hold: ready.hold });
       if (ready._tag === "failed")

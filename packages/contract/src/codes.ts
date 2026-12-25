@@ -637,12 +637,14 @@ export const failures = {
     "Arroxy couldn't save to {path}. Check the drive and retry, or pick another folder.",
     { path: PathText, output: SiteText },
   ),
-  // Past the largest file its drive takes, 4 GB on FAT32, where the system
-  // says so: Windows reports a full drive instead, which ends `drive_failed`.
+  // Past the largest file its drive takes, 4 GB on FAT32: before it begins,
+  // where its size and the drive's kind are known, else as the system says so,
+  // with the downloader's own words (`output`) where a downloader met it.
+  // Windows reports a full drive instead, which ends `drive_failed`.
   file_too_big: fl(
     "folder",
     "This file is too big for the drive with {path}. Pick a folder on another drive.",
-    { path: PathText, output: SiteText },
+    { path: PathText, output: Schema.optionalKey(SiteText) },
   ),
   no_downloader_on_route: fl("network", "No downloader can go out on {route}", {
     route: OwnText,
@@ -3227,6 +3229,7 @@ export const folderStates = {
   never_seen: c("folder", "On a volume this core has never seen mounted"),
   invalid: c("folder", "A path this machine's OS can't hold"),
   not_shared: c("folder", "Arroxy's Flatpak can't reach it"),
+  too_big: c("folder", "The file is too big for its drive"),
 };
 
 // What a `stop` would cost now, which Quit shows first.

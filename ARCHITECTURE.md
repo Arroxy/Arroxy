@@ -675,7 +675,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Nothing is called finished until its drive says it has it, nothing is deleted only because the drive is silent, and one drive never holds up downloads to another (Subprocesses and files, "The core touches files only through Host's file service").
   One limit is known: a download whose drive falls silent keeps its slot and its site's place until the drive answers, so once such downloads fill either, the next one waits whatever its drive.
   A fetch's error of its drive holds it `drive_error` for each of a backoff's waits, then fails it `drive_failed`; a try that gets further than any before it starts the waits over, they are the drive's alone, whatever its site made the download wait, and a restart keeps their count.
-  An error no wait changes fails it at once: `drive_failed` where the system refuses the file, `file_too_big` where it says the drive takes no file that large.
+  An error no wait changes fails it at once: `drive_failed` where the system refuses the file, `file_too_big` where it says the drive takes no file that large, or before anything is written where the drive's kind and the file's size are known (`Plan.largest`).
   Why: a loose cable or a sleeping hub passes by itself, but a failing drive needs a person, who otherwise read of a site that was well.
   Ruled out: trying for ever, which says nothing is wrong; and code for a fault that neither loses a file Arroxy called finished nor holds up downloads to other drives, which gets a clear message and Retry.
 - **A download that got no answer says a VPN or proxy may be needed if the computer is online, and never that anything is blocked,** with the route as its fix:
