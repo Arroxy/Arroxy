@@ -3836,6 +3836,9 @@ it.effect(
       const at = old.files[0]!.path;
       fs.rmSync(at);
       fs.renameSync(again.files[0]!.path, at);
+      // The start's walk may have read the folder between the two, and found
+      // neither.  Told of the place taken alone, so only the other is checked.
+      s.watches.tell([at]);
       yield* lib.check([old.result]);
       expect(pathOf(yield* until(again.result, (r) => pathOf(r) === at))).toBe(at);
     }),
