@@ -103,6 +103,7 @@ import {
   type AttemptView,
   type Tried,
   savedKey,
+  profileSiteOfWord,
 } from "../src/sites.ts";
 import { rules, siteKeys } from "./rules.ts";
 import type { AppUpdate, UpdateState } from "../src/update.ts";
@@ -243,6 +244,11 @@ const setup = Effect.gen(function* () {
   let areasOffParts = partsOff(areasOff);
   const ownSettings = makeSettings(db.sql, hub, {
     off: () => areasOffParts,
+    sites: {
+      of: (w) => profileSiteOfWord(rules, w),
+      hostsOf: rules.hostsOf,
+      searchKeys: () => rules.searches.map((x) => x.key),
+    },
     offered: (key, revision) => Effect.suspend(() => signIns.offered(key, revision)),
     // A cookies file is at every path the tests set but one named no-such.
     statFile: (p) =>
@@ -13742,6 +13748,80 @@ it.effect(
       const full = yield* h.call("plan", { of: draft });
       const lightDraft = yield* h.call("plan", { of: draft, light: true });
       expect(lightDraft["actions"]).toEqual(full["actions"]);
+    }),
+);
+
+// A person types a song's name where a link goes.
+it.effect(
+  "text that can only be words offers to search for it on the device's search, a look-up of the very list that search's pasted link names, called by the words; an address, a path, a link of another scheme and more words than a search takes offer none",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const searches = (urls: ReadonlyArray<string>, light: boolean) =>
+        Effect.map(
+          h.call("plan", {
+            of: { _tag: "links", inputs: urls.map((url) => ({ _tag: "link", url })) },
+            ...(light ? { light } : {}),
+          }),
+          (p) => {
+            expect(Result.isSuccess(decodeStrict(PlanAnswer, p))).toBe(true);
+            const ips = light
+              ? p["inputs"]
+              : (p["planned"] as ReadonlyArray<Rec>).map((x) => x["input"]);
+            return (ips as ReadonlyArray<Rec>).map((ip) =>
+              (ip["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "search"),
+            );
+          },
+        );
+      const words = ["lofi  mix ", "Lanternman: Harbour trailer", "Ka:Nori", "VE/LU", "node.js"];
+      const none = [
+        "example.com/file",
+        "/Users/ana/clip.mp4",
+        "C:\\My Files\\clip.mp4",
+        "mailto:ana@example.org",
+        "ftp://example.org/clip",
+        "la ".repeat(100),
+      ];
+      for (const light of [true, false])
+        expect(
+          (yield* searches([...words, ...none], light)).map(
+            (a) => a?.["call"]["inputs"][0]["words"],
+          ),
+        ).toEqual([
+          "lofi mix",
+          "Lanternman: Harbour trailer",
+          "Ka:Nori",
+          "VE/LU",
+          "node.js",
+          ...none.map(() => undefined),
+        ]);
+      yield* h.settingsWrite([
+        { ref: { _tag: "device", id: h.device }, patch: { searchOn: "youtube-music" } },
+      ]);
+      const [search] = yield* searches(["lofi mix"], true);
+      expect(search!["message"]).toBe("Search YouTube Music");
+      const { _tag, ...payload } = search!["call"];
+      const pasted = "https://music.youtube.com/search?q=lofi+mix";
+      const typed = { _tag: "search", on: "youtube-music", words: "lofi mix" };
+      const r = yield* h.call(_tag, {
+        ...payload,
+        inputs: [...payload["inputs"], { _tag: "link", url: pasted }],
+        profile: "builtin.audio",
+      });
+      expect((r["skipped"] as ReadonlyArray<Rec>).map((x) => [x["path"], x["code"]])).toEqual([
+        [["inputs", 1], "repeat"],
+      ]);
+      const [task] = r["tasks"] as ReadonlyArray<Rec>;
+      expect(yield* h.record(task!["ref"]["id"])).toMatchObject({
+        name: "lofi mix",
+        input: { _tag: "link", url: pasted },
+        profileFrom: "music",
+      });
+      // What was searched is the add's, whatever the device picks later, and
+      // its profile comes by the line the search's link does.
+      const add = (yield* h.tasks.addRecord(r["add"]["key"])) as Rec;
+      expect(add["spec"]["inputs"][0]).toEqual(typed);
+      expect(add["profileFrom"]).toBe("music");
     }),
 );
 

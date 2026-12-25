@@ -31,6 +31,7 @@ import {
   ProfileGroupId,
   ProfileKey,
   Revision,
+  SearchKey,
   Tallied,
   TaskId,
   TaskWant,
@@ -565,7 +566,10 @@ export const ResultW = writable(
 
 export const AddW = writable(
   {
-    inputs: req(arr(Input), "The links, files or library results to download"), // never changed once created
+    inputs: req(
+      arr(Input),
+      "The links, files or library results to download, or words to search for",
+    ), // never changed once created
     // The profile the add resolved when it was made; `add` without one
     // gives each link its site's profile, else the session device's
     // (ARCHITECTURE.md, Adds and subscriptions, "Which profile a link
@@ -896,6 +900,7 @@ export const DeviceShipped = struct({
   searchEngine: opt(SearchEngine),
   downloadsSide: opt(DownloadsSide),
   downloadsPosition: opt(DownloadsPosition),
+  searchOn: opt(SearchKey),
 });
 
 // A device's own preferences; settings are only the core's.  Unset, each
@@ -944,6 +949,7 @@ export const DeviceW = writable(
       DownloadsPosition,
       "Whether its Downloads stand beside Explore's page or over it",
     ),
+    searchOn: unsettable(SearchKey, "The search its typed words go to"),
   },
   {
     ...dismiss,

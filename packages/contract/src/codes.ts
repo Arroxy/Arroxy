@@ -2308,6 +2308,10 @@ export const actions = {
   answer_paused: a("Add without starting", {}, "input"),
   // A paste's one look-up add of every link it holds.
   look_up: a("Look up"),
+  // A look-up of words typed where a link was expected, as a search.
+  search: a("Search {search}", {
+    search: OwnText.annotateKey({ description: "The search's name" }),
+  }),
   // On a look-up add, one `remove` of every task of it still looked up
   // quietly, its started downloads kept.
   clear: a("Clear"),
@@ -2891,6 +2895,7 @@ export const actionOn = {
   answer: ["task"],
   answer_paused: ["task", "add"],
   look_up: ["paste"],
+  search: ["link"],
   clear: ["add"],
   restore_paste: ["add"],
   save_answer: ["task"],
@@ -3036,6 +3041,9 @@ export const actionOn = {
 // What `recognize` says of an input no downloader takes (plan.ts, InputPlan).
 export const ignored = {
   not_media: c("site", "Not a page Arroxy downloads from"),
+  // Text that is no link and no address, so it can be words to search for.
+  not_a_link: c("site", "Not a link"),
+  not_searchable: c("site", "Arroxy can't search {search}", { search: OwnText }),
   unsupported_scheme: c("site", "Arroxy doesn't open {scheme} links", { scheme: OwnText }),
   local_unreachable: c("folder", "The core can't reach this file", { path: PathText }),
   // A site Arroxy's manifest refuses; no reason given.

@@ -51,7 +51,11 @@ const setupOn = (
     const rules = siteRules({ fixture: false });
     const settings = makeSettings(db.sql, hub, {
       os: hotkeyOs,
-      sites: { of: (w) => profileSiteOfWord(rules, w), hostsOf: rules.hostsOf },
+      sites: {
+        of: (w) => profileSiteOfWord(rules, w),
+        hostsOf: rules.hostsOf,
+        searchKeys: () => rules.searches.map((s) => s.key),
+      },
       ...(reportsOnByDefault === undefined ? {} : { usageReportsOnByDefault: reportsOnByDefault }),
       ...(siteKeyChanged === undefined ? {} : { siteKeyChanged }),
       computerProxy: () => Effect.sync(() => computer.proxy),

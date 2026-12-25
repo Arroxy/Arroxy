@@ -739,6 +739,7 @@ export const runDaemon = (
         sites: {
           of: (word) => profileSiteOfWord(rules, word),
           hostsOf: (site) => rules.hostsOf(site),
+          searchKeys: () => rules.searches.map((s) => s.key),
         },
       });
       const newer = yield* Latch.make(false);

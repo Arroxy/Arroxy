@@ -40,6 +40,7 @@ import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 
+import { isAddress } from "@arroxy/contract/address";
 import { failures, type SiteReason } from "@arroxy/contract/codes";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
@@ -321,21 +322,30 @@ interface SiteRule {
   readonly searches?: ReadonlyArray<SearchRule>;
 }
 // A site's search link: one search the site offers, by the key a search
-// names it by, its name for people and the link of its search page for
-// some words, which `names` reads back as a list of kind `search` keyed by
-// those words as given, so a typed search and the same search pasted are
-// one list.  A site with two searches keys the second apart, as YouTube
+// names it by, its name for people, its search page and that page's
+// parameter for the words.  `names` reads the link they make back as a list
+// of kind `search` keyed by those words as given, so a typed search and the
+// same search pasted are one list.  A site with two searches keys the second apart, as YouTube
 // Music's.  Only a site whose search page a downloader on the signed list
 // reads has one.
 interface SearchRule {
   readonly key: string;
   readonly name: string;
-  readonly link: (words: string) => string;
+  readonly page: string;
+  readonly param: string;
+}
+// An input as stored or sent: the contract's `Input`, read loosely.
+interface InputLike {
+  readonly _tag?: unknown;
+  readonly url?: unknown;
+  readonly on?: unknown;
+  readonly words?: unknown;
 }
 const searchAt = (key: string, name: string, page: string, param = "q"): SearchRule => ({
   key,
   name,
-  link: (words) => `${page}?${new URLSearchParams({ [param]: words }).toString()}`,
+  page,
+  param,
 });
 // What a site's lists hold, in the site's word, which clients only label.
 // The list's own kind comes first where it says what the entries are (an
@@ -2066,7 +2076,7 @@ export type Recognized =
     }
   | {
       readonly _tag: "ignored";
-      readonly code: "not_media" | "unsupported_scheme" | "site_refused";
+      readonly code: "not_media" | "not_a_link" | "unsupported_scheme" | "site_refused";
       readonly params: object;
     };
 
@@ -2139,11 +2149,38 @@ const ownWithin = (key: ItemKey, outer: ItemKey | undefined): string | undefined
     ? key.id.slice(outer.id.length + 1)
     : undefined;
 
+// A path as a computer writes it, and the schemes a link names with no `//`.
+const localPath = /^(?:~?[/\\]|\.{1,2}[/\\]|[a-z]:[/\\])/i;
+const bareScheme =
+  /^(?:(?:about|blob|data|file|javascript|magnet|mailto|spotify|tel):\S|https?:(?:\S|$))/i;
+// Whether text given as a link holds none, nor an address without its
+// scheme or a path, so it can only be words, as "Lanternman: Harbour trailer",
+// "Ka:Nori" and "VE/LU" are.
+const isWords = (text: string) => {
+  const t = text.trim();
+  return (
+    t !== "" &&
+    !t.includes("://") &&
+    !localPath.test(t) &&
+    !bareScheme.test(t) &&
+    !t.split(/\s+/).some(isAddress)
+  );
+};
+
 // What one core reads from its rules: Sites' own lookups and the ones
 // `SiteRules` lets other modules make.
 const readerOf = (o: { readonly fixture: boolean }) => {
   const rules = o.fixture ? everyRule : everyRule.filter((r) => !FIXTURES.has(r.site));
   const ruleOf = (site: string) => rules.find((r) => r.site === site);
+  const searches = rules.flatMap((r) => r.searches ?? []);
+  const searchPages = searches.map((q) => {
+    const page = new URL(q.page);
+    return {
+      param: q.param,
+      path: page.pathname,
+      rule: ruleOfHost(rules, page.hostname.replace(/^www\./, "")),
+    };
+  });
   // Whether SponsorBlock covers a site's items: the planner plans a
   // segments step only there, and is silent elsewhere.
   const sponsorBlockCovers = (site: string) => ruleOf(site)?.sponsorBlock !== undefined;
@@ -2251,14 +2288,16 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     try {
       u = new URL(withoutTrackers(link));
     } catch {
-      return { _tag: "ignored", code: "not_media", params: {} };
+      return { _tag: "ignored", code: isWords(link) ? "not_a_link" : "not_media", params: {} };
     }
     if (u.protocol !== "http:" && u.protocol !== "https:")
-      return {
-        _tag: "ignored",
-        code: "unsupported_scheme",
-        params: { scheme: u.protocol.slice(0, -1) },
-      };
+      return isWords(link)
+        ? { _tag: "ignored", code: "not_a_link", params: {} }
+        : {
+            _tag: "ignored",
+            code: "unsupported_scheme",
+            params: { scheme: u.protocol.slice(0, -1) },
+          };
     const fragment = new URLSearchParams(u.hash.replace(/^#/, "")).get("t");
     u.hash = "";
     const host = u.hostname.replace(/^www\./, "");
@@ -2502,16 +2541,26 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     ruled: (site: string): boolean => ruleOf(site) !== undefined,
     entryWordOf: (site: string, kind?: ListKind, tab?: Tab) =>
       entryWordFor(ruleOf(site), kind, tab),
-    searches: rules.flatMap((r) =>
-      (r.searches ?? []).map((x) => ({ key: x.key, name: x.name, site: r.site })),
-    ),
-    searchLink: (key: string, words: string): string | undefined =>
-      words.trim() === ""
+    searches,
+    linkOf: (input: InputLike): string | undefined => {
+      if (input._tag === "link") return String(input.url ?? "");
+      const x = input._tag === "search" ? searches.find((q) => q.key === input.on) : undefined;
+      return x === undefined
         ? undefined
-        : rules
-            .flatMap((r) => r.searches ?? [])
-            .find((x) => x.key === key)
-            ?.link(words),
+        : `${x.page}?${new URLSearchParams({ [x.param]: String(input.words ?? "") })}`;
+    },
+    wordsOf: (link: string): string | undefined => {
+      const u = link.includes("?") ? URL.parse(link) : null;
+      if (u === null) return undefined;
+      // Any host of the search's site, such as its phone one.
+      const x = searchPages.find(
+        (p) =>
+          u.pathname === p.path &&
+          p.rule !== undefined &&
+          ruleOfHost(rules, u.hostname.replace(/^www\./, "")) === p.rule,
+      );
+      return (x && u.searchParams.get(x.param)) || undefined;
+    },
     embeddedFrom: (pasted: string, media: string) => {
       const p = recognize(pasted);
       const m = recognize(media);
@@ -2610,16 +2659,13 @@ export interface SiteRules {
   // What the site calls its lists' entries, given a list's kind and, for a
   // channel's tab, which one.
   readonly entryWordOf: (site: string, kind?: ListKind, tab?: Tab) => EntryWord;
-  // The searches the rules' sites offer, in the rules' order: each by its
-  // key and name, with the site its results come from (`SearchRule`).
-  readonly searches: ReadonlyArray<{
-    readonly key: string;
-    readonly name: string;
-    readonly site: string;
-  }>;
-  // A search's link for the words; nothing for a key no search has, or for
-  // blank words, which name no list.
-  readonly searchLink: (key: string, words: string) => string | undefined;
+  // The searches the rules' sites offer, in the rules' order.
+  readonly searches: ReadonlyArray<SearchRule>;
+  // The link of the page an input names: a link's own, or its search's for a
+  // search; nothing for a file, a result or a key no search has.
+  readonly linkOf: (input: InputLike) => string | undefined;
+  // The words a search's link searches for; nothing for any other link.
+  readonly wordsOf: (link: string) => string | undefined;
   // Where a pasted link's media came from when another site serves it, as
   // a page's embedded video is: that site, its host as a person reads it
   // and what it calls its media, and the page's own host (`page`).  Nothing where the media's own link is at
@@ -2712,7 +2758,8 @@ export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
     ruled: r.ruled,
     entryWordOf: r.entryWordOf,
     searches: r.searches,
-    searchLink: r.searchLink,
+    linkOf: r.linkOf,
+    wordsOf: r.wordsOf,
     embeddedFrom: r.embeddedFrom,
     keyOf: r.keyOf,
     signInPageOf: r.signInPageOf,

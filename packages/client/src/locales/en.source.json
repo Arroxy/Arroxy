@@ -1478,6 +1478,10 @@
       "text": "Look up",
       "note": "Button that asks Arroxy to look something up (details of a link or list) so a question can be answered."
     },
+    "search": {
+      "text": "Search {search}",
+      "note": "Button that searches a website for the words the person typed instead of a link. {search} is the website search's name, such as YouTube."
+    },
     "clear": {
       "text": "Clear",
       "note": "Button that empties a field or removes a value the person had entered."
@@ -2564,6 +2568,14 @@
     "not_media": {
       "text": "Not a page Arroxy downloads from",
       "note": "Message about a pasted link that was ignored because the page is not one Arroxy can download from."
+    },
+    "not_a_link": {
+      "text": "Not a link",
+      "note": "Message about typed or pasted text that was left out because it is not a web address."
+    },
+    "not_searchable": {
+      "text": "Arroxy can't search {search}",
+      "note": "Message about a search that was left out because Arroxy has no such search. {search} is the search's name or key."
     },
     "unsupported_scheme": {
       "text": "Arroxy doesn't open {scheme} links",
@@ -5362,6 +5374,10 @@
       "searchEngine": {
         "text": "Search engine",
         "note": "Label of the option that picks which search engine the app's search uses when the person looks for videos."
+      },
+      "searchOn": {
+        "text": "Search on",
+        "note": "Label of the option that picks which website's search the app uses when the person types words instead of a link."
       },
       "downloadsSide": {
         "text": "Side of the Downloads panel",
@@ -8881,6 +8897,14 @@
     },
     "contact_at_most_characters": {
       "text": "a contact of at most {max} characters",
+      "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives. {max} is the highest allowed value."
+    },
+    "search_words": {
+      "text": "words separated by single spaces, with none at either end",
+      "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives."
+    },
+    "search_words_at_most_characters": {
+      "text": "words of at most {max} characters",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives. {max} is the highest allowed value."
     },
     "at_most_screenshots": {

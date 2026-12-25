@@ -210,6 +210,9 @@ One stored request that gives the core one or more inputs, each of which becomes
 **caller's look-up**:
 The look-up a client that shows no paste makes, such as `arroxy plan --look-up` or an agent, held by the session that made it: the core removes it when that session ends, and a second one replaces only that session's first.
 
+**search**:
+An add's input of some words and the site's search they go to, which takes that search's link; what it finds is a list of kind search.
+
 **look-up**:
 An add, marked so in its facts, that a client makes to show what a link holds before any choice.
 
@@ -235,7 +238,7 @@ An add whose schedule repeats, with one input that names a list, such as a chann
 One repeat of a subscription, which restarts its add's list task. Alone, the word never names a CI step or a test.
 
 **task**:
-One input (a link, or a file on disk) turned into the result its choices describe, from add to done, failed or cancelled.
+One input (a link, a search's included, or a file on disk) turned into the result its choices describe, from add to done, failed or cancelled.
 _Avoid_: job, which means a CI job or a Windows Job Object
 
 **origin**:

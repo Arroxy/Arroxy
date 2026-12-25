@@ -33,7 +33,8 @@ export const tagMessages: { readonly [tag: string]: string } = {
   schema: "The contract this core serves",
   thumbnail: "An item's thumbnail",
   lyrics: "A song's lyrics, from its file",
-  search: "Search results",
+  // An input of words to search a site for, and a site page of what it found.
+  search: "A search of a site for some words, or its results",
   channel: "A channel's page",
   playlist: "A playlist's page",
   watch: "A video's page",

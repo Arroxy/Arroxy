@@ -153,8 +153,8 @@ import {
   ComputerProxy,
   FilterKey,
   IconCode,
-  Input,
   Chip,
+  TaskInput,
   Kind,
   LibraryType,
   Shown,
@@ -686,9 +686,10 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   handed: opt(arr(Handed)),
   want: TaskWant,
   wantStamp: opt(Stamp),
-  input: Input,
+  input: TaskInput,
   // Its input's index in its add's `spec.inputs`, for each of an add's own
-  // tasks; absent on one a list added.  The input is stored cleaned,
+  // tasks; absent on one a list added.  The input is stored cleaned, a
+  // search as its link,
   // so a client matches a pasted link to its task by this, never by text.
   inputIndex: opt(Schema.Int),
   // On a look-up of a link to one file: the unfinished download of the same

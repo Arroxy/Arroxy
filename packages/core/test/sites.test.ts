@@ -6513,10 +6513,11 @@ it.each([
   ["x", `https://x.com/search?q=${typed}&src=typed_query`],
   ["bluesky", `https://bsky.app/search?q=${typed}`],
 ] as const)("a search typed for %s is the list that %s pasted names, a search", (key, pasted) => {
-  const list = names(rules.searchLink(key, hardWords)!).list;
+  const list = names(rules.linkOf({ _tag: "search", on: key, words: hardWords })!).list;
   expect(list).toEqual(names(pasted).list);
   expect(list?.kind).toBe("search");
   expect(new URLSearchParams(list!.key!.id.split("?")[1]).get("q")).toBe(hardWords);
+  expect(rules.wordsOf(pasted)).toBe(hardWords);
 });
 
 // An account's page on X, Instagram, Bluesky and TikTok, its profile or a tab, is

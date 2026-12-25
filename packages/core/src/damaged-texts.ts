@@ -30,12 +30,12 @@ const MISSING: { readonly [table: string]: { readonly [column: string]: string }
   tasks_tasks: {
     // The result a remake makes again; else its add's link, but no result an
     // add names, which isn't always what its download reads (tasks.ts,
-    // `addsToOf`); else, for a list's entry, the link its list gave it.
+    // `addsToOf`), nor a search, whose download holds its link; else, for a list's entry, the link its list gave it.
     input: `coalesce(
       iif(json_valid(rework) AND rework ->> '$.action' = 1,
         json_object('_tag', 'result', 'id', rework ->> '$.result'), NULL),
       (SELECT i.value FROM tasks_adds a, json_each(a.inputs) i
-        WHERE a.key = add_key AND i.key = input_index AND i.value ->> '$._tag' <> 'result'),
+        WHERE a.key = add_key AND i.key = input_index AND i.value ->> '$._tag' NOT IN ('result', 'search')),
       (SELECT json_object('_tag', 'link', 'url', d.link) FROM tasks_decisions d
         WHERE d.task = tasks_tasks.id LIMIT 1),
       '{"_tag":"link","url":""}')`,

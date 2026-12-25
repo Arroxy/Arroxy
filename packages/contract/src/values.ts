@@ -22,6 +22,7 @@ import {
   ProfileKey,
   ResultId,
   Revision,
+  SearchKey,
 } from "./base.ts";
 import {
   annotate,
@@ -801,6 +802,20 @@ export const ListTab = annotate(
 // Which entries: all, or `ask`.  An answer records entry decisions instead.
 export const WhichEntries = enumOf("WhichEntries", { all: "Every entry the filters keep" });
 
+export const SEARCH_WORDS_MAX = 200;
+// Words to search for: 1 to 200 code points, words of non-whitespace
+// separated by single spaces, none at either end.  `searchWordsOf` makes
+// typed text so.
+export const SearchWords = SiteText.check(
+  Schema.isPattern(/^\S+(?: \S+)*$/, takesNote("search_words")),
+  Schema.isMaxCodePoints(
+    SEARCH_WORDS_MAX,
+    takesNote("search_words_at_most_characters", { max: SEARCH_WORDS_MAX }),
+  ),
+);
+/** Typed text as search words: trimmed, each run of whitespace one space. The one cleaning clients and the core share, so both name the same search. */
+export const searchWordsOf = (text: string): string => text.trim().replace(/\s+/g, " ");
+
 // A link, a file on the core's machine, or a result Arroxy already made: an
 // add of a result is an action on that finished download, which the core
 // sorts into a copy beside it or the result's own file remade
@@ -809,17 +824,21 @@ export const WhichEntries = enumOf("WhichEntries", { all: "Every entry the filte
 // so an action that remakes the file in place, sent twice, remakes it once.
 // A remake of a result while another remake of it hasn't ended is skipped
 // `remake_underway` when its revision is current or none is given.
+const taskInputs = [
+  // `page`: the page the link was found on, which its download shows and
+  // offers to open, and which no report carries.
+  vtagged("link", { url: SiteText, page: opt(SiteText) }),
+  vtagged("file", { path: Path }),
+  vtagged("result", { id: ResultId, revision: opt(Revision) }),
+] as const;
+// What a task was made from: an add's input, a search as its search's link.
+export const TaskInput = annotate(oneOf(taskInputs), { identifier: "TaskInput" });
+// What an add takes: any of those, or words to search a site for.  `on`: the
+// search's key; absent, the device's `searchOn`, which the add then stores,
+// so what it searched never changes.
 export const Input = annotate(
-  oneOf([
-    // `page`: the page the link was found on, which its download shows and
-    // offers to open, and which no report carries.
-    vtagged("link", { url: SiteText, page: opt(SiteText) }),
-    vtagged("file", { path: Path }),
-    vtagged("result", { id: ResultId, revision: opt(Revision) }),
-  ]),
-  {
-    identifier: "Input",
-  },
+  oneOf([...taskInputs, vtagged("search", { on: opt(SearchKey), words: SearchWords })]),
+  { identifier: "Input" },
 );
 
 // What an item or a list is, in Arroxy's terms; grows only by addition.

@@ -25,6 +25,7 @@ import {
   ProfileState,
   ResultId,
   ResultState,
+  SearchKey,
   SiteKey,
   Tallied,
   TaskId,
@@ -184,8 +185,12 @@ export const Offer = annotate(
 // What `recognize` says of one input: no request is made.
 export const InputPlan = struct({
   input: Input,
-  cleaned: opt(SiteText),
+  cleaned: opt(SiteText), // the link as kept; for a search, its words
   site: opt(SiteKey),
+  // For a search, or text that isn't a link: the search it goes to, the
+  // input's own, else the device's, and every search there is, that one first.
+  on: opt(SearchKey),
+  searches: opt(arr(struct({ key: SearchKey, name: OwnText }))),
   taken: Schema.Boolean, // a downloader takes it
   // What the link names; `unsaid` when it doesn't say whether it is an item
   // or a list, as a link of a site no rule claims or a path its site's rule

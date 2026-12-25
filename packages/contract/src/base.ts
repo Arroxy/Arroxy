@@ -40,6 +40,9 @@ export const FormatId = SiteText.pipe(Schema.brand("FormatId"));
 // its trailing dot (`nas.`) so it never spells a known site's.  `fixture`,
 // `local` and `bittorrent` are Arroxy's own.
 export const SiteKey = OwnText.pipe(Schema.brand("SiteKey"));
+// A search's key: a site's search Arroxy can send words to (`youtube`,
+// `youtube-music`), apart from site keys since one site can offer several.
+export const SearchKey = OwnText.pipe(Schema.brand("SearchKey"));
 // The site's own id for what it serves (a post, not a media file), a site's
 // text: a feed's entry can have any words for one.
 export const ItemId = SiteText.pipe(Schema.brand("ItemId"));

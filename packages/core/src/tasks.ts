@@ -100,7 +100,14 @@ import {
   startOf,
 } from "./db.ts";
 import { clearsWords, english, fixWords, said } from "./english.ts";
-import { choiceMessages, kindLines, onlyLines, settingFields } from "@arroxy/contract/values";
+import {
+  choiceMessages,
+  kindLines,
+  onlyLines,
+  SEARCH_WORDS_MAX,
+  searchWordsOf,
+  settingFields,
+} from "@arroxy/contract/values";
 import type { FixSource } from "./signins.ts";
 import { type Area, partsOff } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
@@ -2667,13 +2674,6 @@ const sourceOf = (t: {
     ? undefined
     : ((parse<FetchData>(t.fetch_data)?.data as { source?: ActionSource } | null)?.source ??
       undefined);
-// What a task is called, which its record's `name` says and every client
-// shows for it: its offer's title, else the link or file path it was added from.
-const taskNameOf = (summary: { readonly title?: string | undefined } | undefined, t: LightRow) => {
-  const input = parse<{ url?: string; path?: string }>(t.input);
-  const title = summary?.title;
-  return title !== undefined && title !== "" ? title : (input?.url ?? input?.path ?? "");
-};
 // An entry filter a list task's walk reads, rather than one on parts.
 const isEntryFilter = (key: string) =>
   key.startsWith("filter.") && (readerOf(key) === "screen" || readerOf(key) === "tabs");
@@ -3669,18 +3669,32 @@ export const makeTasks = (
   // The site an input's link is at, as the site rules read it; none for an
   // input that names no site.
   const siteOfInput = (input: Obj | undefined): string | undefined => {
-    if (input?.["_tag"] !== "link" || typeof input["url"] !== "string") return undefined;
-    const r = sites().rules.recognize(input["url"]);
+    const link = sites().rules.linkOf(input ?? {});
+    if (link === undefined) return undefined;
+    const r = sites().rules.recognize(link);
     return r._tag === "link" ? r.site : undefined;
+  };
+  // What a task is called, which its record's `name` says and every client
+  // shows for it: its offer's title, else the words of a search's link, else
+  // the link or file path it was added from.
+  const taskNameOf = (
+    summary: { readonly title?: string | undefined } | undefined,
+    t: LightRow,
+  ): string => {
+    const title = summary?.title;
+    if (title !== undefined && title !== "") return title;
+    const { url, path: file } = parse<{ url?: string; path?: string }>(t.input) ?? {};
+    return url === undefined ? (file ?? "") : (sites().rules.wordsOf(url) ?? url);
   };
   // A task's site: its item's once a probe knows it, else its link's, as its
   // holds name it; none for a task added from a file.
   const siteOfTask = (t: LightRow) => t.item_site ?? siteOfInput(parse<Obj>(t.input));
-  // What an input's link says that a line picks its profile by; none for an
-  // input that is no link.
+  // What an input's link, a search's included, says that a line picks its
+  // profile by; none for an input that names no link.
   const linkAtOf = (input: Obj | undefined): LinkAt | undefined => {
-    if (input?.["_tag"] !== "link" || typeof input["url"] !== "string") return undefined;
-    const r = sites().rules.recognize(input["url"]);
+    const link = sites().rules.linkOf(input ?? {});
+    if (link === undefined) return undefined;
+    const r = sites().rules.recognize(link);
     return r._tag !== "link"
       ? undefined
       : {
@@ -15187,6 +15201,8 @@ export const makeTasks = (
             if (meant(text, [t.item_id, said?.url, said?.link], t.id)) return true;
             if (site !== undefined && has(siteName(site))) return true;
             if (has(said?.title) || has(said?.by)) return true;
+            // A search is named by its words (`taskNameOf`), which its link writes otherwise.
+            if (said?.url !== undefined && has(sites().rules.wordsOf(said.url))) return true;
             // The lists above it: a channel's, for a video of one of its tabs.
             const read: Array<string> = [];
             let above = false;
@@ -26469,6 +26485,13 @@ export const makeTasks = (
       return v?._tag === "continues" ? ({ _tag: "in_downloads", task: v.task } as const) : v;
     });
 
+  // Each input as an add keeps it: a search that names no search goes to the
+  // device's, `searchOn`.
+  const searchesOn = <I extends { readonly _tag?: unknown; readonly on?: unknown }>(
+    inputs: ReadonlyArray<I>,
+    searchOn: string,
+  ): ReadonlyArray<I> =>
+    inputs.map((i) => (i._tag === "search" && i.on === undefined ? { ...i, on: searchOn } : i));
   // How an add takes each of its inputs (`Taking`), by index, which `plan`
   // reports before it: a link Arroxy doesn't download, a known site's that
   // no downloader takes included (`not_taken`), is left out with its
@@ -26479,13 +26502,18 @@ export const makeTasks = (
       readonly _tag?: unknown;
       readonly url?: unknown;
       readonly id?: unknown;
+      readonly on?: unknown;
+      readonly words?: unknown;
     }>,
   ): ReadonlyArray<Taking> => {
     const seen = new Map<string, number>();
     return inputs.map((input, i): Taking => {
       if (input._tag === "result") return { _tag: "result", id: String(input.id ?? "") };
-      if (input._tag !== "link") return { _tag: "file" };
-      const r = sites().asInput(String(input.url ?? ""));
+      if (input._tag === "file") return { _tag: "file" };
+      const link = sites().rules.linkOf(input);
+      if (link === undefined)
+        return { _tag: "ignored", code: "not_searchable", params: { search: input.on } };
+      const r = sites().asInput(link);
       if (r._tag === "ignored") return { _tag: "ignored", code: r.code, params: r.params as Obj };
       if (!r.taken) return { _tag: "ignored", code: "not_taken", link: r };
       const same = downloadKey(r);
@@ -26524,8 +26552,15 @@ export const makeTasks = (
   // leaves out what else the library and the queue hold for its item, which
   // reads the database per link.  `at` and `libraryType` are the core's own,
   // for the link's profile and names, and never go out.
-  const inputPlans = (inputs: ReadonlyArray<Obj>, light = false) =>
+  const inputPlans = (inputs: ReadonlyArray<Obj>, searchOn: string, light = false) =>
     Effect.gen(function* () {
+      // Every search there is, `on` first, for a client's picker.
+      const searchesFrom = (on: unknown) => ({
+        on,
+        searches: sites()
+          .rules.searches.map(({ key, name }) => ({ key, name }))
+          .sort((a, b) => Number(b.key === on) - Number(a.key === on)),
+      });
       const out: Array<
         Obj & { readonly taken: boolean; readonly libraryType?: string; readonly at?: LinkAt }
       > = [];
@@ -26548,13 +26583,20 @@ export const makeTasks = (
           continue;
         }
         const r = t._tag === "file" ? undefined : t.link;
+        const search =
+          input["_tag"] === "search"
+            ? searchesFrom(input["on"])
+            : t._tag === "ignored" && t.code === "not_a_link"
+              ? searchesFrom(searchOn)
+              : {};
         if (r === undefined) {
-          out.push({ input, taken: false, ...ignored, actions: [] });
+          out.push({ input, taken: false, ...ignored, ...search, actions: [] });
           continue;
         }
         out.push({
           input,
-          cleaned: r.cleaned,
+          ...search,
+          cleaned: input["_tag"] === "search" ? input["words"] : r.cleaned,
           site: r.site,
           taken: r.taken,
           names: r.guessed === true ? "unsaid" : r.names,
@@ -26583,7 +26625,7 @@ export const makeTasks = (
   // passes a draft that names its pin, and its profile only where someone
   // picked it, since an add that names one holds it over the link's line.
   // None for a link no downloader takes.
-  const downloadsOf = (ip: Obj, draft: Obj) => {
+  const downloadsOf = (ip: Obj, draft: Obj): ReadonlyArray<Obj> => {
     if (ip["taken"] !== true) return [];
     // Each is its own add, under a key of its own.
     const {
@@ -26641,14 +26683,16 @@ export const makeTasks = (
     ];
   };
 
-  // A paste's Look up of `ips`' links, a file on disk left out, since an
-  // add doesn't take one yet, under the profile, pin and choices planned.
-  // Its add names the draft's profile only when the draft does, so each
-  // link gets its own ("Which profile a link gets").
-  // Whether a draft has anything to look up: a link it takes, the only
+  // Whether an input names a page to look up: a link or a search.
+  const namesPage = (input: Obj) => sites().rules.linkOf(input) !== undefined;
+  // Whether a draft has anything to look up: a page it takes, the only
   // input Look up keeps, so an action's draft (a result) offers none.
   const looksUp = (ips: ReadonlyArray<Obj & { readonly taken: boolean }>) =>
-    ips.some((ip) => ip.taken && (ip["input"] as Obj)["_tag"] === "link");
+    ips.some((ip) => ip.taken && namesPage(ip["input"] as Obj));
+  // A paste's Look up of `ips`' links and searches, a file on disk left out,
+  // since an add doesn't take one yet, under the profile, pin and choices
+  // planned.  Its add names the draft's profile only when the draft does, so
+  // each link gets its own ("Which profile a link gets").
   const lookUpOf = (
     ips: ReadonlyArray<Obj>,
     profile: string | undefined,
@@ -26661,11 +26705,35 @@ export const makeTasks = (
       _tag: "add",
       ...(profile === undefined ? {} : { profile }),
       pin,
-      inputs: ips.filter((ip) => (ip["input"] as Obj)["_tag"] === "link").map((ip) => ip["input"]),
+      inputs: ips.map((ip) => ip["input"] as Obj).filter(namesPage),
       ...(Object.keys(choices).length === 0 ? {} : { choices }),
       facts: { lookUp: true },
     },
   });
+  // Text that is no link offers to search for it: a Look up of its words, on
+  // the search `ip` names.  Nothing is asked of a site before it is sent, so
+  // private text pasted by mistake goes nowhere.  None where the words are
+  // more than a search takes.
+  const searchOf = (
+    ip: Obj,
+    profile: string | undefined,
+    pin: number,
+    choices: Obj,
+  ): ReadonlyArray<Obj> => {
+    if ((ip["ignored"] as { code?: string } | undefined)?.code !== "not_a_link") return [];
+    const words = searchWordsOf(String((ip["input"] as Obj)["url"]));
+    if ([...words].length > SEARCH_WORDS_MAX) return [];
+    const params = { search: sites().rules.searches.find((s) => s.key === ip["on"])?.name };
+    const input = { _tag: "search", on: ip["on"], words };
+    return [
+      {
+        code: "search",
+        params,
+        message: english(actionEntry("search"), params),
+        call: lookUpOf([{ input }], profile, pin, choices).call,
+      },
+    ];
+  };
   const preview = (of: PreviewOf, session: Session, sample?: string) =>
     Effect.gen(function* () {
       const at = yield* now;
@@ -26675,19 +26743,26 @@ export const makeTasks = (
 
       if (of._tag === "links" || of._tag === "add") {
         const draft: Obj = of._tag === "add" ? of.draft : {};
-        const inputs = of._tag === "links" ? of.inputs : (draft["inputs"] as ReadonlyArray<Obj>);
+        const searchOn = yield* settings.searchOnOf(session.device);
+        const inputs = searchesOn(
+          of._tag === "links" ? of.inputs : (draft["inputs"] as ReadonlyArray<Obj>),
+          searchOn,
+        );
         const named = draft["profile"] as string | undefined;
         const profile = named ?? (yield* settings.activeProfile(session.device));
         const pin = typeof draft["pin"] === "number" ? Math.min(draft["pin"], current) : current;
         // A light plan: each link as `recognize` and the skip rules see it,
         // and the Look up, with no plan per link (contract `PlanPayload`).
         if (of.light === true) {
-          const ips = yield* inputPlans(inputs, true);
+          const ips = yield* inputPlans(inputs, searchOn, true);
           const { "*": _asks, ...kept } = nonEmpty(draft["choices"] as Obj | undefined) ?? {};
           const offered = looksUp(ips);
           return {
             planned,
-            inputs: ips.map(({ libraryType: _t, ...ip }) => ({ ...ip, actions: [] })),
+            inputs: ips.map(({ libraryType: _t, ...ip }) => ({
+              ...ip,
+              actions: searchOf(ip, named, pin, kept),
+            })),
             ...(offered ? { actions: [lookUpOf(ips, named, pin, kept)] } : {}),
           };
         }
@@ -26729,7 +26804,7 @@ export const makeTasks = (
         // The draft's choices the Look up's add keeps: a look-up always starts by
         // asking, so a draft's own `"*"` (an answer's `accepted`) is left out.
         const { "*": _asks, ...bar } = add ?? {};
-        const ips = yield* inputPlans(inputs);
+        const ips = yield* inputPlans(inputs, searchOn);
         // Each link's profile, as its add would resolve it.
         const resolved = yield* profilesFor(
           named,
@@ -26744,7 +26819,10 @@ export const makeTasks = (
           const { profile: _shown, ...unpicked } = pinned;
           const input: Obj = {
             ...seen,
-            actions: downloadsOf(seen, named === undefined ? unpicked : pinned),
+            actions: [
+              ...downloadsOf(seen, named === undefined ? unpicked : pinned),
+              ...searchOf(seen, named, pin, bar),
+            ],
           };
           const known: Known = {
             homes: env.homes,
@@ -28397,6 +28475,8 @@ export const makeTasks = (
           readonly url?: string;
           readonly id?: string;
           readonly revision?: string;
+          readonly on?: string;
+          readonly words?: string;
         }>;
         readonly profile?: string;
         readonly choices?: Obj;
@@ -28426,10 +28506,13 @@ export const makeTasks = (
         // A result input's `revision` is a check made once, never kept: the
         // add and its task name the result alone.
         const seen = new Map<number, string>();
-        const inputs = p.inputs.map(({ revision, ...input }, i) => {
-          if (revision !== undefined) seen.set(i, revision);
-          return input;
-        });
+        const inputs = searchesOn(
+          p.inputs.map(({ revision, ...input }, i) => {
+            if (revision !== undefined) seen.set(i, revision);
+            return input;
+          }),
+          yield* settings.searchOnOf(session.device),
+        );
         if ((yield* addRow(key)) !== undefined) return { _tag: "key_taken", key } as const;
         // Each kept input's task id is made here, so a repeat names it.
         const kept: Array<{ input: Obj; i: number; id: string; site: string }> = [];
@@ -28518,8 +28601,10 @@ export const makeTasks = (
             } else {
               const id = randomId("t");
               idOf.set(i, id);
+              // A search's task is its link's, as the same link pasted makes.
+              const url = t.link.cleaned;
               kept.push({
-                input: { ...inputs[i], url: t.link.cleaned },
+                input: inputs[i]!._tag === "search" ? { _tag: "link", url } : { ...inputs[i], url },
                 i,
                 id,
                 site: t.link.profileSite,

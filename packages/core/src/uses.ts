@@ -87,6 +87,7 @@ const things = [
   "link_profiles",
   "own_profile",
   "list",
+  "search",
   "clip",
   "subtitles",
   "transcript",
@@ -217,6 +218,7 @@ const deviceNames = {
   searchEngine: "search_engine",
   downloadsSide: "downloads_side",
   downloadsPosition: "downloads_position",
+  searchOn: "search_on",
 } as const satisfies { readonly [K in DevicePref]: string };
 
 /** One thing's name, and a short fingerprint of the value it stands at, which tells a later value from it and is too short to tell the value by. */
@@ -378,6 +380,9 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
     ...(reports.some((i) => objOf(i["ref"])["about"] !== undefined) ? ["report_download"] : []),
     ...(reports.some((i) => listOf(objOf(i["patch"])["links"]).length > 0) ? ["report_links"] : []),
   ];
+  // Words searched for, never a search's link: that is a list.
+  const searched =
+    c.method === "add" && listOf(p["inputs"]).some((i) => i["_tag"] === "search") ? ["search"] : [];
   const timing = (c.method === "add" ? [p] : did.map((i) => objOf(i["patch"]))).flatMap(timingOf);
   const reset = did.some((i) => objOf(i["ref"])["_tag"] === "reset_arroxy") ? ["reset"] : [];
   const found = did.some((i) => objOf(i["patch"])["ifAnswers"] !== undefined)
@@ -389,7 +394,16 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
   )
     ? ["switch_to_installed"]
     : [];
-  const features = [...chose, ...lined, ...reported, ...timing, ...reset, ...found, ...switched];
+  const features = [
+    ...chose,
+    ...searched,
+    ...lined,
+    ...reported,
+    ...timing,
+    ...reset,
+    ...found,
+    ...switched,
+  ];
   if (c.client === "cli") return ["used", "cli", ...features];
   if (c.client === "mcp") return ["used", "mcp", `agent.${agentOf(c.agent)}`, ...features];
   const window = c.client === "renderer" ? ["window"] : [];

@@ -1,4 +1,4 @@
-// Writes packages/client/src/tlds.ts from IANA's list of top-level domains:
+// Writes packages/contract/src/tlds.ts from IANA's list of top-level domains:
 //   curl -fsS https://data.iana.org/TLD/tlds-alpha-by-domain.txt | node scripts/tlds.ts
 // Run it by hand when a new domain is worth reading without its scheme.
 
@@ -23,9 +23,9 @@ for (const w of words) {
   else lines[lines.length - 1] = last === "" ? w : `${last} ${w}`;
 }
 writeFileSync(
-  new URL("../packages/client/src/tlds.ts", import.meta.url),
+  new URL("../packages/contract/src/tlds.ts", import.meta.url),
   `// The top-level domains there are, each in the script an address bar shows it
-// in, so text can be told from a link typed without its scheme (links.ts).
+// in, so text can be told from a link typed without its scheme (address.ts).
 // Written by scripts/tlds.ts from IANA's list; never edit it by hand.
 // ${version.slice(2)}
 

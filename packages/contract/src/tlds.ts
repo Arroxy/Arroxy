@@ -1,5 +1,5 @@
 // The top-level domains there are, each in the script an address bar shows it
-// in, so text can be told from a link typed without its scheme (links.ts).
+// in, so text can be told from a link typed without its scheme (address.ts).
 // Written by scripts/tlds.ts from IANA's list; never edit it by hand.
 // Version 2026122200, Last Updated Tue Dec 22 07:07:01 2026 UTC
 

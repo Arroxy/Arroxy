@@ -165,6 +165,7 @@ const reasonOf = (r: Rng, tables: ReadonlyArray<Table>) => {
 const byName: { readonly [name: string]: (r: Rng) => Json } = {
   resource: (r) => one(r, ["network", "probe", "cpu", "gpu", "upload"]),
   site: (r) => one(r, ["youtube", "bandcamp", "example.com", "fixture"]),
+  search: (r) => one(r, ["YouTube", "YouTube Music", "reddit"]),
   signedIn: (r) => r() < 0.5,
   own: (r) => r() < 0.5,
   windows: (r) => r() < 0.5,

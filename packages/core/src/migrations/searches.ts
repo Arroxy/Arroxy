@@ -32,4 +32,7 @@ export const searches: ReadonlyArray<string> = [
     AND (library_items.came IS NULL OR library_items.came = 'unknown')`,
   `DELETE FROM library_holds WHERE (list_site, list_id) IN (
     SELECT site, id FROM library_lists WHERE kind = 'search')`,
+  // The search a device's typed words go to (DeviceW's `searchOn`); NULL is
+  // the one Arroxy ships.
+  `ALTER TABLE settings_devices ADD COLUMN search_on TEXT`,
 ];

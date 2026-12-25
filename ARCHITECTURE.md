@@ -297,6 +297,14 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: the CLI, the tray and Paste follow each task of the answer, so only a client that can't take them all asks, as the MCP adapter does (its answer can't be asked again, since the add took effect), and `plan` answers no records a ref could list, so it has no page.
   A trial add, an interactive add the caller removes, leaves no add, task or entry decision, but what its probe learned stays, such as a list's fixed numbers and catalog fields.
   Why: a probe's holds, failures and fixes are task states, and a later add numbers a list's entries as the trial showed them.
+- **A search is an input of words, which the site rules turn into the site's own search link, so its task is that link's, the very task the same link pasted makes** (`sites.ts`, `SearchRule`).
+  The add keeps the words and the search they went to, the device's (`searchOn`) where the input names none, so what it searched never changes; the task holds the link alone.
+  Its walk, question, how many, order, pacing and waits are a list's: a search adds no step, no wait and no call to a downloader.
+  Text sent as a link that can only be words is left out as `not_a_link`, with a Search action that looks them up, so the add bar's tile, the CLI's refusal and an agent's next step are one answer of the core's.
+  An address without its scheme, a file's path and a link of another scheme are never words (`isWords`).
+  Nothing is asked of a site before that action is sent.
+  Why: a typed search and its pasted link are one list in the library, every rule a list follows reaches a search with no copy, and text pasted by mistake, such as a password, goes nowhere.
+  Ruled out: a search call on the engine interface, such as yt-dlp's `scsearch` prefix, which every downloader would have to answer for a few sites; and a search answered before any add, a probe outside a task (`docs/adr/0004-every-add-is-a-task.md`).
 - **Which profile a link gets: the add's own pick, else the first line that fits it of one list the person sees and changes: its site's, its kind of link's (music, podcasts), the device's profile, with Your defaults and Arroxy's values under whichever won.**
   The order is one function (`link-profiles.ts`), read from the link alone, never from its look-up, so a card shows the right profile at once and it never changes under the person's hand.
   A site's line is a record of the site's own, apart from its sign-in, kept by Settings (`settings.ts`, "A site's record"), and a link's site is the one `recognize` gives the pasted link, so an embed counts as its page's site; a host may have a line apart from its site's (`SiteRule.profileHosts`), as YouTube Music has from YouTube's, whose sign-in, pacing and item ids stay the site's.

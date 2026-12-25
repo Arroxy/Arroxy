@@ -998,7 +998,7 @@ check(
   "a value with no _tag where a tagged one goes (an add's input, find's of, an edit's ref) is refused as missing its _tag, naming the kinds it may be",
   missingTag(untagged, ["inputs", 0]) &&
     untagged?._tag === "invalid" &&
-    same(untagged.problems[0]?.allowed, ["link", "file", "result"]) &&
+    same(untagged.problems[0]?.allowed, ["link", "file", "result", "search"]) &&
     missingTag(untaggedOf, ["of"]) &&
     untaggedOf?._tag === "invalid" &&
     ["task", "queue", "profile"].every((t) => untaggedOf.problems[0]?.allowed?.includes(t)) &&
@@ -1061,7 +1061,7 @@ const bareItemRef = refusal("edit", {
 const bareOf = refusal("find", { of: "t1" });
 check(
   "a value that isn't an object where a tagged one goes is refused as taking an object, naming the kinds it may be",
-  namesTags(bareInput, ["inputs", 0], ["link", "file", "result"]) &&
+  namesTags(bareInput, ["inputs", 0], ["link", "file", "result", "search"]) &&
     namesTags(bareRef, ["ref"], ["task", "setting"]) &&
     namesTags(bareChoice, ["batch", 0, "patch", "choices", "seedLimit"], ["seeded"]) &&
     namesTags(bareItemRef, ["batch", 0, "ref"], ["task", "setting"]) &&
