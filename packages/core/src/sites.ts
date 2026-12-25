@@ -9817,6 +9817,7 @@ export const makeSites = Effect.fn(function* (deps: {
                   report,
                   ...(ownId === undefined ? {} : { own: ownId }),
                   ...(watching ? { watching: true as const } : {}),
+                  ...(givenLink(step, fromList) ? { given: true as const } : {}),
                   ...(walk === undefined
                     ? {}
                     : {

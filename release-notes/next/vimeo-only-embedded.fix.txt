@@ -1,0 +1,1 @@
+A Vimeo video that plays only on its owner's page now says so when you paste its own link, and no longer holds up your other Vimeo downloads.

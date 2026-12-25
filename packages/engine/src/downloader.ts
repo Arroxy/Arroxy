@@ -134,6 +134,9 @@ export interface Instance {
     // `live_not_supported_yet`.  `fetch` of that offer's data fails the
     // same, running nothing, until live recording is built.
     readonly watching?: true;
+    // A link a person gave, not a list's entry: where its site refused it,
+    // the downloader may ask the site once more, for why.
+    readonly given?: true;
     readonly run: Run;
     readonly report: ProbeReport;
   }) => Effect.Effect<Probe, DownloaderError, Scope.Scope>;

@@ -119,6 +119,7 @@ interface Call {
   readonly fresh?: true;
   readonly walk?: Walk;
   readonly own?: string;
+  readonly given?: true;
   readonly report: Report;
   readonly end: Deferred.Deferred<unknown, DownloaderError>;
   readonly closed: Deferred.Deferred<void>;
@@ -152,7 +153,7 @@ const fake = (calls: Queue.Queue<Call>): Downloader => ({
   filtersAtSite: [],
   open: ({ route }) =>
     Effect.succeed<Instance>({
-      probe: ({ link, walk, own, run, report }) =>
+      probe: ({ link, walk, own, given, run, report }) =>
         Effect.gen(function* () {
           const end = yield* Deferred.make<unknown, DownloaderError>();
           const closed = yield* Deferred.make<void>();
@@ -167,6 +168,7 @@ const fake = (calls: Queue.Queue<Call>): Downloader => ({
             closed,
             ...(walk === undefined ? {} : { walk }),
             ...(own === undefined ? {} : { own }),
+            ...(given === undefined ? {} : { given }),
           });
           return (yield* Deferred.await(end)) as Probe;
         }),
@@ -547,6 +549,7 @@ const setupWith = (
       readonly epoch?: number;
       readonly watching?: true;
       readonly lookUp?: true;
+      readonly fromList?: true;
       // Its step and request when not the media's, and whether it is an
       // extra beside the task's main output.
       readonly request?: "subtitles" | "thumbnail";
@@ -565,6 +568,7 @@ const setupWith = (
           ...(x.item === undefined ? {} : { item: x.item }),
           ...(x.watching === undefined ? {} : { watching: x.watching }),
           ...(x.lookUp === undefined ? {} : { lookUp: x.lookUp }),
+          ...(x.fromList === undefined ? {} : { fromList: x.fromList }),
         },
         onEnd(task),
         x.extra ?? 0,
@@ -4742,6 +4746,19 @@ it.effect(
         failure: { code: "site_answered", params: { said: "Members of the channel only" } },
       });
       expect(e).not.toMatchObject({ failure: { params: { signIn: true } } });
+    }),
+);
+
+it.effect(
+  "a downloader may ask a site again why it refused only a link a person gave, not one a list added",
+  () =>
+    Effect.gen(function* () {
+      const { probe, call } = yield* setup;
+      yield* probe("a", "https://example.org/a");
+      expect((yield* call).given).toBe(true);
+      yield* TestClock.adjust("1 minute");
+      yield* probe("b", "https://example.org/b", { fromList: true });
+      expect((yield* call).given).toBe(undefined);
     }),
 );
 

@@ -748,6 +748,9 @@ export const failures = {
     "Its owner protected this with a password, which Arroxy can't enter yet",
     site,
   ),
+  // Its owner lets it play only on sites they chose: the link of a page there
+  // downloads it, as its own can't.
+  embedded_only: fl("site", "{site} plays this video only on the page it's embedded in", site),
   // Reddit answers every account's New, Hot and Rising lists, a search and
   // r/all, signed in or not, with a block, which nothing the person does lifts.
   reddit_list_refused: fl(

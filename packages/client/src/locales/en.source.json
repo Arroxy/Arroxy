@@ -1032,6 +1032,10 @@
       "text": "Its owner protected this with a password, which Arroxy can't enter yet",
       "note": "Error: the owner of the video or album protected it with a password of its own, not an account's; Arroxy has no place to type one in this release."
     },
+    "embedded_only": {
+      "text": "{site} plays this video only on the page it's embedded in",
+      "note": "Error: the video's owner lets it play only inside certain web pages, not at its own link. The help under it says to paste that page's link. {site} is the video website's name, such as Vimeo."
+    },
     "token_sign_in_not_supported_yet": {
       "text": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
       "note": "Error: the website wants a sign-in this version of the app cannot do, so its links cannot be downloaded when they need one, until a later release. {site} is the website's name. Does not say how to fix it."
@@ -3533,6 +3537,10 @@
     "not_read": {
       "text": "The page may have changed. Arroxy gets newer downloaders as they come out.",
       "note": "Help sentence under a failed download that no downloader could read: the site's page may have changed, and later Arroxy updates may fix it. Retry is offered beside it."
+    },
+    "embedded_only": {
+      "text": "Paste that page's link instead.",
+      "note": "Help sentence under a failed download whose video plays only inside the web page it's embedded in (\"{site} plays this video only on the page it's embedded in\"): the person pastes the link of that web page into Arroxy instead of the video's own."
     },
     "kept_failing": {
       "text": "Arroxy tries it again by itself when {tool} is updated.",

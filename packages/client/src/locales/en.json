@@ -279,6 +279,7 @@
     "gone_or_closed": "{site} won't show this: it may be removed, or closed to this network",
     "preview_only": "{site} gave only a preview of this",
     "password_needed": "Its owner protected this with a password, which Arroxy can't enter yet",
+    "embedded_only": "{site} plays this video only on the page it's embedded in",
     "token_sign_in_not_supported_yet": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
     "reddit_list_refused": "Reddit won't show this list, even signed in. Its Top and Best lists work",
     "share_not_followed": "This share link doesn't lead to a post or profile",
@@ -1000,6 +1001,7 @@
   "failure_help": {
     "preview_only": "{signedIn, select, true {The account you're signed in with gets only the preview. Sign in with another account, then press Retry.} other {The full version is for paying members. If you have a membership, sign in with that account, then press Retry.}}",
     "not_read": "The page may have changed. Arroxy gets newer downloaders as they come out.",
+    "embedded_only": "Paste that page's link instead.",
     "kept_failing": "Arroxy tries it again by itself when {tool} is updated.",
     "started_over_often": "{count, plural, one {Arroxy started it over once. Retry starts it from the beginning again.} other {Arroxy started it over # times. Retry starts it from the beginning again.}}"
   },

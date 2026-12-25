@@ -18027,6 +18027,7 @@ export const makeTasks = (
     streamed_only: none, // retry is the task's verb
     token_sign_in_not_supported_yet: none,
     password_needed: none, // a choice that takes one: not built
+    embedded_only: none, // that page's link is a new download
     reddit_list_refused: none,
     share_not_followed: none,
     no_files: none,

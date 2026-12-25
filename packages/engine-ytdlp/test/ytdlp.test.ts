@@ -175,6 +175,7 @@ const probeWith = (
     ytdlp?: ToolRef;
     ffmpeg?: ToolRef;
     watching?: true;
+    given?: true;
     walk?: Walk;
     http?: HttpClient.HttpClient;
     scratch?: string;
@@ -210,6 +211,7 @@ const probeWith = (
         report: rec.report,
         ...(opts.own === undefined ? {} : { own: opts.own }),
         ...(opts.watching === undefined ? {} : { watching: opts.watching }),
+        ...(opts.given === undefined ? {} : { given: opts.given }),
         ...(opts.walk === undefined ? {} : { walk: opts.walk }),
       }),
     );
@@ -4099,6 +4101,11 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
   // Hand-written from `vimeo.py` and `pornhub.py` (2026.12.12), the last
   // as issue 16450 quotes it.
   [
+    "ERROR: [vimeo] 1: Cannot download embed-only video without embedding URL. Please call yt-dlp with the URL of the page that embeds this video.",
+    "embedded_only",
+    "final",
+  ],
+  [
     "ERROR: [vimeo] 1: This video is protected by a password, use the --video-password option",
     "password_needed",
     "final",
@@ -5073,6 +5080,57 @@ describe("browser read", () => {
       }).pipe(Effect.provide(NodeFileSystem.layer)),
   );
 });
+
+// The line and the page's text are captured (2026-12-26, yt-dlp 2026.12.12 and a
+// plain request, for one public video); the page of a network Vimeo refuses is
+// hand-written.
+it.effect(
+  "a pasted Vimeo video refused because its owner lets it play only on their page says so, asked once, and stops no other download at Vimeo; a list's entry isn't asked about, and a refused network stays one",
+  () =>
+    Effect.gen(function* () {
+      const refusal = {
+        exit: 1,
+        stderr: [
+          'ERROR: [vimeo] 505682113: Got HTTP Error 403 when using impersonate target "chrome-152:windows-10". If you are using a data center IP or VPN/proxy, your IP may be blocked',
+        ],
+      };
+      const seen: Array<string> = [];
+      const looked = (link: string, page: string, given?: true) =>
+        Effect.map(
+          probeWith(refusal, {
+            link,
+            ...(given === undefined ? {} : { given }),
+            http: HttpClient.make((request) =>
+              Effect.sync(() => {
+                seen.push(request.url);
+                return HttpClientResponse.fromWeb(request, new Response(page, { status: 403 }));
+              }),
+            ),
+          }),
+          (r) => errorOf(r.result),
+        );
+      const tied =
+        "<h1>Sorry</h1><p>Because of its privacy settings, this video cannot be played here.</p>";
+      const player = "https://player.vimeo.com/video/505682113";
+      const own = { code: "embedded_only", class: { _tag: "final" } };
+      const network = { code: "page_refused", class: { _tag: "cooldown", blocked: true } };
+      for (const [link, asked] of [
+        [player, player],
+        ["https://vimeo.com/505682113/0123abcdef", `${player}?h=0123abcdef`],
+        ["https://vimeo.com/channels/films/505682113", player],
+      ] as const) {
+        expect(yield* looked(link, tied, true)).toMatchObject(own);
+        expect(seen.splice(0)).toEqual([asked]);
+      }
+      expect(yield* looked(player, "<h1>Access denied</h1>", true)).toMatchObject(network);
+      expect(seen.splice(0)).toEqual([player]);
+      expect(yield* looked(player, tied)).toMatchObject(network);
+      // Refused with its page named, it is refused for something else.
+      const withPage = `${player}?referrer=https%3A%2F%2Ffilms.example.org%2F`;
+      expect(yield* looked(withPage, tied, true)).toMatchObject(network);
+      expect(seen).toEqual([]);
+    }),
+);
 
 // Captured: what yt-dlp 2026.12.12 gave for a public Go+ track, signed out
 // (`-J`, 2026-12-24), its links left out but its page's, which yt-dlp then

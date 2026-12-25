@@ -472,6 +472,13 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "removed",
     outcome: "gone",
   },
+  // Its owner lets it play only on sites they chose (`tiedToSites`).
+  {
+    from: /^vimeo/,
+    match: /Cannot download embed-only video without embedding URL/,
+    code: "embedded_only",
+    outcome: final,
+  },
   // Vimeo, whose API is asked for the event alone, and whose key for signed-in
   // requests a refused network doesn't get.
   { from: /^vimeo:event$/, match: /HTTP Error 404/, code: "removed", outcome: "gone" },
@@ -4751,6 +4758,36 @@ const smuggledId = (raw: string) => smuggled(raw, "force_videoid");
 // hold a key, and the link goes into the library and the file's tags.
 const VIMEO_HOST = /^(?:www\.|player\.)?vimeo\.com$/;
 const PAGE = "referrer";
+// How long a look at why Vimeo refused may take.
+const WHY_WAIT = "15 seconds";
+/**
+ * Whether Vimeo refuses the video `link` names because its owner lets it play
+ * only on sites they chose, as its player's page says.  yt-dlp (2026.12.12)
+ * asks that page too, but misses the words and blames the network.
+ */
+const tiedToSites = (link: string, run: Run): Effect.Effect<boolean> => {
+  const u = URL.canParse(link) ? new URL(link) : undefined;
+  // A video by its number, alone, after a list's or an owner's path, or before
+  // the key of an unlisted one; not a list by its own.
+  const video = /^(?!\/(?:album|showcase|event)\/\d+\/?$).*\/(\d+)(?:\/([\da-f]{10}))?\/?$/.exec(
+    u?.pathname ?? "",
+  );
+  // One asked for with its page was refused for something else.
+  if (u === undefined || !VIMEO_HOST.test(u.hostname) || u.searchParams.has(PAGE) || video === null)
+    return Effect.succeed(false);
+  const key = u.searchParams.get("h") ?? video[2];
+  const player = `https://player.vimeo.com/video/${video[1]}${key === undefined ? "" : `?h=${encodeURIComponent(key)}`}`;
+  const asked = Effect.gen(function* () {
+    const res = yield* run.http.execute(HttpClientRequest.get(player));
+    return res.status === 403 && /Because of its privacy settings/.test(yield* res.text);
+  }).pipe(
+    Effect.timeout(WHY_WAIT),
+    Effect.orElseSucceed(() => false),
+  );
+  return Effect.flatMap(run.spacing.get, (spacing) =>
+    spacing === undefined ? asked : Effect.delay(asked, Duration.millis(spacing)),
+  );
+};
 /** A link yt-dlp gave, as the core takes it. */
 const linkFrom = (raw: string): string => {
   const link = raw.replace(SMUGGLED, "");
@@ -5630,9 +5667,9 @@ const instance = (
 ): Instance => ({
   // The probe writes nothing; it runs in the call's scratch folder.  Given
   // a walk, it lists the link (see Listing).
-  probe: ({ link: given, walk, own, watching, run, report }) =>
+  probe: ({ link: asked, walk, own, watching, given, run, report }) =>
     Effect.gen(function* () {
-      const link = askedLink(given);
+      const link = askedLink(asked);
       const tools = yield* toolsOf(run, false);
       yield* writeRoute(route, run);
       const dump = dumpBy(tools.ytdlp, run);
@@ -5777,7 +5814,19 @@ const instance = (
             );
       const probed = yield* probedOf(one, link, dump, route, run, watching === true, told);
       return { _tag: "probed" as const, probed, appliedAtSite: [] };
-    }),
+    }).pipe(
+      Effect.catchIf(
+        (e) =>
+          given === true &&
+          e._tag === "engine_error" &&
+          e.class._tag === "cooldown" &&
+          e.class.blocked === true,
+        (e) =>
+          Effect.flatMap(tiedToSites(asked, run), (tied) =>
+            Effect.fail(tied ? engineError("embedded_only", final) : e),
+          ),
+      ),
+    ),
 
   // The media formats, the subtitle tracks and the thumbnail each come in
   // a run of their own, in that order.
