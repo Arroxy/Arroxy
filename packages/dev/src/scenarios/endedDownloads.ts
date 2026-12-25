@@ -22,7 +22,7 @@ const add = (ctx: Parameters<Scenario["build"]>[0], id: string, choices?: Obj) =
 
 // Cancels the download `ref` once its file is being fetched, as its Cancel
 // offers, and waits for it to end.
-const cancelFetching = (ctx: Parameters<Scenario["build"]>[0], ref: Obj) =>
+export const cancelFetching = (ctx: Parameters<Scenario["build"]>[0], ref: Obj) =>
   Effect.gen(function* () {
     const fetching = yield* until(ctx, ref, (r) =>
       (r["steps"] as ReadonlyArray<Obj>).some(

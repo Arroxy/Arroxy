@@ -56,6 +56,7 @@ const items = (dataFolder: string) =>
 const AREAS = [
   "Downloads",
   "Finished downloads",
+  "Library",
   "Questions",
   "Lists",
   "Tools",

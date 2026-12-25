@@ -57,6 +57,7 @@ import { noVideoList } from "./scenarios/noVideoList.ts";
 import { noVideoQuestion } from "./scenarios/noVideoQuestion.ts";
 import { dolbyQuestion } from "./scenarios/dolbyQuestion.ts";
 import { labelledQuestion } from "./scenarios/labelledQuestion.ts";
+import { library } from "./scenarios/libraryStates.ts";
 import { listDownloading, listTwoDownloading } from "./scenarios/listDownloading.ts";
 import { listQuestion } from "./scenarios/listQuestion.ts";
 import { profileFilterQuestion } from "./scenarios/profileFilterQuestion.ts";
@@ -156,6 +157,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "done-days": doneDays,
   "done-no-match": doneNoMatch,
   "done-files": doneFiles,
+  library,
   "held-step": heldStep,
   "paused-add": pausedAdd,
   pasted,
@@ -231,6 +233,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
       "kept-first",
     ],
   ],
+  ["Library", ["library"]],
   [
     "Questions",
     [

@@ -249,6 +249,37 @@ export const readme = {
     readonly done: number;
   };
 };
+/** The Library scenario's course and album: plain files, which finish with no tool. */
+export const libraryLists = [
+  {
+    id: "l-course",
+    kind: "playlist",
+    title: "Watercolour from zero",
+    catalog: { uploader: "Studio Lena" },
+    sky: "morning",
+    entries: ["Brushes and paper", "Your first wash", "Mixing greens", "Skies", "Wet on wet"],
+  },
+  {
+    id: "l-album",
+    kind: "album",
+    title: "Dusk",
+    catalog: { artist: "Northern Lights" },
+    sky: "night",
+    entries: ["Low sun", "Long shadows", "First star"],
+  },
+] as const;
+const libraryItems = (): ReadonlyArray<fixture.Item> =>
+  libraryLists.flatMap((l) =>
+    l.entries.map((title, i) =>
+      readmeFile({
+        id: `${l.id}${i + 1}`,
+        title,
+        by: "uploader" in l.catalog ? l.catalog.uploader : l.catalog.artist,
+        size: 0.1 * MB,
+        sky: lessonSkies[i % lessonSkies.length]!,
+      }),
+    ),
+  );
 /** The address id of each video of the README's running playlist, in its order. */
 export const readmeRunningIds: ReadonlyArray<string> = Array.from(
   { length: readme.runningList.count },
@@ -448,6 +479,7 @@ export const catalog = (): {
       })),
       ...oversize.map(tooBig),
       ...readmeItems(lessons, coast),
+      ...libraryItems(),
     ],
     options: {
       lists: [
@@ -610,6 +642,15 @@ export const catalog = (): {
           counted: true,
           entries: coast.map((l, i) => ({ item: l.id, title: l.title, ...shown(i) })),
         },
+        ...libraryLists.map((l) => ({
+          id: l.id,
+          kind: l.kind,
+          title: l.title,
+          catalog: l.catalog,
+          thumbnails: drawn(l.id, l.sky),
+          counted: true as const,
+          entries: l.entries.map((title, i) => ({ item: `${l.id}${i + 1}`, title })),
+        })),
         // A channel whose entries are its tabs, each a list: how many to keep
         // counts per tab.
         ...fixture
