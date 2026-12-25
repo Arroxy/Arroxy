@@ -16,10 +16,11 @@ export type Also = NonNullable<Plan["planned"][number]["also"]>[number];
  * A result's actions on its file, as its menu shows them: the copies, then
  * the changes to this file, in the core's order; `away`, the file's state
  * that disables them, when one does (a remake under way disables its own
- * alone, not the file), and `find`, the record's way to find
- * the file then (Find it, Point at the file).  A plain file, such as an
- * archive, has neither copies nor changes; its record's `state` says it is
- * away.
+ * alone, not the file); and `find`, the ways to say where the file is (Find
+ * it, Point at the file), which the core lists while the file is missing,
+ * and Point at the file alone once the file was relocated, by Arroxy or by a
+ * pick, as it may be the wrong one.  A plain file, such as an archive, has neither
+ * copies nor changes; its record's `state` says it is away.
  */
 export const fileActions = (actions: ReadonlyArray<Action>, state: Result["state"] | undefined) => {
   const onFile = actions.filter((a) => a.outcome !== undefined);
@@ -32,15 +33,8 @@ export const fileActions = (actions: ReadonlyArray<Action>, state: Result["state
     remakes.find((a) => a.unavailable !== undefined && a.unavailable !== "being_made")
       ?.unavailable ??
     (onFile.length === 0 && (state === "not_found" || state === "offline") ? state : undefined);
-  return {
-    copies,
-    remakes,
-    away,
-    find:
-      away === undefined
-        ? []
-        : actions.filter((a) => a.code === "find_it" || a.code === "pick_result_file"),
-  };
+  const find = actions.filter((a) => a.code === "find_it" || a.code === "pick_result_file");
+  return { copies, remakes, away, find };
 };
 
 /**

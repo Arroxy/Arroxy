@@ -1016,6 +1016,7 @@
     },
     "listFiles": "Each video you keep from the list becomes a download of its own.",
     "noFiles": "Nothing to show until the link is looked up.",
+    "rightFile": "Not the right file?",
     "extra": "(extra)",
     "output": {
       "pending": "Not made yet",

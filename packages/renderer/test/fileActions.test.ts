@@ -33,12 +33,11 @@ const act = (code: string, outcome?: "copy" | "in_place", more: object = {}) =>
     ...more,
   }) as unknown as Action;
 
-it("a menu lists a result's copies, then its changes to the file, in the core's order, and while the file is away the state that disables them and the record's way to find it", () => {
+it("a menu lists a result's copies, then its changes to the file, in the core's order, while the file is away the state that disables them, and the core's ways to say where the file is", () => {
   const plain = (code: string) =>
     ({ ...act(code), call: { _tag: "edit", batch: [] }, slots: [] }) as unknown as Action;
   const listed = [
     plain("open_file"),
-    plain("find_it"),
     act("trim", "copy"),
     act("loudness", "in_place"),
     act("convert", "copy"),
@@ -50,7 +49,9 @@ it("a menu lists a result's copies, then its changes to the file, in the core's 
   expect(grouped.remakes.map((a) => a.code)).toEqual(["loudness", "embed"]);
   expect([grouped.away, grouped.find]).toEqual([undefined, []]);
   const away = fileActions(
-    listed.map((a) => (a.outcome ? { ...a, unavailable: "not_found" } : a)) as never,
+    [plain("find_it"), ...listed].map((a) =>
+      a.outcome ? { ...a, unavailable: "not_found" } : a,
+    ) as never,
     "not_found",
   );
   expect(away.away).toBe("not_found");
@@ -58,6 +59,9 @@ it("a menu lists a result's copies, then its changes to the file, in the core's 
   // A plain file, such as an archive, has no copies or changes to say so.
   const archive = fileActions([plain("find_it"), plain("remove")], "not_found");
   expect([archive.away, archive.find.map((a) => a.code)]).toEqual(["not_found", ["find_it"]]);
+  // One Arroxy found again by itself may be the wrong one: it is there, and can be put right.
+  const moved = fileActions([...listed, plain("pick_result_file")], "present");
+  expect([moved.away, moved.find.map((a) => a.code)]).toEqual([undefined, ["pick_result_file"]]);
   // A remake of the file under way holds its remakes alone, and the file isn't away.
   const making = fileActions(
     listed.map((a) =>

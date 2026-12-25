@@ -5,7 +5,7 @@ import { fileFacts } from "@arroxy/client/file";
 import { checksLink } from "@arroxy/client/status";
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ActionIcon } from "@/components/action-icon";
 import { Hinted } from "@/components/hint";
 import { type More, Pane, type PaneFoot, SplitButton } from "@/components/pane";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -26,7 +27,7 @@ import { Bar, StatusBar, ToneIcon, useListLine, useStatusText } from "@/componen
 import type { Task } from "@/store";
 import { pasteFigures, pasteLinkOf } from "@/view/paste";
 import { usePastePane } from "@/screens/queue/pastePane";
-import { type Action, useListName, useNamedTasks, usePaste, useStore } from "@/store";
+import { type Action, useListName, useNamedTasks, usePaste, useResultNow, useStore } from "@/store";
 import { useTaskDetail } from "@/view/detail";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -69,6 +70,7 @@ import {
 import { useAsked, useRunner } from "@/view/run";
 import { isOver } from "@/view/downloadRows";
 import { trashAction, useTrash, withFiles } from "@/view/trash";
+import { fileActions } from "@/view/fileActions";
 import { useDoubleClick } from "@/components/list-grid";
 import { unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
@@ -726,6 +728,58 @@ export function TaskDetails({
   );
 }
 
+/**
+ * The ways to say where a result's file is, while the core lists any
+ * (`fileActions`): as buttons under a missing file, and, once it was
+ * relocated, a quiet one that asks whether it is the right file.  A button
+ * pressed that goes away, its file found, leaves the focus to the one beside it.
+ */
+function FindFile({ result, lost }: { result: string; lost: boolean }) {
+  const x = useText();
+  const record = useResultNow(result);
+  const run = useAct();
+  const label = useActionText();
+  const box = useRef<HTMLSpanElement>(null);
+  const pressed = useRef(false);
+  const whyId = useId();
+  const { find } = fileActions(record?.actions ?? [], record?.state);
+  const codes = find.map((a) => a.code).join(" ");
+  useEffect(() => {
+    if (!pressed.current || document.activeElement !== document.body) return;
+    pressed.current = false;
+    box.current?.querySelector("button")?.focus();
+  }, [codes]);
+  if (!find.length) return null;
+  return (
+    <span
+      ref={box}
+      className="mt-1 flex flex-wrap items-center gap-1.5"
+      onBlur={() => (pressed.current = false)}
+    >
+      {lost ? null : (
+        <span id={whyId} className="text-xs text-muted-foreground">
+          {x.t("details.rightFile")}
+        </span>
+      )}
+      {find.map((a) => (
+        <Button
+          key={a.code}
+          size="xs"
+          variant={lost ? "outline" : "ghost"}
+          aria-describedby={lost ? undefined : whyId}
+          onClick={() => {
+            pressed.current = true;
+            void run(a);
+          }}
+        >
+          <ActionIcon code={a.code} />
+          {label(a)}
+        </Button>
+      ))}
+    </span>
+  );
+}
+
 function Files({ t }: { t: Task }) {
   const x = useText();
   const reveal = useReveal();
@@ -736,6 +790,8 @@ function Files({ t }: { t: Task }) {
   const gone = filesGone(t);
   const lostOf = (o: Task["outputs"][number]) =>
     o.state === "delivered" && o.required && gone !== undefined;
+  // The row the ways to find the file are under: they are the result's, not a file's.
+  const main = t.outputs.findIndex((o) => o.state === "delivered" && o.required);
   // A file's row double-clicked answers as its download's row does: the main
   // file, the one the download's Open and Show in folder are for; an extra,
   // such as subtitles, shows in its folder, its one action, with Cmd/Ctrl or not.
@@ -807,6 +863,7 @@ function Files({ t }: { t: Task }) {
                   {outputStateText(x.t, o.state)}
                 </span>
               )}
+              {i === main && t.result ? <FindFile result={t.result.ref.id} lost={lost} /> : null}
             </span>
             {o.state === "delivered" && !lost && o.files[0] ? (
               <Button

@@ -9,6 +9,7 @@ import {
   Download,
   ExternalLink,
   File,
+  FileSearch,
   FileType,
   FolderOpen,
   Layers,
@@ -16,6 +17,7 @@ import {
   ListX,
   MessageSquare,
   MessageSquareWarning,
+  MousePointer2,
   Pause,
   Play,
   RotateCcw,
@@ -56,6 +58,9 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   change_container: FileType,
   embed: Layers,
   sponsorblock: ShieldBan,
+  // Where a file that moved is now.
+  find_it: FileSearch,
+  pick_result_file: MousePointer2,
 };
 
 /** The icon of the verb `code`, decorative beside its words; none for a verb without one. */

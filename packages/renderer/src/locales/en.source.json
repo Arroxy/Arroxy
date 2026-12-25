@@ -3605,6 +3605,10 @@
       "text": "Nothing to show until the link is looked up.",
       "note": "Empty message in the files tab: nothing can be shown until the link has been checked for its content."
     },
+    "rightFile": {
+      "text": "Not the right file?",
+      "note": "Question under a downloaded file that was moved and that Arroxy now has at a new place, just before a button 'Point at the file', with which the person shows Arroxy the right file if it took the wrong one."
+    },
     "extra": {
       "text": "(extra)",
       "note": "Small bracketed label after a file name marking it as an additional file, not the main one."

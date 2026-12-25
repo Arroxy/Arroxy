@@ -2411,6 +2411,12 @@ function RowMenu({
     record?.state,
   );
   const onFile = [...copies, ...remakes];
+  const finds = find.map((a) => (
+    <DropdownMenuItem key={a.code} onClick={() => run(a)}>
+      <ActionIcon code={a.code} />
+      {text(a)}
+    </DropdownMenuItem>
+  ));
   const fileItem = (a: Action) => (
     <DropdownMenuItem
       key={a.code}
@@ -2483,16 +2489,14 @@ function RowMenu({
                 <DropdownMenuLabel>
                   {x.t(`done.result.${away}`, { defaultValue: away })}
                 </DropdownMenuLabel>
-                {find.map((a) => (
-                  <DropdownMenuItem key={a.code} onClick={() => run(a)}>
-                    <ActionIcon code={a.code} />
-                    {text(a)}
-                  </DropdownMenuItem>
-                ))}
+                {finds}
                 {copies.map(fileItem)}
               </DropdownMenuGroup>
             ) : (
-              copies.map(fileItem)
+              <>
+                {copies.map(fileItem)}
+                {finds}
+              </>
             )}
             {remakes.length ? (
               <DropdownMenuGroup>
