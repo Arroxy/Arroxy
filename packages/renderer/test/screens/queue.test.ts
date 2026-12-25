@@ -94,7 +94,7 @@ test("opening Downloads with over 150 downloads waiting asks for the pictures of
 
 // Bug: every row read the whole store, or a context new at each message, so
 // each message of a running download drew every row in view.
-test("in a long Downloads list, a change to one download draws that row again and no other row", async () => {
+test("in a long Downloads list, a change to one download draws that row again and no other row; scrolling down hundreds of finished ones, each next page is there while the end is still two screens away, and in the table a jump to the end brings one and leaves the view where it is", async () => {
   // Every download is paused, so the core says nothing by itself.
   const { page, scenario } = await journey(browser, "paused-add");
   await withCore(scenario.data, (c) =>
@@ -130,22 +130,19 @@ test("in a long Downloads list, a change to one download draws that row again an
   for (const key of changed) await change(key);
   const others = Object.entries(await count.drawn()).filter(([key]) => !changed.includes(key));
   expect(others).toEqual([]);
-});
 
-// Bug: the next page was asked for only once the end showed, so each scroll met the end and
-// halted there, and a wheel that kept turning could stay stuck at it.
-test("scrolling down hundreds of finished downloads, each next page is there while the end is still two screens away, and in the table a jump to the end brings one and leaves the view where it is", async () => {
-  const { page, scenario } = await journey(browser, "done-many");
-  // More of them, ended as the scenario's are: added paused and cancelled together.
+  // Bug: the next page was asked for only once the end showed, so each scroll met the end and
+  // halted there, and a wheel that kept turning could stay stuck at it.
+  // Those finished here ended as `done-many`'s do: added paused and cancelled together.
   await withCore(
     scenario.data,
     (c) =>
       Effect.gen(function* () {
         const added = yield* c.call("add", {
           profile: "builtin.everything",
-          inputs: Array.from({ length: 300 }, (_, i) => ({
+          inputs: Array.from({ length: 350 }, (_, i) => ({
             _tag: "link",
-            url: `http://fixture.test/item/more-${i}`,
+            url: `http://fixture.test/item/ended-${i}`,
           })),
           want: "paused",
         });
@@ -161,21 +158,21 @@ test("scrolling down hundreds of finished downloads, each next page is there whi
   );
   await page.reload();
   const grid = page.getByRole("grid", { name: "Downloads" });
-  const count = async () => Number(await grid.getAttribute("aria-rowcount"));
-  // The first screenful, and what follows it by itself.
-  await expect.poll(count).toBeGreaterThan(100);
+  const listed = async () => Number(await grid.getAttribute("aria-rowcount"));
+  // The paused ones, the first screenful of the finished, and what follows that by itself.
+  await expect.poll(listed).toBeGreaterThan(170);
   const { x, y, width, height } = (await grid.boundingBox())!;
   await page.mouse.move(x + width / 2, y + height / 2);
   const below = () => grid.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
   const top = () => grid.evaluate((el) => el.scrollTop);
-  for (let read = await count(); read < 300; read = await count()) {
+  for (let read = await listed(); read < 380; read = await listed()) {
     // A screen at a time, as a hand turns it, until the end is two screens away.
-    while ((await count()) === read && (await below()) > 2 * height) {
+    while ((await listed()) === read && (await below()) > 2 * height) {
       const was = await top();
       await page.mouse.wheel(0, height);
       await expect.poll(top).toBeGreaterThan(was);
     }
-    await expect.poll(count).toBeGreaterThan(read);
+    await expect.poll(listed).toBeGreaterThan(read);
     expect(await below()).toBeGreaterThan(height);
   }
 
@@ -183,12 +180,12 @@ test("scrolling down hundreds of finished downloads, each next page is there whi
   await page.getByRole("button", { name: "Table", exact: true }).click();
   await page.reload();
   await expect(grid.getByRole("columnheader").first()).toBeVisible();
-  await expect.poll(count).toBeGreaterThan(100);
+  await expect.poll(listed).toBeGreaterThan(170);
   for (let jump = 0; jump < 2; jump++) {
-    const read = await count();
+    const read = await listed();
     await grid.evaluate((el) => el.scrollTo(0, el.scrollHeight));
     const at = await top();
-    await expect.poll(count).toBeGreaterThan(read);
+    await expect.poll(listed).toBeGreaterThan(read);
     // Within a screen: rows drawn for the first time may be a little taller than it took them for.
     expect(Math.abs((await top()) - at)).toBeLessThan(height);
   }
