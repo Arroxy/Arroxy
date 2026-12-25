@@ -78,6 +78,7 @@ import { runsTranslated } from "@arroxy/os/translated";
 import { inertOpener } from "@arroxy/os/opening";
 import { isFull, takeLock } from "@arroxy/os/lock";
 import { readOsRegion } from "@arroxy/os/region";
+import { makeErase } from "./erase.ts";
 import { makeSettings } from "./settings.ts";
 import { makeSizedLog } from "./sizedLog.ts";
 import { makeVotes } from "./votes.ts";
@@ -911,6 +912,7 @@ export const runDaemon = (
       dispatcher = yield* makeDispatcher(tasks.offer, tasks.held, tasks.worded).pipe(
         Scope.provide(core),
       );
+      const erasing = yield* makeErase(dataFolder).pipe(Scope.provide(core));
       const signIns = yield* makeSignIns({
         sql,
         hub,
@@ -937,6 +939,7 @@ export const runDaemon = (
         sites: rules.signInSites,
         profiled: Effect.orDie(Effect.map(settings.sitePlaces(), (ps) => ps.map((p) => p.key))),
         onKey: wake,
+        erasing,
         onMode: tasks.signInModeChanged,
         readBrowser: browserReader(host, dataFolder, flatpak),
         browsers: browserLook,

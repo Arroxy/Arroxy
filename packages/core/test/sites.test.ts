@@ -435,6 +435,7 @@ const setupWith = (
       gate?: { entered: Deferred.Deferred<void>; go: Deferred.Deferred<void> };
     } = { cookies: [] };
     const signIns = yield* makeSignIns({
+      erasing: (deletion) => deletion,
       sql,
       hub: yield* makeHub,
       settings: {

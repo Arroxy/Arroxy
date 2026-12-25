@@ -80,6 +80,7 @@ import { Cause, Deferred, Duration, Effect, Exit, Scope, Semaphore } from "effec
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { SqlClient } from "effect/sql";
 import { commandLine } from "@arroxy/os/commandLine";
+import type { Erasing } from "./erase.ts";
 import {
   dataFolderFiles,
   type Files,
@@ -421,6 +422,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // sign-ins holds as sites the user set (`select`).
   readonly profiled: Effect.Effect<ReadonlyArray<string>>;
   readonly onKey: (key: string) => Effect.Effect<void>;
+  readonly erasing: Erasing;
   // A site's sign-in mode, when it is used, or whether it works may have
   // changed: a site's own, or, with none, the setting every site without its
   // own follows.
@@ -1414,13 +1416,24 @@ export const makeSignIns = Effect.fn(function* (deps: {
         );
       const jar = yield* jarOf(push.source);
       const userAgent = push.userAgent ?? jar.userAgent;
-      yield* storeJar(push.source, {
+      const store = storeJar(push.source, {
         cookies: [
           ...(hosts === undefined ? [] : jar.cookies.filter((c) => !forHosts(c, hosts))),
           ...incoming,
         ],
         ...(userAgent === undefined ? {} : { userAgent }),
       });
+      // One gone was signed out of, cleared in Explore or ran out, and a
+      // session's with a new value is another sign-in's.
+      const session = new Set(deps.sites.flatMap(deps.sessionOf));
+      const named = (c: Cookie) =>
+        JSON.stringify([c.domain, c.path, c.name, ...(session.has(c.name) ? [c.value] : [])]);
+      const kept = new Set(incoming.map(named));
+      yield* jar.cookies.some(
+        (c) => !kept.has(named(c)) && (hosts === undefined || forHosts(c, hosts)),
+      )
+        ? deps.erasing(store)
+        : store;
       return { refused, ended };
     }).pipe(jars.withPermits(1));
   // Drops `sources`' cookies for a site's hosts.  Where Explore held some,
@@ -1447,7 +1460,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
           const at = yield* now;
           yield* sql`INSERT INTO signins_cleared (site, source, at) VALUES (${site}, ${source}, ${at})
             ON CONFLICT (site, source) DO UPDATE SET at = excluded.at`.pipe(Effect.orDie);
-        }).pipe(sql.withTransaction, Effect.orDie);
+        }).pipe(sql.withTransaction, Effect.orDie, deps.erasing);
       }
       return { held, marked };
     }).pipe(jars.withPermits(1));

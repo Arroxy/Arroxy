@@ -44,6 +44,7 @@ import { Reactivity } from "effect/reactivity";
 import { SqlClient, type SqlError, Statement } from "effect/sql";
 import type { Connection } from "effect/sql/SqlConnection";
 import { isBusy, isFull, sqliteCode } from "@arroxy/os/lock";
+import { oweWhole, writeWhole } from "./erase.ts";
 import { accountAnswers } from "./migrations/account-answers.ts";
 import { accountTries } from "./migrations/account-tries.ts";
 import { appearance } from "./migrations/appearance.ts";
@@ -80,7 +81,7 @@ import { replaceDamagedTexts } from "./damaged-texts.ts";
 import { randomId } from "./ids.ts";
 import { STARTING_PROFILE } from "./shipped.ts";
 import type { Micros } from "./time.ts";
-import { dataFolderFiles as files } from "./files.ts";
+import { dataFolderFiles as files, isFull as isDriveFull } from "./files.ts";
 
 // Each migration's statements, in order.  A database holds the first
 // `user_version` of them.  **A migration a release shipped never changes:**
@@ -125,6 +126,9 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   pickedFolders,
 ];
 export const SCHEMA = migrations.length;
+// The last schema of a version that only freed what it deleted
+// (`secure_delete`), 1.2.0's to 1.2.2's.
+const FREED_ONLY = 15;
 const KEEP_BACKUPS = 3;
 
 const drivePuts = Semaphore.makeUnsafe(1);
@@ -189,6 +193,9 @@ const open = (filename: string) =>
     // back, which the next delivery names around: a duplicate file, never a
     // lost download.
     yield* sql.unsafe("PRAGMA synchronous = NORMAL");
+    // What is deleted, such as an account's cookies, is overwritten in the
+    // file, not only freed there; `erase.ts` does so for what that leaves.
+    yield* sql.unsafe("PRAGMA secure_delete = ON");
     return sql;
   }).pipe(Effect.provide(Reactivity.layer));
 
@@ -517,7 +524,7 @@ const noRoom = (cause: Cause.Cause<unknown>, file: string, sql: Database, backup
   Effect.gen(function* () {
     const e = Cause.squash(cause);
     const short = e instanceof DriveFull ? e.missing : 0;
-    if (!isFull(e) && short === 0) return undefined;
+    if (!isFull(e) && !isDriveFull(e) && short === 0) return undefined;
     const size = yield* sizeOf(file);
     const log = yield* sizeOf(`${file}-wal`);
     const folder = path.dirname(file);
@@ -662,9 +669,16 @@ export const openDatabase = (
         return { _tag: "failed", failure };
       }
       yield* sql.unsafe("PRAGMA wal_autocheckpoint = 0");
+      // What the update is to have erased is kept before it: the start after
+      // one sees no update.  A repair from the copy needs none of the cookies
+      // in it: Explore hands its own over again.
+      //
       // The failure's own cause is the one record of which step stopped the
       // update and why: the boot failure carries only the version and the copy.
-      const failure = yield* migrateDamaged(sql, roomToWriteBack(sql, file)).pipe(
+      const failure = yield* Effect.andThen(
+        oweWhole(dataFolder, schema <= FREED_ONLY),
+        migrateDamaged(sql, roomToWriteBack(sql, file)),
+      ).pipe(
         Effect.as(undefined),
         Effect.catchCause((cause) =>
           Effect.andThen(
@@ -684,6 +698,8 @@ export const openDatabase = (
         Effect.catch((e) => Effect.logWarning("older database copies not removed", e)),
       );
     }
+    // As part of the update, or of the start after one that was cut short.
+    yield* writeWhole(dataFolder, onMigrating(schema, SCHEMA));
     const reading = SqliteClient.make({ filename: file, readonly: true, busyTimeout: 0 }).pipe(
       Effect.provide(Reactivity.layer),
     );

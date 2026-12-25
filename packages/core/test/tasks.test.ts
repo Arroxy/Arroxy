@@ -1428,6 +1428,7 @@ const setup = Effect.gen(function* () {
   // Tasks, its Dispatcher and the front over them, as a start of the daemon
   // makes them.
   const signIns = yield* makeSignIns({
+    erasing: (deletion) => deletion,
     sql: db.sql,
     hub,
     settings: settings.signIns,
