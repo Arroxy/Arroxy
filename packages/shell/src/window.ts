@@ -106,6 +106,7 @@ type Single = {
   readonly "arroxy:update": ShellBridge["update"]["install"];
   readonly "arroxy:pick": ShellBridge["pick"];
   readonly "arroxy:reveal": ShellBridge["reveal"];
+  readonly "arroxy:show-logs": ShellBridge["showLogs"];
   readonly "arroxy:install-tool": ShellBridge["installTool"];
   readonly "arroxy:tray": ShellBridge["tray"];
   readonly "arroxy:hotkey": ShellBridge["hotkey"]["state"];

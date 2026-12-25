@@ -291,6 +291,7 @@ function standInMain() {
       revealed.push(file);
       return "missing";
     },
+    "arroxy:show-logs": async () => void revealed.push("logs"),
     "arroxy:pick": async (need: string, title: string, at?: string) => {
       picks.push({ need, title, ...(at === undefined ? {} : { at }) });
       return picked;

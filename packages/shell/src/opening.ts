@@ -1,6 +1,6 @@
 // What the app hands to the user's other programs on the window's behalf:
 // a file shown in the file manager and a page in the system browser
-// (`ShellBridge`'s `reveal`, `window.ts`'s handler).  The window is never
+// (`ShellBridge`'s `reveal` and `showLogs`, `window.ts`'s handler).  The window is never
 // trusted with the choice: whatever it asks, nothing handed over runs a
 // program.  A file opened in its app is the core's (`@arroxy/os/opening`).
 
@@ -30,6 +30,13 @@ export const reveal = (given: unknown, to: FileHandOff): "shown" | "missing" | "
   if (!fs.existsSync(file)) return "missing";
   to.showItemInFolder(file);
   return "shown";
+};
+
+/** `ShellBridge.showLogs`, for the log of the core on `dataFolder` (the core's log.ts). */
+export const showLogs = (dataFolder: string, to: FileHandOff) => {
+  const folder = path.join(dataFolder, "logs");
+  const left = [path.join(folder, "arroxy.log"), folder].find((f) => fs.existsSync(f));
+  to.showItemInFolder(left ?? dataFolder);
 };
 
 /** Whether `url` is a web page, for the system browser: http or https, nothing else. */

@@ -943,7 +943,7 @@ const main = async () => {
   answerCommand();
   answerUpdate();
   answerApp();
-  answerDialogs(() => window);
+  answerDialogs(() => window, dataFolder);
   answerInstallTool();
   answerRenderer("arroxy:tray", showsTray);
   answerRenderer("arroxy:capture", () => captureWindow(window));

@@ -1472,6 +1472,7 @@
       "lists": "Playlists and channels",
       "extras": "File types and extras",
       "updates": "Updates and tools",
+      "logs": "Logs",
       "about": "About and privacy"
     },
     "themes": {
@@ -1648,6 +1649,10 @@
     "toolTrial": "Before using your own {tool}",
     "toolUse": "Use your {tool}",
     "diagnosticsHint": "Versions, this computer, the tools, their recent errors, how your last downloads went and the last lines of Arroxy's log, without titles, links or sign-ins.",
+    "logs": {
+      "hint": "It names sites, but no titles or links. A feedback report carries its last lines, unless you turn diagnostics off.",
+      "problems": "Problems only"
+    },
     "other": "Other",
     "movedFiles": "Moved files",
     "lookInHint": "When a file Arroxy made is moved or renamed, Arroxy looks for it in these folders and in the folders it downloads into. When you use Point at the file on a moved file, its folder is added here.",
@@ -1754,6 +1759,7 @@
       "profile": "template",
       "fileFolder": "path directory location save where",
       "version": "update upgrade release changelog",
+      "logs": "errors problems history journal debug",
       "tools": "update version path binary",
       "goBack": "downgrade previous old version uninstall",
       "reset": "factory clear erase delete start over",

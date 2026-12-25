@@ -82,6 +82,8 @@ const things = [
   "sleep_when_done",
   // Reset Arroxy carried out, whatever parts it took.
   "reset",
+  // Settings' Logs opened, which reads the log by itself.
+  "logs",
 ] as const;
 type Thing = (typeof things)[number];
 
@@ -223,6 +225,12 @@ const timingOf = (write: Obj): ReadonlyArray<string> => {
 /** The marks a call makes. */
 export const usesOf = (c: Call): ReadonlyArray<string> => {
   const p = objOf(c.payload);
+  // Reading in the window is no use of it, so this marks the page alone.
+  if (c.client === "renderer" && c.method === "get") {
+    const fields = p["fields"];
+    const logs = objOf(p["ref"])["_tag"] === "diagnostics" && Array.isArray(fields);
+    return logs && fields.length === 1 && fields[0] === "log" ? ["logs"] : [];
+  }
   const answer = objOf(c.answer);
   if (p["dryRun"] === true || answer["outcome"] === "refused") return [];
   // A write's items that did something, but a crash the window reports by itself.

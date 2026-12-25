@@ -1,8 +1,8 @@
 // The pages of Settings: under which heading each stands in the list, which
 // of the user's defaults it holds, and where a link into Settings lands. A
 // page answers one question a person comes with (where do my files go, why is
-// it slow, which subtitles), and none is much longer than a screen and a half
-// (DESIGN.md, "Settings take T3 Code's settings layout").
+// it slow, which subtitles), and none but Logs is much longer than a screen and
+// a half (DESIGN.md, "Settings take T3 Code's settings layout").
 import { choiceGroups, type ChoiceRow, type Key } from "@/view/choices";
 import { rowOf } from "@/view/choiceEditor";
 import type { SettingsAt } from "@/view/nav";
@@ -23,6 +23,7 @@ export type Page =
   | "lists"
   | "extras"
   | "updates"
+  | "logs"
   | "about";
 
 /** The list's headings, each over its pages. The profiles picked by link get a page of their own after Downloads. */
@@ -33,7 +34,7 @@ export const headings: ReadonlyArray<{
   { id: "app", pages: ["appearance", "computer", "library", "explore"] },
   { id: "downloading", pages: ["downloads", "speed", "converting", "network"] },
   { id: "defaults", pages: ["pinned", "video", "subtitles", "lists", "extras"] },
-  { id: "arroxy", pages: ["updates", "about"] },
+  { id: "arroxy", pages: ["updates", "logs", "about"] },
 ];
 
 /**

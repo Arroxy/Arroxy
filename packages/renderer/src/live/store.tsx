@@ -20,8 +20,10 @@ import {
   AddRecord,
   FeedbackRecord,
   GoBackRecord,
+  GotProjected,
   ResetRecord,
   ImportRecord,
+  LogLine,
   NotesRecord,
   SitePageRecord,
   LyricsRecord,
@@ -401,6 +403,7 @@ const shell: Shell | undefined = shellBridge && {
   hotkey: shellBridge.hotkey,
   notifications: shellBridge.notifications,
   versions: shellBridge.versions,
+  showLogs: shellBridge.showLogs,
 };
 
 /**
@@ -531,6 +534,14 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       read(ResetRecord, await call("get", { ref: { _tag: "reset_arroxy" } })) as ResetRead,
     notes: async (language) =>
       read(NotesRecord, await call("get", { ref: { _tag: "notes", language } })) as NotesRead,
+    logs: async () => {
+      const r = read(
+        GotProjected,
+        await call("get", { ref: { _tag: "diagnostics" }, fields: ["log"] }),
+      );
+      const { log } = r.fields as { readonly log?: ReadonlyArray<unknown> };
+      return (log ?? []).map((l) => read(LogLine, l));
+    },
     getTask: async (id) =>
       read(TaskRecord, await call("get", { ref: { _tag: "task", id } })) as Task,
     taskRevisions: async (ids) => {

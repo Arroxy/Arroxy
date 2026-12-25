@@ -246,6 +246,8 @@ export type ShellBridge = {
   ) => Promise<ReadonlyArray<string>>;
   /** Shows a file or folder in the file manager; a network path is never looked up. */
   readonly reveal: (file: string) => Promise<"shown" | "missing" | "refused">;
+  /** Shows the log's file in the file manager, or, once a person deleted it, the folder that is left. */
+  readonly showLogs: () => Promise<void>;
   /**
    * Opens a terminal that runs the core's offered install of `tool`;
    * false when no terminal could start; rejects when the core offers none now.

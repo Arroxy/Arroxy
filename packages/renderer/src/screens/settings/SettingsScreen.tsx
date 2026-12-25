@@ -36,6 +36,7 @@ import {
   Pin,
   RefreshCw,
   RotateCcw,
+  ScrollText,
   Search,
   Undo2,
 } from "lucide-react";
@@ -114,6 +115,7 @@ import { APP_LINKS } from "@arroxy/client/appLinks";
 import { codeKey, settingHintText } from "@arroxy/client/text";
 import { Appearance } from "./Appearance";
 import { Defaults, DefaultsProvider, PinnedDefaults } from "./Defaults";
+import { Logs } from "./Logs";
 import { headings, landing, type Page, pageOfChoice } from "./pages";
 import { Reset } from "./Reset";
 import { Tools } from "./Tools";
@@ -134,6 +136,7 @@ const icons: Record<Page, LucideIcon> = {
   lists: ListVideo,
   extras: Paperclip,
   updates: RefreshCw,
+  logs: ScrollText,
   about: Info,
 };
 // The settings this window places; any other the core serves goes under Other.
@@ -504,6 +507,8 @@ function PageOf({ k, go }: { k: Page; go: (k: Page) => void }) {
       return <DefaultsPage k={k} />;
     case "updates":
       return <Updates />;
+    case "logs":
+      return <Logs open={() => go("logs")} />;
     case "about":
       return <About />;
   }

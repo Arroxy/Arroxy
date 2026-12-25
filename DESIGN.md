@@ -723,7 +723,7 @@ the page a centred column of titled groups, each a rounded card of rows divided 
 A row the user set, where Arroxy ships a value, has a reset mark beside its name.
 The header repeats the picked page on purpose: it is where the person is, and in less room the only one shown.
 
-**Settings has many short pages, each for one question a person comes with**, such as where files go, why it is slow or which subtitles, and none is much longer than a screen and a half.
+**Settings has many short pages, each for one question a person comes with**, such as where files go, why it is slow or which subtitles, and none is much longer than a screen and a half, but Logs, which is a list.
 The user's defaults have a heading of their own over their pages, each of which says first what defaults are; the folder and names stand on Downloads all the same, where people look for them.
 The first of them is Pinned: the pinned choices of every choices editor, the one set they all share, with the same pin and the same way back to the starting ones.
 A pinned choice stands on its own page too, its pin lit, since Pinned is another page here and not the top of the same one: without it Video and sound would lack the quality people come there for.

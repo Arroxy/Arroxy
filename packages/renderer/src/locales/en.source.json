@@ -5211,6 +5211,11 @@
         "text": "Updates and tools",
         "note": "Name of the Settings section in the side navigation for app updates and the helper tools the app downloads and keeps current."
       },
+      "logs": {
+        "text": "Logs",
+        "note": "Name of a Settings page in the side navigation: the lines of what Arroxy did and what went wrong, such as a download that failed or a tool that was updated. The word people know from other apps for such a page.",
+        "limit": 20
+      },
       "about": {
         "text": "About and privacy",
         "note": "Name of the last Settings page in the side navigation: the app's version and links, the switch for usage reports, and Reset."
@@ -5848,6 +5853,17 @@
       "text": "Versions, this computer, the tools, their recent errors, how your last downloads went and the last lines of Arroxy's log, without titles, links or sign-ins.",
       "note": "Explanatory line next to a button that saves a diagnostics report. It lists what the report contains (\"how your last downloads went\": whether each finished or failed) and says it excludes the downloads' titles, links and sign-ins."
     },
+    "logs": {
+      "hint": {
+        "text": "It names sites, but no titles or links. A feedback report carries its last lines, unless you turn diagnostics off.",
+        "note": "The first words on the Logs page, under its name: what the log holds, so a person knows they can post it, and that the last lines of it go with feedback they send. \"Diagnostics\" is the switch in the feedback form."
+      },
+      "problems": {
+        "text": "Problems only",
+        "note": "Button on the Logs page that stays pressed: shows only the lines of what went wrong, and hides the rest.",
+        "limit": 25
+      }
+    },
     "other": {
       "text": "Other",
       "note": "Heading of a Settings group for options that fit no other group."
@@ -6237,6 +6253,10 @@
       "version": {
         "text": "update upgrade release changelog",
         "note": "Never shown: words people type in Settings' search to find the row with Arroxy's version and its update when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "logs": {
+        "text": "errors problems history journal debug",
+        "note": "Never shown: words people type in Settings' search to find the page with what Arroxy did and what went wrong when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
       },
       "tools": {
         "text": "update version path binary",

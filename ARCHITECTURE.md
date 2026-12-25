@@ -1260,6 +1260,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **The log is one small file and the full one before it** (`log.ts`, over `sizedLog.ts`), `logs/arroxy.log` in the data folder, which clients read as the diagnostics' `log`.
   A failure is told as its task ends, as a list adds an entry already failed, or as a notice says what an extra or a rework failed with; a hold as its step gets it; so a new failure or hold shows with nothing to add, and only the holds of normal running are listed, to be left out.
   `log.ts` alone decides what a line holds: a param stays only where its type has no room for words, or where it is a time, one of Arroxy's tools or a known site.
+  Settings' Logs shows it, read once as the page opens by a `get` of that field alone, which is what marks the page as used.
   A report's form names the log's sites too (the feedback record's `sites`).
   Telling it never waits for the disk and never fails, since it is told of a full disk and of a drive that gives no answer.
   Why not a table: every later version would have to read it, and a person can open, post or delete a file without Arroxy.

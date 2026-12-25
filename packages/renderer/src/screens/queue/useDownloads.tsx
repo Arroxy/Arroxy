@@ -24,7 +24,6 @@ import { isAsk, useAskPlace } from "@/view/asks";
 import { compareTasks, type DoneSort, inOrder, pageOrder, runsByDay } from "@/view/doneSort";
 import {
   countOf,
-  dayKey,
   daysOf,
   isOver,
   placedIn,
@@ -186,19 +185,6 @@ export function useDownloads({
   });
 
   // ---- The finished part, by day.
-  const dayName = (at: Date) => {
-    const now = new Date();
-    if (dayKey(at) === dayKey(now)) return x.t("done.today");
-    const yesterday = new Date(now);
-    yesterday.setDate(now.getDate() - 1);
-    if (dayKey(at) === dayKey(yesterday)) return x.t("done.yesterday");
-    return new Intl.DateTimeFormat(x.lang, {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-    }).format(at);
-  };
   const more = read?.more ? { more: read.more } : {};
   // A row names its site only while those shown come from more than one.
   const omitSite =
@@ -223,7 +209,7 @@ export function useDownloads({
         ]
     : days.map((d, i) => ({
         key: `day:${d.key}`,
-        label: dayName(d.at),
+        label: x.dayHeading(d.at),
         tasks: d.tasks,
         finished: true,
         byDay: true,

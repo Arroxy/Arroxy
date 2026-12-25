@@ -94,6 +94,8 @@ const arroxyShell = {
   // network path, which it never looks up).
   pick: (need, title, at) => invoke("arroxy:pick", need, title, at),
   reveal: (file) => invoke("arroxy:reveal", file),
+  // The log's file in the file manager, for Settings' Logs.
+  showLogs: () => invoke("arroxy:show-logs"),
   // Electron's, Chromium's and Node's versions, for About.
   versions: () => invoke("arroxy:versions"),
   // Why no graphics card draws the window, if none does.

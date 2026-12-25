@@ -18,6 +18,7 @@ import type {
   NotesRecord,
   ListedRecord,
   PassageRecord,
+  LogLine as LogLineDef,
   ProfileGroupRecord,
   ProfileRecord,
   ItemRecord,
@@ -66,6 +67,8 @@ export type GoBackRead = Read<typeof GoBackRecord>;
 export type ResetRead = Read<typeof ResetRecord>;
 /** What changed in the running version and in each release since the one last seen. */
 export type NotesRead = Read<typeof NotesRecord>;
+/** One line of what Arroxy did and what went wrong. */
+export type LogLine = Read<typeof LogLineDef>;
 export type Add = Read<typeof AddRecord>;
 /** A file the library records, with the actions that fit it. */
 export type Result = Read<typeof ResultRecord>;
@@ -251,6 +254,7 @@ export type Shell = {
   readonly hotkey: ShellBridge["hotkey"];
   readonly notifications: ShellBridge["notifications"];
   readonly versions: ShellBridge["versions"];
+  readonly showLogs: ShellBridge["showLogs"];
 };
 export type { AppResult, CommandState, CommandUnsupported, HotkeyState };
 
@@ -441,6 +445,8 @@ export type Store = {
   resetArroxy: () => Promise<ResetRead>;
   /** What's new in `language`, as the window shows it: what changed since the version last seen. */
   notes: (language: string) => Promise<NotesRead>;
+  /** The log's newest lines, the newest first; none once its file was deleted. */
+  logs: () => Promise<ReadonlyArray<LogLine>>;
   /** An item's picture as the core serves it, as a URL; undefined while it has none. */
   thumbnail: (item: { readonly site: string; readonly id: string }) => Promise<string | undefined>;
   /**
