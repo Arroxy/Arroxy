@@ -5,7 +5,7 @@
 // This module alone decides what a line holds.  It never holds a title, a
 // link, an id, a file's name, a folder or a word a person typed: a param is
 // kept only where its type has no room for words, or where it is a time, one
-// of Arroxy's tools or a known site, and any other that the sentence names reads "…".  So
+// of Arroxy's tools or a known site, and any other reads "…".  So
 // a code added later is safe with no one thinking of the log.  A tool's own
 // words stay out too, since they quote links, ids and file names; the core's
 // own log, for its makers, holds them and stands apart (daemon.ts).
@@ -14,7 +14,7 @@ import { Effect, Schema, type Scope } from "effect";
 import { failures, holds } from "@arroxy/contract/codes";
 import { holdsWords } from "@arroxy/contract/marks";
 import { LogLine as Line } from "@arroxy/contract/records";
-import { english, ownEngineWords, putIn } from "./english.ts";
+import { english, ownEngineWords } from "./english.ts";
 import type { Files } from "./files.ts";
 import { siteSaid } from "./knownSites.ts";
 import { makeSizedLog } from "./sizedLog.ts";
@@ -90,7 +90,13 @@ const isTime = (v: string) => /^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/
 const isOurs = (engine: string) =>
   Object.hasOwn(toolWords, engine) || Object.hasOwn(ownEngineWords, engine);
 
-// What a line keeps of a code's params.
+// An object may hold a key its type doesn't name, and so a word.
+const isPlain = (v: unknown): boolean =>
+  Array.isArray(v) ? v.every(isPlain) : typeof v !== "object" || v === null;
+
+// A code's params as a line holds them: every one its type names, since a
+// client's sentence may name one the English doesn't, such as why a site
+// wants a sign-in.
 const kept = (
   entry: { readonly message: string; readonly params?: object },
   params: Params,
@@ -104,10 +110,11 @@ const kept = (
   };
   const types = (entry.params ?? {}) as { readonly [param: string]: Schema.Top | undefined };
   return Object.fromEntries(
-    Object.entries(putIn(entry, params)).map(([k, v]) => {
-      const type = types[k];
-      if (type !== undefined && !holdsWords(type) && Schema.is(type)(v)) return [k, v];
-      return [k, (typeof v === "string" ? known[k]?.(v) : undefined) ?? HIDDEN];
+    Object.entries(types).flatMap(([k, type]) => {
+      const v = params[k];
+      if (type === undefined || v === undefined) return [];
+      if (!holdsWords(type) && isPlain(v) && Schema.is(type)(v)) return [[k, v]];
+      return [[k, (typeof v === "string" ? known[k]?.(v) : undefined) ?? HIDDEN]];
     }),
   );
 };
@@ -191,9 +198,12 @@ export const sitesIn = (
 const decode = Schema.decodeUnknownOption(Line.strict);
 // A line of the file; none for one cut short, written by hand, or in a form
 // another version of Arroxy gave it.
-const parsed = (line: string): LogLine | undefined => {
+const parsed = (line: string, since = ""): LogLine | undefined => {
   try {
-    const read = decode(JSON.parse(line));
+    const json = JSON.parse(line) as { readonly at?: unknown };
+    // Before the decode, which costs far more, as a quiet week reads the whole log.
+    if (!(typeof json.at === "string" && json.at >= since)) return undefined;
+    const read = decode(json);
     return read._tag === "Some" ? read.value : undefined;
   } catch {
     return undefined;
@@ -233,9 +243,8 @@ export const makeLog = (
         Effect.map(file.lines, (lines) => {
           const out: Array<LogLine> = [];
           for (let i = lines.length - 1; i >= 0 && out.length < most; i--) {
-            const line = parsed(lines[i]!);
-            if (line !== undefined && (since === undefined || line.at >= rfc3339(since)))
-              out.push(line);
+            const line = parsed(lines[i]!, since === undefined ? undefined : rfc3339(since));
+            if (line !== undefined) out.push(line);
           }
           return out;
         }),

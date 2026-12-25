@@ -1805,7 +1805,8 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
 // What a report to Arroxy's maintainers carries beside the person's own
 // words: the app and the machine, the language of the device that
 // asks, and, when sent with the diagnostics, `diagnostics`, the redacted
-// diagnostics record as the exact text that leaves.  A send names its
+// diagnostics record, with only the last lines of its log, as the exact text
+// that leaves.  A send names its
 // revision and sends the record as it was then, whatever changed since, so
 // what was shown is what goes (writes.ts, `FeedbackSend`).  `lineRevision`
 // is the same revision, which clients of 1.0.1 name.

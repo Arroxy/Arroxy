@@ -47,7 +47,8 @@ export const daemonLog = (dataFolder: string) => path.join(dataFolder, "daemon.l
 
 /**
  * The log of a core that runs but doesn't answer: its own lines
- * (`--own-log`), or `daemonLog` where it wrote none.
+ * (`--own-log`), this start's or an earlier one's, or `daemonLog` where no
+ * core has written any.
  */
 export const coreLog = (dataFolder: string) => {
   const own = path.join(dataFolder, "core.log");

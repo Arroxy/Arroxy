@@ -36,8 +36,18 @@ it("no failure, hold or crash, whatever its params hold, puts a folder, a link, 
   expect(lines.filter((l) => JSON.stringify(l)?.includes("Ann"))).toEqual([]);
 });
 
+it("a line holds what a client's own sentence names and the English doesn't: why a site wants a sign-in, and … for a folder", () => {
+  const params = (code: string, given: object) =>
+    lineOf({ of: "hold", code, params: given }, (site) => site)?.params;
+  expect(params("sign_in", { site: "youtube", why: "members" })).toEqual({
+    site: "youtube",
+    why: "members",
+  });
+  expect(params("folder_full", { path: "/home/ann", need: 5 })).toEqual({ path: "…", need: 5 });
+});
+
 it.effect(
-  "trouble is told once an hour for each site, in words that name known sites and tools alone, and a normal wait not at all",
+  "trouble is told once an hour for each site, in words that name known sites and tools alone, and a normal wait not at all; a reader may ask for the newest lines, or those since a time, alone",
   () =>
     Effect.gen(function* () {
       const dir = yield* folder;

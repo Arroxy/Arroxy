@@ -648,7 +648,7 @@ it.runIf(onCiWindows)(
           () => "(tasklist failed)",
         );
         console.error(
-          `arroxy task --help: exited ${String(help?.seen.exited)}, output closed ${String(help?.seen.closed)}\noutput so far:\n${help?.seen.output.slice(-3000) ?? "(not run)"}\nprocesses:\n${running}\nthe default data folder held: ${String(lockHeld(defaultData()))}\ndaemon.log:\n${read(path.join(defaultData(), "daemon.log"))}\nthe command's side file:\n${read(path.join(osPlace(os.homedir(), shell, "win32").folders[0] ?? "", "arroxy.shim"))}`,
+          `arroxy task --help: exited ${String(help?.seen.exited)}, output closed ${String(help?.seen.closed)}\noutput so far:\n${help?.seen.output.slice(-3000) ?? "(not run)"}\nprocesses:\n${running}\nthe default data folder held: ${String(lockHeld(defaultData()))}\ndaemon.log:\n${read(path.join(defaultData(), "daemon.log"))}\ncore.log:\n${read(path.join(defaultData(), "core.log"))}\nthe command's side file:\n${read(path.join(osPlace(os.homedir(), shell, "win32").folders[0] ?? "", "arroxy.shim"))}`,
         );
       }
       // A command that never ended, with what it started; the installed

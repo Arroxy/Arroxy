@@ -1358,8 +1358,8 @@ export const makeFront = (deps: {
   // What a report to the maintainers carries beside the person's words:
   // `get` shows it and a send builds its body from the same record,
   // so what leaves is what was shown.  The diagnostics are the record above
-  // as text, less each tool's download progress, which moves every second
-  // while a tool sets up.  Absent where the core has no address for feedback.
+  // as text, its log cut to the newest lines of the last week, and less each
+  // tool's download progress, which moves every second while a tool sets up.  Absent where the core has no address for feedback.
   //
   // **What was shown is what goes:** the last answers are kept, by the ref
   // and the revision a send names them by, and that one is sent, whatever
