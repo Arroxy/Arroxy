@@ -1,1 +1,0 @@
-A download is no longer called finished when a slow drive says minutes later that it couldn't keep all of its file. The file is made again instead.

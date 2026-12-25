@@ -1,1 +1,0 @@
-On Windows, moving many files to the Recycle Bin is much faster: a file no longer waits for a program of its own to start.

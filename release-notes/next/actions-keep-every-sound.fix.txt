@@ -1,1 +1,0 @@
-Convert, Trim and Extract audio keep every sound track of a video that has several, not only one. MP3, FLAC and WAV hold one track: Arroxy now says which it leaves out, and a download as MP3 with all sound tracks no longer fails.

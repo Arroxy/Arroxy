@@ -1,1 +1,0 @@
-A stopped download goes on from where it was even when another program, such as antivirus, kept Arroxy from noting its size as it started. It used to start again from nothing.

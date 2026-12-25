@@ -1,1 +1,0 @@
-Try now on a download whose link stopped working no longer sends out every other download its site asked to wait.

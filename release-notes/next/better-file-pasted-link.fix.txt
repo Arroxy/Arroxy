@@ -1,1 +1,0 @@
-Also for a better file now works for a link you paste: where a site says a signed-in account gets more, Arroxy uses your sign-in for that video. It did nothing before.

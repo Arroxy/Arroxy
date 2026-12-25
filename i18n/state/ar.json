@@ -27077,16 +27077,16 @@
       "polished": true
     },
     "notes.v1_2_0.fixes": {
-      "hash": "b0983d54ee727dad",
-      "meaning": "5130dc6db14b8549",
+      "hash": "e6f511fa44cf95ed",
+      "meaning": "78ece03877f1619e",
       "terms": {
         "download": "تنزيل",
+        "paused": "متوقف مؤقتًا",
         "drive": "محرك أقراص"
       },
       "review": "ok",
-      "back": "Dozens of fixes. Downloads to a full or slow USB stick no longer get corrupted or restart repeatedly, and they resume automatically when space becomes available on a disk that was full. On Windows you can save straight to a drive such as a USB stick.",
-      "notes": "Use «ذاكرة فلاش USB» for the stick, and start a new sentence at «وتُستأنف» to make the long list of fixes easier to read.",
-      "polished": true
+      "back": "Dozens of fixes. Downloads to a full or slow USB flash drive no longer get corrupted or repeatedly start over, and they resume automatically when space becomes available on a drive that was full. A paused download still shows how much of it was completed after a restart. On Windows, you can save dir",
+      "notes": "Use the impersonal «يمكن الحفظ» in place of «يمكنك الحفظ» for a neutral instruction."
     },
     "notes.v1_2_0.move-to-trash_lead": {
       "hash": "01b33eedc2b5532a",
@@ -27216,6 +27216,106 @@
       "meaning": "d7676d360e18cb45",
       "review": "ok",
       "back": "In a wide window, you can see more at once, sort by size, name or date and choose the columns."
+    },
+    "notes.v1_2_0.big-lists_lead": {
+      "hash": "0eee8985f15e6c7a",
+      "meaning": "7c4799554c3f8c72",
+      "terms": {
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "Large lists stay fast."
+    },
+    "notes.v1_2_0.big-lists": {
+      "hash": "0c5a5cefcb2b4982",
+      "meaning": "63d3386bac18f4df",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Even with thousands of downloads, each one completes once its file is ready without waiting for the other downloads."
+    },
+    "notes.v1_2_0.start-and-limit_lead": {
+      "hash": "c1656636794abecd",
+      "meaning": "e6e315e54f66ce4a",
+      "review": "ok",
+      "back": "Choose the time and speed."
+    },
+    "notes.v1_2_0.start-and-limit": {
+      "hash": "46724707457c2206",
+      "meaning": "601e72b28cfe39aa",
+      "terms": {
+        "download": "تنزيل",
+        "limit": "حد"
+      },
+      "review": "ok",
+      "back": "Use the arrow next to Download to set a start time such as 2:00 in the morning tonight or a speed limit for that download alone. The limit can be changed during the download.",
+      "notes": "Name the menu opened by the arrow to make the opening more idiomatic."
+    },
+    "notes.v1_2_0.sleep-when-done_lead": {
+      "hash": "c5388482a8318055",
+      "meaning": "d1bb191d7ad48f8d",
+      "review": "ok",
+      "back": "Sleep when finished."
+    },
+    "notes.v1_2_0.sleep-when-done": {
+      "hash": "2ddae3b979d597ff",
+      "meaning": "a1c1545968e9aeaf",
+      "terms": {
+        "download": "تنزيل",
+        "computer": "الكمبيوتر",
+        "Downloads": "التنزيلات"
+      },
+      "review": "ok",
+      "back": "Enable this option from the Downloads menu, and the computer will enter sleep mode when the downloads are complete. You have one minute to cancel it.",
+      "notes": "Use «عند تفعيل هذا الخيار» for a gender-neutral opening."
+    },
+    "notes.v1_2_0.reset-arroxy": {
+      "hash": "995404fbaea21d81",
+      "meaning": "996bd6085da14613",
+      "terms": {
+        "download": "تنزيل",
+        "profile": "ملف التعريف",
+        "sign-in": "تسجيل الدخول",
+        "list": "قائمة",
+        "Settings": "الإعدادات"
+      },
+      "review": "ok",
+      "back": "The \"Reset Arroxy\" option in \"Settings › About\" clears what you select: your settings, your profiles, your sign-ins or the downloads list. The files that were downloaded stay, and Arroxy still knows which of them you have.",
+      "notes": "The ending «يعرف أيها لديك» is abrupt after «تبقى الملفات»; «ويظل Arroxy يعرف الملفات الموجودة لديك» joins more smoothly."
+    },
+    "notes.v1_2_0.sign-in-once": {
+      "hash": "b8d745c5c0bfd9e3",
+      "meaning": "1185f679707b95e8",
+      "terms": {
+        "download": "تنزيل",
+        "sign-in": "تسجيل الدخول"
+      },
+      "review": "ok",
+      "back": "When a site that Arroxy has no dedicated support for refuses your downloads and your sign-in session there was already active at the time of the refusal, Arroxy now tries one of those downloads using that session, unless you choose Never sign in.",
+      "notes": "Shorten «إجراء أحد هذه التنزيلات» to «إجراء أحدها» to avoid repeating «التنزيلات»."
+    },
+    "notes.v1_2_0.app-menu": {
+      "hash": "42aeb5f69b34673f",
+      "meaning": "255b6bbfd136da46",
+      "terms": {
+        "app": "تطبيق",
+        "icon": "رمز",
+        "Settings": "الإعدادات"
+      },
+      "review": "ok",
+      "back": "On Linux, the AppImage version now adds Arroxy to the applications menu so that its notifications display its name and icon. To disable this, use “Show Arroxy in the applications menu” in Settings.",
+      "notes": "Start the second sentence with «يمكن إيقاف ذلك من خلال خيار» to keep the instruction gender-neutral."
+    },
+    "notes.v1_2_0.ask-marks": {
+      "hash": "c3c5bc68f691c778",
+      "meaning": "74e9e4b55e8c5d35",
+      "terms": {
+        "usage reports": "تقارير الاستخدام",
+        "Settings": "الإعدادات"
+      },
+      "review": "ok",
+      "back": "Usage reports can now also mention, by names only, whether Arroxy's requests, such as asking for a star on GitHub or for feedback, appeared and whether you agreed to them. You can switch them off in Settings."
     }
   },
   "models": {

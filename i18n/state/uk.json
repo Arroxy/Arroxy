@@ -27175,16 +27175,16 @@
       "polished": true
     },
     "notes.v1_2_0.fixes": {
-      "hash": "b0983d54ee727dad",
-      "meaning": "5130dc6db14b8549",
+      "hash": "e6f511fa44cf95ed",
+      "meaning": "78ece03877f1619e",
       "terms": {
         "download": "завантаження",
+        "paused": "призупинено",
         "drive": "диск"
       },
       "review": "ok",
-      "back": "Dozens of fixes. Downloads to a full or slow USB stick no longer get corrupted or start over time and again. They resume on their own once space becomes available on a full disk. On Windows you can save straight to a drive such as a USB stick.",
-      "notes": "Give automatic resumption its own sentence to make the list of fixes easier to read.",
-      "polished": true
+      "back": "Dozens of fixes. These include downloads to a full or slow USB stick no longer getting corrupted or starting over repeatedly, downloads resuming automatically when space becomes available on a full disk, and a paused download still showing how much has already downloaded after a restart. In Windows,",
+      "notes": "Fold «Десятки виправлень» into the next sentence to keep the bullet to two sentences."
     },
     "notes.v1_2_0.move-to-trash_lead": {
       "hash": "01b33eedc2b5532a",
@@ -27323,6 +27323,107 @@
       "back": "In a wide window you can see more downloads at once, sort them by size, name or date, and choose columns.",
       "notes": "Use parallel verbs for seeing, sorting and choosing so the column action has a clear object.",
       "polished": true
+    },
+    "notes.v1_2_0.big-lists_lead": {
+      "hash": "0eee8985f15e6c7a",
+      "meaning": "7c4799554c3f8c72",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "Large lists work quickly."
+    },
+    "notes.v1_2_0.big-lists": {
+      "hash": "0c5a5cefcb2b4982",
+      "meaning": "63d3386bac18f4df",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Even when there are thousands of downloads, each one completes as soon as its file is ready and does not wait for the others."
+    },
+    "notes.v1_2_0.start-and-limit_lead": {
+      "hash": "c1656636794abecd",
+      "meaning": "e6e315e54f66ce4a",
+      "review": "ok",
+      "back": "Choose when and at what speed."
+    },
+    "notes.v1_2_0.start-and-limit": {
+      "hash": "46724707457c2206",
+      "meaning": "601e72b28cfe39aa",
+      "terms": {
+        "download": "завантаження",
+        "limit": "обмеження"
+      },
+      "review": "ok",
+      "back": "From the menu opened by the arrow beside the Download button, you can set a starting time such as 2:00 tonight, or a speed cap for this download only. The cap can also be changed during the download.",
+      "notes": "Use «У меню під стрілкою поруч із кнопкою» to simplify the opening."
+    },
+    "notes.v1_2_0.sleep-when-done_lead": {
+      "hash": "c5388482a8318055",
+      "meaning": "d1bb191d7ad48f8d",
+      "review": "ok",
+      "back": "Sleep mode after completion."
+    },
+    "notes.v1_2_0.sleep-when-done": {
+      "hash": "2ddae3b979d597ff",
+      "meaning": "a1c1545968e9aeaf",
+      "terms": {
+        "download": "завантаження",
+        "computer": "комп’ютер",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "Turn it on in the Downloads section's menu and the computer will enter sleep mode when the downloads finish. You will have a minute to cancel it.",
+      "notes": "Use «цей параметр» in place of «його» so the reference is clear."
+    },
+    "notes.v1_2_0.reset-arroxy": {
+      "hash": "995404fbaea21d81",
+      "meaning": "996bd6085da14613",
+      "terms": {
+        "download": "завантаження",
+        "profile": "профіль",
+        "sign-in": "вхід",
+        "list": "список",
+        "Settings": "Налаштування"
+      },
+      "review": "ok",
+      "back": "\"Reset Arroxy\" in the \"Settings › About\" section clears what you mark: settings, your own profiles, sign-ins to sites or the list of downloads. The downloaded files will stay, and Arroxy will go on knowing which of them you have.",
+      "notes": "«які з них у вас є» right after «Завантажені файли залишаться» sounds as if some might be missing; «а Arroxy й надалі знатиме, які файли у вас є» joins better."
+    },
+    "notes.v1_2_0.sign-in-once": {
+      "hash": "b8d745c5c0bfd9e3",
+      "meaning": "1185f679707b95e8",
+      "terms": {
+        "download": "завантаження",
+        "sign-in": "вхід"
+      },
+      "review": "ok",
+      "back": "If a site Arroxy has no special support for turns down your downloads and you had already signed into your account there at that point, Arroxy now tries to carry out one of them using your sign-in, unless you chose Never sign in.",
+      "notes": "«Скориставшись вашим поточним сеансом на сайті» reads more naturally than «використовуючи ваш вхід»."
+    },
+    "notes.v1_2_0.app-menu": {
+      "hash": "42aeb5f69b34673f",
+      "meaning": "255b6bbfd136da46",
+      "terms": {
+        "app": "програма",
+        "icon": "значок",
+        "Settings": "Налаштування"
+      },
+      "review": "ok",
+      "back": "On Linux, the AppImage now adds Arroxy to the applications menu so that its name and icon are shown in notifications. To turn this off, use the “Show Arroxy in the applications menu” option in Settings.",
+      "notes": "Use «у сповіщеннях Arroxy» to make the reference explicit and avoid the dangling «її»."
+    },
+    "notes.v1_2_0.ask-marks": {
+      "hash": "c3c5bc68f691c778",
+      "meaning": "74e9e4b55e8c5d35",
+      "terms": {
+        "usage reports": "звіти про використання",
+        "Settings": "Налаштування"
+      },
+      "review": "ok",
+      "back": "Usage reports can now state, by name only, whether Arroxy's requests, such as to give it a star on GitHub or leave feedback, appeared and whether you agreed to them. You can turn the reports off in Settings.",
+      "notes": "Place «лише назви» next to the reference to Arroxy's requests for a more natural sentence."
     }
   },
   "models": {

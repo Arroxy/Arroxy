@@ -4,7 +4,7 @@
       "any-file_lead": "Dilediğiniz dosyayı kaydedin.",
       "any-file": "Bir disk görüntüsünün, uygulamanın, arşivin veya belgenin bağlantısını yapıştırın; Arroxy dosyayı olduğu gibi ve kendi adıyla kaydeder.",
       "dont-ask-again": "Listeden birden fazla indirme kaldırırken Arroxy'nin önceden sormasını önleyebilirsiniz: “Bir daha sorma” kutusunu işaretleyin. Soruyu Ayarlar › Bu bilgisayar bölümünden yeniden açabilirsiniz.",
-      "fixes": "Onlarca düzeltme. Örneğin, dolu veya yavaş bir USB belleğe yapılan indirmeler artık bozulmuyor ve tekrar tekrar baştan başlamıyor; dolu bir diskte yer açılınca kendiliğinden devam ediyor. Windows'ta doğrudan bir sürücüye, örneğin bir USB belleğe kaydedebiliyorsunuz.",
+      "fixes": "Onlarca düzeltme. Örneğin, dolu veya yavaş bir USB belleğe yapılan indirmeler artık bozulmuyor ve tekrar tekrar baştan başlamıyor; dolu bir diskte yer açılınca kendiliğinden devam ediyor; duraklatılmış bir indirme de yeniden başlatmadan sonra ne kadar ilerlediğini göstermeye devam ediyor. Windows'ta doğrudan bir sürücüye, örneğin bir USB belleğe kaydedebiliyorsunuz; yolu çok uzun olan bir dosyayı çöp kutusuna taşımak da artık onu kalıcı olarak silmiyor.",
       "move-to-trash_lead": "Çöp kutusuna taşı.",
       "move-to-trash": "Biten bir indirmenin dosyalarını menüsünden çöp kutusuna gönderin; isterseniz birkaç indirmenin dosyalarını birden.",
       "one-list_lead": "Her şey tek listede.",
@@ -19,7 +19,17 @@
       "subtitles-any-language_lead": "Daha az tıklamayla istediğiniz dilde altyazı.",
       "subtitles-any-language": "“Tüm seçenekler” düğmesine basmadan tek bir indirme için istediğiniz altyazıları işaretleyin.",
       "table_lead": "Tablo halinde indirmeler.",
-      "table": "Geniş bir pencerede bir bakışta daha fazlasını görün; boyuta, ada veya tarihe göre sıralayın ve sütunları seçin."
+      "table": "Geniş bir pencerede bir bakışta daha fazlasını görün; boyuta, ada veya tarihe göre sıralayın ve sütunları seçin.",
+      "big-lists_lead": "Büyük listeler de hızlı.",
+      "big-lists": "Binlerce indirme olsa bile her biri, diğerlerini beklemeden dosyası hazır olur olmaz tamamlanır.",
+      "start-and-limit_lead": "Ne zaman ve ne hızda olacağını seçin.",
+      "start-and-limit": "“İndir”in yanındaki oktan bir başlangıç saati, örneğin bu gece 2:00, veya yalnızca o indirme için bir hız sınırı belirleyin. Sınır, indirme sürerken de değiştirilebilir.",
+      "sleep-when-done_lead": "Bitince uyku moduna geç.",
+      "sleep-when-done": "Bunu İndirmeler menüsünden açın; indirmeler bitince bilgisayarınız uyku moduna geçer. İptal etmek için bir dakikanız olur.",
+      "reset-arroxy": "Ayarlar › Hakkında bölümündeki “Arroxy'yi sıfırla”, işaretlediklerinizi temizler: ayarlarınız, kendi profilleriniz, oturumlarınız veya indirme listesi. İndirilen dosyalar kalır ve Arroxy hangilerinin sizde olduğunu bilmeye devam eder.",
+      "sign-in-once": "Arroxy'nin özel olarak desteklemediği bir site indirmelerinizi reddettiğinde ve o sitede oturumunuz zaten açıksa Arroxy artık indirmelerden birini oturumunuzla dener; “Asla oturum açma”yı seçtiyseniz denemez.",
+      "app-menu": "Linux'ta AppImage artık Arroxy'yi uygulamalar menünüze ekler; böylece bildirimlerinde adı ve simgesi görünür. Bunu kapatmak için Ayarlar'daki “Arroxy'yi uygulamalar menüsünde göster” seçeneğini kullanın.",
+      "ask-marks": "Kullanım raporları artık Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediğini ve bu isteklere evet deyip demediğinizi de yalnızca adlarla bildirebilir. Raporları Ayarlar'dan kapatabilirsiniz."
     },
     "v1_0_0": {
       "command-line_lead": "Arroxy terminalde.",

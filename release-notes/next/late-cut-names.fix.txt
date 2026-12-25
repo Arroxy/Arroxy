@@ -1,1 +1,0 @@
-A cut set while a file is already being made no longer names the whole file as a part, so Arroxy knows you have it.

@@ -1,1 +1,0 @@
-When Windows refuses to run gallery-dl, a link that yt-dlp can read now downloads. Before, it failed.

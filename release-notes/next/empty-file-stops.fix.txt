@@ -1,1 +1,0 @@
-A link to an empty file says at once that there is nothing to download. It used to try again without end.

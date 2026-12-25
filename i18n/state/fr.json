@@ -30142,16 +30142,16 @@
       "polished": true
     },
     "notes.v1_2_0.fixes": {
-      "hash": "b0983d54ee727dad",
-      "meaning": "5130dc6db14b8549",
+      "hash": "e6f511fa44cf95ed",
+      "meaning": "78ece03877f1619e",
       "terms": {
         "download": "téléchargement",
+        "paused": "en pause",
         "drive": "disque"
       },
       "review": "ok",
-      "back": "Dozens of fixes. Among them, downloads to a full or slow USB stick no longer end up corrupted or keep restarting. They resume by themselves once a full disk has space again, and on Windows you can save directly to a drive such as a USB stick.",
-      "notes": "Use « ne se corrompent plus » for a more natural description of the download fix.",
-      "polished": true
+      "back": "Dozens of fixes. Among other things, downloads to a full or slow USB flash drive no longer end up corrupted or restart endlessly, they resume by themselves as soon as a full disk has space again, and a paused download still shows where it left off after a restart. Under Windows, you can save directl",
+      "notes": "Use «les fichiers téléchargés ne sont plus endommagés» to make the first fix read more naturally."
     },
     "notes.v1_2_0.move-to-trash_lead": {
       "hash": "01b33eedc2b5532a",
@@ -30281,6 +30281,107 @@
       "meaning": "d7676d360e18cb45",
       "review": "ok",
       "back": "In a wide window, see more in one go, sort by size, name or date, and choose the columns."
+    },
+    "notes.v1_2_0.big-lists_lead": {
+      "hash": "0eee8985f15e6c7a",
+      "meaning": "7c4799554c3f8c72",
+      "terms": {
+        "list": "liste"
+      },
+      "review": "ok",
+      "back": "Long lists stay smooth.",
+      "polished": true
+    },
+    "notes.v1_2_0.big-lists": {
+      "hash": "0c5a5cefcb2b4982",
+      "meaning": "63d3386bac18f4df",
+      "terms": {
+        "download": "téléchargement"
+      },
+      "review": "ok",
+      "back": "With thousands of downloads, each one finishes as soon as its file is there without waiting for the others."
+    },
+    "notes.v1_2_0.start-and-limit_lead": {
+      "hash": "c1656636794abecd",
+      "meaning": "e6e315e54f66ce4a",
+      "review": "ok",
+      "back": "Choose when and at what speed."
+    },
+    "notes.v1_2_0.start-and-limit": {
+      "hash": "46724707457c2206",
+      "meaning": "601e72b28cfe39aa",
+      "terms": {
+        "download": "téléchargement",
+        "limit": "limite"
+      },
+      "review": "ok",
+      "back": "In the menu opened by the arrow next to Download, set a start time such as 2:00 tonight, or a speed limit for just this download. The limit can be changed during the download.",
+      "notes": "Write «à 2 h» for the time in running French text."
+    },
+    "notes.v1_2_0.sleep-when-done_lead": {
+      "hash": "c5388482a8318055",
+      "meaning": "d1bb191d7ad48f8d",
+      "review": "ok",
+      "back": "Put to sleep at the end."
+    },
+    "notes.v1_2_0.sleep-when-done": {
+      "hash": "2ddae3b979d597ff",
+      "meaning": "a1c1545968e9aeaf",
+      "terms": {
+        "download": "téléchargement",
+        "computer": "ordinateur",
+        "Downloads": "Téléchargements"
+      },
+      "review": "ok",
+      "back": "Enable this option in the Downloads menu and your computer goes to sleep once downloads finish. You have a minute to cancel sleep.",
+      "notes": "Write le menu « Téléchargements » to set off the screen label."
+    },
+    "notes.v1_2_0.reset-arroxy": {
+      "hash": "995404fbaea21d81",
+      "meaning": "996bd6085da14613",
+      "terms": {
+        "download": "téléchargement",
+        "profile": "profil",
+        "sign-in": "connexion",
+        "list": "liste",
+        "Settings": "Paramètres"
+      },
+      "review": "ok",
+      "back": "Reset Arroxy, in Settings › About, erases what you tick: your settings, your own profiles, your sign-ins or the list of downloads. The downloaded files are kept, and Arroxy still knows which ones you have.",
+      "notes": "Put the button's name in guillemets (« Réinitialiser Arroxy »), and end with « lesquels vous avez déjà » (in reset.about too), as the bare « lesquels vous avez » sounds clipped."
+    },
+    "notes.v1_2_0.sign-in-once": {
+      "hash": "b8d745c5c0bfd9e3",
+      "meaning": "1185f679707b95e8",
+      "terms": {
+        "download": "téléchargement",
+        "sign-in": "connexion"
+      },
+      "review": "ok",
+      "back": "When a site Arroxy doesn't specifically support refuses your downloads and you're already logged in there, Arroxy now tries one of them using your sign-in to that site, unless you chose Never sign in.",
+      "notes": "« En utilisant votre session sur ce site » reads more naturally after « vous y êtes déjà connecté »."
+    },
+    "notes.v1_2_0.app-menu": {
+      "hash": "42aeb5f69b34673f",
+      "meaning": "255b6bbfd136da46",
+      "terms": {
+        "app": "application",
+        "icon": "icône",
+        "Settings": "Paramètres"
+      },
+      "review": "ok",
+      "back": "On Linux, the AppImage now adds Arroxy to your applications menu so that its notifications display its name and icon. To disable the addition, use “Show Arroxy in the applications menu” in Settings.",
+      "notes": "Put « dans Paramètres » before the switch name so the two uses of « dans » do not run together."
+    },
+    "notes.v1_2_0.ask-marks": {
+      "hash": "c3c5bc68f691c778",
+      "meaning": "74e9e4b55e8c5d35",
+      "terms": {
+        "usage reports": "rapports d’utilisation",
+        "Settings": "Paramètres"
+      },
+      "review": "ok",
+      "back": "Usage reports can now also indicate, using just the names, whether Arroxy's requests were displayed and whether you accepted them, for instance when asked to give it a star on GitHub or leave feedback. You can disable the reports in Settings."
     }
   },
   "models": {

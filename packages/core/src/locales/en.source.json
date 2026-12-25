@@ -14,7 +14,7 @@
         "note": "A thing worth knowing in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. “Don't ask again” is a tick box (renderer confirm.never) and “Settings › This computer” a place in the app (renderer settings.title and settings.section.computer): use the catalogs' own words, and keep the ›."
       },
       "fixes": {
-        "text": "Dozens of fixes. Among them: downloads to a full or slow USB stick no longer end up damaged or start over again and again, they go on by themselves once a full disk has room, and on Windows you can save straight to a drive, such as a USB stick.",
+        "text": "Dozens of fixes. Among them: downloads to a full or slow USB stick no longer end up damaged or start over again and again, they go on by themselves once a full disk has room, a paused download still says how far it got after a restart, and on Windows, you can save straight to a drive, such as a USB stick, and moving a file with a very long path to the trash no longer deletes it for good.",
         "note": "A fix in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "move-to-trash_lead": {
@@ -76,6 +76,46 @@
       "table": {
         "text": "On a wide window, see more at once, sort by size, name or date, and pick the columns.",
         "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "big-lists_lead": {
+        "text": "Big lists keep up.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.0's release notes, shown in medium weight before its sentences in What's new: a short phrase. It means that Arroxy stays quick with lists of thousands of downloads."
+      },
+      "big-lists": {
+        "text": "With thousands of downloads, each one finishes as soon as its file is there, instead of waiting for the others.",
+        "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. A download finishes: it is shown as finished."
+      },
+      "start-and-limit_lead": {
+        "text": "Choose when and how fast.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "start-and-limit": {
+        "text": "Under the arrow beside Download, set a start time, such as tonight at 2:00, or a speed limit for that download alone. A limit can be changed while it downloads.",
+        "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. 2:00 is two in the morning. “Download” is the button."
+      },
+      "sleep-when-done_lead": {
+        "text": "Sleep when done.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.0's release notes, shown in medium weight before its sentences in What's new: a short phrase. It is the name of the switch, so use the app's own words for it."
+      },
+      "sleep-when-done": {
+        "text": "Turn it on in the menu of Downloads, and your computer goes to sleep once downloads are done, after a minute in which you can cancel.",
+        "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "reset-arroxy": {
+        "text": "Reset Arroxy, in Settings › About, clears what you tick: your settings, your own profiles, your sign-ins or the downloads list. Downloaded files stay, and Arroxy still knows which ones you have.",
+        "note": "A thing worth knowing in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. “Reset Arroxy” is the button's name and its four parts are the boxes in its question: use the app's own words for them. A reader must never think that downloaded files go. Its last sentence is also the second sentence of the client's `reset.about`, the text in Reset Arroxy's question: say it the same way in both."
+      },
+      "sign-in-once": {
+        "text": "When a site Arroxy has no special support for refuses your downloads and you're already signed in there, Arroxy now tries one of them with your sign-in, unless you chose Never sign in.",
+        "note": "A thing worth knowing in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. “Never sign in” is a value of the setting Where sign-ins come from: use the app's own words for it. “Already” matters: the person was signed in at the site when it refused, not later."
+      },
+      "app-menu": {
+        "text": "On Linux, the AppImage now adds Arroxy to your app menu, so its notifications show its name and icon. To turn it off, use Show Arroxy in the app menu, in Settings.",
+        "note": "A thing worth knowing in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. “Show Arroxy in the app menu” is a switch in Settings: use the app's own words for it. An AppImage is one of the forms Arroxy comes in on Linux."
+      },
+      "ask-marks": {
+        "text": "Usage reports can now also say whether Arroxy's requests, such as for a star on GitHub or for feedback, came up and got a yes, by name only. You can turn them off in Settings.",
+        "note": "A thing worth knowing in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. The requests are Arroxy's own requests to the person; “got a yes” means the person agreed, not merely answered. “By name only”: the reports hold only the names of these requests. “Them” in the second sentence are the usage reports."
       }
     },
     "v1_0_0": {

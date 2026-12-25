@@ -4,7 +4,7 @@
       "any-file_lead": "Beliebige Dateien speichern.",
       "any-file": "Fügen Sie einen Link zu einem Disk-Image, einer App, einem Archiv oder einem Dokument ein, und Arroxy speichert die Datei unverändert und unter ihrem eigenen Namen.",
       "dont-ask-again": "Wenn Sie mehrere Downloads aus der Liste entfernen, fragt Arroxy auf Wunsch vorher nicht mehr nach: Setzen Sie den Haken bei „Nicht mehr fragen“. Unter „Einstellungen › Dieser Computer“ schalten Sie die Frage wieder ein.",
-      "fixes": "Dutzende Fehlerbehebungen. Unter anderem werden Downloads auf einen vollen oder langsamen USB-Stick nicht mehr beschädigt und beginnen nicht mehr immer wieder von vorn; sie gehen von selbst weiter, sobald auf einem vollen Laufwerk wieder Platz ist. Unter Windows können Sie direkt auf einem Laufwerk speichern, etwa auf einem USB-Stick.",
+      "fixes": "Dutzende Fehlerbehebungen. Unter anderem werden Downloads auf einen vollen oder langsamen USB-Stick nicht mehr beschädigt und beginnen nicht mehr immer wieder von vorn; sie gehen von selbst weiter, sobald auf einem vollen Laufwerk wieder Platz ist, und ein pausierter Download zeigt auch nach einem Neustart noch, wie weit er gekommen ist. Unter Windows können Sie direkt auf einem Laufwerk speichern, etwa auf einem USB-Stick, und eine Datei mit sehr langem Pfad wird beim Verschieben in den Papierkorb nicht mehr endgültig gelöscht.",
       "move-to-trash_lead": "In den Papierkorb verschieben.",
       "move-to-trash": "Über das Menü eines fertigen Downloads können Sie seine Dateien in den Papierkorb verschieben, auch die von mehreren Downloads auf einmal.",
       "one-list_lead": "Alles in einer Liste.",
@@ -19,7 +19,17 @@
       "subtitles-any-language_lead": "Untertitel in jeder Sprache mit weniger Klicks.",
       "subtitles-any-language": "Haken Sie für einen einzelnen Download die gewünschten Untertitel an, ohne „Alle Optionen“ zu öffnen.",
       "table_lead": "Downloads als Tabelle.",
-      "table": "In einem breiten Fenster sehen Sie mehr auf einmal, sortieren nach Größe, Name oder Datum und wählen die Spalten selbst aus."
+      "table": "In einem breiten Fenster sehen Sie mehr auf einmal, sortieren nach Größe, Name oder Datum und wählen die Spalten selbst aus.",
+      "big-lists_lead": "Große Listen bleiben schnell.",
+      "big-lists": "Auch bei Tausenden von Downloads wird jeder fertig, sobald seine Datei da ist, statt auf die anderen zu warten.",
+      "start-and-limit_lead": "Wählen Sie, wann und wie schnell.",
+      "start-and-limit": "Über den Pfeil neben „Herunterladen“ legen Sie eine Startzeit, etwa heute Nacht um 2:00 Uhr, oder ein Geschwindigkeitslimit nur für diesen Download fest. Das Limit lässt sich auch während des Downloads ändern.",
+      "sleep-when-done_lead": "Standby nach Abschluss.",
+      "sleep-when-done": "Schalten Sie es im Menü von „Downloads“ ein, dann wechselt Ihr Computer in den Standby, sobald die Downloads fertig sind. Zum Abbrechen haben Sie eine Minute Zeit.",
+      "reset-arroxy": "„Arroxy zurücksetzen“ unter „Einstellungen › Über Arroxy“ löscht, was Sie ankreuzen: Ihre Einstellungen, Ihre eigenen Profile, Ihre Anmeldungen oder die Download-Liste. Heruntergeladene Dateien bleiben erhalten, und Arroxy weiß weiterhin, welche Sie haben.",
+      "sign-in-once": "Lehnt eine Website, für die Arroxy keine besondere Unterstützung bietet, Ihre Downloads ab und sind Sie dort bereits angemeldet, versucht Arroxy jetzt einen davon mit Ihrer Anmeldung, außer Sie haben „Nie anmelden“ gewählt.",
+      "app-menu": "Unter Linux fügt das AppImage Arroxy jetzt Ihrem App-Menü hinzu, damit seine Benachrichtigungen Namen und Symbol zeigen. Ausschalten lässt sich das in den Einstellungen mit „Arroxy im App-Menü anzeigen“.",
+      "ask-marks": "Nutzungsberichte können jetzt auch angeben, ob Bitten von Arroxy angezeigt wurden, etwa um einen Stern auf GitHub oder um Feedback, und ob Sie Ja dazu gesagt haben. Dabei nennen sie nur die Namen der Bitten. Sie können die Berichte in den Einstellungen deaktivieren."
     },
     "v1_0_0": {
       "command-line_lead": "Arroxy im Terminal.",

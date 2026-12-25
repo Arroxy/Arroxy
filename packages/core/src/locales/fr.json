@@ -4,7 +4,7 @@
       "any-file_lead": "Enregistrez n’importe quel fichier.",
       "any-file": "Collez un lien vers une image disque, une application, une archive ou un document, et Arroxy l’enregistre tel quel, sous son propre nom.",
       "dont-ask-again": "Quand vous retirez plusieurs téléchargements de la liste, Arroxy peut ne plus vous demander de confirmer : cochez « Ne plus demander ». Vous pouvez réactiver la question dans Paramètres › Cet ordinateur.",
-      "fixes": "Des dizaines de corrections. Entre autres : les téléchargements vers une clé USB pleine ou lente ne finissent plus endommagés et ne recommencent plus sans cesse, ils reprennent tout seuls dès qu’un disque plein a de nouveau de la place et, sous Windows, vous pouvez enregistrer directement sur un disque, comme une clé USB.",
+      "fixes": "Des dizaines de corrections. Entre autres : les téléchargements vers une clé USB pleine ou lente ne finissent plus endommagés et ne recommencent plus sans cesse, ils reprennent tout seuls dès qu’un disque plein a de nouveau de la place, et un téléchargement en pause indique toujours où il en était après un redémarrage. Sous Windows, vous pouvez enregistrer directement sur un disque, comme une clé USB, et mettre à la corbeille un fichier dont le chemin est très long ne le supprime plus définitivement.",
       "move-to-trash_lead": "Mettre à la corbeille.",
       "move-to-trash": "Envoyez les fichiers d’un téléchargement terminé à la corbeille depuis son menu, ou ceux de plusieurs à la fois.",
       "one-list_lead": "Tout dans une seule liste.",
@@ -19,7 +19,17 @@
       "subtitles-any-language_lead": "Des sous-titres dans n’importe quelle langue, en moins de clics.",
       "subtitles-any-language": "Cochez ceux que vous voulez pour un seul téléchargement, sans ouvrir « Toutes les options ».",
       "table_lead": "Vos téléchargements en tableau.",
-      "table": "Dans une fenêtre large, voyez-en plus d’un coup, triez par taille, nom ou date, et choisissez les colonnes."
+      "table": "Dans une fenêtre large, voyez-en plus d’un coup, triez par taille, nom ou date, et choisissez les colonnes.",
+      "big-lists_lead": "Les longues listes restent fluides.",
+      "big-lists": "Avec des milliers de téléchargements, chacun se termine dès que son fichier est là, au lieu d’attendre les autres.",
+      "start-and-limit_lead": "Choisissez quand et à quelle vitesse.",
+      "start-and-limit": "Dans le menu de la flèche à côté de Télécharger, définissez une heure de début, par exemple cette nuit à 2:00, ou une limite de vitesse pour ce téléchargement uniquement. La limite peut être modifiée pendant le téléchargement.",
+      "sleep-when-done_lead": "Mettre en veille à la fin.",
+      "sleep-when-done": "Activez cette option dans le menu de Téléchargements, et votre ordinateur se met en veille une fois les téléchargements terminés. Vous avez une minute pour annuler la mise en veille.",
+      "reset-arroxy": "Réinitialiser Arroxy, dans Paramètres › À propos, efface ce que vous cochez : vos paramètres, vos propres profils, vos connexions ou la liste des téléchargements. Les fichiers téléchargés sont conservés, et Arroxy sait toujours lesquels vous avez.",
+      "sign-in-once": "Quand un site qu’Arroxy ne prend pas spécialement en charge refuse vos téléchargements et que vous y êtes déjà connecté, Arroxy tente désormais l’un d’eux en utilisant votre connexion au site, sauf si vous avez choisi Ne jamais se connecter.",
+      "app-menu": "Sous Linux, l’AppImage ajoute désormais Arroxy au menu de vos applications, pour que ses notifications affichent son nom et son icône. Pour désactiver cet ajout, utilisez Afficher Arroxy dans le menu des applications, dans Paramètres.",
+      "ask-marks": "Les rapports d’utilisation peuvent désormais aussi indiquer, en se limitant aux noms, si les demandes d’Arroxy, par exemple de donner une étoile sur GitHub ou de laisser un commentaire, se sont affichées et si vous les avez acceptées. Vous pouvez les désactiver dans Paramètres."
     },
     "v1_0_0": {
       "command-line_lead": "Arroxy dans le terminal.",

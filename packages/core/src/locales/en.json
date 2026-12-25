@@ -4,7 +4,7 @@
       "any-file_lead": "Save any file.",
       "any-file": "Paste a link to a disk image, an app, an archive or a document, and Arroxy saves it as it is, under its own name.",
       "dont-ask-again": "When you remove several downloads from the list, Arroxy can stop asking first: tick “Don't ask again”. Settings › This computer turns the question back on.",
-      "fixes": "Dozens of fixes. Among them: downloads to a full or slow USB stick no longer end up damaged or start over again and again, they go on by themselves once a full disk has room, and on Windows you can save straight to a drive, such as a USB stick.",
+      "fixes": "Dozens of fixes. Among them: downloads to a full or slow USB stick no longer end up damaged or start over again and again, they go on by themselves once a full disk has room, a paused download still says how far it got after a restart, and on Windows, you can save straight to a drive, such as a USB stick, and moving a file with a very long path to the trash no longer deletes it for good.",
       "move-to-trash_lead": "Move to trash.",
       "move-to-trash": "Send a finished download's files to the trash from its menu, or several at once.",
       "one-list_lead": "Everything in one list.",
@@ -19,7 +19,17 @@
       "subtitles-any-language_lead": "Any subtitle language in fewer clicks.",
       "subtitles-any-language": "Tick the ones you want for a single download without opening All choices.",
       "table_lead": "Downloads as a table.",
-      "table": "On a wide window, see more at once, sort by size, name or date, and pick the columns."
+      "table": "On a wide window, see more at once, sort by size, name or date, and pick the columns.",
+      "big-lists_lead": "Big lists keep up.",
+      "big-lists": "With thousands of downloads, each one finishes as soon as its file is there, instead of waiting for the others.",
+      "start-and-limit_lead": "Choose when and how fast.",
+      "start-and-limit": "Under the arrow beside Download, set a start time, such as tonight at 2:00, or a speed limit for that download alone. A limit can be changed while it downloads.",
+      "sleep-when-done_lead": "Sleep when done.",
+      "sleep-when-done": "Turn it on in the menu of Downloads, and your computer goes to sleep once downloads are done, after a minute in which you can cancel.",
+      "reset-arroxy": "Reset Arroxy, in Settings › About, clears what you tick: your settings, your own profiles, your sign-ins or the downloads list. Downloaded files stay, and Arroxy still knows which ones you have.",
+      "sign-in-once": "When a site Arroxy has no special support for refuses your downloads and you're already signed in there, Arroxy now tries one of them with your sign-in, unless you chose Never sign in.",
+      "app-menu": "On Linux, the AppImage now adds Arroxy to your app menu, so its notifications show its name and icon. To turn it off, use Show Arroxy in the app menu, in Settings.",
+      "ask-marks": "Usage reports can now also say whether Arroxy's requests, such as for a star on GitHub or for feedback, came up and got a yes, by name only. You can turn them off in Settings."
     },
     "v1_0_0": {
       "command-line_lead": "Arroxy in the terminal.",

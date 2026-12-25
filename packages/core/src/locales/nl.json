@@ -4,7 +4,7 @@
       "any-file_lead": "Sla elk bestand op.",
       "any-file": "Plak een link naar een schijfkopie, een app, een archief of een document, en Arroxy slaat het bestand ongewijzigd op, onder de oorspronkelijke naam.",
       "dont-ask-again": "Als je meerdere downloads uit de lijst verwijdert, hoeft Arroxy het niet meer eerst te vragen: vink “Niet meer vragen” aan. Via Instellingen › Deze computer zet je de vraag weer aan.",
-      "fixes": "Tientallen problemen opgelost. Zo raken downloads naar een volle of trage usb-stick niet meer beschadigd en beginnen ze niet steeds weer opnieuw, gaan ze vanzelf verder zodra er op een volle schijf weer ruimte is, en kun je in Windows rechtstreeks op een schijf opslaan, zoals een usb-stick.",
+      "fixes": "Tientallen problemen opgelost. Zo raken downloads naar een volle of trage usb-stick niet meer beschadigd, beginnen ze niet steeds weer opnieuw, gaan ze vanzelf verder zodra er op een volle schijf weer ruimte is, en laat een gepauzeerde download ook na een herstart nog zien hoe ver hij was. In Windows kun je rechtstreeks op een schijf opslaan, zoals een usb-stick, en een bestand met een heel lang pad wordt niet meer definitief verwijderd als je het naar de prullenbak verplaatst.",
       "move-to-trash_lead": "Naar prullenbak verplaatsen.",
       "move-to-trash": "Via het menu van een voltooide download kun je de bestanden naar de prullenbak verplaatsen, ook van meerdere downloads tegelijk.",
       "one-list_lead": "Alles in één lijst.",
@@ -19,7 +19,17 @@
       "subtitles-any-language_lead": "Ondertiteling in elke taal met minder klikken.",
       "subtitles-any-language": "Vink voor één losse download de gewenste ondertiteling aan, zonder “Alle keuzes” te openen.",
       "table_lead": "Downloads als tabel.",
-      "table": "In een breed venster zie je meer tegelijk, sorteer je op grootte, naam of datum en kies je zelf de kolommen."
+      "table": "In een breed venster zie je meer tegelijk, sorteer je op grootte, naam of datum en kies je zelf de kolommen.",
+      "big-lists_lead": "Grote lijsten blijven vlot.",
+      "big-lists": "Ook met duizenden downloads is elke download voltooid zodra het bestand er is, in plaats van op de andere te wachten.",
+      "start-and-limit_lead": "Kies wanneer en hoe snel.",
+      "start-and-limit": "Via de pijl naast Downloaden stel je een starttijd in, bijvoorbeeld vannacht om 2:00 uur, of een snelheidslimiet voor alleen die download. De limiet kun je ook tijdens het downloaden wijzigen.",
+      "sleep-when-done_lead": "Slaapstand als alles klaar is.",
+      "sleep-when-done": "Zet dit aan in het menu van Downloads, en je computer gaat in de slaapstand zodra de downloads klaar zijn. Je hebt een minuut om dat te annuleren.",
+      "reset-arroxy": "Arroxy resetten, in Instellingen › Over, wist wat je aanvinkt: je instellingen, je eigen profielen, je aanmeldingen of de downloadlijst. Gedownloade bestanden blijven behouden, en Arroxy weet nog steeds welke je hebt.",
+      "sign-in-once": "Als een site waarvoor Arroxy geen speciale ondersteuning heeft je downloads weigert en je daar al bent aangemeld, probeert Arroxy er nu één met je aanmelding, tenzij je “Nooit aanmelden” hebt gekozen.",
+      "app-menu": "In Linux zet de AppImage Arroxy nu in je menu met apps, zodat meldingen de naam en het pictogram van Arroxy tonen. Je zet dit uit met “Arroxy tonen in het menu met apps” in Instellingen.",
+      "ask-marks": "Gebruiksrapporten kunnen nu ook vermelden, alleen bij naam, of je verzoeken van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Je kunt ze uitzetten in Instellingen."
     },
     "v1_0_0": {
       "command-line_lead": "Arroxy in de terminal.",

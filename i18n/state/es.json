@@ -30163,15 +30163,16 @@
       "polished": true
     },
     "notes.v1_2_0.fixes": {
-      "hash": "b0983d54ee727dad",
-      "meaning": "5130dc6db14b8549",
+      "hash": "e6f511fa44cf95ed",
+      "meaning": "78ece03877f1619e",
       "terms": {
         "download": "descarga",
+        "paused": "en pausa",
         "drive": "unidad"
       },
       "review": "ok",
-      "back": "Dozens of fixes. Downloads to a full or slow USB stick no longer get corrupted or keep starting over, and they resume on their own once space is freed up on a full disk. On Windows you can save straight to a drive, such as a USB stick.",
-      "polished": true
+      "back": "Dozens of fixes. For example, downloads to a full or slow USB flash drive no longer get corrupted or keep starting over. They resume on their own when space frees up on a full disk, and a paused download still shows how far it got after a restart. In Windows, you can save directly to a drive such as",
+      "notes": "Fold «Decenas de correcciones» into the next sentence to keep the bullet to two sentences."
     },
     "notes.v1_2_0.move-to-trash_lead": {
       "hash": "01b33eedc2b5532a",
@@ -30303,6 +30304,107 @@
       "meaning": "d7676d360e18cb45",
       "review": "ok",
       "back": "In a wide window you see more at a glance, sort by size, name or date, and choose the columns."
+    },
+    "notes.v1_2_0.big-lists_lead": {
+      "hash": "0eee8985f15e6c7a",
+      "meaning": "7c4799554c3f8c72",
+      "terms": {
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Large lists still run smoothly.",
+      "notes": "Shorten the lead-in to «Fluidez incluso con listas grandes».",
+      "polished": true
+    },
+    "notes.v1_2_0.big-lists": {
+      "hash": "0c5a5cefcb2b4982",
+      "meaning": "63d3386bac18f4df",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "With thousands of downloads, each one finishes once its file is ready without waiting for the rest."
+    },
+    "notes.v1_2_0.start-and-limit_lead": {
+      "hash": "c1656636794abecd",
+      "meaning": "e6e315e54f66ce4a",
+      "review": "ok",
+      "back": "Choose when and at what speed."
+    },
+    "notes.v1_2_0.start-and-limit": {
+      "hash": "46724707457c2206",
+      "meaning": "601e72b28cfe39aa",
+      "terms": {
+        "download": "descarga",
+        "limit": "límite"
+      },
+      "review": "ok",
+      "back": "Use the arrow next to Download to set a starting time, for example 2:00 tonight, or a speed cap just for that download. You can change the cap while it is downloading.",
+      "notes": "Use «En el menú de la flecha» to make the opening read more naturally."
+    },
+    "notes.v1_2_0.sleep-when-done_lead": {
+      "hash": "c5388482a8318055",
+      "meaning": "d1bb191d7ad48f8d",
+      "review": "ok",
+      "back": "Put the computer to sleep when finished."
+    },
+    "notes.v1_2_0.sleep-when-done": {
+      "hash": "2ddae3b979d597ff",
+      "meaning": "a1c1545968e9aeaf",
+      "terms": {
+        "download": "descarga",
+        "computer": "equipo",
+        "Downloads": "Descargas"
+      },
+      "review": "ok",
+      "back": "Enable it in the Downloads menu and the computer will suspend when downloads finish. You have a minute to cancel the suspension."
+    },
+    "notes.v1_2_0.reset-arroxy": {
+      "hash": "995404fbaea21d81",
+      "meaning": "996bd6085da14613",
+      "terms": {
+        "download": "descarga",
+        "profile": "perfil",
+        "sign-in": "inicio de sesión",
+        "list": "lista",
+        "Settings": "Configuración"
+      },
+      "review": "ok",
+      "back": "Reset Arroxy, in Settings › About, erases whatever you tick: the settings, your own profiles, the sign-ins or the downloads list. The downloaded files are kept, and Arroxy goes on knowing which ones you have.",
+      "notes": "Put the button's name in quotation marks («Restablecer Arroxy»), since without them the sentence first reads as the act of resetting; the last sentence joins well."
+    },
+    "notes.v1_2_0.sign-in-once": {
+      "hash": "b8d745c5c0bfd9e3",
+      "meaning": "1185f679707b95e8",
+      "terms": {
+        "download": "descarga",
+        "sign-in": "inicio de sesión"
+      },
+      "review": "ok",
+      "back": "When a website that Arroxy doesn't specifically support turns down your downloads and you were already signed in to it, Arroxy now tries one of them using your session, unless you've selected Never sign in.",
+      "notes": "Use «salvo si elegiste Nunca iniciar sesión» for the finished choice, in keeping with the Latin American Spanish style."
+    },
+    "notes.v1_2_0.app-menu": {
+      "hash": "42aeb5f69b34673f",
+      "meaning": "255b6bbfd136da46",
+      "terms": {
+        "app": "aplicación",
+        "icon": "icono",
+        "Settings": "Configuración"
+      },
+      "review": "ok",
+      "back": "On Linux, the AppImage now puts Arroxy in your applications menu so that its notifications show its name and icon. To disable this, use “Show Arroxy in the applications menu” in Settings.",
+      "notes": "Name Arroxy in the notification clause so it is immediately clear whose name and icon appear."
+    },
+    "notes.v1_2_0.ask-marks": {
+      "hash": "c3c5bc68f691c778",
+      "meaning": "74e9e4b55e8c5d35",
+      "terms": {
+        "usage reports": "informes de uso",
+        "Settings": "Configuración"
+      },
+      "review": "ok",
+      "back": "Usage reports can now also indicate, using names only, whether Arroxy showed you requests such as giving it a GitHub star or leaving feedback, and whether you accepted them. You can disable the reports in Settings."
     }
   },
   "models": {

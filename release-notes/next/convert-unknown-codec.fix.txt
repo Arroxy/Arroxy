@@ -1,1 +1,0 @@
-Convert makes a copy of a video whose codec Arroxy never recorded, instead of saying that the choices change nothing.

@@ -1,1 +1,0 @@
-When Windows refuses to run FFmpeg, a list no longer downloads every video in full before each one fails: the rest fail at once, saying why, and one press tries them all again.

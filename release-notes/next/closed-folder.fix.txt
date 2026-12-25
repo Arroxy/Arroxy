@@ -1,1 +1,0 @@
-A download into a folder that can't be written, such as one on a write-protected drive on Windows, now says so and lets you pick another folder. Extras for a video that is already in such a folder are left out with the reason, and the download no longer fails.

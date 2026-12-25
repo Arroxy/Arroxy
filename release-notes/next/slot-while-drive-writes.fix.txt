@@ -1,1 +1,0 @@
-A download that has all its bytes no longer takes up a download slot while a slow drive, such as a USB stick, takes the last of them, so the next one can start.

@@ -1,1 +1,0 @@
-Usage reports can now also say whether Arroxy's requests, such as for a star on GitHub or for feedback, came up and got a yes, by name only. You can turn them off in Settings.

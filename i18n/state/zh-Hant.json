@@ -31832,14 +31832,16 @@
       "polished": true
     },
     "notes.v1_2_0.fixes": {
-      "hash": "b0983d54ee727dad",
-      "meaning": "5130dc6db14b8549",
+      "hash": "e6f511fa44cf95ed",
+      "meaning": "78ece03877f1619e",
       "terms": {
         "download": "下載",
+        "paused": "已暫停",
         "drive": "磁碟機"
       },
       "review": "ok",
-      "back": "Dozens of issues were fixed. For example, downloads to a full or slow USB stick no longer end up corrupted or keep starting over. If the drive is full, downloads resume automatically as soon as space becomes available. On Windows you can save straight to a drive, such as a USB stick."
+      "back": "Fixed dozens of problems. For instance, downloads to a full or slower USB flash drive no longer leave damaged files or repeatedly start from scratch. As soon as space is freed up on a full drive, the download continues automatically, and a paused download still shows its progress after a restart. On",
+      "notes": "Use Taiwan Windows’s «資源回收筒» for the Recycle Bin."
     },
     "notes.v1_2_0.move-to-trash_lead": {
       "hash": "01b33eedc2b5532a",
@@ -31973,6 +31975,106 @@
       "meaning": "d7676d360e18cb45",
       "review": "ok",
       "back": "When the window is wide enough, you can see more downloads at once, sort them by size, name or date, and choose which columns to show."
+    },
+    "notes.v1_2_0.big-lists_lead": {
+      "hash": "0eee8985f15e6c7a",
+      "meaning": "7c4799554c3f8c72",
+      "terms": {
+        "list": "清單"
+      },
+      "review": "ok",
+      "back": "Even very long lists stay smooth."
+    },
+    "notes.v1_2_0.big-lists": {
+      "hash": "0c5a5cefcb2b4982",
+      "meaning": "63d3386bac18f4df",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "Even if there are thousands of downloads, each completes right after the file is ready without having to wait for the other downloads.",
+      "polished": true
+    },
+    "notes.v1_2_0.start-and-limit_lead": {
+      "hash": "c1656636794abecd",
+      "meaning": "e6e315e54f66ce4a",
+      "review": "ok",
+      "back": "Choose the timing and speed of the download."
+    },
+    "notes.v1_2_0.start-and-limit": {
+      "hash": "46724707457c2206",
+      "meaning": "601e72b28cfe39aa",
+      "terms": {
+        "download": "下載",
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "Click the arrow beside Download to set a starting time, for example at 2:00 a.m. tonight, or a speed cap just for that download. You can change the cap during the download, too.",
+      "notes": "«只限制這次下載的速度» is more natural in release notes than «只為該下載設定速度限制»."
+    },
+    "notes.v1_2_0.sleep-when-done_lead": {
+      "hash": "c5388482a8318055",
+      "meaning": "d1bb191d7ad48f8d",
+      "review": "ok",
+      "back": "Sleep after finishing."
+    },
+    "notes.v1_2_0.sleep-when-done": {
+      "hash": "2ddae3b979d597ff",
+      "meaning": "a1c1545968e9aeaf",
+      "terms": {
+        "download": "下載",
+        "computer": "電腦",
+        "Downloads": "下載"
+      },
+      "review": "ok",
+      "back": "After you turn it on in the Downloads menu, the computer will go to sleep when downloading is finished, with one minute to cancel before it does."
+    },
+    "notes.v1_2_0.reset-arroxy": {
+      "hash": "995404fbaea21d81",
+      "meaning": "996bd6085da14613",
+      "terms": {
+        "download": "下載",
+        "profile": "預設集",
+        "sign-in": "登入",
+        "list": "清單",
+        "Settings": "設定"
+      },
+      "review": "ok",
+      "back": "\"Reset Arroxy\" in \"Settings › About\" clears what you tick: settings, your own presets, sign-in information or the download list. Files already downloaded are kept, and Arroxy also still knows which files you have.",
+      "notes": "「也仍然知道」 is clumsy where the last sentence joins the first half; 「Arroxy 仍會知道您有哪些檔案」 is smoother."
+    },
+    "notes.v1_2_0.sign-in-once": {
+      "hash": "b8d745c5c0bfd9e3",
+      "meaning": "1185f679707b95e8",
+      "terms": {
+        "download": "下載",
+        "sign-in": "登入"
+      },
+      "review": "ok",
+      "back": "If a website Arroxy has no dedicated support for rejected your downloads and you were already signed in to it at the time, Arroxy now tries one of those downloads under your existing sign-in to that website, unless you selected Never sign in.",
+      "notes": "«沿用您在該網站的登入狀態，嘗試下載其中一項» reads more naturally."
+    },
+    "notes.v1_2_0.app-menu": {
+      "hash": "42aeb5f69b34673f",
+      "meaning": "255b6bbfd136da46",
+      "terms": {
+        "app": "應用程式",
+        "icon": "圖示",
+        "Settings": "設定"
+      },
+      "review": "ok",
+      "back": "On Linux, the AppImage version now adds Arroxy to the applications list so that notifications show Arroxy’s name and icon. To turn this off, use “Show Arroxy in the applications list” in Settings.",
+      "notes": "Use 「關閉」 with the quoted switch name to make the Settings instruction more direct."
+    },
+    "notes.v1_2_0.ask-marks": {
+      "hash": "c3c5bc68f691c778",
+      "meaning": "74e9e4b55e8c5d35",
+      "terms": {
+        "usage reports": "使用情況報告",
+        "Settings": "設定"
+      },
+      "review": "ok",
+      "back": "Usage reports can now also say whether requests Arroxy made to you, such as adding a star on GitHub or providing feedback, were shown and whether you agreed, with names only. You can turn the reports off in Settings."
     }
   },
   "models": {

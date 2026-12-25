@@ -4,7 +4,7 @@
       "any-file_lead": "Salva qualsiasi file.",
       "any-file": "Incolla il link a un'immagine disco, un'app, un archivio o un documento e Arroxy salva il file così com'è, con il suo nome.",
       "dont-ask-again": "Quando rimuovi più download dall'elenco, Arroxy può smettere di chiederti conferma: spunta “Non chiedere più”. Puoi riattivare la domanda in Impostazioni › Questo computer.",
-      "fixes": "Decine di correzioni. Tra queste: i download su una chiavetta USB piena o lenta non si danneggiano più e non ricominciano di continuo da capo, e riprendono da soli appena si libera spazio su un disco pieno. Su Windows puoi salvare direttamente su un'unità, ad esempio una chiavetta USB.",
+      "fixes": "Decine di correzioni. Tra queste: i download su una chiavetta USB piena o lenta non si danneggiano più e non ricominciano di continuo da capo, riprendono da soli appena si libera spazio su un disco pieno, e un download in pausa mostra ancora a che punto era arrivato dopo un riavvio. Su Windows puoi salvare direttamente su un'unità, ad esempio una chiavetta USB, e spostare nel cestino un file con un percorso molto lungo non lo elimina più definitivamente.",
       "move-to-trash_lead": "Sposta nel cestino.",
       "move-to-trash": "Dal menu di un download completato puoi mandare i suoi file nel cestino, anche per più download insieme.",
       "one-list_lead": "Tutto in un unico elenco.",
@@ -19,7 +19,17 @@
       "subtitles-any-language_lead": "Sottotitoli in qualsiasi lingua con meno clic.",
       "subtitles-any-language": "Spunta quelli che vuoi per un singolo download senza aprire “Tutte le opzioni”.",
       "table_lead": "Download in una tabella.",
-      "table": "In una finestra ampia vedi più download alla volta, li ordini per dimensione, nome o data e scegli le colonne."
+      "table": "In una finestra ampia vedi più download alla volta, li ordini per dimensione, nome o data e scegli le colonne.",
+      "big-lists_lead": "Gli elenchi lunghi restano veloci.",
+      "big-lists": "Anche con migliaia di download, ognuno si completa appena il suo file è pronto, invece di aspettare gli altri.",
+      "start-and-limit_lead": "Scegli quando e a che velocità.",
+      "start-and-limit": "Dalla freccia accanto a Scarica, imposta un orario di inizio, ad esempio stanotte alle 2:00, o un limite di velocità solo per quel download. Il limite si può cambiare anche durante il download.",
+      "sleep-when-done_lead": "Sospendi il computer al termine.",
+      "sleep-when-done": "Attiva questa opzione nel menu di Download e il computer va in sospensione quando i download sono finiti. Hai un minuto per annullare la sospensione.",
+      "reset-arroxy": "Reimposta Arroxy, in Impostazioni › Informazioni, cancella ciò che selezioni: le impostazioni, i tuoi profili personali, gli accessi o l'elenco dei download. I file scaricati restano, e Arroxy sa ancora quali hai.",
+      "sign-in-once": "Quando un sito per cui Arroxy non ha un supporto specifico rifiuta i tuoi download e lì hai già effettuato l'accesso, ora Arroxy prova a scaricarne uno usando il tuo accesso, a meno che tu non abbia scelto Non accedere mai.",
+      "app-menu": "Su Linux, l'AppImage ora aggiunge Arroxy al menu delle app, così le sue notifiche mostrano il suo nome e la sua icona. Per disattivare questa funzione, usa Mostra Arroxy nel menu delle app, in Impostazioni.",
+      "ask-marks": "I report di utilizzo ora possono indicare anche, riportando solo i nomi, se sono comparse richieste di Arroxy, ad esempio di dare una stella su GitHub o di lasciare un feedback, e se hai risposto di sì. Puoi disattivarli in Impostazioni."
     },
     "v1_0_0": {
       "command-line_lead": "Arroxy nel terminale.",

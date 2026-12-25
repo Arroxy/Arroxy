@@ -1,1 +1,0 @@
-A part of a download that was fetched again at the same size is now saved to the drive like the first one, so a power cut later on no longer leaves it damaged and taken for whole.

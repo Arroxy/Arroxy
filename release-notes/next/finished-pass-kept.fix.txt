@@ -1,1 +1,0 @@
-A finished conversion or split is no longer thrown away and made again because its drive gave no answer for a moment, as a busy network drive or a disk waking up does. Arroxy keeps the file and waits.

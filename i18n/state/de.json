@@ -30913,16 +30913,16 @@
       "back": "When you remove several downloads from the list, Arroxy can stop asking you beforehand if you want. Tick “Don't ask again”. You can switch the prompt back on under Settings › This computer."
     },
     "notes.v1_2_0.fixes": {
-      "hash": "b0983d54ee727dad",
-      "meaning": "5130dc6db14b8549",
+      "hash": "e6f511fa44cf95ed",
+      "meaning": "78ece03877f1619e",
       "terms": {
         "download": "Download",
+        "paused": "Pausiert",
         "drive": "Laufwerk"
       },
       "review": "ok",
-      "back": "Dozens of bug fixes. Among other things, downloads to a full or slow USB stick no longer get corrupted or keep starting from scratch. They continue on their own as soon as there is space again on a full drive. On Windows you can save straight to a drive, such as a USB stick.",
-      "notes": "Break the sentence after the repeated restarts and name «Downloads» again when describing automatic resumption.",
-      "polished": true
+      "back": "Dozens of bugs fixed. For instance, downloads to a full or slow USB stick are no longer corrupted and no longer keep starting from scratch. They continue by themselves as soon as a full drive has space again, and a paused download still shows how far it got even after a restart. On Windows, you can ",
+      "notes": "Use «automatisch fortgesetzt» in place of «gehen von selbst weiter» for more idiomatic release notes."
     },
     "notes.v1_2_0.move-to-trash_lead": {
       "hash": "01b33eedc2b5532a",
@@ -31055,6 +31055,105 @@
       "meaning": "d7676d360e18cb45",
       "review": "ok",
       "back": "In a wide window you see more at once, sort by size, name or date, and choose the columns yourself."
+    },
+    "notes.v1_2_0.big-lists_lead": {
+      "hash": "0eee8985f15e6c7a",
+      "meaning": "7c4799554c3f8c72",
+      "terms": {
+        "list": "Liste"
+      },
+      "review": "ok",
+      "back": "Large lists stay fast."
+    },
+    "notes.v1_2_0.big-lists": {
+      "hash": "0c5a5cefcb2b4982",
+      "meaning": "63d3386bac18f4df",
+      "terms": {
+        "download": "Download"
+      },
+      "review": "ok",
+      "back": "Even with thousands of downloads, each one is done as soon as its file is there without waiting for the others."
+    },
+    "notes.v1_2_0.start-and-limit_lead": {
+      "hash": "c1656636794abecd",
+      "meaning": "e6e315e54f66ce4a",
+      "review": "ok",
+      "back": "Choose when and how fast."
+    },
+    "notes.v1_2_0.start-and-limit": {
+      "hash": "46724707457c2206",
+      "meaning": "601e72b28cfe39aa",
+      "terms": {
+        "download": "Download",
+        "limit": "Limit"
+      },
+      "review": "ok",
+      "back": "Use the arrow alongside Download to set a start time, such as 2:00 tonight, or a speed limit just for this download. The limit can also be changed during the download."
+    },
+    "notes.v1_2_0.sleep-when-done_lead": {
+      "hash": "c5388482a8318055",
+      "meaning": "d1bb191d7ad48f8d",
+      "review": "ok",
+      "back": "Standby after completion."
+    },
+    "notes.v1_2_0.sleep-when-done": {
+      "hash": "2ddae3b979d597ff",
+      "meaning": "a1c1545968e9aeaf",
+      "terms": {
+        "download": "Download",
+        "computer": "Computer",
+        "Downloads": "Downloads"
+      },
+      "review": "ok",
+      "back": "Switch it on in the Downloads menu and your computer goes into standby once the downloads are done. You have one minute to cancel.",
+      "notes": "Use «diese Option» in place of the opening «es» for a clearer reference."
+    },
+    "notes.v1_2_0.reset-arroxy": {
+      "hash": "995404fbaea21d81",
+      "meaning": "996bd6085da14613",
+      "terms": {
+        "download": "Download",
+        "profile": "Profil",
+        "sign-in": "Anmeldung",
+        "list": "Liste",
+        "Settings": "Einstellungen"
+      },
+      "review": "ok",
+      "back": "“Reset Arroxy” under “Settings › About Arroxy” deletes what you tick: your settings, your own profiles, your sign-ins or the downloads list. Downloaded files are kept, and Arroxy still knows which ones you have.",
+      "notes": "End with „welche Sie bereits haben“ (in reset.about too), as the bare „welche Sie haben“ sounds clipped."
+    },
+    "notes.v1_2_0.sign-in-once": {
+      "hash": "b8d745c5c0bfd9e3",
+      "meaning": "1185f679707b95e8",
+      "terms": {
+        "download": "Download",
+        "sign-in": "Anmeldung"
+      },
+      "review": "ok",
+      "back": "If a website for which Arroxy offers no special support rejects your downloads and you're already logged in there, Arroxy now tries one of them with your login, unless you chose Never sign in.",
+      "notes": "«Versucht Arroxy jetzt, einen davon über Ihre bestehende Sitzung herunterzuladen» makes the sentence read more smoothly."
+    },
+    "notes.v1_2_0.app-menu": {
+      "hash": "42aeb5f69b34673f",
+      "meaning": "255b6bbfd136da46",
+      "terms": {
+        "app": "App",
+        "icon": "Symbol",
+        "Settings": "Einstellungen"
+      },
+      "review": "ok",
+      "back": "On Linux, the AppImage now adds Arroxy to your app menu so that its notifications show its name and icon. You can switch this off in Settings with “Show Arroxy in the app menu”."
+    },
+    "notes.v1_2_0.ask-marks": {
+      "hash": "c3c5bc68f691c778",
+      "meaning": "74e9e4b55e8c5d35",
+      "terms": {
+        "usage reports": "Nutzungsberichte",
+        "Settings": "Einstellungen"
+      },
+      "review": "ok",
+      "back": "Usage reports can now also say whether Arroxy's requests were shown, such as when it asks for a star on GitHub or feedback, and whether you said yes. They give only the names of the requests. You can disable the reports in Settings.",
+      "notes": "Combine the first two sentences so the release note fits in two sentences."
     }
   },
   "models": {

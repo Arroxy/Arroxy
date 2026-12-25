@@ -1,1 +1,0 @@
-Pausing and resuming thousands of downloads takes seconds, not a minute.

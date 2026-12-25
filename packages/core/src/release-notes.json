@@ -15,6 +15,18 @@
         "kind": "highlight"
       },
       {
+        "slug": "big-lists",
+        "kind": "highlight"
+      },
+      {
+        "slug": "start-and-limit",
+        "kind": "highlight"
+      },
+      {
+        "slug": "sleep-when-done",
+        "kind": "highlight"
+      },
+      {
         "slug": "move-to-trash",
         "kind": "highlight"
       },
@@ -44,6 +56,22 @@
       },
       {
         "slug": "dont-ask-again",
+        "kind": "note"
+      },
+      {
+        "slug": "reset-arroxy",
+        "kind": "note"
+      },
+      {
+        "slug": "sign-in-once",
+        "kind": "note"
+      },
+      {
+        "slug": "app-menu",
+        "kind": "note"
+      },
+      {
+        "slug": "ask-marks",
         "kind": "note"
       }
     ]

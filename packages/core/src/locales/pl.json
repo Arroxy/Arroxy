@@ -4,7 +4,7 @@
       "any-file_lead": "Zapisz dowolny plik.",
       "any-file": "Wklej link do obrazu dysku, aplikacji, archiwum lub dokumentu, a Arroxy zapisze plik bez zmian, pod oryginalną nazwą.",
       "dont-ask-again": "Gdy usuwasz z listy kilka pobierań, Arroxy może przestać pytać o potwierdzenie: zaznacz „Nie pytaj ponownie”. Pytanie możesz ponownie włączyć w sekcji „Ustawienia › Ten komputer”.",
-      "fixes": "Dziesiątki poprawek. Między innymi: pobierania na pełny lub wolny pendrive nie kończą się już uszkodzonymi plikami ani nie zaczynają się w kółko od nowa, same ruszają dalej, gdy na pełnym dysku zwolni się miejsce, a w systemie Windows możesz zapisywać bezpośrednio na dysku, na przykład na pendrivie.",
+      "fixes": "Dziesiątki poprawek. Między innymi: pobierania na pełny lub wolny pendrive nie kończą się już uszkodzonymi plikami ani nie zaczynają się w kółko od nowa, same ruszają dalej, gdy na pełnym dysku zwolni się miejsce, a wstrzymane pobieranie także po ponownym uruchomieniu pokazuje, ile już pobrano. W systemie Windows możesz zapisywać bezpośrednio na dysku, na przykład na pendrivie, a przeniesienie do kosza pliku o bardzo długiej ścieżce nie usuwa go już trwale.",
       "move-to-trash_lead": "Przenieś do kosza.",
       "move-to-trash": "Z menu ukończonego pobierania przeniesiesz jego pliki do kosza, również pliki kilku pobierań naraz.",
       "one-list_lead": "Wszystko na jednej liście.",
@@ -19,7 +19,17 @@
       "subtitles-any-language_lead": "Napisy w dowolnym języku przy mniejszej liczbie kliknięć.",
       "subtitles-any-language": "Zaznacz wybrane napisy dla pojedynczego pobierania bez otwierania „Wszystkie opcje”.",
       "table_lead": "Pobierania w tabeli.",
-      "table": "W szerokim oknie widzisz więcej naraz, sortujesz według rozmiaru, nazwy lub daty i wybierasz kolumny."
+      "table": "W szerokim oknie widzisz więcej naraz, sortujesz według rozmiaru, nazwy lub daty i wybierasz kolumny.",
+      "big-lists_lead": "Duże listy działają szybko.",
+      "big-lists": "Nawet przy tysiącach pobierań każde kończy się, gdy tylko jego plik jest gotowy, zamiast czekać na pozostałe.",
+      "start-and-limit_lead": "Wybierz, kiedy i jak szybko.",
+      "start-and-limit": "Po kliknięciu strzałki obok przycisku „Pobierz” ustawisz godzinę rozpoczęcia, na przykład dziś w nocy o 2:00, albo limit prędkości tylko dla tego pobierania. Limit można zmienić także w trakcie pobierania.",
+      "sleep-when-done_lead": "Uśpij po zakończeniu.",
+      "sleep-when-done": "Włącz tę opcję w menu sekcji Pobieranie, a komputer przejdzie w stan uśpienia, gdy pobieranie się zakończy. Masz minutę, aby to anulować.",
+      "reset-arroxy": "„Resetuj Arroxy” w sekcji Ustawienia › Informacje czyści to, co zaznaczysz: ustawienia, własne profile, logowania lub listę pobierań. Pobrane pliki pozostaną, a Arroxy nadal będzie wiedzieć, które masz.",
+      "sign-in-once": "Gdy witryna, dla której Arroxy nie ma specjalnej obsługi, odrzuca Twoje pobierania, a masz w niej już aktywną sesję, Arroxy próbuje teraz jednego z nich z użyciem Twojego logowania, chyba że wybrano opcję „Nigdy się nie loguj”.",
+      "app-menu": "W systemie Linux AppImage dodaje teraz Arroxy do menu aplikacji, dzięki czemu powiadomienia pokazują nazwę i ikonę Arroxy. Aby to wyłączyć, użyj opcji „Pokazuj Arroxy w systemowym menu aplikacji” w sekcji Ustawienia.",
+      "ask-marks": "Statystyki użytkowania mogą teraz też mówić, tylko w postaci nazw, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Możesz je wyłączyć w sekcji Ustawienia."
     },
     "v1_0_0": {
       "command-line_lead": "Arroxy w terminalu.",

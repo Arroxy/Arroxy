@@ -29706,14 +29706,16 @@
       "polished": true
     },
     "notes.v1_2_0.fixes": {
-      "hash": "b0983d54ee727dad",
-      "meaning": "5130dc6db14b8549",
+      "hash": "e6f511fa44cf95ed",
+      "meaning": "78ece03877f1619e",
       "terms": {
         "download": "다운로드",
+        "paused": "일시 중지됨",
         "drive": "드라이브"
       },
       "review": "ok",
-      "back": "We fixed dozens of issues. For example, when you download to a full or slow USB stick, files no longer get corrupted and downloads no longer keep starting over. A download stopped by a full disk resumes automatically when space becomes available. On Windows, you can also save directly to a drive suc"
+      "back": "Fixed dozens of issues. Downloads to a full or slow USB flash drive no longer leave damaged files or keep starting over from the beginning. Downloads that stopped because a disk was full continue automatically when space opens up, and progress on a paused download is still shown after a restart. On ",
+      "notes": "Write «일시 중지된» with a space to match the app’s usual spelling."
     },
     "notes.v1_2_0.move-to-trash_lead": {
       "hash": "01b33eedc2b5532a",
@@ -29845,6 +29847,105 @@
       "meaning": "d7676d360e18cb45",
       "review": "ok",
       "back": "In a wide window, you can see more downloads at once, sort them by size, name or date, and pick which columns to show."
+    },
+    "notes.v1_2_0.big-lists_lead": {
+      "hash": "0eee8985f15e6c7a",
+      "meaning": "7c4799554c3f8c72",
+      "terms": {
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "Fast even when the list is long.",
+      "polished": true
+    },
+    "notes.v1_2_0.big-lists": {
+      "hash": "0c5a5cefcb2b4982",
+      "meaning": "63d3386bac18f4df",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "Even if there are thousands of downloads, each one completes the moment its file is ready without waiting for any other download."
+    },
+    "notes.v1_2_0.start-and-limit_lead": {
+      "hash": "c1656636794abecd",
+      "meaning": "e6e315e54f66ce4a",
+      "review": "ok",
+      "back": "Choose when and how quickly to download."
+    },
+    "notes.v1_2_0.start-and-limit": {
+      "hash": "46724707457c2206",
+      "meaning": "601e72b28cfe39aa",
+      "terms": {
+        "download": "다운로드",
+        "limit": "제한"
+      },
+      "review": "ok",
+      "back": "Click the arrow next to Download to set a start time such as 2:00 tonight or a speed limit for that download alone. The limit can be changed during the download too."
+    },
+    "notes.v1_2_0.sleep-when-done_lead": {
+      "hash": "c5388482a8318055",
+      "meaning": "d1bb191d7ad48f8d",
+      "review": "ok",
+      "back": "Sleep after completion."
+    },
+    "notes.v1_2_0.sleep-when-done": {
+      "hash": "2ddae3b979d597ff",
+      "meaning": "a1c1545968e9aeaf",
+      "terms": {
+        "download": "다운로드",
+        "computer": "컴퓨터",
+        "Downloads": "다운로드"
+      },
+      "review": "ok",
+      "back": "Switch it on in the Downloads menu and the computer will enter sleep mode after downloads finish. You can cancel during the minute before it switches."
+    },
+    "notes.v1_2_0.reset-arroxy": {
+      "hash": "995404fbaea21d81",
+      "meaning": "996bd6085da14613",
+      "terms": {
+        "download": "다운로드",
+        "profile": "프로필",
+        "sign-in": "로그인",
+        "list": "목록",
+        "Settings": "설정"
+      },
+      "review": "ok",
+      "back": "\"Reset Arroxy\" in Settings › About clears the items you selected (settings, my profiles, sign-in information, download list). Downloaded files are kept, and Arroxy continues to know which files there are.",
+      "notes": "The last sentence joins well, but 「계속 알고 있습니다」 is a calque of \"still knows\"; 「어떤 파일이 있는지 계속 기억합니다」 reads more naturally."
+    },
+    "notes.v1_2_0.sign-in-once": {
+      "hash": "b8d745c5c0bfd9e3",
+      "meaning": "1185f679707b95e8",
+      "terms": {
+        "download": "다운로드",
+        "sign-in": "로그인"
+      },
+      "review": "ok",
+      "back": "If a site Arroxy doesn't support separately rejected the downloads and you were already logged in to that site then, Arroxy now tries downloading one of them while signed in. It skips the attempt if you've chosen Don't sign in.",
+      "notes": "«이제 Arroxy가 해당 로그인 상태를 이용해 그중 하나를 다운로드해 봅니다» gives the second half a smoother subject and modifier."
+    },
+    "notes.v1_2_0.app-menu": {
+      "hash": "42aeb5f69b34673f",
+      "meaning": "255b6bbfd136da46",
+      "terms": {
+        "app": "앱",
+        "icon": "아이콘",
+        "Settings": "설정"
+      },
+      "review": "ok",
+      "back": "On Linux, the AppImage now adds Arroxy to the app list, displaying Arroxy’s name and icon in notifications. To turn this off, use “Show Arroxy in the app list” in Settings."
+    },
+    "notes.v1_2_0.ask-marks": {
+      "hash": "c3c5bc68f691c778",
+      "meaning": "74e9e4b55e8c5d35",
+      "terms": {
+        "usage reports": "사용 현황 보고",
+        "Settings": "설정"
+      },
+      "review": "ok",
+      "back": "Usage reports can now also include, by name alone, whether Arroxy's requests, such as to star it on GitHub or send feedback, were displayed and whether you agreed to them. You can turn reporting off in Settings.",
+      "notes": "Move ‘이름만’ closer to ‘Arroxy 요청’ so the sentence reads more smoothly."
     }
   },
   "models": {

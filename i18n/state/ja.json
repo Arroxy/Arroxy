@@ -29548,16 +29548,16 @@
       "polished": true
     },
     "notes.v1_2_0.fixes": {
-      "hash": "b0983d54ee727dad",
-      "meaning": "5130dc6db14b8549",
+      "hash": "e6f511fa44cf95ed",
+      "meaning": "78ece03877f1619e",
       "terms": {
         "download": "ダウンロード",
+        "paused": "一時停止中",
         "drive": "ドライブ"
       },
       "review": "ok",
-      "back": "We fixed dozens of bugs. For example, downloads to a USB stick that's full or slow no longer get corrupted or have to start over again and again. If a disk fills up, the download automatically resumes when space becomes available. On Windows you can save directly to a drive such as a USB stick.",
-      "notes": "Combine the fixes into two sentences to fit the release-note bullet.",
-      "polished": true
+      "back": "We fixed dozens of bugs. For example, when downloading to a USB flash drive that is full or slow, files no longer get corrupted and downloads no longer restart repeatedly. If a disk fills up, the download continues automatically when space becomes available. A paused download still shows how far it ",
+      "notes": "Combine the five sentences into two for the release-notes bullet."
     },
     "notes.v1_2_0.move-to-trash_lead": {
       "hash": "01b33eedc2b5532a",
@@ -29691,6 +29691,108 @@
       "back": "Display downloads in a table.",
       "notes": "Use 表形式 for a more natural Japanese description of the layout.",
       "polished": true
+    },
+    "notes.v1_2_0.big-lists_lead": {
+      "hash": "0eee8985f15e6c7a",
+      "meaning": "7c4799554c3f8c72",
+      "terms": {
+        "list": "リスト"
+      },
+      "review": "ok",
+      "back": "Snappy even with long lists.",
+      "polished": true
+    },
+    "notes.v1_2_0.big-lists": {
+      "hash": "0c5a5cefcb2b4982",
+      "meaning": "63d3386bac18f4df",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "Even with thousands of downloads, each completes once its file is ready without waiting for the others to finish.",
+      "notes": "Use 「ほかを待たずに」 to avoid repeating 「完了」.",
+      "polished": true
+    },
+    "notes.v1_2_0.start-and-limit_lead": {
+      "hash": "c1656636794abecd",
+      "meaning": "e6e315e54f66ce4a",
+      "review": "ok",
+      "back": "You can choose the download's start time and speed."
+    },
+    "notes.v1_2_0.start-and-limit": {
+      "hash": "46724707457c2206",
+      "meaning": "601e72b28cfe39aa",
+      "terms": {
+        "download": "ダウンロード",
+        "limit": "上限"
+      },
+      "review": "ok",
+      "back": "The arrow next to Download lets you set a starting time, say at 2:00 a.m. tonight, or a speed ceiling just for that download. You can change the ceiling during the download.",
+      "notes": "«速度上限» is smoother than stacking «だけの速度の上限»."
+    },
+    "notes.v1_2_0.sleep-when-done_lead": {
+      "hash": "c5388482a8318055",
+      "meaning": "d1bb191d7ad48f8d",
+      "review": "ok",
+      "back": "Sleep after completion."
+    },
+    "notes.v1_2_0.sleep-when-done": {
+      "hash": "2ddae3b979d597ff",
+      "meaning": "a1c1545968e9aeaf",
+      "terms": {
+        "download": "ダウンロード",
+        "computer": "コンピューター",
+        "Downloads": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "If you turn it on in the Downloads menu, the computer sleeps after downloading finishes. You can cancel during the minute before it sleeps."
+    },
+    "notes.v1_2_0.reset-arroxy": {
+      "hash": "995404fbaea21d81",
+      "meaning": "996bd6085da14613",
+      "terms": {
+        "download": "ダウンロード",
+        "profile": "プロファイル",
+        "sign-in": "ログイン",
+        "list": "リスト",
+        "Settings": "設定"
+      },
+      "review": "ok",
+      "back": "With \"Reset Arroxy\" under \"Settings › About\", you can clear the items you select (settings, your own profiles, sign-in information, download list). Files you downloaded remain, and Arroxy also continues to keep track of which files you have.",
+      "notes": "The last sentence joins well, but 「どのファイルをお持ちか」 is over-polite for an app; 「Arroxy はどのファイルがあるかも引き続き把握しています」 reads more naturally."
+    },
+    "notes.v1_2_0.sign-in-once": {
+      "hash": "b8d745c5c0bfd9e3",
+      "meaning": "1185f679707b95e8",
+      "terms": {
+        "download": "ダウンロード",
+        "sign-in": "ログイン"
+      },
+      "review": "ok",
+      "back": "If downloads are refused on a site Arroxy doesn't support individually and you're already logged in to that site at that point, Arroxy now tries downloading one of them while logged in. It skips the attempt if you've chosen Don't sign in.",
+      "notes": "Use 「そのログイン状態で、そのうち1件のダウンロードを試す」 to make the second half flow better."
+    },
+    "notes.v1_2_0.app-menu": {
+      "hash": "42aeb5f69b34673f",
+      "meaning": "255b6bbfd136da46",
+      "terms": {
+        "app": "アプリ",
+        "icon": "アイコン",
+        "Settings": "設定"
+      },
+      "review": "ok",
+      "back": "On Linux, the AppImage version now adds Arroxy to the app list, so Arroxy’s name and icon appear in notifications. To turn this off, use “Show Arroxy in the app list” in Settings.",
+      "notes": "Use 「をオフにします」 after the quoted switch name for a more direct instruction."
+    },
+    "notes.v1_2_0.ask-marks": {
+      "hash": "c3c5bc68f691c778",
+      "meaning": "74e9e4b55e8c5d35",
+      "terms": {
+        "usage reports": "使用状況レポート",
+        "Settings": "設定"
+      },
+      "review": "ok",
+      "back": "Usage reports can now also convey whether requests from Arroxy (such as starring it on GitHub or sending feedback) were shown and whether you agreed to them, using only their names. The reports can be turned off in Settings."
     }
   },
   "models": {

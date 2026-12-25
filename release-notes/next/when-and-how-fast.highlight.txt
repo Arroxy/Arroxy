@@ -1,2 +1,0 @@
-Choose when downloads start and how fast they go
-Under the arrow beside Download, set a start time, such as at night, and a speed limit for that download alone. You can change the limit while it downloads, and give a whole playlist one.
