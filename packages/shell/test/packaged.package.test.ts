@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
-import { _electron as electron } from "playwright";
+import { _electron as electron, type Page } from "playwright";
 import { Effect, Stream } from "effect";
 import { expect, it, onTestFinished } from "vitest";
 import { connect, hello, released, stop } from "@arroxy/client/node/connect";
@@ -358,6 +358,11 @@ const offered = (data: string, proxy: string) =>
       }),
     ),
   );
+// Resolves once the window of `page` shows the newer version, as a person
+// sees it before pressing anything: Install, which goes through the app's
+// own connection to its core, fails until there is one.
+const shownInWindow = (page: Page) =>
+  page.getByText("0.0.1-next").filter({ visible: true }).first().waitFor();
 
 it.runIf(process.platform === "linux")(
   "Install downloads the newer release the feed lists, Quit drains the daemon, the installer replaces the AppImage and the app starts again",
@@ -396,6 +401,7 @@ it.runIf(process.platform === "linux")(
       const first = await ready(s.data);
       const before = first.daemon.startId;
       await offered(s.data, proxy.url);
+      await shownInWindow(page);
       const from = logged(s.data);
       const gone = new Promise((r) => app.process().once("exit", r));
       // The preload's Install, which the window's Restart to update calls.
@@ -549,6 +555,7 @@ it.runIf(onCiWindows)(
     const page = await app.firstWindow();
     await ready(s.data);
     await offered(s.data, proxy.url);
+    await shownInWindow(page);
     // Before Install, so the relaunched app's `ready` can't come first.
     const fromDefault = logged(defaultData());
     const gone = new Promise((r) => proc.once("exit", r));
