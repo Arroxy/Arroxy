@@ -2905,12 +2905,18 @@ const recordText = (
     lines.push(`    ${say("follow.output", { output, fallback: output, path: at })}`);
   }
   // A result's files where they are, since its task may be gone, each by
-  // its kind as `plan` names it; one not there says why.
+  // its kind as `plan` names it; one not there says why, an offline one
+  // naming the drive it waits for.
   if (r["_tag"] === "result")
     for (const f of (r["files"] as ReadonlyArray<Obj> | undefined) ?? []) {
       const output = String(f["output"]);
       const at = String(f["state"]);
-      const gone = at === "present" ? "" : ` (${w.value("RecordedState", at, stateWords(at))})`;
+      const gone =
+        at === "present"
+          ? ""
+          : at === "offline" && typeof f["drive"] === "string"
+            ? ` (${say("tree.fileOnDrive", { drive: f["drive"] })})`
+            : ` (${w.value("RecordedState", at, stateWords(at))})`;
       lines.push(
         `  ${say("follow.output", { output, fallback: output.replaceAll("_", " "), path: String(f["path"]) })}${gone}`,
       );

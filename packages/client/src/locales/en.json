@@ -2056,6 +2056,7 @@
       "noKey": "A {words} takes no key: Arroxy makes one up",
       "nameOrFilter": "Name the {words}, or give filters for a set",
       "noMatch": "No {words} matches",
+      "fileOnDrive": "On {drive}, not connected",
       "noTroubleMatch": "To see the troubles downloads have now: {command}",
       "noSiteMatch": "To see the sites downloads are at: {command}",
       "fromNothing": "--from {from}: nothing there",

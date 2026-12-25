@@ -6952,6 +6952,10 @@
         "text": "No {words} matches",
         "note": "Status line when a search found nothing. {words} is the item's kind in English words, plural."
       },
+      "fileOnDrive": {
+        "text": "On {drive}, not connected",
+        "note": "Shown in brackets after a file's path in the command line's `result show`: the file is on a drive or network share that isn't connected now. {drive} is the drive's name, such as Media or E:, the last folder of where it was connected or its drive letter."
+      },
       "noTroubleMatch": {
         "text": "To see the troubles downloads have now: {command}",
         "note": "Second line after \"No task matches\" when the command had a --trouble filter, as for a trouble typed with the wrong site or without its colon. {command} is the command that lists the troubles the downloads have now, with each one's --trouble value; it stays as it is."

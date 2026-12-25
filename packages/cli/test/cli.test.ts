@@ -1923,16 +1923,17 @@ it("shows the result a done task made, whether its files are still there, where 
   );
 });
 
-it("shows where each of a result's files is, by its kind as plan names it, and says which one isn't there", async () => {
+it("shows where each of a result's files is, by its kind as plan names it, and says which one isn't there, and which drive one waits for while it isn't connected", async () => {
   // Hand-written, modeled on a result record (records.ts, ResultRecord) of a post of two images
   // and a subtitle track.
-  const file = (path: string, state: string, output = "media") => ({
+  const file = (path: string, state: string, output = "media", more: Obj = {}) => ({
     output,
     path,
     volume: "v_1",
     size: 4096,
     hash: "h",
     state,
+    ...more,
   });
   const result = {
     _tag: "result",
@@ -1951,6 +1952,8 @@ it("shows where each of a result's files is, by its kind as plan names it, and s
       file("/home/u/Downloads/Post post [post].jpg", "present"),
       file("/home/u/Downloads/Post post [post] 2.jpg", "not_found"),
       file("/home/u/Downloads/Post post [post].en.srt", "present", "subtitles"),
+      file("/media/u/USB/Post post [post].jpg", "offline", "thumbnail", { drive: "USB" }),
+      file("/media/u/USB/Post post [post].description", "offline", "description"),
     ],
     formats: [],
     leftOut: [],
@@ -1962,6 +1965,13 @@ it("shows where each of a result's files is, by its kind as plan names it, and s
     "  download: /home/u/Downloads/Post post [post] 2.jpg (Missing from a mounted volume)\n",
   );
   expect(shown).toContain("  subtitles: /home/u/Downloads/Post post [post].en.srt\n");
+  expect(shown).toContain(
+    "  thumbnail: /media/u/USB/Post post [post].jpg (On USB, not connected)\n",
+  );
+  // The core names no drive it has no record of.
+  expect(shown).toContain(
+    "  description: /media/u/USB/Post post [post].description (On a volume that isn't mounted)\n",
+  );
 });
 
 // An action with a slot of the kind `need` at its folder (hand-written,
