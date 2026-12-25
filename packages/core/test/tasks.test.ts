@@ -13237,6 +13237,28 @@ it.effect("stops an extra's step turned off while it runs, and lets the rest fin
   }),
 );
 
+// Bug: the subtitles' fetch stopped for a new look-up was said to be turned off.
+it.effect(
+  "subtitles still coming when their download is looked up again are made, with no notice that they weren't",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: { folder, "extras.subtitles": true, "embed.cover": false },
+      });
+      yield* h.probe(rich());
+      const first = yield* takeFetches(h, ["fetch", "subtitles"]);
+      yield* first["fetch"]!.end({ _tag: "reprobe" });
+      yield* h.probe(rich());
+      const again = yield* takeFetches(h, ["fetch", "subtitles"]);
+      for (const call of Object.values(again)) yield* h.fetched(call);
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(noticeCodes(done)).toEqual([]);
+      expect(tree(folder)).toEqual(["One [one].en.srt", "One [one].mp4"]);
+    }),
+);
+
 // A finished download an action acts on, and its result's id.
 // `chapters`: the file holds the item's chapters, as a download does by default.
 // `more`: the download's other choices.

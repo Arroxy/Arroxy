@@ -5594,8 +5594,9 @@ export const makeTasks = (
         ) {
           yield* stopStep(step);
           // A dropped extra ends as a notice ("Ending early always
-          // applies").
-          if (k === "subtitles" || k === "thumbnail")
+          // applies"); none while the task is looked up again, which works its
+          // plan out anew.
+          if (w !== undefined && (k === "subtitles" || k === "thumbnail"))
             yield* notice(t.id, t.epoch, "extra_not_made", {
               output: k,
               reason: { code: "dropped" },
