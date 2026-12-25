@@ -2653,10 +2653,12 @@ const HELD_HERE: ReadonlySet<Hold["code"]> = new Set([
   "slot",
   "pacing",
   "tool_setup",
-  "tool_retry",
   "folder_offline",
   "folder_full",
 ]);
+// How late a step given up on may be offered after its wait for that wait to
+// count: later, it was paused or the computer slept, so it starts another.
+const OFFERED_LATE = 60 * 1_000_000;
 const COOLDOWN = 15 * 60 * 1_000_000; // when a site says slow down but not for how long
 // How many different links to files a site refuses in a row before it is taken
 // to refuse this network, not each link.
@@ -8477,6 +8479,9 @@ export const makeSites = Effect.fn(function* (deps: {
     ) as Effect.Effect<F extends true ? Started | InFiber : Started>;
   };
 
+  // The downloader that can read a probe's data, however old.
+  const readerOf = (fetchData: FetchData) =>
+    fetchData.version === VERSION ? engines.find((x) => x.id === fetchData.downloader) : undefined;
   // The downloader that can still fetch from a probe's data from now, or
   // none when the data is stale: made in this envelope's version, by a
   // downloader this core has, by the tool version a fetch would run, on
@@ -8485,8 +8490,8 @@ export const makeSites = Effect.fn(function* (deps: {
   // offers, below).
   const freshFor = (fetchData: FetchData) =>
     Effect.gen(function* () {
-      const d = engines.find((x) => x.id === fetchData.downloader);
-      if (d === undefined || fetchData.version !== VERSION) return undefined;
+      const d = readerOf(fetchData);
+      if (d === undefined) return undefined;
       const route = yield* settings.routeTo(fetchData.asked ?? fetchData.link).pipe(Effect.orDie);
       if (fetchData.route !== routeKey(route)) return undefined;
       if (fetchData.staleAt !== undefined && Date.parse(fetchData.staleAt) * 1000 <= (yield* now))
@@ -9950,9 +9955,11 @@ export const makeSites = Effect.fn(function* (deps: {
 
   // A step that is given up on: what `ask` asks not answering, or this computer
   // not reaching it, holds the step for up to `wait` from the first time, then
-  // it ends `without`, as it does at once where only a person or a long time
-  // helps (`HELD_LONG`).  Its turn, its tools and its folder it waits for as
-  // any step does (`HELD_HERE`).
+  // it is asked once more and ends `without`, as it does at once where only a
+  // person or a long time helps (`HELD_LONG`), a turn further off than `wait`
+  // included.  A wait that passed with the step paused, or the computer asleep,
+  // starts over (`OFFERED_LATE`).  Its turn, a tool being set up and its folder
+  // it waits for as any step does (`HELD_HERE`).
   const upTo = <E extends OwnEnded<unknown>>(
     step: StepRef,
     wait: number,
@@ -9969,12 +9976,14 @@ export const makeSites = Effect.fn(function* (deps: {
       );
       const at = yield* now;
       const first = outages.get(id);
-      if (first !== undefined && at >= first + wait)
-        return yield* Effect.as(over, { _tag: "ended" } as const);
+      if (first !== undefined && at > first + wait + OFFERED_LATE) outages.delete(id);
       // An outage's hold lifts by the end of the wait at the latest.
       const outage = (hold: Hold, at: Micros): Hold | undefined => {
-        if (HELD_LONG.has(hold.code)) return undefined;
-        if (HELD_HERE.has(hold.code)) return hold;
+        // A sign-in the browser is to be read for again may be there yet.
+        const read = hold.code === "sign_in" && hold.until !== undefined;
+        if (HELD_LONG.has(hold.code) && !read) return undefined;
+        if (HELD_HERE.has(hold.code))
+          return hold.code === "pacing" && (hold.until ?? 0) > at + wait ? undefined : hold;
         const since = outages.get(id) ?? at;
         outages.set(id, since);
         const until = since + wait;
@@ -10867,6 +10876,9 @@ export const makeSites = Effect.fn(function* (deps: {
       tryAt?: Micros,
       more: {
         readonly request?: "subtitles" | "thumbnail";
+        // Fetched from the data as it is, however old: for what is worth a
+        // try but no new probe, such as a song's words.
+        readonly stale?: true;
         readonly range?: Range;
         // An extra beside the task's main output, a download's thumbnail or
         // subtitles or a list's own picture, which takes a look-up's slot
@@ -10978,7 +10990,8 @@ export const makeSites = Effect.fn(function* (deps: {
                 return x === undefined ? Effect.fail(e) : Effect.succeed(x);
               }),
             );
-      return Effect.flatMap(freshFor(fetchData), (downloader) =>
+      const from = more.stale === true ? Effect.succeed(readerOf(fetchData)) : freshFor(fetchData);
+      return Effect.flatMap(from, (downloader) =>
         downloader !== undefined
           ? Effect.flatMap(fetchWho(step, site, fetchData), (who) =>
               start<Got | OwnEnd>(
@@ -11165,9 +11178,10 @@ export const makeSites = Effect.fn(function* (deps: {
         });
       }),
     // The words of a song the song's own site serves: `fetch` gets their file
-    // (this object's own), given up on as `lyrics` is, and then ends with none.
-    // So does one its site refuses, never `reprobe`: looking the whole song up
-    // again could fail a download that is well.
+    // (this object's own) from the look-up's data, however old, given up on as
+    // `lyrics` is, and then ends with none.  So does one its site refuses, never
+    // `reprobe`: looking the whole song up again could fail a download that is
+    // well.
     lyricsServed: (
       step: StepRef,
       onEnd: (e: OwnEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,

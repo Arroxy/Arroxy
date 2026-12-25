@@ -3658,18 +3658,34 @@ it.effect(
       const words = (task: string) => {
         const at = h.step(task, "fetch");
         return h.sites.lyricsServed(at, h.onEnd(task), (ended) =>
-          h.sites.fetch(at, "example.org", data, [], h.dir, ended, 0, undefined, {
-            request: "subtitles",
-            role: "extra",
-          }),
+          // Older than its site's links last, as after a long pause.
+          h.sites.fetch(
+            at,
+            "example.org",
+            { ...data, staleAt: new Date(0).toISOString() },
+            [],
+            h.dir,
+            ended,
+            0,
+            undefined,
+            { request: "subtitles", role: "extra", stale: true },
+          ),
         );
       };
       const none = { _tag: "done", value: [] };
+      // Paused after one that failed, its two minutes start over.
+      const fails = failing({ _tag: "backoff" });
+      yield* TestClock.adjust("1 hour");
+      yield* words("paused");
+      expect((yield* h.finish(yield* h.call, { error: fails })).e).toMatchObject({ _tag: "hold" });
+      yield* TestClock.adjust("1 hour");
+      yield* words("paused");
+      expect((yield* h.finish(yield* h.call, { error: fails })).e).toMatchObject({ _tag: "hold" });
       yield* TestClock.adjust("1 hour");
       yield* words("s");
       const limited = failing({ _tag: "cooldown", on: "site", after: 3_600_000 });
       expect(yield* h.finish(yield* h.call, { error: limited })).toMatchObject({
-        e: { _tag: "hold", hold: { code: "cooldown", until: (60 + 2) * 60 * S } },
+        e: { _tag: "hold", hold: { code: "cooldown", until: (180 + 2) * 60 * S } },
       });
       yield* TestClock.adjust("2 minutes");
       expect(yield* words("s")).toEqual({ _tag: "ended" });

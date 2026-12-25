@@ -8310,11 +8310,6 @@ export const makeTasks = (
       Effect.gen(function* () {
         const t = yield* current(step);
         if (t === undefined) return;
-        const hold = (yield* driveGone(t)) ?? (e._tag === "hold" ? e.hold : undefined);
-        if (hold !== undefined) {
-          yield* readyHeld(t, step, hold);
-          return yield* advanceU(t.id);
-        }
         const file = e._tag === "done" ? e.value[0]?.path : undefined;
         const bytes =
           file === undefined
@@ -8322,6 +8317,14 @@ export const makeTasks = (
             : yield* files
                 .read(file, SERVED_MOST)
                 .pipe(Effect.catch(() => Effect.succeed<Uint8Array | undefined>(undefined)));
+        const hold =
+          bytes === undefined
+            ? ((yield* driveGone(t)) ?? (e._tag === "hold" ? e.hold : undefined))
+            : undefined;
+        if (hold !== undefined) {
+          yield* readyHeld(t, step, hold);
+          return yield* advanceU(t.id);
+        }
         const at = yield* now;
         if (bytes === undefined) return yield* keepLyrics(t, { state: "unreachable" }, at, "site");
         const length = (yield* workOf(t))?.offer.duration;
@@ -10163,7 +10166,7 @@ export const makeTasks = (
               ended,
               extra,
               tryAt,
-              { request: "subtitles", role: "extra" },
+              { request: "subtitles", role: "extra", stale: true },
             ),
           );
           if (r._tag === "started") yield* hub.publish({ type: "task", key: t.id });
