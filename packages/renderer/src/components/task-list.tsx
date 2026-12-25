@@ -1874,9 +1874,10 @@ function TaskRow({
     if (questionOf(t)) return null;
     // So do those of a link that stopped, which leaves the room to how much is kept: that
     // alone, as the whole phrase, cut in a narrow cell, would show "kept" or the file's size.
-    // With no amount known, the sentence has it.
+    // With no amount known, the button says it alone, and without the button the phrase does.
+    if (takes && kept === undefined) return p.bulk ? undefined : null;
     if (takes)
-      return kept === undefined ? undefined : (
+      return (
         <>
           <span className="sr-only">{statusText(s, "relative")} </span>
           <span title={waits}>
