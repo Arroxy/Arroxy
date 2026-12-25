@@ -1059,11 +1059,11 @@ it("sends a speed limit typed as 5M as 5000000 bytes per second, by its command 
 });
 
 // Kyiv is at +02:00 in December.
-it("add --start-at sends a day and time on this computer as the add's start time, ends as done while its download waits for it, saying when it starts, and refuses what is no time, adding nothing", async () => {
+it("add --start-at sends a day and time on this computer as the add's start time, ends as done while its download waits for it, saying when it starts, and refuses what is no time or already past, adding nothing", async () => {
   const zone = process.env["TZ"];
   process.env["TZ"] = "Europe/Kyiv";
   try {
-    const at = "2026-12-08T00:00:00.000Z";
+    const at = "2099-12-08T00:00:00.000Z";
     const ref = { _tag: "task", id: "t_a" };
     const of = { _tag: "task", where: { ids: ["t_a"] } };
     const wait = {
@@ -1073,7 +1073,7 @@ it("add --start-at sends a day and time on this computer as the add's start time
     };
     const args = ["add", "https://x.test/a", "--start-at"];
     // Hand-written, modeled on AddReport and WaitAnswer (calls.ts).
-    const added = await run([...args, "2026-12-08 02:00"], (m) =>
+    const added = await run([...args, "2099-12-08 02:00"], (m) =>
       m === "add"
         ? {
             outcome: "created",
@@ -1093,9 +1093,11 @@ it("add --start-at sends a day and time on this computer as the add's start time
     expect(added.calls[0]!.payload["schedule"]).toEqual({ _tag: "once", at });
     expect(added.code).toBe(0);
     expect(added.printed).toMatch(/Starts at .*2:00/);
-    const wrong = await run([...args, "tomorrow"], () => ({}));
-    expect(wrong.code).toBe(2);
-    expect(wrong.calls).toEqual([]);
+    for (const typed of ["tomorrow", "2026-12-08 02:00"]) {
+      const wrong = await run([...args, typed], () => ({}));
+      expect(wrong.code, typed).toBe(2);
+      expect(wrong.calls, typed).toEqual([]);
+    }
   } finally {
     if (zone === undefined) delete process.env["TZ"];
     else process.env["TZ"] = zone;

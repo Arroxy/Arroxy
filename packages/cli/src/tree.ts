@@ -10,8 +10,8 @@ import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
 import { bytesOf, formatBytes } from "@arroxy/client/bytes";
 import { afterForGood, forGoodOf } from "@arroxy/client/forGood";
 import { typedLink } from "@arroxy/client/links";
-import { startTimeTyped } from "@arroxy/client/startTime";
-import { formatTime } from "@arroxy/client/format";
+import { dayAhead, startTimeAhead } from "@arroxy/client/startTime";
+import { formatDateTime, formatTime } from "@arroxy/client/format";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
 import type { ActionInfo, Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
 import { checksLink, keptOf, troubleFixes } from "@arroxy/client/status";
@@ -2158,14 +2158,14 @@ const actionCommand = (
             ),
             startAt: Flag.String("start-at").pipe(
               Flag.withDescription(
-                "For Change start time and Download: when the downloads start, such as 02:00 or 2026-12-08 02:00 on this computer, or none for at once",
+                `For Change start time and Download: when the downloads start, such as 02:00 or ${dayAhead()} 02:00 on this computer, or none for at once`,
               ),
               Flag.filterMap(
                 (text) => {
                   if (text.trim().toLowerCase() === "none") return Option.some<string | null>(null);
-                  return Option.fromUndefinedOr<string | null | undefined>(startTimeTyped(text));
+                  return Option.fromUndefinedOr<string | null | undefined>(startTimeAhead(text));
                 },
-                () => say("tree.startAtExpected"),
+                () => say("tree.startAtExpected", { day: dayAhead() }),
               ),
               Flag.optional,
             ),
@@ -2664,6 +2664,11 @@ const recordText = (
       lines.push("  inputs:", ...(v as ReadonlyArray<Obj>).map((x) => `    ${inputText(x)}`));
     else if (k === "speedLimit" && typeof v === "number")
       lines.push(`  ${flagName(k)}: ${measureText("rate", v)}`);
+    // Once at a time: by the flag that sets it, on the person's own clock.
+    else if (k === "schedule" && typeof (v as Obj | null)?.["at"] === "string")
+      lines.push(
+        `  ${flagName("startAt")}: ${formatDateTime(language(), (v as Obj)["at"] as string)}`,
+      );
     else lines.push(`  ${flagName(k)}: ${valueText(v)}`);
   // The speed limit a task follows that isn't its own, and whose it is.
   const follows = r["followsSpeedLimit"] as Obj | undefined;

@@ -15,7 +15,7 @@ import { linksFoundIn, typedLink } from "@arroxy/client/links";
 import { actsUnder, wholeOver } from "@arroxy/client/question";
 import type { SchemaView } from "@arroxy/client/schema";
 import { checksLink, keptOf } from "@arroxy/client/status";
-import { startTimeTyped } from "@arroxy/client/startTime";
+import { dayAhead, startTimeAhead } from "@arroxy/client/startTime";
 import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
 import { type Coded, codeKey } from "@arroxy/client/text";
 import { commandLine, jsonTyped } from "@arroxy/os/commandLine";
@@ -1678,11 +1678,11 @@ export const addCommand = (view: SchemaView) => {
       ),
       startAt: Flag.String("start-at").pipe(
         Flag.withDescription(
-          "When its downloads start, such as 02:00 or 2026-12-08 02:00 on this computer: the links are looked up now",
+          `When its downloads start, such as 02:00 or ${dayAhead()} 02:00 on this computer: the links are looked up now`,
         ),
         Flag.filterMap(
-          (typed) => Option.fromUndefinedOr(startTimeTyped(typed)),
-          () => say("follow.startAtExpected"),
+          (typed) => Option.fromUndefinedOr(startTimeAhead(typed)),
+          () => say("follow.startAtExpected", { day: dayAhead() }),
         ),
         Flag.optional,
       ),
