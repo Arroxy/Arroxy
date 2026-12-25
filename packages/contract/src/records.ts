@@ -1690,6 +1690,26 @@ export const SearchSuggestionsRecord = record("search_suggestions", OwnText, Sea
 // `setups`: Host's recent tool setups, oldest first, each as it started and
 // as it ended, with the last error its downloads met; kept in memory, so a
 // restart starts them afresh.  `recent`: how the last downloads went.
+// `log`: the newest lines of what Arroxy did and what went wrong, the newest
+// first, from a file of limited size that anyone may delete, so it may hold
+// little or nothing.  A line never holds a title, a link, a file's name or a
+// folder: its words put "…" where they'd name one.  While the core runs, the
+// same trouble is told once an hour at most.  A line a client has no words for reads as its
+// `message`.
+export const LogLine = struct({
+  at: Instant,
+  of: enumOf("LogKind", {
+    failure: "A download failed, by its failure's code",
+    hold: "A download waits on trouble, by its hold's code",
+    tool: "A tool was set up or updated, or couldn't be",
+    crash: "A part of a client crashed",
+    start: "Arroxy started",
+  }),
+  problem: opt(Yes),
+  code: opt(OwnText),
+  params: opt(OwnJsonObject),
+  message: OwnText,
+});
 const RecentDownload = struct({
   at: Instant, // when it ended, or began to wait for the person
   // Only a site Arroxy or a downloader names itself; none for any other,
@@ -1767,6 +1787,7 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
   // The last ten downloads that ended or wait for the person, of the last
   // week, newest first: never a title, a link, a file's name or a folder.
   recent: opt(arr(RecentDownload)),
+  log: opt(arr(LogLine)),
   // What the upgrade from old Arroxy brought over and left behind,
   // as codes and counts: no profile's name and no path.
   imported: opt(
@@ -1792,8 +1813,9 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
 // `bytes` at the most and `side` pixels on its long side at the most.
 // `sites`: the sites the diagnostics name, which every client shows where the
 // person sends, since a site beside a contact can say what they'd rather
-// not: each once, the newest download's first, and `others` when a download
-// is from a site it doesn't name; absent when it tells of no download.
+// not: each once, the newest download's first and then the log's, and
+// `others` when either tells of a site it doesn't name; absent when they tell
+// of none.
 // `links`: the downloads the diagnostics tell of whose link a report may
 // carry, of a report about one that one alone, each with the link as it
 // would go, without what could be a key; a

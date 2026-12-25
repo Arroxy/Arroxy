@@ -3311,6 +3311,12 @@ it("diagnostics show prints the versions, the machine, the tools, the core's not
         times: 2,
       },
     ],
+    log: Array.from({ length: 52 }, (_, i) => ({
+      at: "2026-11-12T10:00:06.000000Z",
+      of: "hold",
+      ...(i === 0 ? { problem: true } : {}),
+      message: `No answer from site ${i}`,
+    })),
   };
   const r = await run(["diagnostics", "show"], () => record);
   expect(r.code).toBe(0);
@@ -3331,6 +3337,9 @@ it("diagnostics show prints the versions, the machine, the tools, the core's not
     "  crash: renderer done, times 2, last 2026-11-12T10:00:05.000000Z: Cannot read properties of undefined (reading <text>)",
     "    at dayOf (/assets/index-x.js:2:7)",
     "    at DoneScreen (/assets/index-x.js:9:9)",
+    "  log: 2026-11-12T10:00:06.000000Z problem: No answer from site 0",
+    "  log: 2026-11-12T10:00:06.000000Z No answer from site 49",
+    "  log: 2 older lines: arroxy diagnostics show --json",
   ])
     expect(r.printed).toContain(line);
 });
@@ -3992,7 +4001,7 @@ describe("feedback send", () => {
 
   it("says before it sends which sites the diagnostics name, and nothing of them without the diagnostics", async () => {
     const named = { ...record, sites: { named: ["youtube", "moewalls.com"], others: true } };
-    const line = "Your last downloads: youtube, moewalls.com, another site";
+    const line = "Sites the diagnostics name: youtube, moewalls.com, another site";
     const answer = (m: string) => (m === "get" ? named : sentReport);
     expect((await run(["feedback", "send", "hi"], answer)).printed).toContain(line);
     expect((await run(["feedback", "show"], answer)).printed).toContain(line);

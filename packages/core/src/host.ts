@@ -87,6 +87,7 @@ import { dotNetOnly } from "@arroxy/os/processes";
 import type { OsRegion } from "@arroxy/os/region";
 import { type FoundTool, makeFoundTools, type NoInstall, toolFolders } from "./found-tools.ts";
 import { type InstallCommand, managerPlaces } from "./install-commands.ts";
+import type { Log } from "./log.ts";
 import { pathLimit } from "./names.ts";
 import { type Reap, reapLeftovers, refusedTool, SpawnScope, spawnerLayer } from "./spawner.ts";
 import { startsThings } from "./start-places.ts";
@@ -413,6 +414,8 @@ export interface HostMachine {
   // What usage reports ship as here (`reportsOnByDefault`) may have
   // changed: a newer manifest changed the places where they ask first.
   readonly onReportsDefault?: Effect.Effect<void>;
+  // Tells the log (log.ts) that a tool was set up, or couldn't be.
+  readonly tell?: Log["tell"];
   // A tool's setup moved on: the steps held on `tool:<tool>` show it.
   readonly onProgress?: (tool: ToolName) => Effect.Effect<void>;
   // The tools found on the computer changed, which a task failed for want
@@ -1401,7 +1404,17 @@ export const makeHost = (
                   if (setups.length > SETUP_LINES) setups.shift();
                 }),
               ),
-              reports?.onSetup(r) ?? Effect.void,
+              Effect.andThen(
+                r.outcome === "ok" || r.outcome === "failed"
+                  ? (machine.tell?.({
+                      of: "tool",
+                      tool: r.tool,
+                      version: r.version,
+                      outcome: r.outcome,
+                    }) ?? Effect.void)
+                  : Effect.void,
+                reports?.onSetup(r) ?? Effect.void,
+              ),
             ),
         });
   // What's new, a line on the core's record once per version for every

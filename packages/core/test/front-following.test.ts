@@ -79,6 +79,7 @@ const harness = (opts: {
     );
     const feeds: Array<readonly [ReadonlyArray<Channel>, Refresh]> = [];
     const front = makeFront({
+      log: { tell: () => Effect.void, recent: () => Effect.succeed([]) },
       unfit: undefined,
       tasks: {
         entries: {

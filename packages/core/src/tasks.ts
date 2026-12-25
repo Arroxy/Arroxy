@@ -226,6 +226,7 @@ import {
   stepId,
   taskOfStepId,
 } from "./model.ts";
+import type { Log } from "./log.ts";
 import { numbered, type Segment } from "./names.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
 import {
@@ -644,6 +645,8 @@ export interface TasksEnv {
   // a finished download, which Asks counts once toward its milestones; what
   // it was made with is read only if `made` is run.
   readonly itemDone?: (made: Effect.Effect<Downloaded | undefined, unknown>) => Effect.Effect<void>;
+  // Tells the log (log.ts) that a task failed, or that a step got a hold.
+  readonly tell?: Log["tell"];
   // How far a hold has come where its owner shows any, as a tool being
   // set up does, read each time the task's view is built.
   readonly holdProgress?: (hold: Hold) => Progress | undefined;
@@ -2417,6 +2420,7 @@ export const makeTasks = (
   },
 ) => {
   const files = env.files;
+  const toLog: Log["tell"] = env.tell ?? (() => Effect.void);
   // A task held on another shows that task's moves and who moves it next.
   // `waiting`: by task, the tasks whose step got such a hold on
   // it, while that is its last hold; `shown`: what their holds last showed
@@ -6093,6 +6097,7 @@ export const makeTasks = (
           return { wf, t, abandoned };
         }),
       );
+      if (failure !== undefined) yield* toLog({ of: "failure", ...failure });
       yield* abandoned;
       yield* sites().taskEnded(id);
       if (wf !== undefined) yield* sweepWorkFolder(wf);
@@ -6259,6 +6264,12 @@ export const makeTasks = (
       yield* sql`
         INSERT INTO tasks_notices (id, task, epoch, code, params, at)
         VALUES (${randomId("n")}, ${task}, ${epoch}, ${code}, ${JSON.stringify(params)}, ${yield* now})`;
+      // What an extra, a rework or a list inside failed with, though its task goes on.
+      const reason = params["reason"] as
+        | { readonly code?: unknown; readonly params?: Obj }
+        | undefined;
+      if (typeof reason?.code === "string")
+        yield* toLog({ of: "failure", code: reason.code, params: reason.params });
     });
   // Dismisses the task's notices of `code` in `epoch` whose params hold
   // `match`'s.
@@ -6701,7 +6712,20 @@ export const makeTasks = (
             [JSON.stringify(ids)],
           )
           .pipe(Effect.orDie),
-        toolSetChanged,
+        (failed) =>
+          Effect.andThen(
+            Effect.forEach(
+              failed,
+              (t) =>
+                toLog({
+                  of: "failure",
+                  code: t.failure_code!,
+                  params: JSON.parse(t.failure_params ?? "{}"),
+                }),
+              { discard: true },
+            ),
+            toolSetChanged(failed),
+          ),
       ),
     );
   };
@@ -21898,9 +21922,11 @@ export const makeTasks = (
           ),
         );
         yield* restingTold(step.task);
+        const hold = dispatcher().lastHold(step);
+        if (hold !== undefined) yield* toLog({ of: "hold", code: hold.code, params: hold.params });
         // An extra held may end as a notice (`settleExtras`).
         if (
-          dispatcher().lastHold(step) !== undefined &&
+          hold !== undefined &&
           (step.kind === "subtitles" ||
             step.kind === "thumbnail" ||
             step.kind === "output" ||

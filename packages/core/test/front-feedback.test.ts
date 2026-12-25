@@ -14,10 +14,12 @@ import { makeFront } from "../src/front.ts";
 import { makeVotes } from "../src/votes.ts";
 import { makeHub } from "../src/hub.ts";
 import { redact } from "../src/host.ts";
+import type { LogLine } from "../src/log.ts";
 import type { SignIns } from "../src/signins.ts";
 import type { Homes } from "../src/shipped.ts";
 import type { Settings } from "../src/settings.ts";
 import type { Tasks } from "../src/tasks.ts";
+import { rfc3339 } from "../src/time.ts";
 import type { ToolRow } from "../src/tools.ts";
 import { rules } from "./rules.ts";
 
@@ -65,6 +67,8 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       queueDies: boolean;
       // The sites of the last downloads, the newest first.
       sites: Array<string>;
+      // The log's lines, the newest first.
+      log: Array<LogLine>;
     } = {
       answer: { _tag: "sent", report: "9d0c1c9e-5b57-4f43-9f6a-2d3b4c5d6e7f", unstored: 0 },
       hold: undefined,
@@ -80,6 +84,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       votes: { features: [], languages: [] },
       queueDies: false,
       sites: [],
+      log: [],
     };
     const feedback: Feedback = {
       check: checkImages,
@@ -109,6 +114,10 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
         }),
     };
     const front = makeFront({
+      log: {
+        tell: () => Effect.void,
+        recent: (most) => Effect.sync(() => state.log.slice(0, most)),
+      },
       unfit: undefined,
       tasks: {
         // A queue write that dies, for a batch that fails after its vote.
@@ -240,7 +249,7 @@ describe("the feedback record", () => {
 
 describe("the sites a report names", () => {
   it.effect(
-    "are each once, the newest download's first, with whether any other is among them, and absent with no recent download",
+    "are each once, the newest download's first and then the log's, with whether any other is among them, and absent with no recent download",
     () =>
       Effect.gen(function* () {
         const { get, state } = yield* harness();
@@ -250,11 +259,35 @@ describe("the sites a report names", () => {
         state.sites = ["nas.ann-smith.org", "youtube"];
         const shown = yield* get;
         expect(shown["sites"]).toEqual({ named: ["youtube"], others: true });
+        // Those of the log's lines too, though their downloads are long gone.
+        state.sites = [];
+        state.log = ["vimeo", "vimeo", "…"].map((site) => ({
+          at: rfc3339(0) as LogLine["at"],
+          of: "hold" as const,
+          params: { site },
+          message: "",
+        }));
+        expect((yield* get)["sites"]).toEqual({ named: ["vimeo"], others: true });
         // It may stand among the links offered, which go only on a yes to each.
         expect(shown["diagnostics"]).not.toContain("ann-smith");
       }).pipe(Effect.scoped),
   );
 });
+
+it.effect("a report carries the log's newest 50 lines, of the 500 a client can read", () =>
+  Effect.gen(function* () {
+    const { call, get, state } = yield* harness();
+    state.log = Array.from({ length: 600 }, (_, n) => ({
+      at: rfc3339(n) as LogLine["at"],
+      of: "start" as const,
+      message: `line ${n}`,
+    }));
+    const lines = (body: Obj) => (body["log"] as ReadonlyArray<Obj>).map((l) => l["message"]);
+    const sent = lines(JSON.parse((yield* get)["diagnostics"]));
+    expect([sent[0], sent.at(-1), sent.length]).toEqual(["line 0", "line 49", 50]);
+    expect(lines(yield* call("get", { ref: { _tag: "diagnostics" } }))).toHaveLength(500);
+  }).pipe(Effect.scoped),
+);
 
 describe("a feedback send", () => {
   it.effect(

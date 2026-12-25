@@ -75,6 +75,7 @@ import { inertOpener } from "@arroxy/os/opening";
 import { takeLock } from "@arroxy/os/lock";
 import { readOsRegion } from "@arroxy/os/region";
 import { makeSettings } from "./settings.ts";
+import { makeSizedLog } from "./sizedLog.ts";
 import { makeVotes } from "./votes.ts";
 import { readBuiltIn } from "./tools.ts";
 import { makeMedia, type Media } from "./media.ts";
@@ -90,6 +91,7 @@ import {
   type Sites,
 } from "./sites.ts";
 import { makeStampClock } from "./clock.ts";
+import { makeLog } from "./log.ts";
 import { machineEnv, makeTasks, type Session } from "./tasks.ts";
 import { now, rfc3339 } from "./time.ts";
 import { cachedComputerProxy } from "./computerProxy.ts";
@@ -99,8 +101,8 @@ import { installUpdateFile, makeUpdateCheck } from "./update.ts";
 import type { Dispatcher } from "./dispatcher.ts";
 
 // One JSON line per lifecycle event, for whatever runs the daemon, and
-// nothing else on stdout: its log lines go to stderr.  Each names the
-// daemon's process, since every start on a folder adds to one log.  A
+// nothing else on stdout: its log lines go elsewhere (`logged`).  Each names
+// the daemon's process, since every start on a folder adds to one log.  A
 // reader that went away never takes the daemon with it.
 process.stdout.on("error", () => {});
 const log = (event: string, fields: object = {}) =>
@@ -113,6 +115,8 @@ const MAX_PROVING = 16;
 
 // How long a stop waits for its sessions to be told.
 const TELL = "1 second";
+// How long a stop waits for each log's last lines to be written.
+const WRITE_OUT = "1 second";
 
 // What the hello reports and the session gate reads (handshake.ts): only
 // a ready daemon holds a core to serve sessions with.
@@ -179,7 +183,7 @@ export const serveRpc = (conn: Duplex, front: RpcFront, session: Session, watche
     const e = Cause.squash(cause);
     const why = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
     return Effect.andThen(
-      log("call_failed", { what, error: Cause.pretty(cause) }),
+      Effect.logError(`call_failed: ${what}`, cause),
       Effect.die(new Error(why)),
     );
   };
@@ -284,6 +288,8 @@ export const runDaemon = (
     // A test core's release notes in place of the ones the build ships.
     readonly notes?: NotesData;
     readonly script?: string;
+    // Whether the core's own log lines go to a file of their own (`logged`).
+    readonly ownLog?: boolean;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -312,6 +318,7 @@ export const runDaemon = (
       oldArroxy,
       loginApplies,
       script,
+      ownLog: _ownLog,
       ...osMounts
     } = machine;
     // Which package the install is, which says how it updates and,
@@ -627,6 +634,8 @@ export const runDaemon = (
       let sites: Sites | undefined;
       let media: Media | undefined;
       const stamp = makeStampClock(sql);
+      const rules = siteRules({ fixture: fixtureSite === true });
+      const activity = yield* makeLog(files, dataFolder, rules.ruled).pipe(Scope.provide(core));
       // The route changed without a write of its setting, as when this
       // computer's proxy does: Host's own downloads, Tasks and Sites go on
       // it.  Set once they are made, below; nothing is held on a route
@@ -708,6 +717,7 @@ export const runDaemon = (
           ),
           // The setting's record shows what it ships as.
           onReportsDefault: hub.publish({ type: "setting", key: "usage_reports" }),
+          tell: activity.tell,
         },
         {
           sql,
@@ -768,7 +778,6 @@ export const runDaemon = (
       const reaped = yield* host.start.pipe(Scope.provide(core));
       const watching = yield* Effect.forkIn(host.watch, core);
       yield* log("reaped", { leftovers: reaped.killed, forgotten: reaped.forgotten });
-      const rules = siteRules({ fixture: fixtureSite === true });
       const library = makeLibrary(
         sql,
         {
@@ -809,6 +818,7 @@ export const runDaemon = (
           ...(yield* machineEnv(host, opened.snapshot)),
           queueWant,
           itemDone: host.itemDone,
+          tell: activity.tell,
           playing: () => playing!,
           feedback: host.feedback !== undefined,
         },
@@ -899,6 +909,7 @@ export const runDaemon = (
           tasks.keepAllBytes,
           media.drain,
           tasks.drainDeliveries,
+          Effect.timeoutOption(activity.written, WRITE_OUT),
         ],
         { discard: true },
       );
@@ -912,6 +923,7 @@ export const runDaemon = (
       const leftOut = new Set<string>();
       const served = yield* host.homes;
       const front = makeFront({
+        log: activity,
         resetSql: sql,
         forgetAccounts: Effect.suspend(() => sites.forgetAccounts),
         unfit: (left) => {
@@ -1024,6 +1036,7 @@ export const runDaemon = (
         core,
       );
       become({ code: "ready", front, device });
+      yield* activity.tell({ of: "start", version: APP_VERSION });
       yield* log("ready");
     });
     // A failed start stays up to say why (ARCHITECTURE.md, Daemon, "Startup
@@ -1080,5 +1093,23 @@ export const runDaemon = (
     yield* Effect.orDie(removeDiscovery(dataFolder, startId));
     yield* log("stopped");
     return 0;
-    // Its log lines go to stderr: stdout carries only the lifecycle's JSON lines.
-  }).pipe(Effect.provideService(Logger.LogToStderr, true));
+  }).pipe(logged(dataFolder, machine.ownLog === true));
+
+// Where the core's own log lines go, which hold sites', tools' and files'
+// words for its makers, never for a client: stderr, or, with `own`,
+// `core.log` in the data folder, which keeps to a size however long the core
+// runs.  Stderr suits a server, whose container keeps it and limits it.  The
+// app's daemon writes stderr to `daemon.log`, a plain file that only a start
+// may move aside.
+const logged =
+  (dataFolder: string, own: boolean) =>
+  <A, E>(run: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+    own
+      ? Effect.gen(function* () {
+          const file = yield* makeSizedLog(files, dataFolder, "core");
+          return yield* run.pipe(
+            Effect.provide(Logger.layer([Logger.map(Logger.formatLogFmt, file.add)])),
+            Effect.ensuring(Effect.timeoutOption(file.written, WRITE_OUT)),
+          );
+        }).pipe(Effect.scoped)
+      : Effect.provideService(run, Logger.LogToStderr, true);

@@ -1,0 +1,1 @@
+A feedback report's diagnostics now carry the last 50 lines of Arroxy's log: what failed, what it waited on and which tools it set up. They name sites, never a title, a link, a file or a folder, and you can read them before you send.

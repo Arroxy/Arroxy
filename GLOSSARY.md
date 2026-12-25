@@ -63,6 +63,9 @@ The sidebar's group of features Arroxy plans but has not built, each opening a p
 **vote**:
 A user's thumb or "I want this" on a coming feature, or "Ask for {language}" for a language Arroxy has no words for: one report to the maintainers that the core sends as feedback, naming the feature or the language alone, once, only after the user's yes, which they may give once for all votes on a device; in the CLI and MCP, running the command is the yes.
 
+**log**:
+The lines of what Arroxy did and what went wrong, such as a download that failed, trouble one waits on or a tool that was set up, which a person can read, copy and post: they name sites, never a title, a link, a file or a folder. The core's own log is another thing, for the people who work on Arroxy, and holds what sites and tools said.
+
 **usage mark**:
 One thing's name in a usage report, saying it was used on a day, never how often: a way in, a feature, a setting changed from what Arroxy ships, or an agent app; or saying that Arroxy asked for a star or for feedback that day, or that the person said yes.
 

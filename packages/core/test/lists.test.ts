@@ -51,6 +51,7 @@ import {
 import { fixedMounts } from "./mounts.ts";
 import { rules, siteKeys } from "./rules.ts";
 import { makeStampClock } from "../src/clock.ts";
+import type { Told } from "../src/log.ts";
 import type { Playing } from "../src/playing.ts";
 import {
   makeTasks,
@@ -252,6 +253,8 @@ const setup = Effect.gen(function* () {
   const landed = yield* Queue.unbounded<string>();
   // How many item tasks ended done, as Host counts them for feedback asks.
   const finishedCount = { n: 0 };
+  // What the log was told.
+  const told: Array<Told> = [];
   const library: typeof real = {
     ...real,
     onLanded: (f) => real.onLanded((l) => Effect.andThen(f(l), Queue.offer(landed, l.task))),
@@ -533,6 +536,7 @@ const setup = Effect.gen(function* () {
         at: host.at,
         files: host.files,
         itemDone: () => Effect.sync(() => void finishedCount.n++),
+        tell: (what) => Effect.sync(() => void told.push(what)),
         snapshot: db.snapshot,
         playing: () => playing,
       },
@@ -677,6 +681,7 @@ const setup = Effect.gen(function* () {
     library,
     landed,
     finishedCount,
+    told,
     fetches,
     made,
     dir,
@@ -1734,6 +1739,50 @@ it.effect(
       expect(entry["decisions"][0]["decision"]["taskState"]).toEqual({
         _tag: v4!["state"]["_tag"],
       });
+    }),
+);
+
+it.effect(
+  "the log is told of a download that fails, of an entry added already failed and of one that waits for a person",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("PL"), {
+        inputs: [linkOf("PL"), linkOf("solo")].map((url) => ({ _tag: "link", url })),
+        choices: { "filter.date": { after: "2026-06-01" } },
+      });
+      const [solo] = yield* h.entryTasks(key, id);
+      const failure = {
+        code: "engine_error" as const,
+        params: { engine: "fake", output: "it failed" },
+      };
+      yield* (yield* h.probeOf(solo!.id)).end({ _tag: "failed", failure });
+      yield* h.until(solo!.id, (x) => x["state"]["_tag"] === "failed");
+      const pl = header("PL");
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", pl, [items(1, 2)]);
+      yield* c.end(listed("PL", pl));
+      const es = yield* h.library.entriesOf({ site: SITE, id: "PL" });
+      yield* (yield* h.probeOf(id, es[0]!.id)).end({ _tag: "gone" });
+      yield* (yield* h.probeOf(id, es[1]!.id)).end({
+        _tag: "hold",
+        hold: {
+          code: "sign_in",
+          params: { site: SITE, why: "unknown", tried: [] },
+          since: 0,
+          keys: [`sign_in:${SITE}`],
+          startNow: false,
+          tryNow: false,
+        },
+      });
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(h.told.map((t) => [t.of, "code" in t ? t.code : undefined])).toEqual(
+        expect.arrayContaining([
+          ["failure", "engine_error"],
+          ["failure", "gone"],
+          ["hold", "sign_in"],
+        ]),
+      );
     }),
 );
 

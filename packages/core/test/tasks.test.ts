@@ -1418,6 +1418,7 @@ const setup = Effect.gen(function* () {
     if (remover !== undefined) yield* Fiber.interrupt(remover);
     remover = yield* Effect.forkScoped(t.removeFinished);
     front = makeFront({
+      log: { tell: () => Effect.void, recent: () => Effect.succeed([]) },
       resetSql: db.sql,
       get unfit() {
         return unfit;

@@ -685,6 +685,9 @@ export const offeredCommand = (view: SchemaView, record: Obj, action: Obj): stri
     : commandText(nounOf(t.type), record["ref"] as Obj, nounCommands(t), p, all);
 };
 
+// The most of the diagnostics' log lines `show` prints, so the versions above
+// them stay on the screen.
+const LOG_SHOWN = 50;
 // One recent download of the diagnostics: how it went, then its choices,
 // each with its value where the core says it and the layer that set it.
 const recentLines = (d: Obj): ReadonlyArray<string> => {
@@ -2846,7 +2849,7 @@ const recordText = (
   }
   // The diagnostics record's: this machine, the core's notices in words,
   // Host's recent tool setups, each with the error its downloads last met,
-  // and clients' recent crashes.
+  // clients' recent crashes and the log's newest lines.
   const platform = r["platform"] as Obj | undefined;
   if (platform !== undefined)
     lines.push(
@@ -2893,6 +2896,14 @@ const recordText = (
             .map((l) => `    ${l.trim()}`),
         );
   }
+  // The newest lines of what Arroxy did and what went wrong, in the log's own English.
+  const log = (r["log"] as ReadonlyArray<Obj> | undefined) ?? [];
+  for (const l of log.slice(0, LOG_SHOWN))
+    lines.push(
+      `  log: ${String(l["at"])} ${l["problem"] === true ? "problem: " : ""}${String(l["message"])}`,
+    );
+  if (log.length > LOG_SHOWN)
+    lines.push(`  log: ${log.length - LOG_SHOWN} older lines: arroxy diagnostics show --json`);
   for (const step of (r["steps"] as ReadonlyArray<Obj> | undefined) ?? []) {
     const a = step["attempt"] as Obj | undefined;
     if (step["kind"] === "pass") lines.push(`  ${passText(step, w)}`);

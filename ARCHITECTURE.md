@@ -1220,7 +1220,14 @@ A few rules describe features designed but not built yet, such as subscriptions,
   an error's text is free, so the core replaces every quoted string, link and path-like word in it before keeping it,
   and keeps of a stack's frames their function, path and position, without the address before the path.
   Every window's Copy diagnostics copies it; the desktop app's adds its own lines when no core answers.
-  Why: the setup log old Arroxy kept in a file is the core's to tell every client, and a stored log would be a table only support reads.
+  Why: the setup log old Arroxy kept in a file is the core's to tell every client.
+- **The log is one small file and the full one before it** (`log.ts`, over `sizedLog.ts`), `logs/arroxy.log` in the data folder, which clients read as the diagnostics' `log`.
+  A failure is told as its task ends, as a list adds an entry already failed, or as a notice says what an extra or a rework failed with; a hold as its step gets it; so a new failure or hold shows with nothing to add, and only the holds of normal running are listed, to be left out.
+  `log.ts` alone decides what a line holds: a param stays only where its type has no room for words, or where it is a time, one of Arroxy's tools or a known site.
+  A report's form names the log's sites too (the feedback record's `sites`).
+  Telling it never waits for the disk and never fails, since it is told of a full disk and of a drive that gives no answer.
+  Why not a table: every later version would have to read it, and a person can open, post or delete a file without Arroxy.
+  The core's own log lines hold what sites and tools said, so they stand apart and no client reads them: on stderr, or for the app's daemon in `core.log`, which keeps to the same size (`packages/core/src/daemon.ts`, `logged`).
 - **Feedback is one ref, `feedback`, which the core writes to its own address:** the daemon's `--feedback-url` names the maintainers' intake, as `--reports-url` names the collector, and a core given none, as in development, tests, source runs and a fork's build, has no feedback: `get` on the ref answers absent and `edit` skips it as `not_found`.
   `get` is what a report carries beside the person's words (the contract's `FeedbackRecord`, whose comment says what it holds), its diagnostics less each tool's download progress; `edit`'s patch is the send (the contract's `FeedbackSend`, whose comment says what each field means).
   The record offers the send as an action, `send_report`, whose slots take the words, the contact, `false` for no diagnostics and the screenshots, so the window, the CLI and an agent all send its call filled and none composes the patch or picks its revision.

@@ -6793,8 +6793,8 @@
         "note": "Line of arroxy feedback show listing the facts every report carries. {app} is the Arroxy version, {os}, {release} and {arch} the operating system, its release and its processor type, and {language} the language code in use."
       },
       "sites": {
-        "text": "Your last downloads: {sites}",
-        "note": "Line of arroxy feedback, shown before a report is sent. {sites} is the list of the sites the person's last downloads were from, which the report names, such as: YouTube, moewalls.com, another site."
+        "text": "Sites the diagnostics name: {sites}",
+        "note": "Line of arroxy feedback, shown before a report is sent. {sites} is the list of the sites that the diagnostics sent with a report name, from the person's last downloads and from Arroxy's log, such as: YouTube, moewalls.com, another site."
       },
       "anotherSite": {
         "text": "another site",

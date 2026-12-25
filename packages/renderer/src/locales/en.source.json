@@ -338,8 +338,8 @@
       "note": "Label of a checkbox or switch: when on, technical details about the app and computer are sent along with the feedback."
     },
     "sites": {
-      "text": "Your last downloads: {sites}",
-      "note": "Line under the Include diagnostics checkbox. {sites} is the list of the sites the person's last downloads were from, which the report names, such as: YouTube, moewalls.com, another site."
+      "text": "Sites the diagnostics name: {sites}",
+      "note": "Line under the Include diagnostics checkbox. {sites} is the list of the sites that the diagnostics sent with a report name, from the person's last downloads and from Arroxy's log, such as: YouTube, moewalls.com, another site."
     },
     "anotherSite": {
       "text": "another site",
@@ -5671,7 +5671,7 @@
       "note": "Button confirming the person wants to use their own copy of a tool, shown after a check. {tool} is the tool name."
     },
     "diagnosticsHint": {
-      "text": "Versions, this computer, the tools, their recent errors and how your last downloads went, without titles, links or sign-ins.",
+      "text": "Versions, this computer, the tools, their recent errors, how your last downloads went and the last lines of Arroxy's log, without titles, links or sign-ins.",
       "note": "Explanatory line next to a button that saves a diagnostics report. It lists what the report contains (\"how your last downloads went\": whether each finished or failed) and says it excludes the downloads' titles, links and sign-ins."
     },
     "other": {

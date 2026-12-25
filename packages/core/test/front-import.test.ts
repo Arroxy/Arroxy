@@ -89,6 +89,7 @@ const harness = (state: {
     const took: Array<string> = [];
     const told = (what: string) => Effect.sync(() => void took.push(what));
     const front = makeFront({
+      log: { tell: () => Effect.void, recent: () => Effect.succeed([]) },
       unfit: undefined,
       tasks: {
         recheckVersions: Effect.andThen(state.recheck ?? Effect.void, told("tasks")),

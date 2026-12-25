@@ -132,6 +132,7 @@ const daemon = runDaemon(
     ...(process.argv[1] === undefined ? {} : { script: process.argv[1] }),
     fixtureSite: args.includes("--fixture-site"),
     allAreas: args.includes("--all-areas"),
+    ownLog: args.includes("--own-log"),
     ...(appUpdate === undefined ? {} : { appUpdate }),
     ...(install === undefined ? {} : install),
     ...(oldArroxy === undefined ? {} : { oldArroxy }),

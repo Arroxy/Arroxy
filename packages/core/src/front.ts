@@ -81,6 +81,7 @@ import {
 } from "./entries.ts";
 import { type Behind, type Change, type Hub, isBehind, type Logged } from "./hub.ts";
 import { madeKinds, uses } from "./kindUses.ts";
+import { type Log, sitesIn } from "./log.ts";
 import {
   isResultKey,
   type ItemKey,
@@ -438,6 +439,8 @@ export const makeFront = (deps: {
   readonly settings: Settings;
   readonly signIns: SignIns;
   readonly hub: Hub;
+  // What Arroxy did and what went wrong (log.ts), which the diagnostics carry.
+  readonly log: Pick<Log, "tell" | "recent">;
   // The core's database, for the one Reset Arroxy under way (reset.ts).
   readonly resetSql?: SqlClient.SqlClient;
   // What Sites keeps of accounts sites refused goes with a reset's sign-ins.
@@ -1273,6 +1276,9 @@ export const makeFront = (deps: {
 
   // Clients' recent crashes, which the diagnostics carry (crashes.ts).
   const crashes = makeCrashes();
+  // The most lines of the log a client reads, and those a report carries.
+  const LOG_READ = 500;
+  const LOG_SENT = 50;
   // What a person sends to get help, redacted whole.  Its revision
   // is its content's hash, so two answers with one revision say the same.
   const recentDownloads = makeRecentDownloads({
@@ -1285,10 +1291,15 @@ export const makeFront = (deps: {
           (r as { readonly fetched?: { readonly engine: string } } | undefined)?.fetched?.engine,
       ),
   });
-  const diagnosticsBody = (about?: string) =>
+  const diagnosticsBody = (lines: number, about?: string) =>
     Effect.map(
-      Effect.all([deps.notices("none"), deps.diagnostics, recentDownloads(about)]),
-      ([told, host, recent]) => ({
+      Effect.all([
+        deps.notices("none"),
+        deps.diagnostics,
+        recentDownloads(about),
+        deps.log.recent(lines),
+      ]),
+      ([told, host, recent, log]) => ({
         host,
         recent,
         body: deps.redact({
@@ -1329,10 +1340,11 @@ export const makeFront = (deps: {
                   times: c.times,
                 })),
               }),
+          ...(log.length === 0 ? {} : { log }),
         }),
       }),
     );
-  const diagnosticsRecord = Effect.map(diagnosticsBody(), ({ host, body }) => ({
+  const diagnosticsRecord = Effect.map(diagnosticsBody(LOG_READ), ({ host, body }) => ({
     _tag: "diagnostics",
     ref: { _tag: "diagnostics" },
     revision: createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 16),
@@ -1367,7 +1379,7 @@ export const makeFront = (deps: {
     Effect.gen(function* () {
       if (deps.feedback === undefined) return undefined;
       const ref = { _tag: "feedback", ...(about === undefined ? {} : { about }) };
-      const { host, body, recent } = yield* diagnosticsBody(about);
+      const { host, body, recent } = yield* diagnosticsBody(LOG_SENT, about);
       const language =
         (yield* settings.languageOf(session.device)) ??
         Intl.DateTimeFormat().resolvedOptions().locale;
@@ -1392,9 +1404,17 @@ export const makeFront = (deps: {
         ),
       };
       const rows = body.recent ?? [];
-      const sites = {
-        named: [...new Set(rows.flatMap((r) => (r.site === undefined ? [] : [r.site])))],
-        ...(rows.some((r) => r.site === undefined) ? { others: true as const } : {}),
+      const inLog = sitesIn(body.log ?? []);
+      const sites: { readonly named: ReadonlyArray<string>; readonly others?: true } = {
+        named: [
+          ...new Set([
+            ...rows.flatMap((r) => (r.site === undefined ? [] : [r.site])),
+            ...inLog.named,
+          ]),
+        ],
+        ...(inLog.others || rows.some((r) => r.site === undefined)
+          ? { others: true as const }
+          : {}),
       };
       // What a send's screenshots may be and the contact the last report
       // carried: part of the record, but not of its revision, which only the
@@ -1473,7 +1493,7 @@ export const makeFront = (deps: {
                 link: l.link,
               })),
             }),
-        ...(rows.length === 0 ? {} : { sites }),
+        ...(sites.named.length === 0 && sites.others === undefined ? {} : { sites }),
         ...(contact === undefined ? {} : { contact }),
         images,
       };
@@ -4340,7 +4360,10 @@ export const makeFront = (deps: {
             // A crash conflicts with nothing, so the item's revision is
             // never checked; a dry run keeps nothing.
             const crash = (x.item.patch as { readonly crash?: CrashReport } | undefined)?.crash;
-            if (crash !== undefined && !dryRun) crashes.record(crash, session.client, yield* now);
+            if (crash !== undefined && !dryRun) {
+              crashes.record(crash, session.client, yield* now);
+              yield* deps.log.tell({ of: "crash", client: session.client });
+            }
             const after = yield* diagnosticsRecord;
             results.push({
               ref: x.item.ref,
