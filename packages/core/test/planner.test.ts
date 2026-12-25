@@ -21,6 +21,7 @@ import {
   resolve,
   screen,
   type ScreenRow,
+  transcriptTrack,
 } from "../src/planner.ts";
 import { levelsOf } from "../src/shipped.ts";
 import { builtIns, resolveProfile } from "../src/settings.ts";
@@ -1723,5 +1724,70 @@ describe("an entry's name on a list that fills no level", () => {
       expect(n.name).toContain("One");
       expect(JSON.stringify(n)).not.toContain(by);
     }
+  });
+});
+
+describe("the caption track a transcript reads", () => {
+  const sub = (id: string, rest: Partial<Part> = {}): Part => ({
+    id,
+    kind: "subtitle",
+    automatic: false,
+    ...rest,
+  });
+  const served = (part: Part, exts: ReadonlyArray<string>) =>
+    exts.map((e) => f(`${part.id}:${e}`, [part.id], { container: e }));
+  const picked = (parts: ReadonlyArray<Part>, exts = ["vtt", "srv3", "json3"]) => {
+    const p = transcriptTrack(
+      offer(
+        parts,
+        parts.flatMap((x) => served(x, exts)),
+      ),
+    );
+    return p._tag === "none"
+      ? p
+      : { part: p.part.id, format: p.format.container, spoken: p.inSpokenLanguage };
+  };
+
+  it("takes the uploader's track in the spoken language over the site's automatic one, in the format with word times", () => {
+    expect(
+      picked([
+        sub("subtitle:en", { language: "en", inSpokenLanguage: true }),
+        sub("subtitle:en-x-auto", { language: "en", automatic: true, inSpokenLanguage: true }),
+        sub("subtitle:fr-x-auto", { language: "fr", automatic: true, translated: true }),
+      ]),
+    ).toEqual({ part: "subtitle:en", format: "json3", spoken: true });
+  });
+
+  it("takes the spoken language's automatic track over another language's uploaded one, never a translation", () => {
+    expect(
+      picked([
+        sub("subtitle:en", { language: "en" }),
+        sub("subtitle:ja-x-auto", { language: "ja", automatic: true, inSpokenLanguage: true }),
+        sub("subtitle:en-x-auto", { language: "en", automatic: true, translated: true }),
+      ]),
+    ).toEqual({ part: "subtitle:ja-x-auto", format: "json3", spoken: true });
+  });
+
+  it("takes an item's one uploaded track when none is marked, as not confirmed spoken, and none of several", () => {
+    expect(picked([sub("subtitle:x")], ["vtt"])).toEqual({
+      part: "subtitle:x",
+      format: "vtt",
+      spoken: false,
+    });
+    expect(
+      picked([sub("subtitle:en", { language: "en" }), sub("subtitle:de", { language: "de" })]),
+    ).toEqual({ _tag: "none", reason: "no_spoken_captions" });
+  });
+
+  it("has none with no text caption track, or only translations", () => {
+    expect(picked([])).toEqual({ _tag: "none", reason: "no_captions" });
+    expect(picked([sub("subtitle:en", { inSpokenLanguage: true })], ["sup"])).toEqual({
+      _tag: "none",
+      reason: "no_captions",
+    });
+    expect(picked([sub("subtitle:en", { translated: true })])).toEqual({
+      _tag: "none",
+      reason: "no_captions",
+    });
   });
 });

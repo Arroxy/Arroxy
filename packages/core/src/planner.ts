@@ -1553,6 +1553,51 @@ const orderView = (
             : media(w.kind),
   }));
 
+// The caption track a transcript reads, and the format it is read in, or
+// why there is none.  Among the tracks in the spoken language (as the
+// downloader marks them), the uploader's before the site's automatic one;
+// with none marked, the item's one uploaded track, which the transcript
+// records as not confirmed as spoken; with several, none, since only a
+// downloader can say which one is spoken.  Never a machine translation.
+// Its format: word times and no rolling repeats first.  Why: a
+// non-English video's English track on YouTube is a machine translation,
+// the one the site limits, and a guess at the language gets it wrong.
+export type TranscriptPick =
+  | {
+      readonly _tag: "track";
+      readonly part: Part;
+      readonly format: Format;
+      readonly inSpokenLanguage: boolean;
+    }
+  | { readonly _tag: "none"; readonly reason: "no_captions" | "no_spoken_captions" };
+const transcriptExts = ["json3", "srv3", "ttml", "vtt", "srt"];
+export const transcriptTrack = (offer: Offer): TranscriptPick => {
+  const formatOf = (p: Part) =>
+    offer.formats
+      .filter(
+        (f) =>
+          f.carries.length === 1 &&
+          f.carries[0] === p.id &&
+          transcriptExts.includes(f.container ?? ""),
+      )
+      .toSorted(
+        (a, b) =>
+          transcriptExts.indexOf(a.container ?? "") - transcriptExts.indexOf(b.container ?? ""),
+      )[0];
+  const readable = offer.parts.flatMap((p) => {
+    const format = p.kind === "subtitle" && p.translated !== true ? formatOf(p) : undefined;
+    return format === undefined ? [] : [{ part: p, format }];
+  });
+  if (readable.length === 0) return { _tag: "none", reason: "no_captions" };
+  const spoken = readable.filter((t) => t.part.inSpokenLanguage === true);
+  const pick = spoken.find((t) => t.part.automatic !== true) ?? spoken[0];
+  if (pick !== undefined) return { _tag: "track", ...pick, inSpokenLanguage: true };
+  const uploaded = readable.filter((t) => t.part.automatic !== true);
+  return uploaded.length === 1
+    ? { _tag: "track", ...uploaded[0]!, inSpokenLanguage: false }
+    : { _tag: "none", reason: "no_spoken_captions" };
+};
+
 // ---- Subtitle tracks.  Each language asked takes every track of its code,
 // and a base code every regional variant too, each named by its full code;
 // the sources apply per language: uploaded first then automatic, both,
