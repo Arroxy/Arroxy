@@ -1110,7 +1110,6 @@ const editKey = (task: string) => `edit.${task}`;
 // "Change for this download…" in the pane: the download's own layer
 // as a draft over what lies beneath it, each change's cost from `plan`, and
 // Apply sending the difference as one edit.
-
 function ChoicesEditor({
   t,
   frame,
@@ -1147,13 +1146,14 @@ function ChoicesEditor({
       ([k]) => resolvedOf(t, k as Key)?.own,
     ),
   ) as Draft;
-  // A change to a choice fixed since it was made is told and not sent.
+  // A change to a choice fixed since it was made is told and not sent, also
+  // one with no row of its own, such as the subtitle tracks' that a pick of
+  // languages clears.
   const changes = Object.entries(kept ?? {});
-  const late = changes.filter(([k]) => fixed.has(k as Key));
-  const draft = laidOver(
-    base,
-    Object.fromEntries(changes.filter(([k]) => !fixed.has(k as Key))),
-  ) as Draft;
+  const isLate = (k: string) =>
+    t.choicesReach !== "entries" && resolvedOf(t, k as Key)?.editable?.code === "fixed";
+  const late = changes.filter(([k]) => isLate(k));
+  const draft = laidOver(base, Object.fromEntries(changes.filter(([k]) => !isLate(k)))) as Draft;
   const patch = layerPatch(base, draft);
   const setDraft = (d: Draft) => {
     const now = { ...Object.fromEntries(late), ...layerPatch(base, d) };
