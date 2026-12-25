@@ -160,9 +160,9 @@
       outline-offset: -2px;
     }
   }
-  /* What is picked, thinner than its focus. */
+  /* What is picked, thinner than its focus; a toggle, by its class as a tooltip on it takes its slot's name, is filled instead (toggle.tsx). */
   [data-slot="radio-group-card"][data-checked],
-  button[aria-pressed="true"]:not([data-slot^="toggle"]) {
+  button[aria-pressed="true"]:not(.group\/toggle) {
     outline: 2px solid CanvasText;
     outline-offset: 2px;
 
