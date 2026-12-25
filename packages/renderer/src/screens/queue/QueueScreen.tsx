@@ -255,12 +255,13 @@ export function QueueScreen({
                   : undefined
               }
             />
-          ) : shows.answered && (narrows(picked) || told.length === 0) ? (
+          ) : shows.answered ? (
             <NoDownloads
               picked={picked}
               refused={shows.refused !== undefined}
               pasted={paste.length}
               quiet={buttonsComing}
+              needed={told.some((n) => n.needsPerson)}
             />
           ) : null}
         </div>
@@ -291,19 +292,23 @@ function useClearing(p: Picked): string {
 /**
  * What Downloads shows with no row to show, for what is picked and `pasted`
  * links on the paste bar.  `quiet`: no words, while the one pasted link is
- * read and its buttons are still to come.
+ * read and its buttons are still to come.  `needed`: a line of Arroxy's own above
+ * needs the person, such as a broken tool, so nothing here cheers or says that
+ * nothing does.
  */
 export function NoDownloads({
   picked,
   refused,
   pasted,
   quiet,
+  needed = false,
 }: {
   picked: Picked;
   /** Whether the core refused the read, as one too old for a filter does. */
   refused: boolean;
   pasted: number;
   quiet: boolean;
+  needed?: boolean;
 }) {
   const x = useText();
   const found = picked.text !== "" || picked.sites.length > 0 || picked.kinds.length > 0;
@@ -312,7 +317,9 @@ export function NoDownloads({
     : found || picked.span !== "any"
       ? x.t("queue.empty.find")
       : picked.chip === "needsYou"
-        ? x.t("queue.empty.needsYou")
+        ? needed
+          ? undefined
+          : x.t("queue.empty.needsYou")
         : narrows(picked)
           ? x.t("queue.empty.chip")
           : quiet
@@ -320,7 +327,7 @@ export function NoDownloads({
             : x.t(pasted ? "queue.empty.pasted" : "queue.empty.all");
   return (
     <div className="flex flex-col items-center gap-3 py-20 text-center text-sm text-muted-foreground">
-      {found || refused ? null : (
+      {found || refused || needed ? null : (
         <Mascot pose={picked.chip === "needsYou" ? "finished" : "hi"} className="h-24" />
       )}
       {text === undefined ? null : <p>{text}</p>}

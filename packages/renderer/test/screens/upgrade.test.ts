@@ -1,7 +1,7 @@
 // The first start after old Arroxy on a real core: What's new asks before
 // anything comes over, its Choose opens the question in the side pane
 // beside the queue, and the answer brings only what is ticked.
-// Shows: upgrade.
+// Shows: queue, upgrade.
 import type { Browser } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
@@ -38,7 +38,7 @@ const broughtOver = (data: string) =>
     ),
   );
 
-test("after an earlier Arroxy, What's new asks in place of Dismiss, its Choose opens the question beside the queue with every box ticked, and bringing only the network settings brings those alone, which the notice tells", async () => {
+test("after an earlier Arroxy, What's new asks in place of Dismiss, above an empty list that still says how to add a link, its Choose opens the question beside the queue with every box ticked, and bringing only the network settings brings those alone, which the notice tells", async () => {
   const { page: p, scenario, a11y } = await journey(browser, "upgrade");
   // The scenario's old settings (dev/src/scenarios/upgrade.ts): a proxy and
   // a speed limit, a download folder, and profiles such as “Lectures”.
@@ -51,6 +51,8 @@ test("after an earlier Arroxy, What's new asks in place of Dismiss, its Choose o
     notice.getByText(/ What you had in your earlier Arroxy hasn't come over/),
   ).toBeVisible();
   await expect(notice.getByRole("button", { name: "Dismiss" })).toHaveCount(0);
+  // The empty list under it still says how to add a link.
+  await expect(p.getByText("Paste a link above to download it.")).toBeVisible();
   await notice.getByRole("button", { name: "Choose what comes over…" }).click();
   const pane = p.locator("[data-pane]");
   await expect(pane.getByRole("heading", { name: "Your earlier Arroxy" })).toBeVisible();
