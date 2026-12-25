@@ -160,6 +160,8 @@ export const Prompt = oneOf([
 // pending, with no offer, prompts or answer, in the moment between the write
 // that made it and the opening of its round, when the task has no `wait`
 // yet: `opened`, which a client keys a person's picks on, changes only then.
+// And one the add's Download has answered already stays pending until that
+// answer is written or refused, so no client asks it.
 export const Question = struct({
   step: StepId, // the one step that waits for the answer (the earliest of its readers)
   opened: Instant, // kept across a restart of the daemon; stable once the question is not pending

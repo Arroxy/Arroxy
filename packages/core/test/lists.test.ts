@@ -5179,11 +5179,11 @@ it.effect(
         expect.not.arrayContaining([stepId(video.step)]),
       ]);
       yield* video.end(itemProbed("y"));
-      const lookedUp = yield* h.until(
-        m,
-        (x) => x["summary"]?.["title"] === "y" && x["state"]["wait"]?.["_tag"] === "paused",
-      );
-      expect(lookedUp["state"]["wait"]["by"]).toBe("add");
+      const lookedUp = yield* h.until(m, (x) => x["summary"]?.["title"] === "y");
+      expect([lookedUp["state"]["wait"]["_tag"], lookedUp["state"]["wait"]["by"]]).toEqual([
+        "paused",
+        "add",
+      ]);
       expect(yield* h.entryTasks(later.key, m)).toEqual([]);
     }),
 );
@@ -5660,6 +5660,74 @@ const addActionOf = (h: Effect.Success<typeof setup>, key: string, code: string)
     expect(strayActions(r)).toEqual([]);
     return (r!.actions as ReadonlyArray<Rec>).find((a) => a["code"] === code);
   });
+// The core stops at each change it tells of the task until a reader has read
+// its record, so what the core tells of is read before it goes on.
+it.effect(
+  "once a paste's Download is pressed, no reader is told a question of its links is open, whether the link turns out a video or a list and whether it adds paused",
+  () =>
+    Effect.gen(function* () {
+      for (const want of ["go", "paused"] as const)
+        for (const list of [false, true]) {
+          const h = yield* setup;
+          const { key, ids } = yield* pasted(h, [linkOf(list ? "PL" : "v1")]);
+          const id = ids[0]!;
+          const title = list ? "PL" : "v1";
+          const probe = yield* h.probeOf(id);
+          const patch = {
+            accept: { sizeOk: true },
+            ...(want === "paused" ? { want } : {}),
+          } as const;
+          yield* h.tasks().writeAdd(key, patch, undefined, h.session, false);
+          const told = yield* Queue.unbounded<Deferred.Deferred<void>>();
+          // What each read showed: its title, its wait, and its question, if any.
+          const seen: Array<readonly [title: unknown, wait: unknown, question: string]> = [];
+          yield* Effect.forkChild(
+            Effect.forever(
+              Effect.gen(function* () {
+                const read = yield* Queue.take(told);
+                const got = yield* Effect.exit(h.record(id));
+                if (Exit.isFailure(got)) seen.push([String(got.cause), "unreadable", "open"]);
+                else {
+                  const { wait, question } = got.value["state"];
+                  const open = question?.["pending"] === true ? "pending" : "open";
+                  seen.push([
+                    got.value["summary"]?.["title"],
+                    wait?.["_tag"],
+                    question === undefined ? "none" : open,
+                  ]);
+                }
+                yield* Deferred.succeed(read, undefined);
+              }),
+            ),
+          );
+          const { publishAll } = h.hub;
+          Object.assign(h.hub, {
+            publishAll: (changes: Iterable<Change>) =>
+              Effect.gen(function* () {
+                const all = [...changes];
+                yield* publishAll(all);
+                if (!all.some((c) => c.type === "task" && c.key === id)) return;
+                const read = yield* Deferred.make<void>();
+                yield* Queue.offer(told, read);
+                yield* Deferred.await(read);
+              }),
+          });
+          if (list) {
+            const head = header("PL", { total: 2, title: "PL" });
+            yield* walk(probe, "PL", head, [items(1, 2)]);
+            yield* probe.end(listed("PL", head));
+          } else yield* probe.end(itemProbed("v1"));
+          yield* h.until(
+            id,
+            (x) => x["summary"]?.["title"] === title && x["state"]["question"] === undefined,
+          );
+          // It was read looked up and not yet answered: the moment itself.
+          expect(seen.filter(([of, , q]) => of === title && q === "pending")).not.toEqual([]);
+          expect(seen.filter(([, wait, q]) => wait === "question" || q === "open")).toEqual([]);
+        }
+    }),
+);
+
 // The add's Download judges what it adds by each task it covers: a task
 // paused by itself adds paused under an add going, and one given Start now
 // after its add's pause adds downloads that start.

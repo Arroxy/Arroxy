@@ -430,7 +430,7 @@ interface Placed {
   // The lane its pause is read in (`pausedOf`).
   readonly lane: Lane;
   // The question it waits on, before any pause: a person's to answer, or one
-  // that asks no one now, as a look-up's or one its add's Download answers.
+  // that asks no one now, as a look-up's.
   readonly asks: "person" | "no one" | undefined;
   // What holds it while no pause does, or how it failed.
   readonly held:
@@ -5241,14 +5241,17 @@ export const makeTasks = (
       // picks, Discard, Save and List more refused as for any pending one.
       if (tq === undefined || tq.asked.pending || (yield* rounds.open(t.id, t.epoch)) !== undefined)
         return tq;
-      const { holds, discard, declined, declinedPick } = tq.asked;
-      return {
-        asked: { pending: true, prompts: [], holds, discard, declined, declinedPick },
-        ...(tq.list === undefined
-          ? {}
-          : { list: { ...tq.list, q: { ...tq.list.q, pending: true } } }),
-      };
+      return asPending(tq);
     });
+  // The question as one no answer can be given to: its prompts, offer and
+  // answer left out.
+  const asPending = ({ asked, list }: TaskQuestion): TaskQuestion => {
+    const { holds, discard, declined, declinedPick } = asked;
+    return {
+      asked: { pending: true, prompts: [], holds, discard, declined, declinedPick },
+      ...(list === undefined ? {} : { list: { ...list, q: { ...list.q, pending: true } } }),
+    };
+  };
   const questionOfTaskU = (
     t: TaskFacts,
     a: AddRow,
@@ -17148,7 +17151,17 @@ export const makeTasks = (
           }
           yield* sql`UPDATE tasks_tasks SET covered = ${JSON.stringify(mark)},
             revision = revision + 1 WHERE id = ${t.id}`;
-          const o = yield* runCovered(t.id);
+          // Cut short, as by a full disk, it takes the mark back, since nothing
+          // runs it again: the link is looked up as before, for another Download.
+          const o = yield* runCovered(t.id).pipe(
+            Effect.onError(() =>
+              sql`UPDATE tasks_tasks SET covered = NULL, revision = revision + 1
+                WHERE id = ${t.id} AND covered IS NOT NULL`.pipe(
+                Effect.andThen(hub.publish({ type: "task", key: t.id })),
+                Effect.ignore,
+              ),
+            ),
+          );
           if (o === undefined) yield* reofferU(t.id);
           if (o?._tag === "skipped")
             skipped.push({
@@ -19380,7 +19393,12 @@ export const makeTasks = (
       const state = stateOf(t);
       // A probe in the question lane passes the queue's pause, as does a
       // walk while its question holds it.
-      const tq = yield* questionOfTask(t, a, plan, true);
+      const open = yield* questionOfTask(t, a, plan, true);
+      // One its add's Download has answered stays pending until that answer is
+      // written (`runCovered`), which takes it away or is refused: shown open
+      // in between, it would ask a person or an agent what is decided already.
+      const answered = coveredAccept(t.covered, open?.asked) !== undefined;
+      const tq = answered ? asPending(open!) : open;
       const shown = yield* pauseShown(t, a, q);
       const lane: Lane =
         tq?.list !== undefined && t.want !== "now"
@@ -19599,12 +19617,7 @@ export const makeTasks = (
         headed: t.headed === 1,
         started: state === "active",
         lane,
-        // A question its add's Download answers asks no one (`coveredAccept`).
-        asks: !asks
-          ? undefined
-          : wait._tag === "question" && coveredAccept(t.covered, asked) === undefined
-            ? "person"
-            : "no one",
+        asks: !asks ? undefined : wait._tag === "question" ? "person" : "no one",
         held:
           state === "failed"
             ? { needsPerson: true, troubled: troubleOf(stateForm as Obj) }
