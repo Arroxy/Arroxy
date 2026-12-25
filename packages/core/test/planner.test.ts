@@ -1709,4 +1709,19 @@ describe("an entry's name on a list that fills no level", () => {
     });
     expect(on("channels", day(), catalog, named)).toMatchObject({ unknown: true });
   });
+
+  // The Internet Archive gives an uploader's email address for a name.
+  it("no file or folder is named by an email address a site gives for a name: an uploader's, an artist's or a list's own", () => {
+    const by = "ana@example.com";
+    const song = { title: "One", artist: by, uploader: by, album: "Hits" };
+    const names = [
+      on("general", { kind: "post" }, song, "{uploader} - {artist} - {title}"),
+      on("music", {}, song),
+      on("channels", { kind: "channel", title: by, catalog: { uploader: by } }, { title: "One" }),
+    ];
+    for (const n of names) {
+      expect(n.name).toContain("One");
+      expect(JSON.stringify(n)).not.toContain(by);
+    }
+  });
 });

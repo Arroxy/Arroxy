@@ -51,7 +51,7 @@ import type {
   SongTags,
   Tags,
 } from "@arroxy/engine/processor";
-import { artistLine, dayIn, songDate, yearIn } from "./media-text.ts";
+import { artistLine, dayIn, named, songDate, yearIn } from "./media-text.ts";
 import type {
   AudioCodec,
   Catalog,
@@ -441,17 +441,6 @@ const artistsApart = (c: Catalog): ReadonlyArray<string> | undefined =>
   wide(c.artist) === wide(c.artists.join(", "))
     ? c.artists
     : undefined;
-// `c` with no email address for a name (`artistLine`).
-const named = (c: Catalog): Catalog => {
-  const { artist, uploader, albumArtist, artists, ...rest } = c;
-  const lines = {
-    artist: artistLine(artist),
-    uploader: artistLine(uploader),
-    albumArtist: artistLine(albumArtist),
-    artists: artists?.flatMap((a) => artistLine(a) ?? []),
-  };
-  return { ...rest, ...Object.fromEntries(Object.entries(lines).filter(([, v]) => v)) };
-};
 // Whether a file's date tag can be a song's: it names a year, none before
 // 1000, as a blank one written `0000` or `0001` does, and none to come.
 const isPast = (date: string, today = "9999-12-31"): boolean => {

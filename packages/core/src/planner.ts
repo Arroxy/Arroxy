@@ -65,6 +65,7 @@ import {
   type VideoContainer,
 } from "./containers.ts";
 import { filledChapters, mapSpan } from "./media-cuts.ts";
+import { artistLine, named } from "./media-text.ts";
 import { codecLabels, nameAs, type Segment, typedName } from "./names.ts";
 import {
   bestOf,
@@ -1709,7 +1710,7 @@ const subtitleTracks = (
 // picked picture; absent when the item lacks one.
 type NameFields = { readonly [F in NameFieldName]?: string | number };
 const nameFieldsOf = (offer: Offer, known: Known, height?: number): NameFields => {
-  const c = offer.catalog;
+  const c = named(offer.catalog);
   const year = c.year ?? (c.date === undefined ? undefined : Number(c.date.slice(0, 4)));
   const all: { [F in NameFieldName]?: string | number | undefined } = {
     // A file's ending is its own, which delivery puts back.
@@ -1796,7 +1797,7 @@ const listFields = (o: OriginList): { readonly fields: NameFields; readonly open
 // What a list's own folder renders from: its catalog's fields about what
 // it is, and its title as the field its level is about.
 const ownFields = (o: OriginList, level: NameLevel): NameFields => {
-  const c = o.catalog ?? {};
+  const c = named(o.catalog ?? {});
   const own: { [F in NameFieldName]?: string | number | undefined } = {
     uploader: c.uploader,
     artist: c.artist,
@@ -1805,7 +1806,10 @@ const ownFields = (o: OriginList, level: NameLevel): NameFields => {
     category: c.category,
     year: c.year,
   };
-  if (level.titleAs !== undefined) own[level.titleAs] = c[level.titleAs] ?? o.title;
+  if (level.titleAs !== undefined) {
+    const title = level.titleAs === "uploader" ? artistLine(o.title) : o.title;
+    own[level.titleAs] = c[level.titleAs] ?? title;
+  }
   return Object.fromEntries(
     Object.entries(own).filter(([, v]) => v !== undefined && v !== ""),
   ) as NameFields;
