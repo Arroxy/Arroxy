@@ -1445,11 +1445,23 @@ function SeveralPaste({
       )}
     />
   );
+  const had = new Set(
+    rows.flatMap((t) => {
+      const l = t.summary?.list;
+      const v = verdicts.get(t.ref.id);
+      const all =
+        l === undefined
+          ? v !== undefined && v._tag !== "continues" && t.continues === undefined
+          : l.total !== undefined && l.total > 0 && (l.had ?? 0) >= l.total;
+      return all ? [t.ref.id] : [];
+    }),
+  );
   return (
     <>
       <PasteSummary
         figures={figures}
         rows={rows}
+        had={had}
         open={pasteOpen || paneHoldsRow}
         onChoose={() => setPasteOpen(!pasteOpen)}
         chooseRef={chooseBtn}
@@ -1466,19 +1478,7 @@ function SeveralPaste({
             kinds={new Map(rows.map((t, i) => [t.ref.id, plans[i]?.input?.list?.kind]))}
             verdicts={verdicts}
             show={onShow}
-            had={
-              new Set(
-                rows.flatMap((t) => {
-                  const l = t.summary?.list;
-                  const total = l?.total;
-                  const all =
-                    l !== undefined
-                      ? total !== undefined && total > 0 && (l.had ?? 0) >= total
-                      : verdicts.has(t.ref.id);
-                  return all ? [t.ref.id] : [];
-                }),
-              )
-            }
+            had={had}
             shown={shown}
             onChoose={onChoose}
             onEdit={onEdit}

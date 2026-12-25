@@ -53,7 +53,13 @@ import {
   unsavedToast,
   unsavedToasts,
 } from "@/view/refused";
-import { emptyDraft, type SeveralDraft, wantsSeveral, withFiles } from "@/view/several";
+import {
+  emptyDraft,
+  type SeveralDraft,
+  tickedAgain,
+  wantsSeveral,
+  withFiles,
+} from "@/view/several";
 import type { PastePane, PasteShows } from "@/screens/queue/pastePane";
 import { looksUp } from "./PasteRow";
 
@@ -661,6 +667,28 @@ export function AddFlowProvider({
         : undefined;
       const added = sent?.added ?? [];
       if (!added.length) forget();
+      // A link of one's own ticked in Several links stays ticked, to download again.
+      const again =
+        links.length > 1
+          ? tickedAgain(
+              plan.inputs ?? [],
+              ticked,
+              new Set((sent?.skipped ?? []).map((k) => Number(k.path?.[1]))),
+              added,
+            )
+          : [];
+      if (again.length)
+        void s
+          .edit(
+            again.map((id) => ({ ref: { _tag: "task", id }, patch: { ticked: true } }) as never),
+          )
+          .then(
+            (r) => r.results.flatMap((k) => unsavedIn({ results: [k] }) ?? []),
+            (e: unknown) => [unsavedBy(e)],
+          )
+          .then((no) => {
+            for (const t of unsavedToasts(no, "download")) s.toast(t);
+          });
       out = {
         out: added.length ? "added" : sent?.unknown ? "unanswered" : "none",
         add: sent?.add,

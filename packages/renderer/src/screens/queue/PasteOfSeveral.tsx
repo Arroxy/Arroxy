@@ -40,6 +40,7 @@ import { usePlan } from "@/view/plan";
 import { questionOf, titleOf, waitOf, triesFirst } from "@/view/task";
 import { listKindOf } from "@/screens/details/paneName";
 import type { Figures, NotAdded } from "@/view/paste";
+import { reachOf } from "@/view/several";
 import { isListRow, PasteRow, type Verdict } from "./PasteRow";
 
 // A choice of a segmented control that shrinks with its pane, its words wrapping.
@@ -66,6 +67,14 @@ export const totalText = (x: ReturnType<typeof useText>, f: Figures) => {
   if (count === undefined) return undefined;
   return x.t("pastePane.words", { word: f.word, count: count - (f.downloads.skipped ?? 0) });
 };
+
+/** Whether you have every link and none is ticked, so there is nothing to download until you tick one. */
+const nothingNew = (rows: ReadonlyArray<Task>, had: ReadonlySet<string>) =>
+  rows.length > 0 && leftHad(rows, had) === rows.length;
+
+/** How many rows of links you have are left unticked, which the paste's total leaves out. */
+const leftHad = (rows: ReadonlyArray<Task>, had: ReadonlySet<string>) =>
+  rows.filter((t) => t.unticked && had.has(t.ref.id)).length;
 
 /** Says the links are being read, where their rows will show. */
 export function ReadingLinks() {
@@ -108,7 +117,7 @@ export function PastePane({
   verdicts: ReadonlyMap<string, Verdict>;
   /** Opens a task in Downloads, as a row's Already in Downloads offers. */
   show: (task: string) => void;
-  /** The rows whose item, or every entry of whose list, the library already has, or whose item is already in Downloads, by task id. */
+  /** The rows whose item, or every entry of whose list, the library already has, or whose item is already in Downloads, by task id; none that goes on with a stopped download. */
   had: ReadonlySet<string>;
   /** The task the details show, if any. */
   shown: string | undefined;
@@ -171,7 +180,9 @@ export function PastePane({
   // Not added shows none of them.
   const shownRows = notAdded.length && filter === "notAdded" ? [] : titled;
   const anyOn = shownRows.some((t) => !t.unticked);
-  const allOn = shownRows.length > 0 && shownRows.every((t) => !t.unticked);
+  // The tick over the rows leaves those you have as they are, as a playlist's Tick all does.
+  const reach = reachOf(shownRows, (t) => had.has(t.ref.id));
+  const allOn = reach.length > 0 && reach.every((t) => !t.unticked);
   const hiddenTicked = find ? ticked.filter((t) => !titled.includes(t)).length : 0;
   const narrowed = find !== "" && shownRows.length > 0;
   const tickAllText = narrowed
@@ -195,7 +206,14 @@ export function PastePane({
       for (const t of unsavedToasts(refused, "download")) s.toast(t);
     });
   };
-  const turnAll = () => tickOnly(() => !allOn);
+  const turnAll = () => tickOnly(allOn ? () => false : (t) => reach.includes(t) || !t.unticked);
+  const turnAllText = allOn
+    ? untickAllText
+    : reach.length < shownRows.length && !narrowed
+      ? x.t("pastePane.allButHad")
+      : narrowed
+        ? x.t("pastePane.tickShown", { count: reach.length })
+        : tickAllText;
   const sites = [...new Set(rows.flatMap((t) => (t.item?.site ? [t.item.site] : [])))];
   const profiles = s.profiles.map((p) => ({ value: p.ref.key, label: profileName(x.t, p) }));
   // A row's own controls: its profile, a link's Sign in or Try now, a video in a list's Just this video.
@@ -302,20 +320,24 @@ export function PastePane({
   const biggest = figures?.biggest
     ? rows.find((t) => t.ref.id === figures.biggest!.task)
     : undefined;
-  const note = figures
-    ? x.joined([
-        total === undefined
-          ? x.t("pastePane.counting")
-          : biggest && figures.biggest
-            ? x.t("pastePane.biggest", {
-                total,
-                count: figures.biggest.count,
-                title: titleOf(biggest),
-              })
-            : total,
-        ...(figures.lookingUp ? [x.t("pastePane.lookingUp", { count: figures.lookingUp })] : []),
-      ])
-    : undefined;
+  const hadOff = leftHad(rows, had);
+  const note = nothingNew(rows, had)
+    ? x.t("pastePane.nothingNew")
+    : figures
+      ? x.joined([
+          total === undefined
+            ? x.t("pastePane.counting")
+            : biggest && figures.biggest
+              ? x.t("pastePane.biggest", {
+                  total,
+                  count: figures.biggest.count,
+                  title: titleOf(biggest),
+                })
+              : total,
+          ...(hadOff ? [x.t("chooser.had", { count: hadOff })] : []),
+          ...(figures.lookingUp ? [x.t("pastePane.lookingUp", { count: figures.lookingUp })] : []),
+        ])
+      : undefined;
   // With a different profile for some, how many ticked links go with each profile, as the
   // chooser says it of its entries: the biggest group first.
   const withProfile = perRow
@@ -467,7 +489,7 @@ export function PastePane({
               indeterminate={anyOn && !allOn}
               disabled={!shownRows.length}
               onCheckedChange={turnAll}
-              aria-label={allOn ? untickAllText : tickAllText}
+              aria-label={turnAllText}
             />
             <span className="text-xs text-muted-foreground" aria-live="polite">
               {x.t("pastePane.ticked", {
@@ -596,6 +618,7 @@ export function PastePane({
 export function PasteSummary({
   figures,
   rows,
+  had,
   open,
   onChoose,
   chooseRef,
@@ -603,6 +626,8 @@ export function PasteSummary({
 }: {
   figures: Figures | undefined;
   rows: ReadonlyArray<Task>;
+  /** As `PastePane`'s. */
+  had: ReadonlySet<string>;
   open: boolean;
   onChoose: () => void;
   /** The Choose… button, for focus to return to. */
@@ -612,6 +637,7 @@ export function PasteSummary({
 }) {
   const x = useText();
   const links = figures?.links ?? rows.length;
+  const hadOff = leftHad(rows, had);
   const total = figures ? totalText(x, figures) : undefined;
   return (
     <div
@@ -635,7 +661,10 @@ export function PasteSummary({
           {x.t("pastePane.title", { count: links })}
         </span>
         <span className="block text-xs [overflow-wrap:anywhere] text-muted-foreground">
-          {total ?? x.t("pastePane.counting")}
+          {nothingNew(rows, had)
+            ? x.t(open ? "pastePane.nothingNew" : "pastePane.nothingNewChoose")
+            : (total ?? x.t("pastePane.counting"))}
+          {hadOff && !nothingNew(rows, had) ? ` · ${x.t("chooser.had", { count: hadOff })}` : null}
           {!open && figures?.signIn ? (
             <>
               {" · "}

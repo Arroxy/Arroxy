@@ -70,10 +70,7 @@ test("a pasted link that names a video and its list shows the video on its card,
 
   await pasteLinks(page, "http://fixture.test/item/p002?list=big-list");
   await expect(
-    page.getByText(
-      "The playlist: the first 100 of 300 (All 300 in its ▾)",
-      { exact: true },
-    ),
+    page.getByText("The playlist: the first 100 of 300 (All 300 in its ▾)", { exact: true }),
   ).toBeVisible();
 });
 

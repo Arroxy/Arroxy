@@ -8863,6 +8863,56 @@ it.effect(
     }),
 );
 
+// Bug: a paste of several downloaded the links you have, which ended as
+// duplicates among what was new.
+it.effect(
+  "in a paste of several links, those you have or have in Downloads start unticked, one whose item only its look-up finds included, which no new paste takes for a change of yours; one ticked downloads again, and the rest are left out",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const choices = { folder: h.drive.point, "embed.cover": false };
+      const link = (name: string) => `https://fake.test/${name}`;
+      const had = yield* h.add({ inputs: [{ _tag: "link", url: link("two") }], choices });
+      yield* h.probe(rich(), "fake.test", "/two");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(had.id, (r) => r["state"]["_tag"] === "done");
+      yield* h.add({ inputs: [{ _tag: "link", url: link("one") }], choices, want: "paused" });
+      const ticks = (ids: ReadonlyArray<string>) =>
+        Effect.forEach(ids, (id) => Effect.map(h.record(id), (r) => r["unticked"] !== true));
+      const before = yield* paste(h.call, link("new"), link("two"));
+      expect(yield* ticks(before.ids)).toEqual([true, false]);
+
+      const p = yield* paste(h.call, link("new"), link("two"), link("one"), link("moved"));
+      expect(yield* addAction(h, p.key, "restore_paste")).toBeUndefined();
+      expect(yield* ticks(p.ids)).toEqual([true, false, false, true]);
+      const [fresh, two, one, moved] = p.ids as [string, string, string, string];
+      const left = new Set(p.ids);
+      while (left.size > 0) {
+        const c = yield* Queue.take(h.probes);
+        const id = c.step.task;
+        if (left.delete(id))
+          yield* h.probed(
+            c,
+            rich(),
+            "fake.test",
+            id === fresh ? "/new" : id === one ? "/one" : "/two",
+          );
+      }
+      yield* gone(h, moved);
+      expect(yield* ticks([fresh, two, one])).toEqual([true, false, false]);
+
+      yield* h.write(two, { ticked: true });
+      for (const patch of [{ choices }, { accept: {} }])
+        yield* h.call("edit", { batch: [{ ref: { _tag: "add", key: p.key }, patch }] });
+      for (const _ of [fresh, two]) yield* h.fetched(yield* Queue.take(h.fetches));
+      for (const id of [fresh, two])
+        expect(noticeCodes(yield* h.until(id, (r) => r["state"]["_tag"] === "done"))).not.toContain(
+          "duplicate",
+        );
+      expect(yield* presence(h, [one])).toEqual(["absent"]);
+    }),
+);
+
 // Bug: a link you have, typed or put in the add box by the clipboard watch,
 // offered a plain Download before its look-up, which ended as a duplicate.
 it.effect(

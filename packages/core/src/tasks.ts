@@ -7488,6 +7488,15 @@ export const makeTasks = (
             Effect.gen(function* () {
               yield* storeProbed(t, item, offer, e.value.fetchData);
               if (offer.list === undefined) yield* copyOnceKnown(t, a, item);
+              if (
+                offer.list === undefined &&
+                t.input_index !== null &&
+                t.item_site === null &&
+                named._tag === "link" &&
+                named.names !== "both" &&
+                (named.item?.site !== item.site || named.item.id !== item.id)
+              )
+                yield* untickHad([(yield* taskRow(t.id))!], a);
               // Of a link naming both, which way its probe went: a list it
               // found to be just its video reads as an item's offer, yet a
               // switch to the video and back to the list leads where it went
@@ -11132,13 +11141,16 @@ export const makeTasks = (
   // every client offers it exactly as long.
 
   const UNDO_FOR: Micros = 15_000_000;
-  // Whether the person changed the add's paste.
+  // Whether the person changed the add's paste: a link they have starts
+  // unticked, marked a copy (`untickHad`), so only one ticked again counts.
   const changedPaste = (key: string) =>
     Effect.map(
       sql.unsafe<{ n: number }>(
         `SELECT EXISTS (SELECT 1 FROM tasks_tasks t WHERE t.add_key = ? AND ${quietWhere}
-          AND (t.unticked = 1 OR EXISTS (SELECT 1 FROM tasks_questions q WHERE q.task = t.id
-            AND q.epoch = t.epoch AND q.closed IS NULL AND q.draft IS NOT NULL))) AS n`,
+          AND (coalesce(t.unticked, 0)
+              <> coalesce(json_extract(t.choices, '$.duplicates') = 'again', 0)
+            OR EXISTS (SELECT 1 FROM tasks_questions q WHERE q.task = t.id
+              AND q.epoch = t.epoch AND q.closed IS NULL AND q.draft IS NOT NULL))) AS n`,
         [key],
       ),
       (r) => r[0]?.n === 1,
@@ -11432,6 +11444,47 @@ export const makeTasks = (
       return (yield* Effect.forEach(ids, (r) => taskRow(r.id))).filter(
         (t): t is TaskFacts => t !== undefined,
       );
+    });
+  // Of `ts`, look-ups of add `a`, those whose link leads to an item you have
+  // or have in Downloads, which their Download would only repeat.  None that
+  // goes on with a download whose link stopped working, one whose duplicates
+  // choice makes a copy anyway, or one that takes its link's list.
+  const hadAmong = (ts: ReadonlyArray<TaskFacts>, a: AddRow) =>
+    Effect.gen(function* () {
+      const items = ts.flatMap((t) => {
+        const r = sites().rules.recognize(inputUrl(t));
+        if (r._tag !== "link") return [];
+        const item = takenItem(r, false, itemOfTaskRow(t));
+        return item === undefined ? [] : [{ t, r, item }];
+      });
+      const { verdict } = yield* verdictsOf(
+        items.map((i) => i.item),
+        a.key,
+      );
+      const had: Array<TaskFacts> = [];
+      for (const { t, r, item } of items) {
+        const v = verdict(item);
+        if (v === undefined || v._tag === "continues") continue;
+        const c = (yield* planOf(t, a)).choices;
+        if (c["duplicates"]?.value === "again" || takesItsList(t, c, r.names)) continue;
+        if (r.names === "both" && c["itemOrList"]?.asked !== undefined) continue;
+        if ((yield* continuedBy(t)) === undefined) had.push(t);
+      }
+      return had;
+    });
+  // **A link you have starts unticked in a paste of several,** as a
+  // playlist's entry does, so the paste's Download makes only what is new.
+  // It is marked a copy at once, so ticked, it downloads again.  Judged
+  // once, when its item is first known: as the paste is made where the link
+  // names it, else, or where the link leads to another, as its look-up
+  // ends.  What you come to have later moves no tick.
+  const untickHad = (ts: ReadonlyArray<TaskFacts>, a: AddRow) =>
+    Effect.gen(function* () {
+      if (ts.length === 0 || oneInput(a) || !(yield* isPaste(a.key))) return;
+      for (const t of yield* hadAmong(ts, a)) {
+        yield* markCopy(t, a);
+        yield* sql`UPDATE tasks_tasks SET unticked = 1 WHERE id = ${t.id}`;
+      }
     });
   // A new paste, look-up add `kept`, replaces its device's paste still
   // waiting (ARCHITECTURE.md, Adds and subscriptions, "A paste is one
@@ -23249,6 +23302,23 @@ export const makeTasks = (
                 if (made.length === 0) return yield* Effect.fail(new AllLeftOut());
                 const rest = repeats.filter((r) => !ofLeftOut(r));
                 yield* sql`UPDATE tasks_adds SET repeats = ${JSON.stringify(rest)} WHERE key = ${key}`;
+              }
+              if (lookUp && made.length > 0) {
+                // Asked of every link at once, so only what is had is read.
+                const named = kept.flatMap(({ input, id }) => {
+                  const r = sites().rules.recognize(inputUrl({ input: JSON.stringify(input) }));
+                  return r._tag === "link" && r.item !== undefined ? [{ id, item: r.item }] : [];
+                });
+                const { verdict } = yield* verdictsOf(
+                  named.map((n) => n.item),
+                  key,
+                );
+                const had = named.filter((n) => verdict(n.item) !== undefined);
+                const rows = yield* Effect.forEach(had, (n) => taskRow(n.id));
+                yield* untickHad(
+                  rows.filter((t) => t !== undefined),
+                  (yield* addRow(key))!,
+                );
               }
               // Remember for its sites: each link's site keeps the profile
               // that link got, in this same write, or nothing is added.
