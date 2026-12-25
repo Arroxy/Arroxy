@@ -34,19 +34,19 @@ const setUp = (listed?: string) => {
   );
   write(path.join(served, "main/packages/shell/assets/icon.png"), "icon");
   const bin = path.join(dir, "bin");
-  // `curl -fsSL <url> [-o <file>]`, for the repo's pages and files.
+  // `curl --proto-redir =https -fsSL <url> -o <file>`, for the repo's pages and files.
   write(
     path.join(bin, "curl"),
     `#!/bin/sh
-url=$2; out=
-[ "\${3:-}" = -o ] && out=$4
+[ "$1 $2 $3 $5" = "--proto-redir =https -fsSL -o" ] || exit 2
+url=$4; out=$6
 case "$url" in
   https://github.com/Arroxy/Arroxy/*) f="${served}/\${url#https://github.com/Arroxy/Arroxy/}" ;;
   https://raw.githubusercontent.com/Arroxy/Arroxy/*) f="${served}/\${url#https://raw.githubusercontent.com/Arroxy/Arroxy/}" ;;
   *) exit 22 ;;
 esac
 [ -f "$f" ] || exit 22
-if [ -n "$out" ]; then cp "$f" "$out"; else cat "$f"; fi
+cp "$f" "$out"
 `,
     0o755,
   );
@@ -57,13 +57,14 @@ if [ -n "$out" ]; then cp "$f" "$out"; else cat "$f"; fi
   );
   const home = path.join(dir, "home");
   fs.mkdirSync(home);
-  const run = (...options: ReadonlyArray<string>) =>
+  const pipe = (input: string, ...options: ReadonlyArray<string>) =>
     spawnSync("sh", ["-s", "--", ...options], {
-      input: script,
+      input,
       encoding: "utf8",
       env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` },
     });
-  return { home, appImage, run };
+  const run = (...options: ReadonlyArray<string>) => pipe(script, ...options);
+  return { home, appImage, pipe, run };
 };
 
 it.runIf(process.platform !== "win32")(
@@ -127,5 +128,25 @@ it.runIf(process.platform !== "win32")(
       said: true,
     });
     expect(fs.readdirSync(home)).toEqual([]);
+  },
+);
+
+it.runIf(process.platform !== "win32")(
+  "install.sh cut short on its way changes nothing, in its middle as in its last line",
+  () => {
+    const { home, pipe, run } = setUp();
+    const last = script.lastIndexOf("{ main");
+    const cuts = [0.25, 0.5, 0.75, 0.95].map((part) => Math.floor(script.length * part));
+    for (const at of cuts) pipe(script.slice(0, script.lastIndexOf("\n", at)));
+    expect(fs.readdirSync(home)).toEqual([]);
+
+    // A cut that lost its options would install where it was asked to uninstall.
+    for (let at = last; at < script.trimEnd().length; at++)
+      pipe(script.slice(0, at), "--uninstall");
+    expect(fs.readdirSync(home)).toEqual([]);
+    expect(run().status).toBe(0);
+    for (let at = last; at < script.trimEnd().length; at++)
+      pipe(script.slice(0, at), "--uninstall");
+    expect(fs.existsSync(path.join(home, ".local/share/arroxy/Arroxy.AppImage"))).toBe(true);
   },
 );

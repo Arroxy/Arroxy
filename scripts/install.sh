@@ -29,6 +29,11 @@
 
 set -eu
 
+# All of it is one function, which the last line calls: `sh` runs a script as
+# it arrives, so one whose download is cut short would otherwise run in part.
+# That line's braces keep a part of it from running, without its options.
+main() {
+
 REPO="Arroxy/Arroxy"
 RAW="https://raw.githubusercontent.com/${REPO}/main"
 LATEST="https://github.com/${REPO}/releases/latest/download"
@@ -109,17 +114,30 @@ esac
 
 # One of curl/wget is enough; distros ship one or the other (fresh Ubuntu, for
 # instance, has wget but no curl). Missing both only fails once a download is
-# actually needed.
+# actually needed.  A file a server led to over plain http is never used: curl
+# is told so, and wget, whose GNU and BusyBox kinds can't be, says where it was
+# led.
 if command -v curl >/dev/null 2>&1; then
-  fetch() { curl -fsSL "$1" -o "$2"; }
-  fetch_out() { curl -fsSL "$1"; }
+  fetch() { curl --proto-redir '=https' -fsSL "$1" -o "$2"; }
 elif command -v wget >/dev/null 2>&1; then
-  fetch() { wget -qO "$2" "$1"; }
-  fetch_out() { wget -qO- "$1"; }
+  fetch() {
+    said="$(LC_ALL=C wget -SO "$2" "$1" 2>&1)" || return 1
+    case "$1" in
+      https://*)
+        # A header of GNU's and BusyBox's wget, or a line of wget2's.
+        if printf '%s\n' "$said" | grep -qiE "^ *location: *http://|downloading 'http://"; then
+          rm -f "$2"
+          return 1
+        fi ;;
+    esac
+  }
 else
   fetch() { die "Need curl or wget to download. Install either, then re-run."; }
-  fetch_out() { fetch "$@"; }
 fi
+
+tmp="$(mktemp -d)"
+# shellcheck disable=SC2064  # $tmp must expand now, not at trap time
+trap "rm -rf '$tmp'" EXIT INT TERM
 
 # --- --flatpak ---------------------------------------------------------------
 
@@ -177,7 +195,10 @@ install_flatpak() {
     # the repo moves it in place: nothing is removed first, so a failed
     # download leaves the current copy working, and a re-run picks up here.
     info "Moving the copy from an older .flatpak onto Arroxy's Flatpak repo (nothing is removed)"
-    key="$(fetch_out "${FLATPAKREF%/*}/arroxy.flatpakrepo" | sed -n 's/^GPGKey=//p')" || key=""
+    key=""
+    if fetch "${FLATPAKREF%/*}/arroxy.flatpakrepo" "$tmp/arroxy.flatpakrepo"; then
+      key="$(sed -n 's/^GPGKey=//p' "$tmp/arroxy.flatpakrepo")"
+    fi
     [ -n "$key" ] || die "Could not read the repo's signing key. Your current Arroxy is untouched; check your connection and re-run."
     printf '%s' "$key" | base64 -d | flatpak remote-modify --user --url="$FLATPAK_REPO_URL" --gpg-import=- --gpg-verify --enable "$origin" \
       || die "Could not point the existing copy at the repo. Your current Arroxy is untouched."
@@ -189,8 +210,15 @@ install_flatpak() {
 
   info "Installing Arroxy from its Flatpak repo"
   # The .flatpakref names Flathub as the runtime source; Flatpak adds it if
-  # it is missing.
-  flatpak install --user --noninteractive -y "$FLATPAKREF" \
+  # it is missing.  It also holds the key every update is checked by, so it is
+  # fetched as the other files are, never by Flatpak itself.
+  ref="$FLATPAKREF"
+  case "$ref" in
+    https://*)
+      ref="$tmp/${FLATPAK_ID}.flatpakref"
+      fetch "$FLATPAKREF" "$ref" || die "Could not download $FLATPAKREF. Check your connection and re-run." ;;
+  esac
+  flatpak install --user --noninteractive -y --from "$ref" \
     || die "Flatpak install failed. Check your connection and re-run, or install the .flatpak from:
     https://github.com/${REPO}/releases/latest"
 
@@ -215,10 +243,6 @@ else
 fi
 
 # --- download + verify -------------------------------------------------------
-
-tmp="$(mktemp -d)"
-# shellcheck disable=SC2064  # $tmp must expand now, not at trap time
-trap "rm -rf '$tmp'" EXIT INT TERM
 
 info "Downloading $APPIMAGE"
 fetch "$LATEST/$APPIMAGE" "$tmp/$APPIMAGE" \
@@ -294,3 +318,7 @@ case ":${PATH}:" in
 esac
 
 info "Launch it from your applications menu; \`arroxy --help\` shows its command."
+
+}
+
+{ main "$@"; }
