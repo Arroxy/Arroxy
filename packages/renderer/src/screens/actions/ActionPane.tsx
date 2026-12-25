@@ -83,6 +83,9 @@ export function ActionPane({
   const also = alsoShown(planned?.also ?? [], first, ownChoices(action), draft);
   const turn = (r: (typeof also)[number]) => setDraft(turned(draft, r) as Draft);
 
+  // What the copy would lack of what is asked, said before it is made.
+  const lacks = planned?.notices ?? [];
+
   // The file's length, as it arrived, in seconds.
   const seconds = media?.arrived?.duration;
   // Why the core refuses the part asked, under the part picker.
@@ -149,6 +152,11 @@ export function ActionPane({
                 })}
           </p>
         ) : null}
+        {lacks.map((n) => (
+          <p key={n.code} className="rounded-lg border p-3 text-muted-foreground">
+            {x.code("notice", n)}
+          </p>
+        ))}
         {part ? (
           <PartPicker
             name={x.t("actionPane.part")}

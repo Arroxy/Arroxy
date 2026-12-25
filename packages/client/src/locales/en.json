@@ -192,6 +192,7 @@
     "tool_unreachable": "{tool} can't be set up: Arroxy can't download it and keeps trying. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
     "subtitle_tracks_gone": "Some subtitle tracks you picked are gone at the site: {tracks}",
     "only_dubbed_sound": "Every sound track is dubbed by AI or describes the picture, so Arroxy took the first",
+    "one_sound_track": "{container} holds one sound track, so these were left out: {languages}",
     "started_over": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}"
   },
   "hold": {

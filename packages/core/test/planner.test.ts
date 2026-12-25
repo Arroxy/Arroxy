@@ -652,6 +652,26 @@ describe("sound tracks", () => {
     expect(taken({ _tag: "single" })).toEqual([["sound:en-us"], []]);
     expect(taken({ _tag: "selected", languages: ["de"] })).toEqual([["sound:de-de"], []]);
     expect(taken({ _tag: "all" })?.[0]).toHaveLength(10);
+    // MP3 holds one, which FFmpeg refuses to write a second into.
+    const mp3 = plan(
+      { task: { kind: "audio", soundTracks: { _tag: "all" }, "container.audio": "mp3" } },
+      lecture,
+      "de",
+    );
+    expect(mp3.parts).toEqual(["sound:en-us"]);
+    expect(mp3.notices).toMatchObject([{ code: "one_sound_track", params: { container: "mp3" } }]);
+    // So does the type Automatic comes to, though the other tracks aren't of it.
+    const flac = plan(
+      { task: { kind: "audio", soundTracks: { _tag: "all" }, "quality.sound": "lossless" } },
+      {
+        ...lecture,
+        formats: lecture.formats.map((f) =>
+          f.carries.includes("sound:en-us") ? { ...f, audioCodec: "flac" } : f,
+        ),
+      },
+      "de",
+    );
+    expect(flac).toMatchObject({ expected: "flac", parts: ["sound:en-us"] });
   });
 
   // No sound is the picture-only kind: a kind with sound that names no

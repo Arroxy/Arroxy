@@ -702,6 +702,10 @@
       "text": "Every sound track is dubbed by AI or describes the picture, so Arroxy took the first",
       "note": "Notice that every audio track is an AI dubbing or a picture-description track, so the first one was taken."
     },
+    "one_sound_track": {
+      "text": "{container} holds one sound track, so these were left out: {languages}",
+      "note": "Notice that the file type picked can hold only one audio track, so the video's other audio tracks aren't in the file. {container} is the file type, such as MP3; {languages} is a list of the names of the languages left out."
+    },
     "started_over": {
       "text": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}",
       "note": "Note on a download of a file that Arroxy began again from the beginning by itself. {why}: cannot_continue when the site only sends a file whole; file_changed when the file at the site is no longer the one the download began with; other when the reason isn't known."

@@ -40,6 +40,7 @@ import { createHash } from "node:crypto";
 import * as path from "node:path";
 import { Cause, Duration, Effect, Exit, Fiber, Option, Queue, Schema, Semaphore } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
+import { languageKey } from "@arroxy/engine/media";
 import type { SongTags } from "@arroxy/engine/processor";
 import { type Catalog, counted, type ListKind, type PartKind } from "@arroxy/engine/values";
 import { catalogFields, NameField } from "@arroxy/contract/values";
@@ -706,6 +707,22 @@ const soundCodecOf = (arrived: string | null): string | undefined => {
   }
 };
 
+// `parts` with the sound tracks in the order their file holds them, by the
+// languages it said as it arrived (`languages`), the rest where they were: a
+// copy, or a remake in place, starts with the track the file starts with.
+const asOrdered = (parts: ReadonlyArray<string>, languages: unknown): ReadonlyArray<string> => {
+  const sounds = parts.filter((p) => p.startsWith("sound"));
+  if (!Array.isArray(languages) || sounds.length < 2) return parts;
+  const spoken = (l: string) => languageKey(l).split("-")[0];
+  const left = [...sounds];
+  const heard = (languages as ReadonlyArray<string>).flatMap((l) => {
+    const at = left.findIndex((p) => spoken(p.split(":")[1] ?? "und") === spoken(l));
+    return at < 0 ? [] : left.splice(at, 1);
+  });
+  const next = [...heard, ...left];
+  return parts.map((p) => (p.startsWith("sound") ? next.shift()! : p));
+};
+
 // The kind and parts a result's media file holds, for work on that file:
 // those the result was made for, without the picture or the sound that
 // `arrived`, read from the file, shows it lacks.  A site may offer a sound its
@@ -718,13 +735,14 @@ const inFile = (
 ): { readonly kind: string; readonly parts: ReadonlyArray<string> } => {
   if (file?.changed === true) return r;
   const read = (file?.arrived ?? {}) as { readonly [k: string]: unknown };
+  const parts = asOrdered(r.parts, read["languages"]);
   const says = (...keys: ReadonlyArray<string>) => keys.some((k) => read[k] !== undefined);
   const picture = says("videoCodec", "width", "height", "frameRate");
   const sound = says("audioCodec", "audioBitrate", "channels");
-  if (r.kind !== "video" || r.parts.length === 0 || picture === sound) return r;
+  if (r.kind !== "video" || parts.length === 0 || picture === sound) return { ...r, parts };
   return picture
-    ? { kind: "picture", parts: r.parts.filter((p) => !p.startsWith("sound")) }
-    : { kind: "audio", parts: r.parts.filter((p) => p !== "picture") };
+    ? { kind: "picture", parts: parts.filter((p) => !p.startsWith("sound")) }
+    : { kind: "audio", parts: parts.filter((p) => p !== "picture") };
 };
 
 // Whether the result's media file was delivered as it was fetched, though a

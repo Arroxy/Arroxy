@@ -153,6 +153,9 @@ export const holdsCover = (c: Container): boolean => c !== "webm" && c !== "wav"
 // has: MP4 holds them for the whole file only.
 export const holdsLoudnessTags = (c: string, sounds: number): boolean =>
   sounds === 1 ? c !== "wav" : sounds > 1 && (c === "mkv" || c === "webm");
+// Whether a file holds one sound track at most, which FFmpeg refuses to
+// write a second into.
+export const holdsOneSound = (c: Container): boolean => c === "mp3" || c === "flac" || c === "wav";
 export const holdsChapters = (c: Container): boolean => c !== "wav";
 
 // The extension a container's files take.

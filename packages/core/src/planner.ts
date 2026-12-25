@@ -54,10 +54,12 @@ import {
 } from "@arroxy/engine/values";
 import { kindActs, madeKinds, moving, partKindsOf, timed } from "./kindUses.ts";
 import {
+  autoAudio,
   containerFor,
   encodesSound,
   fits,
   holdsLoudnessTags,
+  holdsOneSound,
   mp4First,
   soundCodecFor,
   type VideoContainer,
@@ -630,6 +632,8 @@ interface Level {
   readonly source: (key: string) => Source;
   readonly recorded?: (key: string) => Source | undefined; // `started`'s own
 }
+// Whether a level is the download's own, not a profile's or the defaults'.
+const isOwn = (l: Level) => l.layer === "add" || l.layer === "list" || l.layer === "task";
 const user = (): Source => "set";
 const levelsOf = (layers: Layers, shipped: Obj, type: string): ReadonlyArray<Level> =>
   [
@@ -894,7 +898,9 @@ export interface PlanNotice {
     | "container_may_not_play"
     | "subtitles_missing"
     | "subtitle_tracks_gone"
-    | "only_dubbed_sound";
+    | "only_dubbed_sound"
+    | "one_sound_track"
+    | "loudness_not_tagged";
   readonly params: { readonly [k: string]: unknown };
 }
 
@@ -2806,11 +2812,25 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
       };
       continue;
     }
-    const pick = offerPicks[key];
+    // An action keeps every sound track its file holds, whatever the profile or
+    // the defaults take of a site's: those chose what to download, and a track
+    // left out unseen is lost with the original.  Only the action's own layers
+    // pick some of them.
+    const everySound = key === "soundTracks" && known.beside !== undefined;
+    const pick = everySound
+      ? ({
+          value: { _tag: "all" },
+          layer: "shipped",
+          source: "automatic",
+        } satisfies Resolved<unknown>)
+      : offerPicks[key];
+    const from = everySound
+      ? levels.filter((l) => l.layer === "started" || l.layer === "shipped" || isOwn(l))
+      : levels;
     const given =
       pick === undefined
-        ? giversOf(levels, key)
-        : [...giversOf(levels, key, pick).filter((g) => g.layer !== "shipped"), pick];
+        ? giversOf(from, key)
+        : [...giversOf(from, key, pick).filter((g) => g.layer !== "shipped"), pick];
     const top = given[0];
     if (!isBuilt(key)) {
       choices[key] = {
@@ -2839,6 +2859,8 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
       ...(next === undefined ? {} : { beneath: next }),
     };
   }
+  // Whether the download itself, and no layer beneath it, gives a choice.
+  const ownGives = (key: string) => levels.some((l) => isOwn(l) && gives(key, l.values?.[key]));
   const namer = subtitlesNamedIn(levels);
   if (namer !== undefined && choices["extras.subtitles"]?.value !== true)
     choices["extras.subtitles"] = {
@@ -3203,13 +3225,7 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
   // An action works on a file as it is: a kind it didn't ask for itself, such
   // as its profile's, only steers, so a video profile never keeps a song
   // from being cut.
-  const follows =
-    known.beside !== undefined &&
-    !levels.some(
-      (l) =>
-        (l.layer === "add" || l.layer === "list" || l.layer === "task") &&
-        gives("kind", l.values?.["kind"]),
-    );
+  const follows = known.beside !== undefined && !ownGives("kind");
   // An archive a link leads straight to was a document before other files had a
   // kind of their own: Documents asked of one still takes it.
   const wanted =
@@ -3597,6 +3613,36 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
   const ranked = cover(kept, rest, rule, target, output === "video");
   picks = [...picks, ...ranked.picks];
   for (const u of ranked.unmet) notices.push({ code: "not_honored", params: { ...u } });
+  // A type that holds one sound track takes the one Automatic would, as
+  // Automatic's own type of those that come in it, and says what it leaves out.
+  const typeOfSound = (pk: Pick | undefined) =>
+    autoAudio(kept.formats.find((f) => f.id === pk?.format)?.audioCodec);
+  const heard = sounds.filter((p) => picks.some((pk) => pk.parts.includes(p.id)));
+  const typed = set !== undefined && set !== "auto";
+  const soundType = typed
+    ? (set as Container)
+    : typeOfSound(picks.find((pk) => pk.parts.some((id) => id.startsWith("sound"))));
+  const inType = typed
+    ? heard
+    : heard.filter((p) => typeOfSound(picks.find((pk) => pk.parts.includes(p.id))) === soundType);
+  const alone =
+    output === "audio" && heard.length > 1 && holdsOneSound(soundType)
+      ? tracks(inType, { _tag: "auto" }, known).take[0]
+      : undefined;
+  const left = alone === undefined ? [] : heard.filter((p) => p.id !== alone.id);
+  const out = new Set<string>(left.map((p) => p.id));
+  if (left.length > 0) {
+    picks = picks
+      .map((pk) => ({ ...pk, parts: pk.parts.filter((id) => !out.has(id)) }))
+      .filter((pk) => pk.parts.length > 0);
+    notices.push({
+      code: "one_sound_track",
+      params: {
+        container: soundType,
+        languages: [...new Set(left.map((p) => p.language ?? "und"))],
+      },
+    });
+  }
   // A sound part was taken by the sound tracks choice before ranking,
   // unless picked formats took the tracks.
   const track: RankReason | undefined =
@@ -3606,14 +3652,16 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
           code: "sound_track",
           choice: "soundTracks",
           verdict: t.honored ? "met" : "not_offered",
-          ...(sounds.length > t.take.length ? { decided: true as const } : {}),
+          ...(sounds.length > t.take.length - out.size ? { decided: true as const } : {}),
         };
   const why: ReadonlyArray<PartWhy> = [
-    ...[...handPicked, ...ranked.why].map((w) =>
-      track !== undefined && w.kind === "sound" && w.by === "ranked"
-        ? { ...w, reasons: [track, ...w.reasons] }
-        : w,
-    ),
+    ...[...handPicked, ...ranked.why]
+      .filter((w) => !out.has(w.part))
+      .map((w) =>
+        track !== undefined && w.kind === "sound" && w.by === "ranked"
+          ? { ...w, reasons: [track, ...w.reasons] }
+          : w,
+      ),
     ...subtitleWhy,
     ...thumbnailWhy(thumbnailFile || coverOn),
   ];

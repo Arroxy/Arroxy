@@ -777,6 +777,7 @@ const setup = Effect.gen(function* () {
       videoCodec?: string;
       audioCodec?: string;
       duration?: number;
+      languages?: ReadonlyArray<string>;
     };
   } = {};
   // The next pass asked for loudness wrote no tags (hand-written, as Media
@@ -12708,6 +12709,86 @@ const copying = (h: Effect.Success<typeof setup>, source: string) => {
   const comes = (choices: Rec, id = source) => Effect.flatMap(sent(choices, id), ended);
   return { sent, ended, comes };
 };
+
+// Bug: an action took one sound track of a file that held several, as a
+// download's Automatic does, and nothing said so; and one that kept them put
+// them in the alphabet's order, so another language played first.
+it.effect(
+  "an action on a video with several sound tracks keeps them all in the file's own order, whatever the profile takes of a site's, but those picked in it; as MP3, which holds one, the copy says which it leaves out, and as MP4, that no loudness tags fit",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({
+        choices: {
+          folder: path.join(h.dir, "out"),
+          "embed.cover": false,
+          soundTracks: { _tag: "all" },
+        },
+      });
+      const sound = (language: string, more = {}) =>
+        ({ id: `sound:${language}`, kind: "sound", language, ...more }) as const;
+      yield* h.probe(
+        rich({
+          parts: [{ id: "picture", kind: "picture" }, sound("de"), sound("en", { original: true })],
+          formats: [
+            { id: "v", carries: ["picture"], height: 720, videoCodec: "h264", size: 10 },
+            { id: "en", carries: ["sound:en"], audioCodec: "aac", size: 10 },
+            { id: "de", carries: ["sound:de"], audioCodec: "aac", size: 10 },
+          ],
+        }),
+      );
+      h.passArrived.next = { videoCodec: "h264", audioCodec: "aac", languages: ["en", "de"] };
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const inputs = [{ _tag: "result", id: done["result"]["ref"]["id"] as string }];
+      // Profiles and defaults say which of a site's to download.
+      yield* h.defaults({ soundTracks: { _tag: "single" } });
+      const takes = (choices: Rec) =>
+        Effect.gen(function* () {
+          const planned = (yield* h.call("plan", { of: { _tag: "add", inputs, choices } }))[
+            "planned"
+          ][0];
+          const added = yield* h.call("add", { inputs, choices });
+          const copy = yield* h.until(
+            added["tasks"][0]["ref"]["id"] as string,
+            (r) => r["state"]["_tag"] === "done",
+          );
+          const said = (notices: ReadonlyArray<Rec>) =>
+            notices
+              .filter((n) => n["code"] === "one_sound_track")
+              .map((n) => n["params"] as unknown);
+          expect(said(copy["notices"])).toEqual(said(planned["notices"]));
+          expect(copy["resolved"]["soundTracks"]["source"]).toBe(
+            "soundTracks" in choices ? "set" : "automatic",
+          );
+          return [
+            h.passes.at(-1)!.parts.filter((p) => p.startsWith("sound")),
+            ...said(copy["notices"]),
+          ];
+        });
+      const both = [["sound:en", "sound:de"]];
+      const trim = { "section.range": { from: 30_000, to: 90_000 } };
+      expect(yield* takes(trim)).toEqual(both);
+      expect(yield* takes({ "quality.codec": "h265", "convert.missing": true })).toEqual(both);
+      expect(yield* takes({ kind: "audio" })).toEqual(both);
+      // MP4 holds no loudness tags for several tracks: a copy would be the same file.
+      const evened = (yield* h.call("plan", {
+        of: { _tag: "add", inputs, choices: { loudness: "adjust" } },
+      }))["planned"][0];
+      expect(evened).toMatchObject({
+        outcome: "nothing",
+        notices: [{ code: "loudness_not_tagged", params: { container: "mp4" } }],
+      });
+      expect(yield* takes({ "container.video": "mkv" })).toEqual(both);
+      expect(
+        yield* takes({ ...trim, soundTracks: { _tag: "selected", languages: ["de"] } }),
+      ).toEqual([["sound:de"]]);
+      expect(yield* takes({ kind: "audio", "container.audio": "mp3" })).toEqual([
+        ["sound:en"],
+        { container: "mp3", languages: ["de"] },
+      ]);
+    }),
+);
 
 // Bug: a copy was judged had as a download of its item is, which compares no
 // container, bitrate or loudness, so once an MP3 was made of a video, Opus of

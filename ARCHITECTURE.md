@@ -102,7 +102,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A picked built-in profile's own values sit in the profile layer, under the user's changes to it, and the user gives one way to the layers below by setting it to `inherit`.
   The library type is resolved first, from every layer but the per-type one, which can't set it.
   The highest layer that sets a choice replaces the ones below whole, lists and filters included, so no layer brings an Automatic value back over a user layer: a user who wants Arroxy's pick unsets their default.
-  The one exception is the subtitle switch, which languages named above it turn on (below, "Naming subtitle languages").
+  The two exceptions are the subtitle switch, which languages named above it turn on (below, "Naming subtitle languages"), and an action's sound tracks ("An action on a finished download").
   A task's own values (an add of one input's, where that task's edits land) may set a choice whose off is having no value (an entry filter, a section or exact subtitle tracks) to `none`, which turns it off for that task whatever the layers below set, and is cleared like any value.
   A fix that turns one of them off writes it, and one that turns off a choice with an off value of its own writes that value, since unsetting the task's value would only bring back what a list, add or profile below gives.
   The planner reads `none` as the value of the layer that holds it, which gives no value, so no reader of a resolved choice knows of it; no profile or default holds one, so Save as new profile, Make default and the change list leave out the value it hides.
@@ -683,6 +683,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The sort reads the plan the add's choices resolve to over the result's own record, layers included, and is fixed when the add is made: anything the plan does that cuts, drops or re-encodes a stream makes a copy, so a profile that converts never makes a remake that re-encodes, and only the add's own packaging choices ever start a remake.
   It works on the file as it is: on the parts read from it, never on one the site offered and the file lacks, such as the sound of a silent clip (`library.ts`, `inFile`), and a kind from a profile or the defaults that the file can't give only steers, so a video profile cuts a song as a song.
   Its plan leaves out what only picks among what a site serves, such as a resolution, since nothing changes the file to match it.
+  It keeps every sound track the file holds, whatever the profile or the defaults take, unless its own choices pick some: those layers chose what to download, and a track left out unseen is lost with the original.
+  A type that holds one track, such as MP3, takes the one Automatic would, as Automatic's own type of the tracks that come in it, and the plan and the task say which it leaves out.
   The result itself stays recorded as what it was made for, which having compares with what the site offers.
   A video or sound file no pass made, delivered as it was fetched because it lacks such a part, is only ever copied, never remade in place: what else it holds, such as another sound track, is on no record, and the old file would go to the trash with it.
   Its task reads no site: the probe checks the result's file through Library and makes the offer from what Library records, so a copy fetches nothing from a site and its file is the source's, read where it is now and checked again before the pass.

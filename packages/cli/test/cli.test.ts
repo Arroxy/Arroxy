@@ -9724,6 +9724,37 @@ it("an add that settles with a list task whose notice offers a fix says it, with
   expect(r.code).toBe(0);
 });
 
+it("a wait that ends says of a finished file that it started over, and of any download which sound tracks its file type left out", async () => {
+  // Hand-written, modeled on FindAnswer's `projected` (calls.ts) and the two notices (codes.ts).
+  const of = { _tag: "task", where: { ids: ["t_a", "t_b"] } };
+  const ended = (id: string, summary: Obj, code: string, params: Obj) => ({
+    ref: { _tag: "task", id },
+    fields: { summary, notices: [{ code, params, message: "", id: "n1", actions: [] }] },
+  });
+  const r = await run(["task", "wait", "t_a"], (m, p) =>
+    m === "wait"
+      ? { ...settled, groups: [{ key: { state: "done" }, count: 2, of }] }
+      : m === "find" && p["fields"] !== undefined
+        ? {
+            _tag: "projected",
+            projected: [
+              ended("t_a", { title: "a.zip", sort: "archive" }, "started_over", {
+                why: "file_changed",
+              }),
+              ended("t_b", { title: "A film" }, "one_sound_track", {
+                container: "mp3",
+                languages: ["de", "fr"],
+              }),
+            ],
+          }
+        : { _tag: "records", records: [] },
+  );
+  expect(r.printed).toContain('task t_a "a.zip": Started over: the file changed at its site');
+  expect(r.printed).toContain(
+    'task t_b "A film": MP3 holds one sound track, so these were left out: German and French',
+  );
+});
+
 it("an add says how it went in a person's words, and once its downloads end, each by its title with where its files are, one already had saying so, and how many in all with the command that lists them; a wait on a filtered set says how many, and --json looks up no files", async () => {
   // Hand-written, modeled on AddReport and WaitAnswer (calls.ts), the core's
   // wait groups naming their tasks by id (tasks.ts), and a done task's record

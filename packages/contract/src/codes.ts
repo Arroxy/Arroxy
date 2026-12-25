@@ -1334,6 +1334,12 @@ export const notices = {
   only_dubbed_sound: c("site", "Every sound track is AI-dubbed or described; took the first", {
     language: Schema.optionalKey(SiteText),
   }),
+  // A file type that holds one sound track took one of several;
+  // `languages`, those left out (`und`, unknown).
+  one_sound_track: c("choice", "{container} holds one sound track; left out: {languages}", {
+    container: OwnText,
+    languages: Schema.Array(SiteText),
+  }),
   // Picked subtitle tracks the item no longer serves; the rest are taken.
   subtitle_tracks_gone: c("site", "Some subtitle tracks picked are gone at the site", goneTracks), // actions pick_tracks_again, use_track_languages
   subtitles_not_embedded: c("choice", "Subtitles weren't embedded"), // action rework (Embed now)

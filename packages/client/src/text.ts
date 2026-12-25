@@ -203,12 +203,18 @@ const profileParams: { readonly [kindAndCode: string]: ReadonlyArray<string> } =
   ),
 );
 
+// A file type by the name its choice gives it, else as the core sent it.
+const containerWords = (t: Translate, container: string): string =>
+  t(codeKey("choice", `container.video.${container}`), {
+    defaultValue: t(codeKey("choice", `container.audio.${container}`), { defaultValue: container }),
+  });
+
 /**
  * A coded thing's params as words: a param holding a value `value` names
  * read as that name (a list of them as a list of names, each choice's in
  * quotes), a param `namedParams` names as `name` names it, a size in bytes
- * as `name.bytes` shows it, and any other list of words as a list in
- * `name`'s language; the others as the core sent them. Undefined where a param holds a value this client's contract doesn't
+ * as `name.bytes` shows it, a file type as its choice names it, and any other
+ * list of words as a list in `name`'s language; the others as the core sent them. Undefined where a param holds a value this client's contract doesn't
  * know, which the catalog has no words for.
  */
 export const wordedParams = (
@@ -233,6 +239,8 @@ export const wordedParams = (
   }
   for (const p of sizeParams[`${kind}.${c.code}`] ?? [])
     if (typeof ps[p] === "number") names.push([p, name.bytes(ps[p])]);
+  for (const p of ["container", "asked", "used"])
+    if (typeof ps[p] === "string") names.push([p, containerWords(t, ps[p])]);
   const withNames = { ...ps, ...Object.fromEntries(names) };
   return Object.fromEntries(
     Object.entries(withNames).map(([p, v]) => [

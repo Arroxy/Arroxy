@@ -283,9 +283,12 @@ const restingLines = (wait: Wait, w: Wording) =>
 const sayingWhy = ["entries_wrong_kind", "nothing_kept"];
 // A notice is said when it says why or offers a fix.
 const ofAFile = ["started_over", "mark_not_kept"];
+// What any download's file lacks of what was asked.
+const notInFile = ["one_sound_track"];
 const worthSaying = (n: Obj) =>
   sayingWhy.includes(String(n["code"])) ||
   ofAFile.includes(String(n["code"])) ||
+  notInFile.includes(String(n["code"])) ||
   ((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).length > 0;
 const settledNotices = (wait: Wait, w: Wording) =>
   Effect.gen(function* () {
@@ -300,23 +303,30 @@ const settledNotices = (wait: Wait, w: Wording) =>
       const page = (yield* core.call("find", {
         of: { ...of, where: { ...where, listTask: true } },
       })) as Obj;
-      // What happened to a file itself, such as that it started over, where
-      // they are few enough to say for each.
+      // What happened to a file itself, such as that it started over, and what
+      // any download's file lacks, where they are few enough to say for each.
       const files =
         g.count > 20
           ? []
           : (
               (((yield* core.call("find", { of, fields: ["summary", "notices"] })) as Obj)[
-                "records"
+                "projected"
               ] as ReadonlyArray<Obj> | undefined) ?? []
-            )
-              .filter((t) => (t["summary"] as Obj | undefined)?.["sort"] !== undefined)
-              .map((t) => ({
-                ...t,
-                notices: (t["notices"] as ReadonlyArray<Obj>).filter((n) =>
-                  ofAFile.includes(String(n["code"])),
+            ).map((p) => {
+              const { summary, notices } = p["fields"] as Obj;
+              const codes =
+                (summary as Obj | undefined)?.["sort"] === undefined
+                  ? notInFile
+                  : [...ofAFile, ...notInFile];
+              return {
+                _tag: "task",
+                ref: p["ref"],
+                summary,
+                notices: ((notices as ReadonlyArray<Obj> | undefined) ?? []).filter((n) =>
+                  codes.includes(String(n["code"])),
                 ),
-              }));
+              };
+            });
       const lists = (page["records"] as ReadonlyArray<Obj> | undefined) ?? [];
       for (const t of [...lists, ...files] as ReadonlyArray<Obj>) {
         const id = String((t["ref"] as Obj).id);

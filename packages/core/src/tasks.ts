@@ -3922,14 +3922,30 @@ export const makeTasks = (
         offer,
         { ...known, sponsorBlock: sites().rules.sponsorBlockCovers(rec.item.site) },
       );
-      return { src, plan, remade, choices, ...actionSort(plan, remade, offer, src, choices) };
+      const sorted = actionSort(plan, remade, offer, src, choices);
+      // What the file made would lack of what was asked, said before it is made.
+      // Only a copy runs the layers' plan; any other outcome is of the action's
+      // own choices, and where nothing is made, only what it asked is said.
+      const copies = sorted.outcome === "copy";
+      const runs = copies ? plan : remade;
+      const made = copyFileOf(runs, offer);
+      const evens =
+        runs.loudness !== undefined &&
+        (copies || sorted.outcome === "in_place" || choices["loudness"] !== undefined);
+      const lacks: Plan["notices"] = [
+        ...(copies ? (plan.notices ?? []).filter((n) => n.code === "one_sound_track") : []),
+        ...(evens && made?.loudness === "off"
+          ? [{ code: "loudness_not_tagged" as const, params: { container: made.container } }]
+          : []),
+      ];
+      return { src, plan, remade, choices, lacks, ...sorted };
     });
 
   // Whether `plan` would only even out the loudness of `src` where it is an
-  // action's copy that is evened already, or whose type no evening reaches:
-  // the copy it would make is that file again.  Why: an action sent over
-  // every finished file meets the copies it made the last time, and would
-  // make one more of each at every round.
+  // action's copy that is evened already, or a file no evening reaches, as an
+  // MP4 of several sound tracks: the copy it would make is that file again.
+  // Why: an action sent over every finished file meets the copies it made the
+  // last time, and would make one more of each at every round.
   const evenedAlready = (
     plan: Plan,
     offer: Offer,
@@ -3939,9 +3955,10 @@ export const makeTasks = (
       readonly record: ResultRecord;
       readonly from?: MadeFrom;
     },
+    own: Obj,
   ): boolean => {
     const { from, record } = src;
-    if (from === undefined || plan.loudness !== "adjust") return false;
+    if (plan.loudness !== "adjust") return false;
     if (plan.section !== undefined || plan.split !== undefined || plan.made !== src.kind)
       return false;
     if (plan.parts?.length !== src.parts.length) return false;
@@ -3949,11 +3966,19 @@ export const makeTasks = (
     // One that converts, or encodes the sound, makes another file.
     if (next === undefined || next.convert !== undefined || next.loudness === "adjust")
       return false;
+    // Packaging the action sets of its own still changes a download's file, but
+    // for what is compared below.
+    const compared = ["loudness", "container.video", "container.audio", "embed.tags"];
+    const packed = Object.entries(own).flatMap(([key, value]) =>
+      compared.includes(key) ? [] : [{ key, value }],
+    );
+    if (from === undefined && (next.loudness !== "off" || outcomeOf(packed) === "in_place"))
+      return false;
     // A copy of 1.1.0 or older says it by the choices its add set.
-    const is = from.made ?? {
+    const is = from?.made ?? {
       container: record.container,
       tags: record.embedded?.tags === true,
-      loudness: from.set["loudness"] ?? (record.embedded?.loudness === true ? "tags" : "off"),
+      loudness: from?.set["loudness"] ?? (record.embedded?.loudness === true ? "tags" : "off"),
     };
     return (
       next.container === is.container &&
@@ -3991,7 +4016,7 @@ export const makeTasks = (
       record: src.record,
       ...(src.codec === undefined ? {} : { codec: src.codec }),
     });
-    if (evenedAlready(plan, offer, src)) return { outcome: "nothing" } as const;
+    if (evenedAlready(plan, offer, src, own)) return { outcome: "nothing" } as const;
     if (
       plan.section !== undefined ||
       (plan.made !== undefined && plan.made !== src.kind) ||
@@ -19564,6 +19589,9 @@ export const makeTasks = (
               ? one
               : {
                   ...one,
+                  // What the file holds is known, unlike what a sample's site
+                  // would serve: what the action leaves out is said.
+                  notices: (sorted?.lacks ?? []).map((n) => noticeOf(n.code, n.params, at)),
                   outcome:
                     sorted?.outcome === "copy" ||
                     sorted?.outcome === "in_place" ||

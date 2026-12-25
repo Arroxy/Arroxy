@@ -183,7 +183,7 @@ it("reads a code in a language's catalog with its enum values worded, a choice b
     text(t, "notice", {
       code: "styles_dropped",
       message: "",
-      params: { language: "uk", container: "MP4" },
+      params: { language: "uk", container: "mp4" },
     }),
   ).toBe("The Ukrainian subtitles lost their styles in MP4");
   expect(
