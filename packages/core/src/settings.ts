@@ -71,6 +71,7 @@ import { commandLine, jsonWord } from "@arroxy/os/commandLine";
 import { randomId } from "./ids.ts";
 import type { BrowserSetting, Mode, SignInsSettings, Use } from "./signins.ts";
 import { type Micros, now as clockNow, rfc3339 } from "./time.ts";
+import type { MarkSort } from "./uses.ts";
 import { type OwnToolName, ownToolNames } from "./tools.ts";
 import { distance } from "./nearest.ts";
 import { clashKey } from "./names.ts";
@@ -765,9 +766,9 @@ export interface WriteOptions {
 interface SettingState {
   readonly value?: unknown; // absent: the shipped value
   readonly revision: number;
-  // The value answers an older question than the one this core asks
-  // (migrations/second.ts).
-  readonly outdated?: true;
+  // The value answers an older question than the one this core asks: the
+  // first sort of mark that one didn't name (migrations/second.ts, ask-marks.ts).
+  readonly older?: MarkSort;
 }
 // ---- Rows.
 
@@ -1340,15 +1341,23 @@ export const makeSettings = (
 
   const read = (key: string) =>
     Effect.map(
-      sql<{ value: string; revision: number; outdated: number }>`
-        SELECT value, revision, outdated FROM settings_values WHERE key = ${key}`,
+      sql<{ value: string; revision: number; outdated: number; before_asks: number }>`
+        SELECT value, revision, outdated, before_asks FROM settings_values WHERE key = ${key}`,
       (rows): SettingState => {
         const r = rows[0];
         if (r === undefined) return { revision: 0 };
         const value = JSON.parse(r.value) as unknown;
         return value === null
           ? { revision: r.revision }
-          : { value, revision: r.revision, ...(r.outdated === 1 ? { outdated: true } : {}) };
+          : {
+              value,
+              revision: r.revision,
+              ...(r.outdated === 1
+                ? { older: "uses" as const }
+                : r.before_asks === 1
+                  ? { older: "asks" as const }
+                  : {}),
+            };
       },
     );
 
@@ -1833,7 +1842,7 @@ export const makeSettings = (
             : p["value"];
       // The same value again answers the question anew, where the stored one
       // answered an older question.
-      if (value === undefined || (same(now.value ?? null, value) && now.outdated !== true))
+      if (value === undefined || (same(now.value ?? null, value) && now.older === undefined))
         return report(ref, "unchanged", now.revision);
       if (item.revision !== undefined && item.revision !== String(now.revision))
         return refused(ref, skipOf("changed_since", ref), now.revision);
@@ -1883,7 +1892,7 @@ export const makeSettings = (
           INSERT INTO settings_values (key, value, at, revision)
           VALUES (${key}, ${JSON.stringify(value)}, ${o.at}, 1)
           ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at,
-            revision = revision + 1, outdated = 0`;
+            revision = revision + 1, outdated = 0, before_asks = 0`;
         changes.push({ type: "setting", key });
         if (key === "start_at_login") yield* recordAnswer("first_start_login", o.at, changes);
         // The queue's record shows each encoder's numbers and offers Restore for a changed row.
@@ -3607,7 +3616,7 @@ export const makeSettings = (
           ? {
               usageReports: {
                 allow: reports.value,
-                ...(reports.outdated === true ? { older: true as const } : {}),
+                ...(reports.older === undefined ? {} : { older: reports.older }),
               },
             }
           : {}),

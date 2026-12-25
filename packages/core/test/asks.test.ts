@@ -17,10 +17,12 @@ const open = (dir: string, enabled = true) =>
     const db = yield* openDatabase(dir, 1, () => Effect.void);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const changes = { n: 0 };
+    const marks: Array<string> = [];
     const asks = makeAsks({
       sql: db.sql,
       enabled,
       onChange: Effect.sync(() => void changes.n++),
+      note: (names) => Effect.sync(() => void marks.push(...names)),
     });
     const finish = (n: number) =>
       Effect.forEach(
@@ -37,7 +39,7 @@ const open = (dir: string, enabled = true) =>
       }>`SELECT star_answered, starred FROM asks`,
       ([r]) => r!,
     );
-    return { asks, finish, ids, row, changes };
+    return { asks, finish, ids, row, changes, marks };
   });
 
 // The star ask: the 25th finished download, once more at the 250th after
@@ -74,5 +76,45 @@ it.effect(
       yield* asks.feedbackSent();
       yield* finish(1);
       expect(yield* ids()).toEqual([]);
+    }).pipe(Effect.scoped),
+);
+
+// What usage reports say of the asks: a person's own answers alone, since an
+// agent answers the same ask and says nothing of the person.
+it.effect(
+  "marks what a person answered an ask with, a star's press or feedback sent as a yes and Not now as only asked, and nothing an agent or a script did",
+  () =>
+    Effect.gen(function* () {
+      const { asks, finish, marks } = yield* open(folder());
+      const taken = () => marks.splice(0).toSorted();
+      yield* finish(9);
+      yield* asks.feedbackSent("person");
+      expect(yield* asks.upNow).toEqual([]);
+      expect(taken()).toEqual([]);
+      yield* finish(1);
+      expect(yield* asks.upNow).toEqual(["feedback_ask"]);
+      yield* asks.feedbackSent("person");
+      expect(taken()).toEqual(["feedback_ask", "feedback_ask_yes"]);
+      yield* finish(15);
+      expect(yield* asks.upNow).toEqual(["star_ask"]);
+      yield* asks.dismiss(["star_ask:starred"], true, "person");
+      expect(taken()).toEqual([]);
+      yield* asks.dismiss(["star_ask:25"], false, "person");
+      expect(taken()).toEqual(["star_ask"]);
+      yield* finish(75);
+      yield* asks.feedbackSent("agent");
+      yield* finish(150);
+      yield* asks.dismiss(["feedback_ask:200"], false, "person");
+      expect(taken()).toEqual(["feedback_ask"]);
+      yield* finish(1);
+      yield* asks.dismiss(["star_ask:starred"], false, "person");
+      expect(taken()).toEqual(["star_ask", "star_ask_yes"]);
+      const other = yield* open(folder());
+      yield* other.asks.feedbackSent();
+      yield* other.finish(25);
+      yield* other.asks.feedbackSent("agent");
+      yield* other.finish(1);
+      yield* other.asks.dismiss(["star_ask:starred"], false, "agent");
+      expect(other.marks).toEqual([]);
     }).pipe(Effect.scoped),
 );

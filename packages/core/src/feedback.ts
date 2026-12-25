@@ -33,6 +33,7 @@ import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { FEEDBACK_IMAGE_SIDE } from "@arroxy/contract/base";
 import { type CurrentRoute, dispatcherFor } from "./routes.ts";
+import type { Audience } from "./asks.ts";
 import { type Micros, now } from "./time.ts";
 import { stripWebp } from "./webp.ts";
 
@@ -134,7 +135,7 @@ export const makeFeedback = (
   deps: {
     readonly route: CurrentRoute;
     // Called once a report went out, and never for one that didn't.
-    readonly onSent?: () => Effect.Effect<void>;
+    readonly onSent?: (by: Audience) => Effect.Effect<void>;
     readonly sql?: SqlClient.SqlClient;
   },
 ) => {
@@ -275,20 +276,21 @@ export const makeFeedback = (
      * that got no answer, after its screenshots (stripped WebP files, at most
      * three; the report says how many were posted).  `about`: the download it
      * is about, which tells two reports of the same words apart and isn't
-     * sent.  Never fails, and keeps nothing: the caller keeps the contact
-     * (`remember`).
+     * sent.  `by`: whose client sends it.  Never fails, and keeps nothing: the
+     * caller keeps the contact (`remember`).
      */
     send: (
       body: FeedbackBody,
       images: ReadonlyArray<Uint8Array> = [],
       about?: string,
+      by: Audience = "none",
     ): Effect.Effect<Sent> =>
       Effect.flatMap(now, (at) => {
         const key = sameReport(body, images, about);
         return Effect.tap(post(idOf(key, at), body, images), (sent) => {
           if (sent._tag !== "sent") return Effect.void;
           unanswered.delete(key);
-          return deps.onSent?.() ?? Effect.void;
+          return deps.onSent?.(by) ?? Effect.void;
         });
       }),
   };

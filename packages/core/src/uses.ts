@@ -1,7 +1,8 @@
 // What was used on a day, for usage reports (reports.ts): marks, each one
 // thing's name, true or absent, never how often.  This module alone owns the
-// list of marks and what makes each true, and keeps a day's marks until they
-// are sent; reports.ts owns when they may be noted and how they go out.
+// list of marks and what makes each true, but for the asks' own (`AskMark`),
+// which asks.ts tells it of, and keeps a day's marks until they are sent;
+// reports.ts owns when they may be noted and how they go out.
 //
 // A mark comes from what a person or their agent did, never from what
 // Arroxy ships or does by itself: opening the window, a dry run, an add the
@@ -19,14 +20,18 @@
 //   own word, the name is fixed: any site's key is `site_key`.
 // - Say what makes it true in one place: `usesOf`, a call that did
 //   something; `usesOfDownload`, a finished download; `usesOfChanged`, what
-//   stands changed.  Where only the client knows, it states the fact in its
-//   call, as `AddFacts.from` does, and the core makes the mark.
+//   stands changed; asks.ts, an ask that came up or got a yes.  Where only
+//   the client knows, it states the fact in its call, as `AddFacts.from`
+//   does, and the core makes the mark.
 // - Put it on the stats server's list, live before the release that sends
 //   it: the server drops a mark it doesn't know.  The wire example's test
 //   fails until the example, which both sides pin, has it.
-// - Is it a feature used, an agent app or a setting changed?  The question
-//   a person answered names no more (`usageReportsSend`, values.ts): any
-//   other sort of thing needs new words there, and so a new answer.
+// - Is its name one the question a person answered covers (`usageReportsSend`,
+//   values.ts)?  A feature or a button used, an agent app, a setting changed,
+//   and a request of Arroxy's that came up or got a yes are, so another of
+//   these needs no new answer.  A new sort of thing needs new words there, and
+//   so a new answer (`MarkSort`); what holds a person's own words, a link or
+//   a setting's value is no mark at all.
 
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -70,6 +75,20 @@ const things = [
   "report_links",
 ] as const;
 type Thing = (typeof things)[number];
+
+/**
+ * What came of the asks for a star and for feedback (asks.ts), in a person's
+ * own window.  `…_ask`: the person did something there while it was up,
+ * answering it included.  `…_yes`: they pressed Star on GitHub, which says
+ * nothing of a star given, or sent feedback while its ask was up.
+ */
+const askMarks = ["star_ask", "star_ask_yes", "feedback_ask", "feedback_ask_yes"] as const;
+export type AskMark = (typeof askMarks)[number];
+
+/** The sorts of marks, as the question about reports came to name them: what was used, then Arroxy's requests. */
+export type MarkSort = "uses" | "asks";
+export const sortOf = (mark: string): MarkSort =>
+  (askMarks as ReadonlyArray<string>).includes(mark) ? "asks" : "uses";
 
 /**
  * The agent apps told apart, each by how the name it gives itself as it
@@ -134,6 +153,7 @@ export const nothingChanged: Changed = { settings: [], device: [], defaults: [] 
 /** Every mark there is: nothing else is ever kept or sent. */
 export const marks: ReadonlySet<string> = new Set([
   ...things,
+  ...askMarks,
   ...[...Object.keys(agents), "other"].map((a) => `agent.${a}`),
   ...Object.keys(settingKeyMessages).flatMap((k) => {
     const name = settingName(k);
@@ -292,11 +312,11 @@ export interface Mark {
 }
 
 /**
- * The marks kept in `host_uses`.  `may`: whether they may be noted now, asked
+ * The marks kept in `host_uses`.  `may`: whether one may be noted now, asked
  * before each: nothing is kept that may not go out.  Noting never fails, so
  * it can't break what it notes.
  */
-export const makeUses = (sql: SqlClient.SqlClient, may: () => boolean) => {
+export const makeUses = (sql: SqlClient.SqlClient, may: (mark: string) => boolean) => {
   // The day's marks noted from here, so one already kept costs no write.
   let seen = { day: "", marks: new Set<string>() };
   // Asked before each, as reports may go off between two.
@@ -304,7 +324,7 @@ export const makeUses = (sql: SqlClient.SqlClient, may: () => boolean) => {
     Effect.forEach(
       names,
       (mark) =>
-        may()
+        may(mark)
           ? Effect.asVoid(sql`INSERT INTO host_uses (day, mark) VALUES (${day}, ${mark})
               ON CONFLICT (day, mark) DO NOTHING`)
           : Effect.void,
@@ -313,7 +333,7 @@ export const makeUses = (sql: SqlClient.SqlClient, may: () => boolean) => {
   return {
     /** In the caller's transaction, when it has one. */
     note: (names: ReadonlyArray<string>): Effect.Effect<void> =>
-      names.length === 0 || !may()
+      !names.some(may)
         ? Effect.void
         : Effect.gen(function* () {
             yield* keep(utcDay(yield* now), new Set(names.filter((m) => marks.has(m))));
@@ -323,13 +343,13 @@ export const makeUses = (sql: SqlClient.SqlClient, may: () => boolean) => {
      * the database for as long as it likes.  Never from inside a transaction.
      */
     noteBeside: (names: ReadonlyArray<string>): Effect.Effect<void> =>
-      names.length === 0 || !may()
+      !names.some(may)
         ? Effect.void
         : Effect.gen(function* () {
             const day = utcDay(yield* now);
             if (seen.day !== day) seen = { day, marks: new Set() };
             const into = seen.marks;
-            const fresh = names.filter((m) => marks.has(m) && !into.has(m));
+            const fresh = names.filter((m) => marks.has(m) && may(m) && !into.has(m));
             if (fresh.length === 0) return;
             for (const m of fresh) into.add(m);
             yield* Effect.forkDetach(
@@ -366,11 +386,13 @@ export const makeUses = (sql: SqlClient.SqlClient, may: () => boolean) => {
     /** Gives back one taken that was surely not counted. */
     giveBack: (m: Mark) =>
       sql`UPDATE host_uses SET sent = 0 WHERE day = ${m.day} AND mark = ${m.mark}`,
-    /** Drops those not sent. */
-    drop: Effect.andThen(
-      sql`DELETE FROM host_uses WHERE sent = 0`,
-      Effect.sync(() => void (seen = { day: "", marks: new Set() })),
-    ),
+    /** Drops those not sent that may not go out now, so no later answer sends them. */
+    drop: Effect.gen(function* () {
+      const kept = yield* sql<{ mark: string }>`SELECT DISTINCT mark FROM host_uses WHERE sent = 0`;
+      for (const { mark } of kept)
+        if (!may(mark)) yield* sql`DELETE FROM host_uses WHERE sent = 0 AND mark = ${mark}`;
+      for (const mark of seen.marks) if (!may(mark)) seen.marks.delete(mark);
+    }),
   };
 };
 export type Uses = ReturnType<typeof makeUses>;

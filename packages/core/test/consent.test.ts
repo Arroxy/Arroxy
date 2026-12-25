@@ -27,9 +27,9 @@ const updated = (release: string, answer: boolean | undefined) =>
     fs.copyFileSync(path.join(saved, release), file);
     if (answer !== undefined) {
       const db = new DatabaseSync(file);
-      db.prepare("INSERT INTO settings_values VALUES ('usage_reports', ?, 1, 1)").run(
-        JSON.stringify(answer),
-      );
+      db.prepare(
+        "INSERT INTO settings_values (key, value, at, revision) VALUES ('usage_reports', ?, 1, 1)",
+      ).run(JSON.stringify(answer));
       db.close();
     }
     const db = yield* openDatabase(dir, 1, () => Effect.void);
@@ -37,14 +37,16 @@ const updated = (release: string, answer: boolean | undefined) =>
     return makeSettings(db.sql, yield* makeHub);
   });
 
-const germany = Effect.gen(function* () {
-  const consent = makeConsent({
-    region: () => Promise.resolve({ locale: "de", regions: ["DE"], timeZone: undefined }),
-    listed: () => [],
+const consentIn = (place: string) =>
+  Effect.gen(function* () {
+    const consent = makeConsent({
+      region: () => Promise.resolve({ locale: "de", regions: [place], timeZone: undefined }),
+      listed: () => [],
+    });
+    yield* consent.load;
+    return consent;
   });
-  yield* consent.load;
-  return consent;
-});
+const germany = consentIn("DE");
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each(releases)(
@@ -55,7 +57,7 @@ it.effect.each(releases)(
       const read = (answer: boolean | undefined) =>
         Effect.gen(function* () {
           const { usageReports: a } = yield* (yield* updated(release, answer)).host;
-          return [consent.permit(a), consent.permitUses(a), consent.notice(a)];
+          return [consent.permit(a), consent.permitMark(a, "uses"), consent.notice(a)];
         });
       expect(yield* read(true)).toEqual(["answer", undefined, "ask_uses"]);
       expect(yield* read(false)).toEqual([undefined, undefined, undefined]);
@@ -63,8 +65,36 @@ it.effect.each(releases)(
     }).pipe(Effect.scoped),
 );
 
+// 1.1.0's question named what was used, but not what came of Arroxy's own asks.
 it.effect(
-  "the same yes given again after an update is a new answer, which covers what was used, and a dry run of it answers nothing",
+  "after an update from 1.1.0, a yes goes on for all it named, lets out what came of Arroxy's own asks only where no question is asked, and is asked or told nothing more anywhere",
+  () =>
+    Effect.gen(function* () {
+      const { usageReports: yes } = yield* (yield* updated("1.1.0.db", true)).host;
+      for (const [place, asks] of [
+        ["DE", undefined],
+        ["GB", "default"],
+        ["US", "default"],
+      ] as const) {
+        const consent = yield* consentIn(place);
+        expect(
+          [
+            consent.permit(yes),
+            consent.permitMark(yes, "uses"),
+            consent.permitMark(yes, "asks"),
+            consent.notice(yes),
+          ],
+          place,
+        ).toEqual(["answer", "answer", asks, undefined]);
+      }
+      // One who hasn't answered is under the place's rule, for these marks too.
+      expect((yield* germany).permitMark(undefined, "asks")).toBeUndefined();
+      expect((yield* consentIn("US")).permitMark(undefined, "asks")).toBe("default");
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "the same yes given again after an update is a new answer, which covers what was used and what came of the asks, and a dry run of it answers nothing",
   () =>
     Effect.gen(function* () {
       const consent = yield* germany;
@@ -78,11 +108,14 @@ it.effect(
             at: 2,
           },
         );
-      const uses = Effect.map(settings.host, (h) => consent.permitUses(h.usageReports));
+      const uses = Effect.map(settings.host, (h) => [
+        consent.permitMark(h.usageReports, "uses"),
+        consent.permitMark(h.usageReports, "asks"),
+      ]);
       expect(yield* yes(true)).toMatchObject({ results: [{ outcome: "changed" }] });
-      expect(yield* uses).toBeUndefined();
+      expect(yield* uses).toEqual([undefined, undefined]);
       expect(yield* yes(false)).toMatchObject({ results: [{ outcome: "changed" }] });
-      expect(yield* uses).toBe("answer");
+      expect(yield* uses).toEqual(["answer", "answer"]);
       // From here on it is any setting written as it stands.
       expect(yield* yes(false)).toMatchObject({ results: [{ outcome: "unchanged" }] });
     }).pipe(Effect.scoped),

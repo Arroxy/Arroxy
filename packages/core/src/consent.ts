@@ -18,10 +18,16 @@
 // what was used, so a yes from before they did (`ReportsAnswer.older`) goes on
 // covering the earlier reports, while what was used (uses.ts) waits: where the
 // place asks, for one more answer, to a question that names all that goes
-// out, and where it tells, for the notice once more.  A no is a no to both.
+// out, and where it tells, for the notice once more.  A yes from before the
+// question named Arroxy's own asks (`askMarks`, uses.ts) covers all but what
+// came of those, which then waits where the place asks, yeses included, so
+// the share who say yes stays true.  Nobody is asked or told again for that:
+// the few marks aren't worth a second question, and What's new tells of them.
+// A no is a no to all.
 
 import { Effect } from "effect";
 import type { OsRegion } from "@arroxy/os/region";
+import type { MarkSort } from "./uses.ts";
 
 export type Verdict = "ask" | "notice" | "on";
 
@@ -75,12 +81,13 @@ export interface ConsentDeps {
 export const noRegion: OsRegion = { locale: undefined, regions: [], timeZone: undefined };
 
 /**
- * The `usage_reports` setting's value, the user's answer.  `older`: it was
- * given before reports said what was used, and nothing answered since.
+ * The `usage_reports` setting's value, the user's answer.  `older`: the first
+ * sort of mark the question didn't name yet when it was given; it covers
+ * neither that nor one named later, and nothing answered since.
  */
 export interface ReportsAnswer {
   readonly allow: boolean;
-  readonly older?: true;
+  readonly older?: MarkSort;
 }
 
 /** What let a report go out: the user's answer, or the place's default. */
@@ -104,9 +111,11 @@ export const makeConsent = (deps: ConsentDeps) => {
   /** Why reports may go out, or undefined when they may not. */
   const permit = (answer: ReportsAnswer | undefined): By | undefined =>
     answer === undefined ? byDefault() : answer.allow ? "answer" : undefined;
-  /** Why what was used may be noted and go out, or undefined when it may not. */
-  const permitUses = (answer: ReportsAnswer | undefined): By | undefined =>
-    answer?.allow === true && answer.older === true ? byDefault() : permit(answer);
+  /** Why a mark of a sort may be noted and go out, or undefined when it may not. */
+  const permitMark = (answer: ReportsAnswer | undefined, sort: MarkSort): By | undefined =>
+    answer?.allow === true && (answer.older === "uses" || answer.older === sort)
+      ? byDefault()
+      : permit(answer);
   return {
     region,
     load: Effect.promise(region).pipe(
@@ -114,7 +123,7 @@ export const makeConsent = (deps: ConsentDeps) => {
       Effect.asVoid,
     ),
     permit,
-    permitUses,
+    permitMark,
     /**
      * The notice the queue's record carries: the question (`ask`, or
      * `ask_uses` of one who had allowed reports that said less, which go on
@@ -122,7 +131,8 @@ export const makeConsent = (deps: ConsentDeps) => {
      */
     notice: (answer: ReportsAnswer | undefined): "ask" | "ask_uses" | "notice" | undefined => {
       if (regions === undefined) return undefined;
-      if (answer !== undefined && !(answer.allow && answer.older === true)) return undefined;
+      // A yes that lacks only the asks is an answer too (above).
+      if (answer !== undefined && !(answer.allow && answer.older === "uses")) return undefined;
       const v = verdict();
       return v === "on" ? undefined : v === "ask" && answer !== undefined ? "ask_uses" : v;
     },

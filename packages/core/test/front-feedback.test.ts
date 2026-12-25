@@ -44,6 +44,8 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
     const hub = yield* makeHub;
     const sent: Array<FeedbackBody> = [];
     const posted: Array<ReadonlyArray<Uint8Array>> = [];
+    // Whose client each came from, as usage reports count what a person sent.
+    const senders: Array<string | undefined> = [];
     const state: {
       answer: Sent;
       hold: Deferred.Deferred<void> | undefined;
@@ -96,9 +98,10 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
           const kept = vote.kind === "feature" ? state.votes.features : state.votes.languages;
           if (!kept.includes(vote.id)) kept.push(vote.id);
         }),
-      send: (body, images = []) =>
+      send: (body, images = [], _about, by) =>
         Effect.gen(function* () {
           sent.push(body);
+          senders.push(by);
           posted.push(images);
           if (state.began !== undefined) yield* Deferred.succeed(state.began, undefined);
           if (state.hold !== undefined) yield* Deferred.await(state.hold);
@@ -216,7 +219,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
     const vote = (patch: Obj, extra: Obj = {}) =>
       call("edit", { batch: [{ ref: { _tag: "vote" }, patch }], ...extra });
     const votes = call("get", { ref: { _tag: "vote" } });
-    return { call, callAs, get, edit, vote, votes, sent, posted, state };
+    return { call, callAs, get, edit, vote, votes, sent, senders, posted, state };
   });
 
 describe("the feedback record", () => {
@@ -665,6 +668,19 @@ describe("a client's crash", () => {
 // report that carries the feature or the language alone, sends it to its
 // own address, and keeps that it went, so every client shows it as sent.
 describe("a vote", () => {
+  // Usage reports count a person's feedback as their yes to the ask for it.
+  it.effect("is no feedback a person sent, though it goes as one, nor is an agent's", () =>
+    Effect.gen(function* () {
+      const { callAs, senders } = yield* harness();
+      const send = (client: string, ref: string, patch: Obj) =>
+        callAs(client, "edit", { batch: [{ ref: { _tag: ref }, patch }] });
+      yield* send("renderer", "feedback", { message: "Works" });
+      yield* send("mcp", "feedback", { message: "Works" });
+      yield* send("renderer", "vote", { kind: "language", code: "pl" });
+      expect(senders).toEqual(["person", "agent", "none"]);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect(
     "goes to the feedback address naming the feature alone, with no diagnostics or contact, keeps the person's contact, and is kept as sent for every client, once",
     () =>

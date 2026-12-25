@@ -263,7 +263,7 @@
     "allowed": "I allowed it",
     "newLead": "Two things your earlier Arroxy didn't have:",
     "newLeadOne": "One thing your earlier Arroxy didn't have:",
-    "reportsWhat": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value. They show which sites broke, so they get fixed sooner. Nothing is sent until you answer, and you can answer later in Downloads.",
+    "reportsWhat": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value. They show which sites broke, so they get fixed sooner. Nothing is sent until you answer, and you can answer later in Downloads.",
     "fromEarlier": "From your earlier Arroxy",
     "reportsWait": "The usage reports question waits in Downloads.",
     "inSettings": "Everything you chose is in Settings.",

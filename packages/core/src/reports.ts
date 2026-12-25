@@ -158,7 +158,7 @@ export interface ReportsDeps {
   // What was used, and why it may go out (consent.ts); none sends no marks.
   readonly uses?: {
     readonly kept: Uses;
-    readonly permit: () => By | undefined;
+    readonly permit: (mark: string) => By | undefined;
     // What a day in which the core runs is noted with, used or not: the
     // settings that stand changed.
     readonly standing: Effect.Effect<ReadonlyArray<string>, unknown>;
@@ -419,7 +419,8 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
   ) =>
     Effect.gen(function* () {
       if (paced) yield* Effect.sleep(config.paceMs ?? PACE);
-      if (by() === undefined) return false;
+      // This one may not go; the next one's own permit is asked for it.
+      if (by() === undefined) return true;
       if (!(yield* take)) return true;
       paced = true;
       const before = offs;
@@ -539,24 +540,15 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
     // Answers whether another look may follow: not after a hit that stopped
     // this one.
     const look = Effect.gen(function* () {
-      // None may go out: those of an earlier yes, to words that no longer
-      // cover them, go too, so no later answer sends them.
-      if (uses.permit() === undefined) {
-        yield* uses.kept.drop;
-        return true;
-      }
+      // Those of an earlier yes, to words that no longer cover them, go, so no
+      // later answer sends them.
+      yield* uses.kept.drop;
       yield* uses.kept.note(["counted", ...(yield* uses.standing)]);
       for (const m of yield* uses.kept.waiting) {
-        const by = uses.permit();
-        if (by === undefined) return true;
-        if (
-          !(yield* sendPaced(
-            markQuery(m, by),
-            uses.permit,
-            uses.kept.take(m),
-            uses.kept.giveBack(m),
-          ))
-        )
+        const permit = () => uses.permit(m.mark);
+        const by = permit();
+        if (by === undefined) continue;
+        if (!(yield* sendPaced(markQuery(m, by), permit, uses.kept.take(m), uses.kept.giveBack(m))))
           return false;
       }
       return true;

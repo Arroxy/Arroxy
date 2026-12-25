@@ -21,6 +21,7 @@
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { type Micros, now } from "./time.ts";
+import type { AskMark } from "./uses.ts";
 
 /** Where the star on GitHub is given. */
 export const STAR_PAGE = "https://github.com/Arroxy/arroxy";
@@ -82,6 +83,8 @@ export const makeAsks = (deps: {
   readonly enabled: boolean;
   /** Called when what stands changed. */
   readonly onChange: Effect.Effect<void> | undefined;
+  /** Notes marks for usage reports, in the caller's transaction where it has one. */
+  readonly note?: ((marks: ReadonlyArray<AskMark>) => Effect.Effect<void>) | undefined;
 }) => {
   const { sql } = deps;
   // When each standing ask first stood this start; kept only in memory, so
@@ -111,8 +114,21 @@ export const makeAsks = (deps: {
       if (id !== undefined && !at.has(id)) at.set(id, yield* now);
     });
   const changed = deps.onChange ?? Effect.void;
+  // An answer is a mark only from a person's own client: an agent's dismissal
+  // or report answers the ask too, and says nothing of the person.
+  const note = (by: Audience, marks: ReadonlyArray<AskMark>) =>
+    by === "person" && marks.length > 0 ? (deps.note?.(marks) ?? Effect.void) : Effect.void;
 
   return {
+    /** The mark of the ask up now, for a day a person did something in the window that shows it. */
+    upNow:
+      sql === undefined || !deps.enabled
+        ? Effect.succeed<ReadonlyArray<AskMark>>([])
+        : Effect.map(read(sql), (row): ReadonlyArray<AskMark> => {
+            const s = standing(row);
+            return s.fb > 0 ? ["feedback_ask"] : s.star > 0 ? ["star_ask"] : [];
+          }).pipe(Effect.orDie),
+
     /**
      * One more finished download.  Tasks calls it inside the transaction that
      * ends the task, so the count and the task's end commit together.
@@ -164,9 +180,14 @@ export const makeAsks = (deps: {
      * milestone of that ask and at most the standing one (a stale lower real
      * id answers the current milestone; any other number answers nothing), and
      * `star_ask:starred`, Star on GitHub, which ends star asks for good.
-     * Answers whether one did, or in a dry run whether it would.
+     * Answers whether one did, or in a dry run whether it would.  `by`: whose
+     * client dismissed them.
      */
-    dismiss: (ids: ReadonlyArray<string>, dryRun: boolean): Effect.Effect<boolean> =>
+    dismiss: (
+      ids: ReadonlyArray<string>,
+      dryRun: boolean,
+      by: Audience = "none",
+    ): Effect.Effect<boolean> =>
       sql === undefined || !deps.enabled
         ? Effect.succeed(false)
         : Effect.gen(function* () {
@@ -190,12 +211,18 @@ export const makeAsks = (deps: {
             else if (star)
               yield* sql`UPDATE asks SET star_answered = ${s.star},
                 answered_finished = finished`;
+            yield* note(by, [
+              ...(feedback ? (["feedback_ask"] as const) : []),
+              // Star on GitHub pressed with no ask for it up answers none.
+              ...(star || (starred && s.star > 0) ? (["star_ask"] as const) : []),
+              ...(starred && s.star > 0 ? (["star_ask_yes"] as const) : []),
+            ]);
             yield* changed;
             return true;
           }).pipe(Effect.orDie),
 
-    /** A report went out, which answers the standing feedback ask. */
-    feedbackSent: (): Effect.Effect<void> =>
+    /** A report went out, from `by`'s client, which answers the standing feedback ask. */
+    feedbackSent: (by: Audience = "none"): Effect.Effect<void> =>
       sql === undefined || !deps.enabled
         ? Effect.void
         : Effect.gen(function* () {
@@ -203,6 +230,7 @@ export const makeAsks = (deps: {
             if (fb === 0) return;
             yield* sql`UPDATE asks SET feedback_answered = ${fb},
               answered_finished = finished`;
+            yield* note(by, ["feedback_ask", "feedback_ask_yes"]);
             yield* changed;
           }).pipe(Effect.orDie),
   };

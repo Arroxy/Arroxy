@@ -1306,12 +1306,12 @@ const ownToolMessage = (tool: keyof typeof ownToolWords) =>
  * ask and tell about it (codes.ts, `usage_reports_unanswered`,
  * `usage_reports_uses_unanswered`, `usage_reports_on`) each name it in these
  * words, so a change to what goes out changes them all.  It is read as the
- * whole list, so every field a report has is named here, and a new sort of
- * field asks those who had allowed the rest once more (consent.ts).  When
- * each part goes is in reports.ts.
+ * whole list, so every field a report has is named here, and where the place
+ * asks, a yes to older words doesn't cover a new sort of field.  Whether such
+ * a yes is asked again is in consent.ts, when each part goes in reports.ts.
  */
 export const usageReportsSend =
-  "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value";
+  "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value";
 export const settingKeyMessages = {
   load_limit: "How many entries a list's walk or question takes at a time",
   speed_limit: "The download speed limit, in bytes per second",

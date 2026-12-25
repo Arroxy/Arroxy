@@ -1598,6 +1598,7 @@ describe("usage reports", () => {
             settings: usageReports === undefined ? {} : { usageReports },
             ...(oldArroxy === undefined ? {} : { oldArroxy }),
             reports: { url: `${url}/collect` },
+            feedback: { url: `${url}/feedback` },
             ...(regions === undefined
               ? {}
               : {
@@ -1685,7 +1686,7 @@ describe("usage reports", () => {
     () =>
       Effect.gen(function* () {
         const srv = yield* collector;
-        const older = { allow: true, older: true } as const;
+        const older = { allow: true, older: "uses" } as const;
         for (const [place, notice] of [
           ["DE", { code: "usage_reports_uses_unanswered", usageReports: "ask_uses" }],
           ["GB", { code: "usage_reports_on", usageReports: "notice" }],
@@ -1715,6 +1716,52 @@ describe("usage reports", () => {
               expect(changes.n).toBeGreaterThan(before);
               expect(yield* core.notices("none"), place).toEqual([]);
               expect(yield* noted, place).toBe(1);
+            }),
+          );
+        }
+      }).pipe(Effect.scoped),
+  );
+
+  // The share who say yes is what these marks are for, so a yes to the words
+  // before them lets out neither half where the place asks.
+  it.effect(
+    "what came of an ask is noted from the person's own window, never an agent's, and in a place that asks only from a yes to the words that name it",
+    () =>
+      Effect.gen(function* () {
+        const srv = yield* collector;
+        const did = (client: string) => ({
+          method: "edit",
+          payload: { batch: [{ ref: { _tag: "task", id: "t" }, patch: { want: "paused" } }] },
+          answer: { results: [{ outcome: "changed" }] },
+          client,
+        });
+        const before = { allow: true, older: "asks" } as const;
+        for (const [place, answer, asked] of [
+          ["DE", before, []],
+          ["DE", { allow: true }, ["star_ask"]],
+          ["US", before, ["star_ask"]],
+          ["US", { allow: false }, undefined],
+        ] as const) {
+          const { host, db } = yield* machine(srv.url);
+          const core = host(answer, [place]);
+          const noted = Effect.map(
+            db.sql<{ mark: string }>`SELECT mark FROM host_uses
+              WHERE mark = 'window' OR mark LIKE '%_ask%' ORDER BY mark`,
+            (rows) => rows.map((r) => r.mark),
+          );
+          const said = `${place}, ${JSON.stringify(answer)}`;
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              yield* core.start;
+              yield* db.sql`UPDATE asks SET finished = 25, feedback_answered = 10`;
+              yield* core.called(did("mcp"));
+              expect(yield* noted, said).toEqual([]);
+              yield* core.called(did("renderer"));
+              expect(yield* noted, said).toEqual(asked === undefined ? [] : [...asked, "window"]);
+              yield* core.dismiss(["star_ask:starred"], false, "person");
+              expect(yield* noted, said).toEqual(
+                asked === undefined ? [] : [...asked, ...asked.map((m) => `${m}_yes`), "window"],
+              );
             }),
           );
         }

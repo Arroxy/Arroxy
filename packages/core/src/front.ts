@@ -495,7 +495,11 @@ export const makeFront = (deps: {
     readonly language: string;
     readonly releases: ReadonlyArray<ReleaseNotes>;
   }>;
-  readonly dismiss: (ids: ReadonlyArray<string>, dryRun: boolean) => Effect.Effect<boolean>;
+  readonly dismiss: (
+    ids: ReadonlyArray<string>,
+    dryRun: boolean,
+    by: Audience,
+  ) => Effect.Effect<boolean>;
   // Told of each call answered and each watch opened, which usage reports
   // count as use where it is (uses.ts).
   readonly called?: (c: Call) => Effect.Effect<void>;
@@ -2927,6 +2931,8 @@ export const makeFront = (deps: {
           },
           images,
           about,
+          // A vote goes as feedback, and is none.
+          ref["_tag"] === "vote" ? "none" : audienceOf(session),
         );
         if (sent._tag === "not_sent") {
           const params = { minutes: Math.ceil((sent.seconds ?? 0) / 60) };
@@ -4251,7 +4257,7 @@ export const makeFront = (deps: {
           }
           if (x._tag === "dismiss") {
             const mine = (yield* reset?.dismiss(x.ids, dryRun) ?? Effect.succeed(false)) === true;
-            const gone = (yield* deps.dismiss(x.ids, dryRun)) || mine;
+            const gone = (yield* deps.dismiss(x.ids, dryRun, audienceOf(session))) || mine;
             results.push({
               ref: x.item.ref,
               outcome: gone ? "changed" : "unchanged",

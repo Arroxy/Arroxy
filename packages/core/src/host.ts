@@ -77,6 +77,7 @@ import {
   type Downloaded,
   makeUses,
   nothingChanged,
+  sortOf,
   usesOf,
   usesOfChanged,
   usesOfDownload,
@@ -1311,11 +1312,11 @@ export const makeHost = (
     listed: () => tools?.consentRegions() ?? [],
   });
   // What was used on a day, kept only where reports go somewhere and may say it.
-  const mayUses = () => consent.permitUses(settings.usageReports);
+  const mayMark = (mark: string) => consent.permitMark(settings.usageReports, sortOf(mark));
   const uses =
     machine === undefined || options.reports === undefined
       ? undefined
-      : makeUses(machine.sql, () => mayUses() !== undefined);
+      : makeUses(machine.sql, (mark) => mayMark(mark) !== undefined);
   const reports =
     machine === undefined || route === undefined || options.reports === undefined
       ? undefined
@@ -1329,7 +1330,7 @@ export const makeHost = (
             : {
                 uses: {
                   kept: uses,
-                  permit: mayUses,
+                  permit: mayMark,
                   standing: Effect.map(options.changed ?? Effect.succeed(nothingChanged), (c) =>
                     usesOfChanged(c, options.off ?? []),
                   ),
@@ -1499,6 +1500,7 @@ export const makeHost = (
     sql,
     enabled: machine !== undefined && route !== undefined && options.feedback !== undefined,
     onChange: machine?.onChange,
+    note: uses?.note,
   });
   const feedback: Feedback | undefined =
     machine === undefined || route === undefined || options.feedback === undefined
@@ -2929,20 +2931,36 @@ export const makeHost = (
     itemDone: (made?: Effect.Effect<Downloaded | undefined, unknown>): Effect.Effect<void> =>
       Effect.andThen(
         asks.itemDone(),
-        uses === undefined || mayUses() === undefined || made === undefined
+        uses === undefined || made === undefined || mayMark("counted") === undefined
           ? Effect.void
           : Effect.flatMap(made, (d) =>
               d === undefined ? Effect.void : uses.note(usesOfDownload(d)),
             ).pipe(Effect.ignoreCause),
       ),
     // A client's call was answered, which usage reports count as use where it is (uses.ts).
-    called: (c: Call): Effect.Effect<void> => uses?.noteBeside(usesOf(c)) ?? Effect.void,
+    // An ask up while the person did something in the window was asked then;
+    // what answered it Asks notes itself.
+    called: (c: Call): Effect.Effect<void> => {
+      if (uses === undefined) return Effect.void;
+      const names = usesOf(c);
+      const noted = uses.noteBeside(names);
+      if (!names.includes("window") || mayMark("star_ask") === undefined) return noted;
+      // Beside the call, too: the read waits behind the core's own writes.
+      const asked = Effect.flatMap(asks.upNow, uses.noteBeside).pipe(Effect.ignoreCause);
+      return Effect.andThen(noted, Effect.forkDetach(asked, { startImmediately: true })).pipe(
+        Effect.asVoid,
+      );
+    },
     notices: noticesFor,
     // A client dismissed these notices: What's new goes for every client and
     // every later start of this version, the offered update's goes for that
     // version, and Asks answers its own.  Answers whether one went, or in a
     // dry run whether it would.
-    dismiss: (ids: ReadonlyArray<string>, dryRun = false): Effect.Effect<boolean> =>
+    dismiss: (
+      ids: ReadonlyArray<string>,
+      dryRun = false,
+      by: Audience = "none",
+    ): Effect.Effect<boolean> =>
       Effect.gen(function* () {
         const t = yield* toldNow;
         // While the import's question is open, only its answer ends it.
@@ -2966,7 +2984,7 @@ export const makeHost = (
           ids.includes(OLD_LOOK) &&
           ["given", "offered"].includes(Option.getOrUndefined(t.upgrade)?.look ?? "") &&
           (dryRun || (yield* changeUpgrade((u) => Effect.succeed({ ...u, look: "told" }))));
-        const asked = yield* asks.dismiss(ids, dryRun);
+        const asked = yield* asks.dismiss(ids, dryRun, by);
         const firstStartAnswered =
           options.firstStart === undefined ? false : yield* options.firstStart.answer(ids, dryRun);
         const answered = asked || firstStartAnswered || oldDataTold || lookTold;

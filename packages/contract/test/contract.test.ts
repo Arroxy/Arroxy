@@ -2614,7 +2614,8 @@ test("the usage_reports setting's message names all that usage reports send, as 
     "Arroxy sends its version, how and when it was installed, your system and language",
     "how often downloads worked on each site and whether you were signed in",
     "how setting up its tools went",
-    "the features you used (command line and agent apps too) and settings you changed, by name only",
+    "how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed",
+    "whether its requests, such as for a star on GitHub or for feedback, came up and got a yes",
     "Our server also counts your country",
   ])
     expect(sent).toContain(part);
