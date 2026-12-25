@@ -940,8 +940,7 @@ const canLand = (s: State, st: Stack): boolean => {
  * Whether entry `id` is pinned: in a stack whose run can still land it
  * (`canLand`).  It then lands or is ejected with that stack, whoever waits
  * on it, so it can't be moved to go first or withdrawn (unless the queue is
- * stopped, `withdraw`), and a red check on Windows doesn't withdraw it; an
- * entry only red stacks hold can be.
+ * stopped, `withdraw`); an entry only red stacks hold can be.
  */
 export const pinned = (s: State, id: number): boolean =>
   s.stacks.some((st) => canLand(s, st) && st.ids.includes(id));
@@ -1485,7 +1484,6 @@ export const probeRunner = (failures: ReadonlyArray<string>, file: string): Runn
 const REFUSED_WHERE = [
   "in process",
   "real tools on Linux",
-  "real tools on Windows",
   "quarantine lift on Linux",
   "quarantine lift on Windows",
   "rejoin repeats on Linux",
@@ -1495,39 +1493,35 @@ const REFUSED_WHERE = [
 /** Where a refused join's failing tests ran. */
 export type RefusedWhere = (typeof REFUSED_WHERE)[number];
 
-// A line `refusedLines` writes, of any `RefusedWhere`; `on Windows` is an
-// older land.ts's, whose related tests ran there too.
+// A line `refusedLines` writes, of any `RefusedWhere`.
 const REFUSED_LINE = new RegExp(
-  `^join (?:refused|reported) (\\S+) at \\w+: (?:${[...REFUSED_WHERE, "on Windows"]
-    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .join("|")}): (.+)$`,
+  `^join refused (\\S+) at \\w+: (?:${REFUSED_WHERE.map((w) =>
+    w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  ).join("|")}): (.+)$`,
 );
 
 const NO_TEST = "no failing test named";
 
 /**
  * The lines the queue's log keeps of a join `pnpm land` refused because
- * `failures` (the failing tests' record) failed where it checked, or, with
- * `reported`, of a join whose check only reports them (the one on Windows,
- * which runs once the branch is in the queue): one for each failing test,
- * which the flow collector counts, or one saying none was named (a crash, a
- * log cut short).
+ * `failures` (the failing tests' record) failed where it checked: one for
+ * each failing test, which the flow collector counts, or one saying none was
+ * named (a crash, a log cut short).
  */
 export const refusedLines = (
   branch: string,
   sha: string,
   where: RefusedWhere,
   failures: ReadonlyArray<string>,
-  reported = false,
 ): ReadonlyArray<string> => {
   const tests = failingTests(failures);
   return (tests.length === 0 ? [NO_TEST] : tests).map(
-    (t) => `join ${reported ? "reported" : "refused"} ${branch} at ${short(sha)}: ${where}: ${t}`,
+    (t) => `join refused ${branch} at ${short(sha)}: ${where}: ${t}`,
   );
 };
 
 /**
- * What the log's lines say of joins' failed checks, refused or reported: for
+ * What the log's lines say of joins refused for a failed check: for
  * each failing test, the branches whose join's check it failed, those with
  * two or more first (`--status` says to triage them), then by name.  A line
  * that named no test counts for none.

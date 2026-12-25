@@ -252,8 +252,8 @@ export interface Entry {
   /**
    * Written by an older `land.ts` while its caller's real-tool check on
    * Windows ran, which kept the entry out of stacks until `until` (ms).
-   * Nothing writes it now and nothing reads it: the check runs beside the
-   * queue and only reports, so the entry is stacked at once.  Needs no
+   * Nothing writes it now and nothing reads it: no check runs on Windows, so
+   * the entry is stacked at once.  Needs no
    * `VERSION` bump either way: a state that carries it reads as one without
    * it, and an older `land.ts` reading a state without it stacks the entry
    * as it did any entry whose check had ended.

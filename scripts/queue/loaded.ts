@@ -30,8 +30,8 @@ const stackable = (s: State, branch: string): number =>
  * The wait `toolsCheck` gets for `branch`'s Linux check started at `now`,
  * reading the queue with `read`: past `TOOLS_WAIT_MS` it waits on while
  * `LOADED_ENTRIES` or more entries are `stackable`, up to `LOADED_WAIT_MS`,
- * and never past `latest`, the landing's own last moment for it, so the
- * checks after it keep their time.  Undefined when the queue isn't loaded
+ * and never past `latest`, the landing's own last moment for it, so its
+ * join keeps its time.  Undefined when the queue isn't loaded
  * now, or `latest` leaves no time past `TOOLS_WAIT_MS`.  A queue that can't
  * be read counts as not loaded.
  */

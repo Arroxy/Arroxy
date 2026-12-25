@@ -1,20 +1,21 @@
-// A branch's real-tool tests on Linux and on Windows before it joins the
-// queue.  The join's related tests run in process and can't run the real
-// tools (`*.tools.test.ts`, which need the yt-dlp, ffmpeg and gallery-dl of a
-// gate runner), so a branch that changed one of those files, or what one
-// imports, found its failures only in the queue's run, which ejected it and
-// cost every branch in its stack the run.  `pnpm land` runs those files
-// through manual.yml, at the branch's commit merged onto `next` (the tree its
-// related tests ran on), once on a Linux runner and, for a change that
-// touches what Windows does differently (windows-matters.ts), once on the
-// Windows runner of the queue's journeys, after Linux's passed, and refuses
-// with the failures when they fail on Linux; Windows' run goes on while the
-// branch is in the queue, and its failures are reported, as the queue's own
-// run on Windows judges the branch.  The Linux run also takes the screens
-// test files a branch's changes call for (join-tests.ts, `screensTests`),
-// which `manual.yml` runs as any file.  Whatever else goes wrong, a runner that is down, a run that never
-// shows, Forgejo out of reach, the branch goes on without the check, and says
-// so: the gate never depends on it.
+// A branch's real-tool tests before it joins the queue.  The join's related
+// tests run in process and can't run the real tools (`*.tools.test.ts`, which
+// need the yt-dlp, ffmpeg and gallery-dl of a gate runner), so a branch that
+// changed one of those files, or what one imports, found its failures only in
+// the queue's run, which ejected it and cost every branch in its stack the
+// run.  `pnpm land` runs those files through manual.yml, at the branch's
+// commit merged onto `next` (the tree its related tests ran on), on a Linux
+// runner, and refuses with the failures when they fail.  The run also takes
+// the screens test files a branch's changes call for (join-tests.ts,
+// `screensTests`), which `manual.yml` runs as any file.  Whatever else goes
+// wrong, a runner that is down, a run that never shows, Forgejo out of reach,
+// the branch goes on without the check, and says so: the gate never depends
+// on it.
+//
+// Not on Windows, where the queue's run judges a branch: a check there would
+// take a Windows runner those runs wait for, for a verdict that comes once the
+// branch is in a stack and changes nothing.  Only a quarantine's lift and an ejected
+// branch's repeats ask for Windows (quarantine-lift.ts, rejoin.ts).
 
 import {
   failuresOf,
@@ -76,8 +77,8 @@ export type ToolsRunner = "docker" | "windows";
  * The branch a check runs on: its own per check, which `manual.yml` is
  * dispatched at and the landing deletes when the check ends.  `at` (ms) is in
  * the name so a branch a dead caller left is told from one a live check uses,
- * and the runner when it isn't Linux's, so the two checks of one commit
- * started together have branches of their own.
+ * and the runner when it isn't Linux's, so a Linux and a Windows check of one
+ * commit started together have branches of their own.
  */
 export const checkBranch = (sha: string, at: number, runner: ToolsRunner = "docker"): string =>
   `check/${sha.slice(0, 12)}-${at.toString(36)}${runner === "windows" ? ".windows" : ""}`;
