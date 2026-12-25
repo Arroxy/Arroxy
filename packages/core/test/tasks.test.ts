@@ -735,7 +735,8 @@ const setup = Effect.gen(function* () {
         waitAt("ended"),
         Effect.sync(() => void ended.push(task)),
       ),
-    waitMoves: () => Effect.void,
+    itemMoves: () => Effect.void,
+    taskRemoved: () => Effect.void,
     goSignedIn: (task: string, epoch: number, item: { site: string; id: string }) =>
       Effect.sync(() => void signedIn.push({ task, epoch, item })),
     madeBy: (d: FetchData) => ({ engine: d.downloader, identity: d.identity }),
@@ -20988,5 +20989,36 @@ it.effect(
       yield* h.restart;
       yield* h.front.sessionServed(app);
       expect(yield* on).toBe(false);
+    }),
+);
+
+// A site that refuses the first few of a set tries no more of them for that
+// press (sites.test.ts, "tries it three times more at most").
+it.effect(
+  "Try now on a set of downloads is one press, at one time, and the next press a later one",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.fetchHolds.byKind = { fetch: { ...cooldown(), tryNow: true } };
+      const ids: Array<string> = [];
+      for (const n of ["one", "two", "three"]) {
+        const { id } = yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${n}` }] });
+        yield* h.probe({ ...separate, link: `https://fake.test/${n}` }, "fake", n);
+        ids.push(id);
+      }
+      const press = Effect.gen(function* () {
+        for (const id of ids) yield* h.until(id, (r) => r["state"]["wait"]?.["_tag"] === "held");
+        yield* h.call("edit", {
+          batch: [{ ref: { _tag: "task", where: { ids } }, patch: { tryAt: "now" } }],
+        });
+        return new Set(
+          (yield* h.sql<{ readonly at: number }>`SELECT try_at AS at FROM tasks_tasks`).map(
+            (r) => r.at,
+          ),
+        );
+      });
+      const [first, second] = [[...(yield* press)], [...(yield* press)]];
+      expect([first.length, second.length]).toEqual([1, 1]);
+      expect(second[0]).toBeGreaterThan(first[0]!);
     }),
 );

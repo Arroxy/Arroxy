@@ -6660,7 +6660,7 @@ export const makeTasks = (
       if (t === undefined) return yield* Effect.die(new Error(`entry task ${id} went`));
       if (probed !== undefined) yield* storeProbed(t, e.item, probed.offer, probed.fetchData);
       if (e.probe?._tag === "gone") yield* markGone(t, at);
-      if (e.probe?._tag === "hold") yield* sites().waitMoves(e.list, id, t.epoch, e.item);
+      if (e.probe !== undefined) yield* sites().itemMoves(e.list, id, t.epoch, e.item);
       return id;
     });
   // Each task a walk added, once its transaction committed: readied, its
@@ -7372,6 +7372,7 @@ export const makeTasks = (
             picks: uw.remaining,
             folder: kept.path,
             newLink: true,
+            readSignedIn: false,
           },
           onLinkLookedUp(step, t.link_state),
           extra,
@@ -7379,7 +7380,8 @@ export const makeTasks = (
         );
         return r._tag === "hold" && needsPerson(r.hold) ? yield* alone : r;
       }
-      const by = parse<FetchData>(t.fetch_data)?.downloader;
+      const data = parse<FetchData>(t.fetch_data);
+      const by = data?.downloader;
       // Nothing is left to go on with, or nobody knows what fetched it: the
       // link is looked up as any download's is.
       if (by === undefined || !(yield* holdsFiles(t.id))) {
@@ -7403,6 +7405,7 @@ export const makeTasks = (
           picks: w.remaining,
           folder: work,
           newLink: givenLink(s) !== undefined,
+          readSignedIn: givenLink(s) === undefined && data?.identity === "signed_in",
         },
         onLinkLookedUp(step, t.link_state),
         extra,
@@ -12742,9 +12745,10 @@ export const makeTasks = (
   // still looked up has its download ahead of it.
   const ownStepRuns = (t: LightFacts) =>
     stateOf(t) === "active" && stepKeys.some((k) => runningStep(stepRef(t, k)));
-  const tryNow = (id: string) =>
+  // `at`: when the person pressed it, one for all it reaches, so a site that
+  // refuses the first few of them isn't asked again for each of the rest.
+  const tryNow = (id: string, at: Micros) =>
     Effect.gen(function* () {
-      const at = yield* stamp;
       yield* sql`UPDATE tasks_tasks SET try_at = ${at}, revision = revision + 1 WHERE id = ${id}`;
       const t = yield* taskRow(id);
       if (t === undefined) return;
@@ -13212,6 +13216,7 @@ export const makeTasks = (
       if (t.ended === null || t.quiet === 1)
         yield* sql`DELETE FROM tasks_better_told WHERE task = ${id}`;
       yield* sql`DELETE FROM tasks_tasks WHERE id = ${id}`;
+      yield* sites().taskRemoved(id);
       lastProgress.delete(id);
       olderKnown.delete(id);
       media().forget(id);
@@ -14366,6 +14371,7 @@ export const makeTasks = (
     byItself = false,
   ) =>
     Effect.gen(function* () {
+      let pressedAt: Micros | undefined; // Try now's, once it applies
       // `ended`: when a member of a `where` had ended as the set was read.
       type Member = { readonly id: string; readonly revision?: number; readonly ended?: number };
       let members: ReadonlyArray<Member>;
@@ -15004,7 +15010,7 @@ export const makeTasks = (
             paths.push(["signedIn"]);
           }
           if (p.tryAt === true && next("tryAt") === "apply") {
-            if (!dry) yield* tryNow(m.id);
+            if (!dry) yield* tryNow(m.id, (pressedAt ??= yield* stamp));
             paths.push(["tryAt"]);
           }
           if (p.newLink !== undefined && next("newLink") === "apply") {

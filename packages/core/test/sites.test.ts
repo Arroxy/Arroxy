@@ -4734,7 +4734,7 @@ it.effect(
         );
       expect(yield* ask("list", { on: "e1" })).toEqual({ _tag: "started" });
       expect(yield* h.answers(h.unread)).toMatchObject({ e: { _tag: "hold", hold: unreadWait } });
-      yield* h.sites.waitMoves("list", "entry", 1, item);
+      yield* h.sites.itemMoves("list", "entry", 1, item);
       expect(yield* ask("entry")).toMatchObject({ _tag: "hold", hold: unreadWait });
     }),
 );
@@ -8830,6 +8830,7 @@ it.effect.each([
           picks: [{ format: "f", parts: ["file:1"] }],
           folder: h.dir,
           newLink: false,
+          readSignedIn: false,
         },
         h.onEnd("a") as never,
       );
@@ -8859,6 +8860,7 @@ it.effect(
           picks: [{ format: "f", parts: ["file:1"] }],
           folder: h.dir,
           newLink: false,
+          readSignedIn: false,
         },
         h.onEnd("b") as never,
         0,
@@ -8891,6 +8893,7 @@ it.effect(
             picks: [{ format: "f", parts: ["file:1"] }],
             folder: h.dir,
             newLink: false,
+            readSignedIn: false,
           },
           h.onEnd(task) as never,
         );
@@ -9086,114 +9089,227 @@ const blockedBoth = {
   },
 };
 
-// Bug: a link to a file refused alone went on to the account with no turn, once
-// for each link, and past a refusal of that account.
-it.effect(
-  "of the links to files a site with no rule refuses, one uses the account, however many are refused and after the site's block too, which that one doesn't cause; nor does a stopped link of a person's own use it then",
-  () =>
+// Links to files at a site with no rule, each refused with no more than a
+// status, and what the account answers them.
+const fileSetup = Effect.gen(function* () {
+  const h = yield* bareSetup;
+  const error = failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true });
+  const press = Effect.map(Clock.currentTimeMillis, (ms) => ms * 1000);
+  const offered = (name: string, x: Parameters<typeof h.offered>[1] = {}) =>
+    h.offered(`${name}.mp4`, x);
+  /** Refused signed out, it waits, or goes on with the account at once. */
+  const refusedOut = (name: string, x: Parameters<typeof h.offered>[1] = {}) =>
     Effect.gen(function* () {
-      const h = yield* bareSetup;
-      yield* h.signIn("v");
-      const error = failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true });
-      const out = (name: string) =>
-        Effect.gen(function* () {
-          const c = yield* h.asks(`${name}.mp4`);
-          expect(h.signedIn(c)).toBe(false);
-          return c;
-        });
-      const alone = { e: { _tag: "hold", hold: { code: "sign_in" } } };
-      const first = yield* out("a");
+      const c = yield* h.asks(`${name}.mp4`, x);
+      expect(h.signedIn(c), `${name} asks signed out`).toBe(false);
       yield* TestClock.adjust("5 seconds");
-      yield* Deferred.fail(first.end, error);
-      const account = yield* h.call;
-      expect(h.signedIn(account)).toBe(true);
-      expect(yield* h.offered("page")).toMatchObject(oneTries);
-      expect(yield* h.finish(account, { error })).toMatchObject(alone);
-      // The site is open to every other download.
-      yield* h.finish(yield* h.asks("page"), { error: failing({ _tag: "backoff" }) });
-      expect(yield* h.finish(yield* out("b"), { error })).toMatchObject(alone);
-      expect(yield* h.finish(yield* out("c"), { error })).toMatchObject({
-        e: { hold: { code: "blocked" } },
-      });
-      yield* TestClock.adjust("15 minutes");
-      expect(yield* h.finish(yield* out("c"), { error })).toMatchObject(alone);
-      yield* TestClock.adjust("1 minute");
-      yield* h.sites.lookAgain(
-        h.step("own", "probe"),
+      yield* Deferred.fail(c.end, error);
+    });
+  /** The next request, which is the account's, and how its look-up ends. */
+  const account = (name: string, answer: "opens" | "refuses") =>
+    Effect.gen(function* () {
+      const c = yield* h.call;
+      expect([c.link, h.signedIn(c)]).toEqual([h.at(`${name}.mp4`), true]);
+      return (yield* h.finish(c, answer === "opens" ? { ok: fileAt(c.link) } : { error })).e;
+    });
+  const ended = Effect.map(Queue.take(h.ended), ({ e }) => e);
+  /** A person's own link, looked at again for a download that holds part of it. */
+  const own = (name: string, x: { readonly read?: boolean; readonly tryAt?: number } = {}) =>
+    Effect.andThen(
+      TestClock.adjust("1 minute"),
+      h.sites.lookAgain(
+        h.step(`${name}.mp4`, "probe"),
         {
-          link: "https://example.org/os.iso?key=1",
-          item: { site: "example.org", id: "os" },
+          link: h.at(`${name}.mp4`),
+          item: { site: "example.org", id: name },
           downloader: "fake",
           picks: [{ format: "f", parts: ["file:1"] }],
           folder: h.dir,
           newLink: false,
+          readSignedIn: x.read === true,
         },
-        h.onEnd("own") as never,
-      );
-      const own = yield* h.call;
-      expect(h.signedIn(own)).toBe(false);
-      expect((yield* h.finish(own, { error })).e).toEqual({ _tag: "stopped" });
+        h.onEnd(name) as never,
+        1,
+        x.tryAt,
+      ),
+    );
+  /** Closed to the account: it was refused three different links in a row. */
+  const closed = (names: ReadonlyArray<string> = ["x", "y", "z"]) =>
+    Effect.gen(function* () {
+      for (const name of names) {
+        yield* refusedOut(name);
+        yield* account(name, "refuses");
+      }
+      yield* TestClock.adjust("15 minutes"); // the third holds the site
+    });
+  return {
+    ...h,
+    get sites() {
+      return h.sites;
+    },
+    error,
+    press,
+    offered,
+    refusedOut,
+    account,
+    ended,
+    own,
+    closed,
+  };
+});
+const started = { _tag: "started" };
+const waitsForPerson = { _tag: "hold", hold: { code: "sign_in", tryNow: true } };
+
+// Bug: a dead link that tried the account first held up every good one.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["before them", "before"],
+  ["after them", "after"],
+  ["before them but Off, and turned on after", "off"],
+] as const)(
+  "of links to files a site with no rule refuses, one at a time tries the account; refused for a dead one, it goes on to the next, and once it opens one the rest follow: signed in %s",
+  ([, when]) =>
+    Effect.gen(function* () {
+      const h = yield* fileSetup;
+      if (when !== "after") yield* h.signIn("v");
+      if (when === "off") h.signInSettings.mode = "off";
+      yield* h.refusedOut("dead");
+      if (when !== "before") {
+        expect(yield* h.ended).toMatchObject({ _tag: "hold", hold: { code: "sign_in" } });
+        yield* h.refusedOut("good");
+        expect(yield* h.ended).toMatchObject({ _tag: "hold", hold: { code: "sign_in" } });
+        // With none there it waits on, asking nothing, after a restart too.
+        yield* h.restart;
+        expect(yield* h.offered("dead")).toMatchObject(waitsForPerson);
+        if (when === "off") h.signInSettings.mode = "auto";
+        else yield* h.signIn("v");
+        expect(yield* h.offered("dead")).toEqual(started);
+      }
+      const c = yield* h.call;
+      expect(h.signedIn(c)).toBe(true);
+      expect(yield* h.offered("good")).toMatchObject(oneTries);
+      expect((yield* h.finish(c, { error: h.error })).e).toMatchObject(waitsForPerson);
+      if (when === "before") yield* h.refusedOut("good");
+      else expect(yield* h.offered("good")).toEqual(started);
+      expect(yield* h.account("good", "opens")).toMatchObject({ _tag: "done" });
+      expect(yield* h.offered("dead")).toMatchObject(waitsForPerson);
     }),
 );
 
 it.effect(
-  "links to files that wait since the account was refused at a site with no rule: Try now on all of them is one fresh try of it, before and after a restart; a look-up let through wakes the others, the first of which tries it alone, and never the ones it was refused for themselves, which a restart leaves waiting too",
+  "an account refused for three links to files in a row is tried for no other, nor after a restart, and each waits for the person; Try now on all of them tries it three times more at most, one of them for a link it hasn't answered, and a look-up let through once more",
   () =>
     Effect.gen(function* () {
-      const h = yield* bareSetup;
+      const h = yield* fileSetup;
       yield* h.signIn("v");
-      const error = failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true });
-      const offered = (name: string, tryAt?: number) =>
-        h.offered(`${name}.mp4`, tryAt === undefined ? {} : { tryAt });
-      const started = { _tag: "started" };
-      const waits = { _tag: "hold", hold: { code: "sign_in", tryNow: true } };
-      const held = (e: unknown) => e as { readonly _tag: string; readonly hold: Hold };
-      // Its look-up's next request is the account's, and refused.
-      const accountRefused = Effect.gen(function* () {
-        const c = yield* h.call;
-        expect(h.signedIn(c)).toBe(true);
-        const { e } = yield* h.finish(c, { error });
-        expect(e).toMatchObject(waits);
-        return held(e);
-      });
-      const refusedOut = (name: string) =>
-        Effect.gen(function* () {
-          expect(yield* offered(name)).toEqual(started);
-          const c = yield* h.call;
-          expect(h.signedIn(c)).toBe(false);
-          yield* TestClock.adjust("5 seconds");
-          yield* Deferred.fail(c.end, error);
-        });
-      yield* refusedOut("a");
-      const a = yield* accountRefused;
-      yield* refusedOut("b");
-      const b = held((yield* Queue.take(h.ended)).e);
-      expect(b).toMatchObject(waits);
-
-      const press = Effect.map(Clock.currentTimeMillis, (ms) => ms * 1000);
-      const all = yield* press;
-      expect(yield* offered("a", all)).toEqual(started);
-      expect(yield* offered("b", all)).toMatchObject(oneTries);
-      yield* accountRefused;
-      expect(yield* offered("b", all)).toMatchObject(waits);
+      yield* h.closed();
+      const waiting = ["d", "e", "f"];
+      for (const name of waiting) {
+        yield* h.refusedOut(name);
+        expect(yield* h.ended).toMatchObject(waitsForPerson);
+      }
       yield* h.restart;
-      expect(yield* offered("b", all)).toMatchObject(waits);
-      expect(yield* offered("a", all)).toMatchObject(waits);
-      yield* TestClock.adjust("1 second");
-      const again = yield* press;
-      expect(yield* offered("a", again)).toEqual(started);
-      yield* accountRefused;
-      expect(yield* offered("b", again)).toMatchObject(waits);
+      const all = ["x", "y", "z", ...waiting];
+      for (const name of all) expect(yield* h.offered(name)).toMatchObject(waitsForPerson);
 
-      h.keys.length = 0;
+      const tryAt = yield* h.press;
+      const tried: Array<string> = [];
+      for (const name of all) {
+        if ((yield* h.offered(name, { tryAt }))._tag !== "started") continue;
+        tried.push(name);
+        yield* h.account(name, "refuses");
+      }
+      expect(tried).toEqual(["x", "y", "d"]);
+      for (const name of all)
+        expect(yield* h.offered(name, { tryAt })).toMatchObject(waitsForPerson);
+
       yield* h.finish(yield* h.asks("page"), { ok: probed(h.at("page")) });
-      expect([woke(h.keys, a), woke(h.keys, b)]).toEqual([false, true]);
-      expect(yield* offered("a")).toMatchObject(waits);
-      yield* h.restart;
-      expect(yield* offered("a")).toMatchObject(waits);
-      expect(yield* offered("b")).toEqual(started);
-      expect(yield* offered("a", again)).toMatchObject(waits);
-      yield* accountRefused;
+      expect(yield* h.offered("x")).toMatchObject(waitsForPerson);
+      expect(yield* h.offered("e")).toEqual(started);
+      yield* h.account("e", "refuses");
+      expect(yield* h.offered("f")).toMatchObject(waitsForPerson);
+      expect(yield* Queue.size(h.calls)).toBe(0);
+    }),
+);
+
+// Bug: a download the account had opened waited, or ended as a link that
+// stopped working, once the account was refused other links.
+it.effect(
+  "a download the account opened goes on with it once it was refused for other links, after a restart too: as a list's entry that became a download, and after a Retry, where the site refuses it signed out again; with the sign-in Off, refused so, it waits for it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* fileSetup;
+      const item = { site: "example.org", id: "mine" };
+      // Asked after a restart, which forgets what was read a moment ago.
+      const asks = (task: string, epoch = 1) =>
+        Effect.gen(function* () {
+          yield* h.restart;
+          yield* TestClock.adjust("1 minute");
+          return yield* h.probe(task, h.at("mine.mp4"), { item, extra: 1, epoch });
+        });
+      const refusedSignedOut = Effect.gen(function* () {
+        const c = yield* h.call;
+        expect(h.signedIn(c)).toBe(false);
+        yield* TestClock.adjust("5 seconds");
+        yield* Deferred.fail(c.end, h.error);
+      });
+      yield* h.signIn("v");
+      expect(yield* asks("list")).toEqual(started);
+      yield* refusedSignedOut;
+      expect(yield* h.account("mine", "opens")).toMatchObject({ _tag: "done" });
+      yield* h.closed();
+
+      expect(yield* asks("list")).toEqual(started);
+      yield* h.account("mine", "opens");
+      yield* h.sites.itemMoves("list", "entry", 1, item);
+      expect(yield* asks("entry")).toEqual(started);
+      yield* h.account("mine", "opens");
+      yield* h.closed(["p", "q", "r"]);
+      expect(yield* asks("entry", 2)).toEqual(started);
+      yield* refusedSignedOut;
+      yield* h.account("mine", "opens");
+
+      h.signInSettings.mode = "off";
+      expect(yield* asks("entry", 2)).toEqual(started);
+      yield* refusedSignedOut;
+      expect(yield* h.ended).toMatchObject({ _tag: "hold", hold: { code: "sign_in" } });
+      expect(yield* asks("entry", 2)).toMatchObject(waitsForPerson);
+      h.signInSettings.mode = "auto";
+      expect(yield* asks("entry", 2)).toEqual(started);
+      expect(yield* h.account("mine", "opens")).toMatchObject({ _tag: "done" });
+    }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["ends as stopped", false],
+  ["waits for the person where the account read the download", true],
+] as const)(
+  "a person's own link that stopped working asks for its turn with the account, again after a pause; where the account was refused for three others it %s",
+  ([, read]) =>
+    Effect.gen(function* () {
+      const h = yield* fileSetup;
+      yield* h.signIn("v");
+      // Paused while it has the turn, it asks for it anew.
+      yield* h.own("own");
+      const first = yield* h.call;
+      yield* TestClock.adjust("5 seconds");
+      yield* Deferred.fail(first.end, h.error);
+      expect(h.signedIn(yield* h.call)).toBe(true);
+      yield* h.sites.stop(h.step("own.mp4", "probe"));
+      yield* h.closed();
+      yield* h.own("own", { read });
+      const c = yield* h.call;
+      expect(h.signedIn(c)).toBe(false);
+      const { e } = yield* h.finish(c, { error: h.error });
+      if (!read) {
+        expect(e).toEqual({ _tag: "stopped" });
+        return;
+      }
+      expect(e).toMatchObject(waitsForPerson);
+      expect(yield* h.own("own", { read })).toMatchObject(waitsForPerson);
+      yield* h.own("own", { read, tryAt: yield* h.press });
+      expect(yield* h.account("own", "opens")).toMatchObject({ _tag: "done" });
     }),
 );
 

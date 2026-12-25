@@ -138,13 +138,7 @@ import { type OrderFor, readOrders, type Shape } from "./orders.ts";
 import { makeMinters, MINTER_TOOLS, type Minters, type MinterTools } from "./minter.ts";
 import type { ItemKey, ListedRow } from "./library.ts";
 import { makeFeed } from "./feed.ts";
-import {
-  type AccountTurn,
-  type AccountWait,
-  hashesOf,
-  makeAccountTries,
-  sameSignIn,
-} from "./account-tries.ts";
+import { type AccountWait, makeAccountTries } from "./account-tries.ts";
 import { makeTries, untried, updated, type Versions } from "./site-tries.ts";
 import { isOwnVersion, LOOK_KEY, toolKey } from "./tools.ts";
 import {
@@ -2768,8 +2762,7 @@ interface Runner<A> {
     identity: Identity,
     // Sites' own requests in this attempt go as this browser.
     browser: Browser,
-    // Signed in, which sign-in: its cookies' hash (`Credential.hash`).
-    account: string | undefined,
+    credential: Credential | undefined, // signed in, with which sign-in
     // Run once it is through with the site for good, though it goes on: gives
     // back what it holds of the site's and the network's.
     offSite: Effect.Effect<void>,
@@ -2848,7 +2841,7 @@ const runnerOf = <A>(
     r: ProbeReport,
     route: Route,
     identity: Identity,
-    account: string | undefined,
+    credential: Credential | undefined,
     offSite: Effect.Effect<void>,
   ) => Effect.Effect<A, DownloaderError, Scope.Scope>,
 ): Runner<A> => ({
@@ -2856,9 +2849,9 @@ const runnerOf = <A>(
   tools: d.tools[call],
   siteProofs: d.siteProofs === true,
   routes: d.routes,
-  attempt: (run, r, route, identity, _browser, account, offSite) =>
+  attempt: (run, r, route, identity, _browser, credential, offSite) =>
     Effect.flatMap(d.open({ identity, route: toolsRoute(route) }), (inst) =>
-      attempt(inst, run, r, route, identity, account, offSite),
+      attempt(inst, run, r, route, identity, credential, offSite),
     ),
 });
 
@@ -3419,18 +3412,19 @@ export interface SignInWhy {
   readonly orGone?: true;
   readonly orFails?: Failed;
   // The site refused the item signed out with no more than a status, at
-  // `since` on the stamp clock, on `route`: the account is tried in its turn
-  // (`accountTurn`), and where it may not be, the item is signed out again.
-  // It stays through any wait after, so no later try uses an account the
-  // site has refused another download since.
-  // `file`: it refused a link to one file alone, which says nothing of its
-  // other links, so where the account may not be tried this one waits, not the
-  // site.  `refused`: the account was refused this very link (`hashesOf`).
+  // `since` on the stamp clock, on `route`: each look-up with the account asks
+  // `accountTurn` first, and where it may not be used, the item is signed out
+  // again.  It stays through any wait after.
+  // `file`: it refused a link to one file, which says little of its other
+  // links, so where the account may not be tried this one waits, not the
+  // site.  `third`: the one that made as many different files in a row as hold
+  // the site (`judged`), which it does once the account is refused too, unless
+  // the site has answered since.
   readonly bare?: {
     readonly since: Micros;
     readonly route: string;
     readonly file?: true;
-    readonly refused?: ReadonlyArray<string>;
+    readonly third?: true;
   };
   // The item waits, or waited, as `Waiting` says: `held` until its next try
   // starts or a sign-in lifts it; `tools`, the versions tried for it, on
@@ -5212,14 +5206,16 @@ export const makeSites = Effect.fn(function* (deps: {
       }>`SELECT identity, why FROM sites_identities
         WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${key}`.pipe(Effect.orDie);
       const row = rows[0]?.identity;
-      // The account a bare refusal sent it on with is gone: signed out again.
+      // The account a bare refusal sent it on with is gone: signed out again,
+      // but a link to a file waits for one, once refused so.
+      const bare = row === "signed_in" ? keptWhy(rows[0]?.why)?.bare : undefined;
       if (
-        row === "signed_in" &&
-        keptWhy(rows[0]?.why)?.bare !== undefined &&
-        (yield* withoutSignInNow(site))
-      ) {
+        bare !== undefined &&
+        (yield* withoutSignInNow(site)) &&
+        (bare.file !== true ||
+          (yield* accountTries.openedSince({ task: step.task, item: key }, bare.since)))
+      )
         return yield* signedOutAgain(step, site, key);
-      }
       // An upgrade for a better file whose sign-in is gone while the step
       // waited goes back to the offer made without it, never to a wait for a
       // sign-in the user was never asked for.
@@ -5719,6 +5715,12 @@ export const makeSites = Effect.fn(function* (deps: {
         tryNow: true,
       } as Hold;
     });
+  // Whether the site has another sign-in now than `used`.
+  const anotherThan = (site: string, used: Credential) =>
+    Effect.map(
+      signIns.credential(site),
+      (st) => st._tag === "signed_in" && signInAccount(st.credential) !== signInAccount(used),
+    );
   // Waiting while another download tries the site's sign-in: it follows if
   // that gets through.
   const accountWait = (site: string, at: Micros, w: AccountWait): Hold => ({
@@ -5732,32 +5734,37 @@ export const makeSites = Effect.fn(function* (deps: {
   });
   // Waiting for the person, for a link to a file refused alone where the
   // account may not be tried: a sign-in, or Try now, which gives the account
-  // one fresh try there.  One it wasn't refused for itself goes on, too, once
-  // the site lets any look-up through.
-  const fileWait = (site: string, route: string, at: Micros, why: SignInWhy): Hold => {
-    const hold = signInHold(site, at, { _tag: "none" }, why);
+  // fresh tries there.  One it wasn't refused for itself (`told`) goes on, too,
+  // once it may be tried there again.
+  const fileWait = (
+    site: string,
+    route: string,
+    at: Micros,
+    st: SignInState,
+    why: Parameters<typeof signInHold>[3],
+    told: boolean,
+  ): Hold => {
+    const hold = signInHold(site, at, st, why);
     return {
       ...hold,
-      keys: [
-        ...hold.keys,
-        ...(why.bare?.refused === undefined ? [accountTries.keyOf({ site, route })] : []),
-      ],
+      keys: [...hold.keys, ...(told ? [] : [accountTries.keyOf({ site, route })])],
       tryNow: true,
     };
   };
   // Whether an item a bare refusal sent on to the account goes out with it
-  // now: as `who`, or signed out again where the account may not be tried, or
-  // the hold it waits on while another download tries it.  Any other item goes
-  // out as it was to.  `given`: the site's sign-in as just read, else read now.
-  // `tryAt`: when a person last had the item try now, which counts for a link
-  // to a file alone: a page's block offers to always use the sign-in.
+  // now: as `who`, or signed out again where the account may not be used, or
+  // the hold it waits on, for another download's try or for the person.  Any
+  // other item goes out as it was to.  `tryAt`: when a person last had the
+  // item try now, which counts for a link to a file (`file`; one of a person's
+  // own that stopped working too): a page's block offers to always use the
+  // sign-in.
   const accountTurn = (
     step: StepRef,
     site: string,
     route: string,
     who: Who,
-    given?: SignInState,
-    tryAt?: Micros,
+    tryAt: Micros | undefined,
+    file?: true,
   ) =>
     Effect.gen(function* (): Effect.fn.Return<
       { readonly _tag: "go"; readonly who: Who } | { readonly _tag: "hold"; readonly hold: Hold }
@@ -5767,31 +5774,43 @@ export const makeSites = Effect.fn(function* (deps: {
       const why = yield* whyOf(step, who.key);
       const bare = why?.bare;
       if (why === undefined || bare === undefined) return go;
-      const st = given ?? (yield* signIns.credential(site));
-      const pressed =
-        bare.file === true && tryAt !== undefined && tryAt > bare.since ? { pressed: tryAt } : {};
-      // Refused this very link, the account goes out for it by a press alone.
-      const its =
-        bare.refused !== undefined &&
-        pressed.pressed === undefined &&
-        st._tag === "signed_in" &&
-        sameSignIn(bare.refused, st.credential);
-      const turn: AccountTurn =
-        !its && st._tag === "signed_in" && bare.route === route
-          ? yield* accountTries.turn(
-              { site, route },
-              { step: stepId(step), account: st.credential, since: bare.since, ...pressed },
-            )
-          : { _tag: "refused" };
-      if (turn._tag === "refused" && bare.file === true && st._tag === "signed_in") {
-        if (bare.route === route)
-          return { _tag: "hold", hold: fileWait(site, route, yield* now, why) } as const;
+      const again = Effect.map(
+        signedOutAgain(step, site, who.key),
+        (as) => ({ _tag: "go", who: as }) as const,
+      );
+      const st = yield* signIns.credential(site);
+      if (st._tag !== "signed_in") {
+        // Its start waits for the read of the browser, or ends as that says.
+        if (st.pending === true || endWithoutSignIn(why) !== undefined) return go;
+        if (bare.file !== true || (tryAt !== undefined && tryAt > bare.since)) return yield* again;
+        const held = yield* signInHeld(step, who, st);
+        return {
+          _tag: "hold",
+          hold: fileWait(site, route, yield* now, st, held, true),
+        } as const;
       }
+      // What it waits for is another account, as its start says.
+      if (why.refusedSignIn === signInAccount(st.credential)) return go;
+      if (bare.route !== route) return yield* again;
+      const isFile = bare.file === true || file === true;
+      const turn = yield* accountTries.turn({ site, route }, st.credential, {
+        task: step.task,
+        item: who.key,
+        step: stepId(step),
+        since: bare.since,
+        page: !isFile,
+        ...(isFile ? { pressed: tryAt } : {}),
+      });
       switch (turn._tag) {
         case "go":
           return go;
-        case "refused":
-          return { _tag: "go", who: yield* signedOutAgain(step, site, who.key) } as const;
+        case "no":
+          return bare.file === true
+            ? ({
+                _tag: "hold",
+                hold: fileWait(site, route, yield* now, { _tag: "none" }, why, turn.told),
+              } as const)
+            : yield* again;
         case "wait":
           return { _tag: "hold", hold: accountWait(site, yield* now, turn) } as const;
       }
@@ -6108,6 +6127,7 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly watching?: boolean;
       // `e` is what the site made of a link to a file alone (`judged`).
       readonly fileAlone?: true;
+      readonly tryAt?: Micros | undefined; // the task's Try now stamp
       // The user's own key the run used, if it had one: an allowance a run
       // answers on a key that is no longer the setting's is no allowance of
       // the key now in use.
@@ -6273,102 +6293,114 @@ export const makeSites = Effect.fn(function* (deps: {
         hold: holdOf(x, a),
       }));
     };
-    // The wait of a link to a file the site refused alone (`fileWait`), after
-    // `tried`; `refused`: with this account too.
-    const waitsAsFile = (who: Who, tried: ReadonlyArray<Tried>, refused?: Credential) =>
+    // The wait of a link to a file the site refused (`fileWait`), after
+    // `tried`; `told`: the account that was refused it too, or whether this
+    // one was.
+    const waitsAsFile = (who: Who, tried: ReadonlyArray<Tried>, told: boolean | Credential) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
         const w: SignInWhy = {
           why: "refused",
           tried,
-          bare: {
-            since: yield* stamped,
-            route: a.route,
-            file: true,
-            ...(refused === undefined ? {} : { refused: hashesOf(refused.cookies) }),
-          },
+          bare: { since: yield* stamped, route: a.route, file: true },
         };
         yield* keepWho(step, who.key, "signed_in", at, w);
         trailEnded(id);
-        return { _tag: "hold", hold: fileWait(site, a.route, at, w) };
+        const hold = fileWait(site, a.route, at, { _tag: "none" }, w, told !== false);
+        // One signed in to while the other was out told no one: it is due now.
+        const late = typeof told === "object" && (yield* anotherThan(site, told));
+        return { _tag: "hold", hold: late ? { ...hold, until: at } : hold };
       });
-    // The site's block, for this attempt's try of the account a bare refusal
-    // led to, which got no further: `l`, naming both tries, in force before
-    // the downloads that waited wake.  The item is signed out from its next
-    // try on, from its ladder's top.  The refusal is kept before the item's
-    // own row changes, so nothing cut short between the two lets the account
-    // out again.  Undefined where this attempt tried no account so.
+    // The end of this attempt's try of the account a bare refusal led to,
+    // which got no further.  A page's: the site's block `l`, naming both
+    // tries, in force before the downloads that waited wake; the item is
+    // signed out from its next try on, from its ladder's top.  A file's: its
+    // own wait, and the block only from the `third` in a row.  The refusal is
+    // kept before the item's own row changes, so nothing cut short between
+    // the two lets the account out again.  Undefined where this attempt tried
+    // no account so.
     const accountRefused = (l: LimitOn, length: Micros) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | undefined> {
         const { who, credential } = signed;
         if (who?.identity !== "signed_in" || credential === undefined) return undefined;
         const kept = yield* whyOf(step, who.key);
         if (kept?.bare === undefined) return undefined;
+        const { file, third } = kept.bare;
         const mine = (trails.get(id)?.turns ?? []).filter((t) => t.identity === "signed_in");
-        const place = { site, route: a.route };
         const turns = [...kept.tried, ...mine];
-        if (kept.bare.file === true) {
-          yield* accountTries.refused(place, credential, wireTried(turns), Effect.void);
-          return yield* waitsAsFile(who, turns, credential);
-        }
         const block = yield* accountTries.refused(
-          place,
+          { site, route: a.route },
           credential,
-          wireTried(turns),
-          limit(l, id, at, length),
+          {
+            task: step.task,
+            item: who.key,
+            step: id,
+            ...(file === true ? {} : { page: wireTried(turns) }),
+          },
+          file === true && !(third === true && isThird(a)) ? Effect.void : limit(l, id, at, length),
         );
-        yield* signedOutAgain(step, site, who.key);
+        const waits = file === true ? yield* waitsAsFile(who, turns, credential) : undefined;
+        if (block === undefined) return waits;
+        if (file !== true) yield* signedOutAgain(step, site, who.key);
         return { _tag: "hold", hold: holdOf(block, { ...a, identity: "anonymous" }) };
       }).pipe(Effect.uninterruptible);
     // On to the account `st` in its turn, after the signed-out `tried`, or the
-    // wait for that turn; undefined where neither could be written.
+    // wait for that turn, or, for a link to a file refused alone, for the
+    // person; undefined where any other may not use it, or where neither could
+    // be written.
     const takesTurn = (
       who: Who,
       tried: ReadonlyArray<Tried>,
       st: Extract<SignInState, { readonly _tag: "signed_in" }>,
-      file?: true,
+      as: { readonly file?: true; readonly third?: true },
     ) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | Again | undefined> {
+        const bare = { since: yield* stamped, route: a.route, ...as };
+        const turn = yield* accountTries.turn({ site, route: a.route }, st.credential, {
+          task: step.task,
+          item: who.key,
+          step: id,
+          since: bare.since,
+          page: as.file !== true,
+          ...(as.file === true ? { pressed: signed.tryAt } : {}),
+        });
+        const alone = as.file === true && as.third !== true;
+        if (turn._tag === "no")
+          return alone ? yield* waitsAsFile(who, tried, turn.told) : undefined;
+        const account: Attempt = { ...a, identity: "signed_in" };
+        const l = [...limits.values()].find((x) => x.until > at && covers(x, account));
+        if (l !== undefined) {
+          yield* accountTries.left((s) => s === id);
+          return alone ? { _tag: "hold", hold: holdOf(l, a) } : undefined;
+        }
         const t = trying.get(id);
         if (t !== undefined) yield* tryEnded(id, t, "other");
         triesLeft(id);
-        const next = yield* Effect.andThen(
-          keepWho(step, who.key, "signed_in", at, {
-            why: "unknown",
-            tried: [...tried],
-            bare: {
-              since: yield* stamped,
-              route: a.route,
-              ...(file === undefined ? {} : { file }),
-            },
-          }),
-          accountTurn(
-            step,
-            site,
-            a.route,
-            { key: who.key, identity: "signed_in", switched: true },
-            st,
-          ),
-        ).pipe(
-          // Where the database takes no write, as on a full disk, the refusal
-          // is the block, and any row half written asks for its turn again.
-          Effect.catchDefect((e) => {
-            trailEnded(id);
-            return Effect.as(
+        yield* keepWho(step, who.key, "signed_in", at, { why: "unknown", tried: [...tried], bare });
+        return turn._tag === "wait"
+          ? { _tag: "hold", hold: accountWait(site, at, turn) }
+          : { _tag: "again", who: { key: who.key, identity: "signed_in", switched: true } };
+      }).pipe(
+        // Where the database takes no write, as on a full disk, the refusal
+        // is the block.
+        Effect.catchDefect((e) => {
+          trailEnded(id);
+          return Effect.as(
+            Effect.andThen(
+              accountTries.left((s) => s === id),
               Effect.logWarning("a sign-in's try couldn't be written", e),
-              undefined,
-            );
-          }),
-          Effect.uninterruptible,
-        );
-        if (next === undefined) return undefined;
-        return next._tag === "hold" ? next : { _tag: "again", who: next.who };
-      });
+            ),
+            undefined,
+          );
+        }),
+        Effect.uninterruptible,
+      );
     // A look-up that `l`, a site's refusal with no more than a status, met at
     // a site with no rule: on to the site's sign-in, or the wait for another
     // download's try of it, once.  Undefined where the refusal is only the
     // block (ARCHITECTURE.md, Failures, "A bare refusal tries the sign-in
     // once").
-    const bareRefusal = (l: LimitOn, length: Micros) =>
+    // `third`: `judged`'s, a link to a file that would hold the site.
+    const bareRefusal = (l: LimitOn, length: Micros, third: boolean) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | Again | undefined> {
         const { who } = signed;
         if (
@@ -6391,10 +6423,12 @@ export const makeSites = Effect.fn(function* (deps: {
         if (who.switched || kept?.why === "chosen") return undefined;
         const st = yield* signIns.credential(site);
         if (st._tag !== "signed_in") return undefined;
-        if (!accountTries.mayTry({ site, route: a.route }, st.credential)) return undefined;
-        const account: Attempt = { ...a, identity: "signed_in" };
-        if ([...limits.values()].some((x) => x.until > at && covers(x, account))) return undefined;
-        return yield* takesTurn(who, turned(id, turn), st);
+        return yield* takesTurn(
+          who,
+          turned(id, turn),
+          st,
+          third ? { file: true, third: true } : {},
+        );
       });
     // `signedIn`: whether an account tried in this step, which a site
     // reason records.
@@ -6594,7 +6628,12 @@ export const makeSites = Effect.fn(function* (deps: {
                 : "unknown",
             tried: [],
           };
-          yield* switchWho(step, who, at, { ...switchedFor, ...refusedNow });
+          const bare = (yield* whyOf(step, who.key))?.bare;
+          yield* switchWho(step, who, at, {
+            ...(bare === undefined ? {} : { bare }),
+            ...switchedFor,
+            ...refusedNow,
+          });
           if (a.request !== "probe") return { _tag: "reprobe" };
           return {
             _tag: "again",
@@ -6691,8 +6730,24 @@ export const makeSites = Effect.fn(function* (deps: {
               ...(account === undefined ? {} : { account }),
             };
           });
+        // What a link to a file refused alone keeps with its wait for a sign-in
+        // where the site has none that works, one that is Off included: that it
+        // asks for its turn once one comes.
+        const lateBare = Effect.gen(function* (): Effect.fn.Return<{
+          readonly bare?: NonNullable<SignInWhy["bare"]>;
+        }> {
+          if (
+            trails.get(id)?.fileRefused !== true ||
+            ruled(site) ||
+            signed.watching === true ||
+            (yield* signIns.credential(site))._tag === "signed_in"
+          )
+            return {};
+          return { bare: { since: yield* stamped, route: a.route, file: true } };
+        });
         const waits = (waiting: Waiting, as: Identity["_tag"]) =>
           Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
+            const asksLater = as === "signed_in" ? yield* lateBare : {};
             const mineNow = {
               waiting,
               key: triesKey(waiting, site, a.route, readers, account),
@@ -6709,7 +6764,7 @@ export const makeSites = Effect.fn(function* (deps: {
             yield* keepWho(step, who.key, as, at, {
               ...why,
               ...(refusedSignIn === undefined ? {} : { refusedSignIn }),
-              ...(bare === undefined ? {} : { bare }),
+              ...(bare === undefined ? asksLater : { bare }),
               wait,
             });
             // The fix may be out already.
@@ -6838,14 +6893,8 @@ export const makeSites = Effect.fn(function* (deps: {
             // account in its turn, as a page's refusal does (`bareRefusal`).
             if (trails.get(id)?.fileRefused === true && !ruled(site) && signed.watching !== true) {
               const st = yield* signIns.credential(site);
-              if (st._tag === "signed_in") {
-                if (!accountTries.mayTry({ site, route: a.route }, st.credential))
-                  return yield* waitsAsFile(who, turns);
-                const account: Attempt = { ...a, identity: "signed_in" };
-                const l = [...limits.values()].find((x) => x.until > at && covers(x, account));
-                if (l !== undefined) return { _tag: "hold", hold: holdOf(l, a) };
-                return (yield* takesTurn(who, turns, st, true)) ?? (yield* backoff());
-              }
+              if (st._tag === "signed_in")
+                return (yield* takesTurn(who, turns, st, { file: true })) ?? (yield* backoff());
             }
             // With a sign-in there already, the item goes out with it.
             if (
@@ -6857,6 +6906,7 @@ export const makeSites = Effect.fn(function* (deps: {
             return yield* otherwise(client, {
               why: end.why,
               tried: turns,
+              ...(yield* lateBare),
               ...(without === undefined || (yield* signIns.credential(site))._tag === "signed_in"
                 ? {}
                 : without._tag === "gone"
@@ -6884,6 +6934,7 @@ export const makeSites = Effect.fn(function* (deps: {
               return yield* otherwise(client, {
                 why: whyOfAnswers(mine.map((t) => t.answer)),
                 tried: turns,
+                ...(yield* lateBare),
               });
             return named === undefined
               ? notRead(site)
@@ -7017,7 +7068,9 @@ export const makeSites = Effect.fn(function* (deps: {
         };
         const length = waitAsked(e.class.after) ?? COOLDOWN;
         return Effect.flatMap(
-          l.blocked === true ? bareRefusal(l, length) : Effect.succeed(undefined),
+          l.blocked === true
+            ? bareRefusal(l, length, e.class.oneFile === true)
+            : Effect.succeed(undefined),
           (next) => (next === undefined ? limited(l, length) : Effect.succeed(next)),
         );
       }
@@ -7555,6 +7608,20 @@ export const makeSites = Effect.fn(function* (deps: {
         // The site gave all it was asked for: what a trial held goes on.  Said
         // once, since a site may fall silent while the attempt waits for its drive.
         let told = false;
+        const readThrough = Effect.gen(function* () {
+          if (credential === undefined) return yield* accountTries.readSignedOut(a, sent);
+          // What an account opens is kept where it says something: of a link
+          // that asked for it, or at a site that refused it others.
+          if (
+            who !== undefined &&
+            (accountTries.wasRefused(a) || (yield* whyOf(step, who.key))?.bare !== undefined)
+          )
+            yield* accountTries.opened(a, credential, {
+              task: step.task,
+              item: who.key,
+              step: id,
+            });
+        });
         const answeredAll = (end: Settled) =>
           Effect.suspend(() => {
             if (told) return Effect.void;
@@ -7565,8 +7632,8 @@ export const makeSites = Effect.fn(function* (deps: {
                 settle(id, end),
                 // Never a fetch: a file's own server often takes what the
                 // site refuses.
-                end === "through" && request === "probe"
-                  ? accountTries.through(a, id, sent)
+                end === "through" && request === "probe" && !ruled(site)
+                  ? readThrough
                   : Effect.void,
               ),
               origin === undefined
@@ -7689,7 +7756,7 @@ export const makeSites = Effect.fn(function* (deps: {
               route,
               identity,
               makeBrowser(routed, credential),
-              credential?.hash,
+              credential,
               Effect.suspend(() =>
                 goesAgain
                   ? Effect.void
@@ -7829,6 +7896,7 @@ export const makeSites = Effect.fn(function* (deps: {
                             const says = judged(a, link, e);
                             return outcomeOf(step, a, runner.engine, says, at, retries, {
                               ...(says === e ? {} : { fileAlone: true as const }),
+                              tryAt,
                               ...(who === undefined ? {} : { who }),
                               ...(credential === undefined ? {} : { credential }),
                               ...(siteKey === undefined ? {} : { usedKey: siteKey }),
@@ -8151,6 +8219,9 @@ export const makeSites = Effect.fn(function* (deps: {
   // there last got bytes or got through.
   const refusedFiles = new Map<string, Set<string>>();
   const refusedFilesKey = (a: Attempt) => `${a.site}\0${a.route}`;
+  // Whether that many different ones in a row are still refused there.
+  const isThird = (a: Attempt) =>
+    (refusedFiles.get(refusedFilesKey(a))?.size ?? 0) >= FILES_REFUSED;
   // `e`, or, where it refused a link to a file (`oneFile`), that link's own
   // refusal, but for the one that makes `FILES_REFUSED` different ones in a row
   // (ARCHITECTURE.md, Waits, "A refused link to a file counts").
@@ -9085,7 +9156,7 @@ export const makeSites = Effect.fn(function* (deps: {
     return start<Probed, F, Probed | LeadsOn>(
       step,
       site,
-      runnerOf(downloader, "probe", (inst, run, r, route, identity, account) =>
+      runnerOf(downloader, "probe", (inst, run, r, route, identity, credential) =>
         Effect.gen(function* () {
           const tool = mainTool(downloader);
           const toolVersion = tool === undefined ? undefined : run.tools[tool]?.version;
@@ -9124,7 +9195,7 @@ export const makeSites = Effect.fn(function* (deps: {
             },
           });
           const kept = (item: ItemKey) =>
-            freshKey(item, downloader.id, identity, routeKey(route), account);
+            freshKey(item, downloader.id, identity, routeKey(route), credential?.hash);
 
           // What stopped the listing that isn't the downloader's: a defect
           // in a handler, or a header whose link names no list.  Either
@@ -9289,11 +9360,11 @@ export const makeSites = Effect.fn(function* (deps: {
                       yield* noteThumbnails(pictured);
                       resume.cursor = cursor;
                       // Its entries may wait for what this list learns of the account.
-                      if (accountTries.tries(stepId(step)))
-                        yield* accountTries.through(
+                      if (credential !== undefined && accountTries.tries(stepId(step)))
+                        yield* accountTries.opened(
                           { site, route: routeKey(on.route) },
-                          stepId(step),
-                          accountTries.asked(),
+                          credential,
+                          { task: step.task, item: who.key, step: stepId(step) },
                         );
                       return yield* guarded(
                         walk.entries(rows, cursor, applied, unrecognized, last === true),
@@ -9531,7 +9602,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 : undefined;
             if (waits !== undefined)
               return { _tag: "hold", hold: accountWait(site, yield* now, waits) } as const;
-            const turn = yield* accountTurn(step, site, routeKey(route), who, undefined, tryAt);
+            const turn = yield* accountTurn(step, site, routeKey(route), who, tryAt);
             if (turn._tag === "hold") return turn;
             who = turn.who;
             // Try now past a wait for a sign-in Arroxy only guessed at, or the
@@ -10002,6 +10073,7 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly picks: ReadonlyArray<Pick>;
         readonly folder: string;
         readonly newLink: boolean; // not the one the bytes came from (`Instance.continues`)
+        readonly readSignedIn: boolean; // the account read this link for the download
       },
       onEnd_: (e: OwnEnded<LookedAgain>) => Effect.Effect<void>,
       extra = 0,
@@ -10011,7 +10083,9 @@ export const makeSites = Effect.fn(function* (deps: {
         const { link } = what;
         const downloader = engines.find((d) => d.id === what.downloader);
         const known = recognize(link);
-        let waits: AccountWait | undefined;
+        // What the link waits for where it isn't the link's end: another's try
+        // of the account, or the person.
+        let waits: Hold | undefined;
         const ending = (e: SiteEnded<LookedAgain | OwnEnd>) =>
           closing(step, (e: SiteEnded<LookedAgain | OwnEnd>) =>
             onEnd_(
@@ -10029,9 +10103,17 @@ export const makeSites = Effect.fn(function* (deps: {
           Effect.gen(function* () {
             const w = waits;
             waits = undefined;
-            if (w !== undefined && e._tag === "done" && isOwnEnd(e.value) && known._tag === "link")
-              return yield* ending({ _tag: "hold", hold: accountWait(known.site, yield* now, w) });
-            if (e._tag !== "hold") yield* accountTries.left((s) => s === stepId(step));
+            const over = e._tag === "gone" || (e._tag === "done" && isOwnEnd(e.value));
+            if (w !== undefined && over) return yield* ending({ _tag: "hold", hold: w });
+            if (e._tag !== "hold" || !onTheWay.has(e.hold.code))
+              yield* accountTries.left((s) => s === stepId(step));
+            // Looked at again, it goes out signed out first, as any.
+            const stopped =
+              e._tag === "gone" ||
+              (e._tag === "done" && isOwnEnd(e.value) && e.value._tag === "stopped");
+            if (stopped && known._tag === "link")
+              yield* noted(sql`DELETE FROM sites_identities WHERE task = ${step.task}
+                AND item = ${whoKeyOf(link)} AND json_type(why, '$.bare') = 'object'`);
             return yield* ending(e);
           });
         // One an older core used, or a link no downloader takes.
@@ -10040,7 +10122,17 @@ export const makeSites = Effect.fn(function* (deps: {
           return { _tag: "ended" } as const;
         }
         const { site } = known;
-        const who = yield* whoFor(step, site, whoKeyOf(link));
+        const asked = yield* accountTurn(
+          step,
+          site,
+          routeKey(yield* settings.routeTo(link).pipe(Effect.orDie)),
+          yield* whoFor(step, site, whoKeyOf(link)),
+          tryAt,
+          true,
+        );
+        if (asked._tag === "hold") return asked;
+        const { who } = asked;
+        const its = { task: step.task, item: who.key, step: stepId(step) };
         // Whether an account may change the answer a link got as `identity`:
         // one not tried yet, or the one tried, signed out since.
         const accountMayHelp = (identity: Identity) =>
@@ -10052,48 +10144,74 @@ export const makeSites = Effect.fn(function* (deps: {
               ? (yield* stillSignedIn(site, st.credential)) === false
               : !(yield* whoFor(step, site, who.key)).switched;
           });
+        // Whether the step goes on with an account after the site refused the
+        // link on `route` with no more than its status, at a site with no rule:
+        // in its turn alone (`accountTries`), `waits` saying what it waits for
+        // where that isn't now.  A link the account read for the download
+        // before never ends for want of a turn or a sign-in: it waits.
+        const goesOnBare = (used: Credential | undefined, route: string) =>
+          Effect.gen(function* () {
+            const at = yield* now;
+            if (used !== undefined) {
+              // Read as kept: with the sign-in Off since, `whoFor` drops it.
+              if ((yield* whyOf(step, who.key)) === undefined) return false;
+              yield* accountTries.refused({ site, route }, used, its, Effect.void);
+              // One signed in to meanwhile has its turn next.
+              if (yield* anotherThan(site, used))
+                waits = accountWait(site, at, {
+                  _tag: "wait",
+                  key: accountTries.keyOf({ site, route }),
+                  until: at,
+                });
+              return false;
+            }
+            if ((yield* whoFor(step, site, who.key)).switched) return false;
+            const st = yield* signIns.credential(site);
+            const since = yield* stamped;
+            const read = what.readSignedIn || (yield* accountTries.openedSince(its, 0));
+            const asks = (file: boolean) =>
+              keepWho(step, who.key, "signed_in", at, {
+                why: "unknown",
+                tried: [{ engine: downloader.id, identity: "anonymous", answer: "refused" }],
+                bare: { since, route, ...(file ? { file: true as const } : {}) },
+              });
+            const personHas = (as: SignInState, told: boolean) =>
+              Effect.map(whyOf(step, who.key), (why) => {
+                waits = fileWait(site, route, at, as, why!, told);
+                return false;
+              });
+            if (st._tag !== "signed_in") {
+              if (!read && st.pending !== true) return false;
+              yield* asks(read);
+              return st.pending === true || (yield* personHas(st, true));
+            }
+            const turn = yield* accountTries.turn({ site, route }, st.credential, {
+              ...its,
+              since,
+              page: false,
+              pressed: tryAt,
+            });
+            if (turn._tag === "no" && !read) return false;
+            yield* asks(turn._tag === "no");
+            if (turn._tag === "go") return true;
+            if (turn._tag === "no") return yield* personHas({ _tag: "none" }, turn.told);
+            waits = accountWait(site, at, turn);
+            return false;
+          });
         // The link's end, or, while an account may help, the wall that has
-        // the step go on with one.  `bare`, where the refusal said no more than
-        // its status, on that route: at a site with no rule the account goes
-        // out in its turn alone (`accountTries`), and the step waits while
-        // another has it (`waits`).
+        // the step go on with one.  `bare`: the refusal said no more than its
+        // status, on that route.
+        // `used`: the sign-in it went out with.
         const stopped = (
           identity: Identity,
+          used: Credential | undefined,
           bare?: string,
         ): Effect.Effect<OwnEnd, DownloaderError> =>
           Effect.gen(function* (): Effect.fn.Return<OwnEnd, DownloaderError> {
             const over = { _tag: "stopped" } as const;
-            const goesOn = yield* accountMayHelp(identity);
-            const st = yield* signIns.credential(site);
-            if (bare !== undefined && !ruled(site) && st._tag === "signed_in") {
-              const place = { site, route: bare };
-              const engine = downloader.id;
-              if (goesOn && identity._tag === "anonymous") {
-                const turn = yield* accountTries.turn(place, {
-                  step: stepId(step),
-                  account: st.credential,
-                  since: yield* stamped,
-                  ...(tryAt === undefined ? {} : { pressed: tryAt }),
-                });
-                if (turn._tag === "refused") return over;
-                if (turn._tag === "wait") {
-                  waits = turn;
-                  return over;
-                }
-              } else if (!goesOn && (yield* whoFor(step, site, who.key)).switched) {
-                yield* accountTries.refused(
-                  place,
-                  st.credential,
-                  wireTried([
-                    { engine, identity: "anonymous", answer: "refused" },
-                    { engine, identity: "signed_in", answer: "refused" },
-                  ]),
-                  Effect.void,
-                );
-                // Asked again, it goes out signed out first, as any.
-                yield* noted(dropWho(step, who.key));
-              }
-            }
+            const goesOn = yield* bare !== undefined && !ruled(site)
+              ? goesOnBare(used, bare)
+              : accountMayHelp(identity);
             if (!goesOn) return over;
             return yield* Effect.fail<DownloaderError>({
               _tag: "engine_error",
@@ -10101,10 +10219,10 @@ export const makeSites = Effect.fn(function* (deps: {
               class: { _tag: "wall", reason: "sign_in" },
             });
           });
-        return yield* start<LookedAgain | OwnEnd>(
+        const begun = yield* start<LookedAgain | OwnEnd>(
           step,
           site,
-          runnerOf(downloader, "probe", (inst, run, r, route, identity) =>
+          runnerOf(downloader, "probe", (inst, run, r, route, identity, credential) =>
             Effect.gen(function* () {
               const tool = mainTool(downloader);
               const toolVersion = tool === undefined ? undefined : run.tools[tool]?.version;
@@ -10113,7 +10231,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 return yield* Effect.die("a link's probe was answered unchanged");
               const { offer, data, staleAt } = p.probed;
               if (offer.file === undefined || offer.file.listed === true)
-                return yield* stopped(identity);
+                return yield* stopped(identity, credential);
               const continues =
                 inst.continues === undefined
                   ? "cannot"
@@ -10148,7 +10266,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 return own === undefined
                   ? Effect.fail(e)
                   : own._tag === "stopped"
-                    ? stopped(identity, isBare(e) ? routeKey(route) : undefined)
+                    ? stopped(identity, credential, isBare(e) ? routeKey(route) : undefined)
                     : Effect.succeed(own);
               }),
             ),
@@ -10157,6 +10275,11 @@ export const makeSites = Effect.fn(function* (deps: {
           end,
           { extra, tryAt, who, link },
         );
+        // As a look-up's own (`probe`): no other waits for an answer that may
+        // never come.
+        if (begun._tag === "hold" && !onTheWay.has(begun.hold.code))
+          yield* accountTries.left((s) => s === stepId(step));
+        return begun;
       }).pipe(Effect.map(wakesOnRefusal)),
 
     // `more.request`: an extra's subtitles or thumbnail, a fetch of its own
@@ -10291,7 +10414,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 runnerOf(
                   downloader,
                   "fetch",
-                  (inst, run, r, _route, _identity, _account, offSite) =>
+                  (inst, run, r, _route, _identity, _credential, offSite) =>
                     ownEnds(
                       fetchInto(
                         {
@@ -10533,8 +10656,9 @@ export const makeSites = Effect.fn(function* (deps: {
     attemptOf: (step: StepRef) => attempts.get(stepId(step)),
     // The hold the step tries again to get past, while it does.
     againOf: (step: StepRef) => trying.get(stepId(step))?.hold,
-    // Forgets what is kept of the accounts sites refused.
+    // Forgets what sites' accounts answered, and what they did for `task`.
     forgetAccounts: accountTries.forget,
+    taskRemoved: accountTries.removed,
     // Whether other downloads wait for how this step's try ends: one that
     // leaves its line stops, so the next has its turn.
     othersWaitOn: (step: StepRef) => trying.has(stepId(step)) || accountTries.tries(stepId(step)),
@@ -10621,12 +10745,16 @@ export const makeSites = Effect.fn(function* (deps: {
     // An entry whose probe, a step of task `from`, ended waiting is now task
     // `to`'s item: what the wait kept goes with it, so it doesn't try again
     // as if it never had, nor ask signed out again a site that refused it so.
-    waitMoves: (from: string, to: string, epoch: number, item: ItemKey) =>
+    // What the site's account answered it goes along, however its probe ended.
+    itemMoves: (from: string, to: string, epoch: number, item: ItemKey) =>
       sql`UPDATE sites_identities SET task = ${to}, epoch = ${epoch}
         WHERE task = ${from} AND item = ${JSON.stringify([item.site, item.id])}
           AND (json_extract(why, '$.wait.held') = 1
             OR json_type(why, '$.bare') = 'object')`.pipe(
         Effect.orDie,
+        Effect.andThen(
+          accountTries.moves({ task: from, item: JSON.stringify([item.site, item.id]) }, to),
+        ),
         // A turn its look-up held as the list's is given up, to be taken again.
         Effect.andThen(accountTries.left((s) => s.startsWith(`${from}.`) && !isRunning(s))),
       ),

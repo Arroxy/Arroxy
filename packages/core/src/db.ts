@@ -44,6 +44,7 @@ import { Reactivity } from "effect/reactivity";
 import { SqlClient, type SqlError, Statement } from "effect/sql";
 import type { Connection } from "effect/sql/SqlConnection";
 import { isBusy, isFull } from "@arroxy/os/lock";
+import { accountAnswers } from "./migrations/account-answers.ts";
 import { accountTries } from "./migrations/account-tries.ts";
 import { appearance } from "./migrations/appearance.ts";
 import { askMarks } from "./migrations/ask-marks.ts";
@@ -88,6 +89,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   speedLimits,
   startTimes,
   askMarks,
+  accountAnswers,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

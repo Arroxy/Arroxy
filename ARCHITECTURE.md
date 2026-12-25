@@ -521,7 +521,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   One to a link that ends as a file does, a video's or a sound's included, and that only yt-dlp's reader for any site reads, is a refusal of that look-up, as any downloader's is, and the site's other steps go on.
   The third different link in a row holds the site as a page's does, once in a count: each link refused after it, new or not, is refused alone, until an attempt there gets bytes or gets through, which starts the count over; so does a restart, since the count is in memory alone.
   So where the site does refuse the network, each such link ends in its own wait for a sign-in, which another network doesn't lift, and which Try now passes.
-  With a sign-in at hand, such a link asks for the account in the site's one turn, never by itself (see A bare refusal tries the sign-in once).
+  With a sign-in at hand, such a link asks for the account in the site's one turn, never by itself (see A bare refusal tries the sign-in once); one refused before the site had a sign-in asks for that turn once it has one.
   Why: an expired link held every download at its site, and anew after each wait, for as long as it stayed in Downloads; yet a site that refuses a VPN refuses its files too.
   Ruled out: each new link after the third holding it again, which made a good link behind fifty dead ones wait half a day.
 - **Start now jumps the queue but never risks an account:** its lane passes the queue's pause and the turn, Sites lifts the site's request cap, and Host lets it run up to 3 past each of the network's and the probe's slots but only into the next free CPU or GPU slot.
@@ -589,17 +589,20 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Read, the download goes on with the account and no block is made; the site's next download starts signed out again, as `sign_in_use` says, and goes on the same way.
   Refused again, the block holds the site as any does, naming both tries, and Arroxy doesn't try the account again by itself.
   It still offers to always use the sign-in, the person's own choice: the refusal may have been a café's network, and at home, on the same direct route, the account may work with nothing else to say so.
-  One download at a site tries first, and the rest, those not refused yet included, wait for its answer, so a list of hundreds spends the account once to learn that it doesn't help.
-  An account refused so isn't tried again for a bare refusal at that site on that route, by any download and after a restart too, until the site has let a look-up through there or the site has another sign-in, one that keeps none of that one's session cookies, since sites renew some of them on a visit (`account-tries.ts`).
+  One download at a site tries at a time, and the rest, those not refused yet included, wait for its answer, so a list of hundreds spends the account once to learn that a page's refusal stands.
+  An account refused so isn't tried again for a bare refusal at that site on that route, by any download and after a restart too, until it opens a link there, the site lets a signed-out look-up through, which gives one more try, or the site has another sign-in, one that keeps none of that one's session cookies, since sites renew some of them on a visit (`account-tries.ts`).
   Refused so in any words, as by a check that it is a person, it is the same block; a wall that says who may see the item, or a page no downloader has a reader for, is about that item alone.
   While a block stands no step starts at the site, so none tries the account; the one that tries when its time is up goes signed out.
-  A link to a file refused alone has the same one turn, and its refusal counts for the account as a page's does, but no block follows: the link waits for the person, with the sign-in and Try now as its fixes.
-  Try now gives the account one fresh try there, however many links are pressed at once: a press passes only a refusal older than it, which is why the refusal's time is kept.
-  A waiting link the account wasn't refused for itself also goes on once the site lets any look-up through; one it was refused for waits for the person, after a restart too.
+  **A link to a file takes the same turn, but only the third different one in a row that the account is refused ends its tries there:** one such refusal is most often that link's own, and nothing in it tells a dead link from an account that doesn't help.
+  No block follows it, unless it is also the third in a row the site refused signed out: the link waits for the person, with the sign-in and Try now as its fixes, and so do those the account may not be tried for.
+  Try now gives three more tries, however many links are pressed at once, the last kept for a link the account hasn't answered yet, so each press gets further.
+  A waiting link the account wasn't refused for itself also goes on by itself once the account may be tried there again; one it was refused for waits for the person, after a restart too.
   A person's own link that stopped working asks for the account by the same turn, and ends stopped where it may not be tried.
+  **What the account answered each link is kept with its download,** through a pause, a Retry and a list's entry becoming a download of its own: one it opened goes on with it whatever other links it is refused for since, and never ends, or waits for another sign-in, for want of a turn.
   A fetch never does this, since it goes out as its data was looked up; nor does a look-up to watch, or a site whose use is `always`, which went signed in from the start.
   Why: a person who signed in at such a site expects Arroxy to use it there, as it does where a site asks for a sign-in; and a site that did refuse the network sees the account from a distrusted address once, not once per download or per retry.
-  Ruled out: the same at sites with rules, whose own words already say when an account helps; and asking the person each time, which "Always use your sign-in" did, and which leaves a list waiting for someone who may be away.
+  Ruled out: ending the account's tries at one file's refusal, which let a dead link hold up every good one behind it; and trying it for each file, which sends hundreds of refused requests with a person's account.
+  Ruled out too: the same at sites with rules, whose own words already say when an account helps; and asking the person each time, which "Always use your sign-in" did, and which leaves a list waiting for someone who may be away.
 - **A tool's fix retries every task that tool failed: Set up again, Use Arroxy's own and Use your tool each retry every task failed with a failure naming that tool, and the write's report says how many** (`tasks.ts`, `toolFixCall`).
   Why: the tool is every task's, so fixing it from one failed row leaves none of the others failed for it.
 - **A set named by one trouble offers that trouble's fixes, each reaching the whole set: a fix's write on its own task becomes the same write with Retry on the set** (`tasks.ts`, `setFixes`).
