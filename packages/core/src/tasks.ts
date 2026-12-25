@@ -2427,6 +2427,10 @@ const START_NOW_EXTRA = 3; // how far past the network's and probe's slots Start
 // dispatcher looks over every step between them.
 const READY_CHUNK = 64;
 const READY_TURNS = 256;
+// How many turns others get before the first count of the queue works out the
+// place of each task it doesn't know (`queueView`).  With 1,000 waiting, 8
+// took a tenth longer, and 128 gained nothing more.
+const COUNT_TURNS = 32;
 
 // A task's work folder, hidden inside the folder it delivers to, which no
 // other task touches.  Why: the folder hold and the room check watch one
@@ -20340,6 +20344,13 @@ export const makeTasks = (
   // start resumes, but one that waits on a person with no step of its own
   // running, as a list asking which entries does: a look-up its walk runs is
   // made again at the next start and loses nothing.  The front adds the rest.
+  //
+  // The first after a start knows no place, and clients then ask for every
+  // task too, whose records leave each its place (`places`).  So it begins at
+  // the end those reads reach last and lets them go first; with none under
+  // way it costs nothing.  Later ones don't wait: they know most places, and
+  // after a press on thousands the counts would come last of all its work.
+  let everCounted = false;
   const queueView = Effect.gen(function* () {
     const q = yield* queueRow;
     const rows = (yield* everyTask())?.rows ?? (yield* readLight(withLight));
@@ -20348,10 +20359,15 @@ export const makeTasks = (
     // plan, some milliseconds each, and give way to others as any work does.
     // The rest, quick however many tasks there are, keeps its turn
     // (`queueCounts`).
-    for (const t of rows) {
-      if (t.ended === null || stateOf(t) === "failed") yield* placeOfFacts(t);
+    for (const t of everCounted ? rows : rows.toReversed()) {
+      if (t.ended === null || stateOf(t) === "failed") {
+        if (!everCounted && placed(t.id, t.epoch) === undefined)
+          yield* Effect.replicateEffect(Effect.yieldNow, COUNT_TURNS, { discard: true });
+        yield* placeOfFacts(t);
+      }
       if (t.ended === null && isDownload(t)) yield* weigh(t);
     }
+    everCounted = true;
     return yield* queueCounts(q, rows, pauses);
   });
 
