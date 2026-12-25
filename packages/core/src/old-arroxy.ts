@@ -1444,6 +1444,9 @@ export const apply = (
       if (w.brings.browser !== undefined) browser = w.brings.browser;
       left.push(...w.lines);
     }
+    // Every link had one profile there: none gets another until they say so, as
+    // for one who updates from an Arroxy that had no lines.
+    yield* settings.offerLines;
     return { report: { came, left }, ...(browser === undefined ? {} : { browser }) };
   });
 
@@ -1838,10 +1841,11 @@ export const oldArroxyQuestion = (o: {
     }).pipe(Effect.catchCause((c) => Effect.logWarning("import_reports_not_off", c)));
   return {
     preview: (place) => Effect.map(read(place), previewOf),
-    answer: (place, given, at, by) =>
+    answer: (place, given, at, more, by) =>
       given !== "everything" && given.groups.length === 0 && given.profiles.length === 0
         ? Effect.succeed(
-            Effect.succeed({
+            // Whoever brings anything over had one profile for every link.
+            Effect.as(more ? o.settings.offerLines : Effect.void, {
               report: { came: nothing, left: [] },
               folders: [],
               brought: false,
@@ -1849,13 +1853,20 @@ export const oldArroxyQuestion = (o: {
             }),
           )
         : Effect.map(read(place), (t): Effect.Effect<ImportAnswered, unknown> => {
-            const failed = (why: Failed): Effect.Effect<ImportAnswered> =>
-              Effect.as(reportsOff(at), {
-                report: { came: nothing, left: [], failed: why },
-                folders: t.folders,
-                brought: false,
-                unticked: groupOrder,
-              });
+            const failed = (why: Failed): Effect.Effect<ImportAnswered, unknown> =>
+              // Gone ends the question, and the rest still comes.
+              Effect.as(
+                Effect.andThen(
+                  reportsOff(at),
+                  more && why === "gone" ? o.settings.offerLines : Effect.void,
+                ),
+                {
+                  report: { came: nothing, left: [], failed: why },
+                  folders: t.folders,
+                  brought: false,
+                  unticked: groupOrder,
+                },
+              );
             if (t.failed !== undefined) return failed(t.failed);
             // Everything: each group and profile of the file this answer read.
             const ticked =

@@ -260,6 +260,10 @@ interface SiteRule {
   readonly home?: false | string;
   readonly names: (u: URL) => Named;
   readonly types?: { readonly [host: string]: string };
+  // Hosts whose links' profile is a line of its own, apart from the site's
+  // (link-profiles.ts), each by its name for people and its key, the host's.
+  // Everything else about them, such as sign-in and pacing, is the site's.
+  readonly profileHosts?: { readonly [host: string]: string };
   readonly pacing?: Pacing;
   readonly named?: (id: string) => string;
   // Whether an item's id, or the link that gives it, opens what its owner
@@ -635,8 +639,9 @@ const vimeoNames = (u: URL): Named => {
 // `sets/`, since users', sets' and tracks' ids are separate sequences that
 // would otherwise meet.  A track's related lists and every other page
 // yt-dlp lists, as a station or a search, by its path (`orPath`).  A short
-// link (`on.soundcloud.com`) is no host of the rule: its probe follows it
-// to what it shares, keyed by the link its offer reports.
+// link (`on.soundcloud.com`), which Share gives for a track, a set and a
+// user alike, by its path too: its probe follows it to what it shares,
+// keyed by the link its offer reports.
 const SOUNDCLOUD_TABS = ["tracks", "albums", "sets", "reposts", "likes", "spotlight", "comments"];
 const SOUNDCLOUD_PAGES = ["discover", "stations", "search", "you", "upload", "charts", "pages"];
 // What follows a track's slug that names a list of its own, never a
@@ -646,6 +651,8 @@ const soundcloudNames = (u: URL): Named => {
   const p = segments(u);
   const [a = "", b, c, d] = p;
   const id = (s: string | undefined) => (s !== undefined && /^\d+$/.test(s) ? s : undefined);
+  if (u.hostname === "on.soundcloud.com")
+    return { item: `${u.hostname}${u.pathname}`, guessed: true };
   if (u.hostname === "api.soundcloud.com" || u.hostname === "api-v2.soundcloud.com") {
     if (a === "tracks" && id(b) && c === undefined) return { item: b! };
     if (a === "playlists" && id(b) && c === undefined)
@@ -1120,6 +1127,10 @@ const commonSites: ReadonlyArray<SiteRule> = [
   hostOnly("zdf", "ZDF", ["zdf.de"], zdfNames, { entries: "videos" }),
   hostOnly("bbc", "BBC", ["bbc.co.uk", "bbc.com"], bbcNames, { subdomains: true }),
   hostOnly("archive", "Internet Archive", ["archive.org"], archiveNames),
+  // Its key is its host, as it was before it had a rule.
+  hostOnly("podcasts.apple.com", "Apple Podcasts", ["podcasts.apple.com"], () => ({}), {
+    types: { "podcasts.apple.com": "podcasts" },
+  }),
   hostOnly("kick", "Kick", ["kick.com"], kickNames, channels("kick.com")),
   hostOnly("douyin", "Douyin", ["douyin.com"], douyinNames, { entries: "videos" }),
   // Sites both gallery-dl and yt-dlp read (the real-tool check, "a host both
@@ -1799,6 +1810,7 @@ const everyRule: ReadonlyArray<SiteRule> = [
     start: ["t", "start"],
     entries: "videos",
     types: { "music.youtube.com": "music" },
+    profileHosts: { "music.youtube.com": "YouTube Music" },
     // Old Arroxy's Off: 1–3 s before each download starts.  Signed in, well
     // under the ~2000 videos an hour yt-dlp's wiki says gets an account
     // limited, spaced as its own advice for accounts (5–10 s).
@@ -1849,12 +1861,19 @@ const everyRule: ReadonlyArray<SiteRule> = [
   {
     site: "soundcloud",
     name: "SoundCloud",
-    hosts: ["soundcloud.com", "m.soundcloud.com", "api.soundcloud.com", "api-v2.soundcloud.com"],
+    hosts: [
+      "soundcloud.com",
+      "m.soundcloud.com",
+      "on.soundcloud.com",
+      "api.soundcloud.com",
+      "api-v2.soundcloud.com",
+    ],
     names: orPath((u) => u, soundcloudNames),
     entries: "tracks",
     types: {
       "soundcloud.com": "music",
       "m.soundcloud.com": "music",
+      "on.soundcloud.com": "music",
       "api.soundcloud.com": "music",
       "api-v2.soundcloud.com": "music",
     },
@@ -1926,6 +1945,9 @@ export type Recognized =
       };
       readonly taken: boolean; // a downloader takes it
       readonly libraryType?: string; // the type the site rules give its links
+      // The site whose line gives its profile: `site`, or a host of it with
+      // a line of its own (`SiteRule.profileHosts`).
+      readonly profileSite: string;
       readonly start?: number; // ms where the link starts playing (`linkStart`)
       // No known site claims it, the generic site's for its host, nor does its
       // ending say it is a file.
@@ -2248,6 +2270,7 @@ const readerOf = (o: { readonly fixture: boolean }) => {
       _tag: "link",
       cleaned: kept ? `${u.href}#t=${fragment}` : u.href,
       site,
+      profileSite: rule?.profileHosts?.[host] === undefined ? site : host,
       names,
       ...(named.item === undefined || named.itemByName === true
         ? {}
@@ -2327,11 +2350,18 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     .map((r) => r.site);
   return {
     signInSites,
-    names: rules.map((r): SiteName => ({
-      site: r.site,
-      name: r.name,
-      ...(r.home === false ? {} : { home: homeOf(r.site) }),
-    })),
+    names: rules.flatMap((r): ReadonlyArray<SiteName> => [
+      {
+        site: r.site,
+        name: r.name,
+        ...(r.home === false ? {} : { home: homeOf(r.site) }),
+      },
+      ...Object.entries(r.profileHosts ?? {}).map(([host, name]) => ({
+        site: host,
+        name,
+        home: `https://${host}/`,
+      })),
+    ]),
     popular: popularSites.map((p): Required<SiteName> => {
       const site = siteOfHost(p.host);
       return { site, name: ruleOf(site)?.name ?? p.name, home: homeOf(site) };
@@ -2499,11 +2529,30 @@ export const siteOfWord = (
   word: string,
 ): { readonly site: string; readonly hosts: ReadonlyArray<string> } | undefined => {
   const w = word.trim();
-  const named = () => rules.names.find((n) => n.name.toLowerCase() === w.toLowerCase())?.site;
+  const named = () =>
+    rules.names.find((n) => rules.ruled(n.site) && n.name.toLowerCase() === w.toLowerCase())?.site;
   const site = /^[a-z][a-z0-9+.-]*:\/\//i.test(w)
     ? ((r) => (r._tag === "link" ? r.site : undefined))(rules.recognize(w))
     : (rules.keyOf(w) ?? named());
   return site === undefined ? undefined : { site, hosts: rules.hostsOf(site) };
+};
+// The site a person's word names where it is the profile of its links that is
+// meant: as `siteOfWord`, but for a host with a line of its own
+// (`SiteRule.profileHosts`), which its host, a link at it or its name names.
+export const profileSiteOfWord = (
+  rules: SiteRules,
+  word: string,
+): { readonly site: string; readonly hosts: ReadonlyArray<string> } | undefined => {
+  const w = word.trim();
+  const own = rules.names.find(
+    (n) =>
+      !rules.ruled(n.site) &&
+      [n.site, n.name.toLowerCase()].includes(w.toLowerCase().replace(/^www\./, "")),
+  )?.site;
+  const r =
+    own === undefined && /^[a-z][a-z0-9+.-]*:\/\//i.test(w) ? rules.recognize(w) : undefined;
+  const site = own ?? (r?._tag === "link" ? r.profileSite : undefined);
+  return site === undefined ? siteOfWord(rules, word) : { site, hosts: rules.hostsOf(site) };
 };
 // The key of the site a filter's word names (`siteOfWord`); a word that
 // names none may be a generic site's host of one label, as messages name it

@@ -90,7 +90,7 @@ import {
 } from "@arroxy/contract/codes";
 import { mark, oldestView, sameData, type Snapshot, startOf } from "./db.ts";
 import { clearsWords, english, fixWords, said } from "./english.ts";
-import { choiceMessages, settingFields } from "@arroxy/contract/values";
+import { choiceMessages, kindLines, onlyLines, settingFields } from "@arroxy/contract/values";
 import type { FixSource } from "./signins.ts";
 import { type Area, partsOff } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
@@ -342,6 +342,13 @@ import {
   shippedSettings,
   typesDiffer,
 } from "./settings.ts";
+import {
+  type LineName,
+  lineFor,
+  type LinkAt,
+  type LinkLines,
+  onlyLineFor,
+} from "./link-profiles.ts";
 import { STARTING_PROFILE } from "./shipped.ts";
 import { isOwnTool } from "./tools.ts";
 import {
@@ -775,9 +782,15 @@ interface LightRow {
   // list task above it that has one of its own (`Follow`), else its add's.
   readonly profile: string | null;
   readonly profile_own: number;
-  // 1 when its own profile is its link's site's, which its add gave it
-  // ("Which profile a link gets"), so a profile its add names takes it back.
+  // 1 when its own profile is one a line gave its link ("Which profile a
+  // link gets"), so a profile its add names takes it back.
   readonly profile_site: number;
+  // That line; `null` for one a site's gave before others could.
+  readonly profile_line: Exclude<LineName, "yours"> | null;
+  // 1 when its item is a picture without the sound its profile's kind takes
+  // too, which it is downloaded as while no one picked that profile
+  // (`Known.silent`).
+  readonly silent_clip: number;
   // Its add's Download covered it (`Covered`, as JSON), until its own
   // answer decides it.
   readonly covered: string | null;
@@ -885,6 +898,8 @@ const lightColumns = Object.keys({
   profile: 0,
   profile_own: 0,
   profile_site: 0,
+  profile_line: 0,
+  silent_clip: 0,
   covered: 0,
   unticked: 0,
 } satisfies Record<keyof LightRow, 0>);
@@ -942,7 +957,8 @@ export const toldOf = (shown: ReadonlyArray<Removable>, now: ReadonlyArray<Remov
 interface Follow {
   readonly id: string;
   readonly profile: string;
-  readonly site: 0 | 1; // its profile is its link's site's (`profile_site`)
+  readonly site: 0 | 1; // its profile is one a line gave its link (`profile_site`)
+  readonly line: LightRow["profile_line"];
 }
 // What the pause rule reads of a task (`heldIn`).
 interface WantRow {
@@ -968,6 +984,10 @@ interface ToTell {
 const ToldOnce = Context.Reference<ToTell | undefined>("arroxy/tasks/ToldOnce", {
   defaultValue: () => undefined,
 });
+// Of how many of a person's latest adds a profile they mostly pick is worked
+// out, and how few say nothing yet (`usualProfile`).
+const PICKS = 20;
+const ENOUGH = 10;
 // The client an add names that no client made: the core's own, which only
 // a download brought over from old Arroxy has (`addEarlier`).
 const BROUGHT = "core";
@@ -1324,6 +1344,7 @@ export interface AddPatch {
   readonly restore?: true;
   // Remember for its sites (contract, `AddW`).
   readonly remember?: true;
+  readonly inheritProfile?: true;
   // Its tasks' speed limit, null to clear it (contract, `AddW`).
   readonly speedLimit?: number | null;
   // Its schedule, of which the core acts on `once` and its start time
@@ -2103,7 +2124,7 @@ const factsOf = (
   ...(isListTask(t) ? { list: true } : {}),
   ...(t.quiet === 1 ? { quiet: true } : {}),
   ...(t.quiet === 1 && t.unticked === 1 ? { unticked: true } : {}),
-  // A profile its link's site gave it is no one's pick.
+  // A profile a line gave its link is no one's pick.
   ...(t.profile_own === 1 && t.profile_site === 0 ? { ownProfile: true } : {}),
   ...more,
 });
@@ -2131,12 +2152,12 @@ const speedLimitOf = (
 };
 
 // Which profile a link gets (ARCHITECTURE.md, Adds and subscriptions,
-// "Which profile a link gets"): the add's own pick, else its link's site's,
-// else the device's, resolved per link when the add is made and kept on
-// it (`profilesFor`).  Where it came from is what was stored, but a pick
-// equal to what the link's site remembers is the site's, since the site's
+// "Which profile a link gets"): the add's own pick, else the one its line
+// gives (link-profiles.ts), resolved per link when the add is made and kept
+// on it (`profilesFor`).  Where it came from is what was stored, but a pick
+// equal to what the link's line gives is the line's, since the line's
 // profile is then the one that shows.
-type ProfileFrom = "download" | "site" | "yours";
+type ProfileFrom = "download" | LineName;
 // An add's Remember met a removed profile, which no site keeps: the add's
 // transaction rolls back.
 class RememberRemoved {
@@ -2788,7 +2809,8 @@ export const makeTasks = (
           FROM up WHERE up.task IS NOT NULL AND up.depth < 64
             AND NOT EXISTS (SELECT 1 FROM tasks_tasks o WHERE o.id = up.task AND o.profile_own = 1)
         )
-        SELECT json_object('id', p.id, 'profile', p.profile, 'site', p.profile_site)
+        SELECT json_object('id', p.id, 'profile', p.profile, 'site', p.profile_site,
+          'line', p.profile_line)
         FROM up JOIN tasks_tasks p ON p.id = up.task
         WHERE p.profile_own = 1 ORDER BY up.depth LIMIT 1
       ) AS follows
@@ -3168,13 +3190,6 @@ export const makeTasks = (
   const landsOnAdd = (t: TaskRow, a: AddRow) =>
     oneInput(a) ? Effect.map(lists.parentOf(t.id), (p) => p === undefined) : Effect.succeed(false);
 
-  // The profile each of an add's links gets ("Which profile a link gets"),
-  // given the add's own pick (`named`), each link's site (none for an input
-  // that names none) and the device whose profile is the last resort.  The
-  // add's own profile is the pick, else, for an add of one input, its
-  // link's; else the device's, each link whose site remembers one taking
-  // it as its task's own (`own`), so a profile the add names later covers
-  // them all.  `remembered`: what each site remembers.
   // The site an input's link is at, as the site rules read it; none for an
   // input that names no site.
   const siteOfInput = (input: Obj | undefined): string | undefined => {
@@ -3185,49 +3200,192 @@ export const makeTasks = (
   // A task's site: its item's once a probe knows it, else its link's, as its
   // holds name it; none for a task added from a file.
   const siteOfTask = (t: LightRow) => t.item_site ?? siteOfInput(parse<Obj>(t.input));
+  // What an input's link says that a line picks its profile by; none for an
+  // input that is no link.
+  const linkAtOf = (input: Obj | undefined): LinkAt | undefined => {
+    if (input?.["_tag"] !== "link" || typeof input["url"] !== "string") return undefined;
+    const r = sites().rules.recognize(input["url"]);
+    return r._tag !== "link"
+      ? undefined
+      : {
+          site: r.profileSite,
+          ...(r.libraryType === undefined ? {} : { libraryType: r.libraryType }),
+        };
+  };
+  // The profile each of an add's links gets ("Which profile a link gets"),
+  // given the add's own pick (`named`), each link (none for an input that is
+  // no link) and the device whose profile is the last resort.  The add's own
+  // profile is the pick, else, for an add of one input, its link's; else the
+  // device's, each link that another line gives one taking it as its task's
+  // own (`own`), so a profile the add names later covers them all.  `line`:
+  // what each gets with no pick.
   const profilesFor = (
     named: string | undefined,
-    sitesOf: ReadonlyArray<string | undefined>,
+    links: ReadonlyArray<LinkAt | undefined>,
     device: string | undefined,
     oneInputAdd: boolean,
   ) =>
     Effect.gen(function* () {
-      const remembered = yield* settings.siteProfiles(
-        sitesOf.filter((s): s is string => s !== undefined),
-      );
-      const siteOf = (s: string | undefined) => (s === undefined ? undefined : remembered.get(s));
-      const yours = device === undefined ? STARTING_PROFILE : yield* settings.activeProfile(device);
-      const one = oneInputAdd ? siteOf(sitesOf[0]) : undefined;
-      const unnamed =
-        one !== undefined
-          ? {
-              add: one,
-              from: "site" as ProfileFrom,
-              each: [{ profile: one, from: "site" as ProfileFrom, own: false }],
-            }
-          : {
-              add: yours,
-              from: "yours" as ProfileFrom,
-              each: sitesOf.map((s) => {
-                const r = siteOf(s);
-                return r === undefined
-                  ? { profile: yours, from: "yours" as ProfileFrom, own: false }
-                  : { profile: r, from: "site" as ProfileFrom, own: !oneInputAdd };
-              }),
-            };
-      if (named === undefined) return { ...unnamed, remembered };
+      const lines = yield* settings.linkLines(device);
+      const given = links.map((l) => lineFor(lines, l));
+      const one = oneInputAdd ? given[0] : undefined;
+      const whole = one ?? { profile: lines.yours, from: "yours" as const };
+      if (named === undefined)
+        return {
+          add: whole.profile,
+          from: whole.from as ProfileFrom,
+          each: given.map((g) => ({
+            profile: g.profile,
+            from: g.from as ProfileFrom,
+            line: g,
+            own: !oneInputAdd && g.from !== "yours",
+          })),
+        };
       // A pick is the download's own unless it is what each link would get
       // anyway, as a link's Download names the profile its plan showed: a
       // link then keeps where its profile came from.
-      const each = unnamed.each.map((e) => ({
+      const each = given.map((g) => ({
         profile: named,
-        from: e.profile === named ? e.from : ("download" as ProfileFrom),
+        from: g.profile === named ? (g.from as ProfileFrom) : ("download" as const),
+        line: g,
         own: false,
       }));
       const froms = new Set(each.map((e) => e.from));
       const from: ProfileFrom = froms.size === 1 ? [...froms][0]! : "download";
-      return { add: named, from, remembered, each };
+      return { add: named, from, each };
     });
+  // Where an add's profile came from, as its record says it: a pick is a
+  // line's when that line gives it to every one of its links, but for the
+  // device's, which a person picked in place of.
+  const fromOf = (a: AddRow) =>
+    Effect.gen(function* () {
+      if (a.profile_from !== "download") return a.profile_from;
+      const lines = yield* settings.linkLines(a.device ?? undefined);
+      const given = parse<Array<Obj>>(a.inputs)!.map((i) => lineFor(lines, linkAtOf(i)));
+      const froms = new Set(given.map((g) => (g.profile === a.profile ? g.from : undefined)));
+      const [from] = froms;
+      return froms.size !== 1 || from === undefined || from === "yours" ? "download" : from;
+    });
+  // Where the profile a task reads came from.
+  const taskFrom = (
+    t: LightFacts,
+    a: AddRow,
+    known?: LinkLines,
+  ): Effect.Effect<ProfileFrom, unknown> => {
+    const own = t.profile_own === 1 ? { site: t.profile_site, line: t.profile_line } : t.follow;
+    if (own !== undefined)
+      return Effect.succeed(own.site === 1 ? (own.line ?? "site") : "download");
+    // A pick's is worked out from this link alone, as its plan did: never from
+    // every link of a paste, which each of its tasks would then read again.
+    const at =
+      a.profile_from !== "download" || t.input_index === null
+        ? undefined
+        : linkAtOf(parse<Obj>(t.input));
+    if (at === undefined)
+      return a.profile_from === "download" && !oneInput(a) ? Effect.succeed("download") : fromOf(a);
+    const reads =
+      known === undefined
+        ? settings.linkLines(a.device ?? undefined)
+        : Effect.succeed<LinkLines>(known);
+    return Effect.map(reads, (lines) => {
+      const given = lineFor(lines, at);
+      return given.profile === a.profile && given.from !== "yours" ? given.from : "download";
+    });
+  };
+  // Whether a person picked the profile a link's task reads, for this
+  // download alone, which no line then replaces.
+  const picked = (t: LightFacts, a: AddRow) =>
+    t.profile_own === 1 ? t.profile_site === 0 : a.profile_from === "download";
+
+  // What the lines say of a link's task once its look-up found `offer`: its
+  // row as the lines leave it, given as it stands.  Where the profile its
+  // link got takes nothing of an item that holds one kind alone, the line for
+  // that kind gives it another, unless a person picked the profile, or the
+  // line's makes nothing of the item either: its question then stays.  A
+  // picture without sound has no line, and is taken as it is while the one for
+  // pictures is on.  None for a list, an entry, or an action's file, nor once
+  // it started, since files are made under the profile it reads.
+  // `known`: the lines, where the caller has read them for a whole paste.
+  const lined = (t: TaskFacts, a: AddRow, offer: Offer, known?: LinkLines) =>
+    Effect.gen(function* () {
+      if (
+        t.input_index === null ||
+        t.follow !== undefined ||
+        t.started !== null ||
+        offer.list !== undefined ||
+        sourceOf(t) !== undefined ||
+        picked(t, a)
+      )
+        return undefined;
+      const only = onlyLines.some((l) => l === t.profile_line);
+      const base = {
+        ...t,
+        ...(only ? yield* followedOwn(t, a) : {}),
+        silent_clip: 0,
+      };
+      const plan = yield* planOf(base, a, offer);
+      const wrong = plan.wrongKind;
+      // A kind this download's own choices ask for is a pick as well.
+      if (wrong === undefined || plan.kind.layer === "add" || plan.kind.layer === "task")
+        return base;
+      // Looked up again, as on Retry, it keeps the line it was given while
+      // that still takes something, whatever the list says by now.
+      if (only && (yield* planOf(t, a, offer)).wrongKind === undefined) return undefined;
+      const lines = known ?? (yield* settings.linkLines(a.device ?? undefined));
+      const line = onlyLineFor(wrong.kind, wrong.has);
+      const profile = line && lines[line];
+      const to =
+        line !== undefined && profile !== undefined
+          ? {
+              ...base,
+              profile,
+              profile_own: 1,
+              profile_site: 1,
+              profile_line: line,
+              // It may be newer than the versions the task reads.
+              pin: Math.max(t.pin, yield* settings.currentPin),
+            }
+          : lines.pictures !== undefined
+            ? { ...base, silent_clip: 1 }
+            : undefined;
+      return to === undefined || (yield* planOf(to, a, offer)).wrongKind !== undefined ? base : to;
+    });
+  // What the lines give a link's task (`LinkLine`): what they gave it, or
+  // while it hasn't started, what they give in place of a person's pick.
+  const lineOfTask = (t: TaskFacts, a: AddRow, known?: LinkLines) =>
+    Effect.gen(function* () {
+      if (t.input_index === null) return undefined;
+      const at = linkAtOf(parse<Obj>(t.input));
+      if (at === undefined) return undefined;
+      if (!picked(t, a))
+        return { site: at.site, profile: profileOf(t, a), from: yield* taskFrom(t, a, known) };
+      if (t.started !== null || t.ended !== null) return undefined;
+      const lines = known ?? (yield* settings.linkLines(a.device ?? undefined));
+      const given = lineFor(lines, at);
+      const offer = parse<Offer>(t.offer);
+      const line = given.from === "yours" ? null : given.from;
+      const as = { ...t, profile_own: 1, profile_site: 1, profile_line: line };
+      const to = offer && (yield* lined({ ...as, profile: given.profile }, a, offer, lines));
+      return {
+        site: at.site,
+        profile: to?.profile ?? given.profile,
+        from: to?.profile_line ?? given.from,
+      };
+    });
+  // Writes what `lined` made of a task's row, where it differs; says whether it did.
+  const lineUp = (t: TaskFacts, to: TaskFacts) =>
+    to.profile === t.profile &&
+    to.profile_own === t.profile_own &&
+    to.profile_line === t.profile_line &&
+    to.silent_clip === t.silent_clip
+      ? Effect.succeed(false)
+      : Effect.as(
+          sql`UPDATE tasks_tasks SET profile = ${to.profile}, profile_own = ${to.profile_own},
+            profile_site = ${to.profile_site}, profile_line = ${to.profile_line},
+            silent_clip = ${to.silent_clip}, pin = ${to.pin}, revision = revision + 1
+            WHERE id = ${t.id}`,
+          true,
+        );
 
   // ---- The layers a task reads and what the planner knows of it.
 
@@ -3563,6 +3721,7 @@ export const makeTasks = (
       ...(r._tag === "link" && r.guessed ? { guessed: true as const } : {}),
       ...(t.library_type === null ? {} : { picked: t.library_type }),
       ...(a.client === BROUGHT ? { brought: true } : {}),
+      ...(t.silent_clip === 1 && !picked(t, a) ? { silent: true } : {}),
       // Whether SponsorBlock covers the item's site, or the link's before the
       // probe.  A copy an action makes fetches no segments; a remake does.
       sponsorBlock:
@@ -7700,7 +7859,8 @@ export const makeTasks = (
           const decision = yield* lists.decisionOf(t.id);
           const found = decision === undefined ? e.value.offer : asEntry(e.value.offer);
           const offer = (yield* lists.isSelf(t.id)) ? itemOffer(found) : found;
-          const plan = yield* planOf(t, a, offer);
+          const as = (yield* lined(t, a, offer)) ?? t;
+          const plan = yield* planOf(as, a, offer);
           // An entry's task knows its item by what its entry leads to (see docs/adr/0010-items-keyed-by-site-id.md),
           // a list it finds by its probe's key.
           const entry = offer.list === undefined ? decision : undefined;
@@ -7717,7 +7877,8 @@ export const makeTasks = (
           yield* sql.withTransaction(
             Effect.gen(function* () {
               yield* storeProbed(t, item, offer, e.value.fetchData);
-              if (offer.list === undefined) yield* copyOnceKnown(t, a, item);
+              yield* lineUp(t, as);
+              if (offer.list === undefined) yield* copyOnceKnown(as, a, item);
               if (
                 offer.list === undefined &&
                 t.input_index !== null &&
@@ -12288,27 +12449,27 @@ export const makeTasks = (
       };
     });
   // The profile a link of an add of several gets with no pick of its own,
-  // where its add named none: its site's, where the site remembers one, as
-  // the add gave it when made and a waiting paste's follow gives it
+  // where its add named none: its line's, but for the device's own, as the add
+  // gave it when made and a waiting paste's follow gives it
   // (`followProfiles`); none where the link reads its list's or its add's.
-  const sitePickOf = (
+  const linePickOf = (
     t: { readonly input: string | null; readonly input_index: number | null },
     a: AddRow,
   ) =>
     Effect.gen(function* () {
       if (t.input_index === null || a.profile_named === 1 || oneInput(a)) return undefined;
-      const site = siteOfInput(parse<Obj>(t.input));
-      return site === undefined ? undefined : (yield* settings.siteProfiles([site])).get(site);
+      const lines = yield* settings.linkLines(a.device ?? undefined);
+      const { profile, from } = lineFor(lines, linkAtOf(parse<Obj>(t.input)));
+      return from === "yours" ? undefined : { profile, from };
     });
   // Whether Follow changes a task: only one that reads a pick of its own;
-  // one reading its list's, its site's or its add's already is left as it
+  // one reading its list's, its line's or its add's already is left as it
   // is.  Its write and `plan`'s preview of it both ask.
   const followChanges = (t: { readonly profile_own: number; readonly profile_site: number }) =>
     t.profile_own === 1 && t.profile_site === 0;
   // What Follow leaves a task with, which its write and `plan`'s preview of
-  // it both read: its site's profile as one the site gave it
-  // (`sitePickOf`), else none of its own, so it reads its list's or its
-  // add's.
+  // it both read: its line's profile as one the line gave it (`linePickOf`),
+  // else none of its own, so it reads its list's or its add's.
   const followedOwn = (
     t: {
       readonly input: string | null;
@@ -12317,13 +12478,35 @@ export const makeTasks = (
     },
     a: AddRow,
   ) =>
-    Effect.map(t.follow === undefined ? sitePickOf(t, a) : Effect.succeed(undefined), (site) =>
-      site === undefined
-        ? ({ profile: null, profile_own: 0, profile_site: 0 } as const)
-        : ({ profile: site, profile_own: 1, profile_site: 1 } as const),
+    Effect.map(t.follow === undefined ? linePickOf(t, a) : Effect.succeed(undefined), (line) =>
+      line === undefined
+        ? ({ profile: null, profile_own: 0, profile_site: 0, profile_line: null } as const)
+        : ({
+            profile: line.profile,
+            profile_own: 1,
+            profile_site: 1,
+            profile_line: line.from,
+          } as const),
     );
+  // The same once its look-up found what it holds: the line for a link that
+  // holds only pictures or only sound may give it another (`lined`).
+  const followedRow = (t: TaskFacts, a: AddRow) =>
+    Effect.gen(function* () {
+      const own = yield* followedOwn(t, a);
+      const offer = parse<Offer>(t.offer);
+      const to = offer && (yield* lined({ ...t, ...own }, a, offer));
+      return to === undefined
+        ? { ...own, silent_clip: t.silent_clip }
+        : {
+            profile: to.profile,
+            profile_own: to.profile_own === 1 ? (1 as const) : (0 as const),
+            profile_site: to.profile_site,
+            profile_line: to.profile_line,
+            silent_clip: to.silent_clip,
+          };
+    });
   // Follow names where it goes back to, which the profile its list reads,
-  // else its site's (`sitePickOf`), else its add's, says, so what a person
+  // else its line's (`followedRow`), else its add's, says, so what a person
   // picks is what the link then reads: one a set of tasks that disagree
   // about keeps no name.
   const followNamed = (t: TaskFacts, acts: ReadonlyArray<Obj>) =>
@@ -12336,7 +12519,7 @@ export const makeTasks = (
           ? t.follow.profile
           : a === undefined
             ? undefined
-            : ((yield* sitePickOf(t, a)) ?? a.profile);
+            : ((yield* followedRow(t, a)).profile ?? a.profile);
       if (to === undefined || to === null) return acts;
       const named = { ...f, ...(yield* profileNamed("follow_profile", to)) };
       return acts.map((x) => (x === f ? named : x));
@@ -15955,24 +16138,27 @@ export const makeTasks = (
               // Which profile a task reads moves its pin forward, as its add's does.
               const current = yield* settings.currentPin;
               yield* sql`UPDATE tasks_tasks SET profile = ${p.profile}, profile_own = 1,
-                profile_site = 0, pin = max(pin, ${current}), revision = revision + 1
+                profile_site = 0, profile_line = NULL, pin = max(pin, ${current}),
+                revision = revision + 1
                 WHERE id = ${t.id}`;
               yield* reachedBy(reached);
             }
             paths.push(["profile"]);
           }
           if (p.inheritProfile === true && next("inheritProfile") === "apply") {
-            // A link with no pick of its own reads its site's profile at once
-            // where one applies (`sitePickOf`), as Follow named it, so no
+            // A link with no pick of its own reads its line's profile at once
+            // where one applies (`followedRow`), as Follow named it, so no
             // later follow moves it.
-            const to = yield* followedOwn(t, a);
+            const to = yield* followedRow(t, a);
             yield* keepUnder({ profile: to.profile, own: to.profile_own });
             if (!dry) {
               const reached = yield* followersOf(t);
               // Which profile a task reads moves its pin forward, as its add's does.
               const current = yield* settings.currentPin;
               yield* sql`UPDATE tasks_tasks SET profile = ${to.profile}, profile_own = ${to.profile_own},
-                profile_site = ${to.profile_site}, pin = max(pin, ${current}), revision = revision + 1
+                profile_site = ${to.profile_site}, profile_line = ${to.profile_line},
+                silent_clip = ${to.silent_clip}, pin = max(pin, ${current}),
+                revision = revision + 1
                 WHERE id = ${t.id}`;
               yield* reachedBy(reached);
             }
@@ -16696,6 +16882,11 @@ export const makeTasks = (
           p0.back !== undefined)
       )
         return refused("not_settable", ["patch", "accept"]);
+      if (
+        p0.inheritProfile === true &&
+        (p0.profile !== undefined || p0.remember === true || p0.accept !== undefined)
+      )
+        return refused("not_settable", ["patch", "inheritProfile"]);
       // An add of several links holds no choice of one download's own.
       const own1 = oneInput(a) ? undefined : ofOneLink(p0.choices);
       if (own1 !== undefined)
@@ -16764,7 +16955,7 @@ export const makeTasks = (
       const after: Record<string, unknown> = { ...w.after };
       const { saved, keys } = w;
       // A profile the add names covers each of its links: also the one it
-      // has already, while it came from the device or a link's site took
+      // has already, while it came from the device or a link's line took
       // another ("Which profile a link gets").
       let switching =
         p.profile != null &&
@@ -16789,6 +16980,10 @@ export const makeTasks = (
       if (p.inputs !== undefined && !same(p.inputs, parse(a.inputs)))
         skipped.push({ code: "inputs_fixed", ids: [], path: ["patch", "inputs"] });
       const unended = ts.filter((t) => t.ended === null);
+      if (p.inheritProfile === true && ts.some((t) => t.quiet !== 1))
+        skipped.push({ code: "not_settable", ids: [], path: ["patch", "inheritProfile"] });
+      const inheriting =
+        p.inheritProfile === true && a.profile_named === 1 && ts.every((t) => t.quiet === 1);
       let moves =
         p.versions === undefined
           ? []
@@ -16836,14 +17031,12 @@ export const makeTasks = (
         });
       else if (p.remember === true) {
         const tops = ts.filter((t) => t.input_index !== null);
-        const sitesNow = yield* settings.siteProfiles(
-          tops.flatMap((t) => siteOfInput(parse<Obj>(t.input)) ?? []),
-        );
+        const sitesNow = (yield* settings.linkLines(a.device ?? undefined)).sites;
         const gone = new Set<string>();
         // Each profile's state, read once.
         const states = new Map<string, string | undefined>();
         for (const t of tops) {
-          const site = siteOfInput(parse<Obj>(t.input));
+          const site = linkAtOf(parse<Obj>(t.input))?.site;
           const profile =
             switching && p.profile != null
               ? p.profile
@@ -16881,6 +17074,7 @@ export const makeTasks = (
       const changes =
         keys.length > 0 ||
         switching ||
+        inheriting ||
         moves.length > 0 ||
         wanting ||
         limiting ||
@@ -16892,7 +17086,7 @@ export const makeTasks = (
       // Its choices, profile or Use current versions making a task start
       // copying a video in Downloads ask first, as the task's own write
       // does: nothing is written.  A switch moves each task's pin forward
-      // and takes back the profile a link's site gave it, and Use current
+      // and takes back the profile a link's line gave it, and Use current
       // versions moves the pins of the tasks it names, as written below.
       const choices = p.choices;
       const movedTo = new Map(moves.map(([t, o]) => [t.id, o.target]));
@@ -16903,7 +17097,9 @@ export const makeTasks = (
             ? {
                 ...t,
                 pin,
-                ...(t.profile_site === 1 ? { profile: null, profile_own: 0, profile_site: 0 } : {}),
+                ...(t.profile_site === 1
+                  ? { profile: null, profile_own: 0, profile_site: 0, profile_line: null }
+                  : {}),
               }
             : { ...t, pin };
           const copying = yield* copyStarted(t, a, {
@@ -17052,11 +17248,20 @@ export const makeTasks = (
           yield* sql`UPDATE tasks_adds SET profile = ${p.profile ?? null},
             profile_from = 'download', profile_named = 1, revision = revision + 1
             WHERE key = ${key}`;
-          yield* sql`UPDATE tasks_tasks SET profile = NULL, profile_own = 0, profile_site = 0
+          yield* sql`UPDATE tasks_tasks SET profile = NULL, profile_own = 0, profile_site = 0,
+            profile_line = NULL
             WHERE add_key = ${key} AND profile_site = 1`;
           yield* sql`UPDATE tasks_tasks SET pin = max(pin, ${current}), revision = revision + 1
             WHERE add_key = ${key}`;
         }
+      }
+      if (inheriting) {
+        if (!dry) {
+          yield* sql`UPDATE tasks_adds SET profile_named = 0 WHERE key = ${key}`;
+          yield* followAddU(key);
+        }
+        for (const t of ts) reach.add(t.id);
+        paths.push(["inheritProfile"]);
       }
       if (remembering.length > 0) {
         if (!dry) {
@@ -19798,6 +20003,8 @@ export const makeTasks = (
       const ownLimit = onAdd ? a.speed_limit : t.speed_limit;
       const followed = speedLimitOf(t, a);
       const limitedLater = sites().limitedLater(stepRef(t, "fetch"), followed?.limit);
+      const lines = picked(t, a) ? yield* settings.linkLines(a.device ?? undefined) : undefined;
+      const line = yield* lineOfTask(t, a, lines);
       const facts = factsOf(t, a, q, {
         older: older.length > 0,
         tryable: t.ended === null && tryable(t),
@@ -19926,6 +20133,8 @@ export const makeTasks = (
         },
         choicesReach: choicesReachOf(t, takesList(plan.choices, knownOf(t, a).names)),
         readsProfile: profileOf(t, a),
+        profileFrom: yield* taskFrom(t, a, lines),
+        ...(line === undefined ? {} : { line }),
         ...(followed === undefined
           ? {}
           : { followsSpeedLimit: onAdd ? { limit: followed.limit, from: "own" } : followed }),
@@ -20120,22 +20329,6 @@ export const makeTasks = (
         back === undefined || !open
           ? []
           : yield* backOffer({ _tag: "add", key }, back.profile, back.rows);
-      // A pick is the sites' when every one of its links' sites remembers
-      // it; only a pick's links are read through the site rules.
-      const linkSites =
-        a.profile_from === "download"
-          ? parse<Array<Obj>>(a.inputs)!.map((i) => siteOfInput(i))
-          : undefined;
-      const remembered =
-        linkSites === undefined
-          ? undefined
-          : yield* settings.siteProfiles(linkSites.flatMap((s) => s ?? []));
-      const profileFrom =
-        linkSites !== undefined &&
-        remembered !== undefined &&
-        linkSites.every((s) => s !== undefined && remembered.get(s) === a.profile)
-          ? "site"
-          : a.profile_from;
       return {
         _tag: "add",
         ref: { _tag: "add", key },
@@ -20164,7 +20357,7 @@ export const makeTasks = (
         // The session a watch look-up is bound to is the core's, not a fact
         // a client reads or writes back.
         facts: (({ session: _session, ...rest }) => rest)(factsOfAdd(a)),
-        profileFrom,
+        profileFrom: yield* fromOf(a),
         ...(a.profile_named === 1 ? { profileNamed: true } : {}),
         ...(a.language === null ? {} : { language: a.language }),
         repeats: parse<ReadonlyArray<Repeat>>(a.repeats) ?? [],
@@ -21616,6 +21809,7 @@ export const makeTasks = (
     readonly profile?: string; // none for a draft of your defaults
     // For a link of an add's draft: where its profile came from.
     readonly profileFrom?: ProfileFrom;
+    readonly line?: { readonly site: string; readonly profile: string; readonly from: ProfileFrom };
     readonly pin: number;
     readonly plan: Plan;
     readonly editable?: (key: string) => Editable | undefined;
@@ -21655,6 +21849,7 @@ export const makeTasks = (
         ...(o.sample === undefined ? {} : { sample: o.sample }),
         profile: used ?? null,
         ...(o.profileFrom === undefined ? {} : { profileFrom: o.profileFrom }),
+        ...(o.line === undefined ? {} : { line: o.line }),
         pin: o.pin,
         choices: resolvedView(o.plan, {
           ...(o.editable === undefined ? {} : { editable: o.editable }),
@@ -22040,9 +22235,16 @@ export const makeTasks = (
         : t;
       const again = restarts ? restarted(t, pin) : versioned;
       const moved: TaskFacts = profile
-        ? { ...again, profile: p.profile!, profile_own: 1, profile_site: 0, pin }
+        ? {
+            ...again,
+            profile: p.profile!,
+            profile_own: 1,
+            profile_site: 0,
+            profile_line: null,
+            pin,
+          }
         : inherit
-          ? { ...again, ...(yield* followedOwn(t, a)), pin }
+          ? { ...again, ...(yield* followedRow(t, a)), pin }
           : again;
       const own =
         p.choices !== undefined && applies("choices")
@@ -22123,10 +22325,13 @@ export const makeTasks = (
     });
   // Each input's plan, with what a new add of it would repeat; `light`
   // leaves out what else the library and the queue hold for its item, which
-  // reads the database per link.
+  // reads the database per link.  `at` and `libraryType` are the core's own,
+  // for the link's profile and names, and never go out.
   const inputPlans = (inputs: ReadonlyArray<Obj>, light = false) =>
     Effect.gen(function* () {
-      const out: Array<Obj & { readonly taken: boolean; readonly libraryType?: string }> = [];
+      const out: Array<
+        Obj & { readonly taken: boolean; readonly libraryType?: string; readonly at?: LinkAt }
+      > = [];
       const taken = takings(inputs);
       const verdicts = yield* verdictsOf(
         taken.flatMap((t) => ("link" in t && t.link?.item !== undefined ? [t.link.item] : [])),
@@ -22167,6 +22372,10 @@ export const makeTasks = (
           ...(t._tag === "repeat" ? { repeatOf: t.of } : {}),
           ...(r.unclaimed === true ? { unclaimed: true } : {}),
           ...(r.libraryType === undefined ? {} : { libraryType: r.libraryType }),
+          at: {
+            site: r.profileSite,
+            ...(r.libraryType === undefined ? {} : { libraryType: r.libraryType }),
+          },
         });
       }
       return out;
@@ -22323,12 +22532,12 @@ export const makeTasks = (
         // Each link's profile, as its add would resolve it.
         const resolved = yield* profilesFor(
           named,
-          ips.map((ip) => ip["site"] as string | undefined),
+          ips.map((ip) => ip.at),
           session.device,
           inputs.length === 1,
         );
         for (const [j, ip] of ips.entries()) {
-          const { libraryType, ...seen } = ip as typeof ip & { libraryType?: string };
+          const { libraryType, at: _at, ...seen } = ip;
           const mine = resolved.each[j]!;
           const { layers, pinned, acts } = yield* underOf(mine.profile);
           const input: Obj = { ...seen, actions: downloadsOf(seen, pinned) };
@@ -22366,6 +22575,7 @@ export const makeTasks = (
             sample: p.type,
             profile: mine.profile,
             profileFrom: mine.from,
+            ...(ip.at === undefined ? {} : { line: { site: ip.at.site, ...mine.line } }),
             pin,
             plan: p.plan,
             ...(of._tag === "add" ? { checked: of.checked } : {}),
@@ -22457,7 +22667,7 @@ export const makeTasks = (
                 : Object.fromEntries(Object.entries(choices ?? {}).filter(([k]) => k !== own1.key)),
             );
             // As the add's write switches it (`writeAddU`): a named profile
-            // also takes back the one a link's site gave its task.
+            // also takes back the one a link's line gave its task.
             const switched =
               ref["_tag"] === "add" &&
               item.patch["profile"] != null &&
@@ -22470,14 +22680,14 @@ export const makeTasks = (
               ref["_tag"] !== "task" || onAdd
                 ? undefined
                 : item.patch["profile"] !== undefined
-                  ? { profile: item.patch["profile"] as string, profile_own: 1 }
+                  ? { profile: item.patch["profile"] as string, profile_own: 1, profile_site: 0 }
                   : item.patch["inheritProfile"] === true && followChanges(t)
-                    ? yield* followedOwn(t, a)
+                    ? yield* followedRow(t, a)
                     : undefined;
             const read = ownWrite === undefined ? t : { ...t, ...ownWrite };
             // A task with a profile of its own keeps it whatever its add's,
             // and one that follows its list's does too.
-            // What the switch takes back: a profile its link's site gave
+            // What the switch takes back: a profile its link's line gave
             // this task, or the list task it follows.
             const sited =
               switched && (read.profile_own === 1 ? t.profile_site === 1 : read.follow?.site === 1);
@@ -22498,8 +22708,11 @@ export const makeTasks = (
             // Its names read what the task's own plan reads (`planOf`).
             const origin = yield* originLists(t.id);
             const src = sourceOf(t);
+            // A clip without sound is taken as it is only until a profile is
+            // picked for it.
+            const repicked = switched && item.patch["profile"] !== profileOf(t, a);
             const known = {
-              ...knownOf(t, a),
+              ...knownOf(repicked ? { ...read, silent_clip: 0 } : read, a),
               ...(origin.length === 0 ? {} : { origin }),
               ...(src === undefined ? {} : { beside: { stem: src.stem }, sponsorBlock: false }),
             };
@@ -22977,63 +23190,149 @@ export const makeTasks = (
       return yield* lists.under(own);
     });
 
-  // A paste waiting quietly for its Download follows its links' sites'
-  // profiles and its device's own, as it follows new versions
+  // A paste waiting quietly for its Download follows the lines its links get
+  // their profile by, its device's own among them, as it follows new versions
   // (`recheckVersions`), so what its rows show is what its Download
   // starts: each link gets what an add made now would give it ("Which
-  // profile a link gets").  A profile its add named stays, as does one a
+  // profile a link gets"), one looked up already what `lined` says of what
+  // it holds.  A profile its add named stays, as does one a
   // person gave a task of its own, and an add any of whose tasks is no
   // longer quiet is left as it is.
   const followProfiles = Effect.gen(function* () {
     const keys = new Set((yield* select({ quietLookUp: true })).rows.map(({ t }) => t.add_key));
+    const changed = new Map<string, boolean>();
     for (const key of keys) {
-      const seen = yield* tasksOfAdd(key);
+      const device = (yield* addRow(key))?.device ?? "";
+      if (!changed.has(device)) {
+        const lines = yield* settings.linkLines(device === "" ? undefined : device);
+        const now_ = JSON.stringify([lines, ...lines.sites]);
+        changed.set(device, linesTold.get(device) !== now_);
+        linesTold.set(device, now_);
+      }
       yield* lockingAll(
-        seen.map((t) => t.id),
-        Effect.gen(function* () {
-          const a = yield* addRow(key);
-          const ts = yield* tasksOfAdd(key);
-          if (a === undefined || a.profile_named === 1) return;
-          if (ts.length === 0 || ts.some((t) => t.quiet !== 1)) return;
-          const tops = ts.filter((t) => t.input_index !== null);
-          const one = oneInput(a);
-          const r = yield* profilesFor(
-            undefined,
-            tops.map((t) => siteOfInput(parse<Obj>(t.input))),
-            a.device ?? undefined,
-            one,
-          );
-          const current = yield* settings.currentPin;
-          const moved = new Set<string>();
-          // The add's record changes with where its profile came from
-          // alone, so its watchers hear it whatever moved below.
-          const added = r.add !== a.profile || r.from !== a.profile_from;
-          if (added) {
-            yield* sql`UPDATE tasks_adds SET profile = ${r.add}, profile_from = ${r.from},
-              revision = revision + 1 WHERE key = ${key}`;
-            if (r.add !== a.profile) for (const t of ts) moved.add(t.id);
-          }
-          for (const [j, t] of tops.entries()) {
-            if (t.profile_own === 1 && t.profile_site === 0) continue;
-            const e = r.each[j]!;
-            const own = e.own ? e.profile : null;
-            const had = t.profile_site === 1 ? t.profile : null;
-            if (own === had) continue;
-            yield* sql`UPDATE tasks_tasks SET profile = ${own}, profile_own = ${own === null ? 0 : 1},
-              profile_site = ${own === null ? 0 : 1} WHERE id = ${t.id}`;
-            moved.add(t.id);
-          }
-          if (!added && moved.size === 0) return;
-          for (const id of moved) {
-            yield* sql`UPDATE tasks_tasks SET pin = max(pin, ${current}), revision = revision + 1
-              WHERE id = ${id}`;
-            yield* reofferU(id);
-          }
-          yield* hub.publish({ type: "add", key });
-        }),
+        (yield* tasksOfAdd(key)).map((t) => t.id),
+        followAddU(key, changed.get(device)),
       );
     }
+    for (const device of linesTold.keys()) if (!changed.has(device)) linesTold.delete(device);
   });
+  // The lines each device's waiting pastes were last told of: this also runs
+  // for a new version of any profile, which moves no line.  None for a device
+  // with no paste waiting, whose lines move untold.
+  const linesTold = new Map<string, string>();
+  // One paste's, its caller holding its tasks' locks.  `linesMoved`: the lines
+  // changed, so the links whose profile a person picked are told too: it
+  // stays, but their records say what they would get without it (`line`).
+  const followAddU = (key: string, linesMoved = false) =>
+    Effect.gen(function* () {
+      const a = yield* addRow(key);
+      const ts = yield* tasksOfAdd(key);
+      if (a === undefined) return;
+      const own = (t: TaskFacts) => t.profile_own === 1 && t.profile_site === 0;
+      if (linesMoved)
+        yield* hub.publishAll(
+          ts
+            .filter((t) => t.quiet === 1 && (a.profile_named === 1 || own(t)))
+            .map((t) => ({ type: "task", key: t.id }) as const),
+        );
+      if (ts.length === 0 || a.profile_named === 1 || ts.some((t) => t.quiet !== 1)) return;
+      const tops = ts.filter((t) => t.input_index !== null);
+      const one = oneInput(a);
+      const r = yield* profilesFor(
+        undefined,
+        tops.map((t) => linkAtOf(parse<Obj>(t.input))),
+        a.device ?? undefined,
+        one,
+      );
+      const current = yield* settings.currentPin;
+      const moved = new Set<string>();
+      // The add's record changes with where its profile came from
+      // alone, so its watchers hear it whatever moved below.
+      const added = r.add !== a.profile || r.from !== a.profile_from;
+      if (added) {
+        yield* sql`UPDATE tasks_adds SET profile = ${r.add}, profile_from = ${r.from},
+          revision = revision + 1 WHERE key = ${key}`;
+        if (r.add !== a.profile) for (const t of ts) moved.add(t.id);
+      }
+      const now_ = { ...a, profile: r.add, profile_from: r.from };
+      const lines = yield* settings.linkLines(a.device ?? undefined);
+      for (const [j, t] of tops.entries()) {
+        if (own(t)) continue;
+        const e = r.each[j]!;
+        const line = e.own ? (e.from as LightRow["profile_line"]) : null;
+        const given = {
+          ...t,
+          profile: e.own ? e.profile : null,
+          profile_own: e.own ? 1 : 0,
+          profile_site: e.own ? 1 : 0,
+          profile_line: line,
+        };
+        const offer = parse<Offer>(t.offer);
+        const to = (offer && (yield* lined(given, now_, offer, lines))) ?? given;
+        if (yield* lineUp(t, to)) moved.add(t.id);
+      }
+      if (!added && moved.size === 0) return;
+      for (const id of moved) {
+        yield* sql`UPDATE tasks_tasks SET pin = max(pin, ${current}), revision = revision + 1
+          WHERE id = ${id}`;
+        yield* reofferU(id);
+      }
+      // The others say why they have their profile too, which moved with the add's.
+      const told = added ? ts.filter((t) => !moved.has(t.id)) : [];
+      for (const t of told)
+        yield* sql`UPDATE tasks_tasks SET revision = revision + 1 WHERE id = ${t.id}`;
+      yield* hub.publishAll([
+        ...told.map((t) => ({ type: "task", key: t.id }) as const),
+        { type: "add", key },
+      ]);
+    });
+  // The profile the person at `device` mostly picks by hand for the links
+  // that would get its own, which the offer of the lines proposes in its place
+  // (settings.ts, `linesNotices`): one of the last `PICKS` such adds since
+  // `since`, when the device's own was set, counts once each, and more than
+  // half of at least `ENOUGH` name it.  One that makes videos alone, since a
+  // person who picks sound for songs wants no lecture as sound.
+  const usualProfile = (device: string, since: Micros | undefined) =>
+    Effect.gen(function* () {
+      const lines = yield* settings.linkLines(device);
+      const rows = yield* sql<{ inputs: string; profile: string; profile_from: ProfileFrom }>`
+        SELECT a.inputs, a.profile, a.profile_from FROM tasks_adds a
+        WHERE a.device = ${device} AND a.client NOT IN (${BROUGHT}, 'mcp')
+          AND a.profile_from IN ('yours', 'download') AND a.added >= ${since ?? 0}
+          AND EXISTS (SELECT 1 FROM tasks_tasks t
+            WHERE t.add_key = a.key AND NOT (${sql.literal(quietWhere)}))
+        ORDER BY a.added DESC LIMIT ${PICKS * 5}`;
+      const counted = rows
+        .filter((a) =>
+          parse<ReadonlyArray<Obj>>(a.inputs)!.some((i) => {
+            const at = linkAtOf(i);
+            return (
+              at !== undefined &&
+              !lines.sites.has(at.site) &&
+              !kindLines.some((k) => k === at.libraryType)
+            );
+          }),
+        )
+        .slice(0, PICKS);
+      if (counted.length < ENOUGH) return undefined;
+      const votes = new Map<string, number>();
+      for (const a of counted)
+        if (a.profile_from === "download" && a.profile !== lines.yours)
+          votes.set(a.profile, (votes.get(a.profile) ?? 0) + 1);
+      const most = [...votes].find(([, n]) => n * 2 > counted.length)?.[0];
+      if (most === undefined) return undefined;
+      const s = yield* settings.layers(most, yield* settings.currentPin);
+      const kind = resolve(
+        {
+          ...(s.profile === undefined ? {} : { profile: s.profile }),
+          ...(s.defaults === undefined ? {} : { defaults: s.defaults }),
+          types: s.types,
+        },
+        undefined,
+        { homes: env.homes, home: env.home, off: offParts },
+      ).kind.value;
+      return kind === "video" ? most : undefined;
+    });
   const recheckVersions = Effect.gen(function* () {
     yield* followProfiles;
     // A paste's task waiting quietly for its Download (`quietWhere`)
@@ -23348,6 +23647,7 @@ export const makeTasks = (
     preview,
     copyOf,
     recheckVersions,
+    usualProfile,
     // Runs `self` holding the lock of every task the refs reach now, taken
     // parents first (`lockingAll`), with the refs narrowed to those tasks, so no engine
     // change lands between an atomic call's check and its writes, and its
@@ -23823,7 +24123,12 @@ export const makeTasks = (
             } else {
               const id = randomId("t");
               idOf.set(i, id);
-              kept.push({ input: { ...inputs[i], url: t.link.cleaned }, i, id, site: t.link.site });
+              kept.push({
+                input: { ...inputs[i], url: t.link.cleaned },
+                i,
+                id,
+                site: t.link.profileSite,
+              });
             }
           }
         }
@@ -23842,7 +24147,7 @@ export const makeTasks = (
         if (kept.length === 0) return { _tag: "refused", skipped } as const;
         const resolved = yield* profilesFor(
           p.profile,
-          kept.map((k) => k.site),
+          kept.map((k) => linkAtOf(k.input)),
           session.device,
           inputs.length === 1,
         );
@@ -23978,12 +24283,12 @@ export const makeTasks = (
                   const type = picked ?? (yield* pickAtAdd(input));
                   yield* sql`
                   INSERT INTO tasks_tasks (id, add_key, input, input_index, want, want_at, want_device, want_client, added, pin, library_type, turn_order,
-                    profile, profile_own, profile_site)
+                    profile, profile_own, profile_site, profile_line)
                   VALUES (${id}, ${key}, ${JSON.stringify(input)}, ${i},
                     ${now_ ? "now" : null}, ${now_ ? at : null}, ${now_ ? session.device : null},
                     ${now_ ? session.client : null}, ${at}, ${pin}, ${type ?? null},
                     ${turnOrderOf(i)}, ${own ?? null}, ${own === undefined ? 0 : 1},
-                    ${own === undefined ? 0 : 1})`;
+                    ${own === undefined ? 0 : 1}, ${own === undefined ? null : resolved.each[j]!.from})`;
                   // A link naming both is copied while its task takes its
                   // item or asks which it takes; without Download again,
                   // left out while it copies an item in Downloads, as a link

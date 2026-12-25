@@ -42,6 +42,7 @@ import type { SqlClient } from "effect/sql";
 import { type Area, partsOff } from "@arroxy/contract/areas";
 import { failures } from "@arroxy/contract/codes";
 import { choiceMessages, settingKeyMessages } from "@arroxy/contract/values";
+import { isLineSetting } from "./link-profiles.ts";
 import type { Made } from "./planner.ts";
 import type { DevicePref } from "./settings.ts";
 import { type Micros, now, utcDay } from "./time.ts";
@@ -75,6 +76,8 @@ const things = [
   "explore_open",
   "sign_in",
   "choose_first",
+  // A line of the profiles for links was set, or its offer taken.
+  "link_profiles",
   "own_profile",
   "list",
   "clip",
@@ -328,6 +331,18 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
     (c.method === "add" && facts["lookUp"] !== true && objOf(p["choices"])["*"] === "ask")
       ? ["choose_first"]
       : [];
+  const lined = did.some((i) => {
+    const ref = objOf(i["ref"]);
+    const patch = objOf(i["patch"]);
+    return (
+      (ref["_tag"] === "setting" && isLineSetting(ref["key"])) ||
+      (ref["_tag"] === "site" && patch["profile"] !== undefined) ||
+      patch["oneProfile"] !== undefined ||
+      patch["remember"] === true
+    );
+  })
+    ? ["link_profiles"]
+    : [];
   const reports = did.filter((i) => objOf(i["ref"])["_tag"] === "feedback");
   const reported = [
     ...(reports.some((i) => objOf(i["ref"])["about"] !== undefined) ? ["report_download"] : []),
@@ -335,7 +350,7 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
   ];
   const timing = (c.method === "add" ? [p] : did.map((i) => objOf(i["patch"]))).flatMap(timingOf);
   const reset = did.some((i) => objOf(i["ref"])["_tag"] === "reset_arroxy") ? ["reset"] : [];
-  const features = [...chose, ...reported, ...timing, ...reset];
+  const features = [...chose, ...lined, ...reported, ...timing, ...reset];
   if (c.client === "cli") return ["used", "cli", ...features];
   if (c.client === "mcp") return ["used", "mcp", `agent.${agentOf(c.agent)}`, ...features];
   const window = c.client === "renderer" ? ["window"] : [];

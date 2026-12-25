@@ -13,7 +13,7 @@ import { makeFiles } from "../src/files.ts";
 import { makeHub } from "../src/hub.ts";
 import { cachedComputerProxy, type ComputerProxy, FRESH } from "../src/computerProxy.ts";
 import type { Micros } from "../src/time.ts";
-import { siteOfWord, siteRules } from "../src/sites.ts";
+import { profileSiteOfWord, siteRules } from "../src/sites.ts";
 import type { Feedback } from "../src/feedback.ts";
 import { makeVotes } from "../src/votes.ts";
 import { type Item, makeSettings, type Obj, type Report, type Written } from "../src/settings.ts";
@@ -44,7 +44,7 @@ const setupOn = (
     const rules = siteRules({ fixture: false });
     const settings = makeSettings(db.sql, hub, {
       os: hotkeyOs,
-      sites: { of: (w) => siteOfWord(rules, w), hostsOf: rules.hostsOf },
+      sites: { of: (w) => profileSiteOfWord(rules, w), hostsOf: rules.hostsOf },
       ...(reportsOnByDefault === undefined ? {} : { usageReportsOnByDefault: reportsOnByDefault }),
       ...(siteKeyChanged === undefined ? {} : { siteKeyChanged }),
       computerProxy: () => Effect.sync(() => computer.proxy),
@@ -583,20 +583,24 @@ it.effect(
 );
 
 it.effect(
-  "remove hides a profile, moves the devices using it to 1080p video, makes the sites that remembered it forget it, and Undo puts them all back",
+  "remove hides a profile, moves the devices using it to 1080p video, switches off the lines that gave it to a site's links or to music, and Undo puts them all back, as it does a line removed while its profile is hidden",
   () =>
     Effect.gen(function* () {
-      const { settings, device, profile, remove, setActive, run, record, site } = yield* setup;
+      const { settings, device, profile, remove, setActive, run, record, site, one, siteRecord } =
+        yield* setup;
       yield* profile("mine", { new: true, name: "Mine" });
       yield* profile("other", { new: true, name: "Other" });
       yield* setActive("mine");
+      const music = { _tag: "setting", key: "music_profile" } as const;
+      yield* one([{ ref: music, patch: { value: { profile: "mine", on: true } } }]);
       yield* site("instagram", "mine");
       yield* site("pinterest", "mine");
       yield* site("tiktok", "other");
       const remembered = () =>
-        Effect.map(settings.siteProfiles(["instagram", "pinterest", "tiktok"]), (m) =>
-          Object.fromEntries(m),
-        );
+        Effect.map(settings.linkLines(device), (l) => ({
+          ...Object.fromEntries(l.sites),
+          ...(l.music === undefined ? {} : { music: l.music }),
+        }));
       expect(yield* settings.activeProfile(device)).toBe("mine");
       const dev = yield* settings.deviceRecord(device, device);
       expect(dev).toMatchObject({
@@ -624,8 +628,11 @@ it.effect(
           code: "profile_removed_sites",
           params: { count: 2, of: { _tag: "site", where: { ids: ["instagram", "pinterest"] } } },
         },
+        { code: "profile_removed_lines", params: { count: 1, lines: ["music_profile"] } },
       ]);
       expect(yield* remembered()).toEqual({ tiktok: "other" });
+      const asleep = { profile: "mine", off: true };
+      expect((yield* siteRecord("instagram")).spec).toEqual(asleep);
       // The notice's sites still list, so a client can name them.
       expect(
         (yield* settings.sitePlaces({ ids: ["instagram", "pinterest"] })).map((p) => p.key),
@@ -638,16 +645,76 @@ it.effect(
       expect((yield* remove("mine")).outcome).toBe("unchanged");
 
       const undo = (yield* run(removed.actions![0]))!;
-      expect(undo.map((r) => r.outcome)).toEqual(["changed", "changed", "changed", "changed"]);
+      expect(undo.map((r) => r.outcome)).toEqual(Array(5).fill("changed"));
       expect(yield* settings.activeProfile(device)).toBe("mine");
       expect(yield* remembered()).toEqual({
         instagram: "mine",
         pinterest: "mine",
+        music: "mine",
         tiktok: "other",
       });
       expect((yield* record("mine")).state).toBe("active");
       // Bug: Undo put the profile last; it goes back where it stood.
       expect(yield* settings.profileKeys({ builtIn: false })).toEqual(["mine", "other"]);
+
+      yield* remove("mine");
+      const forgot = yield* site("instagram", null);
+      expect((yield* run(forgot.actions![0]))!.map((r) => r.outcome)).toEqual(["changed"]);
+      expect((yield* siteRecord("instagram")).spec).toEqual(asleep);
+    }),
+);
+
+it.effect(
+  "a person who used Arroxy before the lines keeps their links' profiles and is offered the lines: Try it switches them on, its Undo offers them again, and Not now ends the offer",
+  () =>
+    Effect.gen(function* () {
+      const { settings, device, run, one } = yield* setup;
+      const offer = Effect.map(settings.deviceRecord(device, device), (d) => {
+        expect(Result.isSuccess(decodeStrict(AnyRecord, d))).toBe(true);
+        expect(strayActions(d)).toEqual([]);
+        return (
+          d!.notices as ReadonlyArray<{ code: string; actions: ReadonlyArray<{ code: string }> }>
+        ).find((n) => n.code === "link_profiles");
+      });
+      const on = Effect.map(settings.linkLines(device), (lines) =>
+        Object.keys(lines)
+          .filter((k) => k !== "sites" && k !== "yours")
+          .toSorted(),
+      );
+      // Someone new has them from the start, and is offered nothing.
+      expect(yield* on).toEqual(["music", "pictures", "podcasts", "sound"]);
+      expect(yield* offer).toBeUndefined();
+
+      yield* settings.offerLines;
+      expect(yield* on).toEqual([]);
+      const press = (code: string) =>
+        Effect.flatMap(offer, (n) => run(n!.actions.find((a) => a.code === code)));
+      const was = (yield* settings.settingRecord("music_profile")).spec;
+      expect(yield* press("turn_on_link_profiles")).toMatchObject(
+        Array(4).fill({ outcome: "changed" }),
+      );
+      expect(yield* on).toEqual(["music", "pictures", "podcasts", "sound"]);
+      expect(yield* offer).toBeUndefined();
+      yield* one(
+        ["music_profile", "podcasts_profile", "pictures_profile", "sound_profile"].map((key) => ({
+          ref: { _tag: "setting", key },
+          patch: { value: null },
+        })) as never,
+      );
+      expect((yield* settings.settingRecord("music_profile")).spec).toEqual(was);
+      // Setting one line is an answer too, and leaves the others off.
+      yield* one([
+        {
+          ref: { _tag: "setting", key: "music_profile" },
+          patch: { value: { profile: "builtin.audio", on: true } },
+        },
+      ]);
+      expect(yield* offer).toBeUndefined();
+      expect(yield* on).toEqual(["music"]);
+      yield* one([{ ref: { _tag: "setting", key: "music_profile" }, patch: { value: null } }]);
+      yield* press("dismiss");
+      expect(yield* offer).toBeUndefined();
+      expect(yield* on).toEqual([]);
     }),
 );
 

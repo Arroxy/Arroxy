@@ -106,7 +106,7 @@ import {
   TryAnswer,
 } from "./codes.ts";
 import { Action, Failure, Hold, Notice, Wait } from "./outcomes.ts";
-import { EntryNumbers, Format, Offer, PartPick } from "./plan.ts";
+import { EntryNumbers, Format, LinkLine, Offer, PartPick } from "./plan.ts";
 import { Question } from "./questions.ts";
 import {
   AddOne,
@@ -639,6 +639,12 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // list's, else its add's (never none).  A client names it by this, never
   // by guessing it from the add.
   readsProfile: ProfileKey,
+  // Which line gave it that profile, or that it was picked for this download;
+  // absent from a core older than the lines.
+  profileFrom: opt(ProfileFrom),
+  // What its link's line gave it, or while it hasn't started, gives it with
+  // no pick; absent for a list's entry and for what is no link.
+  line: opt(LinkLine),
   // The speed limit it follows: its own (`spec.speedLimit`), else that of the
   // nearest list task above it that has one (`task`), else its add's; absent
   // with none, and once a download has ended.  A download goes at the lower of
@@ -869,10 +875,10 @@ export const AddRecord = record("add", OwnText, AddOne, {
   added: Stamp,
   facts: AddFacts,
   // Where its profile came from: `download`, picked for it by the add or an
-  // edit of it, unless the add named what each link would get anyway, or
-  // every one of its links' sites remembers it; else `site` when its one
-  // link's site gave it, else `yours`.  A link of several whose site gave it a profile of its own
-  // is its task's.
+  // edit of it, unless the add named what each link would get anyway, or one
+  // line gives it to every one of its links; else the line its one link came
+  // by, else `yours`.  A link of several that came by a line of its own has it
+  // on its task.
   profileFrom: ProfileFrom,
   // The add, or an edit of it, named its profile, which then stays whatever
   // its sites' and the device's profiles do; a client planning the add's

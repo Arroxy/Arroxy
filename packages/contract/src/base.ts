@@ -363,12 +363,18 @@ export const ProfileState = enumOf("ProfileState", {
 });
 // Where a link's profile came from, highest first (ARCHITECTURE.md, Adds
 // and subscriptions, "Which profile a link gets"): the download's own pick,
-// its site's, or the device's.  A pick equal to what the site remembers is
-// the site's, since it is the site's profile that shows.
+// one of the lines a person sees and changes: its site's, its kind of
+// link's, the device's, or, where that one takes nothing of what the link
+// holds, the line for that one thing.  A pick equal to what a line gives is
+// the line's, since it is the line's profile that shows.
 export const ProfileFrom = enumOf("ProfileFrom", {
   download: "Picked for this download",
   site: "The profile its site remembers",
+  music: "The profile for music",
+  podcasts: "The profile for podcasts",
   yours: "Your profile, which new downloads use",
+  pictures: "The profile for a link with only pictures, where the one before it takes none",
+  sound: "The profile for a link with only sound, where the one before it takes none",
 });
 
 export const ClientKind = annotate(

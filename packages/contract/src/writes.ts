@@ -565,6 +565,11 @@ export const AddW = writable(
     versions: UseCurrent,
     back: Back,
     accept: AddAccept,
+    // Takes back the profile it was given: each link gets what its line
+    // gives, as an add that names none, and follows it while the paste waits
+    // for its Download.  Refused as `not_settable` once any of it is past
+    // that, and beside `profile`, `remember` or `accept` as `conflict`.
+    inheritProfile: Yes,
     // Remember for its sites: the add's profile, the one this patch names
     // or else the one it has, becomes the profile of each site its links
     // are at, in this same write, so the add and its sites never disagree
@@ -834,6 +839,11 @@ export const DeviceW = writable(
     zoom: unsettable(Zoom, "The window's zoom, in percent"),
     notifications: unsettable(Schema.Boolean, "Notify when downloads need a person"),
     searchEngine: unsettable(SearchEngine, "Explore's search engine"),
+    // Its profile for every link, each line of the sites' and kinds' asleep.
+    oneProfile: unsettable(
+      Schema.Boolean,
+      "Every link gets its profile, but where that takes nothing of what the link holds",
+    ),
   },
   {
     ...dismiss,
@@ -849,12 +859,16 @@ export const DeviceW = writable(
 // A site's own settings, apart from its sign-in, so signing out never
 // forgets them and forgetting them never signs out.  `profile`: the profile
 // its links get when an add names none, above the device's own profile;
-// `null` forgets it.  A removed profile is refused per ref; removing a
-// profile forgets it on every site that named it (settings.ts, "Removing a
-// profile").
+// `null` forgets it.  `off`: its links go by the next line, and it keeps its
+// profile, a removed one too.  A removed profile is refused per ref while it
+// is on; removing a profile switches it off on every site that named it
+// (settings.ts, "Removing a profile").
 export const SiteW = writable(
   {
     profile: unsettable(ProfileKey, "The profile its links get when an add names none"),
+    // The profile is kept but its links go by the next line.  Off by itself
+    // once its profile is removed; set again with a profile, it is on.
+    off: unsettable(Yes, "Keep its profile, but don't use it"),
   },
   {},
 );

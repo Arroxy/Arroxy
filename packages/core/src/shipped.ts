@@ -24,6 +24,21 @@ type Obj = { readonly [key: string]: unknown };
  */
 export const STARTING_PROFILE = `${BUILT_IN_PREFIX}1080p`;
 
+/**
+ * Whether music and podcasts come as sound for a person who never chose what
+ * their links get: the one value that decides it for new installs.  One who
+ * updates or comes from old Arroxy is asked instead (settings.ts,
+ * `offerLines`).
+ */
+const SOUND_BY_ITSELF = true;
+/** The lines that pick a link's profile by themselves, as Arroxy ships them. */
+export const shippedLines = {
+  music_profile: { profile: `${BUILT_IN_PREFIX}audio`, on: SOUND_BY_ITSELF },
+  podcasts_profile: { profile: `${BUILT_IN_PREFIX}audio`, on: SOUND_BY_ITSELF },
+  pictures_profile: { profile: `${BUILT_IN_PREFIX}images`, on: true },
+  sound_profile: { profile: `${BUILT_IN_PREFIX}audio`, on: true },
+} as const;
+
 // The OS's folders by role, as Host reads them (the XDG user folders on
 // Linux): the places a folder choice names.  Absolute paths on the
 // core's machine.

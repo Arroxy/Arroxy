@@ -87,7 +87,7 @@ import {
   browserReader,
   makeSites,
   siteKeysOf,
-  siteOfWord,
+  profileSiteOfWord,
   siteRules,
   type Sites,
 } from "./sites.ts";
@@ -673,13 +673,15 @@ export const runDaemon = (
         // Host is made below; read only once a device's record or write asks.
         firstStartFacts: () => Effect.suspend(() => host.firstStartFacts),
         votes,
+        // Tasks is made below; read only for a device's record.
+        usualProfile: (device, since) => Effect.suspend(() => tasks.usualProfile(device, since)),
         firstStartDone: () => Effect.suspend(() => host.firstStartDone),
         // Sites is made below; a key set before it exists ends no allowance.
         siteKeyChanged: (site) =>
           Effect.suspend(() => (sites === undefined ? Effect.void : sites.siteKeyChanged(site))),
         // Made below; read only once a write or a record names a site.
         sites: {
-          of: (word) => siteOfWord(rules, word),
+          of: (word) => profileSiteOfWord(rules, word),
           hostsOf: (site) => rules.hostsOf(site),
         },
       });

@@ -252,6 +252,16 @@ export const FolderState = struct({
   need: opt(Bytes),
 });
 
+/**
+ * The profile a link gets with no pick for it, and the line that gives it,
+ * which a client offers to change where a person picked another.  `site`: the
+ * key whose record holds its site's line, which may be a part of the site it
+ * is signed in at, as YouTube Music is of YouTube.
+ */
+export const LinkLine = annotate(
+  struct({ site: SiteKey, profile: ProfileKey, from: ProfileFrom }),
+  { identifier: "LinkLine" },
+);
 // The profile an add or a draft resolved, at the version its pin reads; a
 // removed one included, which an add naming it still uses.
 export const ProfileUsed = annotate(
@@ -444,6 +454,8 @@ export const Planned = annotate(
     profile: nullOr(ProfileUsed), // null: a draft of your defaults, which no profile reads
     // For a link of an add's draft: where its profile came from.
     profileFrom: opt(ProfileFrom),
+    // For a link of an add's draft: what its line gives it.
+    line: opt(LinkLine),
     // The versions it read every layer at, which `add` takes as `pin`.
     pin: Pin,
     choices: ResolvedChoices,

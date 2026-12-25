@@ -23,6 +23,7 @@ import {
   oldArroxyQuestion,
   type Read,
   translate,
+  type Translated,
 } from "../src/old-arroxy.ts";
 import { fit, type Segment } from "../src/names.ts";
 import { type Homes, type OriginList, resolve } from "../src/planner.ts";
@@ -90,6 +91,7 @@ const imported = (
   machine: Machine = mac,
   ownToolCheck: OwnToolCheck = anyTool,
   statFile?: Files["stat"],
+  ticked: (t: Translated) => Translated = (t) => t,
 ) =>
   Effect.gen(function* () {
     const dir = yield* Effect.acquireRelease(
@@ -103,12 +105,14 @@ const imported = (
       os: hotkeyOsOf(machine.platform),
       ...(statFile === undefined ? {} : { statFile }),
     });
-    const translated = translate({
-      read: typeof read === "string" ? { _tag: "text", text: read } : read,
-      homes: machine.homes,
-      oldFolder: machine.oldFolder,
-      platform: machine.platform,
-    });
+    const translated = ticked(
+      translate({
+        read: typeof read === "string" ? { _tag: "text", text: read } : read,
+        homes: machine.homes,
+        oldFolder: machine.oldFolder,
+        platform: machine.platform,
+      }),
+    );
     const { report, browser } = yield* apply(settings, translated, 1_000_000);
     const device = yield* settings.thisDevice;
     const active = yield* settings.activeProfile(device);
@@ -622,7 +626,26 @@ it.effect(
       const one = yield* imported(text);
       expect(one.active).toBe("lectures");
       expect((yield* one.settings.profileRecord("builtin.1080p"))?.state).toBe("removed");
-      expect((yield* one.settings.deviceRecord(one.device, one.device))?.notices).toEqual([]);
+      // The one notice is the offer of the lines that pick a profile by the link.
+      const device = yield* one.settings.deviceRecord(one.device, one.device);
+      expect(device?.notices.map((n) => n.id)).toEqual(["link_profiles"]);
+    }),
+);
+
+it.effect(
+  "a person from old Arroxy who leaves their old profile behind still gets one profile for every link, and the offer of the others",
+  () =>
+    Effect.gen(function* () {
+      const { settings, device } = yield* imported(
+        fixture("settings-0.7.4-changed.json"),
+        mac,
+        anyTool,
+        undefined,
+        (t) => ({ ...t, active: [] }),
+      );
+      expect(Object.keys(yield* settings.linkLines(device)).toSorted()).toEqual(["sites", "yours"]);
+      const notices = (yield* settings.deviceRecord(device, device))?.notices;
+      expect(notices?.map((n) => n.id)).toEqual(["link_profiles"]);
     }),
 );
 
@@ -2336,6 +2359,28 @@ it.effect("a restart before the answer still asks, and Dismiss doesn't end the q
       updated: { importAsk: { second: false, signIns: false } },
     });
   }),
+);
+
+it.effect(
+  "bringing only old downloads leaves every link one profile and offers the others, and Start fresh offers nothing",
+  () =>
+    Effect.gen(function* () {
+      const old = yield* oldFolder(changed());
+      const offered = (groups: ReadonlyArray<string>) =>
+        Effect.flatMap(tempDir("arroxy-data-"), (dir) =>
+          onCore(dir, old, (c) =>
+            Effect.gen(function* () {
+              yield* c.host.answerImport({ groups, profiles: [] });
+              const device = yield* c.settings.thisDevice;
+              const { music } = yield* c.settings.linkLines(device);
+              const { notices } = (yield* c.settings.deviceRecord(device, device))!;
+              return [music === undefined, notices.some((n) => n.code === "link_profiles")];
+            }),
+          ),
+        );
+      expect(yield* offered(["downloads"])).toEqual([true, true]);
+      expect(yield* offered([])).toEqual([false, false]);
+    }),
 );
 
 it.effect("Start fresh brings nothing and ends the question, the account dismissable", () =>

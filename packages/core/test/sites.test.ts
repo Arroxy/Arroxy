@@ -5656,6 +5656,8 @@ it.each([
   ["https://www.youtube.com/@fixturewood/podcasts", "podcasts"],
   ["https://www.youtube.com/playlist?list=PLpodcast", undefined],
   ["https://music.youtube.com/playlist?list=PLpodcast", "music"],
+  ["https://podcasts.apple.com/us/podcast/fixture-wood/id1234567890?i=1000123456789", "podcasts"],
+  ["https://on.soundcloud.com/aBcDeFgHiJkLmNoPqR", "music"],
 ] as const)("%s gets the library type %s from its link", (link, type) => {
   const r = rules.recognize(link);
   expect(r._tag === "link" ? r.libraryType : "ignored").toBe(type);

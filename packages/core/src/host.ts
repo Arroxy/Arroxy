@@ -570,10 +570,12 @@ export type ImportOutcome =
   | { readonly failed: NonNullable<Imported["failed"]> };
 export interface OldArroxyQuestion {
   readonly preview: (place: string) => Effect.Effect<ImportQuestion>;
+  /** `more`: the person also brings what isn't its to bring, downloads or Explore's sign-ins. */
   readonly answer: (
     place: string,
     ticked: ImportTicked,
     at: Micros,
+    more: boolean,
     by?: string,
   ) => Effect.Effect<Effect.Effect<ImportAnswered, unknown>>;
 }
@@ -3224,7 +3226,9 @@ export const makeHost = (
                 groups: ticked.groups.filter((g) => g !== DOWNLOADS && g !== SIGN_INS),
                 profiles: ticked.profiles,
               };
-        const write = yield* options.oldArroxy.answer(place, settingsOnly, yield* now, by);
+        const more =
+          ticked === "everything" || ticked.groups.some((g) => g === DOWNLOADS || g === SIGN_INS);
+        const write = yield* options.oldArroxy.answer(place, settingsOnly, yield* now, more, by);
         let failed: Imported["failed"];
         const wrote = yield* changeUpgrade(
           (stored) =>

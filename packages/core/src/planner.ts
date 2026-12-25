@@ -166,6 +166,10 @@ export interface Known {
   // what a link had and never asked: set to video, it takes a link that has
   // one other kind alone as served.
   readonly brought?: boolean;
+  // A video its profile asks for is taken without its sound where the item
+  // has none: its link got that profile by a line, and the person gave links
+  // with pictures alone a line too (link-profiles.ts), so none of it asks.
+  readonly silent?: boolean;
   // An action's task: a kind it didn't set itself gives way to what the file
   // it acts on holds, and its file is the stem of the file it acts on as it is
   // now, in the folder that file is in, so the copy lands beside it whatever
@@ -3460,11 +3464,12 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   const asking = follows ? { ...wanted, source: "automatic" as const } : wanted;
   // The item's own kinds count: a filter that leaves one part of several
   // never makes the item one of a single kind.
+  const kinds = kindsOf(held);
   const sole =
-    known.brought === true &&
     origin.length === 0 &&
     kind.value === "video" &&
-    kindsOf(held).length === 1;
+    kinds.length === 1 &&
+    (known.brought === true || (known.silent === true && kinds[0] === "picture"));
   const concrete = under(asking, heldOf(judged, known.off), sole);
   if ("wrongKind" in concrete) {
     if (narrowed.by.length === 0 || "wrongKind" in under(asking, held, sole)) {

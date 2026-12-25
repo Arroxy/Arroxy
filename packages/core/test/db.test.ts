@@ -9,7 +9,8 @@ import { expect, it } from "@effect/vitest";
 import { Deferred, Duration, Effect, Fiber, Logger, Scheduler } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { keepLastCopies, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
+import { keepLastCopies, migrations, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
+import { linkProfiles } from "../src/migrations/link-profiles.ts";
 
 const folder = Effect.acquireRelease(
   Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-db-"))),
@@ -254,4 +255,38 @@ it.effect(
       );
       expect(read(dir, "SELECT count(*) AS n FROM t WHERE n = 1")).toEqual([{ n: 1 }]);
     }),
+);
+
+// Someone who updates keeps the profile each of their links got: a wrong step
+// here would turn their songs from video to sound, or back, without a word.
+it.each([
+  ["used before, with or without a window", true],
+  ["new", false],
+] as const)(
+  "the lines that pick a link's profile come to a database %s: offered and off to one, on from the start to the other, and YouTube Music keeps the profile YouTube's links had",
+  (_, used) => {
+    const at = migrations.indexOf(linkProfiles);
+    const db = new DatabaseSync(":memory:");
+    for (const s of migrations.slice(0, at).flat()) db.exec(s);
+    if (used)
+      db.exec(`INSERT INTO core_clock (one, last_stamp) VALUES (1, 42);
+        INSERT INTO settings_devices (id, name, active_profile)
+          VALUES ('d', 'This computer', 'builtin.1080p');
+        INSERT INTO settings_sites (site, profile, revision)
+          VALUES ('youtube', 'mine', 3), ('tiktok', 'other', 1)`);
+    for (const s of migrations[at]!) db.exec(s);
+    expect(
+      db.prepare("SELECT lines_offered_at AS at, lines_declined AS no FROM host_heartbeat").all(),
+    ).toEqual([{ at: used ? 42 : null, no: 0 }]);
+    expect(db.prepare("SELECT site, profile, off FROM settings_sites ORDER BY site").all()).toEqual(
+      used
+        ? [
+            { site: "music.youtube.com", profile: "mine", off: 0 },
+            { site: "tiktok", profile: "other", off: 0 },
+            { site: "youtube", profile: "mine", off: 0 },
+          ]
+        : [],
+    );
+    db.close();
+  },
 );

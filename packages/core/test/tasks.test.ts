@@ -2229,6 +2229,105 @@ it.effect(
     }),
 );
 
+it.effect(
+  "a link's profile is the pick for it, else its site's, else its kind's, else the device's, for one link as for several, YouTube Music apart from YouTube, and a line switched off or a device on one profile passes it on",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const edit = (ref: Obj, patch: Obj) => h.call("edit", { batch: [{ ref, patch }] });
+      const site = (s: string, patch: Obj) => edit({ _tag: "site", site: s }, patch);
+      yield* edit({ _tag: "device", id: h.device }, { activeProfile: "builtin.720p" });
+      const video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+      const song = "https://music.youtube.com/watch?v=lYBUbBu4W08";
+      const says = (urls: ReadonlyArray<string>, more: Obj = {}) =>
+        Effect.map(
+          h.call("plan", {
+            of: { _tag: "add", inputs: urls.map((url) => ({ _tag: "link", url })), ...more },
+          }),
+          (p) =>
+            (p["planned"] as ReadonlyArray<Rec>).map((x) => [
+              x["profile"]["key"],
+              x["profileFrom"],
+            ]),
+        );
+      const both = Effect.gen(function* () {
+        const each = [...(yield* says([video])), ...(yield* says([song]))];
+        expect(yield* says([video, song])).toEqual(each);
+        return each;
+      });
+      const yours = ["builtin.720p", "yours"];
+      expect(yield* both).toEqual([yours, ["builtin.audio", "music"]]);
+      yield* site("youtube", { profile: "builtin.1080p" });
+      expect(yield* both).toEqual([
+        ["builtin.1080p", "site"],
+        ["builtin.audio", "music"],
+      ]);
+      yield* site("music.youtube.com", { profile: "builtin.480p" });
+      expect(yield* both).toEqual([
+        ["builtin.1080p", "site"],
+        ["builtin.480p", "site"],
+      ]);
+      expect(yield* says([song], { profile: "builtin.images" })).toEqual([
+        ["builtin.images", "download"],
+      ]);
+      yield* site("music.youtube.com", { off: true });
+      yield* site("youtube", { off: true });
+      expect(yield* both).toEqual([yours, ["builtin.audio", "music"]]);
+      yield* edit(
+        { _tag: "setting", key: "music_profile" },
+        { value: { profile: "builtin.audio", on: false } },
+      );
+      expect(yield* both).toEqual([yours, yours]);
+      yield* site("youtube", { off: null });
+      yield* edit({ _tag: "device", id: h.device }, { oneProfile: true });
+      expect(yield* both).toEqual([yours, yours]);
+    }),
+);
+
+// The offer of the lines names a profile only where the person's own adds say
+// so: a guess that is wrong would put a profile they never chose under every
+// link.
+it.effect(
+  "the profile a person mostly picks is one more than half of their last 10 to 20 adds name in place of their own, one add one vote, leaving out an agent's, songs, links whose site has a line, and a profile that makes no video",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.settingsWrite([
+        { ref: { _tag: "device", id: h.device }, patch: { activeProfile: "builtin.1080p" } },
+      ]);
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "site", site: "lined.test" }, patch: { profile: "builtin.480p" } }],
+      });
+      let n = 0;
+      const adds = (count: number, profile?: string, host = "fake.test", client = "renderer") =>
+        Effect.forEach(Array.from({ length: count }), () =>
+          h.tasks.add(
+            {
+              inputs: [1, 2].map(() => ({ _tag: "link", url: `https://${host}/${++n}` })),
+              want: "paused",
+              ...(profile === undefined ? {} : { profile }),
+            } as never,
+            { ...h.session, client },
+          ),
+        );
+      const usual = h.tasks.usualProfile(h.device, undefined);
+      yield* adds(6, "builtin.720p");
+      yield* adds(9, "builtin.720p", "fake.test", "mcp");
+      yield* adds(9, "builtin.720p", "lined.test");
+      yield* adds(9, "builtin.720p", "music.youtube.com");
+      yield* adds(3);
+      // Nine of them count, too few to say.
+      expect(yield* usual).toBeUndefined();
+      yield* adds(1);
+      expect(yield* usual).toBe("builtin.720p");
+      yield* adds(2);
+      // Six of twelve is no more than half.
+      expect(yield* usual).toBeUndefined();
+      yield* adds(20, "builtin.audio");
+      expect(yield* usual).toBeUndefined();
+    }),
+);
+
 // Follow on a link of a waiting paste of several, whose add named no
 // profile, goes back to what the link gets with no pick of its own: its
 // site's where the site remembers one, else the add's.  Follow names it,
@@ -2321,6 +2420,44 @@ it.effect(
       });
       expect(preview["planned"][0]["profile"]["key"]).toBe("builtin.720p");
       expect((yield* h.record(started))["readsProfile"]).toBe("builtin.720p");
+      // One whose look-up found only a picture goes back to the line for that.
+      const photo = yield* h.call("add", {
+        ...payload,
+        key: "photo",
+        inputs: [
+          { _tag: "link", url: "https://photo.test/one" },
+          { _tag: "link", url: "https://photo.test/two" },
+        ],
+      });
+      const id = photo["tasks"][0]["ref"]["id"] as string;
+      let looking = yield* Queue.take(h.probes);
+      while (looking.step.task !== id) looking = yield* Queue.take(h.probes);
+      yield* looking.end({
+        _tag: "done",
+        value: {
+          item: { site: "fake", id: "photo" },
+          offer: {
+            link: "https://photo.test/one",
+            catalog: { title: "One" },
+            parts: [{ id: "image", kind: "image" }],
+            formats: [{ id: "i", carries: ["image"], size: 10 }],
+            outputs: ["media"],
+          },
+          fetchData: {
+            downloader: "fake",
+            version: "1",
+            route: "direct",
+            identity: "anonymous",
+            who: "[]",
+            link: "https://photo.test/one",
+            data: null,
+          },
+        },
+      });
+      yield* h.until(id, (r) => r["readsProfile"] === "builtin.images");
+      for (const patch of [{ profile: "builtin.480p" }, { inheritProfile: true }])
+        yield* h.call("edit", { batch: [{ ref: { _tag: "task", id }, patch }] });
+      expect((yield* h.record(id))["readsProfile"]).toBe("builtin.images");
     }),
 );
 
@@ -2471,6 +2608,13 @@ it.effect(
       });
       yield* remember("builtin.audio");
       expect(yield* shows()).toEqual(["builtin.1080p", "download"]);
+      // Taken back, it follows its line as one never picked for.
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "add", key }, patch: { inheritProfile: true } }],
+      });
+      expect(yield* shows()).toEqual(["builtin.audio", "site"]);
+      yield* remember(null);
+      expect(yield* shows()).toEqual(["builtin.720p", "yours"]);
     }),
 );
 
@@ -20404,6 +20548,70 @@ it.effect(
         waiting["state"]["question"]?.["prompts"],
       ]).toEqual(["question", true, kept.prompts]);
       expect(yield* Queue.size(h.fetches)).toBe(0);
+    }),
+);
+
+it.effect(
+  "a link that holds only sound, only pictures or a clip without sound goes on under the line for it with no question, and still asks where a person picked its profile, or the line is off",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const pictures: Offer = {
+        link: "https://fake.test/one",
+        catalog: { title: "One" },
+        parts: [{ id: "image", kind: "image" }],
+        formats: [{ id: "i", carries: ["image"], size: 10 }],
+        outputs: ["media"],
+      };
+      const silent: Offer = {
+        ...pictures,
+        parts: [{ id: "picture", kind: "picture" }],
+        formats: [{ id: "v", carries: ["picture"], height: 720, videoCodec: "h264", size: 10 }],
+      };
+      yield* h.settingsWrite([
+        { ref: { _tag: "device", id: h.device }, patch: { activeProfile: "builtin.1080p" } },
+      ]);
+      let n = 0;
+      const looked = (offer: Offer, more: Obj = {}) =>
+        Effect.gen(function* () {
+          const a = yield* h.add(more);
+          yield* h.probe(offer, "fake", `item${++n}`);
+          return a.id;
+        });
+      const under = (id: string) =>
+        Effect.map(h.record(id), (r) => [r["readsProfile"], r["profileFrom"]]);
+      const goesOn = (offer: Offer) =>
+        Effect.gen(function* () {
+          const id = yield* looked(offer);
+          expect((yield* Queue.take(h.fetches)).step.task).toBe(id);
+          return yield* under(id);
+        });
+      const asks = (offer: Offer, more: Obj = {}) =>
+        Effect.gen(function* () {
+          const id = yield* looked(offer, more);
+          yield* h.until(
+            id,
+            (r) => r["state"]["question"]?.["prompts"]?.[0]?.["_tag"] === "missing",
+          );
+          return yield* under(id);
+        });
+      expect(yield* goesOn(soundOnly())).toEqual(["builtin.audio", "sound"]);
+      expect(yield* goesOn(pictures)).toEqual(["builtin.images", "pictures"]);
+      expect(yield* goesOn(silent)).toEqual(["builtin.1080p", "yours"]);
+      for (const offer of [soundOnly(), pictures, silent])
+        expect(yield* asks(offer, { profile: "builtin.720p" })).toEqual([
+          "builtin.720p",
+          "download",
+        ]);
+      yield* h.call("edit", {
+        batch: [
+          {
+            ref: { _tag: "setting", key: "sound_profile" },
+            patch: { value: { profile: "builtin.audio", on: false } },
+          },
+        ],
+      });
+      expect(yield* asks(soundOnly())).toEqual(["builtin.1080p", "yours"]);
     }),
 );
 

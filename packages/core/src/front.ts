@@ -79,6 +79,7 @@ import {
   type WatchedRef,
   type WatchScope,
 } from "./entries.ts";
+import { isLineSetting } from "./link-profiles.ts";
 import { type Behind, type Change, type Hub, isBehind, type Logged } from "./hub.ts";
 import { madeKinds, uses } from "./kindUses.ts";
 import { type Log, sitesIn } from "./log.ts";
@@ -3437,6 +3438,7 @@ export const makeFront = (deps: {
           "clear",
           "restore",
           "remember",
+          "inheritProfile",
           "speedLimit",
           "schedule",
         ];
@@ -4160,15 +4162,19 @@ export const makeFront = (deps: {
                   const moved = w.results.filter(
                     (r) => r.outcome === "changed" || r.outcome === "created",
                   );
-                  // A site's profile and a device's own move a paste's
-                  // waiting links (tasks.ts, `followProfiles`), and so does
-                  // a profile's removal, which forgets it on its sites.
+                  // A line and a device's own profile move a paste's waiting
+                  // links (tasks.ts, `followProfiles`), and so does a
+                  // profile's removal, which switches its lines off.  A
+                  // device's other settings move none: they are changed
+                  // often, and thousands of links may wait.
                   return Effect.all([
                     moved.some(
                       (r) =>
                         r.layer !== undefined ||
                         r.ref["_tag"] === "site" ||
-                        r.ref["_tag"] === "device",
+                        (r.ref["_tag"] === "device" &&
+                          r.changed.some(([k]) => k === "activeProfile" || k === "oneProfile")) ||
+                        (r.ref["_tag"] === "setting" && isLineSetting(r.ref["key"])),
                     ) || w.results.some((r) => r.outcome === "hidden")
                       ? // Run once an atomic edit's task locks are let go, since
                         // it takes the locks of a paste's waiting tasks itself.

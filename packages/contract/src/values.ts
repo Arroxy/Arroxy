@@ -19,6 +19,7 @@ import {
   PartId,
   Path,
   Port,
+  ProfileKey,
   ResultId,
   Revision,
 } from "./base.ts";
@@ -1229,6 +1230,20 @@ export const choiceMessages = {
 // takes.
 export const ChoiceKey = enumOf("ChoiceKey", choiceMessages);
 
+/** The kinds of link with a line of their own in the list of which profile a link gets, each a `ProfileFrom`. */
+export const kindLines = ["music", "podcasts"] as const;
+/** What a link may hold alone that has a line of its own there, each a `ProfileFrom`. */
+export const onlyLines = ["pictures", "sound"] as const;
+/** The setting that holds each of those lines. */
+export const lineSettings = {
+  music: "music_profile",
+  podcasts: "podcasts_profile",
+  pictures: "pictures_profile",
+  sound: "sound_profile",
+} as const;
+// A line that picks a profile, and whether it does.
+const LinkProfile = vstruct({ profile: ProfileKey, on: Schema.Boolean });
+
 // Unset means Arroxy's own value: what the machine can take for a
 // resource's slots, no speed limit, this computer's proxy.
 export const settingFields = {
@@ -1306,6 +1321,14 @@ export const settingFields = {
   // user's XDG data folder so the desktop lists Arroxy and names its
   // notifications; a package or installer adds its own instead.
   app_menu_entry: Schema.Boolean,
+  // The lines that pick a link's profile by themselves (ARCHITECTURE.md, Adds
+  // and subscriptions, "Which profile a link gets"): for a kind of link, off
+  // it goes on to the next line; for a link that holds one thing the profile
+  // it got takes nothing of, off it asks the person.
+  music_profile: LinkProfile,
+  podcasts_profile: LinkProfile,
+  pictures_profile: LinkProfile,
+  sound_profile: LinkProfile,
 } as const;
 // The tools a user may run their own file of, each the `tools.<tool>`
 // setting's, by their name for people: the core's tools table names them
@@ -1363,6 +1386,12 @@ export const settingKeyMessages = {
   pinned_choices:
     "The choices pinned to the top of every choice editor, and the starting ones unpinned",
   app_menu_entry: "Show Arroxy in the app menu",
+  music_profile: "The profile links to music get, unless their site has one",
+  podcasts_profile: "The profile links to podcasts get, unless their site has one",
+  pictures_profile:
+    "The profile a link with only pictures gets, where its own takes none; off, Arroxy asks",
+  sound_profile:
+    "The profile a link with only sound gets, where its own takes none; off, Arroxy asks",
 } as const satisfies { readonly [K in keyof typeof settingFields]: string };
 export const SettingKey = enumOf("SettingKey", settingKeyMessages);
 

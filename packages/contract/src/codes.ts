@@ -1779,14 +1779,21 @@ export const notices = {
       profile: ProfileKey,
     },
   ), // `profile` is the one they moved to
-  // On a profile's removal: the sites that remembered it forgot it, so
-  // their links get the device's profile; its Undo remembers it again.
+  // On a profile's removal: its sites' lines are switched off, so their links
+  // go by the next line; its Undo switches them on again.
   profile_removed_sites: c(
     "choice",
-    "{count, plural, one {# site} other {# sites}} remembered this profile and forgot it",
+    "{count, plural, one {# site used this profile, which is off for it now} other {# sites used this profile, which is off for them now}}",
     {
       ...counted,
     },
+  ),
+  // On a profile's removal: the lines for kinds of link, and for a link with
+  // one thing, that gave this profile and are off now, by their settings.
+  profile_removed_lines: c(
+    "choice",
+    "{count, plural, one {# line of Profiles for links used this profile and is off now} other {# lines of Profiles for links used this profile and are off now}}",
+    { count: Tallied, lines: Schema.Array(OwnText) },
   ),
   // On a device's own record: a removal moved it from `profile` to `now`,
   // until it picks one again or a client dismisses the notice.
@@ -1828,6 +1835,18 @@ export const notices = {
   // `lacking`), until a vote for that language went or a client dismissed
   // it: the offer to ask for it.  The device's language by its name.
   language_offer: c("config", "Want Arroxy in {language}?", { language: OwnText }), // actions ask_for_language, dismiss
+  // On a device's own record, for a person who used Arroxy before a link's
+  // kind could pick its profile: the offer to switch those lines on
+  // (ARCHITECTURE.md, Adds and subscriptions, "Which profile a link gets").
+  // `profile`: the one they mostly pick by hand in place of their own, which
+  // the action makes this device's too; absent where there is none to
+  // propose.  `sites`: how many sites keep a profile of their own, and `site`
+  // which, when it is one.
+  link_profiles: c("config", "New: Arroxy can pick the profile by itself, by what a link is", {
+    profile: Schema.optionalKey(ProfileKey),
+    sites: Tallied,
+    site: Schema.optionalKey(SiteKey),
+  }), // actions turn_on_link_profiles, dismiss
   welcome: c("config", "This device hasn't finished first start", {
     steps: Schema.Array(FirstStartStep.strict),
     asks: Schema.Array(FirstStartAsk.strict),
@@ -2375,6 +2394,9 @@ export const actions = {
   decline_usage_reports: a("Don't allow"),
   turn_off_usage_reports: a("Turn usage reports off"),
   dismiss: a("Dismiss"),
+  // Switches on the lines for kinds of link and for a link with one thing, and
+  // gives the device the profile its notice proposes, where it does.
+  turn_on_link_profiles: a("Try it"),
   // A vote for the language a device's record says Arroxy has no words for
   // (`lacking`), as its call sends it; a client asks the person first where
   // it asks before a vote.
@@ -2704,6 +2726,7 @@ export const actionOn = {
   turn_off_usage_reports: ["queue_notice"],
   dismiss: ["signin", "device", "queue_notice"],
   ask_for_language: ["device"],
+  turn_on_link_profiles: ["device"],
   send_report: ["feedback"],
   send_report_with_links: ["feedback"],
   report_download: ["task"],
