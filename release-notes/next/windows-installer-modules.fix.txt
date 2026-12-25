@@ -1,0 +1,1 @@
+On Windows, installing or updating Arroxy no longer stands still for a minute or more on a computer with many PowerShell modules.

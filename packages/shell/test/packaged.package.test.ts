@@ -951,6 +951,50 @@ it.runIf(onCiWindows)(
   },
 );
 
+// What runs from the folder is Arroxy's own binary as Node, alone, as an
+// agent's `arroxy mcp` is once the app has quit.  The folder's name has an
+// apostrophe, as a user's own (`C:\Users\O'Brien`) may.
+it.runIf(onCiWindows)(
+  "an install over the app ends a process that still runs from its folder, and one that runs from elsewhere goes on",
+  async () => {
+    await keepUserPath();
+    const dir = sandbox().dir;
+    const installed = path.join(dir, "O'Brien");
+    const install = () =>
+      nsis(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S"], `/D=${installed}`);
+    const runs: Array<ChildProcess> = [];
+    const start = async (exe: string) => {
+      const p = spawn(exe, ["-e", "console.log('runs'); setInterval(() => {}, 1000)"], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      runs.push(p);
+      await new Promise((ok, fail) => {
+        p.stdout!.once("data", ok);
+        p.once("error", fail);
+        p.once("exit", () => fail(new Error(`${exe} ended`)));
+      });
+      return p;
+    };
+    onTestFinished(async () => {
+      for (const p of runs) await endTree(p);
+      await nsis(path.join(installed, "Uninstall Arroxy.exe"), ["/S"], `_?=${installed}`).catch(
+        () => {},
+      );
+    });
+    await install();
+    const inside = await start(path.join(installed, "Arroxy.exe"));
+    const outside = await start(unpacked().exe);
+    await install();
+    const ended = (p: ChildProcess) => p.exitCode !== null || p.signalCode !== null;
+    expect({ inside: ended(inside), outside: ended(outside) }).toEqual({
+      inside: true,
+      outside: false,
+    });
+    expect(fs.existsSync(path.join(installed, "Arroxy.exe"))).toBe(true);
+  },
+);
+
 it.runIf(onCiWindows)("an uninstall takes start at login away", async () => {
   const app = await installedWithStartAtLogin();
   // Read where it is, so a read that finds nothing can't pass the test.

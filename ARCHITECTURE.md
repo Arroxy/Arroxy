@@ -1445,7 +1445,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   On Windows, which has no `execve` and whose installer stops every process its folder runs, the `arroxy` command run as `arroxy mcp` is a relay that holds the host's stdio and runs the adapter as its child (`packages/shell/launcher/launcher.cs`, `Relay`).
   It starts a new one when the host's next message comes, never as soon as one dies, since the installer may still be replacing the app, and answers a request the dead one held with "call again", once.
   There an outdated adapter exits with a code of its own instead, and the relay starts the current one at once; the variables, the handover and that code are frozen, since a running relay is never updated.
-  Where neither can (no command, as in an AppImage, a Flatpak or the portable build), the call says to restart the server in the host instead, and the adapter ends; so does the installer's fallback without PowerShell, which stops every `arroxy.exe` too.
+  Where neither can (no command, as in an AppImage, a Flatpak or the portable build), the call says to restart the server in the host instead, and the adapter ends.
   The adapter is one bundled file that imports nothing but Node's own modules, so an update that replaces the app's files under a running adapter never mixes two builds in it.
   Why: an agent host starts its servers with its own start, often while Arroxy isn't running, more than once and pins one that dies within seconds, and keeps them running across Arroxy's updates.
 - **A result is JSON that fits 20,000 characters, never cut:** a page of records is asked again at half its size until it fits, an add asks for a page of its tasks, and has its skips grouped by reason and link (Adds, above),
