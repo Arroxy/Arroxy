@@ -22,8 +22,13 @@ test("Settings' Folder is one field that opens Save to: the usual places each wi
         const c = yield* connect(scenario.data, "cli");
         const schema = (yield* c.call("get", { ref: { _tag: "schema" } } as never)) as {
           readonly places: ReadonlyArray<{ readonly place: string; readonly path: string }>;
+          readonly home: string;
         };
-        return new Map(schema.places.map((q) => [q.place, q.path]));
+        // As the window shows a path: the home folder at its start as `~`
+        // (DESIGN.md), a folder outside it, as a moved one on Windows, whole.
+        const shown = (at: string) =>
+          at.startsWith(schema.home) ? `~${at.slice(schema.home.length)}` : at;
+        return new Map(schema.places.map((q) => [q.place, shown(q.path)]));
       }),
     ),
   );
