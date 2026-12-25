@@ -44,6 +44,7 @@ import {
 import { type FieldFlags, fieldFlags, overFlags } from "./flags.ts";
 import {
   actionText,
+  isSet,
   noticesText,
   offeredOn,
   offersActions,
@@ -52,6 +53,7 @@ import {
   sizeSkip,
   sizeText,
   skipLines,
+  wordsOf,
 } from "./report.ts";
 import { language, say, wordsFor } from "./say.ts";
 import { howManyValue, keepValue, lengthOf, setPairs, stateOf, usage, usageSay } from "./values.ts";
@@ -209,16 +211,21 @@ const sayStopped = (
     }
   });
 
-// How many tasks are in each state, then each task that needs someone
-// with what it waits on and the command that shows what it needs; the
+// How many downloads of `ref` are in each state, then each task that needs
+// someone with what it waits on and the command that shows what it needs; the
 // codes a group is keyed by are for agents, who read the JSON.
-export const waitText = (wait: Wait, w: Wording) => {
+export const waitText = (wait: Wait, ref: Obj, w: Wording) => {
   const counts = new Map<string, number>();
   for (const g of wait.groups) {
     const state = String((g.key as Obj)["state"]);
     counts.set(state, (counts.get(state) ?? 0) + g.count);
   }
+  // Settled with none to count: a list whose downloads were all removed, or a
+  // set, chosen again as the wait ends, that no longer matches any.
+  const none = wait.settled && counts.size === 0;
+  if (none && !isSet(ref)) counts.set("done", 0);
   const lines = [...counts].map(([state, n]) => say("follow.stateCount", { count: n, state }));
+  if (none && isSet(ref)) lines.push(say("tree.noMatch", { words: wordsOf("task") }));
   // Each by its id and title, with what it waits for in its wait's words, or, with no wait, as
   // a failed task has, its failure's, worded as everywhere in this CLI.
   for (const t of wait.onPerson.tasks) {
@@ -287,9 +294,30 @@ const restingLines = (wait: Wait, w: Wording) =>
     return lines;
   });
 
-// The notices of a settled list task that say why it made nothing or left
-// entries out, or offer a fix, of which only the list task's own record
-// tells: each list task of the wait's groups with one, by its id and name,
+// The list tasks a wait on `ref` follows, as the core's wait takes its tasks:
+// an add's, or those under the tasks it names, themselves included; none
+// where it names no list, which alone has tasks under it.  Found from the ref,
+// since the wait's groups leave out a done list's own task.  A set of adds,
+// which no command makes but only a ref typed as JSON, gives none.
+const listTasksOf = (ref: Obj) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const lists = (where: Obj): Obj => ({ _tag: "task", where: { ...where, listTask: true } });
+    if (ref["_tag"] === "add") return "key" in ref ? lists({ add: [ref["key"]] }) : undefined;
+    if ("id" in ref) return lists({ under: [ref["id"]] });
+    const where = (ref["where"] as Obj | undefined) ?? {};
+    if (where["listTask"] === false) return undefined;
+    const page = (yield* core.call("find", { of: lists(where), fields: ["message"] })) as Obj;
+    const tops = (page["projected"] as ReadonlyArray<Obj> | undefined) ?? [];
+    return tops.length === 0
+      ? undefined
+      : lists({ under: tops.map((t) => (t["ref"] as Obj)["id"]) });
+  });
+
+// What a settled wait's tasks say of themselves: of each list task it follows,
+// the notices that say why it made nothing or left entries out, or offer a
+// fix, of which only the list task's own record tells; and of the downloads
+// its groups count, what happened to their files.  Each by its id and name,
 // the notice in the catalog's words and, under it, the command of each fix it
 // offers.
 const sayingWhy = ["entries_wrong_kind", "nothing_kept"];
@@ -302,64 +330,63 @@ const worthSaying = (n: Obj) =>
   ofAFile.includes(String(n["code"])) ||
   notInFile.includes(String(n["code"])) ||
   ((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).length > 0;
-const settledNotices = (wait: Wait, w: Wording) =>
+const settledNotices = (wait: Wait, ref: Obj, w: Wording) =>
   Effect.gen(function* () {
     const core = yield* Core;
     const offered = yield* Offered;
+    const listed = yield* listTasksOf(ref);
+    const lists =
+      listed === undefined
+        ? []
+        : (((yield* core.call("find", { of: listed })) as Obj)["records"] as
+            | ReadonlyArray<Obj>
+            | undefined);
+    // What happened to a file itself, such as that it started over, and what
+    // any download's file lacks, where they are few enough to say for each.
+    const files: Array<Obj> = [];
+    for (const g of wait.groups) {
+      if ((g.of as Obj)["_tag"] !== "task" || g.count > 20) continue;
+      const page = (yield* core.call("find", {
+        of: g.of,
+        fields: ["name", "summary", "notices"],
+      })) as Obj;
+      for (const p of (page["projected"] as ReadonlyArray<Obj> | undefined) ?? []) {
+        const { name, summary, notices } = p["fields"] as Obj;
+        const codes =
+          (summary as Obj | undefined)?.["sort"] === undefined
+            ? notInFile
+            : [...ofAFile, ...notInFile];
+        files.push({
+          _tag: "task",
+          ref: p["ref"],
+          name,
+          notices: ((notices as ReadonlyArray<Obj> | undefined) ?? []).filter((n) =>
+            codes.includes(String(n["code"])),
+          ),
+        });
+      }
+    }
     const lines: Array<string> = [];
     const seen = new Set<string>();
-    for (const g of wait.groups) {
-      const of = g.of as Obj;
-      if (of["_tag"] !== "task") continue;
-      const where = (of["where"] as Obj | undefined) ?? {};
-      const page = (yield* core.call("find", {
-        of: { ...of, where: { ...where, listTask: true } },
-      })) as Obj;
-      // What happened to a file itself, such as that it started over, and what
-      // any download's file lacks, where they are few enough to say for each.
-      const files =
-        g.count > 20
-          ? []
-          : (
-              (((yield* core.call("find", { of, fields: ["name", "summary", "notices"] })) as Obj)[
-                "projected"
-              ] as ReadonlyArray<Obj> | undefined) ?? []
-            ).map((p) => {
-              const { name, summary, notices } = p["fields"] as Obj;
-              const codes =
-                (summary as Obj | undefined)?.["sort"] === undefined
-                  ? notInFile
-                  : [...ofAFile, ...notInFile];
-              return {
-                _tag: "task",
-                ref: p["ref"],
-                name,
-                notices: ((notices as ReadonlyArray<Obj> | undefined) ?? []).filter((n) =>
-                  codes.includes(String(n["code"])),
-                ),
-              };
-            });
-      const lists = (page["records"] as ReadonlyArray<Obj> | undefined) ?? [];
-      for (const t of [...lists, ...files] as ReadonlyArray<Obj>) {
-        const id = String((t["ref"] as Obj).id);
-        if (seen.has(id)) continue;
-        seen.add(id);
-        const title = String(t["name"] ?? "");
-        for (const n of (t["notices"] as ReadonlyArray<Obj> | undefined) ?? []) {
-          if (!worthSaying(n)) continue;
-          lines.push(
-            say("follow.taskNotice", {
-              id,
-              titled: title !== "",
-              title,
-              words: w.code("notice", n as Coded),
-            }),
-            // The command that sends each fix it offers.
-            ...((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).map(
-              (a) => `  ${actionText(w, a, offered?.(t, a))}`,
-            ),
-          );
-        }
+    for (const t of [...(lists ?? []), ...files]) {
+      const id = String((t["ref"] as Obj).id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const title = String(t["name"] ?? "");
+      for (const n of (t["notices"] as ReadonlyArray<Obj> | undefined) ?? []) {
+        if (!worthSaying(n)) continue;
+        lines.push(
+          say("follow.taskNotice", {
+            id,
+            titled: title !== "",
+            title,
+            words: w.code("notice", n as Coded),
+          }),
+          // The command that sends each fix it offers.
+          ...((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).map(
+            (a) => `  ${actionText(w, a, offered?.(t, a))}`,
+          ),
+        );
       }
     }
     return lines;
@@ -1406,12 +1433,14 @@ const following = (ref: Obj, timeout: number | undefined) =>
           ? yield* doneFiles(wait, ref, w).pipe(Effect.orElseSucceed(() => []))
           : [];
         const why = settled
-          ? yield* settledNotices(wait, w).pipe(Effect.orElseSucceed(() => []))
+          ? yield* settledNotices(wait, ref, w).pipe(Effect.orElseSucceed(() => []))
           : [];
         const still = settled
           ? yield* restingLines(wait, w).pipe(Effect.orElseSucceed(() => []))
           : [];
-        yield* emit("wait", json, () => [waitText(wait, w), ...still, ...made, ...why].join("\n"));
+        yield* emit("wait", json, () =>
+          [waitText(wait, ref, w), ...still, ...made, ...why].join("\n"),
+        );
         for (const task of asked) yield* emitQuestion(task);
         return wait;
       }

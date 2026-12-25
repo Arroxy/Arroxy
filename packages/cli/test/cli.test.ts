@@ -10061,57 +10061,74 @@ const settled = {
   onPerson: { count: 0, of: { _tag: "task", where: {} }, tasks: [] },
 };
 
-it("an add that settles with a list task whose notice offers a fix says it, with the command show writes", async () => {
+it("an add, or a wait on a task or a set, that settles with a list task whose notice offers a fix says it, with the command show writes", async () => {
   // Hand-written, modeled on the add test above and `kept_first`'s offer of the rest (codes.ts): a notice that is no why-nothing-was-made one, offering a fix.
-  const tasks = { _tag: "task", where: { add: ["k"] } };
+  // The groups count the list's download alone, never the done list's own task (calls.ts, WaitAnswer).
+  const tasks = { _tag: "task", where: { ids: ["t_1"] } };
   const fix = { _tag: "add", inputs: [{ _tag: "link", url: "https://x.test/c" }] };
-  const r = await run(["add", "https://x.test/c"], (m) =>
-    m === "add"
-      ? {
-          outcome: "created",
-          add: { _tag: "add", key: "k" },
-          tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
-          skipped: [],
-          notices: [],
-        }
-      : m === "wait"
+  const list = {
+    _tag: "task",
+    ref: task7.ref,
+    // A list whose site gave an empty title: the core names it by its link.
+    name: "https://x.test/c",
+    summary: { link: "https://x.test/c", title: "" },
+    notices: [
+      {
+        code: "kept_first",
+        params: { count: 3 },
+        message: "Kept 3",
+        id: "n1",
+        actions: [{ code: "polish", message: "Polish it", call: fix }],
+      },
+    ],
+  };
+  const found = (p: Obj) => {
+    const where = (p["of"] as Obj)["where"] as Obj;
+    // A set of a site's tasks names an outer list, which task 7's is in.
+    if (p["fields"] !== undefined)
+      return {
+        _tag: "projected",
+        projected:
+          where["listTask"] === true ? [{ ref: { _tag: "task", id: "t_p" }, fields: {} }] : [],
+      };
+    const [under] = (where["add"] ?? where["under"] ?? []) as ReadonlyArray<string>;
+    const holdsIt = where["listTask"] === true && ["k", "7", "t_p"].includes(under!);
+    return { _tag: "records", records: holdsIt ? [list] : [] };
+  };
+  for (const args of [
+    ["add", "https://x.test/c"],
+    ["task", "wait", "7"],
+    ["task", "wait", "--site", "youtube"],
+  ]) {
+    const r = await run(args, (m, p) =>
+      m === "add"
         ? {
-            settled: true,
-            groups: [{ key: { state: "done" }, count: 1, of: tasks }],
-            onPerson: { count: 0, of: tasks, tasks: [] },
+            outcome: "created",
+            add: { _tag: "add", key: "k" },
+            tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
+            skipped: [],
+            notices: [],
           }
-        : m === "find"
+        : m === "wait"
           ? {
-              records: [
-                {
-                  _tag: "task",
-                  ref: task7.ref,
-                  // A list whose site gave an empty title: the core names it by its link.
-                  name: "https://x.test/c",
-                  summary: { link: "https://x.test/c", title: "" },
-                  notices: [
-                    {
-                      code: "kept_first",
-                      params: { count: 3 },
-                      message: "Kept 3",
-                      id: "n1",
-                      actions: [{ code: "polish", message: "Polish it", call: fix }],
-                    },
-                  ],
-                },
-              ],
+              settled: true,
+              groups: [{ key: { state: "done" }, count: 1, of: tasks }],
+              onPerson: { count: 0, of: tasks, tasks: [] },
             }
-          : {},
-  );
-  expect(r.printed).toContain(
-    [
-      'task 7 "https://x.test/c": Kept 3',
-      "  Polish it: arroxy task polish 7 --from notice:n1",
-      "",
-    ].join("\n"),
-  );
-  expect(r.printed).not.toContain("arroxy call");
-  expect(r.code).toBe(0);
+          : m === "find"
+            ? found(p)
+            : {},
+    );
+    expect(r.printed).toContain(
+      [
+        'task 7 "https://x.test/c": Kept 3',
+        "  Polish it: arroxy task polish 7 --from notice:n1",
+        "",
+      ].join("\n"),
+    );
+    expect(r.printed).not.toContain("arroxy call");
+    expect(r.code).toBe(0);
+  }
 });
 
 it("a wait that ends says of a finished file that it started over, and of any download which sound tracks its file type left out", async () => {

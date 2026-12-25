@@ -545,9 +545,13 @@ export const WaitPayload = struct({
 // payload's `timeout` passes first.  Groups by state and the failure's or
 // hold's code, else the wait's kind ({state: done}, {state: failed,
 // failure: gone}, {state: active, hold: sign_in}, {state: queued, wait:
-// paused}), each with the ref that lists its tasks; `onPerson` lists the
-// first `limit` tasks that need someone: those that failed, with their
-// failure, and those that wait on a person, with what they wait on.  Why: an
+// paused}), each with the ref that lists its tasks.  They count downloads: a
+// done list's own task is in none once its entries' tasks stand for it, while
+// one that kept nothing, failed, was cancelled or still goes on is in its
+// group.  So a wait can settle with no group at all, as on a done list whose
+// downloads were all removed.  `onPerson` lists the first `limit` tasks that
+// need someone: those that failed, with their failure, and those that wait on
+// a person, with what they wait on.  Why: an
 // agent that adds a playlist wants its files, not its expansion, a caller
 // with its own time limit, such as an MCP tool call, still gets the
 // answer, and a 300-task add answers in one page.  A ref that names one

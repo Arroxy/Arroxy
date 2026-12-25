@@ -325,9 +325,9 @@ describe("waits and questions through the adapter", () => {
       tool: "find",
       arguments: { of: { _tag: "task", where: { add: ["ten"] } } },
     });
-    // The list's task and each entry's.
+    // Each entry's; the done list's own is none of them.
     expect(settled["groups"]).toEqual([
-      expect.objectContaining({ key: { state: "done" }, count: 11 }),
+      expect.objectContaining({ key: { state: "done" }, count: 10 }),
     ]);
     // The find as named: a page of ten of the eleven, each with its state and files.
     const files = await h.tool("find", settled["next"].arguments);

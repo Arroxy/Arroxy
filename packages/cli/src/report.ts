@@ -328,8 +328,8 @@ export const named = (noun: string, ref: Obj) => {
   return text === ref["_tag"] ? wordsOf(noun) : `${wordsOf(noun)} ${text}`;
 };
 
-// A ref that names a set of records (`where`), not one.
-const isSet = (ref: Obj) => typeof ref["where"] === "object" && ref["where"] !== null;
+/** Whether `ref` names a set of records (`where`), not one. */
+export const isSet = (ref: Obj) => typeof ref["where"] === "object" && ref["where"] !== null;
 
 // A set a write named, in words: how many downloads it changed, which the
 // report counts for tasks, else the kind alone. The set's own ref is a

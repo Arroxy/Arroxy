@@ -8326,6 +8326,52 @@ it.effect(
     }),
 );
 
+// Bug: a wait counted a done list's own task beside its downloads, so a list
+// of 2 said 3 done.
+it.effect(
+  "a wait counts a done list's downloads and never its own task, at any depth, so none once they are removed; a list that failed after it started some counts beside them",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const waited = (id: string) =>
+        Effect.gen(function* () {
+          const ids = yield* h.tasks().taskIdsOf({ _tag: "task", id });
+          const { settled, groups } = yield* h.tasks().waitAnswer(ids, 20);
+          return { settled, groups: groups.map((g) => [g.key, [...g.of.where.ids].sort()]) };
+        });
+      const outer = yield* listOf(h, "OUT", ["v1", "IN"]);
+      const inner = yield* walkedBy(h, outer.of["IN"]!, "IN", ["n1", "n2"]);
+      const made = { v1: outer.of["v1"]!, n1: inner["n1"]!, n2: inner["n2"]! };
+      for (const [v, id] of Object.entries(made)) yield* finished(h, id, v);
+      expect(yield* waited(outer.id)).toEqual({
+        settled: true,
+        groups: [[{ state: "done" }, Object.values(made).sort()]],
+      });
+      for (const id of Object.values(made)) yield* h.write(id, { remove: true });
+      expect(yield* waited(outer.id)).toEqual({ settled: true, groups: [] });
+
+      // Listed on past its first page, which failed.
+      yield* h.loadLimit(1);
+      const late = yield* h.add(linkOf("PG"));
+      const pg = header("PG");
+      const first = yield* h.probeOf(late.id);
+      yield* walk(first, "PG", pg, [items(1, 2, (n) => `g${n}`)]);
+      yield* h.until(late.id, (r) => notice(r, "kept_first") !== undefined);
+      yield* h.write(late.id, { rest: { sizeOk: true } });
+      yield* first.end(listed("PG", pg));
+      yield* (yield* h.probeOf(late.id)).end(failedTab);
+      yield* h.until(late.id, (r) => r["state"]["_tag"] === "failed");
+      const { groups } = yield* waited(late.id);
+      expect(groups).toContainEqual([{ state: "failed", failure: "engine_error" }, [late.id]]);
+      const others = groups.flatMap(([key, ids]) =>
+        (key as Obj)["state"] === "failed" ? [] : (ids as ReadonlyArray<string>),
+      );
+      const started = (yield* h.entryTasks(late.key, late.id)).map((t) => t.id);
+      expect(started.length).toBeGreaterThan(0);
+      expect([...others].sort()).toEqual(started.sort());
+    }),
+);
+
 it.effect(
   "a list inside a list is under the outer one's row, and once a list's task is removed what it stood for has rows of its own, which a watch of the rows hears",
   () =>

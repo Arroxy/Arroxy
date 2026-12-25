@@ -20483,6 +20483,22 @@ export const makeTasks = (
       for (const { id } of unended) if (yield* waitedFor(id)) return id;
       return undefined;
     });
+  // Those of a wait's tasks `ids` its answer counts, in their order: all but
+  // a done list's own that its entries' tasks stand for (`headedWhere`).  A
+  // cancelled list's own still counts, since its entries don't say it was cut
+  // short.  The ids of removed tasks stay in, for the caller to leave out.
+  const countedOf = (ids: ReadonlyArray<string>) =>
+    Effect.map(
+      sql.unsafe<{ id: string }>(
+        `SELECT t.id FROM tasks_tasks t
+          WHERE t.id IN (SELECT value FROM json_each(?)) AND t.end_state = 'done' AND ${headedWhere}`,
+        [JSON.stringify(ids)],
+      ),
+      (rows) => {
+        const stoodFor = new Set(rows.map((t) => t.id));
+        return ids.filter((id) => !stoodFor.has(id));
+      },
+    );
   // Settled once each task has ended, waits on a person or waits for long
   // (`settlingHolds`; `WaitAnswer`, contract calls.ts).  `goesOn`: the first
   // task it isn't settled for.
@@ -20491,7 +20507,7 @@ export const makeTasks = (
       // Read in one snapshot, as the front reads its records.  A done or
       // cancelled task is only counted, which its row alone tells, so its
       // record isn't built.
-      const { over, recs } = yield* env.snapshot(
+      const { over, recs, counted } = yield* env.snapshot(
         Effect.gen(function* () {
           const over = new Map(
             (yield* sql<{ id: string; state: "done" | "cancelled" }>`
@@ -20503,7 +20519,11 @@ export const makeTasks = (
             ids.filter((id) => !over.has(id)),
             (id) => taskRecord(id, false),
           );
-          return { over, recs: read.filter((r) => r !== undefined) };
+          return {
+            over,
+            recs: read.filter((r) => r !== undefined),
+            counted: yield* countedOf(ids),
+          };
         }),
       );
       // The tasks that need a person (ARCHITECTURE.md, Waits): those waiting on one, then the
@@ -20517,7 +20537,7 @@ export const makeTasks = (
       // else what it waits on.
       const groups = new Map<string, { key: Obj; of: Array<string> }>();
       const byId = new Map(recs.map((r) => [r.ref.id, r]));
-      for (const id of ids) {
+      for (const id of counted) {
         const s = byId.get(id)?.state ?? (over.has(id) ? { _tag: over.get(id)! } : undefined);
         if (s === undefined) continue;
         const w = s._tag === "queued" || s._tag === "active" ? s.wait : undefined;
