@@ -353,7 +353,7 @@ it.effect(
 // The stats server's tests run against this same file under the same hash, so
 // a change to the query is made in both places or fails one of them.
 const USAGE_WIRE = new URL("./fixtures/usage-wire.json", import.meta.url);
-const USAGE_WIRE_SHA256 = "608add24c11460ba759a85f0f52baef15a16fbf5acac6d82dc1ba197f5407987";
+const USAGE_WIRE_SHA256 = "2766cca678ac0be0fbed77297178b47d215bbda6aa76d5c39264ce89d9e72530";
 
 it("sends the hits the stats server's example shows, field for field", () => {
   const text = fs.readFileSync(USAGE_WIRE);

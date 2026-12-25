@@ -73,6 +73,13 @@ const things = [
   // A report sent about one download, and one sent with links of downloads.
   "report_download",
   "report_links",
+  // A start time or a speed limit given to downloads of their own, and Sleep
+  // when done turned on.
+  "start_time",
+  "download_limit",
+  "sleep_when_done",
+  // Reset Arroxy carried out, whatever parts it took.
+  "reset",
 ] as const;
 type Thing = (typeof things)[number];
 
@@ -198,6 +205,18 @@ const choseFirst = (patch: Obj): boolean => {
   );
 };
 
+// What a write gives the downloads it is about, beside their choices: an
+// add's own fields, a Download's (`accept`), or a download's.  Null takes one
+// away, which is no use of it.
+const timingOf = (write: Obj): ReadonlyArray<string> => {
+  const accept = objOf(write["accept"]);
+  return [
+    ...(objOf(write["schedule"])["at"] != null || accept["startAt"] != null ? ["start_time"] : []),
+    ...(write["speedLimit"] != null || accept["speedLimit"] != null ? ["download_limit"] : []),
+    ...(write["whenDone"] === "sleep" ? ["sleep_when_done"] : []),
+  ];
+};
+
 /** The marks a call makes. */
 export const usesOf = (c: Call): ReadonlyArray<string> => {
   const p = objOf(c.payload);
@@ -226,7 +245,9 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
     ...(reports.some((i) => objOf(i["ref"])["about"] !== undefined) ? ["report_download"] : []),
     ...(reports.some((i) => listOf(objOf(i["patch"])["links"]).length > 0) ? ["report_links"] : []),
   ];
-  const features = [...chose, ...reported];
+  const timing = (c.method === "add" ? [p] : did.map((i) => objOf(i["patch"]))).flatMap(timingOf);
+  const reset = did.some((i) => objOf(i["ref"])["_tag"] === "reset_arroxy") ? ["reset"] : [];
+  const features = [...chose, ...reported, ...timing, ...reset];
   if (c.client === "cli") return ["used", "cli", ...features];
   if (c.client === "mcp") return ["used", "mcp", `agent.${agentOf(c.agent)}`, ...features];
   const window = c.client === "renderer" ? ["window"] : [];
