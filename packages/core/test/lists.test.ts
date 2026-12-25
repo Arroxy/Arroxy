@@ -3060,7 +3060,7 @@ it.effect(
       expect(v1["results"].map((r: Rec) => [r["kind"], r["state"]])).toEqual([
         ["video", "present"],
       ]);
-      expect(yield* h.tasks().entries.selectItems(itemWhere({ isList: true }))).toEqual([
+      expect(yield* h.library.items.keys(itemWhere({ isList: true }))).toEqual([
         { site: SITE, id: "PL" },
       ]);
     }),
@@ -8244,22 +8244,16 @@ it.effect(
       const plain = strict(yield* h.tasks().entries.itemRecord(key));
       expect(plain["actions"].map((a: Rec) => a["code"])).toEqual(["follow_channel"]);
       expect(plain["followingSince"]).toBeUndefined();
-      expect(
-        (yield* h.tasks().entries.selectItemsPlaced({ following: true })).map((r) => r.key),
-      ).toEqual([]);
+      expect(yield* h.library.items.keys({ following: true })).toEqual([]);
 
-      // Following is Library's mark on the record, and the record's revision.
+      // Following is Library's mark on the record, and moves its revision.
       yield* h.library.follow(key, linkOf("CH"), "A channel", 5 as Micros);
       const followed = strict(yield* h.tasks().entries.itemRecord(key));
       expect(followed["actions"].map((a: Rec) => a["code"])).toEqual(["unfollow_channel"]);
       expect(followed["followingSince"]).toBe(rfc3339(5 as Micros));
-      expect(followed["revision"]).toBe("5");
-      expect(
-        (yield* h.tasks().entries.selectItemsPlaced({ following: true })).map((r) => r.key),
-      ).toEqual([key]);
-      expect(
-        (yield* h.tasks().entries.selectItemsPlaced({ following: false })).map((r) => r.key),
-      ).toEqual([]);
+      expect(followed["revision"]).not.toBe(plain["revision"]);
+      expect(yield* h.library.items.keys({ following: true })).toEqual([key]);
+      expect(yield* h.library.items.keys({ following: false })).toEqual([]);
     }),
 );
 
@@ -9846,5 +9840,113 @@ it.effect(
       yield* h.write(pl, { remove: true });
       expect(yield* follows(a!)).toEqual({ limit: 100_000, from: "own" });
       expect(yield* follows(b!)).toEqual({ limit: 20_000, from: "own" });
+    }),
+);
+
+// ---- What a list keeps, in the Library (standing.ts, shown.ts).
+
+// Looks `task` up as an image and downloads it.
+const gotImage = (h: Effect.Success<typeof setup>, task: string) =>
+  Effect.gen(function* () {
+    const c = yield* h.probeOf(task);
+    const v = linksOf([c])[0]!;
+    yield* c.end(imageProbed(v, v));
+    yield* h.until(task, () => h.fetches.some((f) => f.step.task === task));
+    yield* downloaded(h.fetches.find((f) => f.step.task === task)!);
+    yield* h.until(task, (x) => x["state"]["_tag"] === "done");
+  });
+// Adds a playlist of these items and lists it whole, its entries' tasks by
+// their items.
+const playlistAdded = (h: Effect.Success<typeof setup>, list: string, vs: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { id, key } = yield* h.add(linkOf(list));
+    const c = yield* h.probeOf(id);
+    yield* walk(c, list, header(list), [vs.map((v, n) => items(n + 1, n + 1, () => v)[0]!)]);
+    yield* c.end(listed(list, header(list)));
+    const ts = yield* h.entryTasks(key, id);
+    return (v: string) => ts.find((t) => t.link === linkOf(v))!.id;
+  });
+// Where the Library shows each item, and whose it is.
+const inLibrary = (h: Effect.Success<typeof setup>) =>
+  Effect.map(
+    h.sql<{ id: string; came: string | null; shown: string | null }>`
+      SELECT id, came, shown FROM library_items ORDER BY id`,
+    (rows) =>
+      Object.fromEntries(rows.map((r) => [r.id, `${r.came ?? "a list's"}, ${r.shown ?? "none"}`])),
+  );
+// Each act a second after the last, so none asks at the moment of another.
+const later = TestClock.adjust("1 second");
+
+it.effect(
+  "what a playlist downloads is the playlist's, and what a person took out comes back with their own add of it, never with a playlist's",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const of = yield* playlistAdded(h, "PL", ["v1", "v2", "v3"]);
+      yield* gotImage(h, of("v1"));
+      yield* gotImage(h, of("v2"));
+      expect(yield* inLibrary(h)).toEqual({
+        PL: "added, entry",
+        v1: "a list's, inside",
+        v2: "a list's, inside",
+      });
+
+      yield* later;
+      for (const id of ["v1", "v2"]) yield* h.library.takeOut({ site: SITE, id }, yield* now);
+      yield* later;
+      const ofMore = yield* playlistAdded(h, "PM", ["v1"]);
+      yield* (yield* h.probeOf(ofMore("v1"))).end(imageProbed("v1", "v1"));
+      yield* h.until(ofMore("v1"), (x) => x["state"]["_tag"] === "done");
+      expect(yield* inLibrary(h)).toEqual({
+        PL: "added, none",
+        PM: "added, none",
+        v1: "a list's, taken_out",
+        v2: "a list's, taken_out",
+      });
+
+      // They have it already, so their add downloads nothing.
+      yield* later;
+      const { id } = yield* h.add(linkOf("v1"), { again: undefined });
+      yield* (yield* h.probeOf(id)).end(imageProbed("v1", "v1"));
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(yield* inLibrary(h)).toEqual({
+        PL: "added, entry",
+        PM: "added, entry",
+        v1: "added, inside",
+        v2: "a list's, taken_out",
+      });
+
+      // Adding a playlist again brings the playlist back, not what they
+      // took out of it.
+      yield* later;
+      yield* h.library.takeOut({ site: SITE, id: "PL" }, yield* now);
+      expect((yield* inLibrary(h))["PL"]).toBe("added, taken_out");
+      yield* later;
+      yield* playlistAdded(h, "PL", ["v1", "v2"]);
+      expect(yield* inLibrary(h)).toEqual({
+        PL: "added, entry",
+        PM: "added, entry",
+        v1: "added, inside",
+        v2: "a list's, taken_out",
+      });
+    }),
+);
+
+it.effect(
+  "an entry added again is its playlist's, and a file nobody recorded an add of is unknown",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const pl = yield* playlistOf(h, [
+        ["v1", "removed"],
+        ["v2", "had"],
+      ]);
+      const { id } = yield* h.add(linkOf("v1"), { facts: { entry: pl.entryOf("v1") } });
+      yield* gotImage(h, id);
+      expect(yield* inLibrary(h)).toEqual({
+        PL: "added, entry",
+        v1: "a list's, inside",
+        v2: "unknown, inside",
+      });
     }),
 );

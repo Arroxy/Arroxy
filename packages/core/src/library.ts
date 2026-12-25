@@ -104,6 +104,9 @@ import { keptOf, through } from "./media-cuts.ts";
 import { decodeText } from "./media-subtitles.ts";
 import { type CopyFile, copyThrough, type Made, same } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
+import { makeLibraryPage } from "./library-page.ts";
+import { makeShown, type Own, type ShownView } from "./shown.ts";
+import { type Busy, makeTrash } from "./library-trash.ts";
 
 // What Library needs of Host: the folder `begin` makes, and the volume
 // records its files, offline state and learned name limits key by.  A
@@ -332,6 +335,12 @@ export interface Making {
   ) => Effect.Effect<CopyFile | undefined, unknown>;
   // An entry's task: the lists it came from and where they put it.
   readonly lists?: ListsOf;
+  // Who this download is for, which decides what a list's trash may take
+  // (shown.ts): `own`, the person asked for the thing itself, at `at`;
+  // `entry`, a list's add kept that entry, or the person added it from
+  // there, so its list holds what it makes.  Neither for a download brought
+  // from old Arroxy, whose own say nobody recorded.
+  readonly by?: { readonly at: Micros; readonly own?: Own; readonly entry?: string };
   // The step `begin` gates is the delivery, which names the result's files.
   readonly delivers?: boolean;
   // The result the task adds what its link has to: it is what the task had,
@@ -1151,6 +1160,7 @@ export type RelocatedBy = "id" | "hash" | "key" | "pick";
 export type RemovedResult =
   | { readonly _tag: "not_found" }
   | { readonly _tag: "changed_since" | "unchanged" | "removed"; readonly revision: string }
+  | { readonly _tag: "stays"; readonly revision: string } // `still` said no
   | {
       readonly _tag: "refused";
       readonly revision: string;
@@ -1175,10 +1185,24 @@ export interface LeftFile {
 }
 /** What the removals of one call share (`removing`). */
 export interface Removing {
-  /** The results it removes: none keeps a file another of them holds. */
+  /** The results it removes, whose `goesToo` this is. */
   readonly together: Set<string>;
   readonly trashTakes: ReturnType<LibraryHost["trashLook"]>;
 }
+/** `removeResult`, whose comment says what each part does. */
+export type RemoveResult = (
+  id: string,
+  revision: string | undefined,
+  how: "judge" | "look" | "remove",
+  at: Micros,
+  options?: {
+    readonly agreed?: ReadonlyArray<string>;
+    readonly goesToo?: (result: string) => Effect.Effect<boolean, unknown>;
+    readonly trashTakes?: Removing["trashTakes"];
+    readonly still?: Effect.Effect<boolean, unknown>;
+    readonly checked?: boolean;
+  },
+) => Effect.Effect<RemovedResult, unknown>;
 // One result, as `resultView` reads it for its record.
 export interface ResultView {
   readonly id: string;
@@ -2127,6 +2151,7 @@ export const makeLibrary = (
       }),
     );
   const itemChanged = (item: ItemKey) => changed({ type: "item", key: itemKeyOf(item) });
+  const shown = makeShown(sql, itemChanged);
   // The item's catalog rows (`library_item_catalog`) are written again from
   // its merged catalog in the same transaction, so they never disagree.
   const recordItem: RecordItem = (item, link, catalog, gone) =>
@@ -2196,6 +2221,17 @@ export const makeLibrary = (
           };
         }),
     );
+  // Records an item no probe or listing gave yet; a known one stays as it is.
+  const recordNew = (item: ItemKey, link: string, title?: string) =>
+    Effect.gen(function* () {
+      const known = yield* sql`
+        SELECT 1 FROM library_items WHERE site = ${item.site} AND id = ${item.id}`;
+      if (known.length === 0)
+        yield* recordItem(item, link, title === undefined ? {} : { title }, "keeps");
+    });
+  const personWrote = (item: ItemKey) =>
+    sql`UPDATE library_items SET revision = revision + 1
+      WHERE site = ${item.site} AND id = ${item.id}`;
   // A placed file's modification time and identity on its volume, as
   // library_files records them; fails when nothing is there.
   const placedOf = (file: string) =>
@@ -3922,12 +3958,20 @@ export const makeLibrary = (
   // (`recordedElsewhere`).  One that lost the place (`lostPlace`) has only a
   // file of the size and time it recorded, so it keeps no edited file of
   // `id`'s.  At one place size and time tell alone, since a check writes the
-  // ID of whatever file took a result's name.  `unread`: one another may own that
-  // can't be read now.  `together`: the results being removed with it, whose
-  // files are no reason to leave one.  For a file as `id`
-  // recorded it, nearly every one, it asks by the indexes alone:
+  // ID of whatever file took a result's name.  `unread`: one another
+  // may own that can't be read now.  `goesToo`: whether a result is about to
+  // be removed as well.  Its file goes with this one where it left its own
+  // place, since no removal comes to it here; at a place both record, the
+  // last of them takes it, so it is there still should that one stay, and a
+  // look (`looking`), which can't tell the last, has each of them say how it
+  // would go.  For a file as `id` recorded it, nearly every one, it asks by
+  // the indexes alone:
   // a list's removal asks this for each of thousands of results.
-  const othersFiles = (id: string, together: ReadonlySet<string>) =>
+  const othersFiles = (
+    id: string,
+    goesToo: (result: string) => Effect.Effect<boolean, unknown>,
+    looking = false,
+  ) =>
     Effect.gen(function* () {
       interface Row extends Placing {
         readonly result: string;
@@ -3957,8 +4001,7 @@ export const makeLibrary = (
       // the file there now.  SQL picks the rows, since a removal asks this
       // for each of thousands of results, and takes in some too many.
       const near = (f: Row, mount: string, st?: FileStat) =>
-        Effect.map(
-          sql<Row>`SELECT ${cols} FROM library_files f JOIN library_results r ON r.id = f.result
+        sql<Row>`SELECT ${cols} FROM library_files f JOIN library_results r ON r.id = f.result
             WHERE f.volume = ${f.volume} AND f.result <> ${id} AND r.deleted IS NULL AND
               (f.path LIKE ${spelledLike(walked(mount, f.path))} ESCAPE '\\'
                 OR f.path LIKE ${`${outOf}%`} ${
@@ -3966,9 +4009,7 @@ export const makeLibrary = (
                     ? sql``
                     : sql`OR (f.size = ${st.size} AND f.mtime = ${st.mtime})
                       OR substr(f.file_id, instr(f.file_id, ':') + 1) = ${inoOf(st.id)}`
-                })`,
-          (rows) => rows.filter((o) => !together.has(o.result)),
-        );
+                })`;
       const samePlace = (f: Row, mount: string) => {
         const key = placeKey(mount, f.path);
         return (o: Row) => placeKey(mount, o.path) === key;
@@ -4016,9 +4057,9 @@ export const makeLibrary = (
               WHERE ${ofContents(f.hash)} AND +f.volume = ${f.volume} AND ${its}`),
           ])
             if (
-              !together.has(o.result) &&
               placeKey(mount, o.path) === placeKey(mount, f.path) &&
-              (yield* here(o.path))
+              (yield* here(o.path)) &&
+              !(looking && (yield* goesToo(o.result)))
             )
               out.set(file, "others");
           continue;
@@ -4029,7 +4070,7 @@ export const makeLibrary = (
         if (out.has(file)) continue;
         const elsewhere = yield* recordedElsewhere(f, file, st);
         if (elsewhere === "unread") out.set(file, "unread");
-        else if (elsewhere.some((o) => !together.has(o))) out.set(file, "others");
+        else for (const o of elsewhere) if (!(yield* goesToo(o))) out.set(file, "others");
         if (out.has(file)) continue;
         const alike = others.filter(
           (o) => asRecorded(o) || (o.file_id !== null && inoOf(o.file_id) === inoOf(st.id)),
@@ -4052,7 +4093,7 @@ export const makeLibrary = (
           // Its own file is at its place, so the ID on record is one a check
           // wrote while another file lay there.
           if (!asRecorded(o) && its?.size === o.size && its.mtime === o.mtime) continue;
-          out.set(file, "others");
+          if (!(yield* goesToo(o.result))) out.set(file, "others");
         }
       }
       return out;
@@ -7496,9 +7537,20 @@ export const makeLibrary = (
     readonly begun: Begun;
     readonly apply: Effect.Effect<void, unknown>;
   }
+  // Records who `m` is for, its item being in the library.
+  const noteBy = (m: Making) =>
+    Effect.gen(function* () {
+      if (m.by?.own !== undefined) yield* shown.own(m.item, m.by.own, m.by.at);
+      if (m.by?.entry !== undefined) yield* shown.hold(m.by.entry, m.item, m.by.at);
+      if (m.by !== undefined && m.by.own === undefined && m.by.entry === undefined)
+        yield* shown.unsaid(m.item);
+    });
   const decide = (m: Making, at: Micros, looks: Looks): Effect.Effect<Decided, unknown> => {
     const j = onDrives(looks);
-    const answer = (begun: Begun): Decided => ({ begun, apply: Effect.void });
+    const answer = (begun: Begun): Decided => ({
+      begun,
+      apply: begun._tag === "had" ? noteBy(m) : Effect.void,
+    });
     return Effect.gen(function* () {
       const duplicates = m.duplicates ?? SHIPPED_DUPLICATES;
       const mine = yield* sql<{
@@ -7707,6 +7759,7 @@ export const makeLibrary = (
             yield* itemChanged(m.item);
           }
         }
+        yield* noteBy(m);
       });
       return {
         begun: {
@@ -8805,6 +8858,46 @@ export const makeLibrary = (
         return had !== undefined && (duplicates === "skip_ever_had" || there(had.r));
       }),
 
+    // How things came, what each list holds, and where each item shows
+    // (shown.ts).  `settleShown` is for the daemon's start, before anything
+    // records a result.
+    // `own` with a `link` records the item first when no probe gave it yet.
+    own: (item: ItemKey, why: Own, at: Micros, link?: string): Effect.Effect<void, unknown> =>
+      sql.withTransaction(
+        Effect.andThen(
+          link === undefined ? Effect.void : recordNew(item, link),
+          shown.own(item, why, at),
+        ),
+      ),
+    takeOut: (item: ItemKey, at: Micros) => sql.withTransaction(shown.takeOut(item, at)),
+    putBack: (item: ItemKey) => sql.withTransaction(shown.putBack(item)),
+    hold: shown.hold,
+    became: shown.became,
+    // Once these results are removed: forgets how their items came, but of
+    // those a download of goes on (`busy`).
+    forget: (results: ReadonlyArray<string>, busy: Busy) =>
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const items = yield* sql<ItemKey>`
+            SELECT DISTINCT item_site AS site, item_id AS id FROM library_results
+            WHERE id IN (SELECT value FROM json_each(${JSON.stringify(results)}))`;
+          const going = yield* busy(items);
+          yield* shown.forget(items.filter((i) => !going.has(itemKeyOf(i))));
+        }),
+      ),
+    settledOnce: shown.settledOnce,
+    settleShown: shown.settleDue,
+    // How the Library shows an item, and pages, sets and counts of items.
+    shownView: (item: ItemKey): Effect.Effect<ShownView | undefined, unknown> => shown.view(item),
+    items: makeLibraryPage(sql, siteKeys, (item) =>
+      Effect.gen(function* () {
+        const kinds = yield* sql<{ kind: string }>`
+          SELECT DISTINCT kind FROM library_results
+          WHERE item_site = ${item.site} AND item_id = ${item.id} AND part_copy = 0`;
+        return yield* Effect.forEach(kinds, (k) => Effect.map(state(item, k.kind), (s) => s.state));
+      }),
+    ),
+
     // The gate before each step that makes the main output (ARCHITECTURE.md,
     // Library, "`begin` is Library's one gate"), idempotent.  `had` when
     // this epoch already delivered the result.  While the task has no making
@@ -8824,7 +8917,8 @@ export const makeLibrary = (
     // under a list's folder places that folder here, in the write
     // transaction, when no entry placed it under this type and folder choice,
     // and its name fits under it; one had places it too, and its result joins
-    // its list's playlist.
+    // its list's playlist.  Started or had, who the download is for is
+    // recorded with it (`Making.by`).
     begin: (m: Making, at: Micros): Effect.Effect<Begun, unknown> =>
       Effect.tap(beginIn(m, at), (b) =>
         b._tag !== "had" || m.lists?.playlist === undefined || m.partCopy === true
@@ -9175,6 +9269,7 @@ export const makeLibrary = (
             yield* sql`DELETE FROM library_making_files WHERE task = ${task}`;
             yield* sql`DELETE FROM library_delivering WHERE task = ${task}`;
             yield* changed({ type: "result", key: id });
+            yield* shown.arrived({ site: m.item_site, id: m.item_id });
             // Each list it came from takes the type it was first delivered under.
             for (const l of lists?.origin ?? []) yield* deliveredUnder(l, m.library_type);
             // Its lists' playlists, marked with the result.
@@ -10084,8 +10179,8 @@ export const makeLibrary = (
     // goes away, a drive's trash is turned off) leaves that file where it is
     // and is named the same way, the others already in the trash, so removing
     // again finishes.
-    // A file that is or may be another result's by now (`othersFiles`), one of
-    // `together` apart, stays, unsaid, but named when it can't be read.
+    // A file that is or may be another result's by now (`othersFiles`,
+    // `goesToo`) stays, unsaid, but named when it can't be read.
     // `revision`, when given, must be the record's, but a removal takes a
     // file gone missing since as gone: a set's earlier removal may have
     // trashed the file two results recorded; a `judge` holds it to all of it.
@@ -10095,7 +10190,9 @@ export const makeLibrary = (
     // which can take a while, so it names no file for that; `remove` holds the
     // result's lock, so no replace or extra lands in its folder meanwhile, and
     // once its verdict passed, first finishes a replace a drive cut short, so
-    // the file it put in place is the one trashed.
+    // the file it put in place is the one trashed.  `still`, asked under the
+    // lock before the first file goes, says whether it goes after all.
+    // `checked`: the caller ran `check` on it just now.
     removeResult: (
       id: string,
       revision: string | undefined,
@@ -10103,9 +10200,11 @@ export const makeLibrary = (
       at: Micros,
       {
         agreed = [],
-        together = new Set(),
+        goesToo = () => Effect.succeed(false),
         trashTakes = host.trashLook(),
-      }: { readonly agreed?: ReadonlyArray<string> } & Partial<Removing> = {},
+        still = Effect.succeed(true),
+        checked = false,
+      }: NonNullable<Parameters<RemoveResult>[4]> = {},
     ): Effect.Effect<RemovedResult, unknown> => {
       // One the Flatpak doesn't share may show, empty, above one it does.
       const there = (folder: string) =>
@@ -10192,20 +10291,6 @@ export const makeLibrary = (
               (f.changed === true || st.success.size !== f.size || st.success.mtime !== f.mtime)
             ? "changed"
             : undefined;
-      // Whether the file at `f`'s place is as another result of this call
-      // recorded it, whose removal then takes it (`othersFiles`).
-      const isPeers = (f: ResultFileView, st: Looked) =>
-        Effect.gen(function* () {
-          if (st._tag === "Failure" || st.success === undefined) return false;
-          const { size, mtime } = st.success;
-          const mount = yield* host.mountOf(f.volume);
-          if (mount === undefined) return false;
-          const rows = yield* sql<{ result: string; path: string }>`
-            SELECT f.result, f.path FROM library_files f JOIN library_results r ON r.id = f.result
-            WHERE f.result <> ${id} AND r.deleted IS NULL
-              AND f.volume = ${f.volume} AND f.size = ${size} AND f.mtime = ${mtime}`;
-          return rows.some((r) => together.has(r.result) && path.join(mount, r.path) === f.path);
-        });
       // How each file this removal takes would go: to the trash, or for good,
       // which the person agrees to first; and those that would go for good but
       // may not.  A file is weighed by its size now, not the one recorded.
@@ -10227,7 +10312,7 @@ export const makeLibrary = (
             const why = unsafe(f, st);
             if (takes === "takes") trash.push(f);
             else if (why === undefined) forGood.push({ f, why: takes });
-            else if (!(yield* isPeers(f, st))) kept.push({ path: f.path, why });
+            else kept.push({ path: f.path, why });
           }
           const asks = forGood.map(({ f, why }) => ({ path: f.path, why }));
           // What keeps the result as it is, agreed to or not.
@@ -10237,14 +10322,15 @@ export const makeLibrary = (
         });
       if (how !== "remove")
         return Effect.gen(function* () {
-          yield* check([id]);
+          if (!checked) yield* check([id]);
           const c = yield* verdict(revision);
           if (c._tag !== "removed") return c;
           const { files } = c.view;
           // Another result's file is no reason to stay; whose each is takes
           // reading every record of the drive, so only once one is.
           let left = how === "judge" ? [] : (yield* planOf(files, new Map())).left;
-          if (left.length > 0) left = (yield* planOf(files, yield* othersFiles(id, together))).left;
+          if (left.length > 0)
+            left = (yield* planOf(files, yield* othersFiles(id, goesToo, true))).left;
           return left.length > 0
             ? ({ _tag: "refused", revision: c.revision, files: left } as const)
             : ({ _tag: "removed", revision: c.revision } as const);
@@ -10258,8 +10344,9 @@ export const makeLibrary = (
         if (c._tag !== "removed") return c;
         if ((yield* finishJournal(id)) !== undefined) c = yield* verdict(undefined);
         if (c._tag !== "removed") return c;
+        if (!(yield* still)) return { _tag: "stays", revision: c.revision } as const;
         const v = c.view;
-        const others = yield* othersFiles(id, together);
+        const others = yield* othersFiles(id, goesToo);
         const plan = yield* planOf(v.files, others);
         if (plan.left.length > 0)
           return { _tag: "refused", revision: c.revision, files: plan.left } as const;
@@ -10316,8 +10403,12 @@ export const makeLibrary = (
               UPDATE library_results SET deleted = max(${at}, made), revision = revision + 1
               WHERE id = ${id} AND deleted IS NULL AND revision = ${v.revision}
               RETURNING revision`;
-            if (rows[0] !== undefined) yield* transcripts.forget(id);
-            if (rows[0] !== undefined) yield* changed({ type: "result", key: id });
+            if (rows[0] === undefined) return undefined;
+            yield* transcripts.forget(id);
+            yield* changed({ type: "result", key: id });
+            const [item] = yield* sql<ItemKey>`SELECT item_site AS site, item_id AS id
+              FROM library_results WHERE id = ${id}`;
+            yield* shown.removed(item!);
             return rows[0];
           }),
         );
@@ -10595,7 +10686,9 @@ export const makeLibrary = (
     // per kind it has results of (part copies left out) their state and
     // ids, newest first, deleted ones included.  Undefined for one it never
     // recorded.
-    item: (item: { readonly site: string; readonly id: string }) =>
+    // `withResults` false leaves the results out, whose states may take a
+    // look at each one's files.
+    item: (item: { readonly site: string; readonly id: string }, withResults = true) =>
       Effect.gen(function* () {
         const row = (yield* sql<{
           link: string;
@@ -10603,15 +10696,18 @@ export const makeLibrary = (
           gone: number | null;
           list: number;
           following: number | null;
+          revision: number;
         }>`
-          SELECT i.link, i.catalog, i.gone,
+          SELECT i.link, i.catalog, i.gone, i.revision,
             EXISTS (SELECT 1 FROM library_lists l WHERE l.site = i.site AND l.id = i.id) AS list,
             (SELECT f.since FROM library_following f WHERE f.site = i.site AND f.id = i.id) AS following
           FROM library_items i WHERE i.site = ${item.site} AND i.id = ${item.id}`)[0];
         if (row === undefined) return undefined;
-        const kinds = yield* sql<{ kind: string }>`
-          SELECT DISTINCT kind FROM library_results
-          WHERE item_site = ${item.site} AND item_id = ${item.id} AND part_copy = 0 ORDER BY kind`;
+        const kinds = withResults
+          ? yield* sql<{ kind: string }>`
+              SELECT DISTINCT kind FROM library_results
+              WHERE item_site = ${item.site} AND item_id = ${item.id} AND part_copy = 0 ORDER BY kind`
+          : [];
         const results: Array<{
           readonly kind: string;
           readonly state: ResultState;
@@ -10628,6 +10724,9 @@ export const makeLibrary = (
           catalog: catalogOf(row.catalog),
           gone: row.gone !== null,
           isList: row.list === 1,
+          // Moved by each thing a person writes of it: following it, taking
+          // it out and putting it back.
+          revision: String(row.revision),
           ...(row.following === null ? {} : { followingSince: row.following as Micros }),
           results,
         };
@@ -10730,6 +10829,7 @@ export const makeLibrary = (
                     ${f.st === undefined ? null : at}, ${f.st?.id ?? null},
                     ${f.found === "gone" ? at : null})`;
               yield* changed({ type: "result", key: result });
+              yield* shown.arrived(r.item);
               return { result };
             });
           const drive = main.st?.birth ?? main.st?.mtime;
@@ -10741,9 +10841,11 @@ export const makeLibrary = (
             WHERE f.volume = ${main.v.key} AND f.path = ${main.v.within} AND x.deleted IS NULL
               AND ${keepsPlace}
             ORDER BY x.made DESC LIMIT 1`)[0];
+          if (r.task !== undefined && has?.task === r.task)
+            return { result: has.result, known: true } as const;
+          // Old Arroxy had it, however a list or a download here did too.
+          yield* shown.unsaid(r.item);
           if (has !== undefined) {
-            if (r.task !== undefined && has.task === r.task)
-              return { result: has.result, known: true } as const;
             if (r.task === undefined || has.task !== null) return { result: has.result };
             yield* sql`UPDATE library_results SET task = ${r.task}, epoch = 1, kind = ${r.kind},
               part_copy = ${r.partCopy ? 1 : 0}, made = ${made}, revision = revision + 1
@@ -10804,20 +10906,21 @@ export const makeLibrary = (
       at: Micros,
     ): Effect.Effect<void, unknown> =>
       Effect.gen(function* () {
-        const known = (yield* sql<{ n: number }>`
-          SELECT COUNT(*) AS n FROM library_items WHERE site = ${item.site} AND id = ${item.id}`)[0]!;
-        if (known.n === 0)
-          yield* recordItem(item, link, title === undefined ? {} : { title }, "keeps");
-        yield* sql`INSERT OR IGNORE INTO library_following (site, id, since)
-          VALUES (${item.site}, ${item.id}, ${at})`;
+        yield* recordNew(item, link, title);
+        const now = yield* sql`INSERT OR IGNORE INTO library_following (site, id, since)
+          VALUES (${item.site}, ${item.id}, ${at}) RETURNING site`;
+        if (now.length > 0) yield* personWrote(item);
         yield* itemChanged(item);
       }),
 
     // Stops following; the item's record stays.
     unfollow: (item: ItemKey): Effect.Effect<void, unknown> =>
-      Effect.andThen(
-        sql`DELETE FROM library_following WHERE site = ${item.site} AND id = ${item.id}`,
-        itemChanged(item),
+      sql.withTransaction(
+        Effect.gen(function* () {
+          yield* sql`DELETE FROM library_following WHERE site = ${item.site} AND id = ${item.id}`;
+          yield* personWrote(item);
+          yield* itemChanged(item);
+        }),
       ),
 
     // The items a person follows with each one's link and since when,
@@ -10838,10 +10941,6 @@ export const makeLibrary = (
             since: r.since as Micros,
           })),
       ),
-
-    // Every item the library knows, lists included, in the order recorded.
-    items: (): Effect.Effect<ReadonlyArray<ItemKey>, unknown> =>
-      Effect.map(sql<ItemKey>`SELECT site, id FROM library_items ORDER BY rowid`, (r) => r),
 
     // Every list the library keeps, oldest listed first.
     lists: (): Effect.Effect<ReadonlyArray<ItemKey>, unknown> =>
@@ -11291,7 +11390,101 @@ export const makeLibrary = (
       return Fiber.interruptAll(fibers);
     }),
   };
-  return lib;
+  // The files a list wrote for itself, its cover, `tvshow.nfo` and `.m3u`,
+  // go to the trash once a trash left it holding nothing: each only while it
+  // still holds what Library wrote, no other list records it, and no other
+  // recorded file lies in its folder or below, whose cover it may be.  Its
+  // record goes with it, so no later delivery writes it again, also where its
+  // drive has no trash, so that the file stays.  False while one waits for its
+  // drive, or couldn't be trashed.
+  const dropListFiles = (list: ItemKey): Effect.Effect<boolean> =>
+    listLock(list)
+      .withPermits(1)(
+        Effect.gen(function* () {
+          const own = yield* sql<{ volume: string; path: string; hash: string }>`
+          SELECT volume, path, hash FROM library_list_files
+          WHERE list_site = ${list.site} AND list_id = ${list.id}
+          UNION SELECT volume, path, hash FROM library_playlists
+          WHERE list_site = ${list.site} AND list_id = ${list.id}`;
+          let all = true;
+          for (const f of own) {
+            const dir = path.dirname(f.path);
+            const under = dir === "." ? "" : `${dir}${path.sep}`;
+            const near = sql`f.volume = ${f.volume} AND substr(f.path, 1, ${under.length}) = ${under}`;
+            const others = yield* sql`
+            SELECT 1 FROM library_files f JOIN library_results r ON r.id = f.result
+            WHERE r.deleted IS NULL AND ${near}
+            UNION ALL SELECT 1 FROM library_list_files f
+            WHERE NOT (f.list_site = ${list.site} AND f.list_id = ${list.id}) AND ${near}
+            UNION ALL SELECT 1 FROM library_playlists f
+            WHERE NOT (f.list_site = ${list.site} AND f.list_id = ${list.id}) AND ${near} LIMIT 1`;
+            if (others.length > 0) continue;
+            const mount = yield* host.mountOf(f.volume, true);
+            if (mount === undefined) {
+              all = false;
+              continue;
+            }
+            const file = path.join(mount, f.path);
+            if (yield* disk.exists(file)) {
+              if ((yield* disk.hash(file)) !== f.hash) continue;
+              yield* host.trash(file);
+            }
+            yield* sql.withTransaction(
+              Effect.gen(function* () {
+                for (const table of ["library_list_files", "library_playlists"])
+                  yield* sql`DELETE FROM ${sql(table)} WHERE list_site = ${list.site}
+                  AND list_id = ${list.id} AND volume = ${f.volume} AND path = ${f.path}`;
+              }),
+            );
+          }
+          // Nor does a playlist still due write its file again.
+          yield* sql`DELETE FROM library_playlists_due
+            WHERE list_site = ${list.site} AND list_id = ${list.id}`;
+          return all;
+        }),
+      )
+      .pipe(
+        Effect.catch((e) =>
+          Effect.as(
+            Effect.logWarning(`the own files of ${list.site}/${list.id} not trashed`, e),
+            false,
+          ),
+        ),
+      );
+
+  return {
+    ...lib,
+    // Move to trash of a thing or a list: its question, and the yes.
+    trashes: makeTrash({
+      sql,
+      shown,
+      check,
+      viewOf: (id) =>
+        Effect.map(resultView(id), (v) =>
+          v === undefined
+            ? undefined
+            : { revision: shownRevision(v), state: v.state, files: v.files },
+        ),
+      remove: lib.removeResult,
+      trashLook: host.trashLook,
+      sharedBy: (results) =>
+        Effect.gen(function* () {
+          const ids = sql`(SELECT value FROM json_each(${JSON.stringify(results)}))`;
+          const out = new Set<string>();
+          for (const f of yield* sql<{ volume: string; path: string }>`
+            SELECT DISTINCT own.volume, own.path FROM library_files own
+              JOIN library_files f ON f.volume = own.volume AND f.path = own.path
+                AND f.result <> own.result AND ${keepsPlace}
+              JOIN library_results r ON r.id = f.result AND r.deleted IS NULL
+            WHERE own.result IN ${ids} AND f.result NOT IN ${ids}`) {
+            const mount = yield* host.mountOf(f.volume);
+            if (mount !== undefined) out.add(path.join(mount, f.path));
+          }
+          return out;
+        }),
+      dropListFiles,
+    }),
+  };
 };
 export type Library = ReturnType<typeof makeLibrary>;
 

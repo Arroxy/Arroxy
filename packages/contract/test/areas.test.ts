@@ -50,6 +50,7 @@ test.each(Object.keys(areaParts) as ReadonlyArray<Area>)(
     const values: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
       ...Object.entries(parts.values).map(([key, vs]) => [valuesEnum(key), vs] as const),
       ["BuiltInCode", parts.builtIns],
+      ["Sort", parts.sorts],
       ...Object.entries(parts.enums),
       ...Object.entries(parts.fields).map(
         ([tag, fs]) => [`${pascal(tag)}Field`, fs ?? []] as const,
@@ -60,9 +61,12 @@ test.each(Object.keys(areaParts) as ReadonlyArray<Area>)(
         expect(onDefs[def]["enum"]).toContain(v);
         expect(offDefs[def]["enum"]).not.toContain(v);
       }
+    // Of whichever records they group.
+    const groupKeys = (defs: Node) =>
+      Object.keys(defs).flatMap((d) => (d.endsWith("GroupKey") ? defs[d]["enum"] : []));
     for (const g of parts.groupBy) {
-      expect(onDefs["ResultGroupKey"]["enum"]).toContain(g);
-      expect(offDefs["ResultGroupKey"]["enum"]).not.toContain(g);
+      expect(groupKeys(onDefs)).toContain(g);
+      expect(groupKeys(offDefs)).not.toContain(g);
     }
   },
 );

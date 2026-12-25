@@ -268,6 +268,21 @@ An action on a finished download that changes only how its streams are packaged 
 **library**:
 What Arroxy records beyond the task history: each item's results, every list a task found, and what it learned about each, such as an item's catalog fields or that it was removed at its site.
 
+**Library**:
+What a person sees of the library: each thing it has files of, once, by itself or inside a list, newest first. Capitalized as the screen's name; in the code's own docs it names the module.
+
+**hold** (of a list):
+That a list's add kept a thing, so the Library shows it inside the list; it ends when the list is moved to the trash, never when the list changes at its site. _Avoid_: on its own where a step's hold, a wait, could be meant.
+
+**Take out**:
+Hiding a thing from the Library while its files stay; it shows under Taken out until Put back. _Avoid_: remove, which takes files or a download's row.
+
+**Move to trash**:
+Sending a thing's files, or those that only a list brought, to the system's trash, after a question that lists what goes and what stays.
+
+**chip**:
+A button over the Library or Downloads that shows only one sort of thing, such as Videos or Music.
+
 **transcript**:
 What an item says, as text with the time each line was said, made from the subtitles an item comes with. The library keeps one of every subtitle track a download takes, so a search finds the moment something was said.
 

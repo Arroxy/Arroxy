@@ -909,6 +909,7 @@ export const runDaemon = (
               },
               platform: process.platform,
             }).pipe(Scope.provide(core));
+      yield* library.settleShown;
       // Host downloads what no step waits for only while the queue goes.
       const queueWant = (want: "go" | "paused") => host.allowUnasked(want === "go");
       const tasks = makeTasks(
@@ -1167,6 +1168,7 @@ export const runDaemon = (
       // settled before any task resumes, which settles its rework's replace,
       // and both before any client can reach a task.
       yield* library.settleOrphans;
+      const dropFiles = yield* library.trashes.finishCutShort(tasks.downloading);
       yield* Effect.forkIn(library.runChecks, core);
       yield* Effect.forkIn(tasks.followLibrary, core);
       yield* Effect.forkIn(tasks.removeFinished, core);
@@ -1195,6 +1197,7 @@ export const runDaemon = (
         front.resumeReset.pipe(Effect.catchCause((c) => log("reset_failed", { cause: String(c) }))),
         core,
       );
+      yield* Effect.forkIn(dropFiles, core);
       become({ code: "ready", front, device });
       yield* activity.tell({ of: "start", version: APP_VERSION });
       yield* log("ready");

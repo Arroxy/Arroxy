@@ -943,6 +943,27 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A value that came from the second field of a level is a group apart from the same value from the first, a season 2019 beside the year 2019.
   Values group exactly as stored, never case-folded, and groups are newest first by their newest result.
   Why: a group's ref must find exactly the results it counted, whoever reads it, so no client maps a level to catalog fields itself.
+- **The Library shows each thing it has files of once: by itself, or inside the lists that hold it** (`standing.ts` has the rules, `shown.ts` keeps what they answer, `library-page.ts` reads pages of it).
+  A list holds what its adds kept, whatever its site lists now, and a hold ends only with the list's trash, never with a task's or an add's removal.
+  A thing stands by itself when no list in the Library holds it, so a video got alone and later in a playlist is inside the playlist, and stands again once the playlist is gone.
+  Where each item shows, its newest file, its count and its chip are stored with it, worked out again in the transaction of each write that moves them, so a page is read by index however large the library is.
+  Only a trash under way leaves the lists it empties behind, counting them once per hundred things and at its end, or at the next start after a crash, since each count reads all that a list holds.
+  Why: worked out on each read they would cost a walk over every list, and folded in a client, two clients would disagree.
+- **Library records how each thing came: the person's own (they added it, acted on its file or downloaded it again), only through a list, or unknown.**
+  Each download says who it is for as it passes `begin` (`Making.by`), and Tasks says it for a link left out because another task already makes its item.
+  What was recorded before this was kept, or came from an earlier Arroxy, is unknown, and unknown never reads as "only through a list".
+  Why: a list's trash may take only what the list alone brought, and nothing else tells that apart once tasks and adds are removed.
+- **Take out hides a thing and keeps its files; only Move to trash removes them.**
+  The mark is the person's alone: Put back lifts it, and so does their own add or Download again asked for after it, never a list's download or a subscription's check, so listing a playlist again doesn't undo it.
+  Having, `.m3u` files, following and Find it ignore it.
+- **Moving a list to the trash takes what only that list brought, and asks first** (`library-trash.ts`):
+  what the person also got by itself, took out by itself, has through another list or is still downloading stays, and what is of unknown origin stays unless they say it goes too.
+  A dry run of `remove` on the item answers the question and what it listed; the call that sends that back removes nothing else, and each result is judged again under its lock just before its files go.
+  A thing with a file its drive's trash won't take stays, named with why, and the question and the report offer `delete_for_good` for those very files, as removing a result does; one changed since Arroxy made it stays all the same.
+  A question is kept in memory, so after a restart it is asked again (`asks_first`).
+  Trashing a list cut short leaves the list with what wasn't reached, and trashing it again finishes; the holds and marks it left without a reason end at once, or at the next start after a crash.
+  A file that two results record goes with the last of them, so it stays when that one does.
+  With the area `library` on, results can't be removed by the list that holds them (`where.list`), since that would take what the person got by itself too.
 - **`where.list` finds the results of the items the named lists hold, nested lists included,** one rule that Entries resolves (`entries.ts`, `heldBy`) and the daemon hands Library, which sits below the walks that know which lists a list holds.
 - **A remake makes the new file from the file itself, asks no site, and sends the old file to the OS trash once the new one is delivered:**
   it fails `source_not_found` when the file isn't found or its result was removed, `result_split` for a result split into chapters, and `source_changed` for a file the user changed since Arroxy delivered it, or a rework that ended first, which Arroxy never rewrites.
@@ -1512,6 +1533,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   a stale one leaves that item unapplied, reported per ref as changed since it was read, unless the call says `atomic`, as the apply of a reviewed dry run does, when a stale item refuses the whole call, naming each record that changed, and every task its refs name is held from its check to its writes, parents before their lists' tasks, so no engine change splits it.
   An `atomic` call whose add's Download would be left out as already in Downloads, judged with the choices its earlier items write, writes none of its items: the add reports why, the others are unchanged, so a switch sent with that Download (Download this video) never stands without it, and its Download again is the same call again.
   A revision counts changes to what a user can write and a task's ending or restart, never progress, holds or details filled in.
+  An item's moves with each thing a person writes of it, following it, taking it out and putting it back, never with a catalog field its site filled in.
   A result's revision also moves when one of its files is found at another place, and says where its files are while one is offline or not found, so a call made before the move, or while a file was missing, is refused once it is found.
   Why: a reviewed change lands only as reviewed, no client offers an update for what no release has built, Cancel on 30 selected tasks cancels the 29 still running when another device ended one, no client believes a change was made that wasn't, and progress never makes a button stale.
 - **A release serves the areas it turns on:** an area is a part of Arroxy a release can turn off whole, and `@arroxy/contract/areas` lists the refs, choices, single values of a choice, built-in profiles, settings, fields, group keys, actions, codes and single values of any other enum each owns.

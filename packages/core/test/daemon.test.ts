@@ -165,6 +165,56 @@ const heldDatabase = (data: string) =>
     );
   });
 
+it.effect(
+  "a trash cut off when Arroxy quit is finished at the next start: a playlist with every file gone is out of the Library, and one that lost a video counts what is left",
+  () =>
+    Effect.gen(function* () {
+      const data = yield* folder;
+      yield* Effect.scoped(openFresh(data));
+      const database = Effect.acquireRelease(
+        Effect.sync(() => new DatabaseSync(path.join(data, "arroxy.db"))),
+        (db) => Effect.sync(() => db.close()),
+      );
+      yield* Effect.scoped(
+        Effect.map(database, (db) =>
+          db.exec(`UPDATE library_standing SET due = 0;
+            INSERT INTO library_items (site, id, link, came, came_at, shown, newest, things, chip)
+              VALUES ('s', 'PL', '', 'added', 1, 'entry', 1, 1, 'videos'),
+                ('s', 'PM', '', 'added', 1, 'entry', 2, 2, 'videos');
+            INSERT INTO library_items (site, id, link) VALUES ('s', 'V', '');
+            INSERT INTO library_lists (site, id, kind, changes, newest_first, first_listed)
+              VALUES ('s', 'PL', 'playlist', 0, 0, 1), ('s', 'PM', 'playlist', 0, 0, 1);
+            INSERT INTO library_holds (list_site, list_id, site, id, since)
+              VALUES ('s', 'PL', 's', 'V', 1);
+            INSERT INTO library_items (site, id, link, shown, newest, chip)
+              VALUES ('s', 'W', '', 'inside', 2, 'videos');
+            INSERT INTO library_items (site, id, link) VALUES ('s', 'X', '');
+            INSERT INTO library_results (id, item_site, item_id, kind, part_copy, library_type,
+                made, volume, stem, deleted)
+              VALUES ('w', 's', 'W', 'video', 0, 'General', 2, 'v', 'w', NULL),
+                ('x', 's', 'X', 'video', 0, 'General', 1, 'v', 'x', 3);
+            INSERT INTO library_holds (list_site, list_id, site, id, since)
+              VALUES ('s', 'PM', 's', 'W', 1), ('s', 'PM', 's', 'X', 1);
+            INSERT INTO library_trashing (site, id, unknown_too)
+              VALUES ('s', 'PL', 0), ('s', 'X', 0)`),
+        ),
+      );
+      const daemon = yield* inProcess(data);
+      yield* daemon.next("ready");
+      const db = yield* database;
+      expect(
+        db.prepare("SELECT id, came, shown, things FROM library_items ORDER BY id").all(),
+      ).toEqual([
+        { id: "PL", came: null, shown: null, things: 0 },
+        { id: "PM", came: "added", shown: "entry", things: 1 },
+        { id: "V", came: null, shown: null, things: 0 },
+        { id: "W", came: null, shown: "inside", things: 0 },
+        { id: "X", came: null, shown: null, things: 0 },
+      ]);
+      expect(db.prepare("SELECT 1 FROM library_holds WHERE list_id = 'PL'").all()).toEqual([]);
+    }),
+);
+
 // Bug: node:sqlite waits for a database another program holds without
 // letting go of the thread, so for 5 s the daemon answered no one, `stop`
 // included.

@@ -414,7 +414,7 @@ const setup = Effect.gen(function* () {
     Effect.map(ownSettings.read("library.look_in"), (r) =>
       Array.isArray(r.value) ? (r.value as ReadonlyArray<string>) : [],
     ),
-    undefined,
+    () => tasks.entries.heldBy,
     rules.sponsorBlockCovers,
     undefined,
     undefined,
@@ -12888,6 +12888,15 @@ it.effect(
           ["batch", 0, "patch", "follow"],
         ],
         ["find", { of: { _tag: "result", where: {} }, groupBy: ["levels"] }, ["groupBy", 0]],
+        ["find", { of: { _tag: "item", where: { shown: ["entry"] } } }, ["of", "where", "shown"]],
+        ["find", { of: { _tag: "item", where: {} }, sort: "newest" }, ["sort"]],
+        ["find", { of: { _tag: "item", where: {} }, groupBy: ["chip"] }, ["groupBy", 0]],
+        [
+          "edit",
+          { batch: [{ ref: item, patch: { takeOut: true } }] },
+          ["batch", 0, "patch", "takeOut"],
+        ],
+        ["remove", { batch: [{ ref: item }], dryRun: true }, ["batch", 0, "ref"]],
       ];
       for (const [method, payload, path] of refused)
         expect(yield* Effect.flip(h.call(method, payload)), JSON.stringify(path)).toMatchObject({
@@ -12905,6 +12914,11 @@ it.effect(
       expect(yield* settings()).not.toContain("library.look_in");
       const schema = yield* h.call("get", { ref: { _tag: "schema" } });
       expect(schema["off"]).toEqual(every);
+      // Without a list's own trash, results are still removed by their list.
+      const byList = { _tag: "result", where: { list: [{ site: "youtube", id: "PL" }] } };
+      expect(yield* h.call("remove", { batch: [{ ref: byList }], dryRun: true })).toMatchObject({
+        results: [{ outcome: "unchanged" }],
+      });
       const text = JSON.stringify(schema);
       for (const owned of [
         "site_page",
@@ -12912,8 +12926,316 @@ it.effect(
         "extras.transcript",
         "related_videos",
         "follow_channel",
+        "take_out",
+        "get_missing",
+        "move_to_trash",
+        "inside_taken_out",
+        "unknownToo",
+        "trash",
+        "asks_first",
+        "trash_the_list",
       ])
         expect(text, owned).not.toContain(`"${owned}"`);
+    }),
+);
+
+// The Library over the contract, as a client that knows only what the core
+// offers uses it.
+const shownIn = (h: Effect.Success<typeof setup>, ...shown: ReadonlyArray<string>) =>
+  Effect.map(
+    h.call("find", { of: { _tag: "item", where: { shown } }, sort: "newest" }),
+    (r) => r["records"] as ReadonlyArray<Rec>,
+  );
+const offered = (r: Rec, code: string) =>
+  (r["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === code)!;
+
+it.effect("clearing Downloads changes nothing the Library shows", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const { id, key } = yield* h.add();
+    yield* h.probe(separate);
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+    const before = yield* shownIn(h, "entry", "inside", "taken_out", "inside_taken_out");
+    expect(before.map((r) => r["library"]["shown"])).toEqual(["entry"]);
+    yield* h.call("remove", { batch: [{ ref: { _tag: "add", key } }] });
+    expect(yield* h.call("get", { ref: { _tag: "task", id } })).toMatchObject({ _tag: "absent" });
+    expect(yield* shownIn(h, "entry", "inside", "taken_out", "inside_taken_out")).toEqual(before);
+  }),
+);
+
+it.effect(
+  "a video is taken out of the Library and put back with its file in place, and goes to the trash only once its question is answered",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      const file = done["outputs"][0]["files"][0] as string;
+      const [video] = yield* shownIn(h, "entry");
+      expect(video!["library"]).toMatchObject({ shown: "entry", chip: "videos", things: 0 });
+      expect(
+        (yield* h.call("find", { of: { _tag: "item", where: {} }, groupBy: ["chip"] }))["groups"],
+      ).toMatchObject([{ key: { chip: "videos" }, count: 1 }]);
+
+      expect((yield* send(h, offered(video!, "take_out")))["results"]).toMatchObject([
+        { outcome: "changed" },
+      ]);
+      expect(yield* shownIn(h, "entry")).toEqual([]);
+      const [out] = yield* shownIn(h, "taken_out");
+      // Offered on the record read before, it would undo a newer choice.
+      expect((yield* send(h, offered(video!, "take_out")))["results"]).toMatchObject([
+        { outcome: "refused", skipped: [{ code: "changed_since" }] },
+      ]);
+      yield* send(h, offered(out!, "put_back"));
+      expect(fs.existsSync(file)).toBe(true);
+
+      const [back] = yield* shownIn(h, "entry");
+      const ref = back!["ref"];
+      expect((yield* h.call("remove", { batch: [{ ref }] }))["results"]).toMatchObject([
+        { outcome: "refused", skipped: [{ code: "asks_first" }] },
+      ]);
+      const question = (yield* send(h, offered(back!, "move_to_trash")))["results"][0];
+      expect(question["trash"]).toMatchObject({ things: 1, files: 1, notFound: 0, staying: 0 });
+      expect(question["actions"].map((a: Rec) => a["code"])).toEqual(["trash_listed"]);
+      expect(fs.existsSync(file)).toBe(true);
+      expect((yield* send(h, offered(question, "trash_listed")))["results"]).toMatchObject([
+        { outcome: "removed", skipped: [] },
+      ]);
+      expect(fs.existsSync(file)).toBe(false);
+      expect(yield* shownIn(h, "entry", "taken_out")).toEqual([]);
+    }),
+);
+
+it.effect(
+  "a client that watches the Library's counts is told them at once, and again when a download, a take-out or a removal moves them",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const watched = (type: string, by: string) =>
+        Effect.gen(function* () {
+          const next = yield* h.watch({ of: { _tag: type, where: {} }, groupBy: [by] });
+          return Effect.map(next, (n) =>
+            n["_tag"] !== "counts"
+              ? n["_tag"]
+              : Object.fromEntries(
+                  (n["groups"] as ReadonlyArray<Rec>).map((g) => [g["key"][by], g["count"]]),
+                ),
+          );
+        });
+      const items = yield* watched("item", "shown");
+      const results = yield* watched("result", "state");
+      for (const next of [items, results])
+        expect([yield* next, yield* next, yield* next]).toEqual(["reset", {}, "live"]);
+
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(yield* items).toEqual({ entry: 1 });
+      expect(yield* results).toEqual({ present: 1 });
+
+      const [video] = yield* shownIn(h, "entry");
+      yield* send(h, offered(video!, "take_out"));
+      expect(yield* items).toEqual({ taken_out: 1 });
+
+      const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))["records"];
+      yield* h.call("remove", { batch: [{ ref: result["ref"] }] });
+      expect(yield* items).toEqual({});
+      expect(yield* results).toEqual({ deleted: 1 });
+    }),
+);
+
+// A playlist of these, added and listed whole, with each entry's probe.
+const playlistOf = (
+  h: Effect.Success<typeof setup>,
+  names: ReadonlyArray<string>,
+  folder = path.join(h.dir, "out"),
+) =>
+  Effect.gen(function* () {
+    const header: ListHeader = {
+      link: "https://fake.test/PL",
+      kind: "playlist",
+      newestFirst: false,
+    };
+    const list = yield* addLink(h, header.link, folder);
+    const c = yield* Queue.take(h.probes);
+    yield* c.walk!.list({ site: "fake", id: "PL" }, header);
+    yield* c.walk!.entries(
+      names.map((id, i) => ({
+        leadsTo: { site: "fake", id },
+        isList: false,
+        position: i + 1,
+        link: `https://fake.test/${id}`,
+      })),
+      "c1",
+      [],
+      0,
+    );
+    yield* probedAs(
+      c,
+      "PL",
+      video([], { link: header.link, parts: [], outputs: [], list: header }),
+    );
+    yield* h.until(list.id, (r) => r["state"]["_tag"] === "done");
+    const probes = new Map<string, Call<SiteEnded<Probed>>>();
+    for (const _ of names) {
+      const p = yield* Queue.take(h.probes);
+      probes.set(lastOf(p), p);
+    }
+    const task = (name: string) => probes.get(name)!.step.task;
+    // Downloads one of them.
+    const got = (name: string, offer = separate) =>
+      Effect.gen(function* () {
+        yield* probedAs(probes.get(name)!, name, offer);
+        yield* h.fetched(yield* Queue.take(h.fetches));
+        yield* h.until(task(name), (r) => r["state"]["_tag"] === "done");
+      });
+    return { ref: { _tag: "item", site: "fake", id: "PL" }, task, got };
+  });
+const lastOf = (p: Call<SiteEnded<Probed>>) => p.link.slice(p.link.lastIndexOf("/") + 1);
+
+it.effect(
+  "a playlist's trash leaves the video still downloading, also once the person adds it, and the one whose file they had remade, and removing results by their playlist is refused",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.bin = true;
+      const list = yield* playlistOf(h, ["made", "remade", "coming"]);
+      yield* list.got("made");
+      h.passArrived.next = { height: 1080, videoCodec: "vp9" };
+      yield* list.got(
+        "remade",
+        video([
+          { id: "v1080", carries: ["picture"], height: 1080, videoCodec: "vp9", size: 10 },
+          { id: "a", carries: ["sound"], audioCodec: "opus", size: 10 },
+        ]),
+      );
+      yield* h.write(list.task("remade"), {
+        choices: { "quality.codec": "h264", "convert.missing": true },
+      });
+      yield* h.write(list.task("remade"), { retry: true, rework: ["media"] });
+
+      const byList = { _tag: "result", where: { list: [{ site: "fake", id: "PL" }] } };
+      expect(yield* Effect.flip(h.call("remove", { batch: [{ ref: byList }] }))).toMatchObject({
+        _tag: "invalid",
+        problems: [{ path: ["batch", 0, "ref", "where", "list"], code: "trash_the_list" }],
+      });
+      const asked = Effect.gen(function* () {
+        const trash = offered(yield* h.call("get", { ref: list.ref }), "move_to_trash");
+        const question = (yield* send(h, trash))["results"][0] as Rec;
+        expect(question["trash"]).toMatchObject({ things: 1, files: 1, staying: 2 });
+        const stays = question["trash"]["stays"] as ReadonlyArray<Rec>;
+        return {
+          question,
+          stays: Object.fromEntries(stays.map((s) => [s["item"]["id"], s["why"]])),
+        };
+      });
+      expect((yield* asked).stays).toEqual({ coming: "busy", remade: "direct" });
+      // Adding what already downloads adds nothing, but makes it theirs.
+      expect(
+        yield* h.call("add", { inputs: [{ _tag: "link", url: "https://fake.test/coming" }] }),
+      ).toMatchObject({ outcome: "refused", skipped: [{ code: "in_downloads" }] });
+      const { question, stays } = yield* asked;
+      expect(stays).toEqual({ coming: "direct", remade: "direct" });
+      yield* send(h, offered(question, "trash_listed"));
+      const left = yield* h.call("find", { of: { _tag: "result", where: { state: ["present"] } } });
+      expect(left["records"]).toHaveLength(1);
+      expect((yield* shownIn(h, "entry")).map((r) => r["ref"]["id"])).toEqual(["remade"]);
+    }),
+);
+
+it.effect(
+  "a video the person added and then trashed, while a playlist's download of it still waits, stays theirs once that brings it: the playlist's trash leaves it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.bin = true;
+      const list = yield* playlistOf(h, ["one"]);
+      const own = yield* h.add({
+        inputs: [{ _tag: "link", url: "https://fake.test/one" }],
+        choices: { folder: path.join(h.dir, "own"), "embed.cover": false },
+        again: true,
+      });
+      yield* h.probe(separate, "fake", "one");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(own.id, (r) => r["state"]["_tag"] === "done");
+      const present = { _tag: "result", where: { state: ["present"] } };
+      const [first] = (yield* h.call("find", { of: present }))["records"];
+      yield* h.call("remove", { batch: [{ ref: first["ref"] }] });
+
+      yield* list.got("one");
+      const trash = offered(yield* h.call("get", { ref: list.ref }), "move_to_trash");
+      const question = (yield* send(h, trash))["results"][0];
+      expect(question["trash"]).toMatchObject({ things: 0, stays: [{ why: "direct" }] });
+      yield* send(h, offered(question, "trash_listed"));
+      expect((yield* h.call("find", { of: present }))["records"]).toHaveLength(1);
+    }),
+);
+
+it.effect(
+  "Move to trash of a playlist on a drive with no trash names its files and leaves them, asked or done, and offers Delete for good, whose call takes them and the playlist",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.noTrash = true;
+      const list = yield* playlistOf(h, ["one", "two"], h.drive.point);
+      yield* list.got("one");
+      yield* list.got("two");
+      const files = fs
+        .readdirSync(h.drive.point)
+        .filter((f) => f.endsWith(".mp4"))
+        .map((f) => path.join(h.drive.point, f));
+      expect(files).toHaveLength(2);
+      const asksFor = (r: Rec) => {
+        const skipped = r["skipped"] as ReadonlyArray<Rec>;
+        expect(skipped.map((s) => s["code"])).toEqual(["goes_for_good", "goes_for_good"]);
+        expect(skipped.map((s) => s["params"]["path"]).toSorted()).toEqual(files.toSorted());
+        expect(files.every((f) => fs.existsSync(f))).toBe(true);
+        return offered(r, "delete_for_good");
+      };
+      const trash = offered(yield* h.call("get", { ref: list.ref }), "move_to_trash");
+      const question = (yield* send(h, trash))["results"][0];
+      expect(question["trash"]).toMatchObject({ things: 0, staying: 2 });
+      expect(asksFor(question)).toMatchObject({ deletes: true, confirm: true });
+      const done = (yield* send(h, offered(question, "trash_listed")))["results"][0];
+      expect(done).toMatchObject({ outcome: "refused" });
+      const gone = (yield* send(h, asksFor(done)))["results"][0];
+      expect(gone).toMatchObject({ outcome: "removed", skipped: [] });
+      expect(files.some((f) => fs.existsSync(f))).toBe(false);
+      expect(yield* shownIn(h, "entry", "inside")).toEqual([]);
+    }),
+);
+
+it.effect(
+  "getting all that is missing of a playlist downloads what never arrived, its task still there or removed, and not what arrived and was trashed",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.bin = true;
+      const list = yield* playlistOf(h, ["trashed", "cancelled", "removed"]);
+      yield* list.got("trashed");
+      const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))["records"];
+      yield* h.call("remove", { batch: [{ ref: result["ref"] }] });
+      for (const name of ["cancelled", "removed"]) {
+        const id = list.task(name);
+        yield* h.write(id, { want: "cancelled" });
+        yield* h.until(id, (r) => r["state"]["_tag"] === "cancelled");
+      }
+      const gone = { _tag: "task", id: list.task("removed") };
+      yield* h.call("remove", { batch: [{ ref: gone }] });
+
+      const { ref } = list;
+      const get = offered(yield* h.call("get", { ref }), "get_missing");
+      expect(get["size"]).toMatchObject({ count: 2 });
+      expect((yield* send(h, get))["results"]).toMatchObject([{ outcome: "changed" }]);
+      const again = [lastOf(yield* Queue.take(h.probes)), lastOf(yield* Queue.take(h.probes))];
+      expect(again.sort()).toEqual(["cancelled", "removed"]);
+      expect(yield* h.call("get", { ref })).toMatchObject({
+        actions: expect.not.arrayContaining([expect.objectContaining({ code: "get_missing" })]),
+      });
     }),
 );
 

@@ -20,6 +20,7 @@ import {
   Revision,
   SitePath,
   Tallied,
+  TrashId,
   View,
 } from "./base.ts";
 import {
@@ -268,6 +269,44 @@ export const PlaybackPaths = struct({
 // The ref an item named: any ref, or a create under a generated key.
 const ItemRef = opaque(anyOf([Ref, ProfileNew, ProfileGroupNew, DeviceNew]));
 
+// The question before an item's files go to the trash, a list's among them
+// (core, standing.ts): how many files go, of how many things, with those no
+// longer found among them.  A list's own cover and playlist file go too, once
+// it holds nothing, where their drive has a trash, and aren't counted.
+const Going = {
+  things: Schema.Int,
+  files: Schema.Int,
+  notFound: Schema.Int,
+};
+export const TrashQuestion = struct({
+  listed: TrashId, // the yes sends it back
+  ...Going,
+  // Things from before Arroxy recorded how each came, so it can't tell
+  // whether the person got them by themselves too: they stay unless the
+  // yes says `unknownToo`.  There with none too, when the trash won't take
+  // the files of the only such: that yes then has the report offer them.
+  unknown: opt(struct(Going)),
+  // What stays, the first of them by name; `staying` counts them all.
+  stays: arr(
+    struct({
+      item: ItemOne,
+      title: SiteText,
+      why: enumOf("Stays", {
+        direct: "The person got it by itself too",
+        unknown: "It is in a list that may be the person's own",
+        taken_out: "The person took it out by itself",
+        held: "Another list has it",
+        busy: "It is still downloading",
+        offline: "Its drive isn't connected",
+        changed: "Its file changed since Arroxy made it, and the trash won't take it",
+        no_trash: "The trash takes no files from its folder",
+        too_large: "Its file is too large for its drive's trash",
+      }),
+    }),
+  ),
+  staying: Schema.Int,
+});
+
 // One per batch item, in order.
 export const RefReport = struct({
   // As the item named it, opaque like every ref the core composes: a
@@ -291,6 +330,7 @@ export const RefReport = struct({
   changed: arr(PathIn),
   layer: opt(LayerCode), // where choices landed (an only task's go to its add)
   skipped: arr(Skip),
+  trash: opt(TrashQuestion), // a dry run's, for an item's removal
   // A `play`'s paths, to the session that asked alone.
   playback: opt(PlaybackPaths),
   reach: struct({ tasks: Tally, adds: Tally }), // how far the change reaches
@@ -447,6 +487,8 @@ const findExtras = {
         "By the folder an ended task's files are in, A to Z as by name, a list by the one that holds all of its downloads'; tasks without a file come last",
       progress:
         "By how much of it is downloaded, the furthest along first; lists, and tasks that haven't begun, whose size isn't known, or that ended, come last",
+      newest:
+        "By when an item's newest file was made, a list's of all it holds, newest first; items without files come last",
     }),
     "The order of the records",
   ),

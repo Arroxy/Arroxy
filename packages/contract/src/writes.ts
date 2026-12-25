@@ -34,6 +34,7 @@ import {
   Tallied,
   TaskId,
   TaskWant,
+  TrashId,
   WhenDone,
 } from "./base.ts";
 import {
@@ -1322,7 +1323,23 @@ export const DiagnosticsW = writable({}, { crash: CrashReport });
 // the core makes the item's record when no task found it yet; the page read
 // that showed them wrote nothing.
 export const FollowItem = vstruct({ link: OwnText, title: opt(OwnText) });
-export const ItemW = writable({}, { follow: FollowItem, unfollow: Yes });
+// Take out hides an item from the Library and keeps its files; Put back
+// shows it again.  `getMissing`, on a list: downloads each thing it kept
+// that never arrived, retrying what failed or was cancelled and adding
+// again what was removed from Downloads; never what is downloading, gone at
+// its site or removed from the Library, nor what has a file that isn't
+// where it was, which Find it is for.  `sizeOk`: the yes it needs when its
+// size asks.
+export const ItemW = writable(
+  {},
+  {
+    follow: FollowItem,
+    unfollow: Yes,
+    takeOut: Yes,
+    putBack: Yes,
+    getMissing: struct({ sizeOk: opt(SizeOk) }),
+  },
+);
 
 // The answer to the import's question (ImportRecord): the groups and the
 // old profiles, by their old ids, to bring over, or `everything`, every one
@@ -1458,13 +1475,27 @@ export const EditPayload = struct({ ...editPayload, serverOk });
 
 export const removePayload = {
   batch: reqDescribed(
-    // `forGood`: on a result, or a `where` of them, the paths of the files the
-    // person agreed to have deleted for good, since the trash won't
+    // `forGood`: on a result, a `where` of them or an item, the paths of the
+    // files the person agreed to have deleted for good, since the trash won't
     // take them, as a `goes_for_good` skip named each.  A yes is to those
     // files alone: a result with any other such file stays, and is skipped.
     // Every other file goes to the trash all the same.  Any other record's
     // removal takes no notice of it.
-    arr(struct({ ref: RemovableRef, revision: opt(Revision), forGood: opt(arr(SiteText)) })),
+    arr(
+      struct({
+        ref: RemovableRef,
+        revision: opt(Revision),
+        forGood: opt(arr(SiteText)),
+        listed: optDescribed(
+          TrashId,
+          "Moving an item to the trash: what its dry run listed, which this may remove",
+        ),
+        unknownToo: optDescribed(
+          Yes,
+          "Moving a list to the trash: also what nobody knows the person got by itself or not; only when the person says so",
+        ),
+      }),
+    ),
     "Each record to remove: its ref, the revision it was read at, and, for a result, forGood: the paths of its files that the person agreed to have deleted for good, where the trash won't take them",
   ),
   dryRun: editPayload.dryRun,

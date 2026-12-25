@@ -65,6 +65,8 @@ export const View = Schema.Int;
 // The keys a set's action counted when it was read, which the core holds for
 // this start of the daemon (refs.ts, TaskWhere `reach`).
 export const ReachId = OwnText.pipe(Schema.brand("ReachId"));
+/** Names what the question before a trash listed (calls.ts, `TrashQuestion`). */
+export const TrashId = OwnText.pipe(Schema.brand("TrashId"));
 
 // ---- Time, sizes, counts, paths.
 

@@ -2258,6 +2258,14 @@ export const actions = {
   check_again: a("Check again"), // gone: a Retry under its own code, since it may not work
   follow_channel: a("Follow channel"), // a channel's item record or its site page: the person keeps up with its newest videos
   unfollow_channel: a("Unfollow channel"), // the same, once followed
+  take_out: a("Take out of the Library"), // an item's: hidden, its files kept
+  put_back: a("Put back"), // the same, once taken out
+  get_missing: a("Get all that is missing"), // a list's, of what it kept
+  // An item's: asks first, its call being a dry run, whose report offers the
+  // yes: what it listed goes, with or without what is unknown.
+  move_to_trash: a("Move to trash"),
+  trash_listed: a("Move to trash"),
+  trash_unknown_too: a("Move these to the trash too"),
   // The queue's switch, which holds links added later too.
   pause_downloads: a("Pause downloads"),
   resume_downloads: a("Resume downloads"),
@@ -2860,6 +2868,12 @@ export const actionOn = {
   check_again: ["task"],
   follow_channel: ["item", "site_page"],
   unfollow_channel: ["item", "site_page"],
+  take_out: ["item"],
+  put_back: ["item"],
+  get_missing: ["item"],
+  move_to_trash: ["item"],
+  trash_listed: [], // a dry run's report's alone, as `undo` is a write's
+  trash_unknown_too: [],
   pause_downloads: ["queue", "task"],
   resume_downloads: ["queue", "task"],
   resume_all: ["queue"],
@@ -3245,6 +3259,9 @@ export const skips = {
   // never applied over a change the caller didn't see.  An `atomic` call is
   // refused whole instead.
   changed_since: e("Changed since you last saw it; look again"),
+  // An item's removal without what its question listed, or after that
+  // question went, as when Arroxy started again: a dry run asks it again.
+  asks_first: e("Moving this to the trash asks first: send a dry run, then what it listed"),
   // A result's file that removing it couldn't take away: on a volume
   // that isn't mounted, so nothing was touched, or that went away while it
   // ran, or one the trash refused, the others already in the trash; or one
@@ -3469,6 +3486,7 @@ export const problems = {
     "These rows can only be listed: to change their downloads, use an action that comes with them",
   ),
   not_a_page_given: e("Not a page this set gave out"),
+  trash_the_list: e("Move the list itself to the trash: that keeps what you also got by itself"),
   not_found: e("No such record"),
   not_a_video_page: e("Arroxy reads comments of a video's page only"),
   no_site_reader: e("Arroxy has no search of this site"),

@@ -1,7 +1,8 @@
 // A removal's question: files the trash wouldn't take, which go for
 // good only once the person says yes.  The core leaves their results as they
 // are and its report offers the removal that deletes them (`delete_for_good`),
-// one for each item of the call; a client asks once for all of them.
+// one for each item of the call; a client asks once for all of them.  A
+// thing's or a list's removal offers it as one item, for all of its results.
 
 type Obj = { readonly [k: string]: unknown };
 const list = (v: unknown): ReadonlyArray<Obj> =>
@@ -50,7 +51,8 @@ export const forGoodOf = (report: Obj): ForGood | undefined => {
 export const afterForGood = (report: Obj, done: Obj): Obj => {
   const asked = forGoodOf(report);
   if (asked === undefined) return report;
-  const again = new Set(asked.payload.batch.map((item) => (item["ref"] as Obj)["id"]));
+  const skips = list(report["results"]).flatMap((r) => list(r["skipped"]));
+  const again = new Set(skips.filter(goes).map((s) => (s["of"] as Obj | undefined)?.["id"]));
   return {
     ...report,
     results: [

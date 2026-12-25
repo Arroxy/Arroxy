@@ -329,6 +329,9 @@ export interface WalkContext {
   // A look-up's walk (ARCHITECTURE.md, Adds and subscriptions, "A look-up
   // is an add"), whose preselection keeps the load limit (`preselecting`).
   readonly lookUp: boolean;
+  // When the person asked for the walk's own list itself; none for a list
+  // an entry led to, or one brought from old Arroxy.
+  readonly askedAt?: Micros;
   // The how many it reads is the one the last how-many answer to the
   // task's question wrote, whose size that answer asked (`planned`); an
   // edit of how many since makes it false.
@@ -2195,7 +2198,18 @@ export const makeLists = (deps: ListsDeps) => {
       if (wrote.length > 0 && decision._tag === "turned_away" && d.outside === true)
         yield* moveBudget(c.add, keyOf(r.list_site, r.list_id), -1);
       yield* dropRow(r);
-      if (wrote.length === 0 || decision._tag !== "kept" || d.row.isList) return;
+      if (wrote.length === 0 || decision._tag !== "kept") return;
+      yield* library.hold(r.entry, undefined, at);
+      // Its add keeps something: the list itself is the person's, again
+      // even after a trash of it while its add still listed.
+      if (c.askedAt !== undefined) {
+        const own = (yield* sql<{ list_site: string; list_id: string }>`
+          SELECT list_site, list_id FROM tasks_walked
+          WHERE task = ${c.task} AND epoch = ${c.epoch} AND row = 'list' AND entry = ''`)[0];
+        if (own !== undefined)
+          yield* library.own(keyOf(own.list_site, own.list_id), "added", c.askedAt);
+      }
+      if (d.row.isList) return;
       const task = yield* deps.addTask({
         list: c.task,
         link: d.link,
@@ -3149,7 +3163,7 @@ export const makeLists = (deps: ListsDeps) => {
   ): Effect.Effect<A, unknown> =>
     Effect.gen(function* () {
       const added: Array<Added> = [];
-      const a = yield* sql.withTransaction(body(added));
+      const a = yield* sql.withTransaction(library.settledOnce(body(added)));
       yield* written(task, added, advance);
       return a;
     });
@@ -4924,7 +4938,7 @@ export const makeLists = (deps: ListsDeps) => {
         const added: Array<Added> = [];
         const stop = yield* sql.withTransaction(
           Effect.gen(function* () {
-            yield* settleAll(c, added);
+            yield* library.settledOnce(settleAll(c, added));
             const out: Array<StepRef> = [];
             const probe = (on: string): StepRef => ({
               task: c.task,
@@ -5538,8 +5552,10 @@ export const makeLists = (deps: ListsDeps) => {
     noteWalks: (task: string, list: ItemKey) =>
       Effect.gen(function* () {
         for (const r of yield* sql<{ entry: string }>`UPDATE tasks_decisions
-          SET walks_site = ${list.site}, walks_id = ${list.id} WHERE task = ${task} RETURNING entry`)
+          SET walks_site = ${list.site}, walks_id = ${list.id} WHERE task = ${task} RETURNING entry`) {
+          yield* library.became(r.entry, list, yield* now);
           yield* library.entryChanged(r.entry);
+        }
       }),
 
     // A kept decision's parts and kind, once its task passed `begin`.

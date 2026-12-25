@@ -68,7 +68,10 @@ const harness = (state: {
   // Runs before the tasks are told that settings changed, as reading them again does.
   recheck?: Effect.Effect<unknown>;
   // Library's results, for a removal of some.
-  results?: Pick<Parameters<typeof makeFront>[0]["results"], "removeResult" | "removing">;
+  results?: Pick<
+    Parameters<typeof makeFront>[0]["results"],
+    "removeResult" | "removing" | "forget"
+  >;
   // The languages the core's votes went for; none where it takes no votes.
   voted?: ReadonlyArray<string>;
   goBack?: { steps: ReadonlyArray<GoBackStep>; startsAtLogin: boolean };
@@ -567,6 +570,7 @@ it.effect(
               if (how !== "look") gone.push(how === "judge" ? `${id} checked` : id);
               return { _tag: "removed", revision: "1" } as const;
             }),
+          forget: () => Effect.void,
         },
       });
       const remove = (...ids: ReadonlyArray<string>) =>

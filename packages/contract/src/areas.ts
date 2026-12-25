@@ -47,12 +47,19 @@ export interface Parts {
   readonly where: { readonly [tag in RefTag]?: ReadonlyArray<string> };
   readonly patch: { readonly [tag in RefTag]?: ReadonlyArray<string> };
   readonly groupBy: ReadonlyArray<string>;
+  readonly sorts: ReadonlyArray<string>;
+  // Refs a call may not remove.
+  readonly removes: ReadonlyArray<RefTag>;
   readonly actions: ReadonlyArray<keyof typeof actions>;
-  // Codes only it gives, such as a failure's or an output's.  A record made
-  // while the area was on may still name one, which a client words as ever.
+  // Codes only it gives, such as a failure's, an output's or a skip's.  A
+  // record made while the area was on may still name one, which a client
+  // words as ever.
   readonly codes: ReadonlyArray<string>;
   // Single values of any other enum of the contract, by the enum's name.
   readonly enums: { readonly [name: string]: ReadonlyArray<string> };
+  // Fields of an item of a removal, and of a write's report.
+  readonly removal: ReadonlyArray<string>;
+  readonly report: ReadonlyArray<string>;
 }
 /** The enum the values an area owns are named in, by their choice's key: `kind`, `Kind`; `container.images`, `ImagesContainer`. */
 export const valuesEnum = (key: string) =>
@@ -71,9 +78,13 @@ const nothing: Parts = {
   where: {},
   patch: {},
   groupBy: [],
+  sorts: [],
+  removes: [],
   actions: [],
   codes: [],
   enums: {},
+  removal: [],
+  report: [],
 };
 
 /**
@@ -81,7 +92,27 @@ const nothing: Parts = {
  * outside the library: Downloads, Download again and "you have it" read them.
  */
 export const areaParts: { readonly [S in Area]: Parts } = {
-  library: { ...nothing, settings: ["library.look_in"], groupBy: ["levels"] },
+  library: {
+    ...nothing,
+    settings: ["library.look_in"],
+    where: { item: ["shown", "chip", "newest"] },
+    patch: { item: ["takeOut", "putBack", "getMissing"] },
+    fields: { item: ["library"] },
+    groupBy: ["levels", "shown", "chip"],
+    sorts: ["newest"],
+    actions: [
+      "take_out",
+      "put_back",
+      "get_missing",
+      "move_to_trash",
+      "trash_listed",
+      "trash_unknown_too",
+    ],
+    codes: ["asks_first", "trash_the_list"],
+    removes: ["item"],
+    removal: ["listed", "unknownToo"],
+    report: ["trash"],
+  },
   transcripts: {
     ...nothing,
     refs: ["passage"],
@@ -156,9 +187,13 @@ export interface OffParts {
   readonly where: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly patch: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly groupBy: ReadonlySet<string>;
+  readonly sorts: ReadonlySet<string>;
+  readonly removes: ReadonlySet<string>;
   readonly actions: ReadonlySet<string>;
   readonly codes: ReadonlySet<string>;
   readonly enums: ReadonlyMap<string, ReadonlyArray<string>>;
+  readonly removal: ReadonlyArray<string>;
+  readonly report: ReadonlyArray<string>;
   readonly none: boolean;
 }
 export const partsOff = (off: ReadonlyArray<Area>): OffParts => {
@@ -180,9 +215,13 @@ export const partsOff = (off: ReadonlyArray<Area>): OffParts => {
     where: by((p) => p.where),
     patch: by((p) => p.patch),
     groupBy: new Set(ps.flatMap((p) => p.groupBy)),
+    sorts: new Set(ps.flatMap((p) => p.sorts)),
+    removes: new Set(ps.flatMap((p) => p.removes)),
     actions: new Set(ps.flatMap((p) => p.actions)),
     codes: new Set(ps.flatMap((p) => p.codes)),
     enums: by((p) => p.enums),
+    removal: ps.flatMap((p) => p.removal),
+    report: ps.flatMap((p) => p.report),
     none: ps.length === 0,
   };
 };
@@ -201,8 +240,8 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 /**
  * The first place in a call's payload, or in an action's call, that names
  * something an off area owns: a ref of one, a setting's ref, a field of
- * a `where` or of an edit's patch, a group key, a choice, a value of one or
- * a built-in profile.  Undefined when it names none.
+ * a `where` or of an edit's patch, a group key, a sort, a choice, a value of
+ * one or a built-in profile.  Undefined when it names none.
  */
 export const offIn = (v: unknown, off: OffParts, at: Path = []): Path | undefined => {
   if (off.none) return undefined;
@@ -228,6 +267,19 @@ export const offIn = (v: unknown, off: OffParts, at: Path = []): Path | undefine
     const field = off.patch.get(String(ref["_tag"]))?.find((f) => patch[f] !== undefined);
     if (field !== undefined) return [...at, "patch", field];
   }
+  // An item of a removal names its ref with no patch.
+  const batch = v["batch"];
+  if (Array.isArray(batch)) {
+    const i = batch.findIndex(
+      (x) =>
+        isObj(x) &&
+        isObj(x["ref"]) &&
+        x["patch"] === undefined &&
+        off.removes.has(String(x["ref"]["_tag"])),
+    );
+    if (i >= 0) return [...at, "batch", i, "ref"];
+  }
+  if (v["of"] !== undefined && off.sorts.has(String(v["sort"]))) return [...at, "sort"];
   const groupBy = v["groupBy"];
   if (Array.isArray(groupBy)) {
     const i = groupBy.findIndex((g) => off.groupBy.has(String(g)));

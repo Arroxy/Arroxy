@@ -74,8 +74,10 @@ import {
   CatalogIs,
   CatalogWhere,
   catalogFields,
+  Chip,
   Kind,
   LibraryType,
+  Shown,
   SettingKey,
   SignInMode,
 } from "./values.ts";
@@ -319,6 +321,12 @@ export const ItemWhere = where("Item", ItemKey, {
   result: filesIn,
   kind: optDescribed(arr(Kind), "Having a result of this kind"),
   catalog: optDescribed(CatalogIs, "Whose catalog field is exactly this, as read from its site"),
+  shown: optDescribed(arr(Shown), "Where the Library shows it; none of these without files"),
+  chip: optDescribed(arr(Chip), "Under one of these in the Library"),
+  newest: optDescribed(
+    Between,
+    "Whose newest file, a list's of all it holds, was made in this span",
+  ),
 });
 
 export const ResultWhere = where("Result", ResultId, {
@@ -657,23 +665,30 @@ export const Ref = annotate(
 // (ARCHITECTURE.md, Choices, profiles and settings, "Removing a profile
 // hides it"), a profile group's (settings.ts, "Removing a profile group")
 // and a sign-in's (signins.ts, "Removes a sign-in"); removing a device
-// drops its token.
-export const RemovableRef = oneOf([
-  TaskMany,
-  AddMany,
-  ResultMany,
-  ProfileMany,
-  ProfileGroupMany,
-  SignInMany,
-  DeviceMany,
-  TaskOne,
-  AddOne,
-  ResultOne,
-  ProfileOne,
-  ProfileGroupOne,
-  SignInOne,
-  DeviceOne,
-]);
+// drops its token.  An item's is Move to trash of a thing of the Library or
+// of a whole list, which asks first (core, library-trash.ts): a dry run
+// answers the question, `RefReport.trash`, and only a call that sends its
+// `listed` back removes anything.
+export const RemovableRef = annotate(
+  oneOf([
+    TaskMany,
+    AddMany,
+    ResultMany,
+    ProfileMany,
+    ProfileGroupMany,
+    SignInMany,
+    DeviceMany,
+    TaskOne,
+    AddOne,
+    ResultOne,
+    ProfileOne,
+    ProfileGroupOne,
+    SignInOne,
+    DeviceOne,
+    ItemOne,
+  ]),
+  { identifier: "RemovableRef" },
+);
 
 // What `wait` can name: anything whose tasks can settle, and a result, whose
 // transcript being got can.
@@ -741,6 +756,8 @@ export const ItemGroupKey = enumOf("ItemGroupKey", {
   gone: by("whether it is gone"),
   result: by("result state"),
   kind: by("kind"),
+  shown: by("where the Library shows it"),
+  chip: by("what the Library sorts it under"),
   ...levels,
   ...catalogKeys,
 });

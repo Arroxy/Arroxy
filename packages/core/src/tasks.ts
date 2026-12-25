@@ -385,6 +385,7 @@ import {
   onlyLineFor,
 } from "./link-profiles.ts";
 import { STARTING_PROFILE } from "./shipped.ts";
+import type { Own } from "./shown.ts";
 import { isOwnTool } from "./tools.ts";
 import {
   type FetchData,
@@ -2510,6 +2511,27 @@ const handedKeys = (l: OwnLayer, profile: string | null, pin?: number) =>
 // Whether the add is marked a look-up in its facts (`lookUpAdd` also asks
 // that it still asks).
 const markedLookUp = (a: AddRow) => parse<Obj>(a.facts)?.["lookUp"] === true;
+// Who asked for what task `t` makes, as Library keeps it (`Making.by`):
+// the person, for a link they added or a Download again, since when, `at`
+// being now; the list's entry its add names, for an Add it again there; or
+// neither, for an entry a walk added and a download brought from old Arroxy.
+// A look-up's link is asked for once its Download starts it.
+const askedFor = (
+  t: TaskRow,
+  a: AddRow,
+  at: Micros,
+): { readonly at: Micros; readonly own?: Own; readonly entry?: string } => {
+  const entry = parse<Obj>(a.facts)?.["entry"];
+  const again = t.own_from > 1;
+  const added = t.input_index !== null && a.client !== BROUGHT && typeof entry !== "string";
+  // An action on a result's file, such as a cut of it.
+  const acted = resultOf(t) !== undefined;
+  return {
+    at: (again || markedLookUp(a) ? (t.started ?? at) : a.added) as Micros,
+    ...(again ? { own: "again" } : added ? { own: acted ? "acted_on" : "added" } : {}),
+    ...(typeof entry === "string" ? { entry } : {}),
+  };
+};
 // Whether `howMany`, the how many list task `task` reads, is the one its
 // last how-many answer wrote (`factsOfAdd`'s `howManyAnswered`).
 const howManyAnswered = (a: AddRow, task: string, howMany: unknown) => {
@@ -7589,6 +7611,25 @@ export const makeTasks = (
         yield* notice(t.id, t.epoch, "better_signed_in", { site, what });
     });
 
+  // A link the person asked for is left out, since `task` in Downloads makes
+  // its item: theirs all the same, by the key that task's result will have,
+  // which for a list's entry its link alone may not name.
+  const ownLeftOut = (task: string) =>
+    Effect.gen(function* () {
+      const m = yield* taskRow(task);
+      if (m === undefined) return;
+      const item =
+        m.item_site === null
+          ? ((yield* lists.decisionOf(task))?.leadsTo ?? itemOfTaskRow(m))
+          : itemOfTaskRow(m);
+      if (item !== undefined) yield* library.own(item, "added", yield* now, inputUrl(m));
+    });
+  // Task `t` is left out for `task`.
+  const ownTaskLeftOut = (t: TaskRow, a: AddRow, task: string) =>
+    Effect.gen(function* () {
+      if (askedFor(t, a, yield* now).own !== undefined) yield* ownLeftOut(task);
+    });
+
   // A task ended `gone`: its item, by its key, the entry it was added for
   // or what its link names, is marked gone in the library until a later
   // probe gets it.
@@ -8426,6 +8467,7 @@ export const makeTasks = (
       // A list of this walk asked Download the rest after its pause lists, so
       // the walk decides what it lists (`WalkStep.restAt`).
       const rest = Math.max(t.rest_at ?? -1, (yield* lists.restAtOfWalk(t.id, t.epoch)) ?? -1);
+      const asked = askedFor(t, a, yield* now);
       return {
         task: t.id,
         epoch: t.epoch,
@@ -8439,6 +8481,7 @@ export const makeTasks = (
         ...(a.device == null ? {} : { device: a.device }),
         loadLimit: yield* loadLimit,
         lookUp: markedLookUp(a),
+        ...(asked.own === undefined ? {} : { askedAt: asked.at }),
         howManyAnswered: howManyAnswered(a, t.id, choices["howMany"]?.value),
         pin: t.pin,
         asks: yield* listAsks(t, a, plan),
@@ -8757,6 +8800,8 @@ export const makeTasks = (
       yield* sql`UPDATE tasks_tasks SET choices = NULL, choices_at = NULL, saved = NULL
         WHERE id = ${t.id}`;
       yield* lists.noteWalks(t.id, list);
+      const { entry } = askedFor(t, (yield* addRow(t.add_key))!, yield* now);
+      if (entry !== undefined) yield* library.became(entry, list, yield* now);
       const picked = yield* pickOfList(t, list, header);
       yield* sql`UPDATE tasks_tasks SET library_type = coalesce(library_type, ${picked})
         WHERE id = ${t.id}`;
@@ -11014,6 +11059,8 @@ export const makeTasks = (
       const kind = kindOf(w.plan);
       const copy = w.source === undefined ? undefined : yield* copyMadeOf(t, w, w.source);
       const addsTo = addsToOf(t);
+      const at = yield* now;
+      const entry = (yield* lists.decisionOf(t.id))?.entry;
       const begun = yield* library.begin(
         {
           task: t.id,
@@ -11049,8 +11096,9 @@ export const makeTasks = (
           ...(w.plan.convert?.to === undefined ? {} : { codec: w.plan.convert.to }),
           ...(yield* listsOfPlan(t.id, w.plan)),
           ...(step.kind === "deliver" ? { delivers: true } : {}),
+          by: { ...askedFor(t, w.a, at), ...(entry === undefined ? {} : { entry }) },
         },
-        yield* now,
+        at,
       );
       if (begun._tag === "hold") return { _tag: "hold", hold: begun.hold } as const;
       if (begun._tag === "failed") {
@@ -16909,6 +16957,9 @@ export const makeTasks = (
       yield* hub.publish({ type: "task", key: id });
       const t = yield* taskRow(id);
       if (t !== undefined) yield* hub.publish({ type: "add", key: t.add_key });
+      // An action on its file, so the item is the person's own.
+      if (t?.item_site != null && t.item_id != null)
+        yield* library.own({ site: t.item_site, id: t.item_id }, "acted_on", at);
       // Going again, it is one more download its lists wait on.
       yield* listsAbove(id);
       yield* advanceU(id);
@@ -19176,6 +19227,7 @@ export const makeTasks = (
             verdict === "apply"
               ? yield* copyStartedBy(t, a, p, (f) => parts.get(f) === "apply")
               : undefined;
+          if (making !== undefined && !dry) yield* ownTaskLeftOut(t, a, making);
           if (making !== undefined)
             return {
               _tag: "skipped",
@@ -20342,6 +20394,11 @@ export const makeTasks = (
           path: ["patch", "accept"],
           about: { _tag: "task", id: task },
         });
+      if (!dry)
+        for (const { t } of coverable) {
+          const task = making.get(t.id);
+          if (task !== undefined) yield* ownTaskLeftOut(t, a, task);
+        }
       // Remember for its sites: each input's site and the profile its task
       // reads once this write lands, those that differ from what the site
       // remembers.  A task's own pick removed since is never a site's: each
@@ -22731,7 +22788,6 @@ export const makeTasks = (
   const entries: Entries = makeEntries({
     library,
     lists,
-    siteKeys: (words) => siteKeysOf(sites().rules, words),
     entryLayers: (d) =>
       Effect.gen(function* () {
         const a = yield* addRow(d.add);
@@ -22818,6 +22874,7 @@ export const makeTasks = (
       }),
     duplicates: (ids) => endedDuplicates(ids),
     itemTasks: (item) => Effect.map(unendedOf([item]), (tasks) => tasks(item).map((t) => t.id)),
+    downloading: (items) => downloading(items),
     taskItem: (task) =>
       Effect.map(
         sql<{ input: string; item_site: string | null; item_id: string | null }>`
@@ -25963,6 +26020,30 @@ export const makeTasks = (
         }
       return (i: ItemKey) => tasks.get(linkItemOf(i)) ?? [];
     });
+  // Those of `items` a download of hasn't ended, by `itemKeyOf`: a link only
+  // looked up is none, nor is a list whose walk goes on.  An entry's task,
+  // one Add it again made included, counts by the item its entry leads to
+  // until its probe finds one.
+  const downloading = (items: ReadonlyArray<ItemKey>) =>
+    Effect.gen(function* () {
+      const tasks = yield* unendedOf(items);
+      const out = new Set<string>();
+      for (const item of items)
+        for (const t of tasks(item))
+          if (t.shown && !isListTask((yield* taskRow(t.id))!)) out.add(itemKeyOf(item));
+      for (const d of yield* sql<ItemKey>`
+        WITH asked (site, id) AS (
+          SELECT k.value ->> 'site', k.value ->> 'id' FROM json_each(${JSON.stringify(items)}) k)
+        SELECT d.leads_site AS site, d.leads_id AS id FROM tasks_tasks t
+          JOIN tasks_decisions d ON d.task = t.id
+          WHERE t.ended IS NULL AND d.is_list = 0 AND (d.leads_site, d.leads_id) IN asked
+        UNION SELECT e.leads_site, e.leads_id FROM tasks_tasks t
+          JOIN tasks_adds a ON a.key = t.add_key
+          JOIN library_entries e ON e.id = a.facts ->> 'entry'
+          WHERE t.ended IS NULL AND (e.leads_site, e.leads_id) IN asked`)
+        out.add(itemKeyOf(d));
+      return out as ReadonlySet<string>;
+    });
 
   /**
    * What a new add of each of `items` would repeat (contract
@@ -28131,6 +28212,29 @@ export const makeTasks = (
     // sort fixed it (deletes.ts).  False for an id never made.
     isRemake: (id: string) => Effect.map(taskRow(id), (t) => t !== undefined && remakes(t)),
 
+    downloading,
+
+    // Get all that is missing of a list (the contract's `getMissing`), or
+    // the size that asks a yes `ok` doesn't cover.
+    getMissing: (list: ItemKey, ok: SizeOk | undefined, session: Session, dry: boolean) =>
+      Effect.gen(function* () {
+        const { retry, again } = yield* entries.missing(list);
+        const size = sized(retry.length + again.length, true);
+        if (size.ask === true && !sizeCovered(ok, size)) return { _tag: "asks", size } as const;
+        if (!dry) {
+          if (retry.length > 0)
+            yield* writeItem(
+              { _tag: "task", where: { ids: retry } } as TaskRef,
+              { retry: true },
+              undefined,
+              session,
+              false,
+            );
+          for (const { _tag: _, ...call } of again) yield* addLate!(call, session);
+        }
+        return { _tag: "got", tasks: retry.length, adds: again.length } as const;
+      }),
+
     // One stored request (ARCHITECTURE.md, Adds and subscriptions, "An add
     // is one stored request").  A repeat (`downloadKey`) is skipped naming
     // the first one's task, and the add records it in its `repeats`, as a
@@ -28448,10 +28552,12 @@ export const makeTasks = (
                       yield* markCopy(made, (yield* addRow(key))!);
                   }
                   const item = actions.get(id);
-                  if (item !== undefined)
+                  if (item !== undefined) {
                     yield* sql`UPDATE tasks_tasks SET item_site = ${item.site}, item_id = ${item.id},
                       rework = ${remakes.has(id) ? JSON.stringify(remakes.get(id)) : null}
                       WHERE id = ${id}`;
+                    yield* library.own(item, "acted_on", at);
+                  }
                   return { id, i };
                 }),
               ).pipe(Effect.map((xs) => xs.filter((x) => x !== undefined)));
@@ -28546,7 +28652,14 @@ export const makeTasks = (
         if (lookUp) yield* clearPasteOf(session, key, holder);
         // A new add's revision is its first, 0.
         return { _tag: "created", key, tasks, skipped, revision: "0", profile, pin } as const;
-      }),
+      }).pipe(
+        Effect.tap((r) =>
+          Effect.gen(function* () {
+            if (r._tag !== "created" && r._tag !== "refused") return;
+            for (const x of r.skipped) if (x.code === "in_downloads") yield* ownLeftOut(x.task);
+          }),
+        ),
+      ),
 
     // Get the transcript, its Stop and how it goes (`resultWork`).
     transcript: {

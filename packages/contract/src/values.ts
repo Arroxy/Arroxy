@@ -76,6 +76,28 @@ export const LibraryType = annotate(
   { identifier: "LibraryType" },
 );
 
+/** What the Library sorts its things under, each under one: by library type, and one for anything by what its files are. */
+export const Chip = enumOf("Chip", {
+  videos: "Videos",
+  music: "Music",
+  podcasts: "Podcasts",
+  shows: "Shows",
+  films: "Films",
+  courses: "Courses",
+  books: "Books and manga",
+  pictures: "Pictures",
+  documents: "Documents",
+});
+export type Chip = typeof Chip.strict.Type;
+/** Where the Library shows a thing it has files of (GLOSSARY.md, Library). */
+export const Shown = enumOf("Shown", {
+  entry: "By itself, as an entry of the Library",
+  inside: "Inside a list that is in the Library",
+  taken_out: "Taken out by the person",
+  inside_taken_out: "Inside a list the person took out",
+});
+export type Shown = typeof Shown.strict.Type;
+
 /**
  * Why a global shortcut can't take keys, since it takes them from every
  * app; `hotkeyRefusal` (writes.ts) says which keys each one

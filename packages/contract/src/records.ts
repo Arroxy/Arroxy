@@ -154,8 +154,10 @@ import {
   FilterKey,
   IconCode,
   Input,
+  Chip,
   Kind,
   LibraryType,
+  Shown,
   EntryWord,
   FileSort,
   ListKind,
@@ -1197,6 +1199,23 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
   // can show the channel with the newest upload first.
   newestUpload: opt(Instant),
   results: arr(struct({ kind: Kind, state: ResultState, results: arr(ResultOne) })),
+  // How the Library shows it; absent while it has no files, its own or, for
+  // a list, of what it holds.
+  library: opt(
+    struct({
+      shown: Shown,
+      chip: Chip,
+      newest: Instant, // when its newest file was made
+      // A list's: how many things it holds that have files and aren't taken
+      // out, those of the lists it holds included and lists not counted;
+      // then those the person took out, and those whose files they removed.
+      things: Schema.Int,
+      takenOut: opt(Schema.Int),
+      removed: opt(Schema.Int),
+      // When the person took it out itself.
+      takenOutSince: opt(Instant),
+    }),
+  ),
   tasks: arr(TaskOne), // unended
   list: opt(
     struct({

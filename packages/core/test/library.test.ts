@@ -3,7 +3,7 @@ import nodeFs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Exit, Fiber, Queue } from "effect";
+import { Deferred, Effect, Exit, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { folderOffline, makeHost, pathOps } from "../src/host.ts";
 import { LostBytes, Offline, fileOps, makeFiles } from "../src/files.ts";
@@ -4264,9 +4264,9 @@ it.effect(
       const s = yield* setup;
       const { old, newer, at } = yield* nameTakenOver(s);
       s.trash.none = true;
-      const both = { ...s.library.removing(), together: new Set([old, newer]) };
+      const goesToo = (r: string) => Effect.succeed(r === old || r === newer);
       const remove = (id: string, how: "look" | "remove", ...agreed: ReadonlyArray<string>) =>
-        s.library.removeResult(id, undefined, how, 9 as Micros, { ...both, agreed });
+        s.library.removeResult(id, undefined, how, 9 as Micros, { goesToo, agreed });
       expect(yield* remove(old, "look")).toMatchObject({ _tag: "removed" });
       expect(yield* remove(newer, "look")).toMatchObject({
         _tag: "refused",
@@ -4354,7 +4354,7 @@ it.effect(
 );
 
 it.effect(
-  "a file two results both hold with its size and time, as an older core left them, stays when either is removed, and goes with the last",
+  "a file two results both hold with its size and time, as an older core left them, stays when either is removed, also when the other was to go too but stays, and goes with the last",
   () =>
     Effect.gen(function* () {
       for (const first of ["old", "newer"] as const) {
@@ -4364,9 +4364,18 @@ it.effect(
           size = (SELECT size FROM library_files WHERE result = ${made.newer}),
           mtime = (SELECT mtime FROM library_files WHERE result = ${made.newer})`;
         yield* sharedAsBefore(s, made.newer, false);
-        expect(yield* removed(s, made[first])).toBe("removed");
+        const last = made[first === "old" ? "newer" : "old"];
+        const goBoth = (id: string, revision?: string) =>
+          Effect.map(
+            s.library.removeResult(id, revision, "remove", 9 as Micros, {
+              goesToo: () => Effect.succeed(true),
+            }),
+            (r) => r._tag,
+          );
+        expect(yield* goBoth(made[first])).toBe("removed");
+        expect(yield* goBoth(last, "999")).toBe("changed_since");
         expect(contentOf(made.at), first).toBe(big("newer"));
-        expect(yield* removed(s, made[first === "old" ? "newer" : "old"])).toBe("removed");
+        expect(yield* removed(s, last)).toBe("removed");
         expect(contentOf(made.at), first).toBeUndefined();
       }
     }),
@@ -5144,5 +5153,445 @@ it.effect.each(["left as it was", "edited", "another file saved where it had bee
       expect(yield* stateOfResult(s.library, old.result)).toBe("not_found");
       yield* s.library.removeResult(old.result, undefined, "remove", 9 as Micros);
       expect(fs.readFileSync(at, "utf8")).toBe(held);
+    }),
+);
+
+// ---- Move to trash of a list (library-trash.ts; its rules' own cases are
+// standing.test.ts's).
+
+type H = Effect.Success<typeof setup>;
+const keyOf = (id: string) => ({ site: "fixture", id });
+const nothingDownloads = () => Effect.succeed(new Set<string>());
+const wholly = <A>(e: Effect.Effect<A, unknown>) => e;
+// A result of `id` in the library, delivered into `folder`: `own`, the
+// person asked for it itself.  Answers its file.
+const gotFor = (
+  h: H,
+  id: string,
+  more: {
+    readonly own?: true;
+    readonly brought?: true; // resumed from an earlier Arroxy
+    readonly part?: true;
+    readonly folder?: string;
+    readonly task?: string;
+  } = {},
+) =>
+  Effect.gen(function* () {
+    const task = more.task ?? `t-${id}${more.part === true ? "-part" : ""}`;
+    const item = { site: "fixture", id, link: `https://fixture.test/${id}` };
+    yield* h.library.begin(
+      h.making(task, {
+        item,
+        catalog: { title: id },
+        ...(more.folder === undefined ? {} : { folder: more.folder }),
+        ...(more.part === true ? { partCopy: true } : {}),
+        ...(more.own === true ? { by: { at: 1 as Micros, own: "added" as const } } : {}),
+        ...(more.brought === true ? { by: { at: 1 as Micros } } : {}),
+      }),
+      1,
+    );
+    const d = yield* h.deliver(task, `${id}${more.part === true ? " part" : ""}`, `file ${task}`);
+    return { result: d.result, file: d.files[0]!.path };
+  });
+// A playlist that an add of it kept these of.
+const keeping = (h: H, list: string, ids: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    yield* listed(h.library, keyOf(list), list, ids);
+    for (const e of yield* h.library.entriesOf(keyOf(list)))
+      yield* h.library.hold(e.id, undefined, 1);
+    yield* h.library.own(keyOf(list), "added", 1 as Micros);
+  });
+const asks = (h: H, id: string) =>
+  Effect.map(h.library.trashes.ask(keyOf(id), 5 as Micros, nothingDownloads), (q) => {
+    if (q === undefined) throw new Error(`no ${id}`);
+    return q;
+  });
+const says = (
+  h: H,
+  id: string,
+  listed: string,
+  unknownToo = false,
+  agreed: ReadonlyArray<string> = [],
+) =>
+  h.library.trashes.trash(
+    keyOf(id),
+    listed,
+    unknownToo,
+    new Set(agreed),
+    5 as Micros,
+    nothingDownloads,
+    wholly,
+  );
+const shows = (h: H, id: string) => Effect.map(h.library.shownView(keyOf(id)), (v) => v?.shown);
+
+it.effect(
+  "a list's trash takes the files only it brought, and leaves a video the person cut or added, with its cut",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* keeping(h, "PL", ["brought", "cut", "added"]);
+      const brought = yield* gotFor(h, "brought");
+      const cut = yield* gotFor(h, "cut");
+      yield* h.library.own(keyOf("cut"), "acted_on", 2 as Micros);
+      const part = yield* gotFor(h, "cut", { part: true });
+      const added = yield* gotFor(h, "added", { own: true });
+
+      const q = yield* asks(h, "PL");
+      expect(q).toMatchObject({ things: 1, files: 1, notFound: 0, staying: 2 });
+      expect(q.unknown).toBeUndefined();
+      expect(q.stays.map((s) => [s.title, s.why]).toSorted()).toEqual([
+        ["added", "direct"],
+        ["cut", "direct"],
+      ]);
+      expect(fs.existsSync(brought.file)).toBe(true);
+      expect(yield* says(h, "PL", q.listed)).toMatchObject({ removed: 1, left: [] });
+      expect([brought, cut, part, added].map((x) => fs.existsSync(x.file))).toEqual([
+        false,
+        true,
+        true,
+        true,
+      ]);
+      expect(fs.readdirSync(h.trash.at)).toContain(path.basename(brought.file));
+      expect(yield* shows(h, "PL")).toBeUndefined();
+      expect([yield* shows(h, "cut"), yield* shows(h, "added")]).toEqual(["entry", "entry"]);
+      // Its place in the playlist stays recorded, as another add of it reads.
+      expect((yield* h.library.entriesOf(keyOf("PL"))).map((e) => e.leadsTo.id)).toEqual([
+        "brought",
+        "cut",
+        "added",
+      ]);
+    }),
+);
+
+it.effect(
+  "the yes to a trash takes only what the question listed and what is still the list's alone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* keeping(h, "PL", ["one", "two", "three", "late"]);
+      const one = yield* gotFor(h, "one");
+      const two = yield* gotFor(h, "two");
+      const three = yield* gotFor(h, "three");
+      const q = yield* asks(h, "PL");
+      expect(q.files).toBe(3);
+      // Meanwhile one more arrives, and the person adds the second once the
+      // first one's file went.
+      const late = yield* gotFor(h, "late");
+      let runs = 0;
+      const done = yield* h.library.trashes.trash(
+        keyOf("PL"),
+        q.listed,
+        false,
+        new Set(),
+        5 as Micros,
+        nothingDownloads,
+        (removal) =>
+          runs++ === 2
+            ? Effect.andThen(h.library.own(keyOf("two"), "added", 4 as Micros), removal)
+            : removal,
+      );
+      expect(done).toMatchObject({
+        removed: 2,
+        left: [{ result: two.result, met: { _tag: "stays" } }],
+      });
+      expect([one, two, three, late].map((x) => fs.existsSync(x.file))).toEqual([
+        false,
+        true,
+        false,
+        true,
+      ]);
+      expect([yield* shows(h, "PL"), yield* shows(h, "late"), yield* shows(h, "two")]).toEqual([
+        "entry",
+        "inside",
+        "entry",
+      ]);
+      // One question, one yes.
+      expect(yield* says(h, "PL", q.listed)).toBe("asks_again");
+    }),
+);
+
+it.effect(
+  "a trash counts what is not found, names what stays where there is no trash, and one cut short is finished by the next",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* keeping(h, "PL", ["one", "two", "gone"]);
+      const one = yield* gotFor(h, "one");
+      const two = yield* gotFor(h, "two");
+      const gone = yield* gotFor(h, "gone");
+      fs.rmSync(gone.file);
+      h.trash.none = true;
+      const bare = yield* asks(h, "PL");
+      expect(bare).toMatchObject({ things: 1, files: 1, notFound: 1, staying: 2 });
+      expect(bare.stays.map((s) => [s.title, s.why])).toEqual([
+        ["one", "no_trash"],
+        ["two", "no_trash"],
+      ]);
+      h.trash.none = false;
+
+      // Arroxy is quit after so many steps of a trash: noting it, then a
+      // result each.
+      const quitAfter = (library: H["library"], listed: string, steps: number) => {
+        let runs = 0;
+        return Effect.exit(
+          library.trashes.trash(
+            keyOf("PL"),
+            listed,
+            false,
+            new Set(),
+            5 as Micros,
+            nothingDownloads,
+            (step) => (runs++ < steps ? step : Effect.interrupt),
+          ),
+        );
+      };
+      const q = yield* asks(h, "PL");
+      expect(Exit.isFailure(yield* quitAfter(h.library, q.listed, 2))).toBe(true);
+      expect([one, two].filter((x) => fs.existsSync(x.file))).toHaveLength(1);
+      expect(yield* shows(h, "PL")).toBe("entry");
+
+      const library = h.restart();
+      yield* library.trashes.finishCutShort(nothingDownloads);
+      expect(yield* library.shownView(keyOf("PL"))).toMatchObject({ shown: "entry" });
+      expect(
+        yield* library.trashes.trash(
+          keyOf("PL"),
+          q.listed,
+          false,
+          new Set(),
+          6 as Micros,
+          nothingDownloads,
+          wholly,
+        ),
+      ).toBe("asks_again");
+      // Quit again once every file went: the playlist holds nothing from the
+      // next start on, so what another one brings isn't in it.
+      const again = (yield* library.trashes.ask(keyOf("PL"), 5 as Micros, nothingDownloads))!;
+      yield* quitAfter(library, again.listed, 1 + again.things);
+      expect([one, two].filter((x) => fs.existsSync(x.file))).toEqual([]);
+      const last = h.restart();
+      yield* last.trashes.finishCutShort(nothingDownloads);
+      yield* keeping(h, "PM", ["two"]);
+      yield* gotFor(h, "two", { task: "again" });
+      expect(yield* last.shownView(keyOf("PM"))).toMatchObject({ things: 1 });
+      expect(yield* last.shownView(keyOf("PL"))).toBeUndefined();
+    }),
+);
+
+it.effect(
+  "on a drive with no trash a playlist's trash leaves each video, named with why, until the person's yes to its very file, and one changed since Arroxy made it stays even then",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* keeping(h, "PL", ["one", "two", "changed"]);
+      const { file: one } = yield* gotFor(h, "one");
+      const { file: two } = yield* gotFor(h, "two");
+      const { file: changed } = yield* gotFor(h, "changed");
+      fs.appendFileSync(changed, " and the person's own words");
+      h.trash.none = true;
+      const there = () => [one, two, changed].map((f) => fs.existsSync(f));
+      // One trash, then what it says of each file it left, and the next yes.
+      const trash = (listed: string, ...agreed: ReadonlyArray<string>) =>
+        Effect.map(says(h, "PL", listed, false, agreed), (r) => {
+          if (r === "asks_again") throw new Error(r);
+          const files = r.left.flatMap(({ met }) => (met._tag === "refused" ? met.files : []));
+          return { removed: r.removed, why: whyOf(files), listed: r.listed };
+        });
+      const whyOf = (files: ReadonlyArray<{ path: string; why: string }>) =>
+        Object.fromEntries(files.map((f) => [path.basename(f.path), f.why]));
+      const all = {
+        [path.basename(one)]: "no_trash",
+        [path.basename(two)]: "no_trash",
+        [path.basename(changed)]: "changed",
+      };
+
+      const q = yield* asks(h, "PL");
+      expect(q).toMatchObject({ things: 0, files: 0, staying: 3 });
+      expect(whyOf(q.held.flatMap((r) => r.files))).toEqual(all);
+      // A yes to the trash alone is none to these.
+      const first = yield* trash(q.listed);
+      expect([first.removed, first.why]).toEqual([0, all]);
+      expect(there()).toEqual([true, true, true]);
+
+      const second = yield* trash(first.listed!, one, changed);
+      expect([second.removed, second.why]).toEqual([1, { [path.basename(two)]: "no_trash" }]);
+      expect(there()).toEqual([false, true, true]);
+      expect(yield* h.library.shownView(keyOf("PL"))).toMatchObject({ shown: "entry", things: 2 });
+
+      expect(yield* trash(second.listed!, two)).toEqual({ removed: 1, why: {} });
+      expect(there()).toEqual([false, false, true]);
+      expect(yield* h.library.shownView(keyOf("PL"))).toMatchObject({ things: 1 });
+    }),
+);
+
+it.effect(
+  "a playlist's trash whose client goes keeps the playlist with what it hadn't reached, and no longer with what it had",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* keeping(h, "PL", ["one", "two"]);
+      const files = [(yield* gotFor(h, "one")).file, (yield* gotFor(h, "two")).file];
+      const { listed } = yield* asks(h, "PL");
+      const reached = yield* Deferred.make<void>();
+      let runs = 0;
+      const trash = yield* Effect.forkChild(
+        h.library.trashes.trash(
+          keyOf("PL"),
+          listed,
+          false,
+          new Set(),
+          5 as Micros,
+          nothingDownloads,
+          (step) =>
+            runs++ === 2
+              ? Effect.andThen(Deferred.succeed(reached, undefined), Effect.never)
+              : step,
+        ),
+      );
+      yield* Deferred.await(reached);
+      yield* Fiber.interrupt(trash);
+      expect(files.map((f) => fs.existsSync(f))).toEqual([false, true]);
+      // Another playlist brings the first again: it is in that one alone.
+      yield* keeping(h, "PM", ["one"]);
+      yield* gotFor(h, "one", { task: "again" });
+      expect(yield* h.library.shownView(keyOf("PL"))).toMatchObject({ things: 1 });
+    }),
+);
+
+it.effect(
+  "an earlier Arroxy's file of a video a playlist holds stays when the playlist is trashed, and goes only once the person says those go too",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* keeping(h, "PL", ["new", "old", "resumed"]);
+      const made = yield* gotFor(h, "new");
+      const resumed = yield* gotFor(h, "resumed", { brought: true });
+      const old = path.join(h.folder, "old.mp4");
+      fs.writeFileSync(old, "old");
+      const { write } = yield* h.library.recordEarlier({
+        id: "r-old",
+        task: "t-old",
+        item: keyOf("old"),
+        link: "https://fixture.test/old",
+        kind: "video",
+        partCopy: false,
+        libraryType: "general",
+        made: 1 as Micros,
+        files: [{ output: "media", path: old }],
+      });
+      yield* write;
+      const q = yield* asks(h, "PL");
+      expect(q).toMatchObject({ things: 1, files: 1, unknown: { things: 2, files: 2 } });
+      yield* says(h, "PL", q.listed);
+      expect([made.file, old, resumed.file].map((f) => fs.existsSync(f))).toEqual([
+        false,
+        true,
+        true,
+      ]);
+      expect(yield* shows(h, "old")).toBe("entry");
+
+      yield* keeping(h, "PM", ["old"]);
+      yield* says(h, "PM", (yield* asks(h, "PM")).listed, true);
+      expect(fs.existsSync(old)).toBe(false);
+    }),
+);
+
+it.effect(
+  "a playlist's trash leaves none of the files given each other's names, but the one whose video the person added meanwhile",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const swapped = (list: string, a: string, b: string) =>
+        Effect.gen(function* () {
+          yield* keeping(h, list, [a, b]);
+          const files = [(yield* gotFor(h, a)).file, (yield* gotFor(h, b)).file] as const;
+          fs.renameSync(files[0], `${files[0]}.aside`);
+          fs.renameSync(files[1], files[0]);
+          fs.renameSync(`${files[0]}.aside`, files[1]);
+          return files;
+        });
+      const both = yield* swapped("PL", "one", "second");
+      yield* says(h, "PL", (yield* asks(h, "PL")).listed);
+      expect(both.map((f) => fs.existsSync(f))).toEqual([false, false]);
+
+      const [at] = yield* swapped("PM", "three", "fourth");
+      const q = yield* asks(h, "PM");
+      yield* h.library.own(keyOf("fourth"), "added", 4 as Micros);
+      yield* says(h, "PM", q.listed);
+      expect(contentOf(at)).toBe("file t-fourth");
+    }),
+);
+
+it.effect(
+  "a video taken out whose file is then removed shows again when a playlist brings it back",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* keeping(h, "PL", ["one"]);
+      const { result } = yield* gotFor(h, "one");
+      yield* h.library.takeOut(keyOf("one"), 2 as Micros);
+      yield* h.library.removeResult(result, undefined, "remove", 3 as Micros);
+      yield* gotFor(h, "one", { task: "again" });
+      expect([yield* shows(h, "PL"), yield* shows(h, "one")]).toEqual(["entry", "inside"]);
+    }),
+);
+
+it.effect(
+  "a video on a drive that is away stays in its trashed playlist, and goes with it once the drive is back",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* keeping(h, "PL", ["here", "away"]);
+      const elsewhere = path.join(h.dir, "elsewhere");
+      const here = yield* gotFor(h, "here", { folder: elsewhere });
+      const away = yield* gotFor(h, "away");
+      h.usb.state.mounted = false;
+      const q = yield* asks(h, "PL");
+      expect(q).toMatchObject({ files: 1, staying: 1, stays: [{ title: "away", why: "offline" }] });
+      expect(yield* says(h, "PL", q.listed)).toMatchObject({
+        removed: 1,
+        left: [{ met: { files: [{ path: away.file, why: "offline" }] } }],
+      });
+      expect(fs.existsSync(here.file)).toBe(false);
+      expect(yield* h.library.shownView(keyOf("PL"))).toMatchObject({ shown: "entry", things: 1 });
+      h.usb.state.mounted = true;
+      yield* says(h, "PL", (yield* asks(h, "PL")).listed);
+      expect(fs.existsSync(away.file)).toBe(false);
+      expect(yield* shows(h, "PL")).toBeUndefined();
+    }),
+);
+
+it.effect(
+  "a playlist's cover goes with it only as Arroxy wrote it, and not from beside a video that stays",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const covered = (list: string, ids: ReadonlyArray<string>) =>
+        Effect.gen(function* () {
+          yield* keeping(h, list, ids);
+          const folder = path.join(h.folder, list);
+          fs.mkdirSync(folder, { recursive: true });
+          const from = path.join(h.dir, `${list}.jpg`);
+          fs.writeFileSync(from, "cover");
+          yield* h.library.deliverToList(
+            `cover-${list}`,
+            { list: keyOf(list), libraryType: "general", folder, under: titleOnly(list) },
+            [{ output: "image", name: "cover", parts: [], from }],
+          );
+          const found = fs
+            .readdirSync(folder, { recursive: true })
+            .map((f) => path.join(folder, String(f)))
+            .find((f) => path.basename(f) === "cover.jpg")!;
+          for (const id of ids) yield* gotFor(h, id, { folder: path.dirname(found) });
+          return found;
+        });
+      const alone = yield* covered("alone", ["a"]);
+      const beside = yield* covered("beside", ["b"]);
+      yield* h.library.own(keyOf("b"), "added", 2 as Micros);
+      const replaced = yield* covered("replaced", ["c"]);
+      fs.writeFileSync(replaced, "the person's own cover");
+      for (const id of ["alone", "beside", "replaced"])
+        yield* says(h, id, (yield* asks(h, id)).listed);
+      expect([alone, beside, replaced].map((f) => fs.existsSync(f))).toEqual([false, true, true]);
     }),
 );

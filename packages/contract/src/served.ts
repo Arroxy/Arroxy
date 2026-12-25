@@ -149,7 +149,7 @@ const pascal = (tag: string) =>
     .join("");
 // The values an enum of the served document loses with `off`, by the enum's
 // name: a ref's tag where records are named, a setting's key, a group key, a
-// built-in profile, a choice's value, a record's field, a code.
+// sort, a built-in profile, a choice's value, a record's field, a code.
 const offValues = (name: string, off: OffParts): ReadonlySet<string> =>
   name === "RecordType" || name === "Tag"
     ? off.refs
@@ -166,13 +166,17 @@ const offValues = (name: string, off: OffParts): ReadonlySet<string> =>
               ? new Set([...off.builtIns].map((key) => key.slice(BUILT_IN_PREFIX.length)))
               : /(?:Code|Reason)$/.test(name)
                 ? off.codes
-                : new Set([
-                    ...(off.enums.get(name) ?? []),
-                    ...[...off.values].flatMap(([key, vs]) => (valuesEnum(key) === name ? vs : [])),
-                    ...[...off.fields].flatMap(([tag, fs]) =>
-                      `${pascal(tag)}Field` === name ? fs : [],
-                    ),
-                  ]);
+                : name === "Sort"
+                  ? off.sorts
+                  : new Set([
+                      ...(off.enums.get(name) ?? []),
+                      ...[...off.values].flatMap(([key, vs]) =>
+                        valuesEnum(key) === name ? vs : [],
+                      ),
+                      ...[...off.fields].flatMap(([tag, fs]) =>
+                        `${pascal(tag)}Field` === name ? fs : [],
+                      ),
+                    ]);
 // The one value a member's property `prop` takes, as a union member of a
 // tagged union names its tag.
 const only = (m: unknown, prop: string): string | undefined => {
@@ -196,21 +200,34 @@ const isOff = (m: unknown, off: OffParts): boolean => {
       (onlyTag(r) === "setting" && off.settings.has(only(r, "key") ?? "")),
   );
 };
+// The fields `off` owns of a record's schema, which its tag names, of a
+// removal's item, which its ref does, or of a write's report on one.
+const ownedFields = (node: Node, off: OffParts): ReadonlyArray<string> => {
+  const p = node["properties"];
+  if (!isNode(p)) return [];
+  const own = off.fields.get(onlyTag(node) ?? "");
+  if (own !== undefined) return own;
+  if (isNode(p["ref"]) && p["ref"]["$ref"] === "#/$defs/RemovableRef") return off.removal;
+  return p["outcome"] !== undefined && p["reach"] !== undefined ? off.report : [];
+};
 // `node` without what `off` owns, within the definition named `name`: each
 // union member of an off ref, each property of an off choice or setting, an
-// off field of a record, of a ref's `where` or of its edit's patch, and an off value of
-// the enums `offValues` names.
+// off field of a ref's `where`, of its record, of its edit's patch, of a
+// removal or of a report, and an off value of the enums `offValues` names.
 const strip = (node: unknown, off: OffParts, name: string): unknown => {
   if (Array.isArray(node)) return node.map((x) => strip(x, off, name));
   if (!isNode(node)) return node;
   const out: Node = {};
-  const fields = name.endsWith("Where")
-    ? new Set([...off.where].flatMap(([tag, fs]) => (`${pascal(tag)}Where` === name ? fs : [])))
-    : new Set(off.fields.get(onlyTag(node) ?? "") ?? []);
+  const fields = new Set([
+    ...[...off.where].flatMap(([tag, fs]) => (`${pascal(tag)}Where` === name ? fs : [])),
+    ...ownedFields(node, off),
+  ]);
   for (const [k, v] of Object.entries(node)) {
     if (k === "anyOf" && Array.isArray(v)) {
       out[k] = v
-        .filter((m) => !isOff(m, off))
+        .filter(
+          (m) => !isOff(m, off) && !(name === "RemovableRef" && off.removes.has(onlyTag(m) ?? "")),
+        )
         .map((m) => strip(withoutPatchFields(m, off), off, name));
     } else if (k === "properties" && isNode(v)) {
       out[k] = Object.fromEntries(

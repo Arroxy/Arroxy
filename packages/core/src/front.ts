@@ -11,7 +11,7 @@
 // batch").
 
 import { skipAbout } from "./skip-about.ts";
-import { deletingParts } from "./deletes.ts";
+import { deletesMark, deletingParts } from "./deletes.ts";
 import { makeReset, type Reset } from "./reset.ts";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
@@ -79,11 +79,12 @@ import {
   unfollowAction,
   type EntryAt,
   type EntryWhere,
-  type ItemWhere,
   type WatchedRef,
   type WatchScope,
 } from "./entries.ts";
+import { isItemGroupKey, type ItemPlace, type ItemWhere } from "./library-page.ts";
 import { isLineSetting } from "./link-profiles.ts";
+import type { SizeOk } from "./lists.ts";
 import { type Behind, type Change, type Hub, isBehind, type Logged } from "./hub.ts";
 import { madeKinds, uses } from "./kindUses.ts";
 import { type Log, sitesIn } from "./log.ts";
@@ -91,12 +92,14 @@ import { linesOf } from "./lyrics.ts";
 import {
   isResultKey,
   type ItemKey,
+  type LeftFile,
   type Library,
   type Removing,
   type ResultKey,
   type ResultPlace,
   type ResultWhere,
 } from "./library.ts";
+import { goesForGood, type Held } from "./library-trash.ts";
 import type { EncoderNumbers, EncoderRow } from "./media.ts";
 import { isBuilt, libraryTypes, ofOneLink } from "./planner.ts";
 import {
@@ -164,7 +167,6 @@ import {
   type ImportQuestion,
   type ImportTicked,
   type SetupLine,
-  trashWont,
 } from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
 import { lookKeys, wearAurora, wearOwn } from "./old-look.ts";
@@ -698,6 +700,8 @@ export const makeFront = (deps: {
     | "mainFile"
     | "locate"
     | "hadItems"
+    | "trashes"
+    | "forget"
   >;
   // Reads a record as one view of the database (db.ts, `snapshot`).
   readonly snapshot: <A, E, R>(read: Effect.Effect<A, E, R>) => Effect.Effect<A, unknown, R>;
@@ -1813,10 +1817,11 @@ export const makeFront = (deps: {
         ),
         shownPage,
       );
-      const since =
+      const followed =
         a._tag === "page" && a.item !== undefined
-          ? yield* tasks.entries.followingSince(a.item)
+          ? yield* tasks.entries.itemWritten(a.item)
           : undefined;
+      const since = followed?.followingSince;
       // A video's page offers to follow the channel it names, as that channel's page does.
       const channel =
         a._tag === "page" &&
@@ -1827,7 +1832,7 @@ export const makeFront = (deps: {
               key: a.channel,
               link: a.header.channel.link,
               name: a.header.channel.name,
-              since: yield* tasks.entries.followingSince(a.channel),
+              ...(yield* tasks.entries.itemWritten(a.channel)),
             }
           : undefined;
       const fields = a._tag === "page" ? yield* withHave(a.rows) : [];
@@ -1837,14 +1842,14 @@ export const makeFront = (deps: {
           a._tag === "page" && a.item !== undefined && a.header?.kind === "channel"
             ? [
                 since !== undefined
-                  ? unfollowAction(a.item, since)
-                  : followAction(a.item, a.header.link, a.header.title),
+                  ? unfollowAction(a.item, followed!.revision)
+                  : followAction(a.item, a.header.link, a.header.title, followed!.revision),
               ]
             : channel !== undefined
               ? [
-                  channel.since !== undefined
-                    ? unfollowAction(channel.key, channel.since)
-                    : followAction(channel.key, channel.link, channel.name),
+                  channel.followingSince !== undefined
+                    ? unfollowAction(channel.key, channel.revision)
+                    : followAction(channel.key, channel.link, channel.name, channel.revision),
                 ]
               : [],
       };
@@ -2668,6 +2673,10 @@ export const makeFront = (deps: {
     readonly patch?: Obj;
     readonly revision?: string;
     readonly forGood?: ReadonlyArray<string>; // a removal's
+    // An item's removal: what its question listed, and the person's word on
+    // what is of unknown origin.
+    readonly listed?: string;
+    readonly unknownToo?: true;
     // A profile action's rows as the caller reviewed them.
     readonly review?: ReadonlyArray<{
       choice: string;
@@ -2700,6 +2709,15 @@ export const makeFront = (deps: {
         readonly _tag: "follow";
         readonly key: ItemKey;
         readonly follow?: { readonly link: string; readonly title?: string };
+        readonly item: Item;
+      }
+    | { readonly _tag: "take_out"; readonly key: ItemKey; readonly item: Item }
+    | { readonly _tag: "put_back"; readonly key: ItemKey; readonly item: Item }
+    | { readonly _tag: "itemRemove"; readonly key: ItemKey; readonly item: Item }
+    | {
+        readonly _tag: "get_missing";
+        readonly key: ItemKey;
+        readonly sizeOk?: SizeOk;
         readonly item: Item;
       }
     | { readonly _tag: "settings"; readonly item: Item; readonly n: number }
@@ -3434,6 +3452,25 @@ export const makeFront = (deps: {
           } as Planned;
         if (tag === "add" && item.ref["key"] !== undefined)
           return { _tag: "removeAdd", key: String(item.ref["key"]), item, skips: [] } as Planned;
+        if (tag === "item")
+          return {
+            _tag: "itemRemove",
+            key: { site: String(item.ref["site"]), id: String(item.ref["id"]) },
+            item,
+            skips: [],
+          } as Planned;
+        // A list's results never go by what the list has: its own trash
+        // keeps what the person also got by itself.
+        if (
+          tag === "result" &&
+          (item.ref["where"] as Obj | undefined)?.["list"] !== undefined &&
+          deps.off?.includes("library") !== true
+        )
+          return yield* refuse({
+            _tag: "invalid",
+            message: "A list's results are removed by moving the list to the trash",
+            problems: [{ path: [...at, "ref", "where", "list"], ...said("trash_the_list") }],
+          });
         if (tag === "result")
           return {
             _tag: "resultRemove",
@@ -3516,14 +3553,29 @@ export const makeFront = (deps: {
         Object.keys(patch)
           .filter((k) => !allowed.includes(k))
           .map((k) => skip(["patch", k]));
-      // The one thing of an item a person writes: following it, or not.
+      // What a person writes of an item: one of these at a time.
       if (tag === "item") {
-        const p = patch as { readonly follow?: { link: string; title?: string }; unfollow?: true };
+        const p = patch as {
+          readonly follow?: { link: string; title?: string };
+          unfollow?: true;
+          takeOut?: true;
+          putBack?: true;
+          getMissing?: { readonly sizeOk?: SizeOk };
+        };
         const key = { site: String(item.ref["site"]), id: String(item.ref["id"]) };
-        const own = [
-          ...(p.follow !== undefined && p.unfollow === true ? [skip(["patch", "unfollow"])] : []),
-          ...beside(["follow", "unfollow"]),
-        ];
+        const acts = (["follow", "unfollow", "takeOut", "putBack", "getMissing"] as const).filter(
+          (k) => p[k] !== undefined,
+        );
+        const own = beside(acts.slice(0, 1));
+        if (acts[0] === "getMissing")
+          return { _tag: "get_missing", key, ...p.getMissing, item, skips: own } as Planned;
+        if (acts[0] === "takeOut" || acts[0] === "putBack")
+          return {
+            _tag: acts[0] === "takeOut" ? "take_out" : "put_back",
+            key,
+            item,
+            skips: own,
+          } as Planned;
         if (p.follow === undefined)
           return p.unfollow === true
             ? ({ _tag: "follow", key, item, skips: own } as Planned)
@@ -3953,6 +4005,27 @@ export const makeFront = (deps: {
       signInSkip(x.item),
       byPersonHere,
     );
+  // The skips that name the files a removal left of result `id`.
+  const leftSkips = (id: string, files: ReadonlyArray<LeftFile>): ReadonlyArray<Obj> =>
+    files.map((f) => {
+      const of = { _tag: "result", id };
+      if (f.why === "not_deleted")
+        return skipEntry("not_deleted", { path: f.path }, undefined, 1, of);
+      if (f.why === "unseen" || f.why === "folder_gone") {
+        const why = f.why === "unseen" ? "not_found" : f.why;
+        return skipEntry("not_located", { path: f.path, why }, undefined, 1, of);
+      }
+      const code = goesForGood(f) ? "goes_for_good" : "not_trashed";
+      return skipEntry(code, { path: f.path, why: f.why }, undefined, 1, of);
+    });
+  // A removal's report's offer of the files it left that go only for good.
+  const deleteForGood = (batch: ReadonlyArray<Obj>) => ({
+    code: "delete_for_good",
+    message: actions.delete_for_good.message,
+    deletes: true,
+    confirm: true,
+    call: { _tag: "remove", batch },
+  });
   // A result's removal, by its id or for every result its `where` names:
   // checked under `writes`, as every write is, against the revision the
   // caller read, giving the report of one that ends there.  The rest is
@@ -3990,8 +4063,9 @@ export const makeFront = (deps: {
             // A client that goes, as on Ctrl-C, stops `trash` between two
             // results, never within one, and one not reached stays.
             const removal = deps.results.removeResult(id, seen, how, at, {
-              ...removing,
               agreed: x.item.forGood ?? [],
+              goesToo: (r) => Effect.sync(() => removing.together.has(r)),
+              trashTakes: removing.trashTakes,
             });
             const r = yield* how === "remove" ? whole(removal) : removal;
             // A `where` names each result it took by its id.
@@ -4008,33 +4082,13 @@ export const makeFront = (deps: {
               removing.together.delete(id);
               skipped.push(skipEntry("changed_since", {}, undefined, 1, named));
             }
-            const its = { _tag: "result", id };
             if (r._tag === "refused") {
               removing.together.delete(id);
-              const asks = r.files.filter((f) => trashWont.some((w) => w === f.why));
-              for (const f of r.files)
-                skipped.push(
-                  f.why === "not_deleted"
-                    ? skipEntry("not_deleted", { path: f.path }, undefined, 1, its)
-                    : f.why === "unseen" || f.why === "folder_gone"
-                      ? skipEntry(
-                          "not_located",
-                          { path: f.path, why: f.why === "unseen" ? "not_found" : f.why },
-                          undefined,
-                          1,
-                          its,
-                        )
-                      : skipEntry(
-                          asks.includes(f) ? "goes_for_good" : "not_trashed",
-                          { path: f.path, why: f.why },
-                          undefined,
-                          1,
-                          its,
-                        ),
-                );
+              skipped.push(...leftSkips(id, r.files));
+              const asks = r.files.filter(goesForGood);
               if (asks.length > 0)
                 forGoodToo.push({
-                  ref: its,
+                  ref: { _tag: "result", id },
                   revision: r.revision,
                   forGood: asks.map((f) => f.path),
                 });
@@ -4055,19 +4109,7 @@ export const makeFront = (deps: {
         skipped,
         reach: noReach,
         notices: [],
-        ...(forGoodToo.length === 0
-          ? {}
-          : {
-              actions: [
-                {
-                  code: "delete_for_good",
-                  message: actions.delete_for_good.message,
-                  deletes: true,
-                  confirm: true,
-                  call: { _tag: "remove", batch: forGoodToo },
-                },
-              ],
-            }),
+        ...(forGoodToo.length === 0 ? {} : { actions: [deleteForGood(forGoodToo)] }),
       });
       const seen = one ? x.item.revision : undefined;
       const checked = yield* removeEach(
@@ -4081,6 +4123,8 @@ export const makeFront = (deps: {
       const look = Effect.map(removeEach(checked.passed, "look"), (r) => void (looked = r));
       const trash = Effect.gen(function* () {
         const done = dryRun ? undefined : yield* removeEach(looked.passed, "remove");
+        const gone = done?.passed.map((r) => r.id) ?? [];
+        if (gone.length > 0) yield* whole(deps.results.forget(gone, tasks.downloading));
         return removalReport(
           (done ?? looked).passed.length,
           [...checked.skipped, ...looked.skipped, ...(done?.skipped ?? [])],
@@ -4089,6 +4133,118 @@ export const makeFront = (deps: {
         );
       });
       return { report, trash: { look, run: trash } };
+    });
+
+  // Move to trash of a thing of the Library or a list: a dry run answers its
+  // question, with the yes as the report's actions; otherwise what the
+  // question listed goes.  Both once `writes` is released, as a result's
+  // removal does and for its reason, and both name the files that go only for
+  // good and offer that, for exactly those, as a result's removal does.
+  const itemRemoval = (
+    x: Extract<Planned, { _tag: "itemRemove" }>,
+    dryRun: boolean,
+    at: Micros,
+  ): Effect.Effect<
+    { readonly report: Obj; readonly trash?: Effect.Effect<Obj, unknown> },
+    unknown
+  > =>
+    Effect.gen(function* () {
+      const reportWith = (outcome: string, skipped: ReadonlyArray<Obj>, more: Obj = {}): Obj => ({
+        ref: x.item.ref,
+        outcome,
+        changed: [],
+        skipped,
+        reach: noReach,
+        notices: [],
+        ...more,
+      });
+      const refused = (code: keyof typeof skips, revision?: string) => ({
+        report: reportWith(
+          "refused",
+          [skipEntry(code, {}, undefined, 1, x.item.ref)],
+          revision === undefined ? {} : { revision },
+        ),
+      });
+      const { revision } = yield* tasks.entries.itemWritten(x.key);
+      if (x.item.revision !== undefined && x.item.revision !== revision)
+        return refused("changed_since", revision);
+      const { listed } = x.item;
+      // The yes to those of these files that go only for good, with all else
+      // that `listed` names.
+      const forGoodOffer = (
+        revision: string,
+        listed: string,
+        held: ReadonlyArray<Held>,
+        more: Obj = {},
+      ) => {
+        const forGood = held.flatMap((h) => h.files.filter(goesForGood).map((f) => f.path));
+        return forGood.length === 0
+          ? []
+          : [deleteForGood([{ ref: x.item.ref, revision, listed, ...more, forGood }])];
+      };
+      // It looks at each file that would go, which may take a while.
+      const question = Effect.gen(function* () {
+        const asked = yield* deps.results.trashes.ask(x.key, at, tasks.downloading);
+        if (asked === undefined) return refused("not_found").report;
+        const { held, ...q } = asked;
+        const yes = (code: "trash_listed" | "trash_unknown_too", more: Obj) => {
+          const call = {
+            _tag: "remove",
+            batch: [{ ref: x.item.ref, revision, listed: q.listed, ...more }],
+          };
+          return { code, message: actions[code].message, ...deletesMark(call), call };
+        };
+        const skipped = held.flatMap((h) => leftSkips(h.result, h.files));
+        return reportWith("removed", skipped, {
+          revision,
+          trash: {
+            ...q,
+            stays: q.stays.map((s) => ({ ...s, item: { _tag: "item", ...s.item } })),
+          },
+          actions: [
+            yes("trash_listed", {}),
+            ...(q.unknown === undefined ? [] : [yes("trash_unknown_too", { unknownToo: true })]),
+            ...forGoodOffer(revision, q.listed, held),
+          ],
+        });
+      });
+      if (dryRun) return { report: reportWith("removed", [], { revision }), trash: question };
+      if (listed === undefined) return refused("asks_first", revision);
+      const trash = Effect.gen(function* () {
+        const done = yield* deps.results.trashes.trash(
+          x.key,
+          listed,
+          x.item.unknownToo === true,
+          new Set(x.item.forGood),
+          at,
+          tasks.downloading,
+          whole,
+        );
+        const now = (yield* tasks.entries.itemWritten(x.key)).revision;
+        if (done === "asks_again") return refused("asks_first", now).report;
+        const skipped = done.left.flatMap(({ result, met }) =>
+          met._tag === "refused"
+            ? leftSkips(result, met.files)
+            : met._tag === "changed_since" || met._tag === "stays"
+              ? [skipEntry("changed_since", {}, undefined, 1, { _tag: "result", id: result })]
+              : [],
+        );
+        const left = done.left.flatMap(({ result, met }) =>
+          met._tag === "refused" ? [{ result, files: met.files }] : [],
+        );
+        const more = x.item.unknownToo === true ? { unknownToo: true } : {};
+        return reportWith(
+          done.removed > 0 || skipped.length === 0 ? "removed" : "refused",
+          skipped,
+          {
+            revision: now,
+            ...(done.listed === undefined
+              ? {}
+              : { actions: forGoodOffer(now, done.listed, left, more) }),
+          },
+        );
+      });
+      return { report: reportWith("removed", [], { revision }), trash };
     });
 
   // What goes on to its end though its client goes, as on Ctrl-C: a write
@@ -4448,8 +4604,15 @@ export const makeFront = (deps: {
               if (g.outcome === "changed_since")
                 changed.push({ ref: x.item.ref, revision: g.revision });
             }
-            if (x._tag === "follow" && x.item.revision !== undefined) {
-              const current = String((yield* tasks.entries.followingSince(x.key)) ?? 0);
+            if (
+              (x._tag === "follow" ||
+                x._tag === "take_out" ||
+                x._tag === "put_back" ||
+                x._tag === "get_missing" ||
+                x._tag === "itemRemove") &&
+              x.item.revision !== undefined
+            ) {
+              const current = (yield* tasks.entries.itemWritten(x.key)).revision;
               if (current !== x.item.revision) changed.push({ ref: x.item.ref, revision: current });
             }
             if (x._tag === "resultRemove" && typeof x.target === "string") {
@@ -4808,9 +4971,9 @@ export const makeFront = (deps: {
             results.push({ ...r.report });
             continue;
           }
-          if (x._tag === "follow") {
-            const was = yield* tasks.entries.followingSince(x.key);
-            const revision = String(was ?? 0);
+          if (x._tag === "follow" || x._tag === "take_out" || x._tag === "put_back") {
+            const was = yield* tasks.entries.itemWritten(x.key);
+            const { revision } = was;
             if (x.item.revision !== undefined && x.item.revision !== revision) {
               results.push({
                 ref: x.item.ref,
@@ -4823,18 +4986,36 @@ export const makeFront = (deps: {
               });
               continue;
             }
-            const unchanged = x.follow === undefined ? was === undefined : was !== undefined;
+            // An item without files is nowhere to be taken out of.
+            if (x._tag !== "follow" && !was.shown) {
+              results.push({
+                ref: x.item.ref,
+                revision,
+                outcome: "refused",
+                changed: [],
+                skipped: [skipEntry("no_longer_applies", {}, undefined, 1, x.item.ref)],
+                reach: noReach,
+                notices: [],
+              });
+              continue;
+            }
+            const unchanged =
+              x._tag === "follow"
+                ? (x.follow === undefined) === (was.followingSince === undefined)
+                : (x._tag === "take_out") === was.takenOut;
             if (!unchanged && !dryRun) {
-              if (x.follow !== undefined)
+              if (x._tag === "take_out") yield* tasks.entries.takeOut(x.key, yield* now);
+              else if (x._tag === "put_back") yield* tasks.entries.putBack(x.key);
+              else if (x.follow !== undefined)
                 yield* tasks.entries.follow(x.key, x.follow.link, x.follow.title, yield* now);
               else yield* tasks.entries.unfollow(x.key);
             }
-            const after = dryRun ? was : yield* tasks.entries.followingSince(x.key);
+            const after = dryRun ? was : yield* tasks.entries.itemWritten(x.key);
             results.push({
               ref: x.item.ref,
-              revision: String(after ?? 0),
+              revision: after.revision,
               outcome: unchanged ? "unchanged" : "changed",
-              changed: unchanged ? [] : [["followingSince"]],
+              changed: unchanged ? [] : [[x._tag === "follow" ? "followingSince" : "library"]],
               skipped: [],
               reach: noReach,
               notices: [],
@@ -4930,6 +5111,43 @@ export const makeFront = (deps: {
               if (atomic) recheckAfter = true;
               else yield* tasks.recheckVersions;
             }
+            continue;
+          }
+          if (x._tag === "get_missing") {
+            const { revision } = yield* tasks.entries.itemWritten(x.key);
+            const got =
+              x.item.revision !== undefined && x.item.revision !== revision
+                ? ({ _tag: "stale" } as const)
+                : yield* tasks.getMissing(x.key, x.sizeOk, session, dryRun);
+            const n = got._tag === "got" ? got.tasks + got.adds : 0;
+            results.push({
+              ref: x.item.ref,
+              revision,
+              outcome: got._tag !== "got" ? "refused" : n === 0 ? "unchanged" : "changed",
+              changed: [],
+              skipped:
+                got._tag === "stale"
+                  ? [skipEntry("changed_since", {}, undefined, 1, x.item.ref)]
+                  : got._tag === "asks"
+                    ? [
+                        skipEntry(
+                          "size_unconfirmed",
+                          { count: got.size.count, known: got.size.known, paused: false },
+                          ["patch", "getMissing", "sizeOk"],
+                          1,
+                          x.item.ref,
+                        ),
+                      ]
+                    : [],
+              reach: noReach,
+              notices: [],
+            });
+            continue;
+          }
+          if (x._tag === "itemRemove") {
+            const r = yield* itemRemoval(x, dryRun, at);
+            if (r.trash !== undefined) after.push({ n: results.length, run: r.trash });
+            results.push(r.report);
             continue;
           }
           if (x._tag === "resultRemove") {
@@ -5089,6 +5307,30 @@ export const makeFront = (deps: {
         );
         return { _tag: "groups" as const, groups };
       }
+      if (groupBy !== undefined && of["_tag"] === "item") {
+        const bad = groupBy.findIndex((k) => !isItemGroupKey(k));
+        if (bad >= 0) return yield* refuse(notBuilt(["groupBy", bad], `counts by ${groupBy[bad]}`));
+        const paged = (["sort", "page"] as const).find((k) => p[k] !== undefined);
+        if (paged !== undefined)
+          return yield* refuse({
+            _tag: "invalid",
+            message: refusals.invalid.message,
+            problems: [{ path: [paged], ...said("counts_take_no_sort_or_page") }],
+          });
+        const { _tag: _t, where: many, ...one } = of;
+        const groups = yield* tasks.entries.items.groups(
+          (many as ItemWhere | undefined) ?? ({ ids: [one] } as unknown as ItemWhere),
+          groupBy.filter(isItemGroupKey),
+        );
+        return {
+          _tag: "groups" as const,
+          groups: groups.map((g) => ({
+            key: g.key,
+            count: g.count,
+            of: { _tag: "item", where: g.where },
+          })),
+        };
+      }
       if (groupBy !== undefined && of["_tag"] === "result") {
         const bad = groupBy.findIndex((k) => !isResultKey(k));
         if (bad >= 0) return yield* refuse(notBuilt(["groupBy", bad], `counts by ${groupBy[bad]}`));
@@ -5115,7 +5357,9 @@ export const makeFront = (deps: {
       const sort = p["sort"];
       const taskSort =
         of["_tag"] === "task" && of["where"] !== undefined && isTaskSort(sort) ? sort : undefined;
-      if (sort !== undefined && taskSort === undefined)
+      const itemOrder =
+        of["_tag"] === "item" && of["where"] !== undefined && sort === "newest" ? sort : undefined;
+      if (sort !== undefined && taskSort === undefined && itemOrder === undefined)
         return yield* refuse(notBuilt(["sort"], "find with sort"));
       const reverse = p["reverse"] === true;
       if (reverse && !(of["_tag"] === "task" && of["where"] !== undefined))
@@ -5292,8 +5536,25 @@ export const makeFront = (deps: {
           const r = yield* get(of, session);
           return page(r["_tag"] === "absent" ? [] : [r], {});
         }
-        return yield* pageOf(yield* tasks.entries.selectItemsPlaced(where as ItemWhere), (k) =>
-          Effect.flatMap(tasks.entries.itemRecord(k), withNewest),
+        const from = after === undefined ? undefined : placeOfToken(after);
+        if (after !== undefined && from?.every((x) => typeof x === "number") !== true)
+          return yield* notAPage();
+        const got = yield* tasks.entries.items.page(
+          where as ItemWhere,
+          itemOrder ?? "recorded",
+          from as ItemPlace | undefined,
+          limit,
+        );
+        if (got === "not_a_page") return yield* notAPage();
+        const wanted =
+          fields === undefined ? undefined : new Set(fields.map((f) => f.split(".")[0]!));
+        const records = (yield* Effect.forEach(got.keys, (k) =>
+          Effect.flatMap(tasks.entries.itemRecord(k, wanted), withNewest),
+        )).filter((r): r is Obj => r !== undefined);
+        return page(
+          records,
+          got.total === undefined ? {} : { total: got.total },
+          got.last === undefined ? undefined : tokenOf(got.last),
         );
       }
       if (of["_tag"] === "result") {
@@ -5547,6 +5808,57 @@ export const makeFront = (deps: {
       return yield* tasks.waitOn(r, limit, timeout);
     }).pipe(Effect.scoped);
 
+  // The counts of a set of items or results kept live (`watch` with
+  // `groupBy`): `reset`, the set's groups as `find` with that `groupBy`
+  // answers them, then `live`; then its groups again after each batch of
+  // changes to what Library keeps, whenever they differ from those last
+  // sent.  A client keeps the Library's counts current this way without
+  // holding its records.  It never resumes a cursor; it starts over, as any
+  // derived watch does.
+  const watchCounts = (p: Obj, session: Session) =>
+    Effect.gen(function* () {
+      const q = { of: p["of"], groupBy: p["groupBy"] };
+      // Refused as `find` refuses it, before anything is sent.
+      yield* find(q, session);
+      const cursor = (seq: number) => `${startId}:${seq}:${hub.timeOf(seq)}`;
+      let last: string | undefined;
+      const counts = (seq: number) =>
+        Effect.gen(function* () {
+          const { groups } = (yield* find(q, session)) as { groups: ReadonlyArray<Obj> };
+          const stamp = JSON.stringify(groups);
+          if (stamp === last) return [];
+          last = stamp;
+          return [yield* encode(WatchEvent, { _tag: "counts", cursor: cursor(seq), groups })];
+        });
+      // Both sets, and every key they are counted by, are read from items,
+      // results and list entries alone.
+      const moves = (c: Change) =>
+        c.progress !== true && (c.type === "item" || c.type === "result" || c.type === "entry");
+      const r = yield* hub.resume(undefined, Effect.succeed(new Set<string>()));
+      if (stopping) return Stream.empty;
+      return r.events.pipe(
+        Stream.takeWhile(() => !stopping),
+        Stream.flatMap((b) =>
+          Stream.fromIterableEffect(
+            Effect.gen(function* () {
+              const behind = b.find(isBehind);
+              if (behind !== undefined) {
+                last = undefined;
+                return [
+                  yield* encode(WatchEvent, { _tag: "reset", cursor: cursor(behind.seq) }),
+                  ...(yield* counts(behind.seq)),
+                  yield* encode(WatchEvent, { _tag: "live", cursor: cursor(behind.seq) }),
+                ];
+              }
+              return (b as ReadonlyArray<Logged>).some((e) => moves(e.change))
+                ? yield* counts(b.at(-1)!.seq)
+                : [];
+            }),
+          ),
+        ),
+      );
+    });
+
   // `find` kept live, for one task, one add, a task set, whose actions
   // follow each change that moves a verb's count, sign-ins, the queue,
   // devices and settings.
@@ -5554,8 +5866,13 @@ export const makeFront = (deps: {
     Stream.unwrap(
       Effect.gen(function* () {
         const of = p["of"] as Obj;
-        if (p["groupBy"] !== undefined)
-          return yield* refuse(notBuilt(["groupBy"], "grouped watches"));
+        if (p["groupBy"] !== undefined) {
+          if ((of["_tag"] !== "item" && of["_tag"] !== "result") || of["where"] === undefined)
+            return yield* refuse(
+              notBuilt(["groupBy"], "grouped watches of anything but items and results"),
+            );
+          return yield* watchCounts(p, session);
+        }
         // Each record cut to these, as `find` answers it.
         const fields = p["fields"] as ReadonlyArray<string> | undefined;
         // `held`: whether the client holds the changed task as a member,

@@ -42,10 +42,7 @@
 
 import { Effect } from "effect";
 import { actions } from "@arroxy/contract/codes";
-import type {
-  EntryWhere as EntryWhereSchema,
-  ItemWhere as ItemWhereSchema,
-} from "@arroxy/contract/refs";
+import type { EntryWhere as EntryWhereSchema } from "@arroxy/contract/refs";
 import {
   type Duplicates,
   type EntryRow,
@@ -55,33 +52,43 @@ import {
   type ResultState,
   titleOfEntry,
 } from "./library.ts";
-import { type Change, itemOfKey } from "./hub.ts";
-import type { DecisionRow, Lists } from "./lists.ts";
+import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
+import { type DecisionRow, type Lists, sized } from "./lists.ts";
 import { joinLayers, type Layers } from "./planner.ts";
 import { type Micros, rfc3339 } from "./time.ts";
+import type { ItemWhere } from "./library-page.ts";
 
 type Obj = { readonly [k: string]: unknown };
 
 // Follow channel and Unfollow channel, as an item's record and a channel
-// page's offer them: one edit of the item, at the revision it was read at
-// (the time the person began following, "0" while they don't).
-const followEdit = (item: ItemKey, patch: Obj, revision: string) => ({
+// page's offer them, and Take out and Put back, as its record does: one edit
+// of the item, at the revision it was read at.
+const itemEdit = (item: ItemKey, patch: Obj, revision: string) => ({
   _tag: "edit",
   batch: [{ ref: { _tag: "item", site: item.site, id: item.id }, patch, revision }],
 });
-export const followAction = (item: ItemKey, link: string, title: string | undefined) => ({
-  code: "follow_channel",
-  message: actions["follow_channel"].message,
-  call: followEdit(item, { follow: { link, ...(title === undefined ? {} : { title }) } }, "0"),
-});
-export const unfollowAction = (item: ItemKey, since: Micros) => ({
-  code: "unfollow_channel",
-  message: actions["unfollow_channel"].message,
-  call: followEdit(item, { unfollow: true }, String(since)),
-});
+const itemAction = (
+  code: "follow_channel" | "unfollow_channel" | "take_out" | "put_back" | "get_missing",
+  item: ItemKey,
+  patch: Obj,
+  revision: string,
+) => ({ code, message: actions[code].message, call: itemEdit(item, patch, revision) });
+export const followAction = (
+  item: ItemKey,
+  link: string,
+  title: string | undefined,
+  revision: string,
+) =>
+  itemAction(
+    "follow_channel",
+    item,
+    { follow: { link, ...(title === undefined ? {} : { title }) } },
+    revision,
+  );
+export const unfollowAction = (item: ItemKey, revision: string) =>
+  itemAction("unfollow_channel", item, { unfollow: true }, revision);
 
 export type EntryWhere = typeof EntryWhereSchema.strict.Type;
-export type ItemWhere = typeof ItemWhereSchema.strict.Type;
 
 // How `get` names one entry (refs.ts, `EntryAt`).
 export type EntryAt =
@@ -133,8 +140,6 @@ export interface Shown {
 export interface EntriesDeps {
   readonly library: Library;
   readonly lists: Lists;
-  // The site keys a site filter's words pick (sites.ts, `siteKeysOf`).
-  readonly siteKeys: (words: ReadonlyArray<string>) => ReadonlySet<string>;
   // The layers the entry's task reads, or would: its add's and each list
   // task's above it, outermost first, as `forEntry` gives them, and the
   // pin it reads them at (its task's, else its list task's).  Add it again
@@ -181,6 +186,10 @@ export interface EntriesDeps {
   // The item a task is for, as `itemTasks` counts it: the one it knows by
   // its key, else what its link names; undefined for neither.
   readonly taskItem: (task: string) => Effect.Effect<ItemKey | undefined, unknown>;
+  // Those of the items, by `itemKeyOf`, a download of hasn't ended.
+  readonly downloading: (
+    items: ReadonlyArray<ItemKey>,
+  ) => Effect.Effect<ReadonlySet<string>, unknown>;
   // A notice as Tasks' records show one.
   readonly notice: (code: string, params: Obj, at: Micros, actions: ReadonlyArray<Obj>) => Obj;
 }
@@ -408,27 +417,30 @@ export const makeEntries = (deps: EntriesDeps) => {
   // or a turned-away one: a one-off add of what it leads to with the add's
   // and every list task's layers its entry's task reads (each ask unset),
   // recording the entry it came from.
+  const againCall = (d: DecisionRow) =>
+    Effect.map(deps.entryLayers(d), ({ layers, pin, profile, line }) => {
+      const choices = joinLayers(layers);
+      return {
+        _tag: "add",
+        inputs: [{ _tag: "link", url: d.link }],
+        ...(profile === null || line === true ? {} : { profile }),
+        pin,
+        ...(Object.keys(choices).length === 0 ? {} : { choices }),
+        facts: { entry: d.entry },
+        again: true,
+      } as const;
+    });
   const shown = (d: DecisionRow, withTask: boolean): Effect.Effect<Shown, unknown> =>
     Effect.gen(function* () {
       const v = yield* viewOf(d, withTask);
       const removed = d.decision === "kept" && removedWithout(d);
       if (!removed && d.decision !== "turned_away")
         return { row: d, ...v, notices: [], actions: [] };
-      const { layers, pin, profile, line } = yield* deps.entryLayers(d);
-      const choices = joinLayers(layers);
       const again = [
         {
           code: "add_item_again",
           message: actions.add_item_again.message,
-          call: {
-            _tag: "add",
-            inputs: [{ _tag: "link", url: d.link }],
-            ...(profile === null || line === true ? {} : { profile }),
-            pin,
-            ...(Object.keys(choices).length === 0 ? {} : { choices }),
-            facts: { entry: d.entry },
-            again: true,
-          },
+          call: yield* againCall(d),
         },
       ];
       return {
@@ -523,6 +535,14 @@ export const makeEntries = (deps: EntriesDeps) => {
       had: v.had,
       gone: v.gone,
       removedWithoutResult: removedWithout(d),
+      // Never had a file of its kind, whatever became of its task.
+      never:
+        v.view._tag === "kept" &&
+        !v.had &&
+        !v.gone &&
+        v.view.result === "none" &&
+        // Its download may have found another item than its entry leads to.
+        d.removed?.withResult !== true,
     }));
 
   // The add's completeness: undefined for an add that decided and listed no entry.
@@ -551,9 +571,15 @@ export const makeEntries = (deps: EntriesDeps) => {
     Effect.gen(function* () {
       const byKind = new Map<string, Map<string, Kept>>();
       const decisions = yield* lists.decisionsOf({ lists: x.lists });
+      // Each thing kept that never arrived, by its newest decision.
+      const never = new Map<string, DecisionRow>();
+      const have = new Set<string>();
       for (const d of decisions) {
         if (d.decision !== "kept" || leadsToList(d, x.known)) continue;
         const f = yield* keptOf(d);
+        const item = itemKeyOf(d.leadsTo);
+        if (f.had) have.add(item);
+        if (f.never && (never.get(item)?.at ?? 0) <= d.at) never.set(item, d);
         const m = byKind.get(f.kind) ?? new Map<string, Kept>();
         const was = m.get(f.entry);
         m.set(f.entry, {
@@ -584,8 +610,17 @@ export const makeEntries = (deps: EntriesDeps) => {
         of: entrySet([...m.keys()]),
         completeness: tally([...m.values()], owed),
       }));
-      return { completeness, decisions };
+      for (const item of have) never.delete(item);
+      return { completeness, decisions, never: [...never.values()] };
     });
+  // What Get all that is missing downloads of a list, among what `ofList`
+  // says never arrived: all but what is downloading.
+  const gettable = (never: ReadonlyArray<DecisionRow>) =>
+    never.length === 0
+      ? Effect.succeed([])
+      : Effect.map(deps.downloading(never.map((d) => d.leadsTo)), (now) =>
+          never.filter((d) => !now.has(itemKeyOf(d.leadsTo))),
+        );
 
   // ---- Entries.
 
@@ -787,13 +822,17 @@ export const makeEntries = (deps: EntriesDeps) => {
 
   // One item's record, with the lists it holds (itself first, for a
   // list), the decisions its completeness read and the tasks it shows.
-  const itemRead = (key: ItemKey) =>
+  // `fields`: the ones asked for, when not all.  What a list's part, its
+  // files' states and its tasks cost is spared a reader who asks for none
+  // of them, as a page of the Library's cards.
+  const itemRead = (key: ItemKey, fields?: ReadonlySet<string>) =>
     Effect.gen(function* () {
-      const i = yield* library.item(key);
+      const asked = (field: string) => fields === undefined || fields.has(field);
+      const i = yield* library.item(key, asked("results"));
       if (i === undefined) return undefined;
       const l = yield* library.listOf(key);
       const title = typeof i.catalog["title"] === "string" ? i.catalog["title"] : key.id;
-      const x = l === undefined ? undefined : yield* expand([key]);
+      const x = l === undefined || !asked("list") ? undefined : yield* expand([key]);
       const c = x === undefined ? undefined : yield* ofList(x);
       const listView =
         l === undefined || x === undefined || c === undefined
@@ -809,24 +848,48 @@ export const makeEntries = (deps: EntriesDeps) => {
               completeness: c.completeness,
               folders: yield* library.listFolders(key),
             };
-      const tasks = yield* deps.itemTasks(key);
+      const tasks = asked("tasks") ? yield* deps.itemTasks(key) : [];
       const ref = { _tag: "item", site: key.site, id: key.id };
-      // The one thing of an item a person writes is following it: its
-      // revision is the time they began, "0" while they don't.
-      const revision = String(i.followingSince ?? 0);
+      const { revision } = i;
       const following =
         i.followingSince !== undefined
-          ? [unfollowAction(key, i.followingSince)]
+          ? [unfollowAction(key, revision)]
           : l?.kind === "channel"
-            ? [followAction(key, i.link, title === key.id ? undefined : title)]
+            ? [followAction(key, i.link, title === key.id ? undefined : title, revision)]
             : [];
+      const missing = c === undefined ? 0 : (yield* gettable(c.never)).length;
+      const getting =
+        missing === 0
+          ? []
+          : [
+              {
+                ...itemAction("get_missing", key, { getMissing: {} }, revision),
+                size: sized(missing, true),
+                slots: [{ at: ["batch", 0, "patch", "getMissing", "sizeOk"], need: "sizeOk" }],
+              },
+            ];
+      const view = yield* library.shownView(key);
+      const taking =
+        view === undefined
+          ? []
+          : [
+              view.takenOutSince === undefined
+                ? itemAction("take_out", key, { takeOut: true }, revision)
+                : itemAction("put_back", key, { putBack: true }, revision),
+              // Its call only asks: the answer offers the yes.
+              {
+                code: "move_to_trash",
+                message: actions.move_to_trash.message,
+                call: { _tag: "remove", batch: [{ ref, revision }], dryRun: true },
+              },
+            ];
       const record = {
         _tag: "item",
         ref,
         revision,
         message: title,
         notices: [],
-        actions: following,
+        actions: [...following, ...getting, ...taking],
         link: i.link,
         catalog: i.catalog,
         gone: i.gone,
@@ -836,45 +899,24 @@ export const makeEntries = (deps: EntriesDeps) => {
           state: r.state,
           results: r.ids.map((id) => ({ _tag: "result", id })),
         })),
+        ...(view === undefined
+          ? {}
+          : {
+              library: {
+                ...view,
+                newest: rfc3339(view.newest),
+                ...(view.takenOutSince === undefined
+                  ? {}
+                  : { takenOutSince: rfc3339(view.takenOutSince) }),
+              },
+            }),
         tasks: tasks.map((id) => ({ _tag: "task", id })),
         ...(listView === undefined ? {} : { list: listView }),
       };
       return { record, lists: x?.lists ?? [], decisions: c?.decisions ?? [], tasks };
     });
-  const itemRecord = (key: ItemKey) => Effect.map(itemRead(key), (r) => r?.record);
-
-  // The items a `where` names, in the order `ids` gives or else Library's,
-  // oldest first, each with its place there, `[n]`: an item is never
-  // deleted and one recorded later comes last, so a place holds.
-  const selectItemsPlaced = (w: ItemWhere) =>
-    Effect.gen(function* () {
-      const out: Array<{ readonly key: ItemKey; readonly at: readonly [number] }> = [];
-      const sites = w.site === undefined ? undefined : deps.siteKeys(w.site);
-      for (const [n, key] of (w.ids ?? (yield* library.items())).entries()) {
-        if (sites !== undefined && !sites.has(key.site)) continue;
-        const i = yield* library.item(key);
-        if (i === undefined) continue;
-        if (w.isList !== undefined && i.isList !== w.isList) continue;
-        if (w.gone !== undefined && i.gone !== w.gone) continue;
-        if (w.following !== undefined && (i.followingSince !== undefined) !== w.following) continue;
-        if (w.kind !== undefined && !i.results.some((r) => has(w.kind, r.kind))) continue;
-        if (
-          w.result !== undefined &&
-          !(i.results.length === 0
-            ? has(w.result, "none")
-            : i.results.some((r) => has(w.result, r.state)))
-        )
-          continue;
-        if (w.catalog !== undefined && !catalogMatches(i.catalog as Obj, w.catalog as Obj))
-          continue;
-        const title = typeof i.catalog["title"] === "string" ? i.catalog["title"] : undefined;
-        if (w.text !== undefined && !textMatches(w.text, title, key.id, i.link)) continue;
-        out.push({ key, at: [n] });
-      }
-      return out;
-    });
-  const selectItems = (w: ItemWhere) =>
-    Effect.map(selectItemsPlaced(w), (rs) => rs.map((r) => r.key));
+  const itemRecord = (key: ItemKey, fields?: ReadonlySet<string>) =>
+    Effect.map(itemRead(key, fields), (r) => r?.record);
 
   // ---- Watches: records worked out when asked, so the front's `derived`
   // reads again those a change may have moved and sends the ones that did.
@@ -1064,7 +1106,7 @@ export const makeEntries = (deps: EntriesDeps) => {
           const got =
             one !== undefined
               ? (keys ?? [one]).filter((k) => k === one)
-              : (yield* selectItems({
+              : (yield* library.items.keys({
                   ...scope.where!,
                   ...(keys === undefined
                     ? {}
@@ -1147,8 +1189,23 @@ export const makeEntries = (deps: EntriesDeps) => {
     select,
     selectPlaced,
     itemRecord,
-    selectItems,
-    selectItemsPlaced,
+    // What a list kept that never arrived and that nothing downloads now:
+    // each one's ended task, or, once that was removed, the add that makes
+    // it again.
+    missing: (list: ItemKey) =>
+      Effect.gen(function* () {
+        const { never } = yield* ofList(yield* expand([list]));
+        const retry: Array<string> = [];
+        const again: Array<Effect.Success<ReturnType<typeof againCall>>> = [];
+        for (const d of yield* gettable(never))
+          if (d.removed === undefined && d.task !== undefined) retry.push(d.task);
+          else again.push(yield* againCall(d));
+        return { retry, again };
+      }),
+    // Pages, sets and counts of items, and what a person writes of one.
+    items: library.items,
+    takeOut: library.takeOut,
+    putBack: library.putBack,
     ofAdd,
     // Following, as Library keeps it (the front's Follow channel, and the
     // feed Following shows).
@@ -1156,7 +1213,19 @@ export const makeEntries = (deps: EntriesDeps) => {
     unfollow: library.unfollow,
     following: library.following,
     markGone: library.markGone,
-    followingSince: (key: ItemKey) => Effect.map(library.item(key), (i) => i?.followingSince),
+    // What a write of the item reads: its revision, "0" for one the
+    // library doesn't have, and what the person wrote of it so far.
+    itemWritten: (key: ItemKey) =>
+      Effect.gen(function* () {
+        const i = yield* library.item(key, false);
+        const view = i === undefined ? undefined : yield* library.shownView(key);
+        return {
+          revision: i?.revision ?? "0",
+          ...(i?.followingSince === undefined ? {} : { followingSince: i.followingSince }),
+          shown: view !== undefined,
+          takenOut: view?.takenOutSince !== undefined,
+        };
+      }),
   };
 };
 export type Entries = ReturnType<typeof makeEntries>;

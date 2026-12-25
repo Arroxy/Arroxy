@@ -90,10 +90,7 @@ const harness = (opts: {
           follow: library.follow,
           unfollow: library.unfollow,
           following: library.following,
-          selectItemsPlaced: () =>
-            Effect.map(library.following(), (fs) =>
-              fs.map((f, n) => ({ key: f.item, at: [n] as const })),
-            ),
+          items: library.items,
           itemRecord: (k: typeof key) =>
             Effect.map(library.item(k), (i) =>
               i === undefined
@@ -101,7 +98,7 @@ const harness = (opts: {
                 : {
                     _tag: "item",
                     ref: { _tag: "item", site: k.site, id: k.id },
-                    revision: String(i.followingSince ?? 0),
+                    revision: i.revision,
                     message: "A channel",
                     notices: [],
                     actions: [],
@@ -116,7 +113,13 @@ const harness = (opts: {
                   },
             ),
           markGone: library.markGone,
-          followingSince: (k: typeof key) => Effect.map(library.item(k), (i) => i?.followingSince),
+          itemWritten: (k: typeof key) =>
+            Effect.map(library.item(k), (i) => ({
+              revision: i?.revision ?? "0",
+              followingSince: i?.followingSince,
+              shown: false,
+              takenOut: false,
+            })),
         },
       } as unknown as Tasks,
       settings: {
@@ -232,14 +235,13 @@ it.effect(
       expect(before).toMatchObject({ item: key, actions: [{ code: "follow_channel" }] });
       expect(before["followingSince"]).toBeUndefined();
       expect(before["actions"]).toEqual([
-        followAction(key, "https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa", "Some"),
+        followAction(key, "https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa", "Some", "0"),
       ]);
       // Sending the action's call as it came follows the channel.
       yield* h.call("edit", payload(before["actions"][0].call));
       const after = yield* get();
       expect(after).toMatchObject({ followingSince: expect.any(String) });
-      const since = (yield* h.library.following())[0]!.since;
-      expect(after["actions"]).toEqual([unfollowAction(key, since as Micros)]);
+      expect(after["actions"]).toEqual([unfollowAction(key, "1")]);
       yield* h.call("edit", payload(after["actions"][0].call));
       expect(yield* h.library.following()).toEqual([]);
     }),
@@ -273,11 +275,10 @@ it.effect(
           ref: { _tag: "site_page", address: "https://www.youtube.com/watch?v=aaaaaaaaaaa" },
         });
       const before = yield* get();
-      expect(before["actions"]).toEqual([followAction(key, link, "Some")]);
+      expect(before["actions"]).toEqual([followAction(key, link, "Some", "0")]);
       expect(before["item"]).toBeUndefined();
       yield* h.call("edit", payload(before["actions"][0].call));
-      const since = (yield* h.library.following())[0]!.since;
-      expect((yield* get())["actions"]).toEqual([unfollowAction(key, since as Micros)]);
+      expect((yield* get())["actions"]).toEqual([unfollowAction(key, "1")]);
     }),
 );
 

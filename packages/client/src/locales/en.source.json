@@ -1386,6 +1386,30 @@
       "text": "Unfollow channel",
       "note": "Button on a followed channel's page or record; takes it off Following. The channel and anything downloaded from it stay."
     },
+    "take_out": {
+      "text": "Take out of the Library",
+      "note": "Button on a video, song or playlist in the Library; hides it from the Library. Its files stay on the disk and it can be put back, so avoid any word that sounds like deleting."
+    },
+    "put_back": {
+      "text": "Put back",
+      "note": "Button on something the person took out of the Library; shows it in the Library again. It undoes Take out of the Library: keep the two parallel."
+    },
+    "get_missing": {
+      "text": "Get all that is missing",
+      "note": "Button on a playlist or channel in the Library; downloads everything of it that was chosen but never arrived, such as failed or cancelled downloads."
+    },
+    "move_to_trash": {
+      "text": "Move to trash",
+      "note": "Button on a video, song or playlist in the Library; asks first, then moves its files to the system's trash."
+    },
+    "trash_listed": {
+      "text": "Move to trash",
+      "note": "Button that answers yes to the question what will go to the system's trash: moves the files the question listed there."
+    },
+    "trash_unknown_too": {
+      "text": "Move these to the trash too",
+      "note": "Second yes to the same question, about files of which Arroxy doesn't know whether the person downloaded them by themselves or only through the playlist: these go to the system's trash as well."
+    },
     "pause_downloads": {
       "text": "Pause downloads",
       "note": "Button that pauses every running and waiting download at once, and holds any added later, until Resume downloads. The two are a pair: keep their wording parallel."
@@ -2209,6 +2233,10 @@
       "text": "Changed since you last saw it; look again",
       "note": "Reason a change wasn't saved: the download or setting has changed since the person last saw it, so saving could undo that. It may have been changed in another window, by a command or an agent, or by the app itself, as when a download finished. 'Look again' asks the person to check how it is now, then try again if they still want to."
     },
+    "asks_first": {
+      "text": "Moving this to the trash asks first: send a dry run, then what it listed",
+      "note": "Reason a call that moves files to the trash was refused, read mostly by scripts and agents: the core first tells what would go (a dry run changes nothing), and the call must name that answer."
+    },
     "import_answered": {
       "text": "The question about your earlier Arroxy already has its answer",
       "note": "Reason a request was skipped: the question about importing data from an older Arroxy was already answered."
@@ -2522,6 +2550,10 @@
     "template_no_title_or_id": {
       "text": "The file name names neither '{title}' nor '{id}'",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period. {id} is the field name id, written in braces; {title} is the field name title, written in braces. Quoted braces and angle brackets in the text are literal characters, kept as written."
+    },
+    "trash_the_list": {
+      "text": "Move the list itself to the trash: that keeps what you also got by itself",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period. The call would remove every file of a playlist; \"got by itself\": downloaded on its own, not only through the playlist."
     }
   },
   "ignored": {
