@@ -7100,12 +7100,6 @@ export const makeTasks = (
   const advance = (id: string) => locked(id)(advanceU(id));
   // The look-ups waiting in a paste that this start has yet to go on with.
   let lookUpsLeft: ReadonlyArray<{ readonly id: string }> = [];
-  // For a start: the tasks not ended that wait quietly in a paste, or the others.
-  const toResume = (quiet: boolean) =>
-    sql.unsafe<{ id: string }>(
-      `SELECT t.id FROM tasks_tasks t
-        WHERE t.ended IS NULL AND ${quiet ? "" : "NOT "}(${quietWhere}) ORDER BY t.added`,
-    );
   // Each on its own: one that can't be resumed fails, where its user
   // sees it, and every task after it still goes on.  A drain's interrupt
   // ends this loop before any handler here runs, failing none.  A task's
@@ -15997,8 +15991,8 @@ export const makeTasks = (
         ).pipe(Effect.ensuring(Effect.sync(() => leaving.delete(t.id))));
       }
     });
-  // By task, the newest `bringInLine` that has yet to come to it, and whether
-  // it lets it go on.
+  // By task, the newest `bringInLine` that has yet to come to it, or the start
+  // (`resumeAll`), and whether it lets it go on.
   const inLineBy = new Map<string, { readonly goes: boolean }>();
   // Brings each of `tasks` in line with the wants, or a paste's choices,
   // stored now, in a fiber of its own, so the write that stored them answers meanwhile.  Those that
@@ -17135,7 +17129,11 @@ export const makeTasks = (
           ORDER BY t.input_index IS NULL, t.added, t.id`,
         [ids],
       );
-      for (const t of rows) if (t.ended === null) yield* dispatcher().withdrawTask(t.id);
+      for (const t of rows)
+        if (t.ended === null) {
+          inLineBy.delete(t.id);
+          yield* dispatcher().withdrawTask(t.id);
+        }
       let failed = false;
       let stayed = false;
       // Those that went, each with its epoch then.
@@ -24158,11 +24156,12 @@ export const makeTasks = (
   // When each task with a step running or waiting goes on by itself, for
   // Sleep when done (whenDone.ts), read from memory alone.  A step running
   // counts whatever its task's record says, such as a file still being moved
-  // for a paused download, and so does a task a Resume has yet to bring in
-  // line, since one of thousands readies their steps over half a minute.  The
-  // look-ups a start has yet to go on with (`resumeLookUps`) count as one, as
-  // most may have nothing left to do.  A step held on another task goes on
-  // when that one does, so one behind a paused download waits on a person.
+  // for a paused download, and so does a task a Resume or the start has yet to
+  // bring in line, since one of thousands readies their steps over half a
+  // minute.  The look-ups a start has yet to go on with (`resumeLookUps`) count
+  // as one, as most may have nothing left to do.  A step held on another task
+  // goes on when that one does, so one behind a paused download waits on a
+  // person.
   const dues = (): ReadonlyArray<Due> => {
     const d = dispatcher();
     const running = new Set([
@@ -28128,10 +28127,16 @@ export const makeTasks = (
     ),
 
     // At start, the machine is told the queue's want; each rework's replace a
-    // crash cut short is finished first,
-    // landing on its task; then every work folder no task owns goes, but one
-    // on a drive still offline; then every unended task's next step is
-    // readied once, but for a paste's look-ups (`resumeLookUps`).
+    // crash cut short is finished first, landing on its task; then every work
+    // folder no task owns goes, but one on a drive still offline; then removals
+    // and cancels cut short are finished.
+    // Answers the rest, which readies every other unended task's next step
+    // once, but for a paste's look-ups (`resumeLookUps`).  The caller runs it,
+    // once, beside its clients, and ends it before Sites drains: until it comes
+    // to a task, that task waits for its turn, counts as going on (`dues`) and
+    // starts only by a press on it.
+    // Why: the rest takes longer the more downloads wait, and nobody should
+    // wait for that to use Arroxy.
     resumeAll: Effect.gen(function* () {
       if (env.queueWant !== undefined)
         yield* env.queueWant((yield* queueRow).want === "paused" ? "paused" : "go");
@@ -28158,8 +28163,12 @@ export const makeTasks = (
         yield* locked(m.task)(Effect.ignoreCause(settleRename(m.task)));
       yield* sweepUnowned();
       yield* endStaleWatches;
-      const rows = yield* toResume(false);
-      lookUpsLeft = yield* toResume(true);
+      const rows = yield* readLight(
+        `${withLight} WHERE t.ended IS NULL AND NOT (${quietWhere}) ORDER BY t.added`,
+      );
+      lookUpsLeft = yield* sql.unsafe<{ id: string }>(
+        `SELECT t.id FROM tasks_tasks t WHERE t.ended IS NULL AND (${quietWhere}) ORDER BY t.added`,
+      );
       // Pastes set aside go once their time passes, now if it has.
       for (const s of yield* sql<{ key: string; shelved_until: number }>`
         SELECT key, shelved_until FROM tasks_adds WHERE shelved_until IS NOT NULL`)
@@ -28177,7 +28186,28 @@ export const makeTasks = (
         );
         yield* dropAddIfDone(r.key);
       }
-      yield* resumeEach(rows);
+      // No client sees a cancelled download wait, nor resumes it.
+      yield* resumeEach(rows.filter((r) => r.want === "cancelled"));
+      const rest = rows.filter((r) => r.want !== "cancelled");
+      const mine = { goes: true };
+      const toCome = (id: string) => inLineBy.get(id) === mine;
+      for (const r of rest) inLineBy.set(r.id, mine);
+      yield* dispatcher().arrive(rest.map((r) => r.add_key));
+      return Effect.gen(function* () {
+        for (const { id } of rest) {
+          // A press on many brings in line what it took over, and a reset
+          // removes what it did.
+          if (!toCome(id)) continue;
+          yield* resumeEach([{ id }]);
+          if (toCome(id)) inLineBy.delete(id);
+        }
+        // Told once, at the end: a walk's steps show as waiting only once they
+        // are ready, and the queue may be done for now.
+        yield* hub.publishAll([
+          ...rest.filter(isListTask).map((t) => ({ type: "task", key: t.id }) as const),
+          { type: "queue", key: "" },
+        ]);
+      });
     }),
     // Then the look-ups waiting in a paste (`quietLookUp`), once clients are
     // served: a paste may hold thousands, a few milliseconds each, and no

@@ -1740,16 +1740,19 @@ const setup = Effect.gen(function* () {
   yield* Effect.forkScoped(real.runChecks);
   // A start after a crash: what ran before is left as the crash left it,
   // and new Tasks resume from the database, as the daemon's start does.
-  // `restartServing`: as it serves its first clients, a paste's look-ups yet to resume.
-  const restartServing = Effect.gen(function* () {
+  // `restartReady` ends where clients are let in, and answers the rest;
+  // `restartServing`: its downloads in line, a paste's look-ups yet to resume.
+  const restartReady = Effect.gen(function* () {
     // The crash takes Media's running passes with it.
     passesRunning.clear();
     yield* real.drain;
     yield* start;
     yield* real.settleOrphans;
-    yield* tasks.resumeAll;
+    const rest = yield* tasks.resumeAll;
     yield* front.resumeReset;
+    return rest;
   });
+  const restartServing = Effect.flatten(restartReady);
   const restart = Effect.andThen(
     restartServing,
     Effect.suspend(() => tasks.resumeLookUps),
@@ -2083,6 +2086,7 @@ const setup = Effect.gen(function* () {
     },
     resetStops,
     restart,
+    restartReady,
     turnOff,
     failingLocks,
     interruptingLocks,
@@ -22083,7 +22087,7 @@ it.effect.each([
       h.lockScope.only = true;
       h.interruptingLocks.set(stopped.id, kind);
       h.heldLocks.set(after.id, gate);
-      yield* Effect.exit(Effect.provideService(h.tasks.resumeAll, LocksHere, true));
+      yield* Effect.exit(Effect.provideService(Effect.flatten(h.tasks.resumeAll), LocksHere, true));
       expect(h.interruptingLocks.has(stopped.id)).toBe(false);
       expect(yield* Deferred.isDone(gate.entered)).toBe(true);
       expect(
@@ -25449,6 +25453,33 @@ it.effect(
       yield* Deferred.succeed(told.go, undefined);
       yield* Fiber.join(press);
       yield* Queue.take(h.probes);
+    }),
+);
+// Clients are let in first, so with thousands waiting a person meets this
+// for as long as the start takes to bring them all in line.
+it.effect(
+  "before a start has brought its waiting downloads in line the queue isn't done for now, and a Pause or a Start now on one counts at once and still holds afterwards",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const isPaused = (id: string) =>
+        Effect.map(h.record(id), (t) => t["state"]["wait"]["_tag"] === "paused");
+      const [first, paused, waits] = [yield* h.add(), yield* h.add(), yield* h.add()];
+      for (const _ of [first, paused, waits]) yield* Queue.take(h.probes);
+      h.running.clear();
+
+      const bringInLine = yield* h.restartReady;
+      expect((yield* queueOf(h))["doneForNow"]).toBeUndefined();
+      yield* h.write(paused.id, { want: "paused" });
+      expect(yield* isPaused(paused.id)).toBe(true);
+      yield* h.write(first.id, { want: "now" });
+      expect((yield* Queue.take(h.probes)).step.task).toBe(first.id);
+      expect(yield* Queue.size(h.probes)).toBe(0);
+
+      yield* bringInLine;
+      expect((yield* Queue.take(h.probes)).step.task).toBe(waits.id);
+      expect(yield* Queue.size(h.probes)).toBe(0);
+      expect(yield* isPaused(paused.id)).toBe(true);
     }),
 );
 const sleepSetup = Effect.gen(function* () {

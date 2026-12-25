@@ -645,7 +645,7 @@ const setup = Effect.gen(function* () {
     yield* Queue.clear(calls);
     yield* Effect.forEach([...leases.keys()], release, { discard: true });
     yield* start;
-    yield* tasks.resumeAll;
+    yield* Effect.flatten(tasks.resumeAll);
     yield* tasks.resumeLookUps;
   });
   const device = yield* settings.thisDevice;

@@ -1158,8 +1158,9 @@ export const runDaemon = (
       yield* Effect.forkIn(tasks.removeFinished, core);
       yield* Effect.forkIn(host.bringOldLook, core);
       yield* Effect.forkIn(Effect.andThen(host.lookForOldData, host.bringOldData), core);
-      yield* tasks.resumeAll.pipe(
-        Effect.catchCause((c) => log("resume_failed", { cause: String(c) })),
+      const resumeFailed = (c: Cause.Cause<unknown>) => log("resume_failed", { cause: String(c) });
+      const bringInLine = yield* tasks.resumeAll.pipe(
+        Effect.catchCause((c) => Effect.as(resumeFailed(c), Effect.void)),
       );
       yield* Effect.forkIn(
         Effect.gen(function* () {
@@ -1183,14 +1184,14 @@ export const runDaemon = (
       become({ code: "ready", front, device });
       yield* activity.tell({ of: "start", version: APP_VERSION });
       yield* log("ready");
-      // Still the start, which a stop interrupts before it drains.
-      yield* tasks.resumeLookUps.pipe(
-        Effect.catchCause((c) =>
-          Cause.hasInterruptsOnly(c)
-            ? Effect.failCause(c)
-            : log("resume_failed", { cause: String(c) }),
-        ),
-      );
+      // Behind the clients, in this fiber still, so a drain ends it before it
+      // stops any step: the downloads that wait, then a paste's look-ups.
+      for (const rest of [bringInLine, tasks.resumeLookUps])
+        yield* rest.pipe(
+          Effect.catchCause((c) =>
+            Cause.hasInterruptsOnly(c) ? Effect.failCause(c) : resumeFailed(c),
+          ),
+        );
     });
     // A failed start stays up to say why (ARCHITECTURE.md, Daemon, "Startup
     // state"), by the bootFailures code of what failed (`failureOf`).

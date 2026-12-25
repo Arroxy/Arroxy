@@ -222,9 +222,9 @@ export const makeDispatcher = Effect.fn(function* (
   // Each key's latest turn, by the step that took it, with the key's last
   // turn before it: what a step that redoes that turn gives back.
   const lastStart = new Map<string, { readonly step: string; readonly before?: number }>();
-  // When each turn key was first readied: keys whose last turns tie, as
-  // those that never had one, go in that order, each its steps by order,
-  // so the order is total.
+  // When each turn key was first readied, or named by `arrive`: keys whose
+  // last turns tie, as those that never had one, go in that order, each its
+  // steps by order, so the order is total.
   const arrived = new Map<string, number>();
   // When each key last woke.  A hold that lands after its key woke, as a
   // running step's slot hold can when the slot frees in between, is
@@ -907,6 +907,12 @@ export const makeDispatcher = Effect.fn(function* (
   );
 
   return {
+    // Turn keys arrive in this order, before any step of theirs is readied, so
+    // none loses its place to one that arrives before its steps are.
+    arrive: (turns: Iterable<string>) =>
+      Effect.sync(() => {
+        for (const turn of turns) if (!arrived.has(turn)) arrived.set(turn, ++seq);
+      }),
     // A step that may run; `hold` when a started step ended with one.  A
     // step readied again, as after a pause or a lane change, is offered
     // afresh: the module that runs it answers a backoff or a cooldown it is

@@ -1303,6 +1303,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A client trusts it only once the handshake shows the daemon it names.
   Why: a client that reads the file finds the daemon listening, a newer client reads what an older daemon wrote, and a dead daemon's file is never trusted on its own (`docs/adr/0003-frozen-handshake-one-contract-number.md`).
 - **Startup state:** while starting or migrating, and after a failed boot, the daemon stays up and reports its state through the handshake instead of exiting; while it drains it reports stopping and opens no session, until it lets go of the data folder.
+  It says it is ready once what a crash or a Quit cut short is finished: deliveries, a rework's replacements, removals and cancels.
+  The downloads that wait get in line behind that, one after the other (`tasks.ts`, `resumeAll`), so ready never means that each had its first offer; one not reached yet waits for its turn, counts as going on for Sleep when done, and takes a press at once.
+  Why: the more downloads wait, the longer that takes, and nobody waits for it to see or change anything.
+  Ruled out: reading each waiting download from the database only once a slot is free, which would move the turns' order and every hold there; reopened if getting them in line is itself too much work.
   Before it drains, it tells the sessions it has: the queue's record says stopping and every watch ends, one of the queue once it sent that record, and the daemon waits at most a second for the clients to take it before it closes their sessions.
   A watch ends by itself only then, so a client reads its end as the core stopping: a window shows it stopping, then stopped with how to start it once nothing answers, and the CLI's wait and watch say it was stopped, rather than lost: the close itself carries no reason on any transport, and a core that drains faster than a client dials again is never seen stopping.
   The app's own window goes on saying stopping while an update installs, since the app opens again by itself.

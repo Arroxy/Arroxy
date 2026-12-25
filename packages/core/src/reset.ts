@@ -326,7 +326,7 @@ export const makeReset = (deps: {
           ),
         };
       }),
-    /** Finishes a reset the core stopped in the middle of; at a start, once the tasks are resumed. */
+    /** Finishes a reset the core stopped in the middle of; at a start, once what the stop cut short is settled. */
     resume: Effect.gen(function* () {
       const job = yield* kept;
       if (job === undefined || (job.left.length === 0 && job.cut !== undefined)) return;
