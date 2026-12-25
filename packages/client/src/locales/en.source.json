@@ -7626,7 +7626,7 @@
       },
       "taskNotice": {
         "text": "task {id}{titled, select, true { \"{title}\"} other {}}: {words}",
-        "note": "Line of the summary printed when waiting for downloads ends, for a download that ended with a notice saying why it made nothing, or left some items out. {id} is the task's number, {titled} is true when it has a title, {title} its title and {words} the notice already in the user's language."
+        "note": "Line of the summary printed when waiting for downloads ends, for a download that ended with a notice saying why it made nothing, or left some items out. {id} is the task's number, {titled} is true when it has a name, {title} its name (the site's title, else its link or file path) and {words} the notice already in the user's language."
       },
       "stillGoing": {
         "text": "Still going: timed out waiting",

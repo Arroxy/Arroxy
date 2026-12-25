@@ -80,13 +80,14 @@ export function VerdictNote({
   );
 }
 
-// Whether a link's look-up is on its way: it has found nothing of it yet, or it is a list,
-// which names itself and says its total before its listing ends.
+// Whether a link's look-up is on its way: it has found nothing of it yet (no summary, which
+// the core gives once it found the item, titled or not), or it is a list, which names itself
+// and says its total before its listing ends.
 export const looksUp = (t: Task) => {
   const st = statusOf(t);
   return (
     (st.tone === "lookingUp" || st.key.startsWith("status.inLine")) &&
-    (!hasTitle(t) || isListRow(t))
+    (t.summary === undefined || isListRow(t))
   );
 };
 // Whether the row's task is a list, which its record says before the core counts it.

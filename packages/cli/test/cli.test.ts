@@ -10086,7 +10086,9 @@ it("an add that settles with a list task whose notice offers a fix says it, with
                 {
                   _tag: "task",
                   ref: task7.ref,
-                  summary: { link: "https://x.test/c", title: "A channel" },
+                  // A list whose site gave an empty title: the core names it by its link.
+                  name: "https://x.test/c",
+                  summary: { link: "https://x.test/c", title: "" },
                   notices: [
                     {
                       code: "kept_first",
@@ -10102,9 +10104,11 @@ it("an add that settles with a list task whose notice offers a fix says it, with
           : {},
   );
   expect(r.printed).toContain(
-    ['task 7 "A channel": Kept 3', "  Polish it: arroxy task polish 7 --from notice:n1", ""].join(
-      "\n",
-    ),
+    [
+      'task 7 "https://x.test/c": Kept 3',
+      "  Polish it: arroxy task polish 7 --from notice:n1",
+      "",
+    ].join("\n"),
   );
   expect(r.printed).not.toContain("arroxy call");
   expect(r.code).toBe(0);
@@ -10115,7 +10119,11 @@ it("a wait that ends says of a finished file that it started over, and of any do
   const of = { _tag: "task", where: { ids: ["t_a", "t_b"] } };
   const ended = (id: string, summary: Obj, code: string, params: Obj) => ({
     ref: { _tag: "task", id },
-    fields: { summary, notices: [{ code, params, message: "", id: "n1", actions: [] }] },
+    fields: {
+      name: summary["title"],
+      summary,
+      notices: [{ code, params, message: "", id: "n1", actions: [] }],
+    },
   });
   const r = await run(["task", "wait", "t_a"], (m, p) =>
     m === "wait"

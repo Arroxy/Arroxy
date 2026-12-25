@@ -279,7 +279,7 @@ const restingLines = (wait: Wait, w: Wording) =>
 
 // The notices of a settled list task that say why it made nothing or left
 // entries out, or offer a fix, of which only the list task's own record
-// tells: each list task of the wait's groups with one, by its id and title,
+// tells: each list task of the wait's groups with one, by its id and name,
 // the notice in the catalog's words and, under it, the command of each fix it
 // offers.
 const sayingWhy = ["entries_wrong_kind", "nothing_kept"];
@@ -311,11 +311,11 @@ const settledNotices = (wait: Wait, w: Wording) =>
         g.count > 20
           ? []
           : (
-              (((yield* core.call("find", { of, fields: ["summary", "notices"] })) as Obj)[
+              (((yield* core.call("find", { of, fields: ["name", "summary", "notices"] })) as Obj)[
                 "projected"
               ] as ReadonlyArray<Obj> | undefined) ?? []
             ).map((p) => {
-              const { summary, notices } = p["fields"] as Obj;
+              const { name, summary, notices } = p["fields"] as Obj;
               const codes =
                 (summary as Obj | undefined)?.["sort"] === undefined
                   ? notInFile
@@ -323,7 +323,7 @@ const settledNotices = (wait: Wait, w: Wording) =>
               return {
                 _tag: "task",
                 ref: p["ref"],
-                summary,
+                name,
                 notices: ((notices as ReadonlyArray<Obj> | undefined) ?? []).filter((n) =>
                   codes.includes(String(n["code"])),
                 ),
@@ -334,7 +334,7 @@ const settledNotices = (wait: Wait, w: Wording) =>
         const id = String((t["ref"] as Obj).id);
         if (seen.has(id)) continue;
         seen.add(id);
-        const title = String((t["summary"] as Obj | undefined)?.["title"] ?? "");
+        const title = String(t["name"] ?? "");
         for (const n of (t["notices"] as ReadonlyArray<Obj> | undefined) ?? []) {
           if (!worthSaying(n)) continue;
           lines.push(

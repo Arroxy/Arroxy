@@ -92,7 +92,8 @@ export const inputText = (i: Task["input"]): string =>
         : (i.message ?? i.tag);
 /** The title a row shows: the core's name for the download. */
 export const titleOf = (t: Task) => t.name;
-export const hasTitle = (t: Task) => t.summary?.title !== undefined;
+/** Whether its site gave it a title, which names it; an empty one is none, as for the core's name. */
+export const hasTitle = (t: Task) => (t.summary?.title ?? "") !== "";
 /** Who made it, as the site names them; a link's own file names no one, so the site it is from. */
 export const byOf = (t: Task) =>
   t.summary?.by ?? (t.summary?.sort === undefined ? undefined : hostOf(t.summary.link));
