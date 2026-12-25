@@ -96,6 +96,7 @@ import { choiceOptions, noneKeys, profileHolds } from "@arroxy/contract/choices"
 import { compareNames } from "@arroxy/contract/order";
 import type { remakeNotBuilt } from "@arroxy/contract/plan";
 import { asEntry } from "@arroxy/engine/files";
+import { takesLanguage } from "@arroxy/engine/media";
 import type { Chapter, Container, Kept as KeptStretch } from "@arroxy/engine/processor";
 import {
   bytesOf,
@@ -1374,7 +1375,10 @@ type Outcome =
       readonly readersNotMade?: ReadonlyArray<readonly [string, ReadonlyArray<NotMade>]>;
       readonly startedFixed?: boolean; // use current: a choice it moved is fixed here
       readonly kept?: boolean; // use current: its old names kept, the new ones too long
-      readonly rework?: boolean; // a done task's change that rework makes, offered, not run
+      // A done task's change that rework makes, offered, not run: the choices
+      // it says again, since a rework fetches subtitles only for an edit
+      // about them.
+      readonly rework?: Obj;
       // Parts of the patch skipped while others applied, such as Try now
       // beside a want on a task no hold of which Try now passes.
       readonly partSkips?: ReadonlyArray<{
@@ -1821,18 +1825,25 @@ const switches = (key: string) => key.startsWith("extras.") || key === "sponsorB
 // open; an archive's files take its mark on as it is unpacked.
 const checkedOnOpening: ReadonlySet<string | undefined> = new Set(["app", "disk_image", "archive"]);
 
-// The site's chapters as a result's file holds them: shifted and trimmed to
-// the stretches its cut kept (a part's included), else, for a record from
-// before they were recorded, to the ones its segments asked for.  Every end
-// known, since a ranged file's own length says none.
-const chaptersHeld = (offer: Offer, record: ResultRecord | undefined): ReadonlyArray<Chapter> => {
-  if (offer.chapters === undefined) return [];
+// The choices a finished file's subtitles follow, whose edit fetches those it lacks.
+const aboutSubtitles = (key: string) => key === "embed.subtitles" || key.startsWith("subtitles.");
+
+// The stretches of the item a result's file holds, where it was cut: those
+// its cut kept (a part's included), else, for a record from before they were
+// recorded, the ones its segments asked for.
+const stretchesHeld = (offer: Offer, record: ResultRecord | undefined) => {
   const cutBefore = record?.cut?.segments;
-  const keptBefore =
+  return (
     record?.cut?.kept ??
-    (cutBefore === undefined ? undefined : keptStretches({ segments: cutBefore }, offer.duration));
-  return shiftChapters(filledChapters(offer.chapters, offer.duration), keptBefore);
+    (cutBefore === undefined ? undefined : keptStretches({ segments: cutBefore }, offer.duration))
+  );
 };
+// The site's chapters as a result's file holds them.  Every end known, since
+// a ranged file's own length says none.
+const chaptersHeld = (offer: Offer, record: ResultRecord | undefined): ReadonlyArray<Chapter> =>
+  offer.chapters === undefined
+    ? []
+    : shiftChapters(filledChapters(offer.chapters, offer.duration), stretchesHeld(offer, record));
 // A pass's record with the shape its cover was cropped to, which a pass
 // reports only as embedded.
 const withShape = (record: ResultRecord, square: boolean | undefined): ResultRecord =>
@@ -4068,6 +4079,9 @@ export const makeTasks = (
     readonly kind?: string;
     // An action's remake, which the add fixed (`actionSort`).
     readonly action?: true;
+    // Whether the edit that sent it was about subtitles; absent in a target
+    // stored before it was kept.
+    readonly subtitles?: boolean;
     // The hash Library recorded for the media file when the target was
     // read: at an action's probe, or at the edit that sends a rework.  A
     // replace refuses the remade file once another replace has changed it
@@ -4093,11 +4107,18 @@ export const makeTasks = (
     const cutDone = rec.cut?.segments !== undefined || rec.cut?.section !== undefined;
     const sb = plan.sponsorBlock;
     const made = r.kind ?? plan.made;
-    const subtitles =
-      made !== "audio" &&
-      emb?.subtitles === true &&
-      (had?.subtitles.length ?? 0) === 0 &&
-      (plan.subtitles?.tracks.length ?? 0) > 0;
+    // The tracks in a language the file holds none in.  A file keeps a
+    // language without its region, so either may be the fuller tag.
+    const lacks =
+      made === "audio" || emb?.subtitles !== true
+        ? []
+        : (plan.subtitles?.tracks ?? []).filter(
+            (x) =>
+              had?.subtitles.some(
+                (h) =>
+                  takesLanguage(h.language, x.language) || takesLanguage(x.language, h.language),
+              ) !== true,
+          );
     // A square cover turned back to as served is the thumbnail again.
     const thumbnail =
       emb?.cover === true &&
@@ -4116,19 +4137,33 @@ export const makeTasks = (
         (!emb.cover && had?.cover === true) ||
         (!emb.subtitles && (had?.subtitles.length ?? 0) > 0));
     const unmark = sb === undefined && rec.cut?.marked !== undefined;
-    const steps = (plan.steps ?? []).filter(
-      (s) =>
-        (s.step === "subtitles" && subtitles) ||
-        (s.step === "thumbnail" && thumbnail) ||
-        (s.step === "segments" && segments),
-    );
     // Convert's codec, where the delivered picture isn't in it, or its cap,
     // where that is above it.
     const convert = convertsPicture(plan.choices, plan.made, r);
+    const others = thumbnail || segments || container || toggles || unmark || convert;
+    // A change of something else never waits for the site's subtitles.
+    const subtitles = lacks.length > 0 && (r.subtitles === true || !others);
+    const steps = (plan.steps ?? []).flatMap((s): ReadonlyArray<PlannedStep> =>
+      s.step === "subtitles"
+        ? subtitles
+          ? // Those the file holds stay as they are in it.
+            [
+              {
+                ...s,
+                picks: s.picks.filter((p) => p.parts.some((x) => lacks.some((l) => l.part === x))),
+              },
+            ]
+          : []
+        : (s.step === "thumbnail" && thumbnail) || (s.step === "segments" && segments)
+          ? [s]
+          : [],
+    );
     return {
       steps,
       convert,
-      changes: subtitles || thumbnail || segments || container || toggles || unmark || convert,
+      changes: subtitles || others,
+      // The subtitle languages the choices ask for that the file lacks.
+      lacks: lacks.map((x) => x.language),
       // A cut asked of a result already cut, and nothing else.
       cutAgain: sb?.mode === "cut" && cutDone,
     };
@@ -6363,6 +6398,31 @@ export const makeTasks = (
       if (item !== undefined) yield* library.markGone(item, inputUrl(t), at);
     });
 
+  // Whether a rework of `t` ends with the file still lacking subtitles it is
+  // to have, which its notice says and Embed now adds: not where the pass
+  // took them, which says itself what it went without (`made`), nor, unless
+  // the rework was about them, for a language an earlier pass left out and
+  // said so, or once the person dismissed the notice.
+  const stillLacksSubtitles = (t: TaskFacts, made: boolean) =>
+    Effect.gen(function* () {
+      const a = yield* addRow(t.add_key);
+      const offer = parse<Offer>(t.offer);
+      const target = parse<ReworkOf>(t.rework);
+      if (a === undefined || offer === undefined || target === undefined) return false;
+      const needs = reworkNeeds(yield* planOf(t, a, offer), offer, target);
+      if (needs.lacks.length === 0) return false;
+      if (made && needs.steps.some((s) => s.step === "subtitles")) return false;
+      if (target.subtitles === true) return true;
+      const said = yield* sql<{ code: string; language: string | null; dismissed: number | null }>`
+        SELECT code, params ->> '$.language' AS language, dismissed FROM tasks_notices
+        WHERE task = ${t.id}
+          AND code IN ('subtitles_not_embedded', 'subtitle_left_out', 'track_dropped')
+        ORDER BY at DESC, epoch DESC`;
+      if (said.find((n) => n.code === "subtitles_not_embedded")?.dismissed != null) return false;
+      return needs.lacks.some((l) => !said.some((n) => n.language === l));
+      // A plan that can't be made may be what ends the task: it ends all the same.
+    }).pipe(Effect.catchCause(() => Effect.succeed(false)));
+
   // Ends the task as `ending` says, but a task whose want is cancelled ends
   // cancelled however its last step ended, as one cancelled while its files
   // moved does, and one removed meanwhile then goes.  A rework epoch always
@@ -6408,6 +6468,7 @@ export const makeTasks = (
             ? "cancelled"
             : ending;
       const failure = state === "failed" ? failed : undefined;
+      const lacksSubtitles = rework && (yield* stillLacksSubtitles(before, ending === "done"));
       // Its work folder goes as `workPathOf` says, a failed task's carrying
       // what its fetch wrote and with it what those files fix.  Ended, it
       // makes nothing any more for another task to wait on.  A done task
@@ -6429,6 +6490,7 @@ export const makeTasks = (
                 output: "media",
                 reason: reasonOf(failed),
               });
+            if (lacksSubtitles) yield* noticeOnce(id, before.epoch, "subtitles_not_embedded", {});
             yield* sql`
               INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
               SELECT task, ${before.epoch}, output, part, required, state, result, at
@@ -8837,7 +8899,8 @@ export const makeTasks = (
           }>)
         : undefined;
     const rec = w.rework?.record;
-    // In a rework the site's chapters follow the cut the file already had.
+    // In a rework what the site gives follows the cut the file already had.
+    const held = stretchesHeld(offer, rec);
     const chapters =
       emb?.chapters === true && offer.chapters !== undefined ? chaptersHeld(offer, rec) : undefined;
     const sb = w.plan.sponsorBlock;
@@ -8965,6 +9028,7 @@ export const makeTasks = (
                 ...(emb.subtitles || (rec?.embedded?.subtitles.length ?? 0) > 0
                   ? { subtitles: emb.subtitles ? tracks : [] }
                   : {}),
+                ...(held === undefined ? {} : { held }),
                 ...(chapters === undefined ? {} : { chapters }),
                 ...(emb.tags
                   ? {
@@ -14914,6 +14978,7 @@ export const makeTasks = (
         kind: r.kind,
         ...(r.codec === undefined ? {} : { codec: r.codec }),
         ...(r.frameRate === undefined ? {} : { frameRate: r.frameRate }),
+        subtitles: Object.keys(p.choices ?? {}).some(aboutSubtitles),
         hash: r.hash,
       };
       {
@@ -16105,7 +16170,13 @@ export const makeTasks = (
             ...(readersNotMade.length === 0 ? {} : { readersNotMade }),
             startedFixed,
             kept,
-            rework,
+            ...(rework
+              ? {
+                  rework: Object.fromEntries(
+                    Object.entries(p.choices ?? {}).filter(([k]) => aboutSubtitles(k)),
+                  ),
+                }
+              : {}),
             partSkips: partSkips.map((s) => (s.code === "not_found" ? { ...s, ...newProfile } : s)),
             ...(refiltered.length === 0 ? {} : { notices: refiltered }),
           } as const;
@@ -16287,13 +16358,17 @@ export const makeTasks = (
     const kept = new Set<string>();
     const own: Array<Obj> = [];
     const reworks: Array<string> = [];
+    const reworkSays: Obj = {}; // one edit's, so the same of each
     const refused: Array<string> = [];
     let playback: PlaybackPaths | undefined;
     let skippedWhole = 0;
     const partCodes: Array<{ readonly code: string }> = [];
     for (const [id, o] of w.outcomes) {
       if (o._tag === "skipped" && o.code === "rework_refused" && id !== "") refused.push(id);
-      if (o._tag !== "skipped" && o.rework === true) reworks.push(id);
+      if (o._tag !== "skipped" && o.rework !== undefined) {
+        reworks.push(id);
+        Object.assign(reworkSays, o.rework);
+      }
       if (o._tag === "skipped") {
         skippedWhole += 1;
         const k = `${o.code} ${canon(o.params ?? {})} ${canon(o.path ?? [])} ${canon(o.about ?? {})}`;
@@ -16375,10 +16450,12 @@ export const makeTasks = (
           ? []
           : [
               (() => {
-                const call = {
-                  _tag: "edit",
-                  batch: [{ ref: idsRef(reworks), patch: { retry: true, rework: ["media"] } }],
+                const patch = {
+                  ...(Object.keys(reworkSays).length === 0 ? {} : { choices: reworkSays }),
+                  retry: true,
+                  rework: ["media"],
                 };
+                const call = { _tag: "edit", batch: [{ ref: idsRef(reworks), patch }] };
                 return {
                   code: "rework",
                   params: { output: "media" },

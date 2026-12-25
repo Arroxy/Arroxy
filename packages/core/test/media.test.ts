@@ -1259,6 +1259,45 @@ describe("embedding subtitles", () => {
     expect(d.embedded.subtitles).toEqual([{ language: "de", automatic: false }]);
   });
 
+  // Bug: subtitles embedded after a cut kept the times of the whole video.
+  it("subtitles embedded into a file cut before stand by what it holds, a line across a cut shortened", () => {
+    const at = (from: string, to: string, words: string) => `${from} --> ${to}\n${words}\n`;
+    const d = made(
+      decide(
+        one({
+          container: { video: "mp4" },
+          // Two sponsored parts out: 5 to 9 s, and 20 to 30 s.
+          embed: {
+            subtitles: [sub("en", false, "srt")],
+            held: [{ from: 0, to: 5_000 }, { from: 9_000, to: 20_000 }, { from: 30_000 }],
+          },
+        }),
+        muxed(),
+        {
+          served: ["srt"],
+          texts: [
+            [
+              at("00:00:04,000", "00:00:10,000", "Across a cut"),
+              at("00:00:06,000", "00:00:08,000", "Cut out"),
+              at("00:00:12,000", "00:00:13,000", "Between"),
+              at("00:00:31,000", "00:00:32,000", "After"),
+            ]
+              .map((x, i) => `${i + 1}\n${x}`)
+              .join("\n"),
+          ],
+        },
+      ),
+    );
+    expect(d.writes[0]?.text?.match(/\d\d:\d\d:.*|[A-Z][a-z].*/g)).toEqual([
+      "00:00:04,000 --> 00:00:06,000",
+      "Across a cut",
+      "00:00:08,000 --> 00:00:09,000",
+      "Between",
+      "00:00:17,000 --> 00:00:18,000",
+      "After",
+    ]);
+  });
+
   // Bug: a site's subtitle file with no words took the video's own subtitles
   // in its language with it, so the finished video had none.
   it("keeps the video's own track, styles and all, where the file in its language is left out, and only there", () => {

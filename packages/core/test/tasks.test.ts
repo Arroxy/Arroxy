@@ -13461,6 +13461,71 @@ it.effect("lets the video through a subtitle cooldown, and Embed now remakes it 
   }),
 );
 
+// Bugs: a new container waited out the cooldown of subtitles it didn't ask
+// for; with any track in the file, a language it lacked was nothing to do;
+// and subtitles added to a file that was cut kept the whole video's times.
+it.effect(
+  "a finished download's change fetches subtitles only when it is about them, only those in a language the file lacks, and cuts them as the file was cut",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({
+        choices: {
+          folder: path.join(h.dir, "out"),
+          "embed.subtitles": true,
+          "embed.cover": false,
+          "subtitles.languages": ["en"],
+          "section.range": { from: 2_000, to: 5_000 },
+        },
+      });
+      h.fetchHolds.byKind = { subtitles: cooldown() };
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const remade = (epoch: number, fetches: ReadonlyArray<string>) =>
+        Effect.gen(function* () {
+          if (fetches.length > 0) {
+            const f = yield* Queue.take(h.fetches);
+            expect(f.picks.flatMap((x) => x.parts)).toEqual(fetches);
+            yield* h.fetched(f);
+          }
+          const done = yield* h.until(
+            id,
+            (x) => x["state"]["_tag"] === "done" && x["epoch"] === epoch,
+          );
+          return { done, embed: h.passes.at(-1)?.embed };
+        });
+      const rework = { retry: true, rework: ["media"] } as const;
+      yield* h.write(id, { choices: { "container.video": "mkv" }, ...rework });
+      const other = yield* remade(2, []);
+      expect(other.embed?.subtitles).toEqual([]);
+      // Embed now is still there to press.
+      const embedNow = actionOfNotice(other.done, "subtitles_not_embedded", "rework");
+      delete h.fetchHolds.byKind;
+      yield* send(h, embedNow);
+      const { embed } = yield* remade(3, ["subtitle:en"]);
+      expect(embed?.subtitles?.map((x) => x.language)).toEqual(["en"]);
+      expect(embed?.held).toEqual([{ from: 2_000, to: 5_000 }]);
+      // As the window sends it: the edit saved, then the rework it offers.
+      const saved = yield* h.write(id, {
+        choices: { "container.video": "mp4", "subtitles.languages": ["en", "de"] },
+      });
+      yield* send(
+        h,
+        saved.actions!.find((a) => a["code"] === "rework")!,
+      );
+      // Cancelled before it made them, it still offers them.
+      const waiting = yield* Queue.take(h.fetches);
+      expect(waiting.picks.flatMap((x) => x.parts)).toEqual(["subtitle:de"]);
+      yield* h.write(id, { want: "cancelled" });
+      const stopped = yield* remade(4, []);
+      yield* send(h, actionOfNotice(stopped.done, "subtitles_not_embedded", "rework"));
+      const more = yield* remade(5, ["subtitle:de"]);
+      expect(more.embed?.subtitles?.map((x) => x.language)).toEqual(["de"]);
+      expect(noticeCodes(more.done)).not.toContain("subtitles_not_embedded");
+    }),
+);
+
 it.effect(
   "delivers uncut while SponsorBlock has no segments, and Cut again, named in the core's English as remaking the download, cuts it as the cut choice says",
   () =>

@@ -1,0 +1,1 @@
+Subtitles added later with Embed now keep time with a video that was cut, and a language still missing can be added to a video that already has subtitles.

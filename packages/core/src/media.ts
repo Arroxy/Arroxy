@@ -216,6 +216,9 @@ export interface PassInput {
   // input's own tracks, cover, chapters and tags are left out.
   readonly embed?: {
     readonly subtitles?: ReadonlyArray<SubtitleFile>;
+    // The stretches of the item an input cut before holds, which `subtitles`
+    // are cut to where the pass cuts nothing itself; absent for one never cut.
+    readonly held?: ReadonlyArray<Kept>;
     // The site's, or `own`: the input's own, which a pass that cuts nothing
     // (a rework) carries over as they are.  The input is taken to hold
     // chapters, as its result's record says: a pass doesn't read them.
@@ -1488,11 +1491,13 @@ export const decide = (
   const subInputs: Array<Make["inputs"][number]> = [];
   const embeddedSubs: Array<{ language: string; automatic: boolean }> = [];
   const leftOut: Array<MediaNotice> = [];
+  // What of the item the made file holds, by this pass's cut or an earlier one.
+  const holds = cut.kept ?? embed.held;
   supplied.forEach((f, i) => {
     const kind = subtitleKind(served[i]!);
     const fit = subtitleFit(container, kind);
     // A bitmap track can't be cut apart from its media, so a cut drops it.
-    if (fit === "no" || (kind === "bitmap" && kept !== undefined)) {
+    if (fit === "no" || (kind === "bitmap" && holds !== undefined)) {
       leftOut.push({
         code: "track_dropped",
         params: { kind, container, language: f.language },
@@ -1510,7 +1515,7 @@ export const decide = (
           ? undefined
           : convertSubtitles(served[i]!, read, format, {
               automatic: f.automatic,
-              kept: cut.kept,
+              kept: holds,
             });
       if (made === undefined || !made.words) {
         leftOut.push({
