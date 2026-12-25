@@ -753,7 +753,7 @@ export const classify = (
     return engineError("sign_in", refused, raw);
   // X's API, once the cookies it was sent no longer sign in, in its own
   // words, which twitter.py quotes.
-  if (error === "AbortExtraction" && message.startsWith("'Could not authenticate you"))
+  if (error === "AbortExtraction" && /^'could not authenticate you/i.test(message))
     return engineError("sign_in", refused, raw);
   // Bluesky's API, in its error's name and words (bluesky.py): the post, or
   // the account by its handle, isn't there; it takes no cookies, so what it
