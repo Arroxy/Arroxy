@@ -5,6 +5,7 @@
 import {
   ArrowRightLeft,
   AudioLines,
+  Ban,
   Copy,
   Download,
   ExternalLink,
@@ -47,6 +48,7 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   download_again: Download,
   // Off the list, its files kept: only what takes files shows a bin.
   remove: ListX,
+  drop_extra: Ban,
   copy_link: Copy,
   open_at_site: ExternalLink,
   move_to_trash: Trash2,

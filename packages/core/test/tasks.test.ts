@@ -21619,6 +21619,49 @@ it.effect(
     }),
 );
 
+it.effect(
+  "a download under way offers Don't make for each extra it still makes, and taking one leaves that one out alone, named in a notice when its fetch was running; none is offered once it is done",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: {
+          folder,
+          "embed.cover": false,
+          "transcript.keep": false,
+          "extras.transcript": true,
+          "extras.description": true,
+        },
+      });
+      yield* h.probe(captioned());
+      const f = yield* takeFetches(h, ["fetch", "subtitles"]);
+      const drops = () =>
+        Effect.map(h.record(id), (r) =>
+          (r["actions"] as ReadonlyArray<Rec>).filter((a) => a["code"] === "drop_extra"),
+        );
+      const offered = yield* drops();
+      expect(offered.map((a) => a["message"])).toEqual([
+        "Don't make the description",
+        "Don't make the transcript",
+      ]);
+      yield* send(
+        h,
+        offered.find((a) => a["params"]["output"] === "transcript")!,
+      );
+      expect((yield* drops()).map((a) => a["params"]["output"])).toEqual(["description"]);
+      yield* h.fetched(f["fetch"]!);
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(
+        (done["notices"] as ReadonlyArray<Rec>)
+          .filter((n) => n["code"] === "extra_not_made")
+          .map((n) => n["params"]),
+      ).toEqual([{ output: "transcript", reason: { code: "dropped" } }]);
+      expect(yield* drops()).toEqual([]);
+      expect(tree(folder)).toEqual(["One [one].description.txt", "One [one].mp4"]);
+    }),
+);
+
 // Each area off, over a database written while it was on, as a dev build's
 // opened by a release or an older release's after a newer one.
 it.effect(

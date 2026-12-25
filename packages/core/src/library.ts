@@ -8991,10 +8991,11 @@ export const makeLibrary = (
 
     // The outputs `result` holds, by output and part, for what a task had
     // still makes beside it: those whose files are present or offline, so
-    // one the user deleted is made again.
-    outputsOf: (result: string) =>
+    // one the user deleted is made again.  `look` off reads them as last
+    // recorded, for a record read, which can't store what a look finds.
+    outputsOf: (result: string, look = true) =>
       Effect.gen(function* () {
-        yield* check([result]);
+        if (look) yield* check([result]);
         const rows = yield* sql<{
           output: string;
           part: string;

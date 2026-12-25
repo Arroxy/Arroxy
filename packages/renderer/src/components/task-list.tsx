@@ -30,6 +30,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -69,7 +72,7 @@ import {
   useStoreNow,
 } from "@/store";
 import { useText } from "@/i18n";
-import { opensPane, useActionText, useListActions, useOpenFile } from "@/view/action";
+import { actionKey, opensPane, useActionText, useListActions, useOpenFile } from "@/view/action";
 import { placeActions, type Placing, shownActions } from "@/view/bar";
 import { heldWhy, isHeld } from "@/view/held";
 import { escapeIsFree } from "@/components/pane";
@@ -87,6 +90,7 @@ import {
 } from "@/view/selection";
 import {
   byOf,
+  extraNameText,
   fetchParts,
   filesGone,
   hasTitle,
@@ -2423,6 +2427,7 @@ function RowMenu({
     record?.state,
   );
   const onFile = [...copies, ...remakes, ...adds];
+  const drops = actions.filter((a) => a.code === "drop_extra");
   // One that opens no pane: there is nothing to choose.
   const atOnce = (a: Action) => (
     <DropdownMenuItem key={a.code} disabled={a.unavailable !== undefined} onClick={() => run(a)}>
@@ -2462,37 +2467,59 @@ function RowMenu({
       <DropdownMenuContent align="end" className="w-52" {...place(at)}>
         {actions
           .map((a) => asked(a, { tasks }))
-          .map((a) => (
-            <DropdownMenuItem
-              key={a.code}
-              variant={a.deletes ? "destructive" : "default"}
-              disabled={isHeld(a)}
-              title={isHeld(a) ? x.code("skip", heldWhy) : undefined}
-              // Its words and its hint's, as one name.
-              aria-label={
-                hints?.[a.code] === undefined
-                  ? undefined
-                  : `${named?.[a.code] ?? text(a)}: ${hints[a.code]}`
-              }
-              aria-keyshortcuts={keys?.[a.code] === undefined ? undefined : ariaKeys(keys[a.code]!)}
-              onClick={() => run(a, undefined, { tasks })}
-            >
-              <ActionIcon code={a.code} />
-              {hints?.[a.code] === undefined ? (
-                (named?.[a.code] ?? text(a))
-              ) : (
-                <span className="flex flex-col">
-                  <span>{named?.[a.code] ?? text(a)}</span>
-                  <span className="text-xs text-muted-foreground">{hints[a.code]}</span>
-                </span>
-              )}
-              {keys?.[a.code] === undefined ? null : (
-                <DropdownMenuShortcut dir="ltr" aria-hidden>
-                  {keysText(keys[a.code]!)}
-                </DropdownMenuShortcut>
-              )}
-            </DropdownMenuItem>
-          ))}
+          .map((a) =>
+            // Each extra still to come has its Don't make, so with two or
+            // more they sit in one submenu at the first one's place.
+            a.code === "drop_extra" && drops.length > 1 ? (
+              a.params === drops[0]!.params ? (
+                <DropdownMenuSub key={a.code}>
+                  <DropdownMenuSubTrigger>
+                    <ActionIcon code={a.code} />
+                    {x.t("queue.dropExtras")}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {drops.map((d) => (
+                      <DropdownMenuItem key={actionKey(d)} onClick={() => run(d)}>
+                        {extraNameText(x.t, String((d.params as { output?: unknown })?.output))}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              ) : null
+            ) : (
+              <DropdownMenuItem
+                key={actionKey(a)}
+                variant={a.deletes ? "destructive" : "default"}
+                disabled={isHeld(a)}
+                title={isHeld(a) ? x.code("skip", heldWhy) : undefined}
+                // Its words and its hint's, as one name.
+                aria-label={
+                  hints?.[a.code] === undefined
+                    ? undefined
+                    : `${named?.[a.code] ?? text(a)}: ${hints[a.code]}`
+                }
+                aria-keyshortcuts={
+                  keys?.[a.code] === undefined ? undefined : ariaKeys(keys[a.code]!)
+                }
+                onClick={() => run(a, undefined, { tasks })}
+              >
+                <ActionIcon code={a.code} />
+                {hints?.[a.code] === undefined ? (
+                  (named?.[a.code] ?? text(a))
+                ) : (
+                  <span className="flex flex-col">
+                    <span>{named?.[a.code] ?? text(a)}</span>
+                    <span className="text-xs text-muted-foreground">{hints[a.code]}</span>
+                  </span>
+                )}
+                {keys?.[a.code] === undefined ? null : (
+                  <DropdownMenuShortcut dir="ltr" aria-hidden>
+                    {keysText(keys[a.code]!)}
+                  </DropdownMenuShortcut>
+                )}
+              </DropdownMenuItem>
+            ),
+          )}
         {onFile.length || find.length ? (
           <>
             <DropdownMenuSeparator />

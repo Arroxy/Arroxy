@@ -375,6 +375,7 @@
     "deselect": "Deselect",
     "deselectHint": "Clear the selection (Escape)",
     "moreActions": "More",
+    "dropExtras": "Don't make",
     "reachMore": "{names} and {count, plural, other {# more}}",
     "leftOut": "{count, plural, one {# left out: another remake of its file hasn't ended yet} other {# left out: other remakes of their files haven't ended yet}}",
     "showEntries": "Show its downloads",
@@ -1117,6 +1118,7 @@
   "output": {
     "media": "The download",
     "subtitles": "Subtitles, {language}",
+    "allSubtitles": "Subtitles",
     "thumbnail": "Thumbnail",
     "description": "Description",
     "metadata": "Info file for media servers",

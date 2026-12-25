@@ -271,6 +271,10 @@ export const outputText = (t: TFunction, output: string, language: string) =>
     defaultValue: t("output.unknown"),
   });
 
+/** An extra's own name, as one of several in a menu: subtitles in all their languages, with none named. */
+export const extraNameText = (t: TFunction, output: string) =>
+  output === "subtitles" ? t("output.allSubtitles") : outputText(t, output, "");
+
 /** An output's state in words. */
 export const outputStateText = (t: TFunction, state: string) =>
   t(`details.output.${state}`, { defaultValue: t("details.output.unknown") });

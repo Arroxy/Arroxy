@@ -67,6 +67,7 @@ import { SiteWaitCard } from "./SiteWaitCard";
 import { LinkStoppedCard, useNewLink, webPage } from "./LinkStoppedCard";
 import { anotherLinkOf, stoppedCardOf } from "@/view/linkStopped";
 import {
+  actionKey,
   ofList,
   opensPane,
   startTimeAction,
@@ -350,7 +351,7 @@ export function TaskDetails({
     ...holdActions,
     ...own.filter((a) => a.deletes),
   ]
-    .filter((a, i, all) => all.findIndex((b) => b.code === a.code) === i)
+    .filter((a, i, all) => all.findIndex((b) => actionKey(b) === actionKey(a)) === i)
     .filter((a) => ![...inCard, ...cardFixes].some((c) => c?.code === a.code) && a !== report);
   const [cardFix, ...otherCardFixes] = cardFixes;
   const [main, ...rest] = ordered;
@@ -381,7 +382,7 @@ export function TaskDetails({
   );
   const more = (as: ReadonlyArray<Action>): More[] =>
     as.map((a) => ({
-      key: a.code,
+      key: actionKey(a),
       label: named(a),
       onClick: () => act(a),
       ends: !!a.deletes,

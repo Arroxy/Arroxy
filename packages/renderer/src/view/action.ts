@@ -39,6 +39,14 @@ export function useSuggestionText() {
   return (g: Suggestion) => unmarked(x.code("suggestion", g));
 }
 
+/**
+ * An action's key among those it is listed with: its code, and its
+ * parameters too, since a code may be offered once per thing it acts on,
+ * as Don't make is once per extra.
+ */
+export const actionKey = (a: Action) =>
+  a.params === undefined ? a.code : `${a.code}:${JSON.stringify(a.params)}`;
+
 /** An action's label: its code's catalog entry with the core's parameters, and its reach on a set. */
 export function useActionText() {
   const x = useText();

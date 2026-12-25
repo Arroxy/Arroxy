@@ -23,6 +23,8 @@ const areaMessages = {
     "Transcripts: what an item says as a text file, alone or beside its download, or made later",
   transcript_search:
     "What downloads say, kept for search: reading a transcript in Arroxy and finding a moment in one",
+  drop_extras:
+    "Turning one extra off while its download is under way, as an action of the download",
   youtube_view:
     "The YouTube frontend's Arroxy view: its pages, its Watch screen and following channels",
 };
@@ -92,6 +94,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     choices: ["transcript.keep"],
     fields: { result: ["hits"] },
   },
+  drop_extras: { ...nothing, actions: ["drop_extra"] },
   youtube_view: {
     ...nothing,
     refs: ["site_page", "site_page_row", "site_comment", "search_suggestions"],
@@ -107,6 +110,7 @@ export const offInRelease: ReadonlyArray<Area> = [
   "library",
   "transcripts",
   "transcript_search",
+  "drop_extras",
   "youtube_view",
 ];
 

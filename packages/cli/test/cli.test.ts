@@ -8881,10 +8881,11 @@ it("on a core that turns the release's areas off, the CLI has no command for wha
   for (const name of owned) expect(off).not.toContain(name);
   // Nor a flag, a value or a verb of transcripts, or an example of one.
   for (const of of [[], ["add"], ["result"], ["task"], ["defaults", "set"]]) {
-    expect(await help(offInRelease, ...of), of.join(" ")).not.toMatch(/transcript/i);
+    expect(await help(offInRelease, ...of), of.join(" ")).not.toMatch(/transcript|drop-extra/i);
   }
   expect(await help([], "add")).toMatch(/--transcript/);
   expect(await help([], "result")).toMatch(/make-transcript/);
+  expect(await help([], "task")).toMatch(/drop-extra/);
 });
 
 // Gentle (a level, or `custom` with a factor) and the route

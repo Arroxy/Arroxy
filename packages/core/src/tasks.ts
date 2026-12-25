@@ -5637,6 +5637,30 @@ export const makeTasks = (
       return true;
     });
 
+  // What each fetch of extras is for, by the outputs a person knows it by, as
+  // the last `advanceU` found the plan wanting it: once an edit turned one
+  // off, the plan no longer says a running fetch was for it too.  Keeping a
+  // transcript for search is quiet, so names none.  Held in memory, for the
+  // tasks that have such a step: a restart runs none until `advanceU` does.
+  const fetchedFor: { readonly [choice: string]: string } = {
+    "extras.subtitles": "subtitles",
+    "embed.subtitles": "subtitles",
+    "extras.transcript": "transcript",
+    "extras.thumbnail": "thumbnail",
+    "embed.cover": "thumbnail",
+  };
+  const feeds = new Map<string, ReadonlyMap<StepKey, ReadonlySet<string>>>();
+  const feedsOf = (w: Work) =>
+    new Map(
+      (w.plan.steps ?? []).flatMap((s) => {
+        const outputs = s.step === "fetch" || s.main ? [] : s.wantedBy.map((c) => fetchedFor[c]);
+        const named = new Set(outputs.filter((o) => o !== undefined));
+        return named.size === 0 ? [] : [[s.step as StepKey, named] as const];
+      }),
+    );
+  const stillComes = (w: Work, x: Work["outputs"][number]) =>
+    !isMainOutput(w.plan, x.o) && x.state !== "delivered" && x.state !== "not_made";
+
   // Brings a task's steps in line with its wants: a cancelled task is
   // cancelled; a paused task's steps go as `pausedOf` says; otherwise each
   // step that may run is ready in the lane its want gives, and an extra's
@@ -5647,6 +5671,8 @@ export const makeTasks = (
   const advanceU = (id: string, redoes?: StepRef): Effect.Effect<void, unknown> =>
     Effect.gen(function* () {
       let t = yield* taskRow(id);
+      const fed = feeds.get(id);
+      feeds.delete(id);
       if (t === undefined || t.ended !== null) return;
       if (t.want === "cancelled") return yield* cancel(id);
       if (isListTask(t)) return yield* advanceList(t);
@@ -5681,6 +5707,22 @@ export const makeTasks = (
       )
         return;
       const d = dispatcher();
+      // What a running fetch is no longer for ends as a notice naming it
+      // ("Ending early always applies"), whether the fetch goes on for another
+      // or stops below; none while the task is looked up again, which works
+      // its plan out anew.
+      if (w !== undefined) {
+        const feeding = feedsOf(w);
+        for (const [k, was] of fed ?? [])
+          for (const output of runningStep(stepRef(t, k)) ? was : [])
+            if (feeding.get(k)?.has(output) !== true)
+              yield* notice(t.id, t.epoch, "extra_not_made", {
+                output,
+                reason: { code: "dropped" },
+              });
+        const wanted = new Map([...feeding].filter(([k]) => kinds.includes(k)));
+        if (wanted.size > 0) feeds.set(id, wanted);
+      }
       for (const k of stepKeys) {
         if (kinds.includes(k)) continue;
         const step = stepRef(t, k);
@@ -5692,14 +5734,6 @@ export const makeTasks = (
           runningStep(step)
         ) {
           yield* stopStep(step);
-          // A dropped extra ends as a notice ("Ending early always
-          // applies"); none while the task is looked up again, which works its
-          // plan out anew.
-          if (w !== undefined && (k === "subtitles" || k === "thumbnail"))
-            yield* notice(t.id, t.epoch, "extra_not_made", {
-              output: k,
-              reason: { code: "dropped" },
-            });
         }
       }
       if (kinds.length === 0) {
@@ -16586,14 +16620,56 @@ export const makeTasks = (
       call,
     };
   };
-  // The choice that turns each extra on.
+  // The choice that turns each extra on, in the order Don't make lists them.
   const extraChoice: { readonly [output: string]: string } = {
     subtitles: "extras.subtitles",
     thumbnail: "extras.thumbnail",
     description: "extras.description",
     metadata: "extras.nfo",
+    transcript: "extras.transcript",
     list_files: "extras.listFiles",
   };
+  // Don't make {output}: one for each extra a task still makes whose choice
+  // is on, the edit that turns that choice off, offered while the edit
+  // changes it now.  A subtitle track of each language is one output, so one
+  // action drops them all.  A task whose end is decided takes none, nor a
+  // look-up's task still waiting quietly, whose paste's Download decides its
+  // extras; nor an extra the task's result already has, which a Retry finds
+  // had.
+  const dropExtras = (
+    t: TaskFacts,
+    f: Facts,
+    w: Work | undefined,
+    editable: (key: string) => Editable | undefined,
+  ) =>
+    Effect.gen(function* () {
+      if (offParts.actions.has("drop_extra")) return [];
+      if (w === undefined || !live(f) || f.quiet === true) return [];
+      const coming = w.outputs.filter((x) => stillComes(w, x));
+      const had = new Set<string>();
+      if (coming.length > 0 && t.epoch > 1)
+        for (const r of yield* sql<{ result: string }>`
+          SELECT DISTINCT result FROM tasks_outputs
+          WHERE task = ${t.id} AND output = 'media' AND result IS NOT NULL`)
+          for (const o of yield* library.outputsOf(r.result, false))
+            had.add(outKey(o.output, o.part));
+      const outputs = new Set<string>(
+        coming.filter((x) => !had.has(outKey(x.o.output, x.o.part))).map((x) => x.o.output),
+      );
+      return Object.entries(extraChoice).flatMap(([output, key]): ReadonlyArray<Obj> => {
+        if (!outputs.has(output) || w.plan.choices[key]?.value !== true) return [];
+        const now = editable(key)?.code;
+        if (now !== "stops_step" && now !== "changes_now") return [];
+        return [
+          {
+            code: "drop_extra",
+            params: { output },
+            message: english(actionEntry("drop_extra"), { output }),
+            call: taskCall(t, { choices: { [key]: false } }),
+          },
+        ];
+      });
+    });
   // A notice's fixes: Download again for a duplicate; rework for what the
   // pass went without or SponsorBlock lacked, and for a rework that failed,
   // or Download again for one the delivered file refused; for an extra not
@@ -16774,8 +16850,16 @@ export const makeTasks = (
       case "extra_not_made": {
         const output = String(params["output"] ?? "");
         const key = extraChoice[output];
-        // Nothing makes an extra for a result the user deleted.
-        if (key === undefined || (params["reason"] as Obj | undefined)?.["code"] === "deleted")
+        const reason = (params["reason"] as Obj | undefined)?.["code"];
+        // Nothing makes an extra for a result the user deleted.  A site that
+        // had no captions to make a transcript from is asked again by the
+        // result's Make a transcript.
+        if (
+          key === undefined ||
+          reason === "deleted" ||
+          reason === "no_captions" ||
+          reason === "no_spoken_captions"
+        )
           return [];
         // A cover the pass went without is made again by rework.
         if (output === "thumbnail" && plan.choices[key]?.value !== true)
@@ -18842,19 +18926,22 @@ export const makeTasks = (
       });
       const taskFacts = { ...facts, pausedBy: shown(facts.pausedBy) };
       const resumes = taskFacts.pausedBy === "add" ? yield* heldByAdd(a) : undefined;
-      const offered = yield* followNamed(
-        t,
-        actionsOfTask(
+      const offered = [
+        ...(yield* followNamed(
           t,
-          a,
-          q,
-          taskFacts,
-          pin,
-          resumes,
-          heldRemake,
-          yield* losesFiles(t, ctx.files),
-        ),
-      );
+          actionsOfTask(
+            t,
+            a,
+            q,
+            taskFacts,
+            pin,
+            resumes,
+            heldRemake,
+            yield* losesFiles(t, ctx.files),
+          ),
+        )),
+        ...(yield* dropExtras(t, taskFacts, w, (k) => editabilityOf(state, k, ctx))),
+      ];
       // Once nothing of a list its downloads stand for is to come, its Remove
       // takes the finished ones it stands for, as its row's does (`finishedRow`),
       // rather than leave each a row of its own.

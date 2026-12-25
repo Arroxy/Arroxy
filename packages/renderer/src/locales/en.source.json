@@ -1366,6 +1366,10 @@
       "text": "More",
       "note": "Button in the selection bar that opens a menu with further actions for the selected downloads."
     },
+    "dropExtras": {
+      "text": "Don't make",
+      "note": "Item of a download's ⋯ menu that opens a submenu of the extra files (subtitles, thumbnail, description, transcript) it still makes, each item turning one off. Shown only when two or more are left; with one, the menu lists that item alone."
+    },
     "reachMore": {
       "text": "{names} and {count, plural, other {# more}}",
       "note": "Names the downloads an action will affect. {names} is a list of download titles and {count} how many further ones are not named. Plural by count."
@@ -3946,6 +3950,10 @@
     "subtitles": {
       "text": "Subtitles, {language}",
       "note": "Name of a file kind in the file list: a subtitles file. {language} is the language name."
+    },
+    "allSubtitles": {
+      "text": "Subtitles",
+      "note": "Name of the subtitles as one extra, in the submenu of a download's Don't make line, beside Transcript and Thumbnail: all of the download's subtitle files, with no language named."
     },
     "thumbnail": {
       "text": "Thumbnail",
