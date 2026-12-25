@@ -142,6 +142,8 @@ const placed = new Set([
   "incoming_port",
   "usage_reports",
   "library.look_in",
+  // Set by the pin beside each choice, in every choice editor (view/pins.ts).
+  "pinned_choices",
 ]);
 
 /** `at`: `defaults` opens the Downloads section, which shows the user's defaults; `route`, the proxy's row; `about` and `updates`, their sections; `asks.vote`, the row that turns a vote's question on and off; `site_key.<site>`, that key's row. */
