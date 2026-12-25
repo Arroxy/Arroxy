@@ -324,7 +324,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - **SponsorBlock**: leave sponsor segments, intros and other parts in, mark them as chapters, or cut them out.
 - Part of a video: pick chapters on a timeline or type the times; cut at the nearest keyframe, or exactly.
 - Tags, chapters and the cover written into the file; the thumbnail and description as files if you want them.
-- **Lyrics** for songs, looked up at [lrclib.net](https://lrclib.net) if you turn it on: in the song's tags and as an `.lrc` file beside it.
+- **Lyrics** for songs, if you turn it on: from the song's own site where it has them, else looked up at [lrclib.net](https://lrclib.net); in the song's tags and as an `.lrc` file beside it.
 - A playlist file (`.m3u`) beside a list's downloads.
 
 </details>

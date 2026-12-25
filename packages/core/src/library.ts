@@ -8298,7 +8298,7 @@ export const makeLibrary = (
                         container: containerOf(v.files)!,
                         loudnessTags: v.loudnessTags || v.loudnessNotTagged,
                         sponsorBlock: !v.cut && sponsorBlockCovers(v.item.site),
-                        ...(v.lyrics === undefined ? {} : { lyrics: v.lyrics.state }),
+                        ...(v.lyrics === undefined ? {} : { lyrics: v.lyrics }),
                         lyricsRefused: lyricsRefused(v.item.site),
                         noSong: v.partCopy || v.libraryType === "podcasts",
                       })
@@ -9750,7 +9750,7 @@ const StoredRecord = Schema.Struct({
         "refused",
         "unasked",
       ]),
-      source: Schema.Literal("lrclib"),
+      source: Schema.Literals(["lrclib", "site"]),
       id: optional(Num),
       at: Num,
     }),

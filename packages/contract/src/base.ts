@@ -494,7 +494,7 @@ export const StepKind = enumOf(
     screen: "Screens a list's entries",
     fetch: "Gets files from the site",
     segments: "Gets SponsorBlock's segments",
-    lyrics: "Looks a song's lyrics up at lrclib.net",
+    lyrics: "Gets a song's lyrics, from its own site or lrclib.net",
     pass: "Makes or changes files",
     deliver: "Moves the finished files into their folder",
     seed: "Seeds a torrent",

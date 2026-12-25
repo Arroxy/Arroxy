@@ -1,13 +1,13 @@
-// A song's words, looked up at lrclib.net and kept in its own file: what is
-// asked, which answer is the song's, and what is written.  Pure; the request
-// is Sites' (`lyrics`), and the files are Library's.
+// A song's words, as its own site serves them or looked up at lrclib.net, and
+// kept in its own file: what is asked, which answer is the song's, and what is
+// written.  Pure; the requests are Sites', and the files are Library's.
 //
 // Rules callers rely on:
 // - Only the song's title, artist and length are sent, never its link, site,
 //   file or album.
-// - An answer is taken only for the same title and artist, for a length
-//   within two seconds of the song's, and with no time past its end: words
-//   of another recording are worse than none.
+// - lrclib.net's answer is taken only for the same title and artist and a
+//   length within two seconds of the song's, and no words with a time past its
+//   end are: those of another recording are worse than none.
 
 /** What a look-up knows of a song: the title and artist its tags are written with, and its length in seconds. */
 export interface Song {
@@ -34,10 +34,13 @@ export type LyricsState =
   | "refused"
   | "unasked";
 
+/** Who gave a song's words: lrclib.net, or the site the song came from. */
+export type LyricsSource = "lrclib" | "site";
+
 /** What a result keeps of its look-up; the words themselves are in its files alone. */
 export interface LyricsRecord {
   readonly state: LyricsState;
-  readonly source: "lrclib";
+  readonly source: LyricsSource;
   /** The source's own number for its record. */
   readonly id?: number;
   /** When it was looked up, in the core's time. */
@@ -165,6 +168,25 @@ export const wordsOf = (text: string): string =>
         .map((l) => l.replace(STAMPS, "").replace(WORD_STAMP, ""))
         .join("\n")
         .trim();
+
+// What a site writes in place of a song's words when it has no singing:
+// "this is music without words, enjoy it".
+const NO_SINGING = /纯音乐[，,\s]*请\S{0,2}欣赏/;
+/**
+ * The words in the file the song's own site serves, for a song of `seconds`
+ * where that is known.  The site pairs them with the song, so nothing is
+ * compared; undefined for a file with none, or with a time past the song's end.
+ */
+export const lyricsServed = (text: string, seconds?: number): Lyrics | undefined => {
+  const words = written(text);
+  if (words === undefined || wordsOf(words) === "") return undefined;
+  if (NO_SINGING.test(words)) return { state: "instrumental" };
+  const last = lastTime(words);
+  if (last === undefined) return { state: "plain", text: words };
+  return seconds !== undefined && last > seconds + NEAR
+    ? undefined
+    : { state: "timed", text: words };
+};
 
 /** What lrclib.net's answer to `ask` says of the song; undefined when it is no record of that song. */
 export const lyricsIn = (

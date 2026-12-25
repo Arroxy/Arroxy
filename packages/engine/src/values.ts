@@ -487,6 +487,10 @@ export interface Offer {
   readonly section?: Range;
   readonly chapters?: ReadonlyArray<Chapter>; // in order, in whole ms
   readonly thumbnails?: ReadonlyArray<Thumbnail>; // the best last
+  // The file the site itself serves a song's words in, by the format a pick
+  // of no parts fetches it as; absent where the site gives none.  Never a
+  // translation of them.
+  readonly lyrics?: string;
   // Set when the link is a list: its header as the listing reported it.  A
   // list's item may have parts of its own too, such as a post with images
   // and an embedded video, and then `parts` and `formats` hold them.

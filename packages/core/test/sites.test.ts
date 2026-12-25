@@ -3368,6 +3368,45 @@ it.effect("holds an outage for up to 15 minutes, then ends with none", () =>
   }),
 );
 
+it.effect(
+  "a song waits two minutes at most for the words its own site serves, and never for a sign-in there",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      h.signInSettings.use = "always";
+      const cookie = { name: "sid", value: "v", domain: ".example.org", path: "/" };
+      yield* h.push("example.org", [cookie]);
+      const link = "https://example.org/song/1";
+      yield* h.probe("p", link);
+      const ok = yield* h.finish(yield* h.call, { ok: probed(link) });
+      const data = (ok.e as { value: Probed }).value.fetchData;
+      expect(data.identity).toBe("signed_in");
+      const words = (task: string) => {
+        const at = h.step(task, "fetch");
+        return h.sites.lyricsServed(at, h.onEnd(task), (ended) =>
+          h.sites.fetch(at, "example.org", data, [], h.dir, ended, 0, undefined, {
+            request: "subtitles",
+            role: "extra",
+          }),
+        );
+      };
+      const none = { _tag: "done", value: [] };
+      yield* TestClock.adjust("1 hour");
+      yield* words("s");
+      const limited = failing({ _tag: "cooldown", on: "site", after: 3_600_000 });
+      expect(yield* h.finish(yield* h.call, { error: limited })).toMatchObject({
+        e: { _tag: "hold", hold: { code: "cooldown", until: (60 + 2) * 60 * S } },
+      });
+      yield* TestClock.adjust("2 minutes");
+      expect(yield* words("s")).toEqual({ _tag: "ended" });
+      expect((yield* h.end).e).toEqual(none);
+      yield* h.push("example.org", []);
+      expect(yield* words("w")).toEqual({ _tag: "ended" });
+      expect((yield* h.end).e).toEqual(none);
+    }),
+);
+
 // ---- Fresh offers (sites.ts, "Fresh offers"), against the fixture site through the fixture downloader:
 // what the site was asked is what it served.
 

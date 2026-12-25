@@ -192,7 +192,16 @@ import {
   packagesOnly,
   rewritesSound,
 } from "./kindUses.ts";
-import { hasWords, type Lyrics, type LyricsRecord, lyricsExtension, tagsHold } from "./lyrics.ts";
+import {
+  hasWords,
+  type Lyrics,
+  type LyricsRecord,
+  lyricsExtension,
+  lyricsServed,
+  type LyricsSource,
+  tagsHold,
+} from "./lyrics.ts";
+import { decodeText } from "./media-subtitles.ts";
 import {
   albumArtistOf,
   type Made as MadeFiles,
@@ -4876,7 +4885,7 @@ export const makeTasks = (
   // Whether an extra's step stands where the pass, or the task's end,
   // waits for it: running, ready and not held yet, or held on what lifts by
   // itself soon.  SponsorBlock's segments and a song's lyrics are always
-  // waited for: Sites bounds their outage.  In a rework every step it needs is waited for.
+  // waited for: Sites gives up on them in time (`upTo`).  In a rework every step it needs is waited for.
   const worthWaiting = (t: TaskRow, w: Work, e: Work["extras"][number]) => {
     if (w.rework !== undefined || e.step.step === "segments" || e.step.step === "lyrics")
       return true;
@@ -5491,7 +5500,8 @@ export const makeTasks = (
     // by its first own step.
     const begun = w.list ? w.mainDone : t.wf !== null || w.mediaDelivered || w.rework !== undefined;
     // A song's look-up asks by its file's own title, artist and length, so it
-    // waits for the file.
+    // waits for the file.  So do words its own site serves: begun sooner, they
+    // could be given up on while the song itself still waits for its site.
     const has = (e: Work["extras"][number]) =>
       e.step.step !== "lyrics" || w.mainDone || w.mediaDelivered || w.rework !== undefined;
     if (begun) for (const e of w.extras) if (has(e) && extraWanted(w, e)) out.push(e.step.step);
@@ -8004,6 +8014,18 @@ export const makeTasks = (
       }).pipe(failOnDefect(step.task), Effect.asVoid),
     );
 
+  // A tool makes its own output folders, so with its work folder's drive gone
+  // it made them on the disk beneath the drive's mount point: what it wrote
+  // there goes, and its step waits for the drive, whatever the tool said.
+  const driveGone = (t: TaskRow) =>
+    Effect.gen(function* () {
+      const wf = yield* workFolderOf(t.id);
+      const there = wf === undefined ? undefined : yield* workAt(wf);
+      if (wf === undefined || there?._tag !== "offline") return undefined;
+      yield* env.takeBack(wf.volume, wf.path);
+      return there.hold;
+    });
+
   // A fetch's end: the main output's, or an extra's subtitle tracks or
   // thumbnail.  An extra's failure, or a removal at its site, is the
   // extra's alone: a notice, never the task's failure.
@@ -8014,24 +8036,17 @@ export const makeTasks = (
         if (t === undefined) return;
         const w = yield* workOf(t);
         const isMain = w?.main?.step === step.kind;
-        // A tool makes its own output folders, so with its work folder's
-        // drive gone it made them on the disk beneath the drive's mount
-        // point: what it wrote there goes, and the step waits for the
-        // drive, whatever the tool said.
         const wf = yield* workFolderOf(t.id);
-        const there = wf === undefined ? undefined : yield* workAt(wf);
         const lost =
           e.lost !== undefined && isMain && wf !== undefined
             ? driveLost(linkStateOf(t), wf.volume)
             : undefined;
         if (lost !== undefined) yield* writeLinkState(t, lost.next);
-        if (wf !== undefined && there?._tag === "offline") {
-          yield* env.takeBack(wf.volume, wf.path);
-          if (lost?.tooOften !== true) {
-            if (isMain) yield* settleEmpty(step);
-            yield* readyHeld(t, step, there.hold);
-            return isMain ? undefined : yield* advanceU(t.id);
-          }
+        const away = yield* driveGone(t);
+        if (away !== undefined && lost?.tooOften !== true) {
+          if (isMain) yield* settleEmpty(step);
+          yield* readyHeld(t, step, away);
+          return isMain ? undefined : yield* advanceU(t.id);
         }
         if (wf !== undefined && lost?.tooOften === true) {
           yield* dropKeptBytes(t.id);
@@ -8121,7 +8136,13 @@ export const makeTasks = (
   // and the output read, and what the look-up found as the step's end.  One
   // that got no answer, or that the manifest refuses, ends the step as well:
   // a song never waits for its words, nor fails for them.
-  const keepLyrics = (t: TaskRow, got: Lyrics, at: Micros, own = false) =>
+  const keepLyrics = (
+    t: TaskRow,
+    got: Lyrics,
+    at: Micros,
+    source: LyricsSource = "lrclib",
+    own = false,
+  ) =>
     Effect.gen(function* () {
       const work = yield* workDirOf(t.id);
       let state = got.state;
@@ -8143,7 +8164,7 @@ export const makeTasks = (
       }
       yield* setStepEnd(t.id, t.epoch, "lyrics", "done", {
         state,
-        source: "lrclib",
+        source,
         ...(got.id === undefined ? {} : { id: got.id }),
         at,
         ...(own ? { own } : {}),
@@ -8166,7 +8187,38 @@ export const makeTasks = (
         const refused = e._tag === "failed" && e.failure.code === "site_refused";
         const got: Lyrics =
           e._tag === "done" ? e.value : { state: refused ? "refused" : "unreachable" };
-        yield* keepLyrics(t, got, yield* now, own);
+        yield* keepLyrics(t, got, yield* now, "lrclib", own);
+      }).pipe(failOnDefect(step.task), Effect.asVoid),
+    );
+  // More of a served file than any song's words fill, so no more is read.
+  const SERVED_MOST = 1024 * 1024;
+  // The file the song's own site serves its words in.  One with none Arroxy
+  // can use says nothing of the song, so Get lyrics stays offered.
+  const onLyricsServed = (step: StepRef) =>
+    landing(step, (e: OwnEnded<ReadonlyArray<Fetched>>) =>
+      Effect.gen(function* () {
+        const t = yield* current(step);
+        if (t === undefined) return;
+        const hold = (yield* driveGone(t)) ?? (e._tag === "hold" ? e.hold : undefined);
+        if (hold !== undefined) {
+          yield* readyHeld(t, step, hold);
+          return yield* advanceU(t.id);
+        }
+        const file = e._tag === "done" ? e.value[0]?.path : undefined;
+        const bytes =
+          file === undefined
+            ? undefined
+            : yield* files
+                .read(file, SERVED_MOST)
+                .pipe(Effect.catch(() => Effect.succeed<Uint8Array | undefined>(undefined)));
+        const at = yield* now;
+        if (bytes === undefined) return yield* keepLyrics(t, { state: "unreachable" }, at, "site");
+        const length = (yield* workOf(t))?.offer.duration;
+        const got = lyricsServed(
+          decodeText(bytes),
+          length === undefined ? undefined : length / 1000,
+        );
+        yield* keepLyrics(t, got ?? { state: "none" }, at, "site", got === undefined);
       }).pipe(failOnDefect(step.task), Effect.asVoid),
     );
 
@@ -9980,15 +10032,37 @@ export const makeTasks = (
 
       if (step.kind === "lyrics") {
         if (w.extraOf("lyrics") === undefined) return { _tag: "ended" } as const;
+        const asked = w.remake?.lyrics === "look_up";
+        // Words the song's own site serves are the song's, and tell nobody
+        // else of it.  A click asks lrclib.net, as it says.
+        const served = w.offer.lyrics;
+        if (served !== undefined && !asked) {
+          yield* recordStarted(t.id, "lyrics", w.plan);
+          const site = t.item_site;
+          const r = yield* sites().lyricsServed(step, onLyricsServed(step), (ended) =>
+            sites().fetch(
+              step,
+              site,
+              fetchData,
+              [{ format: served, parts: [] }],
+              work,
+              ended,
+              extra,
+              tryAt,
+              { request: "subtitles", role: "extra" },
+            ),
+          );
+          if (r._tag === "started") yield* hub.publish({ type: "task", key: t.id });
+          return r;
+        }
         const planned = passInputOf(w, work);
         if (planned === undefined) return { _tag: "ended" } as const;
-        const asked = w.remake?.lyrics === "look_up";
         // Asked for by a click, it is looked up again whatever was found before.
         const known = asked
           ? undefined
           : yield* library.lyricsKnown({ site: t.item_site, id: t.item_id });
         if (known !== undefined) {
-          const { state, id, at } = known.record;
+          const { state, source, id, at } = known.record;
           yield* keepLyrics(
             t,
             {
@@ -9997,6 +10071,7 @@ export const makeTasks = (
               ...(known.text === undefined ? {} : { text: known.text }),
             },
             at,
+            source,
           );
           return { _tag: "ended" } as const;
         }

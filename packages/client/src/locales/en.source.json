@@ -4466,8 +4466,8 @@
         "note": "Shown where a song's lyrics would be, when the lyrics website lrclib.net (a name: keep it as is) doesn't have them."
       },
       "unreachable": {
-        "text": "Couldn't get the lyrics from lrclib.net",
-        "note": "Shown where a song's lyrics would be, when the lyrics website lrclib.net (a name: keep it as is) couldn't be reached."
+        "text": "Couldn't get the lyrics",
+        "note": "Shown where a song's lyrics would be, when the website that has them couldn't be reached."
       },
       "refused": {
         "text": "Arroxy doesn't get lyrics from lrclib.net now",

@@ -3526,6 +3526,57 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
       }),
   );
 
+  // Hand-written, modeled on yt-dlp 2026.10.26's extractors: NetEase Cloud
+  // Music gives the words in its answer, beside a translation, and QQ Music,
+  // ZingMP3 and Bilibili's audio give `origin`, some as a link.
+  it.effect(
+    "a song's words are offered as their site serves them, never as a subtitle or in a translation, and fetched alone",
+    () =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const lrc = (more: object) => [{ ext: "lrc", ...more }];
+        const linked = lrc({ url: "https://media.example.org/words.lrc" });
+        for (const [subtitles, words] of [
+          [
+            {
+              lyrics_merged: lrc({ data: "[00:01.00]A line / Une ligne" }),
+              lyrics: lrc({ data: "[00:01.00]A line" }),
+              lyrics_translated: lrc({ data: "[00:01.00]Une ligne" }),
+            },
+            { data: "[00:01.00]A line" },
+          ],
+          [{ origin: linked }, linked[0]],
+        ] as const) {
+          const info = { ...youtubeVideo, automatic_captions: {}, subtitles };
+          const { offer } = yield* probed(info);
+          expect(offer.lyrics).toBeDefined();
+          expect(offer.parts.filter((p) => p.kind === "subtitle")).toEqual([]);
+          const file = `${folder}/subtitle.lyrics.lrc`;
+          const got = yield* fetchWith(
+            folder,
+            { writes: [file] },
+            [{ format: offer.lyrics!, parts: [] }],
+            { info },
+          );
+          expect(got.result).toMatchObject({ value: [{ parts: [], path: file }] });
+          const loaded = JSON.parse(
+            yield* Effect.promise(() => fsp.readFile(`${folder}/info.lyrics.json`, "utf8")),
+          );
+          expect(loaded.subtitles).toEqual({ lyrics: [expect.objectContaining(words)] });
+          // One a power cut left half written is found, so it is fetched whole.
+          const picks = [{ format: offer.lyrics!, parts: [] }];
+          expect(
+            ytdlp.leaves({ data: info, picks, connections: 1 })(["subtitle.lyrics.lrc.part"]),
+          ).toHaveLength(1);
+        }
+        const { offer } = yield* probed({
+          ...youtubeVideo,
+          subtitles: { lyrics_translated: lrc({ data: "[00:01.00]Une ligne" }) },
+        });
+        expect(offer.lyrics).toBeUndefined();
+      }),
+  );
+
   it.effect(
     "fetches a thumbnail in a run of its own, falling back to a worse one the site still serves",
     () =>

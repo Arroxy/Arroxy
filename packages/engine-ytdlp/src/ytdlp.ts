@@ -1772,6 +1772,26 @@ const subtitlesOf = (info: Obj, route: Route): ReadonlyArray<SubtitleTrack> => {
 const subtitleFormatId = (t: SubtitleTrack, ext: string) =>
   `${t.automatic ? "auto" : "sub"}:${t.key}:${ext}`;
 
+// A song's words, which yt-dlp's music extractors list among the subtitles,
+// under a key that names no language: `lyrics` at NetEase Cloud Music,
+// `origin` at QQ Music, ZingMP3 and Bilibili's audio.  NetEase's
+// `lyrics_translated` and `lyrics_merged` hold a translation, so are never
+// taken.  On a proxy route, only a file fetched over HTTP, or words the
+// answer itself holds.
+const LYRICS_KEYS = ["lyrics", "origin"];
+const lyricsOf = (info: Obj, route: Route): Obj | undefined => {
+  const byKey = info["subtitles"];
+  if (!isObj(byKey)) return undefined;
+  return LYRICS_KEYS.flatMap((key) => objs(byKey, key)).find(
+    (e) =>
+      str(e, "ext") === "lrc" &&
+      (str(e, "data") !== undefined ||
+        route._tag === "direct" ||
+        OVER_HTTP.has(protocolOf(e) ?? "")),
+  );
+};
+const LYRICS_FORMAT = "lyrics:lrc";
+
 const ms = (seconds: number | undefined) =>
   seconds === undefined ? undefined : Math.round(seconds * 1000);
 
@@ -2210,6 +2230,7 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
     chapters: chaptersOf(info),
     thumbnails: thumbnails.length === 0 ? undefined : thumbnails,
     vr: flag(vr),
+    lyrics: lyricsOf(info, route) === undefined ? undefined : LYRICS_FORMAT,
   });
 };
 
@@ -4167,7 +4188,10 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
     }));
   });
 
-const SUBTITLE_FORMAT = /^(?:sub|auto):.+:[^:]+$/;
+// A song's words (`LYRICS_FORMAT`) are fetched as a subtitle track is.
+const SUBTITLE_FORMAT = /^(?:(?:sub|auto):.+:[^:]+|lyrics:lrc)$/;
+// What a song's words are fetched under, in place of a track's part.
+const LYRICS = "subtitle:lyrics";
 
 // The picked subtitle tracks, in one run.  The info it loads holds only
 // them, each under its part's tag (`en-x-auto`), so yt-dlp names each
@@ -4183,6 +4207,8 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
         t.entries.map((e) => [subtitleFormatId(t, str(e, "ext")!), { part: t.part.id, entry: e }]),
       ),
     );
+    const words = lyricsOf(c.data, c.route);
+    if (words !== undefined) offered.set(LYRICS_FORMAT, { part: LYRICS, entry: words });
     const chosen = new Map<string, { readonly format: string; readonly entry: Obj }>();
     for (const p of picks) {
       const track = offered.get(p.format);
@@ -4198,7 +4224,8 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
       subtitles: Object.fromEntries([...chosen].map(([part, s]) => [tagOf(part), [s.entry]])),
       automatic_captions: {},
     };
-    const infoFile = yield* writeInfo(c, info, "subtitles");
+    // The words' run may go beside the subtitles' own, in the same folder.
+    const infoFile = yield* writeInfo(c, info, chosen.has(LYRICS) ? "lyrics" : "subtitles");
     const spacing = yield* c.run.spacing.get;
     const args = [
       ...fetchArgs(c, infoFile, spacing),
@@ -4240,7 +4267,7 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
         );
       fetched.push({
         format: s.format,
-        parts: [part],
+        parts: part === LYRICS ? [] : [part],
         path,
       });
     }
@@ -5864,7 +5891,9 @@ const leavesOf =
       "thumbnail" in p
         ? ["thumbnail."]
         : SUBTITLE_FORMAT.test(p.format)
-          ? p.parts.map((x) => `${named(x.replace(/:/g, "."))}.`)
+          ? (p.format === LYRICS_FORMAT ? [LYRICS] : p.parts).map(
+              (x) => `${named(x.replace(/:/g, "."))}.`,
+            )
           : [`${named(p.format)}.`],
     );
     const own = names.filter((n) => stems.some((x) => named(n).startsWith(x)));

@@ -1184,18 +1184,21 @@ export const Hit = struct({
 // core chooses them, so every client shows the same.
 export const Hits = struct({ count: Tallied, top: arr(Hit) });
 
-// How a song's lyrics were last looked up at lrclib.net, by its title,
-// artist and length.
+// How a song's lyrics were last looked up: at its own site, where that serves
+// them, else at lrclib.net by its title, artist and length.
 export const LyricsState = enumOf("LyricsState", {
   timed: "Lyrics timed line by line",
   plain: "Lyrics without times",
   instrumental: "Instrumental: it has no lyrics",
   none: "lrclib.net has no lyrics for this song",
-  unreachable: "Couldn't get the lyrics from lrclib.net",
+  unreachable: "Couldn't get the lyrics",
   refused: "Arroxy doesn't get lyrics from lrclib.net now",
   unasked: "Not looked up: it has no title or artist to ask by, or is longer than an hour",
 });
-export const LyricsSource = enumOf("LyricsSource", { lrclib: "lrclib.net" });
+export const LyricsSource = enumOf("LyricsSource", {
+  lrclib: "lrclib.net",
+  site: "The song's own site",
+});
 
 export const ResultRecord = record("result", SiteText, ResultOne, {
   item: ItemKey,

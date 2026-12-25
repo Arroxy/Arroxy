@@ -9,7 +9,7 @@
 // this. Under `as_served` the output is the item's own, so nothing narrows.
 
 import type { PartKind } from "@arroxy/engine/values";
-import { hasWords, type LyricsState } from "./lyrics.ts";
+import { hasWords, type LyricsRecord } from "./lyrics.ts";
 import type { Made } from "./planner.ts";
 
 /** The part kinds each output takes. */
@@ -262,7 +262,8 @@ export interface ResultAct {
  * the parts it is told of, so it would drop the rest of the person's file.
  * A song's lyrics are looked up on the person's click alone, whatever the
  * choice says, and never for a part of a song or a podcast's episode
- * (`noSong`).
+ * (`noSong`).  One with words its own site served has only Remove: another
+ * look-up would ask lrclib.net, and put its answer in their place.
  * For the same reason none that remakes a file no pass made
  * (`asFetched`), whose other streams nobody recorded.
  */
@@ -273,7 +274,7 @@ export const resultActs = (r: {
   readonly loudnessTags?: boolean;
   readonly sponsorBlock?: boolean;
   readonly asFetched?: boolean;
-  readonly lyrics?: LyricsState; // what its last look-up found
+  readonly lyrics?: Pick<LyricsRecord, "state" | "source">; // how its last look-up ended
   readonly lyricsRefused?: boolean; // the manifest refuses lrclib.net now
   readonly noSong?: boolean; // a part of its item, whose words are timed to the whole, or an episode
 }): ReadonlyArray<ResultAct> => {
@@ -339,14 +340,16 @@ export const resultActs = (r: {
       keys: ["sponsorBlock.mode", "sponsorBlock.categories"],
     });
   if (r.kind === "audio" && r.noSong !== true) {
-    if (r.lyricsRefused !== true)
+    const words = hasWords(r.lyrics?.state);
+    const fromSite = r.lyrics?.source === "site";
+    if (r.lyricsRefused !== true && !(words && fromSite))
       acts.push({
-        code: r.lyrics === undefined ? "get_lyrics" : "look_again",
+        code: r.lyrics === undefined || fromSite ? "get_lyrics" : "look_again",
         outcome: "in_place",
         set: { ...keep, "extras.lyrics": true },
         keys: [],
       });
-    if (hasWords(r.lyrics))
+    if (words)
       acts.push({
         code: "remove_lyrics",
         outcome: "in_place",

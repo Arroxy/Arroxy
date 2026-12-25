@@ -1301,7 +1301,7 @@
       "plain": "Without times",
       "instrumental": "Instrumental",
       "none": "lrclib.net has no lyrics for this song",
-      "unreachable": "Couldn't get the lyrics from lrclib.net",
+      "unreachable": "Couldn't get the lyrics",
       "refused": "Arroxy doesn't get lyrics from lrclib.net now",
       "unasked": "Not looked up: it has no title or artist to ask by, or is longer than an hour"
     },

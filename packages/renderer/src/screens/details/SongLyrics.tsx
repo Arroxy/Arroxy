@@ -9,7 +9,7 @@ import { useAct, useActionText } from "@/view/action";
 
 // The lines a song's words start with, before all of them are asked for.
 const FIRST = 6;
-const codes = ["look_again", "remove_lyrics"];
+const codes = ["get_lyrics", "look_again", "remove_lyrics"];
 
 /**
  * What Arroxy knows of a song's lyrics: its words, each line with its time
@@ -59,7 +59,12 @@ export function SongLyrics({ result }: { result: string }) {
           {x.t("details.lyrics.title")}
         </h3>
         <p className="text-xs text-muted-foreground">
-          {has ? x.t("details.lyrics.from", { state, source: lyricsFrom(of.source) }) : state}
+          {has
+            ? x.t("details.lyrics.from", {
+                state,
+                source: lyricsFrom(of.source, x.name.site(record?.item?.site ?? "")),
+              })
+            : state}
         </p>
       </div>
       {has && words === null ? (

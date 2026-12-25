@@ -92,6 +92,7 @@ import {
   type SiteEnded,
   type Sites,
   type SitesWalk,
+  type Started,
   type PageAnswer,
   type ThumbnailAnswer,
   type AttemptView,
@@ -724,6 +725,14 @@ const setup = Effect.gen(function* () {
         yield* Queue.offer(lyricsCalls, { step, song: yield* song, end: track(step, end) });
         return { _tag: "started" } as const;
       }),
+    // Sites gives up on it after a while; the tests end it themselves.
+    lyricsServed: (
+      _step: StepRef,
+      end: (e: OwnEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
+      fetch: (
+        end: (e: OwnEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
+      ) => Effect.Effect<Started>,
+    ) => fetch(end),
     speedLimitsChanged: (ids: ReadonlySet<string>) =>
       Effect.sync(() => void limitsTold.push(...ids)),
     limitedLater: () => undefined,
@@ -13659,6 +13668,62 @@ it.effect(
       expect(none.result["lyrics"]).toMatchObject({ state: "none" });
       expect(none.done["notices"]).toEqual([]);
       expect(tree(folder)).toEqual(["A Song [one].m4a"]);
+    }),
+);
+
+it.effect(
+  "a song whose own site serves its words has them with nobody else asked, and only Remove lyrics after; one whose site's words don't come, or run past its end, still offers Get lyrics",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const run = (name: string, words: string | undefined) =>
+        Effect.gen(function* () {
+          const folder = path.join(h.dir, name);
+          const { id } = yield* h.add({
+            choices: {
+              folder,
+              kind: "audio",
+              "extras.lyrics": true,
+              "embed.cover": false,
+              duplicates: "again",
+            },
+          });
+          yield* h.probe({ ...songOffer(), lyrics: "words" });
+          yield* h.fetched(yield* Queue.take(h.fetches));
+          const c = yield* Queue.take(h.fetches);
+          expect(c.picks).toEqual([{ format: "words", parts: [] }]);
+          const file = path.join(c.work, "served.lrc");
+          if (words !== undefined) fs.writeFileSync(file, words);
+          yield* c.end({
+            _tag: "done",
+            value: words === undefined ? [] : [{ format: "words", parts: [], path: file }],
+          });
+          const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+          const result = yield* h.call("get", { ref: done["result"]["ref"] });
+          return {
+            files: tree(folder),
+            lyrics: result["lyrics"],
+            offers: codesOf(result).filter((c) => c.includes("lyrics") || c === "look_again"),
+          };
+        });
+      expect(yield* run("served", timedWords)).toMatchObject({
+        files: ["A Song [one].lrc", "A Song [one].m4a"],
+        lyrics: { state: "timed", source: "site" },
+        offers: ["remove_lyrics"],
+      });
+      expect(h.passes.at(-1)?.lyrics).toEqual({ path: expect.stringMatching(/\.lrc$/) });
+      expect(yield* run("away", undefined)).toMatchObject({
+        files: ["A Song [one].m4a"],
+        lyrics: { state: "unreachable", source: "site" },
+        offers: ["get_lyrics"],
+      });
+      const past = yield* run("past", "[09:00.00]Of a longer recording");
+      expect(past).toEqual({
+        files: ["A Song [one].m4a"],
+        lyrics: undefined,
+        offers: ["get_lyrics"],
+      });
+      expect(yield* Queue.size(h.lyricsCalls)).toBe(0);
     }),
 );
 

@@ -2463,7 +2463,8 @@ const lyricsState = (r: Obj, w: Wording): ReadonlyArray<string> => {
   if (lyrics === undefined) return [];
   const state = String(lyrics["state"]);
   const read = commandLine(["arroxy", "lyrics", "show", String((r["ref"] as Obj)["id"])]);
-  const from = lyricsFrom(String(lyrics["source"]));
+  const site = w.name.site(String((r["item"] as Obj)["site"]));
+  const from = lyricsFrom(String(lyrics["source"]), site);
   const has = state === "timed" || state === "plain";
   return [`lyrics state: ${w.value("LyricsState", state)}${has ? `, from ${from}: ${read}` : ""}`];
 };

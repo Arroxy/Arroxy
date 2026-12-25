@@ -2639,8 +2639,24 @@ const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 // How long a segments step waits out an outage before it ends with none.
 const SEGMENTS_WAIT = 15 * 60 * 1_000_000;
 // The same of a lyrics step a song's download waits on: a song without its
-// words is still the song, and Look again gets them later.
+// words is still the song, and a click asks for them later.
 const LYRICS_WAIT = 2 * 60 * 1_000_000;
+// Holds of a step given up on after such a wait (`upTo`): those that last past
+// it, and those that say nothing of whether it would be answered.
+const HELD_LONG: ReadonlySet<Hold["code"]> = new Set([
+  "quota",
+  "allowance",
+  "sign_in",
+  "account_check",
+]);
+const HELD_HERE: ReadonlySet<Hold["code"]> = new Set([
+  "slot",
+  "pacing",
+  "tool_setup",
+  "tool_retry",
+  "folder_offline",
+  "folder_full",
+]);
 const COOLDOWN = 15 * 60 * 1_000_000; // when a site says slow down but not for how long
 // How many different links to files a site refuses in a row before it is taken
 // to refuse this network, not each link.
@@ -4816,7 +4832,7 @@ export const makeSites = Effect.fn(function* (deps: {
     string,
     { readonly link: string; readonly refusedNow: Deferred.Deferred<never, DownloaderError> }
   >();
-  // When each segments step first met an outage, which bounds its wait.
+  // When each step given up on in time (`upTo`) first met an outage.
   const outages = new Map<string, Micros>();
   let draining = false;
   // Where each attempt's scratch folder, `<engine>-*`, goes: only Sites
@@ -9697,10 +9713,60 @@ export const makeSites = Effect.fn(function* (deps: {
     );
   };
 
+  // A step that is given up on: what `ask` asks not answering, or this computer
+  // not reaching it, holds the step for up to `wait` from the first time, then
+  // it ends `without`, as it does at once where only a person or a long time
+  // helps (`HELD_LONG`).  Its turn, its tools and its folder it waits for as
+  // any step does (`HELD_HERE`).
+  const upTo = <E extends OwnEnded<unknown>>(
+    step: StepRef,
+    wait: number,
+    without: E,
+    onEnd: (e: E) => Effect.Effect<void>,
+    ask: (onEnd: (e: E) => Effect.Effect<void>) => Effect.Effect<Started>,
+  ): Effect.Effect<Started> =>
+    Effect.gen(function* () {
+      const end = closing(step, onEnd);
+      const id = stepId(step);
+      const over = Effect.andThen(
+        Effect.sync(() => outages.delete(id)),
+        end(without),
+      );
+      const at = yield* now;
+      const first = outages.get(id);
+      if (first !== undefined && at >= first + wait)
+        return yield* Effect.as(over, { _tag: "ended" } as const);
+      // An outage's hold lifts by the end of the wait at the latest.
+      const outage = (hold: Hold, at: Micros): Hold | undefined => {
+        if (HELD_LONG.has(hold.code)) return undefined;
+        if (HELD_HERE.has(hold.code)) return hold;
+        const since = outages.get(id) ?? at;
+        outages.set(id, since);
+        const until = since + wait;
+        if (at >= until) return undefined;
+        return { ...hold, until: Math.min(hold.until ?? until, until) };
+      };
+      const started = yield* ask((e) =>
+        Effect.gen(function* () {
+          const told: OwnEnded<unknown> = e;
+          if (told._tag !== "hold") {
+            outages.delete(id);
+            return yield* end(e);
+          }
+          const hold = outage(told.hold, yield* now);
+          return yield* hold === undefined ? over : end({ ...e, hold });
+        }),
+      );
+      if (started._tag !== "hold") return started;
+      const hold = outage(started.hold, at);
+      return hold === undefined
+        ? yield* Effect.as(over, { _tag: "ended" } as const)
+        : ({ _tag: "hold", hold } as const);
+    });
+
   // One request to a service about an item, as a step of its own, in the
-  // service's own pacing and on the route to its address.  An outage (its
-  // cooldown, a backoff) holds the step for up to `wait` from the first, then
-  // the step ends `without`.
+  // service's own pacing and on the route to its address, given up on after
+  // `wait` (`upTo`).
   const fromService = <A>(
     step: StepRef,
     onEnd: (e: SiteEnded<A>) => Effect.Effect<void>,
@@ -9714,61 +9780,15 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly tryAt: Micros | undefined;
     },
   ): Effect.Effect<Started> =>
-    Effect.gen(function* () {
-      const end = closing(step, onEnd);
-      const id = stepId(step);
-      const without = Effect.andThen(
-        Effect.sync(() => outages.delete(id)),
-        end({ _tag: "done", value: of.without }),
-      );
-      const at = yield* now;
-      const first = outages.get(id);
-      if (first !== undefined && at >= first + of.wait)
-        return yield* Effect.as(without, { _tag: "ended" } as const);
-      // An outage's hold lifts by the end of the wait at the latest.
-      const outage = (hold: Hold, at: Micros): Hold | undefined => {
-        // A quota lasts past the wait.
-        if (hold.code === "quota") return undefined;
-        if (
-          hold.code !== "cooldown" &&
-          hold.code !== "backoff" &&
-          hold.code !== "no_answer" &&
-          hold.code !== "failing" &&
-          hold.code !== "route_down" &&
-          hold.code !== "proxy_unusable" &&
-          hold.code !== "system_proxy_down"
-        )
-          return hold;
-        const since = outages.get(id) ?? at;
-        outages.set(id, since);
-        const until = since + of.wait;
-        if (at >= until) return undefined;
-        return { ...hold, until: Math.min(hold.until ?? until, until) };
-      };
+    upTo<SiteEnded<A>>(step, of.wait, { _tag: "done", value: of.without }, onEnd, (ended) =>
       // Paced and limited as the site whose host answers: the service's own,
       // or the fixture site in a dev or test core.
-      const started = yield* start<A>(
-        step,
-        siteOfHost(new URL(of.base).host),
-        of.runner,
-        of.request,
-        (e) =>
-          Effect.gen(function* () {
-            if (e._tag !== "hold") {
-              outages.delete(id);
-              return yield* end(e);
-            }
-            const hold = outage(e.hold, yield* now);
-            return yield* hold === undefined ? without : end({ _tag: "hold", hold });
-          }),
-        { extra: of.extra, tryAt: of.tryAt, link: of.base },
-      );
-      if (started._tag !== "hold") return started;
-      const hold = outage(started.hold, at);
-      return hold === undefined
-        ? yield* Effect.as(without, { _tag: "ended" } as const)
-        : ({ _tag: "hold", hold } as const);
-    });
+      start<A>(step, siteOfHost(new URL(of.base).host), of.runner, of.request, ended, {
+        extra: of.extra,
+        tryAt: of.tryAt,
+        link: of.base,
+      }),
+    );
 
   return {
     // Every tool a download may run here: each downloader's probe and
@@ -10909,6 +10929,24 @@ export const makeSites = Effect.fn(function* (deps: {
           tryAt,
         });
       }),
+    // The words of a song the song's own site serves: `fetch` gets their file
+    // (this object's own), given up on as `lyrics` is, and then ends with none.
+    // So does one its site refuses, never `reprobe`: looking the whole song up
+    // again could fail a download that is well.
+    lyricsServed: (
+      step: StepRef,
+      onEnd: (e: OwnEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
+      fetch: (
+        onEnd: (e: OwnEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
+      ) => Effect.Effect<Started>,
+    ): Effect.Effect<Started> =>
+      upTo<OwnEnded<ReadonlyArray<Fetched>>>(
+        step,
+        LYRICS_WAIT,
+        { _tag: "done", value: [] },
+        (e) => onEnd(e._tag === "reprobe" ? { _tag: "done", value: [] } : e),
+        fetch,
+      ),
     // Whether the manifest refuses lrclib.net now, as it is asked for songs of
     // `site`: no look-up would be sent.
     lyricsRefused: (site: string): boolean => {
