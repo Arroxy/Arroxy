@@ -140,7 +140,7 @@ import { makeMinters, MINTER_TOOLS, type Minters, type MinterTools } from "./min
 import type { ItemKey, ListedRow } from "./library.ts";
 import { makeFeed } from "./feed.ts";
 import { type AccountWait, makeAccountTries } from "./account-tries.ts";
-import { makeTries, untried, updated, type Versions } from "./site-tries.ts";
+import { makeTries, type Pace, untried, updated, type Versions } from "./site-tries.ts";
 import { type GiveUpAfter, makeGivingUp, waitAfter } from "./giving-up.ts";
 import { isOwnVersion, LOOK_KEY, toolKey } from "./tools.ts";
 import {
@@ -3554,6 +3554,9 @@ export interface SignInWhy {
     // The account the site turned the connection away with
     // (`signInAccount`): another one is new to it.
     readonly account?: string;
+    // Where the paces of those that wait as it does (`triesKey`) stand, on
+    // each of them, so any one left tells the next start.
+    readonly pace?: Pace & { readonly key: string };
   };
 }
 const endWithoutSignIn = (w: { readonly orGone?: true; readonly orFails?: Failed } | undefined) =>
@@ -3590,6 +3593,8 @@ const ROUNDS = 3;
 const UNREAD_PACES = [1, 3, 6, 12, 24].map((h) => h * 3_600 * 1_000_000);
 // The same for a site that turned the connection away.
 const AWAY_PACES = [30, 60, 120, 240, 360].map((m) => m * 60 * 1_000_000);
+// A wait that is over, without its group's paces.
+const unpaced = ({ pace: _pace, ...wait }: NonNullable<SignInWhy["wait"]>) => wait;
 // The why a `sites_identities` row kept, if a core wrote one.
 const keptWhy = (kept: string | null | undefined): SignInWhy | undefined => {
   if (kept === null || kept === undefined) return undefined;
@@ -5667,6 +5672,22 @@ export const makeSites = Effect.fn(function* (deps: {
   // Which of a site's downloads tries again first, by what they wait for and
   // who reads them: each set of downloaders has versions of its own.
   const tries = { page_unread: makeTries(UNREAD_PACES), turned_away: makeTries(AWAY_PACES) };
+  // Each group's paces go on where its newest try left them, as long as one
+  // of it still waits or was trying.
+  {
+    const rows = yield* sql<{ readonly why: string }>`SELECT why FROM sites_identities
+      WHERE json_extract(why, '$.wait.pace.key') IS NOT NULL`.pipe(Effect.orDie);
+    const waits = rows.flatMap(({ why }) => {
+      const kept = keptWhy(why);
+      const waiting = kept === undefined ? undefined : waitingOf(kept);
+      const pace = kept?.wait?.pace;
+      return waiting === undefined || pace === undefined
+        ? []
+        : [{ waiting, pace, stamp: kept?.wait?.stamp ?? 0 }];
+    });
+    for (const { waiting, pace } of waits.toSorted((a, b) => a.stamp - b.stamp))
+      tries[waiting].resume(pace.key, pace);
+  }
   // One group of waiting downloads: with `account`, those the site turned
   // away signed in with it, whose failures say nothing of another's.
   const triesKey = (
@@ -5687,8 +5708,32 @@ export const makeSites = Effect.fn(function* (deps: {
   const tryEnded = (id: string, t: Trying, how: "through" | "same" | "other") =>
     Effect.gen(function* () {
       trying.delete(id);
-      if (tries[t.waiting].ended(t.key, id, how, yield* now, yield* stamped)) yield* onKey(t.key);
+      const mine = tries[t.waiting].ended(t.key, id, how, yield* now, yield* stamped);
+      if (!mine) return;
+      // Through, the others go now, so a restart holds none to the gap.
+      if (how === "through")
+        yield* noted(sql`UPDATE sites_identities SET why = json_remove(why, '$.wait.pace')
+          WHERE json_extract(why, '$.wait.pace.key') = ${t.key}`);
+      yield* onKey(t.key);
     });
+  // Ended, a task keeps no group's paces, so none waits by them once the last
+  // of the group is gone.
+  const dropPaces = (task: string) =>
+    Effect.gen(function* () {
+      const kept = yield* sql<{ readonly key: string }>`
+        SELECT DISTINCT json_extract(why, '$.wait.pace.key') AS key FROM sites_identities
+        WHERE task = ${task} AND json_extract(why, '$.wait.pace.key') IS NOT NULL`;
+      if (kept.length === 0) return;
+      yield* sql`UPDATE sites_identities SET why = json_remove(why, '$.wait.pace')
+        WHERE task = ${task} AND json_extract(why, '$.wait.pace.key') IS NOT NULL`;
+      for (const { key } of kept) {
+        const others = yield* sql`SELECT 1 FROM sites_identities
+          WHERE json_extract(why, '$.wait.pace.key') = ${key} LIMIT 1`;
+        if (others.length > 0) continue;
+        tries.page_unread.forget(key);
+        tries.turned_away.forget(key);
+      }
+    }).pipe(Effect.orDie);
   // Step `id` waits on neither any more, `but` the one it waits on now.
   const triesLeft = (id: string, but?: Waiting) => {
     if (but !== "page_unread") tries.page_unread.left((x) => x === id);
@@ -5770,7 +5815,7 @@ export const makeSites = Effect.fn(function* (deps: {
         if (kept.wait !== undefined)
           yield* keepWho(step, who.key, row.identity, row.at, {
             ...kept,
-            wait: { ...kept.wait, held: false },
+            wait: { ...unpaced(kept.wait), held: false },
           });
         triesLeft(id);
         return undefined;
@@ -5866,7 +5911,7 @@ export const makeSites = Effect.fn(function* (deps: {
       if (kept?.wait === undefined) return;
       const over: SignInWhy = {
         ...kept,
-        wait: { ...kept.wait, held: false, tools: {}, rounds: 0 },
+        wait: { ...unpaced(kept.wait), held: false, tools: {}, rounds: 0 },
       };
       yield* noted(sql`DELETE FROM sites_identities WHERE task = ${step.task} AND item = ${key}
         AND identity = 'anonymous' AND ${kept.refusedSignIn === undefined ? 1 : 0} = 1`);
@@ -7068,7 +7113,15 @@ export const makeSites = Effect.fn(function* (deps: {
             if (before !== undefined && before.key !== mineNow.key)
               yield* tryEnded(id, before, "other");
             triesLeft(id, waiting);
+            const stood = tries[waiting].pace(mineNow.key);
             yield* tryEnded(id, mineNow, "same");
+            const stands = tries[waiting].pace(mineNow.key);
+            const pace = stands === undefined ? undefined : { ...stands, key: mineNow.key };
+            // Only a timed try moves them, so this is written seldom.
+            if (pace !== undefined && stood !== undefined && stood.at !== pace.at)
+              yield* noted(sql`UPDATE sites_identities
+                SET why = json_set(why, '$.wait.pace', json(${JSON.stringify(pace)}))
+                WHERE json_extract(why, '$.wait.pace.key') = ${pace.key}`);
             const wait = yield* waitOf(waiting, true);
             if (wait.rounds >= ROUNDS) return notRead(site);
             const { refusedSignIn, passed, bare } = (yield* whyOf(step, who.key)) ?? {};
@@ -7078,13 +7131,16 @@ export const makeSites = Effect.fn(function* (deps: {
               // next try may end.
               ...(refusedSignIn === undefined || passed === true ? {} : { refusedSignIn }),
               ...(bare === undefined ? asksLater : { bare }),
-              wait,
+              wait: {
+                ...wait,
+                ...(pace === undefined ? {} : { pace }),
+              },
             });
             // The fix may be out already.
             if (waiting === "page_unread") yield* host.lookForNewerTools;
             // A version set up while this ladder ran told no one: it is due now.
             const late = untried(wait.tools, yield* versionsNow(readers));
-            const until = late ? at : tries[waiting].nextAt(mineNow.key);
+            const until = late ? at : pace?.at;
             const lifts = as === "signed_in" && a.identity === "anonymous";
             return {
               _tag: "hold",
@@ -11262,6 +11318,7 @@ export const makeSites = Effect.fn(function* (deps: {
             if (id.startsWith(`${task}.`)) yield* tryEnded(id, t, "other");
           yield* accountTries.left((s) => s.startsWith(`${task}.`));
           for (const t of Object.values(tries)) t.left((id) => id.startsWith(`${task}.`));
+          yield* dropPaces(task);
           for (const map of [
             handing,
             followed,

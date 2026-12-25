@@ -574,7 +574,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **A wait a newer downloader or time may lift goes on by itself, one download at a site first** (`site-tries.ts`).
   A ladder whose downloaders broke on the page, but any that read it and found nothing, signed in or out, an entry's too, waits for a newer downloader (`page_unread`), and is tried again meanwhile at growing gaps of an hour to a day, but one an answer's code names a failure for, such as a post read with no file, ends in it where no sign-in is left to go on to;
   one whose site turned the connection away waits for the site to take it again (`turned_away`), tried at growing gaps of half an hour to six hours, and at once when a newer downloader is set up.
-  Both keep their turns and each downloader's version tried in `sites_identities.why`, in the form a wait for a sign-in had, so one an older core kept reads as what its turns say;
+  Both keep their turns, each downloader's version tried and where their gaps stand, so a restart asks the site no sooner, in `sites_identities.why`, in the form a wait for a sign-in had, so one an older core kept reads as what its turns say;
   one kept before cores told a site's answer from a downloader's breakage is tried once more, at the site's pacing, so that one the site did answer ends saying so.
   A sign-in lifts either where the ladder would have gone on to it, and stays the smaller choice; a `turned_away` met signed in, at a site there is no way to ask whether it still knows the account, offers one too, since the sign-in may have ended.
   Entering `page_unread`, and Try now on it, look for a newer tools list at once (`lookForNewerTools`).

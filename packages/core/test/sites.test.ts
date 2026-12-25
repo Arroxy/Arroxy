@@ -4590,6 +4590,36 @@ it.effect(
     }),
 );
 
+// Bug: the gaps were kept in memory alone, so each start of Arroxy asked a
+// site that had just turned this network away again at once.
+it.effect(
+  "downloads a site turned away wait out the gap their last try left after a restart too, the one that tried removed since or not, and leave no gap to a later one once none waits",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const waits = (e: unknown) => (e as { hold: Hold }).hold.until;
+      yield* h.tries("a", h.away);
+      yield* h.tries("b", h.away);
+      yield* TestClock.adjust("30 minutes");
+      const until = waits((yield* h.tries("a", h.away)).e);
+      yield* h.restart;
+      const held = yield* h.offered("b");
+      expect(held).toMatchObject({ _tag: "hold", hold: { code: "turned_away" } });
+      expect(waits(held)).toBe(until);
+      // The one that tried last is gone: the other still knows the gap.
+      yield* h.sites.taskEnded("a");
+      yield* h.restart;
+      expect(waits(yield* h.offered("b"))).toBe(until);
+      // The last one's try ends it: the next one the site turns away begins anew.
+      yield* TestClock.adjust("1 hour");
+      yield* h.tries("b", { error: { _tag: "gone" } });
+      yield* h.sites.taskEnded("b");
+      yield* h.restart;
+      const { hold } = (yield* h.tries("c", h.away)).e as { hold: Hold };
+      expect(hold.until! - hold.since).toBe(30 * 60 * S);
+    }),
+);
+
 // Bug: a download that had waited signed out offered to always use the
 // site's sign-in, which its next try then went without.
 it.effect(
