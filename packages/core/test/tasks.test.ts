@@ -4304,7 +4304,12 @@ it.effect(
       const file = done["outputs"][0]["files"][0] as string;
       const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))["records"];
       const ref = result["ref"];
-      expect(codesOf(result)).toEqual(["open_file", ...onFinishedVideo, "remove"]);
+      expect(codesOf(result)).toEqual([
+        "open_file",
+        ...onFinishedVideo,
+        "make_transcript",
+        "remove",
+      ]);
       fs.rmSync(file);
       // Open checks the file first, so the record reads it not found.
       yield* h.call("edit", { batch: [{ ref, patch: { open: true } }] });
@@ -4314,6 +4319,7 @@ it.effect(
         "find_it",
         "pick_result_file",
         ...onFinishedVideo,
+        "make_transcript",
         "remove",
       ]);
       // A listed action names the file state that keeps it from acting now.
@@ -4335,6 +4341,7 @@ it.effect(
       expect(codesOf(yield* h.callFromPhone("get", { ref }))).toEqual([
         "find_it",
         ...onFinishedVideo,
+        "make_transcript",
         "remove",
       ]);
       const picked = path.join(h.dir, "elsewhere.mp4");
@@ -4457,6 +4464,7 @@ it.effect(
         "open_file",
         "pick_result_file",
         ...onFinishedVideo,
+        "make_transcript",
         "remove",
       ]);
       // The download itself, picked outside every look-in folder: a dry
@@ -6891,7 +6899,7 @@ it.effect(
           batch: [
             {
               ref: { _tag: "task", where: { ids } },
-              patch: { want: "paused", choices: { "extras.transcript": true } },
+              patch: { want: "paused", choices: { seedLimit: { _tag: "ratio", ratio: 2 } } },
             },
           ],
         }))["results"][0];
@@ -6905,7 +6913,7 @@ it.effect(
       ][0]["ref"];
       for (const ref of [mine, { _tag: "defaults" }]) {
         const r = (yield* h.call("edit", {
-          batch: [{ ref, patch: { choices: { "extras.transcript": true } } }],
+          batch: [{ ref, patch: { choices: { seedLimit: { _tag: "ratio", ratio: 2 } } } }],
         }))["results"][0];
         reports.push([r["outcome"], r["skipped"].map((x: Rec) => x["code"])]);
       }
@@ -11725,7 +11733,13 @@ it.effect(
         task: { _tag: "task", id },
       });
       // Its site has its own SponsorBlock, so SponsorBlock is listed too.
-      expect(codesOf(result!)).toEqual(["open_file", ...onFinishedVideo, "sponsorblock", "remove"]);
+      expect(codesOf(result!)).toEqual([
+        "open_file",
+        ...onFinishedVideo,
+        "sponsorblock",
+        "make_transcript",
+        "remove",
+      ]);
       // Each listed action is an add of the result with the action's own
       // choices, one slot for the rest, and what it comes to as listed.
       const acts = (result!["actions"] as ReadonlyArray<Rec>).filter((a) =>
@@ -19771,7 +19785,7 @@ it.effect(
 
 // A pass keeps only the parts it is told of, which nobody recorded here.
 it.effect(
-  "an old download's file is never remade: its result offers only to open and remove it, and a remake asked for anyway fails with the file as it was",
+  "an old download's file is never remade: its result offers only to open it, to make its transcript and to remove it, and a remake asked for anyway fails with the file as it was",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -19779,7 +19793,11 @@ it.effect(
       yield* oldList(h, [{ id: "one", ...old }]);
       const ref = (yield* oldTasks(h)).of("one")["result"]["ref"];
       const result = yield* h.call("get", { ref });
-      expect(result["actions"].map((a: Rec) => a["code"])).toEqual(["open_file", "remove"]);
+      expect(result["actions"].map((a: Rec) => a["code"])).toEqual([
+        "open_file",
+        "make_transcript",
+        "remove",
+      ]);
       const added = yield* h.call("add", {
         inputs: [{ ...ref, revision: result["revision"] }],
         choices: { "embed.tags": true },
@@ -21475,7 +21493,7 @@ it.effect(
       yield* h.probe(captioned(true, { link: "https://fake.test/two" }), "fake", "two");
       yield* fetchedCaptions(yield* Queue.take(h.fetches), labels);
       const failed = yield* h.until(only.id, (r) => r["state"]["_tag"] === "failed");
-      expect(failed["state"]["failure"]).toMatchObject({ code: "pass_failed" });
+      expect(failed["state"]["failure"]).toMatchObject({ code: "no_speech" });
     }),
 );
 
@@ -21496,6 +21514,109 @@ it.effect("a transcript of a section times its lines from the section's start", 
     expect(text).toContain("[0:04] the year is 2024");
     expect(text).not.toContain("Hello there");
   }),
+);
+
+// Make a transcript (ARCHITECTURE.md, Library): an add of a result whose
+// choices change none of its files, which makes only what the result lacks.
+const withoutTranscript = (h: Effect.Success<typeof setup>, choices: Rec, offer = captioned()) =>
+  Effect.gen(function* () {
+    const first = yield* h.add({
+      choices: { "embed.cover": false, "transcript.keep": false, ...choices },
+    });
+    yield* h.probe(offer);
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    const done = yield* h.until(first.id, (r) => r["state"]["_tag"] === "done");
+    return done["result"]["ref"] as Rec;
+  });
+const makeTranscriptOf = (h: Effect.Success<typeof setup>, ref: Rec) =>
+  Effect.map(
+    h.call("get", { ref }),
+    (r) =>
+      (r["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "make_transcript")?.[
+        "call"
+      ] as Rec | undefined,
+  );
+const sendAdd = (h: Effect.Success<typeof setup>, { inputs, choices }: Rec) =>
+  Effect.map(h.call("add", { inputs, choices }), (r) => r["tasks"][0]["ref"]["id"] as string);
+
+it.effect(
+  "Make a transcript fetches only the captions and puts the transcript beside the finished file, which stays as it was whatever the defaults ask, convert or make beside a download, once though asked twice, and isn't offered after",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const ref = yield* withoutTranscript(h, { folder, kind: "audio" });
+      const media = fs.readFileSync(path.join(folder, "One [one].m4a"));
+      yield* h.defaults({
+        "quality.height": "ask",
+        loudness: "adjust",
+        "split.chapters": true,
+        "extras.description": true,
+      });
+      const passes = h.passes.length;
+      const call = (yield* makeTranscriptOf(h, ref))!;
+      const plan = yield* h.call("plan", { of: call });
+      expect(plan["planned"][0]["outcome"]).toBe("adds");
+      const ids: Array<string> = [];
+      const fetches: Array<Call<SiteEnded<ReadonlyArray<Fetched>>>> = [];
+      for (const _ of [1, 2]) {
+        ids.push(yield* sendAdd(h, call));
+        yield* h.probe(captioned());
+        fetches.push(yield* Queue.take(h.fetches));
+      }
+      expect(fetches.map((f) => f.step.kind)).toEqual(["subtitles", "subtitles"]);
+      for (const f of fetches) yield* fetchedCaptions(f);
+      for (const id of ids) {
+        const made = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+        expect(noticeCodes(made)).toEqual([]);
+        expect(made["summary"]).toMatchObject({ of: [ref], did: ["make_transcript"] });
+      }
+      expect(tree(folder)).toEqual(["One [one].m4a", "One [one].transcript.txt"]);
+      expect(fs.readFileSync(path.join(folder, "One [one].m4a")).equals(media)).toBe(true);
+      expect(h.passes.length).toBe(passes);
+      expect((yield* transcriptsOf(h)).map((r) => r.transcripts.length)).toEqual([1]);
+      expect(yield* makeTranscriptOf(h, ref)).toBeUndefined();
+    }),
+);
+
+it.effect(
+  "Make a transcript of an item its site has no captions for ends done saying so, and is still offered",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const ref = yield* withoutTranscript(h, { folder: path.join(h.dir, "out") }, separate);
+      const id = yield* sendAdd(h, (yield* makeTranscriptOf(h, ref))!);
+      yield* h.probe(separate);
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(done["notices"]).toMatchObject([
+        {
+          code: "extra_not_made",
+          params: { output: "transcript", reason: { code: "no_captions" } },
+        },
+      ]);
+      expect((yield* transcriptsOf(h))[0]!.checked).toMatchObject({ reason: "no_captions" });
+      expect(yield* makeTranscriptOf(h, ref)).toBeDefined();
+    }),
+);
+
+it.effect(
+  "Make a transcript of a download whose file is gone keeps the words for search and writes no file",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const ref = yield* withoutTranscript(h, { folder });
+      fs.rmSync(path.join(folder, "One [one].mp4"));
+      // Open checks the file first, so the record reads it not found.
+      yield* h.call("edit", { batch: [{ ref, patch: { open: true } }] });
+      const call = (yield* makeTranscriptOf(h, ref))!;
+      const id = yield* sendAdd(h, call);
+      yield* h.probe(captioned());
+      yield* fetchedCaptions(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual([]);
+      expect((yield* transcriptsOf(h))[0]!.transcripts).toHaveLength(1);
+    }),
 );
 
 // Each area off, over a database written while it was on, as a dev build's

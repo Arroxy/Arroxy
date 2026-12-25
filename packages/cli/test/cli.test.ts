@@ -8888,6 +8888,7 @@ it("on a core that turns the release's areas off, the CLI has no command for wha
     expect(await help(offInRelease, ...of), of.join(" ")).not.toMatch(/transcript/i);
   }
   expect(await help([], "add")).toMatch(/--transcript/);
+  expect(await help([], "result")).toMatch(/make-transcript/);
 });
 
 // Gentle (a level, or `custom` with a factor) and the route

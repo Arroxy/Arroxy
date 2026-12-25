@@ -801,6 +801,9 @@ export const failures = {
   // A subtitles-only download whose picked tracks the item no longer
   // serves any of, each by its id and what that says of it.
   subtitle_tracks_gone: fl("site", "The subtitle tracks picked are gone at the site", goneTracks),
+  // A transcript task whose caption track holds no word said: only sound
+  // labels, or nothing.
+  no_speech: fl("site", "The captions have no words said"),
   // A section that starts at or after the item's end, whose length (ms)
   // only the probe learned.
   section_past_end: fl("choice", "The section starts after the item ends", {
@@ -841,6 +844,9 @@ export const extraEnds = {
   had: c("library", "The result it would join was already had"),
   // The result it would join was deleted before it was delivered.
   deleted: c("library", "The result it would join was deleted"),
+  // Make a transcript asked the site for captions it doesn't have.
+  no_captions: c("site", "The site has no captions for this item"),
+  no_spoken_captions: c("site", "No captions in the language it's spoken in"),
 };
 // Rework remakes only a result Arroxy can read as it delivered it, made by
 // the task asking, and never cuts one twice: Download again makes a fresh
@@ -2033,6 +2039,10 @@ export const actions = {
   // Also on the failure of an action on such a result, `source_not_found`,
   // beside `download_again`.
   find_it: a("Find it"),
+  // A result with no transcript: the add of that result with the transcript
+  // as an extra, or kept for search alone when its file is gone, which asks
+  // the site for its captions and makes nothing else again.
+  make_transcript: a("Make a transcript"),
   // Find it with the file the user points at, on the core's computer alone
   // (`ownComputerOnly`): the edit's `locate` with the file in its slot.
   // Offered on a result whose media file is missing, is on a drive that
@@ -2493,6 +2503,7 @@ export const actionOn = {
   show_folder: ["task", "queue_notice"],
   open_file: ["task", "result"],
   find_it: ["result", "task"],
+  make_transcript: ["result"],
   pick_result_file: ["result"],
   use_this_file: ["result"],
   show_setting: ["task", "queue_notice"],

@@ -231,17 +231,20 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
     // Records what making a result's transcript came to, at `at`: a
     // transcript replaces the one from the same source in the same
     // language and clears why there was none; no transcript records why,
-    // unless the result has one.
+    // unless the result has one, or says the same already, which keeps when
+    // that was first found.  False when nothing was written.
     record: (result: string, outcome: Outcome, at: Micros) =>
       sql.withTransaction(
         Effect.gen(function* () {
           if (outcome._tag === "missing") {
             const has = yield* sql`SELECT 1 FROM library_transcripts WHERE result = ${result}`;
-            if (has.length === 0)
-              yield* sql`INSERT INTO library_transcript_checks (result, reason, at)
-                VALUES (${result}, ${outcome.reason}, ${at})
-                ON CONFLICT (result) DO UPDATE SET reason = excluded.reason, at = excluded.at`;
-            return;
+            const said = yield* sql`SELECT 1 FROM library_transcript_checks
+              WHERE result = ${result} AND reason = ${outcome.reason}`;
+            if (has.length > 0 || said.length > 0) return false;
+            yield* sql`INSERT INTO library_transcript_checks (result, reason, at)
+              VALUES (${result}, ${outcome.reason}, ${at})
+              ON CONFLICT (result) DO UPDATE SET reason = excluded.reason, at = excluded.at`;
+            return true;
           }
           yield* sql`DELETE FROM library_transcripts WHERE result = ${result}
             AND source = ${outcome.source} AND language IS ${outcome.language ?? null}`;
@@ -253,7 +256,15 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
               ${outcome.timedTo ?? null}, ${at}, 0,
               ${outcome.lines.map((l) => stored(l.text)).join("\n")}, ${timesOf(outcome.lines)})`;
           yield* choose(result);
+          return true;
         }),
+      ),
+
+    // Whether a result keeps a transcript, without reading its timing data.
+    has: (result: string) =>
+      Effect.map(
+        sql`SELECT 1 FROM library_transcripts WHERE result = ${result} LIMIT 1`,
+        (rows) => rows.length > 0,
       ),
 
     // Forgets a result's transcripts and why it had none, as removing it does.

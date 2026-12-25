@@ -189,6 +189,14 @@ export const outcomeOf = (
   return out;
 };
 
+/**
+ * Whether an action's choices add to a result what its link has, changing
+ * no file of it: a transcript kept for search or made as a file beside it.
+ */
+export const addsOnly = (choices: { readonly [key: string]: unknown }): boolean =>
+  outcomeOf(Object.entries(choices).map(([key, value]) => ({ key, value }))) === undefined &&
+  (choices["extras.transcript"] === true || choices["transcript.keep"] === true);
+
 /** What an action's choices do to a file's streams, as a task's summary names it (`TaskSummary.did`), in the order a title says it. */
 export const didOf = (
   choices: Iterable<readonly [string, unknown]>,

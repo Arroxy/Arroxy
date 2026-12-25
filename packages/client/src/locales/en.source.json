@@ -1099,6 +1099,10 @@
     "started_over_often": {
       "text": "{why, select, cannot_continue {The download broke off, and {site} can't continue a file from the middle} file_changed {The file at {site} keeps changing} other {The download broke off too often}}",
       "note": "Error: a download of a file began again from the beginning several times and still didn't finish, so Arroxy stopped. {why}: cannot_continue when the connection broke each time and the site only sends a file whole; file_changed when the file at the site changed each time; other when the reason isn't known. {site} is the website's name."
+    },
+    "no_speech": {
+      "text": "The captions have no words said",
+      "note": "Error: a transcript was asked for, but the captions the site gave hold no spoken words, only sound labels such as music, or nothing."
     }
   },
   "extra_end": {
@@ -1113,6 +1117,14 @@
     "deleted": {
       "text": "The main file was deleted",
       "note": "Reason shown under a notice that an extra (subtitles, thumbnail, description…) wasn't made: the main file it belongs to (the video, sound or picture) was deleted before the extra could be delivered."
+    },
+    "no_captions": {
+      "text": "The site has no captions for this video",
+      "note": "Reason shown under a notice that a transcript wasn't made: the site offers no captions."
+    },
+    "no_spoken_captions": {
+      "text": "No captions in the language it's spoken in",
+      "note": "Reason shown under a notice that a transcript wasn't made: the site has captions, but none in the language spoken."
     }
   },
   "turned_away": {
@@ -1401,6 +1413,10 @@
     "find_it": {
       "text": "Find it",
       "note": "Button on a downloaded file Arroxy can't find where it saved it, and on a download made from that file that failed because the file is gone: Arroxy searches the folders it knows for the file, which may have been moved or renamed."
+    },
+    "make_transcript": {
+      "text": "Make a transcript",
+      "note": "Button on a downloaded video or audio file that has no transcript: Arroxy asks the site for its captions and saves the text of what is said beside the file, without downloading the file again."
     },
     "pick_result_file": {
       "text": "Point at the file",

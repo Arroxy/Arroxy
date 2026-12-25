@@ -80,7 +80,10 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     values: { kind: ["transcript"] },
     fields: { result: ["transcripts", "transcriptChecked"] },
     builtIns: ["transcript"],
-    codes: ["transcript", "no_captions", "no_spoken_captions", "subtitle_too_large"],
+    actions: ["make_transcript"],
+    codes: ["transcript", "no_captions", "no_spoken_captions", "no_speech", "subtitle_too_large"],
+    // What an action on a result comes to, which only Make a transcript does.
+    enums: { ActionSort: ["adds"], ActionOutcome: ["adds"] },
   },
   // Keeping one asks the site for captions with every download.
   transcript_search: {

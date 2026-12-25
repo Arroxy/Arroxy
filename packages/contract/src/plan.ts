@@ -407,6 +407,7 @@ export const Planned = annotate(
       enumOf("ActionOutcome", {
         copy: "A copy made beside the file",
         in_place: "The file remade in place, the old one sent to the trash",
+        adds: "More of what the link has, made beside the file",
         nothing: "The choices change nothing of the file",
         not_built: "A remake in place this core can't make yet",
       }),

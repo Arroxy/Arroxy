@@ -186,12 +186,14 @@ export const Action = annotate(
     deletes: opt(Yes),
     changes: opt(arr(ChoiceChange)),
     // On a result's action: what the core would make of it as listed, a copy
-    // beside the file or the file remade in place; `plan` answers it again
+    // beside the file, the file remade in place, or more of what its link
+    // has, the file left as it is; `plan` answers it again
     // for the choices a dialog adds (plan.ts, `outcome`).
     outcome: opt(
       enumOf("ActionSort", {
         copy: "A copy made beside the file",
         in_place: "The file remade in place, the old one sent to the trash",
+        adds: "More of what the link has, made beside the file",
       }),
     ),
     // On a result's action: the file's state that keeps it from acting now.

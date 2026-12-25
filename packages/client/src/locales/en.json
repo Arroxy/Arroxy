@@ -295,12 +295,15 @@
     "engine_error": "{engine} failed",
     "own_tool_missing": "Your own {tool} isn't at {path}",
     "subtitle_tracks_gone": "The subtitle tracks you picked are gone at the site: {tracks}",
-    "started_over_often": "{why, select, cannot_continue {The download broke off, and {site} can't continue a file from the middle} file_changed {The file at {site} keeps changing} other {The download broke off too often}}"
+    "started_over_often": "{why, select, cannot_continue {The download broke off, and {site} can't continue a file from the middle} file_changed {The file at {site} keeps changing} other {The download broke off too often}}",
+    "no_speech": "The captions have no words said"
   },
   "extra_end": {
     "dropped": "You turned it off before it finished",
     "had": "The main file was already downloaded",
-    "deleted": "The main file was deleted"
+    "deleted": "The main file was deleted",
+    "no_captions": "The site has no captions for this video",
+    "no_spoken_captions": "No captions in the language it's spoken in"
   },
   "turned_away": {
     "filter": "Filtered out by “{filter}”",
@@ -379,6 +382,7 @@
     "show_folder": "Show {path}",
     "open_file": "Open it",
     "find_it": "Find it",
+    "make_transcript": "Make a transcript",
     "pick_result_file": "Point at the file",
     "use_this_file": "Use {path}",
     "convert_it": "Convert it",

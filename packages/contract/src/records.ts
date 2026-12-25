@@ -578,6 +578,7 @@ export const TaskSummary = annotate(
           convert: "Converts the picture to another codec",
           loudness: "Evens the loudness by adjusting the sound",
           split: "Splits it into a file for each chapter",
+          make_transcript: "Adds the transcript of what is said, changing no file",
         }),
       ),
     ),

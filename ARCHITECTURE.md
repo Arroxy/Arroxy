@@ -778,6 +778,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A copy 1.1.0 or older made recorded only the choices set: it is judged by those over the layers as they are now, but as the type its file is, and as made from its source as it is now.
   Why: having a video's sound says nothing of its format, so an MP3 must not turn away the Opus asked for next, while the same action sent again over many files makes only the copies missing, those of an older release included.
   One call keeps the sort out of every client, an agent's additive tool is never made to remake a file, and having can't sort them, since it ignores the container and SponsorBlock on purpose.
+- **Make a transcript is an add whose input is a result and which only adds what its item's link has** (`kindUses.ts`, `addsOnly`):
+  the plan sorts it `adds`, and it is planned over its add's own choices alone, so no profile or default asks a question, turns it away, converts or makes anything more.
+  Its task is one of the item's link, with the result it adds to noted on it: it asks the site for the captions alone, has that result by definition, makes only what the result lacks, and puts the file beside the result's own.
+  Library keeps one transcript file for a result, so a second one asked before the first landed counts as delivered with it.
+  A copy of a part of an item isn't offered it: the captions time the whole item.
+  A site with no captions ends it done, with a notice, and the action stays offered, since captions may come later.
+  Why: a copy or a remake reads the file it was given and no site, and the words are at the site.
 - **Results are browsed by their library type's levels, one level a call, as its folders are** (`shipped.ts`, `groupLevelsOf`; `library.ts`, `groupResults`):
   `find` counting results by `levels` answers one group per value of the first level of each type that the set's own `where` has not fixed, each group's ref that `where` narrowed to the group, so it finds exactly its results and the next call goes one level down.
   Music is artist, then album; Shows show, then season, else the year it first aired; Channels by uploader, Podcasts by show, Courses by show, else uploader, Manga and Books by show, else title, Pictures by uploader, and General by site; Films have no level and are listed directly.

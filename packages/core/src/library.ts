@@ -285,6 +285,10 @@ export interface Making {
   readonly lists?: ListsOf;
   // The step `begin` gates is the delivery, which names the result's files.
   readonly delivers?: boolean;
+  // The result the task adds what its link has to: it is what the task had,
+  // whatever its parts or its duplicates choice, while it isn't removed, so
+  // the task makes only what that result lacks.
+  readonly addsTo?: string;
 }
 
 // What an entry's result owes its lists (ARCHITECTURE.md, Lists;
@@ -6245,6 +6249,28 @@ export const makeLibrary = (
               present: state === "present",
             });
         }
+      // An add to a result had it, in whatever state its files are, and
+      // never again once it is removed.
+      if (m.addsTo !== undefined) {
+        const [at] = yield* sql<{ site: string; item: string; kind: string }>`
+          SELECT item_site AS site, item_id AS item, kind
+          FROM library_results WHERE id = ${m.addsTo}`;
+        const target =
+          at === undefined
+            ? undefined
+            : (yield* resultsOf(at.site, at.item, at.kind, true)).find((r) => r.id === m.addsTo);
+        if (target === undefined || target.deleted)
+          return answer({
+            _tag: "failed",
+            failure: { code: "source_not_found", params: { result: m.addsTo, link: m.item.link } },
+          });
+        return answer({
+          _tag: "had",
+          result: target.id,
+          own: false,
+          present: (yield* j.stateOf(target)) === "present",
+        });
+      }
       let notFound: string | undefined;
       if (duplicates !== "again" && !begun && m.partCopy !== true) {
         const { had, found } = yield* j.hadOf(m.item, m.kind, m.parts, duplicates, m.codec, counts);
@@ -6429,6 +6455,14 @@ export const makeLibrary = (
       );
     });
 
+  // Whether a transcript file of `result` is recorded and not known to be gone.
+  const hasScript = (result: string) =>
+    Effect.map(
+      sql`SELECT 1 FROM library_files
+        WHERE result = ${result} AND output = 'transcript' AND not_found IS NULL`,
+      (r) => r.length > 0,
+    );
+
   // Moves outputs made later from the work folder: beside `result`'s
   // files, under the stem of the media file's current name, so a renamed
   // video keeps its pairs (refitted, with `shortened`, when it can't keep
@@ -6441,14 +6475,22 @@ export const makeLibrary = (
   // `deliver`, so a retry after a crash finishes the move.  A file that
   // can't be moved, its name too long or its folder offline, is `notMade`
   // with why, and the rest still go: an extra never fails its task
-  // (ARCHITECTURE.md, Failures, "A task's main output is required").
+  // (ARCHITECTURE.md, Failures, "A task's main output is required").  A
+  // result takes one transcript file: a second one, asked before the first
+  // landed, counts as delivered with it.
   const deliverMore = (
     task: string,
     to: { readonly result: string } | { readonly list: ListTarget },
-    files: ReadonlyArray<WorkFile>,
+    given: ReadonlyArray<WorkFile>,
     own: Effect.Effect<void, unknown> = Effect.void,
   ) =>
     Effect.gen(function* () {
+      const files =
+        "result" in to &&
+        given.some((f) => f.output === "transcript") &&
+        (yield* hasScript(to.result))
+          ? given.filter((f) => f.output !== "transcript")
+          : given;
       const b = "result" in to ? yield* besideResult(to.result) : yield* besideList(to.list);
       const result = "result" in to ? { result: to.result } : {};
       if (b._tag === "unready")
@@ -6558,7 +6600,7 @@ export const makeLibrary = (
           _tag: "delivered",
           ...("result" in to ? { result: to.result } : {}),
           files: [],
-          notMade: files.map((f) => ({
+          notMade: given.map((f) => ({
             from: f.at,
             reason: offlineReason(path.dirname(e.path)),
           })),
@@ -8077,6 +8119,30 @@ export const makeLibrary = (
                       ...(v.state === "present" ? {} : { unavailable: v.state }),
                     };
                   }),
+                  // Asking the site for its captions, for a whole video or
+                  // sound with no transcript: a file beside it, or, once its
+                  // files are gone, the words kept for search alone.
+                  ...((v.kind === "video" || v.kind === "audio") &&
+                  !v.partCopy &&
+                  said.transcripts.length === 0 &&
+                  main !== undefined
+                    ? [
+                        {
+                          code: "make_transcript",
+                          message: actions.make_transcript.message,
+                          call: {
+                            _tag: "add",
+                            inputs: [{ _tag: "result", id }],
+                            choices:
+                              v.state === "not_found"
+                                ? { "extras.transcript": false, "transcript.keep": true }
+                                : { "extras.transcript": true },
+                          },
+                          outcome: "adds" as const,
+                          ...(v.state === "offline" ? { unavailable: v.state } : {}),
+                        },
+                      ]
+                    : []),
                   (() => {
                     const call = { _tag: "remove", batch: [{ ref, revision }] };
                     return {
@@ -8503,19 +8569,24 @@ export const makeLibrary = (
     // A result's transcripts (transcripts.ts): recording what making one
     // came to, a change to the result's record, where its current one says
     // a search's words, and reading it as passages.  A result removed has
-    // none, and a transcript made for it after is dropped; false then.
+    // none, and a transcript made for it after is dropped; false then.  The
+    // record changes only when something was written.
     recordTranscript: (result: string, outcome: Outcome, at: Micros) =>
       sql.withTransaction(
         Effect.gen(function* () {
           const live = yield* sql`
-            UPDATE library_results SET revision = revision + 1
-            WHERE id = ${result} AND deleted IS NULL RETURNING id`;
+            SELECT id FROM library_results WHERE id = ${result} AND deleted IS NULL`;
           if (live.length === 0) return false;
-          yield* transcripts.record(result, outcome, at);
-          yield* changed({ type: "result", key: result });
+          if (yield* transcripts.record(result, outcome, at)) {
+            yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
+            yield* changed({ type: "result", key: result });
+          }
           return true;
         }),
       ),
+    // Whether the result keeps a transcript, which a task that finds it had
+    // needn't fetch the captions for again.
+    hasTranscript: transcripts.has,
     transcriptHits: transcripts.hits,
     passages: transcripts.passages,
 
