@@ -35,6 +35,7 @@ import {
   noticeWhy,
 } from "@arroxy/client/text";
 import { formatBytes, formatSpeed } from "@arroxy/client/bytes";
+import type { BytesKind } from "@arroxy/client/typedBytes";
 import { fileFacts, type FileTask } from "@arroxy/client/file";
 import {
   formatDateTime,
@@ -145,6 +146,10 @@ export type TaskWait = Obj & {
   readonly message: string;
   readonly hold?: Coded;
 };
+
+/** A size or a speed in words, with its bytes, which its flag takes too, beside it. */
+export const measureText = (kind: BytesKind, n: number): string =>
+  `${kind === "size" ? formatBytes(language(), n) : formatSpeed(language(), n)} (${n})`;
 
 /** The wording of one core, whose schema served `names` and `choices`. */
 export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wording => {
@@ -273,11 +278,9 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
           ? undefined
           : of?.length === true
             ? lengthText(v)
-            : of?.bytes === "size"
-              ? `${formatBytes(language(), v)} (${v})`
-              : of?.bytes === "rate"
-                ? `${formatSpeed(language(), v)} (${v})`
-                : undefined;
+            : of?.bytes === undefined
+              ? undefined
+              : measureText(of.bytes, v);
       const whole = measured(f, value);
       if (whole !== undefined) return whole;
       if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;

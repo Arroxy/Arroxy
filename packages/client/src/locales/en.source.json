@@ -6264,6 +6264,14 @@
           "note": "Name of one step in the lines of a download's steps, shown by `task show`: the image that belongs to a whole list is made as a JPEG file in the list's folder."
         }
       },
+      "speedLimitOfAdd": {
+        "text": "speed limit: {limit}, set for everything added with it",
+        "note": "Line of a download's details on the command line, when it follows the speed limit set for all the links added together with it. {limit} is a speed with its bytes a second, such as 2 MB/s (2000000)."
+      },
+      "speedLimitOfList": {
+        "text": "speed limit: {limit}, set on its list, which {command} shows",
+        "note": "Line of a download's details on the command line, when it follows the speed limit set on the playlist or channel it came from. {limit} is a speed with its bytes a second, such as 2 MB/s (2000000); {command} is a command to copy, such as arroxy task show 7."
+      },
       "othersSet": {
         "text": "({count, plural, one {profile {profiles} sets its own} other {# profiles set their own: {profiles}}})",
         "note": "Tail of a line of `arroxy defaults show` after one of the user's default values, naming the profiles that set their own value for that choice, so the default doesn't reach downloads made with them. {profiles} is a list of up to three of the profiles' keys, such as lectures, builtin.720p, with … after them when there are more; {count} is how many there are."
@@ -7711,6 +7719,10 @@
       "hostsMore": {
         "text": "{hosts}, {count, plural, one {# more site} other {# more sites}}",
         "note": "End of a short list of sites whose links were left out, when there are more than can be named. {hosts} is the list of the sites with the most links, each with its count; {count} is how many more sites there are."
+      },
+      "speedExpected": {
+        "text": "a speed in bytes a second, such as 5M, 500K or 1.5G",
+        "note": "What the --speed-limit flag of `arroxy add` takes, shown in the error when its value is not a speed. Keep 5M, 500K and 1.5G as they are typed."
       },
       "timeoutExpected": {
         "text": "a length of time, such as 30s, 10m or 1h30m",

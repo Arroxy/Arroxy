@@ -1875,6 +1875,8 @@
         "list_nfo": "Write the list's info file",
         "list_image": "Make the list's image"
       },
+      "speedLimitOfAdd": "speed limit: {limit}, set for everything added with it",
+      "speedLimitOfList": "speed limit: {limit}, set on its list, which {command} shows",
       "othersSet": "({count, plural, one {profile {profiles} sets its own} other {# profiles set their own: {profiles}}})",
       "profileSets": "(profile {profile} sets it too; downloads with it use {value})",
       "reach": "(reaches {count, plural, one {# download} other {# downloads}}{stay, plural, =0 {} one {; # stays paused} other {; # stay paused}})",
@@ -2264,6 +2266,7 @@
       "pipeLinks": "--from - reads links piped in, such as: cat links.txt | arroxy add --from -",
       "cantReadFile": "Can't read {from}: name a file of links, or - for links piped in",
       "hostsMore": "{hosts}, {count, plural, one {# more site} other {# more sites}}",
+      "speedExpected": "a speed in bytes a second, such as 5M, 500K or 1.5G",
       "timeoutExpected": "a length of time, such as 30s, 10m or 1h30m",
       "allSitesNeedsFrom": "--all-sites goes with --from, which names a file of links",
       "nameToAdd": "Name a link to add, or --from a file of links",

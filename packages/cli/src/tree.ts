@@ -66,6 +66,7 @@ import { language, say } from "./say.ts";
 import { howManyValue, setPairs, stateOf, usage, usageSay } from "./values.ts";
 import {
   inputText,
+  measureText,
   noticeLines,
   pageHeadLines,
   pageProblemText,
@@ -2589,7 +2590,19 @@ const recordText = (
         lines.push(`  ${say("tree.settingValue", { value: settingValueOf(r, w) })}`);
     } else if (k === "inputs" && r["_tag"] === "add" && Array.isArray(v))
       lines.push("  inputs:", ...(v as ReadonlyArray<Obj>).map((x) => `    ${inputText(x)}`));
+    else if (k === "speedLimit" && typeof v === "number")
+      lines.push(`  ${flagName(k)}: ${measureText("rate", v)}`);
     else lines.push(`  ${flagName(k)}: ${valueText(v)}`);
+  // The speed limit a task follows that isn't its own, and whose it is.
+  const follows = r["followsSpeedLimit"] as Obj | undefined;
+  if (typeof follows?.["limit"] === "number" && follows["from"] !== "own") {
+    const limit = measureText("rate", follows["limit"]);
+    lines.push(
+      typeof follows["task"] === "string"
+        ? `  ${say("tree.speedLimitOfList", { limit, command: commandLine(["arroxy", "task", "show", follows["task"]]) })}`
+        : `  ${say("tree.speedLimitOfAdd", { limit })}`,
+    );
+  }
   // A setting with no value in its spec, and each preference a device's
   // leaves unset, by what `unsetValue` says of it.
   if (
@@ -3086,10 +3099,10 @@ export const changedLines = (
 ): ReadonlyArray<string> => {
   if (r["_tag"] === "setting") return [];
   const spec = (r["spec"] as Obj | undefined) ?? {};
-  const fields = new Set(
+  const fields = new Map(
     view.types
       .filter((t) => t.type === r["_tag"])
-      .flatMap((t) => t.variants.flatMap((v) => v.spec.map((f) => f.key))),
+      .flatMap((t) => t.variants.flatMap((v) => v.spec.map((f) => [f.key, f] as const))),
   );
   return changed.flatMap((p) => {
     const [field, choice] = p;
@@ -3102,7 +3115,10 @@ export const changedLines = (
     if (p.length !== 1 || typeof field !== "string" || !fields.has(field)) return [];
     const x = spec[field];
     const shipped = (r["shipped"] as Obj | undefined)?.[field];
-    return [`${flagName(field)}: ${x === undefined ? unsetValue({ shipped }, w) : valueText(x)}`];
+    const bytes = fields.get(field)!.bytes;
+    return [
+      `${flagName(field)}: ${x === undefined ? unsetValue({ shipped }, w) : bytes !== undefined && typeof x === "number" ? measureText(bytes, x) : valueText(x)}`,
+    ];
   });
 };
 

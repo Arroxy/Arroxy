@@ -7,7 +7,7 @@ import * as path from "node:path";
 import { Effect, Exit as EffectExit, Fiber, Option, Stream } from "effect";
 import { ConnectError, type Refused } from "@arroxy/client/session";
 import { Argument, Command, Flag } from "effect/cli";
-import { formatBytes } from "@arroxy/client/bytes";
+import { bytesOf, formatBytes } from "@arroxy/client/bytes";
 import { type FileTask, profileUnused } from "@arroxy/client/file";
 import { soundTilesOf, unusualSound } from "@arroxy/client/formats";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
@@ -1614,7 +1614,7 @@ export const reportAdded = (
 export const addCommand = (view: SchemaView) => {
   const flags = fieldFlags(
     view.choices,
-    ["profile", "remember", "ask", "again", "paused", "no-wait", "timeout", "set"],
+    ["profile", "remember", "ask", "again", "paused", "speed-limit", "no-wait", "timeout", "set"],
     {
       ask: true,
     },
@@ -1658,6 +1658,16 @@ export const addCommand = (view: SchemaView) => {
       paused: Flag.Boolean("paused").pipe(
         Flag.withDescription("Add the downloads without starting them, and return once added"),
         Flag.withDefault(false),
+      ),
+      speedLimit: Flag.String("speed-limit").pipe(
+        Flag.withDescription(
+          "How fast each of these downloads may go, such as 5M, 500K or 1.5G bytes a second, within the speed limit for downloads together",
+        ),
+        Flag.filterMap(
+          (typed) => Option.filter(Option.fromUndefinedOr(bytesOf(typed)), (n) => n > 0),
+          () => say("follow.speedExpected"),
+        ),
+        Flag.optional,
       ),
       noWait: Flag.Boolean("no-wait").pipe(
         Flag.withDescription("Return once added, without following"),
@@ -1740,6 +1750,10 @@ export const addCommand = (view: SchemaView) => {
             ...(i["remember"] === true ? { remember: true } : {}),
             ...(i["again"] === true ? { again: true } : {}),
             ...(i["paused"] === true ? { want: "paused" } : {}),
+            ...Option.match(i["speedLimit"] as Option.Option<number>, {
+              onNone: () => ({}),
+              onSome: (speedLimit) => ({ speedLimit }),
+            }),
             ...(Object.keys(choices).length === 0 ? {} : { choices }),
           })
           .pipe(
@@ -1776,6 +1790,7 @@ export const addCommand = (view: SchemaView) => {
       { command: "arroxy add --ask <link>", description: "Choose what the profile leaves open" },
       { command: "arroxy add --no-wait <link>", description: "Add it and return at once" },
       { command: "arroxy add --paused <link>", description: "Add it without starting it" },
+      { command: "arroxy add --speed-limit 2M <link>", description: "At most 2 MB a second" },
     ]),
   );
 };

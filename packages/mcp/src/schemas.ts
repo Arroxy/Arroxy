@@ -11,6 +11,7 @@
 // come from the contract's JSON Schema, so a field or a form the contract
 // adds appears here with no change.
 
+import { byteTypes } from "@arroxy/client/typedBytes";
 import { contractJsonSchema } from "@arroxy/contract/served";
 
 type Node = { readonly [k: string]: unknown };
@@ -47,7 +48,21 @@ let reader:
 const read = () => {
   if (reader !== undefined) return reader;
   const doc = contractJsonSchema() as Node;
-  const defs = doc["$defs"] as { readonly [name: string]: Node };
+  const served = doc["$defs"] as { readonly [name: string]: Node };
+  // A byte field takes a typed size too, which the adapter reads
+  // (untrusted.ts, `sizesRead`); told as a number alone, a host would
+  // refuse the text before the adapter sees it.
+  const defs = { ...served };
+  for (const name of Object.keys(byteTypes)) {
+    const of = served[name];
+    if (of !== undefined)
+      defs[name] = {
+        anyOf: [
+          { type: of["type"], words: `a number of ${String(of["description"])}` },
+          { type: "string", words: "a size such as 5M or 1.5G" },
+        ],
+      };
+  }
   const resolve = (n: Node): Node => {
     for (let at = n; ;) {
       const ref = at["$ref"];
@@ -239,8 +254,10 @@ const union = (fs: ReadonlyArray<Node>, notes: Notes): string => {
 };
 
 // One form in words: a list by its items, an object by its keys, a value by
-// its values (bare: a list's values are names, as find's fields) or type.
+// its values (bare: a list's values are names, as find's fields) or type;
+// a byte field's as `read` words them.
 const form = (n: Node, notes: Notes): string => {
+  if (typeof n["words"] === "string") return n["words"];
   if (n["type"] === "array")
     return `a list, each ${union(forms((n["items"] as Node | undefined) ?? {}), notes)}`;
   if (n["type"] === "object" || n["properties"] !== undefined)

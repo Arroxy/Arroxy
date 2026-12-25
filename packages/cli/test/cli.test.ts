@@ -1058,6 +1058,26 @@ it("sends a speed limit typed as 5M as 5000000 bytes per second, by its command 
   }
 });
 
+it("add --speed-limit 2M gives the downloads it adds a limit of 2000000 bytes per second, and refuses a speed in bits, adding nothing", async () => {
+  // Hand-written, modeled on AddReport (calls.ts) for one link added.
+  const reply = () => ({
+    outcome: "created",
+    add: { _tag: "add", key: "k" },
+    tasks: [{ ref: { _tag: "task", id: "t_a" }, input: 0, state: { _tag: "queued" } }],
+    skipped: [],
+    notices: [],
+  });
+  const add = (limit: string) =>
+    run(["add", "https://x.test/a", "--speed-limit", limit, "--no-wait"], reply);
+  expect((await add("2M")).calls[0]).toEqual({
+    method: "add",
+    payload: { inputs: [{ _tag: "link", url: "https://x.test/a" }], speedLimit: 2_000_000 },
+  });
+  const bits = await add("2Mb");
+  expect(bits.code).not.toBe(0);
+  expect(bits.calls.filter((c) => c.method === "add")).toEqual([]);
+});
+
 it("a raw call's payload saved with a byte order mark is read, and an empty one or one nested too deep to say where it breaks is refused saying so, sending nothing", async () => {
   const ref = '{"ref":{"_tag":"task","id":"7"}}';
   const bom = await run(["call", "get", `\uFEFF${ref}`], () => ({ _tag: "task" }));

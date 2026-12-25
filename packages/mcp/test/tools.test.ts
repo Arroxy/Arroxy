@@ -1249,6 +1249,8 @@ describe("what the adapter tells an agent", () => {
     expect(typeOf("get", "ref")).toEqual({ type: "object" });
     expect(typeOf("add", "inputs")).toEqual({ type: "array", items: { type: "object" } });
     expect(typeOf("find", "fields")).toEqual({ type: "array", items: { type: "string" } });
+    // A host refuses what a field's type leaves out, so a typed size's text is in it.
+    expect(typeOf("add", "speedLimit").anyOf).toContainEqual({ type: "string" });
     const said = (name: string, key: string) =>
       String((tool(name).inputSchema["properties"] as any)[key].description);
     expect(said("add", "again")).toMatch(/another copy/);
