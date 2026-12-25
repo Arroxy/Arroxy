@@ -1204,6 +1204,7 @@ export const makeEntries = (deps: EntriesDeps) => {
       }),
     // Pages, sets and counts of items, and what a person writes of one.
     items: library.items,
+    countDue: library.countDue,
     takeOut: library.takeOut,
     putBack: library.putBack,
     ofAdd,

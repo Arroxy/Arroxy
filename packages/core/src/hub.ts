@@ -169,6 +169,7 @@ export const makeHub = Effect.gen(function* () {
         return Stream.fromEffectRepeat(next);
       });
     });
+  const moves = new Map<Change["type"], number>();
   const append = (change: Change, at: number) => {
     const e: Entry = { seq: ++seq, change, gone: false, at };
     const k = `${change.type}:${change.key}`;
@@ -179,6 +180,7 @@ export const makeHub = Effect.gen(function* () {
       progressOf.delete(k);
     }
     if (change.progress === true) progressOf.set(k, e);
+    else moves.set(change.type, (moves.get(change.type) ?? 0) + 1);
     log.push(e);
     live++;
     for (; live > KEEP; head++) {
@@ -262,6 +264,8 @@ export const makeHub = Effect.gen(function* () {
         };
       }),
     current: () => seq,
+    // How many changes of records of `type` were logged, progress alone left out.
+    moved: (type: Change["type"]) => moves.get(type) ?? 0,
   };
 });
 export type Hub = Effect.Success<typeof makeHub>;

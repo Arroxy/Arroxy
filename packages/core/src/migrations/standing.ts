@@ -28,7 +28,7 @@ export const standing: ReadonlyArray<string> = [
     CHECK ((came_at IS NULL) = (came IS NULL OR came = 'unknown'))`,
   // When the person took it out of the Library; its files stay.
   `ALTER TABLE library_items ADD COLUMN taken_out INTEGER`,
-  // Worked out from the rest in each writer's transaction, never set alone:
+  // Worked out from the rest (\`due\`), never set alone:
   // where it shows (`src/standing.ts`, `Shown`; NULL: it has no files), its newest
   // result or that of what it holds, and how many things with files it
   // holds, lists aside.
@@ -38,13 +38,11 @@ export const standing: ReadonlyArray<string> = [
   `ALTER TABLE library_items ADD COLUMN chip TEXT`,
   `ALTER TABLE library_items ADD COLUMN things INTEGER NOT NULL DEFAULT 0 CHECK (things >= 0)`,
   `CREATE INDEX library_items_shown ON library_items (shown, newest) WHERE shown IS NOT NULL`,
-  // Whether those are due for every item, as after this migration, which
-  // can't follow lists that hold each other: the next start works them out.
-  `CREATE TABLE library_standing (
-  one  INTEGER PRIMARY KEY CHECK (one = 1),
-  due  INTEGER NOT NULL CHECK (due IN (0, 1))
-) STRICT`,
-  `INSERT INTO library_standing (one, due) VALUES (1, 1)`,
+  // Whether those of this item are still to be worked out: a list's, since
+  // what it holds changed, until somebody reads them, and every item's after
+  // this migration, which can't follow lists that hold each other.
+  `ALTER TABLE library_items ADD COLUMN due INTEGER NOT NULL DEFAULT 0 CHECK (due IN (0, 1))`,
+  `CREATE INDEX library_items_due ON library_items (due) WHERE due = 1`,
   // The list an entry turned out to be, once a task of it found one.
   `ALTER TABLE library_entries ADD COLUMN became_site TEXT`,
   `ALTER TABLE library_entries ADD COLUMN became_id TEXT
@@ -81,7 +79,7 @@ export const standing: ReadonlyArray<string> = [
 ) STRICT, WITHOUT ROWID`,
 
   // ---- What was recorded before.
-  `UPDATE library_items SET came = 'unknown'`,
+  `UPDATE library_items SET came = 'unknown', due = 1`,
   // The things a person's own tasks are for: an item's, a list's, by its
   // walk or its decisions, and the one another task makes for a link sent
   // twice.  An action's task names its source's item.

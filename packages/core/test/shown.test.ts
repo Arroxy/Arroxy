@@ -1,5 +1,6 @@
 // Where items show, as stored (shown.ts), against the rules read over the
-// whole library: what `settle` leaves alone must be what didn't change.
+// whole library: what `settle` leaves alone must be what didn't change, and
+// what a reader finds changed must have been told.
 
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -8,7 +9,6 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { openDatabase } from "../src/db.ts";
-import { itemKeyOf } from "../src/hub.ts";
 import { makeShown } from "../src/shown.ts";
 import { shownOf, type Thing } from "../src/standing.ts";
 
@@ -80,7 +80,8 @@ const storedAndTrue = (sql: SqlClient.SqlClient) =>
 it.effect("after any change, each item is stored as the whole library's rules say", () =>
   Effect.gen(function* () {
     const sql = yield* database;
-    const shown = makeShown(sql, () => Effect.void);
+    const told = new Set<string>();
+    const shown = makeShown(sql, (item) => Effect.sync(() => void told.add(item.id)));
     // A seeded generator (a linear congruential one), so a failure repeats.
     let seed = 20261224;
     const pick = (n: number) => {
@@ -100,6 +101,7 @@ it.effect("after any change, each item is stored as the whole library's rules sa
           yield* sql`INSERT INTO library_lists (site, id, kind, changes, newest_first, first_listed)
             VALUES (${S}, ${String(i)}, 'playlist', 0, 0, 1)`;
       }
+      let read = (yield* storedAndTrue(sql)).stored;
       for (let act = 1; act <= 40; act++) {
         const x = String(pick(n));
         const list = String(pick(lists));
@@ -123,50 +125,20 @@ it.effect("after any change, each item is stored as the whole library's rules sa
         // Alone, and as a page of a long list writes many at once.
         const writes = Effect.andThen(change, shown.settle(items));
         yield* sql.withTransaction(act % 2 === 0 ? writes : shown.settledOnce(writes));
+        const places = (rows: typeof read) => rows.map((i) => [i.id, i.shown]);
+        const written = yield* storedAndTrue(sql);
+        expect(places(written.stored), `round ${round}, act ${act}`).toEqual(places(written.true));
+        // What a list holds is counted once read, however many writes since.
+        if (pick(3) > 0) continue;
+        yield* shown.countDue;
         const now = yield* storedAndTrue(sql);
         expect(now.stored, `round ${round}, act ${act}`).toEqual(now.true);
+        const moved = now.stored.filter((i, n) => JSON.stringify(i) !== JSON.stringify(read[n]));
+        expect(moved.map((i) => i.id).filter((id) => !told.has(id))).toEqual([]);
+        told.clear();
+        read = now.stored;
       }
     }
-  }),
-);
-
-it.effect("a trash's removals, counted a few at once, leave each list with what it holds", () =>
-  Effect.gen(function* () {
-    const sql = yield* database;
-    const shown = makeShown(sql, () => Effect.void, 3);
-    // A holds B and the first five; B holds the rest.
-    const held = Array.from({ length: 10 }, (_, i) => String(i));
-    const holds = [["A", "B"], ...held.map((id, i) => [i < 5 ? "A" : "B", id] as const)] as const;
-    for (const id of ["A", "B", ...held])
-      yield* sql`INSERT INTO library_items (site, id, link) VALUES (${S}, ${id}, '')`;
-    for (const id of ["A", "B"])
-      yield* sql`INSERT INTO library_lists (site, id, kind, changes, newest_first, first_listed)
-        VALUES (${S}, ${id}, 'playlist', 0, 0, 1)`;
-    for (const [list, id] of holds)
-      yield* sql`INSERT INTO library_holds (list_site, list_id, site, id, since)
-        VALUES (${S}, ${list!}, ${S}, ${id!}, 1)`;
-    for (const [made, id] of held.entries())
-      yield* sql`INSERT INTO library_results (id, item_site, item_id, kind, part_copy, library_type,
-          made, volume, stem)
-        VALUES (${id}, ${S}, ${id}, 'video', 0, 'General', ${made + 1}, 'v', 's')`;
-    yield* shown.settle(held.map((id) => ({ site: S, id })));
-    const before = yield* storedAndTrue(sql);
-    expect(before.stored).toEqual(before.true);
-    const gone = ["9", "0", "8", "1", "7"];
-    yield* shown.batched(
-      new Set(gone.map((id) => itemKeyOf({ site: S, id }))),
-      Effect.forEach(gone, (id) =>
-        sql.withTransaction(
-          Effect.andThen(
-            sql`UPDATE library_results SET deleted = 100 WHERE id = ${id}`,
-            shown.removed({ site: S, id }),
-          ),
-        ),
-      ),
-    );
-    yield* sql.withTransaction(shown.catchUp([]));
-    const after = yield* storedAndTrue(sql);
-    expect(after.stored).toEqual(after.true);
   }),
 );
 
@@ -174,14 +146,14 @@ it.effect("the first start after the update works out every item, and later ones
   Effect.gen(function* () {
     const sql = yield* database;
     const shown = makeShown(sql, () => Effect.void);
-    yield* sql`INSERT INTO library_items (site, id, link, came) VALUES (${S}, 'V', '', 'unknown')`;
+    yield* sql`INSERT INTO library_items (site, id, link, came, due) VALUES (${S}, 'V', '', 'unknown', 1)`;
     yield* sql`INSERT INTO library_results (id, item_site, item_id, kind, part_copy, library_type,
         made, volume, stem) VALUES ('r', ${S}, 'V', 'video', 0, 'General', 5, 'v', 's')`;
     const stored = sql`SELECT shown, newest FROM library_items`;
-    yield* shown.settleDue;
+    yield* shown.countAll;
     expect(yield* stored).toEqual([{ shown: "entry", newest: 5 }]);
     yield* sql`UPDATE library_items SET shown = NULL`;
-    yield* shown.settleDue;
+    yield* shown.countAll;
     expect(yield* stored).toEqual([{ shown: null, newest: 5 }]);
   }),
 );

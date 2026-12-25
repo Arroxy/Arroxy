@@ -872,7 +872,14 @@ export const makeFront = (deps: {
   // across a write would mix the two, as a list's question whose row
   // predates a List more while its rows follow it reads as pending.
   const recordOf = (ref: Watched, withOffer: boolean, session: Session) =>
-    deps.snapshot(readRecord(ref, withOffer, session));
+    viewed(ref, readRecord(ref, withOffer, session));
+  // `read` of `of` in one snapshot.  A read of items has what their lists
+  // hold counted first, since a snapshot writes nothing, unless the Library
+  // is off, where no client is told of it.
+  const viewed = <A, E, R>(of: Obj, read: Effect.Effect<A, E, R>) =>
+    of["_tag"] === "item" && deps.off?.includes("library") !== true
+      ? Effect.andThen(tasks.entries.countDue, deps.snapshot(read))
+      : deps.snapshot(read);
   // The view a snapshot's read runs at, which a record of a watch says it was read at.
   const viewNow = Effect.flatMap(viewOf, (v) =>
     v === undefined
@@ -882,7 +889,8 @@ export const makeFront = (deps: {
   // A record with the view it was read at, as a watch sends it.
   // `fields`: those it will be cut to, so that what costs most can be left out.
   const recordViewed = (ref: Watched, session: Session, fields?: ReadonlyArray<string>) =>
-    deps.snapshot(
+    viewed(
+      ref,
       Effect.gen(function* () {
         const view = yield* viewNow;
         const record = yield* ref._tag === "queue"
@@ -2248,7 +2256,7 @@ export const makeFront = (deps: {
     if (tag === "reset_arroxy") return reset?.record(session) ?? Effect.succeed(absent(ref, tag));
     if (tag === "notes") return notesRecord(ref);
     if (tag === "schema") return Effect.sync(schemaRecord);
-    return deps.snapshot(readGot(ref, session));
+    return viewed(ref, readGot(ref, session));
   };
   const readGot = (ref: Obj, session: Session) =>
     Effect.gen(function* () {
@@ -4042,7 +4050,7 @@ export const makeFront = (deps: {
     session: Session,
     at: Micros,
     // Its `together` gains each result the check passed, and is read as
-    // `trash` runs.
+    // `trash` runs, which adds what it removed to its `gone`.
     removing: Removing,
   ) =>
     Effect.gen(function* () {
@@ -4075,7 +4083,10 @@ export const makeFront = (deps: {
             else revision = r.revision;
             if (r._tag === "removed") {
               passed.push({ id, revision: r.revision });
-              if (how === "remove") yield* tasks.transcript.stop(id, session);
+              if (how === "remove") {
+                removing.gone.push(id);
+                yield* tasks.transcript.stop(id, session);
+              }
             }
             if (r._tag === "changed_since") {
               // It stays after all, so its file is not one of those that go.
@@ -4123,8 +4134,6 @@ export const makeFront = (deps: {
       const look = Effect.map(removeEach(checked.passed, "look"), (r) => void (looked = r));
       const trash = Effect.gen(function* () {
         const done = dryRun ? undefined : yield* removeEach(looked.passed, "remove");
-        const gone = done?.passed.map((r) => r.id) ?? [];
-        if (gone.length > 0) yield* whole(deps.results.forget(gone, tasks.downloading));
         return removalReport(
           (done ?? looked).passed.length,
           [...checked.skipped, ...looked.skipped, ...(done?.skipped ?? [])],
@@ -4143,6 +4152,7 @@ export const makeFront = (deps: {
   const itemRemoval = (
     x: Extract<Planned, { _tag: "itemRemove" }>,
     dryRun: boolean,
+    session: Session,
     at: Micros,
   ): Effect.Effect<
     { readonly report: Obj; readonly trash?: Effect.Effect<Obj, unknown> },
@@ -4184,7 +4194,7 @@ export const makeFront = (deps: {
       };
       // It looks at each file that would go, which may take a while.
       const question = Effect.gen(function* () {
-        const asked = yield* deps.results.trashes.ask(x.key, at, tasks.downloading);
+        const asked = yield* deps.results.trashes.ask(x.key, at, tasks);
         if (asked === undefined) return refused("not_found").report;
         const { held, ...q } = asked;
         const yes = (code: "trash_listed" | "trash_unknown_too", more: Obj) => {
@@ -4217,7 +4227,8 @@ export const makeFront = (deps: {
           x.item.unknownToo === true,
           new Set(x.item.forGood),
           at,
-          tasks.downloading,
+          // The transcript being got for one ends with it, as on its own removal.
+          { ...tasks, removed: (id) => tasks.transcript.stop(id, session) },
           whole,
         );
         const now = (yield* tasks.entries.itemWritten(x.key)).revision;
@@ -4300,18 +4311,31 @@ export const makeFront = (deps: {
         yield* busy(
           Effect.gen(function* () {
             for (const a of after) if (a.look !== undefined) yield* goes(a.look);
-            for (const a of after) (report.results as Array<unknown>)[a.n] = yield* goes(a.run);
+            const ran = yield* Effect.exit(
+              Effect.gen(function* () {
+                for (const a of after) (report.results as Array<unknown>)[a.n] = yield* goes(a.run);
+              }),
+            );
+            // Asked once for all that went, a client that went included,
+            // since it reads each download that waits.
+            const gone = after.find((a) => a.removing !== undefined)?.removing?.gone ?? [];
+            if (gone.length > 0) yield* whole(deps.results.forget(gone, tasks));
+            yield* ran;
           }),
         );
         return report;
       }),
     );
+  // Held by a Get all that is missing while it adds, which for thousands of
+  // entries takes seconds: too long to hold `writes`.
+  const gettingMissing = Semaphore.makeUnsafe(1);
   // What a write's item `n` left for once `writes` is released: `run`, whose
   // report takes the place of its check's, once every `look` ran.
   interface After {
     readonly n: number;
     readonly look?: Effect.Effect<void, unknown>;
     readonly run: Effect.Effect<Obj, unknown>;
+    readonly removing?: Removing; // the call's, on each removal of results
   }
   // `write`'s part that holds `writes`, which its caller takes.
   // `proved`: the routes a site answered through just before (`askRoutes`).
@@ -4474,6 +4498,19 @@ export const makeFront = (deps: {
             message: "An atomic call holds no Find it",
             problems: locates,
           });
+        // Nor Get all that is missing, whose adds no rollback takes back.
+        const gets = batch.flatMap((item, n) =>
+          (item.patch as Obj | undefined)?.["getMissing"] !== undefined &&
+          (item.ref as Obj | undefined)?.["_tag"] === "item"
+            ? [{ path: ["batch", n, "patch", "getMissing"], ...said("get_missing_never_atomic") }]
+            : [],
+        );
+        if (gets.length > 0)
+          return yield* refuse({
+            _tag: "invalid",
+            message: "An atomic call holds no Get all that is missing",
+            problems: gets,
+          });
         const seen = new Set<string>();
         const twice = batch.flatMap((item, n) => {
           const key = refKey(item.ref);
@@ -4614,7 +4651,6 @@ export const makeFront = (deps: {
               (x._tag === "follow" ||
                 x._tag === "take_out" ||
                 x._tag === "put_back" ||
-                x._tag === "get_missing" ||
                 x._tag === "itemRemove") &&
               x.item.revision !== undefined
             ) {
@@ -5120,38 +5156,59 @@ export const makeFront = (deps: {
             continue;
           }
           if (x._tag === "get_missing") {
-            const { revision } = yield* tasks.entries.itemWritten(x.key);
-            const got =
-              x.item.revision !== undefined && x.item.revision !== revision
-                ? ({ _tag: "stale" } as const)
-                : yield* tasks.getMissing(x.key, x.sizeOk, session, dryRun);
-            const n = got._tag === "got" ? got.tasks + got.adds : 0;
-            results.push({
-              ref: x.item.ref,
-              revision,
-              outcome: got._tag !== "got" ? "refused" : n === 0 ? "unchanged" : "changed",
-              changed: [],
-              skipped:
-                got._tag === "stale"
-                  ? [skipEntry("changed_since", {}, undefined, 1, x.item.ref)]
-                  : got._tag === "asks"
-                    ? [
-                        skipEntry(
-                          "size_unconfirmed",
-                          { count: got.size.count, known: got.size.known, paused: false },
-                          ["patch", "getMissing", "sizeOk"],
-                          1,
-                          x.item.ref,
-                        ),
-                      ]
-                    : [],
-              reach: noReach,
-              notices: [],
-            });
+            // `dry`: checks it and says what it would do.  Else does it, as
+            // checked before, whatever this very call wrote since.
+            const get = (dry: boolean) =>
+              Effect.gen(function* () {
+                const { revision } = yield* tasks.entries.itemWritten(x.key);
+                const got =
+                  dry && x.item.revision !== undefined && x.item.revision !== revision
+                    ? ({ _tag: "stale" } as const)
+                    : yield* tasks.getMissing(x.key, x.sizeOk, session, dry);
+                const changes = got._tag === "got" && got.tasks + got.adds > 0;
+                const skipped =
+                  got._tag === "stale"
+                    ? [skipEntry("changed_since", {}, undefined, 1, x.item.ref)]
+                    : got._tag === "asks"
+                      ? [
+                          skipEntry(
+                            "size_unconfirmed",
+                            { count: got.size.count, known: got.size.known, paused: false },
+                            ["patch", "getMissing", "sizeOk"],
+                            1,
+                            x.item.ref,
+                          ),
+                        ]
+                      : [];
+                return {
+                  ref: x.item.ref,
+                  revision,
+                  outcome: got._tag !== "got" ? "refused" : changes ? "changed" : "unchanged",
+                  changed: [],
+                  skipped,
+                  reach: noReach,
+                  notices: [],
+                };
+              });
+            const would = yield* get(true);
+            // One at a time, each asked again what is missing, so two presses
+            // never add an entry twice.
+            if (!dryRun && would.outcome === "changed")
+              after.push({
+                n: results.length,
+                run: gettingMissing.withPermits(1)(
+                  Effect.map(get(false), (r) => ({
+                    ...r,
+                    outcome: skippedParts(r.outcome, x.skips),
+                    skipped: [...r.skipped, ...x.skips],
+                  })),
+                ),
+              });
+            results.push(would);
             continue;
           }
           if (x._tag === "itemRemove") {
-            const r = yield* itemRemoval(x, dryRun, at);
+            const r = yield* itemRemoval(x, dryRun, session, at);
             if (r.trash !== undefined) after.push({ n: results.length, run: r.trash });
             results.push(r.report);
             continue;
@@ -5159,7 +5216,8 @@ export const makeFront = (deps: {
           if (x._tag === "resultRemove") {
             removals ??= deps.results.removing();
             const r = yield* resultRemoval(x, dryRun, session, at, removals);
-            if (r.trash !== undefined) after.push({ n: results.length, ...r.trash });
+            if (r.trash !== undefined)
+              after.push({ n: results.length, ...r.trash, removing: removals });
             results.push(r.report);
             continue;
           }
@@ -5272,7 +5330,8 @@ export const makeFront = (deps: {
       ? findIn(p, session)
       : findInSnapshot(p, session);
   const findInSnapshot = (p: Obj, session: Session) =>
-    deps.snapshot(
+    viewed(
+      p["of"] as Obj,
       Effect.gen(function* () {
         const got = yield* findIn(p, session);
         const of = p["of"] as Obj;
@@ -5554,13 +5613,14 @@ export const makeFront = (deps: {
         if (got === "not_a_page") return yield* notAPage();
         const wanted =
           fields === undefined ? undefined : new Set(fields.map((f) => f.split(".")[0]!));
-        const records = (yield* Effect.forEach(got.keys, (k) =>
+        const { records, held } = yield* filled(got.keys, (k) =>
           Effect.flatMap(tasks.entries.itemRecord(k, wanted), withNewest),
-        )).filter((r): r is Obj => r !== undefined);
+        );
+        const next = got.after(held);
         return page(
           records,
           got.total === undefined ? {} : { total: got.total },
-          got.last === undefined ? undefined : tokenOf(got.last),
+          next === undefined ? undefined : tokenOf(next),
         );
       }
       if (of["_tag"] === "result") {
@@ -5990,7 +6050,8 @@ export const makeFront = (deps: {
           const stamps = new Map<string, string>();
           const read = (keys?: ReadonlyArray<string>) =>
             Effect.gen(function* () {
-              const { view, got } = yield* deps.snapshot(
+              const { view, got } = yield* viewed(
+                of,
                 Effect.gen(function* () {
                   const view = yield* viewNow;
                   const out: Array<{ key: string; record: Obj | undefined }> = [];
@@ -6318,7 +6379,7 @@ export const makeFront = (deps: {
         // fill of thousands lasts seconds, in which most may change.
         const readAt = new Map<string, number>();
         let readUpTo = -1;
-        const viewed = (ref: Watched) =>
+        const readNow = (ref: Watched) =>
           Effect.suspend(() => {
             readUpTo = hub.current();
             readAt.set(JSON.stringify(ref), readUpTo);
@@ -6350,7 +6411,7 @@ export const makeFront = (deps: {
                   ? Effect.succeed(undefined)
                   : read !== undefined
                     ? Effect.succeed(read)
-                    : viewed(ref),
+                    : readNow(ref),
                 (got) =>
                   readAnswer(
                     WatchEvent,

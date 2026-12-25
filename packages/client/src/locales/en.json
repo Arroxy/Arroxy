@@ -660,6 +660,7 @@
     "sleep_never_atomic": "Sleep when done can't be part of an all-or-nothing (atomic) change",
     "would_delete": "Deletes something that can't come back: use the delete tool",
     "locate_never_atomic": "Find it can't be part of an all-or-nothing (atomic) change: the place it records for a file can't be undone",
+    "get_missing_never_atomic": "Get all that is missing can't be part of an all-or-nothing (atomic) change",
     "transcript_never_atomic": "A transcript can't be part of an all-or-nothing (atomic) change: getting it from its site or saving it as a file can't be undone",
     "named_twice": "Named twice",
     "not_with_own_profile": "A task goes back to its add's profile or takes one of its own, not both",

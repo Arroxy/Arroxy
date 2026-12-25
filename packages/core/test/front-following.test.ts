@@ -87,6 +87,7 @@ const harness = (opts: {
       unfit: undefined,
       tasks: {
         entries: {
+          countDue: Effect.void,
           follow: library.follow,
           unfollow: library.unfollow,
           following: library.following,

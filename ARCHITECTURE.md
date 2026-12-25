@@ -947,10 +947,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A list holds what its adds kept, whatever its site lists now, and a hold ends only with the list's trash, never with a task's or an add's removal.
   A thing stands by itself when no list in the Library holds it, so a video got alone and later in a playlist is inside the playlist, and stands again once the playlist is gone.
   Where each item shows, its newest file, its count and its chip are stored with it, worked out again in the transaction of each write that moves them, so a page is read by index however large the library is.
-  Only a trash under way leaves the lists it empties behind, counting them once per hundred things and at its end, or at the next start after a crash, since each count reads all that a list holds.
+  Only a list's newest file, count and chip wait until somebody reads them, marked `due` meanwhile, since each count reads all that a list holds: so neither a download nor a removal costs more in a list of thousands, and a core that shows no Library counts one only as it starts.
   Why: worked out on each read they would cost a walk over every list, and folded in a client, two clients would disagree.
 - **Library records how each thing came: the person's own (they added it, acted on its file or downloaded it again), only through a list, or unknown.**
-  Each download says who it is for as it passes `begin` (`Making.by`), and Tasks says it for a link left out because another task already makes its item.
+  Each download says who it is for as it passes `begin` (`Making.by`), and Tasks says it for a link left out, or giving way, because another task already makes its item.
   What was recorded before this was kept, or came from an earlier Arroxy, is unknown, and unknown never reads as "only through a list".
   Why: a list's trash may take only what the list alone brought, and nothing else tells that apart once tasks and adds are removed.
 - **Take out hides a thing and keeps its files; only Move to trash removes them.**
@@ -959,7 +959,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Moving a list to the trash takes what only that list brought, and asks first** (`library-trash.ts`):
   what the person also got by itself, took out by itself, has through another list or is still downloading stays, and what is of unknown origin stays unless they say it goes too.
   A dry run of `remove` on the item answers the question and what it listed; the call that sends that back removes nothing else, and each result is judged again under its lock just before its files go.
-  A thing with a file its drive's trash won't take stays, named with why, and the question and the report offer `delete_for_good` for those very files, as removing a result does; one changed since Arroxy made it stays all the same.
+  A thing with a file its drive's trash won't take stays, named with why, and the question and the report offer `delete_for_good` for those very files, as removing a result does; one changed since Arroxy made it stays all the same, and so does one not found whose folder isn't there either, since Arroxy may only be unable to look there.
   A list's own cover and `.m3u` go once it holds nothing, by the same rule: where the trash won't take them, the question and the report name them, and they go for good only on that yes and only as Arroxy wrote them.
   A question is kept in memory, so after a restart it is asked again (`asks_first`).
   Trashing a list cut short leaves the list with what wasn't reached, and trashing it again finishes; the holds and marks it left without a reason end at once, or at the next start after a crash.

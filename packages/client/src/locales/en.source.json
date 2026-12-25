@@ -2467,6 +2467,10 @@
       "text": "Find it can't be part of an all-or-nothing (atomic) change: the place it records for a file can't be undone",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. \"Find it\" is the button that searches for a moved download; an all-or-nothing (atomic) call is one whose changes all happen or none do. Short, without a final period."
     },
+    "get_missing_never_atomic": {
+      "text": "Get all that is missing can't be part of an all-or-nothing (atomic) change",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. \"Get all that is missing\" is the button that downloads what a playlist kept that never arrived; an all-or-nothing (atomic) call is one whose changes all happen or none do. Short, without a final period."
+    },
     "transcript_never_atomic": {
       "text": "A transcript can't be part of an all-or-nothing (atomic) change: getting it from its site or saving it as a file can't be undone",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. An all-or-nothing (atomic) call is one whose changes all happen or none do. Short, without a final period."

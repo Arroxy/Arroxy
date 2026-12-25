@@ -3477,6 +3477,9 @@ export const problems = {
   transcript_never_atomic: e(
     "A transcript can't be part of an all-or-nothing (atomic) change: getting it from its site or saving it as a file can't be undone",
   ),
+  get_missing_never_atomic: e(
+    "Get all that is missing can't be part of an all-or-nothing (atomic) change",
+  ),
   named_twice: e("Named twice"),
   not_with_own_profile: e(
     "A task goes back to its add's profile or takes one of its own, not both",

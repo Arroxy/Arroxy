@@ -87,6 +87,7 @@ export const Chip = enumOf("Chip", {
   books: "Books and manga",
   pictures: "Pictures",
   documents: "Documents",
+  files: "Files",
 });
 export type Chip = typeof Chip.strict.Type;
 /** Where the Library shows a thing it has files of (GLOSSARY.md, Library). */

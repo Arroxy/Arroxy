@@ -9,6 +9,7 @@ import { Effect } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
 import type { ItemGroupKey, ItemWhere as ItemWhereSchema } from "@arroxy/contract/refs";
 import type { ItemKey } from "./library.ts";
+import { itemKeyOf } from "./hub.ts";
 import { fromRfc3339 } from "./time.ts";
 
 export type ItemWhere = typeof ItemWhereSchema.strict.Type;
@@ -33,8 +34,11 @@ export const makeLibraryPage = (
   sql: SqlClient.SqlClient,
   // The sites that words name: a key, a name or a host.
   siteKeys: (words: ReadonlyArray<string>) => ReadonlySet<string>,
-  // The states of an item's files, one per kind it has; none without any.
-  statesOf: (item: ItemKey) => Effect.Effect<ReadonlyArray<string>, unknown>,
+  // The states of each item's files, by `itemKeyOf`, one per kind it has;
+  // none for an item without any.
+  statesOf: (
+    items: ReadonlyArray<ItemKey>,
+  ) => Effect.Effect<ReadonlyMap<string, ReadonlyArray<string>>, unknown>,
 ) => {
   const listed = (xs: Iterable<unknown>) =>
     sql`(SELECT value FROM json_each(${JSON.stringify([...xs])}))`;
@@ -121,15 +125,10 @@ export const makeLibraryPage = (
           };
           const said = rows.filter(holds);
           if (w.result === undefined) return said;
-          const out: Array<Row> = [];
-          for (const r of said) {
-            const states = yield* statesOf(r);
-            if (
-              (states.length === 0 ? ["none"] : states).some((s) => w.result!.includes(s as never))
-            )
-              out.push(r);
-          }
-          return out;
+          const states = yield* statesOf(said);
+          return said.filter((r) =>
+            (states.get(itemKeyOf(r)) ?? ["none"]).some((s) => w.result!.includes(s as never)),
+          );
         });
   // The set of `w` as conditions of SQL alone.
   const condsOf = (w: ItemWhere) =>
@@ -149,8 +148,9 @@ export const makeLibraryPage = (
       }),
 
     /**
-     * Up to `limit` items of `w` after `from`, with the last one's place
-     * when more follow; the first page also says how many the set holds.
+     * Up to `limit` items of `w` after `from`; the first page also says how
+     * many the set holds.  `after`: the place the next page starts from when
+     * only the first so many of these are taken; undefined where none follow.
      * `not_a_page` for a place of another order.
      */
     page: (w: ItemWhere, order: ItemOrder, from: ItemPlace | undefined, limit: number) =>
@@ -174,12 +174,12 @@ export const makeLibraryPage = (
           ORDER BY ${order === "newest" ? sql`${newest} DESC, i.rowid DESC` : sql`i.rowid`}
           LIMIT ${Number.isFinite(limit) ? limit + 1 : -1}`;
         const shown = rows.slice(0, limit);
-        const last = shown.at(-1);
         const place = (r: Row): ItemPlace =>
           order === "newest" ? [-(r.newest ?? 0), -r.rowid] : [r.rowid];
         return {
           keys: shown.map(({ site, id }): ItemKey => ({ site, id })),
-          ...(rows.length > shown.length && last !== undefined ? { last: place(last) } : {}),
+          after: (taken: number) =>
+            taken > 0 && taken < rows.length ? place(rows[taken - 1]!) : undefined,
           ...(from !== undefined
             ? {}
             : {

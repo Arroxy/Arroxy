@@ -109,8 +109,19 @@ export interface OwnFiles {
     agreed: ReadonlySet<string>,
   ) => Effect.Effect<ReadonlyArray<OwnLeft>, unknown>;
 }
-/** The items a download of hasn't ended, among those asked about. */
-export type Busy = (items: ReadonlyArray<ItemKey>) => Effect.Effect<ReadonlySet<string>, unknown>;
+/** What goes on in Downloads, as Tasks tells it. */
+export interface Downloads {
+  /** Those of the items, by `itemKeyOf`, a download of hasn't ended.  Its cost is a look at every download that hasn't, whatever the items' number. */
+  readonly downloading: (
+    items: ReadonlyArray<ItemKey>,
+  ) => Effect.Effect<ReadonlySet<string>, unknown>;
+  /** Another answer once a download was added, changed or ended, so what `downloading` said may no longer hold.  Costs next to nothing. */
+  readonly downloadsMoved: Effect.Effect<string, unknown>;
+}
+/** What a trash is run with: `removed` is told each result it removed, as it goes. */
+export interface Running extends Downloads {
+  readonly removed: (result: string) => Effect.Effect<unknown, unknown>;
+}
 
 /** Runs one step of a trash, which nothing but the daemon's stop cuts in half. */
 export type Each = <A>(step: Effect.Effect<A, unknown>) => Effect.Effect<A, unknown>;
@@ -219,8 +230,8 @@ export const makeTrash = ({
       FROM json_each(${JSON.stringify([...keys].map(itemOfKey))}) k)`;
 
   // `item` with all it holds at any depth, and every list that holds one of
-  // them, as the rules read them.
-  const thingsOf = (item: ItemKey, busy: Busy) =>
+  // them, as the rules read them; without `downloads`, as if none went on.
+  const thingsOf = (item: ItemKey, downloads?: Downloads) =>
     Effect.gen(function* () {
       const rows = yield* sql<
         ItemKey & {
@@ -240,7 +251,7 @@ export const makeTrash = ({
             AND r.item_id = reached.id AND r.deleted IS NULL) AS own
         FROM reached LEFT JOIN library_items i ON i.site = reached.site AND i.id = reached.id`;
       const keys = new Set(rows.map(itemKeyOf));
-      const downloading = yield* busy(rows);
+      const downloading = yield* downloads?.downloading(rows) ?? Effect.succeed(new Set<string>());
       const holds = new Map<string, Set<string>>();
       for (const h of yield* sql<{ list_site: string; list_id: string; site: string; id: string }>`
         SELECT list_site, list_id, site, id FROM library_holds
@@ -291,14 +302,14 @@ export const makeTrash = ({
   const ask = (
     item: ItemKey,
     at: Micros,
-    busy: Busy,
+    downloads: Downloads,
   ): Effect.Effect<TrashQuestion | undefined, unknown> =>
     Effect.gen(function* () {
       const key = itemKeyOf(item);
       const known = yield* sql`
         SELECT 1 FROM library_items WHERE site = ${item.site} AND id = ${item.id}`;
       if (known.length === 0) return undefined;
-      const things = yield* thingsOf(item, busy);
+      const things = yield* thingsOf(item, downloads);
       const list = yield* isList(item);
       const sure = list ? listTrash(things, key, false) : undefined;
       const all = list ? listTrash(things, key, true) : undefined;
@@ -391,13 +402,13 @@ export const makeTrash = ({
   // Ends what the trash of `item` leaves without a reason: the holds of the
   // lists it let go, and how each thing with nothing left came.  Answers the
   // lists that hold nothing now and still have files of their own.
-  const letGo = (item: ItemKey, unknownToo: boolean, busy: Busy) =>
+  const letGo = (item: ItemKey, unknownToo: boolean, downloads: Downloads) =>
     sql.withTransaction(
       Effect.gen(function* () {
         const key = itemKeyOf(item);
         const list = yield* isList(item);
         yield* done(item);
-        const things = yield* thingsOf(item, busy);
+        const things = yield* thingsOf(item, downloads);
         const own = things.get(key)!;
         const after = list
           ? afterListTrash(things, listTrash(things, key, unknownToo).loose)
@@ -410,15 +421,10 @@ export const makeTrash = ({
             if (!now.holds.has(held)) holds.push({ list: itemOfKey(k), thing: itemOfKey(held) });
           if (now.came !== was.came || now.takenOut !== was.takenOut) forgotten.push(k);
         }
-        yield* shown.settledOnce(
-          Effect.andThen(
-            shown.letGo(
-              holds,
-              // One whose download goes on is still the person's own.
-              forgotten.map((k) => ({ item: itemOfKey(k), theirs: after.get(k)!.came !== "held" })),
-            ),
-            shown.catchUp([...things.keys()].map(itemOfKey)),
-          ),
+        yield* shown.letGo(
+          holds,
+          // One whose download goes on is still the person's own.
+          forgotten.map((k) => ({ item: itemOfKey(k), theirs: after.get(k)!.came !== "held" })),
         );
         // Those with files of their own still recorded, also from a trash
         // cut short before it came to them.  A trash of one of them under
@@ -447,16 +453,15 @@ export const makeTrash = ({
     });
 
   // `letGo`, tried once, since later the list may have been added again: one
-  // that fails has the next start count every item instead.  Only the
-  // daemon's stop leaves it to that start, which runs it before any client.
-  const letGoOnce = (item: ItemKey, unknownToo: boolean, busy: Busy, each: Each) =>
-    each(letGo(item, unknownToo, busy)).pipe(
+  // that fails leaves the holds.  Only the daemon's stop leaves it to the
+  // next start, which runs it before any client.
+  const letGoOnce = (item: ItemKey, unknownToo: boolean, downloads: Downloads, each: Each) =>
+    each(letGo(item, unknownToo, downloads)).pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterrupts(cause)
           ? Effect.failCause(cause)
           : Effect.gen(function* () {
               yield* Effect.logWarning(`the trash of ${itemKeyOf(item)} not finished`, cause);
-              yield* shown.markDue;
               yield* done(item);
               return [];
             }),
@@ -469,11 +474,11 @@ export const makeTrash = ({
    * go, which may lie on a slow drive.  One the trash won't take stays, and
    * nobody is asked about it here.
    */
-  const finishCutShort = (busy: Busy) =>
+  const finishCutShort = (downloads: Downloads) =>
     Effect.gen(function* () {
       for (const t of yield* sql<ItemKey & { readonly unknown_too: number }>`
         SELECT site, id, unknown_too FROM library_trashing WHERE unknown_too IS NOT NULL`)
-        yield* letGoOnce(t, t.unknown_too === 1, busy, (step) => step);
+        yield* letGoOnce(t, t.unknown_too === 1, downloads, (step) => step);
       const lists = yield* sql<ItemKey>`SELECT site, id FROM library_trashing`;
       return Effect.forEach(lists, (l) => dropFiles(l, lists, new Set()), { discard: true });
     });
@@ -492,7 +497,7 @@ export const makeTrash = ({
     unknownToo: boolean,
     agreed: ReadonlySet<string>,
     at: Micros,
-    busy: Busy,
+    downloads: Running,
     each: Each,
   ) =>
     Effect.gen(function* () {
@@ -502,7 +507,7 @@ export const makeTrash = ({
       asked.delete(listed);
       running.add(key);
       return yield* Effect.ensuring(
-        trashListed(item, q, unknownToo, agreed, at, busy, each),
+        trashListed(item, q, unknownToo, agreed, at, downloads, each),
         Effect.sync(() => void running.delete(key)),
       );
     });
@@ -513,7 +518,7 @@ export const makeTrash = ({
     unknownToo: boolean,
     agreed: ReadonlySet<string>,
     at: Micros,
-    busy: Busy,
+    downloads: Running,
     each: Each,
   ): Effect.Effect<Trashed, unknown> =>
     Effect.gen(function* () {
@@ -522,19 +527,31 @@ export const makeTrash = ({
       // What the rules take now, read again only once a hold, a mark or how
       // a thing came changed.
       let judged: { readonly version: number; readonly takes: ReadonlySet<string> } | undefined;
+      // What downloads now of the next hundred to go, asked again once a
+      // download moved: each ask looks at every one, so asking for each
+      // thing alone costs most of a trash beside thousands waiting.
+      let going:
+        | {
+            readonly moved: string;
+            readonly of: ReadonlySet<string>;
+            readonly now: ReadonlySet<string>;
+          }
+        | undefined;
       const stillTakes = (thing: string) =>
         Effect.gen(function* () {
           if (!whole) return true;
-          if ((yield* busy([itemOfKey(thing)])).has(thing)) return false;
+          const moved = yield* downloads.downloadsMoved;
+          if (going?.moved !== moved || !going.of.has(thing)) {
+            const of = new Set([thing]);
+            for (const r of toGo.values()) if (of.size < 100) of.add(r.thing);
+            going = { moved, of, now: yield* downloads.downloading([...of].map(itemOfKey)) };
+          }
+          if (going.now.has(thing)) return false;
           const version = shown.version();
           if (judged?.version !== version)
             judged = {
               version,
-              takes: listTrash(
-                yield* thingsOf(item, () => Effect.succeed(new Set<string>())),
-                key,
-                unknownToo,
-              ).takes,
+              takes: listTrash(yield* thingsOf(item), key, unknownToo).takes,
             };
           return judged.takes.has(thing);
         });
@@ -580,6 +597,7 @@ export const makeTrash = ({
                 toGo.delete(id);
                 if (met._tag === "removed") {
                   removed++;
+                  yield* downloads.removed(id);
                   continue;
                 }
                 left.push({ result: id, met });
@@ -596,9 +614,8 @@ export const makeTrash = ({
             sql`INSERT OR REPLACE INTO library_trashing (site, id, unknown_too)
               VALUES (${item.site}, ${item.id}, ${unknownToo ? 1 : 0})`,
           );
-          const things = new Set([...toGo.values()].map((r) => r.thing));
-          const ran = yield* Effect.exit(shown.batched(things, restore(removals)));
-          const lists = yield* letGoOnce(item, unknownToo, busy, each);
+          const ran = yield* Effect.exit(restore(removals));
+          const lists = yield* letGoOnce(item, unknownToo, downloads, each);
           for (const l of lists) own.push(...(yield* each(dropFiles(l, lists, agreed))));
           own.push(...(yield* each(listFiles.dropLeft(q.own, agreed))));
           yield* ran;
@@ -619,7 +636,7 @@ export const makeTrash = ({
       const ownNext =
         whole && asks.length > 0
           ? yield* ownOnceGone(
-              yield* thingsOf(item, busy),
+              yield* thingsOf(item, downloads),
               key,
               unknownToo,
               asks,

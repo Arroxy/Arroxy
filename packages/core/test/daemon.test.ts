@@ -177,10 +177,10 @@ it.effect(
       );
       yield* Effect.scoped(
         Effect.map(database, (db) =>
-          db.exec(`UPDATE library_standing SET due = 0;
-            INSERT INTO library_items (site, id, link, came, came_at, shown, newest, things, chip)
-              VALUES ('s', 'PL', '', 'added', 1, 'entry', 1, 1, 'videos'),
-                ('s', 'PM', '', 'added', 1, 'entry', 2, 2, 'videos');
+          db.exec(`
+            INSERT INTO library_items (site, id, link, came, came_at, shown, newest, things, chip, due)
+              VALUES ('s', 'PL', '', 'added', 1, 'entry', 1, 1, 'videos', 1),
+                ('s', 'PM', '', 'added', 1, 'entry', 2, 2, 'videos', 1);
             INSERT INTO library_items (site, id, link) VALUES ('s', 'V', '');
             INSERT INTO library_lists (site, id, kind, changes, newest_first, first_listed)
               VALUES ('s', 'PL', 'playlist', 0, 0, 1), ('s', 'PM', 'playlist', 0, 0, 1);
@@ -203,13 +203,13 @@ it.effect(
       yield* daemon.next("ready");
       const db = yield* database;
       expect(
-        db.prepare("SELECT id, came, shown, things FROM library_items ORDER BY id").all(),
+        db.prepare("SELECT id, came, shown, things, due FROM library_items ORDER BY id").all(),
       ).toEqual([
-        { id: "PL", came: null, shown: null, things: 0 },
-        { id: "PM", came: "added", shown: "entry", things: 1 },
-        { id: "V", came: null, shown: null, things: 0 },
-        { id: "W", came: null, shown: "inside", things: 0 },
-        { id: "X", came: null, shown: null, things: 0 },
+        { id: "PL", came: null, shown: null, things: 0, due: 0 },
+        { id: "PM", came: "added", shown: "entry", things: 1, due: 0 },
+        { id: "V", came: null, shown: null, things: 0, due: 0 },
+        { id: "W", came: null, shown: "inside", things: 0, due: 0 },
+        { id: "X", came: null, shown: null, things: 0, due: 0 },
       ]);
       expect(db.prepare("SELECT 1 FROM library_holds WHERE list_id = 'PL'").all()).toEqual([]);
     }),

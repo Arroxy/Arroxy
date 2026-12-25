@@ -563,7 +563,11 @@ it.effect(
       const h = yield* harness({
         open: "answered",
         results: {
-          removing: () => ({ together: new Set(), trashTakes: () => Effect.succeed("takes") }),
+          removing: () => ({
+            together: new Set(),
+            gone: [],
+            trashTakes: () => Effect.succeed("takes"),
+          }),
           removeResult: (id, _revision, how) =>
             Effect.gen(function* () {
               if (id === "a" && how !== "look") yield* pass(how === "judge" ? checking : trashing);

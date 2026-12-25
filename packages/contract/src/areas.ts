@@ -108,7 +108,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
       "trash_listed",
       "trash_unknown_too",
     ],
-    codes: ["asks_first", "trash_the_list"],
+    codes: ["asks_first", "trash_the_list", "get_missing_never_atomic"],
     removes: ["item"],
     removal: ["listed", "unknownToo"],
     report: ["trash"],

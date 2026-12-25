@@ -106,7 +106,13 @@ import { type CopyFile, copyThrough, type Made, same } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
 import { makeLibraryPage } from "./library-page.ts";
 import { makeShown, type Own, type ShownView } from "./shown.ts";
-import { type Busy, makeTrash, type OwnFiles, type OwnLeft, type OwnRow } from "./library-trash.ts";
+import {
+  type Downloads,
+  makeTrash,
+  type OwnFiles,
+  type OwnLeft,
+  type OwnRow,
+} from "./library-trash.ts";
 
 // What Library needs of Host: the folder `begin` makes, and the volume
 // records its files, offline state and learned name limits key by.  A
@@ -1187,6 +1193,8 @@ export interface LeftFile {
 export interface Removing {
   /** The results it removes, whose `goesToo` this is. */
   readonly together: Set<string>;
+  /** Those removed so far, for `forget` once the call is through them. */
+  readonly gone: Array<string>;
   readonly trashTakes: ReturnType<LibraryHost["trashLook"]>;
 }
 /** `removeResult`, whose comment says what each part does. */
@@ -3026,6 +3034,88 @@ export const makeLibrary = (
       state: j.state,
       gone: j.gone,
     }));
+
+  // `state` of each kind each of `items` has results of, by `itemKeyOf`, in
+  // two reads whatever their number: a filter by state asks it of every item
+  // the library has.
+  const statesOfItems = (items: ReadonlyArray<ItemKey>) =>
+    Effect.gen(function* () {
+      const asked = sql`(SELECT value ->> '$[0]' AS site, value ->> '$[1]' AS id
+        FROM json_each(${JSON.stringify(items.map((i) => [i.site, i.id]))}))`;
+      interface Of extends ItemKey {
+        readonly kind: string;
+      }
+      const results = new Map<
+        string,
+        {
+          readonly of: Of;
+          readonly deleted: boolean;
+          readonly parts: number;
+          readonly media: Array<{ part: string; volume: string; not_found: number | null }>;
+        }
+      >();
+      // CROSS JOIN: from the items asked for, each by its index.
+      for (const r of yield* sql<
+        Of & {
+          readonly result: string;
+          readonly deleted: number | null;
+          readonly parts: number;
+          readonly part: string | null;
+          readonly volume: string;
+          readonly not_found: number | null;
+        }
+      >`SELECT a.site, a.id, r.kind, r.id AS result, r.deleted,
+          (SELECT count(*) FROM library_result_parts p WHERE p.result = r.id) AS parts,
+          f.part, f.volume, f.not_found
+        FROM ${asked} a
+        CROSS JOIN library_results r
+          ON r.item_site = a.site AND r.item_id = a.id AND r.part_copy = 0
+        LEFT JOIN library_files f ON f.result = r.id AND f.output = 'media'`) {
+        const one = results.get(r.result) ?? {
+          of: { site: r.site, id: r.id, kind: r.kind },
+          deleted: r.deleted !== null,
+          parts: r.parts,
+          media: [],
+        };
+        results.set(r.result, one);
+        if (r.part !== null)
+          one.media.push({ part: r.part, volume: r.volume, not_found: r.not_found });
+      }
+      const of = new Map<string, Map<string, Array<ResultState>>>();
+      // `first`: as a kind of the item's own, else only beside one it has.
+      const add = (item: ItemKey, kind: string, s: ResultState, first: boolean) => {
+        const key = itemKeyOf(item);
+        const kinds = of.get(key) ?? new Map<string, Array<ResultState>>();
+        const states = kinds.get(kind);
+        if (states !== undefined) states.push(s);
+        else if (first) of.set(key, kinds.set(kind, [s]));
+      };
+      const judged: Array<readonly [Of, number, ResultState]> = [];
+      for (const r of results.values()) {
+        const s = yield* stateOf({ deleted: r.deleted, media: decidingOf(r.media) });
+        judged.push([r.of, r.parts, s]);
+        add(r.of, r.of.kind, s, true);
+      }
+      // A result, or one being made, counts for its kind and the other it may
+      // be recorded as, where the item has results of that kind.
+      const alike = (item: Of, parts: number, s: ResultState) => {
+        const other = alsoKept[item.kind];
+        if (other !== undefined && isOfKind(other, item.kind, parts)) add(item, other, s, false);
+      };
+      for (const [item, parts, s] of judged) alike(item, parts, s);
+      for (const m of yield* sql<Of & { readonly parts: number }>`
+        SELECT a.site, a.id, m.kind,
+          (SELECT count(*) FROM library_making_parts p WHERE p.task = m.task) AS parts
+        FROM ${asked} a
+        CROSS JOIN library_making m
+          ON m.item_site = a.site AND m.item_id = a.id AND m.part_copy = 0`) {
+        add(m, m.kind, "being_made", false);
+        alike(m, m.parts, "being_made");
+      }
+      return new Map(
+        [...of].map(([key, kinds]) => [key, [...kinds.values()].map(best)] as const),
+      ) as ReadonlyMap<string, ReadonlyArray<ResultState>>;
+    });
 
   const judgeEntry = (
     item: { readonly site: string; readonly id: string },
@@ -8874,29 +8964,24 @@ export const makeLibrary = (
     hold: shown.hold,
     became: shown.became,
     // Once these results are removed: forgets how their items came, but of
-    // those a download of goes on (`busy`).
-    forget: (results: ReadonlyArray<string>, busy: Busy) =>
+    // those a download of goes on.
+    forget: (results: ReadonlyArray<string>, { downloading }: Downloads) =>
       sql.withTransaction(
         Effect.gen(function* () {
           const items = yield* sql<ItemKey>`
             SELECT DISTINCT item_site AS site, item_id AS id FROM library_results
             WHERE id IN (SELECT value FROM json_each(${JSON.stringify(results)}))`;
-          const going = yield* busy(items);
+          const going = yield* downloading(items);
           yield* shown.forget(items.filter((i) => !going.has(itemKeyOf(i))));
         }),
       ),
     settledOnce: shown.settledOnce,
-    settleShown: shown.settleDue,
-    // How the Library shows an item, and pages, sets and counts of items.
+    settleShown: shown.countAll,
+    // How the Library shows an item, and pages, sets and counts of items,
+    // each read after `countDue`.
     shownView: (item: ItemKey): Effect.Effect<ShownView | undefined, unknown> => shown.view(item),
-    items: makeLibraryPage(sql, siteKeys, (item) =>
-      Effect.gen(function* () {
-        const kinds = yield* sql<{ kind: string }>`
-          SELECT DISTINCT kind FROM library_results
-          WHERE item_site = ${item.site} AND item_id = ${item.id} AND part_copy = 0`;
-        return yield* Effect.forEach(kinds, (k) => Effect.map(state(item, k.kind), (s) => s.state));
-      }),
-    ),
+    items: makeLibraryPage(sql, siteKeys, statesOfItems),
+    countDue: shown.countDue,
 
     // The gate before each step that makes the main output (ARCHITECTURE.md,
     // Library, "`begin` is Library's one gate"), idempotent.  `had` when
@@ -10160,7 +10245,7 @@ export const makeLibrary = (
       }),
 
     // What the removals of one call share.
-    removing: (): Removing => ({ together: new Set(), trashTakes: host.trashLook() }),
+    removing: (): Removing => ({ together: new Set(), gone: [], trashTakes: host.trashLook() }),
 
     // Removes a result: moves its files to the OS's trash, each to its own
     // volume's trash (`trashFile`), and keeps its record as deleted once every

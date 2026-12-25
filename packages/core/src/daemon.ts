@@ -1168,7 +1168,7 @@ export const runDaemon = (
       // settled before any task resumes, which settles its rework's replace,
       // and both before any client can reach a task.
       yield* library.settleOrphans;
-      const dropFiles = yield* library.trashes.finishCutShort(tasks.downloading);
+      const dropFiles = yield* library.trashes.finishCutShort(tasks);
       yield* Effect.forkIn(library.runChecks, core);
       yield* Effect.forkIn(tasks.followLibrary, core);
       yield* Effect.forkIn(tasks.removeFinished, core);

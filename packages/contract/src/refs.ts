@@ -314,6 +314,10 @@ export const EntryWhere = where("Entry", EntryId, {
 });
 
 export const ItemWhere = where("Item", ItemKey, {
+  text: optDescribed(
+    OwnText,
+    "Whose title, artist or other catalog field, file name, key or link contains this",
+  ),
   site: atSites,
   isList: optDescribed(Schema.Boolean, "Lists only, or none of them"),
   gone: optDescribed(Schema.Boolean, "Removed at its site"),

@@ -5,15 +5,18 @@
 // things it holds.  What is worked out is stored, so that a page of the
 // Library is read by index (library-page.ts).
 //
-// Every write here joins its caller's transaction, works out again what it
-// moved and tells clients of each item whose record changed, so no reader
-// sees the two disagree, but for the lists a trash under way empties
-// (`batched`).  Whoever records or removes a result says so
-// (`arrived`, `settle`).
+// Every write here joins its caller's transaction, works out again where
+// what it moved shows, and tells clients of each item whose record changed.
+// Whoever records or removes a result says so (`arrived`, `settle`).
 //
 // A change reaches the lists above an item, and what a list holds only once
 // that list enters or leaves the Library, so its cost follows the lists it
-// touches, never the library's size.
+// touches, never the library's size.  Only a list's chip, newest result and
+// number of things take reading all it holds.  So a write leaves those due
+// (`library_items.due`), and whoever reads them has them worked out first
+// (`countDue`): a playlist of thousands costs each of its downloads nothing
+// more, and is counted once however many ended since.  One that enters or
+// leaves the Library is counted at once.
 
 import { Effect } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
@@ -42,6 +45,7 @@ const chipOfKind: { readonly [K in typeof Kind.strict.Type]?: Chip } = {
   audio: "music",
   images: "pictures",
   documents: "documents",
+  files: "files",
   subtitles: "documents",
   transcript: "documents",
 };
@@ -53,6 +57,8 @@ interface Row extends ItemKey {
   readonly taken_out: number | null;
   readonly shown: Shown | null;
   readonly own: number;
+  readonly list: number; // it holds something
+  readonly newest: number | null;
 }
 interface HoldRow {
   readonly list_site: string;
@@ -81,8 +87,6 @@ export const makeShown = (
   sql: SqlClient.SqlClient,
   // Tells clients, once committed, that an item's record changed.
   itemChanged: (item: ItemKey) => Effect.Effect<void>,
-  // How many removals of a trash the lists above them are counted for at once.
-  batch = 100,
 ) => {
   // Counts the commits that changed a hold, a mark or how a thing came, the
   // facts that decide what a trash may take.
@@ -103,9 +107,11 @@ export const makeShown = (
         UNION
         SELECT h.list_site, h.list_id FROM up
           JOIN library_holds h ON h.site = up.site AND h.id = up.id)
-      SELECT i.site, i.id, i.rowid AS recorded, i.came, i.taken_out, i.shown,
+      SELECT i.site, i.id, i.rowid AS recorded, i.came, i.taken_out, i.shown, i.newest,
         EXISTS (SELECT 1 FROM library_results r
-          WHERE r.item_site = i.site AND r.item_id = i.id AND r.deleted IS NULL) AS own
+          WHERE r.item_site = i.site AND r.item_id = i.id AND r.deleted IS NULL) AS own,
+        EXISTS (SELECT 1 FROM library_holds h
+          WHERE h.list_site = i.site AND h.list_id = i.id) AS list
       FROM up JOIN library_items i ON i.site = up.site AND i.id = up.id`;
 
   // Where `rows` show, which with every item come all the lists above it.
@@ -118,11 +124,12 @@ export const makeShown = (
         WHERE (site, id) IN ${among(keys)}`)
         holds.get(itemKeyOf({ site: h.list_site, id: h.list_id }))?.add(itemKeyOf(h));
       const besides = new Set(
-        (yield* sql<ItemKey>`SELECT DISTINCT h.list_site AS site, h.list_id AS id
-          FROM library_holds h JOIN library_items i ON i.site = h.site AND i.id = h.id
-          WHERE (h.list_site, h.list_id) IN ${among(keys)}
-            AND i.shown IS NOT NULL AND i.taken_out IS NULL
-            AND (h.site, h.id) NOT IN ${among(keys)}`).map(itemKeyOf),
+        (yield* sql<ItemKey>`SELECT l.site, l.id FROM library_items l
+          WHERE (l.site, l.id) IN ${among(keys)} AND EXISTS (
+            SELECT 1 FROM library_holds h JOIN library_items i ON i.site = h.site AND i.id = h.id
+            WHERE h.list_site = l.site AND h.list_id = l.id
+              AND i.shown IS NOT NULL AND i.taken_out IS NULL
+              AND (h.site, h.id) NOT IN ${among(keys)})`).map(itemKeyOf),
       );
       return shownOf(
         new Map(
@@ -145,42 +152,39 @@ export const makeShown = (
       );
     });
 
-  // What `settledOnce` gathered; undefined outside one.
-  let gathered: Set<string> | undefined;
-  const settle = (changed: Iterable<ItemKey>): Effect.Effect<void, unknown> =>
+  // Where the items of `keys` show, and every other item that this moves.
+  const placed = (keys: Set<string>) =>
     Effect.gen(function* () {
-      const keys = new Set([...changed].map(itemKeyOf));
-      if (gathered !== undefined) {
-        for (const k of keys) gathered.add(k);
-        return;
-      }
       const opened = new Set<string>(); // the lists whose held things are in `keys`
-      let rows: ReadonlyArray<Row>;
-      let shown: ReadonlyMap<string, Shown>;
       for (;;) {
-        rows = yield* withListsAbove(keys);
-        shown = yield* work(rows);
+        const rows = yield* withListsAbove(keys);
+        const shown = yield* work(rows);
         const turned = rows
           .filter((r) => inLibrary(r.shown) !== inLibrary(shown.get(itemKeyOf(r))))
           .map(itemKeyOf)
           .filter((k) => !opened.has(k));
-        if (turned.length === 0) break;
+        if (turned.length === 0)
+          return rows.map((r) => ({ ...r, shown: shown.get(itemKeyOf(r)) ?? null }));
         for (const k of turned) opened.add(k);
         for (const h of yield* sql<ItemKey>`SELECT DISTINCT site, id FROM library_holds
           WHERE (list_site, list_id) IN ${among(turned)}`)
           keys.add(itemKeyOf(h));
       }
-      // What each holds is counted once however many of its lists hold it,
-      // and nothing taken out is, nor what only that holds.  A list is
-      // sorted under what most of it is, and a video whose sound was saved
-      // too under Videos, which comes first.
-      const moved = yield* sql<ItemKey>`
+    });
+  const asTable = (rows: ReadonlyArray<Row>) => sql`
+    SELECT k.value ->> 'site' AS site, k.value ->> 'id' AS id, k.value ->> 'shown' AS shown
+    FROM json_each(${JSON.stringify(rows.map(({ site, id, shown }) => ({ site, id, shown })))}) k`;
+
+  // Stores where `rows` show, with what each holds counted.  A thing counts
+  // once however many of its lists hold it, and nothing taken out does, nor
+  // what only that holds.  A list is sorted under what most of it is, and a
+  // video whose sound was saved too under Videos, which comes first.
+  const count = (rows: ReadonlyArray<Row>) =>
+    rows.length === 0
+      ? Effect.succeed([])
+      : sql<ItemKey>`
         WITH RECURSIVE
-          now (site, id, shown) AS (
-            SELECT k.value ->> 'site', k.value ->> 'id', k.value ->> 'shown'
-            FROM json_each(${JSON.stringify(
-              rows.map((r) => ({ site: r.site, id: r.id, shown: shown.get(itemKeyOf(r)) ?? null })),
-            )}) k),
+          now (site, id, shown) AS (${asTable(rows)}),
           under (top_site, top_id, site, id) AS (
             SELECT site, id, site, id FROM now
             UNION
@@ -203,30 +207,59 @@ export const makeShown = (
               ORDER BY count(DISTINCT coalesce(thing, '')) DESC, ${JSON.stringify(chipOrder)} ->> chip)
             FROM has GROUP BY top_site, top_id, chip)
         UPDATE library_items
-        SET shown = n.shown, newest = n.newest, things = n.things, chip = n.chip
+        SET shown = n.shown, newest = n.newest, things = n.things, chip = n.chip, due = 0
         FROM (SELECT now.site, now.id, now.shown, c.newest, coalesce(c.things, 0) AS things, h.chip
           FROM now LEFT JOIN counted c ON c.site = now.site AND c.id = now.id
           LEFT JOIN chips h ON h.site = now.site AND h.id = now.id AND h.nth = 1) AS n
         WHERE library_items.site = n.site AND library_items.id = n.id
           AND (library_items.shown IS NOT n.shown OR library_items.newest IS NOT n.newest
-            OR library_items.things <> n.things OR library_items.chip IS NOT n.chip)
+            OR library_items.things <> n.things OR library_items.chip IS NOT n.chip
+            OR library_items.due = 1)
         RETURNING library_items.site, library_items.id`;
-      for (const item of moved) yield* itemChanged(item);
-    });
 
-  // The items of each trash under way (`batched`), and those removed whose
-  // lists are still to be counted.
-  const batches = new Set<ReadonlySet<string>>();
-  const uncounted = new Set<string>();
-  const catchUp = (items: ReadonlyArray<ItemKey>) =>
+  // How often a list was left due, and how many of those are counted.
+  let left = 0;
+  let counted = 0;
+  // Stores where `lists` show; the rest is due.  Answers those whose record
+  // this changed: one already due was told of, and is counted before a read.
+  const leaveDue = (lists: ReadonlyArray<Row>) =>
+    Effect.suspend(() => {
+      if (lists.length === 0) return Effect.succeed([]);
+      left++;
+      return sql<ItemKey>`
+        UPDATE library_items SET shown = n.shown, due = 1 FROM (${asTable(lists)}) AS n
+        WHERE library_items.site = n.site AND library_items.id = n.id
+          AND (library_items.due = 0 OR library_items.shown IS NOT n.shown)
+        RETURNING library_items.site, library_items.id`;
+    });
+  const countAll = sql.withTransaction(
     Effect.gen(function* () {
-      const waited = [...uncounted];
-      yield* settle([...items, ...waited.map(itemOfKey)]);
-      yield* sql.afterCommit(
-        Effect.sync(() => {
-          for (const k of waited) uncounted.delete(k);
-        }),
-      );
+      const until = left;
+      const due = yield* sql<ItemKey>`SELECT site, id FROM library_items WHERE due = 1`;
+      if (due.length > 0) yield* count(yield* placed(new Set(due.map(itemKeyOf))));
+      yield* sql.afterCommit(Effect.sync(() => void (counted = until)));
+    }),
+  );
+  const countDue = Effect.suspend(() => (left === counted ? Effect.void : countAll));
+
+  // What `settledOnce` gathered; undefined outside one.
+  let gathered: Set<string> | undefined;
+  const settle = (changed: Iterable<ItemKey>): Effect.Effect<void, unknown> =>
+    Effect.gen(function* () {
+      const keys = new Set([...changed].map(itemKeyOf));
+      if (gathered !== undefined) {
+        for (const k of keys) gathered.add(k);
+        return;
+      }
+      const rows = yield* placed(keys);
+      // One that enters or leaves the Library is counted now, so that each
+      // one shown has a chip and a newest file.
+      const later = (r: Row) => r.list === 1 && r.newest !== null && r.shown !== null;
+      const moved = [
+        ...(yield* count(rows.filter((r) => !later(r)))),
+        ...(yield* leaveDue(rows.filter(later))),
+      ];
+      for (const item of moved) yield* itemChanged(item);
     });
 
   // An item of `library_items` with no result left and nothing it holds.
@@ -265,59 +298,63 @@ export const makeShown = (
         RETURNING site, id`;
       if (held.length === 0) return;
       yield* factsChanged;
-      // One without files, as each entry is when its list is first added,
-      // moves nothing.
+      // One that never had files, as each entry is when its list is first
+      // added, moves nothing.
       yield* settle(
-        yield* sql<ItemKey>`SELECT site, id FROM library_items
-          WHERE shown IS NOT NULL AND (site, id) IN ${among(held.map(itemKeyOf))}`,
+        yield* sql<ItemKey>`SELECT site, id FROM library_items i
+          WHERE (site, id) IN ${among(held.map(itemKeyOf))}
+            AND (shown IS NOT NULL OR EXISTS (SELECT 1 FROM library_results r
+              WHERE r.item_site = i.site AND r.item_id = i.id))`,
       );
     });
 
+  /**
+   * How the Library shows `item`, as its record says it (the contract's
+   * `ItemRecord.library`); undefined while it has no files.
+   */
+  const view = (item: ItemKey): Effect.Effect<ShownView | undefined, unknown> =>
+    Effect.gen(function* () {
+      const i = (yield* sql<{
+        shown: Shown | null;
+        chip: Chip;
+        newest: number;
+        things: number;
+        taken_out: number | null;
+        list: number;
+      }>`SELECT shown, chip, newest, things, taken_out, EXISTS (SELECT 1 FROM library_holds h
+          WHERE h.list_site = i.site AND h.list_id = i.id) AS list
+        FROM library_items i WHERE site = ${item.site} AND id = ${item.id}`)[0];
+      if (i === undefined || i.shown === null) return undefined;
+      // What it holds, down to each thing taken out, whose own it leaves.
+      const lacks =
+        i.list === 0
+          ? undefined
+          : (yield* sql<{ out: number; removed: number }>`
+              WITH RECURSIVE under (site, id) AS (
+                SELECT site, id FROM library_holds
+                WHERE list_site = ${item.site} AND list_id = ${item.id}
+                UNION
+                SELECT h.site, h.id FROM under u
+                  JOIN library_items i ON i.site = u.site AND i.id = u.id AND i.taken_out IS NULL
+                  JOIN library_holds h ON h.list_site = u.site AND h.list_id = u.id)
+              SELECT coalesce(sum(i.shown IS NOT NULL AND i.taken_out IS NOT NULL), 0) AS out,
+                coalesce(sum(i.shown IS NULL AND EXISTS (SELECT 1 FROM library_results r
+                  WHERE r.item_site = i.site AND r.item_id = i.id)), 0) AS removed
+              FROM under u JOIN library_items i ON i.site = u.site AND i.id = u.id
+              WHERE NOT (i.site = ${item.site} AND i.id = ${item.id})`)[0]!;
+      return {
+        shown: i.shown === "taken_out" && i.taken_out === null ? "inside_taken_out" : i.shown,
+        chip: i.chip,
+        newest: i.newest as Micros,
+        things: i.things,
+        ...(lacks === undefined || lacks.out === 0 ? {} : { takenOut: lacks.out }),
+        ...(lacks === undefined || lacks.removed === 0 ? {} : { removed: lacks.removed }),
+        ...(i.taken_out === null ? {} : { takenOutSince: i.taken_out as Micros }),
+      };
+    });
+
   return {
-    /**
-     * How the Library shows `item`, as its record says it (the contract's
-     * `ItemRecord.library`); undefined while it has no files.
-     */
-    view: (item: ItemKey): Effect.Effect<ShownView | undefined, unknown> =>
-      Effect.gen(function* () {
-        const i = (yield* sql<{
-          shown: Shown | null;
-          chip: Chip;
-          newest: number;
-          things: number;
-          taken_out: number | null;
-          list: number;
-        }>`SELECT shown, chip, newest, things, taken_out, EXISTS (SELECT 1 FROM library_holds h
-            WHERE h.list_site = i.site AND h.list_id = i.id) AS list
-          FROM library_items i WHERE site = ${item.site} AND id = ${item.id}`)[0];
-        if (i === undefined || i.shown === null) return undefined;
-        // What it holds, down to each thing taken out, whose own it leaves.
-        const lacks =
-          i.list === 0
-            ? undefined
-            : (yield* sql<{ out: number; removed: number }>`
-                WITH RECURSIVE under (site, id) AS (
-                  SELECT site, id FROM library_holds
-                  WHERE list_site = ${item.site} AND list_id = ${item.id}
-                  UNION
-                  SELECT h.site, h.id FROM under u
-                    JOIN library_items i ON i.site = u.site AND i.id = u.id AND i.taken_out IS NULL
-                    JOIN library_holds h ON h.list_site = u.site AND h.list_id = u.id)
-                SELECT coalesce(sum(i.shown IS NOT NULL AND i.taken_out IS NOT NULL), 0) AS out,
-                  coalesce(sum(i.shown IS NULL AND EXISTS (SELECT 1 FROM library_results r
-                    WHERE r.item_site = i.site AND r.item_id = i.id)), 0) AS removed
-                FROM under u JOIN library_items i ON i.site = u.site AND i.id = u.id
-                WHERE NOT (i.site = ${item.site} AND i.id = ${item.id})`)[0]!;
-        return {
-          shown: i.shown === "taken_out" && i.taken_out === null ? "inside_taken_out" : i.shown,
-          chip: i.chip,
-          newest: i.newest as Micros,
-          things: i.things,
-          ...(lacks === undefined || lacks.out === 0 ? {} : { takenOut: lacks.out }),
-          ...(lacks === undefined || lacks.removed === 0 ? {} : { removed: lacks.removed }),
-          ...(i.taken_out === null ? {} : { takenOutSince: i.taken_out as Micros }),
-        };
-      }),
+    view,
     /**
      * The person got `item` itself, asked for at `at`: it is theirs from
      * now on, whatever lists hold it, and a mark set before they asked is
@@ -391,40 +428,8 @@ export const makeShown = (
           WHERE site = ${item.site} AND id = ${item.id} AND taken_out IS NOT NULL
             AND ${nothingLeft} RETURNING site`;
         if (lifted.length > 0) yield* itemChanged(item);
-        const key = itemKeyOf(item);
-        if (![...batches].some((b) => b.has(key))) return yield* settle([item]);
-        const gone = yield* sql`
-          UPDATE library_items SET shown = NULL, newest = NULL, things = 0, chip = NULL
-          WHERE site = ${item.site} AND id = ${item.id} AND shown IS NOT NULL
-            AND ${nothingLeft} RETURNING site`;
-        if (gone.length > 0) yield* itemChanged(item);
-        uncounted.add(key);
-        if (uncounted.size >= batch) yield* catchUp([]);
+        yield* settle([item]);
       }),
-    /**
-     * Runs `trash`, which removes results of `items` one by one.  Meanwhile
-     * the lists above them are counted once for every `batch` removals, since
-     * each count reads all that a list holds, and whoever ends the trash
-     * calls `catchUp`.
-     */
-    batched: <A>(
-      items: ReadonlySet<string>,
-      trash: Effect.Effect<A, unknown>,
-    ): Effect.Effect<A, unknown> =>
-      Effect.suspend(() => {
-        batches.add(items);
-        return Effect.ensuring(
-          trash,
-          Effect.sync(() => void batches.delete(items)),
-        );
-      }),
-    /**
-     * Counts what the removals of a trash left uncounted, and `items`: all
-     * that the trash reached, since after a crash nothing else says which.
-     */
-    catchUp,
-    /** Has the next start work out every item again (`settleDue`). */
-    markDue: sql`UPDATE library_standing SET due = 1`,
     /**
      * Forgets how these came, of which nothing is left and no download goes
      * on, as the caller asked in this transaction: what brings one back says
@@ -474,7 +479,8 @@ export const makeShown = (
             FROM json_each(${JSON.stringify(forgotten)}) k) AS f
           WHERE library_items.site = f.site AND library_items.id = f.id`;
         yield* factsChanged;
-        for (const f of forgotten) yield* itemChanged(f.item);
+        const told = [...holds.map((h) => h.list), ...forgotten.map((f) => f.item)];
+        for (const k of new Set(told.map(itemKeyOf))) yield* itemChanged(itemOfKey(k));
         yield* settle([
           ...holds.flatMap((h) => [h.list, h.thing]),
           ...forgotten.map((f) => f.item),
@@ -484,8 +490,7 @@ export const makeShown = (
     settle,
     /**
      * Runs `writes`, a transaction's body that writes many of these, and
-     * works out what they moved once, at its end: each alone counts again
-     * all that the lists above it hold.
+     * works out what they moved once, at its end.
      */
     settledOnce: <A>(writes: Effect.Effect<A, unknown>): Effect.Effect<A, unknown> =>
       Effect.suspend(() => {
@@ -498,16 +503,12 @@ export const makeShown = (
         );
       }),
     /**
-     * Works out every item once when a migration left that due; before the
-     * core serves anyone, since `settle` reads what is stored.
+     * Works out what is due, before a read of items, outside its snapshot.
+     * At a start, before the core serves anyone, it is `countAll`: what the
+     * last run left due, and every item after the migration that brought
+     * this, since `settle` reads what is stored.
      */
-    settleDue: sql.withTransaction(
-      Effect.gen(function* () {
-        const due = yield* sql`SELECT 1 FROM library_standing WHERE due = 1`;
-        if (due.length === 0) return;
-        yield* settle(yield* sql<ItemKey>`SELECT site, id FROM library_items`);
-        yield* sql`UPDATE library_standing SET due = 0`;
-      }),
-    ),
+    countDue,
+    countAll,
   };
 };

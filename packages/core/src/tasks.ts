@@ -7622,7 +7622,13 @@ export const makeTasks = (
         m.item_site === null
           ? ((yield* lists.decisionOf(task))?.leadsTo ?? itemOfTaskRow(m))
           : itemOfTaskRow(m);
-      if (item !== undefined) yield* library.own(item, "added", yield* now, inputUrl(m));
+      if (item === undefined) return;
+      // The person's own already, once it is read: until then it has no item.
+      const at = yield* now;
+      const first = yield* addRow(m.add_key);
+      if (first !== undefined && askedFor(m, first, at).own !== undefined)
+        if ((yield* library.item(item, false)) === undefined) return;
+      yield* library.own(item, "added", at, inputUrl(m));
     });
   // Task `t` is left out for `task`.
   const ownTaskLeftOut = (t: TaskRow, a: AddRow, task: string) =>
@@ -16604,6 +16610,7 @@ export const makeTasks = (
         // the other goes on, so a wait on the add never sees it still stopped.
         yield* takeLink(target, linkNow(t), { device: a.device, client: a.client } as Session);
         yield* repeated(t, u);
+        yield* ownTaskLeftOut(t, a, target);
         gaveWay.add(id);
         yield* removeNow(id);
         yield* hub.publish({ type: "task", key: target });
@@ -18639,6 +18646,7 @@ export const makeTasks = (
           readonly facts?: Obj;
         },
         session: Session,
+        verdicts?: Verdicts,
       ) => Effect.Effect<AgainMade, unknown>)
     | undefined;
   type AgainMade = {
@@ -26026,11 +26034,8 @@ export const makeTasks = (
   // until its probe finds one.
   const downloading = (items: ReadonlyArray<ItemKey>) =>
     Effect.gen(function* () {
-      const tasks = yield* unendedOf(items);
+      // The entries first, in one read: most of a list's, each a row more.
       const out = new Set<string>();
-      for (const item of items)
-        for (const t of tasks(item))
-          if (t.shown && !isListTask((yield* taskRow(t.id))!)) out.add(itemKeyOf(item));
       for (const d of yield* sql<ItemKey>`
         WITH asked (site, id) AS (
           SELECT k.value ->> 'site', k.value ->> 'id' FROM json_each(${JSON.stringify(items)}) k)
@@ -26039,9 +26044,14 @@ export const makeTasks = (
           WHERE t.ended IS NULL AND d.is_list = 0 AND (d.leads_site, d.leads_id) IN asked
         UNION SELECT e.leads_site, e.leads_id FROM tasks_tasks t
           JOIN tasks_adds a ON a.key = t.add_key
-          JOIN library_entries e ON e.id = a.facts ->> 'entry'
+          JOIN library_entries e ON e.id = ${sql.literal(saidIn("a.facts", "$.entry"))}
           WHERE t.ended IS NULL AND (e.leads_site, e.leads_id) IN asked`)
         out.add(itemKeyOf(d));
+      const rest = items.filter((i) => !out.has(itemKeyOf(i)));
+      const tasks = yield* unendedOf(rest);
+      for (const item of rest)
+        for (const t of tasks(item))
+          if (t.shown && !isListTask((yield* taskRow(t.id))!)) out.add(itemKeyOf(item));
       return out as ReadonlySet<string>;
     });
 
@@ -26103,14 +26113,19 @@ export const makeTasks = (
   const verdictOfLink = (
     r: Link,
     asList: boolean | undefined,
+    known?: Verdicts,
     keyed?: ItemKey,
     except?: string,
   ) => {
     const item = takenItem(r, asList, keyed);
     return item === undefined
       ? Effect.succeed(undefined)
-      : Effect.map(verdictsOf([item], except), ({ verdict }) => verdict(item));
+      : known !== undefined
+        ? Effect.succeed(known(item))
+        : Effect.map(verdictsOf([item], except), ({ verdict }) => verdict(item));
   };
+  // `verdictsOf`'s answer, asked of many items at once.
+  type Verdicts = Effect.Success<ReturnType<typeof verdictsOf>>["verdict"];
   // Whether task `t` takes its link's list: as its choices say, except that
   // a list its probe found no list behind, as a Mix can turn out to be just
   // its video, is the item it found, as the task's record shows it.
@@ -26165,7 +26180,7 @@ export const makeTasks = (
         as.own === undefined ? [mine.layer, addLayerOf(a)] : [as.own[mine.at], as.own.add];
       const duplicates = layers.find((l) => l.values?.["duplicates"] !== undefined);
       if (duplicates?.values?.["duplicates"] === "again") return undefined;
-      const v = yield* verdictOfLink(r, false, itemOfTaskRow(t), t.add_key);
+      const v = yield* verdictOfLink(r, false, undefined, itemOfTaskRow(t), t.add_key);
       return v === undefined || v._tag === "had" || (yield* goesOnWith(t, v)) ? undefined : v.task;
     });
   // Whether `t` goes on with the download whose very link stopped working,
@@ -26331,7 +26346,7 @@ export const makeTasks = (
       const r = sites().rules.recognize(inputUrl(t));
       if (r._tag !== "link") return undefined;
       const asList = takesItsList(t, (yield* planOf(t, a)).choices, r.names);
-      const v = yield* verdictOfLink(r, asList, itemOfTaskRow(t));
+      const v = yield* verdictOfLink(r, asList, undefined, itemOfTaskRow(t));
       if (v?._tag === "in_downloads") return v;
       const u = yield* continuedBy(t);
       if (u !== undefined) return { _tag: "continues", task: u.id } as const;
@@ -28213,6 +28228,15 @@ export const makeTasks = (
     isRemake: (id: string) => Effect.map(taskRow(id), (t) => t !== undefined && remakes(t)),
 
     downloading,
+    // A new download counts from its commit: the hub hears of many added at
+    // once only when all of them are readied.
+    downloadsMoved: Effect.suspend(() => {
+      const moved = hub.moved("task");
+      return Effect.map(
+        sql<{ newest: number | null }>`SELECT max(rowid) AS newest FROM tasks_tasks`,
+        (r) => `${moved}:${r[0]?.newest ?? 0}`,
+      );
+    }),
 
     // Get all that is missing of a list (the contract's `getMissing`), or
     // the size that asks a yes `ok` doesn't cover.
@@ -28230,7 +28254,12 @@ export const makeTasks = (
               session,
               false,
             );
-          for (const { _tag: _, ...call } of again) yield* addLate!(call, session);
+          const { verdict } = yield* verdictsOf(
+            takings(again.flatMap((c) => c.inputs)).flatMap((t) =>
+              t._tag === "kept" && t.link.item !== undefined ? [t.link.item] : [],
+            ),
+          );
+          for (const { _tag: _, ...call } of again) yield* addLate!(call, session, verdict);
         }
         return { _tag: "got", tasks: retry.length, adds: again.length } as const;
       }),
@@ -28267,6 +28296,9 @@ export const makeTasks = (
         readonly again?: true;
       },
       session: Session,
+      // What each link's item repeats, from a caller that asked it of many
+      // adds' items at once, since each ask looks through every download.
+      verdicts?: Verdicts,
     ) =>
       Effect.gen(function* () {
         // An action lands beside its file: its add's own layer takes the
@@ -28345,7 +28377,7 @@ export const makeTasks = (
             // Downloads makes or the library has, never of a list's entries.
             const taking = p.choices?.["itemOrList"];
             const asList = taking === "list" ? true : taking === "item" ? false : undefined;
-            const repeated = lookUp ? undefined : yield* verdictOfLink(t.link, asList);
+            const repeated = lookUp ? undefined : yield* verdictOfLink(t.link, asList, verdicts);
             // The very link of a download it stopped working for asks that
             // one again.
             if (p.again !== true && repeated?._tag === "continues")
@@ -28361,7 +28393,7 @@ export const makeTasks = (
             // read now, before that task counts as one in Downloads.
             const asItem =
               !lookUp && asList === undefined && t.link.names === "both"
-                ? yield* verdictOfLink(t.link, false)
+                ? yield* verdictOfLink(t.link, false, verdicts)
                 : undefined;
             if (asItem !== undefined && p.again === true) copiesIfItem.add(i);
             else if (asItem?._tag === "in_downloads") judged.add(i);

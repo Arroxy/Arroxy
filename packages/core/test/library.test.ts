@@ -7,7 +7,7 @@ import { Deferred, Effect, Exit, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { folderOffline, makeHost, pathOps } from "../src/host.ts";
 import { LostBytes, Offline, fileOps, makeFiles } from "../src/files.ts";
-import type { Change } from "../src/hub.ts";
+import { type Change, itemKeyOf } from "../src/hub.ts";
 import type { Micros } from "../src/time.ts";
 import { fixedMounts } from "./mounts.ts";
 import { siteKeys } from "./rules.ts";
@@ -5161,7 +5161,11 @@ it.effect.each(["left as it was", "edited", "another file saved where it had bee
 
 type H = Effect.Success<typeof setup>;
 const keyOf = (id: string) => ({ site: "fixture", id });
-const nothingDownloads = () => Effect.succeed(new Set<string>());
+const nothingDownloads = {
+  downloading: () => Effect.succeed(new Set<string>()),
+  downloadsMoved: Effect.succeed(""),
+  removed: () => Effect.void,
+};
 const wholly = <A>(e: Effect.Effect<A, unknown>) => e;
 // A result of `id` in the library, delivered into `folder`: `own`, the
 // person asked for it itself.  Answers its file.
@@ -5222,7 +5226,10 @@ const says = (
     nothingDownloads,
     wholly,
   );
-const shows = (h: H, id: string) => Effect.map(h.library.shownView(keyOf(id)), (v) => v?.shown);
+// As a client reads it: what is due is counted first.
+const viewOf = (library: H["library"], id: string) =>
+  Effect.andThen(library.countDue, library.shownView(keyOf(id)));
+const shows = (h: H, id: string) => Effect.map(viewOf(h.library, id), (v) => v?.shown);
 
 it.effect(
   "a list's trash takes the files only it brought, and leaves a video the person cut or added, with its cut",
@@ -5310,6 +5317,35 @@ it.effect(
     }),
 );
 
+it.effect("a playlist's trash leaves a video that began to download again once it ran", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    yield* keeping(h, "PL", ["one", "two", "three"]);
+    const files: Array<string> = [];
+    for (const id of ["one", "two", "three"]) files.push((yield* gotFor(h, id)).file);
+    const q = yield* asks(h, "PL");
+    const now = new Set<string>();
+    yield* h.library.trashes.trash(
+      keyOf("PL"),
+      q.listed,
+      false,
+      new Set(),
+      5 as Micros,
+      {
+        downloading: () => Effect.sync(() => new Set(now)),
+        downloadsMoved: Effect.sync(() => String(now.size)),
+        removed: () => Effect.void,
+      },
+      (removal) =>
+        Effect.tap(removal, () => {
+          if (!fs.existsSync(files[0]!)) now.add(itemKeyOf(keyOf("three")));
+          return Effect.void;
+        }),
+    );
+    expect(files.map((f) => fs.existsSync(f))).toEqual([false, false, true]);
+  }),
+);
+
 it.effect(
   "a trash counts what is not found, names what stays where there is no trash, and one cut short is finished by the next",
   () =>
@@ -5352,7 +5388,7 @@ it.effect(
 
       const library = h.restart();
       yield* library.trashes.finishCutShort(nothingDownloads);
-      expect(yield* library.shownView(keyOf("PL"))).toMatchObject({ shown: "entry" });
+      expect(yield* viewOf(library, "PL")).toMatchObject({ shown: "entry" });
       expect(
         yield* library.trashes.trash(
           keyOf("PL"),
@@ -5373,8 +5409,8 @@ it.effect(
       yield* last.trashes.finishCutShort(nothingDownloads);
       yield* keeping(h, "PM", ["two"]);
       yield* gotFor(h, "two", { task: "again" });
-      expect(yield* last.shownView(keyOf("PM"))).toMatchObject({ things: 1 });
-      expect(yield* last.shownView(keyOf("PL"))).toBeUndefined();
+      expect(yield* viewOf(last, "PM")).toMatchObject({ things: 1 });
+      expect(yield* viewOf(last, "PL")).toBeUndefined();
     }),
 );
 
@@ -5416,11 +5452,11 @@ it.effect(
       const second = yield* trash(first.listed!, one, changed);
       expect([second.removed, second.why]).toEqual([1, { [path.basename(two)]: "no_trash" }]);
       expect(there()).toEqual([false, true, true]);
-      expect(yield* h.library.shownView(keyOf("PL"))).toMatchObject({ shown: "entry", things: 2 });
+      expect(yield* viewOf(h.library, "PL")).toMatchObject({ shown: "entry", things: 2 });
 
       expect(yield* trash(second.listed!, two)).toEqual({ removed: 1, why: {} });
       expect(there()).toEqual([false, false, true]);
-      expect(yield* h.library.shownView(keyOf("PL"))).toMatchObject({ things: 1 });
+      expect(yield* viewOf(h.library, "PL")).toMatchObject({ things: 1 });
     }),
 );
 
@@ -5454,7 +5490,7 @@ it.effect(
       // Another playlist brings the first again: it is in that one alone.
       yield* keeping(h, "PM", ["one"]);
       yield* gotFor(h, "one", { task: "again" });
-      expect(yield* h.library.shownView(keyOf("PL"))).toMatchObject({ things: 1 });
+      expect(yield* viewOf(h.library, "PL")).toMatchObject({ things: 1 });
     }),
 );
 
@@ -5553,7 +5589,7 @@ it.effect(
         left: [{ met: { files: [{ path: away.file, why: "offline" }] } }],
       });
       expect(fs.existsSync(here.file)).toBe(false);
-      expect(yield* h.library.shownView(keyOf("PL"))).toMatchObject({ shown: "entry", things: 1 });
+      expect(yield* viewOf(h.library, "PL")).toMatchObject({ shown: "entry", things: 1 });
       h.usb.state.mounted = true;
       yield* says(h, "PL", (yield* asks(h, "PL")).listed);
       expect(fs.existsSync(away.file)).toBe(false);

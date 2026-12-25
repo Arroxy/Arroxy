@@ -13001,10 +13001,15 @@ it.effect(
       expect(question["trash"]).toMatchObject({ things: 1, files: 1, notFound: 0, staying: 0 });
       expect(question["actions"].map((a: Rec) => a["code"])).toEqual(["trash_listed"]);
       expect(fs.existsSync(file)).toBe(true);
+      const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))["records"];
+      expect(yield* transcriptAct(h, result["ref"], "get")).toBe("changed");
       expect((yield* send(h, offered(question, "trash_listed")))["results"]).toMatchObject([
         { outcome: "removed", skipped: [] },
       ]);
       expect(fs.existsSync(file)).toBe(false);
+      // Nothing goes on asking its site for its transcript.
+      const queue = yield* h.call("get", { ref: { _tag: "queue" } });
+      expect(queue["gettingText"]).toBeUndefined();
       expect(yield* shownIn(h, "entry", "taken_out")).toEqual([]);
     }),
 );
@@ -13180,7 +13185,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.drive.noTrash = true;
+      h.drive.noTrash = "no_trash";
       const list = yield* playlistOf(h, ["one", "two"], h.drive.point);
       yield* list.got("one");
       yield* list.got("two");
