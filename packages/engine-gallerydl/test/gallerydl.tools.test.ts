@@ -269,3 +269,31 @@ it.effect("a file the site no longer has fails its fetch as gone", () =>
     }),
   ),
 );
+
+// The profile extractor makes no request itself: it hands on the listing the
+// adapter names, and only a listing gallery-dl still has asks the site.  One it
+// dropped, as 1.32.20 and 1.32.21 did X's `timeline`, ends the walk with nothing
+// asked, which reads as a profile with no posts.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+it.effect.each([
+  { link: "https://x.com/jo", host: /(?:^|\.)x\.com$/ },
+  { link: "https://www.instagram.com/jo/", host: /(?:^|\.)instagram\.com$/ },
+  { link: "https://www.deviantart.com/jo", host: /(?:^|\.)deviantart\.com$/ },
+  {
+    link: "https://bsky.app/profile/jo.bsky.social",
+    host: /(?:^|\.)bsky\.(?:app|social|network)$/,
+  },
+  { link: "https://www.tiktok.com/@jo", host: /(?:^|\.)tiktok\.com$/ },
+])("a profile's look-up asks its site for posts: $link", ({ link, host }) =>
+  via(
+    Effect.gen(function* () {
+      const inst = yield* gallerydl.open({
+        identity: { _tag: "anonymous" },
+        route: { _tag: "proxy", url: site.proxy },
+      });
+      const before = site.denied.length;
+      yield* Effect.exit(inst.probe({ link, run: runOf(), report, walk: { filters: [] } }));
+      expect(site.denied.slice(before)).toContainEqual(expect.stringMatching(host));
+    }),
+  ),
+);
