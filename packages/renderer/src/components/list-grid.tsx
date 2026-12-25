@@ -89,6 +89,116 @@ const holdDoubleClick = (list: HTMLElement, first: HTMLElement, at: HTMLElement)
     window.addEventListener(type, second, until);
 };
 
+// How long after another row came under a resting pointer a press there does nothing, in ms: less
+// than it takes to see the row and press it on purpose.
+const UNSEEN = 500;
+// How soon after the person's wheel or key, or after such a scroll, a scroll is theirs, in ms:
+// it follows within a frame or so, a smooth one goes on each frame, and a frame may be slow.
+const FOLLOWS = 250;
+
+/**
+ * Drops a press of a mouse or pen on a row of `ref`'s list that came under
+ * the resting pointer a moment ago, as when a download above goes on again
+ * and every row below moves down one: it was aimed at the row that was there.
+ * The next press works, as does any on a row the person's own move of the
+ * pointer or scroll brought there. A finger rests nowhere before it presses,
+ * so its presses all count. The browser tells of the change itself, by a
+ * `pointerover` where the pointer already was: no row draws or is read for it.
+ */
+function useAimedPresses(ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const list = ref.current;
+    if (!list) return;
+    // Where the pointer is, outside the window until it is seen, and the last row under it there.
+    let at: { readonly x: number; readonly y: number; readonly row: string | undefined };
+    at = { x: -1, y: -1, row: undefined };
+    // Where and when another row last came under it by itself.
+    let came: { readonly x: number; readonly y: number; readonly when: number } | undefined;
+    // When the window last took the person's wheel or key, which a busy one does late and scrolls
+    // after, or the list last scrolled for it.
+    let acted = -Infinity;
+    // Whether the last press was dropped, and whether the one before it was.
+    let dropped = false;
+    let before = false;
+    const see = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const row = rowKeyOf(e.target as Element);
+      const { clientX: x, clientY: y } = e;
+      if (x === at.x && y === at.y) {
+        // A heading or a gap on its way past.
+        if (row === undefined) return;
+        if (at.row !== undefined && at.row !== row) came = { x, y, when: e.timeStamp };
+      } else if (came && Math.hypot(x - came.x, y - came.y) > STILL) came = undefined;
+      at = { x, y, row };
+    };
+    // The list also scrolls by itself, to keep its place as rows above come and go: that scroll
+    // leaves `came`. The browser tells of the row a scroll brought before the scroll or after it.
+    const scrolled = (e: Event) => {
+      if (e.timeStamp - acted >= FOLLOWS) return;
+      acted = e.timeStamp;
+      came = undefined;
+      const el = document.elementFromPoint(at.x, at.y);
+      at = { ...at, row: el && list.contains(el) ? rowKeyOf(el) : undefined };
+    };
+    const pressed = (e: PointerEvent) => {
+      before = dropped;
+      dropped = false;
+      const on = e.target as Element;
+      if (e.pointerType === "touch" || !list.contains(on)) return;
+      // The browser may not have told of the change yet.
+      see(e);
+      if (!came || rowKeyOf(on) === undefined) return;
+      dropped = e.timeStamp - came.when < UNSEEN;
+      came = undefined;
+    };
+    const drop = (e: MouseEvent) => {
+      if (!e.isTrusted) return;
+      // Dropped wherever the hand lets go; a click with no count is no mouse's. And a dropped press
+      // is no first half of a double-click.
+      const its = dropped
+        ? e.detail > 0 || e.type === "contextmenu"
+        : before && e.type === "dblclick";
+      if (!its) return;
+      // The second click of a row's double-click is that row's, whatever its first put there.
+      if (e.detail > 1 && held && !held.signal.aborted) return;
+      held?.abort();
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    const until = new AbortController();
+    const how = { capture: true, signal: until.signal };
+    list.addEventListener("pointerover", see, how);
+    list.addEventListener("pointermove", see, how);
+    window.addEventListener("wheel", () => void (acted = performance.now()), {
+      ...how,
+      passive: true,
+    });
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        acted = performance.now();
+        // The menu key opens the menu whatever the mouse did. A key held on, such as Shift for a
+        // range, says nothing new of the press.
+        if (!e.repeat) dropped = false;
+      },
+      how,
+    );
+    // Whatever scrolls: the list itself, or the page it is in.
+    window.addEventListener("scroll", scrolled, how);
+    window.addEventListener("pointerdown", pressed, how);
+    for (const type of [
+      "mousedown",
+      "mouseup",
+      "click",
+      "auxclick",
+      "dblclick",
+      "contextmenu",
+    ] as const)
+      window.addEventListener(type, drop, how);
+    return () => until.abort();
+  }, [ref]);
+}
+
 /**
  * A row's double-click from a mouse or pen: `then`, told whether Cmd or Ctrl
  * was held and the element it was on, for a list that takes its rows' as one.
@@ -205,6 +315,7 @@ export function ListGrid({
 }) {
   const single = pick !== "many";
   const ref = useRef<HTMLDivElement | null>(null);
+  useAimedPresses(ref);
   const inside = useRef(false);
   const [focus, setFocus] = useState<string>();
   // What was typed to find a row, and when its last key came.

@@ -1,8 +1,10 @@
 // Downloads as a table on a real core: what its headings do, and that the
 // list keeps its place while a pane beside it turns the table into cards.
+// And, in both forms, that rows moving under a resting pointer take no press.
 // Shows: details, queue.
-import type { Browser, Page } from "playwright";
+import type { Browser, Locator, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
+import { withCore } from "./atScale.ts";
 import { journey, routeCore } from "./journey.ts";
 import { doubleClickAt, expect, launch, middleOf } from "./window.ts";
 
@@ -74,4 +76,109 @@ test("in the table a heading sorts and turns the order around, focus staying on 
   await many.getByRole("button", { name: "Close details" }).click();
   await expect(heads(many).first()).toBeVisible();
   await expect(it).toBeInViewport();
+});
+
+// Bug: a download above that went on again moved every row down one, and a press just then paused
+// a download the person had not aimed at, or opened its menu.
+test("a press just as another download comes under a resting pointer does nothing, on its button or on the row, as cards and as a table; the next one works, as does one just after the wheel brought it there", async () => {
+  const { page, scenario } = await journey(browser, "paused-add");
+  const remove = (id: string) =>
+    withCore(scenario.data, (c) => c.call("remove", { batch: [{ ref: { _tag: "task", id } }] }));
+  await withCore(scenario.data, (c) =>
+    c.call("add", {
+      profile: "builtin.everything",
+      inputs: Array.from({ length: 40 }, (_, i) => ({
+        _tag: "link",
+        url: `http://fixture.test/item/more-${i}`,
+      })),
+      want: "paused",
+    }),
+  );
+  // Every event has the same time until `later`, so each press comes a moment after the rows
+  // moved, however slow the computer. A turn of the wheel is taken late, as by a busy window.
+  await page.addInitScript(() => {
+    const w = window as unknown as { now: number; reached: string[] };
+    w.now = 1000;
+    performance.now = () => w.now;
+    Object.defineProperty(Event.prototype, "timeStamp", {
+      get(this: Event) {
+        return this.type === "wheel" ? w.now - 300 : w.now;
+      },
+    });
+    // The presses that reach a row, by the browser's name for each part of one.
+    w.reached = [];
+    for (const type of ["mousedown", "click", "contextmenu"])
+      document.addEventListener(
+        type,
+        (e) => (e.target as Element).closest("[data-key]") && w.reached.push(type),
+        { capture: true },
+      );
+  });
+  const reached = () =>
+    page.evaluate(() => (window as unknown as { reached: string[] }).reached.splice(0));
+  const later = () =>
+    page.evaluate(() => void ((window as unknown as { now: number }).now += 1000));
+  await page.reload();
+  const rows = grid(page).locator("[role=row][data-key]");
+  await expect(rows).toHaveCount(43);
+  const menu = page.getByRole("menu");
+  const under = (at: { readonly x: number; readonly y: number }) =>
+    page.evaluate(
+      ({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest("[data-key]")?.getAttribute("data-key"),
+      at,
+    );
+  /** Presses where `on` of the second row was, twice, as the first row's going puts the third there. */
+  const pressed = async (on: (row: Locator) => Locator, shows: Locator, how: "left" | "right") => {
+    const [first, second, third] = await rows.evaluateAll((all) =>
+      all.map((el) => el.getAttribute("data-key")!),
+    );
+    const at = await middleOf(on(rows.nth(1)));
+    await page.mouse.move(at.x, at.y);
+    await expect.poll(() => under(at)).toBe(second);
+    await later();
+    await remove(first!);
+    await expect.poll(() => under(at)).toBe(third);
+    await reached();
+    // Let go a little further on, as a hand does.
+    await page.mouse.down({ button: how });
+    await page.mouse.move(at.x + 6, at.y);
+    await page.mouse.up({ button: how });
+    expect(await reached()).toEqual([]);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.click(at.x, at.y, { button: how });
+    await expect(shows).toBeVisible();
+  };
+  for (const table of [false, true]) {
+    if (table) await asTable(page);
+    await pressed((row) => row.getByRole("button", { name: "More" }), menu, "left");
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await pressed((row) => row, menu, "right");
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await pressed((row) => row, details(page), "left");
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(details(page)).toHaveCount(0);
+
+    const at = await middleOf(rows.nth(1).getByRole("button", { name: "More" }));
+    await page.mouse.move(at.x, at.y);
+    const was = await under(at);
+    await later();
+    await page.mouse.wheel(0, (await rows.nth(1).boundingBox())!.height * 3);
+    await expect.poll(async () => [undefined, was].includes(await under(at))).toBe(false);
+    // Until it stands still: where the scroll is smooth, a frame passes with no move only at its end.
+    await grid(page).evaluate(async (el) => {
+      for (let last = -1; last !== el.scrollTop;) {
+        last = el.scrollTop;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }
+    });
+    await page.mouse.click(at.x, at.y);
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await page.mouse.wheel(0, -1000);
+    await expect.poll(() => grid(page).evaluate((el) => el.scrollTop)).toBe(0);
+  }
 });

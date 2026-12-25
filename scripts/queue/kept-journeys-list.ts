@@ -40,7 +40,10 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "a download's quality grid starts at the formats the quality",
     "a list's row pauses the whole list by its button, moving to",
   ],
-  downloadsTable: ["in the table a heading sorts and turns the order around,"],
+  downloadsTable: [
+    "in the table a heading sorts and turns the order around,",
+    "a press just as another download comes under a resting",
+  ],
   explore: [
     "Explore's Home and profile menus show over the page though",
     "Download waits until Explore's sign-ins reach the core",
