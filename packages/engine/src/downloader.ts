@@ -108,8 +108,9 @@ export type Probe =
  * What `Instance.continues` answers.  `another`: the link serves another file,
  * or another version of it.  `cannot`: the site can't start in the middle or
  * gives nothing to tell by, or what is kept is of two versions itself.
+ * `unnoted`: the downloader has no notes of what is kept, so no link can go on.
  */
-export type Continues = "yes" | "another" | "cannot";
+export type Continues = "yes" | "another" | "cannot" | "unnoted";
 
 // One warm instance per identity and route, held in a scoped layer while
 // tasks need it (ARCHITECTURE.md, Engines, "Engines own no task's state").

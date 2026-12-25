@@ -2905,7 +2905,8 @@ const goesOn = (
     if (spent.has(id) && asking !== "new" && !saidNo) return "yes";
     const from = askedOf(c.run, format);
     const kept = yield* keptAs(c.fs, file);
-    if (sizes[id] === undefined || from === undefined) return "cannot";
+    if (sizes[id] === undefined) return "unnoted";
+    if (from === undefined) return "cannot";
     if (kept.size === 0) return "yes";
     const size = sizes[id] === NO_LENGTH ? undefined : sizes[id];
     const {
@@ -3200,7 +3201,10 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       if (own && !fresh) {
         yield* notes.keep;
         return yield* Effect.fail(
-          engineError(is === "another" ? "another_file" : "cannot_continue", startsOver),
+          engineError(
+            is === "another" ? "another_file" : is === "unnoted" ? "not_noted" : "cannot_continue",
+            startsOver,
+          ),
         );
       }
       yield* drop(id);

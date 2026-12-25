@@ -623,6 +623,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   One that leads to another file, or whose site can't continue this one, is refused at once, and as late as the first new bytes, where only the site's second answer shows it: the link before it is the download's again, and it waits for the person (`givenLink`, `newLinkRefused`); where the refused one's site can't continue the file, the hold offers Start over from it, by the person's own press.
   Where the download's own site answers but the file can't go on, because it changed there or the site can't continue one, it is asked again a little later (`ASK_AGAIN`), then the file starts over by itself with the notice `started_over`; what it had is deleted first, once the link has just answered (`Sites.fetch`; Engines, "A downloader never goes on").
   It does so at once, then after 5 and after 30 minutes (`OVER_WAITS`), and then fails with `started_over_often`, whose Retry is the person's.
+  Where its drive lost what a finished fetch wrote and the downloader's notes went with it, the site isn't the cause: the file starts over without the site being asked twice, from a new link to the same file too, with the notice `started_over_drive`.
+  Each loss of a finished fetch is counted, whatever came between, and past the fourth the download fails with `drive_failed` (`driveLost`).
   Why: bytes are the one thing here that can't be asked for again cheaply, so nothing is given up on one answer; and a site that breaks off every time must not send the same gigabytes for ever.
   Ruled out: a failure, whose Retry would ask the same dead link; keeping the old bytes beside the new ones, which needs the room twice.
 - **An error's class stays inside the module that runs its engine.**

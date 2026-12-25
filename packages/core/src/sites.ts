@@ -2713,10 +2713,14 @@ export type SiteEnded<A> = Ended<A> | { readonly _tag: "reprobe" };
  * of the file are here: the link leads to it no more (`stopped`), or the fetch
  * may not go on from what is here (`start_over`).
  */
-export type OwnEnded<A> = SiteEnded<A> | OwnEnd;
+export type OwnEnded<A> = (SiteEnded<A> | OwnEnd) & {
+  // The fetch had finished, and its drive lost what it wrote.
+  // How the system or Arroxy told of it.
+  readonly lost?: string;
+};
 type OwnEnd =
   | { readonly _tag: "stopped" }
-  | { readonly _tag: "start_over"; readonly why: "another" | "cannot" };
+  | { readonly _tag: "start_over"; readonly why: Exclude<Continues, "yes"> };
 /** What looking a link up again says: its file now, and whether it continues. */
 export type LookedAgain = Probed & { readonly continues: Continues };
 
@@ -2845,7 +2849,10 @@ const ownEndOf = (e: DownloaderError, looking: boolean): OwnEnd | undefined => {
   if (e._tag !== "engine_error" || e.code === "site_refused") return undefined;
   switch (e.class._tag) {
     case "start_over":
-      return { _tag: "start_over", why: e.code === "another_file" ? "another" : "cannot" };
+      return {
+        _tag: "start_over",
+        why: e.code === "another_file" ? "another" : e.code === "not_noted" ? "unnoted" : "cannot",
+      };
     case "reprobe":
       return { _tag: "stopped" };
     // A bare 403, which of a link that worked is far more often its end than
@@ -10643,11 +10650,13 @@ export const makeSites = Effect.fn(function* (deps: {
           closing(step, () =>
             Effect.suspend(() => {
               if (had !== undefined && isOwnEnd(told)) progress.set(stepId(step), had);
-              return onEnd_(wakesOnRefusal(told));
+              return onEnd_(wakesOnRefusal(lost === undefined ? told : { ...told, lost }));
             }),
           )(e),
         );
       };
+      // Why a finished fetch's drive lost what it wrote, once it did.
+      let lost: string | undefined;
       // Whether bytes of the file came with this fetch.
       let came = false;
       let begunAgain = false;
@@ -10734,7 +10743,10 @@ export const makeSites = Effect.fn(function* (deps: {
                             picks,
                             connections: run.connections ?? 1,
                           }),
-                          unsafe,
+                          unsafe: (e, finished) => {
+                            lost = finished === true ? String(e) : undefined;
+                            return unsafe(e);
+                          },
                           atSite: failedAtSite,
                           fetched: offSite,
                           wrote: (files) => files,

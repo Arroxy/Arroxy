@@ -629,8 +629,9 @@ export const failures = {
     { path: OwnText },
   ),
   // The download's file couldn't be written there: its drive went on
-  // reporting errors for some minutes (`drive_error`), or the system refused
-  // the file, as on a read-only drive.  `output`: the last error's own words.
+  // reporting errors for some minutes (`drive_error`), or lost the finished
+  // file again and again, or the system refused the file, as on a read-only
+  // drive.  `output`: the last error's own words.
   drive_failed: fl(
     "folder",
     "Arroxy couldn't save to {path}. Check the drive and retry, or pick another folder.",
@@ -1322,6 +1323,12 @@ export const notices = {
     {
       why: StartOverWhy.strict,
     },
+  ),
+  // The same, where the drive its file was being saved to lost some of it: it
+  // was pulled out and put back, or reported an error, as the file finished.
+  started_over_drive: c(
+    "folder",
+    "Started over: the drive lost part of the file while it was being saved",
   ),
   // The offer came without the sign-in and the site gives signed-in people
   // more: `what` is the first thing it gives (as the downloader told it),

@@ -2567,12 +2567,14 @@ describe("fetch", () => {
     [undefined, "is the same at a new link", "yes", says({ etag: '"a"' })],
     ["another_file", "changed", "another", says({ etag: '"b"' })],
     ["cannot_continue", "can't start in the middle", "cannot", status(200)],
+    ["not_noted", "has lost its notes", "unnoted", says({ etag: '"a"' })],
   ] as const)(
     "fails %s, keeping what it has, for a person's own file that %s, and says of its link: %s",
     ([code, , is, answer]) =>
       Effect.gen(function* () {
         const folder = yield* tempFolder;
         const { part } = held(folder);
+        if (is === "unnoted") nodeFs.rmSync(`${folder}/sizes.json`);
         const http = siteAnswering(answer);
         const picks = [{ format: "0", parts: ["file:1"] }];
         const link = "https://files.example.org/harbor.iso?key=2";

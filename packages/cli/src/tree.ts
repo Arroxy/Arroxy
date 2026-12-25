@@ -94,6 +94,8 @@ type Needs =
 type Built = Command.Command<any, any, any, any, Needs>;
 type Mutable = { [k: string]: unknown };
 
+// The notices of a file that began again from the beginning by itself.
+const startedOver: ReadonlySet<string> = new Set(["started_over", "started_over_drive"]);
 const kebab = (code: string) => code.replaceAll("_", "-");
 
 // The values a command's flags gave, with `--set`'s over them.
@@ -1054,7 +1056,7 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
     const running = (t: Obj) => ["queued", "active"].includes(stateOf(t).name ?? "");
     const overs = (t: Obj) =>
       JSON.stringify(
-        (t["notices"] as ReadonlyArray<Obj>).filter((n) => n["code"] === "started_over"),
+        (t["notices"] as ReadonlyArray<Obj>).filter((n) => startedOver.has(String(n["code"]))),
       );
     // Whether it goes on from what was kept is known once its first new bytes
     // came: begun again, it says so only then.  A hold, or its end, comes first
@@ -1100,7 +1102,7 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
         hold === undefined &&
         !paused(task) &&
         (before === undefined || overs(task) === before.overs);
-      const over = (task["notices"] as ReadonlyArray<Coded>).find((n) => n.code === "started_over");
+      const over = (task["notices"] as ReadonlyArray<Coded>).find((n) => startedOver.has(n.code));
       yield* emit("record", task, () =>
         goesOn
           ? continuesText(task)

@@ -3649,6 +3649,10 @@
       "why": {
         "text": "{why, select, cannot_continue {This site can't continue a file from the middle.} file_changed {The file changed at its site.} other {}} You don't need to do anything.",
         "note": "Under that heading. {why}: cannot_continue when the site only sends a file whole; file_changed when the file at the site is no longer the one the download began with; other, which says nothing, when the reason isn't known."
+      },
+      "drive": {
+        "text": "The drive lost part of the file while it was being saved. You don't need to do anything.",
+        "note": "Under the same heading as why, when the drive (a memory stick, disk or network share) the file was being saved to was pulled out and put back, or failed for a moment, so part of the file never reached it."
       }
     },
     "tab": {

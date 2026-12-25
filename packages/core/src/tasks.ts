@@ -165,6 +165,8 @@ import {
   goesOn,
   linkRefused,
   type LinkState,
+  againAfterLoss,
+  driveLost,
   linkStopped,
   newLinkRefused,
   onItsOwn,
@@ -172,7 +174,6 @@ import {
   type RefusedLink,
   restartedLink,
   startsOver,
-  type StartOverWhy,
 } from "./link-state.ts";
 import { offerOfResult } from "./actions.ts";
 import {
@@ -7652,14 +7653,29 @@ export const makeTasks = (
       yield* writeLinkState(t, next);
       if (s.fresh !== undefined && s.fresh !== "asked" && begunAgain) {
         yield* dismiss(t.id, t.epoch, "started_over", {});
-        yield* notice(t.id, t.epoch, "started_over", { why: s.fresh });
+        yield* dismiss(t.id, t.epoch, "started_over_drive", {});
+        yield* s.fresh === "drive_lost"
+          ? notice(t.id, t.epoch, "started_over_drive", {})
+          : notice(t.id, t.epoch, "started_over", { why: s.fresh });
       }
       yield* hub.publish({ type: "task", key: t.id });
     });
+  // Why its file can't go on, by what its downloader says of what is here.
+  const whyNot = (s: LinkState, is: Exclude<LookedAgain["continues"], "yes">) =>
+    is === "another"
+      ? "file_changed"
+      : is === "unnoted" && s.fromLoss === true
+        ? "drive_lost"
+        : "cannot_continue";
   // A file that can't go on from what is here is asked for a second time a
   // little later, then starts over; past the limit it fails, keeping both.
-  const notGoingOn = (t: TaskRow, s: LinkState, why: StartOverWhy) =>
+  const notGoingOn = (t: TaskRow, s: LinkState, why: ReturnType<typeof whyNot>) =>
     Effect.gen(function* () {
+      if (why === "drive_lost") {
+        const next = againAfterLoss(s, yield* now);
+        yield* writeLinkState(t, next);
+        return next;
+      }
       const next = cannotGoOn(s, why, yield* now);
       if (next !== "too_often") {
         yield* writeLinkState(t, next);
@@ -7763,8 +7779,12 @@ export const makeTasks = (
       yield* refuseLink(t, s, { why: "not_working" });
       return yield* goOn;
     });
+  // The folder a drive's error names, as Sites does: the one the hidden work
+  // folder is in, where its drive is mounted now or was last.
+  const driveOf = (wf: WorkFolder) => Effect.map(workPathNow(wf), path.dirname);
   // The hold of a file's link: until a person acts, once it stopped working,
-  // or for the wait before its site is asked again.
+  // or for the wait before its site is asked again, or before it starts over
+  // for its drive's sake.
   const linkHold = (t: TaskFacts, tryAt: Micros | undefined) =>
     Effect.gen(function* () {
       const s = linkStateOf(t);
@@ -7791,9 +7811,13 @@ export const makeTasks = (
         } satisfies Hold;
       }
       const { wait } = s;
-      return wait !== undefined && wait.until > (yield* now) && !passed(wait.since)
-        ? ({ code: "backoff", params: { site }, ...wait, ...common } satisfies Hold)
-        : undefined;
+      if (wait === undefined || wait.until <= (yield* now) || passed(wait.since)) return undefined;
+      const wf = s.fresh === "drive_lost" ? yield* workFolderOf(t.id) : undefined;
+      return (
+        wf === undefined
+          ? { code: "backoff", params: { site }, ...wait, ...common }
+          : { code: "drive_error", params: { path: yield* driveOf(wf) }, ...wait, ...common }
+      ) satisfies Hold;
     });
   // What a task's work folder holds of its files, by their sizes; none when
   // its drive is away.
@@ -7852,7 +7876,10 @@ export const makeTasks = (
           if (
             continues !== "yes" &&
             givenLink(s) !== undefined &&
-            (s.fresh === undefined || differs)
+            (s.fresh === undefined || differs) &&
+            // No link can go on from what its drive left, so one known to lead
+            // to the same file is taken.
+            (whyNot(s, continues) !== "drive_lost" || differs || size === undefined || size !== was)
           )
             yield* refuseLink(
               t,
@@ -7865,11 +7892,7 @@ export const makeTasks = (
             const next =
               continues === "yes" || s.fresh !== undefined
                 ? goesOn(s)
-                : yield* notGoingOn(
-                    t,
-                    s,
-                    continues === "another" ? "file_changed" : "cannot_continue",
-                  );
+                : yield* notGoingOn(t, s, whyNot(s, continues));
             if (next === undefined) return;
             yield* writeLinkState(t, next);
             // Going on, it stays the file it was, under its name, its link the
@@ -7911,11 +7934,23 @@ export const makeTasks = (
         // drive, whatever the tool said.
         const wf = yield* workFolderOf(t.id);
         const there = wf === undefined ? undefined : yield* workAt(wf);
+        const lost =
+          e.lost !== undefined && isMain && ownFile(t) ? driveLost(linkStateOf(t)) : undefined;
+        if (lost !== undefined) yield* writeLinkState(t, lost.next);
         if (wf !== undefined && there?._tag === "offline") {
           yield* env.takeBack(wf.volume, wf.path);
-          if (isMain) yield* settleEmpty(step);
-          yield* readyHeld(t, step, there.hold);
-          return isMain ? undefined : yield* advanceU(t.id);
+          if (lost?.tooOften !== true) {
+            if (isMain) yield* settleEmpty(step);
+            yield* readyHeld(t, step, there.hold);
+            return isMain ? undefined : yield* advanceU(t.id);
+          }
+        }
+        if (wf !== undefined && lost?.tooOften === true) {
+          yield* dropKeptBytes(t.id);
+          return yield* end(t.id, "failed", {
+            code: "drive_failed",
+            params: { path: yield* driveOf(wf), output: e.lost! },
+          });
         }
         if (e._tag === "hold") {
           if (isMain) yield* settleEmpty(step);
@@ -7935,11 +7970,7 @@ export const makeTasks = (
             yield* refuseLink(t, s, {
               why: e.why === "another" ? "another_file" : "cannot_continue",
             });
-          else if (
-            (yield* notGoingOn(t, s, e.why === "another" ? "file_changed" : "cannot_continue")) ===
-            undefined
-          )
-            return;
+          else if ((yield* notGoingOn(t, s, whyNot(s, e.why))) === undefined) return;
           yield* hub.publish({ type: "task", key: t.id });
           return yield* advanceU(t.id, step);
         }

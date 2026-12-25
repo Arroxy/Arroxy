@@ -7781,6 +7781,73 @@ it.effect(
     }),
 );
 
+// Bug: a stick pulled out and put back as its file finished had the site named
+// as what can't go on, in the wait and in the notice that stays; and a new link
+// given meanwhile was refused for it.  Bug: with that no longer counted against
+// the site, a drive that lost the file every time had it fetched for ever.
+it.effect(
+  "a finished file its drive lost starts over without its site being asked twice, from a new link to the same file too, says the drive was why, and fails once the drive lost it too often, whatever came between",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      const lose = (fetch: typeof f.first, code: "drive_error" | "folder_offline") =>
+        Effect.gen(function* () {
+          const at = (yield* Clock.currentTimeMillis) * 1000;
+          const hold: Hold = {
+            code,
+            params: { path: path.dirname(fetch.work) },
+            since: at,
+            until: at + 5_000_000,
+            keys: [],
+            startNow: false,
+            tryNow: true,
+          };
+          yield* fetch.end({ _tag: "hold", hold, lost: "it is shorter" });
+        });
+      // The next fetch, which begins again once the last says it has no notes.
+      const again = (code: string, waits: boolean) =>
+        Effect.gen(function* () {
+          yield* f.heldOn(code);
+          yield* TestClock.adjust("5 seconds");
+          yield* (yield* Queue.take(h.fetches)).end({ _tag: "start_over", why: "unnoted" });
+          // The second loss and later wait first, for the drive and not the site.
+          if (waits) yield* f.heldOn("drive_error");
+          yield* TestClock.adjust("10 minutes");
+          const begun = yield* Queue.take(h.fetches);
+          expect(begun.more?.own?.fresh).toBe(true);
+          yield* begun.more!.own!.came(true);
+          return begun;
+        });
+      yield* lose(f.first, "drive_error");
+      let fetch = yield* again("drive_error", false);
+      const said = (yield* h.record(f.id))["notices"] as ReadonlyArray<Rec>;
+      expect(said.map((n) => [n["code"], n["cause"]])).toEqual([["started_over_drive", "folder"]]);
+      // A person's link begins the count anew.
+      yield* lose(fetch, "drive_error");
+      yield* f.heldOn("drive_error");
+      const link = "https://fake.test/two";
+      yield* h.write(f.id, { newLink: link });
+      yield* f.looked(yield* Queue.take(h.looks), { ...f.offer("os.iso", 10), link }, "unnoted");
+      yield* TestClock.adjust("5 seconds");
+      fetch = yield* Queue.take(h.fetches);
+      expect(fetch.more?.own?.fresh).toBe(true);
+      yield* fetch.more!.own!.came(true);
+      for (const [i, code] of (
+        ["drive_error", "folder_offline", "drive_error", "folder_offline"] as const
+      ).entries()) {
+        yield* lose(fetch, code);
+        fetch = yield* again(code, i > 0);
+      }
+      yield* lose(fetch, "folder_offline");
+      const failed = yield* h.until(f.id, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["state"]["failure"]).toMatchObject({
+        code: "drive_failed",
+        params: { output: "it is shorter" },
+      });
+    }),
+);
+
 // Bug: the start over its own link had due took what was kept with it, even
 // where the new link could go on from there, or led to another file.
 it.effect(

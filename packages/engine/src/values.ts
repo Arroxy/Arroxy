@@ -123,7 +123,7 @@ export type DownloaderClass =
   | { readonly _tag: "final" }
   | { readonly _tag: "reprobe" } // the offer's data went stale
   // The folder holds bytes the fetch may not go on from, which it keeps:
-  // the error's code says why, `another_file` or `cannot_continue`.
+  // the error's code says why, `another_file`, `cannot_continue` or `not_noted`.
   | { readonly _tag: "start_over" }
   // Try again later, after `after` ms when given.  `noAnswer`: the request
   // got no answer at all (the name didn't resolve, nothing listened, the

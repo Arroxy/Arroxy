@@ -201,7 +201,8 @@
     "subtitle_too_large": "The captions are too large to make a transcript from",
     "one_sound_track": "{container} holds one sound track, so these were left out: {languages}",
     "sound_tracks_left_out": "{count, plural, one {# sound track of this file was left out} other {# sound tracks of this file were left out}}{named, select, all {: {languages}} some {, among them {languages}} none {} other {}}. {why, select, type {{container} holds one: to keep them, pick a type that holds several, such as M4A} choice {To keep them, set Sound tracks to All of them and download it again} both {To keep them, set Sound tracks to All of them, pick a type that holds several, such as M4A, as {container} holds one, and download it again} other {}}",
-    "started_over": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}"
+    "started_over": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}",
+    "started_over_drive": "Started over: the drive lost part of the file while it was being saved"
   },
   "hold": {
     "slot": "Waiting for a free {resource, select, network {download} probe {lookup} cpu {CPU} gpu {GPU} upload {upload} other {{resource}}} slot",

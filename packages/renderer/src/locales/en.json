@@ -1027,7 +1027,8 @@
     },
     "startedOver": {
       "title": "Started over from the beginning",
-      "why": "{why, select, cannot_continue {This site can't continue a file from the middle.} file_changed {The file changed at its site.} other {}} You don't need to do anything."
+      "why": "{why, select, cannot_continue {This site can't continue a file from the middle.} file_changed {The file changed at its site.} other {}} You don't need to do anything.",
+      "drive": "The drive lost part of the file while it was being saved. You don't need to do anything."
     },
     "tab": {
       "files": "Files",

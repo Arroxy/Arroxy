@@ -741,6 +741,10 @@
     "started_over": {
       "text": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}",
       "note": "Note on a download of a file that Arroxy began again from the beginning by itself. {why}: cannot_continue when the site only sends a file whole; file_changed when the file at the site is no longer the one the download began with; other when the reason isn't known."
+    },
+    "started_over_drive": {
+      "text": "Started over: the drive lost part of the file while it was being saved",
+      "note": "Note on a download of a file that Arroxy began again from the beginning by itself, as started_over: here because the drive (a memory stick, disk or network share) it saved to was pulled out and put back, or failed for a moment, so part of the file never reached it."
     }
   },
   "hold": {

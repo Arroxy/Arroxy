@@ -59,7 +59,7 @@ import {
 import { TestClock } from "effect/testing";
 import { openDatabase } from "../src/db.ts";
 import { shiftedClock } from "../src/clock.ts";
-import { type Host, type HostSettings, makeHost } from "../src/host.ts";
+import { folderOffline, type Host, type HostSettings, makeHost } from "../src/host.ts";
 import { makeStampClock } from "../src/clock.ts";
 import { linkHostMissing, type NameAnswer } from "../src/hostNames.ts";
 import { decodeStrict } from "@arroxy/contract/decode";
@@ -380,7 +380,15 @@ const setupWith = (
         }),
       ...(host === undefined ? {} : { settings: host }),
     });
+    // Folders whose drive is away.
+    const gone = new Set<string>();
     const folderState: typeof base.folderState = (...args) => {
+      if (gone.has(args[0]))
+        return Effect.succeed({
+          _tag: "hold",
+          state: "offline",
+          hold: folderOffline(args[0], args[1]),
+        });
       const p = asking.next;
       if (p === undefined) return base.folderState(...args);
       delete asking.next;
@@ -630,6 +638,7 @@ const setupWith = (
       get sites() {
         return sites;
       },
+      gone,
       quieted,
       restart,
       sql,
@@ -1954,6 +1963,36 @@ it.effect(
       expect(yield* h.fetch("g", "example.org", data, { folder: other })).toEqual({
         _tag: "started",
       });
+    }),
+);
+
+it.effect(
+  "a finished file its drive cut short waits for the drive or, where that is gone since, for its folder, and either end says that it was lost",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.probe("a", "https://example.org/a");
+      const ok = yield* h.finish(yield* h.call, { ok: probed("https://example.org/a") });
+      const data = (ok.e as { value: Probed }).value.fetchData;
+      const work = path.join(h.dir, "work");
+      const film = path.join(work, "137.mp4");
+      for (const [code, left] of [
+        ["drive_error", false],
+        ["folder_offline", true],
+      ] as const) {
+        yield* TestClock.adjust("1 minute");
+        fs.mkdirSync(work, { recursive: true });
+        fs.writeFileSync(film, "film");
+        yield* h.fetch("f", "example.org", data, { folder: work });
+        const c = yield* h.call;
+        if (left) h.gone.add(work);
+        const { e } = yield* h.finish(c, { ok: [{ path: film, parts: ["v"], bytes: 5 }] });
+        expect(e).toMatchObject({
+          _tag: "hold",
+          hold: { code },
+          lost: expect.stringContaining("shorter"),
+        });
+      }
     }),
 );
 

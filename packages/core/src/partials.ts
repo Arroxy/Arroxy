@@ -157,8 +157,9 @@ export interface Wrote {
 }
 /** What the fetch fails with when the folder can't be made safe, and how. */
 interface Failures<E> {
-  // By the error of the file that couldn't be.
-  readonly unsafe: (e: unknown) => E;
+  // By the error of the file that couldn't be; `finished`, when the fetch itself
+  // had, so its downloader's own notes may be gone.
+  readonly unsafe: (e: unknown, finished?: true) => E;
   // Whether a failed fetch failed at its site, all it got before written.
   readonly atSite: (e: E) => boolean;
 }
@@ -655,7 +656,7 @@ export const fetchInto = <A, E, R>(
             run.mount = (yield* o.files.stat(o.folder))?.dev;
           }).pipe(Effect.retry({ while: isHeld, ...REFUSED })),
         ),
-        o.unsafe,
+        (e) => o.unsafe(e),
       );
       const failedAtSite = (exit: Exit.Exit<A, E>) =>
         Option.exists(Exit.findErrorOption(exit), o.atSite);
@@ -748,7 +749,7 @@ export const fetchInto = <A, E, R>(
         yield* last(save("failed"));
       }
       if (Exit.isSuccess(exit) && run.lost !== undefined)
-        return yield* Effect.fail(o.unsafe(run.lost.error));
+        return yield* Effect.fail(o.unsafe(run.lost.error, true));
       return yield* exit;
     }),
   );

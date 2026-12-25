@@ -130,6 +130,7 @@ export type Step = {
  */
 export type Came = "choose" | "before" | "after";
 
+const isStartedOver = (code: string) => code === "started_over" || code === "started_over_drive";
 // The states a download ends in.
 const endStates: ReadonlySet<string> = new Set(["done", "failed", "cancelled"]);
 
@@ -715,7 +716,7 @@ export function TaskDetails({
             key={n.id}
             n={n}
             className="rounded-lg bg-muted p-3"
-            {...(n.code === "started_over"
+            {...(isStartedOver(n.code)
               ? {
                   words: x.t("details.startedOver.title"),
                   icon: <RotateCcw className="size-4 shrink-0 text-muted-foreground" aria-hidden />,
@@ -723,11 +724,13 @@ export function TaskDetails({
               : {})}
           >
             {/* It says that nothing is left to do, which holds while it goes on by itself. */}
-            {n.code === "started_over" && t.state._tag !== "failed" && !stopped ? (
+            {isStartedOver(n.code) && t.state._tag !== "failed" && !stopped ? (
               <span className="text-muted-foreground">
-                {x.t("details.startedOver.why", {
-                  why: (n.params as { readonly why?: string } | undefined)?.why ?? "",
-                })}
+                {n.code === "started_over_drive"
+                  ? x.t("details.startedOver.drive")
+                  : x.t("details.startedOver.why", {
+                      why: (n.params as { readonly why?: string } | undefined)?.why ?? "",
+                    })}
               </span>
             ) : null}
             {n.code === "no_h264" ? (

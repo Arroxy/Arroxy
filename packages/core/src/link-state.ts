@@ -45,7 +45,9 @@ export interface LinkState {
    * It begins again, for this reason, and what it kept is deleted first, once
    * its link answered that it still can't go on (`Sites.fetch`, `own.fresh`).
    */
-  readonly fresh?: StartOverWhy | "asked"; // `asked`: by a person's press
+  // `drive_lost`: its drive lost what a finished fetch wrote, and the
+  // downloader's notes of it are gone; `asked`: by a person's press.
+  readonly fresh?: StartOverWhy | "drive_lost" | "asked";
   /**
    * An added link's: the download waiting for a new link that this one is
    * asked about first, whether it goes on with what that one kept.
@@ -55,6 +57,16 @@ export interface LinkState {
   readonly alone?: true;
   /** How often it started over since a person last began it. */
   readonly overs?: number;
+  /**
+   * How often its drive lost what a finished fetch wrote, since a person last
+   * began it or gave it a link.
+   */
+  readonly lost?: number;
+  /**
+   * It did so, and no byte came since: where the downloader has no notes of
+   * what is here, that is the drive's doing.
+   */
+  readonly fromLoss?: true;
   /** It asks its site nothing until then. */
   readonly wait?: { readonly since: Micros; readonly until: Micros };
 }
@@ -68,6 +80,13 @@ export const ASK_AGAIN = MINUTE / 2;
  * download fails.
  */
 export const OVER_WAITS: ReadonlyArray<Micros> = [0, 5 * MINUTE, 30 * MINUTE];
+
+/**
+ * The wait before each start over that its drive is the cause of, whatever its
+ * site or network did between: past the last the download fails, or a drive
+ * that loses every file would have it fetched whole for ever.
+ */
+const LOST_WAITS: ReadonlyArray<Micros> = [0, MINUTE / 2, 2 * MINUTE, 10 * MINUTE];
 
 type Without = keyof LinkState;
 const but = (s: LinkState, ...keys: ReadonlyArray<Without>): LinkState =>
@@ -96,7 +115,8 @@ export const givenLink = (s: LinkState): string | undefined =>
  * The given link changes nothing, the link before it is the download's again.
  * It waits for the person, though that link may work: its site may not be able
  * to continue the file, and nothing kept goes after a person gave a link but
- * by that person's Start over.
+ * by that person's Start over, or where no link could go on from it, as its
+ * drive lost part of it (`fromLoss`).
  */
 export const newLinkRefused = (
   s: LinkState,
@@ -136,6 +156,7 @@ export const personAsks = (s: LinkState, link?: string): LinkState => ({
     "stopped",
     "refused",
     "overs",
+    "lost",
     "fresh",
     "for",
     "silent",
@@ -187,9 +208,28 @@ export const cannotGoOn = (
   };
 };
 
+/** Its drive lost what a finished fetch wrote: `tooOften` when it has to fail. */
+export const driveLost = (
+  s: LinkState,
+): { readonly next: LinkState; readonly tooOften: boolean } => {
+  const lost = (s.lost ?? 0) + 1;
+  return { next: { ...s, lost, fromLoss: true }, tooOften: lost > LOST_WAITS.length };
+};
+/**
+ * It starts over for that: its site is asked nothing twice, nor is it counted
+ * against the site.
+ */
+export const againAfterLoss = (s: LinkState, at: Micros): LinkState => {
+  const wait = LOST_WAITS[Math.max(0, (s.lost ?? 0) - 1)] ?? 0;
+  return {
+    ...but(goesOn(s), "odd", "asked"),
+    fresh: "drive_lost",
+    ...(wait === 0 ? {} : { wait: { since: at, until: at + wait } }),
+  };
+};
 /** Its first new bytes came: what it was asked for is over. */
 export const bytesCame = (s: LinkState): LinkState =>
-  but(s, "asked", "odd", "fresh", "wait", "was");
+  but(s, "asked", "odd", "fresh", "fromLoss", "wait", "was");
 
 /**
  * What a new attempt of the person's keeps of it: the link that works; from
@@ -200,5 +240,6 @@ export const restartedLink = (s: LinkState, fresh: boolean): LinkState => {
   return {
     ...(link === undefined ? {} : { link }),
     ...(fresh || s.was === undefined ? {} : { was: s.was }),
+    ...(fresh || s.fromLoss === undefined ? {} : { fromLoss: true }),
   };
 };
