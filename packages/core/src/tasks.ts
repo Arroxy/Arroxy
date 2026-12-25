@@ -1827,6 +1827,13 @@ const checkedOnOpening: ReadonlySet<string | undefined> = new Set(["app", "disk_
 
 // The choices a finished file's subtitles follow, whose edit fetches those it lacks.
 const aboutSubtitles = (key: string) => key === "embed.subtitles" || key.startsWith("subtitles.");
+// Whether Embed subtitles is turned off, which takes them out of a finished
+// file.  A plan's `embed.subtitles` is false too where it is on and the site
+// offers no track to put in: the file then keeps what it has.  So it does
+// where the languages are set to none: that edit offers no remake, so the
+// subtitles would go unasked with a later one.
+const embedsNoSubtitles = (plan: Plan) =>
+  (plan.choices["embed.subtitles"] ?? plan.inactive?.["embed.subtitles"]?.choice)?.value === false;
 
 // The stretches of the item a result's file holds, where it was cut: those
 // its cut kept (a part's included), else, for a record from before they were
@@ -4135,7 +4142,7 @@ export const makeTasks = (
         emb.tags !== (had?.tags === true) ||
         (emb.cover && had?.cover === true && (emb.square === true) !== (had.square === true)) ||
         (!emb.cover && had?.cover === true) ||
-        (!emb.subtitles && (had?.subtitles.length ?? 0) > 0));
+        (embedsNoSubtitles(plan) && (had?.subtitles.length ?? 0) > 0));
     const unmark = sb === undefined && rec.cut?.marked !== undefined;
     // Convert's codec, where the delivered picture isn't in it, or its cap,
     // where that is above it.
@@ -9025,7 +9032,8 @@ export const makeTasks = (
           ? {}
           : {
               embed: {
-                ...(emb.subtitles || (rec?.embedded?.subtitles.length ?? 0) > 0
+                ...(emb.subtitles ||
+                ((rec?.embedded?.subtitles.length ?? 0) > 0 && !embedsNoSubtitles(w.plan))
                   ? { subtitles: emb.subtitles ? tracks : [] }
                   : {}),
                 ...(held === undefined ? {} : { held }),

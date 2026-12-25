@@ -13463,9 +13463,10 @@ it.effect("lets the video through a subtitle cooldown, and Embed now remakes it 
 
 // Bugs: a new container waited out the cooldown of subtitles it didn't ask
 // for; with any track in the file, a language it lacked was nothing to do;
-// and subtitles added to a file that was cut kept the whole video's times.
+// subtitles added to a file that was cut kept the whole video's times; and
+// turned off, they stayed in the file.
 it.effect(
-  "a finished download's change fetches subtitles only when it is about them, only those in a language the file lacks, and cuts them as the file was cut",
+  "a finished download's change fetches subtitles only when it is about them, only those in a language the file lacks, cuts them as the file was cut, and takes them out once they are turned off",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -13523,6 +13524,24 @@ it.effect(
       const more = yield* remade(5, ["subtitle:de"]);
       expect(more.embed?.subtitles?.map((x) => x.language)).toEqual(["de"]);
       expect(noticeCodes(more.done)).not.toContain("subtitles_not_embedded");
+      // Off takes them out of the file, and on again fetches them all.
+      yield* h.write(id, { choices: { "embed.subtitles": false }, ...rework });
+      const off = yield* remade(6, []);
+      expect(off.embed).toBeDefined();
+      expect(off.embed).not.toHaveProperty("subtitles");
+      yield* h.write(id, { choices: { "embed.subtitles": true }, ...rework });
+      const on = yield* remade(7, ["subtitle:en", "subtitle:de"]);
+      expect(on.embed?.subtitles?.map((x) => x.language)).toEqual(["en", "de"]);
+      // On, in a language the site has none in, the file keeps its own.
+      yield* h.write(id, {
+        choices: { "subtitles.languages": ["it"], "container.video": "mkv" },
+        ...rework,
+      });
+      const none = yield* remade(8, []);
+      expect(none.embed?.subtitles).toEqual([]);
+      expect((yield* h.write(id, rework)).skipped).toEqual([
+        { code: "rework_refused", ids: [id], params: { why: "nothing" } },
+      ]);
     }),
 );
 
