@@ -20267,17 +20267,27 @@ export const makeTasks = (
         mediaMade: w.mediaMade,
       } as const;
     });
+  // What one read of the queue has worked out itself.  A task that changed
+  // since the read's view was fixed has neither kept (`keeps`), so its count,
+  // which gives no one else a turn, would work both out again, for thousands
+  // after a press on them; its next change has it counted anew.
+  interface QueueFound {
+    readonly places: Map<string, Placed>;
+    readonly sizes: Map<string, Sized>;
+  }
   // What a task weighs now: its sizes, with its running steps' progress.
-  const weigh = (t: LightFacts) =>
+  const weigh = (t: LightFacts, found?: QueueFound) =>
     Effect.gen(function* () {
       const at = changes.get(t.id) ?? 0;
       const cached = sizes.get(t.id);
       const s =
         cached !== undefined && cached.at === at && cached.epoch === t.epoch
           ? cached.s
-          : yield* Effect.flatMap(taskRow(t.id), (whole) =>
+          : (found?.sizes.get(t.id) ??
+            (yield* Effect.flatMap(taskRow(t.id), (whole) =>
               whole === undefined ? Effect.succeed({ _tag: "out" } as const) : sizeOf(whole),
-            );
+            )));
+      found?.sizes.set(t.id, s);
       // Kept only when this read's view holds the task's last change.
       if (yield* keeps(at)) {
         sizes.set(t.id, { at, epoch: t.epoch, s });
@@ -20367,7 +20377,7 @@ export const makeTasks = (
     "tool_setup",
     "tool_retry",
   ]);
-  const figureOf = (rows: ReadonlyArray<LightFacts>, pauses: Pauses) =>
+  const figureOf = (rows: ReadonlyArray<LightFacts>, pauses: Pauses, found: QueueFound) =>
     Effect.gen(function* () {
       const unended = new Map<string, Weighed>();
       const waits = new Map<string, Waits>();
@@ -20382,11 +20392,11 @@ export const makeTasks = (
           endedDone.push(t.id);
         else if (t.ended === null && isDownload(t) && (yield* resting(t.id))) dropped.add(t.id);
         else if (t.ended === null && isDownload(t)) {
-          const w = yield* weigh(t);
+          const w = yield* weigh(t, found);
           // One that waits on a person, paused or in Needs you, says so, and
           // with no size it is left out until it goes on, as is one held on
           // a hold that may last (progress.ts).
-          const { section, troubled } = yield* standingOf(t, pauses);
+          const { section, troubled } = yield* standingOf(t, pauses, found);
           const why = section === "paused" ? "paused" : section === "needsYou" ? "you" : undefined;
           if (why !== undefined) waits.set(t.id, why);
           const held = why === undefined ? troubled?.trouble : undefined;
@@ -20448,11 +20458,14 @@ export const makeTasks = (
     const p = places.get(id);
     return p !== undefined && p.at === (changes.get(id) ?? 0) && p.epoch === epoch ? p : undefined;
   };
-  const placeOfFacts = (t: LightFacts) =>
+  const placeOfFacts = (t: LightFacts, found?: QueueFound) =>
     Effect.gen(function* () {
-      let place: Placed | undefined = placed(t.id, t.epoch);
+      let place: Placed | undefined = placed(t.id, t.epoch) ?? found?.places.get(t.id);
       if (place === undefined)
-        yield* recordOf(t.id, false, false, new Set(), (p) => void (place = p));
+        yield* recordOf(t.id, false, false, new Set(), (p) => {
+          place = p;
+          found?.places.set(t.id, p);
+        });
       return place;
     });
   // The pause shown on each of `ts`, in the lane its place names, all read
@@ -20480,13 +20493,13 @@ export const makeTasks = (
   const standsNowhere: Standing = { section: undefined, needsPerson: false, troubled: undefined };
   // Where a task stands, as its record says.  `pauses`: read for it, when
   // the caller reads many.
-  const standingOf = (t: LightFacts, pauses?: Pauses) =>
+  const standingOf = (t: LightFacts, pauses?: Pauses, found?: QueueFound) =>
     Effect.gen(function* () {
       if (t.ended !== null && stateOf(t) !== "failed") {
         places.delete(t.id);
         return { ...standsNowhere, section: endedSection(t) };
       }
-      const place = yield* placeOfFacts(t);
+      const place = yield* placeOfFacts(t, found);
       if (place === undefined) return standsNowhere;
       return standing(place, yield* (pauses ?? (yield* pausesOf([t])))(t, place.lane));
     });
@@ -20583,7 +20596,12 @@ export const makeTasks = (
   // `queueView`'s record from what it read.  It keeps its turn: giving way
   // at each step count, it waited through everyone else's work as often, half
   // a minute after a press with a thousand waiting.
-  const queueCounts = (q: QueueRow, rows: ReadonlyArray<LightFacts>, pauses: Pauses) =>
+  const queueCounts = (
+    q: QueueRow,
+    rows: ReadonlyArray<LightFacts>,
+    pauses: Pauses,
+    found: QueueFound,
+  ) =>
     Effect.gen(function* () {
       const sections = new Map<TaskSection, number>(sectionOrder.map((s) => [s, 0]));
       // Each section's tasks by trouble, with when the soonest lifts.
@@ -20593,7 +20611,7 @@ export const makeTasks = (
       >();
       const idle = new Set<string>();
       for (const t of rows) {
-        const { section: s, troubled: tr } = yield* standingOf(t, pauses);
+        const { section: s, troubled: tr } = yield* standingOf(t, pauses, found);
         if (s === undefined) continue;
         sections.set(s, sections.get(s)! + 1);
         if (s === "needsYou" && !ownStepRuns(t)) idle.add(t.id);
@@ -20620,7 +20638,7 @@ export const makeTasks = (
         if (a === undefined || pausedOf(t, a, q) !== undefined || idle.has(t.id)) continue;
         if (!(yield* resting(t.id))) running.push(t.id);
       }
-      const { figure: progress, waiting, unsized } = yield* figureOf(rows, pauses);
+      const { figure: progress, waiting, unsized } = yield* figureOf(rows, pauses, found);
       return {
         revision: String(q.revision),
         want: q.want ?? "go",
@@ -20676,6 +20694,7 @@ export const makeTasks = (
     const q = yield* queueRow;
     const rows = (yield* everyTask())?.rows ?? (yield* readLight(withLight));
     const pauses = yield* pausesOf(rows);
+    const found: QueueFound = { places: new Map(), sizes: new Map() };
     // The places and the sizes it doesn't know take a record's reading and a
     // plan, some milliseconds each, and give way to others as any work does.
     // The rest, quick however many tasks there are, keeps its turn
@@ -20684,12 +20703,12 @@ export const makeTasks = (
       if (t.ended === null || stateOf(t) === "failed") {
         if (!everCounted && placed(t.id, t.epoch) === undefined)
           yield* Effect.replicateEffect(Effect.yieldNow, COUNT_TURNS, { discard: true });
-        yield* placeOfFacts(t);
+        yield* placeOfFacts(t, found);
       }
-      if (t.ended === null && isDownload(t)) yield* weigh(t);
+      if (t.ended === null && isDownload(t)) yield* weigh(t, found);
     }
     everCounted = true;
-    return yield* queueCounts(q, rows, pauses);
+    return yield* queueCounts(q, rows, pauses, found);
   });
 
   type TaskRead = NonNullable<Effect.Success<ReturnType<typeof taskRecord>>>;
