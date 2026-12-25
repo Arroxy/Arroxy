@@ -24,7 +24,7 @@ import { toolStates } from "@arroxy/contract/records";
 import { HowMany } from "@arroxy/contract/values";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
-import { commandLine, shellWord } from "@arroxy/os/commandLine";
+import { commandLine, jsonTyped, jsonWord, shellWord } from "@arroxy/os/commandLine";
 import { type FieldFlags, fieldFlags, flagName, keyOf, overFlags, valueOf } from "./flags.ts";
 import { decidedLegend, picksText } from "./why.ts";
 import { coreStopped, dataFolder } from "./core.ts";
@@ -212,7 +212,7 @@ const refOf = (
   given: Obj = {},
 ) => {
   if (json !== undefined)
-    return Effect.try({ try: () => JSON.parse(json) as Obj, catch: () => json }).pipe(
+    return Effect.try({ try: () => JSON.parse(jsonTyped(json)) as Obj, catch: () => json }).pipe(
       Effect.catch(() => usageSay("tree.refJson")),
     );
   const fields = refFields(t);
@@ -3008,7 +3008,7 @@ const encoderLines = (
         "set",
         "encoders",
         "--set",
-        `value=${JSON.stringify(own.length > 0 ? own : example)}`,
+        `value=${jsonWord(own.length > 0 ? own : example)}`,
       ]),
     }),
     `  ${say(own.length > 0 ? "tree.encodersOwn" : "tree.encodersExample")}`,

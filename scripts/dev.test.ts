@@ -77,9 +77,8 @@ it("starts the core the CLI's no-core message names, only once, and stops it so 
   const hint = /dev daemon: (node .+)$/m.exec(none.stderr)?.[1];
   expect(hint, none.stderr).toBeDefined();
   // Pasted as printed, in another folder and a shell without ARROXY_DATA:
-  // on Windows PowerShell, the shell it is written for (cmd reads its `'` as
-  // a letter, so a quoted path with a space falls apart).  Its output goes to
-  // a file, not a pipe: on Windows the daemon it starts keeps the shell's
+  // on Windows PowerShell, one of the two it is written for.  Its output goes
+  // to a file, not a pipe: on Windows the daemon it starts keeps the shell's
   // pipes open while it runs.  Awaited, not run sync, so the file's time
   // limit stops a hang.
   const said = path.join(dir, "start.log");

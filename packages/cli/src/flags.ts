@@ -13,7 +13,7 @@ import { Flag } from "effect/cli";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { folderTyped } from "@arroxy/contract/base";
 import type { Field } from "@arroxy/client/schema";
-import { jsonWord } from "@arroxy/os/commandLine";
+import { jsonTyped, jsonWord } from "@arroxy/os/commandLine";
 import { say } from "./say.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -376,11 +376,8 @@ export const fieldFlags = (
           out[x.of.whole] = taggedValue(x.field, out[x.of.whole] as Obj);
       return out;
     },
-    // A `--set` comes last: on Windows its JSON's `"` puts it and every
-    // word after it past PowerShell's `--%` (commandLine.ts), where only
-    // `jsonWord`'s JSON is safe.
-    words: (values) => {
-      const pairs = Object.entries(values).flatMap(([k, v]) => {
+    words: (values) =>
+      Object.entries(values).flatMap(([k, v]) => {
         const all = Array.isArray(v) ? v : [v];
         const whole = kept.find((x) => typesWhole(x) && x.field.key === k);
         if (whole !== undefined && all.every((x) => scalar(x) || x === null))
@@ -403,9 +400,7 @@ export const fieldFlags = (
             xs.map((x) => [`--${flag!.name}`, typedAs(flag!.field, x)] as const),
           );
         return [["--set", `${k}=${jsonWord(v)}`] as const];
-      });
-      return [...pairs.filter(([f]) => f !== "--set"), ...pairs.filter(([f]) => f === "--set")];
-    },
+      }),
   };
 };
 
@@ -416,7 +411,8 @@ export const answerTyped = (fields: ReadonlyArray<Field>, key: string, text: str
   const f = fields.find((x) => x.key === key);
   let json: unknown;
   try {
-    json = JSON.parse(text);
+    // Text in single quotes of its own, such as a names pattern, is no JSON.
+    json = JSON.parse(/^\s*[[{]/.test(text) ? jsonTyped(text) : text);
   } catch {
     return f === undefined ? text : valueOf(f, text);
   }

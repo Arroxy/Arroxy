@@ -1,4 +1,5 @@
 import { Effect, Option } from "effect";
+import { jsonTyped } from "@arroxy/os/commandLine";
 import { keyOf } from "./flags.ts";
 import { emit, Exit, exitCodes } from "./out.ts";
 import { inEnglish, say } from "./say.ts";
@@ -56,7 +57,8 @@ export const setPairs = (pairs: ReadonlyArray<string>) =>
     if (i <= 0) return usageSay("values.setTakes", { form: "key=<JSON>", given: p });
     const text = p.slice(i + 1);
     return Effect.try({
-      try: () => [keyOf(p.slice(0, i)), text === "none" ? text : JSON.parse(text)] as const,
+      try: () =>
+        [keyOf(p.slice(0, i)), text === "none" ? text : JSON.parse(jsonTyped(text))] as const,
       catch: () => p,
     }).pipe(Effect.catch(() => usageSay("values.setNotJson", { key: p.slice(0, i) })));
   });
