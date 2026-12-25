@@ -146,6 +146,8 @@
     "container_replaced": "Zapisano w formacie {used}: obrazu nie da się umieścić w {asked} bez ponownego kodowania",
     "manifest_stale": "Arroxy nie może sprawdzić, czy są nowsze narzędzia",
     "database_held": "Inny program blokuje bazę danych Arroxy; pobieranie będzie kontynuowane, gdy ją zwolni",
+    "reset_finished": "Działanie Arroxy zostało przerwane w trakcie resetowania, ale jest ono już dokończone: {parts}",
+    "reset_not_finished": "Działanie Arroxy zostało przerwane w trakcie resetowania i nie zresetowano: {parts}. Nadal możesz to zresetować w sekcji „Ustawienia › Informacje”",
     "tool_blocked": "Coś na tym komputerze usuwa narzędzie {tool} z folderu {path}",
     "tool_changed": "Coś na tym komputerze ciągle zmienia narzędzie {tool} w folderze {path}",
     "tool_check_failed": "Narzędzie {tool} ciągle pobiera się w uszkodzonej postaci",
@@ -450,6 +452,7 @@
     "use_arroxy_theme": "Użyj domyślnego motywu Arroxy",
     "use_aurora": "Użyj motywu Aurora",
     "bring_over_everything": "Przenieś wszystko",
+    "reset_arroxy": "Resetuj Arroxy",
     "choose_sites": "Wybierz witryny używające przeglądarki {browser}",
     "use_browser": "Użyj logowań z przeglądarki {browser}",
     "use_browser_profile": "Użyj logowań z przeglądarki {browser} z profilu {label}",
@@ -540,6 +543,9 @@
     "pick_refused": "Odpowiedź nie może wskazywać tych elementów: {why, select, past_listing {zakres wykracza poza wczytaną część listy, więc najpierw wczytaj więcej} range_reversed {zakres jest liczony wstecz, np. 3-1, więc zapisz go jako 1-3} positions_change {pozycje na tej liście zmieniają się przy każdym wczytaniu, więc wskazuj elementy po identyfikatorze} again_not_kept {„Pobierz ponownie” wskazuje element, którego odpowiedź nie zachowuje} again_list {„Pobierz ponownie” wskazuje listę, więc wskaż jej elementy} other {{why}}}",
     "pick_both": "Odpowiedź wskazuje ten sam element zarówno do pominięcia, jak i do zachowania poza wstępnym wyborem: wskaż go tylko raz",
     "links_unconfirmed": "{count, plural, one {Zostałby wysłany link z # pobierania} few {Zostałyby wysłane linki z # pobierań} many {Zostałyby wysłane linki z # pobierań} other {Zostałyby wysłane linki z # pobierania}}: najpierw zapytaj użytkownika",
+    "reset_unconfirmed": "Zresetowano by więcej, niż uzgodniono: najpierw zapytaj użytkownika",
+    "reset_part_failed": "Nie udało się w pełni zresetować: {part}. Spróbuj ponownie",
+    "reset_running": "Resetowanie Arroxy już trwa",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Spowoduje to dodanie wstrzymanych pobierań (liczba: {count, number})} other {Spowoduje to dodanie wielu wstrzymanych pobierań lub nieznanej ich liczby}}} other {{known, select, true {Spowoduje to rozpoczęcie pobierań (liczba: {count, number})} other {Spowoduje to rozpoczęcie wielu pobierań lub nieznanej ich liczby}}}}: najpierw to potwierdź",
     "rework_refused": "Nie można utworzyć tego ponownie z pobranego pliku: {why, select, not_found {plik nie jest tam, gdzie umieściło go Arroxy} deleted {jego wynik został usunięty} changed {plik od tego czasu się zmienił} cut {plik jest już przycięty} nothing {nie ma czego tworzyć ponownie} other_task {ten plik utworzyło inne pobieranie} split {został podzielony na rozdziały} other {{why}}}",
     "not_settable": "Nie można tego ustawić tutaj",
@@ -570,6 +576,7 @@
     "feedback_never_atomic": "Wysyłanie opinii nie może być częścią zmiany typu „wszystko albo nic” (atomowej)",
     "vote_never_atomic": "Wysyłanie głosu nie może być częścią zmiany typu „wszystko albo nic” (atomowej); wyślij go osobno",
     "import_never_atomic": "Udzielenie odpowiedzi na pytanie o Twoją wcześniejszą wersję Arroxy nie może być częścią zmiany typu „wszystko albo nic” (atomowej)",
+    "reset_never_atomic": "Resetowanie Arroxy nie może być częścią zmiany typu „wszystko albo nic” (atomowej)",
     "open_never_atomic": "Otwieranie pliku nie może być częścią zmiany typu „wszystko albo nic” (atomowej)",
     "would_delete": "Usuwa coś nieodwracalnie: użyj narzędzia delete",
     "locate_never_atomic": "„Znajdź plik” nie może być częścią zmiany typu „wszystko albo nic” (atomowej): nie można cofnąć zapisania lokalizacji pliku",
@@ -601,6 +608,39 @@
     "site_refused": "Arroxy nie pobiera z {site}",
     "not_taken": "Żaden silnik pobierania Arroxy nie przyjmuje tego linku",
     "nothing_to_change": "Te opcje pozostawiają plik bez zmian; aby go zmienić, wybierz inne"
+  },
+  "reset": {
+    "row": "Resetuj Arroxy",
+    "row_hint": "Wybierasz, co zostanie zresetowane. Pobrane pliki pozostaną.",
+    "row_button": "Resetuj…",
+    "title": "Zresetować Arroxy?",
+    "about": "Wybierz, co zresetować. Pobrane pliki pozostaną, a Arroxy nadal będzie wiedzieć, które masz.",
+    "part": {
+      "settings": "Ustawienia i wartości domyślne",
+      "profiles": "Moje własne profile ({count, number})",
+      "sign_ins": "Logowania ({count, plural, one {# witryna} few {# witryny} many {# witryn} other {# witryny}})",
+      "downloads": "Lista pobierań ({count, number})"
+    },
+    "hint": {
+      "settings": "Powrót do wartości domyślnych Arroxy, także we wbudowanych profilach. Twoje foldery, serwer proxy, wybór dotyczący statystyk użytkowania i „Otwieraj Arroxy przy logowaniu do systemu” pozostaną bez zmian. Nie można tego cofnąć.",
+      "profiles": "Profile utworzone przez Ciebie. Każdy z nich możesz później przywrócić.",
+      "sign_ins": "{sites, plural, =0 {Twoje ustawienia logowania i klucze witryn znikną.} one {Arroxy wyloguje się z tej witryny i ją zapomni.{settings, plural, =0 {} one { Znikną też Twoje ustawienia logowania i klucze witryn.} few { Znikną też Twoje ustawienia logowania i klucze witryn.} many { Znikną też Twoje ustawienia logowania i klucze witryn.} other { Znikną też Twoje ustawienia logowania i klucze witryn.}}} few {Arroxy wyloguje się ze wszystkich tych witryn i je zapomni.{settings, plural, =0 {} one { Znikną też Twoje ustawienia logowania i klucze witryn.} few { Znikną też Twoje ustawienia logowania i klucze witryn.} many { Znikną też Twoje ustawienia logowania i klucze witryn.} other { Znikną też Twoje ustawienia logowania i klucze witryn.}}} many {Arroxy wyloguje się ze wszystkich tych witryn i je zapomni.{settings, plural, =0 {} one { Znikną też Twoje ustawienia logowania i klucze witryn.} few { Znikną też Twoje ustawienia logowania i klucze witryn.} many { Znikną też Twoje ustawienia logowania i klucze witryn.} other { Znikną też Twoje ustawienia logowania i klucze witryn.}}} other {Arroxy wyloguje się ze wszystkich tych witryn i je zapomni.{settings, plural, =0 {} one { Znikną też Twoje ustawienia logowania i klucze witryn.} few { Znikną też Twoje ustawienia logowania i klucze witryn.} many { Znikną też Twoje ustawienia logowania i klucze witryn.} other { Znikną też Twoje ustawienia logowania i klucze witryn.}}}} Nie można tego cofnąć.",
+      "downloads": "Wszystkie wiersze znikną z listy.{running, plural, =0 {} one { # trwające pobieranie zostanie zatrzymane.} few { # trwające pobierania zostaną zatrzymane.} many { # trwających pobierań zostanie zatrzymanych.} other { # trwającego pobierania zostanie zatrzymane.}}{unfinished, plural, =0 {} one { # nieukończony plik zostanie usunięty.} few { # nieukończone pliki zostaną usunięte.} many { # nieukończonych plików zostanie usuniętych.} other { # nieukończonego pliku zostanie usunięte.}} Nie można tego cofnąć.",
+      "none": "Nie ma tu nic do zresetowania."
+    },
+    "name": {
+      "settings": "ustawienia",
+      "profiles": "własne profile",
+      "sign_ins": "logowania",
+      "downloads": "lista pobierań"
+    },
+    "button": "Resetuj: {what}",
+    "button_all": "Resetuj wszystkie cztery",
+    "button_none": "Resetuj",
+    "grown": "W międzyczasie coś się zmieniło. Sprawdź liczby i potwierdź jeszcze raz.",
+    "going": "Trwa resetowanie. Możesz nadal korzystać z Arroxy.",
+    "done": "Zresetowano: {what}.",
+    "stayed": "Nie zresetowano, ponieważ w międzyczasie coś się zmieniło: {what}."
   },
   "rollback": {
     "kept": "Ustawienia, profile, kolejka, historia i logowania Twojej wcześniejszej wersji Arroxy w {folder} są takie same jak przed pojawieniem się tej wersji: tylko je odczytała. Witryna, z której od tego czasu tu korzystasz, może poprosić o ponowne zalogowanie się tam",
@@ -1358,6 +1398,12 @@
       "embed_chapters": "dodanie rozdziałów, których nie zawiera",
       "unsquare_cover": "przywrócenie kwadratowej okładce kształtu, w jakim udostępniła ją witryna",
       "repack": "przepakowanie go do kontenera, który wymagałby ponownego kodowania lub pominięcia jednego z jego strumieni"
+    },
+    "ResetPart": {
+      "downloads": "lista pobierań",
+      "sign_ins": "logowania",
+      "profiles": "własne profile",
+      "settings": "ustawienia"
     }
   },
   "choice": {
@@ -1958,6 +2004,10 @@
     "flags": {
       "timeExpected": "czas, np. 90, 1:30 lub 1:02:05",
       "troubleExpected": "kod problemu, np. sign_in, cooldown lub folder_full, potem dwukropek i witryna, narzędzie lub folder, którego dotyczy; arroxy task list --count-by trouble pokazuje każdy z nich"
+    },
+    "reset": {
+      "commands": "Wskaż część do zresetowania: --settings, --profiles, --sign-ins lub --downloads.",
+      "needsYes": "Niczego nie zresetowano. Dodaj --yes, aby zresetować bez pytania"
     },
     "goBack": {
       "noWayBack": "Ta wersja Arroxy nie została zainstalowana na wcześniejszej, więc nie ma do czego wracać.",

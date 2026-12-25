@@ -146,6 +146,8 @@
     "container_replaced": "Creato in formato {used}: l'immagine non è compatibile con {asked} senza ricodifica",
     "manifest_stale": "Arroxy non è riuscito a cercare versioni più recenti degli strumenti",
     "database_held": "Un altro programma sta bloccando il database di Arroxy; i download riprenderanno quando lo sbloccherà",
+    "reset_finished": "Arroxy si è fermato durante una reimpostazione e ora l'ha completata: {parts}",
+    "reset_not_finished": "Arroxy si è fermato durante una reimpostazione e questo non è stato reimpostato: {parts}. Puoi ancora reimpostarlo in Impostazioni › Informazioni",
     "tool_blocked": "Qualcosa su questo computer rimuove {tool} da {path}",
     "tool_changed": "Qualcosa su questo computer continua a modificare {tool} in {path}",
     "tool_check_failed": "{tool} continua ad arrivare danneggiato",
@@ -450,6 +452,7 @@
     "use_arroxy_theme": "Usa il tema di Arroxy",
     "use_aurora": "Usa Aurora",
     "bring_over_everything": "Importa tutto",
+    "reset_arroxy": "Reimposta Arroxy",
     "choose_sites": "Scegli i siti che usano {browser}",
     "use_browser": "Usa gli accessi di {browser}",
     "use_browser_profile": "Usa gli accessi di {browser} da {label}",
@@ -540,6 +543,9 @@
     "pick_refused": "La risposta non può indicare quei contenuti: {why, select, past_listing {un intervallo va oltre ciò che è elencato, quindi prima elencane altri} range_reversed {un intervallo è scritto al contrario, come 3-1, quindi scrivilo come 1-3} positions_change {le posizioni di questo elenco cambiano a ogni caricamento, quindi indica i contenuti per id} again_not_kept {“Scarica di nuovo” indica un contenuto che la risposta non mantiene} again_list {“Scarica di nuovo” indica un elenco, quindi indicane i contenuti} other {{why}}}",
     "pick_both": "La risposta indica un contenuto sia da escludere sia da includere in aggiunta: indicalo una volta sola",
     "links_unconfirmed": "{count, plural, one {Verrebbe inviato il link di # download} many {Verrebbero inviati i link di # di download} other {Verrebbero inviati i link di # download}}: chiedi prima alla persona",
+    "reset_unconfirmed": "Verrebbe reimpostato più di quanto concordato: chiedi prima alla persona",
+    "reset_part_failed": "Impossibile reimpostare completamente: {part}. Riprova",
+    "reset_running": "La reimpostazione di Arroxy è già in corso",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Questa azione aggiungerebbe {count, number} download in pausa} other {Questa azione aggiungerebbe molti download in pausa, o un numero sconosciuto}}} other {{known, select, true {Questa azione avvierebbe {count, number} download} other {Questa azione avvierebbe molti download, o un numero sconosciuto}}}}: prima conferma l'azione",
     "rework_refused": "Impossibile rifarlo dal file consegnato: {why, select, not_found {il file non è dove Arroxy l'ha messo} deleted {il suo risultato è stato rimosso} changed {il file è cambiato nel frattempo} cut {il file è già tagliato} nothing {non c'è niente da rifare} other_task {quel file è stato creato da un altro download} split {è stato diviso in capitoli} other {{why}}}",
     "not_settable": "Non impostabile qui",
@@ -570,6 +576,7 @@
     "feedback_never_atomic": "L'invio di feedback non può far parte di una modifica tutto o niente (atomica)",
     "vote_never_atomic": "L'invio di un voto non può far parte di una modifica tutto o niente (atomica); invialo separatamente",
     "import_never_atomic": "Rispondere alla domanda sulla versione precedente di Arroxy non può far parte di una modifica tutto o niente (atomica)",
+    "reset_never_atomic": "La reimpostazione di Arroxy non può far parte di una modifica atomica (tutto o niente)",
     "open_never_atomic": "L'apertura di un file non può far parte di una modifica tutto o niente (atomica)",
     "would_delete": "Elimina qualcosa in modo irreversibile: usa lo strumento delete",
     "locate_never_atomic": "«Trovalo» non può far parte di una modifica tutto o niente (atomica): la registrazione della posizione di un file non si può annullare",
@@ -601,6 +608,39 @@
     "site_refused": "Arroxy non scarica da {site}",
     "not_taken": "Nessun downloader di Arroxy accetta questo link",
     "nothing_to_change": "Queste opzioni lasciano il file così com'è; scegli altre opzioni per modificarlo"
+  },
+  "reset": {
+    "row": "Reimposta Arroxy",
+    "row_hint": "Scegli tu cosa reimpostare. I file scaricati restano.",
+    "row_button": "Reimposta…",
+    "title": "Reimpostare Arroxy?",
+    "about": "Scegli cosa reimpostare. I file scaricati restano, e Arroxy sa ancora quali hai.",
+    "part": {
+      "settings": "Impostazioni e opzioni predefinite",
+      "profiles": "I miei profili ({count, number})",
+      "sign_ins": "Accessi ({count, plural, one {# sito} many {# di siti} other {# siti}})",
+      "downloads": "Elenco dei download ({count, number})"
+    },
+    "hint": {
+      "settings": "Tornano ai valori di Arroxy, insieme ai profili integrati. Le tue cartelle, il proxy, la scelta sui report di utilizzo e “Apri Arroxy quando accedi” restano come sono. Non si può annullare.",
+      "profiles": "Quelli creati da te. Potrai ripristinarli uno per uno in seguito.",
+      "sign_ins": "{sites, plural, =0 {Le tue impostazioni di accesso e le chiavi dei siti vengono eliminate.} one {Arroxy esce dal tuo account sul sito e dimentica l'accesso.{settings, plural, =0 {} one { Vengono eliminate anche le tue impostazioni di accesso e le chiavi dei siti.} many { Vengono eliminate anche le tue impostazioni di accesso e le chiavi dei siti.} other { Vengono eliminate anche le tue impostazioni di accesso e le chiavi dei siti.}}} many {Arroxy esce dal tuo account su ogni sito e dimentica l'accesso.{settings, plural, =0 {} one { Vengono eliminate anche le tue impostazioni di accesso e le chiavi dei siti.} many { Vengono eliminate anche le tue impostazioni di accesso e le chiavi dei siti.} other { Vengono eliminate anche le tue impostazioni di accesso e le chiavi dei siti.}}} other {Arroxy esce dal tuo account su ogni sito e dimentica l'accesso.{settings, plural, =0 {} one { Vengono eliminate anche le tue impostazioni di accesso e le chiavi dei siti.} many { Vengono eliminate anche le tue impostazioni di accesso e le chiavi dei siti.} other { Vengono eliminate anche le tue impostazioni di accesso e le chiavi dei siti.}}}} Non si può annullare.",
+      "downloads": "Tutte le righe vengono rimosse dall'elenco.{running, plural, =0 {} one { # download in corso viene interrotto.} many { # di download in corso vengono interrotti.} other { # download in corso vengono interrotti.}}{unfinished, plural, =0 {} one { # file incompleto viene eliminato.} many { # di file incompleti vengono eliminati.} other { # file incompleti vengono eliminati.}} Non si può annullare.",
+      "none": "Qui non c'è nulla da reimpostare."
+    },
+    "name": {
+      "settings": "le impostazioni",
+      "profiles": "i profili personali",
+      "sign_ins": "gli accessi",
+      "downloads": "l'elenco dei download"
+    },
+    "button": "Reimposta {what}",
+    "button_all": "Reimposta tutte e quattro le parti",
+    "button_none": "Reimposta",
+    "grown": "Nel frattempo qualcosa è cambiato. Controlla i numeri e conferma ancora una volta.",
+    "going": "Reimpostazione in corso. Puoi continuare a usare Arroxy.",
+    "done": "Reimpostazione completata: {what}.",
+    "stayed": "Non reimpostato, perché nel frattempo qualcosa è cambiato: {what}."
   },
   "rollback": {
     "kept": "Impostazioni, profili, coda, cronologia e dati di accesso della versione di Arroxy che usavi prima, in {folder}, sono rimasti invariati dall'installazione di questa versione: li ha solo letti. Un sito che da allora hai usato qui potrebbe chiederti di accedere di nuovo lì",
@@ -1358,6 +1398,12 @@
       "embed_chapters": "aggiungere capitoli che non contiene",
       "unsquare_cover": "riportare la sua copertina quadrata alla forma fornita dal sito",
       "repack": "inserirlo in un contenitore che ricodificherebbe o escluderebbe uno dei suoi flussi"
+    },
+    "ResetPart": {
+      "downloads": "l'elenco dei download",
+      "sign_ins": "gli accessi",
+      "profiles": "i profili personali",
+      "settings": "le impostazioni"
     }
   },
   "choice": {
@@ -1958,6 +2004,10 @@
     "flags": {
       "timeExpected": "un valore di tempo, ad esempio 90, 1:30 o 1:02:05",
       "troubleExpected": "il codice di un problema, ad esempio sign_in, cooldown o folder_full, poi i due punti e il sito, lo strumento o la cartella a cui si riferisce; arroxy task list --count-by trouble li mostra tutti"
+    },
+    "reset": {
+      "commands": "Reimposta una parte con il suo flag: --settings, --profiles, --sign-ins o --downloads.",
+      "needsYes": "Non è stato reimpostato nulla. Aggiungi --yes per reimpostare senza conferma"
     },
     "goBack": {
       "noWayBack": "Questa installazione di Arroxy non ha sostituito una versione precedente, quindi non c'è nulla a cui tornare.",

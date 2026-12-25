@@ -146,6 +146,8 @@
     "container_replaced": "Opgeslagen als {used}: het beeld past niet in {asked} zonder het opnieuw te coderen",
     "manifest_stale": "Arroxy kon niet controleren op nieuwere hulpprogramma's",
     "database_held": "Een ander programma heeft de database van Arroxy vergrendeld; downloads gaan verder zodra het die vrijgeeft",
+    "reset_finished": "Arroxy is tijdens het resetten gestopt en heeft het nu afgerond: {parts}",
+    "reset_not_finished": "Arroxy is tijdens het resetten gestopt, en dit is niet gereset: {parts}. Je kunt het alsnog resetten via Instellingen › Over",
     "tool_blocked": "Iets op deze computer verwijdert {tool} uit {path}",
     "tool_changed": "Iets op deze computer wijzigt steeds {tool} in {path}",
     "tool_check_failed": "{tool} komt steeds beschadigd binnen",
@@ -450,6 +452,7 @@
     "use_arroxy_theme": "Thema van Arroxy gebruiken",
     "use_aurora": "Aurora gebruiken",
     "bring_over_everything": "Alles overnemen",
+    "reset_arroxy": "Arroxy resetten",
     "choose_sites": "Sites kiezen voor {browser}",
     "use_browser": "Aanmeldingen van {browser} gebruiken",
     "use_browser_profile": "Aanmeldingen van {browser} uit {label} gebruiken",
@@ -540,6 +543,9 @@
     "pick_refused": "Het antwoord kan die items niet aanwijzen: {why, select, past_listing {een bereik gaat verder dan wat is opgehaald, dus haal eerst meer op} range_reversed {een bereik telt terug, zoals 3-1, dus schrijf het als 1-3} positions_change {de posities in deze lijst veranderen telkens wanneer je de lijst ophaalt, dus wijs items aan met hun id} again_not_kept {“Opnieuw downloaden” noemt een item dat het antwoord niet bewaart} again_list {“Opnieuw downloaden” noemt een lijst, dus noem de items ervan} other {{why}}}",
     "pick_both": "Het antwoord noemt hetzelfde item bij zowel de weg te laten als de extra te bewaren items: noem het één keer",
     "links_unconfirmed": "{count, plural, one {Hiermee zou de link van # download worden verzonden} other {Hiermee zouden de links van # downloads worden verzonden}}: vraag het eerst aan de persoon",
+    "reset_unconfirmed": "Hiermee zou meer worden gereset dan is afgesproken: vraag het eerst aan de persoon",
+    "reset_part_failed": "Kon niet volledig worden gereset: {part}. Probeer het opnieuw",
+    "reset_running": "Arroxy wordt al gereset",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Dit voegt {count, number} downloads gepauzeerd toe} other {Dit voegt veel downloads gepauzeerd toe, of een onbekend aantal}}} other {{known, select, true {Dit start {count, number} downloads} other {Dit start veel downloads, of een onbekend aantal}}}}: bevestig het eerst",
     "rework_refused": "Kan het niet opnieuw maken uit het afgeleverde bestand: {why, select, not_found {het bestand staat niet waar Arroxy het heeft neergezet} deleted {het resultaat ervan is verwijderd} changed {het bestand is sindsdien gewijzigd} cut {het bestand is al ingekort} nothing {er is niets om opnieuw te maken} other_task {een andere download heeft dat bestand gemaakt} split {het is in hoofdstukken gesplitst} other {{why}}}",
     "not_settable": "Hier niet in te stellen",
@@ -570,6 +576,7 @@
     "feedback_never_atomic": "Feedback versturen kan geen deel uitmaken van een alles-of-niets-wijziging (atomair)",
     "vote_never_atomic": "Een stem versturen kan geen deel uitmaken van een alles-of-niets-wijziging (atomair); verstuur hem apart",
     "import_never_atomic": "Het beantwoorden van de vraag over je vorige versie van Arroxy kan geen deel uitmaken van een alles-of-niets-wijziging (atomair)",
+    "reset_never_atomic": "Arroxy resetten kan geen deel uitmaken van een alles-of-niets-wijziging (atomair)",
     "open_never_atomic": "Een bestand openen kan geen deel uitmaken van een alles-of-niets-wijziging (atomair)",
     "would_delete": "Verwijdert iets wat niet terug kan komen: gebruik het hulpprogramma delete",
     "locate_never_atomic": "‘Terugvinden’ kan geen deel uitmaken van een alles-of-niets-wijziging (atomair): het vastleggen van de plek van een bestand kan niet ongedaan worden gemaakt",
@@ -601,6 +608,39 @@
     "site_refused": "Arroxy downloadt niet van {site}",
     "not_taken": "Geen enkele downloader van Arroxy accepteert deze link",
     "nothing_to_change": "Met deze keuzes blijft het bestand zoals het is; maak andere keuzes om het te wijzigen"
+  },
+  "reset": {
+    "row": "Arroxy resetten",
+    "row_hint": "Je kiest wat er wordt gereset. Gedownloade bestanden blijven staan.",
+    "row_button": "Resetten…",
+    "title": "Arroxy resetten?",
+    "about": "Kies wat je wilt resetten. Gedownloade bestanden blijven behouden, en Arroxy weet nog steeds welke je hebt.",
+    "part": {
+      "settings": "Instellingen en standaardwaarden",
+      "profiles": "Mijn eigen profielen ({count, number})",
+      "sign_ins": "Aanmeldingen ({count, plural, one {# site} other {# sites}})",
+      "downloads": "Downloadlijst ({count, number})"
+    },
+    "hint": {
+      "settings": "Terug naar de standaardwaarden van Arroxy, ook voor de ingebouwde profielen. Je mappen, de proxy, je keuze over gebruiksrapporten en “Arroxy openen wanneer je inlogt” blijven zoals ze zijn. Kan niet ongedaan worden gemaakt.",
+      "profiles": "De profielen die je zelf hebt gemaakt. Je kunt ze later stuk voor stuk herstellen.",
+      "sign_ins": "{sites, plural, =0 {Je aanmeldinstellingen en sitesleutels verdwijnen.} one {Arroxy meldt zich af bij de site en vergeet die.{settings, plural, =0 {} one { Ook je aanmeldinstellingen en sitesleutels verdwijnen.} other { Ook je aanmeldinstellingen en sitesleutels verdwijnen.}}} other {Arroxy meldt zich af bij alle sites en vergeet ze.{settings, plural, =0 {} one { Ook je aanmeldinstellingen en sitesleutels verdwijnen.} other { Ook je aanmeldinstellingen en sitesleutels verdwijnen.}}}} Kan niet ongedaan worden gemaakt.",
+      "downloads": "Alle rijen verdwijnen uit de lijst.{running, plural, =0 {} one { # lopende download stopt.} other { # lopende downloads stoppen.}}{unfinished, plural, =0 {} one { # onvoltooid bestand wordt verwijderd.} other { # onvoltooide bestanden worden verwijderd.}} Kan niet ongedaan worden gemaakt.",
+      "none": "Er is hier niets te resetten."
+    },
+    "name": {
+      "settings": "instellingen",
+      "profiles": "eigen profielen",
+      "sign_ins": "aanmeldingen",
+      "downloads": "downloadlijst"
+    },
+    "button": "Resetten: {what}",
+    "button_all": "Alle vier resetten",
+    "button_none": "Resetten",
+    "grown": "Er is intussen iets gewijzigd. Controleer de aantallen en bevestig nog een keer.",
+    "going": "Bezig met resetten. Je kunt Arroxy gewoon blijven gebruiken.",
+    "done": "Gereset: {what}.",
+    "stayed": "Niet gereset, omdat er intussen iets is gewijzigd: {what}."
   },
   "rollback": {
     "kept": "De instellingen, profielen, wachtrij, geschiedenis en aanmeldingen van je eerdere versie van Arroxy in {folder} zijn nog zoals vóór de installatie van deze versie: die heeft ze alleen gelezen. Een site die je sindsdien hier hebt gebruikt, kan je vragen je daar opnieuw aan te melden",
@@ -1358,6 +1398,12 @@
       "embed_chapters": "hoofdstukken toevoegen die het niet bevat",
       "unsquare_cover": "de vierkante hoes terugzetten naar de vorm die de site aanbood",
       "repack": "het opnieuw verpakken in een container die een van de streams opnieuw zou coderen of laten wegvallen"
+    },
+    "ResetPart": {
+      "downloads": "downloadlijst",
+      "sign_ins": "aanmeldingen",
+      "profiles": "eigen profielen",
+      "settings": "instellingen"
     }
   },
   "choice": {
@@ -1958,6 +2004,10 @@
     "flags": {
       "timeExpected": "een tijd zoals 90, 1:30 of 1:02:05",
       "troubleExpected": "de code van een probleem, zoals sign_in, cooldown of folder_full, dan een dubbele punt en de site, het hulpprogramma of de map waar het om gaat; arroxy task list --count-by trouble toont ze allemaal"
+    },
+    "reset": {
+      "commands": "Geef aan welk onderdeel je wilt resetten: --settings, --profiles, --sign-ins of --downloads.",
+      "needsYes": "Er is niets gereset. Voeg --yes toe om zonder bevestigingsvraag te resetten"
     },
     "goBack": {
       "noWayBack": "Deze Arroxy is niet over een eerdere Arroxy heen geïnstalleerd, dus er is niets om naar terug te gaan.",

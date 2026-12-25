@@ -1489,6 +1489,7 @@
     "notificationsMacAsks": "macOS za pierwszym razem prosi o zgodę na powiadomienia; po odmowie zezwól Arroxy w aplikacji Ustawienia systemowe.",
     "clipboardWatchHint": "Link skopiowany w innej aplikacji trafia do pola nowych pobierań, gotowy do sprawdzenia.",
     "privacy": "Prywatność",
+    "resetTitle": "Resetowanie",
     "cli": "Wiersz polecenia",
     "closeQuits": "Zamknięcie okna zamyka Arroxy",
     "noTray": "To środowisko nie ma ikony Arroxy na pasku menu ani w obszarze powiadomień, więc Arroxy nie może działać bez okna.",

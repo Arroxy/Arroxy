@@ -1489,6 +1489,7 @@
     "notificationsMacAsks": "O macOS pede para você permitir as notificações na primeira vez; se você recusou, permita o Arroxy em Ajustes do Sistema.",
     "clipboardWatchHint": "Um link que você copia em outro aplicativo vai para a caixa de novos downloads, pronto para ser consultado.",
     "privacy": "Privacidade",
+    "resetTitle": "Redefinir",
     "cli": "Linha de comando",
     "closeQuits": "Fechar a janela encerra o Arroxy",
     "noTray": "Este ambiente de trabalho não tem ícone do Arroxy na barra de menus nem na área de notificação, então o Arroxy não consegue continuar rodando sem a janela.",

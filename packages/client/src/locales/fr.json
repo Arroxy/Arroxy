@@ -146,6 +146,8 @@
     "container_replaced": "Créé en {used} : {asked} exigerait de réencoder l'image",
     "manifest_stale": "Arroxy n'a pas pu vérifier si des outils plus récents existent",
     "database_held": "Un autre programme bloque la base de données d'Arroxy ; les téléchargements reprendront dès qu'il la libérera",
+    "reset_finished": "Arroxy s'est arrêté au milieu d'une réinitialisation et l'a maintenant terminée : {parts}",
+    "reset_not_finished": "Arroxy s'est arrêté au milieu d'une réinitialisation, et ceci n'a pas été réinitialisé : {parts}. Vous pouvez encore le réinitialiser dans Paramètres › À propos",
     "tool_blocked": "Quelque chose sur cet ordinateur supprime {tool} de {path}",
     "tool_changed": "Quelque chose sur cet ordinateur modifie sans cesse {tool} dans {path}",
     "tool_check_failed": "{tool} arrive endommagé à chaque fois",
@@ -450,6 +452,7 @@
     "use_arroxy_theme": "Utiliser le thème d'Arroxy",
     "use_aurora": "Utiliser Aurora",
     "bring_over_everything": "Tout reprendre",
+    "reset_arroxy": "Réinitialiser Arroxy",
     "choose_sites": "Choisir les sites qui utilisent {browser}",
     "use_browser": "Utiliser les connexions de {browser}",
     "use_browser_profile": "Utiliser les connexions de {browser} depuis {label}",
@@ -540,6 +543,9 @@
     "pick_refused": "La réponse ne peut pas désigner ces éléments : {why, select, past_listing {une plage dépasse ce qui est déjà listé, listez donc d’abord plus d’éléments} range_reversed {une plage va à rebours, comme 3-1 : écrivez-la 1-3} positions_change {les positions de cette liste changent à chaque lecture : désignez les éléments par leur id} again_not_kept {« Télécharger à nouveau » désigne un élément que la réponse ne garde pas} again_list {« Télécharger à nouveau » désigne une liste : désignez plutôt ses éléments} other {{why}}}",
     "pick_both": "La réponse désigne un élément à la fois à exclure et à garder en plus : désignez-le une seule fois",
     "links_unconfirmed": "{count, plural, one {Cela enverrait le lien de # téléchargement} many {Cela enverrait les liens de # de téléchargements} other {Cela enverrait les liens de # téléchargements}} : demandez d’abord à la personne",
+    "reset_unconfirmed": "Cela réinitialiserait plus que ce qui a été accepté : demandez d’abord à la personne",
+    "reset_part_failed": "Impossible de réinitialiser entièrement : {part}. Réessayez",
+    "reset_running": "Arroxy est déjà en cours de réinitialisation",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Cela ajoute {count, number} téléchargements en pause} other {Cela ajoute de nombreux téléchargements en pause, ou un nombre inconnu}}} other {{known, select, true {Cela lance {count, number} téléchargements} other {Cela lance de nombreux téléchargements, ou un nombre inconnu}}}} : confirmez d'abord",
     "rework_refused": "Impossible de le refaire à partir du fichier livré : {why, select, not_found {le fichier n'est pas là où Arroxy l'a mis} deleted {son résultat a été supprimé} changed {le fichier a changé depuis} cut {le fichier est déjà découpé} nothing {il n'y a rien à refaire} other_task {un autre téléchargement a créé ce fichier} split {il a été divisé en chapitres} other {{why}}}",
     "not_settable": "Non modifiable ici",
@@ -570,6 +576,7 @@
     "feedback_never_atomic": "L'envoi de commentaires ne peut pas faire partie d'une modification de type tout ou rien (atomique)",
     "vote_never_atomic": "L'envoi d'un vote ne peut pas faire partie d'une modification de type tout ou rien (atomique) ; envoyez-le séparément",
     "import_never_atomic": "Répondre à la question sur votre ancien Arroxy ne peut pas faire partie d'une modification de type tout ou rien (atomique)",
+    "reset_never_atomic": "La réinitialisation d'Arroxy ne peut pas faire partie d'une modification de type tout ou rien (atomique)",
     "open_never_atomic": "L'ouverture d'un fichier ne peut pas faire partie d'une modification de type tout ou rien (atomique)",
     "would_delete": "Supprime quelque chose de façon irréversible : utilisez l'outil delete",
     "locate_never_atomic": "« Retrouver » ne peut pas faire partie d'une modification tout-ou-rien (atomique) : l'enregistrement de l'emplacement d'un fichier ne peut pas être annulé",
@@ -601,6 +608,39 @@
     "site_refused": "Arroxy ne télécharge pas depuis {site}",
     "not_taken": "Aucun téléchargeur d'Arroxy n'accepte ce lien",
     "nothing_to_change": "Ces options laissent le fichier tel quel ; choisissez d'autres options pour le modifier"
+  },
+  "reset": {
+    "row": "Réinitialiser Arroxy",
+    "row_hint": "Vous choisissez ce qui est réinitialisé. Les fichiers téléchargés sont conservés.",
+    "row_button": "Réinitialiser…",
+    "title": "Réinitialiser Arroxy ?",
+    "about": "Choisissez ce qu'il faut réinitialiser. Les fichiers téléchargés sont conservés, et Arroxy sait toujours lesquels vous avez.",
+    "part": {
+      "settings": "Paramètres et valeurs par défaut",
+      "profiles": "Mes propres profils ({count, number})",
+      "sign_ins": "Connexions ({count, plural, one {# site} many {# de sites} other {# sites}})",
+      "downloads": "Liste des téléchargements ({count, number})"
+    },
+    "hint": {
+      "settings": "Retour aux valeurs d'Arroxy, profils intégrés compris. Vos dossiers, le proxy, votre choix pour les rapports d’utilisation et « Ouvrir Arroxy à l'ouverture de session » sont conservés. Action irréversible.",
+      "profiles": "Ceux que vous avez créés. Vous pourrez restaurer chacun d'eux plus tard.",
+      "sign_ins": "{sites, plural, =0 {Vos paramètres de connexion et vos clés de sites sont supprimés.} one {Arroxy se déconnecte du site et oublie cette connexion.{settings, plural, =0 {} one { Vos paramètres de connexion et vos clés de sites sont aussi supprimés.} many { Vos paramètres de connexion et vos clés de sites sont aussi supprimés.} other { Vos paramètres de connexion et vos clés de sites sont aussi supprimés.}}} many {Arroxy se déconnecte de chaque site et oublie ces connexions.{settings, plural, =0 {} one { Vos paramètres de connexion et vos clés de sites sont aussi supprimés.} many { Vos paramètres de connexion et vos clés de sites sont aussi supprimés.} other { Vos paramètres de connexion et vos clés de sites sont aussi supprimés.}}} other {Arroxy se déconnecte de chaque site et oublie ces connexions.{settings, plural, =0 {} one { Vos paramètres de connexion et vos clés de sites sont aussi supprimés.} many { Vos paramètres de connexion et vos clés de sites sont aussi supprimés.} other { Vos paramètres de connexion et vos clés de sites sont aussi supprimés.}}}} Action irréversible.",
+      "downloads": "Toutes les lignes sont retirées de la liste.{running, plural, =0 {} one { # téléchargement en cours s'arrête.} many { # de téléchargements en cours s'arrêtent.} other { # téléchargements en cours s'arrêtent.}}{unfinished, plural, =0 {} one { # fichier incomplet est supprimé.} many { # de fichiers incomplets sont supprimés.} other { # fichiers incomplets sont supprimés.}} Action irréversible.",
+      "none": "Rien à réinitialiser ici."
+    },
+    "name": {
+      "settings": "les paramètres",
+      "profiles": "vos propres profils",
+      "sign_ins": "les connexions",
+      "downloads": "la liste des téléchargements"
+    },
+    "button": "Réinitialiser {what}",
+    "button_all": "Réinitialiser les quatre parties",
+    "button_none": "Réinitialiser",
+    "grown": "Quelque chose a changé entre-temps. Vérifiez les nombres et confirmez encore une fois.",
+    "going": "Réinitialisation en cours. Vous pouvez continuer à utiliser Arroxy.",
+    "done": "Réinitialisation effectuée : {what}.",
+    "stayed": "Non réinitialisé, car quelque chose a changé entre-temps : {what}."
   },
   "rollback": {
     "kept": "Les paramètres, les profils, la file d’attente, l’historique et les connexions de votre ancien Arroxy, dans {folder}, sont restés tels qu’ils étaient avant l’arrivée de cette version, qui n’a fait que les lire. Un site que vous avez utilisé ici depuis peut vous demander de vous y reconnecter dans l’ancien",
@@ -1358,6 +1398,12 @@
       "embed_chapters": "ajouter des chapitres qu'il ne contient pas",
       "unsquare_cover": "redonner à sa pochette carrée la forme fournie par le site",
       "repack": "le transférer dans un conteneur qui réencoderait ou supprimerait l'un de ses flux"
+    },
+    "ResetPart": {
+      "downloads": "la liste des téléchargements",
+      "sign_ins": "les connexions",
+      "profiles": "vos propres profils",
+      "settings": "les paramètres"
     }
   },
   "choice": {
@@ -1958,6 +2004,10 @@
     "flags": {
       "timeExpected": "une durée comme 90, 1:30 ou 1:02:05",
       "troubleExpected": "le code d’un problème, comme sign_in, cooldown ou folder_full, puis deux-points et le site, l’outil ou le dossier concerné ; arroxy task list --count-by trouble les affiche tous"
+    },
+    "reset": {
+      "commands": "Réinitialisez une partie avec son option : --settings, --profiles, --sign-ins ou --downloads.",
+      "needsYes": "Rien n'a été réinitialisé. Ajoutez --yes pour réinitialiser sans confirmation"
     },
     "goBack": {
       "noWayBack": "Cette installation d'Arroxy n'a remplacé aucune version précédente : il n'y a donc rien à restaurer.",

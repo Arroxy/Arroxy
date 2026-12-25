@@ -146,6 +146,8 @@
     "container_replaced": "{used} olarak oluşturuldu: görüntü yeniden kodlanmadan {asked} içine yerleştirilemez",
     "manifest_stale": "Arroxy araçların daha yeni sürümlerini denetleyemedi",
     "database_held": "Başka bir program Arroxy'nin veritabanını kilitliyor; kilit kalkınca indirmeler devam eder",
+    "reset_finished": "Arroxy sıfırlama sırasında durdu ve işlemi şimdi tamamladı: {parts}",
+    "reset_not_finished": "Arroxy bir sıfırlamanın ortasında durdu ve şunlar sıfırlanmadı: {parts}. Bunları yine de Ayarlar › Hakkında bölümünden sıfırlayabilirsiniz",
     "tool_blocked": "Bu bilgisayardaki bir şey {tool} aracını {path} konumundan kaldırıyor",
     "tool_changed": "Bu bilgisayardaki bir şey {path} konumundaki {tool} aracını sürekli değiştiriyor",
     "tool_check_failed": "{tool} aracı sürekli hasarlı geliyor",
@@ -450,6 +452,7 @@
     "use_arroxy_theme": "Arroxy'nin kendi temasını kullan",
     "use_aurora": "Aurora temasını kullan",
     "bring_over_everything": "Hepsini aktar",
+    "reset_arroxy": "Arroxy'yi sıfırla",
     "choose_sites": "{browser} tarayıcısını kullanacak siteleri seç",
     "use_browser": "{browser} tarayıcısındaki oturum açma bilgilerini kullan",
     "use_browser_profile": "{browser} tarayıcısının {label} profilindeki oturum açma bilgilerini kullan",
@@ -540,6 +543,9 @@
     "pick_refused": "Yanıt bu öğeleri belirtemez: {why, select, past_listing {bir aralık listelenenlerin ötesine uzanıyor, önce daha fazla listeleyin} range_reversed {aralık ters sırada yazılmış (örneğin 3-1), 1-3 olarak yazın} positions_change {bu listedeki konumlar her listelemede değişiyor, öğeleri kimlikleriyle belirtin} again_not_kept {“Yeniden indir”, yanıtın tutmadığı bir öğeyi belirtiyor} again_list {“Yeniden indir” bir listeyi belirtiyor, listenin öğelerini belirtin} other {{why}}}",
     "pick_both": "Yanıt bir öğeyi hem dışarıda bırakılacaklar hem de ayrıca tutulacaklar arasında gösteriyor: öğeyi bir kez belirtin",
     "links_unconfirmed": "{count, plural, one {Bu işlem # indirmenin bağlantısını gönderir} other {Bu işlem # indirmenin bağlantılarını gönderir}}: önce kullanıcıya sorun",
+    "reset_unconfirmed": "Bu işlem onaylanandan fazlasını sıfırlar: önce kullanıcıya sorun",
+    "reset_part_failed": "Tamamen sıfırlanamadı: {part}. Yeniden deneyin",
+    "reset_running": "Arroxy zaten sıfırlanıyor",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Bu işlem {count, number} indirmeyi duraklatılmış olarak ekler} other {Bu işlem çok sayıda ya da bilinmeyen sayıda indirmeyi duraklatılmış olarak ekler}}} other {{known, select, true {Bu işlem {count, number} indirme başlatır} other {Bu işlem çok sayıda ya da bilinmeyen sayıda indirme başlatır}}}}: önce onaylayın",
     "rework_refused": "Teslim edilen dosyadan yeniden oluşturulamaz: {why, select, not_found {dosya Arroxy'nin koyduğu yerde değil} deleted {sonucu kaldırıldı} changed {dosya o zamandan beri değişti} cut {dosya zaten kesilmiş} nothing {yeniden oluşturulacak bir şey yok} other_task {o dosyayı başka bir indirme oluşturdu} split {bölümlere ayrıldı} other {{why}}}",
     "not_settable": "Buradan ayarlanamaz",
@@ -570,6 +576,7 @@
     "feedback_never_atomic": "Geri bildirim göndermek, “hep ya da hiç” ilkesine göre yapılan (atomik) bir değişikliğin parçası olamaz",
     "vote_never_atomic": "Oy göndermek, “hep ya da hiç” ilkesine göre yapılan (atomik) bir değişikliğin parçası olamaz; oyu ayrı gönderin",
     "import_never_atomic": "Arroxy'nin önceki sürümüyle ilgili soruyu yanıtlamak hep ya da hiç (atomik) bir değişikliğin parçası olamaz",
+    "reset_never_atomic": "Arroxy'yi sıfırlamak, “ya hep ya hiç” ilkesine göre yapılan (atomik) bir değişikliğin parçası olamaz",
     "open_never_atomic": "Dosya açmak, “hep ya da hiç” ilkesine göre yapılan (atomik) bir değişikliğin parçası olamaz",
     "would_delete": "Geri getirilemeyecek bir şeyi siler: delete aracını kullanın",
     "locate_never_atomic": "“Bul”, “hep ya da hiç” ilkesine göre yapılan (atomik) bir değişikliğin parçası olamaz: bir dosyanın konumunu kaydetmesi geri alınamaz",
@@ -601,6 +608,39 @@
     "site_refused": "Arroxy {site} sitesinden indirme yapmaz",
     "not_taken": "Arroxy'nin hiçbir indiricisi bu bağlantıyı kabul etmiyor",
     "nothing_to_change": "Bu seçenekler dosyayı olduğu gibi bırakır; değiştirmek için başka seçenekler belirleyin"
+  },
+  "reset": {
+    "row": "Arroxy'yi sıfırla",
+    "row_hint": "Nelerin sıfırlanacağını siz seçersiniz. İndirilen dosyalar kalır.",
+    "row_button": "Sıfırla…",
+    "title": "Arroxy sıfırlansın mı?",
+    "about": "Nelerin sıfırlanacağını seçin. İndirilen dosyalar kalır ve Arroxy hangilerinin sizde olduğunu bilmeye devam eder.",
+    "part": {
+      "settings": "Ayarlar ve varsayılanlar",
+      "profiles": "Kendi profillerim ({count, number})",
+      "sign_ins": "Oturumlar ({count, plural, one {# site} other {# site}})",
+      "downloads": "İndirme listesi ({count, number})"
+    },
+    "hint": {
+      "settings": "Ayarlar ve yerleşik profiller Arroxy'deki ilk hâllerine döner. Klasörleriniz, proxy, kullanım raporları tercihiniz ve “Oturum açtığınızda Arroxy'yi aç” ayarı kalır. Geri alınamaz.",
+      "profiles": "Sizin oluşturduğunuz profiller. Her birini daha sonra geri yükleyebilirsiniz.",
+      "sign_ins": "{sites, plural, =0 {Oturum ayarlarınız ve site anahtarlarınız gider.} one {Arroxy bu sitedeki oturumu kapatır ve oturum bilgilerini siler.{settings, plural, =0 {} one { Oturum ayarlarınız ve site anahtarlarınız da gider.} other { Oturum ayarlarınız ve site anahtarlarınız da gider.}}} other {Arroxy her sitedeki oturumu kapatır ve oturum bilgilerini siler.{settings, plural, =0 {} one { Oturum ayarlarınız ve site anahtarlarınız da gider.} other { Oturum ayarlarınız ve site anahtarlarınız da gider.}}}} Geri alınamaz.",
+      "downloads": "Listenin tamamı boşaltılır.{running, plural, =0 {} one { Devam eden # indirme durur.} other { Devam eden # indirme durur.}}{unfinished, plural, =0 {} one { Tamamlanmamış # dosya silinir.} other { Tamamlanmamış # dosya silinir.}} Geri alınamaz.",
+      "none": "Burada sıfırlanacak bir şey yok."
+    },
+    "name": {
+      "settings": "ayarlar",
+      "profiles": "kendi profilleriniz",
+      "sign_ins": "oturumlar",
+      "downloads": "indirme listesi"
+    },
+    "button": "Sıfırla: {what}",
+    "button_all": "Dördünü de sıfırla",
+    "button_none": "Sıfırla",
+    "grown": "Bu arada bir şeyler değişti. Sayıları kontrol edip bir kez daha onaylayın.",
+    "going": "Sıfırlanıyor. Arroxy'yi kullanmaya devam edebilirsiniz.",
+    "done": "Sıfırlandı: {what}.",
+    "stayed": "Bu arada bir şeyler değiştiği için sıfırlanmadı: {what}."
   },
   "rollback": {
     "kept": "Önceki Arroxy'nizin {folder} klasöründeki ayarları, profilleri, kuyruğu, geçmişi ve oturumları bu sürümden önceki hâliyle duruyor: bu Arroxy onları yalnızca okudu. O zamandan beri burada kullandığınız bir site, orada yeniden oturum açmanızı isteyebilir",
@@ -1358,6 +1398,12 @@
       "embed_chapters": "içinde olmayan bölümleri eklemek",
       "unsquare_cover": "kare kapağını sitenin sunduğu şekle geri döndürmek",
       "repack": "akışlarından birini yeniden kodlayacak ya da atacak bir dosya türüne yeniden paketlemek"
+    },
+    "ResetPart": {
+      "downloads": "indirme listesi",
+      "sign_ins": "oturumlar",
+      "profiles": "kendi profilleriniz",
+      "settings": "ayarlar"
     }
   },
   "choice": {
@@ -1958,6 +2004,10 @@
     "flags": {
       "timeExpected": "90, 1:30 veya 1:02:05 gibi bir süre",
       "troubleExpected": "bir sorun kodu (ör. sign_in, cooldown veya folder_full), ardından iki nokta ve ilgili site, araç ya da klasör; arroxy task list --count-by trouble her birini gösterir"
+    },
+    "reset": {
+      "commands": "Nelerin sıfırlanacağını komut satırı seçenekleriyle belirtin: --settings, --profiles, --sign-ins veya --downloads.",
+      "needsYes": "Hiçbir şey sıfırlanmadı. Sorulmadan sıfırlamak için --yes ekleyin"
     },
     "goBack": {
       "noWayBack": "Bu Arroxy önceki bir Arroxy'nin üzerine kurulmadı, bu yüzden geri dönülecek bir şey yok.",

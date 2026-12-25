@@ -12412,6 +12412,296 @@
       },
       "review": "ok",
       "back": "Arroxy couldn't find out what this link leads to. The fault is in Arroxy, not in the link or the site"
+    },
+    "notice.reset_finished": {
+      "hash": "1ed286771c548fa5",
+      "meaning": "0a5b9e9d47375b13",
+      "review": "ok",
+      "back": "Arroxy stopped during the reset, and the reset has now finished: {parts}"
+    },
+    "notice.reset_not_finished": {
+      "hash": "6caf75c0159c82b3",
+      "meaning": "31b5f3edc192638a",
+      "terms": {
+        "Settings": "الإعدادات"
+      },
+      "review": "ok",
+      "back": "Arroxy stopped during the reset, and the following wasn't reset: {parts}. It can still be reset in Settings › About",
+      "notes": "Use a shorter passive construction for the reset result."
+    },
+    "action.reset_arroxy": {
+      "hash": "d1e9614cc10c658c",
+      "meaning": "e23345844b8bcf82",
+      "review": "ok",
+      "back": "Reset Arroxy"
+    },
+    "skip.reset_unconfirmed": {
+      "hash": "b9b13be0c9110cf7",
+      "meaning": "0be73ab0b88a2dd2",
+      "review": "ok",
+      "back": "The reset would cover more than was approved. The user must be asked first"
+    },
+    "skip.reset_part_failed": {
+      "hash": "a2eac4eae6421fde",
+      "meaning": "863ec3b2d7c27d3f",
+      "review": "ok",
+      "back": "This part could not be fully reset: {part}. Please try again"
+    },
+    "skip.reset_running": {
+      "hash": "3271f59aaa331dd1",
+      "meaning": "c68b3641ae58c1d6",
+      "review": "ok",
+      "back": "An Arroxy reset is already in progress",
+      "polished": true
+    },
+    "problem.reset_never_atomic": {
+      "hash": "04c094c871ee2f22",
+      "meaning": "02d3ac2eb2fcd725",
+      "terms": {
+        "part": "جزء"
+      },
+      "review": "ok",
+      "back": "Resetting Arroxy cannot be included in an all-or-nothing (atomic) change"
+    },
+    "reset.row": {
+      "hash": "abd93ca184ff0da5",
+      "meaning": "e23345844b8bcf82",
+      "review": "ok",
+      "back": "Reset Arroxy"
+    },
+    "reset.row_hint": {
+      "hash": "51002f8d440aa00a",
+      "meaning": "867009bcc38c0fc1",
+      "review": "ok",
+      "back": "You can choose what is reset. Downloaded files stay as they are."
+    },
+    "reset.row_button": {
+      "hash": "b6c0a8e069f09253",
+      "meaning": "edf5c2e90ab9ba5c",
+      "review": "ok",
+      "back": "Reset…"
+    },
+    "reset.title": {
+      "hash": "e6cc3bd570961674",
+      "meaning": "ed236f75f50811b3",
+      "review": "ok",
+      "back": "Reset Arroxy?"
+    },
+    "reset.about": {
+      "hash": "c9f04f8d0c9e25e6",
+      "meaning": "6d1dc3fec337327e",
+      "review": "ok",
+      "back": "Choose what you want to reset. Downloaded files remain, and Arroxy still knows which of them you have.",
+      "notes": "Drop ‘يُرجى’ to make the opening instruction more direct."
+    },
+    "reset.part.settings": {
+      "hash": "b968c3886a941ace",
+      "meaning": "a967e6fba8afcd60",
+      "review": "ok",
+      "back": "Settings and default values"
+    },
+    "reset.part.profiles": {
+      "hash": "38f2aae5a3c2cbdd",
+      "meaning": "02eb059320067b4e",
+      "terms": {
+        "profile": "ملف التعريف"
+      },
+      "review": "ok",
+      "back": "Your profiles ({count})"
+    },
+    "reset.part.sign_ins": {
+      "hash": "00b236cb079ac371",
+      "meaning": "7316cd3b56a263e0",
+      "terms": {
+        "sign-in": "تسجيل الدخول"
+      },
+      "review": "ok",
+      "back": "Sign-ins ({count, plural, zero {# sites} one {one site} two {two sites} few {# sites} many {# sites} other {# sites}})"
+    },
+    "reset.part.downloads": {
+      "hash": "ca6f74ff2970ac8e",
+      "meaning": "0e71e6dcc57c7a59",
+      "terms": {
+        "download": "تنزيل",
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "Download list ({count})"
+    },
+    "reset.hint.settings": {
+      "hash": "e039be6106d87744",
+      "meaning": "a7106bb1e2585f38",
+      "terms": {
+        "profile": "ملف التعريف",
+        "choice": "خيار",
+        "proxy": "خادم وكيل",
+        "folder": "مجلد",
+        "usage reports": "تقارير الاستخدام"
+      },
+      "review": "ok",
+      "back": "Return to Arroxy's defaults, including the values in built-in profiles. Your folders, proxy server, usage reports choice, and “Open Arroxy when you log in” stay as they are. This cannot be undone."
+    },
+    "reset.hint.profiles": {
+      "hash": "c67db53d6e90435d",
+      "meaning": "ff527241b5165b86",
+      "review": "ok",
+      "back": "The profiles you created. You can restore any of them later."
+    },
+    "reset.hint.sign_ins": {
+      "hash": "70028c521eb61ad1",
+      "meaning": "ad477234ee31db39",
+      "terms": {
+        "sign-in": "تسجيل الدخول"
+      },
+      "review": "ok",
+      "back": "At zero sites, the sign-in settings and site keys will be removed. Arroxy will sign out of and forget the one site, both sites, or all the sites, as applicable. In each of those cases, sign-in settings and site keys are also removed if the settings count is nonzero. This can't be undone."
+    },
+    "reset.hint.downloads": {
+      "hash": "8eb47715c06a3f44",
+      "meaning": "4b8ea41caff68ec5",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Every row will be removed from the list. One, two, or the stated number of active downloads will stop and one, two, or the stated number of incomplete files will be deleted. Each part is omitted at zero. This can't be undone.",
+      "notes": "Use ‘سيُحذف’ in the deletion clauses for a shorter passive.",
+      "polished": true
+    },
+    "reset.hint.none": {
+      "hash": "75c6a9bffdbcab98",
+      "meaning": "73120c453d8fd8b7",
+      "review": "ok",
+      "back": "There's nothing here to reset."
+    },
+    "reset.name.settings": {
+      "hash": "4512c595d044d5a2",
+      "meaning": "3df4c56f2413cb56",
+      "review": "ok",
+      "back": "settings"
+    },
+    "reset.name.profiles": {
+      "hash": "8709837d3e0cabf2",
+      "meaning": "7b649380a2852f10",
+      "terms": {
+        "profile": "ملف التعريف"
+      },
+      "review": "ok",
+      "back": "Your own profiles"
+    },
+    "reset.name.sign_ins": {
+      "hash": "4338bc12ac0fedef",
+      "meaning": "73c52b467e4c9bea",
+      "terms": {
+        "sign-in": "تسجيل الدخول"
+      },
+      "review": "ok",
+      "back": "Sign-ins"
+    },
+    "reset.name.downloads": {
+      "hash": "ab46145e65323e13",
+      "meaning": "60e21da4f52fc48a",
+      "terms": {
+        "download": "تنزيل",
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "download list"
+    },
+    "reset.button": {
+      "hash": "616cbdbd9182cd7f",
+      "meaning": "7746918c34deb9bc",
+      "review": "ok",
+      "back": "Reset {what}"
+    },
+    "reset.button_all": {
+      "hash": "31ea72a9c526bb95",
+      "meaning": "443c6bca6ce248af",
+      "review": "ok",
+      "back": "Reset all four parts"
+    },
+    "reset.button_none": {
+      "hash": "6ebc11e124dd18be",
+      "meaning": "153f87afbe6a2841",
+      "review": "ok",
+      "back": "Reset"
+    },
+    "reset.grown": {
+      "hash": "185601ce84718635",
+      "meaning": "e9734bec530f685d",
+      "review": "ok",
+      "back": "Something changed in the meantime. Check the counts and confirm again.",
+      "notes": "Drop ‘يُرجى’ to make the confirmation instruction more direct."
+    },
+    "reset.going": {
+      "hash": "f6c17b7fc7151197",
+      "meaning": "031e193fc7ae2b56",
+      "review": "ok",
+      "back": "A reset is in progress. You can keep using Arroxy."
+    },
+    "reset.done": {
+      "hash": "1064ea7b0fcafff9",
+      "meaning": "705a590e8f6aa54d",
+      "review": "ok",
+      "back": "Reset completed for {what}."
+    },
+    "reset.stayed": {
+      "hash": "a7c81bc59ce034bb",
+      "meaning": "463cdab4cfc7e69e",
+      "review": "ok",
+      "back": "The following wasn't reset because something changed in the meantime: {what}."
+    },
+    "value.ResetPart.downloads": {
+      "hash": "0f2861bd2d025147",
+      "meaning": "60e21da4f52fc48a",
+      "terms": {
+        "download": "تنزيل",
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "download list"
+    },
+    "value.ResetPart.sign_ins": {
+      "hash": "ab9b231ba82438f6",
+      "meaning": "73c52b467e4c9bea",
+      "terms": {
+        "sign-in": "تسجيل الدخول"
+      },
+      "review": "ok",
+      "back": "Sign-ins"
+    },
+    "value.ResetPart.profiles": {
+      "hash": "45d120c66c43eb04",
+      "meaning": "7b649380a2852f10",
+      "terms": {
+        "profile": "ملف التعريف"
+      },
+      "review": "ok",
+      "back": "Your own profiles"
+    },
+    "value.ResetPart.settings": {
+      "hash": "fe83e03e61efc062",
+      "meaning": "3df4c56f2413cb56",
+      "review": "ok",
+      "back": "settings"
+    },
+    "cli.reset.commands": {
+      "hash": "9a8168ab06bc7c11",
+      "meaning": "8a9cb9cd162d0101",
+      "terms": {
+        "download": "تنزيل",
+        "profile": "ملف التعريف",
+        "sign-in": "تسجيل الدخول",
+        "part": "جزء"
+      },
+      "review": "ok",
+      "back": "Specify what to reset: --settings, --profiles, --sign-ins, or --downloads.",
+      "polished": true
+    },
+    "cli.reset.needsYes": {
+      "hash": "416197463689a29f",
+      "meaning": "875f72d95f4d2c79",
+      "review": "ok",
+      "back": "Nothing was reset. Add --yes to reset without asking"
     }
   },
   "renderer": {
@@ -25983,6 +26273,12 @@
       },
       "review": "ok",
       "back": "Switch profile"
+    },
+    "settings.resetTitle": {
+      "hash": "0ff68dbc4d49b8ba",
+      "meaning": "153f87afbe6a2841",
+      "review": "ok",
+      "back": "Reset"
     }
   },
   "core": {

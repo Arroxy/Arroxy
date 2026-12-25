@@ -146,6 +146,8 @@
     "container_replaced": "{used}で作成しました：映像を再エンコードしないと{asked}に格納できません",
     "manifest_stale": "Arroxyはツールの新しいバージョンを確認できませんでした",
     "database_held": "別のプログラムがArroxyのデータベースを使用中です。解放されるとダウンロードが再開されます",
+    "reset_finished": "Arroxy はリセットの途中で停止しましたが、現在は完了しています：{parts}",
+    "reset_not_finished": "Arroxy がリセットの途中で停止したため、次の内容はリセットされていません：{parts}。「設定 › バージョン情報」で引き続きリセットできます",
     "tool_blocked": "このコンピューター上の何かが{path}から{tool}を削除しています",
     "tool_changed": "このコンピューター上の何かが{path}内の{tool}を変更し続けています",
     "tool_check_failed": "{tool} をダウンロードするたびにファイルが破損しています",
@@ -450,6 +452,7 @@
     "use_arroxy_theme": "Arroxy標準のテーマを使用",
     "use_aurora": "Auroraテーマを使用",
     "bring_over_everything": "一括引き継ぎ",
+    "reset_arroxy": "Arroxy をリセット",
     "choose_sites": "{browser} を使うサイトを選択",
     "use_browser": "{browser} のログインを使用",
     "use_browser_profile": "{browser}（{label}）のログインを使用",
@@ -540,6 +543,9 @@
     "pick_refused": "回答でこれらのアイテムを指定することはできません：{why, select, past_listing {範囲が読み込み済みの部分を超えています。先にさらに読み込んでください} range_reversed {範囲が 3-1 のように逆順になっています。1-3 のように指定してください} positions_change {リスト内のアイテムの位置が読み込むたびに変わります。アイテムは ID で指定してください} again_not_kept {「再ダウンロード」に、回答で残さないアイテムが指定されています} again_list {「再ダウンロード」にリストが指定されています。リスト内のアイテムを指定してください} other {{why}}}",
     "pick_both": "回答で同じアイテムが、除外対象と追加保持対象の両方に指定されています：1回だけ指定してください",
     "links_unconfirmed": "{count, plural, other {# 件のダウンロードのリンクが送信されることになります}}。先にユーザーに確認してください",
+    "reset_unconfirmed": "同意された範囲を超えてリセットされることになります。先にユーザーに確認してください",
+    "reset_part_failed": "完全にはリセットできませんでした：{part}。もう一度お試しください",
+    "reset_running": "Arroxy はすでにリセット中です",
     "size_unconfirmed": "{paused, select, true {{known, select, true {{count, number} 件のダウンロードが一時停止状態で追加されます} other {多数または件数不明のダウンロードが一時停止状態で追加されます}}} other {{known, select, true {{count, number} 件のダウンロードが開始されます} other {多数または件数不明のダウンロードが開始されます}}}}：先に確認してください",
     "rework_refused": "ダウンロード済みのファイルから作り直せません：{why, select, not_found {Arroxy が保存した場所にファイルがありません} deleted {出力ファイルは削除されています} changed {ファイルがその後変更されています} cut {ファイルは既にカットされています} nothing {作り直すものがありません} other_task {そのファイルは別のダウンロードが作成したものです} split {チャプターごとに分割されています} other {{why}}}",
     "not_settable": "ここでは設定できません",
@@ -570,6 +576,7 @@
     "feedback_never_atomic": "フィードバックの送信は、全か無かの変更（アトミックな変更）に含めることはできません",
     "vote_never_atomic": "投票の送信は、全か無かの変更（アトミックな変更）に含めることはできません。単独で送信してください",
     "import_never_atomic": "以前の Arroxy に関する質問への回答は、全か無かの変更（アトミックな変更）に含めることはできません",
+    "reset_never_atomic": "Arroxy のリセットは、全か無か（アトミック）の変更に含めることはできません",
     "open_never_atomic": "ファイルを開く操作は、全か無かの変更（アトミックな変更）に含めることはできません",
     "would_delete": "復元できないものを削除します：deleteツールを使用してください",
     "locate_never_atomic": "「ファイルを探す」は、全か無かの変更（アトミックな変更）に含めることはできません。ファイルの場所の記録は元に戻せないためです",
@@ -601,6 +608,39 @@
     "site_refused": "Arroxy は {site} からダウンロードしません",
     "not_taken": "このリンクに対応する Arroxy のダウンローダーはありません",
     "nothing_to_change": "これらの設定項目では、ファイルはそのままです。変更するには別の設定項目を選んでください"
+  },
+  "reset": {
+    "row": "Arroxy をリセット",
+    "row_hint": "リセットする内容を選べます。ダウンロードしたファイルは残ります。",
+    "row_button": "リセット…",
+    "title": "Arroxy をリセットしますか？",
+    "about": "リセットする内容を選択してください。ダウンロードしたファイルは残り、どのファイルをお持ちかも Arroxy は引き続き把握しています。",
+    "part": {
+      "settings": "設定と既定値",
+      "profiles": "自分で作成したプロファイル（{count, number}）",
+      "sign_ins": "ログイン情報（{count, plural, other {# サイト}}）",
+      "downloads": "ダウンロードリスト（{count, number}）"
+    },
+    "hint": {
+      "settings": "設定と組み込みプロファイルが Arroxy の初期状態になります。フォルダー、プロキシ、使用状況レポートの選択、「ログイン時に Arroxy を開く」は残ります。この操作は元に戻せません。",
+      "profiles": "自分で作成したプロファイルです。後で 1 つずつ復元できます。",
+      "sign_ins": "{sites, plural, =0 {ログインに関する設定とサイトのキーは失われます。} other {Arroxy は各サイトからログアウトし、そのログイン情報を破棄します。{settings, plural, =0 {} other {ログインに関する設定とサイトのキーも失われます。}}}}この操作は元に戻せません。",
+      "downloads": "リストは空になります。{running, plural, =0 {} other {実行中のダウンロード # 件が停止します。}}{unfinished, plural, =0 {} other {未完了のファイル # 件が削除されます。}}この操作は元に戻せません。",
+      "none": "リセットする内容はありません。"
+    },
+    "name": {
+      "settings": "設定",
+      "profiles": "自分のプロファイル",
+      "sign_ins": "ログイン情報",
+      "downloads": "ダウンロードリスト"
+    },
+    "button": "{what}をリセット",
+    "button_all": "4 つすべてをリセット",
+    "button_none": "リセット",
+    "grown": "この間に変更がありました。数を確認して、もう一度確定してください。",
+    "going": "リセット中です。Arroxy はそのまま使えます。",
+    "done": "リセットしました：{what}。",
+    "stayed": "その間に変更があったため、リセットしませんでした：{what}。"
   },
   "rollback": {
     "kept": "以前の Arroxy の {folder} にある設定、プロファイル、キュー、履歴、ログイン情報は、この Arroxy を導入する前のままです。この Arroxy は読み取っただけです。導入後にこちらで使ったサイトでは、以前の Arroxy でもう一度ログインを求められることがあります",
@@ -1358,6 +1398,12 @@
       "embed_chapters": "ファイルにないチャプターの追加",
       "unsquare_cover": "正方形のカバー画像を、サイトが提供した元の形に戻す処理",
       "repack": "いずれかのストリームを再エンコードまたは削除することになるコンテナーへの入れ直し"
+    },
+    "ResetPart": {
+      "downloads": "ダウンロードリスト",
+      "sign_ins": "ログイン情報",
+      "profiles": "自分のプロファイル",
+      "settings": "設定"
     }
   },
   "choice": {
@@ -1958,6 +2004,10 @@
     "flags": {
       "timeExpected": "90、1:30、1:02:05 のような時間",
       "troubleExpected": "問題のコード（sign_in、cooldown、folder_full など）にコロンと対象のサイト、ツール、フォルダーを続けたもの。各問題は arroxy task list --count-by trouble で確認できます"
+    },
+    "reset": {
+      "commands": "リセットする内容をフラグで指定してください：--settings、--profiles、--sign-ins、--downloads。",
+      "needsYes": "何もリセットされていません。確認なしでリセットするには --yes を付けてください"
     },
     "goBack": {
       "noWayBack": "この Arroxy は以前の Arroxy に上書きしてインストールされていないため、戻せるバージョンはありません。",

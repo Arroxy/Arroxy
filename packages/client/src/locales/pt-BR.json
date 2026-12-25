@@ -146,6 +146,8 @@
     "container_replaced": "Gerado como {used}: a imagem não cabe em {asked} sem recodificar",
     "manifest_stale": "O Arroxy não conseguiu verificar se há ferramentas mais novas",
     "database_held": "Outro programa está bloqueando o banco de dados do Arroxy; os downloads continuam quando ele o liberar",
+    "reset_finished": "O Arroxy parou no meio de uma redefinição e agora a concluiu: {parts}",
+    "reset_not_finished": "O Arroxy parou no meio de uma redefinição, e isto não foi redefinido: {parts}. Você ainda pode redefinir em Configurações › Sobre",
     "tool_blocked": "Algo neste computador remove {tool} de {path}",
     "tool_changed": "Algo neste computador continua alterando {tool} em {path}",
     "tool_check_failed": "{tool} continua chegando danificado",
@@ -450,6 +452,7 @@
     "use_arroxy_theme": "Usar o tema padrão do Arroxy",
     "use_aurora": "Usar o tema Aurora",
     "bring_over_everything": "Trazer tudo",
+    "reset_arroxy": "Redefinir o Arroxy",
     "choose_sites": "Escolher os sites que usam o {browser}",
     "use_browser": "Usar os logins do {browser}",
     "use_browser_profile": "Usar os logins do perfil {label} do {browser}",
@@ -540,6 +543,9 @@
     "pick_refused": "A resposta não pode indicar esses itens: {why, select, past_listing {um intervalo vai além do que já está na lista, então leia mais da lista primeiro} range_reversed {um intervalo está em ordem inversa, como 3-1, então escreva 1-3} positions_change {as posições desta lista mudam a cada leitura, então indique os itens pelo id} again_not_kept {“Baixar de novo” indica um item que a resposta não mantém} again_list {“Baixar de novo” indica uma lista, então indique os itens dela} other {{why}}}",
     "pick_both": "A resposta indica um item tanto para excluir quanto para incluir: indique-o só uma vez",
     "links_unconfirmed": "{count, plural, =1 {Isso enviaria o link de # download} one {Isso enviaria os links de # downloads} many {Isso enviaria os links de # de downloads} other {Isso enviaria os links de # downloads}}: pergunte primeiro à pessoa",
+    "reset_unconfirmed": "Isso redefiniria mais do que foi autorizado: pergunte primeiro à pessoa",
+    "reset_part_failed": "Não foi possível redefinir por completo: {part}. Tente novamente",
+    "reset_running": "O Arroxy já está sendo redefinido",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Isso adiciona {count, number} downloads pausados} other {Isso adiciona muitos downloads pausados, ou um número desconhecido}}} other {{known, select, true {Isso inicia {count, number} downloads} other {Isso inicia muitos downloads, ou um número desconhecido}}}}: confirme primeiro",
     "rework_refused": "Não é possível refazer a partir do arquivo entregue: {why, select, not_found {o arquivo não está onde o Arroxy o colocou} deleted {o resultado foi removido} changed {o arquivo mudou desde então} cut {o arquivo já está cortado} nothing {não há nada para refazer} other_task {outro download criou esse arquivo} split {foi dividido em capítulos} other {{why}}}",
     "not_settable": "Não pode ser definido aqui",
@@ -570,6 +576,7 @@
     "feedback_never_atomic": "Enviar feedback não pode fazer parte de uma alteração tudo ou nada (atômica)",
     "vote_never_atomic": "Enviar um voto não pode fazer parte de uma alteração tudo ou nada (atômica); envie-o separadamente",
     "import_never_atomic": "Responder à pergunta sobre sua versão anterior do Arroxy não pode fazer parte de uma alteração tudo ou nada (atômica)",
+    "reset_never_atomic": "Redefinir o Arroxy não pode fazer parte de uma alteração do tipo “tudo ou nada” (atômica)",
     "open_never_atomic": "Abrir um arquivo não pode fazer parte de uma alteração tudo ou nada (atômica)",
     "would_delete": "Exclui algo que não pode ser recuperado: use a ferramenta delete",
     "locate_never_atomic": "“Localizar” não pode fazer parte de uma alteração tudo ou nada (atômica): o registro do local de um arquivo não pode ser desfeito",
@@ -601,6 +608,39 @@
     "site_refused": "O Arroxy não faz download do site {site}",
     "not_taken": "Nenhum programa de download do Arroxy aceita este link",
     "nothing_to_change": "Essas opções deixam o arquivo como está; escolha outras opções para alterá-lo"
+  },
+  "reset": {
+    "row": "Redefinir o Arroxy",
+    "row_hint": "Você escolhe o que redefinir. Os arquivos baixados são mantidos.",
+    "row_button": "Redefinir…",
+    "title": "Redefinir o Arroxy?",
+    "about": "Escolha o que redefinir. Os arquivos baixados são mantidos, e o Arroxy continua sabendo quais você tem.",
+    "part": {
+      "settings": "Configurações e padrões",
+      "profiles": "Meus próprios perfis ({count, number})",
+      "sign_ins": "Logins ({count, plural, =1 {# site} one {# sites} many {# de sites} other {# sites}})",
+      "downloads": "Lista de downloads ({count, number})"
+    },
+    "hint": {
+      "settings": "Voltam aos valores do Arroxy, junto com os perfis integrados. Suas pastas, o proxy, sua escolha sobre os relatórios de uso e “Abrir o Arroxy ao iniciar a sessão” são mantidos. Não pode ser desfeito.",
+      "profiles": "Os que você criou. Você pode restaurar cada um depois.",
+      "sign_ins": "{sites, plural, =0 {Suas configurações de login e chaves de sites são excluídas.} one {O Arroxy sai da sua conta no site e esquece o login.{settings, plural, =0 {} one { Suas configurações de login e chaves de sites também são excluídas.} many { Suas configurações de login e chaves de sites também são excluídas.} other { Suas configurações de login e chaves de sites também são excluídas.}}} many {O Arroxy sai da sua conta em cada site e esquece o login.{settings, plural, =0 {} one { Suas configurações de login e chaves de sites também são excluídas.} many { Suas configurações de login e chaves de sites também são excluídas.} other { Suas configurações de login e chaves de sites também são excluídas.}}} other {O Arroxy sai da sua conta em cada site e esquece o login.{settings, plural, =0 {} one { Suas configurações de login e chaves de sites também são excluídas.} many { Suas configurações de login e chaves de sites também são excluídas.} other { Suas configurações de login e chaves de sites também são excluídas.}}}} Não pode ser desfeito.",
+      "downloads": "Todas as linhas são removidas da lista.{running, plural, =0 {} one { # download em andamento é interrompido.} many { # de downloads em andamento são interrompidos.} other { # downloads em andamento são interrompidos.}}{unfinished, plural, =0 {} one { # arquivo incompleto é excluído.} many { # de arquivos incompletos são excluídos.} other { # arquivos incompletos são excluídos.}} Não pode ser desfeito.",
+      "none": "Não há nada para redefinir aqui."
+    },
+    "name": {
+      "settings": "configurações",
+      "profiles": "perfis próprios",
+      "sign_ins": "logins",
+      "downloads": "lista de downloads"
+    },
+    "button": "Redefinir {what}",
+    "button_all": "Redefinir as quatro partes",
+    "button_none": "Redefinir",
+    "grown": "Algo mudou nesse meio-tempo. Confira os números e confirme mais uma vez.",
+    "going": "Redefinindo. Você pode continuar usando o Arroxy.",
+    "done": "Redefinição concluída: {what}.",
+    "stayed": "Não redefinido, porque algo mudou nesse meio-tempo: {what}."
   },
   "rollback": {
     "kept": "As configurações, os perfis, a fila, o histórico e os logins do seu Arroxy anterior em {folder} estão como estavam antes da instalação desta versão: ela só os leu. Um site que você usou aqui desde então pode pedir que você faça login de novo lá",
@@ -1358,6 +1398,12 @@
       "embed_chapters": "adicionar capítulos que ele não tem",
       "unsquare_cover": "devolver a capa quadrada à forma que o site forneceu",
       "repack": "colocá-lo em um contêiner que recodificaria ou descartaria um dos seus fluxos"
+    },
+    "ResetPart": {
+      "downloads": "lista de downloads",
+      "sign_ins": "logins",
+      "profiles": "perfis próprios",
+      "settings": "configurações"
     }
   },
   "choice": {
@@ -1958,6 +2004,10 @@
     "flags": {
       "timeExpected": "um tempo como 90, 1:30 ou 1:02:05",
       "troubleExpected": "o código de um problema, como sign_in, cooldown ou folder_full, depois dois-pontos e o site, a ferramenta ou a pasta a que se refere; arroxy task list --count-by trouble mostra cada um"
+    },
+    "reset": {
+      "commands": "Redefina uma parte com a opção correspondente: --settings, --profiles, --sign-ins ou --downloads.",
+      "needsYes": "Nada foi redefinido. Adicione --yes para redefinir sem confirmação"
     },
     "goBack": {
       "noWayBack": "Este Arroxy não foi instalado sobre um anterior, então não há para onde voltar.",

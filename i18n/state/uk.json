@@ -12464,6 +12464,294 @@
       },
       "review": "ok",
       "back": "Arroxy didn't manage to determine where this link leads. The problem is in Arroxy, not in the link or the site"
+    },
+    "notice.reset_finished": {
+      "hash": "1ed286771c548fa5",
+      "meaning": "0a5b9e9d47375b13",
+      "review": "ok",
+      "back": "Arroxy's operation was interrupted during the reset, but the reset is now complete: {parts}"
+    },
+    "notice.reset_not_finished": {
+      "hash": "6caf75c0159c82b3",
+      "meaning": "31b5f3edc192638a",
+      "terms": {
+        "Settings": "Налаштування"
+      },
+      "review": "ok",
+      "back": "Arroxy's operation was interrupted during the reset, and here's what wasn't reset: {parts}. You can still reset it in Settings › About",
+      "notes": "Streamline the passive clauses so the interruption and remaining option read more directly."
+    },
+    "action.reset_arroxy": {
+      "hash": "d1e9614cc10c658c",
+      "meaning": "e23345844b8bcf82",
+      "review": "ok",
+      "back": "Reset Arroxy"
+    },
+    "skip.reset_unconfirmed": {
+      "hash": "b9b13be0c9110cf7",
+      "meaning": "0be73ab0b88a2dd2",
+      "review": "ok",
+      "back": "More would be reset than was agreed. Ask the user first"
+    },
+    "skip.reset_part_failed": {
+      "hash": "a2eac4eae6421fde",
+      "meaning": "863ec3b2d7c27d3f",
+      "review": "ok",
+      "back": "Couldn't reset completely: {part}. Try again"
+    },
+    "skip.reset_running": {
+      "hash": "3271f59aaa331dd1",
+      "meaning": "c68b3641ae58c1d6",
+      "review": "ok",
+      "back": "A reset of Arroxy is already in progress"
+    },
+    "problem.reset_never_atomic": {
+      "hash": "04c094c871ee2f22",
+      "meaning": "02d3ac2eb2fcd725",
+      "terms": {
+        "part": "частина"
+      },
+      "review": "ok",
+      "back": "Resetting Arroxy cannot be part of an all-or-nothing (atomic) change"
+    },
+    "reset.row": {
+      "hash": "abd93ca184ff0da5",
+      "meaning": "e23345844b8bcf82",
+      "review": "ok",
+      "back": "Reset Arroxy"
+    },
+    "reset.row_hint": {
+      "hash": "51002f8d440aa00a",
+      "meaning": "867009bcc38c0fc1",
+      "review": "ok",
+      "back": "You choose what to reset. Downloaded files will remain."
+    },
+    "reset.row_button": {
+      "hash": "b6c0a8e069f09253",
+      "meaning": "edf5c2e90ab9ba5c",
+      "review": "ok",
+      "back": "Reset…"
+    },
+    "reset.title": {
+      "hash": "e6cc3bd570961674",
+      "meaning": "ed236f75f50811b3",
+      "review": "ok",
+      "back": "Reset Arroxy?"
+    },
+    "reset.about": {
+      "hash": "c9f04f8d0c9e25e6",
+      "meaning": "6d1dc3fec337327e",
+      "review": "ok",
+      "back": "Choose what to reset. Downloaded files will remain, and Arroxy will still know which ones you have."
+    },
+    "reset.part.settings": {
+      "hash": "b968c3886a941ace",
+      "meaning": "a967e6fba8afcd60",
+      "review": "ok",
+      "back": "Settings and default values"
+    },
+    "reset.part.profiles": {
+      "hash": "38f2aae5a3c2cbdd",
+      "meaning": "02eb059320067b4e",
+      "terms": {
+        "profile": "профіль"
+      },
+      "review": "ok",
+      "back": "My own profiles ({count})"
+    },
+    "reset.part.sign_ins": {
+      "hash": "00b236cb079ac371",
+      "meaning": "7316cd3b56a263e0",
+      "terms": {
+        "sign-in": "вхід"
+      },
+      "review": "ok",
+      "back": "Site sign-ins ({count} sites, with the singular form for counts such as 1 and 21)",
+      "notes": "Consider ‘Вхід на сайти’ for a more natural category label."
+    },
+    "reset.part.downloads": {
+      "hash": "ca6f74ff2970ac8e",
+      "meaning": "0e71e6dcc57c7a59",
+      "terms": {
+        "download": "завантаження",
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "Download list ({count})"
+    },
+    "reset.hint.settings": {
+      "hash": "e039be6106d87744",
+      "meaning": "a7106bb1e2585f38",
+      "terms": {
+        "profile": "профіль",
+        "choice": "параметр",
+        "proxy": "проксі-сервер",
+        "folder": "папка",
+        "usage reports": "звіти про використання"
+      },
+      "review": "ok",
+      "back": "Return to Arroxy's default values, including in built-in profiles. Your folders, proxy server, choice about usage reports, and “Open Arroxy when you log in to the system” stay as they are. This cannot be undone."
+    },
+    "reset.hint.profiles": {
+      "hash": "c67db53d6e90435d",
+      "meaning": "ff527241b5165b86",
+      "review": "ok",
+      "back": "The profiles you created. Each can be restored later."
+    },
+    "reset.hint.sign_ins": {
+      "hash": "70028c521eb61ad1",
+      "meaning": "ad477234ee31db39",
+      "terms": {
+        "sign-in": "вхід"
+      },
+      "review": "ok",
+      "back": "With no sites, your sign-in settings and site keys disappear. With exactly one site, Arroxy signs out of it and forgets it. With every other nonzero count, including 21, Arroxy signs out of all the sites and forgets them. In each sign-out case the settings and keys go too if the settings count is no",
+      "notes": "Use ‘вийде з облікового запису’ for the sign-out action."
+    },
+    "reset.hint.downloads": {
+      "hash": "8eb47715c06a3f44",
+      "meaning": "4b8ea41caff68ec5",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "All rows disappear from the list. The stated number of active downloads is stopped and the stated number of unfinished files is deleted, with each sentence omitted when its count is zero. This can't be undone."
+    },
+    "reset.hint.none": {
+      "hash": "75c6a9bffdbcab98",
+      "meaning": "73120c453d8fd8b7",
+      "review": "ok",
+      "back": "There's nothing here to reset."
+    },
+    "reset.name.settings": {
+      "hash": "4512c595d044d5a2",
+      "meaning": "3df4c56f2413cb56",
+      "review": "ok",
+      "back": "settings"
+    },
+    "reset.name.profiles": {
+      "hash": "8709837d3e0cabf2",
+      "meaning": "7b649380a2852f10",
+      "terms": {
+        "profile": "профіль"
+      },
+      "review": "ok",
+      "back": "Your own profiles"
+    },
+    "reset.name.sign_ins": {
+      "hash": "4338bc12ac0fedef",
+      "meaning": "73c52b467e4c9bea",
+      "terms": {
+        "sign-in": "вхід"
+      },
+      "review": "ok",
+      "back": "site sign-ins",
+      "notes": "Consider ‘вхід на сайти’ for a more natural category label."
+    },
+    "reset.name.downloads": {
+      "hash": "ab46145e65323e13",
+      "meaning": "60e21da4f52fc48a",
+      "terms": {
+        "download": "завантаження",
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "download list"
+    },
+    "reset.button": {
+      "hash": "616cbdbd9182cd7f",
+      "meaning": "7746918c34deb9bc",
+      "review": "ok",
+      "back": "Reset {what}"
+    },
+    "reset.button_all": {
+      "hash": "31ea72a9c526bb95",
+      "meaning": "443c6bca6ce248af",
+      "review": "ok",
+      "back": "Reset all four"
+    },
+    "reset.button_none": {
+      "hash": "6ebc11e124dd18be",
+      "meaning": "153f87afbe6a2841",
+      "review": "ok",
+      "back": "Reset"
+    },
+    "reset.grown": {
+      "hash": "185601ce84718635",
+      "meaning": "e9734bec530f685d",
+      "review": "ok",
+      "back": "Something changed in the meantime. Check the numbers and confirm again."
+    },
+    "reset.going": {
+      "hash": "f6c17b7fc7151197",
+      "meaning": "031e193fc7ae2b56",
+      "review": "ok",
+      "back": "A reset is in progress. You can keep using Arroxy."
+    },
+    "reset.done": {
+      "hash": "1064ea7b0fcafff9",
+      "meaning": "705a590e8f6aa54d",
+      "review": "ok",
+      "back": "Reset completed: {what}."
+    },
+    "reset.stayed": {
+      "hash": "a7c81bc59ce034bb",
+      "meaning": "463cdab4cfc7e69e",
+      "review": "ok",
+      "back": "Not reset because something changed in the meantime: {what}."
+    },
+    "value.ResetPart.downloads": {
+      "hash": "0f2861bd2d025147",
+      "meaning": "60e21da4f52fc48a",
+      "terms": {
+        "download": "завантаження",
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "download list"
+    },
+    "value.ResetPart.sign_ins": {
+      "hash": "ab9b231ba82438f6",
+      "meaning": "73c52b467e4c9bea",
+      "terms": {
+        "sign-in": "вхід"
+      },
+      "review": "ok",
+      "back": "site sign-ins",
+      "notes": "Consider ‘вхід на сайти’ for a more natural category label."
+    },
+    "value.ResetPart.profiles": {
+      "hash": "45d120c66c43eb04",
+      "meaning": "7b649380a2852f10",
+      "terms": {
+        "profile": "профіль"
+      },
+      "review": "ok",
+      "back": "Your own profiles"
+    },
+    "value.ResetPart.settings": {
+      "hash": "fe83e03e61efc062",
+      "meaning": "3df4c56f2413cb56",
+      "review": "ok",
+      "back": "settings"
+    },
+    "cli.reset.commands": {
+      "hash": "9a8168ab06bc7c11",
+      "meaning": "8a9cb9cd162d0101",
+      "terms": {
+        "download": "завантаження",
+        "profile": "профіль",
+        "sign-in": "вхід",
+        "part": "частина"
+      },
+      "review": "ok",
+      "back": "Specify which part to reset: --settings, --profiles, --sign-ins or --downloads."
+    },
+    "cli.reset.needsYes": {
+      "hash": "416197463689a29f",
+      "meaning": "875f72d95f4d2c79",
+      "review": "ok",
+      "back": "Nothing was reset. Add --yes to reset without a prompt"
     }
   },
   "renderer": {
@@ -26072,6 +26360,12 @@
       },
       "review": "ok",
       "back": "Change profile"
+    },
+    "settings.resetTitle": {
+      "hash": "0ff68dbc4d49b8ba",
+      "meaning": "153f87afbe6a2841",
+      "review": "ok",
+      "back": "Resetting"
     }
   },
   "core": {

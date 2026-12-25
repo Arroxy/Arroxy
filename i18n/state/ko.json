@@ -13558,6 +13558,294 @@
       },
       "review": "ok",
       "back": "Arroxy couldn't work out what this link points to. It is a problem with Arroxy, not with the link or the site"
+    },
+    "notice.reset_finished": {
+      "hash": "1ed286771c548fa5",
+      "meaning": "0a5b9e9d47375b13",
+      "review": "ok",
+      "back": "Arroxy stopped during the reset and has now completed it: {parts}"
+    },
+    "notice.reset_not_finished": {
+      "hash": "6caf75c0159c82b3",
+      "meaning": "31b5f3edc192638a",
+      "terms": {
+        "Settings": "설정"
+      },
+      "review": "ok",
+      "back": "Arroxy stopped partway through the reset, so the following wasn't reset: {parts}. You can still reset it in Settings › About",
+      "notes": "Use ‘여전히’ or restructure the last clause to make the remaining option read naturally."
+    },
+    "action.reset_arroxy": {
+      "hash": "d1e9614cc10c658c",
+      "meaning": "e23345844b8bcf82",
+      "review": "ok",
+      "back": "Reset Arroxy"
+    },
+    "skip.reset_unconfirmed": {
+      "hash": "b9b13be0c9110cf7",
+      "meaning": "0be73ab0b88a2dd2",
+      "review": "ok",
+      "back": "This would reset more than was agreed to. Ask the user first"
+    },
+    "skip.reset_part_failed": {
+      "hash": "a2eac4eae6421fde",
+      "meaning": "863ec3b2d7c27d3f",
+      "review": "ok",
+      "back": "Could not completely reset the following: {part}. Try again"
+    },
+    "skip.reset_running": {
+      "hash": "3271f59aaa331dd1",
+      "meaning": "c68b3641ae58c1d6",
+      "review": "ok",
+      "back": "Arroxy is already being reset"
+    },
+    "problem.reset_never_atomic": {
+      "hash": "04c094c871ee2f22",
+      "meaning": "02d3ac2eb2fcd725",
+      "terms": {
+        "part": "부분"
+      },
+      "review": "ok",
+      "back": "Resetting Arroxy cannot be included in a change that applies in full or not at all (an atomic change)",
+      "polished": true
+    },
+    "reset.row": {
+      "hash": "abd93ca184ff0da5",
+      "meaning": "e23345844b8bcf82",
+      "review": "ok",
+      "back": "Reset Arroxy"
+    },
+    "reset.row_hint": {
+      "hash": "51002f8d440aa00a",
+      "meaning": "867009bcc38c0fc1",
+      "review": "ok",
+      "back": "You choose what to reset yourself. Downloaded files will be kept."
+    },
+    "reset.row_button": {
+      "hash": "b6c0a8e069f09253",
+      "meaning": "edf5c2e90ab9ba5c",
+      "review": "ok",
+      "back": "Reset…"
+    },
+    "reset.title": {
+      "hash": "e6cc3bd570961674",
+      "meaning": "ed236f75f50811b3",
+      "review": "ok",
+      "back": "Do you want to reset Arroxy?"
+    },
+    "reset.about": {
+      "hash": "c9f04f8d0c9e25e6",
+      "meaning": "6d1dc3fec337327e",
+      "review": "ok",
+      "back": "Choose what to reset. Downloaded files are kept, and Arroxy still knows which files you have.",
+      "notes": "Phrase the last clause as Arroxy retaining its record of the files."
+    },
+    "reset.part.settings": {
+      "hash": "b968c3886a941ace",
+      "meaning": "a967e6fba8afcd60",
+      "review": "ok",
+      "back": "Settings and defaults"
+    },
+    "reset.part.profiles": {
+      "hash": "38f2aae5a3c2cbdd",
+      "meaning": "02eb059320067b4e",
+      "terms": {
+        "profile": "프로필"
+      },
+      "review": "ok",
+      "back": "Profiles I made myself ({count, number})"
+    },
+    "reset.part.sign_ins": {
+      "hash": "00b236cb079ac371",
+      "meaning": "7316cd3b56a263e0",
+      "terms": {
+        "sign-in": "로그인"
+      },
+      "review": "ok",
+      "back": "Sign-in information ({count, plural, other {# sites}})"
+    },
+    "reset.part.downloads": {
+      "hash": "ca6f74ff2970ac8e",
+      "meaning": "0e71e6dcc57c7a59",
+      "terms": {
+        "download": "다운로드",
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "Downloads list ({count, number})"
+    },
+    "reset.hint.settings": {
+      "hash": "e039be6106d87744",
+      "meaning": "a7106bb1e2585f38",
+      "terms": {
+        "profile": "프로필",
+        "choice": "옵션",
+        "proxy": "프록시",
+        "folder": "폴더",
+        "usage reports": "사용 현황 보고"
+      },
+      "review": "ok",
+      "back": "Settings and built-in profiles return to Arroxy's initial state. Folders, the proxy, the usage reports choice, and “Open Arroxy when you log in” are kept. This cannot be undone.",
+      "notes": "Use ‘초기 상태’ and make the phrase about the reporting choice less compressed."
+    },
+    "reset.hint.profiles": {
+      "hash": "c67db53d6e90435d",
+      "meaning": "ff527241b5165b86",
+      "review": "ok",
+      "back": "These are the profiles you made yourself. You can restore them one by one later."
+    },
+    "reset.hint.sign_ins": {
+      "hash": "70028c521eb61ad1",
+      "meaning": "ad477234ee31db39",
+      "terms": {
+        "sign-in": "로그인"
+      },
+      "review": "ok",
+      "back": "{sites, plural, =0 {Sign-in settings and site keys are removed.} other {Arroxy signs out of each site and clears the associated sign-in information.{settings, plural, =0 {} other { Sign-in settings and site keys are removed too.}}}} This cannot be undone.",
+      "polished": true
+    },
+    "reset.hint.downloads": {
+      "hash": "8eb47715c06a3f44",
+      "meaning": "4b8ea41caff68ec5",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "The list will be cleared entirely.{running, plural, =0 {} other { # active downloads will stop.}}{unfinished, plural, =0 {} other { # unfinished files will be deleted.}} This cannot be undone."
+    },
+    "reset.hint.none": {
+      "hash": "75c6a9bffdbcab98",
+      "meaning": "73120c453d8fd8b7",
+      "review": "ok",
+      "back": "There is nothing to reset."
+    },
+    "reset.name.settings": {
+      "hash": "4512c595d044d5a2",
+      "meaning": "3df4c56f2413cb56",
+      "review": "ok",
+      "back": "settings"
+    },
+    "reset.name.profiles": {
+      "hash": "8709837d3e0cabf2",
+      "meaning": "7b649380a2852f10",
+      "terms": {
+        "profile": "프로필"
+      },
+      "review": "ok",
+      "back": "Profiles you made"
+    },
+    "reset.name.sign_ins": {
+      "hash": "4338bc12ac0fedef",
+      "meaning": "73c52b467e4c9bea",
+      "terms": {
+        "sign-in": "로그인"
+      },
+      "review": "ok",
+      "back": "sign-in information"
+    },
+    "reset.name.downloads": {
+      "hash": "ab46145e65323e13",
+      "meaning": "60e21da4f52fc48a",
+      "terms": {
+        "download": "다운로드",
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "downloads list"
+    },
+    "reset.button": {
+      "hash": "616cbdbd9182cd7f",
+      "meaning": "7746918c34deb9bc",
+      "review": "ok",
+      "back": "Reset {what}"
+    },
+    "reset.button_all": {
+      "hash": "31ea72a9c526bb95",
+      "meaning": "443c6bca6ce248af",
+      "review": "ok",
+      "back": "Reset all four"
+    },
+    "reset.button_none": {
+      "hash": "6ebc11e124dd18be",
+      "meaning": "153f87afbe6a2841",
+      "review": "ok",
+      "back": "Reset"
+    },
+    "reset.grown": {
+      "hash": "185601ce84718635",
+      "meaning": "e9734bec530f685d",
+      "review": "ok",
+      "back": "Something changed in the meantime. Check the numbers and confirm once more."
+    },
+    "reset.going": {
+      "hash": "f6c17b7fc7151197",
+      "meaning": "031e193fc7ae2b56",
+      "review": "ok",
+      "back": "Resetting. You can continue using Arroxy."
+    },
+    "reset.done": {
+      "hash": "1064ea7b0fcafff9",
+      "meaning": "705a590e8f6aa54d",
+      "review": "ok",
+      "back": "Reset completed: {what}."
+    },
+    "reset.stayed": {
+      "hash": "a7c81bc59ce034bb",
+      "meaning": "463cdab4cfc7e69e",
+      "review": "ok",
+      "back": "This was not reset because something changed in the meantime: {what}."
+    },
+    "value.ResetPart.downloads": {
+      "hash": "0f2861bd2d025147",
+      "meaning": "60e21da4f52fc48a",
+      "terms": {
+        "download": "다운로드",
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "downloads list"
+    },
+    "value.ResetPart.sign_ins": {
+      "hash": "ab9b231ba82438f6",
+      "meaning": "73c52b467e4c9bea",
+      "terms": {
+        "sign-in": "로그인"
+      },
+      "review": "ok",
+      "back": "sign-in information"
+    },
+    "value.ResetPart.profiles": {
+      "hash": "45d120c66c43eb04",
+      "meaning": "7b649380a2852f10",
+      "terms": {
+        "profile": "프로필"
+      },
+      "review": "ok",
+      "back": "Profiles you made"
+    },
+    "value.ResetPart.settings": {
+      "hash": "fe83e03e61efc062",
+      "meaning": "3df4c56f2413cb56",
+      "review": "ok",
+      "back": "settings"
+    },
+    "cli.reset.commands": {
+      "hash": "9a8168ab06bc7c11",
+      "meaning": "8a9cb9cd162d0101",
+      "terms": {
+        "download": "다운로드",
+        "profile": "프로필",
+        "sign-in": "로그인",
+        "part": "부분"
+      },
+      "review": "ok",
+      "back": "Reset the part you want using a flag: --settings, --profiles, --sign-ins, or --downloads."
+    },
+    "cli.reset.needsYes": {
+      "hash": "416197463689a29f",
+      "meaning": "875f72d95f4d2c79",
+      "review": "ok",
+      "back": "Nothing was reset. Add --yes to reset without confirmation"
     }
   },
   "renderer": {
@@ -28609,6 +28897,12 @@
       },
       "review": "ok",
       "back": "Switch profile"
+    },
+    "settings.resetTitle": {
+      "hash": "0ff68dbc4d49b8ba",
+      "meaning": "153f87afbe6a2841",
+      "review": "ok",
+      "back": "Reset"
     }
   },
   "core": {

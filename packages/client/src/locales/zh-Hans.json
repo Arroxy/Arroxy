@@ -146,6 +146,8 @@
     "container_replaced": "已生成为 {used}：画面不重新编码就无法放入 {asked}",
     "manifest_stale": "Arroxy 无法检查工具是否有新版本",
     "database_held": "另一个程序正在占用 Arroxy 的数据库；该程序释放数据库后，下载会继续",
+    "reset_finished": "Arroxy 在重置中途停止运行，现已完成重置：{parts}",
+    "reset_not_finished": "Arroxy 在重置中途停止，以下内容未重置：{parts}。你仍可以在“设置 › 关于”中重置",
     "tool_blocked": "此电脑上的某个程序会将 {tool} 从 {path} 中删除",
     "tool_changed": "此电脑上的某个程序不断修改 {path} 中的 {tool}",
     "tool_check_failed": "下载的 {tool} 反复出现损坏",
@@ -450,6 +452,7 @@
     "use_arroxy_theme": "使用 Arroxy 默认主题",
     "use_aurora": "使用 Aurora 主题",
     "bring_over_everything": "全部迁移",
+    "reset_arroxy": "重置 Arroxy",
     "choose_sites": "选择使用 {browser} 的网站",
     "use_browser": "使用 {browser} 中的登录信息",
     "use_browser_profile": "使用 {browser} 的 {label} 中的登录信息",
@@ -540,6 +543,9 @@
     "pick_refused": "回答无法指定这些项目：{why, select, past_listing {某个范围超出了已列出的内容，请先列出更多} range_reversed {某个范围是倒序的（如 3-1），请写成 1-3} positions_change {此列表的位置在每次列出时都会变化，请按 id 指定项目} again_not_kept {“再次下载”指定了回答未保留的项目} again_list {“再次下载”指定的是列表，请指定其中的项目} other {{why}}}",
     "pick_both": "回答中有项目被同时指定为排除项和额外保留项：请只指定一次",
     "links_unconfirmed": "{count, plural, other {这会发送 # 个下载的链接}}：请先询问用户",
+    "reset_unconfirmed": "这会重置超出用户同意范围的内容：请先询问用户",
+    "reset_part_failed": "未能完全重置：{part}。请重试",
+    "reset_running": "Arroxy 已在重置中",
     "size_unconfirmed": "{paused, select, true {{known, select, true {这将添加 {count, number} 项已暂停的下载} other {这将添加大量已暂停的下载，或数量未知的下载}}} other {{known, select, true {这将启动 {count, number} 次下载} other {这将启动大量下载，或数量未知的下载}}}}：请先确认",
     "rework_refused": "无法根据已交付的文件重新生成：{why, select, not_found {文件不在 Arroxy 放置的位置} deleted {其结果已被移除} changed {文件此后已被更改} cut {文件已按时间段截取过} nothing {没有可重新生成的内容} other_task {该文件由另一个下载任务生成} split {它已按章节拆分} other {{why}}}",
     "not_settable": "此处无法设置",
@@ -570,6 +576,7 @@
     "feedback_never_atomic": "发送反馈不能作为全有或全无（原子）更改的一部分",
     "vote_never_atomic": "发送投票不能作为全有或全无（原子）更改的一部分；请单独发送",
     "import_never_atomic": "回答有关旧版 Arroxy 的提问不能作为全有或全无（原子）更改的一部分",
+    "reset_never_atomic": "重置 Arroxy 不能作为全有或全无（原子）更改的一部分",
     "open_never_atomic": "打开文件不能作为全有或全无（原子）更改的一部分",
     "would_delete": "会删除无法恢复的内容：请使用 delete 工具",
     "locate_never_atomic": "“查找文件”不能作为全有或全无（原子）更改的一部分：它记录文件位置的操作无法撤销",
@@ -601,6 +608,39 @@
     "site_refused": "Arroxy 不从 {site} 下载",
     "not_taken": "Arroxy 的所有下载器都不接受此链接",
     "nothing_to_change": "这些选项会让文件保持原样；请选择其他选项来更改它"
+  },
+  "reset": {
+    "row": "重置 Arroxy",
+    "row_hint": "由你选择重置哪些内容。已下载的文件会保留。",
+    "row_button": "重置…",
+    "title": "重置 Arroxy？",
+    "about": "选择要重置的内容。已下载的文件会保留，Arroxy 也仍然知道你有哪些文件。",
+    "part": {
+      "settings": "设置和默认值",
+      "profiles": "我自己的预设（{count, number}）",
+      "sign_ins": "登录信息（{count, plural, other {# 个网站}}）",
+      "downloads": "下载列表（{count, number}）"
+    },
+    "hint": {
+      "settings": "设置和内置预设会回到 Arroxy 的初始状态。你的文件夹、代理、对使用情况报告的选择以及“登录时打开 Arroxy”会保留。无法撤销。",
+      "profiles": "你创建的预设。之后可以逐个恢复。",
+      "sign_ins": "{sites, plural, =0 {你的登录设置和网站密钥不会保留。} other {Arroxy 会退出每个网站的登录，并清除这些登录信息。{settings, plural, =0 {} other {你的登录设置和网站密钥也不会保留。}}}}无法撤销。",
+      "downloads": "整个列表会清空。{running, plural, =0 {} other {# 个正在进行的下载会停止。}}{unfinished, plural, =0 {} other {# 个未完成的文件会被删除。}}无法撤销。",
+      "none": "这里没有可重置的内容。"
+    },
+    "name": {
+      "settings": "设置",
+      "profiles": "自己的预设",
+      "sign_ins": "登录信息",
+      "downloads": "下载列表"
+    },
+    "button": "重置{what}",
+    "button_all": "重置全部四项",
+    "button_none": "重置",
+    "grown": "期间有内容发生了变化。请核对数字，然后再确认一次。",
+    "going": "正在重置。你可以继续使用 Arroxy。",
+    "done": "已重置：{what}。",
+    "stayed": "这期间有变化，因此未重置：{what}。"
   },
   "rollback": {
     "kept": "{folder} 中旧版 Arroxy 的设置、预设、队列、历史记录和登录信息与使用新版之前完全一致：新版只读取过它们。此后在新版中用过的网站，可能会要求你在旧版中重新登录",
@@ -1358,6 +1398,12 @@
       "embed_chapters": "添加文件中没有的章节",
       "unsquare_cover": "将正方形封面恢复为网站提供的形状",
       "repack": "将其重新封装为会导致重新编码或丢弃其中某个流的封装格式"
+    },
+    "ResetPart": {
+      "downloads": "下载列表",
+      "sign_ins": "登录信息",
+      "profiles": "自己的预设",
+      "settings": "设置"
     }
   },
   "choice": {
@@ -1958,6 +2004,10 @@
     "flags": {
       "timeExpected": "时间，例如 90、1:30 或 1:02:05",
       "troubleExpected": "问题代码，例如 sign_in、cooldown 或 folder_full，后接冒号及相关的网站、工具或文件夹；arroxy task list --count-by trouble 会逐一列出"
+    },
+    "reset": {
+      "commands": "使用对应的参数重置某个部分：--settings、--profiles、--sign-ins 或 --downloads。",
+      "needsYes": "未重置任何内容。若要不经询问直接重置，请加上 --yes"
     },
     "goBack": {
       "noWayBack": "此 Arroxy 安装时没有替换更早的 Arroxy，因此没有可退回的版本。",

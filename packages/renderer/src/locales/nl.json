@@ -1489,6 +1489,7 @@
     "notificationsMacAsks": "macOS vraagt de eerste keer om toestemming; heb je die geweigerd, sta Arroxy dan toe in Systeeminstellingen.",
     "clipboardWatchHint": "Een link die je in een andere app kopieert, wordt in het vak voor nieuwe downloads gezet, klaar om op te zoeken.",
     "privacy": "Privacy",
+    "resetTitle": "Resetten",
     "cli": "Opdrachtregel",
     "closeQuits": "Als je het venster sluit, wordt Arroxy afgesloten",
     "noTray": "Dit bureaublad heeft geen pictogram in de menubalk of het systeemvak voor Arroxy, dus Arroxy kan niet blijven draaien zonder venster.",

@@ -1489,6 +1489,7 @@
     "notificationsMacAsks": "macOS 第一次會詢問您是否允許通知；若您拒絕了，請在「系統設定」中允許 Arroxy。",
     "clipboardWatchHint": "您在其他應用程式中複製的連結，會放入新下載的方塊中，準備查詢。",
     "privacy": "隱私權",
+    "resetTitle": "重設",
     "cli": "命令列",
     "closeQuits": "關閉視窗會結束 Arroxy",
     "noTray": "此桌面環境沒有可放置 Arroxy 圖示的選單列或通知區域，因此關閉視窗後它無法繼續執行。",

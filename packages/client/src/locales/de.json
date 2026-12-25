@@ -146,6 +146,8 @@
     "container_replaced": "Als {used} erstellt: Das Bild kann nicht ohne Neukodierung in {asked} übernommen werden",
     "manifest_stale": "Arroxy konnte nicht nach neueren Tools suchen",
     "database_held": "Ein anderes Programm blockiert die Datenbank von Arroxy; Downloads werden fortgesetzt, sobald es sie freigibt",
+    "reset_finished": "Arroxy wurde während des Zurücksetzens beendet und hat es jetzt abgeschlossen: {parts}",
+    "reset_not_finished": "Arroxy wurde während des Zurücksetzens beendet, und Folgendes wurde nicht zurückgesetzt: {parts}. Unter „Einstellungen › Über Arroxy“ können Sie das noch zurücksetzen",
     "tool_blocked": "Etwas auf diesem Computer entfernt {tool} aus {path}",
     "tool_changed": "Etwas auf diesem Computer verändert {tool} in {path} immer wieder",
     "tool_check_failed": "{tool} kommt immer wieder beschädigt an",
@@ -450,6 +452,7 @@
     "use_arroxy_theme": "Arroxy-Design verwenden",
     "use_aurora": "Aurora verwenden",
     "bring_over_everything": "Alles übernehmen",
+    "reset_arroxy": "Arroxy zurücksetzen",
     "choose_sites": "Websites für {browser} auswählen",
     "use_browser": "Anmeldungen aus {browser} verwenden",
     "use_browser_profile": "Anmeldungen aus dem {browser}-Profil „{label}“ verwenden",
@@ -540,6 +543,9 @@
     "pick_refused": "Die Antwort kann diese Elemente nicht nennen: {why, select, past_listing {Ein Bereich reicht über die bereits aufgelisteten Elemente hinaus; listen Sie zuerst weitere auf} range_reversed {Ein Bereich zählt rückwärts, etwa 3-1; schreiben Sie ihn als 1-3} positions_change {Die Positionen dieser Liste ändern sich bei jedem Auflisten; nennen Sie Elemente per ID} again_not_kept {„Erneut herunterladen“ nennt ein Element, das die Antwort nicht behält} again_list {„Erneut herunterladen“ nennt eine Liste; nennen Sie deren Elemente} other {{why}}}",
     "pick_both": "Die Antwort nennt ein Element sowohl, um es auszulassen, als auch, um es zusätzlich zu behalten: Nennen Sie es nur einmal",
     "links_unconfirmed": "{count, plural, one {Damit würde der Link von # Download gesendet} other {Damit würden die Links von # Downloads gesendet}}: Fragen Sie zuerst die Person",
+    "reset_unconfirmed": "Damit würde mehr zurückgesetzt als vereinbart: Fragen Sie zuerst bei der Person nach",
+    "reset_part_failed": "Konnte nicht vollständig zurückgesetzt werden: {part}. Versuchen Sie es erneut",
+    "reset_running": "Arroxy wird bereits zurückgesetzt",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Damit werden {count, number} Downloads pausiert hinzugefügt} other {Damit werden viele Downloads oder eine unbekannte Anzahl pausiert hinzugefügt}}} other {{known, select, true {Damit werden {count, number} Downloads gestartet} other {Damit werden viele Downloads oder eine unbekannte Anzahl gestartet}}}}: Bestätigen Sie dies zuerst",
     "rework_refused": "Aus der gelieferten Datei nicht neu erstellbar: {why, select, not_found {die Datei ist nicht dort, wo Arroxy sie abgelegt hat} deleted {ihr Ergebnis wurde entfernt} changed {die Datei wurde seitdem geändert} cut {die Datei ist bereits geschnitten} nothing {es gibt nichts neu zu erstellen} other_task {ein anderer Download hat diese Datei erstellt} split {sie wurde in Kapitel aufgeteilt} other {{why}}}",
     "not_settable": "Hier nicht einstellbar",
@@ -570,6 +576,7 @@
     "feedback_never_atomic": "Das Senden von Feedback kann nicht Teil einer Alles-oder-nichts-Änderung (atomar) sein",
     "vote_never_atomic": "Das Senden einer Stimme kann nicht Teil einer Alles-oder-nichts-Änderung (atomar) sein; senden Sie sie separat",
     "import_never_atomic": "Das Beantworten der Frage zu Ihrer früheren Arroxy-Version kann nicht Teil einer Alles-oder-nichts-Änderung (atomar) sein",
+    "reset_never_atomic": "Das Zurücksetzen von Arroxy kann nicht Teil einer Alles-oder-nichts-Änderung (atomar) sein",
     "open_never_atomic": "Das Öffnen einer Datei kann nicht Teil einer Alles-oder-nichts-Änderung (atomar) sein",
     "would_delete": "Löscht etwas, das sich nicht wiederherstellen lässt: Verwenden Sie das Tool delete",
     "locate_never_atomic": "„Datei suchen“ kann nicht Teil einer Alles-oder-nichts-Änderung (atomar) sein: Das Speichern des Orts einer Datei lässt sich nicht rückgängig machen",
@@ -601,6 +608,39 @@
     "site_refused": "Arroxy lädt nicht von {site} herunter",
     "not_taken": "Kein Downloader von Arroxy akzeptiert diesen Link",
     "nothing_to_change": "Mit diesen Optionen bleibt die Datei unverändert; wählen Sie andere Optionen, um sie zu ändern"
+  },
+  "reset": {
+    "row": "Arroxy zurücksetzen",
+    "row_hint": "Sie wählen, was zurückgesetzt wird. Heruntergeladene Dateien bleiben erhalten.",
+    "row_button": "Zurücksetzen…",
+    "title": "Arroxy zurücksetzen?",
+    "about": "Wählen Sie aus, was zurückgesetzt werden soll. Heruntergeladene Dateien bleiben erhalten, und Arroxy weiß weiterhin, welche Sie haben.",
+    "part": {
+      "settings": "Einstellungen und Standardwerte",
+      "profiles": "Meine eigenen Profile ({count, number})",
+      "sign_ins": "Anmeldungen ({count, plural, one {# Website} other {# Websites}})",
+      "downloads": "Download-Liste ({count, number})"
+    },
+    "hint": {
+      "settings": "Zurück zu den Standardwerten von Arroxy, auch bei den integrierten Profilen. Ihre Ordner, der Proxy, Ihre Entscheidung zu Nutzungsberichten und „Arroxy bei der Anmeldung öffnen“ bleiben unverändert. Lässt sich nicht rückgängig machen.",
+      "profiles": "Die Profile, die Sie erstellt haben. Jedes davon können Sie später wiederherstellen.",
+      "sign_ins": "{sites, plural, =0 {Ihre Anmeldeeinstellungen und Website-Schlüssel werden entfernt.} one {Arroxy meldet sich bei der Website ab und vergisst sie.{settings, plural, =0 {} one { Auch Ihre Anmeldeeinstellungen und Website-Schlüssel werden entfernt.} other { Auch Ihre Anmeldeeinstellungen und Website-Schlüssel werden entfernt.}}} other {Arroxy meldet sich bei allen Websites ab und vergisst sie.{settings, plural, =0 {} one { Auch Ihre Anmeldeeinstellungen und Website-Schlüssel werden entfernt.} other { Auch Ihre Anmeldeeinstellungen und Website-Schlüssel werden entfernt.}}}} Lässt sich nicht rückgängig machen.",
+      "downloads": "Alle Zeilen werden aus der Liste entfernt.{running, plural, =0 {} one { # laufender Download wird gestoppt.} other { # laufende Downloads werden gestoppt.}}{unfinished, plural, =0 {} one { # unvollständige Datei wird gelöscht.} other { # unvollständige Dateien werden gelöscht.}} Lässt sich nicht rückgängig machen.",
+      "none": "Hier gibt es nichts zurückzusetzen."
+    },
+    "name": {
+      "settings": "Einstellungen",
+      "profiles": "eigene Profile",
+      "sign_ins": "Anmeldungen",
+      "downloads": "Download-Liste"
+    },
+    "button": "{what} zurücksetzen",
+    "button_all": "Alle vier zurücksetzen",
+    "button_none": "Zurücksetzen",
+    "grown": "Inzwischen hat sich etwas geändert. Prüfen Sie die Zahlen und bestätigen Sie noch einmal.",
+    "going": "Wird zurückgesetzt. Sie können Arroxy weiter verwenden.",
+    "done": "Zurückgesetzt: {what}.",
+    "stayed": "Nicht zurückgesetzt, da sich inzwischen etwas geändert hat: {what}."
   },
   "rollback": {
     "kept": "Einstellungen, Profile, Warteschlange, Verlauf und Anmeldungen Ihrer früheren Arroxy-Version in {folder} sind unverändert geblieben: Diese Version hat sie nur gelesen. Websites, die Sie seitdem hier genutzt haben, verlangen dort eventuell eine neue Anmeldung",
@@ -1358,6 +1398,12 @@
       "embed_chapters": "das Hinzufügen von Kapiteln, die sie nicht enthält",
       "unsquare_cover": "das Zurücksetzen ihres quadratischen Covers auf die Form, die die Website geliefert hat",
       "repack": "das Umpacken in ein Containerformat, für das einer ihrer Streams neu kodiert oder entfernt werden müsste"
+    },
+    "ResetPart": {
+      "downloads": "Download-Liste",
+      "sign_ins": "Anmeldungen",
+      "profiles": "eigene Profile",
+      "settings": "Einstellungen"
     }
   },
   "choice": {
@@ -1958,6 +2004,10 @@
     "flags": {
       "timeExpected": "eine Zeitangabe wie 90, 1:30 oder 1:02:05",
       "troubleExpected": "einen Problemcode wie sign_in, cooldown oder folder_full, dann einen Doppelpunkt und die Website, das Tool oder den Ordner, worum es geht; arroxy task list --count-by trouble zeigt alle"
+    },
+    "reset": {
+      "commands": "Geben Sie an, welcher Teil zurückgesetzt werden soll: --settings, --profiles, --sign-ins oder --downloads.",
+      "needsYes": "Es wurde nichts zurückgesetzt. Fügen Sie --yes hinzu, um ohne Nachfrage zurückzusetzen"
     },
     "goBack": {
       "noWayBack": "Diese Arroxy-Installation hat keine frühere ersetzt, daher gibt es keine Version, zu der Sie zurückkehren können.",

@@ -1489,6 +1489,7 @@
     "notificationsMacAsks": "macOS ilk seferde izin vermenizi ister; reddettiyseniz Sistem Ayarları'nda Arroxy'ye izin verin.",
     "clipboardWatchHint": "Başka bir uygulamada kopyaladığınız bağlantı yeni indirmeler kutusuna konur; hemen sorgulayabilirsiniz.",
     "privacy": "Gizlilik",
+    "resetTitle": "Sıfırla",
     "cli": "Komut satırı",
     "closeQuits": "Pencere kapatılınca Arroxy kapanır",
     "noTray": "Bu masaüstünde Arroxy için menü çubuğu veya bildirim alanı simgesi yok, bu yüzden Arroxy penceresi olmadan çalışmaya devam edemez.",

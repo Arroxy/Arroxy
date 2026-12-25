@@ -1489,6 +1489,7 @@
     "notificationsMacAsks": "macOS fragt beim ersten Mal, ob Sie Mitteilungen erlauben; falls Sie abgelehnt haben, erlauben Sie Arroxy in den Systemeinstellungen.",
     "clipboardWatchHint": "Einen Link, den Sie in einer anderen App kopieren, fügt Arroxy in das Feld für neue Downloads ein, damit Sie ihn abfragen können.",
     "privacy": "Datenschutz",
+    "resetTitle": "Zurücksetzen",
     "cli": "Befehlszeile",
     "closeQuits": "Schließen des Fensters beendet Arroxy",
     "noTray": "Dieser Desktop bietet für Arroxy kein Symbol in der Menüleiste oder im Infobereich, daher kann es ohne sein Fenster nicht weiterlaufen.",
