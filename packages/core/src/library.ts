@@ -40,6 +40,7 @@ import { createHash } from "node:crypto";
 import * as path from "node:path";
 import { Cause, Duration, Effect, Exit, Fiber, Option, Queue, Schema, Semaphore } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
+import { savedEnding } from "@arroxy/engine/files";
 import { languageKey } from "@arroxy/engine/media";
 import type { SongTags } from "@arroxy/engine/processor";
 import { type Catalog, counted, type ListKind, type PartKind } from "@arroxy/engine/values";
@@ -642,7 +643,7 @@ const containerOf = (files: ReadonlyArray<{ readonly output: string; readonly pa
   return media === undefined ? undefined : path.extname(media.path).slice(1).toLowerCase();
 };
 
-const extOf = (f: WorkFile) => `.${f.ext ?? path.extname(f.at).slice(1)}`;
+const extOf = (f: WorkFile) => `.${savedEnding(f.ext ?? path.extname(f.at).slice(1))}`;
 // What a clash number adds to a name.
 const CLASH = " (99)";
 const suffixOf = (f: WorkFile) => {
