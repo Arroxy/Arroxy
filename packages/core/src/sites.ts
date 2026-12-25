@@ -8302,11 +8302,7 @@ export const makeSites = Effect.fn(function* (deps: {
   const keep = (key: FreshKey, probed: Probed, whole: boolean, listing?: Listing) =>
     Effect.gen(function* () {
       drop(key);
-      const pictured = thumbnailLink(probed.offer.thumbnails);
-      if (pictured !== undefined) {
-        yield* noteThumbnails([[probed.item, pictured]]);
-        yield* forgetPictureless(pictured);
-      }
+      yield* notePicture(probed);
       const size = JSON.stringify(probed.offer).length + JSON.stringify(probed.fetchData).length;
       // An offer that may be missing formats says to try again later,
       // which a kept offer would answer with the same formats missing.  A
@@ -8420,6 +8416,16 @@ export const makeSites = Effect.fn(function* (deps: {
         SELECT at FROM sites_thumbnail_links ORDER BY at DESC LIMIT 1 OFFSET ${THUMBNAIL_ROWS})`;
       }),
     );
+  // The thumbnail link a probe's own offer showed, a list's as an item's.
+  const notePicture = (probed: Probed) => {
+    const pictured = thumbnailLink(probed.offer.thumbnails);
+    return pictured === undefined
+      ? Effect.void
+      : Effect.andThen(
+          noteThumbnails([[probed.item, pictured]]),
+          Effect.suspend(() => forgetPictureless(pictured)),
+        );
+  };
   // The links old Arroxy kept of its downloads' pictures, each as old as its
   // download: any link learned here is newer and stays, and past the cap
   // these go first.  Older releases kept plain http links, which are
@@ -9441,6 +9447,7 @@ export const makeSites = Effect.fn(function* (deps: {
           // whole, as a walk's is.
           if (header === undefined)
             yield* keep(kept(key), probed, walk !== undefined || ownId !== undefined);
+          else yield* notePicture(probed);
           return probed;
         }),
       ),
