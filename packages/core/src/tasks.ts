@@ -182,6 +182,7 @@ import { alsoOf, didOf, offAlsoOf, outcomeOf, packagesOnly, rewritesSound } from
 import {
   albumArtistOf,
   type Made as MadeFiles,
+  madeByPass,
   type Media,
   type PassEnded,
   type PassInput,
@@ -8505,6 +8506,25 @@ export const makeTasks = (
       return { _tag: "ended" } as const;
     });
 
+  // Removes what an earlier pass or split of the task left, which would take
+  // the room its next one, which asks this, is offered for: the files it made
+  // that no end recorded, so never a fetched one of such a name.
+  const dropUnfinished = (id: string) =>
+    Effect.gen(function* () {
+      const wf = yield* workFolderOf(id);
+      if (wf === undefined) return;
+      const at = yield* workAt(wf, false);
+      if (at._tag === "offline") return;
+      const kept = new Set(
+        (yield* sql<{ path: string }>`SELECT path FROM tasks_files WHERE task = ${id}`).map(
+          (r) => r.path,
+        ),
+      );
+      for (const f of yield* files.entries(at.path))
+        if (f.file && madeByPass(f.name) && !kept.has(f.name))
+          yield* files.remove(path.join(at.path, f.name));
+    }).pipe(Effect.ignore);
+
   // The work folder a step writes in: `begin`'s for a step that makes the
   // main output, the one it made for an extra's step (or `extrasOfHad`'s), a
   // rework's beside its file, and a list's in its folder choice, once the
@@ -8516,6 +8536,7 @@ export const makeTasks = (
       // More than its files say, where its last run found the drive full.
       const more = media().roomFor(step);
       if (w.list) return yield* listGate(t, w, more);
+      if (step.kind === "pass" || step.kind === "split") yield* dropUnfinished(t.id);
       if (w.rework !== undefined) return yield* reworkGate(t, w.rework, more);
       if (
         isMain ||

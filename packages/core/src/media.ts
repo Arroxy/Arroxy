@@ -1567,6 +1567,12 @@ const FULL_WAIT = 60 * 60 * 1_000_000;
 // The waits of a processor's backoff, one longer for each failure in a row.
 const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 
+// Whether a file in a work folder has a name a pass or a split gives what it
+// makes there: half made, or a chapter's whole file.  Its run removes them, but
+// not on a drive that gives no answer, nor when the core dies.
+export const madeByPass = (name: string) =>
+  /^(?:media\.(?:pass|again)|chapter\.\d+(?:\.(?:pass|tags))?)\.[^.]+$/.test(name);
+
 // How a run of the processor passed its backoff: the backoff's
 // `version` then, and its own number when it is Try now's trial.
 export interface Gated {
