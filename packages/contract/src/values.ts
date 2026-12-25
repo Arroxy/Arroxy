@@ -53,7 +53,7 @@ export const LibraryType = annotate(
       shows: "Series, seasons and episodes",
       films: "One film per folder",
       courses: "Lessons in order",
-      manga: "Series and chapters of images, packed as .cbz",
+      manga: "Series and chapters of images",
       books: "Books and audiobooks",
       pictures: "Images, by gallery or creator",
       files: "A link's own file, such as a disk image or an app, under its own name",

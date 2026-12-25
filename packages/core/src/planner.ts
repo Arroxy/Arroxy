@@ -25,7 +25,7 @@
 // no OS reads: the home folders, the add's language and what the site
 // rules say come in `known`.
 
-import { nothingOff, offChoice, type OffParts } from "@arroxy/contract/areas";
+import { areaParts, nothingOff, offChoice, type OffParts } from "@arroxy/contract/areas";
 import { choiceFields, choiceOptions, profileHolds, takesNone } from "@arroxy/contract/choices";
 import type { In } from "@arroxy/contract/codec";
 import {
@@ -401,10 +401,8 @@ export const builtChoices: ReadonlySet<string> = new Set<ChoiceKey>([
   "filter.size",
   "filter.language",
 ]);
-const notBuiltValues: { readonly [key: string]: ReadonlyArray<unknown> } = {
-  "container.images": ["cbz"],
-  "container.documents": ["pdf", "epub"],
-};
+const notBuiltValues: { readonly [key: string]: ReadonlyArray<unknown> } =
+  areaParts.file_packing.values;
 // `ask` and `accepted` are values of every choice this core acts on.
 export const isBuilt = (choice: string, value?: unknown) =>
   builtChoices.has(choice) && notBuiltValues[choice]?.includes(value) !== true;

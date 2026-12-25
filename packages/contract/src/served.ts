@@ -16,7 +16,7 @@ import { BUILT_IN_PREFIX } from "./base.ts";
 import { Layer } from "./choices.ts";
 import { literalOf, registry } from "./codec.ts";
 import { actionOn, catalog, noticePlaces } from "./codes.ts";
-import { type OffParts, type Area, partsOff } from "./areas.ts";
+import { type OffParts, type Area, partsOff, valuesEnum } from "./areas.ts";
 
 const strictMethods = Object.fromEntries(
   Object.entries(methods).map(([name, m]) => [
@@ -167,7 +167,7 @@ const offValues = (name: string, off: OffParts): ReadonlySet<string> =>
                 ? off.codes
                 : new Set([
                     ...(off.enums.get(name) ?? []),
-                    ...[...off.values].flatMap(([key, vs]) => (pascal(key) === name ? vs : [])),
+                    ...[...off.values].flatMap(([key, vs]) => (valuesEnum(key) === name ? vs : [])),
                     ...[...off.fields].flatMap(([tag, fs]) =>
                       `${pascal(tag)}Field` === name ? fs : [],
                     ),

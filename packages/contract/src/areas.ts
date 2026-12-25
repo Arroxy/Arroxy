@@ -25,6 +25,7 @@ const areaMessages = {
     "What downloads say, kept for search: reading a transcript in Arroxy and finding a moment in one",
   drop_extras:
     "Turning one extra off while its download is under way, as an action of the download",
+  file_packing: "Packing images into one comic book file, and documents into a PDF or an EPUB",
   youtube_view:
     "The YouTube frontend's Arroxy view: its pages, its Watch screen and following channels",
 };
@@ -36,8 +37,7 @@ type RefTag = keyof typeof recordTypes;
 export interface Parts {
   readonly refs: ReadonlyArray<RefTag>;
   readonly choices: ReadonlyArray<keyof typeof choiceMessages>;
-  // Values of a choice that stays on without them, by its key.  The enum
-  // they are values of is the key's name in capitals (`kind`, `Kind`).
+  // Values of a choice that stays on without them, by its key (`valuesEnum`).
   readonly values: { readonly [K in keyof typeof choiceMessages]?: ReadonlyArray<string> };
   readonly builtIns: ReadonlyArray<(typeof BuiltInCode)["strict"]["Type"]>;
   readonly settings: ReadonlyArray<keyof typeof settingKeyMessages>;
@@ -55,6 +55,13 @@ export interface Parts {
   // Single values of any other enum of the contract, by the enum's name.
   readonly enums: { readonly [name: string]: ReadonlyArray<string> };
 }
+/** The enum the values an area owns are named in, by their choice's key: `kind`, `Kind`; `container.images`, `ImagesContainer`. */
+export const valuesEnum = (key: string) =>
+  key
+    .split(".")
+    .reverse()
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join("");
 const nothing: Parts = {
   refs: [],
   choices: [],
@@ -95,6 +102,12 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     fields: { result: ["hits"] },
   },
   drop_extras: { ...nothing, actions: ["drop_extra"] },
+  // No core makes one yet: the planner refuses them by this list, on or off
+  // (`isBuilt`), so whoever builds one gives it a list of its own there.
+  file_packing: {
+    ...nothing,
+    values: { "container.images": ["cbz"], "container.documents": ["pdf", "epub"] },
+  },
   youtube_view: {
     ...nothing,
     refs: ["site_page", "site_page_row", "site_comment", "search_suggestions"],
@@ -111,6 +124,7 @@ export const offInRelease: ReadonlyArray<Area> = [
   "transcripts",
   "transcript_search",
   "drop_extras",
+  "file_packing",
   "youtube_view",
 ];
 

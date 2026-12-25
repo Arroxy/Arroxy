@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import { served } from "../src/served.ts";
-import { type Area, areaParts, partsOff, withoutOff } from "../src/areas.ts";
+import { type Area, areaParts, partsOff, valuesEnum, withoutOff } from "../src/areas.ts";
 
 type Node = { readonly [k: string]: any };
 // Built once per set of off areas: a build takes a while.
@@ -48,9 +48,7 @@ test.each(Object.keys(areaParts) as ReadonlyArray<Area>)(
       expect(itemPatch(offDefs)).not.toContain(f);
     }
     const values: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
-      ...Object.entries(parts.values).map(
-        ([key, vs]) => [`${key.charAt(0).toUpperCase()}${key.slice(1)}`, vs] as const,
-      ),
+      ...Object.entries(parts.values).map(([key, vs]) => [valuesEnum(key), vs] as const),
       ["BuiltInCode", parts.builtIns],
       ...Object.entries(parts.enums),
       ...Object.entries(parts.fields).map(
