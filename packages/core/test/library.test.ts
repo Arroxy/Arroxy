@@ -3276,7 +3276,13 @@ it.effect.each([
 const downloadedTwice = (s: Effect.Success<typeof setup>, content = big("new")) =>
   Effect.gen(function* () {
     yield* s.library.begin(s.making("t1"), 1);
-    const old = yield* s.deliver("t1", "One", big("old"));
+    // Made well before the second: Linux gives files made within a few
+    // milliseconds one time, and of one size too they'd pass for each other.
+    const from = s.work("t1");
+    fs.mkdirSync(path.dirname(from), { recursive: true });
+    fs.writeFileSync(from, big("old"));
+    fs.utimesSync(from, 1_000_000, 1_000_000);
+    const old = yield* s.deliver("t1", "One");
     fs.rmSync(old.files[0]!.path);
     expect(yield* s.library.begin(s.making("t2"), 1)).toMatchObject({ _tag: "started" });
     const again = yield* s.deliver("t2", "One", content);
