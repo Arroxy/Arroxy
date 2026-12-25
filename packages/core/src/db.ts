@@ -48,6 +48,7 @@ import { first } from "./migrations/first.ts";
 import { glass } from "./migrations/glass.ts";
 import { links } from "./migrations/links.ts";
 import { second } from "./migrations/second.ts";
+import { unkeyed } from "./migrations/unkeyed.ts";
 import { words } from "./migrations/words.ts";
 import { randomId } from "./ids.ts";
 import { STARTING_PROFILE } from "./shipped.ts";
@@ -70,6 +71,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   words,
   glass,
   links,
+  unkeyed,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

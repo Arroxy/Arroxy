@@ -2360,9 +2360,10 @@ export const makeTasks = (
   // one included) by the item its record's in-Downloads verdict judges, a
   // link naming an item as its probe keyed it and one naming both as its
   // link reads, whether or not it takes its list.  Read through the item
-  // index, and the unprobed and failed indexes for the tasks no probe keyed
-  // yet, which hold a link naming both that takes its list; never a scan
-  // of every task.
+  // index, and `tasks_tasks_unkeyed` for the tasks no probe keyed yet, which
+  // hold a link naming both that takes its list; never a scan of every task,
+  // so each index is named: SQLite can't use the item index for a list of
+  // pairs, and reads every pasted link's task instead.
   const lookUpsOf = (items: ReadonlySet<string>) =>
     Effect.gen(function* () {
       const by = new Map<string, Array<{ readonly id: string; readonly key: string }>>();
@@ -2378,13 +2379,16 @@ export const makeTasks = (
         item_site: string | null;
         item_id: string | null;
       }>(
-        `SELECT t.id, a.key, t.input, t.item_site, t.item_id FROM tasks_tasks t
-        JOIN tasks_adds a ON a.key = t.add_key
-        WHERE ((t.item_site, t.item_id) IN (
-            SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))
-          OR (t.item_site IS NULL AND t.ended IS NULL)
-          OR (t.failure_code IS NOT NULL AND t.item_site IS NULL))
-          AND t.input_index IS NOT NULL AND (t.ended IS NULL OR t.end_state = 'failed')
+        `WITH named(at) AS (
+          SELECT i.rowid FROM json_each(?) k CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_by_item
+            ON i.item_site = k.value ->> '$[0]' AND i.item_id = k.value ->> '$[1]'
+          UNION ALL
+          SELECT rowid FROM tasks_tasks INDEXED BY tasks_tasks_unkeyed
+          WHERE item_site IS NULL AND input_index IS NOT NULL
+            AND (ended IS NULL OR end_state = 'failed'))
+        SELECT t.id, a.key, t.input, t.item_site, t.item_id FROM named
+        CROSS JOIN tasks_tasks t ON t.rowid = named.at JOIN tasks_adds a ON a.key = t.add_key
+        WHERE +t.input_index IS NOT NULL AND (t.ended IS NULL OR t.end_state = 'failed')
           AND ${lookUpTop} AND ${quietWhere}`,
         [JSON.stringify(keys)],
       );
