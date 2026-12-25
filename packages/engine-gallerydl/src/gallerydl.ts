@@ -942,28 +942,33 @@ const PROFILE_LISTINGS = new Map([
 // The arguments every call starts with: nothing from the machine's own
 // config, nothing that waits for a terminal, no retries of its own (Sites
 // backs off), its cache in the downloader's own folder, each site's profile
-// listing, and the attempt's route, sign-in and spacing.
+// listing, and the attempt's own config, sign-in and spacing.
 
-// The user's own key for the run's site, as a config file of the run's own
-// in its scratch folder, deleted with it: never a command-line option, which
-// every process list shows.  gallery-dl's `extractor.tumblr.api-key` alone
-// is enough to read public posts (its source at the pinned commit).  No file
-// for a site this adapter has no key setting for.
+// What no command line may show, as a config file of the run's own in its
+// scratch folder, deleted with it: the user's own key for the run's site, and
+// the route's proxy, whose address may hold an account.  gallery-dl's
+// `extractor.tumblr.api-key` alone is enough to read public posts (its source
+// at the pinned commit), and a `proxy` at the top is what `--proxy` sets.
+// gallery-dl ends where it can't read the file.  No key for a site this
+// adapter has no key setting for, and no file for a run with neither.
 const KEYS: { readonly [site: string]: ReadonlyArray<string> } = {
   tumblr: ["extractor", "tumblr", "api-key"],
 };
-const keyConfig = (run: Run): Effect.Effect<string | undefined> => {
+const ownConfig = (run: Run, route: Route) => {
   const key = run.siteKey;
   const where = key === undefined ? undefined : KEYS[key.site];
-  if (key === undefined || where === undefined) return Effect.succeed(undefined);
-  const file = `${run.scratch}/site-key.json`;
-  const config = where
-    .toReversed()
-    .reduce<unknown>((inner, name, i) => ({ [name]: i === 0 ? key.key : inner }), undefined);
-  return Effect.promise(async () => {
-    await writeFile(file, JSON.stringify(config), { mode: 0o600 });
-    return file;
-  });
+  if (where === undefined && route._tag === "direct") return Effect.succeed(undefined);
+  const file = `${run.scratch}/config.json`;
+  const config = {
+    ...where
+      ?.toReversed()
+      .reduce<object>((inner, name, i) => ({ [name]: i === 0 ? key?.key : inner }), {}),
+    ...(route._tag === "proxy" ? { proxy: route.url } : {}),
+  };
+  return Effect.tryPromise({
+    try: () => writeFile(file, JSON.stringify(config), { mode: 0o600 }),
+    catch: (e) => engineError("write", backoff, String(e)),
+  }).pipe(Effect.uninterruptible, Effect.as(file));
 };
 
 // gallery-dl's TikTok reader answers TikTok's JavaScript challenge with a
@@ -989,9 +994,8 @@ const spacingArgs = (spacing: number | undefined) =>
 
 const baseArgs = (
   run: Run,
-  route: Route,
   spacing: number | undefined,
-  config?: string,
+  config: string | undefined,
 ): ReadonlyArray<string> => [
   "--ignore-config",
   ...(config === undefined ? [] : ["-c", config]),
@@ -1011,7 +1015,6 @@ const baseArgs = (
   "downloader.ytdl.enabled=false",
   "-o",
   `cache.file=${run.cacheDir}/gallery-dl.sqlite3`,
-  ...(route._tag === "proxy" ? ["--proxy", route.url] : []),
   ...(run.cookies === undefined ? [] : ["--cookies", run.cookies.file]),
   ...(run.cookies?.userAgent === undefined ? [] : ["--user-agent", run.cookies.userAgent]),
   ...spacingArgs(spacing),
@@ -1261,13 +1264,13 @@ const runJsonRaw = <E>(
   Effect.gen(function* () {
     const tool = yield* toolOf(run);
     const spacing = yield* run.spacing.get;
-    const config = yield* keyConfig(run);
+    const config = yield* ownConfig(run, route);
     const command = (more: ReadonlyArray<string>): Command =>
       commandOf(
         tool,
         run,
         // Verbose, so each request shows in its log (the header's facts).
-        [...baseArgs(run, route, spacing, config), "-v", "-j", ...more, ...target],
+        [...baseArgs(run, spacing, config), "-v", "-j", ...more, ...target],
         run.scratch,
       );
     let failed: Message | undefined;
@@ -2372,7 +2375,7 @@ const instance = (
       // Nothing is gone on from unnoted, nor compared by a note of a file since cleared.
       yield* notes.write;
       const spacing = yield* run.spacing.get;
-      const config = yield* keyConfig(run);
+      const config = yield* ownConfig(run, route);
       const rate = yield* run.rate.get;
       const paths: Array<string> = [];
       let started = 0;
@@ -2384,7 +2387,7 @@ const instance = (
             run,
             [
               ...extra,
-              ...baseArgs(run, route, spacing, config),
+              ...baseArgs(run, spacing, config),
               ...(rate === undefined
                 ? []
                 : ["--limit-rate", String(Math.max(1, Math.floor(rate)))]),

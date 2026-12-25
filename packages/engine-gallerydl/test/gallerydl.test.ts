@@ -27,7 +27,14 @@ import {
 } from "effect";
 import { TestClock } from "effect/testing";
 import type { ProbeReport } from "@arroxy/engine/downloader";
-import { type Entry, type Json, type ListHeader, type Run, Spawner } from "@arroxy/engine/values";
+import {
+  type Entry,
+  type Json,
+  type ListHeader,
+  type Route,
+  type Run,
+  Spawner,
+} from "@arroxy/engine/values";
 import {
   classify,
   classifyLog,
@@ -528,6 +535,7 @@ const walked = (
     readonly account?: true;
     readonly stderr?: ReadonlyArray<string>;
     readonly exit?: number;
+    readonly route?: Route;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -570,7 +578,10 @@ const walked = (
         }),
     };
     const probe = yield* Effect.flatMap(
-      gallerydl.open({ identity: { _tag: "anonymous" }, route: { _tag: "direct" } }),
+      gallerydl.open({
+        identity: { _tag: "anonymous" },
+        route: how.route ?? { _tag: "direct" },
+      }),
       (inst) =>
         inst.probe({
           link,
@@ -2808,23 +2819,26 @@ describe("an attempt's sign-in, spacing and speed limit", () => {
       }),
   );
 
-  // The user's own key is a secret: the run's own config file holds it, as
-  // cookies are a file, and no command line shows it.
+  // Both may be secrets: the run's own config file holds them, as cookies are
+  // a file, and no command line shows them.
   it.effect(
-    "a user's own site key reaches gallery-dl in a config file of the run's, never on its command line",
+    "a user's own site key and a proxy's address reach gallery-dl in a config file of the run's, never on its command line",
     () =>
       Effect.gen(function* () {
         const scratch = yield* Effect.promise(() => mkdtemp(path.join(tmpdir(), "gdl-key-")));
         const link = "https://x.com/jo/status/7";
         const run = runOf({ scratch, siteKey: { site: "tumblr", key: "S3CRET-KEY" } });
-        const w = yield* walked(link, tweets([7]), undefined, undefined, run);
+        const url = "http://ann:S3CRET-WORD@proxy.example:3128";
+        const w = yield* walked(link, tweets([7]), undefined, undefined, run, {
+          route: { _tag: "proxy", url },
+        });
         const args = w.calls[0]!;
         const file = args[args.indexOf("-c") + 1]!;
-        expect(file).toBe(`${scratch}/site-key.json`);
         expect(JSON.parse(yield* Effect.promise(() => readFile(file, "utf8")))).toEqual({
           extractor: { tumblr: { "api-key": "S3CRET-KEY" } },
+          proxy: url,
         });
-        expect(args.join(" ")).not.toContain("S3CRET-KEY");
+        expect(args.join(" ")).not.toContain("S3CRET");
         const without = yield* walked(link, tweets([7]), undefined, undefined, runOf());
         expect(without.calls[0]).not.toContain("-c");
       }),
