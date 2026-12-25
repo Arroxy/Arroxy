@@ -768,6 +768,10 @@
       "text": "No room in {path}",
       "note": "Queue status: the destination folder's disk has too little free space for the download. {path} is the folder, such as /Volumes/Media/Downloads. The cause comes first, before the path, so it still shows where a long path is cut off at the end."
     },
+    "drive_error": {
+      "text": "The drive with {path} reported an error. Trying again soon.",
+      "note": "Queue status: the drive (disk, memory stick or network share) that holds the download folder gave an error while Arroxy saved to it, and Arroxy will try again by itself; the time of the next try may follow. {path} is the folder, such as /Volumes/Media/Downloads."
+    },
     "same_parts": {
       "text": "Another task is making the same result",
       "note": "Queue status: another task is already producing the same result, so this one waits for it."
@@ -935,6 +939,14 @@
     "folder_never_shared": {
       "text": "Arroxy's Flatpak can't reach this folder, and Flatpak can't share it. Pick another",
       "note": "Why a download failed, on Linux: Arroxy was installed as a Flatpak, which may use only the folders shared with it. This one can't be shared: it is the Flatpak's own, such as /tmp, or its name holds a character Flatpak's settings can't. So the person has to pick another folder."
+    },
+    "drive_failed": {
+      "text": "Arroxy couldn't save to {path}. Check the drive and retry, or pick another folder.",
+      "note": "Why a download failed: the drive that holds the folder went on giving errors for some minutes, or the system refused the file there, as on a read-only drive. The person checks the drive and presses Retry, or picks another folder. {path} is the folder, such as /Volumes/Media/Downloads."
+    },
+    "file_too_big": {
+      "text": "This file is too big for the drive with {path}. Pick a folder on another drive.",
+      "note": "Why a download failed: drives with an older format (FAT32) hold no file over 4 GB, and this one is larger, however much room is free. {path} is the folder, such as /Volumes/Stick/Downloads."
     },
     "no_downloader_on_route": {
       "text": "No downloader can go out on {route}",

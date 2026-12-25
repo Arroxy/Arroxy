@@ -666,13 +666,20 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Try now never passes `route_down`, which the recheck or a route change lifts.
   A folder on a volume this core has never seen mounted, or a path its OS can't hold, is a failure whose fix is picking a folder, never that hold (`host.ts`, "A folder on a volume never seen mounted").
   Why: an unplugged drive waits instead of failing 200 tasks, and a warm instance serving several folders holds only the step whose folder went away.
+- **When a drive is gone, full or silent, its downloads wait and go on by themselves once it is back; when it reports an error, Arroxy tries again for some minutes, then stops that download, names the drive by its folder and offers Retry.**
+  Nothing is called finished until its drive says it has it, nothing is deleted only because the drive is silent, and one drive never holds up downloads to another (Subprocesses and files, "The core touches files only through Host's file service").
+  One limit is known: a download whose drive falls silent keeps its slot and its site's place until the drive answers, so once such downloads fill either, the next one waits whatever its drive.
+  A fetch's error of its drive holds it `drive_error` for each of a backoff's waits, then fails it `drive_failed`; a try that gets further than any before it starts the waits over, they are the drive's alone, whatever its site made the download wait, and a restart keeps their count.
+  An error no wait changes fails it at once: `drive_failed` where the system refuses the file, `file_too_big` where it says the drive takes no file that large.
+  Why: a loose cable or a sleeping hub passes by itself, but a failing drive needs a person, who otherwise read of a site that was well.
+  Ruled out: trying for ever, which says nothing is wrong; and code for a fault that neither loses a file Arroxy called finished nor holds up downloads to other drives, which gets a clear message and Retry.
 - **A download that got no answer says a VPN or proxy may be needed if the computer is online, and never that anything is blocked,** with the route as its fix:
   a tool's (`no_connection`'s help, and `tool_unreachable` from its second failed try) and a site's step from its second request in a row that got none (`no_answer`, counted in memory alone, so after a restart it says so again from the second).
   A request got no answer when its engine marks the backoff `noAnswer`: the name didn't resolve, nothing listened, or the connection timed out or was cut, never a site's own answer, such as a 503, which no VPN helps.
   Why: the core can't tell this computer offline from a network that blocks a server, which a user in a country that blocks sites otherwise meets as a retry without end and no reason;
   one passing timeout says nothing, so a step's first backoff stays plain.
 - **A step that keeps ending with the same error says how many times in a row, from the second, with the tool's own words for the latest, while it goes on trying** (`failing`, counted in memory alone).
-  Same means the same downloader and the same error code of its adapter's; another error, a request that got no answer, the site asking to slow down, or progress past any earlier attempt's starts the count over.
+  Same means the same downloader and the same error code of its adapter's, a drive's errors aside; another error, a request that got no answer, the site asking to slow down, or progress past any earlier attempt's starts the count over.
   Why: a download that can't work otherwise reads as about to go on, for good.
 - **A host whose steps get no answer goes quiet on its route, and every step bound there waits on it together, starting no tool, until a check finds it answering and one step's first bytes, or any word of the site's own, wake the rest** (`routes.ts`, host liveness).
   The first step offered once the wait since the last check is over has the host checked, one check at a time, with one request through the route, and a check that passes lets one step out alone as the host's trial, first one whose Try now has had no answer yet, as does a direct check that fails on a link host the name servers say doesn't exist, whose tool then fails it as not found;

@@ -4413,7 +4413,7 @@ describe("error table", () => {
       "ERROR: \rUnable to download video: [Errno 27] File too large",
     ])
       expect(classify([line])).toMatchObject({
-        code: "write_refused",
+        code: line.includes("Errno 27") ? "file_too_big" : "write_refused",
         class: { _tag: "final" },
         raw: line.replace("\r", ""),
       });

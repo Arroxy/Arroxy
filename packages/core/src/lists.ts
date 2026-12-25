@@ -942,6 +942,7 @@ const waitsOut = {
   system_proxy_down: false,
   folder_offline: false,
   folder_full: false,
+  drive_error: false,
   same_parts: false,
   earlier_delivery: false,
   replace_unfinished: false,

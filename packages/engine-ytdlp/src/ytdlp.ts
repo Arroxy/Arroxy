@@ -73,6 +73,7 @@ import {
   FiberSet,
   FileSystem,
   Option,
+  type PlatformError,
   Result,
   type Scope,
   Semaphore,
@@ -227,13 +228,19 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     keepsLine: true,
     said: true,
   },
+  // A file larger than its drive takes, as one over 4 GB on FAT32.
+  {
+    match: /(?:unable to write data|Unable to download video): \[Errno 27\]/i,
+    code: "file_too_big",
+    outcome: final,
+    keepsLine: true,
+  },
   // The OS refusing yt-dlp its own file, as in a folder it may not write to
-  // or on a read-only drive, or a file larger than its drive takes (27), as
-  // one over 4 GB on FAT32: no wait changes that.  Only of a line about a
+  // or on a read-only drive: no wait changes that.  Only of a line about a
   // file, since a refused connection has the same numbers.
   {
     match:
-      /unable to write data: \[(?:Errno (?:1|13|27|30)|WinError (?:5|19))\]|Unable to download video: \[Errno 27\]|\[(?:Errno (?:1|13|30)|WinError (?:5|19))\] [^:]*: <file>$/i,
+      /unable to write data: \[(?:Errno (?:1|13|30)|WinError (?:5|19))\]|\[(?:Errno (?:1|13|30)|WinError (?:5|19))\] [^:]*: <file>$/i,
     code: "write_refused",
     outcome: final,
     keepsLine: true,
@@ -248,6 +255,7 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
       /unable to write data: \[|Unable to download video: \[(?:Errno (?!(?:1|13|30)\])|WinError (?!(?:5|19)\]))\d+\]/i,
     code: "write",
     outcome: backoff,
+    keepsLine: true,
   },
   { match: /DRM protected/i, code: "drm", outcome: final },
   // ---- One site's own words, each row held to its site by `from`.
@@ -2568,14 +2576,22 @@ interface Call {
   readonly report: DownloaderReport;
 }
 
+// A write of the adapter's own that failed: one the system refused, no wait
+// changes.
+const unwritten = (e: PlatformError.PlatformError) =>
+  ["EPERM", "EACCES", "EROFS"].includes(
+    String((e.cause as { readonly code?: unknown } | undefined)?.code),
+  )
+    ? engineError("write_refused", final, { raw: String(e) })
+    : engineError("write", backoff, { raw: String(e) });
+
 // Writes the info a run loads into the folder, as `info.json` or
 // `info.<name>.json`.
 const writeInfo = (c: Call, info: Obj, name?: string) => {
   const file = `${c.folder}/info${name === undefined ? "" : `.${name}`}.json`;
-  return c.fs.writeFileString(file, JSON.stringify(info)).pipe(
-    Effect.as(file),
-    Effect.mapError((e) => engineError("write", notReadable, { raw: String(e) })),
-  );
+  return c.fs
+    .writeFileString(file, JSON.stringify(info))
+    .pipe(Effect.as(file), Effect.mapError(unwritten));
 };
 
 // The arguments every run of a fetch starts with, loading `infoFile`.
@@ -4129,9 +4145,7 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
         cuts.push([id, cutFile, Math.ceil((landed - first) * 1000 - 1e-6) + 0]);
       }
       for (const [id, cutFile, starts] of cuts) {
-        yield* c.fs
-          .rename(cutFile, finalOf(id, starts))
-          .pipe(Effect.mapError((e) => engineError("write", notReadable, { raw: String(e) })));
+        yield* c.fs.rename(cutFile, finalOf(id, starts)).pipe(Effect.mapError(unwritten));
         finished.set(id, starts);
       }
     }

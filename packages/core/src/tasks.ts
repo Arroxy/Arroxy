@@ -4692,6 +4692,7 @@ export const makeTasks = (
     "slot",
     "pacing",
     "backoff",
+    "drive_error",
     "processor_backoff",
     "tool_setup",
     "tool_retry",
@@ -12335,6 +12336,8 @@ export const makeTasks = (
     "pick_folder",
     "folder_not_shared",
     "folder_never_shared",
+    "drive_failed",
+    "file_too_big",
     "path_too_long",
     "no_downloader_on_route",
     ...toolFailures,
@@ -17049,6 +17052,7 @@ export const makeTasks = (
     pacing: none,
     looking_up: none,
     backoff: none,
+    drive_error: none,
     no_answer: showRoute,
     failing: none,
     // A site that refuses whoever isn't signed in may read as one that
@@ -17283,6 +17287,8 @@ export const makeTasks = (
     pick_folder: folderPick,
     folder_not_shared: folderPick,
     folder_never_shared: folderPick,
+    drive_failed: folderPick,
+    file_too_big: folderPick,
     no_downloader_on_route: none,
     // The tools folder too, for an antivirus exclusion.
     tool_blocked: setUpAgainOrShow,
@@ -19543,6 +19549,7 @@ export const makeTasks = (
     "after_trial",
     "backoff",
     "failing",
+    "drive_error",
     "tool_setup",
     "tool_retry",
   ]);

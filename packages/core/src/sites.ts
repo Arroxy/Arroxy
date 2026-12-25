@@ -164,7 +164,7 @@ import {
   requestsAs,
   type SignInState,
 } from "./signins.ts";
-import { dataFolderFiles as files, refusedByOs } from "./files.ts";
+import { codeOf, dataFolderFiles as files, refusedByOs } from "./files.ts";
 import { fetchInto } from "./partials.ts";
 import {
   dispatcherFor,
@@ -2775,12 +2775,17 @@ const unsafe = (e: unknown): DownloaderError => ({
   _tag: "engine_error",
   ...(refusedByOs(e)
     ? { code: "write_refused", class: { _tag: "final" }, raw: String(e) }
-    : { code: "write", class: { _tag: "backoff" } }),
+    : {
+        code: "write",
+        class: { _tag: "backoff" },
+        raw: e instanceof Error ? String(e) : codeOf(e),
+      }),
 });
 // Whether an error is the drive's, the core's own or as the adapters name
 // it, which says nothing of the site.
 const ofDrive = (e: DownloaderError): boolean =>
-  e._tag === "engine_error" && ["no_space", "write", "write_refused"].includes(e.code);
+  e._tag === "engine_error" &&
+  ["no_space", "write", "write_refused", "file_too_big"].includes(e.code);
 // Whether a fetch failed at its site or the network, as a refusal, a limit
 // or a cut connection, never at writing: an error the adapter didn't know
 // may be the drive's.
@@ -4102,13 +4107,18 @@ class CoreFault {
 // which pick its next wait from `BACKOFFS`, the fresh probes it asked for,
 // never more than one past its backoffs, and the backoff it last met, which holds it
 // until `until` on `route` alone (its key): on another route the step
-// goes, its ladder starting over there.
+// goes, its ladder starting over there.  `drive`: the errors of its drive's
+// own in a row, whose waits climb apart, 0 where that backoff is the site's;
+// `driveFolder`: the folder it met them in, since another may be on another
+// drive.
 interface Retries {
   readonly backoffs: number;
   readonly reprobes: number;
+  readonly drive: number;
+  readonly driveFolder?: string;
   readonly backoff?: Span & { readonly route: string };
 }
-const noRetries: Retries = { backoffs: 0, reprobes: 0 };
+const noRetries: Retries = { backoffs: 0, reprobes: 0, drive: 0 };
 // A step's attempts in a row that `engine` ended with the same error, one
 // that may pass and isn't a missing answer: how many, and its words for the
 // latest.
@@ -4148,6 +4158,18 @@ const backoffHold = (
     ...rest,
   };
 };
+
+// A step waiting to try again after an error of its drive's own.  `work`: its
+// work folder.
+const driveHold = (work: string, b: Span, a: Attempt): Hold => ({
+  code: "drive_error",
+  params: { path: path.dirname(work) },
+  since: b.since,
+  until: b.until,
+  keys: [ROUTE_KEY],
+  startNow: false,
+  tryNow: a.identity === "anonymous",
+});
 
 // A step waiting on its quiet host (routes.ts, host liveness): `no_answer`
 // until the host's next check, which Try now brings forward, or while
@@ -4895,12 +4917,14 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly step: string;
         readonly backoffs: number;
         readonly reprobes: number;
+        readonly drive: number;
+        readonly drive_folder: string | null;
         readonly since: number | null;
         readonly until: number | null;
         readonly stamp: number | null;
         readonly route: string | null;
         readonly expires: number;
-      }>`SELECT epoch, step, backoffs, reprobes, since, until, stamp, route, expires
+      }>`SELECT epoch, step, backoffs, reprobes, drive, drive_folder, since, until, stamp, route, expires
         FROM sites_retries WHERE task = ${step.task}`.pipe(Effect.orDie);
       if (rows.some((r) => r.epoch < step.epoch))
         yield* sql`DELETE FROM sites_retries WHERE task = ${step.task} AND epoch < ${step.epoch}`.pipe(
@@ -4918,6 +4942,8 @@ export const makeSites = Effect.fn(function* (deps: {
       const retries: Retries = {
         backoffs: r.backoffs,
         reprobes: r.reprobes,
+        drive: r.drive,
+        ...(r.drive_folder === null ? {} : { driveFolder: r.drive_folder }),
         ...(r.since === null || r.until === null || r.stamp === null || r.route === null
           ? {}
           : { backoff: { since: r.since, until: r.until, stamp: r.stamp, route: r.route } }),
@@ -4936,12 +4962,13 @@ export const makeSites = Effect.fn(function* (deps: {
       Effect.andThen(
         sql`DELETE FROM sites_retries WHERE expires <= ${at}`,
         sql`INSERT INTO sites_retries
-        (task, epoch, step, backoffs, reprobes, since, until, stamp, route, expires)
-        VALUES (${step.task}, ${step.epoch}, ${retryRowOf(step)}, ${r.backoffs}, ${r.reprobes},
+        (task, epoch, step, backoffs, reprobes, drive, drive_folder, since, until, stamp, route,
+          expires)
+        VALUES (${step.task}, ${step.epoch}, ${retryRowOf(step)}, ${r.backoffs}, ${r.reprobes}, ${r.drive}, ${r.driveFolder ?? null},
           ${r.backoff?.since ?? null}, ${r.backoff?.until ?? null}, ${r.backoff?.stamp ?? null},
           ${r.backoff?.route ?? null}, ${Math.max(at, r.backoff?.until ?? at) + FORGET})
         ON CONFLICT (task, epoch, step) DO UPDATE SET backoffs = excluded.backoffs,
-          reprobes = excluded.reprobes, since = excluded.since, until = excluded.until,
+          reprobes = excluded.reprobes, drive = excluded.drive, drive_folder = excluded.drive_folder, since = excluded.since, until = excluded.until,
           stamp = excluded.stamp, route = excluded.route, expires = excluded.expires`,
       ),
     );
@@ -6132,6 +6159,8 @@ export const makeSites = Effect.fn(function* (deps: {
       // answers on a key that is no longer the setting's is no allowance of
       // the key now in use.
       readonly usedKey?: string;
+      // The work folder the step writes to.
+      readonly folder?: string;
       // The origin of the link the step asked for, whose host liveness its
       // answer or silence tells (routes.ts), and whose host a name that
       // didn't resolve is checked against.
@@ -6257,11 +6286,30 @@ export const makeSites = Effect.fn(function* (deps: {
         }
         const span = { since: at, until: at + wait, stamp: yield* stamped, route: a.route };
         if (tried !== undefined) failedTries.set(id, { tried, since: span.since });
-        yield* keepRetries(step, { ...retries, backoffs: n + 1, backoff: span }, at);
+        yield* keepRetries(step, { ...retries, backoffs: n + 1, drive: 0, backoff: span }, at);
         return {
           _tag: "hold",
           hold: backoffHold(site, span, a, quiet, same, tried),
         } satisfies SiteEnded<never>;
+      });
+    // An error of the drive `work` is on: tried again after each wait of the
+    // ladder, counted apart from the site's, then a failure, since a person
+    // must see to the drive.  A Try now's own try climbs no step.
+    const driveWait = (work: string) =>
+      Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
+        silent.delete(id);
+        failing.delete(id);
+        failedTries.delete(id);
+        const met = Math.max(0, retries.drive - (tryingNow() ? 1 : 0));
+        const wait = BACKOFFS[met];
+        if (wait === undefined) return failedWith(e);
+        const span = { since: at, until: at + wait, stamp: yield* stamped, route: a.route };
+        yield* keepRetries(
+          step,
+          { ...retries, drive: met + 1, driveFolder: path.dirname(work), backoff: span },
+          at,
+        );
+        return { _tag: "hold", hold: driveHold(work, span, a) } satisfies SiteEnded<never>;
       });
     // When an allowance the downloader said resets, a quarter hour on where it
     // gave no time.
@@ -6432,6 +6480,14 @@ export const makeSites = Effect.fn(function* (deps: {
       });
     // `signedIn`: whether an account tried in this step, which a site
     // reason records.
+    // A drive's error, told by the folder it is about.
+    const driveFailure = (x: DownloaderError): Failed | undefined =>
+      x._tag !== "engine_error" || !ofDrive(x) || signed.folder === undefined
+        ? undefined
+        : {
+            code: x.code === "file_too_big" ? "file_too_big" : "drive_failed",
+            params: { path: path.dirname(signed.folder), output: x.raw ?? x.code },
+          };
     const failedWith = (
       x: DownloaderError,
       signedIn = a.identity === "signed_in",
@@ -6442,6 +6498,7 @@ export const makeSites = Effect.fn(function* (deps: {
     const failedOther = (x: DownloaderError, signedIn: boolean): SiteEnded<never> => ({
       _tag: "failed",
       failure: refusedTool(x) ??
+        driveFailure(x) ??
         namedOf(x, site, signedIn) ?? {
           code: "engine_error",
           params: {
@@ -7041,6 +7098,7 @@ export const makeSites = Effect.fn(function* (deps: {
       // answer.
       case "backoff": {
         const { after, noAnswer, unresolved } = e.class;
+        if (ofDrive(e) && signed.folder !== undefined) return driveWait(signed.folder);
         if (unresolved === undefined)
           return backoffOnRoute(after, noAnswer, ofDrive(e) ? undefined : true);
         return Effect.flatMap(
@@ -7368,18 +7426,28 @@ export const makeSites = Effect.fn(function* (deps: {
           failing.delete(stepId(step));
           failedTries.delete(stepId(step));
         }
+        // Its files go to another folder since, which may be on a good drive.
+        if (
+          retries.drive > 0 &&
+          folder !== undefined &&
+          retries.driveFolder !== path.dirname(folder)
+        )
+          retries = { ...noRetries };
         const b = retries.backoff;
         if (b !== undefined && b.until > at && !triesPast(a, tryAt, b))
           return {
             _tag: "hold",
-            hold: backoffHold(
-              site,
-              b,
-              a,
-              silent.get(stepId(step)) ?? 0,
-              failing.get(stepId(step)),
-              triedOn(stepId(step), b),
-            ),
+            hold:
+              retries.drive > 0 && folder !== undefined
+                ? driveHold(folder, b, a)
+                : backoffHold(
+                    site,
+                    b,
+                    a,
+                    silent.get(stepId(step)) ?? 0,
+                    failing.get(stepId(step)),
+                    triedOn(stepId(step), b),
+                  ),
           } as const;
         // Try now let it past its backoff, a cooldown's gate or its quiet
         // host below: a trial, until bytes come, or past a cooldown until
@@ -7911,6 +7979,7 @@ export const makeSites = Effect.fn(function* (deps: {
                               ...(credential === undefined ? {} : { credential }),
                               ...(siteKey === undefined ? {} : { usedKey: siteKey }),
                               route,
+                              ...(folder === undefined ? {} : { folder }),
                               ...(origin === undefined ? {} : { origin }),
                               trying: () => trying,
                               ...(opts.fromList === true ? { fromList: true } : {}),
@@ -10299,6 +10368,7 @@ export const makeSites = Effect.fn(function* (deps: {
         return begun;
       }).pipe(Effect.map(wakesOnRefusal)),
 
+    // `folder`: the step's work folder, in the one its files go to.
     // `more.request`: an extra's subtitles or thumbnail, a fetch of its own
     // that a cooldown on that kind of request holds apart from the media's;
     // `more.range`: a section, which the downloader takes alone where it can.

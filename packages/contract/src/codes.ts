@@ -390,6 +390,16 @@ export const holds = {
     path: PathText,
     need: Tallied,
   }),
+  // The drive of a download's folder reported an error of its own, and the
+  // folder is there: tried again at `until`, a few times, then `drive_failed`.
+  drive_error: h(
+    "folder",
+    "arroxy",
+    "The drive with {path} reported an error. Trying again soon.",
+    {
+      path: PathText,
+    },
+  ),
   // `task`: the task whose result would make this one had.
   same_parts: ht("library", "Another task is making the same result", {
     task: OwnText,
@@ -616,6 +626,21 @@ export const failures = {
     "folder",
     "Arroxy's Flatpak can't reach this folder, and Flatpak can't share it. Pick another",
     { path: OwnText },
+  ),
+  // The download's file couldn't be written there: its drive went on
+  // reporting errors for some minutes (`drive_error`), or the system refused
+  // the file, as on a read-only drive.  `output`: the last error's own words.
+  drive_failed: fl(
+    "folder",
+    "Arroxy couldn't save to {path}. Check the drive and retry, or pick another folder.",
+    { path: PathText, output: SiteText },
+  ),
+  // Past the largest file its drive takes, 4 GB on FAT32, where the system
+  // says so: Windows reports a full drive instead, which ends `drive_failed`.
+  file_too_big: fl(
+    "folder",
+    "This file is too big for the drive with {path}. Pick a folder on another drive.",
+    { path: PathText, output: SiteText },
   ),
   no_downloader_on_route: fl("network", "No downloader can go out on {route}", {
     route: OwnText,

@@ -1,0 +1,1 @@
+When a drive reports errors during a download, Arroxy now says so instead of blaming the site. It tries again for some minutes, then stops that download and offers Retry and Pick a folder.

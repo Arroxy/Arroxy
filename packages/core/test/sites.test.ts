@@ -1838,7 +1838,7 @@ it.effect("an error met while the folder is full or unusable is the folder's, at
     const g = yield* call;
     yield* g.report.progress({ done: 10, total: 20, unit: "bytes" });
     expect(yield* finish(g, { error: noSpace })).toMatchObject({
-      e: { _tag: "hold", hold: { code: "backoff" } },
+      e: { _tag: "hold", hold: { code: "drive_error", params: { path: path.dirname(dir) } } },
     });
     // A folder this machine can't use, here a file: no downloader starts, and
     // picking a folder fixes it.
@@ -1886,8 +1886,73 @@ it.effect(
       expect(ended).toMatchObject({
         e: {
           _tag: "failed",
-          failure: { code: "engine_error", params: { output: expect.stringContaining(refused) } },
+          failure: { code: "drive_failed", params: { output: expect.stringContaining(refused) } },
         },
+      });
+    }),
+);
+
+// Bug: it said it was trying the site again, and tried every 10 minutes for
+// ever.
+it.effect(
+  "a download whose drive goes on reporting errors names its folder, a restart included, tries for some minutes whatever the site made it wait before and however often Try now is pressed, then fails, and a try that gets further starts those minutes over",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.probe("a", "https://example.org/a");
+      const ok = yield* h.finish(yield* h.call, { ok: probed("https://example.org/a") });
+      const data = ((ok.e as { value: Probed }).value as Probed).fetchData;
+      const drive: DownloaderError = {
+        _tag: "engine_error",
+        code: "write",
+        class: { _tag: "backoff" },
+        raw: "ERROR: unable to write data: [Errno 5] Input/output error",
+      };
+      const work = path.join(h.dir, "work");
+      fs.mkdirSync(work);
+      let wait = 60;
+      const said = (hold: Hold) => {
+        wait = (hold.until! - hold.since) / S;
+        return [hold.code, (hold.params as { readonly path?: string }).path, wait];
+      };
+      // One try, once the last wait is over or pressed past it.
+      const tries = (error: DownloaderError, more: { done?: number; pressed?: true } = {}) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust(more.pressed === true ? "1 minute" : `${wait} seconds`);
+          const tryAt =
+            more.pressed === true ? { tryAt: (yield* Clock.currentTimeMillis) * 1000 } : {};
+          expect(yield* h.fetch("f", "example.org", data, { folder: work, ...tryAt })).toEqual({
+            _tag: "started",
+          });
+          const c = yield* h.call;
+          if (more.done !== undefined)
+            yield* c.report.progress({ done: more.done, total: 100, unit: "bytes" });
+          const e = (yield* h.finish(c, { error })).e as Record<string, unknown>;
+          return e["_tag"] === "hold" ? said(e["hold"] as Hold) : e;
+        });
+      for (let i = 0; i < 4; i++) yield* tries(failing({ _tag: "backoff" }));
+      const waits = [5, 30, 120, 600].map((s) => ["drive_error", h.dir, s]);
+      expect([yield* tries(drive), yield* tries(drive)]).toEqual(waits.slice(0, 2));
+      expect(yield* tries(drive, { done: 10 })).toEqual(waits[0]);
+      expect([yield* tries(drive), yield* tries(drive)]).toEqual(waits.slice(1, 3));
+      yield* h.restart;
+      const early = yield* h.fetch("f", "example.org", data, { folder: work });
+      expect(said((early as { readonly hold: Hold }).hold)).toEqual(waits[2]);
+      expect(yield* tries(drive)).toEqual(waits[3]);
+      for (let i = 0; i < 2; i++) expect(yield* tries(drive, { pressed: true })).toEqual(waits[3]);
+      expect(yield* tries(drive)).toEqual({
+        _tag: "failed",
+        failure: { code: "drive_failed", params: { path: h.dir, output: drive.raw } },
+      });
+      // Its files go to another drive's folder since: the error isn't that one's.
+      yield* TestClock.adjust("1 minute");
+      yield* h.fetch("g", "example.org", data, { folder: work });
+      yield* h.finish(yield* h.call, { error: drive });
+      const other = path.join(h.dir, "other", "work");
+      fs.mkdirSync(other, { recursive: true });
+      yield* TestClock.adjust("4 seconds");
+      expect(yield* h.fetch("g", "example.org", data, { folder: other })).toEqual({
+        _tag: "started",
       });
     }),
 );
