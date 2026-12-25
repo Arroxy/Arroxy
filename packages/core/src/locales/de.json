@@ -85,6 +85,15 @@
       "time-left_lead": "Sehen Sie, wie lange es noch dauert.",
       "time-left": "Für jeden Download einzeln und für alle zusammen.",
       "usage-marks": "Anonyme Nutzungsberichte können jetzt angeben, welche Funktionen Sie nutzen und welche Einstellungen Sie ändern, aber nur deren Namen. Unter „Einstellungen“ können Sie alle Berichte abschalten."
+    },
+    "v1_2_1": {
+      "agents-ask-you_lead": "Agenten fragen bei Ihnen nach.",
+      "agents-ask-you": "Ein KI-Agent, der mit Arroxy verbunden ist, kann nicht auswählen, welche Programme Arroxy verwendet. Er zeigt Ihnen stattdessen den Befehl, und Sie entscheiden.",
+      "care-with-files_lead": "Mehr Sorgfalt bei Dateien.",
+      "care-with-files": "Arroxy achtet strenger darauf, welche Dateien es öffnet und konvertiert. An den Namen einer Datei, die auf Ihrem Computer etwas starten könnte, wird .download angehängt.",
+      "commands-paste-anywhere": "Unter Windows funktionieren Befehle, die Arroxy Ihnen zum Kopieren anzeigt, jetzt auch in der Eingabeaufforderung.",
+      "safer-explore_lead": "„Erkunden“ ist sicherer.",
+      "safer-explore": "„Erkunden“ nutzt eine neuere Browser-Engine mit Sicherheitskorrekturen aus November und Dezember. Ein Fenster, das von einer Website geöffnet wird, zeigt immer die Adresse dieser Website, und wenn eine Seite von sich aus einen Download starten will, fragt Arroxy Sie vorher."
     }
   }
 }

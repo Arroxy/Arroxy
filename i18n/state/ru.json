@@ -30252,7 +30252,7 @@
       "back": "The arrow next to the Download button opens a menu where you can set a start time, say 2:00 tonight, or cap the speed of just this download. You can also change the cap while downloading."
     },
     "notes.v1_2_0.sleep-when-done_lead": {
-      "hash": "c5388482a8318055",
+      "hash": "f5461ab760f8265b",
       "meaning": "d1bb191d7ad48f8d",
       "review": "ok",
       "back": "Sleep mode upon completion."
@@ -30314,6 +30314,61 @@
       "review": "ok",
       "back": "Usage reports can now say, using only names, whether Arroxy's requests appeared and whether you agreed to them, for example requests to give it a GitHub star or leave feedback. You can turn the reports off in Settings.",
       "notes": "Move «только в виде названий» closer to «просьбы Arroxy» for smoother word order."
+    },
+    "notes.v1_2_1.agents-ask-you_lead": {
+      "hash": "588bc937b39c8ee5",
+      "meaning": "c3f2a73b89b774dc",
+      "review": "ok",
+      "back": "Agents ask you."
+    },
+    "notes.v1_2_1.agents-ask-you": {
+      "hash": "42e643be1ca1b62d",
+      "meaning": "8dc52b5fd58a18da",
+      "review": "ok",
+      "back": "An AI agent connected to Arroxy can't choose which programs Arroxy uses. Instead, the agent shows you the command, and the decision is yours."
+    },
+    "notes.v1_2_1.care-with-files_lead": {
+      "hash": "91204fdb852f5324",
+      "meaning": "c05f382a449763a5",
+      "review": "ok",
+      "back": "More caution with files."
+    },
+    "notes.v1_2_1.care-with-files": {
+      "hash": "76484e35e3c1b2d3",
+      "meaning": "89cc0cefaa3575e8",
+      "terms": {
+        "download": "загрузка",
+        "computer": "компьютер",
+        "convert": "конвертировать"
+      },
+      "review": "ok",
+      "back": "Arroxy is stricter about which files it opens and converts, and a file that can start something on your computer gets .download at the end of its name."
+    },
+    "notes.v1_2_1.commands-paste-anywhere": {
+      "hash": "22fdaed61853f084",
+      "meaning": "6f939c0fc61a5561",
+      "review": "ok",
+      "back": "On Windows, commands Arroxy offers you to copy now work in Command Prompt too."
+    },
+    "notes.v1_2_1.safer-explore_lead": {
+      "hash": "271766d349623051",
+      "meaning": "e06eee44a8a64d2b",
+      "terms": {
+        "Explore": "Обзор"
+      },
+      "review": "ok",
+      "back": "Explore has become safer."
+    },
+    "notes.v1_2_1.safer-explore": {
+      "hash": "20a33f2aec1706fa",
+      "meaning": "8e23e9d1753eeefc",
+      "terms": {
+        "download": "загрузка",
+        "browser": "браузер",
+        "Explore": "Обзор"
+      },
+      "review": "ok",
+      "back": "Explore runs on a newer browser engine with security fixes for November and December. In a window opened by a site, that site's address is always visible, and if a page starts a download itself, Arroxy asks you first."
     }
   },
   "models": {

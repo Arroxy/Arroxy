@@ -27360,7 +27360,7 @@
       "notes": "Use «У меню під стрілкою поруч із кнопкою» to simplify the opening."
     },
     "notes.v1_2_0.sleep-when-done_lead": {
-      "hash": "c5388482a8318055",
+      "hash": "f5461ab760f8265b",
       "meaning": "d1bb191d7ad48f8d",
       "review": "ok",
       "back": "Sleep mode after completion."
@@ -27424,6 +27424,61 @@
       "review": "ok",
       "back": "Usage reports can now state, by name only, whether Arroxy's requests, such as to give it a star on GitHub or leave feedback, appeared and whether you agreed to them. You can turn the reports off in Settings.",
       "notes": "Place «лише назви» next to the reference to Arroxy's requests for a more natural sentence."
+    },
+    "notes.v1_2_1.agents-ask-you_lead": {
+      "hash": "588bc937b39c8ee5",
+      "meaning": "c3f2a73b89b774dc",
+      "review": "ok",
+      "back": "Agents ask you."
+    },
+    "notes.v1_2_1.agents-ask-you": {
+      "hash": "42e643be1ca1b62d",
+      "meaning": "8dc52b5fd58a18da",
+      "review": "ok",
+      "back": "An AI agent connected to Arroxy can't choose which programs Arroxy uses. Instead it shows you the command, and you decide."
+    },
+    "notes.v1_2_1.care-with-files_lead": {
+      "hash": "91204fdb852f5324",
+      "meaning": "c05f382a449763a5",
+      "review": "ok",
+      "back": "More care with files."
+    },
+    "notes.v1_2_1.care-with-files": {
+      "hash": "76484e35e3c1b2d3",
+      "meaning": "89cc0cefaa3575e8",
+      "terms": {
+        "download": "завантаження",
+        "computer": "комп’ютер",
+        "convert": "конвертувати"
+      },
+      "review": "ok",
+      "back": "Arroxy takes a stricter approach to which files it opens and converts, and a file that can start something on your computer gets .download at the end of its name."
+    },
+    "notes.v1_2_1.commands-paste-anywhere": {
+      "hash": "22fdaed61853f084",
+      "meaning": "6f939c0fc61a5561",
+      "review": "ok",
+      "back": "On Windows, the commands Arroxy offers for copying now work in Command Prompt too."
+    },
+    "notes.v1_2_1.safer-explore_lead": {
+      "hash": "271766d349623051",
+      "meaning": "e06eee44a8a64d2b",
+      "terms": {
+        "Explore": "Огляд"
+      },
+      "review": "ok",
+      "back": "Explore has become safer."
+    },
+    "notes.v1_2_1.safer-explore": {
+      "hash": "20a33f2aec1706fa",
+      "meaning": "8e23e9d1753eeefc",
+      "terms": {
+        "download": "завантаження",
+        "browser": "браузер",
+        "Explore": "Огляд"
+      },
+      "review": "ok",
+      "back": "Explore runs on a newer browser engine with security fixes for November and December. In a window a site opened, that site's address is always visible, and if a page starts a download by itself, Arroxy asks you first."
     }
   },
   "models": {

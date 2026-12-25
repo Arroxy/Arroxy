@@ -85,6 +85,15 @@
       "time-left_lead": "Ne kadar süre kaldığını görün.",
       "time-left": "Hem her indirme için ayrı ayrı hem de tümü için.",
       "usage-marks": "Anonim kullanım raporları artık hangi özellikleri kullandığınızı ve hangi ayarları değiştirdiğinizi de bildirebilir, ancak yalnızca adlarıyla. Tüm raporları “Ayarlar” ekranından kapatabilirsiniz."
+    },
+    "v1_2_1": {
+      "agents-ask-you_lead": "Ajanlar size sorar.",
+      "agents-ask-you": "Arroxy'ye bağlı bir yapay zeka ajanı, Arroxy'nin hangi programları kullanacağını seçemez. Bunun yerine size komutu gösterir, kararı siz verirsiniz.",
+      "care-with-files_lead": "Dosyalara daha fazla özen.",
+      "care-with-files": "Arroxy, hangi dosyaları açıp dönüştüreceği konusunda daha katı; bilgisayarınızda bir şey başlatabilecek bir dosyanın adının sonuna da .download eklenir.",
+      "commands-paste-anywhere": "Windows'ta, Arroxy'nin kopyalamanız için gösterdiği komutlar artık Komut İstemi'nde de çalışıyor.",
+      "safer-explore_lead": "Daha güvenli bir Keşfet.",
+      "safer-explore": "Keşfet, kasım ve aralık aylarının güvenlik düzeltmelerini içeren daha yeni bir tarayıcı motoruyla çalışıyor. Bir sitenin açtığı pencere her zaman o sitenin adresini gösterir; bir sayfa kendiliğinden indirme başlatmak isterse Arroxy önce size sorar."
     }
   }
 }

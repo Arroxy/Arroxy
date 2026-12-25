@@ -27253,7 +27253,7 @@
       "notes": "Name the menu opened by the arrow to make the opening more idiomatic."
     },
     "notes.v1_2_0.sleep-when-done_lead": {
-      "hash": "c5388482a8318055",
+      "hash": "f5461ab760f8265b",
       "meaning": "d1bb191d7ad48f8d",
       "review": "ok",
       "back": "Sleep when finished."
@@ -27316,6 +27316,62 @@
       },
       "review": "ok",
       "back": "Usage reports can now also mention, by names only, whether Arroxy's requests, such as asking for a star on GitHub or for feedback, appeared and whether you agreed to them. You can switch them off in Settings."
+    },
+    "notes.v1_2_1.agents-ask-you_lead": {
+      "hash": "588bc937b39c8ee5",
+      "meaning": "c3f2a73b89b774dc",
+      "review": "ok",
+      "back": "Agents ask you."
+    },
+    "notes.v1_2_1.agents-ask-you": {
+      "hash": "42e643be1ca1b62d",
+      "meaning": "8dc52b5fd58a18da",
+      "review": "ok",
+      "back": "An AI agent connected to the Arroxy app cannot choose the programs that Arroxy uses. Instead, the agent shows you the command-line command, and the decision is yours."
+    },
+    "notes.v1_2_1.care-with-files_lead": {
+      "hash": "91204fdb852f5324",
+      "meaning": "c05f382a449763a5",
+      "review": "ok",
+      "back": "Greater care with files."
+    },
+    "notes.v1_2_1.care-with-files": {
+      "hash": "76484e35e3c1b2d3",
+      "meaning": "89cc0cefaa3575e8",
+      "terms": {
+        "download": "تنزيل",
+        "computer": "الكمبيوتر",
+        "convert": "تحويل"
+      },
+      "review": "ok",
+      "back": "Arroxy has become stricter in determining the files it opens and converts, and .download is added to the end of the name of every file that might start something on the computer.",
+      "notes": "In right-to-left text the leading dot shows on the wrong side (\"download.\"); put a left-to-right mark (U+200E) before it: \"ويُضاف ‎.download إلى نهاية اسم كل ملف\"."
+    },
+    "notes.v1_2_1.commands-paste-anywhere": {
+      "hash": "22fdaed61853f084",
+      "meaning": "6f939c0fc61a5561",
+      "review": "ok",
+      "back": "On Windows, the commands Arroxy shows for copying now work in Command Prompt as well."
+    },
+    "notes.v1_2_1.safer-explore_lead": {
+      "hash": "271766d349623051",
+      "meaning": "e06eee44a8a64d2b",
+      "terms": {
+        "Explore": "استكشاف"
+      },
+      "review": "ok",
+      "back": "Explore is safer."
+    },
+    "notes.v1_2_1.safer-explore": {
+      "hash": "20a33f2aec1706fa",
+      "meaning": "8e23e9d1753eeefc",
+      "terms": {
+        "download": "تنزيل",
+        "browser": "متصفح",
+        "Explore": "استكشاف"
+      },
+      "review": "ok",
+      "back": "Explore works with a newer browser engine that includes security fixes from November and December. Any window a site opens always shows that site's address, and if a page tries to start a download by itself, Arroxy asks you first."
     }
   },
   "models": {

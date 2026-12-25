@@ -85,6 +85,15 @@
       "time-left_lead": "Zobacz, ile czasu zostało.",
       "time-left": "Dla każdego pobierania i dla wszystkich razem.",
       "usage-marks": "Anonimowe statystyki użytkowania mogą teraz obejmować funkcje, z których korzystasz, i ustawienia, które zmieniasz, ale tylko ich nazwy. Wszystkie statystyki możesz wyłączyć na ekranie „Ustawienia”."
+    },
+    "v1_2_1": {
+      "agents-ask-you_lead": "Agenci pytają Ciebie.",
+      "agents-ask-you": "Agent AI połączony z Arroxy nie może wybierać, jakich programów używa Arroxy. Zamiast tego pokazuje Ci polecenie, a decyzja należy do Ciebie.",
+      "care-with-files_lead": "Więcej ostrożności z plikami.",
+      "care-with-files": "Arroxy stosuje ostrzejsze zasady co do plików, które otwiera i konwertuje, a plik, który mógłby uruchomić coś na Twoim komputerze, dostaje .download na końcu nazwy.",
+      "commands-paste-anywhere": "W systemie Windows polecenia, które Arroxy pokazuje do skopiowania, działają teraz także w Wierszu polecenia.",
+      "safer-explore_lead": "Bezpieczniejsze „Odkrywaj”.",
+      "safer-explore": "„Odkrywaj” działa na nowszym silniku przeglądarki, z poprawkami zabezpieczeń z listopada i grudnia. Okno otwarte przez witrynę zawsze pokazuje adres tej witryny, a gdy strona sama rozpoczyna pobieranie, Arroxy najpierw pyta Cię o zgodę."
     }
   }
 }
