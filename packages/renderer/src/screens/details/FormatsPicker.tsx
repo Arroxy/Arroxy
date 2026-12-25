@@ -361,6 +361,15 @@ export function FormatsPicker(props: FormatsPickerProps) {
     />
   );
 
+  // The section with the profile's pick comes first, so the pick is in sight
+  // as the pane opens: a site may have the best file whole and its picture
+  // alone only in a small size.  Told once, as it opens, since the codec
+  // buttons move the dot, and a press on one must not move them.
+  const [wholeFirst] = useState(() => {
+    const suggested = byId(dots["picture"]);
+    return suggested !== undefined && kindOf(parts, suggested) === "both";
+  });
+
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -374,6 +383,7 @@ export function FormatsPicker(props: FormatsPickerProps) {
           sample={planned?.offer === "sample"}
         />
       </div>
+      {showPicture && wholeFirst ? picturePart("both") : null}
       {showPicture ? picturePart("picture") : null}
       {showSound ? (
         <SoundSection
@@ -397,7 +407,7 @@ export function FormatsPicker(props: FormatsPickerProps) {
           }
         />
       ) : null}
-      {showPicture ? picturePart("both") : null}
+      {showPicture && !wholeFirst ? picturePart("both") : null}
       {showSubs ? (
         <SubtitlesOf
           subtitles={subtitles}
