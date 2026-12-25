@@ -8,6 +8,7 @@
 
 import { Effect, FileSystem, type PlatformError, Stream, type Scope } from "effect";
 import type { Report } from "@arroxy/engine/downloader";
+import { ONLY_ITSELF } from "@arroxy/engine/formats";
 import { audioCodec, languageNow, languageTag, videoCodec } from "@arroxy/engine/media";
 import type {
   Chapter,
@@ -187,6 +188,26 @@ const aboutOf = (p: Probed): About => {
     link: isLink(read("purl")) ?? isLink(read("comment")),
   });
 };
+
+// How a command opens a file it didn't write itself, whatever it holds: as
+// itself alone (`ONLY_ITSELF`).  The lists and tags `make` writes are given
+// with their format instead.
+const toProbe = (path: string): ReadonlyArray<string> => [...ONLY_ITSELF, `file:${path}`];
+const toOpen = (path: string): ReadonlyArray<string> => [...ONLY_ITSELF, "-i", `file:${path}`];
+// An input of `make`, which may have a hundred: by its one format's name, since
+// a Windows command line holds 32,767 characters in all.
+const toMake = (input: Make["inputs"][number]): ReadonlyArray<string> => {
+  const format = holdsMedia(input)
+    ? input.format?.split(",")[0]
+    : textFormats.get(input.path.split(".").at(-1)!);
+  return format === undefined ? toOpen(input.path) : ["-f", format, "-i", `file:${input.path}`];
+};
+// FFmpeg's name for a subtitle file's format, by its ending.
+const textFormats: ReadonlyMap<string, string> = new Map([
+  ["srt", "srt"],
+  ["ass", "ass"],
+  ["vtt", "webvtt"],
+]);
 
 const numberOf = (v: unknown): number | undefined => {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
@@ -396,7 +417,7 @@ const variesAt = (
             window,
             "-print_format",
             "json",
-            `file:${path}`,
+            ...toProbe(path),
           ],
           cwd: folderOf(path),
         },
@@ -439,7 +460,7 @@ const probeStreams = (spawn: Spawn, tool: ToolRef, path: string) =>
           "json",
           "-show_format",
           "-show_streams",
-          `file:${path}`,
+          ...toProbe(path),
         ],
         cwd: folderOf(path),
       },
@@ -480,7 +501,7 @@ const probeChapters = (spawn: Spawn, tool: ToolRef, path: string) =>
       {
         tool,
         file: "ffprobe",
-        args: ["-v", "error", "-print_format", "json", "-show_chapters", `file:${path}`],
+        args: ["-v", "error", "-print_format", "json", "-show_chapters", ...toProbe(path)],
         cwd: folderOf(path),
       },
       (l) => Effect.sync(() => void stdout.push(l)),
@@ -1358,8 +1379,7 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
         ...(stretched?.at(-1)?.to === undefined || firstPicture(make) !== i
           ? []
           : ["-to", micros(stretched.at(-1)!.to!, Math.ceil)]),
-        "-i",
-        `file:${input.path}`,
+        ...toMake(input),
       );
       own = next++;
     }
@@ -1374,7 +1394,7 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
       if (subs.offset > 0) args.push("-itsoffset", micros(subs.offset));
       other = concatInput(subs.list);
     } else if (subs?._tag === "none") {
-      args.push("-t", "0", "-i", `file:${input.path}`);
+      args.push("-t", "0", ...toMake(input));
       other = next++;
     }
     at.push({
@@ -1393,14 +1413,14 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
   // which don't hold them: opened once more for them alone.
   const unopened = make.tags !== "none" && at[0]?.self === -1;
   const tagsFrom = unopened ? next++ : 0;
-  if (unopened) args.push("-t", "0", "-i", `file:${make.inputs[0]!.path}`);
+  if (unopened) args.push("-t", "0", ...toMake(make.inputs[0]!));
   const joined = prepared.picture?._tag === "joined" ? next++ : undefined;
   if (prepared.picture?._tag === "joined")
     args.push("-f", "concat", "-safe", "0", "-i", `file:${prepared.picture.list}`);
   const meta = prepared.meta === undefined ? undefined : next++;
   if (prepared.meta !== undefined) args.push("-f", "ffmetadata", "-i", `file:${prepared.meta}`);
   const cover = make.cover !== undefined && coverStream.has(c) ? next++ : undefined;
-  if (cover !== undefined) args.push("-i", `file:${make.cover}`);
+  if (cover !== undefined) args.push(...toOpen(make.cover!));
 
   if (stretched !== undefined) {
     const i = firstPicture(make);
@@ -1924,7 +1944,7 @@ const keyPackets = (spawn: Spawn, tool: ToolRef, path: string, index: number, wi
           intervals,
           "-print_format",
           "json",
-          `file:${path}`,
+          ...toProbe(path),
         ],
         cwd: folderOf(path),
       },
@@ -2008,7 +2028,7 @@ const stopOf = (spawn: Spawn, tool: ToolRef, path: string, index: number) =>
           "packet=pts_time,duration_time",
           "-print_format",
           "csv=print_section=0",
-          `file:${path}`,
+          ...toProbe(path),
         ],
         cwd: folderOf(path),
       },
@@ -2059,7 +2079,7 @@ const formatStart = (spawn: Spawn, tool: ToolRef, path: string) =>
           "format=start_time",
           "-of",
           "default=noprint_wrappers=1:nokey=1",
-          `file:${path}`,
+          ...toProbe(path),
         ],
         cwd: folderOf(path),
       },
@@ -2089,7 +2109,7 @@ const cueStarts = (spawn: Spawn, tool: ToolRef, path: string, indices: ReadonlyA
           "packet=stream_index,pts_time",
           "-print_format",
           "json",
-          `file:${path}`,
+          ...toProbe(path),
         ],
         cwd: folderOf(path),
       },
@@ -2336,8 +2356,7 @@ const exactPicture = (
               "-ss",
               micros(piece.from, Math.ceil),
               ...(piece.to === undefined ? [] : ["-to", micros(piece.to, Math.floor)]),
-              "-i",
-              `file:${path}`,
+              ...toOpen(path),
               "-map",
               `0:${index}`,
               ...encoder,
@@ -2348,8 +2367,7 @@ const exactPicture = (
             ]
           : [
               ...base,
-              "-i",
-              `file:${path}`,
+              ...toOpen(path),
               ...copyPiece(piece, keys, frames).args,
               "-map",
               `0:${index}`,
@@ -2583,8 +2601,7 @@ const makeFile = (
           temps.push(file);
           entries.push({ path: file, ...(length === undefined ? {} : { duration: length }) });
           yield* piece([
-            "-i",
-            `file:${input.path}`,
+            ...toOpen(input.path),
             // From 0 too: a ranged file's sound before 0, which its edit
             // list hides, goes.
             "-ss",
@@ -2649,8 +2666,7 @@ const makeFile = (
               ...(k.to === undefined ? {} : { duration: k.to - k.from + lead }),
             });
             yield* piece([
-              "-i",
-              `file:${input.path}`,
+              ...toOpen(input.path),
               ...copy.args,
               "-map",
               `0:${picture.index}`,
@@ -2847,8 +2863,7 @@ export const loudnessArgs = (
   "-nostdin",
   "-hide_banner",
   "-nostats",
-  "-i",
-  `file:${path}`,
+  ...toOpen(path),
   "-map",
   stream === undefined ? "0:a:0" : `0:${stream}`,
   "-af",
@@ -2914,8 +2929,7 @@ const still = (spawn: Spawn, s: Still, run: ProcessorRun) =>
           "-v",
           "error",
           "-y",
-          "-i",
-          `file:${s.input}`,
+          ...toOpen(s.input),
           "-map",
           s.stream === undefined ? "0:v:0" : `0:${s.stream}`,
           // The crop's position defaults to the middle.

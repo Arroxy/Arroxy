@@ -59,7 +59,7 @@ export interface SongTags {
   readonly date?: string; // as the file writes it, such as a year alone
 }
 export interface Inspected {
-  readonly container?: string; // the processor's own name for it, for diagnosis
+  readonly container?: string; // the processor's own name for it, which `make` reads it as
   // A stream's pieces as they were served, whatever the file's name says:
   // MPEG-TS, or a sound with DASH's own brand, which some players refuse
   // until a pass rewrites them.
@@ -171,6 +171,7 @@ export interface Encode {
 export interface Make {
   readonly inputs: ReadonlyArray<{
     readonly path: string;
+    readonly format?: string; // its `Inspected.container`: it is read as nothing else
     // The stretches of the input's picture and sound the output keeps, in
     // the input's own time, in order; absent, all of it.  Unless `exact`,
     // the picture is copied: a stretch starts at the keyframe at or before

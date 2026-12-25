@@ -1352,7 +1352,7 @@ export const decide = (
     !untagged &&
     nothingToEmbed &&
     path.extname(only.path).slice(1).toLowerCase() === extensionOf(container) &&
-    // As a stop during yt-dlp's own last repair leaves a file that already
+    // As a stop during a downloader's last repair leaves a file that already
     // has its final name, which its next run takes as done.
     inspected[0]?.pieces !== true &&
     (inspected[0]?.streams.filter((s) => s.kind === "picture" || s.kind === "sound").length ??
@@ -1363,6 +1363,7 @@ export const decide = (
   const inputs = input.files
     .map((f, i) => ({
       path: f.path,
+      ...(inspected[i]?.container === undefined ? {} : { format: inspected[i].container }),
       ...(takes.some((t) => t.file === i) && keepOf(i) !== undefined ? { keep: keepOf(i)! } : {}),
       streams: [
         ...takes

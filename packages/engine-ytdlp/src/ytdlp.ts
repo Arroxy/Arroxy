@@ -96,6 +96,7 @@ import {
   subtitlePartId,
 } from "@arroxy/engine/downloader";
 import { instantOf, staleAtOfUrls } from "@arroxy/engine/expiry";
+import { ONLY_ITSELF } from "@arroxy/engine/formats";
 import { fileOfLink, fileServed, nameInHeader, partOfFile } from "@arroxy/engine/files";
 import {
   type Asked,
@@ -1576,6 +1577,9 @@ const SEGMENTED = new Set([
 const protocolOf = (f: Obj) =>
   str(f, "protocol") ?? /^([a-z][\w+.-]*):/i.exec(str(f, "url") ?? "")?.[1]?.toLowerCase();
 
+// Whether a format is an HLS playlist's.
+const isPlaylist = (f: Obj) => protocolOf(f)?.startsWith("m3u8") === true;
+
 // Whether the attempt fetches a format yt-dlp lists: not a storyboard, not
 // one the site serves only with DRM, and, on a proxy route, not one whose
 // protocol would leave the proxy.
@@ -2936,6 +2940,89 @@ const cameAsPage = (fs: FileSystem.FileSystem, file: string) =>
 const usedUp = (status: number) =>
   status >= 400 && status < 500 && status !== 408 && status !== 429;
 
+// yt-dlp's repairs of a file it fetched, but the one `repaired` makes: each
+// starts FFmpeg on it, which reads it as itself alone.
+const REPAIRS = ["M4a", "Stretched", "DuplicateMoov", "Timestamp", "Duration"].flatMap((name) => [
+  "--postprocessor-args",
+  `Fixup${name}+ffmpeg_i:${ONLY_ITSELF.join(" ")}`,
+]);
+
+// Runs one of FFmpeg's programs on files in `c`'s folder: its exit, its errors
+// and the lines it printed.
+const runTool = (c: Call, tool: ToolRef, file: string, args: ReadonlyArray<string>) => {
+  const out: Array<string> = [];
+  return Effect.map(
+    Effect.scoped(
+      runOnce(
+        c.spawner,
+        {
+          tool,
+          file,
+          args,
+          cwd: c.folder,
+          ...(tool.env === undefined ? {} : { env: tool.env }),
+        },
+        (l) => Effect.sync(() => void out.push(l)),
+      ),
+    ),
+    (r) => ({ ...r, out }),
+  );
+};
+
+// Makes the file of a playlist's format the MP4 its name says where its pieces
+// are MPEG-TS, joined as they came.  yt-dlp makes the same repair, but looks at
+// the file with an FFprobe that can't be told to read it as itself alone, so
+// that one is off (`--hls-use-mpegts`).  A file FFprobe can't read stays as it
+// is: whoever takes it next says so.
+const repaired = (c: Call, id: string, file: string) =>
+  Effect.gen(function* () {
+    const ffmpeg = c.tools.ffmpeg;
+    const [, stem, ending] = /^(.*)\.(mp4|m4a)$/i.exec(file) ?? [];
+    if (ffmpeg === undefined || ending === undefined) return;
+    if (!isPlaylist(formatIn(c.data, id))) return;
+    const { out } = yield* runTool(c, ffmpeg, "ffprobe", [
+      "-v",
+      "error",
+      "-show_entries",
+      "format=format_name",
+      "-of",
+      "csv=p=0",
+      ...ONLY_ITSELF,
+      `file:${file}`,
+    ]);
+    if (out.join("").trim() !== "mpegts") return;
+    const made = `${stem}.temp.${ending}`;
+    const ran = yield* runTool(c, ffmpeg, "ffmpeg", [
+      "-nostdin",
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-y",
+      ...ONLY_ITSELF,
+      "-i",
+      `file:${file}`,
+      "-map",
+      "0",
+      "-dn",
+      "-ignore_unknown",
+      "-c",
+      "copy",
+      "-movflags",
+      "+faststart",
+      "-f",
+      "mp4",
+      `file:${made}`,
+    ]);
+    // In yt-dlp's words for its own, which say a full disk too.
+    if (ran.exit !== 0) {
+      yield* c.fs.remove(made, { force: true }).pipe(Effect.ignore);
+      return yield* Effect.fail(classify(ran.stderr.map((l) => `ERROR: Postprocessing: ${l}`)));
+    }
+    yield* c.fs
+      .rename(made, file)
+      .pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
+  });
+
 // The picked media formats, each whole, one file each, `<format_id>.<ext>`.
 // `fresh`: begun again, whatever is there.
 const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
@@ -2974,8 +3061,11 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       // `-O` makes yt-dlp quiet, and it starts FFmpeg with `-loglevel quiet`;
       // FFmpeg's arguments given after win, so its reason for stopping,
       // such as a certificate it can't verify, reaches stderr.
+      // Of a playlist it still makes an MP4, whatever `--hls-use-mpegts` says.
       "--downloader-args",
-      "ffmpeg:-loglevel error -nostats",
+      `ffmpeg:-loglevel error -nostats${ids.some((id) => isPlaylist(formatIn(c.data, id))) ? " -f mp4" : ""}`,
+      "--hls-use-mpegts",
+      ...REPAIRS,
       "-O",
       FILE_PRINT,
       "--progress",
@@ -3239,6 +3329,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         if (is !== "one") stitched.push(id);
       }
       if (stitched.length === 0) {
+        for (const id of ids) yield* repaired(c, id, files.get(id)!);
         ids.forEach(forget);
         yield* notes.keep;
         return ids.map((id): Fetched => ({
@@ -3902,31 +3993,12 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
       // starts at the keyframe of the picture at or before the range's start,
       // which the picture's own packets say, so the files stay in step; with
       // no picture, at the start.
-      const run = (tool: ToolRef, file: string, args: ReadonlyArray<string>) => {
-        const out: Array<string> = [];
-        return Effect.map(
-          Effect.scoped(
-            runOnce(
-              c.spawner,
-              {
-                tool,
-                file,
-                args,
-                cwd: c.folder,
-                ...(tool.env === undefined ? {} : { env: tool.env }),
-              },
-              (l) => Effect.sync(() => void out.push(l)),
-            ),
-          ),
-          (r) => ({ ...r, out }),
-        );
-      };
       const startedAt = new Map(left.map((id) => [id, plans.get(id)!.startsAt] as const));
       // The times of a file's picture keyframes, from the file's own start
       // when `relative` (as Media reads them), else the packets' own.
       const keyframesOf = (file: string, stream: "v:0" | "a:0", window: number, relative = false) =>
         Effect.gen(function* () {
-          const probed = yield* run(ffmpeg, "ffprobe", [
+          const probed = yield* runTool(c, ffmpeg, "ffprobe", [
             "-v",
             "error",
             "-select_streams",
@@ -3939,6 +4011,7 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
             "format=start_time:packet=pts_time,flags",
             "-of",
             "json",
+            ...ONLY_ITSELF,
             file,
           ]);
           const j = (() => {
@@ -3998,7 +4071,7 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
           id === lead
             ? at
             : startedAt.get(id)! + Math.max(0, ...keys.filter((k) => k <= wanted + 0.001));
-        const cut = yield* run(ffmpeg, "ffmpeg", [
+        const cut = yield* runTool(c, ffmpeg, "ffmpeg", [
           "-nostdin",
           "-hide_banner",
           "-loglevel",
@@ -4008,6 +4081,7 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
           "-ss",
           (Math.max(0, at - startedAt.get(id)!) + 0.001).toFixed(3),
           ...(to === undefined ? [] : ["-t", Math.max(0, to - at).toFixed(3)]),
+          ...ONLY_ITSELF,
           "-i",
           pieces,
           "-c",

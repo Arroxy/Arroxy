@@ -11,7 +11,7 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as https from "node:https";
 import * as path from "node:path";
-import { afterAll, beforeAll, expect, it } from "@effect/vitest";
+import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { NodeHttpClient } from "@effect/platform-node";
 import Undici from "@effect/platform-node/Undici";
@@ -738,6 +738,97 @@ it.live("fetches a part of an HLS playlist as the segments that cover it", () =>
     expect(site.denied).toEqual([]);
   }),
 );
+
+// Every run of FFmpeg's programs on a file of the folder, yt-dlp's own repairs
+// too, is written down by a stand-in that then runs the real one; Windows
+// starts no script in a program's place.
+describe.skipIf(process.platform === "win32")("FFmpeg on a fetched file", () => {
+  it.live(
+    "a whole MPEG-TS playlist comes as the MP4 its name says, and a DASH sound as a whole M4A, no program reading either as a list of others",
+    () =>
+      Effect.gen(function* () {
+        const real = tools.ffmpeg.files;
+        const bin = tempFolder("stand-in");
+        const log = path.join(bin, "runs");
+        const files = Object.fromEntries(
+          ["ffmpeg", "ffprobe"].map((name) => {
+            const file = path.join(bin, name);
+            fs.writeFileSync(
+              file,
+              `#!/bin/sh\nprintf '%s ' "$@" >> '${log}'\necho >> '${log}'\nexec '${real[name]!}' "$@"\n`,
+              { mode: 0o755 },
+            );
+            return [name, file];
+          }),
+        );
+        const run = runOf();
+        const watched = { ...run, tools: { ...run.tools, ffmpeg: { ...tools.ffmpeg, files } } };
+        const inst = yield* ytdlp.open({
+          identity: { _tag: "anonymous" },
+          route: { _tag: "proxy", url: site.proxy },
+        });
+        const link = fixture.mediaLink("ts/clip.m3u8");
+        const probed = yield* inst.probe({ link, run: watched, report: quiet });
+        if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
+        const { offer, data } = probed.probed;
+        const folder = tempFolder("whole");
+        const fetch = (
+          of: typeof data,
+          picks: ReadonlyArray<{ readonly format: string; readonly parts: ReadonlyArray<string> }>,
+        ) =>
+          inst.fetch({
+            data: of,
+            picks,
+            folder,
+            run: watched,
+            ending: Effect.never,
+            report: quiet,
+          });
+        const [fetched] = yield* fetch(
+          data,
+          offer.formats.map((f) => ({ format: f.id, parts: f.carries })),
+        );
+        expect(path.extname(fetched!.path)).toBe(".mp4");
+        // An MP4's first box, where a transport stream has its sync byte.
+        expect(fs.readFileSync(fetched!.path).subarray(4, 8).toString()).toBe("ftyp");
+        expect(lengthOf(fetched!.path)).toBeCloseTo(30, 0);
+        // A sound in fragments with DASH's own brand, as YouTube serves one,
+        // which yt-dlp repairs itself.
+        execFileSync(
+          real["ffmpeg"]!,
+          [
+            ..."-nostdin -v error -f lavfi -i sine=duration=5 -c:a aac".split(" "),
+            ..."-movflags +frag_keyframe+empty_moov+dash -brand dash -f mp4".split(" "),
+            path.join(mediaDir, "sound.m4a"),
+          ],
+          { env: { PATH: "/usr/bin:/bin", ...tools.ffmpeg.env } },
+        );
+        const sound = {
+          format_id: "140",
+          ext: "m4a",
+          protocol: "http",
+          container: "m4a_dash",
+          vcodec: "none",
+          acodec: "mp4a.40.2",
+          url: fixture.mediaLink("sound.m4a"),
+        };
+        const item = { id: "dash", title: "A sound", extractor_key: "Generic", formats: [sound] };
+        const kept = keptData(item as never, {
+          version: tools["yt-dlp"].version,
+          signedIn: false,
+        });
+        const [whole] = yield* fetch(kept, [{ format: "140", parts: ["sound"] }]);
+        expect(fs.readFileSync(whole!.path).subarray(8, 12).toString()).not.toBe("dash");
+        expect(lengthOf(whole!.path)).toBeCloseTo(5, 0);
+        const reads = fs
+          .readFileSync(log, "utf8")
+          .split("\n")
+          .filter((l) => l.includes(folder));
+        expect(reads.some((l) => l.includes(whole!.path))).toBe(true);
+        expect(reads.filter((l) => !l.includes("-format_whitelist "))).toEqual([]);
+      }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
+  );
+});
 
 // The part starts on the keyframe the item really has at or before its start:
 // the playlist's lengths are the segments' to the millisecond only when the
