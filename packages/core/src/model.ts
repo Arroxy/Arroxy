@@ -76,6 +76,9 @@ export const ownProbe = (s: StepRef) => s.kind === "probe" && s.on === undefined
 export const stepId = (s: StepRef) =>
   `${s.task}.${s.epoch}.${s.kind}${s.output === undefined ? "" : `.${s.output}`}${s.playing === true ? ".~play" : ""}${s.on === undefined ? "" : `.${s.on}`}`;
 
+/** The task a step's id names. */
+export const taskOfStepId = (id: string) => id.slice(0, id.indexOf("."));
+
 // A step by name: its kind, an `output` step's `output:<key>`.  What Tasks
 // loops over, since each output is a step of its own.
 export type StepKey = Exclude<StepKind, "output"> | `output:${string}`;

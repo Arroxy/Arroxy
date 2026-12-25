@@ -1875,6 +1875,7 @@
         "list_nfo": "Write the list's info file",
         "list_image": "Make the list's image"
       },
+      "speedLimitLater": "{why, select, begins_again {the new speed limit holds when this download next starts: a change now could start the file over} looked_up_again {the new speed limit holds when this download next starts: its link has to be looked up again} other {the new speed limit holds as soon as this site takes another request}}",
       "speedLimitOfAdd": "speed limit: {limit}, set for everything added with it",
       "speedLimitOfList": "speed limit: {limit}, set on its list, which {command} shows",
       "othersSet": "({count, plural, one {profile {profiles} sets its own} other {# profiles set their own: {profiles}}})",

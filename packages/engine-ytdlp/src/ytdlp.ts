@@ -2957,6 +2957,16 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         return f !== undefined && /^https?$/.test(protocolOf(f) ?? "");
       }),
     );
+    // One yt-dlp hands to FFmpeg or another program writes from its start at
+    // each run.
+    if (
+      objs(c.data, "formats").some((f) => {
+        const protocol = protocolOf(f) ?? "";
+        const handed = !OVER_HTTP.has(protocol) || (protocol === "m3u8" && !beyondFfmpeg(c.route));
+        return handed && ids.includes(str(f, "format_id") ?? "");
+      })
+    )
+      yield* c.report.mayBeginAgain ?? Effect.void;
     const notes = yield* notesIn(c.fs, c.folder);
     // Without them a good part would read as one that can't be gone on from.
     if (notes.unread !== undefined && !fresh)
@@ -3052,8 +3062,11 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         const from = asked(id);
         if (looking.has(id) || from === undefined || (had.get(id) ?? 0) > 0) return Effect.void;
         looking.add(id);
+        const mayBeginAgain = c.report.mayBeginAgain ?? Effect.void;
         return see(from).pipe(
-          Effect.flatMap((s) => {
+          Effect.tapError(() => mayBeginAgain),
+          Effect.tap((s) => (s.restarts === true || s.page === true ? mayBeginAgain : Effect.void)),
+          Effect.flatMap(({ restarts: _restarts, ...s }) => {
             // It says nothing of the file yt-dlp was given.
             if (s.page === true) return Effect.void;
             // Another size already: another version than the one transferring.

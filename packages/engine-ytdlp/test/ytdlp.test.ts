@@ -145,7 +145,9 @@ const recording = () => {
   const progress: Array<Progress> = [];
   const strategies: Array<string> = [];
   const requests: Array<number> = [];
+  const doubts: Array<string> = [];
   const report: ProbeReport & DownloaderReport = {
+    mayBeginAgain: Effect.sync(() => void doubts.push("may begin again")),
     progress: (p) => Effect.sync(() => void progress.push(p)),
     notice: () => Effect.void,
     strategy: (s) => Effect.sync(() => void strategies.push(s)),
@@ -154,7 +156,7 @@ const recording = () => {
     waiting: () => Effect.void,
     requests: (n) => Effect.sync(() => void requests.push(n)),
   };
-  return { progress, strategies, requests, report };
+  return { progress, strategies, requests, doubts, report };
 };
 
 const direct: Route = { _tag: "direct" };
@@ -1423,7 +1425,7 @@ const fetchWith = (
   } = {},
 ) => {
   const { commands, layer } = playback(script);
-  const { progress, strategies, report } = recording();
+  const { progress, strategies, doubts, report } = recording();
   const base = runOf(500_000, opts.connections);
   const run: Run = {
     ...base,
@@ -1451,7 +1453,7 @@ const fetchWith = (
         report,
       }),
     );
-    return { result, commands, progress, strategies };
+    return { result, commands, progress, strategies, doubts };
   }).pipe(
     Effect.provide(opts.fs === undefined ? Layer.empty : fsWith(opts.fs)),
     Effect.provide(layer),
@@ -2105,6 +2107,49 @@ describe("fetch", () => {
         expect(done).toBe(true);
         expect(fetched).toBe(whole.length);
         expect(Buffer.compare(nodeFs.readFileSync(file), whole)).toBe(0);
+      }),
+  );
+
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    [0, "its site gives its middle and a tag", "https", says({ etag: '"a"' })],
+    [1, "its site gives it only whole", "https", status(200)],
+    [1, "its site refuses the question", "https", status(403)],
+    [1, "FFmpeg fetches it, from its start each time", "m3u8", says({ etag: '"a"' })],
+  ] as const)(
+    "a running download of a video says %i times that stopped now it may begin again, where %s",
+    ([times, , protocol, answer]) =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const file = `${folder}/137.mp4`;
+        let told = () => {};
+        const asked = new Promise<void>((done) => (told = done));
+        const { doubts } = yield* fetchWith(
+          folder,
+          {
+            stdout: [
+              `ARXPROG {"status": "downloading", "downloaded_bytes": 1000, "total_bytes": 1000000} "137"`,
+              `ARXFILE "137" ${JSON.stringify(file)}`,
+            ],
+            contents: [[file, whole]],
+            ended: async () => {
+              if (protocol === "https") await asked;
+              for (let i = 0; i < 20; i++) await fsp.readdir(folder);
+            },
+          },
+          [{ format: "137", parts: ["picture"] }],
+          {
+            info: {
+              ...youtubeVideo,
+              formats: youtubeVideo.formats.map((f) => ({ ...f, protocol })),
+            },
+            http: siteAnswering((from, to) => {
+              told();
+              return answer(from, to);
+            }),
+          },
+        );
+        expect(doubts).toHaveLength(times);
       }),
   );
 

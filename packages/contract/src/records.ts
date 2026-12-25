@@ -606,8 +606,8 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   readsProfile: ProfileKey,
   // The speed limit it follows: its own (`spec.speedLimit`), else that of the
   // nearest list task above it that has one (`task`), else its add's; absent
-  // with none, and once a download has ended.  A download goes at the lower of it and its share of the speed
-  // limit for downloads together.
+  // with none, and once a download has ended.  A download goes at the lower of
+  // it and its share of the speed limit for downloads together.
   followsSpeedLimit: opt(
     struct({
       limit: ByteRate,
@@ -617,6 +617,16 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
         add: "Its add's",
       }),
       task: opt(TaskId),
+    }),
+  ),
+  // It downloads on at the limit before, and why: a change of the one it
+  // follows, or having none, doesn't hold yet.  Absent once it does, which
+  // is at once but for these.
+  speedLimitLater: opt(
+    enumOf("SpeedLimitLater", {
+      begins_again: "When it next starts: a new request now could start the file over",
+      looked_up_again: "When it next starts: its link must be looked up again first",
+      waits_turn: "As soon as its site takes another request",
     }),
   ),
   // The `spec.choices` keys that Update or Make this your default handed to

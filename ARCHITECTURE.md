@@ -532,7 +532,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a settings change applies from each step's next attempt and never restarts a running fetch.
 - **A download follows a speed limit of its own beside that share, and goes at the lower of the two** (`host.ts`, `Lease.rate`): its task's, else the nearest list task's above it that has one, else its add's (`tasks.ts`, `speedLimitOf`).
   It is a field of the task and the add, no choice: a profile describes the result, and a speed limit isn't part of it.
-  What a limited download leaves of its share goes to no other: shares are fixed per attempt, and no downloader changes its rate while it runs.
+  Changed while its download runs, it holds at once: the downloader's call is made again at the new rate and goes on from what is there, inside the same attempt, so the download keeps its slot, its place in the site's cap and its sign-in (`sites.ts`, `anotherRate`).
+  That call waits for its turn at the site as any other while the old one goes on, so a new limit on a playlist reaches its running downloads one after another.
+  Where the site can't continue the file, or doesn't say that it can as its transfer begins, or a program writes it that starts over at each run, as FFmpeg does (`mayBeginAgain`), or the download's address is too old to ask with again, the limit holds from its next start, and its record says so (`speedLimitLater`).
+  gallery-dl's sites aren't asked, so there the file it is on may begin again, as after a pause.
+  Why: no downloader changes its rate while it runs, and a stop and a start in line, a new look-up included, would lose the download its slot.
+  What a limited download leaves of its share goes to no other: shares are fixed per attempt.
 
 ## Failures
 

@@ -2603,6 +2603,8 @@ const recordText = (
         : `  ${say("tree.speedLimitOfAdd", { limit })}`,
     );
   }
+  if (typeof r["speedLimitLater"] === "string")
+    lines.push(`  ${say("tree.speedLimitLater", { why: r["speedLimitLater"] })}`);
   // A setting with no value in its spec, and each preference a device's
   // leaves unset, by what `unsetValue` says of it.
   if (

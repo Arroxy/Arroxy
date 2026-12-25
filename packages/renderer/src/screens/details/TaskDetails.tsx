@@ -1166,6 +1166,11 @@ function SpeedLimit({ t }: { t: Task }) {
               : x.t("details.speedLimitFrom", { from })}
           </span>
         )}
+        {t.speedLimitLater === undefined ? null : (
+          <span className="block text-xs text-muted-foreground">
+            {x.t("details.speedLimitLater", { why: t.speedLimitLater })}
+          </span>
+        )}
       </dd>
     </div>
   );

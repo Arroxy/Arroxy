@@ -82,6 +82,7 @@ import {
   type Segments,
   type LookedAgain,
   type OwnEnded,
+  type OwnLimit,
   type SiteEnded,
   type Sites,
   type SitesWalk,
@@ -127,7 +128,7 @@ interface Call<E> {
       readonly came: (begunAgain: boolean) => Effect.Effect<void>;
     };
   };
-  readonly speedLimit?: Effect.Effect<number | undefined>; // its own, as its call asks
+  readonly speedLimit?: OwnLimit;
   readonly extra?: number; // how far past its slots the core let it run
   readonly item?: { readonly site: string; readonly id: string }; // a probe's item asked for
   readonly walk?: SitesWalk; // a probe's walk, which a list's probe reports its rows to
@@ -536,6 +537,8 @@ const setup = Effect.gen(function* () {
   const past = new Set<string>();
   // Whether a slot and the site's cap have room for one moved into its turn.
   const roomInTurn = { value: false };
+  // The tasks Sites was told have another speed limit of their own now.
+  const limitsTold: Array<string> = [];
   // While set, a stop of a running step ends once it is done, as a tool's
   // stop waits for its process to end; `reached` is done once one waits.
   const stopGate: { value?: Deferred.Deferred<void>; reached?: Deferred.Deferred<void> } = {};
@@ -646,7 +649,7 @@ const setup = Effect.gen(function* () {
         speedLimit,
         ...more
       }: NonNullable<Call<unknown>["more"]> & {
-        readonly speedLimit?: Effect.Effect<number | undefined>;
+        readonly speedLimit?: OwnLimit;
       } = {},
     ) =>
       Effect.gen(function* () {
@@ -690,6 +693,9 @@ const setup = Effect.gen(function* () {
         });
         return { _tag: "started" } as const;
       }),
+    speedLimitsChanged: (ids: ReadonlySet<string>) =>
+      Effect.sync(() => void limitsTold.push(...ids)),
+    limitedLater: () => undefined,
     running: (step: StepRef) => running.has(stepId(step)),
     runsPast: (step: StepRef) => running.has(stepId(step)) && past.has(stepId(step)),
     // As Sites does when a slot and the site's cap have room: a test sets it.
@@ -1923,6 +1929,7 @@ const setup = Effect.gen(function* () {
     fail,
     stopped,
     roomInTurn,
+    limitsTold,
     stopGate,
     ended,
     signedIn,
@@ -20209,13 +20216,17 @@ it.effect(
       expect(yield* follows(other)).toEqual({ limit: 300_000, from: "add" });
       yield* h.probed(c, rich());
       const fetch = yield* Queue.take(h.fetches);
-      expect(yield* fetch.speedLimit!).toBe(100_000);
+      expect(yield* fetch.speedLimit!.now).toBe(100_000);
+      h.limitsTold.length = 0;
       // Lifted, it follows its add's, whose own change reaches it.
       yield* h.write(one, { speedLimit: null });
       yield* h.call("edit", {
         batch: [{ ref: { _tag: "add", key }, patch: { speedLimit: 250_000 } }],
       });
-      expect(yield* fetch.speedLimit!).toBe(250_000);
+      expect(yield* fetch.speedLimit!.now).toBe(250_000);
+      // Its running fetch hears of both, and of nothing its change didn't reach.
+      expect(h.limitsTold.filter((id) => id === one)).toHaveLength(2);
+      expect(h.limitsTold.filter((id) => id === other)).toHaveLength(1);
       yield* fetch.end({
         _tag: "failed",
         failure: { code: "preview_only", params: { site: "fake", signedIn: true } },
@@ -20232,5 +20243,19 @@ it.effect(
       const add = yield* h.call("get", { ref: { _tag: "add", key: lone.key } });
       expect(add["spec"]["speedLimit"]).toBe(200_000);
       expect(yield* follows(lone.id)).toEqual({ limit: 200_000, from: "own" });
+      // A file its site can't continue isn't begun again for a new limit.
+      const file = fileOfName("manual.pdf")!;
+      const part = partOfFile(file);
+      let look = yield* Queue.take(h.probes);
+      while (look.step.task !== lone.id) look = yield* Queue.take(h.probes);
+      yield* h.probed(look, {
+        link: "https://fake.test/one",
+        file: { ...file, restarts: true },
+        catalog: { title: "manual.pdf" },
+        parts: [part],
+        formats: [{ id: "f", carries: [part.id], container: "pdf", size: 10 }],
+        outputs: ["media"],
+      });
+      expect((yield* Queue.take(h.fetches)).speedLimit!.fromNextStart).toBe(true);
     }),
 );

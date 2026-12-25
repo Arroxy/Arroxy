@@ -52,6 +52,7 @@ import {
   type Fiber,
   FiberMap,
   type FileSystem,
+  Latch,
   Layer,
   Option,
   Random,
@@ -154,6 +155,7 @@ import {
   ownProbe,
   type StepRef,
   stepId,
+  taskOfStepId,
 } from "./model.ts";
 import { type Gentle, type Route, shippedSettings } from "./settings.ts";
 import {
@@ -2665,6 +2667,9 @@ const constant = <A>(a: A) => ({ get: Effect.succeed(a), changes: Stream.empty }
 const factorOf = (g: Gentle) =>
   g === "off" ? 1 : g === "balanced" ? 3 : g === "careful" ? 8 : Math.max(1, g.factor);
 
+// How long a call made again waits where its account's start can't be written.
+const UNWRITTEN_WAIT: Micros = 60_000_000;
+
 // Event keys Sites' holds wake on.  A cooldown and a backoff are bound to
 // their route, so they also wake on the route setting changing.
 const pacingKey = (site: string) => `pacing:${site}`;
@@ -2692,6 +2697,26 @@ type OwnEnd =
   | { readonly _tag: "start_over"; readonly why: "another" | "cannot" };
 /** What looking a link up again says: its file now, and whether it continues. */
 export type LookedAgain = Probed & { readonly continues: Continues };
+
+/** A download's own speed limit, as its fetch follows it while it runs. */
+export interface OwnLimit {
+  /** Read as each call begins, and again once Sites is told that it changed. */
+  readonly now: Effect.Effect<number | undefined>;
+  /**
+   * Its site is known not to continue the file: a changed limit never has the
+   * running call made again, which would begin the file again, and holds from
+   * the next.  Its downloader may say the same once it runs (`mayBeginAgain`).
+   */
+  readonly fromNextStart: boolean;
+  /** Run once what `limitedLater` says of the running call may have changed. */
+  readonly told: Effect.Effect<void>;
+}
+/**
+ * Why a running fetch goes on at another rate than its limit gives: its site
+ * can't, or may not, continue the file, or its link must be looked up again first, either
+ * until its next start; or the site takes no other request yet.
+ */
+export type LimitedLater = "begins_again" | "looked_up_again" | "waits_turn";
 
 // `ended` when the step finished at once, as a link no downloader takes does.
 export type Started =
@@ -4498,6 +4523,19 @@ export const makeSites = Effect.fn(function* (deps: {
   // or one that counts in another unit, shows none after a restart until it
   // runs again.
   const progress = new Map<string, Progress>();
+  // The running attempts with a speed limit of their own to follow, until each
+  // ends: the rate its call was given, once it has one, what it would be given
+  // at another limit, and `changed`, open once the limit may be another.
+  interface Limited {
+    readonly rateAt: Lease["rate"];
+    fromNextStart: boolean; // `OwnLimit`'s, or as its downloader says while it runs
+    readonly changed: Latch.Latch;
+    given?: { readonly rate: number | undefined };
+    stale?: boolean; // what a new call would go out with is no longer good
+  }
+  const limited = new Map<string, Limited>();
+  // One at a time looks whether its site takes a call again and records it.
+  const calledAgain = Semaphore.makeUnsafe(1);
   // The most each step's attempts reported, in their unit, while the step
   // runs (see `progressOf`).
   const shownMost = new Map<string, { readonly unit: Progress["unit"]; readonly done: number }>();
@@ -6007,6 +6045,10 @@ export const makeSites = Effect.fn(function* (deps: {
           return further ? Effect.andThen(answered, onProgress(step)) : onProgress(step);
         }),
       notice: () => Effect.void,
+      mayBeginAgain: Effect.sync(() => {
+        const l = limited.get(stepId(step));
+        if (l !== undefined) l.fromNextStart = true;
+      }),
       strategy: (strategy) =>
         Effect.suspend(() => {
           const a = attempts.get(stepId(step));
@@ -7114,8 +7156,9 @@ export const makeSites = Effect.fn(function* (deps: {
       // Takes no slot and no share of the speed limit: a playback, which
       // plays in real time (ARCHITECTURE.md, Site pages).
       readonly noSlot?: true;
-      // The download's own speed limit, read as each attempt's call begins.
-      readonly speedLimit?: Effect.Effect<number | undefined>;
+      // The download's own speed limit; `fresh`: whether what a new call would
+      // go out with is still good.
+      readonly speedLimit?: OwnLimit & { readonly fresh: Effect.Effect<boolean> };
       // An extra beside the task's main output (`resourceOf`), which its
       // delivery waits on: past the site's request cap
       // (`mayPassAsWaitedOn`).
@@ -7420,6 +7463,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const rule = pacingOf(site);
         const [min, max] = rule.spacing;
         const gap = Math.round((yield* Random.nextBetween(min, max)) * 1000);
+        const readyAt = yield* now;
         const p = paced.get(site);
         const startedAt = at;
         // Sent back while it got ready (`intoTurn`): it goes in its turn,
@@ -7446,6 +7490,16 @@ export const makeSites = Effect.fn(function* (deps: {
           }
           pastCap = false;
         }
+        // A call made again (`turnForAgain`) may have taken the site's turn while
+        // this start was written.
+        const overtaken =
+          opts.noSlot === true
+            ? undefined
+            : pacing(site, readyAt, extra > 0 || pastAsWaitedOn, factor);
+        if (overtaken !== undefined) {
+          yield* lease.release;
+          return yield* held(overtaken);
+        }
         if (pastCap)
           runningPast.set(id, {
             site,
@@ -7467,6 +7521,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const leave = Effect.suspend(() => {
           if (away) return Effect.void;
           away = true;
+          limited.delete(id);
           // A stopped attempt's bytes stay what the step has, without a
           // speed (see `progress`).
           const p = progress.get(id);
@@ -7529,6 +7584,68 @@ export const makeSites = Effect.fn(function* (deps: {
         const floor = Math.max(min, credential === undefined ? 0 : accountOf(site).spacing[0]);
         // The user's own key, for the downloader that takes one.
         const siteKey = yield* siteKeyOf(site, runner.engine);
+        // Takes the site's turn for a call made again, or answers when to ask
+        // again: its cooldowns, its spacing and the account's hold for it as for
+        // any request.
+        const turnForAgain = Effect.gen(function* () {
+          const at = yield* now;
+          const account =
+            credential === undefined ? undefined : yield* accountPacing(site, at, factor);
+          const waits =
+            [...limits.values()].find((l) => l.until > at && covers(l, a)) ??
+            account ??
+            pacing(site, at, true, factor);
+          if (waits?.until !== undefined) return waits.until - at;
+          const gap = Math.round((yield* Random.nextBetween(min, max)) * 1000);
+          const p = paced.get(site);
+          if (p !== undefined) Object.assign(p, { last: at, gap });
+          if (credential === undefined) return undefined;
+          // One that can't be written, as on a full disk, isn't made yet.
+          const written = yield* Effect.exit(accountStarted(site, at));
+          return Exit.isFailure(written) ? UNWRITTEN_WAIT : undefined;
+        }).pipe(calledAgain.withPermits(1));
+        // Ends once the call that runs at `rate` is to be made again for another
+        // limit: in its turn, which nothing a person does passes, while that
+        // call goes on; so a new limit on a whole playlist reaches its running
+        // downloads one after another.  The new call goes on from what the old
+        // one wrote, in the same slot, under the same place in the site's cap
+        // and with the same sign-in.  With data gone stale it isn't made:
+        // ending the step to look its link up again would give up its slot.  Nor
+        // is it once the call is through with the site, and its slot given back;
+        // from `goesAgain` on, the call it takes the place of gives nothing back.
+        let goesAgain = false;
+        const anotherRate = (
+          own: NonNullable<typeof opts.speedLimit>,
+          mine: Limited,
+          rate: number | undefined,
+        ): Effect.Effect<undefined> =>
+          Effect.gen(function* () {
+            for (;;) {
+              yield* mine.changed.await;
+              mine.changed.closeUnsafe();
+              // Set back since, or its share is the lower one either way.
+              if (lease.rate(yield* own.now) === rate) continue;
+              if (mine.fromNextStart) {
+                yield* own.told;
+                continue;
+              }
+              const stale = !(yield* own.fresh);
+              if (stale !== (mine.stale ?? false)) {
+                mine.stale = stale;
+                yield* own.told;
+              }
+              if (stale) continue;
+              if (away) return yield* Effect.never;
+              const wait = yield* turnForAgain;
+              if (wait === undefined) {
+                if (away) return yield* Effect.never;
+                goesAgain = true;
+                return undefined;
+              }
+              yield* Effect.sleep(Duration.micros(BigInt(wait)));
+              mine.changed.openUnsafe();
+            }
+          });
         const work = Effect.gen(function* () {
           const connections = yield* settings.connections.pipe(Effect.orDie);
           // The engine's own requests go out as the attempt's identity.
@@ -7543,9 +7660,7 @@ export const makeSites = Effect.fn(function* (deps: {
             credential === undefined
               ? undefined
               : yield* Effect.orDie(copyFile(credential, scratch));
-          const ownLimit = opts.speedLimit === undefined ? undefined : yield* opts.speedLimit;
-          const rate = lease.rate(ownLimit);
-          const run: Run = {
+          const run: Omit<Run, "rate"> = {
             tools: tools.tools,
             http,
             ...(proofRule === undefined || !minting
@@ -7561,24 +7676,53 @@ export const makeSites = Effect.fn(function* (deps: {
             ...(cookies === undefined ? {} : { cookies }),
             ...(siteKey === undefined ? {} : { siteKey: { site, key: siteKey } }),
             spacing: floor === 0 ? unset : constant(floor * factor),
-            rate: rate === undefined ? unset : constant(rate),
             cacheDir,
             scratch,
             ...(connections === undefined
               ? {}
               : { connections: connectionsOf(connections, rule, identity) }),
           };
-          return yield* runner.attempt(
-            run,
-            report(step, answered),
-            route,
-            identity,
-            makeBrowser(routed, credential),
-            credential?.hash,
-            Effect.uninterruptible(
-              Effect.andThen(Effect.andThen(leave, answeredAll("through")), onProgress(step)),
-            ),
-          );
+          const callAt = (rate: number | undefined) =>
+            runner.attempt(
+              { ...run, rate: rate === undefined ? unset : constant(rate) },
+              report(step, answered),
+              route,
+              identity,
+              makeBrowser(routed, credential),
+              credential?.hash,
+              Effect.suspend(() =>
+                goesAgain
+                  ? Effect.void
+                  : Effect.uninterruptible(
+                      Effect.andThen(
+                        Effect.andThen(leave, answeredAll("through")),
+                        onProgress(step),
+                      ),
+                    ),
+              ),
+            );
+          const own = opts.speedLimit;
+          if (own === undefined) return yield* callAt(lease.rate());
+          // Known before its limit is read, so a change made meanwhile is told.
+          const mine: Limited = {
+            rateAt: lease.rate,
+            fromNextStart: own.fromNextStart,
+            changed: Latch.makeUnsafe(false),
+          };
+          limited.set(id, mine);
+          for (;;) {
+            mine.changed.closeUnsafe();
+            const rate = lease.rate(yield* own.now);
+            const again = mine.given !== undefined;
+            mine.given = { rate };
+            if (again) yield* own.told;
+            goesAgain = false;
+            const got = yield* Effect.raceFirst(
+              Effect.map(callAt(rate), (value) => ({ value })),
+              anotherRate(own, mine, rate),
+            );
+            if (got !== undefined) return got.value;
+          }
         }).pipe(
           Effect.scoped,
           Effect.provide(Layer.merge(host.spawner, NodeFileSystem.layer)),
@@ -10048,8 +10192,7 @@ export const makeSites = Effect.fn(function* (deps: {
           readonly fresh: boolean;
           readonly came: (begunAgain: boolean) => Effect.Effect<void>;
         };
-        // The download's own speed limit, read as each attempt's call begins.
-        readonly speedLimit?: Effect.Effect<number | undefined>;
+        readonly speedLimit?: OwnLimit;
       } = {},
     ) => {
       // Data its look-up got with an account at its own link's site goes out
@@ -10201,7 +10344,14 @@ export const makeSites = Effect.fn(function* (deps: {
                   who,
                   link: fetchData.link,
                   ...(more.role === undefined ? {} : { role: more.role }),
-                  ...(more.speedLimit === undefined ? {} : { speedLimit: more.speedLimit }),
+                  ...(more.speedLimit === undefined
+                    ? {}
+                    : {
+                        speedLimit: {
+                          ...more.speedLimit,
+                          fresh: Effect.map(freshFor(fetchData), (d) => d !== undefined),
+                        },
+                      }),
                 },
               ),
             )
@@ -10501,6 +10651,19 @@ export const makeSites = Effect.fn(function* (deps: {
       draining = true;
       return FiberMap.clear(fibers);
     }),
+    // The own speed limit of these tasks' downloads may be another now: each
+    // that runs is fetched on at its new rate as soon as its turn at the site
+    // comes, or from its next start (`limitedLater`).  Never waits.
+    speedLimitsChanged: (tasks: ReadonlySet<string>) =>
+      Effect.sync(() => {
+        for (const [id, l] of limited) if (tasks.has(taskOfStepId(id))) l.changed.openUnsafe();
+      }),
+    // Why a running fetch goes at another rate than `limit` gives, or undefined.
+    limitedLater: (step: StepRef, limit: number | undefined): LimitedLater | undefined => {
+      const l = limited.get(stepId(step));
+      if (l?.given === undefined || l.rateAt(limit) === l.given.rate) return undefined;
+      return l.fromNextStart ? "begins_again" : l.stale === true ? "looked_up_again" : "waits_turn";
+    },
     running: (step: StepRef) => isRunning(stepId(step)),
     // What a result fetched from `fetchData` was made by: its downloader,
     // and the identity its look-up went out as.

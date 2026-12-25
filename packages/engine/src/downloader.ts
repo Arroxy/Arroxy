@@ -44,6 +44,10 @@ export interface Progress {
 }
 export interface DownloaderReport extends Report {
   readonly strategy: (s: string) => Effect.Effect<void>; // such as yt-dlp's player client
+  // On a fetch: nothing says that its site can go on in the middle of a file
+  // this call is fetching, so one stopped now may begin again.  Absent where
+  // nobody asks.
+  readonly mayBeginAgain?: Effect.Effect<void>;
 }
 export interface ProbeReport extends DownloaderReport {
   // A probe given a walk on a link that is a list reports it here: `list`

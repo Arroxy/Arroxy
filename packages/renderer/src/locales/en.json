@@ -1032,6 +1032,7 @@
     "own": "{reach, select, entries {Set for this list} other {Set for this download}}",
     "speedLimit": "Speed limit",
     "speedLimitFrom": "{from, select, list {Set on its list} other {Set for everything added with it}}",
+    "speedLimitLater": "{why, select, begins_again {When this download next starts: a change now could start the file over} looked_up_again {When this download next starts: its link has to be looked up again} other {As soon as this site takes another request}}",
     "ownLater": "{reach, select, entries {Set for this list} other {Set for this download}} · {when}",
     "changes": "{count, plural, one {# change} other {# changes}}",
     "clear": "Clear {choice}",

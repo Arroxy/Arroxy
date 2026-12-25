@@ -6264,6 +6264,10 @@
           "note": "Name of one step in the lines of a download's steps, shown by `task show`: the image that belongs to a whole list is made as a JPEG file in the list's folder."
         }
       },
+      "speedLimitLater": {
+        "text": "{why, select, begins_again {the new speed limit holds when this download next starts: a change now could start the file over} looked_up_again {the new speed limit holds when this download next starts: its link has to be looked up again} other {the new speed limit holds as soon as this site takes another request}}",
+        "note": "Line of a running download's details on the command line, when its speed limit was changed or cleared but the change doesn't hold yet. begins_again: the site can't continue a stopped file, or nothing says that it can, so following the change now could throw away what is downloaded. looked_up_again: the link's address is too old to ask with again. Its next start is after a pause or a lost connection. The last one is a wait of seconds to minutes, as Arroxy spaces its requests to a site."
+      },
       "speedLimitOfAdd": {
         "text": "speed limit: {limit}, set for everything added with it",
         "note": "Line of a download's details on the command line, when it follows the speed limit set for all the links added together with it. {limit} is a speed with its bytes a second, such as 2 MB/s (2000000)."

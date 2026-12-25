@@ -3663,6 +3663,10 @@
       "text": "{from, select, list {Set on its list} other {Set for everything added with it}}",
       "note": "Small caption under the Speed limit row of a download that has no limit of its own: it follows the one set on the playlist or channel it came from (list), or the one set for all the links added together with it."
     },
+    "speedLimitLater": {
+      "text": "{why, select, begins_again {When this download next starts: a change now could start the file over} looked_up_again {When this download next starts: its link has to be looked up again} other {As soon as this site takes another request}}",
+      "note": "Small caption under the Speed limit row of a running download whose limit was just changed: when the change holds, since it doesn't yet. begins_again: the site can't continue a stopped file, or nothing says that it can, so following the change now could throw away what is downloaded. looked_up_again: the link's address is too old to ask with again. Its next start is after a pause or a lost connection. The last one is a wait of seconds to minutes, as Arroxy spaces its requests to a site."
+    },
     "ownLater": {
       "text": "{reach, select, entries {Set for this list} other {Set for this download}} · {when}",
       "note": "Caption under an option value set by hand, then a time or condition. {reach} makes it say list or single download; {when} says when the value can still be edited."

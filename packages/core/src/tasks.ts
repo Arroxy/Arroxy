@@ -9095,7 +9095,11 @@ export const makeTasks = (
                   },
                 }
               : {}),
-            speedLimit: speedLimitNow(t.id),
+            speedLimit: {
+              now: speedLimitNow(t.id),
+              fromNextStart: beginsAgain(t),
+              told: events.publish({ type: "task", key: t.id }),
+            },
           },
         );
         if (r._tag === "started" && isMain) {
@@ -12060,6 +12064,18 @@ export const makeTasks = (
         if (!(yield* sites().intoTurn(step))) yield* sites().stop(step);
       }
     });
+  // Whether a file is known to begin again from nothing at its next start: its
+  // site can't continue it, or a person's own link's had to already.
+  const beginsAgain = (t: TaskFacts) => {
+    const s = linkStateOf(t);
+    return (
+      parse<Offer>(t.offer)?.file?.restarts === true ||
+      s.fresh !== undefined ||
+      s.odd === true ||
+      (s.overs ?? 0) > 0
+    );
+  };
+
   // The limit a task's downloads follow now, as an attempt's call asks for it.
   const speedLimitNow = (id: string) =>
     Effect.gen(function* () {
@@ -12108,10 +12124,13 @@ export const makeTasks = (
       // The events alone, without `hub`'s look at each one's section, sizes
       // and lists: a limit moves none of them, and it may reach thousands.
       yield* sql.afterCommit(
-        events.publishAll([
-          ...[...reached].map((key) => ({ type: "task" as const, key })),
-          ...(onAdd ? [{ type: "add" as const, key: a.key }] : []),
-        ]),
+        Effect.andThen(
+          sites().speedLimitsChanged(reached),
+          events.publishAll([
+            ...[...reached].map((key) => ({ type: "task" as const, key })),
+            ...(onAdd ? [{ type: "add" as const, key: a.key }] : []),
+          ]),
+        ),
       );
     });
 
@@ -17812,6 +17831,7 @@ export const makeTasks = (
       const onAdd = yield* landsOnAdd(t, a);
       const ownLimit = onAdd ? a.speed_limit : t.speed_limit;
       const followed = speedLimitOf(t, a);
+      const limitedLater = sites().limitedLater(stepRef(t, "fetch"), followed?.limit);
       const facts = factsOf(t, a, q, {
         older: older.length > 0,
         tryable: t.ended === null && tryable(t),
@@ -17941,6 +17961,7 @@ export const makeTasks = (
         ...(followed === undefined
           ? {}
           : { followsSpeedLimit: onAdd ? { limit: followed.limit, from: "own" } : followed }),
+        ...(limitedLater === undefined ? {} : { speedLimitLater: limitedLater }),
         ...(handedKeys(mine, profileOf(t, a), t.pin).length === 0
           ? {}
           : { handed: handedKeys(mine, profileOf(t, a), t.pin) }),

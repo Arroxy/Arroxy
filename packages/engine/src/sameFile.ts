@@ -240,9 +240,18 @@ const ask = (
     };
   }).pipe(Effect.scoped);
 
-/** What the site says of the file now, by one byte of it. */
-export const see = (a: Asked): Effect.Effect<Seen, NotServed | NoAnswer> =>
-  Effect.map(ask(a, 0, 0), (s) => s.seen);
+// It can't start in the middle, or gives nothing to tell its version by.
+const restartsOf = ({ seen, bytes }: Served): { readonly restarts?: true } =>
+  bytes !== undefined &&
+  (seen.size !== undefined || seen.tag !== undefined || seen.date !== undefined)
+    ? {}
+    : { restarts: true };
+
+/** What the site says of the file now, by one byte of it; `restarts` as `Looked`'s. */
+export const see = (
+  a: Asked,
+): Effect.Effect<Seen & { readonly restarts?: true }, NotServed | NoAnswer> =>
+  Effect.map(ask(a, 0, 0), (s) => ({ ...s.seen, ...restartsOf(s) }));
 
 /** Whether the site says the file has no bytes; a site that gives no answer doesn't. */
 export const isEmpty = (a: Asked): Effect.Effect<boolean> =>
@@ -263,16 +272,16 @@ export interface Looked {
 const START = 4096;
 /** Looks at a file before its download, by its first few bytes. */
 export const look = (a: Asked): Effect.Effect<Looked, NotServed | NoAnswer> =>
-  Effect.map(ask(a, 0, START - 1, true), ({ seen, bytes, name, type, start }) => ({
-    start: start ?? new Uint8Array(),
-    ...(seen.size === undefined ? {} : { size: seen.size }),
-    ...(name === undefined ? {} : { name }),
-    ...(type === undefined ? {} : { type }),
-    ...(bytes !== undefined &&
-    (seen.size !== undefined || seen.tag !== undefined || seen.date !== undefined)
-      ? {}
-      : { restarts: true as const }),
-  }));
+  Effect.map(ask(a, 0, START - 1, true), (served) => {
+    const { seen, name, type, start } = served;
+    return {
+      start: start ?? new Uint8Array(),
+      ...(seen.size === undefined ? {} : { size: seen.size }),
+      ...(name === undefined ? {} : { name }),
+      ...(type === undefined ? {} : { type }),
+      ...restartsOf(served),
+    };
+  });
 
 const differ = <A>(a: A | undefined, b: A | undefined) =>
   a !== undefined && b !== undefined && a !== b;

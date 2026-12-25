@@ -391,6 +391,8 @@ const setup = Effect.gen(function* () {
         return { _tag: "started" } as const;
       }),
     segments: () => Effect.succeed({ _tag: "started" } as const),
+    speedLimitsChanged: () => Effect.void,
+    limitedLater: () => undefined,
     running: (step: StepRef) => running.has(stepId(step)),
     stop: (step: StepRef) =>
       Effect.andThen(

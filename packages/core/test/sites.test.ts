@@ -89,6 +89,7 @@ import {
   type PageAnswer,
   type Probed,
   type OwnEnded,
+  type OwnLimit,
   type SitesWalk,
   type WalkRow,
   siteRules,
@@ -517,7 +518,7 @@ const setupWith = (
       readonly request?: "subtitles" | "thumbnail";
       readonly role?: "extra";
       // The download's own speed limit.
-      readonly speedLimit?: number;
+      readonly speedLimit?: number | OwnLimit;
     };
     const probe = (task: string, link: string, x: Options = {}) =>
       sites.probe(
@@ -546,7 +547,14 @@ const setupWith = (
         {
           ...(x.request === undefined ? {} : { request: x.request }),
           ...(x.role === undefined ? {} : { role: x.role }),
-          ...(x.speedLimit === undefined ? {} : { speedLimit: Effect.succeed(x.speedLimit) }),
+          ...(x.speedLimit === undefined
+            ? {}
+            : {
+                speedLimit:
+                  typeof x.speedLimit === "number"
+                    ? { now: Effect.succeed(x.speedLimit), fromNextStart: false, told: Effect.void }
+                    : x.speedLimit,
+              }),
         },
       );
     // A playback's step, apart from the task's own fetch; `ready` hears the
@@ -2564,6 +2572,118 @@ it.effect(
         expect(yield* call.run.rate.get, `${speedLimit} and ${own}`).toBe(rate);
         yield* h.finish(call, { ok: [] });
       }
+    }),
+);
+
+it.effect(
+  "a speed limit changed while its download runs holds at once: the download goes on at the new rate in the slot it has, once its site's spacing lets it ask again, and ends once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { network: 1 } });
+      h.set.gentle = "off";
+      yield* h.probe("a", "https://example.org/a");
+      const a = yield* h.call;
+      const data = ((yield* h.finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
+        .fetchData;
+      yield* TestClock.adjust("10 seconds");
+      let limit: number | undefined = 300_000;
+      const now = Effect.sync(() => limit);
+      const changedTo = (to: number | undefined) =>
+        Effect.suspend(() => {
+          limit = to;
+          return h.sites.speedLimitsChanged(new Set(["a"]));
+        });
+      const told = Effect.void;
+      yield* h.fetch("a", "example.org", data, { speedLimit: { now, fromNextStart: false, told } });
+      const later = () => h.sites.limitedLater(h.step("a", "fetch"), limit);
+      const first = yield* h.call;
+      expect(yield* first.run.rate.get).toBe(300_000);
+
+      yield* changedTo(100_000);
+      yield* TestClock.adjust("1 millis");
+      expect(yield* Deferred.isDone(first.closed)).toBe(false);
+      expect(later()).toBe("waits_turn");
+      yield* TestClock.adjust("1 seconds");
+      const second = yield* h.call;
+      expect(yield* second.run.rate.get).toBe(100_000);
+      expect(later()).toBeUndefined();
+      expect(yield* Deferred.isDone(first.closed)).toBe(true);
+      const other = yield* h.fetch("b", "vimeo.com", data);
+      expect(other._tag === "hold" && other.hold.code).toBe("slot");
+
+      // Set back before its turn came, it goes on as it is.
+      yield* changedTo(50_000);
+      yield* changedTo(100_000);
+      yield* TestClock.adjust("10 seconds");
+      expect(yield* Deferred.isDone(second.closed)).toBe(false);
+      yield* changedTo(undefined);
+      yield* TestClock.adjust("10 seconds");
+      const third = yield* h.call;
+      expect(yield* third.run.rate.get).toBeUndefined();
+      expect((yield* h.finish(third, { ok: [] })).e._tag).toBe("done");
+
+      // A file its site can't continue downloads on, and the limit waits,
+      // known beforehand or as its downloader says once it runs.
+      for (const fromNextStart of [true, false]) {
+        limit = undefined;
+        yield* TestClock.adjust("10 seconds");
+        yield* h.fetch("a", "example.org", data, { speedLimit: { now, fromNextStart, told } });
+        const whole = yield* h.call;
+        if (!fromNextStart) yield* whole.report.mayBeginAgain!;
+        expect(later()).toBeUndefined();
+        yield* changedTo(100_000);
+        yield* TestClock.adjust("10 seconds");
+        expect(yield* Deferred.isDone(whole.closed)).toBe(false);
+        expect(later()).toBe("begins_again");
+        yield* h.finish(whole, { ok: [] });
+        expect(later()).toBeUndefined();
+      }
+    }),
+);
+
+it.effect(
+  "a new speed limit for several running downloads of one site asks it again for one after another, each after its spacing, and stops none whose address is too old to ask with",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      yield* h.probe("a", "https://example.org/a");
+      const a = yield* h.call;
+      const data = ((yield* h.finish(a, { ok: probed(a.link) })).e as { value: Probed }).value
+        .fetchData;
+      let limit = 300_000;
+      const speedLimit = { now: Effect.sync(() => limit), fromNextStart: false, told: Effect.void };
+      const staleAt = "1970-01-01T00:01:00.000Z";
+      for (const task of ["a", "b"]) {
+        yield* TestClock.adjust("10 seconds");
+        const folder = path.join(h.dir, task);
+        fs.mkdirSync(folder);
+        yield* h.fetch(task, "example.org", { ...data, staleAt }, { speedLimit, folder });
+      }
+      const old = [yield* h.call, yield* h.call];
+      const running = Effect.map(
+        Effect.forEach(old, (c) => Deferred.isDone(c.closed)),
+        (closed) => closed.filter((x) => !x).length,
+      );
+      const change = (to: number) =>
+        Effect.suspend(() => {
+          limit = to;
+          return h.sites.speedLimitsChanged(new Set(["a", "b"]));
+        });
+      yield* TestClock.adjust("10 seconds");
+      yield* change(100_000);
+      old.push(yield* h.call);
+      yield* TestClock.adjust("1 millis");
+      expect(yield* running).toBe(2);
+      yield* TestClock.adjust("2 seconds");
+      old.push(yield* h.call);
+      expect(yield* running).toBe(2);
+
+      yield* TestClock.adjust("1 minute");
+      yield* change(50_000);
+      yield* TestClock.adjust("10 seconds");
+      expect(yield* running).toBe(2);
+      expect(h.sites.limitedLater(h.step("a", "fetch"), limit)).toBe("looked_up_again");
     }),
 );
 
