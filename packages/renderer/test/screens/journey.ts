@@ -18,6 +18,7 @@ import { type PreviewServer, preview } from "vite";
 import { inject, onTestFinished } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { endScenario, keepLogs, type OpenScenario, openScenario } from "@arroxy/dev/journey";
+import { programs } from "@arroxy/dev/testPrograms";
 import { finishFirstStart, scenarios } from "@arroxy/dev/scenarios";
 import { corePath } from "../../dev/core.ts";
 import { bareTextButtons } from "./bareText.ts";
@@ -250,7 +251,7 @@ export async function journey(
   const open = async (): Promise<Journey<Opened>> => {
     const up =
       typeof which === "string"
-        ? await openScenario(which, folder, inject("programs"))
+        ? await openScenario(which, folder, programs)
         : await which.open(folder);
     // A core a test starts itself is one whose person has been through first
     // start, as a scenario's is (dev `runScenario`).

@@ -15,7 +15,8 @@
     "@arroxy/fixture-site": "workspace:*",
     "@arroxy/manifest": "workspace:*",
     "@arroxy/os": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "vite": "catalog:"
   },
   "devDependencies": {
     "vitest": "catalog:"

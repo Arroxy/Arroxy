@@ -5,8 +5,8 @@
 // packages run on, and that yt-dlp can use it to solve a site's script.
 
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { expect, it, onTestFinished } from "@effect/vitest";
+import { programs } from "@arroxy/dev/testPrograms";
 import packageJson from "../../../package.json" with { type: "json" };
 import {
   electron as wanted,
@@ -22,8 +22,6 @@ const run = (args: ReadonlyArray<string>, input = "") =>
     input,
     encoding: "utf8",
   });
-
-const cli = fileURLToPath(new URL("../../cli/src/main.ts", import.meta.url));
 
 // `>=24.15 <25`: the floor jsdom, in the bgutils tool, needs.
 const floor = /[\d.]+/.exec(packageJson.engines.node)![0].split(".").map(Number);
@@ -43,7 +41,7 @@ it("the daemon runs on Electron when the run asks for it, and its Node meets the
     await d.exited;
   });
   await d.next("ready");
-  const r = spawnSync(runtime, [cli, "--json", "diagnostics", "show"], {
+  const r = spawnSync(runtime, [programs.cli, "--json", "diagnostics", "show"], {
     env: { PATH: process.env["PATH"] ?? "", ARROXY_DATA: data, ...runtimeEnvironment },
     encoding: "utf8",
   });

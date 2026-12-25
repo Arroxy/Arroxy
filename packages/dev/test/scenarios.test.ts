@@ -9,9 +9,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "vitest";
 import { openScenario } from "../src/journey.ts";
-import { checkout } from "../src/logged.ts";
 import { runScenario } from "../src/scenarios.ts";
 import { siteEnded } from "../src/site.ts";
+import { programs } from "../src/testPrograms.ts";
 import { get, reaches, scenarioRun, scenariosOfPart } from "./scenarios.shared.ts";
 
 const { folder } = scenarioRun();
@@ -24,11 +24,10 @@ it.each(scenariosOfPart(0))(
 
 // Stopped as a person stops a core, not by the dev command.
 const stopCore = (data: string) =>
-  spawnSync(
-    process.execPath,
-    [path.join(checkout, "packages/cli/src/main.ts"), "daemon", "stop", "--yes"],
-    { env: { ...process.env, ARROXY_DATA: data }, encoding: "utf8" },
-  ).status;
+  spawnSync(process.execPath, [programs.cli, "daemon", "stop", "--yes"], {
+    env: { ...process.env, ARROXY_DATA: data },
+    encoding: "utf8",
+  }).status;
 
 // Once its daemon is gone the site ends on its own, saying so; one
 // `siteEnded` had to kill would say nothing.
@@ -42,7 +41,7 @@ const endedByItself = async (at: string) => {
 
 it("a scenario's fixture site ends by itself once its daemon is stopped", async () => {
   const at = folder();
-  const ran = await runScenario("item-question", at);
+  const ran = await runScenario("item-question", at, programs);
   expect(ran._tag).toBe("reached");
   expect(stopCore(ran.data)).toBe(0);
   await endedByItself(at);
@@ -50,17 +49,17 @@ it("a scenario's fixture site ends by itself once its daemon is stopped", async 
 
 it("a rerun stops what still runs in the scenario's folder and makes the folder anew", async () => {
   const at = folder();
-  const first = await runScenario("item-question", at);
+  const first = await runScenario("item-question", at, programs);
   expect(first._tag).toBe("reached");
   fs.writeFileSync(path.join(at, "left.txt"), "from the first run");
-  const second = await runScenario("item-question", at);
+  const second = await runScenario("item-question", at, programs);
   expect(second._tag).toBe("reached");
   expect(fs.existsSync(path.join(at, "left.txt"))).toBe(false);
 });
 
 it("a scenario whose core looks out as it starts starts its core twice, and its fixture site ends by itself once the second start is stopped", async () => {
   const at = folder();
-  const ran = await runScenario("update-offer", at);
+  const ran = await runScenario("update-offer", at, programs);
   expect(ran._tag).toBe("reached");
   const starts = fs.readFileSync(path.join(at, "daemon.log"), "utf8").match(/"event":"ready"/g);
   expect(starts).toHaveLength(2);
@@ -70,7 +69,7 @@ it("a scenario whose core looks out as it starts starts its core twice, and its 
 
 it("a journey opens a scenario on its data folder, pulls its levers, and stops it, after which they refuse, even with its record left behind", async () => {
   const at = folder();
-  const s = await openScenario("held-step", at);
+  const s = await openScenario("held-step", at, programs);
   expect((await get(s.data, s.refs[0]!))["ref"]).toEqual(s.refs[0]);
   await s.pull("rate-limit", "off");
   await expect(s.pull("nope")).rejects.toThrow("no lever nope");

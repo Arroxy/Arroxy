@@ -9,20 +9,15 @@ import path from "node:path";
 import type { TestProject } from "vitest/node";
 import { endScenario } from "@arroxy/dev/journey";
 import { reaped } from "@arroxy/dev/reaper";
-import type { Programs } from "@arroxy/dev/scenarios";
-import { bundlePrograms } from "./programs.ts";
 
 declare module "vitest" {
   export interface ProvidedContext {
     /** The run's folder, where each journey makes its own. */
     journeys: string;
-    /** The daemon and fixture site every journey starts, as bundles. */
-    programs: Programs;
   }
 }
 
 export default async function setup(project: TestProject) {
-  project.provide("programs", await bundlePrograms());
   // Never a sweep of the temp folder, which other checkouts' runs share.
   const journeys = mkdtempSync(path.join(tmpdir(), "arroxy-journeys-"));
   project.provide("journeys", journeys);

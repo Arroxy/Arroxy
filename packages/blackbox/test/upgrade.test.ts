@@ -15,11 +15,11 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "@effect/vitest";
 import { Effect, Result, Stream } from "effect";
 import { connect, stop } from "@arroxy/client/node/connect";
+import { programs } from "@arroxy/dev/testPrograms";
 import * as fixture from "@arroxy/fixture-site/site";
 import { oldStore } from "../../os/test/oldStore.ts";
 import { runtime, runtimeEnvironment, startDaemon, tempFolder } from "./daemon.ts";
 
-const cli = fileURLToPath(new URL("../../cli/src/main.ts", import.meta.url));
 // Hand-written, modeled on old Arroxy 0.7.4's settings.json, with its
 // sign-in source set to a browser (packages/core/test/old-arroxy/README.md).
 const settings = fileURLToPath(
@@ -28,7 +28,7 @@ const settings = fileURLToPath(
 
 const arroxy = (dataFolder: string, ...args: ReadonlyArray<string>) =>
   new Promise<{ readonly code: number | null; readonly stdout: string }>((resolve) => {
-    const child = spawn(runtime, [cli, ...args], {
+    const child = spawn(runtime, [programs.cli, ...args], {
       env: { PATH: process.env["PATH"] ?? "", ARROXY_DATA: dataFolder, ...runtimeEnvironment },
       stdio: ["ignore", "pipe", "inherit"],
     });

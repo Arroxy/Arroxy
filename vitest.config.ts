@@ -253,6 +253,7 @@ export const globsUncached = {
  * renderer build) lists it first: they are heavy work too.
  */
 const HEAVY = "scripts/heavy.setup.ts";
+const PROGRAMS = "packages/dev/test/programs.setup.ts";
 const PROGRESS = "./scripts/vitest-progress.ts";
 
 /**
@@ -348,6 +349,7 @@ export default defineConfig({
         test: {
           name: "processes",
           include: [...startsProcesses, `!${realTools}`, ...leftOut.map((f) => `!${f}`)],
+          globalSetup: [HEAVY, PROGRAMS],
           testTimeout: STARTS,
           hookTimeout: STARTS,
         },
@@ -364,6 +366,7 @@ export default defineConfig({
           // in a project replaces the root's, and with it the CLI's
           // `--exclude` (test:local's).
           include: [realTools, ...realToolsAt120.map((f) => `!${f}`), `!${screensTools}`],
+          globalSetup: [HEAVY, PROGRAMS],
           testTimeout: STARTS,
           hookTimeout: STARTS,
         },
@@ -373,6 +376,7 @@ export default defineConfig({
         test: {
           name: "real tools, 120 s",
           include: realToolsAt120,
+          globalSetup: [HEAVY, PROGRAMS],
           testTimeout: STARTS,
           hookTimeout: STARTS,
         },
@@ -403,7 +407,9 @@ export default defineConfig({
           include: journeys,
           // Vitest runs a project's setups before it orders the files, so a
           // run that leaves these out must not build the renderer for them.
-          ...(windowShut ? {} : { globalSetup: [HEAVY, "packages/shell/test/journey.setup.ts"] }),
+          ...(windowShut
+            ? {}
+            : { globalSetup: [HEAVY, PROGRAMS, "packages/shell/test/journey.setup.ts"] }),
           fileParallelism: false,
           testTimeout: STARTS,
           hookTimeout: STARTS,
@@ -437,6 +443,7 @@ export default defineConfig({
                 include: [...(screensPicked ?? [screens]), `!${screensTools}`],
                 globalSetup: [
                   HEAVY,
+                  PROGRAMS,
                   "packages/renderer/test/screens/serve.ts",
                   "packages/renderer/test/screens/journeys.setup.ts",
                 ],
@@ -458,6 +465,7 @@ export default defineConfig({
           include: [screensTools],
           globalSetup: [
             HEAVY,
+            PROGRAMS,
             "packages/renderer/test/screens/serve.ts",
             "packages/renderer/test/screens/journeys.setup.ts",
           ],

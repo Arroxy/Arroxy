@@ -14,6 +14,8 @@ import * as fixture from "@arroxy/fixture-site/site";
 import { makeCore } from "../../mcp/src/core.ts";
 import { type Daemon, runtime, runtimeEnvironment, startDaemon, tempFolder } from "./daemon.ts";
 
+// The command's source, not its bundle (@arroxy/dev/testPrograms): it loads the
+// adapter by its package's name as it runs, which no bundle holds.
 const main = fileURLToPath(new URL("../../cli/src/main.ts", import.meta.url));
 const RESULT_LIMIT = 20_000;
 

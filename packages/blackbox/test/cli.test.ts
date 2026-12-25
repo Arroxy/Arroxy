@@ -7,15 +7,13 @@
 import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { connect } from "@arroxy/client/node/connect";
+import { programs } from "@arroxy/dev/testPrograms";
 import * as fixture from "@arroxy/fixture-site/site";
 import { shellWord } from "@arroxy/os/commandLine";
 import { type Daemon, runtime, runtimeEnvironment, startDaemon, tempFolder } from "./daemon.ts";
-
-const main = fileURLToPath(new URL("../../cli/src/main.ts", import.meta.url));
 
 interface Run {
   readonly code: number | null;
@@ -25,7 +23,7 @@ interface Run {
 
 const arroxy = (dataFolder: string, ...args: ReadonlyArray<string>) =>
   new Promise<Run>((resolve) => {
-    const child = spawn(runtime, [main, ...args], {
+    const child = spawn(runtime, [programs.cli, ...args], {
       env: { PATH: process.env["PATH"] ?? "", ARROXY_DATA: dataFolder, ...runtimeEnvironment },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -99,7 +97,7 @@ it("exits 4 when its core goes away while it follows", async () => {
   const data = tempFolder("cli-gone");
   const d = startDaemon(data);
   await d.next("ready");
-  const child = spawn(runtime, [main, "--json", "task", "watch"], {
+  const child = spawn(runtime, [programs.cli, "--json", "task", "watch"], {
     env: { PATH: process.env["PATH"] ?? "", ARROXY_DATA: data, ...runtimeEnvironment },
     stdio: ["ignore", "pipe", "pipe"],
   });

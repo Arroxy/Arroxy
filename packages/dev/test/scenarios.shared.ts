@@ -10,6 +10,7 @@ import { connect } from "@arroxy/client/node/connect";
 import { reaped } from "../src/reaper.ts";
 import { nothingRuns, runScenario, scenarios, stopScenario } from "../src/scenarios.ts";
 import { runningSite } from "../src/site.ts";
+import { programs } from "../src/testPrograms.ts";
 
 type Obj = { readonly [k: string]: any };
 
@@ -68,7 +69,7 @@ export const get = (data: string, ref: Obj) =>
  */
 export const reaches = (folder: () => string) => async (name: string) => {
   const at = folder();
-  const ran = await runScenario(name, at);
+  const ran = await runScenario(name, at, programs);
   expect(ran._tag, JSON.stringify(ran)).toBe("reached");
   if (ran._tag !== "reached") return;
   // One session for them all: a scenario at scale returns about 150.

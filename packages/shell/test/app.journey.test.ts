@@ -29,6 +29,7 @@ import { afterAll, afterEach, expect, it, onTestFinished } from "vitest";
 import type { ExploreToasts } from "@arroxy/client/explore";
 import { connect, hello, released, stop } from "@arroxy/client/node/connect";
 import { keepLogs, openScenario, type OpenScenario } from "@arroxy/dev/journey";
+import { programs } from "@arroxy/dev/testPrograms";
 import { reaped } from "@arroxy/dev/reaper";
 import { selfSigned } from "@arroxy/dev/selfSigned";
 import * as fixture from "@arroxy/fixture-site/site";
@@ -224,7 +225,7 @@ afterAll(() => {
 const build = async (name: string): Promise<Running> => {
   const folder = fs.mkdtempSync(path.join(run, "journey-"));
   const began = performance.now();
-  const scenario = await openScenario(name, folder);
+  const scenario = await openScenario(name, folder, programs);
   const reached: Array<string> = [];
   const reach = (what: string) =>
     void reached.push(`${what} ${Math.round(performance.now() - began)} ms`);

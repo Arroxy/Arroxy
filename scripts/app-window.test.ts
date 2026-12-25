@@ -45,6 +45,7 @@ ${file === PLAIN ? "" : `${onIt(rule)}real.opensWindow(import.meta.filename);\n`
     );
   write(BUILD, `${required}export default () => { ${mark(BUILD)}; };\n`);
   write("scripts/heavy.setup.ts", "export default () => {};\n");
+  write("packages/dev/test/programs.setup.ts", "export default () => {};\n");
   write(
     "vitest.config.ts",
     `${onIt(pathToFileURL(path.join(checkout, "vitest.config.ts")).href)}export default real.default;\n`,

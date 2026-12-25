@@ -10,10 +10,9 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll } from "@effect/vitest";
 import { Effect, Stream } from "effect";
 import { connect, forceStop } from "@arroxy/client/node/connect";
+import { programs } from "@arroxy/dev/testPrograms";
 import { userDataFolder } from "@arroxy/os/dataFolder";
 import { daemonEnvironment } from "@arroxy/os/environment";
-
-const main = fileURLToPath(new URL("../../core/src/main.ts", import.meta.url));
 
 /**
  * The program that runs the daemon and the CLI: this process's Node, or, when
@@ -242,7 +241,7 @@ export const startDaemon = (
     ...(fixtureSite ? ["--fixture-site"] : []),
     ...(allAreas ? ["--all-areas"] : []),
   ];
-  const child = spawn(runtime, [main, ...flags, ...args], {
+  const child = spawn(runtime, [programs.daemon, ...flags, ...args], {
     env: { ...daemonEnvironment(home), ...runtimeEnvironment },
     stdio: ["ignore", "pipe", "pipe"],
   });
