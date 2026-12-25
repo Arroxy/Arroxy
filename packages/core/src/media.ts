@@ -111,7 +111,13 @@ import {
   type SubtitleFormat,
 } from "./media-subtitles.ts";
 import { type Song, tagsHold, wordsOf } from "./lyrics.ts";
-import { isJpeg, type OutputInput, type OutputKey, outputMakers } from "./media-outputs.ts";
+import {
+  captionText,
+  isJpeg,
+  type OutputInput,
+  type OutputKey,
+  outputMakers,
+} from "./media-outputs.ts";
 import type { Transcribed } from "./media-transcript.ts";
 import {
   type Ended,
@@ -2962,8 +2968,9 @@ export const makeMedia = Effect.fn(function* (
           }
           const subtitles = input.embed?.subtitles ?? [];
           const texts = yield* Effect.forEach(subtitles, (f) =>
-            Effect.map(disk(files.read(f.path)), (b) =>
-              b === undefined ? undefined : decodeText(b),
+            // One too large to read counts as one that can't be.
+            Effect.map(disk(captionText(files, f.path)), (read) =>
+              read === "too_large" ? undefined : read,
             ),
           );
           const cover = input.embed?.cover?.path;
@@ -3500,8 +3507,8 @@ export const makeMedia = Effect.fn(function* (
           // any other goes.
           const container = input.container;
           const sources = yield* Effect.forEach(input.subtitles ?? [], (f) =>
-            Effect.map(disk(files.read(f.path)), (b) => {
-              const text = b === undefined ? undefined : decodeText(b);
+            Effect.map(disk(captionText(files, f.path)), (read) => {
+              const text = read === "too_large" ? undefined : read;
               return { f, text, served: servedOf(f.path, text) };
             }),
           );

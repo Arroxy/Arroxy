@@ -211,17 +211,19 @@ export const isJpeg = (b: Uint8Array | undefined): boolean =>
 
 const madeOf = (p: string): Made => ({ files: [{ path: p }], notices: [] });
 
-/** The most bytes of a caption track a maker reads; a larger one is refused unread, so a hostile file can't exhaust the daemon. */
+/** The most bytes of a caption track the core reads; a larger one is never read, so a hostile file can't exhaust the daemon. */
 export const MAX_CAPTION_BYTES = 50 * 1024 * 1024;
 
-// A caption track's text, measured before it is read: `too_large` past
-// `MAX_CAPTION_BYTES`, undefined when nothing is there.
-const captionText = (ctx: MakeContext, p: string) =>
+/**
+ * A caption track's text, the one way the core reads one: measured before it
+ * is read, `too_large` past `MAX_CAPTION_BYTES`, undefined when nothing is there.
+ */
+export const captionText = (files: Pick<Host["files"], "stat" | "read">, p: string) =>
   Effect.gen(function* () {
-    const size = (yield* ctx.disk(ctx.files.stat(p)))?.size;
+    const size = (yield* files.stat(p))?.size;
     if (size === undefined) return undefined;
     if (size > MAX_CAPTION_BYTES) return "too_large" as const;
-    const bytes = yield* ctx.disk(ctx.files.read(p));
+    const bytes = yield* files.read(p);
     return bytes === undefined ? undefined : decodeText(bytes);
   });
 
@@ -267,14 +269,14 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
         const out: Array<Made["files"][number]> = [];
         const notices: Array<MediaNotice> = [];
         for (const [n, track] of input.tracks.entries()) {
-          const bytes = yield* ctx.disk(ctx.files.read(track.path));
-          if (bytes === undefined)
+          const read = yield* ctx.disk(captionText(ctx.files, track.path));
+          if (read === undefined)
             return yield* Effect.fail({ _tag: "unmade" as const, output: "subtitles" });
-          const text = decodeText(bytes);
+          const text = read === "too_large" ? undefined : read;
           const served = servedOf(track.path, text);
           const base = `subtitle.${n}.${track.language}`;
           const converted =
-            served === "bitmap"
+            served === "bitmap" || text === undefined
               ? undefined
               : convertSubtitles(served, text, format, { automatic: track.automatic, kept });
           let to: string;
@@ -283,7 +285,7 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
             to = path.join(folder, `${base}${path.extname(track.path)}`);
             yield* ctx.disk(ctx.files.copy(track.path, to));
           } else if (converted === undefined || !converted.words) {
-            // A track with no words, or none it can read, makes no file.
+            // A track with no words, or none it can read or too large to, makes no file.
             notices.push({
               code: "subtitle_left_out",
               params: {
@@ -348,7 +350,7 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
       const input = i as Of<"transcript">;
       const { track } = input;
       const work = Effect.gen(function* () {
-        const text = yield* captionText(ctx, track.path);
+        const text = yield* ctx.disk(captionText(ctx.files, track.path));
         if (text === undefined)
           return yield* Effect.fail({ _tag: "unmade" as const, output: "transcript" });
         const lines =

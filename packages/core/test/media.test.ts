@@ -614,6 +614,70 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
+// A site may serve a caption track of any size, which read whole would
+// exhaust the core.
+it.effect(
+  "a pass leaves out a subtitle track too large to read, saying so, and still makes the media with the rest",
+  () =>
+    Effect.gen(function* () {
+      const asked: Array<string> = [];
+      const making = (): Processor => ({
+        ...breaking,
+        open: () =>
+          Effect.map(breaking.open(), (inst) => ({
+            ...inst,
+            make: (m) =>
+              Effect.sync(() => {
+                asked.push(JSON.stringify(m));
+                fs.writeFileSync(m.make.output, "made");
+                return {};
+              }),
+          })),
+      });
+      const p = yield* passWith(making, (work) => {
+        const cue = "1\n00:00:01,000 --> 00:00:02,000\nOne\n\n";
+        fs.writeFileSync(path.join(work, "big.en.srt"), cue + " ".repeat(MAX_CAPTION_BYTES));
+        fs.writeFileSync(
+          path.join(work, "small.de.srt"),
+          "1\n00:00:01,000 --> 00:00:02,000\nEins\n",
+        );
+        return {
+          container: { video: "mkv" },
+          embed: {
+            subtitles: [
+              { path: path.join(work, "big.en.srt"), language: "en", automatic: false },
+              { path: path.join(work, "small.de.srt"), language: "de", automatic: false },
+            ],
+          },
+        };
+      });
+      const end = yield* Deferred.await(p.ended);
+      expect(end).toMatchObject({
+        _tag: "done",
+        value: {
+          notices: expect.arrayContaining([
+            { code: "subtitle_left_out", params: { language: "en", why: "unreadable" } },
+          ]),
+        },
+      });
+      const embedded = asked.flatMap((m) =>
+        (
+          JSON.parse(m) as {
+            make: {
+              inputs: ReadonlyArray<{
+                streams: ReadonlyArray<{ kind: string; language?: string }>;
+              }>;
+            };
+          }
+        ).make.inputs
+          .flatMap((i) => i.streams)
+          .filter((x) => x.kind === "subtitle")
+          .map((x) => x.language),
+      );
+      expect(embedded).toEqual(["de"]);
+    }).pipe(Effect.scoped),
+);
+
 // A step's name says what its pass makes, which for an Automatic container
 // a styled subtitle changes from MP4 to Matroska: Media says the container it
 // chose while the pass runs, not only when it ends.
@@ -2421,46 +2485,59 @@ describe("files of their own", () => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("makes no file beside the video of a track with no words, saying so", () =>
-    Effect.gen(function* () {
-      const work = yield* folder;
-      fs.writeFileSync(path.join(work, "in.en.srt"), "1\n00:00:01,000 --> 00:00:03,000\n \n\n");
-      fs.writeFileSync(path.join(work, "in.de.srt"), "1\n00:00:01,000 --> 00:00:03,000\nHallo\n");
-      const media = yield* toolless;
-      const e = yield* makeFiles(media, {
-        output: "subtitles",
-        tracks: [
-          {
-            path: path.join(work, "in.en.srt"),
-            part: "subtitle:en",
-            language: "en",
-            automatic: false,
-          },
-          {
-            path: path.join(work, "in.de.srt"),
-            part: "subtitle:de",
-            language: "de",
-            automatic: false,
-          },
-        ],
-        format: "srt",
-        work,
-      });
-      expect(e).toEqual({
-        _tag: "done",
-        value: {
-          files: [
+  it.effect(
+    "makes no file beside the video of a track with no words, nor of one too large to read, saying so",
+    () =>
+      Effect.gen(function* () {
+        const work = yield* folder;
+        fs.writeFileSync(path.join(work, "in.en.srt"), "1\n00:00:01,000 --> 00:00:03,000\n \n\n");
+        fs.writeFileSync(path.join(work, "in.de.srt"), "1\n00:00:01,000 --> 00:00:03,000\nHallo\n");
+        const cue = "1\n00:00:01,000 --> 00:00:03,000\nBonjour\n\n";
+        fs.writeFileSync(path.join(work, "in.fr.srt"), cue + " ".repeat(MAX_CAPTION_BYTES));
+        const media = yield* toolless;
+        const e = yield* makeFiles(media, {
+          output: "subtitles",
+          tracks: [
             {
-              path: path.join(work, "subtitle.1.de.srt"),
+              path: path.join(work, "in.en.srt"),
+              part: "subtitle:en",
+              language: "en",
+              automatic: false,
+            },
+            {
+              path: path.join(work, "in.de.srt"),
               part: "subtitle:de",
               language: "de",
               automatic: false,
             },
+            {
+              path: path.join(work, "in.fr.srt"),
+              part: "subtitle:fr",
+              language: "fr",
+              automatic: false,
+            },
           ],
-          notices: [{ code: "subtitle_left_out", params: { language: "en", why: "no_words" } }],
-        },
-      });
-    }).pipe(Effect.scoped),
+          format: "srt",
+          work,
+        });
+        expect(e).toEqual({
+          _tag: "done",
+          value: {
+            files: [
+              {
+                path: path.join(work, "subtitle.1.de.srt"),
+                part: "subtitle:de",
+                language: "de",
+                automatic: false,
+              },
+            ],
+            notices: [
+              { code: "subtitle_left_out", params: { language: "en", why: "no_words" } },
+              { code: "subtitle_left_out", params: { language: "fr", why: "unreadable" } },
+            ],
+          },
+        });
+      }).pipe(Effect.scoped),
   );
 
   it.effect("reads a subtitle file in UTF-16 or UTF-8 by its byte order mark", () =>
