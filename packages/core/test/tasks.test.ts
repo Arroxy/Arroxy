@@ -20305,7 +20305,8 @@ it.effect(
                   value: `v${n}`,
                   domain: `.${site === "youtube" ? "youtube.com" : site}`,
                   path: "/",
-                  httpOnly: true,
+                  // One page code can read counts too, where no rule says which signs in.
+                  httpOnly: site === "youtube",
                 },
               ],
             },
@@ -20315,23 +20316,40 @@ it.effect(
 );
 
 // Bug: the pasted link gives way to the download it goes on with, whose row the
-// person was shown as one that had stopped.
-it.effect(
-  "a yes to Reset Arroxy is asked again once a link added since goes on with a download whose own link had stopped working",
-  () =>
+// person was shown as one that had stopped; with the link it had already, the
+// row even read as before.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["another link to the file", "https://fake.test/two"],
+  ["its own link again", "https://fake.test/one"],
+] as const)(
+  "a yes to Reset Arroxy is asked again once a link added since goes on with a download whose own link had stopped working: %s",
+  ([, url]) =>
     Effect.gen(function* () {
       const h = yield* setup;
       const f = yield* partOfAFile(h);
       yield* f.stop;
+      const goesOn = Effect.gen(function* () {
+        yield* h.call("add", { inputs: [{ _tag: "link", url }] });
+        if (url === "https://fake.test/two") {
+          yield* h.probe(f.offer("os.iso", 10), "fake", "two");
+          yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "yes");
+        }
+        const on = yield* Queue.take(h.looks);
+        expect(on).toMatchObject({ link: url, step: { task: f.id } });
+        yield* f.looked(on, f.offer("os.iso", 10), "yes");
+        return yield* Queue.take(h.fetches);
+      });
+      if (url === "https://fake.test/one") {
+        // Stopped once more, so it has that link as its new one already.
+        const once = yield* goesOn;
+        yield* once.more!.own!.came(false);
+        yield* once.end({ _tag: "stopped" });
+        yield* (yield* Queue.take(h.looks)).end({ _tag: "stopped" });
+        yield* f.heldOn("link_stopped");
+      }
       const shown = yield* resetShown(h);
-      const url = "https://fake.test/two";
-      yield* h.call("add", { inputs: [{ _tag: "link", url }] });
-      yield* h.probe(f.offer("os.iso", 10), "fake", "two");
-      yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "yes");
-      const on = yield* Queue.take(h.looks);
-      expect(on).toMatchObject({ link: url, step: { task: f.id } });
-      yield* f.looked(on, f.offer("os.iso", 10), "yes");
-      yield* Queue.take(h.fetches);
+      yield* goesOn;
       expect(yield* resetYes(h, "downloads", shown)).toMatchObject(RESET_ASKS);
     }),
 );

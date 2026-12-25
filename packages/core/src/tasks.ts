@@ -12783,6 +12783,9 @@ export const makeTasks = (
     Effect.gen(function* () {
       const had = yield* taskRow(id);
       if (had === undefined) return;
+      // Counted though the link is the one it has, as when a stopped download's
+      // own link is added again.
+      yield* touch({ id });
       if (had.ended !== null && !(yield* restart(id, session, false))) return;
       const t = yield* taskRow(id);
       if (t === undefined) return;

@@ -1730,17 +1730,16 @@ export const makeSignIns = Effect.fn(function* (deps: {
         .filter((r) => r.spec.mode !== undefined || r.spec.use !== undefined)
         .map((r) => r.ref.site),
       // What tells a site's sign-in from another there since: its mode and use,
-      // its state, when that last changed, and the session it holds, as cookies
-      // that rotate aside from it say nothing.
+      // its state, when that last changed, and the session it holds, since a
+      // site's other cookies change on any visit.  Where no rule names the
+      // session's, any cookie may be it, so all count.
       as: (site: string) => {
         const r = records.find((x) => x.ref.site === site);
         const names = deps.sessionOf(site);
         const hosts = hostsOf(site);
         const session = jars.flatMap((j) =>
           j.cookies.filter(
-            (c) =>
-              forHosts(c, hosts) &&
-              (names.length > 0 ? names.includes(c.name) : c.httpOnly === true),
+            (c) => forHosts(c, hosts) && (names.length === 0 || names.includes(c.name)),
           ),
         );
         return [r?.spec.mode, r?.spec.use, r?.state, r?.changed, hashOf(session)];
