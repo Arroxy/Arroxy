@@ -28989,6 +28989,41 @@
       "meaning": "f4f708c53e5aed59",
       "review": "ok",
       "back": "Isn't it the right file?"
+    },
+    "explore.downloadPageHint": {
+      "hash": "ee11579f9752b5d6",
+      "meaning": "1963d71cae7416b4",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Download this page"
+    },
+    "explore.confirming": {
+      "hash": "9689a149da4639b6",
+      "meaning": "1095da0eef163d8c",
+      "review": "ok",
+      "back": "Confirm your identity on {site} on this page. Arroxy detects the change by itself."
+    },
+    "explore.gettingAccess": {
+      "hash": "c1ee187cffabf599",
+      "meaning": "01a89bb199a1a225",
+      "terms": {
+        "account": "account"
+      },
+      "review": "ok",
+      "back": "Get access on {site} on this page, with the account that is already signed in.",
+      "notes": "«con l'account con cui hai già eseguito l'accesso al sito» would tie the sign-in to the site more plainly, though it repeats «accesso».",
+      "polished": true
+    },
+    "switcher.labelNone": {
+      "hash": "f93298271f8f9e9e",
+      "meaning": "737a78e7b7fc4bc4",
+      "terms": {
+        "profile": "profilo"
+      },
+      "review": "ok",
+      "back": "Switch profile"
     }
   },
   "core": {

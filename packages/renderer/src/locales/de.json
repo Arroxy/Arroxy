@@ -1756,7 +1756,10 @@
     "listHint": "{action} statt dieses Videos, mit {profile}",
     "download": "Downloaden",
     "downloadHint": "Diese Seite mit {profile} herunterladen",
+    "downloadPageHint": "Diese Seite herunterladen",
     "signingIn": "Melden Sie sich auf dieser Seite bei {site} an. Arroxy erkennt die Anmeldung selbst.",
+    "confirming": "Bestätigen Sie auf dieser Seite bei {site}, dass Sie es sind. Arroxy erkennt die Änderung automatisch.",
+    "gettingAccess": "Verschaffen Sie sich auf dieser Seite Zugriff bei {site} mit dem Konto, mit dem Sie dort angemeldet sind.",
     "backToSignIns": "Zurück zu „Websites“",
     "spare": "Arroxy speichert die Anmeldungen, die Sie hier vornehmen, und lädt damit herunter. Verwenden Sie ein Zweitkonto, nicht Ihr Hauptkonto.",
     "gotIt": "Verstanden",
@@ -1944,6 +1947,7 @@
   },
   "switcher": {
     "label": "Profil: {profile}. Profil wechseln",
+    "labelNone": "Profil wechseln",
     "labelFrom": "Profil: {profile}, {from}. Profil wechseln",
     "labelSaves": "Profil: {profile}, speichert in {folder}. Profil wechseln",
     "labelSavesMany": "Profil: {profile}, speichert in {count} Ordnern. Profil wechseln",

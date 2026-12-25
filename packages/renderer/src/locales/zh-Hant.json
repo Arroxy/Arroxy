@@ -1756,7 +1756,10 @@
     "listHint": "使用「{profile}」{action}，而不只是這部影片",
     "download": "下載",
     "downloadHint": "使用「{profile}」下載此頁面",
+    "downloadPageHint": "下載此頁面",
     "signingIn": "請在此頁面登入 {site}。Arroxy 會自動取得登入資訊。",
+    "confirming": "請在此頁面完成 {site} 的身分驗證。Arroxy 會自動偵測到變更。",
+    "gettingAccess": "請在此頁面使用您登入 {site} 的帳戶取得存取權。",
     "backToSignIns": "返回「網站」",
     "spare": "Arroxy 會保留您在這裡的登入狀態，並用來下載。請使用備用帳戶，不要使用您的主要帳戶。",
     "gotIt": "知道了",
@@ -1944,6 +1947,7 @@
   },
   "switcher": {
     "label": "預設集：{profile}。切換預設集",
+    "labelNone": "切換預設集",
     "labelFrom": "預設集：{profile}，{from}。切換預設集",
     "labelSaves": "預設集：{profile}，儲存至 {folder}。切換預設集",
     "labelSavesMany": "預設集：{profile}，儲存至 {count} 個資料夾。切換預設集",

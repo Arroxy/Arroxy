@@ -1756,7 +1756,10 @@
     "listHint": "この動画ではなく「{action}」（{profile}を使用）",
     "download": "ダウンロード",
     "downloadHint": "{profile}でこのページをダウンロード",
+    "downloadPageHint": "このページをダウンロード",
     "signingIn": "このページで{site}にログインしてください。Arroxyはログインを自動で検出します。",
+    "confirming": "このページで{site}の本人確認を行ってください。Arroxy は変更を自動で検出します。",
+    "gettingAccess": "このページで、{site}にログイン中のアカウントを使ってアクセス権を取得してください。",
     "backToSignIns": "「サイト」に戻る",
     "spare": "ここでのログイン状態を Arroxy が保持し、ダウンロードに使用します。メインのアカウントではなく、予備のアカウントを使用してください。",
     "gotIt": "了解",
@@ -1944,6 +1947,7 @@
   },
   "switcher": {
     "label": "プロファイル：{profile}。プロファイルを切り替え",
+    "labelNone": "プロファイルを切り替え",
     "labelFrom": "プロファイル：{profile}（{from}）。プロファイルを切り替え",
     "labelSaves": "プロファイル：{profile}、保存先：{folder}。プロファイルを切り替え",
     "labelSavesMany": "プロファイル：{profile}、保存先：{count}個のフォルダー。プロファイルを切り替え",

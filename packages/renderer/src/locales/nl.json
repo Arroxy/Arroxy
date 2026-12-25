@@ -1756,7 +1756,10 @@
     "listHint": "{action} in plaats van deze video, met {profile}",
     "download": "Downloaden",
     "downloadHint": "Deze pagina downloaden met {profile}",
+    "downloadPageHint": "Deze pagina downloaden",
     "signingIn": "Meld je op deze pagina aan bij {site}. Arroxy merkt de aanmelding vanzelf op.",
+    "confirming": "Bevestig op deze pagina bij {site} dat jij het bent. Arroxy merkt de wijziging vanzelf op.",
+    "gettingAccess": "Zorg op deze pagina voor toegang bij {site}, met het account waarmee je daar bent aangemeld.",
     "backToSignIns": "Terug naar Sites",
     "spare": "Arroxy bewaart de accounts waarmee je je hier aanmeldt en downloadt daarmee. Gebruik een reserveaccount, niet je hoofdaccount.",
     "gotIt": "Begrepen",
@@ -1944,6 +1947,7 @@
   },
   "switcher": {
     "label": "Profiel: {profile}. Profiel wisselen",
+    "labelNone": "Profiel wisselen",
     "labelFrom": "Profiel: {profile}, {from}. Profiel wisselen",
     "labelSaves": "Profiel: {profile}, slaat op in {folder}. Profiel wisselen",
     "labelSavesMany": "Profiel: {profile}, slaat op in {count} mappen. Profiel wisselen",

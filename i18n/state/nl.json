@@ -29141,6 +29141,39 @@
       "meaning": "f4f708c53e5aed59",
       "review": "ok",
       "back": "Is this the wrong file?"
+    },
+    "explore.downloadPageHint": {
+      "hash": "ee11579f9752b5d6",
+      "meaning": "1963d71cae7416b4",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Download this page"
+    },
+    "explore.confirming": {
+      "hash": "9689a149da4639b6",
+      "meaning": "1095da0eef163d8c",
+      "review": "ok",
+      "back": "Confirm on this page at {site} that it is you. Arroxy notices the change on its own."
+    },
+    "explore.gettingAccess": {
+      "hash": "c1ee187cffabf599",
+      "meaning": "01a89bb199a1a225",
+      "terms": {
+        "account": "account"
+      },
+      "review": "ok",
+      "back": "Arrange access at {site} on this page, with the account you are signed in with there."
+    },
+    "switcher.labelNone": {
+      "hash": "f93298271f8f9e9e",
+      "meaning": "737a78e7b7fc4bc4",
+      "terms": {
+        "profile": "profiel"
+      },
+      "review": "ok",
+      "back": "Switch profile"
     }
   },
   "core": {

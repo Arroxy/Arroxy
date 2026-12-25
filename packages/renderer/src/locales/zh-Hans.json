@@ -1756,7 +1756,10 @@
     "listHint": "使用 {profile} {action}，而不只是此视频",
     "download": "下载",
     "downloadHint": "使用 {profile} 下载此页面",
+    "downloadPageHint": "下载此页面",
     "signingIn": "请在此页面登录 {site}。Arroxy 会自动检测到你已登录。",
+    "confirming": "请在此页面完成 {site} 的身份验证。Arroxy 会自动检测到变化。",
+    "gettingAccess": "请在此页面使用你登录 {site} 的账号获取访问权限。",
     "backToSignIns": "返回“网站”",
     "spare": "Arroxy 会保留你在这里的登录状态，并用它来下载。请使用备用账号，不要用你的主账号。",
     "gotIt": "知道了",
@@ -1944,6 +1947,7 @@
   },
   "switcher": {
     "label": "预设：{profile}。切换预设",
+    "labelNone": "切换预设",
     "labelFrom": "预设：{profile}，{from}。切换预设",
     "labelSaves": "预设：{profile}，保存到 {folder}。切换预设",
     "labelSavesMany": "预设：{profile}，保存到 {count} 个文件夹。切换预设",

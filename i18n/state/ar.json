@@ -25901,6 +25901,40 @@
       "meaning": "f4f708c53e5aed59",
       "review": "ok",
       "back": "Is it the wrong file?"
+    },
+    "explore.downloadPageHint": {
+      "hash": "ee11579f9752b5d6",
+      "meaning": "1963d71cae7416b4",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Download this page"
+    },
+    "explore.confirming": {
+      "hash": "9689a149da4639b6",
+      "meaning": "1095da0eef163d8c",
+      "review": "ok",
+      "back": "Confirm your identity on {site} on this page. Arroxy will detect the change automatically."
+    },
+    "explore.gettingAccess": {
+      "hash": "c1ee187cffabf599",
+      "meaning": "01a89bb199a1a225",
+      "terms": {
+        "account": "حساب"
+      },
+      "review": "ok",
+      "back": "Obtain access permission on {site} from this page, with the account that is signed in there.",
+      "polished": true
+    },
+    "switcher.labelNone": {
+      "hash": "f93298271f8f9e9e",
+      "meaning": "737a78e7b7fc4bc4",
+      "terms": {
+        "profile": "ملف التعريف"
+      },
+      "review": "ok",
+      "back": "Switch profile"
     }
   },
   "core": {

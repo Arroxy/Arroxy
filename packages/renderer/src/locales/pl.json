@@ -1756,7 +1756,10 @@
     "listHint": "{action} zamiast tego filmu, z profilem {profile}",
     "download": "Pobierz",
     "downloadHint": "Pobierz tę stronę z profilem {profile}",
+    "downloadPageHint": "Pobierz tę stronę",
     "signingIn": "Zaloguj się do witryny {site} na tej stronie. Arroxy wykryje logowanie automatycznie.",
+    "confirming": "Potwierdź swoją tożsamość w witrynie {site} na tej stronie. Arroxy wykryje zmianę automatycznie.",
+    "gettingAccess": "Uzyskaj dostęp w witrynie {site} na tej stronie, używając zalogowanego tam konta.",
     "backToSignIns": "Wróć do „Witryny”",
     "spare": "Arroxy zachowuje to, do czego się tu logujesz, i używa tego przy pobieraniu. Użyj zapasowego konta, nie głównego.",
     "gotIt": "Rozumiem",
@@ -1944,6 +1947,7 @@
   },
   "switcher": {
     "label": "Profil: {profile}. Zmień profil",
+    "labelNone": "Zmień profil",
     "labelFrom": "Profil: {profile}, {from}. Zmień profil",
     "labelSaves": "Profil: {profile}, zapisuje w {folder}. Zmień profil",
     "labelSavesMany": "Profil: {profile}, zapisuje w różnych folderach ({count}). Zmień profil",

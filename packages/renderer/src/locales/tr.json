@@ -1756,7 +1756,10 @@
     "listHint": "{action}: Bu video yerine listeyi {profile} profiliyle indirir",
     "download": "İndir",
     "downloadHint": "Bu sayfayı {profile} profiliyle indir",
+    "downloadPageHint": "Bu sayfayı indir",
     "signingIn": "{site} hesabınızla bu sayfada oturum açın. Arroxy oturumu kendiliğinden algılar.",
+    "confirming": "{site} için kimliğinizi bu sayfada doğrulayın. Arroxy değişikliği kendiliğinden algılar.",
+    "gettingAccess": "{site} sitesinde oturum açtığınız hesapla bu sayfada erişim elde edin.",
     "backToSignIns": "Siteler ekranına dön",
     "spare": "Arroxy burada oturum açtığınız hesapları saklar ve indirirken bunları kullanır. Ana hesabınızı değil, yedek bir hesap kullanın.",
     "gotIt": "Anladım",
@@ -1944,6 +1947,7 @@
   },
   "switcher": {
     "label": "Profil: {profile}. Profili değiştir",
+    "labelNone": "Profil değiştir",
     "labelFrom": "Profil: {profile}, {from}. Profili değiştir",
     "labelSaves": "Profil: {profile}, {folder} klasörüne kaydeder. Profili değiştir",
     "labelSavesMany": "Profil: {profile}, {count} klasöre kaydeder. Profili değiştir",
