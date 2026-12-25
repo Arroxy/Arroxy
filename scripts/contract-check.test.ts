@@ -151,6 +151,23 @@ it("lets an edit take a new setting, wherever it is listed, and still breaks whe
   ]);
 });
 
+it("lets the core send a new setting's record, wherever it is listed, and still breaks when another setting's value widens", () => {
+  const record = (key: string, value: Json) =>
+    obj({
+      _tag: values("setting"),
+      ref: obj({ _tag: values("setting"), key: values(key) }),
+      spec: obj({ value }),
+    });
+  const before = { anyOf: [record("limit", { type: "integer" }), record("theme", str)] };
+  const added = record("pins", { type: "array", items: str });
+  expect(sends(before, { anyOf: [added, ...before.anyOf] })).toEqual([]);
+  expect(
+    sends(before, {
+      anyOf: [before.anyOf[0], added, record("theme", { type: ["string", "null"] })],
+    }),
+  ).toEqual(["methods.get.answer | tag setting theme.spec.value: may now send null"]);
+});
+
 it("breaks when a method goes or its stream flag changes, and on any change to a keyword it doesn't read", () => {
   const before = doc(obj({}), obj({})) as { properties: { methods: { properties: Json } } };
   const none = structuredClone(before);
