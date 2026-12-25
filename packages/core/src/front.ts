@@ -542,8 +542,9 @@ export const makeFront = (deps: {
     readonly question: Effect.Effect<ImportQuestion | undefined>;
     readonly answer: (
       ticked: ImportTicked,
-      beside?: ReadonlyArray<string>,
-      own?: boolean,
+      beside: ReadonlyArray<string>,
+      own: boolean,
+      by: string,
     ) => Effect.Effect<ImportOutcome>;
     readonly signInsCopied: (
       failed?: typeof ImportFailed.strict.Type,
@@ -2738,7 +2739,7 @@ export const makeFront = (deps: {
   // revision, since it is read against the file as it is when it comes.
   // What it wrote reaches the modules that read settings as a settings
   // write's does, since it may write any of them.
-  const importItem = (item: Item, dryRun: boolean, own: boolean) =>
+  const importItem = (item: Item, dryRun: boolean, own: boolean, by: string) =>
     Effect.gen(function* () {
       const ref = item.ref;
       const outcome = (o: ImportOutcome | "asking") =>
@@ -2869,7 +2870,7 @@ export const makeFront = (deps: {
           { type: "task" },
           hub.changing(
             { type: "signin" },
-            Effect.flatMap(answering.answer(ticked, named, own), (o) =>
+            Effect.flatMap(answering.answer(ticked, named, own, by), (o) =>
               Effect.as(
                 // One that failed still turned usage reports off.
                 o === "done" || typeof o === "object" ? took : Effect.void,
@@ -4321,7 +4322,7 @@ export const makeFront = (deps: {
             continue;
           }
           if (x._tag === "import") {
-            const r = yield* importItem(x.item, dryRun, own);
+            const r = yield* importItem(x.item, dryRun, own, session.client);
             if (r.answer !== undefined) after.push({ n: results.length, run: r.answer });
             results.push({ ...r.report });
             continue;

@@ -1956,6 +1956,38 @@ it.effect.each([
 );
 
 it.effect(
+  "an AI agent's answer over MCP brings what was ticked but the person's own tools, which it says were refused and never looks at",
+  () =>
+    Effect.gen(function* () {
+      const looked: Array<string> = [];
+      const old = yield* oldFolder(changed());
+      const seen = yield* onCore(
+        yield* tempDir("arroxy-data-"),
+        old,
+        (c) =>
+          Effect.gen(function* () {
+            yield* c.host.answerImport("everything", [], true, "mcp");
+            const { imported } = (yield* c.updated)!["params"] as {
+              imported: { left: ReadonlyArray<{ setting?: string }> };
+            };
+            return {
+              tool: yield* c.value("tools.ffmpeg"),
+              speedLimit: yield* c.value("speed_limit"),
+              left: imported.left.filter((l) => l.setting === "tools.ffmpeg"),
+            };
+          }),
+        { ownToolCheck: (_tool, file) => Effect.sync(() => void looked.push(file)) },
+      );
+      expect(seen).toMatchObject({
+        tool: undefined,
+        speedLimit: 2 * 1024 * 1024,
+        left: [{ code: "refused", reason: "this_device_only" }],
+      });
+      expect(looked).toEqual([]);
+    }),
+);
+
+it.effect(
   "Bring over everything brings what ticking every group and profile the file has does",
   () =>
     Effect.gen(function* () {

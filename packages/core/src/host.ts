@@ -557,6 +557,7 @@ export interface OldArroxyQuestion {
     place: string,
     ticked: ImportTicked,
     at: Micros,
+    by?: string,
   ) => Effect.Effect<Effect.Effect<ImportAnswered, unknown>>;
 }
 
@@ -3103,7 +3104,7 @@ export const makeHost = (
     // so two clients answering at once write it once.  `beside`: the groups
     // named beside everything, which Explore's sign-ins need (old-data.ts),
     // and `own`: it came from the core's own computer, without which they
-    // stay undecided.
+    // stay undecided.  `by`: the kind of client that answered.
     // Old downloads and sign-ins are only decided here and come over after.
     // `not_asked` with no question ever, `answered` when none is open, and
     // `unchanged` for one that leaves the second question as it was: all it
@@ -3112,6 +3113,7 @@ export const makeHost = (
       ticked: ImportTicked,
       beside: ReadonlyArray<string> = [],
       own = true,
+      by?: string,
     ): Effect.Effect<ImportOutcome> =>
       Effect.gen(function* () {
         const u = Option.getOrUndefined((yield* toldNow).upgrade);
@@ -3153,7 +3155,7 @@ export const makeHost = (
                 groups: ticked.groups.filter((g) => g !== DOWNLOADS && g !== SIGN_INS),
                 profiles: ticked.profiles,
               };
-        const write = yield* options.oldArroxy.answer(place, settingsOnly, yield* now);
+        const write = yield* options.oldArroxy.answer(place, settingsOnly, yield* now, by);
         let failed: Imported["failed"];
         const wrote = yield* changeUpgrade(
           (stored) =>

@@ -2806,8 +2806,10 @@ export const skips = {
   // What only the computer the core runs on may set, never a paired
   // device: a tool's own file, which runs with the user's rights,
   // and the Browser source, the `browser` setting or a site's sign-in
-  // mode set to it.  `command`: the `arroxy` command that sets it
-  // there, quoted for that computer's terminal.
+  // mode set to it.  An AI agent over MCP never sets a tool's own file
+  // either, nor a cookies file by a server's address: the person does.
+  // `command`: the `arroxy` command that sets it there, quoted for that
+  // computer's terminal.
   this_device_only: e("Set only on the computer Arroxy runs on: there, run {command}", {
     command: OwnText,
   }),

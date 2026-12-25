@@ -1053,6 +1053,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Which folders and keyring a browser needs, and where no share helps, is the yt-dlp adapter's to say (`linuxBrowserNeeds`), what the sandbox shares, `~/.var/app` included, and the override's form `@arroxy/os`'s (`flatpak.ts`), and the read (`browserReader`) returns what's missing.
   Why: only the user can share them; the keyring unlocks every secret saved in it, so the words say so before the user shares it, and are never shown where sharing it can't help.
 - **Only a session of the core's own computer points Arroxy at its browser or a cookies file:** sets the `browser` or `cookies_file` setting, or a site's sign-in mode to `browser`; a paired device is refused `this_device_only`, naming the `arroxy` command to run on that computer, as for a tool's own file, and any device may unset any of them or turn a site's sign-in off.
+  An AI agent over MCP is refused a cookies file by a server's address (`\\server\share`) in the same way, as on Windows a look at one signs in to that server.
   Why: the set of sites is open, so a leaked pairing token could otherwise make Arroxy fetch any site, a bank's included, with the computer's browser logins, or with any cookies.txt on the computer.
 - Sign-ins raises "site signed in" from every source, only when it looks, and a sign-in's record never holds its cookies (`signins.ts`, "Sign-ins raises"; "Every site has a sign-in record").
 - **Explore hands over its whole jar:** a push to the set of every sign-in (`where: {}`) replaces Explore's cookies (`signins.ts`, "Each source is one jar").
@@ -1542,6 +1543,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: Pause downloads stops Arroxy's downloads as a user expects.
 - **A user may run their own yt-dlp, gallery-dl or FFmpeg instead of the listed one, told what it costs,** through the core setting `tools.<tool>`, a file on the core's computer, which unset runs Arroxy's again.
   A session of that computer alone may set it, and only to a file that runs (an absolute path to a file, executable outside Windows, FFmpeg's `ffprobe` beside it), checked before the write's transaction opens, since a drive may take seconds to answer: the file runs with the user's rights, so a paired device never points the core at a program; the CLI on that computer may, as its user may.
+  An AI agent over MCP may not, by a write or by its answer to the import's question: it is refused `this_device_only` with the command its person runs, the file never looked at, since a site's text can talk an agent into a write.
+  One with a shell has its user's rights already.
   While it is set, the core's record carries `own_tool`, saying Arroxy didn't test it, doesn't update it and a site's change may break downloads until the user updates it, with Use Arroxy's own; a write that sets it reports the same notice, so a dry run tells the cost before it takes effect.
   Engines run it with the same arguments as the listed one: an older file that lacks one fails as any engine error.
   Sites still refuses the manifest's sites before any engine.

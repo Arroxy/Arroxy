@@ -28,7 +28,10 @@ const setupOn = (
   reportsOnByDefault?: () => boolean,
   siteKeyChanged?: (site: string) => Effect.Effect<void>,
   computer: { proxy: ComputerProxy } = { proxy: { _tag: "none" } },
-  follow?: Pick<Parameters<typeof makeSettings>[2] & object, "computerProxy" | "routeChanged">,
+  follow?: Pick<
+    Parameters<typeof makeSettings>[2] & object,
+    "computerProxy" | "routeChanged" | "statFile" | "ownToolCheck"
+  >,
 ) =>
   Effect.gen(function* () {
     const dir = yield* Effect.acquireRelease(
@@ -211,6 +214,64 @@ it.effect(
           skipped: [{ code: "no_file_at", params: { path: there, why }, path: ["patch", "value"] }],
         });
       expect((yield* setting("cookies_file"))["spec"]).toEqual({ value: file });
+    }),
+);
+
+// A program runs with the person's rights, and on Windows a look at a server's
+// address signs in to it; an agent may be talked into a write by a site's text.
+it.effect(
+  "an AI agent over MCP can't set which program Arroxy runs, nor a cookies file by a server's address: neither is looked at, and it is told the command the person runs; it may set a cookies file of this computer and unset both, and the person's own clients set any",
+  () =>
+    Effect.gen(function* () {
+      const looked: Array<string> = [];
+      const { settings, setting, device } = yield* setupOn(
+        "other",
+        undefined,
+        undefined,
+        undefined,
+        {
+          statFile: (file) =>
+            Effect.suspend(() => {
+              looked.push(file);
+              return Effect.succeed({ dir: false, file: true, size: 1, mtime: 1 } as never);
+            }),
+          ownToolCheck: (_tool, file) => Effect.sync(() => void looked.push(file)),
+        },
+      );
+      const as = (client: string, key: string, value: string | null, dryRun = false) =>
+        Effect.map(
+          settings.write([{ ref: { _tag: "setting", key }, patch: { value } as never }], {
+            dryRun,
+            who: { device, client },
+            at: 2_000_000,
+          }),
+          (w) => (w as Extract<Written, { _tag: "done" }>).results[0]!,
+        );
+      const shares = ["//nas/files/cookies.txt", "\\\\nas\\files\\cookies.txt"];
+      for (const [key, value] of [
+        ["tools.yt-dlp", "/opt/yt-dlp"],
+        ["tools.ffmpeg", "\\\\nas\\files\\ffmpeg.exe"],
+        ...shares.map((share) => ["cookies_file", share] as const),
+      ] as const)
+        for (const dryRun of [true, false])
+          expect(yield* as("mcp", key, value, dryRun)).toMatchObject({
+            outcome: "refused",
+            skipped: [
+              {
+                code: "this_device_only",
+                path: ["patch", "value"],
+                params: { command: expect.stringMatching(`^arroxy setting set ${key} --value `) },
+              },
+            ],
+          });
+      expect(looked).toEqual([]);
+
+      expect((yield* as("mcp", "cookies_file", "/srv/cookies.txt")).outcome).toBe("changed");
+      expect((yield* as("cli", "cookies_file", shares[0]!)).outcome).toBe("changed");
+      expect((yield* as("cli", "tools.yt-dlp", "/opt/yt-dlp")).outcome).toBe("changed");
+      expect((yield* setting("tools.yt-dlp"))["spec"]).toEqual({ value: "/opt/yt-dlp" });
+      expect((yield* as("mcp", "tools.yt-dlp", null)).outcome).toBe("changed");
+      expect((yield* as("mcp", "cookies_file", null)).outcome).toBe("changed");
     }),
 );
 
