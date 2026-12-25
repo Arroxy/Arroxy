@@ -1058,6 +1058,50 @@ it("sends a speed limit typed as 5M as 5000000 bytes per second, by its command 
   }
 });
 
+// Kyiv is at +02:00 in December.
+it("add --start-at sends a day and time on this computer as the add's start time, ends as done while its download waits for it, saying when it starts, and refuses what is no time, adding nothing", async () => {
+  const zone = process.env["TZ"];
+  process.env["TZ"] = "Europe/Kyiv";
+  try {
+    const at = "2026-12-08T00:00:00.000Z";
+    const ref = { _tag: "task", id: "t_a" };
+    const of = { _tag: "task", where: { ids: ["t_a"] } };
+    const wait = {
+      _tag: "held",
+      message: "Starts at",
+      hold: { code: "starts_at", message: "Starts at", params: { at }, movedBy: "arroxy" },
+    };
+    const args = ["add", "https://x.test/a", "--start-at"];
+    // Hand-written, modeled on AddReport and WaitAnswer (calls.ts).
+    const added = await run([...args, "2026-12-08 02:00"], (m) =>
+      m === "add"
+        ? {
+            outcome: "created",
+            add: { _tag: "add", key: "k" },
+            tasks: [{ ref, input: 0, state: { _tag: "queued" } }],
+            skipped: [],
+            notices: [],
+          }
+        : m === "wait"
+          ? {
+              settled: true,
+              groups: [{ key: { state: "queued", hold: "starts_at" }, count: 1, of }],
+              onPerson: { count: 0, of, tasks: [] },
+            }
+          : { records: [{ ...task7, ref, name: "One", state: { _tag: "queued", wait } }] },
+    );
+    expect(added.calls[0]!.payload["schedule"]).toEqual({ _tag: "once", at });
+    expect(added.code).toBe(0);
+    expect(added.printed).toMatch(/Starts at .*2:00/);
+    const wrong = await run([...args, "tomorrow"], () => ({}));
+    expect(wrong.code).toBe(2);
+    expect(wrong.calls).toEqual([]);
+  } finally {
+    if (zone === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = zone;
+  }
+});
+
 it("add --speed-limit 2M gives the downloads it adds a limit of 2000000 bytes per second, and refuses a speed in bits, adding nothing", async () => {
   // Hand-written, modeled on AddReport (calls.ts) for one link added.
   const reply = () => ({

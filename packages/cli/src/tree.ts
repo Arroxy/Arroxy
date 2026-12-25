@@ -10,6 +10,7 @@ import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
 import { bytesOf, formatBytes } from "@arroxy/client/bytes";
 import { afterForGood, forGoodOf } from "@arroxy/client/forGood";
 import { typedLink } from "@arroxy/client/links";
+import { startTimeTyped } from "@arroxy/client/startTime";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
 import type { ActionInfo, Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
 import { checksLink, keptOf, troubleFixes } from "@arroxy/client/status";
@@ -410,7 +411,7 @@ const actionFixed = (t: TypeInfo) => [
   "name",
   "omit",
   "include",
-  ...(t.type === "task" ? ["speed-limit"] : []),
+  ...(t.type === "task" || t.type === "add" ? ["speed-limit", "start-at"] : []),
   ...(t.type === "entry" ? entryFlagNames : []),
   ...(t.type === "add" ? ["how-many"] : []),
   ...(t.type === "result" ? ["for-good"] : []),
@@ -650,7 +651,9 @@ const commandText = (
             ? [`--${need} <${need}>`]
             : need === "byteRate" && code === "limit_speed"
               ? ["--speed-limit <speed>"]
-              : [],
+              : need === "startAt" && code === "change_start_time"
+                ? ["--start-at <time>"]
+                : [],
         ),
     ),
   ];
@@ -952,6 +955,8 @@ const run = (
       return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: f.missing }));
     if (action["code"] === "limit_speed" && o.byteRate === undefined)
       return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: "speed-limit" }));
+    if (action["code"] === "change_start_time" && o.startAt === undefined)
+      return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: "start-at" }));
     if ("missing" in f) {
       const why = say("tree.cantSupply", { label: label(), missing: f.missing });
       yield* emit("error", { code: "cant_fill", need: f.missing, action }, () => why);
@@ -2117,11 +2122,11 @@ const actionCommand = (
             ),
           }
         : {}),
-      ...(t.type === "task"
+      ...(t.type === "task" || t.type === "add"
         ? {
             speedLimit: Flag.String("speed-limit").pipe(
               Flag.withDescription(
-                "Limit speed: each download's own speed limit, such as 5M or 500K, or none for no limit of its own",
+                "For Limit speed and Download: each download's own speed limit, such as 5M or 500K, or none for no limit of its own",
               ),
               Flag.filterMap(
                 (text) => {
@@ -2130,6 +2135,19 @@ const actionCommand = (
                   return n !== undefined && n > 0 ? Option.some<number | null>(n) : Option.none();
                 },
                 () => say("tree.speedLimitExpected"),
+              ),
+              Flag.optional,
+            ),
+            startAt: Flag.String("start-at").pipe(
+              Flag.withDescription(
+                "For Change start time and Download: when the downloads start, such as 02:00 or 2026-12-08 02:00 on this computer, or none for at once",
+              ),
+              Flag.filterMap(
+                (text) => {
+                  if (text.trim().toLowerCase() === "none") return Option.some<string | null>(null);
+                  return Option.fromUndefinedOr<string | null | undefined>(startTimeTyped(text));
+                },
+                () => say("tree.startAtExpected"),
               ),
               Flag.optional,
             ),
@@ -2147,6 +2165,9 @@ const actionCommand = (
           return yield* usageSay("tree.howManyBad", { given: howMany });
         const byteRate = Option.getOrUndefined(
           (i["speedLimit"] ?? Option.none()) as Option.Option<number | null>,
+        );
+        const startAt = Option.getOrUndefined(
+          (i["startAt"] ?? Option.none()) as Option.Option<string | null>,
         );
         const params = flags.own.values(i);
         const where: Mutable = flags.filters.values(i);
@@ -2211,6 +2232,7 @@ const actionCommand = (
           ...(counted === undefined ? {} : { howMany: counted as number | "all" }),
           ...(Object.keys(choices).length === 0 ? {} : { choices }),
           ...(byteRate === undefined ? {} : { byteRate }),
+          ...(startAt === undefined ? {} : { startAt }),
         };
         const singleton = byType(t);
         // A set: the tasks or records a filter names, and its own action.

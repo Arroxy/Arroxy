@@ -23,7 +23,8 @@ export type Fill = { readonly at: SlotAt; readonly value: unknown };
  * result's action is given beside its own, by key; they go over the ones the
  * core wrote in the call.  `link`: a new link to the file a download holds
  * part of (`new_link`).  `byteRate` is a speed, such as Limit speed's limit,
- * in bytes per second, or `null` for none.  `message`, `contact`, `diagnostics` and `images`
+ * in bytes per second, or `null` for none.  `startAt` is when an add's
+ * downloads start, as an RFC 3339 time, or `null` for at once.  `message`, `contact`, `diagnostics` and `images`
  * are a feedback send's (the feedback record's `send_report`): `diagnostics`
  * `false` sends none, and a contact of only spaces clears the kept one.
  * `links` (`send_report_with_links`): the tasks whose link goes, which the
@@ -48,6 +49,7 @@ export interface SlotValues {
   readonly links?: ReadonlyArray<Obj>;
   readonly reset?: Obj;
   readonly byteRate?: number | null;
+  readonly startAt?: string | null;
 }
 
 /**
@@ -69,7 +71,8 @@ export type SlotBad =
         | "omit"
         | "choices"
         | "howMany"
-        | "byteRate";
+        | "byteRate"
+        | "startAt";
     };
 
 /**
@@ -125,6 +128,8 @@ export const fillSlots = (
       if (values.howMany !== undefined) fills.push({ at, value: values.howMany });
     } else if (need === "byteRate") {
       if (values.byteRate !== undefined) fills.push({ at, value: values.byteRate });
+    } else if (need === "startAt") {
+      if (values.startAt !== undefined) fills.push({ at, value: values.startAt });
     } else if (need === "name") {
       if (values.name !== undefined) fills.push({ at, value: values.name });
     } else if (need === "link") {
@@ -189,6 +194,8 @@ export const fillSlots = (
     return { bad: { kind: "takes_no", need: "howMany" } };
   if (values.byteRate !== undefined && !needs.includes("byteRate"))
     return { bad: { kind: "takes_no", need: "byteRate" } };
+  if (values.startAt !== undefined && !needs.includes("startAt"))
+    return { bad: { kind: "takes_no", need: "startAt" } };
   return { fills };
 };
 

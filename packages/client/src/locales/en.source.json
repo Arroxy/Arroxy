@@ -6172,11 +6172,15 @@
       },
       "needsFlag": {
         "text": "{label} needs --{flag}",
-        "note": "Usage error when an action needs a value and the flag for it is missing. {label} is the action; {flag} is the flag's name: folder, file or speed-limit."
+        "note": "Usage error when an action needs a value and the flag for it is missing. {label} is the action; {flag} is the flag's name: folder, file, speed-limit or start-at."
       },
       "choiceTaken": {
         "text": "{action}: {flags} {count, plural, one {is a choice} other {are choices}} here, which --set writes: --set {first}='<'JSON value'>'",
         "note": "Usage error when flags given to an action on a downloaded file name choices that only --set can write there. {action} is the action's subcommand as typed, such as extract-audio; {flags} lists the flags as typed; {first} is the first one's name; --set and <JSON value> stay as typed; the quotes keep < and > as they are."
+      },
+      "startAtExpected": {
+        "text": "a time on this computer, such as 02:00 or 2026-12-08 02:00, or none for at once",
+        "note": "What the --start-at flag of an action takes, shown in the error when its value is not one. Keep the examples' digits and form, and none, as they are typed."
       },
       "speedLimitExpected": {
         "text": "a speed above 0, such as 5M or 500K, or none for no limit",
@@ -7739,6 +7743,10 @@
       "hostsMore": {
         "text": "{hosts}, {count, plural, one {# more site} other {# more sites}}",
         "note": "End of a short list of sites whose links were left out, when there are more than can be named. {hosts} is the list of the sites with the most links, each with its count; {count} is how many more sites there are."
+      },
+      "startAtExpected": {
+        "text": "a time on this computer, such as 02:00 or 2026-12-08 02:00",
+        "note": "What the --start-at flag of `arroxy add` takes, shown in the error when its value is not a time. Keep the examples' digits and form as they are typed."
       },
       "speedExpected": {
         "text": "a speed in bytes a second, such as 5M, 500K or 1.5G",

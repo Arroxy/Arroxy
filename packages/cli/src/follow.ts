@@ -15,6 +15,7 @@ import { linksFoundIn, typedLink } from "@arroxy/client/links";
 import { actsUnder, wholeOver } from "@arroxy/client/question";
 import type { SchemaView } from "@arroxy/client/schema";
 import { checksLink, keptOf } from "@arroxy/client/status";
+import { startTimeTyped } from "@arroxy/client/startTime";
 import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
 import { type Coded, codeKey } from "@arroxy/client/text";
 import { commandLine } from "@arroxy/os/commandLine";
@@ -58,7 +59,7 @@ const joined = (key: string, parts: ReadonlyArray<string>) =>
 // The exit code an add and its wait end with: the first that applies of
 // failed (1), timed out (5), waiting on a person (3), settled while it still
 // waits for what may take hours or weeks (6), cancelled or removed, which
-// leave no file (1), and done (0).
+// leave no file (1), and done (0), as waiting for the start time asked for is.
 export type Wait = Read<typeof WaitAnswer>;
 
 type Outcome = Read<typeof AddReport>["outcome"];
@@ -73,7 +74,7 @@ export const exitOf = (wait: Wait | undefined, outcome?: Outcome): number => {
   if (any("failed")) return exitCodes.failed;
   if (!wait.settled) return exitCodes.timedOut;
   if (wait.onPerson.count > 0) return exitCodes.onPerson;
-  if (resting(wait).length > 0) return exitCodes.waiting;
+  if (resting(wait).some((g) => (g.key as Obj)["hold"] !== "starts_at")) return exitCodes.waiting;
   return any("cancelled") ? exitCodes.failed : exitCodes.done;
 };
 
@@ -1614,7 +1615,7 @@ export const reportAdded = (
 export const addCommand = (view: SchemaView) => {
   const flags = fieldFlags(
     view.choices,
-    ["profile", "remember", "ask", "again", "paused", "speed-limit", "no-wait", "timeout", "set"],
+    ["profile", "remember", "ask", "again", "paused", "speed-limit", "start-at", "no-wait", "timeout", "set"],
     {
       ask: true,
     },
@@ -1666,6 +1667,16 @@ export const addCommand = (view: SchemaView) => {
         Flag.filterMap(
           (typed) => Option.filter(Option.fromUndefinedOr(bytesOf(typed)), (n) => n > 0),
           () => say("follow.speedExpected"),
+        ),
+        Flag.optional,
+      ),
+      startAt: Flag.String("start-at").pipe(
+        Flag.withDescription(
+          "When its downloads start, such as 02:00 or 2026-12-08 02:00 on this computer: the links are looked up now",
+        ),
+        Flag.filterMap(
+          (typed) => Option.fromUndefinedOr(startTimeTyped(typed)),
+          () => say("follow.startAtExpected"),
         ),
         Flag.optional,
       ),
@@ -1754,6 +1765,10 @@ export const addCommand = (view: SchemaView) => {
               onNone: () => ({}),
               onSome: (speedLimit) => ({ speedLimit }),
             }),
+            ...Option.match(i["startAt"] as Option.Option<string>, {
+              onNone: () => ({}),
+              onSome: (at) => ({ schedule: { _tag: "once", at } }),
+            }),
             ...(Object.keys(choices).length === 0 ? {} : { choices }),
           })
           .pipe(
@@ -1791,6 +1806,7 @@ export const addCommand = (view: SchemaView) => {
       { command: "arroxy add --no-wait <link>", description: "Add it and return at once" },
       { command: "arroxy add --paused <link>", description: "Add it without starting it" },
       { command: "arroxy add --speed-limit 2M <link>", description: "At most 2 MB a second" },
+      { command: "arroxy add --start-at 02:00 <link>", description: "Look it up now, download it at 2 in the morning" },
     ]),
   );
 };

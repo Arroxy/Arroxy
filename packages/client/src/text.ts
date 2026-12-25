@@ -427,16 +427,18 @@ export const skipText = (
 /**
  * Why a task isn't moving: a wait that holds on a hold in the hold's words,
  * any other wait in the `wait` catalog's, by its tag (`question`, `paused`…),
- * with the wait record's own fields as params.
+ * with the wait record's own fields as params.  `shown` words the hold's
+ * params, such as its times.
  */
 export const waitText = (
   t: Translate,
   wait: { readonly _tag: string; readonly message: string; readonly hold?: Coded },
   name: Namer = namer(t, noNames),
+  shown?: { readonly [param: string]: unknown },
 ): string =>
   wait.hold === undefined
     ? text(t, "wait", { code: wait._tag, message: wait.message, params: wait }, undefined, name)
-    : text(t, "hold", wait.hold, undefined, name);
+    : text(t, "hold", wait.hold, shown, name);
 
 /**
  * What a person can do about a hold, and what follows: a sentence the

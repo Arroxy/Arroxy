@@ -303,7 +303,8 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
     },
     imported: (report) => importedText(en, language(), report, named()),
     flag: (choice) => flagHint(choices, choice),
-    wait: (wait) => waitText(en, wait, named()),
+    wait: (wait) =>
+      waitText(en, wait, named(), timeParams(language(), Date.now(), wait.hold?.params)),
     waitHelp: (wait) =>
       wait.hold === undefined ? undefined : holdHelpText(en, wait.hold, named()),
     failureHelp: (failure) => failureHelpText(en, failure, named()),
