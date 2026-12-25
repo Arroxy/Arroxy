@@ -11797,6 +11797,33 @@ it.effect(
     }),
 );
 
+// Bug: the same bytes downloaded again took the older download's file for one
+// nobody recorded, so both had one file, and removing either trashed it.
+it.effect(
+  "downloading again what an earlier Arroxy recorded by a way round to its file makes a file of its own, and removing the new one leaves the older one's",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.bin = true;
+      const { file, done } = yield* doneTask(h, h.drive.point);
+      const older = done["result"]["ref"] as Rec;
+      yield* h.sql`UPDATE library_files SET
+        path = ${path.join("..", path.basename(h.drive.point), path.basename(file))}`;
+      const again = yield* doneTask(h, h.drive.point, { duplicates: "again" });
+      const newer = again.done["result"]["ref"] as Rec;
+      expect(newer).not.toEqual(older);
+      expect((yield* h.call("remove", { batch: [{ ref: newer }] }))["results"][0]).toMatchObject({
+        outcome: "removed",
+        skipped: [],
+      });
+      expect(fs.existsSync(file)).toBe(true);
+      expect(yield* h.call("get", { ref: older })).toMatchObject({
+        state: "present",
+        files: [{ path: file }],
+      });
+    }),
+);
+
 // Bug: a file whose folder Arroxy couldn't see any more, as one the Flatpak
 // is no longer given, was reported removed while it was still there.
 it.effect(

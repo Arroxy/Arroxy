@@ -2463,7 +2463,8 @@ export const makeLibrary = (
         return false;
       if (
         (yield* sql`SELECT 1 FROM library_files
-          WHERE volume = ${v.key} AND path = ${rel} COLLATE NOCASE`).length > 0
+          WHERE volume = ${v.key} AND path = ${rel} COLLATE NOCASE`).length > 0 ||
+        (yield* spelledAt(v.key, [{ within: rel, at: dest }]))(rel).length > 1
       )
         return false;
       return (yield* disk.hash(dest)) === g.hash;
