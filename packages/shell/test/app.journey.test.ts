@@ -173,6 +173,7 @@ const explain = async (r: Running) => {
       `the journey's edits of it: ${JSON.stringify(deviceEdits.get(r.scenario.data) ?? [])}`,
       `the app's own core's log (${ownLog}):`,
       tail(ownLog, "(none: the app adopted the scenario's core, or started none)"),
+      tail(path.join(r.scenario.data, "core.log"), "(it logged no lines of its own)"),
       `the scenario's core's log (${scenarioLog}):`,
       tail(scenarioLog, "(none)"),
     ].join("\n"),

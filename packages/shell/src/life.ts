@@ -69,6 +69,8 @@ export interface LifeHost {
   readonly quitting: () => boolean;
   /** The core's log file, which a crash names. */
   readonly log: string;
+  /** The log file that says what a core did that no longer answers. */
+  readonly hungLog: () => string;
 }
 
 /**
@@ -177,7 +179,7 @@ const restartAfter = async (e: unknown, host: LifeHost) => {
         // Without a failed boot's own words, the core's log says what happened.
         detail:
           e.failure === undefined
-            ? `${connectFailureText(translate(), e)}\n${say("core.log", { file: host.log })}`
+            ? `${connectFailureText(translate(), e)}\n${say("core.log", { file: offers === "hung" ? host.hungLog() : host.log })}`
             : connectFailureText(translate(), e),
       },
       offers === "hung"

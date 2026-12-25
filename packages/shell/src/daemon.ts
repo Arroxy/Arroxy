@@ -45,6 +45,15 @@ const LOG_LIMIT = 1 << 16;
 /** The log the app's daemon writes all its output to, in its data folder. */
 export const daemonLog = (dataFolder: string) => path.join(dataFolder, "daemon.log");
 
+/**
+ * The log of a core that runs but doesn't answer: its own lines
+ * (`--own-log`), or `daemonLog` where it wrote none.
+ */
+export const coreLog = (dataFolder: string) => {
+  const own = path.join(dataFolder, "core.log");
+  return fs.existsSync(own) ? own : daemonLog(dataFolder);
+};
+
 // The log opened for appending, and its size before this start, or
 // undefined when the folder can't hold it, which the daemon then names.
 const openLog = (dataFolder: string) => {

@@ -7,6 +7,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
 import { forward } from "@arroxy/contract/decode";
 import { openDatabase } from "../src/db.ts";
 import { checkImages, type Feedback, type FeedbackBody, type Sent } from "../src/feedback.ts";
@@ -116,7 +117,10 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
     const front = makeFront({
       log: {
         tell: () => Effect.void,
-        recent: (most) => Effect.sync(() => state.log.slice(0, most)),
+        recent: (most, since) =>
+          Effect.sync(() =>
+            state.log.filter((l) => since === undefined || l.at >= rfc3339(since)).slice(0, most),
+          ),
       },
       unfit: undefined,
       tasks: {
@@ -249,7 +253,7 @@ describe("the feedback record", () => {
 
 describe("the sites a report names", () => {
   it.effect(
-    "are each once, the newest download's first and then the log's, with whether any other is among them, and absent with no recent download",
+    "are each once, the newest download's first and then the log's, with whether any other is among them, and absent when neither names any",
     () =>
       Effect.gen(function* () {
         const { get, state } = yield* harness();
@@ -260,33 +264,40 @@ describe("the sites a report names", () => {
         const shown = yield* get;
         expect(shown["sites"]).toEqual({ named: ["youtube"], others: true });
         // Those of the log's lines too, though their downloads are long gone.
+        const line = { at: rfc3339(0) as LogLine["at"], of: "hold" as const, message: "" };
+        state.sites = ["youtube"];
+        state.log = [
+          { ...line, params: { site: "vimeo" } },
+          { ...line, params: { site: "youtube" } },
+          { ...line, code: "reddit_list_refused" },
+        ];
+        expect((yield* get)["sites"]).toEqual({ named: ["youtube", "vimeo", "reddit"] });
         state.sites = [];
-        state.log = ["vimeo", "vimeo", "…"].map((site) => ({
-          at: rfc3339(0) as LogLine["at"],
-          of: "hold" as const,
-          params: { site },
-          message: "",
-        }));
-        expect((yield* get)["sites"]).toEqual({ named: ["vimeo"], others: true });
+        state.log = [{ ...line, params: { site: "…" } }];
+        expect((yield* get)["sites"]).toEqual({ named: [], others: true });
         // It may stand among the links offered, which go only on a yes to each.
         expect(shown["diagnostics"]).not.toContain("ann-smith");
       }).pipe(Effect.scoped),
   );
 });
 
-it.effect("a report carries the log's newest 50 lines, of the 500 a client can read", () =>
-  Effect.gen(function* () {
-    const { call, get, state } = yield* harness();
-    state.log = Array.from({ length: 600 }, (_, n) => ({
-      at: rfc3339(n) as LogLine["at"],
-      of: "start" as const,
-      message: `line ${n}`,
-    }));
-    const lines = (body: Obj) => (body["log"] as ReadonlyArray<Obj>).map((l) => l["message"]);
-    const sent = lines(JSON.parse((yield* get)["diagnostics"]));
-    expect([sent[0], sent.at(-1), sent.length]).toEqual(["line 0", "line 49", 50]);
-    expect(lines(yield* call("get", { ref: { _tag: "diagnostics" } }))).toHaveLength(500);
-  }).pipe(Effect.scoped),
+it.effect(
+  "a report carries the log's newest 50 lines, none older than a week, of the 500 a client can read",
+  () =>
+    Effect.gen(function* () {
+      const { call, get, state } = yield* harness();
+      state.log = Array.from({ length: 600 }, (_, n) => ({
+        at: rfc3339(n) as LogLine["at"],
+        of: "start" as const,
+        message: `line ${n}`,
+      }));
+      const lines = (body: Obj) => (body["log"] as ReadonlyArray<Obj>).map((l) => l["message"]);
+      const sent = lines(JSON.parse((yield* get)["diagnostics"]));
+      expect([sent[0], sent.at(-1), sent.length]).toEqual(["line 0", "line 49", 50]);
+      expect(lines(yield* call("get", { ref: { _tag: "diagnostics" } }))).toHaveLength(500);
+      yield* TestClock.adjust("8 days");
+      expect(JSON.parse((yield* get)["diagnostics"])).not.toHaveProperty("log");
+    }).pipe(Effect.scoped),
 );
 
 describe("a feedback send", () => {

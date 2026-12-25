@@ -154,7 +154,7 @@ import { lengthOf, LONGEST_RECORD, MESSAGE_ROOM } from "./messages.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
 import type { GoBackStep } from "./go-back.ts";
 import type { ReleaseNotes } from "./release-notes.ts";
-import { makeRecentDownloads } from "./recentDownloads.ts";
+import { makeRecentDownloads, WEEK } from "./recentDownloads.ts";
 import { makeVotes, type Votes } from "./votes.ts";
 import type { Feedback } from "./feedback.ts";
 import { randomId } from "./ids.ts";
@@ -1276,7 +1276,8 @@ export const makeFront = (deps: {
 
   // Clients' recent crashes, which the diagnostics carry (crashes.ts).
   const crashes = makeCrashes();
-  // The most lines of the log a client reads, and those a report carries.
+  // The most lines of the log a client reads, and those a report carries, of
+  // the last week alone: what was removed long ago is no one's to send.
   const LOG_READ = 500;
   const LOG_SENT = 50;
   // What a person sends to get help, redacted whole.  Its revision
@@ -1291,13 +1292,13 @@ export const makeFront = (deps: {
           (r as { readonly fetched?: { readonly engine: string } } | undefined)?.fetched?.engine,
       ),
   });
-  const diagnosticsBody = (lines: number, about?: string) =>
+  const diagnosticsBody = (lines: number, since?: Micros, about?: string) =>
     Effect.map(
       Effect.all([
         deps.notices("none"),
         deps.diagnostics,
         recentDownloads(about),
-        deps.log.recent(lines),
+        deps.log.recent(lines, since),
       ]),
       ([told, host, recent, log]) => ({
         host,
@@ -1379,7 +1380,7 @@ export const makeFront = (deps: {
     Effect.gen(function* () {
       if (deps.feedback === undefined) return undefined;
       const ref = { _tag: "feedback", ...(about === undefined ? {} : { about }) };
-      const { host, body, recent } = yield* diagnosticsBody(LOG_SENT, about);
+      const { host, body, recent } = yield* diagnosticsBody(LOG_SENT, (yield* now) - WEEK, about);
       const language =
         (yield* settings.languageOf(session.device)) ??
         Intl.DateTimeFormat().resolvedOptions().locale;

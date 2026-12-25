@@ -50,7 +50,7 @@ import { holdQuitDuringStart } from "./startQuit.ts";
 import { windowButtons } from "./buttons.ts";
 import { captureWindow } from "./capture.ts";
 import { chromiumLook } from "./chromiumLook.ts";
-import { daemonLog, startDaemon } from "./daemon.ts";
+import { coreLog, daemonLog, startDaemon } from "./daemon.ts";
 import { installOnceDrained, stopHeld } from "./drain.ts";
 import { askedMemory, ozoneOf } from "./hotkey.ts";
 import { openNotificationSettings } from "./notifications.ts";
@@ -983,6 +983,7 @@ const main = async () => {
     errorBox: (title, text) => dialog.showErrorBox(title, text),
     quitting: () => quitting,
     log: daemonLog(dataFolder),
+    hungLog: () => coreLog(dataFolder),
   });
   if (end === "gave_up") return giveUp();
   // The app stays until its Quit has stopped the core, and one that installs

@@ -86,12 +86,16 @@ export const unmarked = (schema: Schema.Top, root = ""): ReadonlyArray<string> =
 
 /**
  * Whether `schema` has room for words, whoever wrote them: a string or a free
- * JSON value.  One of numbers, yes or no and fixed words has none.
+ * JSON value, or a record's keys.  One of numbers, yes or no and fixed words
+ * has none.
  */
 export const holdsWords = (schema: Schema.Top): boolean => {
   let found = false;
   walk(schema.ast, "", new Set(), (ast) => {
-    if (holdsText(ast)) found = true;
+    const keyed = (ast as unknown as Walked)["indexSignatures"] as
+      | ReadonlyArray<unknown>
+      | undefined;
+    if (holdsText(ast) || (keyed?.length ?? 0) > 0) found = true;
   });
   return found;
 };

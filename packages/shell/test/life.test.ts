@@ -71,6 +71,7 @@ const host = (o: {
     },
     quitting: () => opened === o.quitAfter,
     log: "/data/daemon.log",
+    hungLog: () => "/data/core.log",
   };
   return { h, asked, looks, restarts: () => restarts, agains: () => agains, opened: () => opened };
 };
@@ -95,7 +96,7 @@ it("a session whose core stops answering asks Force stop or Quit, saying the cor
         box: {
           type: "error",
           message: "Arroxy's core doesn't answer.",
-          detail: "The core is running but stopped answering\nIts log is /data/daemon.log.",
+          detail: "The core is running but stopped answering\nIts log is /data/core.log.",
         },
         answers: ["force_stop", "quit"],
       },
@@ -103,7 +104,7 @@ it("a session whose core stops answering asks Force stop or Quit, saying the cor
         box: {
           type: "error",
           message: "Arroxy's core doesn't answer.",
-          detail: "The core is running but stopped answering\nIts log is /data/daemon.log.",
+          detail: "The core is running but stopped answering\nIts log is /data/core.log.",
         },
         answers: ["force_stop", "quit"],
       },

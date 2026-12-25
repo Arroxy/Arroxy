@@ -1699,7 +1699,7 @@ export const SearchSuggestionsRecord = record("search_suggestions", OwnText, Sea
 export const LogLine = struct({
   at: Instant,
   of: enumOf("LogKind", {
-    failure: "A download failed, by its failure's code",
+    failure: "A download or a part of one failed, by its failure's code",
     hold: "A download waits on trouble, by its hold's code",
     tool: "A tool was set up or updated, or couldn't be",
     crash: "A part of a client crashed",

@@ -4,24 +4,13 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
-import { Deferred, Effect, Exit, type Schema, type SchemaAST, Scope } from "effect";
+import { Deferred, Effect, Exit, Scope } from "effect";
 import { TestClock } from "effect/testing";
 import { failures, holds } from "@arroxy/contract/codes";
 import { dataFolderFiles, type Files } from "../src/files.ts";
 import { lineOf, makeLog } from "../src/log.ts";
 import { LOG_BYTES, makeSizedLog } from "../src/sizedLog.ts";
 import { rules } from "./rules.ts";
-
-// Whether a param's type is fixed words, numbers or yes and no alone.
-const isClosed = (type: Schema.Top): boolean => {
-  const closed = (ast: SchemaAST.AST): boolean =>
-    ast._tag === "Number" ||
-    ast._tag === "Boolean" ||
-    ast._tag === "Literal" ||
-    (ast._tag === "Union" && ast.types.every(closed)) ||
-    (ast._tag === "Arrays" && [...ast.elements, ...ast.rest].every(closed));
-  return closed(type.ast);
-};
 
 const folder = Effect.acquireRelease(
   Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-log-"))),
@@ -33,13 +22,15 @@ it("no failure, hold or crash, whatever its params hold, puts a folder, a link, 
   const lines = [
     ...Object.entries(failures).map(([code, e]) => ({ of: "failure" as const, code, e })),
     ...Object.entries(holds).map(([code, e]) => ({ of: "hold" as const, code, e })),
-  ].map(({ of, code, e }) => {
-    const open = Object.entries(e.params).filter(([, type]) => !isClosed(type));
-    return lineOf(
-      { of, code, params: Object.fromEntries(open.map(([k]) => [k, PRIVATE])) },
-      (site) => (site === "youtube" ? site : undefined),
-    );
-  });
+  ].flatMap(({ of, code, e }) =>
+    // In each param whatever its type, as text, in a list and as a key.
+    [PRIVATE, [PRIVATE], { [PRIVATE]: 1 }].map((v) =>
+      lineOf(
+        { of, code, params: Object.fromEntries(Object.keys(e.params).map((k) => [k, v])) },
+        (site) => (site === "youtube" ? site : undefined),
+      ),
+    ),
+  );
   lines.push(lineOf({ of: "crash", client: PRIVATE }, () => undefined));
   expect(lines.filter((l) => l !== undefined).length).toBeGreaterThan(50);
   expect(lines.filter((l) => JSON.stringify(l)?.includes("Ann"))).toEqual([]);
@@ -73,6 +64,7 @@ it.effect(
         ["1970-01-01T00:00:00.000000Z", "YouTube refused Arroxy's requests"],
       ]);
       expect(yield* log.recent(1)).toHaveLength(1);
+      expect(yield* log.recent(10, 3_600_000_000)).toHaveLength(1);
     }).pipe(Effect.scoped),
 );
 

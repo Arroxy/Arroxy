@@ -208,9 +208,12 @@ it("a packaged start on the user's own data folder reads as Arroxy, asks about o
   let output = "";
   onTestFinished(({ task }) => {
     if (task.result?.state !== "fail") return;
-    const log = path.join(s.data, "daemon.log");
+    const read = (name: string) => {
+      const log = path.join(s.data, name);
+      return fs.existsSync(log) ? fs.readFileSync(log, "utf8").slice(-3000) : "(none)";
+    };
     throw new Error(
-      `reached: ${reached.join(", ") || "(nothing: the launch never returned)"}\nthe app's output:\n${output.slice(-3000)}\ndaemon.log:\n${fs.existsSync(log) ? fs.readFileSync(log, "utf8").slice(-3000) : "(none)"}`,
+      `reached: ${reached.join(", ") || "(nothing: the launch never returned)"}\nthe app's output:\n${output.slice(-3000)}\ndaemon.log:\n${read("daemon.log")}\ncore.log:\n${read("core.log")}`,
     );
   });
   const app = await electron.launch({
@@ -481,7 +484,7 @@ const explain = async (
     (e: unknown) => `(unreadable: ${String(e)})`,
   );
   console.error(
-    `app-update.yml:\n${read(path.join(resources, "app-update.yml"))}\nfeed: ${fs.readdirSync(feedDir).join(", ")}\nproxy requests:\n${proxy.requests.join("\n")}\nqueue: ${queue}\napp output:\n${output().slice(-4000)}\ndaemon.log:\n${read(path.join(data, "daemon.log"))}`,
+    `app-update.yml:\n${read(path.join(resources, "app-update.yml"))}\nfeed: ${fs.readdirSync(feedDir).join(", ")}\nproxy requests:\n${proxy.requests.join("\n")}\nqueue: ${queue}\napp output:\n${output().slice(-4000)}\ndaemon.log:\n${read(path.join(data, "daemon.log"))}\ncore.log:\n${read(path.join(data, "core.log"))}`,
   );
 };
 
@@ -547,7 +550,7 @@ it.runIf(onCiWindows)(
           version = "(unreadable)";
         }
         console.error(
-          `installed version: ${version}\nArroxy.exe running:\n${running}\nthe default data folder exists: ${fs.existsSync(defaultData())}\napp output:\n${output.slice(-3000)}\ndaemon.log:\n${read(path.join(s.data, "daemon.log"))}`,
+          `installed version: ${version}\nArroxy.exe running:\n${running}\nthe default data folder exists: ${fs.existsSync(defaultData())}\napp output:\n${output.slice(-3000)}\ndaemon.log:\n${read(path.join(s.data, "daemon.log"))}\ncore.log:\n${read(path.join(s.data, "core.log"))}`,
         );
       }
       proxy.close();
@@ -760,7 +763,7 @@ it.runIf(process.platform === "linux")(
         const read = (f: string) =>
           fs.existsSync(f) ? fs.readFileSync(f, "utf8").slice(-3000) : "(none)";
         console.error(
-          `arroxy task --help: exited ${String(help?.seen.exited)}, output closed ${String(help?.seen.closed)}\noutput so far:\n${help?.seen.output.slice(-3000) ?? "(not run)"}\nthe installing app's output:\n${output.slice(-3000)}\nrunning the app: ${JSON.stringify(runningOf(exe))}\nthe user's shell: ${os.userInfo().shell ?? "(none)"}\n.bashrc:\n${read(path.join(s.home, ".bashrc"))}\ndaemon.log:\n${read(path.join(data, "daemon.log"))}`,
+          `arroxy task --help: exited ${String(help?.seen.exited)}, output closed ${String(help?.seen.closed)}\noutput so far:\n${help?.seen.output.slice(-3000) ?? "(not run)"}\nthe installing app's output:\n${output.slice(-3000)}\nrunning the app: ${JSON.stringify(runningOf(exe))}\nthe user's shell: ${os.userInfo().shell ?? "(none)"}\n.bashrc:\n${read(path.join(s.home, ".bashrc"))}\ndaemon.log:\n${read(path.join(data, "daemon.log"))}\ncore.log:\n${read(path.join(data, "core.log"))}`,
         );
       }
       if (help !== undefined && !help.seen.closed) help.process.kill("SIGKILL");

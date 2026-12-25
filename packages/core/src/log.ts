@@ -45,8 +45,11 @@ export interface Log {
    * hold of normal running, and trouble told within the hour, add no line.
    */
   readonly tell: (what: Told) => Effect.Effect<void>;
-  /** Its newest `most` lines, the newest first; none where the file can't be read. */
-  readonly recent: (most: number) => Effect.Effect<ReadonlyArray<LogLine>>;
+  /**
+   * Its newest `most` lines, the newest first, none older than `since`; none
+   * where the file can't be read.
+   */
+  readonly recent: (most: number, since?: Micros) => Effect.Effect<ReadonlyArray<LogLine>>;
   /** Waits until all it was told is written or lost, however long a drive takes. */
   readonly written: Effect.Effect<void>;
 }
@@ -103,7 +106,7 @@ const kept = (
   return Object.fromEntries(
     Object.entries(putIn(entry, params)).map(([k, v]) => {
       const type = types[k];
-      if (type !== undefined && !holdsWords(type)) return [k, v];
+      if (type !== undefined && !holdsWords(type) && Schema.is(type)(v)) return [k, v];
       return [k, (typeof v === "string" ? known[k]?.(v) : undefined) ?? HIDDEN];
     }),
   );
@@ -172,7 +175,9 @@ export const sitesIn = (
   lines: ReadonlyArray<LogLine>,
 ): { readonly named: ReadonlyArray<string>; readonly others: boolean } => {
   const sites = new Set<unknown>();
-  for (const { params = {} } of lines) {
+  for (const { code, params = {} } of lines) {
+    // The one sentence with a site's name written in it.
+    if (code === "reddit_list_refused") sites.add("reddit");
     sites.add(params["site"]);
     const engine = params["engine"];
     if (typeof engine === "string" && !isOurs(engine)) sites.add(engine);
@@ -224,12 +229,13 @@ export const makeLog = (
             file.add(JSON.stringify({ at: rfc3339(at), ...line }));
           }),
         ),
-      recent: (most) =>
+      recent: (most, since) =>
         Effect.map(file.lines, (lines) => {
           const out: Array<LogLine> = [];
           for (let i = lines.length - 1; i >= 0 && out.length < most; i--) {
             const line = parsed(lines[i]!);
-            if (line !== undefined) out.push(line);
+            if (line !== undefined && (since === undefined || line.at >= rfc3339(since)))
+              out.push(line);
           }
           return out;
         }),
