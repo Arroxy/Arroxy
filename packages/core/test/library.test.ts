@@ -2414,12 +2414,20 @@ it.effect(
 );
 
 it.effect(
-  "a Remove read before its file was found at a new place removes nothing, and one read since removes it",
+  "a Remove read before its file was found at a new place removes nothing, and one read since removes it, though its subtitles are gone with the folder it was saved into",
   () =>
     Effect.gen(function* () {
       const s = yield* setup;
-      yield* s.library.begin(s.making("t1"), 1);
+      const folder = path.join(s.folder, "Old");
+      s.lookIn.folders = [s.folder];
+      yield* s.library.begin(s.making("t1", { folder }), 1);
       const d = yield* s.deliver("t1", "One", big("one"));
+      const w = path.join(s.folder, ".arroxy-t1");
+      fs.mkdirSync(w, { recursive: true });
+      fs.writeFileSync(path.join(w, "en.srt"), "en");
+      yield* s.library.deliverBeside("t1", d.result, [
+        { output: "subtitles", parts: ["subtitle:en"], from: path.join(w, "en.srt"), tag: "en" },
+      ]);
       const read = () => Effect.map(s.library.resultRecord(d.result), (r) => r!["revision"]);
       const remove = (revision: string) =>
         Effect.map(s.library.removeResult(d.result, revision, "remove", 10), (r) => r._tag);
@@ -2429,6 +2437,8 @@ it.effect(
       yield* s.library.locate(d.result, undefined, false);
       expect(yield* remove(before)).toBe("changed_since");
       expect(fs.existsSync(to)).toBe(true);
+      fs.rmSync(folder, { recursive: true });
+      yield* s.library.check([d.result]);
       expect(yield* remove(yield* read())).toBe("removed");
       expect(fs.existsSync(to)).toBe(false);
     }),

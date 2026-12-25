@@ -935,10 +935,17 @@ export type RemovedResult =
 /**
  * A file a removal left where it is, and why.  `no_trash` and `too_large`:
  * the trash won't take it, so it goes for good only on the person's yes.
+ * `unseen`: a media file neither found nor gone from a folder that is there.
  */
 export interface LeftFile {
   readonly path: string;
-  readonly why: "offline" | "refused" | "changed" | "not_deleted" | Exclude<TrashTakes, "takes">;
+  readonly why:
+    | "offline"
+    | "refused"
+    | "changed"
+    | "not_deleted"
+    | "unseen"
+    | Exclude<TrashTakes, "takes">;
 }
 /** What the removals of one call share (`removing`). */
 export interface Removing {
@@ -8014,11 +8021,14 @@ export const makeLibrary = (
     // Removes a result: moves its files to the OS's trash, each to its own
     // volume's trash (`trashFile`), and keeps its record as deleted once every
     // file is gone, a file not found counting as gone, so "ever had" still
-    // sees it.  It judges every file first (`planOf`) and touches none
-    // (`refused`, naming each with why, and what each why is, in `LeftFile`)
-    // while any is on a volume not mounted, changed since Library recorded it
-    // where it would go for good, or would go for good and isn't in `agreed`,
-    // the paths the person said yes to.  Those in `agreed` are deleted for
+    // sees it; but a media file whose folder isn't there either, nor the one
+    // it was saved into, may be where it can't look, as in a folder the
+    // Flatpak is no longer given, and keeps the result as it is.  It judges
+    // every file first (`planOf`) and touches none (`refused`, naming each
+    // with why, and what each why is, in `LeftFile`) while any is on a volume
+    // not mounted, changed since Library recorded it where it would go for
+    // good, or would go for good and isn't in `agreed`, the paths the person
+    // said yes to.  Those in `agreed` are deleted for
     // good last, once every other file went, and only while none of them
     // changed since Library recorded it, one it can't read counting as
     // changed.  What fails only as it runs (the trash refuses a file, a volume
@@ -8048,6 +8058,24 @@ export const makeLibrary = (
         trashTakes = host.trashLook(),
       }: { readonly agreed?: ReadonlyArray<string> } & Partial<Removing> = {},
     ): Effect.Effect<RemovedResult, unknown> => {
+      // One the Flatpak doesn't share may show, empty, above one it does.
+      const there = (folder: string) =>
+        Effect.gen(function* () {
+          const st = yield* Effect.orElseSucceed(disk.stat(folder), () => undefined);
+          return st !== undefined && !(yield* unshared(folder));
+        });
+      // Whether a file not found at `at` is gone from a folder that is there:
+      // its own, or the one the result was saved into, whose folders the
+      // person may delete whole.
+      const goneFrom = (at: string) =>
+        Effect.gen(function* () {
+          if (yield* there(path.dirname(at))) return true;
+          const r = (yield* sql<{ root: string | null; root_volume: string | null }>`
+            SELECT root, root_volume FROM library_results WHERE id = ${id}`)[0];
+          if (r === undefined || r.root === null || r.root_volume === null) return false;
+          const base = yield* host.at(r.root_volume, r.root, 0);
+          return base._tag === "mounted" && isWithin(at, base.path) && (yield* there(base.path));
+        });
       const verdict = (revision: string | undefined) =>
         Effect.gen(function* () {
           const v = yield* resultView(id);
@@ -8067,6 +8095,11 @@ export const makeLibrary = (
               revision: now,
               files: offline.map((f) => ({ path: f.path, why: "offline" as const })),
             } as const;
+          const unseen: Array<LeftFile> = [];
+          for (const f of v.files)
+            if (f.output === "media" && f.state === "not_found" && !(yield* goneFrom(f.path)))
+              unseen.push({ path: f.path, why: "unseen" });
+          if (unseen.length > 0) return { _tag: "refused", revision: now, files: unseen } as const;
           return { _tag: "removed", revision: now, view: v } as const;
         });
       type Looked = Effect.Success<ReturnType<typeof lookAt>>;

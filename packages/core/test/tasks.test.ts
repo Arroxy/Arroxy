@@ -11542,6 +11542,42 @@ it.effect(
     }),
 );
 
+// Bug: a file whose folder Arroxy couldn't see any more, as one the Flatpak
+// is no longer given, was reported removed while it was still there.
+it.effect(
+  "a result's Remove counts a video gone from the folder it was saved into as removed, its own subfolder deleted too, and never one while that folder isn't there: it says the file wasn't found and keeps the result",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.drive.point, "Picked");
+      const { id } = yield* h.add({
+        choices: { folder, "embed.cover": false, "names.item": "{title}/{title}" },
+      });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const file = path.join(folder, "One", "One.mp4");
+      // Outside every look-in folder, so no search relocates the result to it.
+      const away = path.join(h.dir, "away");
+      fs.renameSync(folder, away);
+      const batch = [{ ref: { _tag: "result", where: {} } }];
+      const asked = (yield* h.call("remove", { batch }))["results"][0];
+      expect(asked).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "not_located", params: { path: file, why: "not_found" } }],
+      });
+      const ref = asked["skipped"][0]["of"];
+      expect(yield* h.call("get", { ref })).toMatchObject({ state: "not_found" });
+      expect(fs.existsSync(path.join(away, "One", "One.mp4"))).toBe(true);
+      fs.mkdirSync(folder);
+      expect((yield* h.call("remove", { batch }))["results"][0]).toMatchObject({
+        outcome: "removed",
+        skipped: [],
+      });
+      expect(yield* h.call("get", { ref })).toMatchObject({ state: "deleted" });
+    }),
+);
+
 // A Remove is judged under the writes lock and its files taken once the
 // lock is let go, so a slow drive holds no other client's write; a file
 // restored in between is one the caller never saw there.

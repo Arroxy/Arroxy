@@ -3458,13 +3458,21 @@ export const makeFront = (deps: {
                 skipped.push(
                   f.why === "not_deleted"
                     ? skipEntry("not_deleted", { path: f.path }, undefined, 1, its)
-                    : skipEntry(
-                        asks.includes(f) ? "goes_for_good" : "not_trashed",
-                        { path: f.path, why: f.why },
-                        undefined,
-                        1,
-                        its,
-                      ),
+                    : f.why === "unseen"
+                      ? skipEntry(
+                          "not_located",
+                          { path: f.path, why: "not_found" },
+                          undefined,
+                          1,
+                          its,
+                        )
+                      : skipEntry(
+                          asks.includes(f) ? "goes_for_good" : "not_trashed",
+                          { path: f.path, why: f.why },
+                          undefined,
+                          1,
+                          its,
+                        ),
                 );
               if (asks.length > 0)
                 forGoodToo.push({

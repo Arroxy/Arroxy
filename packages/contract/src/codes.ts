@@ -2691,7 +2691,9 @@ export const skips = {
   // couldn't be read or changed as it was read,
   // `missing` nothing is there or a folder is, and `taken` another result
   // records it, so removing one would take the other's file.  `path`: the
-  // file, as Arroxy recorded it.
+  // file, as Arroxy recorded it.  Moving a result's files to the trash says
+  // `not_found` too, for one whose folder isn't there either: the file may be
+  // where Arroxy can't look.
   not_located: e("{path} wasn't found: {why}", {
     path: SiteText,
     why: enumOf("NotLocated", {
