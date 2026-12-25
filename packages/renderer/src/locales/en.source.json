@@ -102,7 +102,7 @@
     },
     "apps": {
       "text": "Add to an app",
-      "note": "Name of a row on the Agents screen with one button per AI agent app (Claude Desktop, Grok Build, VS Code, LM Studio, Kiro) that adds Arroxy's MCP server to that app."
+      "note": "Name of a row on the Agents screen with one button per AI agent app (Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio, Kiro) that adds Arroxy's MCP server to that app."
     },
     "appsHint": {
       "text": "Opens the app, which asks you before it adds Arroxy.",

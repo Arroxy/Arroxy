@@ -213,7 +213,8 @@ const entryOf = (c: HostCommand) =>
 // Each link read back as its app's docs say it is written: Cursor's ("MCP
 // install links") and LM Studio's ("Add to LM Studio") carry the server's
 // entry as base64 JSON in `config`, its name in `name`; VS Code's ("Create
-// an MCP installation URL") the entry with its name, as URL-encoded JSON;
+// an MCP installation URL") the entry with its name, as URL-encoded JSON, and
+// VSCodium's the same under the scheme its own build registers, `vscodium`;
 // Kiro's ("Share MCP servers") is a web link on kiro.dev, `name` and the
 // entry as URL-encoded JSON in `config`.
 it("each app's install link carries the entry a host's settings take, named arroxy, in that app's own format", () => {
@@ -227,6 +228,7 @@ it("each app's install link carries the entry a host's settings take, named arro
   });
   const vscode = hostLink(odd, "vscode");
   expect(vscode.startsWith("vscode:mcp/install?")).toBe(true);
+  expect(hostLink(odd, "vscodium")).toBe(vscode.replace("vscode:", "vscodium:"));
   // The entry's base64 holds what a query reads otherwise: `+` as a space.
   expect(Buffer.from(JSON.stringify(entryOf(odd))).toString("base64")).toMatch(
     /^(?=.*\+)(?=.*\/).*=$/,

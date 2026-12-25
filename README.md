@@ -580,7 +580,7 @@ Your agent can use Arroxy on Windows, macOS and Linux.
   ```
 
   With the Flatpak or an AppImage you downloaded yourself, which don't add the `arroxy` command, click **Copy prompt** in Arroxy's **Agents** instead and paste that.
-- **Claude Desktop** (Windows and macOS), **VS Code**, **LM Studio**, **Grok Build** or **Kiro**: open **Agents** in Arroxy and click its button. The app opens and asks you before it adds Arroxy.
+- **Claude Desktop** (Windows and macOS), **VS Code**, **VSCodium**, **LM Studio**, **Grok Build** or **Kiro**: open **Agents** in Arroxy and click its button. The app opens and asks you before it adds Arroxy.
 
 <p>
 <picture>

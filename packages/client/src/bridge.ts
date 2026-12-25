@@ -90,9 +90,10 @@ export type AgentHost =
 
 /**
  * An agent host Arroxy is added to in one click: Claude Desktop by an
- * install file it opens, Grok Build (id `cursor`), VS Code, LM Studio and Kiro by a link.
+ * install file it opens, Grok Build (id `cursor`), VS Code, VSCodium, LM Studio
+ * and Kiro by a link.
  */
-export type AgentApp = "claude" | "cursor" | "vscode" | "lmstudio" | "kiro";
+export type AgentApp = "claude" | "cursor" | "vscode" | "vscodium" | "lmstudio" | "kiro";
 
 /**
  * Adding Arroxy to an agent app: `opened`, the app was opened at its own

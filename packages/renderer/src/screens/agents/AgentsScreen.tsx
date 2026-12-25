@@ -23,6 +23,7 @@ import {
   LMStudioMark,
   OpenCodeMark,
   VSCodeMark,
+  VSCodiumMark,
   ZedMark,
 } from "@/components/brand-icons";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ const appNames: Record<AgentApp, string> = {
   claude: "Claude Desktop",
   cursor: "Grok Build",
   vscode: "VS Code",
+  vscodium: "VSCodium",
   lmstudio: "LM Studio",
   kiro: "Kiro",
 };
@@ -52,6 +54,7 @@ const appMarks: Record<AgentApp, (props: SVGProps<SVGSVGElement>) => ReactNode> 
   claude: ClaudeMark,
   cursor: GrokMark,
   vscode: VSCodeMark,
+  vscodium: VSCodiumMark,
   lmstudio: LMStudioMark,
   kiro: KiroMark,
 };

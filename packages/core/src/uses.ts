@@ -110,6 +110,7 @@ const agents: { readonly [app: string]: ReadonlyArray<string> } = {
   codex: ["codex"],
   cursor: ["cursor"],
   vscode: ["visual studio code", "visual-studio-code"],
+  vscodium: ["vscodium"],
   gemini_cli: ["gemini-cli"],
   lm_studio: ["lm studio", "lm-studio"],
   kiro: ["kiro"],
