@@ -2583,7 +2583,8 @@ const askedOf = (run: Run, f: Obj): Asked | undefined => {
 };
 
 // What is noted of the unfinished whole files in a work folder, by their
-// format's id, and `keep`, which writes it down.
+// format's id, `keep`, which writes it down, and `keepOwed`, which does where
+// the last write was refused.
 const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
   Effect.gen(function* () {
     const sizesFile = `${folder}/${SIZES}`;
@@ -2657,8 +2658,9 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     // loses a note made before.  A refused rename, as Windows refuses one
     // while antivirus holds the file just written
     // (packages/core/src/files.ts), writes it in place instead; a drive with
-    // no room for it leaves the note before.  Best effort: a file is compared
-    // again before it is gone on from, and as it ends.
+    // no room for it leaves the note before.  A refused write is owed: a file
+    // nothing is noted of can't be gone on from.
+    let owed = false;
     const keep = Effect.suspend(() => {
       const ids = Object.keys(sizes);
       if (ids.length === 0)
@@ -2682,6 +2684,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
           ]),
         ),
       );
+      owed = true; // so one a pause stops midway is too
       return fs
         .writeFileString(`${sizesFile}.new`, text)
         .pipe(
@@ -2690,10 +2693,25 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
               fs.writeFileString(sizesFile, text),
             ),
           ),
+          Effect.andThen(Effect.sync(() => void (owed = false))),
           Effect.ignore,
         );
     }).pipe(Semaphore.makeUnsafe(1).withPermits(1));
-    return { sizes, seen, tried, mixed, spent, differs, doubted, unsure, unread, forget, keep };
+    const keepOwed = Effect.suspend(() => (owed ? keep : Effect.void));
+    return {
+      sizes,
+      seen,
+      tried,
+      mixed,
+      spent,
+      differs,
+      doubted,
+      unsure,
+      unread,
+      forget,
+      keep,
+      keepOwed,
+    };
   });
 type Notes = Effect.Success<ReturnType<typeof notesIn>>;
 
@@ -3069,7 +3087,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         if (other) mixed.add(id);
         const note = first || other;
         came.add(id);
-        return (note ? notes.keep : Effect.void).pipe(
+        return (note ? notes.keep : notes.keepOwed).pipe(
           Effect.andThen(progress(p, id)),
           Effect.andThen(looking.has(id) ? Effect.void : FiberSet.run(looks, look(id, total))),
           Effect.asVoid,
@@ -3077,7 +3095,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       };
       const ran = yield* Effect.scoped(
         runYtdlp(c.spawner, commandOf(c.tools, argsOf(infoFile), c.folder), onLine, c.run),
-      );
+      ).pipe(Effect.ensuring(notes.keepOwed)); // Stopped by a pause too.
       // One still waiting would note a file already done with.
       yield* FiberSet.clear(looks);
       if (ran.exit !== 0) {

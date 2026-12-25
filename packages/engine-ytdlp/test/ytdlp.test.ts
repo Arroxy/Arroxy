@@ -1855,6 +1855,65 @@ describe("fetch", () => {
       }),
   );
 
+  // Bug: the note was never written again, so the stopped file read as one
+  // nothing was noted of, was deleted and came again from its start.
+  it.effect("a file whose first note was refused for a moment is noted as it goes on", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const [file, part] = [`${folder}/137.mp4`, `${folder}/137.mp4.part`];
+      const notes = `${folder}/sizes.json`;
+      let held = true;
+      const refused = (method: string, p: string) =>
+        Effect.fail(
+          PlatformError.systemError({
+            _tag: "Busy",
+            module: "FileSystem",
+            method,
+            pathOrDescriptor: p,
+          }),
+        );
+      const line = (done: number) =>
+        `ARXPROG {"status": "downloading", "downloaded_bytes": ${done}, "total_bytes": 1000000} "137"`;
+      yield* fetchWith(
+        folder,
+        {
+          started: () => nodeFs.writeFileSync(part, kept),
+          stdout: [line(1000), line(kept.length)],
+          exit: 1,
+        },
+        [{ format: "137", parts: ["picture"] }],
+        {
+          // Asked for the file's tag, the site gives none, which would be a note of its own.
+          http: siteAnswering(status(503)),
+          // As Windows answers while antivirus holds the file: neither the
+          // rename nor the write in place gets through.
+          fs: (fs) => ({
+            rename: (from, to) =>
+              held && to === notes ? refused("rename", to) : fs.rename(from, to),
+            writeFileString: (p, text, o) => {
+              if (!held || p !== notes) return fs.writeFileString(p, text, o);
+              held = false;
+              return refused("writeFileString", p);
+            },
+          }),
+        },
+      );
+      let goesOn: boolean | undefined;
+      yield* fetchWith(
+        folder,
+        {
+          stdout: [`ARXFILE "137" ${JSON.stringify(file)}`],
+          sized: [[file, 1]],
+          started: () => (goesOn = nodeFs.existsSync(part)),
+        },
+        [{ format: "137", parts: ["picture"] }],
+        { http: siteAnswering(says({ etag: '"a"' })) },
+      );
+      expect(held).toBe(false);
+      expect(goesOn).toBe(true);
+    }),
+  );
+
   // Bugs: a computer that started before its network was up lost what it had
   // at the second try, no site ever reached; and a site that lets yt-dlp in but
   // refuses the adapter's TLS handshake never got a second look.
