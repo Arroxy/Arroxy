@@ -30140,6 +30140,181 @@
       },
       "review": "ok",
       "back": "If you had selected subtitle languages, those subtitles are now downloaded too, as separate files next to the video and also for downloads already waiting. If you don't want that, set \"Subtitles\" to \"Off\"."
+    },
+    "notes.v1_2_0.any-file_lead": {
+      "hash": "4c79f1eae102de17",
+      "meaning": "03c7fa0a396f6880",
+      "review": "ok",
+      "back": "Save any files.",
+      "polished": true
+    },
+    "notes.v1_2_0.any-file": {
+      "hash": "eb112ec8500aeb29",
+      "meaning": "373553bac0f94399",
+      "terms": {
+        "link": "Link",
+        "app": "App",
+        "document": "Dokument",
+        "image": "Bild"
+      },
+      "review": "ok",
+      "back": "Insert a link to a disk image, an app, an archive or a document, and Arroxy will save the file unchanged and under its own name."
+    },
+    "notes.v1_2_0.dont-ask-again": {
+      "hash": "6c51eb758e2bed9c",
+      "meaning": "50c50038b9d06e89",
+      "terms": {
+        "download": "Download",
+        "list": "Liste",
+        "question": "Frage",
+        "computer": "Computer"
+      },
+      "review": "ok",
+      "back": "When you remove several downloads from the list, Arroxy can stop asking you beforehand if you want. Tick “Don't ask again”. You can switch the prompt back on under Settings › This computer."
+    },
+    "notes.v1_2_0.fixes": {
+      "hash": "b0983d54ee727dad",
+      "meaning": "5130dc6db14b8549",
+      "terms": {
+        "download": "Download",
+        "drive": "Laufwerk"
+      },
+      "review": "ok",
+      "back": "Dozens of bug fixes. Among other things, downloads to a full or slow USB stick no longer get corrupted or keep starting from scratch. They continue on their own as soon as there is space again on a full drive. On Windows you can save straight to a drive, such as a USB stick.",
+      "notes": "Break the sentence after the repeated restarts and name «Downloads» again when describing automatic resumption.",
+      "polished": true
+    },
+    "notes.v1_2_0.move-to-trash_lead": {
+      "hash": "01b33eedc2b5532a",
+      "meaning": "7cfb3ebb12d629de",
+      "review": "ok",
+      "back": "Move to the trash."
+    },
+    "notes.v1_2_0.move-to-trash": {
+      "hash": "7d677d653125d326",
+      "meaning": "891cb6726415bc36",
+      "terms": {
+        "download": "Download"
+      },
+      "review": "ok",
+      "back": "Use a completed download’s menu to move its files to the Trash. You can also move the files from several downloads at once.",
+      "notes": "Use «Dateien» in the last clause so «auch die von mehreren Downloads auf einmal» reads smoothly.",
+      "polished": true
+    },
+    "notes.v1_2_0.one-list_lead": {
+      "hash": "514941298d34c951",
+      "meaning": "adb26c1f53ac8ace",
+      "terms": {
+        "list": "Liste"
+      },
+      "review": "ok",
+      "back": "Everything in a single list."
+    },
+    "notes.v1_2_0.one-list": {
+      "hash": "3366f4459d5cb9cb",
+      "meaning": "738c30ea831c8afe",
+      "terms": {
+        "download": "Download",
+        "Downloads": "Downloads",
+        "Done": "Erledigt"
+      },
+      "review": "ok",
+      "back": "Completed downloads stay in Downloads, ordered by the day they finished. That’s why the Done view is gone. Filter for downloads that need your attention, by website, or by time.",
+      "polished": true
+    },
+    "notes.v1_2_0.right-click_lead": {
+      "hash": "82e294844218149c",
+      "meaning": "a53d25ba9fb7f107",
+      "terms": {
+        "download": "Download"
+      },
+      "review": "ok",
+      "back": "Right-click on a download."
+    },
+    "notes.v1_2_0.right-click": {
+      "hash": "47401d1ccebffe58",
+      "meaning": "73243e2e65b6717e",
+      "review": "ok",
+      "back": "This opens its menu. If you have selected several, the menu shows what you can do with all of them together."
+    },
+    "notes.v1_2_0.says-why_lead": {
+      "hash": "014eb22770fea7ce",
+      "meaning": "cbc12518230f9e8b",
+      "review": "ok",
+      "back": "Arroxy tells you why."
+    },
+    "notes.v1_2_0.says-why": {
+      "hash": "01a2b6a4bd274765",
+      "meaning": "464a9c28f9491350",
+      "review": "ok",
+      "back": "Removed, private, members only or unavailable in your country. You get the reason, and Arroxy quits trying if waiting won't help."
+    },
+    "notes.v1_2_0.song-tags_lead": {
+      "hash": "0e82b38badb50bc9",
+      "meaning": "1f1333b635a7a7ab",
+      "review": "ok",
+      "back": "Better tags for songs."
+    },
+    "notes.v1_2_0.song-tags": {
+      "hash": "c7dbd45fa87c6828",
+      "meaning": "59d6ac2861ccd5d6",
+      "terms": {
+        "player": "Player"
+      },
+      "review": "ok",
+      "back": "Albums stay grouped in your player, and the date is the song's release date, provided the website gives it.",
+      "notes": "Use «als Datum erscheint der Veröffentlichungstag des Songs» to avoid repeating «Datum».",
+      "polished": true
+    },
+    "notes.v1_2_0.song-title": {
+      "hash": "7a45d66b8f3a0a98",
+      "meaning": "7cb6c350ed4a7d19",
+      "terms": {
+        "channel": "Kanal",
+        "video": "Video",
+        "file name": "Dateiname",
+        "player": "Player"
+      },
+      "review": "ok",
+      "back": "A music video from the performer's own channel can now appear in your player with the song title alone, for example First Light instead of Ana - First Light (Official Video). The file names stay as they were.",
+      "notes": "Tighten the last sentence to «Die Dateinamen bleiben unverändert.»",
+      "polished": true
+    },
+    "notes.v1_2_0.subtitles-any-language_lead": {
+      "hash": "6fafc51f67ff0ffd",
+      "meaning": "a9470750c8a49d07",
+      "terms": {
+        "subtitles": "Untertitel",
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "Subtitles in any language with fewer clicks."
+    },
+    "notes.v1_2_0.subtitles-any-language": {
+      "hash": "9fed99c241220a11",
+      "meaning": "0377ab4b92d26b6f",
+      "terms": {
+        "download": "Download",
+        "choice": "Option"
+      },
+      "review": "ok",
+      "back": "Check the subtitles you want for an individual download without opening “All choices.”",
+      "polished": true
+    },
+    "notes.v1_2_0.table_lead": {
+      "hash": "97280eb0aed16de7",
+      "meaning": "7fdafbe5a4213281",
+      "terms": {
+        "download": "Download"
+      },
+      "review": "ok",
+      "back": "Downloads as a table."
+    },
+    "notes.v1_2_0.table": {
+      "hash": "3526ef5e1338ddd7",
+      "meaning": "d7676d360e18cb45",
+      "review": "ok",
+      "back": "In a wide window you see more at once, sort by size, name or date, and choose the columns yourself."
     }
   },
   "models": {

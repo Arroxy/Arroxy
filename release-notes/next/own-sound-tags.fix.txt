@@ -1,1 +1,0 @@
-A sound file that comes with its own title, artist, album, track number or date keeps them, in its tags and its info file. The page fills in what is missing, and an email address is never written as the artist.

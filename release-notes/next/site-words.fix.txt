@@ -1,1 +1,0 @@
-When a site doesn't give a download, Arroxy shows the site's own words and stops, instead of waiting for an update that can't help. A post with no video or picture says so at once, without asking you to sign in first.

@@ -1,1 +1,0 @@
-An option changed on a paste of several links no longer leaves its Download off.

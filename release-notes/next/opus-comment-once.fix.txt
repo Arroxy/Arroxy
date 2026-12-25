@@ -1,1 +1,0 @@
-An Opus or Ogg sound that is made again, with another cover for example, no longer has its description in its comment tag twice.

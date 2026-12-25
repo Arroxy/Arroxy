@@ -1,1 +1,0 @@
-Subtitles can now be saved as LRC, the lyrics file that many music players show while a song plays. In one language, the file gets the song's own name, so those players find it.

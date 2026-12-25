@@ -1,1 +1,0 @@
-A download that keeps failing with the same error says how many times, with the reason in its details, instead of only that Arroxy tries the site again shortly.

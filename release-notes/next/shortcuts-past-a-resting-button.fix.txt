@@ -1,1 +1,0 @@
-Keyboard shortcuts now work while the button you just pressed is still busy.

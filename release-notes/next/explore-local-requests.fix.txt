@@ -1,1 +1,0 @@
-In Explore, a site can't reach your computer or the other devices on your home network. A page you open yourself, such as your router's, still works.

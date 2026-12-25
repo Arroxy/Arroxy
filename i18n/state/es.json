@@ -29387,6 +29387,180 @@
       },
       "review": "ok",
       "back": "If you had chosen subtitle languages, those subtitles are now downloaded too, as separate files next to the video, including in downloads that were already in line. If you don't want them, choose \"Off\" in \"Subtitles\"."
+    },
+    "notes.v1_2_0.any-file_lead": {
+      "hash": "4c79f1eae102de17",
+      "meaning": "03c7fa0a396f6880",
+      "review": "ok",
+      "back": "Save any file."
+    },
+    "notes.v1_2_0.any-file": {
+      "hash": "eb112ec8500aeb29",
+      "meaning": "373553bac0f94399",
+      "terms": {
+        "link": "enlace",
+        "app": "aplicación",
+        "document": "documento",
+        "image": "imagen"
+      },
+      "review": "ok",
+      "back": "Paste a link to a disk image, an application, a compressed archive or a document, and Arroxy saves it as-is, with its own name."
+    },
+    "notes.v1_2_0.dont-ask-again": {
+      "hash": "6c51eb758e2bed9c",
+      "meaning": "50c50038b9d06e89",
+      "terms": {
+        "download": "descarga",
+        "list": "lista",
+        "question": "pregunta",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "When you take several downloads off the list, Arroxy can stop asking you for confirmation. Check “Don't ask again.” You can turn the question back on in Settings › This computer.",
+      "notes": "Use «volver a activar la confirmación» for a more natural description of the setting.",
+      "polished": true
+    },
+    "notes.v1_2_0.fixes": {
+      "hash": "b0983d54ee727dad",
+      "meaning": "5130dc6db14b8549",
+      "terms": {
+        "download": "descarga",
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "Dozens of fixes. Downloads to a full or slow USB stick no longer get corrupted or keep starting over, and they resume on their own once space is freed up on a full disk. On Windows you can save straight to a drive, such as a USB stick.",
+      "polished": true
+    },
+    "notes.v1_2_0.move-to-trash_lead": {
+      "hash": "01b33eedc2b5532a",
+      "meaning": "7cfb3ebb12d629de",
+      "review": "ok",
+      "back": "Move to the trash."
+    },
+    "notes.v1_2_0.move-to-trash": {
+      "hash": "7d677d653125d326",
+      "meaning": "891cb6726415bc36",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Send a finished download's files to the trash from its menu, or send the files from several downloads at once."
+    },
+    "notes.v1_2_0.one-list_lead": {
+      "hash": "514941298d34c951",
+      "meaning": "adb26c1f53ac8ace",
+      "terms": {
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Everything in a single list."
+    },
+    "notes.v1_2_0.one-list": {
+      "hash": "3366f4459d5cb9cb",
+      "meaning": "738c30ea831c8afe",
+      "terms": {
+        "download": "descarga",
+        "Downloads": "Descargas",
+        "Done": "Terminadas"
+      },
+      "review": "ok",
+      "back": "Completed downloads stay in Downloads, sorted by the day they finished, so the Done screen is gone. Filter for the ones needing your attention, by site, or by date.",
+      "polished": true
+    },
+    "notes.v1_2_0.right-click_lead": {
+      "hash": "82e294844218149c",
+      "meaning": "a53d25ba9fb7f107",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Right-click a download."
+    },
+    "notes.v1_2_0.right-click": {
+      "hash": "47401d1ccebffe58",
+      "meaning": "73243e2e65b6717e",
+      "review": "ok",
+      "back": "Its menu opens, and if you selected several, you'll see what you can do with all of them at once."
+    },
+    "notes.v1_2_0.says-why_lead": {
+      "hash": "014eb22770fea7ce",
+      "meaning": "cbc12518230f9e8b",
+      "review": "ok",
+      "back": "Arroxy tells you why.",
+      "notes": "Use «Arroxy explica por qué» to keep the heading in the third person.",
+      "polished": true
+    },
+    "notes.v1_2_0.says-why": {
+      "hash": "01a2b6a4bd274765",
+      "meaning": "464a9c28f9491350",
+      "review": "ok",
+      "back": "Deleted, private, members-only or unavailable in your country. It tells you the reason and stops trying when there's no point in waiting.",
+      "notes": "Drop the comma before «y deja de intentarlo».",
+      "polished": true
+    },
+    "notes.v1_2_0.song-tags_lead": {
+      "hash": "0e82b38badb50bc9",
+      "meaning": "1f1333b635a7a7ab",
+      "review": "ok",
+      "back": "Better-tagged songs."
+    },
+    "notes.v1_2_0.song-tags": {
+      "hash": "c7dbd45fa87c6828",
+      "meaning": "59d6ac2861ccd5d6",
+      "terms": {
+        "player": "reproductor"
+      },
+      "review": "ok",
+      "back": "Albums are kept together in your player, and the date is the song's release date if the site gives it.",
+      "notes": "Use «quedan agrupados» to describe the album grouping more naturally.",
+      "polished": true
+    },
+    "notes.v1_2_0.song-title": {
+      "hash": "7a45d66b8f3a0a98",
+      "meaning": "7cb6c350ed4a7d19",
+      "terms": {
+        "channel": "canal",
+        "video": "video",
+        "file name": "nombre de archivo",
+        "player": "reproductor"
+      },
+      "review": "ok",
+      "back": "A music video from the artist's own channel can now show up in your player with only the song title, for instance First Light in place of Ana - First Light (Official Video). The file names are the same as before."
+    },
+    "notes.v1_2_0.subtitles-any-language_lead": {
+      "hash": "6fafc51f67ff0ffd",
+      "meaning": "a9470750c8a49d07",
+      "terms": {
+        "subtitles": "subtítulos",
+        "language": "idioma"
+      },
+      "review": "ok",
+      "back": "Subtitles in any language with fewer clicks."
+    },
+    "notes.v1_2_0.subtitles-any-language": {
+      "hash": "9fed99c241220a11",
+      "meaning": "0377ab4b92d26b6f",
+      "terms": {
+        "download": "descarga",
+        "choice": "opción"
+      },
+      "review": "ok",
+      "back": "Check whichever ones you want for just one download without opening “All choices”."
+    },
+    "notes.v1_2_0.table_lead": {
+      "hash": "97280eb0aed16de7",
+      "meaning": "7fdafbe5a4213281",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Downloads in a table."
+    },
+    "notes.v1_2_0.table": {
+      "hash": "3526ef5e1338ddd7",
+      "meaning": "d7676d360e18cb45",
+      "review": "ok",
+      "back": "In a wide window you see more at a glance, sort by size, name or date, and choose the columns."
     }
   },
   "models": {

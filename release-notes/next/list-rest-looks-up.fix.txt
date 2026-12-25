@@ -1,1 +1,0 @@
-Download the rest of a list inside a paused list looks its videos up at once, even when that list wasn't listed yet.

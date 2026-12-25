@@ -1,1 +1,0 @@
-Downloads no longer wait for hours when your computer's clock was ahead and is set right.

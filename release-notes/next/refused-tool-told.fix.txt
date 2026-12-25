@@ -1,1 +1,0 @@
-When Windows refuses to run a tool Arroxy needs, such as FFmpeg, the download now says so and names the tool.

@@ -1,5 +1,26 @@
 {
   "notes": {
+    "v1_2_0": {
+      "any-file_lead": "Dilediğiniz dosyayı kaydedin.",
+      "any-file": "Bir disk görüntüsünün, uygulamanın, arşivin veya belgenin bağlantısını yapıştırın; Arroxy dosyayı olduğu gibi ve kendi adıyla kaydeder.",
+      "dont-ask-again": "Listeden birden fazla indirme kaldırırken Arroxy'nin önceden sormasını önleyebilirsiniz: “Bir daha sorma” kutusunu işaretleyin. Soruyu Ayarlar › Bu bilgisayar bölümünden yeniden açabilirsiniz.",
+      "fixes": "Onlarca düzeltme. Örneğin, dolu veya yavaş bir USB belleğe yapılan indirmeler artık bozulmuyor ve tekrar tekrar baştan başlamıyor; dolu bir diskte yer açılınca kendiliğinden devam ediyor. Windows'ta doğrudan bir sürücüye, örneğin bir USB belleğe kaydedebiliyorsunuz.",
+      "move-to-trash_lead": "Çöp kutusuna taşı.",
+      "move-to-trash": "Biten bir indirmenin dosyalarını menüsünden çöp kutusuna gönderin; isterseniz birkaç indirmenin dosyalarını birden.",
+      "one-list_lead": "Her şey tek listede.",
+      "one-list": "Biten indirmeler, bittikleri güne göre “İndirmeler” ekranında kalır; bu yüzden “Tamamlananlar” ekranı artık yok. Sizi bekleyenlere, siteye veya zamana göre filtreleyin.",
+      "right-click_lead": "Bir indirmeye sağ tıklayın.",
+      "right-click": "Menüsü açılır; birden fazla indirme seçiliyse hepsiyle birlikte neler yapabileceğinizi gösterir.",
+      "says-why_lead": "Arroxy nedenini söyler.",
+      "says-why": "Kaldırılmış, gizli, üyelere özel veya ülkenizde kullanılamıyor: Arroxy bunu size bildirir ve beklemenin faydası yoksa denemeyi bırakır.",
+      "song-tags_lead": "Şarkı etiketleri daha iyi.",
+      "song-tags": "Albümler oynatıcınızda bir arada kalır; site belirtiyorsa tarih de şarkının çıktığı gündür.",
+      "song-title": "Sanatçının kendi kanalındaki bir müzik videosu artık oynatıcınızda yalnızca şarkının adıyla görünebilir: örneğin “Ana - First Light (Official Video)” yerine “First Light”. Dosya adları eskisi gibi kalır.",
+      "subtitles-any-language_lead": "Daha az tıklamayla istediğiniz dilde altyazı.",
+      "subtitles-any-language": "“Tüm seçenekler” düğmesine basmadan tek bir indirme için istediğiniz altyazıları işaretleyin.",
+      "table_lead": "Tablo halinde indirmeler.",
+      "table": "Geniş bir pencerede bir bakışta daha fazlasını görün; boyuta, ada veya tarihe göre sıralayın ve sütunları seçin."
+    },
     "v1_0_0": {
       "command-line_lead": "Arroxy terminalde.",
       "command-line": "arroxy komutu indirme ekler, izler ve duraklatır.",

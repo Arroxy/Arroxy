@@ -1,1 +1,0 @@
-When a video on a web page needs a sign-in at the site it comes from, such as a YouTube video on a blog, Arroxy now asks for that site's sign-in, not the page's, and goes on once you sign in there.

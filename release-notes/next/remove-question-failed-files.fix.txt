@@ -1,1 +1,0 @@
-The question before you remove a failed download now says that its unfinished files are deleted.

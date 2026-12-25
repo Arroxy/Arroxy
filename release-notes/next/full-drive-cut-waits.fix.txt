@@ -1,1 +1,0 @@
-When a drive fills up while Arroxy cuts, converts or joins a file, the download now waits for you to make room and then goes on by itself. It could fail, and Retry failed the same way.

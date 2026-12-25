@@ -1,5 +1,26 @@
 {
   "notes": {
+    "v1_2_0": {
+      "any-file_lead": "Save any file.",
+      "any-file": "Paste a link to a disk image, an app, an archive or a document, and Arroxy saves it as it is, under its own name.",
+      "dont-ask-again": "When you remove several downloads from the list, Arroxy can stop asking first: tick “Don't ask again”. Settings › This computer turns the question back on.",
+      "fixes": "Dozens of fixes. Among them: downloads to a full or slow USB stick no longer end up damaged or start over again and again, they go on by themselves once a full disk has room, and on Windows you can save straight to a drive, such as a USB stick.",
+      "move-to-trash_lead": "Move to trash.",
+      "move-to-trash": "Send a finished download's files to the trash from its menu, or several at once.",
+      "one-list_lead": "Everything in one list.",
+      "one-list": "Finished downloads stay in Downloads, by the day they ended, so there is no Done screen any more. Filter by what needs you, by site or by time.",
+      "right-click_lead": "Right-click a download.",
+      "right-click": "Its menu opens, and on several picked ones, what they can do together.",
+      "says-why_lead": "Arroxy says why.",
+      "says-why": "Removed, private, for members only or not in your country: it tells you, and stops trying when waiting can't help.",
+      "song-tags_lead": "Songs are tagged better.",
+      "song-tags": "Albums stay together in your player, and the date is the day a song came out, where the site says it.",
+      "song-title": "A music video from the artist's own channel can now have just the song's title in your player, such as First Light instead of Ana - First Light (Official Video). File names stay as they were.",
+      "subtitles-any-language_lead": "Any subtitle language in fewer clicks.",
+      "subtitles-any-language": "Tick the ones you want for a single download without opening All choices.",
+      "table_lead": "Downloads as a table.",
+      "table": "On a wide window, see more at once, sort by size, name or date, and pick the columns."
+    },
     "v1_0_0": {
       "command-line_lead": "Arroxy in the terminal.",
       "command-line": "The arroxy command adds, follows and pauses downloads.",

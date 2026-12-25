@@ -1,1 +1,0 @@
-A stopped download no longer goes on from a file that changed at its site meanwhile, which left a mix of two versions marked as finished: it starts over.

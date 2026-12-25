@@ -1,1 +1,0 @@
-Subtitles for one download can now be in any language, not only English or Ukrainian: open the profile picker, then Subtitles, and tick the ones you want.

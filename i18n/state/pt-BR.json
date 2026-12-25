@@ -29451,6 +29451,181 @@
       },
       "review": "ok",
       "back": "If you had chosen subtitle languages, those subtitles are now downloaded too, in separate files next to the video, including in downloads that were already in line. If you don't want that, change \"Subtitles\" to \"Off\"."
+    },
+    "notes.v1_2_0.any-file_lead": {
+      "hash": "4c79f1eae102de17",
+      "meaning": "03c7fa0a396f6880",
+      "review": "ok",
+      "back": "Save any file."
+    },
+    "notes.v1_2_0.any-file": {
+      "hash": "eb112ec8500aeb29",
+      "meaning": "373553bac0f94399",
+      "review": "ok",
+      "back": "Paste a link to a disk image, an app, a compressed archive or a document, and Arroxy saves it as it is, under its own name.",
+      "notes": "Use «sem alterações» in place of «como ele é» for more natural Brazilian Portuguese.",
+      "polished": true,
+      "terms": {
+        "link": "link",
+        "app": "aplicativo",
+        "document": "documento",
+        "image": "imagem"
+      },
+      "objection": "The translation names compressed files, which leaves out uncompressed archives. (read back as: Paste a link to a disk image, app, compressed file or document, and Arroxy saves it unchanged under its own name.)"
+    },
+    "notes.v1_2_0.dont-ask-again": {
+      "hash": "6c51eb758e2bed9c",
+      "meaning": "50c50038b9d06e89",
+      "terms": {
+        "download": "download",
+        "list": "lista",
+        "question": "pergunta",
+        "computer": "computador"
+      },
+      "review": "ok",
+      "back": "When you remove several downloads from the list, Arroxy can stop asking for confirmation. Check “Don't ask again.” In Settings › This computer, you turn the question back on.",
+      "notes": "Use «você pode reativar a confirmação» for a more natural description of the setting.",
+      "polished": true
+    },
+    "notes.v1_2_0.fixes": {
+      "hash": "b0983d54ee727dad",
+      "meaning": "5130dc6db14b8549",
+      "terms": {
+        "download": "download",
+        "drive": "unidade"
+      },
+      "review": "ok",
+      "back": "Dozens of fixes. Downloads to a full or slow USB stick no longer get corrupted or restart over and over, and they resume on their own when a full disk has space again. On Windows you can save straight to a drive such as a USB stick.",
+      "polished": true
+    },
+    "notes.v1_2_0.move-to-trash_lead": {
+      "hash": "01b33eedc2b5532a",
+      "meaning": "7cfb3ebb12d629de",
+      "review": "ok",
+      "back": "Move to the trash."
+    },
+    "notes.v1_2_0.move-to-trash": {
+      "hash": "7d677d653125d326",
+      "meaning": "891cb6726415bc36",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Send the files of a finished download to the trash through its menu, or send those of several in one go."
+    },
+    "notes.v1_2_0.one-list_lead": {
+      "hash": "514941298d34c951",
+      "meaning": "adb26c1f53ac8ace",
+      "terms": {
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Everything in one list."
+    },
+    "notes.v1_2_0.one-list": {
+      "hash": "3366f4459d5cb9cb",
+      "meaning": "738c30ea831c8afe",
+      "terms": {
+        "download": "download",
+        "Downloads": "Downloads",
+        "Done": "Concluídos"
+      },
+      "review": "ok",
+      "back": "Completed downloads stay in Downloads, organized by the day they finished, so the Done screen is gone. Filter for the ones that need your attention, by site, or by date.",
+      "polished": true
+    },
+    "notes.v1_2_0.right-click_lead": {
+      "hash": "82e294844218149c",
+      "meaning": "a53d25ba9fb7f107",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Click a download with the right mouse button."
+    },
+    "notes.v1_2_0.right-click": {
+      "hash": "47401d1ccebffe58",
+      "meaning": "73243e2e65b6717e",
+      "review": "ok",
+      "back": "Its menu opens and, when several are selected, shows what you can do with all of them together."
+    },
+    "notes.v1_2_0.says-why_lead": {
+      "hash": "014eb22770fea7ce",
+      "meaning": "cbc12518230f9e8b",
+      "review": "ok",
+      "back": "Arroxy says why."
+    },
+    "notes.v1_2_0.says-why": {
+      "hash": "01a2b6a4bd274765",
+      "meaning": "464a9c28f9491350",
+      "review": "ok",
+      "back": "Removed, private, for members only or unavailable in your country. It lets you know and stops trying when waiting won't help."
+    },
+    "notes.v1_2_0.song-tags_lead": {
+      "hash": "0e82b38badb50bc9",
+      "meaning": "1f1333b635a7a7ab",
+      "review": "ok",
+      "back": "Songs with better tags."
+    },
+    "notes.v1_2_0.song-tags": {
+      "hash": "c7dbd45fa87c6828",
+      "meaning": "59d6ac2861ccd5d6",
+      "terms": {
+        "player": "player"
+      },
+      "review": "ok",
+      "back": "Albums stay together in your player, and the date is the song's release date when the site supplies it.",
+      "polished": true
+    },
+    "notes.v1_2_0.song-title": {
+      "hash": "7a45d66b8f3a0a98",
+      "meaning": "7cb6c350ed4a7d19",
+      "terms": {
+        "channel": "canal",
+        "video": "vídeo",
+        "file name": "nome do arquivo",
+        "player": "player"
+      },
+      "review": "ok",
+      "back": "A music video from the artist's own channel can now appear in your player with only the song title, like First Light instead of Ana - First Light (Official Video). The files keep their names."
+    },
+    "notes.v1_2_0.subtitles-any-language_lead": {
+      "hash": "6fafc51f67ff0ffd",
+      "meaning": "a9470750c8a49d07",
+      "terms": {
+        "subtitles": "legendas",
+        "language": "idioma"
+      },
+      "review": "ok",
+      "back": "Subtitles in any language with fewer clicks."
+    },
+    "notes.v1_2_0.subtitles-any-language": {
+      "hash": "9fed99c241220a11",
+      "meaning": "0377ab4b92d26b6f",
+      "terms": {
+        "download": "download",
+        "choice": "opção"
+      },
+      "review": "ok",
+      "back": "Check the ones you want for a single download without opening “All choices”."
+    },
+    "notes.v1_2_0.table_lead": {
+      "hash": "97280eb0aed16de7",
+      "meaning": "7fdafbe5a4213281",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Downloads in table form."
+    },
+    "notes.v1_2_0.table": {
+      "hash": "3526ef5e1338ddd7",
+      "meaning": "d7676d360e18cb45",
+      "review": "ok",
+      "back": "In a wide window, see more downloads at the same time, sort by size, name or date, and choose the columns.",
+      "notes": "Use «escolha quais colunas mostrar» for a more natural description of choosing columns.",
+      "refused": "read as a different meaning: The wide-window instruction says to see something more than once and drops the ability to see more downloads at once. (read back as: In a wide window, see it more than once, sort by size, name or date, and choose the columns.) / The phrase “veja mais de uma vez” implies repeated viewing and loses the benefit of seeing more items at the same time. (read back as: In a wide window, view it more than once, sort by size, name, or date, and choose the columns.)",
+      "polished": true
     }
   },
   "models": {

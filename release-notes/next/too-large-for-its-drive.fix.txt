@@ -1,1 +1,0 @@
-A file larger than its drive can hold in one piece, such as one over 4 GB on a FAT32 stick, now stops and says why on macOS and Linux, instead of downloading its end again and again.

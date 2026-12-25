@@ -1,1 +1,0 @@
-Trying again a download that couldn't be put in its folder no longer deletes the file already downloaded when Arroxy has a question for you first, or when your choices leave nothing of it. The file stays, and your answer puts it in the folder.

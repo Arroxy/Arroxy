@@ -1,1 +1,0 @@
-A profile, quality or folder picked just before you press Download is always the one the download takes; before, a quick press right after pasting a second link could download with the old one.

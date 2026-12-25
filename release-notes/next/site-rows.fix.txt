@@ -1,1 +1,0 @@
-Arroxy now tells many more sites' answers apart: removed, private, for members only, not in your country, not live, or a site that turned your network away.

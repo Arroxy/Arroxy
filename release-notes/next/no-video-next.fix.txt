@@ -1,1 +1,0 @@
-When you choose first and a link has no video, pick a profile and press Next to see its choices. This now works for one link of several too.

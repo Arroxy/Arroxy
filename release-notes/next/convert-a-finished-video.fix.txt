@@ -1,1 +1,0 @@
-Convert on a finished video now converts it: pick H.264, H.265 or AV1 and Arroxy makes a copy in that codec beside the file. Before, picking a codec did nothing.

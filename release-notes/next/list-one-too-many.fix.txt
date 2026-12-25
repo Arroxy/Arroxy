@@ -1,1 +1,0 @@
-Keeping a video of a list outside its number to download no longer brings one video too many when that video turns out to be at a site Arroxy doesn't download from.

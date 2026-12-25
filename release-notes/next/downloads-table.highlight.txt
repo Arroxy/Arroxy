@@ -1,2 +1,0 @@
-Downloads as a table.
-On a wide window, switch Downloads to a table to see more at once, sort it by size, name or date, and pick its columns.

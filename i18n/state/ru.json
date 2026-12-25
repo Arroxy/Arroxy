@@ -29281,6 +29281,185 @@
       },
       "review": "ok",
       "back": "If you had been choosing subtitle languages, those subtitles are now downloaded too: as separate files next to the video, including for downloads already in line. If they aren't needed, choose the value \"Off\" for the \"Subtitles\" option."
+    },
+    "notes.v1_2_0.any-file_lead": {
+      "hash": "4c79f1eae102de17",
+      "meaning": "03c7fa0a396f6880",
+      "review": "ok",
+      "back": "Save any files you like."
+    },
+    "notes.v1_2_0.any-file": {
+      "hash": "eb112ec8500aeb29",
+      "meaning": "373553bac0f94399",
+      "terms": {
+        "link": "ссылка",
+        "app": "приложение",
+        "document": "документ",
+        "image": "изображение"
+      },
+      "review": "ok",
+      "back": "Paste a link to a disk image, app, archive or document, and Arroxy saves the file as is, with its original name.",
+      "polished": true
+    },
+    "notes.v1_2_0.dont-ask-again": {
+      "hash": "6c51eb758e2bed9c",
+      "meaning": "50c50038b9d06e89",
+      "terms": {
+        "download": "загрузка",
+        "list": "список",
+        "question": "вопрос",
+        "computer": "компьютер"
+      },
+      "review": "ok",
+      "back": "When you take several downloads off the list at once, Arroxy can stop asking for confirmation. Check “Don't ask again.” You can bring the question back in Settings › This computer.",
+      "notes": "Use «снова включить подтверждение» for a more natural description of the setting.",
+      "polished": true
+    },
+    "notes.v1_2_0.fixes": {
+      "hash": "b0983d54ee727dad",
+      "meaning": "5130dc6db14b8549",
+      "terms": {
+        "download": "загрузка",
+        "drive": "диск"
+      },
+      "review": "ok",
+      "back": "Dozens of fixes. Downloads to a full or slow USB stick no longer get damaged or restart time after time, and resume on their own once there’s space on a full disk. On Windows you can save right to a drive, for example a USB stick.",
+      "polished": true
+    },
+    "notes.v1_2_0.move-to-trash_lead": {
+      "hash": "01b33eedc2b5532a",
+      "meaning": "7cfb3ebb12d629de",
+      "review": "ok",
+      "back": "Move to the trash."
+    },
+    "notes.v1_2_0.move-to-trash": {
+      "hash": "7d677d653125d326",
+      "meaning": "891cb6726415bc36",
+      "terms": {
+        "download": "загрузка"
+      },
+      "review": "ok",
+      "back": "You can send the files from a completed download to the trash through its menu, including for several downloads at once."
+    },
+    "notes.v1_2_0.one-list_lead": {
+      "hash": "514941298d34c951",
+      "meaning": "adb26c1f53ac8ace",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "Everything in one list."
+    },
+    "notes.v1_2_0.one-list": {
+      "hash": "3366f4459d5cb9cb",
+      "meaning": "738c30ea831c8afe",
+      "terms": {
+        "download": "загрузка",
+        "Downloads": "Загрузки",
+        "Done": "Готово"
+      },
+      "review": "ok",
+      "back": "Completed downloads stay on the Downloads screen and are arranged by completion day, so the Done screen is gone. Select downloads that need your attention, or filter by site and time.",
+      "notes": "Use «фильтруйте» once and put all three filter criteria in a parallel list.",
+      "polished": true
+    },
+    "notes.v1_2_0.right-click_lead": {
+      "hash": "82e294844218149c",
+      "meaning": "a53d25ba9fb7f107",
+      "terms": {
+        "download": "загрузка"
+      },
+      "review": "ok",
+      "back": "Right-click a download.",
+      "polished": true
+    },
+    "notes.v1_2_0.right-click": {
+      "hash": "47401d1ccebffe58",
+      "meaning": "73243e2e65b6717e",
+      "review": "ok",
+      "back": "Its menu opens. If you selected several downloads, it shows what you can do with all of them at once."
+    },
+    "notes.v1_2_0.says-why_lead": {
+      "hash": "014eb22770fea7ce",
+      "meaning": "cbc12518230f9e8b",
+      "review": "ok",
+      "back": "Arroxy explains why."
+    },
+    "notes.v1_2_0.says-why": {
+      "hash": "01a2b6a4bd274765",
+      "meaning": "464a9c28f9491350",
+      "review": "ok",
+      "back": "Deleted, closed off, members-only, or unavailable in your country: Arroxy tells you about it and won’t try again if waiting is pointless.",
+      "notes": "Use «доступ ограничен» in place of the abrupt «закрыто».",
+      "refused": "read as a different meaning: The members-only condition is narrowed to sponsors of the channel. (read back as: Removed, private, only for channel sponsors or unavailable in your country. Arroxy tells you and won't try again if waiting is pointless.) / The translation narrows members-only access to channel sponsors. (read back as: If it was removed, is private, is only for channel sponsors, or is unavailable in your country, Arroxy will tell you and will not try again if waiting is pointless.)",
+      "polished": true
+    },
+    "notes.v1_2_0.song-tags_lead": {
+      "hash": "0e82b38badb50bc9",
+      "meaning": "1f1333b635a7a7ab",
+      "review": "ok",
+      "back": "Songs now have more accurate tags."
+    },
+    "notes.v1_2_0.song-tags": {
+      "hash": "c7dbd45fa87c6828",
+      "meaning": "59d6ac2861ccd5d6",
+      "terms": {
+        "player": "плеер"
+      },
+      "review": "ok",
+      "back": "The songs from each album stay together in the player, and the date shown is the song's release day if it's available on the site.",
+      "notes": "Simplify «в качестве даты указан день выхода песни» to «отображается дата выхода песни».",
+      "polished": true
+    },
+    "notes.v1_2_0.song-title": {
+      "hash": "7a45d66b8f3a0a98",
+      "meaning": "7cb6c350ed4a7d19",
+      "terms": {
+        "channel": "канал",
+        "video": "видео",
+        "file name": "имя файла",
+        "player": "плеер"
+      },
+      "review": "ok",
+      "back": "A music video from the artist's own channel can now have only the song name in the player, for example First Light in place of Ana - First Light (Official Video). The file names stayed the same."
+    },
+    "notes.v1_2_0.subtitles-any-language_lead": {
+      "hash": "6fafc51f67ff0ffd",
+      "meaning": "a9470750c8a49d07",
+      "terms": {
+        "subtitles": "субтитры",
+        "language": "язык"
+      },
+      "review": "ok",
+      "back": "Subtitles in any language with a smaller number of clicks.",
+      "notes": "Use «Субтитры на любом языке — меньше кликов» to shorten the headline.",
+      "polished": true
+    },
+    "notes.v1_2_0.subtitles-any-language": {
+      "hash": "9fed99c241220a11",
+      "meaning": "0377ab4b92d26b6f",
+      "terms": {
+        "download": "загрузка",
+        "choice": "параметр"
+      },
+      "review": "ok",
+      "back": "Check the subtitles you want for an individual download without opening “All choices.”",
+      "polished": true
+    },
+    "notes.v1_2_0.table_lead": {
+      "hash": "97280eb0aed16de7",
+      "meaning": "7fdafbe5a4213281",
+      "terms": {
+        "download": "загрузка"
+      },
+      "review": "ok",
+      "back": "Downloads displayed as a table."
+    },
+    "notes.v1_2_0.table": {
+      "hash": "3526ef5e1338ddd7",
+      "meaning": "d7676d360e18cb45",
+      "review": "ok",
+      "back": "A wide window shows more downloads at once. You can sort them by size, name or date and choose the columns yourself."
     }
   },
   "models": {

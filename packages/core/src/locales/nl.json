@@ -1,5 +1,26 @@
 {
   "notes": {
+    "v1_2_0": {
+      "any-file_lead": "Sla elk bestand op.",
+      "any-file": "Plak een link naar een schijfkopie, een app, een archief of een document, en Arroxy slaat het bestand ongewijzigd op, onder de oorspronkelijke naam.",
+      "dont-ask-again": "Als je meerdere downloads uit de lijst verwijdert, hoeft Arroxy het niet meer eerst te vragen: vink “Niet meer vragen” aan. Via Instellingen › Deze computer zet je de vraag weer aan.",
+      "fixes": "Tientallen problemen opgelost. Zo raken downloads naar een volle of trage usb-stick niet meer beschadigd en beginnen ze niet steeds weer opnieuw, gaan ze vanzelf verder zodra er op een volle schijf weer ruimte is, en kun je in Windows rechtstreeks op een schijf opslaan, zoals een usb-stick.",
+      "move-to-trash_lead": "Naar prullenbak verplaatsen.",
+      "move-to-trash": "Via het menu van een voltooide download kun je de bestanden naar de prullenbak verplaatsen, ook van meerdere downloads tegelijk.",
+      "one-list_lead": "Alles in één lijst.",
+      "one-list": "Voltooide downloads blijven in Downloads staan, gesorteerd op de dag waarop ze klaar waren. Het scherm Voltooid is er dus niet meer. Filter op downloads die je aandacht nodig hebben, op site of op tijd.",
+      "right-click_lead": "Klik met rechts op een download.",
+      "right-click": "Dan opent het menu, en als je er meerdere hebt gekozen, zie je wat je met allemaal tegelijk kunt doen.",
+      "says-why_lead": "Arroxy zegt waarom.",
+      "says-why": "Verwijderd, privé, alleen voor leden of niet beschikbaar in jouw land: Arroxy vertelt het je en stopt met proberen als wachten niet helpt.",
+      "song-tags_lead": "Betere tags voor nummers.",
+      "song-tags": "Albums blijven bij elkaar in je speler, en de datum is de releasedatum van het nummer, als de site die vermeldt.",
+      "song-title": "Een muziekvideo van het eigen kanaal van de artiest kan nu met alleen de titel van het nummer in je speler verschijnen, zoals “First Light” in plaats van “Ana - First Light (Official Video)”. Bestandsnamen blijven zoals ze waren.",
+      "subtitles-any-language_lead": "Ondertiteling in elke taal met minder klikken.",
+      "subtitles-any-language": "Vink voor één losse download de gewenste ondertiteling aan, zonder “Alle keuzes” te openen.",
+      "table_lead": "Downloads als tabel.",
+      "table": "In een breed venster zie je meer tegelijk, sorteer je op grootte, naam of datum en kies je zelf de kolommen."
+    },
     "v1_0_0": {
       "command-line_lead": "Arroxy in de terminal.",
       "command-line": "Met de opdracht arroxy kun je downloads toevoegen, volgen en pauzeren.",

@@ -1,1 +1,0 @@
-When a change isn't saved because the download or setting changed meanwhile, Arroxy now says to look again.

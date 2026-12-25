@@ -1,5 +1,26 @@
 {
   "notes": {
+    "v1_2_0": {
+      "any-file_lead": "Beliebige Dateien speichern.",
+      "any-file": "Fügen Sie einen Link zu einem Disk-Image, einer App, einem Archiv oder einem Dokument ein, und Arroxy speichert die Datei unverändert und unter ihrem eigenen Namen.",
+      "dont-ask-again": "Wenn Sie mehrere Downloads aus der Liste entfernen, fragt Arroxy auf Wunsch vorher nicht mehr nach: Setzen Sie den Haken bei „Nicht mehr fragen“. Unter „Einstellungen › Dieser Computer“ schalten Sie die Frage wieder ein.",
+      "fixes": "Dutzende Fehlerbehebungen. Unter anderem werden Downloads auf einen vollen oder langsamen USB-Stick nicht mehr beschädigt und beginnen nicht mehr immer wieder von vorn; sie gehen von selbst weiter, sobald auf einem vollen Laufwerk wieder Platz ist. Unter Windows können Sie direkt auf einem Laufwerk speichern, etwa auf einem USB-Stick.",
+      "move-to-trash_lead": "In den Papierkorb verschieben.",
+      "move-to-trash": "Über das Menü eines fertigen Downloads können Sie seine Dateien in den Papierkorb verschieben, auch die von mehreren Downloads auf einmal.",
+      "one-list_lead": "Alles in einer Liste.",
+      "one-list": "Fertige Downloads bleiben unter „Downloads“, geordnet nach dem Tag, an dem sie fertig wurden. Die Ansicht „Erledigt“ gibt es deshalb nicht mehr. Filtern Sie nach Downloads, die Ihre Aufmerksamkeit brauchen, nach Website oder nach Zeit.",
+      "right-click_lead": "Rechtsklick auf einen Download.",
+      "right-click": "Damit öffnen Sie sein Menü. Sind mehrere ausgewählt, zeigt es, was sich mit allen zusammen machen lässt.",
+      "says-why_lead": "Arroxy sagt, warum.",
+      "says-why": "Entfernt, privat, nur für Mitglieder oder in Ihrem Land nicht verfügbar: Sie erfahren den Grund, und Arroxy versucht es nicht weiter, wenn Warten nichts bringt.",
+      "song-tags_lead": "Bessere Tags für Songs.",
+      "song-tags": "Alben bleiben in Ihrem Player zusammen, und das Datum ist das Erscheinungsdatum des Songs, sofern die Website es angibt.",
+      "song-title": "Ein Musikvideo vom eigenen Kanal des Interpreten kann in Ihrem Player jetzt allein mit dem Songtitel erscheinen, zum Beispiel „First Light“ statt „Ana - First Light (Official Video)“. Die Dateinamen bleiben, wie sie waren.",
+      "subtitles-any-language_lead": "Untertitel in jeder Sprache mit weniger Klicks.",
+      "subtitles-any-language": "Haken Sie für einen einzelnen Download die gewünschten Untertitel an, ohne „Alle Optionen“ zu öffnen.",
+      "table_lead": "Downloads als Tabelle.",
+      "table": "In einem breiten Fenster sehen Sie mehr auf einmal, sortieren nach Größe, Name oder Datum und wählen die Spalten selbst aus."
+    },
     "v1_0_0": {
       "command-line_lead": "Arroxy im Terminal.",
       "command-line": "Mit dem Befehl arroxy Downloads hinzufügen, verfolgen und pausieren.",

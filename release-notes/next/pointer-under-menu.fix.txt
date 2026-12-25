@@ -1,1 +1,0 @@
-On a Mac, the pointer no longer disappears while a menu is open over a playing video in Explore.

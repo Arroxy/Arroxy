@@ -1,1 +1,0 @@
-On Windows, moving a download's files to the trash no longer deletes them for good without a word where the drive has no Recycle Bin, as on a USB stick or a network drive: Arroxy keeps them and asks you first.

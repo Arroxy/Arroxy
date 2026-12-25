@@ -28788,6 +28788,185 @@
       },
       "review": "ok",
       "back": "If you previously selected a subtitle language, those subtitles are now also downloaded next to the video as separate files; this also applies to downloads already in line. If you don't want them, make the \"Subtitles\" option \"Off\"."
+    },
+    "notes.v1_2_0.any-file_lead": {
+      "hash": "4c79f1eae102de17",
+      "meaning": "03c7fa0a396f6880",
+      "review": "ok",
+      "back": "Save whichever file you want.",
+      "refused": "read as a different meaning: The translation tells the reader to save every file, while the source says that any file can be saved. (read back as: Save every file.) / The heading tells the reader to save every file instead of offering the option to save whichever file they choose. (read back as: Save every file.)"
+    },
+    "notes.v1_2_0.any-file": {
+      "hash": "eb112ec8500aeb29",
+      "meaning": "373553bac0f94399",
+      "terms": {
+        "link": "Bağlantı",
+        "app": "Uygulama",
+        "document": "Belge",
+        "image": "görsel"
+      },
+      "review": "ok",
+      "back": "Paste a link to a disk image, app, archive or document. Arroxy saves the file as it is and under its own name.",
+      "polished": true
+    },
+    "notes.v1_2_0.dont-ask-again": {
+      "hash": "6c51eb758e2bed9c",
+      "meaning": "50c50038b9d06e89",
+      "terms": {
+        "download": "İndirme",
+        "list": "Liste",
+        "question": "Soru",
+        "computer": "Bilgisayar"
+      },
+      "review": "ok",
+      "back": "When removing multiple downloads from the list, you can keep Arroxy from asking in advance. Check the “Don't ask again” box. You can switch the question back on in Settings › This computer.",
+      "notes": "Use «Onay istemini … yeniden etkinleştirebilirsiniz» for a more natural description of the setting.",
+      "polished": true
+    },
+    "notes.v1_2_0.fixes": {
+      "hash": "b0983d54ee727dad",
+      "meaning": "5130dc6db14b8549",
+      "terms": {
+        "download": "İndirme",
+        "drive": "Sürücü"
+      },
+      "review": "ok",
+      "back": "Dozens of fixes. Downloads to a full or slow USB stick no longer get corrupted or keep starting over. They continue on their own when space is freed on a full disk. On Windows you can save straight to a drive, such as a USB stick.",
+      "notes": "Use «kaydedebilirsiniz» for a simpler statement of what Windows users can do.",
+      "polished": true
+    },
+    "notes.v1_2_0.move-to-trash_lead": {
+      "hash": "01b33eedc2b5532a",
+      "meaning": "7cfb3ebb12d629de",
+      "review": "ok",
+      "back": "Move to the trash."
+    },
+    "notes.v1_2_0.move-to-trash": {
+      "hash": "7d677d653125d326",
+      "meaning": "891cb6726415bc36",
+      "terms": {
+        "download": "İndirme"
+      },
+      "review": "ok",
+      "back": "Send a finished download’s files to the Trash from its menu. If you want, send files from several downloads at once.",
+      "notes": "Make the second option a complete clause, since «isterseniz birkaç indirmenin dosyalarını birden» trails off without a verb.",
+      "polished": true
+    },
+    "notes.v1_2_0.one-list_lead": {
+      "hash": "514941298d34c951",
+      "meaning": "adb26c1f53ac8ace",
+      "terms": {
+        "list": "Liste"
+      },
+      "review": "ok",
+      "back": "Everything in one list."
+    },
+    "notes.v1_2_0.one-list": {
+      "hash": "3366f4459d5cb9cb",
+      "meaning": "738c30ea831c8afe",
+      "terms": {
+        "download": "İndirme",
+        "Downloads": "İndirmeler",
+        "Done": "Tamamlananlar"
+      },
+      "review": "ok",
+      "back": "Finished downloads stay on the “Downloads” screen by the day they ended, so the “Done” screen is gone. Filter by those waiting for you, by site or by time."
+    },
+    "notes.v1_2_0.right-click_lead": {
+      "hash": "82e294844218149c",
+      "meaning": "a53d25ba9fb7f107",
+      "terms": {
+        "download": "İndirme"
+      },
+      "review": "ok",
+      "back": "Right-click a download."
+    },
+    "notes.v1_2_0.right-click": {
+      "hash": "47401d1ccebffe58",
+      "meaning": "73243e2e65b6717e",
+      "review": "ok",
+      "back": "Its menu opens. If more than one download is selected, it shows what you can do with them all at once.",
+      "notes": "Use seçili indirmelere birlikte uygulayabileceğiniz işlemleri for a more idiomatic description of the menu.",
+      "polished": true
+    },
+    "notes.v1_2_0.says-why_lead": {
+      "hash": "014eb22770fea7ce",
+      "meaning": "cbc12518230f9e8b",
+      "review": "ok",
+      "back": "Arroxy tells you why."
+    },
+    "notes.v1_2_0.says-why": {
+      "hash": "01a2b6a4bd274765",
+      "meaning": "464a9c28f9491350",
+      "review": "ok",
+      "back": "If it has been removed, is private, is members-only or is unavailable in your country, Arroxy tells you and stops trying if waiting won't help.",
+      "notes": "Use parallel conditionals leading into Arroxy bunu size bildirir.",
+      "polished": true
+    },
+    "notes.v1_2_0.song-tags_lead": {
+      "hash": "0e82b38badb50bc9",
+      "meaning": "1f1333b635a7a7ab",
+      "review": "ok",
+      "back": "Song tags are better."
+    },
+    "notes.v1_2_0.song-tags": {
+      "hash": "c7dbd45fa87c6828",
+      "meaning": "59d6ac2861ccd5d6",
+      "terms": {
+        "player": "Oynatıcı"
+      },
+      "review": "ok",
+      "back": "Albums stay together in your player, and if the site gives it, the date is the day the song came out."
+    },
+    "notes.v1_2_0.song-title": {
+      "hash": "7a45d66b8f3a0a98",
+      "meaning": "7cb6c350ed4a7d19",
+      "terms": {
+        "channel": "Kanal",
+        "video": "Video",
+        "file name": "Dosya adı",
+        "player": "Oynatıcı"
+      },
+      "review": "ok",
+      "back": "A music video on the artist's own channel can now appear in your player under just the song's name, for example First Light in place of Ana - First Light (Official Video). File names stay as before."
+    },
+    "notes.v1_2_0.subtitles-any-language_lead": {
+      "hash": "6fafc51f67ff0ffd",
+      "meaning": "a9470750c8a49d07",
+      "terms": {
+        "subtitles": "Altyazı",
+        "language": "Dil"
+      },
+      "review": "ok",
+      "back": "Subtitles in the language you want, with fewer clicks."
+    },
+    "notes.v1_2_0.subtitles-any-language": {
+      "hash": "9fed99c241220a11",
+      "meaning": "0377ab4b92d26b6f",
+      "terms": {
+        "download": "İndirme",
+        "choice": "Seçenek"
+      },
+      "review": "ok",
+      "back": "Check the subtitles you want for a single download without pressing the “All choices” button.",
+      "polished": true
+    },
+    "notes.v1_2_0.table_lead": {
+      "hash": "97280eb0aed16de7",
+      "meaning": "7fdafbe5a4213281",
+      "terms": {
+        "download": "İndirme"
+      },
+      "review": "ok",
+      "back": "Downloads in table form.",
+      "notes": "Write hâlinde with a circumflex.",
+      "polished": true
+    },
+    "notes.v1_2_0.table": {
+      "hash": "3526ef5e1338ddd7",
+      "meaning": "d7676d360e18cb45",
+      "review": "ok",
+      "back": "In a wide window, see more at a glance, sort by size, name or date, and choose the columns."
     }
   },
   "models": {

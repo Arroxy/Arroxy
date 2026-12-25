@@ -1,1 +1,0 @@
-On Linux, starting Arroxy twice at once, as with a double-click on its dock icon, no longer leaves its window blank.

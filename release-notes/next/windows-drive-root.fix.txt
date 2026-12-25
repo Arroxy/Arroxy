@@ -1,1 +1,0 @@
-On Windows, downloads can be saved straight to a drive, such as F:\, not only into a folder on it.

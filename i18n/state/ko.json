@@ -28915,6 +28915,183 @@
       "review": "ok",
       "back": "If you have selected subtitle languages, those subtitles are now also downloaded as separate files in the same place as the video, and this applies to downloads already waiting too. If you don't want this, set “Subtitles” to “Off”.",
       "polished": true
+    },
+    "notes.v1_2_0.any-file_lead": {
+      "hash": "4c79f1eae102de17",
+      "meaning": "03c7fa0a396f6880",
+      "review": "ok",
+      "back": "Save any file.",
+      "polished": true
+    },
+    "notes.v1_2_0.any-file": {
+      "hash": "eb112ec8500aeb29",
+      "meaning": "373553bac0f94399",
+      "review": "ok",
+      "back": "Paste a link to a disk image, app, compressed file or document, and Arroxy saves the file as it is under its original name.",
+      "notes": "Use 원래 파일 이름으로 그대로 저장합니다 to bring the saving details together naturally.",
+      "polished": true,
+      "terms": {
+        "link": "링크",
+        "app": "앱",
+        "document": "문서",
+        "image": "이미지"
+      },
+      "objection": "The translation names compressed files, which leaves out uncompressed archives. (read back as: If you paste a link to a disk image, app, compressed file or document, Arroxy saves the file unchanged under its original name.)"
+    },
+    "notes.v1_2_0.dont-ask-again": {
+      "hash": "6c51eb758e2bed9c",
+      "meaning": "50c50038b9d06e89",
+      "terms": {
+        "download": "다운로드",
+        "list": "목록",
+        "question": "질문",
+        "computer": "컴퓨터"
+      },
+      "review": "ok",
+      "back": "When removing several downloads from the list, selecting “Don't ask again” lets you have Arroxy stop asking first. You can turn this question back on in Settings › This computer.",
+      "notes": "Use «확인 메시지를 다시 켤 수 있습니다» to make the last sentence sound more natural.",
+      "polished": true
+    },
+    "notes.v1_2_0.fixes": {
+      "hash": "b0983d54ee727dad",
+      "meaning": "5130dc6db14b8549",
+      "terms": {
+        "download": "다운로드",
+        "drive": "드라이브"
+      },
+      "review": "ok",
+      "back": "We fixed dozens of issues. For example, when you download to a full or slow USB stick, files no longer get corrupted and downloads no longer keep starting over. A download stopped by a full disk resumes automatically when space becomes available. On Windows, you can also save directly to a drive suc"
+    },
+    "notes.v1_2_0.move-to-trash_lead": {
+      "hash": "01b33eedc2b5532a",
+      "meaning": "7cfb3ebb12d629de",
+      "review": "ok",
+      "back": "Move to the trash."
+    },
+    "notes.v1_2_0.move-to-trash": {
+      "hash": "7d677d653125d326",
+      "meaning": "891cb6726415bc36",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "You can send the files to the trash from a completed download's menu, or send several at once."
+    },
+    "notes.v1_2_0.one-list_lead": {
+      "hash": "514941298d34c951",
+      "meaning": "adb26c1f53ac8ace",
+      "terms": {
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "All downloads in one list."
+    },
+    "notes.v1_2_0.one-list": {
+      "hash": "3366f4459d5cb9cb",
+      "meaning": "738c30ea831c8afe",
+      "terms": {
+        "download": "다운로드",
+        "Downloads": "다운로드",
+        "Done": "완료"
+      },
+      "review": "ok",
+      "back": "Completed downloads also stay in “Downloads” by the day they finished, so there is no “Done” screen now. You can show only downloads that need checking or filter by site or time period."
+    },
+    "notes.v1_2_0.right-click_lead": {
+      "hash": "82e294844218149c",
+      "meaning": "a53d25ba9fb7f107",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "Right-click a download."
+    },
+    "notes.v1_2_0.right-click": {
+      "hash": "47401d1ccebffe58",
+      "meaning": "73243e2e65b6717e",
+      "review": "ok",
+      "back": "The menu for that download opens. If you selected several, it shows which actions can be applied to them together."
+    },
+    "notes.v1_2_0.says-why_lead": {
+      "hash": "014eb22770fea7ce",
+      "meaning": "cbc12518230f9e8b",
+      "review": "ok",
+      "back": "Arroxy tells you the reason."
+    },
+    "notes.v1_2_0.says-why": {
+      "hash": "01a2b6a4bd274765",
+      "meaning": "464a9c28f9491350",
+      "review": "ok",
+      "back": "If it was deleted, is private, is members-only, or can’t be viewed in your current country, it tells you why and stops retrying if waiting won’t help.",
+      "polished": true
+    },
+    "notes.v1_2_0.song-tags_lead": {
+      "hash": "0e82b38badb50bc9",
+      "meaning": "1f1333b635a7a7ab",
+      "review": "ok",
+      "back": "Improved song tags.",
+      "notes": "Use «곡 태그 개선» for a more idiomatic release-note lead-in.",
+      "polished": true
+    },
+    "notes.v1_2_0.song-tags": {
+      "hash": "c7dbd45fa87c6828",
+      "meaning": "59d6ac2861ccd5d6",
+      "terms": {
+        "player": "플레이어"
+      },
+      "review": "ok",
+      "back": "Songs are grouped by album in the player, and if the site lists it, the date is shown as the song's release date.",
+      "polished": true
+    },
+    "notes.v1_2_0.song-title": {
+      "hash": "7a45d66b8f3a0a98",
+      "meaning": "7cb6c350ed4a7d19",
+      "terms": {
+        "channel": "채널",
+        "video": "동영상",
+        "file name": "파일 이름",
+        "player": "플레이어"
+      },
+      "review": "ok",
+      "back": "A music video downloaded from the artist's own channel can now show only the song title in the player. For example, it displays First Light in place of Ana - First Light (Official Video). File names are the same as before.",
+      "notes": "Fold the example into the first sentence so the bullet has two sentences.",
+      "polished": true
+    },
+    "notes.v1_2_0.subtitles-any-language_lead": {
+      "hash": "6fafc51f67ff0ffd",
+      "meaning": "a9470750c8a49d07",
+      "terms": {
+        "subtitles": "자막",
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "Choose subtitles in any language with fewer clicks.",
+      "polished": true
+    },
+    "notes.v1_2_0.subtitles-any-language": {
+      "hash": "9fed99c241220a11",
+      "meaning": "0377ab4b92d26b6f",
+      "terms": {
+        "download": "다운로드",
+        "choice": "옵션"
+      },
+      "review": "ok",
+      "back": "You can select the subtitles you want for one download without opening All choices."
+    },
+    "notes.v1_2_0.table_lead": {
+      "hash": "97280eb0aed16de7",
+      "meaning": "7fdafbe5a4213281",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "Downloads viewed as a table."
+    },
+    "notes.v1_2_0.table": {
+      "hash": "3526ef5e1338ddd7",
+      "meaning": "d7676d360e18cb45",
+      "review": "ok",
+      "back": "In a wide window, you can see more downloads at once, sort them by size, name or date, and pick which columns to show."
     }
   },
   "models": {

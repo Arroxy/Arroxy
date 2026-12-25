@@ -1,1 +1,0 @@
-A download that filled a USB stick or card no longer finishes with damaged parts inside: after a failed write, Arroxy goes on only from what the drive is known to hold.

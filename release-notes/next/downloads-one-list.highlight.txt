@@ -1,2 +1,0 @@
-Everything in one list.
-Finished downloads stay in Downloads, by the day they ended, so there is no Done screen any more. Filter by what they need, by site or by time.

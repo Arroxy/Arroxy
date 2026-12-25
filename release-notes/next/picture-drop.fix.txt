@@ -1,1 +1,0 @@
-When the connection drops in the middle of a picture or a gallery, the download waits and goes on by itself instead of failing.

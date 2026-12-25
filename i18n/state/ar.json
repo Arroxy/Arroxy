@@ -26276,6 +26276,179 @@
       },
       "review": "ok",
       "back": "If you had chosen subtitle languages, those subtitles will now be downloaded too, as separate files next to the video, even for downloads already waiting their turn. If you don't want them, set \"Subtitles\" to \"Off\"."
+    },
+    "notes.v1_2_0.any-file_lead": {
+      "hash": "4c79f1eae102de17",
+      "meaning": "03c7fa0a396f6880",
+      "review": "ok",
+      "back": "Save any file."
+    },
+    "notes.v1_2_0.any-file": {
+      "hash": "eb112ec8500aeb29",
+      "meaning": "373553bac0f94399",
+      "terms": {
+        "link": "رابط",
+        "app": "تطبيق",
+        "document": "مستند",
+        "image": "صورة"
+      },
+      "review": "ok",
+      "back": "When you paste a link to a disk image, an application, an archive or a document, Arroxy saves the file as it is and with its original name."
+    },
+    "notes.v1_2_0.dont-ask-again": {
+      "hash": "6c51eb758e2bed9c",
+      "meaning": "50c50038b9d06e89",
+      "terms": {
+        "download": "تنزيل",
+        "list": "قائمة",
+        "question": "سؤال",
+        "computer": "الكمبيوتر"
+      },
+      "review": "ok",
+      "back": "When several downloads are removed from the list, Arroxy can stop asking before removing them. Just check “Don't ask again.” You can turn the question back on in Settings › This computer.",
+      "notes": "Use «طلب التأكيد» to make the first sentence smoother and avoid repeating «الإزالة».",
+      "polished": true
+    },
+    "notes.v1_2_0.fixes": {
+      "hash": "b0983d54ee727dad",
+      "meaning": "5130dc6db14b8549",
+      "terms": {
+        "download": "تنزيل",
+        "drive": "محرك أقراص"
+      },
+      "review": "ok",
+      "back": "Dozens of fixes. Downloads to a full or slow USB stick no longer get corrupted or restart repeatedly, and they resume automatically when space becomes available on a disk that was full. On Windows you can save straight to a drive such as a USB stick.",
+      "notes": "Use «ذاكرة فلاش USB» for the stick, and start a new sentence at «وتُستأنف» to make the long list of fixes easier to read.",
+      "polished": true
+    },
+    "notes.v1_2_0.move-to-trash_lead": {
+      "hash": "01b33eedc2b5532a",
+      "meaning": "7cfb3ebb12d629de",
+      "review": "ok",
+      "back": "Move to the trash."
+    },
+    "notes.v1_2_0.move-to-trash": {
+      "hash": "7d677d653125d326",
+      "meaning": "891cb6726415bc36",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "You can move the files of a completed download to the trash from its menu, or move files from several downloads at once."
+    },
+    "notes.v1_2_0.one-list_lead": {
+      "hash": "514941298d34c951",
+      "meaning": "adb26c1f53ac8ace",
+      "terms": {
+        "list": "قائمة"
+      },
+      "review": "ok",
+      "back": "Everything in one list."
+    },
+    "notes.v1_2_0.one-list": {
+      "hash": "3366f4459d5cb9cb",
+      "meaning": "738c30ea831c8afe",
+      "terms": {
+        "download": "تنزيل",
+        "Downloads": "التنزيلات",
+        "Done": "المنتهية"
+      },
+      "review": "ok",
+      "back": "Completed downloads stay in “Downloads”, ordered by the day they finished, so there is no more “Done” screen. You can filter by what's awaiting action from you, by site or by time."
+    },
+    "notes.v1_2_0.right-click_lead": {
+      "hash": "82e294844218149c",
+      "meaning": "a53d25ba9fb7f107",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Right-click a download."
+    },
+    "notes.v1_2_0.right-click": {
+      "hash": "47401d1ccebffe58",
+      "meaning": "73243e2e65b6717e",
+      "review": "ok",
+      "back": "The download’s menu opens. If several downloads are selected, the menu shows what can be done with them together.",
+      "polished": true
+    },
+    "notes.v1_2_0.says-why_lead": {
+      "hash": "014eb22770fea7ce",
+      "meaning": "cbc12518230f9e8b",
+      "review": "ok",
+      "back": "Arroxy explains why."
+    },
+    "notes.v1_2_0.says-why": {
+      "hash": "01a2b6a4bd274765",
+      "meaning": "464a9c28f9491350",
+      "review": "ok",
+      "back": "Removed, private, for members only or unavailable in your country. Arroxy tells you so and stops trying when waiting doesn't help."
+    },
+    "notes.v1_2_0.song-tags_lead": {
+      "hash": "0e82b38badb50bc9",
+      "meaning": "1f1333b635a7a7ab",
+      "review": "ok",
+      "back": "Better tags for songs.",
+      "notes": "Use «وسوم أفضل للأغاني» for the familiar term for metadata tags.",
+      "polished": true
+    },
+    "notes.v1_2_0.song-tags": {
+      "hash": "c7dbd45fa87c6828",
+      "meaning": "59d6ac2861ccd5d6",
+      "terms": {
+        "player": "مشغّل"
+      },
+      "review": "ok",
+      "back": "Songs from the same album stay together in the player, and the date is the song's release day if the site mentions it."
+    },
+    "notes.v1_2_0.song-title": {
+      "hash": "7a45d66b8f3a0a98",
+      "meaning": "7cb6c350ed4a7d19",
+      "terms": {
+        "channel": "قناة",
+        "video": "فيديو",
+        "file name": "اسم الملف",
+        "player": "مشغّل"
+      },
+      "review": "ok",
+      "back": "A music video from the artist's own channel can now appear in the player with only the song title, such as First Light instead of Ana - First Light (Official Video). File names are left as they were.",
+      "polished": true
+    },
+    "notes.v1_2_0.subtitles-any-language_lead": {
+      "hash": "6fafc51f67ff0ffd",
+      "meaning": "a9470750c8a49d07",
+      "terms": {
+        "subtitles": "ترجمة",
+        "language": "اللغة"
+      },
+      "review": "ok",
+      "back": "Subtitles in any language with fewer clicks."
+    },
+    "notes.v1_2_0.subtitles-any-language": {
+      "hash": "9fed99c241220a11",
+      "meaning": "0377ab4b92d26b6f",
+      "terms": {
+        "download": "تنزيل",
+        "choice": "خيار"
+      },
+      "review": "ok",
+      "back": "You can select the subtitles you want for one download without opening “All choices.”",
+      "polished": true
+    },
+    "notes.v1_2_0.table_lead": {
+      "hash": "97280eb0aed16de7",
+      "meaning": "7fdafbe5a4213281",
+      "terms": {
+        "download": "تنزيل"
+      },
+      "review": "ok",
+      "back": "Downloads in a table."
+    },
+    "notes.v1_2_0.table": {
+      "hash": "3526ef5e1338ddd7",
+      "meaning": "d7676d360e18cb45",
+      "review": "ok",
+      "back": "In a wide window, you can see more at once, sort by size, name or date and choose the columns."
     }
   },
   "models": {

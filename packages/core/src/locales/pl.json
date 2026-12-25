@@ -1,5 +1,26 @@
 {
   "notes": {
+    "v1_2_0": {
+      "any-file_lead": "Zapisz dowolny plik.",
+      "any-file": "Wklej link do obrazu dysku, aplikacji, archiwum lub dokumentu, a Arroxy zapisze plik bez zmian, pod oryginalną nazwą.",
+      "dont-ask-again": "Gdy usuwasz z listy kilka pobierań, Arroxy może przestać pytać o potwierdzenie: zaznacz „Nie pytaj ponownie”. Pytanie możesz ponownie włączyć w sekcji „Ustawienia › Ten komputer”.",
+      "fixes": "Dziesiątki poprawek. Między innymi: pobierania na pełny lub wolny pendrive nie kończą się już uszkodzonymi plikami ani nie zaczynają się w kółko od nowa, same ruszają dalej, gdy na pełnym dysku zwolni się miejsce, a w systemie Windows możesz zapisywać bezpośrednio na dysku, na przykład na pendrivie.",
+      "move-to-trash_lead": "Przenieś do kosza.",
+      "move-to-trash": "Z menu ukończonego pobierania przeniesiesz jego pliki do kosza, również pliki kilku pobierań naraz.",
+      "one-list_lead": "Wszystko na jednej liście.",
+      "one-list": "Ukończone pobierania zostają na ekranie „Pobieranie”, ułożone według dnia zakończenia, więc ekranu „Ukończone” już nie ma. Możesz filtrować według tego, co wymaga Twojej uwagi, według witryny lub czasu.",
+      "right-click_lead": "Kliknij pobieranie prawym przyciskiem myszy.",
+      "right-click": "Otworzy się jego menu, a jeśli zaznaczysz kilka pobierań, zobaczysz, co można zrobić z nimi wszystkimi naraz.",
+      "says-why_lead": "Arroxy podaje przyczynę.",
+      "says-why": "Usunięte, prywatne, tylko dla członków albo niedostępne w Twoim kraju: Arroxy Ci to powie i przestanie próbować, gdy czekanie nic nie da.",
+      "song-tags_lead": "Utwory mają lepsze tagi.",
+      "song-tags": "Utwory są w Twoim odtwarzaczu pogrupowane według albumów, a data to dzień, w którym utwór się ukazał, jeśli witryna go podaje.",
+      "song-title": "Teledysk z własnego kanału wykonawcy może teraz wyświetlać się w Twoim odtwarzaczu pod samym tytułem utworu, na przykład First Light zamiast Ana - First Light (Official Video). Nazwy plików pozostają takie jak wcześniej.",
+      "subtitles-any-language_lead": "Napisy w dowolnym języku przy mniejszej liczbie kliknięć.",
+      "subtitles-any-language": "Zaznacz wybrane napisy dla pojedynczego pobierania bez otwierania „Wszystkie opcje”.",
+      "table_lead": "Pobierania w tabeli.",
+      "table": "W szerokim oknie widzisz więcej naraz, sortujesz według rozmiaru, nazwy lub daty i wybierasz kolumny."
+    },
     "v1_0_0": {
       "command-line_lead": "Arroxy w terminalu.",
       "command-line": "Polecenie arroxy dodaje, śledzi i wstrzymuje pobierania.",

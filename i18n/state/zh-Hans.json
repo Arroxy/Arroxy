@@ -29183,6 +29183,184 @@
       },
       "review": "ok",
       "back": "If you chose subtitle languages before, those subtitles are now downloaded too, placed next to the video as separate files, and the same goes for downloads already in line. If you don't want them, just set \"Subtitles\" to \"Off\"."
+    },
+    "notes.v1_2_0.any-file_lead": {
+      "hash": "4c79f1eae102de17",
+      "meaning": "03c7fa0a396f6880",
+      "review": "ok",
+      "back": "Any file can be saved."
+    },
+    "notes.v1_2_0.any-file": {
+      "hash": "eb112ec8500aeb29",
+      "meaning": "373553bac0f94399",
+      "terms": {
+        "link": "链接",
+        "app": "应用",
+        "document": "文档",
+        "image": "图片"
+      },
+      "review": "ok",
+      "back": "Paste a link to an image file, app, compressed archive or document and Arroxy will save it unchanged, keeping its original filename.",
+      "notes": "Use 磁盘镜像 as the familiar term in this list of downloadable file types.",
+      "polished": true
+    },
+    "notes.v1_2_0.dont-ask-again": {
+      "hash": "6c51eb758e2bed9c",
+      "meaning": "50c50038b9d06e89",
+      "terms": {
+        "download": "下载",
+        "list": "列表",
+        "question": "提问",
+        "computer": "电脑"
+      },
+      "review": "ok",
+      "back": "When you remove several downloads from the list at once, you can have Arroxy stop asking beforehand by checking “Don't ask again.” You can restore the prompt in Settings › This computer.",
+      "polished": true
+    },
+    "notes.v1_2_0.fixes": {
+      "hash": "b0983d54ee727dad",
+      "meaning": "5130dc6db14b8549",
+      "terms": {
+        "download": "下载",
+        "drive": "驱动器"
+      },
+      "review": "ok",
+      "back": "Dozens of issues were fixed. For example, when downloading to a full or slow USB stick, files no longer get damaged or repeatedly download from the start. After space opens up on a full drive, the download automatically continues. On Windows you can save directly to a drive, for example a USB stick."
+    },
+    "notes.v1_2_0.move-to-trash_lead": {
+      "hash": "01b33eedc2b5532a",
+      "meaning": "7cfb3ebb12d629de",
+      "review": "ok",
+      "back": "Move to the recycle bin."
+    },
+    "notes.v1_2_0.move-to-trash": {
+      "hash": "7d677d653125d326",
+      "meaning": "891cb6726415bc36",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "From the menu for a finished download, you can move its files to the Recycle Bin, and you can handle several downloads at once.",
+      "notes": "Use «文件» without «它的» for smoother Chinese.",
+      "polished": true
+    },
+    "notes.v1_2_0.one-list_lead": {
+      "hash": "514941298d34c951",
+      "meaning": "adb26c1f53ac8ace",
+      "terms": {
+        "list": "列表"
+      },
+      "review": "ok",
+      "back": "Everything is in one list."
+    },
+    "notes.v1_2_0.one-list": {
+      "hash": "3366f4459d5cb9cb",
+      "meaning": "738c30ea831c8afe",
+      "terms": {
+        "download": "下载",
+        "Downloads": "下载",
+        "Done": "已完成"
+      },
+      "review": "ok",
+      "back": "Finished downloads stay in “Downloads” in completion-date order, so there is no longer a “Done” page. You can filter for downloads that need your attention, or filter by site or time."
+    },
+    "notes.v1_2_0.right-click_lead": {
+      "hash": "82e294844218149c",
+      "meaning": "a53d25ba9fb7f107",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "Right-click a download.",
+      "polished": true
+    },
+    "notes.v1_2_0.right-click": {
+      "hash": "47401d1ccebffe58",
+      "meaning": "73243e2e65b6717e",
+      "review": "ok",
+      "back": "This opens its menu. If multiple downloads are selected, the menu lists the actions you can perform on them together."
+    },
+    "notes.v1_2_0.says-why_lead": {
+      "hash": "014eb22770fea7ce",
+      "meaning": "cbc12518230f9e8b",
+      "review": "ok",
+      "back": "Arroxy tells you the reason."
+    },
+    "notes.v1_2_0.says-why": {
+      "hash": "01a2b6a4bd274765",
+      "meaning": "464a9c28f9491350",
+      "review": "ok",
+      "back": "It will tell you whether something was deleted, is private, is members-only or is unavailable in your country or region. It stops retrying if waiting won't help.",
+      "notes": "Use parallel status phrases to make the list easier to read.",
+      "polished": true
+    },
+    "notes.v1_2_0.song-tags_lead": {
+      "hash": "0e82b38badb50bc9",
+      "meaning": "1f1333b635a7a7ab",
+      "review": "ok",
+      "back": "Better song tags.",
+      "refused": "read as a different meaning: The translation specifically promises more accurate tags, while the source describes improved tagging more generally. (read back as: Song tags are more accurate.) / The translation narrows a general improvement in song tagging to greater accuracy. (read back as: Song tags are more accurate.)"
+    },
+    "notes.v1_2_0.song-tags": {
+      "hash": "c7dbd45fa87c6828",
+      "meaning": "59d6ac2861ccd5d6",
+      "terms": {
+        "player": "播放器"
+      },
+      "review": "ok",
+      "back": "Songs from the same album are grouped in the player. The date is shown as the song's release day if the website provides it.",
+      "polished": true
+    },
+    "notes.v1_2_0.song-title": {
+      "hash": "7a45d66b8f3a0a98",
+      "meaning": "7cb6c350ed4a7d19",
+      "terms": {
+        "channel": "频道",
+        "video": "视频",
+        "file name": "文件名",
+        "player": "播放器"
+      },
+      "review": "ok",
+      "back": "A music video from the artist's own channel can now show just the song name in the player, such as First Light instead of Ana - First Light (Official Video). File names stay the same.",
+      "notes": "Move «可以» before «在播放器中» and drop the comma after «音乐视频».",
+      "polished": true
+    },
+    "notes.v1_2_0.subtitles-any-language_lead": {
+      "hash": "6fafc51f67ff0ffd",
+      "meaning": "a9470750c8a49d07",
+      "terms": {
+        "subtitles": "字幕",
+        "language": "语言"
+      },
+      "review": "ok",
+      "back": "With a few fewer clicks, you can choose subtitles in any language.",
+      "notes": "Drop the final full stop to give the lead-in a headline style.",
+      "polished": true
+    },
+    "notes.v1_2_0.subtitles-any-language": {
+      "hash": "9fed99c241220a11",
+      "meaning": "0377ab4b92d26b6f",
+      "terms": {
+        "download": "下载",
+        "choice": "选项"
+      },
+      "review": "ok",
+      "back": "You can tick the subtitles you want for one download without opening All choices."
+    },
+    "notes.v1_2_0.table_lead": {
+      "hash": "97280eb0aed16de7",
+      "meaning": "7fdafbe5a4213281",
+      "terms": {
+        "download": "下载"
+      },
+      "review": "ok",
+      "back": "Display downloads in a table."
+    },
+    "notes.v1_2_0.table": {
+      "hash": "3526ef5e1338ddd7",
+      "meaning": "d7676d360e18cb45",
+      "review": "ok",
+      "back": "When the window is wider, you can see more at once, sort by size, name or date, and choose which columns to show."
     }
   },
   "models": {

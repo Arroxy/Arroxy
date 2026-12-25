@@ -1,1 +1,0 @@
-Long words and Arabic: names are no longer cut at the wrong end or read out of order in Arabic, and French, Russian and other long texts fit where they were cut, such as what a pasted link lacks, a list row's profile and Settings' search box.

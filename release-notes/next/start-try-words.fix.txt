@@ -1,1 +1,0 @@
-Where the menu of a group of downloads offers both Start now and Try now, a line under each says which wait it skips.

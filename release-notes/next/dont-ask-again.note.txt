@@ -1,1 +1,0 @@
-Arroxy can stop asking before it removes downloads from the list or sends a vote: tick “Don't ask again”. Settings › This computer turns each question back on.

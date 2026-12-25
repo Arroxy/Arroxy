@@ -1,1 +1,0 @@
-Retry on a file downloaded straight from its link that arrived whole but could not be moved to its folder now only moves it, even if the link has expired since.

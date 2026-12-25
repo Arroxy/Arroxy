@@ -1,5 +1,83 @@
 {
   "notes": {
+    "v1_2_0": {
+      "any-file_lead": {
+        "text": "Save any file.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "any-file": {
+        "text": "Paste a link to a disk image, an app, an archive or a document, and Arroxy saves it as it is, under its own name.",
+        "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "dont-ask-again": {
+        "text": "When you remove several downloads from the list, Arroxy can stop asking first: tick “Don't ask again”. Settings › This computer turns the question back on.",
+        "note": "A thing worth knowing in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. “Don't ask again” is a tick box (renderer confirm.never) and “Settings › This computer” a place in the app (renderer settings.title and settings.section.computer): use the catalogs' own words, and keep the ›."
+      },
+      "fixes": {
+        "text": "Dozens of fixes. Among them: downloads to a full or slow USB stick no longer end up damaged or start over again and again, they go on by themselves once a full disk has room, and on Windows you can save straight to a drive, such as a USB stick.",
+        "note": "A fix in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "move-to-trash_lead": {
+        "text": "Move to trash.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.0's release notes, shown in medium weight before its sentences in What's new: a short phrase. It is a menu command of the app: use its own words (client action_on.result.remove)."
+      },
+      "move-to-trash": {
+        "text": "Send a finished download's files to the trash from its menu, or several at once.",
+        "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. The trash is the computer's own, as in the command Move to trash (client action_on.result.remove)."
+      },
+      "one-list_lead": {
+        "text": "Everything in one list.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "one-list": {
+        "text": "Finished downloads stay in Downloads, by the day they ended, so there is no Done screen any more. Filter by what needs you, by site or by time.",
+        "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. Downloads and Done are the app's screens: use the catalogs' own words (renderer nav.queue and nav.done)."
+      },
+      "right-click_lead": {
+        "text": "Right-click a download.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "right-click": {
+        "text": "Its menu opens, and on several picked ones, what they can do together.",
+        "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "says-why_lead": {
+        "text": "Arroxy says why.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "says-why": {
+        "text": "Removed, private, for members only or not in your country: it tells you, and stops trying when waiting can't help.",
+        "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "song-tags_lead": {
+        "text": "Songs are tagged better.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "song-tags": {
+        "text": "Albums stay together in your player, and the date is the day a song came out, where the site says it.",
+        "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "song-title": {
+        "text": "A music video from the artist's own channel can now have just the song's title in your player, such as First Light instead of Ana - First Light (Official Video). File names stay as they were.",
+        "note": "A thing worth knowing in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. “First Light” and “Ana - First Light (Official Video)” are made-up examples of a song's title and a video's title: leave them as they are."
+      },
+      "subtitles-any-language_lead": {
+        "text": "Any subtitle language in fewer clicks.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "subtitles-any-language": {
+        "text": "Tick the ones you want for a single download without opening All choices.",
+        "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. “All choices” is a button (renderer add.once.all): use the catalog's own word, without its “…”."
+      },
+      "table_lead": {
+        "text": "Downloads as a table.",
+        "note": "The lead-in of a highlight in Arroxy 1.2.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "table": {
+        "text": "On a wide window, see more at once, sort by size, name or date, and pick the columns.",
+        "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      }
+    },
     "v1_0_0": {
       "command-line_lead": {
         "text": "Arroxy in the terminal.",

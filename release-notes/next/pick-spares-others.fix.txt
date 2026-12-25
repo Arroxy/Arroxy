@@ -1,1 +1,0 @@
-Pointing Arroxy at a moved folder no longer gives an old download a newer download's file, which Remove on the old one could then send to the trash.

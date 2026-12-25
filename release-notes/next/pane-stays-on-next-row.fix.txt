@@ -1,1 +1,0 @@
-Picking another download while one's details are open no longer closes the details and opens them again: they stay where they are and show the new one.

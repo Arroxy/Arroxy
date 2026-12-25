@@ -1,1 +1,0 @@
-When your own yt-dlp or gallery-dl can't read a page, the download's details now count down to Arroxy's next try, as its row already did.

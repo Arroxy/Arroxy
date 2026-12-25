@@ -28773,6 +28773,183 @@
       },
       "review": "ok",
       "back": "If you had selected subtitle languages, those subtitles are now also downloaded as separate files in the same place as the video. Downloads already waiting their turn are included. If you don't need them, set \"Subtitles\" to \"Off\"."
+    },
+    "notes.v1_2_0.any-file_lead": {
+      "hash": "4c79f1eae102de17",
+      "meaning": "03c7fa0a396f6880",
+      "review": "ok",
+      "back": "Save any kind of file."
+    },
+    "notes.v1_2_0.any-file": {
+      "hash": "eb112ec8500aeb29",
+      "meaning": "373553bac0f94399",
+      "terms": {
+        "link": "リンク",
+        "app": "アプリ",
+        "document": "ドキュメント",
+        "image": "画像"
+      },
+      "review": "ok",
+      "back": "When you paste a link to a disk image, app, archive or document, Arroxy saves both the filename and the contents as they are.",
+      "polished": true
+    },
+    "notes.v1_2_0.dont-ask-again": {
+      "hash": "6c51eb758e2bed9c",
+      "meaning": "50c50038b9d06e89",
+      "terms": {
+        "download": "ダウンロード",
+        "list": "リスト",
+        "question": "質問",
+        "computer": "コンピューター"
+      },
+      "review": "ok",
+      "back": "When removing several downloads from the list at once, you can skip the advance confirmation by checking “Don't ask again.” You can turn confirmation back on under Settings › This computer.",
+      "polished": true
+    },
+    "notes.v1_2_0.fixes": {
+      "hash": "b0983d54ee727dad",
+      "meaning": "5130dc6db14b8549",
+      "terms": {
+        "download": "ダウンロード",
+        "drive": "ドライブ"
+      },
+      "review": "ok",
+      "back": "We fixed dozens of bugs. For example, downloads to a USB stick that's full or slow no longer get corrupted or have to start over again and again. If a disk fills up, the download automatically resumes when space becomes available. On Windows you can save directly to a drive such as a USB stick.",
+      "notes": "Combine the fixes into two sentences to fit the release-note bullet.",
+      "polished": true
+    },
+    "notes.v1_2_0.move-to-trash_lead": {
+      "hash": "01b33eedc2b5532a",
+      "meaning": "7cfb3ebb12d629de",
+      "review": "ok",
+      "back": "Move to the trash."
+    },
+    "notes.v1_2_0.move-to-trash": {
+      "hash": "7d677d653125d326",
+      "meaning": "891cb6726415bc36",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "You can send the files from a completed download to the trash from the menu. You can also send several at once."
+    },
+    "notes.v1_2_0.one-list_lead": {
+      "hash": "514941298d34c951",
+      "meaning": "adb26c1f53ac8ace",
+      "terms": {
+        "list": "リスト"
+      },
+      "review": "ok",
+      "back": "Everything in one list."
+    },
+    "notes.v1_2_0.one-list": {
+      "hash": "3366f4459d5cb9cb",
+      "meaning": "738c30ea831c8afe",
+      "terms": {
+        "download": "ダウンロード",
+        "Downloads": "ダウンロード",
+        "Done": "完了"
+      },
+      "review": "ok",
+      "back": "Completed downloads also stay in “Downloads”, grouped by the day they finished. As a result, the “Done” screen is gone. You can filter by what needs attention, site or time."
+    },
+    "notes.v1_2_0.right-click_lead": {
+      "hash": "82e294844218149c",
+      "meaning": "a53d25ba9fb7f107",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "Right-click a download."
+    },
+    "notes.v1_2_0.right-click": {
+      "hash": "47401d1ccebffe58",
+      "meaning": "73243e2e65b6717e",
+      "review": "ok",
+      "back": "The menu opens. If you have selected several, it shows which actions you can do in bulk."
+    },
+    "notes.v1_2_0.says-why_lead": {
+      "hash": "014eb22770fea7ce",
+      "meaning": "cbc12518230f9e8b",
+      "review": "ok",
+      "back": "Arroxy lets you know why."
+    },
+    "notes.v1_2_0.says-why": {
+      "hash": "01a2b6a4bd274765",
+      "meaning": "464a9c28f9491350",
+      "review": "ok",
+      "back": "You'll know the reason, such as deleted, private, members-only or unavailable in the country where you live. If waiting won't solve the issue, it stops retrying.",
+      "notes": "Use parallel phrasing for the four reasons and keep Arroxy as the subject in both sentences.",
+      "polished": true
+    },
+    "notes.v1_2_0.song-tags_lead": {
+      "hash": "0e82b38badb50bc9",
+      "meaning": "1f1333b635a7a7ab",
+      "review": "ok",
+      "back": "Improved song tags."
+    },
+    "notes.v1_2_0.song-tags": {
+      "hash": "c7dbd45fa87c6828",
+      "meaning": "59d6ac2861ccd5d6",
+      "terms": {
+        "player": "プレーヤー"
+      },
+      "review": "ok",
+      "back": "Songs are grouped by album in the player, and if the site lists it, the date is the song's release date.",
+      "polished": true
+    },
+    "notes.v1_2_0.song-title": {
+      "hash": "7a45d66b8f3a0a98",
+      "meaning": "7cb6c350ed4a7d19",
+      "terms": {
+        "channel": "チャンネル",
+        "video": "動画",
+        "file name": "ファイル名",
+        "player": "プレーヤー"
+      },
+      "review": "ok",
+      "back": "Music videos on the artist's own channel can now show only the track title in the player. For example, the player can show First Light in place of Ana - First Light (Official Video). File names are as before.",
+      "notes": "Fold the example into the first sentence to keep the bullet to two sentences.",
+      "polished": true
+    },
+    "notes.v1_2_0.subtitles-any-language_lead": {
+      "hash": "6fafc51f67ff0ffd",
+      "meaning": "a9470750c8a49d07",
+      "terms": {
+        "subtitles": "字幕",
+        "language": "言語"
+      },
+      "review": "ok",
+      "back": "Subtitles in any language, with fewer clicks."
+    },
+    "notes.v1_2_0.subtitles-any-language": {
+      "hash": "9fed99c241220a11",
+      "meaning": "0377ab4b92d26b6f",
+      "terms": {
+        "download": "ダウンロード",
+        "choice": "設定項目"
+      },
+      "review": "ok",
+      "back": "You can check the subtitles you need for one download without opening “All choices.”",
+      "notes": "Use 「使いたい字幕」 for a more natural reference to the subtitles the user wants.",
+      "polished": true
+    },
+    "notes.v1_2_0.table": {
+      "hash": "3526ef5e1338ddd7",
+      "meaning": "d7676d360e18cb45",
+      "review": "ok",
+      "back": "In a wide window, you can see more information at once. You can sort by size, name or date and choose which columns to display."
+    },
+    "notes.v1_2_0.table_lead": {
+      "hash": "97280eb0aed16de7",
+      "meaning": "7fdafbe5a4213281",
+      "terms": {
+        "download": "ダウンロード"
+      },
+      "review": "ok",
+      "back": "Display downloads in a table.",
+      "notes": "Use 表形式 for a more natural Japanese description of the layout.",
+      "polished": true
     }
   },
   "models": {

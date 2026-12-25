@@ -1,5 +1,54 @@
 [
   {
+    "version": "1.2.0",
+    "notes": [
+      {
+        "slug": "one-list",
+        "kind": "highlight"
+      },
+      {
+        "slug": "any-file",
+        "kind": "highlight"
+      },
+      {
+        "slug": "table",
+        "kind": "highlight"
+      },
+      {
+        "slug": "move-to-trash",
+        "kind": "highlight"
+      },
+      {
+        "slug": "subtitles-any-language",
+        "kind": "highlight"
+      },
+      {
+        "slug": "right-click",
+        "kind": "highlight"
+      },
+      {
+        "slug": "says-why",
+        "kind": "highlight"
+      },
+      {
+        "slug": "song-tags",
+        "kind": "highlight"
+      },
+      {
+        "slug": "fixes",
+        "kind": "fix"
+      },
+      {
+        "slug": "song-title",
+        "kind": "note"
+      },
+      {
+        "slug": "dont-ask-again",
+        "kind": "note"
+      }
+    ]
+  },
+  {
     "version": "1.1.0",
     "notes": [
       {

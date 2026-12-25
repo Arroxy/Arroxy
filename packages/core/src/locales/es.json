@@ -1,5 +1,26 @@
 {
   "notes": {
+    "v1_2_0": {
+      "any-file_lead": "Guarda cualquier archivo.",
+      "any-file": "Pega un enlace a una imagen de disco, una aplicación, un archivo comprimido o un documento, y Arroxy lo guarda tal cual, con su propio nombre.",
+      "dont-ask-again": "Cuando quitas varias descargas de la lista, Arroxy puede dejar de pedirte confirmación: marca «No volver a preguntar». En Configuración › Este equipo puedes volver a activar la pregunta.",
+      "fixes": "Decenas de correcciones. Entre ellas: las descargas a una memoria USB llena o lenta ya no terminan dañadas ni vuelven a empezar una y otra vez, y se reanudan solas cuando se libera espacio en un disco lleno. En Windows, puedes guardar directamente en una unidad, como una memoria USB.",
+      "move-to-trash_lead": "Mover a la papelera.",
+      "move-to-trash": "Envía a la papelera los archivos de una descarga terminada desde su menú, o los de varias a la vez.",
+      "one-list_lead": "Todo en una sola lista.",
+      "one-list": "Las descargas terminadas se quedan en Descargas, ordenadas por el día en que terminaron, así que la pantalla Terminadas ya no existe. Filtra por las que requieren tu atención, por sitio o por fecha.",
+      "right-click_lead": "Haz clic derecho en una descarga.",
+      "right-click": "Se abre su menú y, si seleccionaste varias, verás lo que puedes hacer con todas a la vez.",
+      "says-why_lead": "Arroxy te dice por qué.",
+      "says-why": "Eliminado, privado, solo para miembros o no disponible en tu país: te lo dice, y deja de intentarlo cuando esperar no sirve de nada.",
+      "song-tags_lead": "Canciones mejor etiquetadas.",
+      "song-tags": "Los álbumes se mantienen juntos en tu reproductor, y la fecha es la de lanzamiento de la canción, si el sitio la indica.",
+      "song-title": "Un video musical del canal del propio artista ahora puede aparecer en tu reproductor solo con el título de la canción, por ejemplo, First Light en vez de Ana - First Light (Official Video). Los nombres de archivo siguen como antes.",
+      "subtitles-any-language_lead": "Subtítulos en cualquier idioma con menos clics.",
+      "subtitles-any-language": "Marca los que quieras para una sola descarga sin abrir «Todas las opciones».",
+      "table_lead": "Las descargas en una tabla.",
+      "table": "En una ventana ancha, ves más de un vistazo, ordenas por tamaño, nombre o fecha y eliges las columnas."
+    },
     "v1_0_0": {
       "command-line_lead": "Arroxy en la terminal.",
       "command-line": "El comando arroxy agrega, sigue y pausa descargas.",

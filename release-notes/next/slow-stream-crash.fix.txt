@@ -1,1 +1,0 @@
-A slow download that Arroxy or the computer stopped in the middle of, again and again, now goes on from the pieces it had instead of starting over each time.

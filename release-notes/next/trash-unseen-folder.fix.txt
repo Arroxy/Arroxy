@@ -1,1 +1,0 @@
-Move to trash no longer says a file was removed when Arroxy can't see the folder it was in.

@@ -1,1 +1,0 @@
-In a Windows contrast theme you can now see which page is open, which card or accent colour is picked and how far a video in Explore has played, and the narrow Find button no longer draws its word over its icon.
