@@ -3550,16 +3550,17 @@
       "back": "Signing in to {site} is not supported in this version: the site rejects the cookies Arroxy uses to sign in"
     },
     "skip.not_located": {
-      "hash": "209831f1bfd36997",
-      "meaning": "944e5c1d3bbe115c",
+      "hash": "f6836f8b861c5deb",
+      "meaning": "104c8c3f9f49f15d",
       "terms": {
         "download": "pobieranie",
         "folder": "folder",
+        "part": "część",
         "answer": "odpowiedź",
         "drive": "dysk"
       },
       "review": "ok",
-      "back": "Couldn't find {path}: it isn't in any of the folders Arroxy searches / its drive isn't connected / a folder Arroxy searches didn't respond / couldn't read {file} / no file at {file} / {file} is another download's file / {why}"
+      "back": "The file {path} was not found: {why, select, not_found {it is in none of the folders Arroxy searches} offline {its drive is not connected} folder_offline {a folder Arroxy searches did not respond} unreadable {the file {file} cannot be read} missing {there is no file at the location {file}} taken {{f"
     },
     "skip.not_opened": {
       "hash": "c3a3d26dd896e061",
@@ -3591,27 +3592,23 @@
       "back": "{path} isn't a file Arroxy can run: nothing is there / it isn't a file / it can't be run / it isn't a full path / ffprobe isn't next to it / {why}"
     },
     "skip.part_past_end": {
-      "hash": "504babc1f6e41b43",
-      "meaning": "183d71ad903b6842",
+      "hash": "b76a4d9f3152e359",
+      "meaning": "52ee9686d1b90dfe",
       "terms": {
-        "video": "film",
         "part": "część"
       },
       "review": "ok",
-      "back": "The part extends beyond the end of the video"
+      "back": "The selected part goes beyond the full duration"
     },
     "skip.no_part_format": {
-      "hash": "846c0d55fcd07739",
-      "meaning": "0a94cc20879dbc72",
+      "hash": "291c558ea715379e",
+      "meaning": "bfd894faddb25f77",
       "terms": {
-        "format": "format",
-        "video": "film",
         "part": "część",
         "downloader": "silnik pobierania"
       },
       "review": "ok",
-      "back": "None of this video's formats can be downloaded in part: the file has no index for finding the data for the selected time, its protocol or downloader can't download sections, or the supplied reason.",
-      "polished": true
+      "back": "Nothing here can be downloaded in part: {reason, select, no_index {the file has no index for finding the data corresponding to the selected time} unsupported {the protocol or download engine does not support downloading a part} other {{reason}}}"
     },
     "skip.no_sound_track": {
       "hash": "4161c2625c223b12",
@@ -7537,19 +7534,19 @@
       "back": "repacking it into a container that would require re-encoding or dropping one of its streams"
     },
     "choice.section.whole": {
-      "hash": "ff0616558ea5472f",
-      "meaning": "11a6a571d086a3fd",
+      "hash": "b9f90d540d85fd59",
+      "meaning": "4b165778a029f257",
       "review": "ok",
-      "back": "Whole thing"
+      "back": "Whole file"
     },
     "choice.section.from": {
-      "hash": "f006733a0ae2fca8",
+      "hash": "d01c9156d528c6f7",
       "meaning": "8e6bcc04eae1db09",
       "review": "ok",
       "back": "From {from}"
     },
     "choice.section.to": {
-      "hash": "86e24feaae7d9e7f",
+      "hash": "2ebb81e292a43ae8",
       "meaning": "e81a414183afd285",
       "review": "ok",
       "back": "Until {to}"
@@ -14632,6 +14629,24 @@
       "review": "ok",
       "back": "The disk has insufficient space to update Arroxy's database. Clear roughly {missing} and then retry. Your downloads and settings stayed unchanged",
       "notes": "Rephrase the last sentence to avoid the awkward plural „pobierania” while retaining the glossary term."
+    },
+    "notice.one_sound_track": {
+      "hash": "3b1d5883b13e8c26",
+      "meaning": "cfd63cac522c15f9",
+      "terms": {
+        "sound track": "ścieżka dźwiękowa"
+      },
+      "review": "ok",
+      "back": "A {container} file only has room for a single audio track, so tracks in these languages were left out: {languages}"
+    },
+    "failure.folder_never_shared": {
+      "hash": "707ff7e1545c8297",
+      "meaning": "875bf025d91e7794",
+      "terms": {
+        "folder": "folder"
+      },
+      "review": "ok",
+      "back": "Arroxy's Flatpak does not have access to this folder, and Flatpak cannot share it. Choose another folder"
     }
   },
   "renderer": {
@@ -19985,32 +20000,28 @@
       "back": "Choose: {name}"
     },
     "question.section.optional": {
-      "hash": "8299811e43bc73a3",
+      "hash": "9b9913b90cdf6b35",
       "meaning": "05c40721fd6fc83e",
       "review": "ok",
       "back": "Optional"
     },
     "question.section.whole": {
-      "hash": "f32c69d160da77ef",
-      "meaning": "bd6caf55f2a4ecfe",
-      "terms": {
-        "video": "film"
-      },
+      "hash": "683ff0b389fc36d5",
+      "meaning": "0fedf47e193bbc86",
       "review": "ok",
-      "back": "Whole video · {length}"
+      "back": "Whole file · {length}"
     },
     "question.section.wholeChapters": {
-      "hash": "4f3e3913758ebf08",
-      "meaning": "616e14356060680e",
+      "hash": "743706172c14d33c",
+      "meaning": "d3fd6226bd29e67c",
       "terms": {
-        "video": "film",
         "chapter": "rozdział"
       },
       "review": "ok",
-      "back": "Whole video · {length} · {count} chapters"
+      "back": "Whole file · {length} · {count, plural, one {# chapter} few {# chapters} many {# chapters} other {# chapters}}"
     },
     "question.section.pick": {
-      "hash": "ef417ebed8ba0b17",
+      "hash": "3fcc60a0dce74d9a",
       "meaning": "76dd1aed5e7dcb48",
       "terms": {
         "part": "część"
@@ -20019,13 +20030,11 @@
       "back": "Choose a part…"
     },
     "question.section.wholeInstead": {
-      "hash": "b06e47bd37e118e4",
-      "meaning": "72cb1216006663ef",
-      "terms": {
-        "video": "film"
-      },
+      "hash": "75069dd3dc7e53e1",
+      "meaning": "12ce2524a5b6b56c",
       "review": "ok",
-      "back": "The whole video instead"
+      "back": "Use the whole file",
+      "polished": true
     },
     "question.section.linkStart": {
       "hash": "25ff3b2a222d4f78",
@@ -20211,7 +20220,7 @@
       "back": "From part of {first} to part of {last}"
     },
     "question.section.times": {
-      "hash": "b3a1b7ae298b56f1",
+      "hash": "0d8a2570c8584f29",
       "meaning": "247bde9f951af2e0",
       "review": "ok",
       "back": "{from}–{to} · {length} of {total}"
@@ -30640,6 +30649,12 @@
       "back": "Move the files from these downloads to the trash?",
       "notes": "Use „pliki z tych pobrań” for a more natural construction.",
       "polished": true
+    },
+    "details.rightFile": {
+      "hash": "12b9970d886d2981",
+      "meaning": "f4f708c53e5aed59",
+      "review": "ok",
+      "back": "Is this the wrong file?"
     }
   },
   "core": {

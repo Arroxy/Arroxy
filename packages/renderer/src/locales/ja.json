@@ -1013,6 +1013,7 @@
     },
     "listFiles": "リストの中で残すことにした動画は、それぞれ個別のダウンロードになります。",
     "noFiles": "リンクを解析するまで表示する内容はありません。",
+    "rightFile": "ファイルが違いますか？",
     "extra": "（追加）",
     "output": {
       "pending": "まだ作成されていません",
@@ -1135,10 +1136,10 @@
     "choice": "{name} を選択",
     "section": {
       "optional": "任意",
-      "whole": "動画全体・{length}",
-      "wholeChapters": "動画全体・{length}・{count, plural, other {チャプター # 個}}",
+      "whole": "ファイル全体・{length}",
+      "wholeChapters": "ファイル全体・{length}・{count, plural, other {チャプター # 個}}",
       "pick": "パートを選択…",
-      "wholeInstead": "動画全体に変更",
+      "wholeInstead": "ファイル全体に変更",
       "linkStart": "リンクの再生開始位置は {at} です",
       "useAsStart": "開始位置に設定",
       "timelineHint": "{chapters, select, yes {チャプターをクリックするか、複数のチャプターをまたいでドラッグします。パートの端をドラッグすると任意の秒に合わせられます（チャプターの境目に吸着します）。} other {バーをドラッグしてパートを指定し、端を微調整するか時間を入力します。}}",

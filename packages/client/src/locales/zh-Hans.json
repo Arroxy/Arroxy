@@ -191,6 +191,7 @@
     "tool_unreachable": "无法安装 {tool}：Arroxy 无法下载它，正在持续重试。如已联网，可能需要使用 VPN 或代理：请开启 VPN 的系统代理或 TUN 模式，或在 Arroxy 的“设置”中设置代理。",
     "subtitle_tracks_gone": "你选择的部分字幕轨道已从网站上消失：{tracks}",
     "only_dubbed_sound": "每条音轨都是 AI 配音或画面描述，因此 Arroxy 选用了第一条",
+    "one_sound_track": "{container} 只能容纳一条音轨，因此未加入以下语言的音轨：{languages}",
     "started_over": "{why, select, cannot_continue {已从头重新开始：该网站不支持从中断处继续下载文件} file_changed {已从头重新开始：网站上的文件已更改} other {已从头重新开始}}"
   },
   "hold": {
@@ -243,6 +244,7 @@
     "already_subscribed": "另一个订阅已包含此列表和内容类型",
     "pick_folder": "这台电脑无法使用该文件夹",
     "folder_not_shared": "Arroxy 的 Flatpak 版无法访问此文件夹。请选择其他文件夹，或共享此文件夹：在 Flatseal 中将 {share} 添加到 Arroxy 的“其他文件”并重启 Arroxy，或运行以下命令后重启 Arroxy：{command}",
+    "folder_never_shared": "Arroxy 的 Flatpak 版无法访问此文件夹，Flatpak 也无法共享它。请选择其他文件夹",
     "no_downloader_on_route": "没有下载器能通过 {route} 连接",
     "age_restricted": "{site} 仅向达到年龄要求的账号显示此内容",
     "members_only": "{site} 仅向该频道的会员显示此内容",
@@ -544,13 +546,13 @@
     "with_add_only": "只能随创建它的那次添加一并移除",
     "cleared_here": "已在 Arroxy 中退出 {site} 的登录：“探索”已清除该网站的 Cookie",
     "token_sign_in_not_supported_yet": "此版本不支持 {site} 登录：它不接受 Arroxy 用于登录的 Cookie",
-    "not_located": "未找到 {path}：{why, select, not_found {Arroxy 查找的文件夹中都没有它} offline {它所在的驱动器未连接} folder_offline {Arroxy 查找的某个文件夹没有响应} unreadable {无法读取 {file}} missing {{file} 处没有文件} taken {{file} 是另一个下载的文件} other {{why}}}",
+    "not_located": "未找到 {path}：{why, select, not_found {Arroxy 查找的文件夹中都没有它} offline {它所在的驱动器未连接} folder_offline {Arroxy 查找的某个文件夹没有响应} unreadable {无法读取 {file}} missing {{file} 处没有文件} taken {{file} 属于另一个下载，或属于此下载的另一个部分} other {{why}}}",
     "not_opened": "未打开：{why, select, not_here {只有运行 Arroxy 的电脑上的客户端才能打开文件} not_done {下载尚未完成} no_file {文件不存在} offline {文件所在的驱动器未连接} refused {此电脑不会打开该路径} shown {已改为显示文件所在的文件夹} no_app {此电脑上没有能打开此类文件的应用，因此显示了文件所在的文件夹} no_display {运行 Arroxy 的电脑没有可用来打开它的屏幕} failed {无法启动电脑上用于打开文件的程序} other {{why}}}",
     "this_device_only": "只能在运行 Arroxy 的电脑上设置：请在那台电脑上运行 {command}",
     "no_file_at": "Arroxy 无法从 {path} 读取 Cookie：{why, select, missing {该位置什么都没有} not_a_file {它不是文件} other {{why}}}",
     "not_a_tool_file": "{path} 不是 Arroxy 可以运行的文件：{why, select, missing {该位置什么都没有} not_a_file {它不是文件} not_executable {它无法运行} relative {它不是完整路径} no_ffprobe {它旁边没有 ffprobe} other {{why}}}",
-    "part_past_end": "该部分超出了视频的结尾",
-    "no_part_format": "此视频没有可部分获取的格式：{reason, select, no_index {文件没有用于定位某个时间点对应字节的索引} unsupported {其协议或下载器不支持只获取一部分} other {{reason}}}",
+    "part_past_end": "该部分超出了总时长",
+    "no_part_format": "这里没有可部分获取的内容：{reason, select, no_index {文件没有用于定位某个时间点对应字节的索引} unsupported {其协议或下载器不支持只获取一部分} other {{reason}}}",
     "no_sound_track": "带音频的下载至少需要一种音频语言"
   },
   "problem": {
@@ -1357,7 +1359,7 @@
   },
   "choice": {
     "section": {
-      "whole": "完整内容",
+      "whole": "完整文件",
       "from": "从 {from} 开始",
       "to": "到 {to} 为止",
       "both": "{from} 至 {to}"

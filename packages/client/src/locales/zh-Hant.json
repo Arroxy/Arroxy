@@ -191,6 +191,7 @@
     "tool_unreachable": "無法安裝 {tool}：Arroxy 無法下載它，會持續重試。如果您已連上網路，可能需要使用 VPN 或 Proxy：請開啟其系統 Proxy 或 TUN 模式，或在 Arroxy 的「設定」中設定 Proxy。",
     "subtitle_tracks_gone": "您選擇的部分字幕軌已不在網站上：{tracks}",
     "only_dubbed_sound": "所有音軌都是 AI 配音或口述影像，因此 Arroxy 選用了第一條",
+    "one_sound_track": "{container} 只能容納一條音軌，因此未加入以下語言的音軌：{languages}",
     "started_over": "{why, select, cannot_continue {已從頭重新開始：此網站不支援檔案續傳} file_changed {已從頭重新開始：網站上的檔案已變更} other {已從頭重新開始}}"
   },
   "hold": {
@@ -243,6 +244,7 @@
     "already_subscribed": "另一個訂閱已包含此清單和類型",
     "pick_folder": "這台電腦無法使用此資料夾",
     "folder_not_shared": "Arroxy 的 Flatpak 無法存取此資料夾。請選擇其他資料夾，或共用此資料夾：在 Flatseal 中將 {share} 加入 Arroxy 的「其他檔案」並重新啟動 Arroxy，或執行以下指令後重新啟動 Arroxy：{command}",
+    "folder_never_shared": "Arroxy 的 Flatpak 無法存取此資料夾，Flatpak 也無法共用它。請選擇其他資料夾",
     "no_downloader_on_route": "沒有任何下載器能透過 {route} 連線",
     "age_restricted": "{site} 只向達到年齡限制的帳戶顯示此內容",
     "members_only": "{site} 只向頻道會員顯示此內容",
@@ -544,13 +546,13 @@
     "with_add_only": "只能隨建立它的那次新增一併移除",
     "cleared_here": "已在 Arroxy 中登出 {site}：「探索」會清除其 Cookie",
     "token_sign_in_not_supported_yet": "此版本不支援 {site} 登入：它不接受 Arroxy 用來登入的 Cookie",
-    "not_located": "找不到 {path}：{why, select, not_found {Arroxy 搜尋的資料夾中都沒有它} offline {它所在的磁碟機未連接} folder_offline {Arroxy 搜尋的某個資料夾沒有回應} unreadable {無法讀取 {file}} missing {{file} 這個位置沒有檔案} taken {{file} 是另一個下載的檔案} other {{why}}}",
+    "not_located": "找不到 {path}：{why, select, not_found {Arroxy 搜尋的資料夾中都沒有它} offline {它所在的磁碟機未連接} folder_offline {Arroxy 搜尋的某個資料夾沒有回應} unreadable {無法讀取 {file}} missing {{file} 這個位置沒有檔案} taken {{file} 屬於另一個下載，或屬於此下載的另一個部分} other {{why}}}",
     "not_opened": "未開啟：{why, select, not_here {只有執行 Arroxy 的電腦上的用戶端才能開啟檔案} not_done {下載尚未完成} no_file {找不到檔案} offline {檔案所在的磁碟機未連接} refused {這台電腦不會開啟該路徑} shown {已改為顯示檔案所在的資料夾} no_app {這台電腦上沒有能開啟這類檔案的應用程式，因此顯示了檔案所在的資料夾} no_display {執行 Arroxy 的電腦沒有可用來開啟它的螢幕} failed {無法啟動電腦上用來開啟檔案的程式} other {{why}}}",
     "this_device_only": "只能在執行 Arroxy 的電腦上設定：請在那台電腦上執行 {command}",
     "no_file_at": "Arroxy 無法從 {path} 讀取 Cookie：{why, select, missing {那裡什麼都沒有} not_a_file {它不是檔案} other {{why}}}",
     "not_a_tool_file": "{path} 不是 Arroxy 可執行的檔案：{why, select, missing {那裡什麼都沒有} not_a_file {它不是檔案} not_executable {它無法執行} relative {它不是完整路徑} no_ffprobe {它旁邊沒有 ffprobe} other {{why}}}",
-    "part_past_end": "該部分超出影片的結尾",
-    "no_part_format": "這部影片沒有可部分擷取的格式：{reason, select, no_index {檔案沒有可依時間找出位元組位置的索引} unsupported {其協定或下載器不支援只擷取一部分} other {{reason}}}",
+    "part_past_end": "該部分超出總時長",
+    "no_part_format": "這裡沒有可部分擷取的內容：{reason, select, no_index {檔案沒有可依時間找出位元組位置的索引} unsupported {其協定或下載器不支援只擷取一部分} other {{reason}}}",
     "no_sound_track": "下載若要包含音訊，至少要選擇一種音訊語言"
   },
   "problem": {
@@ -1357,7 +1359,7 @@
   },
   "choice": {
     "section": {
-      "whole": "完整內容",
+      "whole": "完整檔案",
       "from": "從 {from} 開始",
       "to": "到 {to} 為止",
       "both": "{from} 至 {to}"

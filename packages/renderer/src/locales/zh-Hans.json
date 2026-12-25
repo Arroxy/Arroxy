@@ -1013,6 +1013,7 @@
     },
     "listFiles": "你从列表中保留的每个视频都会单独添加为一项下载。",
     "noFiles": "查询链接后才会显示内容。",
+    "rightFile": "文件不对？",
     "extra": "（附加）",
     "output": {
       "pending": "尚未生成",
@@ -1135,10 +1136,10 @@
     "choice": "选择：{name}",
     "section": {
       "optional": "可选",
-      "whole": "整个视频 · {length}",
-      "wholeChapters": "整个视频 · {length} · {count, plural, other {# 个章节}}",
+      "whole": "完整文件 · {length}",
+      "wholeChapters": "完整文件 · {length} · {count, plural, other {# 个章节}}",
       "pick": "选择部分…",
-      "wholeInstead": "改为整个视频",
+      "wholeInstead": "改用完整文件",
       "linkStart": "你的链接从视频的 {at} 处开始",
       "useAsStart": "设为起点",
       "timelineHint": "{chapters, select, yes {点击章节即可选中；拖过多个章节可一次选中；也可将所选部分的边缘拖到任意一秒（会吸附到章节边界）。} other {在进度条上拖动，选出要下载的部分，然后微调两端或输入时间。}}",

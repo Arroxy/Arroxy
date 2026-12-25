@@ -3561,16 +3561,17 @@
       "back": "This version doesn't support signing in to {site}: it doesn't accept the cookies Arroxy uses to sign in."
     },
     "skip.not_located": {
-      "hash": "209831f1bfd36997",
-      "meaning": "944e5c1d3bbe115c",
+      "hash": "f6836f8b861c5deb",
+      "meaning": "104c8c3f9f49f15d",
       "terms": {
         "download": "下載",
         "folder": "資料夾",
+        "part": "部分",
         "answer": "回答",
         "drive": "磁碟機"
       },
       "review": "ok",
-      "back": "Couldn't find {path}: [none of the folders Arroxy searched contain it / its drive is disconnected / one of the folders Arroxy searched didn't respond / can't read {file} / there's no file at {file} / {file} belongs to another download / {why}]."
+      "back": "Could not find {path}: {why, select, not_found {none of the folders Arroxy searches contains it} offline {the drive it is on is not connected} folder_offline {one of the folders Arroxy searches did not respond} unreadable {{file} cannot be read} missing {there is no file at {file}} taken {{file} bel"
     },
     "skip.not_opened": {
       "hash": "c3a3d26dd896e061",
@@ -3601,26 +3602,23 @@
       "back": "{path} isn't a file Arroxy can run: [nothing is there / it isn't a file / it can't be run / it isn't a full path / ffprobe isn't beside it / {why}]."
     },
     "skip.part_past_end": {
-      "hash": "504babc1f6e41b43",
-      "meaning": "183d71ad903b6842",
+      "hash": "b76a4d9f3152e359",
+      "meaning": "52ee9686d1b90dfe",
       "terms": {
-        "video": "影片",
         "part": "部分"
       },
       "review": "ok",
-      "back": "That part goes past the end of the video."
+      "back": "This part extends past the total duration"
     },
     "skip.no_part_format": {
-      "hash": "846c0d55fcd07739",
-      "meaning": "0a94cc20879dbc72",
+      "hash": "291c558ea715379e",
+      "meaning": "bfd894faddb25f77",
       "terms": {
-        "format": "格式",
-        "video": "影片",
         "part": "部分",
         "downloader": "下載器"
       },
       "review": "ok",
-      "back": "This video has no format that can be fetched in parts: [the file has no index for finding byte positions by time / its protocol or downloader doesn't support fetching just a part / {reason}]."
+      "back": "There is no content here that can be retrieved in part: {reason, select, no_index {the file has no index that can find byte positions by time} unsupported {its protocol or downloader does not support retrieving only a portion} other {{reason}}}"
     },
     "skip.no_sound_track": {
       "hash": "4161c2625c223b12",
@@ -7544,19 +7542,19 @@
       "polished": true
     },
     "choice.section.whole": {
-      "hash": "ff0616558ea5472f",
-      "meaning": "11a6a571d086a3fd",
+      "hash": "b9f90d540d85fd59",
+      "meaning": "4b165778a029f257",
       "review": "ok",
-      "back": "Entire content"
+      "back": "Complete file"
     },
     "choice.section.from": {
-      "hash": "f006733a0ae2fca8",
+      "hash": "d01c9156d528c6f7",
       "meaning": "8e6bcc04eae1db09",
       "review": "ok",
       "back": "Start at {from}."
     },
     "choice.section.to": {
-      "hash": "86e24feaae7d9e7f",
+      "hash": "2ebb81e292a43ae8",
       "meaning": "e81a414183afd285",
       "review": "ok",
       "back": "Up to {to}."
@@ -14649,6 +14647,24 @@
       },
       "review": "ok",
       "back": "There's too little disk space to update Arroxy's database. Please free around {missing} of space and then try once more. Your downloads and settings have stayed the same"
+    },
+    "notice.one_sound_track": {
+      "hash": "3b1d5883b13e8c26",
+      "meaning": "cfd63cac522c15f9",
+      "terms": {
+        "sound track": "音軌"
+      },
+      "review": "ok",
+      "back": "{container} can hold only one audio track, so audio tracks in the following languages were not included: {languages}"
+    },
+    "failure.folder_never_shared": {
+      "hash": "707ff7e1545c8297",
+      "meaning": "875bf025d91e7794",
+      "terms": {
+        "folder": "資料夾"
+      },
+      "review": "ok",
+      "back": "Arroxy’s Flatpak cannot access this folder, and Flatpak cannot share it either. Please choose a different folder"
     }
   },
   "renderer": {
@@ -19954,7 +19970,7 @@
       "back": "Select: {name}"
     },
     "question.section.optional": {
-      "hash": "8299811e43bc73a3",
+      "hash": "9b9913b90cdf6b35",
       "meaning": "05c40721fd6fc83e",
       "review": "ok",
       "back": "Use",
@@ -19962,26 +19978,22 @@
       "polished": true
     },
     "question.section.whole": {
-      "hash": "f32c69d160da77ef",
-      "meaning": "bd6caf55f2a4ecfe",
-      "terms": {
-        "video": "影片"
-      },
+      "hash": "683ff0b389fc36d5",
+      "meaning": "0fedf47e193bbc86",
       "review": "ok",
-      "back": "Whole video · {length}"
+      "back": "Complete file · {length}"
     },
     "question.section.wholeChapters": {
-      "hash": "4f3e3913758ebf08",
-      "meaning": "616e14356060680e",
+      "hash": "743706172c14d33c",
+      "meaning": "d3fd6226bd29e67c",
       "terms": {
-        "video": "影片",
         "chapter": "章節"
       },
       "review": "ok",
-      "back": "Whole video · {length} · # chapters"
+      "back": "Complete file · {length} · {count, plural, other {# chapters}}"
     },
     "question.section.pick": {
-      "hash": "ef417ebed8ba0b17",
+      "hash": "3fcc60a0dce74d9a",
       "meaning": "76dd1aed5e7dcb48",
       "terms": {
         "part": "部分"
@@ -19990,13 +20002,11 @@
       "back": "Select a part…"
     },
     "question.section.wholeInstead": {
-      "hash": "b06e47bd37e118e4",
-      "meaning": "72cb1216006663ef",
-      "terms": {
-        "video": "影片"
-      },
+      "hash": "75069dd3dc7e53e1",
+      "meaning": "12ce2524a5b6b56c",
       "review": "ok",
-      "back": "Switch to the whole video"
+      "back": "Switch to using the complete file",
+      "polished": true
     },
     "question.section.linkStart": {
       "hash": "25ff3b2a222d4f78",
@@ -20185,7 +20195,7 @@
       "polished": true
     },
     "question.section.times": {
-      "hash": "b3a1b7ae298b56f1",
+      "hash": "0d8a2570c8584f29",
       "meaning": "247bde9f951af2e0",
       "review": "ok",
       "back": "{from} to {to} · {length} (total {total})"
@@ -30640,6 +30650,12 @@
       "back": "Do you want to move the files for these downloads to the trash?",
       "notes": "Use 「這些下載項目的檔案」 to make the relationship to the downloads easier to read.",
       "polished": true
+    },
+    "details.rightFile": {
+      "hash": "12b9970d886d2981",
+      "meaning": "f4f708c53e5aed59",
+      "review": "ok",
+      "back": "Is the file wrong?"
     }
   },
   "core": {

@@ -1138,7 +1138,8 @@
         "usage reports": "Nutzungsberichte"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were logged in there, and how setting up its tools went. Arroxy sends only the names of the features you use"
+      "back": "Allow anonymous usage reports? Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were signed in there, and how setting up its tools went. For features you used (including the command line a",
+      "notes": "Use «Unser Server zählt auch nach Ländern und berücksichtigt dabei Ihr Land» for the country tally."
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1167,7 +1168,8 @@
         "usage reports": "Nutzungsberichte"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are enabled. Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were logged in there, and how setting up its tools went. Arroxy sends only the names of the features y"
+      "back": "Anonymous usage reports are enabled. Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were signed in there, and how setting up its tools went. For features you used (including the command ",
+      "notes": "Use «Unser Server zählt auch nach Ländern und berücksichtigt dabei Ihr Land» for the country tally."
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -3122,27 +3124,23 @@
       "meaning": "36844313f397d388"
     },
     "skip.part_past_end": {
-      "hash": "504babc1f6e41b43",
+      "hash": "b76a4d9f3152e359",
+      "meaning": "52ee9686d1b90dfe",
       "terms": {
-        "video": "Video",
         "part": "Teil"
       },
       "review": "ok",
-      "meaning": "183d71ad903b6842"
+      "back": "The part extends beyond the end"
     },
     "skip.no_part_format": {
-      "hash": "846c0d55fcd07739",
-      "meaning": "0a94cc20879dbc72",
+      "hash": "291c558ea715379e",
+      "meaning": "bfd894faddb25f77",
       "terms": {
-        "format": "Format",
-        "video": "Video",
         "part": "Teil",
         "downloader": "Downloader"
       },
       "review": "ok",
-      "back": "No format of this video can be retrieved in part. The file lacks an index for finding the byte position of a timestamp, or the format's protocol or downloader does not support partial retrieval. Otherwise: {reason}.",
-      "refused": "review: „Die Bytes eines Zeitpunkts“ is unnatural and obscures the mapping from a video timestamp to a byte offset. (back: No format of this video can be retrieved partially. {reason, select, no_index {The file has no index for finding the bytes of a point in time} unsupported {Its protocol or downl",
-      "polished": true
+      "back": "Nothing here can be retrieved only in part: {reason, select, no_index {the file has no index for finding the byte position for a given time} unsupported {the protocol or downloader does not support partial retrieval} other {{reason}}}"
     },
     "skip.no_sound_track": {
       "hash": "4161c2625c223b12",
@@ -6630,17 +6628,18 @@
       "meaning": "daecaa4c64a9a83e"
     },
     "choice.section.whole": {
-      "hash": "ff0616558ea5472f",
+      "hash": "b9f90d540d85fd59",
+      "meaning": "4b165778a029f257",
       "review": "ok",
-      "meaning": "11a6a571d086a3fd"
+      "back": "Entire file"
     },
     "choice.section.from": {
-      "hash": "f006733a0ae2fca8",
+      "hash": "d01c9156d528c6f7",
       "review": "ok",
       "meaning": "8e6bcc04eae1db09"
     },
     "choice.section.to": {
-      "hash": "86e24feaae7d9e7f",
+      "hash": "2ebb81e292a43ae8",
       "review": "ok",
       "meaning": "e81a414183afd285"
     },
@@ -7900,7 +7899,8 @@
         "command line": "Befehlszeile"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were logged in there, and how setting up its tools went. Arroxy sends only the names of the features you used, including the command line a"
+      "back": "Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were signed in there, and how setting up its tools went. For features you used (including the command line and AI agent apps) and settings ",
+      "notes": "Use «Unser Server zählt auch nach Ländern und berücksichtigt dabei Ihr Land» for the country tally."
     },
     "setting.usage_reportsUnanswered": {
       "hash": "81f2195fa9f33fb7",
@@ -7915,7 +7915,8 @@
         "command line": "Befehlszeile"
       },
       "review": "ok",
-      "back": "There is no answer yet, so nothing is being sent. Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were logged in there, and how setting up its tools went. Arroxy sends only the names of t"
+      "back": "No answer yet, so nothing is sent. Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were signed in there, and how setting up its tools went. For features you used (including the command li",
+      "notes": "Use «Unser Server zählt auch nach Ländern und berücksichtigt dabei Ihr Land» for the country tally."
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -10998,17 +10999,17 @@
       "polished": true
     },
     "skip.not_located": {
-      "hash": "209831f1bfd36997",
-      "meaning": "944e5c1d3bbe115c",
+      "hash": "f6836f8b861c5deb",
+      "meaning": "104c8c3f9f49f15d",
       "terms": {
         "download": "Download",
         "folder": "Ordner",
+        "part": "Teil",
         "answer": "Antwort",
         "drive": "Laufwerk"
       },
       "review": "ok",
-      "back": "{path} was not found: {why, select, not_found {none of the folders where Arroxy looks contains the file} offline {its drive is not connected} folder_offline {there was no response when accessing one of the search folders} unreadable {{file} could not be read} missing {there is no file at {file}} tak",
-      "polished": true
+      "back": "{path} was not found: {why, select, not_found {none of the folders Arroxy searches contains the file} offline {its drive is not connected} folder_offline {there was no response when accessing one of the search folders} unreadable {{file} could not be read} missing {there is no file at {file}} taken "
     },
     "problem.locate_never_atomic": {
       "hash": "2205d37d0f8f1481",
@@ -13031,7 +13032,8 @@
         "usage reports": "Nutzungsberichte"
       },
       "review": "ok",
-      "back": "Usage reports now contain more details. Continue allowing them? Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were logged in there, and how setting up its tools went. Arroxy sends only "
+      "back": "Usage reports now contain more details. Continue to allow them? Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were signed in there, and how setting up its tools went. For features you u",
+      "notes": "Use «Unser Server zählt auch nach Ländern und berücksichtigt dabei Ihr Land» for the country tally."
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -14205,6 +14207,26 @@
       },
       "review": "ok",
       "back": "There is too little space on the storage drive to update Arroxy's database. Clear roughly {missing} and then try once more. Your downloads and settings are unchanged"
+    },
+    "notice.one_sound_track": {
+      "hash": "3b1d5883b13e8c26",
+      "meaning": "cfd63cac522c15f9",
+      "terms": {
+        "sound track": "Audiospur"
+      },
+      "review": "ok",
+      "back": "{container} can only accommodate one audio track, so the audio tracks in these languages were left out: {languages}",
+      "notes": "Use «enthalten» for the contents of the file format.",
+      "polished": true
+    },
+    "failure.folder_never_shared": {
+      "hash": "707ff7e1545c8297",
+      "meaning": "875bf025d91e7794",
+      "terms": {
+        "folder": "Ordner"
+      },
+      "review": "ok",
+      "back": "Arroxy’s Flatpak has no access to this folder, and Flatpak cannot share it. Choose a different one"
     }
   },
   "renderer": {
@@ -15389,7 +15411,8 @@
         "Downloads": "Downloads"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were logged in there, and how setting up its tools went. Arroxy sends only the names of the features you used, including the command line a"
+      "back": "Arroxy sends its version, your system, and your language, and reports how and when Arroxy was installed, how often downloads worked on each website, whether you were signed in there, and how setting up its tools went. For features you used (including the command line and AI agent apps) and settings ",
+      "notes": "Use «Unser Server zählt auch nach Ländern und berücksichtigt dabei Ihr Land» for the country tally."
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -18798,29 +18821,27 @@
       "meaning": "13e20b59fcf0b2d3"
     },
     "question.section.optional": {
-      "hash": "8299811e43bc73a3",
+      "hash": "9b9913b90cdf6b35",
       "review": "ok",
       "meaning": "05c40721fd6fc83e"
     },
     "question.section.whole": {
-      "hash": "f32c69d160da77ef",
-      "terms": {
-        "video": "Video"
-      },
+      "hash": "683ff0b389fc36d5",
+      "meaning": "0fedf47e193bbc86",
       "review": "ok",
-      "meaning": "bd6caf55f2a4ecfe"
+      "back": "Entire file · {length}"
     },
     "question.section.wholeChapters": {
-      "hash": "4f3e3913758ebf08",
+      "hash": "743706172c14d33c",
+      "meaning": "d3fd6226bd29e67c",
       "terms": {
-        "video": "Video",
         "chapter": "Kapitel"
       },
       "review": "ok",
-      "meaning": "616e14356060680e"
+      "back": "Entire file · {length} · {count, plural, one {# chapter} other {# chapters}}"
     },
     "question.section.pick": {
-      "hash": "ef417ebed8ba0b17",
+      "hash": "3fcc60a0dce74d9a",
       "terms": {
         "part": "Teil"
       },
@@ -18828,12 +18849,11 @@
       "meaning": "76dd1aed5e7dcb48"
     },
     "question.section.wholeInstead": {
-      "hash": "b06e47bd37e118e4",
-      "terms": {
-        "video": "Video"
-      },
+      "hash": "75069dd3dc7e53e1",
+      "meaning": "12ce2524a5b6b56c",
       "review": "ok",
-      "meaning": "72cb1216006663ef"
+      "back": "Use the entire file",
+      "polished": true
     },
     "question.section.linkStart": {
       "hash": "25ff3b2a222d4f78",
@@ -19005,7 +19025,7 @@
       "refused": "review: The construction bis Teil von is an unnatural way to express the second partial endpoint in German. (back: A portion of {first} through a portion of {last})"
     },
     "question.section.times": {
-      "hash": "b3a1b7ae298b56f1",
+      "hash": "0d8a2570c8584f29",
       "review": "ok",
       "meaning": "247bde9f951af2e0"
     },
@@ -29729,6 +29749,12 @@
       },
       "review": "ok",
       "back": "Move these downloads’ files to the trash?"
+    },
+    "details.rightFile": {
+      "hash": "12b9970d886d2981",
+      "meaning": "f4f708c53e5aed59",
+      "review": "ok",
+      "back": "Is this the wrong file?"
     }
   },
   "core": {

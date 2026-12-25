@@ -2509,25 +2509,24 @@
       "meaning": "36844313f397d388"
     },
     "skip.part_past_end": {
-      "hash": "504babc1f6e41b43",
+      "hash": "b76a4d9f3152e359",
+      "meaning": "52ee9686d1b90dfe",
       "terms": {
-        "video": "відео",
         "part": "частина"
       },
       "review": "ok",
-      "meaning": "183d71ad903b6842"
+      "back": "The part extends beyond the full duration"
     },
     "skip.no_part_format": {
-      "hash": "846c0d55fcd07739",
-      "meaning": "0a94cc20879dbc72",
+      "hash": "291c558ea715379e",
+      "meaning": "bfd894faddb25f77",
       "terms": {
-        "format": "формат",
-        "video": "відео",
         "part": "частина",
         "downloader": "завантажувач"
       },
       "review": "ok",
-      "back": "No format of this video can be fetched partially: the file has no index by which to find the bytes of the needed moment / its protocol or downloader doesn't fetch parts / {reason}"
+      "back": "Nothing here can be retrieved in part: {reason, select, no_index {the file has no index for finding the bytes for the desired point in time} unsupported {the protocol or downloader does not support retrieving a part} other {{reason}}}",
+      "notes": "Use «Тут не можна отримати лише частину» for a more natural opening."
     },
     "skip.no_sound_track": {
       "hash": "4161c2625c223b12",
@@ -5347,17 +5346,18 @@
       "meaning": "19cc1be1bf081c5e"
     },
     "choice.section.whole": {
-      "hash": "ff0616558ea5472f",
+      "hash": "b9f90d540d85fd59",
+      "meaning": "4b165778a029f257",
       "review": "ok",
-      "meaning": "11a6a571d086a3fd"
+      "back": "The entire file"
     },
     "choice.section.from": {
-      "hash": "f006733a0ae2fca8",
+      "hash": "d01c9156d528c6f7",
       "review": "ok",
       "meaning": "8e6bcc04eae1db09"
     },
     "choice.section.to": {
-      "hash": "86e24feaae7d9e7f",
+      "hash": "2ebb81e292a43ae8",
       "review": "ok",
       "meaning": "e81a414183afd285"
     },
@@ -9190,16 +9190,17 @@
       "back": "The video is not ready to play yet"
     },
     "skip.not_located": {
-      "hash": "209831f1bfd36997",
-      "meaning": "944e5c1d3bbe115c",
+      "hash": "f6836f8b861c5deb",
+      "meaning": "104c8c3f9f49f15d",
       "terms": {
         "download": "завантаження",
         "folder": "папка",
+        "part": "частина",
         "answer": "відповідь",
         "drive": "диск"
       },
       "review": "ok",
-      "back": "{path} could not be found: {why, select, not_found {it is in none of the folders Arroxy searches} offline {its drive is not connected} folder_offline {a folder Arroxy searches did not respond} unreadable {{file} could not be read} missing {there is no file at {file}} taken {{file} is another downloa"
+      "back": "{path} was not found: {why, select, not_found {it is in none of the folders Arroxy searches} offline {its disk is not connected} folder_offline {a folder Arroxy searches did not respond} unreadable {{file} could not be read} missing {there is no file at the path {file}} taken {{file} belongs to anot"
     },
     "problem.locate_never_atomic": {
       "hash": "2205d37d0f8f1481",
@@ -12396,6 +12397,24 @@
       "review": "ok",
       "back": "The disk has insufficient space for the Arroxy database update. Clear roughly {missing} and give it another try. Your downloads and settings stayed the way they were",
       "notes": "Use «залишилися без змін» to make the reassurance more concise."
+    },
+    "notice.one_sound_track": {
+      "hash": "3b1d5883b13e8c26",
+      "meaning": "cfd63cac522c15f9",
+      "terms": {
+        "sound track": "звукова доріжка"
+      },
+      "review": "ok",
+      "back": "A {container} file can contain only one audio track, so tracks in these languages were not added: {languages}"
+    },
+    "failure.folder_never_shared": {
+      "hash": "707ff7e1545c8297",
+      "meaning": "875bf025d91e7794",
+      "terms": {
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "The Flatpak version of Arroxy has no access to this folder, and Flatpak cannot grant that access. Choose another folder"
     }
   },
   "renderer": {
@@ -15673,29 +15692,35 @@
       "meaning": "13e20b59fcf0b2d3"
     },
     "question.section.optional": {
-      "hash": "8299811e43bc73a3",
+      "hash": "9b9913b90cdf6b35",
       "review": "ok",
       "meaning": "05c40721fd6fc83e"
     },
     "question.section.whole": {
-      "hash": "f32c69d160da77ef",
+      "hash": "683ff0b389fc36d5",
+      "meaning": "0fedf47e193bbc86",
       "review": "ok",
-      "meaning": "bd6caf55f2a4ecfe"
+      "back": "The entire file · {length}"
     },
     "question.section.wholeChapters": {
-      "hash": "4f3e3913758ebf08",
+      "hash": "743706172c14d33c",
+      "meaning": "d3fd6226bd29e67c",
+      "terms": {
+        "chapter": "розділ"
+      },
       "review": "ok",
-      "meaning": "616e14356060680e"
+      "back": "The entire file · {length} · {count, plural, one {# chapter(s)} few {# chapters} many {# chapters} other {# chapters}}"
     },
     "question.section.pick": {
-      "hash": "ef417ebed8ba0b17",
+      "hash": "3fcc60a0dce74d9a",
       "review": "ok",
       "meaning": "76dd1aed5e7dcb48"
     },
     "question.section.wholeInstead": {
-      "hash": "b06e47bd37e118e4",
+      "hash": "75069dd3dc7e53e1",
+      "meaning": "12ce2524a5b6b56c",
       "review": "ok",
-      "meaning": "72cb1216006663ef"
+      "back": "Go back to the entire file"
     },
     "question.section.linkStart": {
       "hash": "25ff3b2a222d4f78",
@@ -15823,7 +15848,7 @@
       "meaning": "fa70c4eadc97bdcd"
     },
     "question.section.times": {
-      "hash": "b3a1b7ae298b56f1",
+      "hash": "0d8a2570c8584f29",
       "review": "ok",
       "meaning": "247bde9f951af2e0"
     },
@@ -25958,6 +25983,12 @@
       "back": "Move the files from these downloads to the trash?",
       "notes": "Use «до кошика» for a more idiomatic destination phrase.",
       "polished": true
+    },
+    "details.rightFile": {
+      "hash": "12b9970d886d2981",
+      "meaning": "f4f708c53e5aed59",
+      "review": "ok",
+      "back": "Is this the wrong file?"
     }
   },
   "core": {

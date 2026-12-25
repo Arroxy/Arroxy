@@ -1073,8 +1073,8 @@
         "usage reports": "rapports d’utilisation"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you were signed in there, and how the setup of its tools went. For the features used (including the command line and A",
-      "notes": "Use « comment et quand l’application a été installée » to avoid repeating « Arroxy » in the first sentence about what it sends.",
+      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the features you used (including the command lin",
+      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
       "polished": true
     },
     "notice.feedback_ask": {
@@ -1104,8 +1104,8 @@
         "usage reports": "rapports d’utilisation"
       },
       "review": "ok",
-      "back": "Anonymous usage reporting is enabled. Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you were signed in there, and how the setup of its tools went. For the features used (including the command lin",
-      "notes": "Use « comment et quand l’application a été installée » to avoid repeating « Arroxy » in the first sentence about what it sends.",
+      "back": "Anonymous usage reports are enabled. Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the features you used (including the comma",
+      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
       "polished": true
     },
     "notice.profile_removed_active": {
@@ -2989,24 +2989,25 @@
       "meaning": "36844313f397d388"
     },
     "skip.part_past_end": {
-      "hash": "504babc1f6e41b43",
+      "hash": "b76a4d9f3152e359",
+      "meaning": "52ee9686d1b90dfe",
       "terms": {
-        "video": "vidéo",
         "part": "partie"
       },
       "review": "ok",
-      "meaning": "183d71ad903b6842"
+      "back": "The part goes beyond the end"
     },
     "skip.no_part_format": {
-      "hash": "846c0d55fcd07739",
+      "hash": "291c558ea715379e",
+      "meaning": "bfd894faddb25f77",
       "terms": {
-        "format": "format",
-        "video": "vidéo",
         "part": "partie",
         "downloader": "téléchargeur"
       },
       "review": "ok",
-      "meaning": "0a94cc20879dbc72"
+      "back": "Nothing here can be downloaded just in part: {reason, select, no_index {the file has no index that shows where each point in playback is located} unsupported {its protocol or downloader does not allow a part to be retrieved} other {{reason}}}",
+      "notes": "Use «Aucun élément ne peut être téléchargé en partie» for a smoother opening.",
+      "polished": true
     },
     "skip.no_sound_track": {
       "hash": "4161c2625c223b12",
@@ -4649,8 +4650,8 @@
         "command line": "ligne de commande"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you were signed in there, and how the setup of its tools went. For the features used (including the command line and AI agent apps) and the settings ",
-      "notes": "Use « comment et quand l’application a été installée » to avoid repeating « Arroxy » in the first sentence about what it sends.",
+      "back": "Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the features you used (including the command line and AI agent apps) and the se",
+      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
       "polished": true
     },
     "setting.usage_reportsUnanswered": {
@@ -4666,8 +4667,8 @@
         "command line": "ligne de commande"
       },
       "review": "ok",
-      "back": "No response yet, so nothing is being sent. Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you were signed in there, and how the setup of its tools went. For the features used (including the comman",
-      "notes": "Use « comment et quand l’application a été installée » to avoid repeating « Arroxy » in the first sentence about what it sends.",
+      "back": "No answer yet, so nothing is sent. Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the features you used (including the command",
+      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
       "polished": true
     },
     "setting.incoming_port": {
@@ -7740,17 +7741,18 @@
       "meaning": "daecaa4c64a9a83e"
     },
     "choice.section.whole": {
-      "hash": "ff0616558ea5472f",
+      "hash": "b9f90d540d85fd59",
+      "meaning": "4b165778a029f257",
       "review": "ok",
-      "meaning": "11a6a571d086a3fd"
+      "back": "Entire file"
     },
     "choice.section.from": {
-      "hash": "f006733a0ae2fca8",
+      "hash": "d01c9156d528c6f7",
       "review": "ok",
       "meaning": "8e6bcc04eae1db09"
     },
     "choice.section.to": {
-      "hash": "86e24feaae7d9e7f",
+      "hash": "2ebb81e292a43ae8",
       "review": "ok",
       "meaning": "e81a414183afd285"
     },
@@ -10539,17 +10541,18 @@
       "back": "The video is not yet ready to play"
     },
     "skip.not_located": {
-      "hash": "209831f1bfd36997",
-      "meaning": "944e5c1d3bbe115c",
+      "hash": "f6836f8b861c5deb",
+      "meaning": "104c8c3f9f49f15d",
       "terms": {
         "download": "téléchargement",
         "folder": "dossier",
+        "part": "partie",
         "answer": "réponse",
         "drive": "disque"
       },
       "review": "ok",
-      "back": "{path} can’t be found: {why, select, not_found {none of the folders Arroxy examines contains it} offline {its drive is disconnected} folder_offline {a folder Arroxy examines didn’t respond} unreadable {{file} could not be read} missing {there is no file at {file}} taken {{file} is the file of anothe",
-      "notes": "«Cherche» is more natural than «examine» for the folders Arroxy searches.",
+      "back": "{path} cannot be found: {why, select, not_found {none of the folders Arroxy checks contains it} offline {its drive is not connected} folder_offline {a folder Arroxy checks did not respond} unreadable {{file} could not be read} missing {there is no file at the location {file}} taken {{file} belongs t",
+      "notes": "Use typographic apostrophes consistently in the reason branches.",
       "polished": true
     },
     "problem.locate_never_atomic": {
@@ -12559,8 +12562,8 @@
         "usage reports": "rapports d’utilisation"
       },
       "review": "ok",
-      "back": "Usage reports now contain more information. Keep allowing them? Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you were signed in there, and how the setup of its tools went. For the features used ",
-      "notes": "Use « comment et quand l’application a été installée » to avoid repeating « Arroxy » in the first sentence about what it sends.",
+      "back": "Usage reports now contain more information. Continue to allow them? Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the feature",
+      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
       "polished": true
     },
     "cli.follow.reportsNotice": {
@@ -13736,6 +13739,26 @@
       },
       "review": "ok",
       "back": "The disk is short of the space needed to update Arroxy's database. Clear around {missing}, then retry. Your downloads and settings have stayed as they were"
+    },
+    "notice.one_sound_track": {
+      "hash": "3b1d5883b13e8c26",
+      "meaning": "cfd63cac522c15f9",
+      "terms": {
+        "sound track": "piste audio"
+      },
+      "review": "ok",
+      "back": "{container} can only hold one audio track, so tracks in the following languages were left out: {languages}",
+      "notes": "Use a nonbreaking space before the colon and a typographic apostrophe.",
+      "polished": true
+    },
+    "failure.folder_never_shared": {
+      "hash": "707ff7e1545c8297",
+      "meaning": "875bf025d91e7794",
+      "terms": {
+        "folder": "dossier"
+      },
+      "review": "ok",
+      "back": "Arroxy’s Flatpak does not have access to this folder, and Flatpak cannot share it. Choose another one"
     }
   },
   "renderer": {
@@ -16684,31 +16707,27 @@
       "meaning": "13e20b59fcf0b2d3"
     },
     "question.section.optional": {
-      "hash": "8299811e43bc73a3",
+      "hash": "9b9913b90cdf6b35",
       "review": "ok",
       "meaning": "05c40721fd6fc83e"
     },
     "question.section.whole": {
-      "hash": "f32c69d160da77ef",
-      "terms": {
-        "video": "vidéo"
-      },
+      "hash": "683ff0b389fc36d5",
+      "meaning": "0fedf47e193bbc86",
       "review": "ok",
-      "meaning": "bd6caf55f2a4ecfe"
+      "back": "Entire file · {length}"
     },
     "question.section.wholeChapters": {
-      "hash": "4f3e3913758ebf08",
-      "meaning": "616e14356060680e",
+      "hash": "743706172c14d33c",
+      "meaning": "d3fd6226bd29e67c",
       "terms": {
-        "video": "vidéo",
         "chapter": "chapitre"
       },
       "review": "ok",
-      "back": "Entire video · {length} · # chapters",
-      "polished": true
+      "back": "Entire file · {length} · {count, plural, one {# chapter} many {# chapters} other {# chapters}}"
     },
     "question.section.pick": {
-      "hash": "ef417ebed8ba0b17",
+      "hash": "3fcc60a0dce74d9a",
       "terms": {
         "part": "partie"
       },
@@ -16716,12 +16735,10 @@
       "meaning": "76dd1aed5e7dcb48"
     },
     "question.section.wholeInstead": {
-      "hash": "b06e47bd37e118e4",
-      "terms": {
-        "video": "vidéo"
-      },
+      "hash": "75069dd3dc7e53e1",
+      "meaning": "12ce2524a5b6b56c",
       "review": "ok",
-      "meaning": "72cb1216006663ef"
+      "back": "The entire file instead"
     },
     "question.section.linkStart": {
       "hash": "25ff3b2a222d4f78",
@@ -18925,8 +18942,8 @@
         "Downloads": "Téléchargements"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and language, and reports how and when Arroxy was installed, how often downloads succeeded on each site, whether you were signed in there, and how the setup of its tools went. For the features used (including the command line and AI agent apps) and the settings ",
-      "notes": "Use « comment et quand l’application a été installée » to avoid repeating « Arroxy » in the first sentence.",
+      "back": "Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on each site, whether you were signed in there, and how getting its tools ready went. For the features you used (including the command line and AI agent apps) and the se",
+      "notes": "Use «Notre serveur tient aussi un décompte par pays, y compris le vôtre» for the country tally.",
       "polished": true
     },
     "firstStart.fromEarlier": {
@@ -20036,7 +20053,7 @@
       "meaning": "fa70c4eadc97bdcd"
     },
     "question.section.times": {
-      "hash": "b3a1b7ae298b56f1",
+      "hash": "0d8a2570c8584f29",
       "review": "ok",
       "meaning": "247bde9f951af2e0"
     },
@@ -28961,6 +28978,13 @@
       "back": "Put the files associated with these downloads in the trash?",
       "notes": "Use a nonbreaking space before the question mark.",
       "polished": true
+    },
+    "details.rightFile": {
+      "hash": "12b9970d886d2981",
+      "meaning": "f4f708c53e5aed59",
+      "review": "ok",
+      "back": "Is this the wrong file?",
+      "notes": "Use a typographic apostrophe in «Ce n’est pas le bon fichier ?»."
     }
   },
   "core": {

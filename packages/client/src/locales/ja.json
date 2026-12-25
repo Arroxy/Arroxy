@@ -191,6 +191,7 @@
     "tool_unreachable": "{tool} をセットアップできません。Arroxy がダウンロードできず、再試行を続けています。オンラインであれば、VPN またはプロキシが必要かもしれません。VPN のシステムプロキシまたは TUN モードをオンにするか、Arroxy の「設定」でプロキシを設定してください。",
     "subtitle_tracks_gone": "選択した字幕トラックの一部がサイトから削除されています：{tracks}",
     "only_dubbed_sound": "すべての音声トラックが AI による吹き替えか映像の内容を説明する音声だったため、Arroxy は最初のトラックを選びました",
+    "one_sound_track": "{container} に入れられる音声トラックは 1 本だけのため、次の言語は含めませんでした：{languages}",
     "started_over": "{why, select, cannot_continue {最初からやり直しました：このサイトではファイルを途中から再開できません} file_changed {最初からやり直しました：サイト上のファイルが変更されました} other {最初からやり直しました}}"
   },
   "hold": {
@@ -243,6 +244,7 @@
     "already_subscribed": "このリストのこの種類のコンテンツは、別の購読で既に対象になっています",
     "pick_folder": "このコンピューターではこのフォルダーを使用できません",
     "folder_not_shared": "Arroxy の Flatpak 版はこのフォルダーにアクセスできません。別のフォルダーを選ぶか、このフォルダーを共有してください。共有するには、Flatseal で Arroxy の「その他のファイル」に {share} を追加して Arroxy を再起動するか、次のコマンドを実行してから Arroxy を再起動してください：{command}",
+    "folder_never_shared": "Arroxy の Flatpak 版はこのフォルダーにアクセスできず、Flatpak で共有することもできません。別のフォルダーを選んでください",
     "no_downloader_on_route": "{route}経由で接続できるダウンローダーがありません",
     "age_restricted": "{site}では、これは年齢条件を満たすアカウントにのみ表示されます",
     "members_only": "{site}では、これはチャンネルのメンバーにのみ表示されます",
@@ -544,13 +546,13 @@
     "with_add_only": "作成元の追加と一緒にしか削除できません",
     "cleared_here": "「探索」が {site} の Cookie を消去したため、Arroxy 内で {site} からログアウトしました",
     "token_sign_in_not_supported_yet": "このリリースでは {site} のログインに対応していません：Arroxy がログインに使う Cookie を {site} が受け付けません",
-    "not_located": "{path} が見つかりませんでした：{why, select, not_found {Arroxy が探すフォルダーのどこにもありません} offline {ドライブが接続されていません} folder_offline {Arroxy が探すフォルダーの 1 つが応答しませんでした} unreadable {{file} を読み取れませんでした} missing {{file} にファイルがありません} taken {{file} は別のダウンロードのファイルです} other {{why}}}",
+    "not_located": "{path} が見つかりませんでした：{why, select, not_found {Arroxy が探すフォルダーのどこにもありません} offline {ドライブが接続されていません} folder_offline {Arroxy が探すフォルダーの 1 つが応答しませんでした} unreadable {{file} を読み取れませんでした} missing {{file} にファイルがありません} taken {{file} は別のダウンロード、またはこのダウンロードの別のパートのファイルです} other {{why}}}",
     "not_opened": "開きませんでした：{why, select, not_here {ファイルを開けるのは、Arroxy が実行されているコンピューター上のクライアントだけです} not_done {ダウンロードが完了していません} no_file {ファイルが見つかりません} offline {ドライブが接続されていません} refused {このコンピューターではそのパスを開けません} shown {代わりにフォルダーを表示しました} no_app {このコンピューターにはこの種類のファイルを開けるアプリがないため、フォルダーを表示しました} no_display {Arroxy が実行されているコンピューターには、開くための画面がありません} failed {コンピューターのファイルを開くプログラムを起動できませんでした} other {{why}}}",
     "this_device_only": "Arroxy が動作しているコンピューターでのみ設定できます：そのコンピューターで {command} を実行してください",
     "no_file_at": "Arroxy は {path} から Cookie を読み取れません：{why, select, missing {何もありません} not_a_file {ファイルではありません} other {{why}}}",
     "not_a_tool_file": "{path} は Arroxy が実行できるファイルではありません：{why, select, missing {何もありません} not_a_file {ファイルではありません} not_executable {実行できません} relative {フルパスではありません} no_ffprobe {同じ場所に ffprobe がありません} other {{why}}}",
-    "part_past_end": "パートの終了時刻が動画の長さを超えています",
-    "no_part_format": "この動画には、指定したパートだけを取得できるフォーマットがありません：{reason, select, no_index {ファイルに、時刻からバイト位置を求めるためのインデックスがありません} unsupported {プロトコルまたはダウンローダーが、パートだけの取得に対応していません} other {{reason}}}",
+    "part_past_end": "パートの終了時刻が全体の長さを超えています",
+    "no_part_format": "ここには、パートだけを取得できるものがありません：{reason, select, no_index {ファイルに、時刻からバイト位置を求めるためのインデックスがありません} unsupported {プロトコルまたはダウンローダーが、パートだけの取得に対応していません} other {{reason}}}",
     "no_sound_track": "音声付きのダウンロードには、音声の言語が 1 つ以上必要です"
   },
   "problem": {
@@ -1357,7 +1359,7 @@
   },
   "choice": {
     "section": {
-      "whole": "全体",
+      "whole": "ファイル全体",
       "from": "{from} から",
       "to": "{to} まで",
       "both": "{from} から {to} まで"

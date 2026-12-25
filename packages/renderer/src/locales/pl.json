@@ -1013,6 +1013,7 @@
     },
     "listFiles": "Każdy film zachowany z listy staje się osobnym pobieraniem.",
     "noFiles": "Nic do pokazania, dopóki link nie zostanie sprawdzony.",
+    "rightFile": "To nie ten plik?",
     "extra": "(dodatkowy)",
     "output": {
       "pending": "Jeszcze nie utworzono",
@@ -1135,10 +1136,10 @@
     "choice": "Wybierz: {name}",
     "section": {
       "optional": "Opcjonalnie",
-      "whole": "Cały film · {length}",
-      "wholeChapters": "Cały film · {length} · {count, plural, one {# rozdział} few {# rozdziały} many {# rozdziałów} other {# rozdziału}}",
+      "whole": "Cały plik · {length}",
+      "wholeChapters": "Cały plik · {length} · {count, plural, one {# rozdział} few {# rozdziały} many {# rozdziałów} other {# rozdziału}}",
       "pick": "Wybierz część…",
-      "wholeInstead": "Zamiast tego cały film",
+      "wholeInstead": "Użyj całego pliku",
       "linkStart": "Twój link wskazuje moment {at}",
       "useAsStart": "Użyj jako początku",
       "timelineHint": "{chapters, select, yes {Kliknij rozdział, przeciągnij przez kilka rozdziałów, aby wybrać je wszystkie, albo przeciągnij krawędzie części do dowolnej sekundy (przyciągają się do granic rozdziałów).} other {Przeciągnij po pasku, aby zaznaczyć część, a następnie dostosuj jej krawędzie lub wpisz czasy.}}",

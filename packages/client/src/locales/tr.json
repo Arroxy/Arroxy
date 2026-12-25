@@ -158,11 +158,11 @@
     "subscription_exists": "Bu listeye bu içerik türü için zaten abonesiniz",
     "start_at_login_on": "Arroxy artık oturum açıldığında başlıyor; böylece abonelik denetimleri çalışabilir",
     "start_at_login_left_on": "Hiç abonelik kalmadı; Arroxy yine de oturum açıldığında başlıyor",
-    "usage_reports_unanswered": "Anonim kullanım raporlarına izin verilsin mi? Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturumlarınızı veya bir ayarın değerini asla içermez. Siz yanıt verene kadar hiçbir şey gönderilmez",
-    "usage_reports_uses_unanswered": "Kullanım raporları artık daha fazla bilgi içeriyor. Bunlara izin vermeye devam edilsin mi? Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturumlarınızı veya bir ayarın değerini asla içermez",
+    "usage_reports_unanswered": "Anonim kullanım raporlarına izin verilsin mi? Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Siz yanıt verene kadar hiçbir şey gönderilmez",
+    "usage_reports_uses_unanswered": "Kullanım raporları artık daha fazla bilgi içeriyor. Bunlara izin vermeye devam edilsin mi? Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez",
     "feedback_ask": "Arroxy'yi beğendiniz mi? {milestone} indirme tamamladınız. Neyin işe yarayıp neyin yaramadığını bize söyleyin.",
     "star_ask": "Arroxy'yi beğendiniz mi? GitHub'da vereceğiniz bir yıldız, başkalarının onu bulmasına yardımcı olur.",
-    "usage_reports_on": "Anonim kullanım raporları açık. Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturumlarınızı veya bir ayarın değerini asla içermez",
+    "usage_reports_on": "Anonim kullanım raporları açık. Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez",
     "download_folder_unanswered": "İndirmeler nereye kaydedilsin? Siz yanıt verene kadar her indirme, o tür dosyalar için genellikle kullandığınız klasöre gider; örneğin Videolar veya Müzik klasörüne",
     "start_at_login_unanswered": "Oturum açtığınızda Arroxy açılsın mı? Böylece siz açmadan indirmelere devam eder ve abonelikleri denetler. Siz yanıt verene kadar oturum açıldığında başlamaz",
     "profile_removed_active": "{count, plural, one {# cihaz bu profili kullanıyordu ve artık {profile} profilini kullanıyor} other {# cihaz bu profili kullanıyordu ve artık {profile} profilini kullanıyor}}",
@@ -191,6 +191,7 @@
     "tool_unreachable": "{tool} kurulamıyor: Arroxy bunu indiremiyor ve denemeye devam ediyor. Çevrimiçiyseniz bir VPN veya proxy gerekebilir: VPN'in sistem proxy'sini ya da TUN modunu açın veya Arroxy'de Ayarlar ekranından bir proxy ayarlayın.",
     "subtitle_tracks_gone": "Seçtiğiniz bazı altyazı parçaları artık sitede yok: {tracks}",
     "only_dubbed_sound": "Tüm ses parçaları yapay zekâ ile seslendirilmiş ya da görüntüyü betimliyor, bu yüzden Arroxy ilkini aldı",
+    "one_sound_track": "{container} yalnızca bir ses parçası içerebilir, bu yüzden şu diller dışarıda bırakıldı: {languages}",
     "started_over": "{why, select, cannot_continue {Baştan başlatıldı: site yarım kalan bir indirmeyi devam ettiremiyor} file_changed {Baştan başlatıldı: sitedeki dosya değişti} other {Baştan başlatıldı}}"
   },
   "hold": {
@@ -243,6 +244,7 @@
     "already_subscribed": "Bu liste ve tür için başka bir abonelik zaten var",
     "pick_folder": "Bu bilgisayar bu klasörü kullanamıyor",
     "folder_not_shared": "Arroxy'nin Flatpak sürümü bu klasöre erişemiyor. Başka bir klasör seçin veya bunu paylaşın: Flatseal'de {share} konumunu Arroxy'nin “Diğer dosyalar” listesine ekleyip Arroxy'yi yeniden başlatın veya şunu çalıştırıp Arroxy'yi yeniden başlatın: {command}",
+    "folder_never_shared": "Arroxy'nin Flatpak sürümü bu klasöre erişemiyor ve Flatpak bu klasörü paylaşamıyor. Başka bir klasör seçin",
     "no_downloader_on_route": "Hiçbir indirici {route} üzerinden bağlanamıyor",
     "age_restricted": "{site} bunu yalnızca yaşı yeterli hesaplara gösteriyor",
     "members_only": "{site} bunu yalnızca kanalın üyelerine gösteriyor",
@@ -544,13 +546,13 @@
     "with_add_only": "Yalnızca onu ekleyen işlemle birlikte kaldırılır",
     "cleared_here": "Arroxy'de {site} oturumu kapatıldı: Keşfet, sitenin çerezlerini temizler",
     "token_sign_in_not_supported_yet": "{site} için oturum açma bu sürümde desteklenmiyor: Arroxy'nin oturum açtığı çerezleri kabul etmiyor",
-    "not_located": "{path} bulunamadı: {why, select, not_found {Arroxy'nin baktığı klasörlerin hiçbirinde yok} offline {sürücüsü bağlı değil} folder_offline {Arroxy'nin baktığı bir klasör yanıt vermedi} unreadable {{file} okunamadı} missing {{file} konumunda dosya yok} taken {{file} başka bir indirmenin dosyası} other {{why}}}",
+    "not_located": "{path} bulunamadı: {why, select, not_found {Arroxy'nin baktığı klasörlerin hiçbirinde yok} offline {sürücüsü bağlı değil} folder_offline {Arroxy'nin baktığı bir klasör yanıt vermedi} unreadable {{file} okunamadı} missing {{file} konumunda dosya yok} taken {{file} başka bir indirmeye veya bu indirmenin başka bir parçasına ait} other {{why}}}",
     "not_opened": "Açılmadı: {why, select, not_here {dosyayı yalnızca Arroxy'nin çalıştığı bilgisayardaki bir istemci açabilir} not_done {indirme tamamlanmadı} no_file {dosya bulunamadı} offline {dosyanın bulunduğu sürücü bağlı değil} refused {bu bilgisayar o yolu açmıyor} shown {bunun yerine dosyanın klasörü gösterildi} no_app {bu bilgisayarda bu tür dosyaları açan bir uygulama yok, bu yüzden dosyanın klasörü gösterildi} no_display {Arroxy'nin çalıştığı bilgisayarda dosyayı açacak bir ekran yok} failed {bilgisayarın dosya açma programı başlatılamadı} other {{why}}}",
     "this_device_only": "Yalnızca Arroxy'nin çalıştığı bilgisayarda ayarlanır: orada {command} komutunu çalıştırın",
     "no_file_at": "Arroxy, {path} konumundan çerezleri okuyamıyor: {why, select, missing {orada hiçbir şey yok} not_a_file {bir dosya değil} other {{why}}}",
     "not_a_tool_file": "{path}, Arroxy'nin çalıştırabileceği bir dosya değil: {why, select, missing {orada hiçbir şey yok} not_a_file {bir dosya değil} not_executable {çalıştırılamıyor} relative {tam bir yol değil} no_ffprobe {yanında ffprobe yok} other {{why}}}",
-    "part_past_end": "Parça videonun sonunu aşıyor",
-    "no_part_format": "Bu videonun hiçbir biçiminin yalnızca bir kısmı alınamıyor: {reason, select, no_index {dosyada, oynatma zamanını dosyadaki konuma eşleyen bir dizin yok} unsupported {protokolü veya indiricisi yalnızca bir bölümünü almayı desteklemiyor} other {{reason}}}",
+    "part_past_end": "Parça toplam süreyi aşıyor",
+    "no_part_format": "Burada yalnızca bir kısmı alınabilecek hiçbir şey yok: {reason, select, no_index {dosyada, oynatma zamanını dosyadaki konuma eşleyen bir dizin yok} unsupported {protokolü veya indiricisi yalnızca bir kısmını almayı desteklemiyor} other {{reason}}}",
     "no_sound_track": "Sesli bir indirme en az bir ses dili gerektirir"
   },
   "problem": {
@@ -1357,7 +1359,7 @@
   },
   "choice": {
     "section": {
-      "whole": "Tamamı",
+      "whole": "Dosyanın tamamı",
       "from": "{from} ile sonu arası",
       "to": "Başı ile {to} arası",
       "both": "{from} ile {to} arası"
@@ -1693,8 +1695,8 @@
     "related_videos": "İlgili videoları göster",
     "related_videosHint": "Bir videoyu yanında başka hiçbir şey olmadan görmek için kapatın.",
     "usage_reports": "Anonim kullanım raporları gönder",
-    "usage_reportsHint": "Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturumlarınızı veya bir ayarın değerini asla içermez.",
-    "usage_reportsUnanswered": "Henüz yanıt vermediniz, bu yüzden hiçbir şey gönderilmiyor. Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturumlarınızı veya bir ayarın değerini asla içermez.",
+    "usage_reportsHint": "Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez.",
+    "usage_reportsUnanswered": "Henüz yanıt vermediniz, bu yüzden hiçbir şey gönderilmiyor. Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez.",
     "incoming_port": "Gelen bağlantı noktası",
     "cookies_fileHint": "Bu dosyayı kullanacak şekilde ayarlanan siteler için bir tarayıcıdan dışa aktarılır.",
     "browserHint": "Gündelik kullandığınızdan farklı bir tarayıcı profili, bu profili kullanacak şekilde ayarladığınız siteler için.",

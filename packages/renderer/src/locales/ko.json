@@ -1013,6 +1013,7 @@
     },
     "listFiles": "목록에서 다운로드하기로 고른 동영상은 각각 별도의 다운로드가 됩니다.",
     "noFiles": "링크를 조회하기 전에는 표시할 내용이 없습니다.",
+    "rightFile": "올바른 파일이 아닙니까?",
     "extra": "(추가)",
     "output": {
       "pending": "아직 만들어지지 않음",
@@ -1135,10 +1136,10 @@
     "choice": "{name} 선택",
     "section": {
       "optional": "선택 사항",
-      "whole": "전체 동영상 · {length}",
-      "wholeChapters": "전체 동영상 · {length} · {count, plural, other {챕터 #개}}",
+      "whole": "전체 파일 · {length}",
+      "wholeChapters": "전체 파일 · {length} · {count, plural, other {챕터 #개}}",
       "pick": "부분 선택…",
-      "wholeInstead": "전체 동영상으로 변경",
+      "wholeInstead": "전체 파일로 변경",
       "linkStart": "링크가 {at} 지점을 가리킵니다",
       "useAsStart": "시작 지점으로 사용",
       "timelineHint": "{chapters, select, yes {챕터를 클릭하거나, 여러 챕터에 걸쳐 끌어 함께 선택하세요. 선택한 부분의 가장자리를 끌면 초 단위로 위치를 정할 수 있으며, 챕터 경계에 가까우면 경계에 맞춰집니다.} other {막대를 가로로 끌어 다운로드할 부분을 지정한 다음, 가장자리를 미세 조정하거나 시간을 입력하세요.}}",

@@ -1013,6 +1013,7 @@
     },
     "listFiles": "您從清單中保留的每部影片，都會成為獨立的下載。",
     "noFiles": "查詢連結之前，沒有可顯示的內容。",
+    "rightFile": "檔案不對嗎？",
     "extra": "（額外）",
     "output": {
       "pending": "尚未產生",
@@ -1135,10 +1136,10 @@
     "choice": "選擇：{name}",
     "section": {
       "optional": "選用",
-      "whole": "整部影片 · {length}",
-      "wholeChapters": "整部影片 · {length} · {count, plural, other {# 個章節}}",
+      "whole": "完整檔案 · {length}",
+      "wholeChapters": "完整檔案 · {length} · {count, plural, other {# 個章節}}",
       "pick": "選擇部分…",
-      "wholeInstead": "改為整部影片",
+      "wholeInstead": "改用完整檔案",
       "linkStart": "您的連結從 {at} 開始",
       "useAsStart": "設為起點",
       "timelineHint": "{chapters, select, yes {按一下章節即可選取；拖曳跨過多個章節可一次選取多個；也可以將所選部分的邊緣拖曳到任一秒（會貼齊章節邊界）。} other {在進度列上拖曳以標示一個部分，再微調兩端或輸入時間。}}",

@@ -158,11 +158,11 @@
     "subscription_exists": "Ein Abonnement für diese Liste und diese Art von Inhalten besteht bereits",
     "start_at_login_on": "Arroxy startet jetzt bei der Anmeldung, damit Prüfungen laufen",
     "start_at_login_left_on": "Kein Abonnement mehr vorhanden; Arroxy startet weiterhin bei der Anmeldung",
-    "usage_reports_unanswered": "Anonyme Nutzungsberichte erlauben? Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldungen oder die Werte von Einstellungen. Bis zu Ihrer Antwort wird nichts gesendet",
-    "usage_reports_uses_unanswered": "Nutzungsberichte enthalten jetzt mehr Angaben. Weiterhin erlauben? Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldungen oder die Werte von Einstellungen",
+    "usage_reports_unanswered": "Anonyme Nutzungsberichte erlauben? Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldedaten oder die Werte von Einstellungen. Bis zu Ihrer Antwort wird nichts gesendet",
+    "usage_reports_uses_unanswered": "Nutzungsberichte enthalten jetzt mehr Angaben. Weiterhin erlauben? Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldedaten oder die Werte von Einstellungen",
     "feedback_ask": "Gefällt Ihnen Arroxy? Sie haben {milestone} Downloads abgeschlossen. Sagen Sie uns, was funktioniert und was nicht.",
     "star_ask": "Gefällt Ihnen Arroxy? Ein Stern auf GitHub hilft anderen, es zu finden.",
-    "usage_reports_on": "Anonyme Nutzungsberichte sind aktiviert. Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldungen oder die Werte von Einstellungen",
+    "usage_reports_on": "Anonyme Nutzungsberichte sind aktiviert. Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldedaten oder die Werte von Einstellungen",
     "download_folder_unanswered": "Wo sollen Downloads gespeichert werden? Bis Sie antworten, wird jeder Download in Ihrem üblichen Ordner für den jeweiligen Dateityp gespeichert, etwa im Ordner für Videos oder Musik",
     "start_at_login_unanswered": "Arroxy bei der Anmeldung öffnen? Dann setzt es Downloads fort und prüft Abonnements, ohne dass Sie es öffnen. Bis Sie antworten, startet es nicht bei der Anmeldung",
     "profile_removed_active": "{count, plural, one {# Gerät hat dieses Profil verwendet und verwendet jetzt {profile}} other {# Geräte haben dieses Profil verwendet und verwenden jetzt {profile}}}",
@@ -191,6 +191,7 @@
     "tool_unreachable": "{tool} kann nicht eingerichtet werden: Arroxy kann es nicht herunterladen und versucht es weiter. Wenn Sie online sind, ist eventuell ein VPN oder Proxy nötig: Aktivieren Sie im VPN den Systemproxy oder den TUN-Modus oder legen Sie unter „Einstellungen“ in Arroxy einen Proxy fest.",
     "subtitle_tracks_gone": "Einige gewählte Untertitelspuren gibt es auf der Website nicht mehr: {tracks}",
     "only_dubbed_sound": "Jede Audiospur ist KI-synchronisiert oder beschreibt das Bild, daher hat Arroxy die erste genommen",
+    "one_sound_track": "{container} kann nur eine Audiospur aufnehmen, daher wurden die Audiospuren in diesen Sprachen ausgelassen: {languages}",
     "started_over": "{why, select, cannot_continue {Von vorn begonnen: Die Website kann einen unterbrochenen Download nicht fortsetzen} file_changed {Von vorn begonnen: Die Datei wurde auf der Website geändert} other {Von vorn begonnen}}"
   },
   "hold": {
@@ -243,6 +244,7 @@
     "already_subscribed": "Ein anderes Abonnement deckt diese Liste und diese Art von Inhalten bereits ab",
     "pick_folder": "Dieser Computer kann den Ordner nicht verwenden",
     "folder_not_shared": "Das Flatpak von Arroxy hat keinen Zugriff auf diesen Ordner. Wählen Sie einen anderen oder geben Sie diesen frei: Fügen Sie in Flatseal {share} unter „Andere Dateien“ von Arroxy hinzu und starten Sie Arroxy neu, oder führen Sie diesen Befehl aus und starten Sie Arroxy dann neu: {command}",
+    "folder_never_shared": "Das Flatpak von Arroxy hat keinen Zugriff auf diesen Ordner, und Flatpak kann ihn nicht freigeben. Wählen Sie einen anderen",
     "no_downloader_on_route": "Kein Downloader kann über {route} ins Netz gehen",
     "age_restricted": "{site} zeigt dies nur Konten, die alt genug dafür sind",
     "members_only": "{site} zeigt dies nur Mitgliedern des Kanals",
@@ -544,13 +546,13 @@
     "with_add_only": "Nur zusammen mit seinem Hinzufügevorgang entfernbar",
     "cleared_here": "Bei {site} in Arroxy abgemeldet: Erkunden löscht die Cookies dieser Website",
     "token_sign_in_not_supported_yet": "Die Anmeldung bei {site} wird in dieser Version nicht unterstützt: Die Website akzeptiert nicht die Cookies, mit denen Arroxy sich anmeldet",
-    "not_located": "{path} wurde nicht gefunden: {why, select, not_found {keiner der Ordner, in denen Arroxy sucht, enthält die Datei} offline {ihr Laufwerk ist nicht verbunden} folder_offline {beim Zugriff auf einen der Suchordner kam keine Antwort} unreadable {{file} konnte nicht gelesen werden} missing {unter {file} gibt es keine Datei} taken {{file} ist die Datei eines anderen Downloads} other {{why}}}",
+    "not_located": "{path} wurde nicht gefunden: {why, select, not_found {keiner der Ordner, in denen Arroxy sucht, enthält die Datei} offline {ihr Laufwerk ist nicht verbunden} folder_offline {beim Zugriff auf einen der Suchordner kam keine Antwort} unreadable {{file} konnte nicht gelesen werden} missing {unter {file} gibt es keine Datei} taken {{file} gehört zu einem anderen Download oder zu einem anderen Teil dieses Downloads} other {{why}}}",
     "not_opened": "Nicht geöffnet: {why, select, not_here {nur ein Client auf dem Computer, auf dem Arroxy läuft, kann eine Datei öffnen} not_done {der Download ist nicht abgeschlossen} no_file {die Datei ist nicht vorhanden} offline {das Laufwerk ist nicht verbunden} refused {dieser Computer öffnet diesen Pfad nicht} shown {stattdessen wurde der Ordner angezeigt} no_app {keine App auf diesem Computer öffnet diese Art von Datei, daher wurde der Ordner angezeigt} no_display {der Computer, auf dem Arroxy läuft, hat keinen Bildschirm, auf dem die Datei geöffnet werden kann} failed {das Programm des Computers zum Öffnen von Dateien konnte nicht gestartet werden} other {{why}}}",
     "this_device_only": "Nur auf dem Computer einstellbar, auf dem Arroxy läuft: Führen Sie dort {command} aus",
     "no_file_at": "Arroxy kann keine Cookies aus {path} lesen: {why, select, missing {dort ist nichts} not_a_file {es ist keine Datei} other {{why}}}",
     "not_a_tool_file": "{path} ist keine Datei, die Arroxy ausführen kann: {why, select, missing {dort ist nichts} not_a_file {es ist keine Datei} not_executable {sie ist nicht ausführbar} relative {es ist kein vollständiger Pfad} no_ffprobe {daneben liegt kein ffprobe} other {{why}}}",
-    "part_past_end": "Der Teil reicht über das Ende des Videos hinaus",
-    "no_part_format": "Von keinem Format dieses Videos lässt sich nur ein Teil abrufen: {reason, select, no_index {Die Datei hat keinen Index, über den sich die Byteposition eines Zeitpunkts finden lässt} unsupported {Das Protokoll oder der Downloader des Formats unterstützt keinen Teilabruf} other {{reason}}}",
+    "part_past_end": "Der Teil reicht über das Ende hinaus",
+    "no_part_format": "Hier lässt sich nichts nur zum Teil abrufen: {reason, select, no_index {Die Datei hat keinen Index, über den sich die Byteposition eines Zeitpunkts finden lässt} unsupported {Das Protokoll oder der Downloader unterstützt keinen Teilabruf} other {{reason}}}",
     "no_sound_track": "Ein Download mit Audio braucht mindestens eine Audiosprache"
   },
   "problem": {
@@ -1357,7 +1359,7 @@
   },
   "choice": {
     "section": {
-      "whole": "Vollständig",
+      "whole": "Ganze Datei",
       "from": "Ab {from}",
       "to": "Bis {to}",
       "both": "{from} bis {to}"
@@ -1693,8 +1695,8 @@
     "related_videos": "Ähnliche Videos anzeigen",
     "related_videosHint": "Schalten Sie diese Option aus, wenn Sie neben dem Video keine weiteren Inhalte sehen möchten.",
     "usage_reports": "Anonyme Nutzungsberichte senden",
-    "usage_reportsHint": "Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldungen oder die Werte von Einstellungen.",
-    "usage_reportsUnanswered": "Noch nicht beantwortet, daher wird nichts gesendet. Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldungen oder die Werte von Einstellungen.",
+    "usage_reportsHint": "Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldedaten oder die Werte von Einstellungen.",
+    "usage_reportsUnanswered": "Noch nicht beantwortet, daher wird nichts gesendet. Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldedaten oder die Werte von Einstellungen.",
     "incoming_port": "Eingehender Port",
     "cookies_fileHint": "Aus einem Browser exportiert; für die dafür ausgewählten Websites.",
     "browserHint": "Ein Browserprofil, das Sie nicht täglich verwenden, für die Websites, die es nutzen sollen.",

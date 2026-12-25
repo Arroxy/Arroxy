@@ -191,6 +191,7 @@
     "tool_unreachable": "Nie można skonfigurować narzędzia {tool}: Arroxy nie może go pobrać i wciąż próbuje. Jeśli masz połączenie z internetem, może być potrzebny VPN lub serwer proxy: włącz w aplikacji VPN systemowy serwer proxy lub tryb TUN albo ustaw serwer proxy w ustawieniach Arroxy.",
     "subtitle_tracks_gone": "Niektóre wybrane ścieżki napisów nie są już dostępne w witrynie: {tracks}",
     "only_dubbed_sound": "Każda ścieżka dźwiękowa jest dubbingiem AI lub audiodeskrypcją, więc wybrano pierwszą",
+    "one_sound_track": "Plik {container} mieści tylko jedną ścieżkę dźwiękową, więc pominięto ścieżki w tych językach: {languages}",
     "started_over": "{why, select, cannot_continue {Rozpoczęto od nowa: witryna nie pozwala wznowić przerwanego pobierania pliku} file_changed {Rozpoczęto od nowa: plik zmienił się w witrynie} other {Rozpoczęto od nowa}}"
   },
   "hold": {
@@ -243,6 +244,7 @@
     "already_subscribed": "Inna subskrypcja obejmuje już tę listę i rodzaj",
     "pick_folder": "Ten komputer nie może użyć tego folderu",
     "folder_not_shared": "Flatpak Arroxy nie ma dostępu do tego folderu. Wybierz inny albo udostępnij ten: w aplikacji Flatseal dodaj {share} do sekcji „Pozostałe pliki” aplikacji Arroxy i uruchom Arroxy ponownie albo wykonaj to polecenie i uruchom Arroxy ponownie: {command}",
+    "folder_never_shared": "Flatpak Arroxy nie ma dostępu do tego folderu, a Flatpak nie może go udostępnić. Wybierz inny folder",
     "no_downloader_on_route": "Żaden silnik pobierania nie może działać przez {route}",
     "age_restricted": "{site} pokazuje to tylko kontom o odpowiednim wieku",
     "members_only": "{site} pokazuje to tylko członkom kanału",
@@ -544,13 +546,13 @@
     "with_add_only": "Można usunąć tylko razem z pakietem, który go utworzył",
     "cleared_here": "Wylogowano z witryny {site} w Arroxy: „Odkrywaj” czyści swoje pliki cookie",
     "token_sign_in_not_supported_yet": "Logowanie do witryny {site} nie jest obsługiwane w tej wersji: witryna nie przyjmuje plików cookie, którymi loguje się Arroxy",
-    "not_located": "Nie znaleziono pliku {path}: {why, select, not_found {nie ma go w żadnym z folderów, w których szuka Arroxy} offline {jego dysk nie jest podłączony} folder_offline {folder, w którym szuka Arroxy, nie odpowiedział} unreadable {nie można odczytać pliku {file}} missing {brak pliku w lokalizacji {file}} taken {{file} to plik innego pobierania} other {{why}}}",
+    "not_located": "Nie znaleziono pliku {path}: {why, select, not_found {nie ma go w żadnym z folderów, w których szuka Arroxy} offline {jego dysk nie jest podłączony} folder_offline {folder, w którym szuka Arroxy, nie odpowiedział} unreadable {nie można odczytać pliku {file}} missing {brak pliku w lokalizacji {file}} taken {{file} należy do innego pobierania lub do innej części tego pobierania} other {{why}}}",
     "not_opened": "Nie otwarto: {why, select, not_here {tylko klient na komputerze, na którym działa Arroxy, może otworzyć plik} not_done {pobieranie nie zostało ukończone} no_file {pliku nie ma} offline {dysk z plikiem nie jest podłączony} refused {ten komputer nie otwiera tej ścieżki} shown {zamiast tego pokazano folder z plikiem} no_app {żadna aplikacja na tym komputerze nie otwiera plików tego typu, więc pokazano folder z plikiem} no_display {komputer, na którym działa Arroxy, nie ma ekranu, na którym można by otworzyć plik} failed {nie udało się uruchomić na komputerze programu do otwierania plików} other {{why}}}",
     "this_device_only": "Ustawiane tylko na komputerze, na którym działa Arroxy: uruchom tam {command}",
     "no_file_at": "Arroxy nie może odczytać plików cookie z {path}: {why, select, missing {nic tam nie ma} not_a_file {to nie jest plik} other {{why}}}",
     "not_a_tool_file": "{path} nie jest plikiem, który Arroxy może uruchomić: {why, select, missing {nic tam nie ma} not_a_file {to nie jest plik} not_executable {nie można go uruchomić} relative {to nie jest pełna ścieżka} no_ffprobe {obok nie ma ffprobe} other {{why}}}",
-    "part_past_end": "Fragment wykracza poza koniec filmu",
-    "no_part_format": "Żadnego formatu tego filmu nie można pobrać częściowo: {reason, select, no_index {plik nie ma indeksu pozwalającego znaleźć dane odpowiadające wybranemu momentowi} unsupported {jego protokół lub silnik pobierania nie pobiera fragmentów} other {{reason}}}",
+    "part_past_end": "Wybrana część wykracza poza całkowity czas trwania",
+    "no_part_format": "Niczego stąd nie można pobrać częściowo: {reason, select, no_index {plik nie ma indeksu pozwalającego znaleźć dane odpowiadające wybranemu momentowi} unsupported {protokół lub silnik pobierania nie obsługuje pobierania części} other {{reason}}}",
     "no_sound_track": "Pobieranie z dźwiękiem wymaga co najmniej jednego języka ścieżki dźwiękowej"
   },
   "problem": {
@@ -1357,7 +1359,7 @@
   },
   "choice": {
     "section": {
-      "whole": "Całość",
+      "whole": "Cały plik",
       "from": "Od {from}",
       "to": "Do {to}",
       "both": "Od {from} do {to}"

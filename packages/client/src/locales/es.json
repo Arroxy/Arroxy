@@ -158,11 +158,11 @@
     "subscription_exists": "Ya hay una suscripción a esta lista con este tipo de contenido",
     "start_at_login_on": "Arroxy ahora se abre al iniciar sesión, para que se ejecuten las comprobaciones",
     "start_at_login_left_on": "Ya no queda ninguna suscripción; Arroxy sigue abriéndose al iniciar sesión",
-    "usage_reports_unanswered": "¿Permitir informes de uso anónimos? Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de una configuración. No se envía nada hasta que respondas",
-    "usage_reports_uses_unanswered": "Los informes de uso ahora incluyen más información. ¿Seguir permitiéndolos? Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de una configuración",
+    "usage_reports_unanswered": "¿Permitir informes de uso anónimos? Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de una configuración. No se envía nada hasta que respondas",
+    "usage_reports_uses_unanswered": "Los informes de uso ahora incluyen más información. ¿Seguir permitiéndolos? Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de una configuración",
     "feedback_ask": "¿Te gusta Arroxy? Terminaste {milestone} descargas. Cuéntanos qué funciona y qué no.",
     "star_ask": "¿Te gusta Arroxy? Una estrella en GitHub ayuda a que otros lo encuentren.",
-    "usage_reports_on": "Los informes de uso anónimos están activados. Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de una configuración",
+    "usage_reports_on": "Los informes de uso anónimos están activados. Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de una configuración",
     "download_folder_unanswered": "¿Dónde se deben guardar las descargas? Hasta que respondas, cada una va a tu carpeta habitual para su tipo, como la de videos o la de música",
     "start_at_login_unanswered": "¿Abrir Arroxy al iniciar sesión? Así sigue con las descargas y comprueba las suscripciones sin que tengas que abrirlo. Hasta que respondas, no se abre al iniciar sesión",
     "profile_removed_active": "{count, plural, one {# dispositivo usaba este perfil y ahora usa {profile}} many {# de dispositivos usaban este perfil y ahora usan {profile}} other {# dispositivos usaban este perfil y ahora usan {profile}}}",
@@ -191,6 +191,7 @@
     "tool_unreachable": "No se puede instalar {tool}: Arroxy no puede descargarlo y sigue intentándolo. Si estás en línea, puede que necesites una VPN o un proxy: activa el proxy del sistema o el modo TUN de la VPN, o configura un proxy en Configuración de Arroxy.",
     "subtitle_tracks_gone": "Algunas pistas de subtítulos que elegiste ya no están en el sitio: {tracks}",
     "only_dubbed_sound": "Todas las pistas de audio están dobladas por IA o describen la imagen, así que Arroxy tomó la primera",
+    "one_sound_track": "{container} solo puede contener una pista de audio, así que se omitieron las pistas en estos idiomas: {languages}",
     "started_over": "{why, select, cannot_continue {Se empezó de nuevo: el sitio no permite reanudar la descarga desde donde se interrumpió} file_changed {Se empezó de nuevo: el archivo cambió en el sitio} other {Se empezó de nuevo}}"
   },
   "hold": {
@@ -243,6 +244,7 @@
     "already_subscribed": "Otra suscripción ya cubre esta lista y este tipo de contenido",
     "pick_folder": "Este equipo no puede usar la carpeta",
     "folder_not_shared": "El Flatpak de Arroxy no tiene acceso a esta carpeta. Elige otra o comparte esta: en Flatseal, agrega {share} a «Otros archivos» de Arroxy y reinicia Arroxy, o ejecuta esto y reinícialo: {command}",
+    "folder_never_shared": "El Flatpak de Arroxy no tiene acceso a esta carpeta y Flatpak no puede compartirla. Elige otra",
     "no_downloader_on_route": "Ningún descargador puede salir por {route}",
     "age_restricted": "{site} solo muestra esto a cuentas con edad suficiente para verlo",
     "members_only": "{site} solo muestra esto a los miembros del canal",
@@ -544,13 +546,13 @@
     "with_add_only": "Solo se quita junto con el grupo con que se agregó",
     "cleared_here": "Sesión de {site} cerrada en Arroxy: Explorar borra sus cookies",
     "token_sign_in_not_supported_yet": "El inicio de sesión en {site} no es compatible con esta versión: no acepta las cookies con las que Arroxy inicia sesión",
-    "not_located": "No se encontró {path}: {why, select, not_found {no está en ninguna de las carpetas donde busca Arroxy} offline {su unidad no está conectada} folder_offline {una carpeta en la que busca Arroxy no respondió} unreadable {no se pudo leer {file}} missing {no hay ningún archivo en {file}} taken {{file} es el archivo de otra descarga} other {{why}}}",
+    "not_located": "No se encontró {path}: {why, select, not_found {no está en ninguna de las carpetas donde busca Arroxy} offline {su unidad no está conectada} folder_offline {una carpeta en la que busca Arroxy no respondió} unreadable {no se pudo leer {file}} missing {no hay ningún archivo en {file}} taken {{file} pertenece a otra descarga o a otra parte de esta} other {{why}}}",
     "not_opened": "No se abrió: {why, select, not_here {solo un cliente en el equipo donde se ejecuta Arroxy puede abrir un archivo} not_done {la descarga no está completa} no_file {su archivo ya no está} offline {su unidad no está conectada} refused {este equipo no abre esa ruta} shown {en su lugar se mostró su carpeta} no_app {ninguna aplicación de este equipo abre este tipo de archivo, así que se mostró su carpeta} no_display {el equipo donde se ejecuta Arroxy no tiene pantalla para abrirlo} failed {no se pudo iniciar el programa del equipo que abre archivos} other {{why}}}",
     "this_device_only": "Solo se ajusta en el equipo donde se ejecuta Arroxy: allí, ejecuta {command}",
     "no_file_at": "Arroxy no puede leer las cookies de {path}: {why, select, missing {no hay nada ahí} not_a_file {no es un archivo} other {{why}}}",
     "not_a_tool_file": "{path} no es un archivo que Arroxy pueda ejecutar: {why, select, missing {no hay nada ahí} not_a_file {no es un archivo} not_executable {no se puede ejecutar} relative {no es una ruta completa} no_ffprobe {no hay ningún ffprobe junto a él} other {{why}}}",
-    "part_past_end": "La parte se extiende más allá del final del video",
-    "no_part_format": "Ningún formato de este video permite obtener solo una parte: {reason, select, no_index {el archivo no tiene un índice para encontrar los bytes de un momento} unsupported {su protocolo o descargador no obtiene una parte} other {{reason}}}",
+    "part_past_end": "La parte se extiende más allá del final",
+    "no_part_format": "Aquí no hay nada que se pueda obtener solo en parte: {reason, select, no_index {el archivo no tiene un índice para encontrar los bytes de un momento} unsupported {su protocolo o descargador no permite obtener una parte} other {{reason}}}",
     "no_sound_track": "Una descarga con audio necesita al menos un idioma de audio"
   },
   "problem": {
@@ -1357,7 +1359,7 @@
   },
   "choice": {
     "section": {
-      "whole": "Todo el video",
+      "whole": "Archivo completo",
       "from": "Desde {from}",
       "to": "Hasta {to}",
       "both": "De {from} a {to}"
@@ -1693,8 +1695,8 @@
     "related_videos": "Mostrar videos relacionados",
     "related_videosHint": "Desactívalo para ver solo el video, sin nada más al lado.",
     "usage_reports": "Enviar informes de uso anónimos",
-    "usage_reportsHint": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de una configuración.",
-    "usage_reportsUnanswered": "Aún no respondiste, así que no se envía nada. Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, inicios de sesión ni el valor de una configuración.",
+    "usage_reportsHint": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de una configuración.",
+    "usage_reportsUnanswered": "Aún no respondiste, así que no se envía nada. Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste (también la línea de comandos y las aplicaciones de agentes de IA) y las configuraciones que cambiaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de una configuración.",
     "incoming_port": "Puerto de entrada",
     "cookies_fileHint": "Exportado desde un navegador, para los sitios configurados con él.",
     "browserHint": "Un perfil de navegador que no sea el de diario, para los sitios que configures con él.",

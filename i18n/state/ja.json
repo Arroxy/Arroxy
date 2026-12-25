@@ -2897,24 +2897,23 @@
       "meaning": "36844313f397d388"
     },
     "skip.part_past_end": {
-      "hash": "504babc1f6e41b43",
+      "hash": "b76a4d9f3152e359",
+      "meaning": "52ee9686d1b90dfe",
       "terms": {
-        "video": "動画",
         "part": "パート"
       },
       "review": "ok",
-      "meaning": "183d71ad903b6842"
+      "back": "The part's end time exceeds the full duration"
     },
     "skip.no_part_format": {
-      "hash": "846c0d55fcd07739",
+      "hash": "291c558ea715379e",
+      "meaning": "bfd894faddb25f77",
       "terms": {
-        "format": "フォーマット",
-        "video": "動画",
         "part": "パート",
         "downloader": "ダウンローダー"
       },
       "review": "ok",
-      "meaning": "0a94cc20879dbc72"
+      "back": "There is nothing here that can be retrieved as just a part: {reason, select, no_index {the file has no index to find the byte position from the time} unsupported {the protocol or downloader does not support retrieving only a part} other {{reason}}}"
     },
     "skip.no_sound_track": {
       "hash": "4161c2625c223b12",
@@ -6063,17 +6062,18 @@
       "meaning": "daecaa4c64a9a83e"
     },
     "choice.section.whole": {
-      "hash": "ff0616558ea5472f",
+      "hash": "b9f90d540d85fd59",
+      "meaning": "4b165778a029f257",
       "review": "ok",
-      "meaning": "11a6a571d086a3fd"
+      "back": "Entire file"
     },
     "choice.section.from": {
-      "hash": "f006733a0ae2fca8",
+      "hash": "d01c9156d528c6f7",
       "review": "ok",
       "meaning": "8e6bcc04eae1db09"
     },
     "choice.section.to": {
-      "hash": "86e24feaae7d9e7f",
+      "hash": "2ebb81e292a43ae8",
       "review": "ok",
       "meaning": "e81a414183afd285"
     },
@@ -10367,16 +10367,17 @@
       "back": "The video isn't ready for playback yet."
     },
     "skip.not_located": {
-      "hash": "209831f1bfd36997",
-      "meaning": "944e5c1d3bbe115c",
+      "hash": "f6836f8b861c5deb",
+      "meaning": "104c8c3f9f49f15d",
       "terms": {
         "download": "ダウンロード",
         "folder": "フォルダー",
+        "part": "パート",
         "answer": "回答",
         "drive": "ドライブ"
       },
       "review": "ok",
-      "back": "{path} couldn't be found: {why, select, not_found {it isn't in any folder Arroxy searches} offline {the drive isn't connected} folder_offline {one of the folders Arroxy searches didn't respond} unreadable {{file} couldn't be read} missing {there's no file at {file}} taken {{file} is a file from a di"
+      "back": "{path} could not be found: {why, select, not_found {it is in none of the folders Arroxy searches} offline {the drive is not connected} folder_offline {one of the folders Arroxy searches did not respond} unreadable {{file} could not be read} missing {there is no file at {file}} taken {{file} is a fil"
     },
     "problem.locate_never_atomic": {
       "hash": "2205d37d0f8f1481",
@@ -13564,6 +13565,24 @@
       },
       "review": "ok",
       "back": "Arroxy's database can't be updated because the disk is low on free space. Make sure about {missing} is free before trying again. Downloads and settings are still in their original state"
+    },
+    "notice.one_sound_track": {
+      "hash": "3b1d5883b13e8c26",
+      "meaning": "cfd63cac522c15f9",
+      "terms": {
+        "sound track": "音声トラック"
+      },
+      "review": "ok",
+      "back": "Only one audio track can go into {container}, so the following languages were not included: {languages}"
+    },
+    "failure.folder_never_shared": {
+      "hash": "707ff7e1545c8297",
+      "meaning": "875bf025d91e7794",
+      "terms": {
+        "folder": "フォルダー"
+      },
+      "review": "ok",
+      "back": "The Flatpak version of Arroxy cannot access this folder, and it cannot be shared in Flatpak either. Please select another folder"
     }
   },
   "renderer": {
@@ -17790,29 +17809,27 @@
       "meaning": "13e20b59fcf0b2d3"
     },
     "question.section.optional": {
-      "hash": "8299811e43bc73a3",
+      "hash": "9b9913b90cdf6b35",
       "review": "ok",
       "meaning": "05c40721fd6fc83e"
     },
     "question.section.whole": {
-      "hash": "f32c69d160da77ef",
-      "terms": {
-        "video": "動画"
-      },
+      "hash": "683ff0b389fc36d5",
+      "meaning": "0fedf47e193bbc86",
       "review": "ok",
-      "meaning": "bd6caf55f2a4ecfe"
+      "back": "Entire file · {length}"
     },
     "question.section.wholeChapters": {
-      "hash": "4f3e3913758ebf08",
+      "hash": "743706172c14d33c",
+      "meaning": "d3fd6226bd29e67c",
       "terms": {
-        "video": "動画",
         "chapter": "チャプター"
       },
       "review": "ok",
-      "meaning": "616e14356060680e"
+      "back": "Entire file · {length} · {count, plural, other {# chapters}}"
     },
     "question.section.pick": {
-      "hash": "ef417ebed8ba0b17",
+      "hash": "3fcc60a0dce74d9a",
       "terms": {
         "part": "パート"
       },
@@ -17820,12 +17837,10 @@
       "meaning": "76dd1aed5e7dcb48"
     },
     "question.section.wholeInstead": {
-      "hash": "b06e47bd37e118e4",
-      "terms": {
-        "video": "動画"
-      },
+      "hash": "75069dd3dc7e53e1",
+      "meaning": "12ce2524a5b6b56c",
       "review": "ok",
-      "meaning": "72cb1216006663ef"
+      "back": "Switch to the entire file"
     },
     "question.section.linkStart": {
       "hash": "25ff3b2a222d4f78",
@@ -17986,7 +18001,7 @@
       "meaning": "fa70c4eadc97bdcd"
     },
     "question.section.times": {
-      "hash": "b3a1b7ae298b56f1",
+      "hash": "0d8a2570c8584f29",
       "review": "ok",
       "meaning": "247bde9f951af2e0"
     },
@@ -28359,6 +28374,12 @@
       },
       "review": "ok",
       "back": "Move the files for these downloads to the trash?"
+    },
+    "details.rightFile": {
+      "hash": "12b9970d886d2981",
+      "meaning": "f4f708c53e5aed59",
+      "review": "ok",
+      "back": "Is this a different file?"
     }
   },
   "core": {

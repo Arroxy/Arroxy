@@ -158,11 +158,11 @@
     "subscription_exists": "Je hebt al een abonnement op deze lijst voor dit soort inhoud",
     "start_at_login_on": "Arroxy start nu bij het inloggen, zodat Arroxy de controles kan uitvoeren",
     "start_at_login_left_on": "Er is geen abonnement meer; Arroxy start nog steeds bij het inloggen",
-    "usage_reports_unanswered": "Anonieme gebruiksrapporten toestaan? Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldingen of de waarden van instellingen. Er wordt niets verstuurd totdat je antwoordt",
-    "usage_reports_uses_unanswered": "Gebruiksrapporten bevatten nu meer informatie. Wil je ze blijven toestaan? Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldingen of de waarden van instellingen",
+    "usage_reports_unanswered": "Anonieme gebruiksrapporten toestaan? Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen. Er wordt niets verstuurd totdat je antwoordt",
+    "usage_reports_uses_unanswered": "Gebruiksrapporten bevatten nu meer informatie. Wil je ze blijven toestaan? Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen",
     "feedback_ask": "Bevalt Arroxy je? Je hebt {milestone} downloads voltooid. Laat ons weten wat werkt en wat niet.",
     "star_ask": "Bevalt Arroxy je? Een ster op GitHub helpt anderen het te vinden.",
-    "usage_reports_on": "Anonieme gebruiksrapporten staan aan. Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldingen of de waarden van instellingen",
+    "usage_reports_on": "Anonieme gebruiksrapporten staan aan. Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen",
     "download_folder_unanswered": "Waar moeten downloads heen? Totdat je antwoordt, gaat elke download naar je gebruikelijke map voor dat soort bestand, zoals je map voor video's of muziek",
     "start_at_login_unanswered": "Arroxy openen wanneer je inlogt? Dan gaat Arroxy door met downloads en controleert het abonnementen zonder dat je het opent. Totdat je antwoordt, start het niet bij het inloggen",
     "profile_removed_active": "{count, plural, one {# apparaat gebruikte dit profiel en gebruikt nu {profile}} other {# apparaten gebruikten dit profiel en gebruiken nu {profile}}}",
@@ -191,6 +191,7 @@
     "tool_unreachable": "{tool} kan niet worden geïnstalleerd: Arroxy kan het niet downloaden en blijft het proberen. Als je online bent, is misschien een VPN of proxy nodig: zet de systeemproxy of TUN-modus van de VPN aan, of stel een proxy in via Instellingen in Arroxy.",
     "subtitle_tracks_gone": "Sommige ondertitelsporen die je hebt gekozen, bestaan niet meer op de site: {tracks}",
     "only_dubbed_sound": "Elk audiospoor is door AI nagesynchroniseerd of beschrijft het beeld, dus Arroxy heeft het eerste genomen",
+    "one_sound_track": "{container} kan maar één audiospoor bevatten, dus de audiosporen in deze talen zijn weggelaten: {languages}",
     "started_over": "{why, select, cannot_continue {Opnieuw begonnen: de site kan een onderbroken download niet hervatten} file_changed {Opnieuw begonnen: het bestand is op de site gewijzigd} other {Opnieuw begonnen}}"
   },
   "hold": {
@@ -243,6 +244,7 @@
     "already_subscribed": "Een ander abonnement dekt deze lijst en dit soort inhoud al",
     "pick_folder": "Deze computer kan de map niet gebruiken",
     "folder_not_shared": "De Flatpak van Arroxy heeft geen toegang tot deze map. Kies een andere of deel deze: voeg in Flatseal {share} toe aan ‘Overige bestanden’ van Arroxy en start Arroxy opnieuw, of voer dit uit en start Arroxy opnieuw: {command}",
+    "folder_never_shared": "De Flatpak van Arroxy heeft geen toegang tot deze map en Flatpak kan deze niet delen. Kies een andere",
     "no_downloader_on_route": "Geen enkele downloader kan via {route} het internet op",
     "age_restricted": "{site} toont dit alleen aan accounts die oud genoeg zijn",
     "members_only": "{site} toont dit alleen aan leden van het kanaal",
@@ -544,13 +546,13 @@
     "with_add_only": "Alleen samen met de toevoeging te verwijderen",
     "cleared_here": "Afgemeld bij {site} in Arroxy: Verkennen wist de cookies ervan",
     "token_sign_in_not_supported_yet": "Aanmelding bij {site} wordt in deze versie niet ondersteund: de site accepteert de cookies niet waarmee Arroxy zich aanmeldt",
-    "not_located": "{path} is niet gevonden: {why, select, not_found {geen van de mappen waarin Arroxy zoekt, bevat het} offline {de schijf is niet aangesloten} folder_offline {een map waarin Arroxy zoekt, reageerde niet} unreadable {{file} kon niet worden gelezen} missing {er staat geen bestand op {file}} taken {{file} is het bestand van een andere download} other {{why}}}",
+    "not_located": "{path} is niet gevonden: {why, select, not_found {geen van de mappen waarin Arroxy zoekt, bevat het} offline {de schijf is niet aangesloten} folder_offline {een map waarin Arroxy zoekt, reageerde niet} unreadable {{file} kon niet worden gelezen} missing {er staat geen bestand op {file}} taken {{file} hoort bij een andere download of bij een ander onderdeel van deze download} other {{why}}}",
     "not_opened": "Niet geopend: {why, select, not_here {alleen een client op de computer waarop Arroxy draait, kan een bestand openen} not_done {de download is niet voltooid} no_file {het bestand is er niet} offline {de schijf is niet verbonden} refused {deze computer opent dat pad niet} shown {in plaats daarvan is de map getoond} no_app {geen app op deze computer opent dit soort bestanden, dus is de map getoond} no_display {de computer waarop Arroxy draait, heeft geen scherm om het te openen} failed {de computer kon het programma om bestanden te openen niet starten} other {{why}}}",
     "this_device_only": "Alleen in te stellen op de computer waarop Arroxy draait: voer daar {command} uit",
     "no_file_at": "Arroxy kan geen cookies lezen uit {path}: {why, select, missing {er staat niets} not_a_file {het is geen bestand} other {{why}}}",
     "not_a_tool_file": "{path} is geen bestand dat Arroxy kan uitvoeren: {why, select, missing {er staat niets} not_a_file {het is geen bestand} not_executable {het kan niet worden uitgevoerd} relative {het is geen volledig pad} no_ffprobe {er staat geen ffprobe naast} other {{why}}}",
-    "part_past_end": "Het onderdeel loopt door tot voorbij het einde van de video",
-    "no_part_format": "Van geen enkel formaat van deze video kan een deel worden opgehaald: {reason, select, no_index {het bestand heeft geen index om de plek van een tijdstip in het bestand te vinden} unsupported {het protocol of de downloader ervan kan geen deel ophalen} other {{reason}}}",
+    "part_past_end": "Het onderdeel loopt tot voorbij het einde",
+    "no_part_format": "Niets hier kan gedeeltelijk worden opgehaald: {reason, select, no_index {het bestand heeft geen index om de plek van een tijdstip in het bestand te vinden} unsupported {het protocol of de downloader ervan kan geen deel ophalen} other {{reason}}}",
     "no_sound_track": "Een download met audio heeft minstens één audiotaal nodig"
   },
   "problem": {
@@ -1357,7 +1359,7 @@
   },
   "choice": {
     "section": {
-      "whole": "Het geheel",
+      "whole": "Hele bestand",
       "from": "Vanaf {from}",
       "to": "Tot {to}",
       "both": "{from} tot {to}"
@@ -1693,8 +1695,8 @@
     "related_videos": "Gerelateerde video's tonen",
     "related_videosHint": "Zet dit uit om alleen de video te zien, zonder iets ernaast.",
     "usage_reports": "Anonieme gebruiksrapporten versturen",
-    "usage_reportsHint": "Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldingen of de waarden van instellingen.",
-    "usage_reportsUnanswered": "Nog niet beantwoord, dus er wordt niets verstuurd. Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldingen of de waarden van instellingen.",
+    "usage_reportsHint": "Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen.",
+    "usage_reportsUnanswered": "Nog niet beantwoord, dus er wordt niets verstuurd. Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Van de functies die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents) en de instellingen die je hebt gewijzigd, verstuurt het alleen de namen. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen.",
     "incoming_port": "Inkomende poort",
     "cookies_fileHint": "Geëxporteerd uit een browser, voor de sites die dit bestand gebruiken.",
     "browserHint": "Een ander browserprofiel dan het profiel dat je dagelijks gebruikt, voor de sites waarvoor je het instelt.",
