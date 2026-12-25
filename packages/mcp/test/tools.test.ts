@@ -1188,9 +1188,9 @@ describe("Reset Arroxy", () => {
 
 describe("what the adapter tells an agent", () => {
   // The add an agent copies from the instructions or describe's jobs, as JSON
-  // after "add ", every one the text shows.
+  // after "add " and up to the sentence's comma or end, every one the text shows.
   const adds = (text: string) => {
-    const shown = [...text.matchAll(/\badd (\{.*?\})(?=,? then\b)/g)];
+    const shown = [...text.matchAll(/\badd (\{.*?\})(?=[,.] )/g)];
     expect(shown).toHaveLength(text.match(/\badd \{/g)?.length ?? 0);
     return shown.map((m) => JSON.parse(m[1]!) as { readonly [k: string]: unknown });
   };

@@ -73,6 +73,15 @@ export const ADD_EXAMPLE = JSON.stringify({
   inputs: [{ _tag: "link", url: "https://example.com/watch?v=1" }],
 });
 
+/**
+ * What an agent does once it has added, said the same in the server's
+ * instructions, add's description and describe's jobs.  Waiting in the
+ * foreground is the rule, since no server knows whether its host wakes an
+ * agent whose turn has ended.
+ */
+export const FOLLOW =
+  "Once its answer names tasks, tell the person the download has started, then wait {ref} and make the call each answer's next names, until it settles. Keep waiting in the foreground: they hear that it is done only from you. Only where a background shell command wakes you as it ends, `arroxy task wait --request <key>` there does as well, and leaves you free to talk.";
+
 /** A plan of one link, written as plan takes it. */
 export const PLAN_EXAMPLE = JSON.stringify({
   of: { _tag: "links", inputs: [{ _tag: "link", url: "https://example.com/watch?v=1" }] },
@@ -88,7 +97,7 @@ const FIRST_N_EXAMPLE = JSON.stringify({
 const JOBS = [
   `See what a link would download, without adding it: plan ${PLAN_EXAMPLE}.`,
   "See what a link holds, its title and a list's size, without downloading it: write plan's look_up action, wait on its add, then get its task. The look-up is this session's: a second replaces it, and it goes when the session ends.",
-  `Download a link or a playlist: add ${ADD_EXAMPLE}, then wait {ref} until it settles.`,
+  `Download a link or a playlist: add ${ADD_EXAMPLE}. ${FOLLOW}`,
   `Download a list's first N, or all of it: add ${FIRST_N_EXAMPLE}, then wait as above; howMany takes a number or all; under all, a list no one has seen yet keeps at most 1,000, and its task then offers take_rest, which asks the person past that. For a link that doesn't say whether it is a list (plan's names: unsaid), howMany 1 takes just one item. A paste's Download, its add's accept action, takes it in its howMany slot.`,
   "Answer what a download asks: get its task, then write the question's answer action with its slots filled.",
   "Find out why something is stuck or failed: find tasks, or get one task.",
@@ -407,8 +416,7 @@ const wait: Tool = {
 
 const add: Tool = {
   name: "add",
-  description:
-    "Download links: add one or more links, or a playlist or channel, to Arroxy's queue. A key is required, so a retried call never adds twice. A big add answers its first tasks, and made.of lists all of them through find. An action on a downloaded file (a result's trim, extract audio, convert) is an add too: one that would change the file itself, sending the old one to the OS trash, is refused would_delete: send that action's call through delete.",
+  description: `Download links: add one or more links, or a playlist or channel, to Arroxy's queue. A key is required, so a retried call never adds twice. ${FOLLOW} A big add answers its first tasks, and made.of lists all of them through find. An action on a downloaded file (a result's trim, extract audio, convert) is an add too: one that would change the file itself, sending the old one to the OS trash, is refused would_delete: send that action's call through delete.`,
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -543,7 +551,7 @@ const namesOf = (core: Core): Promise<Names> =>
 const write: Tool = {
   name: "write",
   description:
-    "Do what a record offers or change what you may change: pause, resume, retry, a fix or a question's answer, settings, profiles, your defaults, a download's choices, a vote to Arroxy's makers for a coming feature or a language Arroxy has no words for (the vote ref). To make a profile or a profile group, give its ref a key of your own and its patch new: true, so a retried call never makes a second. Never deletes: use delete for that.",
+    "Do what a record offers or change what you may change: pause, resume, retry, a fix or a question's answer, settings, profiles, your defaults, a download's choices, a vote to Arroxy's makers for a coming feature or a language Arroxy has no words for (the vote ref). Where a look-up of a video the person has, or has in Downloads, offers download_again beside its Download or its question's answer, only download_again makes another copy: write it when they want one. To make a profile or a profile group, give its ref a key of your own and its patch new: true, so a retried call never makes a second. Never deletes: use delete for that. A report to Arroxy's developers is the feedback record's action. Links of downloads go with it only on the person's yes: write send_report_with_links with the downloads of the record's links in its links slot, and a host with forms then asks the person itself; send_report asks nothing and sends none. Where an answer has askPerson.links, show the person each title and link and ask, and only on their yes send it again with those downloads as links and linksOk.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
