@@ -172,8 +172,11 @@ const enumParams: {
   ),
 );
 
-// A param that may be absent is the same schema, marked so, with its checks.
-const isBytes = (ast: SchemaAST.AST) => ast.checks !== undefined && ast.checks === Bytes.ast.checks;
+// A param that may be absent is the same schema, marked so, with its checks;
+// the frozen handshake's own copy goes by its name.
+const isBytes = (ast: SchemaAST.AST) =>
+  (ast.checks !== undefined && ast.checks === Bytes.ast.checks) ||
+  SchemaAST.resolveIdentifier(ast) === "Bytes";
 // Each code's params the contract types as a size in bytes, by kind and code.
 const sizeParams: { readonly [kindAndCode: string]: ReadonlyArray<string> } = Object.fromEntries(
   Object.entries(catalog).flatMap(([kind, codes]) =>

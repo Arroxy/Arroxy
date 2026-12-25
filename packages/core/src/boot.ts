@@ -12,11 +12,20 @@ export interface Failure {
   readonly params: { readonly [k: string]: unknown };
 }
 
-/** A failure as the hello's state and the `failed` line carry it, in English. */
+/**
+ * A failure as the hello's state and the `failed` line carry it, in English,
+ * which a client that doesn't know the code shows as it is: the room `no_room`
+ * misses reads there in MB, and stays in bytes in the params.
+ */
 export const reasonOf = (f: Failure): BootFailure => ({
   code: f.code,
   params: f.params as BootFailure["params"] & object,
-  message: english(bootFailures[f.code].message, f.params),
+  message: english(
+    bootFailures[f.code].message,
+    f.code === "no_room"
+      ? { ...f.params, missing: `${Math.ceil(Number(f.params["missing"]) / 1e6)} MB` }
+      : f.params,
+  ),
 });
 
 // The OS refusing a file or folder: no right, read-only, something else in

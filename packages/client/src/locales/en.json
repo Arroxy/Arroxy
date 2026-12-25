@@ -767,6 +767,7 @@
   "boot_failure": {
     "database_newer": "The database is from a newer Arroxy (database version {schema})",
     "migration_failed": "Updating the database failed at version {schema}",
+    "no_room": "There isn't enough room on the disk to update Arroxy's database. Free up about {missing}, then try again. Your downloads and settings are as they were",
     "network_filesystem": "The data folder is on a network drive",
     "data_folder_unwritable": "Can't write the data folder",
     "database_corrupt": "The database is damaged",

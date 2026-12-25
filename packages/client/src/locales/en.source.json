@@ -2757,6 +2757,10 @@
       "text": "Updating the database failed at version {schema}",
       "note": "Error title shown when upgrading the database during startup failed. {schema} is the database version number at which the upgrade stopped."
     },
+    "no_room": {
+      "text": "There isn't enough room on the disk to update Arroxy's database. Free up about {missing}, then try again. Your downloads and settings are as they were",
+      "note": "Shown under 'Arroxy couldn't start' after an update of the app: converting the app's own database to the new version stopped because the disk is full, and nothing was changed or lost. {missing} is an amount already formatted, such as '630 MB'. Three sentences, no final period."
+    },
     "network_filesystem": {
       "text": "The data folder is on a network drive",
       "note": "Error title shown when the background service can't start because the app's data folder is on a network drive, which isn't supported."

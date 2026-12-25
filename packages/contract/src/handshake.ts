@@ -20,6 +20,8 @@ import { Schema, SchemaTransformation } from "effect";
 const own = { "x-own-text": true } as never;
 const OwnText = Schema.String.annotate(own);
 const OwnJson = Schema.Json.annotate(own);
+// A size, which a client words as one by this name (client, text.ts).
+const Bytes = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({ identifier: "Bytes" });
 
 // ---- Frozen copies.
 
@@ -85,6 +87,12 @@ export const bootFailures = {
     schema: Schema.Int,
     backup: OwnText,
   }),
+  // An upgrade of the database found too little room on the data folder's
+  // drive, and changed nothing; `missing`: about how much more it needs.
+  no_room: e(
+    "There isn't enough room on the disk to update Arroxy's database. Free up about {missing}, then try again. Your downloads and settings are as they were",
+    { path: OwnText, missing: Bytes },
+  ),
   network_filesystem: e("The data folder is on a network drive", { path: OwnText }),
   data_folder_unwritable: e("Can't write the data folder", { path: OwnText }),
   database_corrupt: e("The database is damaged", { path: OwnText }),

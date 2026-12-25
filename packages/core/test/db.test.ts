@@ -113,6 +113,55 @@ it.effect(
     }),
 );
 
+// Bug: a full disk read as "Updating the database failed", which no room freed
+// seemed to help.  The refusal is hand-written as a full tmpfs gave it for the
+// same write (SQLite in Node 24.22, 2026-12-25).
+it.effect(
+  "an upgrade that runs out of room changes nothing, keeps no copy and says how much more it needs; where the disk still has that much, it failed for another reason",
+  () =>
+    Effect.gen(function* () {
+      const upgrade = (free: number) =>
+        Effect.gen(function* () {
+          const dir = yield* folder;
+          older(dir, "CREATE TABLE kept (x); INSERT INTO kept VALUES (zeroblob(4000000))");
+          const { prepare } = DatabaseSync.prototype;
+          const { statfs } = fs.promises;
+          yield* Effect.acquireRelease(
+            Effect.sync(() => {
+              DatabaseSync.prototype.prepare = function (this: DatabaseSync, query: string) {
+                if (query.includes("CREATE TABLE tasks_queue"))
+                  throw Object.assign(new Error("database or disk is full"), { errcode: 13 });
+                return prepare.call(this, query);
+              } as typeof prepare;
+              fs.promises.statfs = (async () => ({ bavail: free, bsize: 1 })) as never;
+            }),
+            () =>
+              Effect.sync(() => {
+                DatabaseSync.prototype.prepare = prepare;
+                fs.promises.statfs = statfs;
+              }),
+          );
+          const opened = yield* logging([], Effect.scoped(openDatabase(dir, 1, () => Effect.void)));
+          expect(read(dir, "PRAGMA user_version")).toEqual([{ user_version: 0 }]);
+          expect(read(dir, "SELECT length(x) AS n FROM kept")).toEqual([{ n: 4_000_000 }]);
+          return { dir, opened, copies: fs.readdirSync(path.join(dir, "backups")) };
+        });
+      const full = yield* Effect.scoped(upgrade(1_000_000));
+      expect(full.opened).toEqual({
+        _tag: "failed",
+        failure: { code: "no_room", params: { path: full.dir, missing: expect.any(Number) } },
+      });
+      const { missing } = (full.opened as { failure: { params: { missing: number } } }).failure
+        .params;
+      // Its copy and its log, each about the size of the database, less what is free.
+      expect(missing).toBeGreaterThan(2 * 4_000_000 - 1_000_000);
+      expect(full.copies).toEqual([]);
+      const roomy = yield* Effect.scoped(upgrade(1_000_000 + missing));
+      expect(roomy.opened).toMatchObject({ failure: { code: "migration_failed" } });
+      expect(roomy.copies).toEqual(["arroxy-schema-0.db"]);
+    }),
+);
+
 // A database with a table of numbers, and its count as a read.
 const numbers = Effect.gen(function* () {
   const dir = yield* folder;

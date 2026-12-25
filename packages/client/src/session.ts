@@ -21,6 +21,7 @@ import { CONTRACT_VERSION, Contract, serialization } from "@arroxy/contract/call
 import {
   APP_VERSION,
   BootFailure,
+  bootFailures,
   DaemonFrame,
   HANDSHAKE_SECONDS,
   startSeconds,
@@ -99,17 +100,22 @@ const says = (message: string, value: string) =>
     `(?<![\\p{L}\\p{N}])${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
     "u",
   ).test(message);
+// Whether a code's words name this parameter, whatever they show for it, as
+// "630 MB" for a number of bytes.
+const named = (failure: Coded, param: string) =>
+  Object.hasOwn(bootFailures, failure.code) &&
+  bootFailures[failure.code as keyof typeof bootFailures].message.includes(`{${param}}`);
 /**
  * A failed boot, for a person: its code's words as `words` word it, then
- * each parameter whose value those words don't already say, such as a
- * failed migration's backup, one per line.
+ * each parameter those words don't already say, such as a failed
+ * migration's backup, one per line.
  */
 export const bootFailureText = (failure: Coded, words: CodedWords): string => {
   const said = words("boot_failure", failure);
   return [
     said,
     ...Object.entries((failure.params ?? {}) as object)
-      .filter(([, value]) => !says(said, String(value)))
+      .filter(([name, value]) => !(named(failure, name) || says(said, String(value))))
       .map(([name, value]) => `${name}: ${String(value)}`),
   ].join("\n");
 };

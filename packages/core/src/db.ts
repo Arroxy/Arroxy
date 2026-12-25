@@ -30,6 +30,7 @@ import {
   Cause,
   Clock,
   Context,
+  Data,
   Duration,
   Effect,
   Exit,
@@ -42,7 +43,7 @@ import {
 import { Reactivity } from "effect/reactivity";
 import { SqlClient, type SqlError, Statement } from "effect/sql";
 import type { Connection } from "effect/sql/SqlConnection";
-import { isBusy } from "@arroxy/os/lock";
+import { isBusy, isFull } from "@arroxy/os/lock";
 import { appearance } from "./migrations/appearance.ts";
 import { colours } from "./migrations/colours.ts";
 import { first } from "./migrations/first.ts";
@@ -97,6 +98,10 @@ export type BootFailure =
   | {
       readonly code: "migration_failed";
       readonly params: { readonly schema: number; readonly backup: string };
+    }
+  | {
+      readonly code: "no_room";
+      readonly params: { readonly path: string; readonly missing: number };
     };
 
 const open = (filename: string) =>
@@ -335,8 +340,9 @@ const openWhenFree = (file: string) =>
 
 // Runs the migrations the database lacks and sets `user_version`, all in
 // one transaction, so a failure leaves it as it was.  The version is read
-// inside it, never taken from an earlier look.
-const migrate = (sql: SqlClient.SqlClient) =>
+// inside it, never taken from an earlier look.  `last` runs in it too, before
+// it commits.
+const migrate = (sql: SqlClient.SqlClient, last: Effect.Effect<void, unknown> = Effect.void) =>
   sql.withTransaction(
     Effect.gen(function* () {
       const rows = yield* sql.unsafe<{ user_version: number }>("PRAGMA user_version");
@@ -347,8 +353,61 @@ const migrate = (sql: SqlClient.SqlClient) =>
           yield* Effect.promise(() => new Promise<void>((next) => setImmediate(next)));
         }
       yield* sql.unsafe(`PRAGMA user_version = ${SCHEMA}`);
+      yield* last;
     }),
   );
+
+const sizeOf = (file: string) =>
+  Effect.map(
+    Effect.orElseSucceed(files.stat(file), () => undefined),
+    (st) => st?.size ?? 0,
+  );
+class DriveFull extends Data.TaggedError("DriveFull")<{ readonly missing: number }> {}
+// Fails an upgrade of `file` that is about to commit where its drive has no
+// room to write the log back after it (`writeBack`): what the database grows
+// by, and the last of the log, which SQLite holds in memory until the commit,
+// 2 MB at most by its default.  Why: once committed, the log can't go until
+// it is written back, so a drive it filled would stay full and no start would
+// get past it.
+const LAST_OF_LOG = 4_000_000;
+const roomToWriteBack = (sql: SqlClient.SqlClient, file: string) =>
+  Effect.gen(function* () {
+    const one = (pragma: string) =>
+      Effect.map(sql.unsafe<{ [k: string]: number }>(`PRAGMA ${pragma}`), (r) => r[0]![pragma]!);
+    const after = (yield* one("page_count")) * (yield* one("page_size"));
+    const free = yield* files.room(path.dirname(file));
+    const needs = after - (yield* sizeOf(file)) + Math.min(after, LAST_OF_LOG);
+    if (free !== undefined && free < needs) return yield* new DriveFull({ missing: needs - free });
+  });
+// What an upgrade needs beside the room its copy and its log take, for what
+// the core writes as it starts.
+const SPARE = 10_000_000;
+// The failure `no_room`, where `cause` stopped an upgrade of `file` because
+// its drive was full; undefined where it was something else, or where the
+// drive has room for all of it, as when the one for temporary files is full.
+// Nothing asks before the room really ran out, since most migrations need far
+// less than this counts: the copy, and a log that may hold every page of the
+// database once more, or a tenth more than one that just didn't fit.  What
+// the attempt wrote, its copy, which holds what the database still does, and
+// its log, counts as free, and goes with this answer.
+const noRoom = (cause: Cause.Cause<unknown>, file: string, sql: Database, backup: string) =>
+  Effect.gen(function* () {
+    const e = Cause.squash(cause);
+    const short = e instanceof DriveFull ? e.missing : 0;
+    if (!isFull(e) && short === 0) return undefined;
+    const size = yield* sizeOf(file);
+    const log = yield* sizeOf(`${file}-wal`);
+    const folder = path.dirname(file);
+    const free = (yield* Effect.orElseSucceed(files.room(folder), () => undefined)) ?? 0;
+    const missing = Math.max(
+      short,
+      Math.ceil(size + 1.1 * Math.max(size, log) + SPARE - (free + log + (yield* sizeOf(backup)))),
+    );
+    if (missing <= 0) return undefined;
+    for (const f of [backup, `${backup}-journal`]) yield* Effect.ignore(files.remove(f));
+    yield* Effect.ignore(sql.unsafe("PRAGMA wal_checkpoint(TRUNCATE)"));
+    return { code: "no_room", params: { path: folder, missing } } satisfies BootFailure;
+  });
 
 // Writes the log of a migration back into the database, on a thread of its
 // own: SQLite does it in one go, as part of a commit unless asked before, and
@@ -391,6 +450,18 @@ export type OnCreate = (sql: SqlClient.SqlClient) => Effect.Effect<void, unknown
 // A backstop: a hook keeps well inside it with a limit of its own.
 export const ON_CREATE_LIMIT = Duration.seconds(20);
 
+type Opened =
+  | {
+      readonly _tag: "open";
+      readonly sql: Database;
+      readonly snapshot: Snapshot;
+      readonly heldSince: () => Micros | undefined;
+    }
+  | {
+      readonly _tag: "failed";
+      readonly failure: BootFailure;
+    };
+
 // Opens the data folder's database, creating it first when there is none:
 // built in a file of its own and renamed into place, so a database that
 // exists is complete.  A failed boot is the answer, never an exit.  Its
@@ -408,21 +479,8 @@ export const openDatabase = (
     // fixes its view, for a test to stop a read there.
     readonly beforeFix?: Effect.Effect<void>;
   } = {},
-): Effect.Effect<
-  | {
-      readonly _tag: "open";
-      readonly sql: Database;
-      readonly snapshot: Snapshot;
-      readonly heldSince: () => Micros | undefined;
-    }
-  | {
-      readonly _tag: "failed";
-      readonly failure: BootFailure;
-    },
-  unknown,
-  Scope.Scope
-> =>
-  Effect.gen(function* () {
+): Effect.Effect<Opened, unknown, Scope.Scope> =>
+  Effect.gen(function* (): Effect.fn.Return<Opened, unknown, Scope.Scope> {
     const file = path.join(dataFolder, "arroxy.db");
     if (!(yield* files.exists(file))) {
       const building = `${file}.building`;
@@ -458,25 +516,31 @@ export const openDatabase = (
       yield* files.remove(backup);
       // Said before the copy, which can take as long as the rest.
       yield* onMigrating(schema, SCHEMA);
-      yield* sql.backup(backup);
+      const copied = yield* Effect.exit(sql.backup(backup));
+      if (Exit.isFailure(copied)) {
+        const failure = yield* noRoom(copied.cause, file, sql, backup);
+        if (failure === undefined) return yield* Effect.failCause(copied.cause);
+        yield* Effect.logError("no_room", Cause.pretty(copied.cause));
+        return { _tag: "failed", failure };
+      }
       yield* keepLastCopies(backups);
       yield* sql.unsafe("PRAGMA wal_autocheckpoint = 0");
       // The failure's own cause is the one record of which step stopped the
       // update and why: the boot failure carries only the version and the copy.
-      const ok = yield* migrate(sql).pipe(
-        Effect.as(true),
+      const failure = yield* migrate(sql, roomToWriteBack(sql, file)).pipe(
+        Effect.as(undefined),
         Effect.catchCause((cause) =>
-          Effect.as(
+          Effect.andThen(
             Effect.logError("migration_failed", `from schema ${schema}: ${Cause.pretty(cause)}`),
-            false,
+            Effect.map(
+              noRoom(cause, file, sql, backup),
+              (full): BootFailure =>
+                full ?? { code: "migration_failed", params: { schema, backup } },
+            ),
           ),
         ),
       );
-      if (!ok)
-        return {
-          _tag: "failed",
-          failure: { code: "migration_failed", params: { schema, backup } },
-        };
+      if (failure !== undefined) return { _tag: "failed", failure };
       yield* writeBack(file);
       yield* sql.unsafe("PRAGMA wal_autocheckpoint = 1000");
     }

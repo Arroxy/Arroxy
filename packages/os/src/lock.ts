@@ -128,3 +128,6 @@ export const sqliteCode = (e: unknown): number | undefined => {
 
 // Whether SQLite answered that another connection holds a lock it needs.
 export const isBusy = (e: unknown) => sqliteCode(e) === 5;
+
+/** Whether SQLite answered that the drive it was writing to is full. */
+export const isFull = (e: unknown) => sqliteCode(e) === 13;

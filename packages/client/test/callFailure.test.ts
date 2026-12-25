@@ -4,7 +4,7 @@
 import { expect, it } from "vitest";
 import { catalogs } from "../src/catalogs.ts";
 import { CallRefused, callFailureText } from "../src/live.ts";
-import { ConnectError, connectFailureCodes, Refused } from "../src/session.ts";
+import { ConnectError, connectFailureCodes, connectFailureText, Refused } from "../src/session.ts";
 import { codeKey, text, translator } from "../src/text.ts";
 
 // Refusals as the core sends them (contract calls.ts, `Refusal`): the
@@ -124,4 +124,19 @@ it("a failed start's details follow its line however a client words codes, so th
   expect(callFailureText(en, failed, words)).toBe(
     "[boot_failure.migration_failed 12]\nbackup: /data/backup-2026-12-16.db",
   );
+});
+
+it("a start that found too little room for its update says how much to free as a size, with no line of raw bytes", () => {
+  const failed = new ConnectError({
+    code: "not_started",
+    message: "Arroxy's core couldn't start",
+    failure: {
+      code: "no_room",
+      message: "There isn't enough room on the disk",
+      params: { path: "/data", missing: 630_000_000 },
+    },
+  });
+  const said = connectFailureText(translator("en", catalogs), failed);
+  expect(said).toContain("Free up about 630 MB, then try again.");
+  expect(said.split("\n").slice(1)).toEqual(["path: /data"]);
 });
