@@ -38,6 +38,17 @@ it("a click opens one window within 5 seconds, also before Chromium knows of the
 it("with no click heard, a window opens on Chromium's word alone, which says nothing after a page Arroxy loaded", () => {
   const page = made();
   expect([page.window(false), page.window(true)]).toEqual([false, true]);
-  page.loads("https://example.com/", false);
+  page.loads("https://example.com/");
   expect(page.window(true)).toBe(false);
+});
+
+it("one click serves a window or a download, never both", () => {
+  const page = made();
+  page.click();
+  expect([page.window(false), page.takes("https://example.com/a.zip", true)]).toEqual([
+    true,
+    false,
+  ]);
+  page.click();
+  expect([page.takes("https://example.com/b.zip", true), page.window(true)]).toEqual([true, false]);
 });

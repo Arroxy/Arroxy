@@ -42,6 +42,7 @@ import { profileName } from "@arroxy/client/names";
 import { inGroups } from "@arroxy/client/profiles";
 import type {
   AccessAction,
+  ExploreAsk,
   Bounds,
   ExplorePlace,
   ExploreProblem,
@@ -94,6 +95,8 @@ const signInGapless = 5 * 60_000;
 // and a failed fetch is tried again five minutes on.
 const listsFor = 7 * 24 * 3600_000;
 const listsRetry = 5 * 60_000;
+// The most downloads of one site that wait for the person's word at once.
+const mostAsks = 10;
 // A proxy no connection reaches: a route Explore can't take loads nothing
 // rather than going out direct.
 const nowhere = "http://0.0.0.0:0";
@@ -254,6 +257,12 @@ export const explore = (opts: {
   let proxyAuth: { readonly username?: string; readonly password?: string } = {};
   let routeProblem: ExploreProblem | undefined;
   let pageProblem: ExploreProblem | undefined;
+  // What pages asked to download by themselves, the first shown, and what
+  // adds it.
+  let asks: ReadonlyArray<
+    ExploreAsk & { readonly by: string; readonly url: string; readonly call: unknown }
+  > = [];
+  let lastAsk = 0;
   let adProblem: ExploreProblem | undefined;
 
   const state = (): ExploreState => {
@@ -270,6 +279,9 @@ export const explore = (opts: {
         ? {}
         : { signingIn: signingIn.site, signInAction: signingIn.action }),
       ...(problem === undefined ? {} : { problem }),
+      ...(asks[0] === undefined
+        ? {}
+        : { asks: { id: asks[0].id, site: asks[0].site, name: asks[0].name } }),
     };
   };
   const tell = () => tellRenderer(opts.window(), "arroxy:explore-state", state());
@@ -473,7 +485,18 @@ export const explore = (opts: {
     const d = pageDownload(url, savingAs.delete(asked), from?.getURL() ?? "");
     if (d._tag === "save") return;
     e.preventDefault();
-    addAfterPush(d.call);
+    if (from !== undefined && pressed.get(from)?.takes(asked, item.hasUserGesture()))
+      return addAfterPush(d.call);
+    // Who asks: a window opened empty has the site of the page that opened it,
+    // though not its address.  One no longer known counts as one site with others.
+    const by =
+      URL.parse(from?.getURL() ?? "")?.host || URL.parse(from?.mainFrame.origin ?? "")?.host || "";
+    // A site that asks on and on for the same, or for ever more, adds nothing.
+    if (asks.filter((a) => a.by === by).length >= mostAsks || asks.some((a) => a.url === url))
+      return;
+    const site = by || new URL(url).host;
+    asks = [...asks, { id: ++lastAsk, by, site, name: item.getFilename(), url, call: d.call }];
+    tell();
   });
 
   // The profiles and their groups as the core holds them, by key, for the
@@ -566,8 +589,8 @@ export const explore = (opts: {
   const pages = new Set<WebContents>();
   // What was pressed in each.
   const pressed = new WeakMap<WebContents, ReturnType<typeof pressesIn>>();
-  const loadIn = (wc: WebContents, url: string, asked = false) => {
-    pressed.get(wc)?.loads(url, asked);
+  const loadIn = (wc: WebContents, url: string, by?: "person" | "page" | undefined) => {
+    pressed.get(wc)?.loads(url, by);
     void wc.loadURL(url);
   };
   // What every page of Explore's, its own or a popup, may and may not do.
@@ -612,7 +635,7 @@ export const explore = (opts: {
       const popup = disposition === "new-window";
       if (!web(url) && !(popup && url === "about:blank")) return { action: "deny" };
       if (!popup) {
-        loadIn(wc, url, true);
+        loadIn(wc, url, "page");
         return { action: "deny" };
       }
       if (!presses.mayOpen()) return { action: "deny" };
@@ -775,32 +798,32 @@ export const explore = (opts: {
   // No page goes out before the route is known, the session has its look and
   // a clear has ended, after which it would store something again; of the
   // pages asked for until then, the last opens.
-  let opening: string | undefined;
-  const load = (url: string) => {
+  let opening: { readonly url: string; readonly by?: "person" | undefined } | undefined;
+  const load = (url: string, by?: "person") => {
     const first = opening === undefined;
-    opening = url;
+    opening = { url, by };
     if (first)
       void Promise.all([routeReady, looking])
         .then(() => cleared)
         .then(() => {
-          const u = opening!;
+          const last = opening!;
           opening = undefined;
-          if (view !== undefined) loadIn(view.webContents, u);
+          if (view !== undefined) loadIn(view.webContents, last.url, last.by);
         });
   };
   // The page, made on first use and opened at `first`.
-  const viewNow = (first: string) => {
+  const viewNow = (first: string, by?: "person") => {
     if (view !== undefined) return view;
     givesKeys = true;
     view = make();
-    load(first);
+    load(first, by);
     return view;
   };
   const go = (url: string) => {
     if (!web(url)) return;
     givesKeys = true;
-    if (view === undefined) viewNow(url);
-    else load(url);
+    if (view === undefined) viewNow(url, "person");
+    else load(url, "person");
   };
   // Hidden and muted while the Explore screen isn't shown.
   const leave = () => {
@@ -845,6 +868,7 @@ export const explore = (opts: {
     // come last, so a write that fails stops nothing else from being cleared.
     kept = { ...kept, url: undefined };
     await closePages();
+    asks = [];
     tell();
     await ses.clearStorageData();
     await ses.clearData();
@@ -982,6 +1006,13 @@ export const explore = (opts: {
           };
           go(verb.page);
           return tell();
+        case "answerDownload": {
+          const ask = asks.find((a) => a.id === verb.id);
+          asks = asks.filter((a) => a !== ask);
+          if (ask !== undefined && verb.take) addAfterPush(ask.call);
+          tell();
+          return;
+        }
         case "endSignIn":
           signingIn = undefined;
           return tell();

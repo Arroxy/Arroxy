@@ -758,6 +758,7 @@ export function ExploreScreen() {
     );
   const profile = activeProfileOf(s.profiles, planned?.profile?.key ?? s.prefs.activeProfile);
   const site = e.signingIn ? x.name.site(e.signingIn) : "";
+  const { asks } = e;
   const offered = (code: string) => page?.actions.find((a) => a.code === code);
   const [item, list, download, ask, addPaused] = [
     "download_item",
@@ -1147,6 +1148,35 @@ export function ExploreScreen() {
               }}
             />
           </p>
+        ) : null}
+        {asks ? (
+          <Bar
+            look={looks.info}
+            actions={
+              <>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={() => explore.do({ _tag: "answerDownload", id: asks.id, take: true })}
+                >
+                  {x.t("explore.download")}
+                </Button>
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={x.t("common.dismiss")}
+                  onClick={() => explore.do({ _tag: "answerDownload", id: asks.id, take: false })}
+                >
+                  <X aria-hidden />
+                </Button>
+              </>
+            }
+          >
+            <span className="line-clamp-2 [overflow-wrap:anywhere]">
+              <bdi>{asks.site}</bdi> · <bdi>{asks.name}</bdi>
+            </span>
+          </Bar>
         ) : null}
         {e.signingIn ? (
           <div className="flex items-center gap-2 border-b bg-primary/10 px-3 py-2 text-sm">
