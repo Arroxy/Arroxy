@@ -93,6 +93,12 @@ export const bootFailures = {
     "There isn't enough room on the disk to update Arroxy's database. Free up about {missing}, then try again. Your downloads and settings are as they were",
     { path: OwnText, missing: Bytes },
   ),
+  // The data folder's drive has no room for what the core writes as it
+  // starts, an update's end included.
+  disk_full: e(
+    "The disk with Arroxy's data is full. Free up some room, then try again. Your downloads and settings are still there",
+    { path: OwnText },
+  ),
   network_filesystem: e("The data folder is on a network drive", { path: OwnText }),
   data_folder_unwritable: e("Can't write the data folder", { path: OwnText }),
   database_corrupt: e("The database is damaged", { path: OwnText }),

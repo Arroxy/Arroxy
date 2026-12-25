@@ -29,15 +29,33 @@ export const reasonOf = (f: Failure): BootFailure => ({
 });
 
 // The OS refusing a file or folder: no right, read-only, something else in
-// the way (EEXIST, ENOTDIR, EISDIR), or no room.
-const REFUSED = new Set(["EACCES", "EPERM", "EROFS", "ENOTDIR", "EEXIST", "EISDIR", "ENOSPC"]);
-// SQLite unable to read or write its file: read-only, I/O, full, can't open.
-const SQLITE_REFUSED = new Set([8, 10, 13, 14]);
+// the way (EEXIST, ENOTDIR, EISDIR), or no room, on the drive or left to the
+// user there.
+const REFUSED = new Map(
+  Object.entries({
+    EACCES: "data_folder_unwritable",
+    EPERM: "data_folder_unwritable",
+    EROFS: "data_folder_unwritable",
+    ENOTDIR: "data_folder_unwritable",
+    EEXIST: "data_folder_unwritable",
+    EISDIR: "data_folder_unwritable",
+    ENOSPC: "disk_full",
+    EDQUOT: "disk_full",
+  } as const),
+);
+// SQLite unable to read or write its file: read-only, I/O, can't open; or no room.
+const SQLITE_REFUSED = new Map([
+  [8, "data_folder_unwritable"],
+  [10, "data_folder_unwritable"],
+  [14, "data_folder_unwritable"],
+  [13, "disk_full"],
+] as const);
 const RANK: { readonly [code: string]: number } = {
   database_corrupt: 0,
   database_in_use: 1,
-  data_folder_unwritable: 2,
-  start_failed: 3,
+  disk_full: 2,
+  data_folder_unwritable: 3,
+  start_failed: 4,
 };
 
 const inside = (folder: string, p: string) => {
@@ -65,18 +83,21 @@ const one = (
   if (sqlite === 11 || sqlite === 26)
     return { code: "database_corrupt", params: { path: database } };
   if (isBusy(error)) return { code: "database_in_use", params: { path: database } };
-  if (sqlite !== undefined && SQLITE_REFUSED.has(sqlite))
-    return { code: "data_folder_unwritable", params: { path: dataFolder } };
+  const refused = SQLITE_REFUSED.get(sqlite as never);
+  if (refused !== undefined) return { code: refused, params: { path: dataFolder } };
   const links = chain(error);
   for (const x of links) {
     const { code, path: from, dest } = x as { code?: unknown; path?: unknown; dest?: unknown };
-    if (typeof code !== "string" || !REFUSED.has(code)) continue;
+    const why = REFUSED.get(code as never);
+    if (why === undefined) continue;
     const named = [from, dest].filter((p): p is string => typeof p === "string");
     // A path on the way to the data folder counts too: Windows names the
     // file in the way of a folder made with its parents.
     const ours = (p: string) => inside(dataFolder, p) || inside(p, dataFolder);
-    if (named.length === 0 ? inDataFolder : named.every(ours))
-      return { code: "data_folder_unwritable", params: { path: dataFolder } };
+    // What a start writes is in the data folder, so a full disk whose error
+    // names no file, as a failed write's, is that folder's.
+    if (named.length === 0 ? inDataFolder || why === "disk_full" : named.every(ours))
+      return { code: why, params: { path: dataFolder } };
   }
   const deepest = [...links].reverse().find((x) => typeof (x as Error).message === "string");
   return {
