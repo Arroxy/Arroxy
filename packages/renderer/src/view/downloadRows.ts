@@ -18,7 +18,7 @@ export type Group = {
   readonly count?: number | null | undefined;
   /** Beside the count, such as the group's Clear. */
   readonly extra?: ReactNode | undefined;
-  /** Reads the group's next page once its end is in view. */
+  /** Reads the group's next page, as `Paged`'s does; called once its end is near the view. */
   readonly more?: (() => void) | undefined;
   /** Its heading names the day its tasks ended, so each row says the time of day and the site. */
   readonly byDay?: boolean;

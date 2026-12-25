@@ -88,6 +88,7 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "with every download paused by its add, the queue's line",
     "opening Downloads with over 150 downloads waiting asks for",
     "in a long Downloads list, a change to one download draws that",
+    "scrolling down hundreds of finished downloads, each next page",
   ],
   queueScaleRetry: ["with about 150 downloads, Retry all failed on the Needs you"],
   released: ["on a core that turns off what a release does, Explore shows"],

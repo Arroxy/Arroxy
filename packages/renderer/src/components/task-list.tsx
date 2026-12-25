@@ -954,10 +954,7 @@ export function TaskGrid({
                             ];
                           })}
                           {gap(end, "gap:end")}
-                          {g.more ? (
-                            // Remounted per page, so one still in view reads the next.
-                            <OnSight key={g.tasks.length} onSight={g.more} />
-                          ) : null}
+                          {g.more ? <OnSight onSight={g.more} /> : null}
                         </div>
                       );
                     })}

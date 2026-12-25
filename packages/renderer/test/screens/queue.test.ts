@@ -1,8 +1,9 @@
 // The queue on a real core: Pause, Resume and Resume all, and a long list's
-// pictures and redraws.
+// pictures, redraws and pages.
 // Shows: queue, upgrade.
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { Effect } from "effect";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { withCore } from "./atScale.ts";
@@ -129,4 +130,66 @@ test("in a long Downloads list, a change to one download draws that row again an
   for (const key of changed) await change(key);
   const others = Object.entries(await count.drawn()).filter(([key]) => !changed.includes(key));
   expect(others).toEqual([]);
+});
+
+// Bug: the next page was asked for only once the end showed, so each scroll met the end and
+// halted there, and a wheel that kept turning could stay stuck at it.
+test("scrolling down hundreds of finished downloads, each next page is there while the end is still two screens away, and in the table a jump to the end brings one and leaves the view where it is", async () => {
+  const { page, scenario } = await journey(browser, "done-many");
+  // More of them, ended as the scenario's are: added paused and cancelled together.
+  await withCore(
+    scenario.data,
+    (c) =>
+      Effect.gen(function* () {
+        const added = yield* c.call("add", {
+          profile: "builtin.everything",
+          inputs: Array.from({ length: 300 }, (_, i) => ({
+            _tag: "link",
+            url: `http://fixture.test/item/more-${i}`,
+          })),
+          want: "paused",
+        });
+        const ids = added.tasks.map((t: { ref: { id: string } }) => t.ref.id);
+        const found = yield* c.call("find", {
+          of: { _tag: "task", where: { ids } },
+          page: { limit: 1 },
+        });
+        const cancel = found.actions.find((a: { code: string }) => a.code === "cancel");
+        const { _tag, ...payload } = cancel.call;
+        yield* c.call(_tag, payload);
+      }) as Effect.Effect<void>,
+  );
+  await page.reload();
+  const grid = page.getByRole("grid", { name: "Downloads" });
+  const count = async () => Number(await grid.getAttribute("aria-rowcount"));
+  // The first screenful, and what follows it by itself.
+  await expect.poll(count).toBeGreaterThan(100);
+  const { x, y, width, height } = (await grid.boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height / 2);
+  const below = () => grid.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+  const top = () => grid.evaluate((el) => el.scrollTop);
+  for (let read = await count(); read < 300; read = await count()) {
+    // A screen at a time, as a hand turns it, until the end is two screens away.
+    while ((await count()) === read && (await below()) > 2 * height) {
+      const was = await top();
+      await page.mouse.wheel(0, height);
+      await expect.poll(top).toBeGreaterThan(was);
+    }
+    await expect.poll(count).toBeGreaterThan(read);
+    expect(await below()).toBeGreaterThan(height);
+  }
+
+  // The end mark took the view along to each new end, until every page was read.
+  await page.getByRole("button", { name: "Table", exact: true }).click();
+  await page.reload();
+  await expect(grid.getByRole("columnheader").first()).toBeVisible();
+  await expect.poll(count).toBeGreaterThan(100);
+  for (let jump = 0; jump < 2; jump++) {
+    const read = await count();
+    await grid.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    const at = await top();
+    await expect.poll(count).toBeGreaterThan(read);
+    // Within a screen: rows drawn for the first time may be a little taller than it took them for.
+    expect(Math.abs((await top()) - at)).toBeLessThan(height);
+  }
 });

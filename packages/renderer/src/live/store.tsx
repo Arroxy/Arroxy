@@ -821,7 +821,12 @@ export function useRefSets(refs: ReadonlyArray<unknown>) {
 export type Paged<T> = {
   /** The records read so far, with every change since, in no order. */
   readonly records: ReadonlyArray<T>;
-  /** Reads the next page; absent after the last. */
+  /**
+   * Reads the next page, unless one is being read; absent after the last. A
+   * new function each time the set changed, so who still waits at its end
+   * asks again; the same one while the core refuses, so nobody asks in a
+   * circle.
+   */
   readonly more: (() => void) | undefined;
   /**
    * While pages are left: the last record they gave, and those that joined
@@ -874,13 +879,20 @@ export function usePaged<T>(
   const set = useSyncExternalStore(l.subscribe, () =>
     name === undefined ? undefined : l.get().sets[name],
   );
+  const refused = set?.refused !== undefined;
+  const now = refused ? undefined : set;
+  const more = useMemo(
+    () => (name === undefined ? undefined : () => l.more(name)),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a new one for each `now`, as `Paged` says
+    [l, name, now],
+  );
   return useMemo(
     () =>
       set === undefined || name === undefined
         ? undefined
         : {
             records: [...set.records.values()] as unknown as ReadonlyArray<T>,
-            more: set.more ? () => l.more(name) : undefined,
+            more: set.more ? more : undefined,
             ahead:
               set.ahead === undefined
                 ? undefined
@@ -894,7 +906,7 @@ export function usePaged<T>(
             refused: set.refused,
             total: set.total,
           },
-    [set, l, name],
+    [set, more, name],
   );
 }
 
