@@ -52,6 +52,7 @@ const plainLines: ReadonlySet<string> = new Set([
   "share",
   "audio",
   "subtitles",
+  "transcript",
   "everything",
   "images",
   "documents",

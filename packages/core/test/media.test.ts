@@ -23,7 +23,7 @@ import {
   tagsOf,
 } from "../src/media.ts";
 import type { SoundTracks } from "../src/planner.ts";
-import type { OutputInput } from "../src/media-outputs.ts";
+import { MAX_CAPTION_BYTES, type OutputInput } from "../src/media-outputs.ts";
 import type { Ended, Hold } from "../src/model.ts";
 import { now } from "../src/time.ts";
 import { fixedMounts } from "./mounts.ts";
@@ -2002,6 +2002,102 @@ describe("files of their own", () => {
             ),
           ).toMatchObject(held);
         expect(fs.readdirSync(work)).toEqual([]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "makes a transcript's lines from a caption track cut as the media is, and its file only when one is asked for",
+    () =>
+      Effect.gen(function* () {
+        const work = yield* folder;
+        const track = path.join(work, "in.en.vtt");
+        fs.writeFileSync(
+          track,
+          "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOne\n\n00:00:03.000 --> 00:00:04.000\n[Music]\n\n00:00:12.000 --> 00:00:13.000\nIn 2024\n",
+        );
+        const media = yield* toolless;
+        const input = (file: boolean) =>
+          ({
+            output: "transcript",
+            track: {
+              path: track,
+              language: "en",
+              automatic: true,
+              inSpokenLanguage: true,
+              part: "subtitle:en",
+            },
+            kept: [{ from: 10_000 }],
+            file,
+            head: { title: "A talk", link: "https://fixture.test/a" },
+            site: "fixture",
+            work,
+          }) as const;
+        // Kept for search alone: the lines and what made them, no file.
+        const text = yield* makeFiles(media, input(false));
+        expect(text).toEqual({
+          _tag: "done",
+          value: {
+            files: [],
+            notices: [],
+            transcript: {
+              source: "automatic",
+              language: "en",
+              inSpokenLanguage: true,
+              madeBy: { site: "fixture", track: "subtitle:en", format: "vtt" },
+              lines: [{ at: 2_000, end: 3_000, text: "In 2024" }],
+            },
+          },
+        });
+        expect(fs.readdirSync(work)).toEqual(["in.en.vtt"]);
+        // Asked as a file: the same lines, written beside the title, link and source.
+        const file = yield* makeFiles(media, input(true));
+        expect(file).toMatchObject({
+          _tag: "done",
+          value: { files: [{ path: path.join(work, "transcript.txt") }] },
+        });
+        expect(fs.readFileSync(path.join(work, "transcript.txt"), "utf8")).toBe(
+          "A talk\nhttps://fixture.test/a\nFrom the site's automatic captions, en\n\n[0:02] In 2024\n",
+        );
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "makes no transcript from a track with no speech, too many cues or more than 50 MB, saying so for the last two",
+    () =>
+      Effect.gen(function* () {
+        const work = yield* folder;
+        const quiet = path.join(work, "quiet.en.vtt");
+        fs.writeFileSync(quiet, "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n[Music]\n");
+        const big = path.join(work, "big.en.vtt");
+        fs.writeFileSync(
+          big,
+          `WEBVTT\n\n${Array.from({ length: 200_001 }, (_, i) => `00:00:00.000 --> 00:00:00.500\ncue ${i}\n`).join("\n")}`,
+        );
+        // Over 50 MB in bytes though under it in characters: two bytes each.
+        const heavy = path.join(work, "heavy.en.srt");
+        fs.writeFileSync(
+          heavy,
+          `1\n00:00:00,000 --> 00:00:01,000\n${"é".repeat(MAX_CAPTION_BYTES / 2 + 1)}\n`,
+        );
+        const media = yield* toolless;
+        const of = (p: string) =>
+          ({
+            output: "transcript",
+            track: { path: p, automatic: false, inSpokenLanguage: false },
+            file: true,
+            head: { title: "T", link: "" },
+            site: "fixture",
+            work,
+          }) as const;
+        expect(yield* makeFiles(media, of(quiet))).toEqual({
+          _tag: "done",
+          value: { files: [], notices: [] },
+        });
+        for (const p of [big, heavy])
+          expect(yield* makeFiles(media, of(p))).toEqual({
+            _tag: "done",
+            value: { files: [], notices: [{ code: "subtitle_too_large", params: {} }] },
+          });
       }).pipe(Effect.scoped),
   );
 

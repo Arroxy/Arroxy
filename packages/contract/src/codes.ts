@@ -1462,6 +1462,11 @@ export const notices = {
     container: OwnText,
     language: SiteText,
   }),
+  // A caption track Arroxy won't read for a transcript: past 50 MB or
+  // 200,000 cues, so a hostile file can't exhaust the core.
+  subtitle_too_large: c("site", "The captions are too large to make a transcript from", {
+    language: Schema.optionalKey(SiteText),
+  }),
   // An edit of a built-in changed a value its name names, such as Smart TV
   // 1080p capped at 720p.
   rename_suggested: c("choice", "The name no longer says what {profile} sets", {
@@ -3100,6 +3105,9 @@ export const inactive = {
   no_subtitles: e("The item has no subtitles"),
   no_subtitle_languages: e("Used only with a subtitle language picked"),
   no_sound_bitrate: e("Used only where the sound is converted to MP3, M4A or Opus"),
+  // A transcript asked for, which the item's captions can't make.
+  no_captions: e("The site has no captions for this item"),
+  no_spoken_captions: e("No captions in the language it's spoken in"),
   no_chapters: e("The item has no chapters"),
   not_covered: e("SponsorBlock doesn't cover this site"),
   on_a_part: e("Not used for a part of the item"),

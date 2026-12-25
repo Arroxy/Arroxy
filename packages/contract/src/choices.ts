@@ -169,6 +169,7 @@ export const choiceFields = {
   "extras.description": Schema.Boolean,
   "extras.nfo": Schema.Boolean,
   "extras.transcript": Schema.Boolean,
+  "transcript.keep": Schema.Boolean,
   "extras.listFiles": Schema.Boolean,
   "extras.playlist": Schema.Boolean,
   // About one input: exactly these tracks, in place of the languages and

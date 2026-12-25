@@ -27,6 +27,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { codeKey } from "@arroxy/client/text";
+import { offChoice } from "@arroxy/contract/areas";
 import { choiceGroups, offeredValues, quickSettings } from "@arroxy/client/choices";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,7 +47,7 @@ import { folderPlaces, placeValue, useFolderChooser } from "@/screens/choices/Fo
 import { LanguageField } from "@/screens/choices/LanguageField";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
-import { type Action, type Plan, useStore } from "@/store";
+import { type Action, type Plan, useOffParts, useStore } from "@/store";
 import {
   type Draft,
   givenOf,
@@ -125,6 +126,7 @@ const without = (values: Draft, key: string): Draft => {
  */
 function useSettings(values: Draft, resolved: Choices | undefined, folders: number) {
   const x = useText();
+  const off = useOffParts();
   const valueText = useValueText();
   const places = folderPlaces(x.name.places).map(placeValue);
   const choices = (resolved ?? {}) as { readonly [k: string]: Resolved | undefined };
@@ -153,7 +155,7 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
         ? places
         : key === "subtitles.languages"
           ? subtitleModes(kind)
-          : offeredValues(key);
+          : offeredValues(key).filter((v) => !offChoice(off, key, v));
     const all = [...offered, "ask"];
     const options = value === undefined || all.some((o) => same(o, value)) ? all : [value, ...all];
     const name = x.t(codeKey("value", `ChoiceKey.${key}`), { defaultValue: key });

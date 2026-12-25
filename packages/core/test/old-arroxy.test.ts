@@ -1,3 +1,4 @@
+import { nothingOff } from "@arroxy/contract/areas";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -119,6 +120,7 @@ const imported = (
           resolve(layers, offer, {
             homes: machine.homes,
             home: machine.homes.downloads,
+            off: nothingOff,
             item: { site: "fixture", id: "abc123" },
             sponsorBlock: true,
             ...(more.siteType === undefined ? {} : { siteType: more.siteType }),
@@ -534,6 +536,7 @@ it.effect(
         // Shipped after the order the user dragged, they join at its end.
         "builtin.av1",
         "builtin.share",
+        "builtin.transcript",
         "builtin.everything",
         "builtin.images",
         "builtin.documents",

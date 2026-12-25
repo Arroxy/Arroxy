@@ -71,6 +71,7 @@ export const SAID: { readonly [choice: string]: (value: any) => boolean } = {
   "extras.description": always,
   "extras.nfo": always,
   "extras.transcript": always,
+  "transcript.keep": always,
   "extras.listFiles": always,
   "extras.playlist": always,
   "subtitles.languages": (v) => v === "auto" || (Array.isArray(v) && v.every(isLanguage)),

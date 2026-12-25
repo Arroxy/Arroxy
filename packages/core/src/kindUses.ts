@@ -20,6 +20,9 @@ export const partKindsOf: Readonly<Record<Made, ReadonlyArray<PartKind>>> = {
   documents: ["document"],
   files: ["file"],
   subtitles: ["subtitle"],
+  // Its parts are the item's one caption track; whether the item has one
+  // is the planner's (`transcriptTrack`), not a part kind.
+  transcript: ["subtitle"],
 };
 
 /** The kinds an explicit `kind` makes, in the order a menu lists them. */
@@ -31,6 +34,7 @@ export const madeKinds: ReadonlyArray<Made> = [
   "documents",
   "files",
   "subtitles",
+  "transcript",
 ];
 
 // Outputs with a picture that moves or stays, with a sound, and with a timeline
@@ -68,6 +72,21 @@ export const kindActs = (
 ): boolean => {
   // A file is saved as it is, with nothing made beside it.
   if (made === "files" && (key.startsWith("extras.") || key === "quality.formats")) return false;
+  // A transcript's file is all it makes: a section cuts its lines, and the
+  // names choices name it; no file of the media's and no extra besides it
+  // acts, and the transcript choices ask for a transcript to be made
+  // beside something else.
+  if (made === "transcript")
+    return !(
+      pictureKeys.has(key) ||
+      soundKeys.has(key) ||
+      /^(quality|container|convert|split|sponsorBlock|embed|subtitles|transcript)\./.test(key) ||
+      /^extras\.(subtitles|thumbnail|description|nfo|transcript)$/.test(key) ||
+      key === "cover.shape" ||
+      key === "loudness" ||
+      key === "cut"
+    );
+  if (key === "transcript.keep" || key === "extras.transcript") return sounding(made);
   if (pictureKeys.has(key)) return moving(made);
   if (soundKeys.has(key)) return sounding(made);
   // SponsorBlock cuts a picture's timeline, never audio's or a subtitle's.

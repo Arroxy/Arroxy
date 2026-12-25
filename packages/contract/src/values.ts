@@ -925,6 +925,7 @@ export const BuiltInCode = annotate(
     share: "For sharing",
     audio: "Audio only",
     subtitles: "Subtitles only",
+    transcript: "Transcript",
     everything: "Everything",
     images: "Images",
     documents: "Documents",
@@ -1171,7 +1172,9 @@ export const choiceMessages = {
   "extras.thumbnail": "The thumbnail, as JPEG",
   "extras.description": "The description, as text",
   "extras.nfo": "An NFO file for media servers",
-  "extras.transcript": "A transcript made from the sound",
+  "extras.transcript": "A transcript: text of what's said, from the site's captions",
+  "transcript.keep":
+    "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for",
   "extras.listFiles": "A list's own files, such as tvshow.nfo or an album's cover",
   "extras.playlist": "A list's .m3u",
   "subtitles.tracks":

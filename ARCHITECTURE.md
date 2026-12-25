@@ -696,7 +696,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Duplicates is a choice:** skip what is present or offline (the shipped value), skip what was ever had, deleted included, or download again.
   A recorded result whose files weren't found isn't present, and the task downloads with a notice.
   Why: Arroxy never re-downloads behind the user's back nor refuses what the user asked for.
-- **A result has a kind when it holds that kind's main output, made from exactly the parts it needs that the site still serves and the plan judging it keeps:** the picture and sound for video, the sound for audio only or a transcript, the images for images, the documents for documents, every media part for as served, and for subtitles the tracks its languages pick.
+- **A result has a kind when it holds that kind's main output, made from exactly the parts it needs that the site still serves and the plan judging it keeps:** the picture and sound for video, the sound for audio only, the images for images, the documents for documents, every media part for as served, for subtitles the tracks its languages pick, and for a transcript its caption track.
   A task that takes a part of its one input, a section or some files, or whose plan picks a clip's stretch as its section, makes a part copy: it is never had, and `begin` never answers its task `had`.
   An action's task has only a copy the same action made ("An action on a finished download", below).
   A list is never had.
@@ -708,6 +708,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: having is one comparison of what a result holds against what its plan kept, a transcript is never had through its audio, and Arroxy can't have what the site no longer serves; a converted copy sits beside the earlier one, so a subscription under a TV built-in costs disk and CPU for videos already had in another codec, which its duplicates choice and the subscription's rule still govern.
 - **Arroxy records every result per item, and a new result never replaces an earlier one** (`library.ts`, "Arroxy records every result per item"), and Library's `state` says an item's state for a kind (`library.ts`, `state`).
   A result below its quality choice gets the notice of a choice the result couldn't honor.
+- **A transcript is made from the item's own captions in the spoken language, the uploader's before the site's automatic ones, and never from a machine translation** (`planner.ts`, `transcriptTrack`; `media-transcript.ts`):
+  only a downloader says which track is in the spoken language, a track with no such mark is taken only when it is the item's one uploaded track, and the transcript records which.
+  The track is fetched by the `subtitles` step, so a refused caption request never costs the media, and what the choices ask decides the rest: the kind makes the text file as the task's main output, the extra a file beside the media, and keeping one for search, which is on as shipped, only the text Library keeps.
+  Why: an item's English track on YouTube is often a machine translation, and the requests the site limits are those.
 - **Library keeps every transcript Arroxy makes, one row per transcript, indexed whole** (`transcripts.ts`, "Library keeps every transcript Arroxy makes"):
   one module turns text into what is indexed, a user's words into a query and the index's marks into hits; nothing else writes a `MATCH` or chooses a hit.
   Search answers results, each with the hits the core chose, and reading answers passages, the paragraphs every client breaks a transcript into the same way (`media-transcript.ts`).
@@ -1301,12 +1305,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A revision counts changes to what a user can write and a task's ending or restart, never progress, holds or details filled in.
   A result's revision also moves when one of its files is found at another place, and says where its files are while one is offline or not found, so a call made before the move, or while a file was missing, is refused once it is found.
   Why: a reviewed change lands only as reviewed, no client offers an update for what no release has built, Cancel on 30 selected tasks cancels the 29 still running when another device ended one, no client believes a change was made that wasn't, and progress never makes a button stale.
-- **A release serves the areas it turns on:** an area is a part of Arroxy a release can turn off whole, and `@arroxy/contract/areas` lists the refs, choices, settings, fields, group keys and actions each owns.
+- **A release serves the areas it turns on:** an area is a part of Arroxy a release can turn off whole, and `@arroxy/contract/areas` lists the refs, choices, single values of a choice, built-in profiles, settings, fields, group keys, actions, codes and single values of any other enum each owns.
   A core started as a user's turns off the release's set; dev and test cores turn every area on, except the dev `released` scenario's.
   The served schema leaves out what an off area owns, so no CLI command names it and MCP's `describe`, which answers from the release's set with no core, lists none of it.
   The schema record names the off areas, so a client hides a control that calls no ref of its own, such as Explore's view switch.
   The core refuses a call that names anything an off area owns as `not_built`, at its path, and leaves its choices and actions out of every answer and event.
-  What an area keeps is stored whether it is on or off.
+  What an area keeps is stored whether it is on or off: a layer that sets an off choice or value gives nothing for it, as if it didn't set it, so a database written with an area on opens with it off, losing nothing and showing nothing of it, and what lies beneath decides.
+  A device or a site that holds an off profile likewise reads as having the one a new device has, or none.
   Why: work for a later release lands before it ships without reaching users, turning an area on is a one-line change with no migration, and every client hides the same parts because the core decides.
   Ruled out: a build-time flag, which leaves the release's set untested in dev builds and puts release policy in every package's build; and a core setting with no screen, which any client can find, and which `describe`, answering with no core, can't read.
 - **An action is a code and one call, with its arguments and the `revision` of the record it was read from:** a view's button, or a notice's or failure's fix.

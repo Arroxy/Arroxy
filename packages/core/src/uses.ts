@@ -66,6 +66,7 @@ const things = [
   "list",
   "clip",
   "subtitles",
+  "transcript",
   "file_name",
   "audio_only",
   "convert",
@@ -300,6 +301,8 @@ export const usesOfDownload = (d: Downloaded): ReadonlyArray<string> => {
       (d.choices["extras.subtitles"]?.value === true &&
         d.choices["extras.subtitles"].reason?.code === "subtitle_languages") ||
       set("kind", (v) => v === "subtitles"),
+    // One kept for search alone is no transcript somebody asked for.
+    transcript: set("extras.transcript", yes) || set("kind", (v) => v === "transcript"),
     // That one was given, never the name.
     file_name: set("fileName", (v) => String(objOf(v)["text"] ?? "").trim() !== ""),
     audio_only: set("kind", (v) => v === "audio"),

@@ -33,6 +33,7 @@
 
 import { skipAbout } from "./skip-about.ts";
 import { deletesMark } from "./deletes.ts";
+import { nothingOff, offChoice, type OffParts } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX } from "@arroxy/contract/base";
 import { Problem as ProblemDef } from "@arroxy/contract/calls";
 import { type In, phraseFor, registry } from "@arroxy/contract/codec";
@@ -186,6 +187,8 @@ const added: ReadonlyArray<readonly [string, string, string, Obj, string, hidden
     { kind: "video", "quality.codec": "av1", "convert.missing": true },
     "480p",
   ],
+  // The text of what's said, from the site's captions, with no media.
+  ["transcript", "documents", "other", { kind: "transcript" }, "subtitles"],
 ];
 const firstShipped: ReadonlyArray<BuiltIn> = shipped.map(
   ([code, icon, removed, group, values], i) => {
@@ -985,7 +988,12 @@ export const makeSettings = (
     computerProxy: followComputer = () => Effect.succeed({ _tag: "none" }),
     routeChanged = Effect.void,
     votes: givenVotes,
+    off = () => nothingOff,
   }: {
+    // The areas this core turns off: a built-in profile of theirs is none of
+    // its profiles, though what was changed of it, and a device that picked
+    // it, stay stored.
+    readonly off?: () => OffParts;
     // Which language a device's person asked for has no words, and whether
     // a vote for it went (votes.ts); none, as in tests of settings alone,
     // takes no votes and has Arroxy's languages.
@@ -1097,7 +1105,12 @@ export const makeSettings = (
   );
   const layerRow = (key: string) =>
     Effect.map(sql<LayerRow>`SELECT * FROM settings_layers WHERE key = ${key}`, (rows) => rows[0]);
+  const isOffProfile = (key: string) => off().builtIns.has(key);
+  // The profile whoever holds `key` reads: the one a new device has, where
+  // this core turns the one it holds off.
+  const profileRead = (key: string) => (isOffProfile(key) ? STARTING_PROFILE : key);
   const profileOf = (key: string, row: LayerRow | undefined): ProfileNow | undefined => {
+    if (isOffProfile(key)) return undefined;
     const builtIn = builtIns.get(key);
     if (row === undefined)
       return builtIn === undefined
@@ -1319,9 +1332,17 @@ export const makeSettings = (
       sql<DeviceRow>`
         SELECT *, rowid = (SELECT min(rowid) FROM settings_devices) AS first
         FROM settings_devices WHERE id = ${id}`,
-      // A language of "" is unset: older clients wrote it for "Like the
-      // system", and rows already hold it.
-      (rows) => (rows[0]?.language === "" ? { ...rows[0], language: null } : rows[0]),
+      (rows) => {
+        const d = rows[0];
+        if (d === undefined) return undefined;
+        return {
+          ...d,
+          // A language of "" is unset: older clients wrote it for "Like the
+          // system", and rows already hold it.
+          ...(d.language === "" ? { language: null } : {}),
+          active_profile: d.active_profile === null ? null : profileRead(d.active_profile),
+        };
+      },
     );
   // A device's profile: always one; a device the core doesn't know
   // reads as a new one's.
@@ -2509,7 +2530,10 @@ export const makeSettings = (
       // An `ask` is never a row, nor is the library type, which decides which
       // library type's defaults every other choice reads.
       const rows = Object.entries(values)
-        .filter(([k, v]) => v !== "ask" && k !== "libraryType" && !same(defaults[k], v))
+        .filter(
+          ([k, v]) =>
+            v !== "ask" && k !== "libraryType" && !same(defaults[k], v) && !offChoice(off(), k, v),
+        )
         .map(([k, v]) => ({
           choice: k,
           layer: "profile",
@@ -2544,7 +2568,7 @@ export const makeSettings = (
       // row's own action leaves out every other choice.
       const call = (of: typeof rows, own: boolean) => {
         const taken = new Set(of.map((x) => x.choice));
-        const omit = own ? choiceKeys.filter((k) => !taken.has(k)) : [];
+        const omit = own ? choiceKeys.filter((k) => !taken.has(k) && !offChoice(off(), k)) : [];
         return editCall(
           [
             {
@@ -3110,8 +3134,14 @@ export const makeSettings = (
   // with one.  A removed profile is never a site's: a write naming one is
   // refused, offering its Restore, and removing a profile forgets it on
   // every site in the same write ("Removing a profile").
+  // One that remembers a profile this core turns off reads as remembering none.
+  const siteShown = (r: SiteRow): SiteRow =>
+    r.profile !== null && isOffProfile(r.profile) ? { ...r, profile: null } : r;
   const siteRow = (site: string) =>
-    Effect.map(sql<SiteRow>`SELECT * FROM settings_sites WHERE site = ${site}`, (rows) => rows[0]);
+    Effect.map(
+      sql<SiteRow>`SELECT * FROM settings_sites WHERE site = ${site}`,
+      (rows) => rows[0] && siteShown(rows[0]),
+    );
   // The profile each of `sites` remembers, by site; a site with none is left out.
   const siteProfiles = (sites: Iterable<string>) =>
     Effect.gen(function* () {
@@ -3156,6 +3186,7 @@ export const makeSettings = (
     Effect.map(sql<SiteRow>`SELECT * FROM settings_sites ORDER BY site`, (rows) => {
       const text = where.text?.toLowerCase();
       return rows
+        .map(siteShown)
         .filter(
           (r) =>
             (where.ids === undefined ? r.profile !== null : where.ids.includes(r.site)) &&
@@ -3265,6 +3296,7 @@ export const makeSettings = (
   return {
     // What the planner and Tasks read.
     siteProfiles,
+    profileRead,
     siteRecord,
     sitePlaces,
     siteKeyOf,

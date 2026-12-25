@@ -90,6 +90,7 @@ import { mark, oldestView, sameData, type Snapshot, startOf } from "./db.ts";
 import { clearsWords, english, fixWords, said } from "./english.ts";
 import { choiceMessages, settingFields } from "@arroxy/contract/values";
 import type { FixSource } from "./signins.ts";
+import { type Area, partsOff } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
 import { choiceOptions, noneKeys, profileHolds } from "@arroxy/contract/choices";
 import { compareNames } from "@arroxy/contract/order";
@@ -194,6 +195,8 @@ import {
   type SplitInput,
 } from "./media.ts";
 import { artistLine } from "./media-text.ts";
+import type { Transcribed } from "./media-transcript.ts";
+import type { Outcome as TranscriptOutcome, TranscriptMissing } from "./transcripts.ts";
 import {
   type NamingPlan,
   type OutputFacts,
@@ -625,6 +628,9 @@ export interface TasksEnv {
   readonly home: string; // the core user's home folder, which `~/` names
   readonly homes: Homes;
   readonly locale: string;
+  // The areas this core turns off, whose choices act on nothing; none, as
+  // in a dev or test core.
+  readonly off?: ReadonlyArray<Area>;
   readonly folderState: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
   readonly follow: (folder: string) => Effect.Effect<string>;
   // A work folder is kept as its volume and its path within it, which `at`
@@ -1627,9 +1633,16 @@ const ownStepsOf = (plan: Plan): ReadonlyArray<StepKey> => {
   return [...new Set([...made, ...outputKeys])].map((k) => `output:${k}` as const);
 };
 
+// Whether `o` is the task's main output, which Library records as its
+// media: the media's own, or a transcript task's transcript.  What decides it
+// is the output's required flag, never what it is made from.
+const isMainOutput = (plan: Plan, o: PlannedOutput): boolean =>
+  o.output === "media" || (plan.made === "transcript" && o.required);
+
 // The main output's step: its fetch, or a subtitles-only task's subtitles.
 export const mainStepOf = (plan: Plan): StepKey =>
-  plan.steps?.find((x) => x.main)?.step ?? (plan.made === "subtitles" ? "subtitles" : "fetch");
+  plan.steps?.find((x) => x.main)?.step ??
+  (plan.made === "subtitles" || plan.made === "transcript" ? "subtitles" : "fetch");
 // The slot role a step's request takes (sites.ts, `resourceOf`): the main
 // output's step fetches as the main one, whatever the epoch, a rework's or
 // an action's included, so its hold and its record's `resource` agree.
@@ -2421,6 +2434,7 @@ export const makeTasks = (
 ) => {
   const files = env.files;
   const toLog: Log["tell"] = env.tell ?? (() => Effect.void);
+  const offParts = partsOff(env.off ?? []);
   // A task held on another shows that task's moves and who moves it next.
   // `waiting`: by task, the tasks whose step got such a hold on
   // it, while that is its last hold; `shown`: what their holds last showed
@@ -2698,6 +2712,20 @@ export const makeTasks = (
   // listed its own list is Lists' to say, for those not probed yet.
   const readFacts = (query: string, params: ReadonlyArray<string | number> = []) =>
     Effect.flatMap(sql.unsafe<Stored<TaskFacts>>(query, params), withLists);
+  // A profile this core turns off reads as `settings.profileRead` says, in
+  // place, on every add and task as it is read; what is stored stays.
+  const profileShown = <
+    R extends { readonly profile: string | null; readonly follow?: Follow | undefined },
+  >(
+    r: R,
+  ): R => {
+    if (offParts.builtIns.size === 0) return r;
+    const row = r as { profile: string | null; follow?: Follow | undefined };
+    if (row.profile !== null) row.profile = settings.profileRead(row.profile);
+    if (row.follow !== undefined)
+      row.follow = { ...row.follow, profile: settings.profileRead(row.follow.profile) };
+    return r;
+  };
   // The parts of a stored row the database doesn't say.
   const withLists = <R extends LightFacts>(rows: ReadonlyArray<Stored<R>>) =>
     Effect.map(
@@ -2710,7 +2738,7 @@ export const makeTasks = (
           const row = r as unknown as { listed: boolean; follow: Follow | undefined };
           row.listed = listed.has(r.id);
           row.follow = r.follows === null ? undefined : parse<Follow>(r.follows);
-          return row as unknown as R;
+          return profileShown(row as unknown as R);
         }),
     );
 
@@ -2765,7 +2793,7 @@ export const makeTasks = (
       const every: EveryTask = {
         rows,
         byId: new Map(rows.map((t) => [t.id, t])),
-        adds: new Map(adds.map((a) => [a.key, a])),
+        adds: new Map(adds.map((a) => [a.key, profileShown(a)])),
       };
       lastEvery = { data, every };
       letGo.refresh();
@@ -2881,12 +2909,15 @@ export const makeTasks = (
     },
   );
   const addRow = (key: string) =>
-    Effect.map(sql<AddRow>`SELECT * FROM tasks_adds WHERE key = ${key}`, (r) => r[0]);
+    Effect.map(
+      sql<AddRow>`SELECT * FROM tasks_adds WHERE key = ${key}`,
+      (r) => r[0] && profileShown(r[0]),
+    );
   const addsOf = (keys: ReadonlyArray<string>) =>
     Effect.map(
       sql<AddRow>`SELECT * FROM tasks_adds
         WHERE key IN (SELECT value FROM json_each(${JSON.stringify([...new Set(keys)])}))`,
-      (rows): ReadonlyMap<string, AddRow> => new Map(rows.map((a) => [a.key, a])),
+      (rows): ReadonlyMap<string, AddRow> => new Map(rows.map((a) => [a.key, profileShown(a)])),
     );
   const queueRow = Effect.map(
     sql<QueueRow>`SELECT want, want_at, want_device, want_client, revision FROM tasks_queue WHERE one = 1`,
@@ -3301,7 +3332,7 @@ export const makeTasks = (
   // itself, which the entry follows (`Follow`) rather than copies; none when
   // neither has one; `null` is Your defaults.
   const entryProfileOf = (l: TaskFacts, given?: string): string | null | undefined => {
-    if (given !== undefined) return given;
+    if (given !== undefined) return settings.profileRead(given);
     return l.profile_own === 1 ? l.profile : l.follow?.profile;
   };
   // What a kept entry's task of list task `id` would make (lists.ts,
@@ -3354,6 +3385,7 @@ export const makeTasks = (
     return {
       homes: env.homes,
       home: env.home,
+      off: offParts,
       ...(isListTask(t) ? { list: true as const } : {}),
       ...(sourceOf(t) === undefined || remakes(t) ? {} : { copies: true as const }),
       language: a.language ?? env.locale,
@@ -4143,6 +4175,7 @@ export const makeTasks = (
       const known = {
         homes: env.homes,
         home: env.home,
+        off: offParts,
         language,
         sponsorBlock: false,
         beside: place.beside,
@@ -4553,7 +4586,9 @@ export const makeTasks = (
               ? own
                   .filter((o) => o.output === "media")
                   .every((o) => ownMade(o) !== undefined || rowOf(o)?.state === "not_made")
-              : (!needsPass || passRow !== undefined) && (!splitting || split !== undefined)));
+              : plan.made === "transcript"
+                ? own.filter((o) => o.required).every((o) => ownMade(o) !== undefined)
+                : (!needsPass || passRow !== undefined) && (!splitting || split !== undefined)));
       const outputs = own.map((o) => {
         const row = rowOf(o);
         const made = ownMade(o);
@@ -4565,14 +4600,15 @@ export const makeTasks = (
               ? "not_made"
               : made !== undefined
                 ? "made"
-                : o.output === "media"
+                : isMainOutput(plan, o)
                   ? mainDone
                     ? "ready"
                     : "waiting"
                   : source?.state === "not_made"
                     ? "blocked"
                     : (source === undefined || source.state === "done") &&
-                        (!outputMakers[outputKeyOf(o)].afterMedia || mediaMade)
+                        (!outputMakers[outputKeyOf(o)].afterMedia || mediaMade) &&
+                        (outputMakers[outputKeyOf(o)].afterDelivery !== true || mediaDelivered)
                       ? "ready"
                       : "waiting";
         return { o, state, made };
@@ -5258,7 +5294,10 @@ export const makeTasks = (
       out.push("split");
     const toMake = w.outputs.some((x) => x.state === "ready");
     // A subtitles-only task's media is its tracks as files of their own.
-    if (w.mediaMade || (w.plan.made === "subtitles" && w.mainDone))
+    if (
+      w.mediaMade ||
+      ((w.plan.made === "subtitles" || w.plan.made === "transcript") && w.mainDone)
+    )
       for (const key of outputKeys)
         if (w.outputs.some((x) => x.state === "ready" && outputKeyOf(x.o) === key))
           out.push(`output:${key}`);
@@ -5430,6 +5469,9 @@ export const makeTasks = (
     w: Work,
     which: ReadonlyArray<Work["outputs"][number]>,
     reason: Obj,
+    // Why a transcript among them has none, for its result to record, or
+    // `none` to record nothing (`captionsMissing`).
+    missing: TranscriptMissing | "none",
   ) =>
     Effect.gen(function* () {
       const at = yield* now;
@@ -5437,6 +5479,16 @@ export const makeTasks = (
         yield* sql`
           INSERT OR REPLACE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
           VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, 0, 'not_made', NULL, ${at})`;
+        if (x.o.output === "transcript") {
+          // Recorded on the result, for it to say why it has none and for
+          // Make a transcript to ask again; a transcript kept for search
+          // alone is quiet.
+          if (missing !== "none") {
+            yield* setStepEnd(t.id, t.epoch, "transcript", "done", { missing });
+            yield* recordTranscriptOf(t, w.mediaResult, undefined, w);
+          }
+          if (!transcriptFileAsked(w)) continue;
+        }
         yield* notice(t.id, t.epoch, "extra_not_made", {
           output: x.o.output,
           ...(x.o.part === undefined ? {} : { part: x.o.part }),
@@ -5445,6 +5497,20 @@ export const makeTasks = (
         });
       }
     });
+  // What a result records of a transcript not made because `step` ended
+  // for `reason`: that the site didn't send its captions only when their
+  // fetch ended on the site's side (a site's refusal, no answer from it, or
+  // the downloader failing to fetch them), which asking again later may
+  // change.  Anything else, such as a full folder, a tool missing on this
+  // computer or a sign-in, records nothing: the notice of the extra not
+  // made says why.  The step is checked so that an output read from
+  // another step never claims the site's side.
+  const captionsMissing = (step: StepKey | undefined, reason: Obj): "captions_not_sent" | "none" =>
+    step === "subtitles" &&
+    (causeOfReason(reason) === "site" || siteFetchEnds.has(String(reason["code"])))
+      ? "captions_not_sent"
+      : "none";
+  const siteFetchEnds: ReadonlySet<string> = new Set(["engine_error", "no_answer"]);
   // An extra's step that ended without its file, or that the task stops
   // waiting for: its outputs not made, its own record kept for the epoch.
   const extraEnded = (t: TaskRow, step: StepKey, reason: Obj) =>
@@ -5460,6 +5526,7 @@ export const makeTasks = (
             x.o.from.includes(step as never) && x.state !== "delivered" && x.state !== "not_made",
         ),
         reason,
+        captionsMissing(step, reason),
       );
     });
   const reasonOf = (h: { readonly code: string; readonly params: Obj }): Obj =>
@@ -5486,7 +5553,7 @@ export const makeTasks = (
             return yield* Effect.die(
               `task ${t.id}: ${x.o.output} is blocked on a step that ended with no reason`,
             );
-          yield* notMadeOutputs(t, w, [x], r.reason);
+          yield* notMadeOutputs(t, w, [x], r.reason, captionsMissing(e?.step.step, r.reason));
         }
         changed = true;
       }
@@ -5516,7 +5583,7 @@ export const makeTasks = (
         if (hold === undefined || runningStep(ref) || extraWaitsOut.has(hold.code)) continue;
         if (which.length === 0) continue;
         yield* dispatcher().withdraw(ref);
-        yield* notMadeOutputs(t, w, which, reasonOf(hold));
+        yield* notMadeOutputs(t, w, which, reasonOf(hold), "none");
         changed = true;
       }
       return changed;
@@ -6865,6 +6932,7 @@ export const makeTasks = (
     sql,
     library,
     sites,
+    off: offParts,
     // A paste's links, the add's top-level tasks, read by the index on
     // them, so a walk that screens many entries reads only those few.
     pastedAs: (add) =>
@@ -7966,6 +8034,85 @@ export const makeTasks = (
         }).pipe(failOnDefect(step.task), Effect.asVoid),
     );
 
+  // The stretches of the media the pass kept, when it cut.
+  const passKept = (w: Work): ReadonlyArray<KeptStretch> | undefined =>
+    (w.passEnd?.cut as { readonly kept?: ReadonlyArray<KeptStretch> } | undefined)?.kept;
+  // Whether the task asked for a transcript as a file: the kind or the extra,
+  // not keeping one for search alone.
+  const transcriptFileAsked = (w: Work) =>
+    w.plan.made === "transcript" || w.plan.choices["extras.transcript"]?.value === true;
+
+  // What a transcript's step came to, held until its result exists: the
+  // text made, or why there is none.  Library keeps it with the result
+  // (`recordTranscript`), the one write that gives a result a transcript.
+  // `checked`: the planner's reason there is none, recorded once, when the
+  // media is delivered.
+  // A transcript cut as the media was follows the delivered file's timeline,
+  // which it records (`timedTo`); one made of the whole item, or of a section
+  // by itself, follows the site's.
+  const recordTranscriptOf = (
+    t: TaskRow,
+    result: string | undefined,
+    checked?: TranscriptMissing,
+    w?: Work,
+  ) =>
+    Effect.gen(function* () {
+      if (result === undefined) return;
+      const rows = yield* sql<{ data: string | null }>`
+        SELECT data FROM tasks_steps WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = 'transcript'`;
+      const data = parse<{ made?: Transcribed; missing?: TranscriptMissing }>(
+        rows[0]?.data ?? null,
+      );
+      const cut = w !== undefined && w.plan.made !== "transcript" && passKept(w) !== undefined;
+      const timedTo = cut
+        ? (yield* library.filesOf(result)).find((f) => f.output === "media")?.path
+        : undefined;
+      const outcome: TranscriptOutcome | undefined =
+        data?.made !== undefined
+          ? { _tag: "made", ...data.made, ...(timedTo === undefined ? {} : { timedTo }) }
+          : data?.missing !== undefined
+            ? { _tag: "missing", reason: data.missing }
+            : checked === undefined
+              ? undefined
+              : { _tag: "missing", reason: checked };
+      if (outcome === undefined) return;
+      yield* library.recordTranscript(result, outcome, yield* now);
+      yield* sql`DELETE FROM tasks_steps
+        WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = 'transcript'`;
+    });
+
+  // The transcript step made its text, or nothing.  The text waits for its
+  // result; a transcript no file of which is asked for ends there, as
+  // delivered, since nothing moves.  False when nothing was made of a
+  // transcript the task is for, which fails it.
+  const onTranscriptMade = (t: TaskRow, w: Work, x: Work["outputs"][number], made: MadeFiles) =>
+    Effect.gen(function* () {
+      if (made.transcript === undefined) {
+        const reason = { code: "pass_failed", params: { tool: "arroxy", output: "transcript" } };
+        if (x.o.required) return false;
+        // A track too large to read says nothing of the site's captions; one
+        // with no line of speech in it is none.
+        const tooLarge = made.notices.some((n) => n.code === "subtitle_too_large");
+        yield* notMadeOutputs(t, w, [x], reason, tooLarge ? "none" : "no_captions");
+        return true;
+      }
+      yield* setStepEnd(t.id, t.epoch, "transcript", "done", { made: made.transcript });
+      const file = made.files[0];
+      if (file !== undefined)
+        yield* sql`
+          INSERT INTO tasks_files (task, epoch, step, path, parts, output, complete)
+          VALUES (${t.id}, ${t.epoch}, 'output', ${inWork(t.id, file.path)},
+            ${JSON.stringify(x.o.part === undefined ? [] : [x.o.part])}, 'transcript', 1)
+          ON CONFLICT (task, epoch, step, path) DO UPDATE SET complete = 1`;
+      else
+        yield* sql`
+          INSERT OR REPLACE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
+          VALUES (${t.id}, ${t.epoch}, 'transcript', ${x.o.part ?? ""}, 0, 'delivered',
+            ${w.mediaResult ?? null}, ${yield* now})`;
+      yield* recordTranscriptOf(t, w.mediaResult, undefined, w);
+      return true;
+    }).pipe(sql.withTransaction);
+
   // The step of one of Media's outputs ended, for the planned outputs it
   // makes (`outputKeyOf`).  A required output failing, such as a
   // subtitles-only task's media, fails the task; an extra's failure is its
@@ -7992,7 +8139,21 @@ export const makeTasks = (
             w,
             of.filter((x) => x.state !== "delivered" && x.state !== "not_made"),
             reasonOf(failure),
+            "none",
           );
+          return yield* advanceU(t.id);
+        }
+        if (key === "transcript") {
+          const x = of[0];
+          if (x === undefined) return;
+          if (transcriptFileAsked(w))
+            for (const n of e.value.notices) yield* notice(t.id, t.epoch, n.code, n.params);
+          if (!(yield* onTranscriptMade(t, w, x, e.value)))
+            return yield* end(t.id, "failed", {
+              code: "pass_failed",
+              params: { tool: "arroxy", output: key },
+            });
+          yield* hub.publish({ type: "task", key: t.id });
           return yield* advanceU(t.id);
         }
         // Each subtitle file is its track's; any other file is its one
@@ -8069,7 +8230,8 @@ export const makeTasks = (
     return named === undefined
       ? undefined
       : {
-          output: x.o.output,
+          // A transcript task's transcript is its media, as Library records it.
+          output: isMainOutput(w.plan, x.o) ? "media" : x.o.output,
           parts,
           from: x.made.path,
           ...(part === undefined ? {} : { part }),
@@ -8413,6 +8575,7 @@ export const makeTasks = (
           w,
           w.outputs.filter((x) => x.state !== "delivered" && x.state !== "not_made"),
           g.failure,
+          "none",
         );
         yield* advanceU(t.id);
         return { _tag: "ended" } as const;
@@ -8550,7 +8713,7 @@ export const makeTasks = (
         );
         const lacking = w.outputs.filter(
           (x) =>
-            x.o.output !== "media" &&
+            !isMainOutput(w.plan, x.o) &&
             !has.has(outKey(x.o.output, x.o.part)) &&
             x.state !== "delivered" &&
             x.state !== "not_made",
@@ -8563,6 +8726,13 @@ export const makeTasks = (
           yield* sql`
             INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
             VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${begun.result}, ${at})`;
+          // A transcript task's transcript is its media, which the result has.
+          for (const x of w.outputs)
+            if (isMainOutput(w.plan, x.o) && x.o.output !== "media")
+              yield* sql`
+                INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
+                VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, 1, 'delivered',
+                  ${begun.result}, ${at})`;
           // A subtitles-only task's media is its tracks: those the result
           // records are delivered, and one it was made without stays not made.
           const own = w.outputs.filter((x) => x.o.output === "media");
@@ -8579,7 +8749,7 @@ export const makeTasks = (
                 ${made ? "delivered" : "not_made"}, ${made ? begun.result : null}, ${at})`;
           }
           for (const x of w.outputs)
-            if (x.o.output !== "media" && has.has(outKey(x.o.output, x.o.part)))
+            if (!isMainOutput(w.plan, x.o) && has.has(outKey(x.o.output, x.o.part)))
               yield* sql`
                 INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
                 VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, 0, 'delivered',
@@ -8638,7 +8808,7 @@ export const makeTasks = (
           Effect.gen(function* () {
             yield* recordHad;
             if (!begun.own) yield* notice(t.id, t.epoch, "duplicate", { kind });
-            if (unmade !== undefined) yield* notMadeOutputs(t, w, lacking, unmade);
+            if (unmade !== undefined) yield* notMadeOutputs(t, w, lacking, unmade, "none");
             else {
               // An extra the result records whose file isn't found any more is
               // made again with a notice (ARCHITECTURE.md, Tasks, "A restart").
@@ -8931,7 +9101,7 @@ export const makeTasks = (
           if (made._tag !== "failed") return made;
           reason = made.failure;
         }
-        yield* sql.withTransaction(notMadeOutputs(t, w, open, reason));
+        yield* sql.withTransaction(notMadeOutputs(t, w, open, reason, "none"));
       }
       yield* hub.publish({ type: "task", key: t.id });
       yield* advanceU(t.id);
@@ -9425,8 +9595,9 @@ export const makeTasks = (
         // files by their place in it, and cores before 1.0.0 could record a
         // track's file as another's, which left a track ready for ever.
         const of = mine.filter((x) => x.state === "ready" || x.state === "made");
-        // A subtitles-only task's own subtitle tracks are its media.
-        const asMedia = of.some((x) => x.o.output === "media");
+        // A subtitles-only task's own subtitle tracks are its media, and a
+        // transcript task's transcript is.
+        const asMedia = of.some((x) => isMainOutput(w.plan, x.o));
         // What the output reads, as its entry declares: the files a fetch
         // left (each subtitle track by the part the plan names), the
         // stretches the pass kept, and the offer.
@@ -9442,26 +9613,51 @@ export const makeTasks = (
                   }))
               : (w.extraOf(maker.reads.fetched)?.files ?? []);
         const fetched =
-          maker.reads.fetched === "subtitles"
-            ? of.flatMap((x) => {
-                const tr = w.plan.subtitles?.tracks.find((s) => s.part === x.o.part);
+          step.output === "transcript"
+            ? // The track by the part the plan names, as the offer describes it.
+              of.flatMap((x) => {
+                const part = w.offer.parts.find((p) => p.id === x.o.part);
                 const f = got.find((g) => g.parts.includes(x.o.part ?? ""));
-                return tr === undefined || f === undefined
+                return part === undefined || f === undefined
                   ? []
                   : [
                       {
                         path: f.path,
-                        part: tr.part,
-                        language: tr.language,
-                        automatic: tr.automatic,
+                        ...(part.language === undefined ? {} : { language: part.language }),
+                        automatic: part.automatic === true,
+                        inSpokenLanguage: part.inSpokenLanguage === true,
+                        part: part.id,
                       },
                     ];
               })
-            : got.slice(0, 1).map((f) => ({ path: f.path }));
+            : maker.reads.fetched === "subtitles"
+              ? of.flatMap((x) => {
+                  const tr = w.plan.subtitles?.tracks.find((s) => s.part === x.o.part);
+                  const f = got.find((g) => g.parts.includes(x.o.part ?? ""));
+                  return tr === undefined || f === undefined
+                    ? []
+                    : [
+                        {
+                          path: f.path,
+                          part: tr.part,
+                          language: tr.language,
+                          automatic: tr.automatic,
+                        },
+                      ];
+                })
+              : got.slice(0, 1).map((f) => ({ path: f.path }));
         // Subtitle files are cut by the stretches the pass kept, which the
         // picture's keyframes moved, never by the stretches asked.
-        const kept = (w.passEnd?.cut as { readonly kept?: ReadonlyArray<KeptStretch> } | undefined)
-          ?.kept;
+        // A transcript alone is cut by the section asked, as no pass cut it.
+        const kept =
+          w.plan.made === "transcript" && w.plan.section !== undefined
+            ? [
+                {
+                  from: w.plan.section.from ?? 0,
+                  ...(w.plan.section.to === undefined ? {} : { to: w.plan.section.to }),
+                },
+              ]
+            : (w.passEnd?.cut as { readonly kept?: ReadonlyArray<KeptStretch> } | undefined)?.kept;
         const header = w.offer.list;
         // One made for a file delivered before asks the file's record.
         const own =
@@ -9474,13 +9670,28 @@ export const makeTasks = (
           work,
           fetched,
           subtitleFormat: w.plan.subtitles?.format ?? "srt",
-          ...(maker.reads.kept === undefined || kept === undefined || asMedia ? {} : { kept }),
+          // The transcript's file is asked by the kind and the extra; keeping
+          // one for search alone writes none.
+          file:
+            asMedia ||
+            (w.plan.choices["extras.transcript"]?.value === true &&
+              of.some((x) => x.o.output === "transcript")),
+          ...(maker.reads.kept === undefined ||
+          kept === undefined ||
+          (asMedia && w.plan.made !== "transcript")
+            ? {}
+            : { kept }),
           offer: {
             libraryType: t.wf_type ?? w.plan.libraryType.value,
             catalog: w.offer.catalog,
             ...(own === undefined ? {} : { own }),
             ...(w.offer.description === undefined ? {} : { description: w.offer.description }),
             ...(w.offer.duration === undefined ? {} : { duration: w.offer.duration }),
+            ...(w.offer.catalog.title === undefined ? {} : { title: w.offer.catalog.title }),
+            link: w.offer.link,
+            ...(w.offer.chapters === undefined
+              ? {}
+              : { chapters: w.offer.chapters.map((c) => c.start) }),
             site: t.item_site,
             id: t.item_id,
             // A list's NFO, from the list's own offer.
@@ -9525,7 +9736,7 @@ export const makeTasks = (
           ? yield* library.filesOf(w.mediaResult)
           : [];
       const extras = w.outputs
-        .filter((x) => x.state === "made" && x.o.output !== "media")
+        .filter((x) => x.state === "made" && !isMainOutput(w.plan, x.o))
         .flatMap((x) => {
           const d = ownDelivering(w, x, beside);
           return d === undefined ? [] : [d];
@@ -9547,9 +9758,9 @@ export const makeTasks = (
         return yield* startDelivery(t, { to: "beside", result, files: extras });
       }
       const mediaFiles: ReadonlyArray<DeliveryFile> =
-        w.plan.made === "subtitles"
+        w.plan.made === "subtitles" || w.plan.made === "transcript"
           ? w.outputs
-              .filter((x) => x.o.output === "media")
+              .filter((x) => isMainOutput(w.plan, x.o))
               .flatMap((x) => {
                 const d = ownDelivering(w, x, beside);
                 return d === undefined ? [] : [d];
@@ -9960,7 +10171,7 @@ export const makeTasks = (
               );
               if (w === undefined || extra === undefined)
                 return yield* end(t.id, "failed", failure);
-              yield* notMadeOutputs(t, w, [extra], failure);
+              yield* notMadeOutputs(t, w, [extra], failure, "none");
               return yield* advanceU(t.id);
             }
             // A chapter's file gone: the split makes them all again, from
@@ -9999,6 +10210,9 @@ export const makeTasks = (
                 INSERT OR REPLACE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
                 VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, ${x.o.required ? 1 : 0},
                   'delivered', ${"result" in r ? r.result : null}, ${at})`;
+          // The result's transcript, or why it has none, now that it exists.
+          if (w !== undefined && first && "result" in r)
+            yield* recordTranscriptOf(t, r.result, w.plan.transcriptChecked, w);
           // What couldn't move beside the result ends as an extra not made.
           if (w !== undefined)
             for (const n of r.notMade ?? []) {
@@ -10007,7 +10221,7 @@ export const makeTasks = (
                   o.state === "made" &&
                   relInWork(t.id, o.made?.path ?? "") === relInWork(t.id, n.from),
               );
-              if (x !== undefined) yield* notMadeOutputs(t, w, [x], reasonOf(n.reason));
+              if (x !== undefined) yield* notMadeOutputs(t, w, [x], reasonOf(n.reason), "none");
             }
           for (const f of r.files)
             if (f.renamed)
@@ -13237,8 +13451,14 @@ export const makeTasks = (
         ) || (yield* library.deliveringResult(id));
       const up = yield* ancestorsOf(id);
       // Its list's layer stays for the entries under it; so does the profile
-      // they read through it, each taking it as its own once it goes.
-      const reads = entryProfileOf(t);
+      // they read through it, each taking it as its own once it goes: the one
+      // stored, also where this core turns it off (`profileShown`).
+      const owner = t.profile_own === 1 ? t.id : t.follow?.id;
+      const reads =
+        owner === undefined
+          ? undefined
+          : (yield* sql<{ profile: string | null }>`
+              SELECT profile FROM tasks_tasks WHERE id = ${owner}`)[0]?.profile;
       if (reads !== undefined) {
         const kept = yield* sql<{ id: string }>`
           UPDATE tasks_tasks SET profile = ${reads}, profile_own = 1, revision = revision + 1
@@ -17271,7 +17491,8 @@ export const makeTasks = (
         x === "subtitles" ||
         x === "thumbnail" ||
         x === "description" ||
-        x === "metadata",
+        x === "metadata" ||
+        x === "transcript",
     ),
     ...(o.vr === undefined ? {} : { vr: o.vr }),
     ...offerTimeline(o),
@@ -17738,7 +17959,7 @@ export const makeTasks = (
                   pin,
                 }),
                 undefined,
-                { homes: env.homes, home: env.home },
+                { homes: env.homes, home: env.home, off: offParts },
               )
             : yield* planOf(t, a);
         const duplicates = plan.choices["duplicates"]?.value as Duplicates | undefined;
@@ -18046,7 +18267,8 @@ export const makeTasks = (
       const allDelivered = deliveredDone && allOwnDelivered;
       // Where a failed task stopped: the first step not done.
       const mainKind: StepKey =
-        w?.main?.step ?? (plan.made === "subtitles" ? "subtitles" : "fetch");
+        w?.main?.step ??
+        (plan.made === "subtitles" || plan.made === "transcript" ? "subtitles" : "fetch");
       const failedAt: StepKey = !probeDone
         ? "probe"
         : !mainDone
@@ -19808,6 +20030,7 @@ export const makeTasks = (
         known = {
           homes: env.homes,
           home: env.home,
+          off: offParts,
           language:
             (session === undefined ? undefined : yield* settings.languageOf(session.device)) ??
             env.locale,
@@ -20874,6 +21097,7 @@ export const makeTasks = (
           const known: Known = {
             homes: env.homes,
             home: env.home,
+            off: offParts,
             language,
             sponsorBlock: sites().rules.sponsorBlockCovers(String(input["site"] ?? "")),
             ...(libraryType === undefined ? {} : { siteType: libraryType }),
@@ -20937,7 +21161,11 @@ export const makeTasks = (
         // before any link is given.
         if (of._tag === "add" && inputs.length === 0) {
           const { layers, acts } = yield* underOf(profile);
-          const p = sampled(layers, { homes: env.homes, home: env.home, language }, sample);
+          const p = sampled(
+            layers,
+            { homes: env.homes, home: env.home, off: offParts, language },
+            sample,
+          );
           planned.push(
             yield* plannedOf({
               offer: "sample",
@@ -21123,6 +21351,7 @@ export const makeTasks = (
           {
             homes: env.homes,
             home: env.home,
+            off: offParts,
             language,
             ...(typed === undefined ? {} : { picked: typed }),
           },

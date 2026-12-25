@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { useFittingPlaceholder } from "@/hooks/use-fitting-placeholder";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { useStore } from "@/store";
+import { useOffParts, useStore } from "@/store";
 import { type Editor, type EditorInput, type Line, editorOf, rowOf } from "@/view/choiceEditor";
 import { type Below, type Beneath, type Here, choiceGroups, legendLayers } from "@/view/choices";
 import { EditAtCtx, useEditLayer } from "@/view/editLayer";
@@ -37,7 +37,7 @@ import { kindDot, kindText } from "./layerColors";
 import { SectionIcon, isSection } from "./SectionIcon";
 import type { NamePiece } from "./words";
 
-type Props = Omit<EditorInput, "below" | "edit" | "profile" | "led" | "pins" | "query"> & {
+type Props = Omit<EditorInput, "below" | "edit" | "profile" | "led" | "pins" | "query" | "off"> & {
   /**
    * What the layers beneath give each choice, from `plan` (`beneathFrom`).
    * While `plan` is on its way the editor shows the wait, not rows
@@ -71,6 +71,7 @@ export function ChoiceEditor({
 }: Props) {
   const x = useText();
   const s = useStore();
+  const off = useOffParts();
   const edit = useEditLayer();
   const pins = usePins();
   // The choice a link led to, which shows its row until the person closes its section; that keeps nothing.
@@ -131,6 +132,7 @@ export function ChoiceEditor({
   const { below } = beneath;
   const editor = editorOf(x, {
     ...input,
+    off,
     below,
     edit,
     led,

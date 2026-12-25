@@ -1,3 +1,4 @@
+import { nothingOff } from "@arroxy/contract/areas";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
@@ -39,7 +40,12 @@ const homes: Homes = {
 type Draft = Omit<Layers, "types"> & { readonly types?: Layers["types"] };
 const layers = (l: Draft = {}): Layers => ({ types: {}, ...l });
 type More = Omit<Partial<Known>, "homes" | "home">;
-const known = (more: More = {}): Known => ({ homes, home: home(), ...more });
+const known = (more: More = {}): Known => ({
+  homes,
+  home: home(),
+  off: nothingOff,
+  ...more,
+});
 
 const offer = (
   parts: ReadonlyArray<Part>,
@@ -93,6 +99,8 @@ const dash = offer(
 );
 const plan = (l: Draft, o: Offer = dash, language?: string) =>
   resolve(layers(l), o, known(language === undefined ? {} : { language }));
+const choice = (l: Draft, key: string, o?: Offer, k: More = {}) =>
+  resolve(layers(l), o, known(k)).choices[key];
 
 // The offer of a link that leads straight to the file `name`.
 const fileOffer = (name: string): Offer => {
@@ -1788,6 +1796,132 @@ describe("the caption track a transcript reads", () => {
     expect(picked([sub("subtitle:en", { translated: true })])).toEqual({
       _tag: "none",
       reason: "no_captions",
+    });
+  });
+});
+
+describe("a transcript, from the caption track in the spoken language", () => {
+  const track = (rest: Partial<Part> = {}): Part => ({
+    id: "subtitle:en",
+    kind: "subtitle",
+    language: "en",
+    automatic: false,
+    inSpokenLanguage: true,
+    ...rest,
+  });
+  const vtt = f("en.vtt", ["subtitle:en"], { container: "vtt" });
+  const withCaptions = (part: Part = track()) =>
+    offer([picture, en, part], [f("v", ["picture"], { height: 720 }), aac, vtt]);
+  const captionsOnly = offer([track()], [vtt]);
+
+  it("makes a transcript alone from the track, with no media: the track is the one fetch and the transcript the required output", () => {
+    const p = plan({ add: { kind: "transcript" } }, withCaptions());
+    expect(p.made).toBe("transcript");
+    expect(p.outputs).toEqual([
+      {
+        output: "transcript",
+        required: true,
+        part: "subtitle:en",
+        language: "en",
+        from: ["subtitles"],
+      },
+    ]);
+    expect(p.steps).toEqual([
+      {
+        step: "subtitles",
+        main: true,
+        wantedBy: [],
+        picks: [{ format: "en.vtt", parts: ["subtitle:en"] }],
+      },
+    ]);
+    // Nothing of the media's acts on it; a section does.
+    expect(p.choices["quality.height"]).toBeUndefined();
+    expect(p.inactive?.["quality.height"]?.why).toEqual({
+      code: "not_for_kind",
+      params: { kind: "transcript" },
+    });
+    expect(p.choices["extras.thumbnail"]).toBeUndefined();
+    expect(
+      plan({ add: { kind: "transcript", "section.range": { from: 60_000 } } }, withCaptions())
+        .section,
+    ).toMatchObject({ from: 60_000 });
+  });
+
+  it("offers a transcript as a kind an item has only when it lists a caption track to read", () => {
+    const wrong = plan({ add: { kind: "transcript" } }, offer([picture, en], [aac]));
+    expect(wrong.wrongKind).toEqual({ kind: "transcript", has: ["video", "audio", "picture"] });
+    expect(plan({ add: { kind: "video" } }, captionsOnly).wrongKind?.has).toEqual([
+      "subtitles",
+      "transcript",
+    ]);
+  });
+
+  it("plans a transcript beside the media for the extra or for keeping one for search, on the track its subtitles step fetches", () => {
+    for (const key of ["extras.transcript", "transcript.keep"] as const) {
+      const p = plan(
+        { add: { "extras.transcript": false, "transcript.keep": false, [key]: true } },
+        withCaptions(),
+      );
+      expect(p.outputs).toContainEqual({
+        output: "transcript",
+        required: false,
+        part: "subtitle:en",
+        language: "en",
+        from: ["subtitles"],
+      });
+      expect(p.steps).toContainEqual({
+        step: "subtitles",
+        main: false,
+        wantedBy: [key],
+        picks: [{ format: "en.vtt", parts: ["subtitle:en"] }],
+      });
+    }
+  });
+
+  it("fetches a track the subtitle files take once", () => {
+    const p = plan(
+      {
+        add: { "extras.subtitles": true, "subtitles.languages": ["en"], "extras.transcript": true },
+      },
+      withCaptions(),
+    );
+    const step = p.steps?.find((x) => x.step === "subtitles") as {
+      picks: ReadonlyArray<unknown>;
+      wantedBy: ReadonlyArray<string>;
+    };
+    expect(step.picks).toEqual([{ format: "en.vtt", parts: ["subtitle:en"] }]);
+    expect(step.wantedBy).toEqual(["extras.subtitles", "extras.transcript", "transcript.keep"]);
+  });
+
+  it("says why an item has no transcript on the choices that asked for one, and keeps it for its result", () => {
+    const none = plan({ add: { "extras.transcript": true } }, offer([picture, en], [aac]));
+    expect(none.transcriptChecked).toBe("no_captions");
+    expect(none.inactive?.["extras.transcript"]?.why).toEqual({ code: "no_captions" });
+    expect(none.inactive?.["transcript.keep"]?.why).toEqual({ code: "no_captions" });
+    expect(none.outputs?.map((o) => o.output)).toEqual(["media"]);
+    // A track that isn't the spoken language's, among several.
+    const unmarked = offer(
+      [
+        picture,
+        en,
+        track({ inSpokenLanguage: undefined as never }),
+        track({ id: "subtitle:de", language: "de", inSpokenLanguage: undefined as never }),
+      ],
+      [f("v", ["picture"]), aac, vtt, f("de.vtt", ["subtitle:de"], { container: "vtt" })],
+    );
+    expect(plan({ add: {} }, unmarked).transcriptChecked).toBe("no_spoken_captions");
+    // Asking for nothing asks the site for nothing, and records nothing.
+    const quiet = plan({ add: { "transcript.keep": false } }, offer([picture, en], [aac]));
+    expect(quiet.transcriptChecked).toBeUndefined();
+  });
+
+  it("keeps a transcript for search as shipped, and acts only on a video or audio download", () => {
+    expect(choice({}, "transcript.keep", withCaptions())?.value).toBe(true);
+    expect(
+      plan({ add: { kind: "picture" } }, withCaptions()).inactive?.["transcript.keep"]?.why,
+    ).toEqual({
+      code: "not_for_kind",
+      params: { kind: "picture" },
     });
   });
 });

@@ -19,7 +19,7 @@ import { readSchema } from "@arroxy/client/schema";
 import { CONTRACT_VERSION } from "@arroxy/contract/calls";
 import { HANDSHAKE_SECONDS } from "@arroxy/contract/handshake";
 import { served } from "@arroxy/contract/served";
-import { offInRelease } from "@arroxy/contract/areas";
+import { nothingOff, offInRelease } from "@arroxy/contract/areas";
 import { resolve } from "@arroxy/core/planner";
 import { commandLine, jsonWord, shellWord } from "@arroxy/os/commandLine";
 import { hostPrompt } from "@arroxy/os/hostCommand";
@@ -8492,6 +8492,7 @@ const dubbedQuestion = () => {
   const planned = resolve({ types: {}, add: { "quality.formats": "ask" } }, offer, {
     homes: { ...homes, desktop: "/d" },
     home: "/d",
+    off: nothingOff,
   });
   const p = planned.prompts!.find((x) => x.key === "quality.formats")!;
   const asked = choicesAsked([
@@ -8866,20 +8867,27 @@ it("queue's help lists what only its notices offer apart from its own commands, 
 // contract decides them (served.ts, which leaves out each setting and
 // action of an off area too).
 it("on a core that turns the release's areas off, the CLI has no command for what they own, which it has on a core with them on", async () => {
-  const commands = async (off: typeof offInRelease) => {
+  const help = async (off: typeof offInRelease, ...of: ReadonlyArray<string>) => {
     const schema = served(off);
     const core = await fakeCore({ answer: () => schema });
-    const r = await runMain(["--help"], core.dir);
+    const r = await runMain([...of, "--help"], core.dir);
     expect(r.code).toBe(0);
-    return (r.printed.split("SUBCOMMANDS")[1] ?? "")
+    return r.printed;
+  };
+  const commands = async (off: typeof offInRelease) =>
+    ((await help(off)).split("SUBCOMMANDS")[1] ?? "")
       .split("EXAMPLES")[0]!
       .split("\n")
       .map((l) => l.trim().split(" ")[0]);
-  };
   const owned = ["passage", "site-page", "site-page-row", "site-comment", "search-suggestions"];
   expect(await commands([])).toEqual(expect.arrayContaining(owned));
   const off = await commands(offInRelease);
   for (const name of owned) expect(off).not.toContain(name);
+  // Nor a flag, a value or a verb of transcripts, or an example of one.
+  for (const of of [[], ["add"], ["result"], ["task"], ["defaults", "set"]]) {
+    expect(await help(offInRelease, ...of), of.join(" ")).not.toMatch(/transcript/i);
+  }
+  expect(await help([], "add")).toMatch(/--transcript/);
 });
 
 // Gentle (a level, or `custom` with a factor) and the route

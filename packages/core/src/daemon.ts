@@ -33,7 +33,7 @@ import {
   startSeconds,
 } from "@arroxy/contract/handshake";
 import { encodeFrame, randomToken } from "@arroxy/contract/proof";
-import { offInRelease } from "@arroxy/contract/areas";
+import { offInRelease, partsOff } from "@arroxy/contract/areas";
 import { failureOf, type Failure, reasonOf } from "./boot.ts";
 import { dataFolderFiles as files } from "./files.ts";
 import { openDatabase } from "./db.ts";
@@ -321,6 +321,8 @@ export const runDaemon = (
       ownLog: _ownLog,
       ...osMounts
     } = machine;
+    const areasOff = allAreas === true ? [] : offInRelease;
+    const offParts = partsOff(areasOff);
     // Which package the install is, which says how it updates and,
     // unless the daemon's flags say, how it came, for usage reports.
     const install = given ?? thisInstall();
@@ -652,6 +654,7 @@ export const runDaemon = (
         devicesChanged: Effect.suspend(() => settings.votesChanged),
       });
       const settings = makeSettings(sql, hub, {
+        off: () => offParts,
         // A dev or test core, under a home of its own, follows no proxy of
         // the computer's.
         ...(systemProxy === undefined
@@ -729,7 +732,7 @@ export const runDaemon = (
           ...(fixtureSite === true ? { opener: inertOpener } : {}),
           ...(reports === undefined ? {} : { reports }),
           changed: settings.changed,
-          off: allAreas === true ? [] : offInRelease,
+          off: areasOff,
           // Where the OS says the computer is, which decides whether usage
           // reports ask first; a test names its own.
           region: osMounts.region ?? (() => readOsRegion()),
@@ -816,6 +819,7 @@ export const runDaemon = (
         () => dispatcher!,
         {
           ...(yield* machineEnv(host, opened.snapshot)),
+          off: areasOff,
           queueWant,
           itemDone: host.itemDone,
           tell: activity.tell,
@@ -945,7 +949,7 @@ export const runDaemon = (
         home: os.homedir(),
         sites: rules.names,
         popular: rules.popular,
-        off: allAreas === true ? [] : offInRelease,
+        off: areasOff,
         recognize: rules.recognize,
         ruled: rules.ruled,
         linkForReport: rules.linkForReport,

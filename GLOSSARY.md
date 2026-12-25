@@ -99,7 +99,7 @@ A code and one contract call, with the `revision` of the record it was read from
 A sequenced change the core emits on `watch`.
 
 **area**:
-A part of Arroxy a release can turn off whole: the media library's browsing, transcripts, or the YouTube frontend's Arroxy view. One that is off reaches no client; what it keeps is still stored. _Avoid_: feature, which an area holds several of.
+A part of Arroxy a release can turn off whole: the media library's browsing, transcripts as files, search in transcripts, or the YouTube frontend's Arroxy view. One that is off reaches no client; what it keeps is still stored. _Avoid_: feature, which an area holds several of.
 
 ## Sites and what they serve
 

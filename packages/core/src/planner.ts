@@ -25,6 +25,7 @@
 // no OS reads: the home folders, the add's language and what the site
 // rules say come in `known`.
 
+import { nothingOff, offChoice, type OffParts } from "@arroxy/contract/areas";
 import { choiceFields, choiceOptions, profileHolds, takesNone } from "@arroxy/contract/choices";
 import type { In } from "@arroxy/contract/codec";
 import {
@@ -132,6 +133,10 @@ export interface Known {
   readonly homes: Homes;
   // The core user's home folder, which `~/` names.
   readonly home: string;
+  // What this core's off areas own (areas.ts): a layer that sets a choice or
+  // a value of theirs gives nothing for it, shipped values included, and no
+  // kind of theirs is among those an item can give.
+  readonly off: OffParts;
   readonly language?: string; // the add's resolved language, BCP 47, for `soundTracks: auto`
   readonly siteType?: string; // the library type the site rules give the link (`recognize`)
   // The library type picked before for this top-level task, which Tasks
@@ -303,6 +308,7 @@ export const firstReaders = {
   "extras.description": "own",
   "extras.nfo": "own",
   "extras.transcript": "own",
+  "transcript.keep": "own",
   "extras.listFiles": "own",
   "extras.playlist": "own",
   "subtitles.languages": "subtitles",
@@ -329,9 +335,8 @@ export const readerOf = (key: string): Reader | undefined =>
 
 // The choices this core acts on, less the values it doesn't act on yet;
 // every other known key or value resolves `not_built` with no value, an
-// edit skips it, and the front refuses it in an add.  Transcripts, some
-// files of an item, `.cbz`, PDF and EPUB and the rest come with later
-// slices.
+// edit skips it, and the front refuses it in an add.  Some files of an
+// item, `.cbz`, PDF and EPUB and the rest come with later slices.
 export const builtChoices: ReadonlySet<string> = new Set<ChoiceKey>([
   "libraryType",
   "kind",
@@ -368,6 +373,8 @@ export const builtChoices: ReadonlySet<string> = new Set<ChoiceKey>([
   "extras.thumbnail",
   "extras.description",
   "extras.nfo",
+  "extras.transcript",
+  "transcript.keep",
   "extras.playlist",
   "extras.listFiles",
   "subtitles.languages",
@@ -395,7 +402,6 @@ export const builtChoices: ReadonlySet<string> = new Set<ChoiceKey>([
   "filter.language",
 ]);
 const notBuiltValues: { readonly [key: string]: ReadonlyArray<unknown> } = {
-  kind: ["transcript"],
   "container.images": ["cbz"],
   "container.documents": ["pdf", "epub"],
 };
@@ -881,7 +887,15 @@ const reasonOf = (g: Resolved<unknown>, type: string): Reason =>
 const typeBound: ReadonlySet<LayerCode> = new Set(["shipped", "defaults", "type_defaults"]);
 
 // ---- What an item's main output is, once its parts are known.
-export type Made = "video" | "audio" | "picture" | "images" | "documents" | "files" | "subtitles";
+export type Made =
+  | "video"
+  | "audio"
+  | "picture"
+  | "images"
+  | "documents"
+  | "files"
+  | "subtitles"
+  | "transcript";
 
 // Something the plan couldn't honor or had to replace; Tasks attaches it to
 // the task as the notice of its code.  `not_honored` names the choice
@@ -1069,7 +1083,9 @@ export type InactiveWhy =
         | "no_convert_codec"
         | "no_chapters"
         | "list_has_files"
-        | "named_beside";
+        | "named_beside"
+        | "no_captions"
+        | "no_spoken_captions";
     };
 
 export type Refusal =
@@ -1157,7 +1173,14 @@ export type PlannedStep =
 // files it is made from; none for the description and NFOs, which Media
 // writes from the offer.
 export interface PlannedOutput {
-  readonly output: "media" | "subtitles" | "thumbnail" | "description" | "metadata" | "list_files";
+  readonly output:
+    | "media"
+    | "subtitles"
+    | "thumbnail"
+    | "description"
+    | "metadata"
+    | "list_files"
+    | "transcript";
   readonly required: boolean;
   readonly part?: string;
   readonly language?: string;
@@ -1339,6 +1362,10 @@ export interface Plan {
   // probe that get its files, the main output's first.
   readonly outputs?: ReadonlyArray<PlannedOutput>;
   readonly steps?: ReadonlyArray<PlannedStep>;
+  // Why a transcript asked for (the extra, or keeping one for search) isn't
+  // planned: the item lists no captions, or none in its spoken language.
+  // Library records it on the result.
+  readonly transcriptChecked?: "no_captions" | "no_spoken_captions";
   readonly subtitles?: Subtitles; // when any track is taken
   readonly embed?: Embed; // for a main output with a timeline: video, audio, picture
   readonly thumbnail?: string; // the thumbnail the thumbnail step gets
@@ -1365,9 +1392,19 @@ export interface Plan {
 // offer's, or before its probe, those its listing says it holds.
 // Machine-translated subtitle tracks are never taken, nor count as the
 // item having subtitles.
-type Held = ReadonlySet<PartKind>;
-const heldOf = (o: Offer): Held =>
-  new Set(o.parts.filter((p) => p.translated !== true).map((p) => p.kind));
+// A transcript is not a part kind: the item holds one when it lists a caption
+// track a transcript reads (`transcriptTrack`).
+type Held = ReadonlySet<PartKind | "transcript">;
+const heldOf = (o: Offer, off: OffParts): Held =>
+  new Set<PartKind | "transcript">([
+    ...o.parts.filter((p) => p.translated !== true).map((p) => p.kind),
+    ...(!offChoice(off, "kind", "transcript") && transcriptTrack(o)._tag === "track"
+      ? (["transcript"] as const)
+      : []),
+  ]);
+// Whether an item holding `h` has what `made` takes.
+const holdsFor = (made: Made, h: Held): boolean =>
+  made === "transcript" ? h.has("transcript") : partKindsOf[made].every((k) => h.has(k));
 // The kinds an item can give, from the parts it has.
 const kindsOf = (h: Held): ReadonlyArray<Made> => [
   ...(h.has("picture") && h.has("sound") ? (["video"] as const) : []),
@@ -1377,6 +1414,7 @@ const kindsOf = (h: Held): ReadonlyArray<Made> => [
   ...(h.has("document") ? (["documents"] as const) : []),
   ...(h.has("file") ? (["files"] as const) : []),
   ...(h.has("subtitle") ? (["subtitles"] as const) : []),
+  ...(h.has("transcript") ? (["transcript"] as const) : []),
 ];
 // As served takes every media part: picture and sound make a video.
 const servedAs = (h: Held): Made | undefined =>
@@ -1570,7 +1608,8 @@ export type TranscriptPick =
       readonly inSpokenLanguage: boolean;
     }
   | { readonly _tag: "none"; readonly reason: "no_captions" | "no_spoken_captions" };
-const transcriptExts = ["json3", "srv3", "ttml", "vtt", "srt"];
+// Every text format Media reads, the best for a transcript first.
+const transcriptExts = ["json3", "srv3", "ttml", "vtt", "srt", "ass"];
 export const transcriptTrack = (offer: Offer): TranscriptPick => {
   const formatOf = (p: Part) =>
     offer.formats
@@ -1980,7 +2019,8 @@ const madeOf = (kind: string): Made | undefined =>
   kind === "images" ||
   kind === "documents" ||
   kind === "files" ||
-  kind === "subtitles"
+  kind === "subtitles" ||
+  kind === "transcript"
     ? kind
     : undefined;
 
@@ -2032,7 +2072,7 @@ const under = (
   // Any other file, as it is, is a document too where the item is nothing else.
   const own =
     kind.value === "files" && servedAs(held) === "documents" ? "documents" : madeOf(kind.value);
-  if (own !== undefined && partKindsOf[own].every((k) => held.has(k)))
+  if (own !== undefined && holdsFor(own, held))
     return { made: own, steered: false, takes: partKindsOf[own] };
   if (kind.source !== "automatic" && !sole) return wrong;
   const made = servedAs(held);
@@ -2598,6 +2638,7 @@ const formatOptions = (o: Offer, keep: ReadonlySet<string>): ReadonlyArray<Promp
 const optionsOf = (
   key: string,
   offer: Offer,
+  off: OffParts,
   keep: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<PromptOption> | undefined => {
   const values = choiceOptions[key]?.filter((o) => isBuilt(key, o.value));
@@ -2612,7 +2653,7 @@ const optionsOf = (
   switch (key) {
     case "kind":
       return values?.filter(
-        (o) => o.value === "as_served" || kindsOf(heldOf(offer)).includes(o.value as Made),
+        (o) => o.value === "as_served" || kindsOf(heldOf(offer, off)).includes(o.value as Made),
       );
     case "quality.height":
     case "quality.frameRate": {
@@ -2784,7 +2825,36 @@ const layersForFile = (
     ...(kind !== undefined && isOther(kind.value) ? { kind } : {}),
   };
 };
-const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan => {
+// The layers less what the off areas own, so what lies beneath gives it.
+const onLayers = (layers: Layers, off: OffParts): Layers => {
+  if (off.none) return layers;
+  const on = (values: Obj) => onValues(values, off);
+  const { profile, defaults, add, list, task, started } = layers;
+  return {
+    ...layers,
+    ...(profile === undefined
+      ? {}
+      : {
+          profile: {
+            ...profile,
+            values: on(profile.values),
+            ...(profile.builtInValues === undefined
+              ? {}
+              : { builtInValues: on(profile.builtInValues) }),
+          },
+        }),
+    ...(defaults === undefined ? {} : { defaults: on(defaults) }),
+    types: Object.fromEntries(Object.entries(layers.types).map(([type, v]) => [type, on(v)])),
+    ...(add === undefined ? {} : { add: on(add) }),
+    ...(list === undefined ? {} : { list: list.map((l) => ({ ...l, values: on(l.values) })) }),
+    ...(task === undefined ? {} : { task: on(task) }),
+    ...(started === undefined ? {} : { started: on(started) }),
+  };
+};
+const onValues = (values: Obj, off: OffParts): Obj =>
+  Object.fromEntries(Object.entries(values).filter(([k, v]) => !offChoice(off, k, v)));
+const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan => {
+  const given = onLayers(all, known.off);
   const file = directFile(offer);
   const forFile = file === undefined ? undefined : layersForFile(given, file);
   const layers = forFile?.layers ?? given;
@@ -2806,13 +2876,15 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
   const typeOf = typeGivers[0] ?? pickedAs;
   const pending = typeOf === undefined;
   const type = typeof typeOf?.value === "string" ? typeOf.value : "general";
-  const shipped = shippedFor(type);
+  const shipped = onValues(shippedFor(type), known.off);
   const levels = levelsOf(layers, shipped, type);
 
   // The names of each level the type names; a level another type names
   // acts on nothing here.
   const own = new Set(typeLevels(type).map((l) => `names.${l.level}`));
-  const keys = Object.keys(choiceMessages).filter((k) => own.has(k) || !isNamesKey(k));
+  const keys = Object.keys(choiceMessages).filter(
+    (k) => (own.has(k) || !isNamesKey(k)) && !known.off.choices.has(k),
+  );
   const choices: Record<string, Choice> = {};
   const beside = known.beside?.set;
   const besideOr = (key: string, g: Resolved<unknown>, type: string): Reason =>
@@ -3021,10 +3093,10 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
         (prompts ??= []).push(promptOf(key, by, choiceOptions[key]));
     }
   } else {
-    const holds = heldOf(offer);
+    const holds = heldOf(offer, known.off);
     const madeFor = (k: string) => {
       const m = k === "as_served" ? servedAs(holds) : madeOf(k);
-      return m === undefined || !partKindsOf[m].every((x) => holds.has(x)) ? servedAs(holds) : m;
+      return m === undefined || !holdsFor(m, holds) ? servedAs(holds) : m;
     };
     const guess = madeFor(String(choices["kind"]?.value ?? "as_served"));
     const covers = known.sponsorBlock !== false;
@@ -3045,6 +3117,7 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
       const parts = heldOf(
         narrow(offer, filter("filter.media"), filter("filter.size"), filter("filter.language"))
           .offer,
+        known.off,
       );
       // A kind the parts lack is taken as served, as an automatic one is: a set one the plan
       // refuses, and the question that follows asks again, so it hides no prompt here.
@@ -3103,7 +3176,7 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
     let asked: ReadonlyArray<AskedSwitch> = named.flatMap(({ key }) => {
       if (switches[key] === undefined) return [];
       if (switches[key].set === true) return [{ key, values: [null, true] }];
-      const values = [...(optionsOf(key, offer)?.map((o) => o.value) ?? [])];
+      const values = [...(optionsOf(key, offer, known.off)?.map((o) => o.value) ?? [])];
       const now = choices[key]?.value ?? null;
       if (!values.some((v) => JSON.stringify(v) === JSON.stringify(now))) values.push(now);
       return [{ key, values }];
@@ -3120,7 +3193,7 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
       mark(key, by);
       const decline = declineOf(key);
       prompts.push({
-        ...promptOf(key, by, optionsOf(key, offer)),
+        ...promptOf(key, by, optionsOf(key, offer, known.off)),
         ...(decline === undefined ? {} : { decline }),
         ...(actsWhile === true ? {} : { actsWhile }),
       });
@@ -3263,7 +3336,7 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
     };
     delete choices["kind"];
   }
-  const held = heldOf(offer);
+  const held = heldOf(offer, known.off);
   // A list with no media part of its own makes nothing itself; its
   // entries' tasks do.  On an item, nothing reads what a walk reads.
   if (offer.list !== undefined && servedAs(held) === undefined) return plan;
@@ -3298,7 +3371,7 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
     origin.length === 0 &&
     kind.value === "video" &&
     kindsOf(held).length === 1;
-  const concrete = under(asking, heldOf(judged), sole);
+  const concrete = under(asking, heldOf(judged, known.off), sole);
   if ("wrongKind" in concrete) {
     if (narrowed.by.length === 0 || "wrongKind" in under(asking, held, sole)) {
       // Until a person says what to make of it, it reads as the kind asked
@@ -3322,7 +3395,7 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
       const rest = blamed.filter((x) => x !== f);
       const made = under(
         asking,
-        heldOf(narrowedBy(partFilters.filter((k) => !rest.includes(k))).offer),
+        heldOf(narrowedBy(partFilters.filter((k) => !rest.includes(k))).offer, known.off),
         sole,
       );
       if (!("wrongKind" in made)) blamed = rest;
@@ -3332,11 +3405,14 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
   if (concrete.steered && !follows)
     notices.push({
       code: "taken_as_served",
-      params: { kind: lackedOf(kind.value, kindsOf(heldOf(judged))) },
+      params: { kind: lackedOf(kind.value, kindsOf(heldOf(judged, known.off))) },
     });
   const output: Made = concrete.made;
   const takes = concrete.takes;
-  const range = timed(output) ? value<Range | undefined>("section.range") : undefined;
+  const range =
+    timed(output) || output === "transcript"
+      ? value<Range | undefined>("section.range")
+      : undefined;
   // A part is never fetched from a format with no index of its pieces, so a
   // plan for one takes none: a part of the item that only such formats carry
   // is left out, and a kind the plan takes with none left can't be planned.
@@ -3411,6 +3487,20 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
   // A choice that doesn't act on this item is off.
   const on = (key: ChoiceKey) => value(key) === true;
 
+  // A transcript, which the kind, the extra or keeping one for search asks
+  // for: the caption track it reads, or why the item has none, which the
+  // choices that asked say (`inactive`) and the result records
+  // (`transcriptChecked`).
+  const transcriptAsked: ReadonlyArray<ChoiceKey> = (
+    ["extras.transcript", "transcript.keep"] as const
+  ).filter(on);
+  const transcript =
+    output === "transcript" || transcriptAsked.length > 0 ? transcriptTrack(kept) : undefined;
+  if (transcript?._tag === "none")
+    for (const key of transcriptAsked) deactivate(key, { code: transcript.reason });
+  const transcriptOf = transcript?._tag === "track" ? transcript : undefined;
+  const transcriptChecked = transcript?._tag === "none" ? transcript.reason : undefined;
+
   // The extras, each where the item has what it needs.
   const asked = value<ReadonlyArray<string> | "auto" | undefined>("subtitles.languages");
   const subtitleFiles = output === "subtitles" || on("extras.subtitles");
@@ -3455,6 +3545,16 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
   if (subs !== undefined && subs.gone.length > 0)
     notices.push({ code: "subtitle_tracks_gone", params: { tracks: subs.gone.map(goneOf) } });
   const subtitlePicks = tracksTaken.map((t): Pick => ({ format: t.format, parts: [t.part] }));
+  // The transcript's track is fetched by the subtitles step in the format
+  // the transcript reads best, unless the subtitle files or the embedding
+  // take it already: then once, in the format they chose, which the
+  // transcript reads as well (Media reads every text format).
+  const transcriptPick: Pick | undefined =
+    transcriptOf === undefined || subtitlePicks.some((p) => p.parts.includes(transcriptOf.part.id))
+      ? undefined
+      : { format: transcriptOf.format.id, parts: [transcriptOf.part.id] };
+  const fetchPicks =
+    transcriptPick === undefined ? subtitlePicks : [...subtitlePicks, transcriptPick];
   const thumbnail = kept.thumbnails?.at(-1)?.id;
   // Why each subtitle track and the thumbnail: the thumbnail is the
   // one the site lists last, its best.
@@ -3526,7 +3626,7 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
   // The steps after the probe, the main output's first, and the outputs.
   const extraSteps = (main: PlannedStep): ReadonlyArray<PlannedStep> => [
     main,
-    ...(main.step === "subtitles" || subtitlePicks.length === 0
+    ...(main.step === "subtitles" || fetchPicks.length === 0
       ? []
       : [
           {
@@ -3535,8 +3635,9 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
             wantedBy: [
               ...(on("extras.subtitles") ? ["extras.subtitles"] : []),
               ...(on("embed.subtitles") ? ["embed.subtitles"] : []),
+              ...(transcriptOf === undefined ? [] : transcriptAsked.filter(on)),
             ],
-            picks: subtitlePicks,
+            picks: fetchPicks,
           },
         ]),
     ...(thumbnail === undefined || !(thumbnailFile || coverOn)
@@ -3564,7 +3665,9 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
         ]),
   ];
   const outputsOf = (from: StepName): ReadonlyArray<PlannedOutput> => [
-    { output: "media", required: true, from: [from] },
+    ...(output === "transcript"
+      ? []
+      : [{ output: "media", required: true, from: [from] } as const]),
     ...(output !== "subtitles" && on("extras.subtitles")
       ? tracksTaken.map((t): PlannedOutput => ({
           output: "subtitles",
@@ -3573,6 +3676,19 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
           language: t.language,
           from: ["subtitles"],
         }))
+      : []),
+    ...(transcriptOf !== undefined
+      ? [
+          {
+            output: "transcript",
+            required: output === "transcript",
+            part: transcriptOf.part.id,
+            ...(transcriptOf.part.language === undefined
+              ? {}
+              : { language: transcriptOf.part.language }),
+            from: ["subtitles"],
+          } satisfies PlannedOutput,
+        ]
       : []),
     ...(thumbnailFile
       ? [{ output: "thumbnail", required: false, from: ["thumbnail"] } as const]
@@ -3603,6 +3719,40 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
       outputs: outputsOf("subtitles"),
       steps: extraSteps({ step: "subtitles", main: true, wantedBy: [], picks: subtitlePicks }),
       size: planSize(kept, [], subtitlePicks),
+      notices,
+    };
+  }
+
+  // A transcript alone: the item's one caption track, fetched by the
+  // subtitles step and made into text, with no media.
+  if (output === "transcript") {
+    const parts = transcriptPick?.parts ?? [];
+    // A section: the transcript of that stretch, a part copy named by it.
+    const to =
+      range?.to === undefined
+        ? undefined
+        : kept.duration === undefined
+          ? range.to
+          : Math.min(range.to, kept.duration);
+    const span: Range = {
+      ...(range?.from === undefined ? {} : { from: range.from }),
+      ...(to === undefined ? {} : { to }),
+    };
+    const n = named(nameFieldsOf(kept, known));
+    return {
+      ...planR,
+      made: output,
+      picks: fetchPicks,
+      why: [],
+      order: [],
+      parts,
+      leftOut: offer.parts.map((p) => p.id).filter((id) => !parts.includes(id)),
+      name: [...n.name, ...(range === undefined ? [] : [{ text: ` [${rangeLabel(span)}]` }])],
+      ...(n.under === undefined ? {} : { under: n.under }),
+      ...(range === undefined ? {} : { section: { ...span, cut: "keyframes" as const } }),
+      outputs: outputsOf("subtitles"),
+      steps: extraSteps({ step: "subtitles", main: true, wantedBy: [], picks: fetchPicks }),
+      size: planSize(kept, [], fetchPicks),
       notices,
     };
   }
@@ -3883,7 +4033,8 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
               : p,
           ),
         }),
-    size: planSize(kept, picks, subtitlePicks, section),
+    size: planSize(kept, picks, fetchPicks, section),
+    ...(transcriptChecked === undefined ? {} : { transcriptChecked }),
     ...(convertTo === undefined
       ? {}
       : {
@@ -4527,6 +4678,7 @@ export const screen = (
   row: ScreenRow,
   choices: Plan["choices"],
   atSite: ReadonlyArray<Filter["field"]> = [],
+  off: OffParts = nothingOff,
 ): Screened => {
   const valueOf = <A>(key: string) => choices[key]?.value as A | undefined;
   const filter = (key: ChoiceKey): Screened => ({
@@ -4628,7 +4780,7 @@ export const screen = (
   // What the kind is judged by: the offer's parts, else the part kinds
   // the listing says the item holds.
   const judged: Held | undefined =
-    o !== undefined ? heldOf(o) : row.holds === undefined ? undefined : new Set(row.holds);
+    o !== undefined ? heldOf(o, off) : row.holds === undefined ? undefined : new Set(row.holds);
   if (k !== undefined && k.source !== "automatic") {
     if (judged === undefined) needs.push("kind");
     else {
@@ -4840,7 +4992,8 @@ export const listPrompts = (items: Plan, sample: Offer, list: Plan): ReadonlyArr
     .flatMap((key): ReadonlyArray<Prompt> => {
       const c = list.choices[key];
       if (c?.asked === undefined) return [];
-      const options = optionsOf(key, sample);
+      // Of a walk's choices, which no off area owns.
+      const options = optionsOf(key, sample, nothingOff);
       return [
         {
           key,

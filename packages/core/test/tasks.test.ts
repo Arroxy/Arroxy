@@ -64,6 +64,8 @@ import {
   type SplitInput,
 } from "../src/media.ts";
 import type { OutputInput } from "../src/media-outputs.ts";
+import { servedOf } from "../src/media-subtitles.ts";
+import { linesOf, transcriptFile } from "../src/media-transcript.ts";
 import {
   type Ended,
   type Failed,
@@ -99,7 +101,7 @@ import { makeTasks, type TaskPatch, type Tasks, type TaskWhere } from "../src/ta
 import { makeStampClock } from "../src/clock.ts";
 import { type Micros, now } from "../src/time.ts";
 import { makeTranscripts } from "../src/transcripts.ts";
-import { type Area, offInRelease } from "@arroxy/contract/areas";
+import { type Area, offInRelease, partsOff } from "@arroxy/contract/areas";
 
 type Obj = { readonly [k: string]: unknown };
 type Rec = { readonly [k: string]: any };
@@ -223,7 +225,11 @@ const setup = Effect.gen(function* () {
   // Each read of the settings layers, which planning a task merges.
   const layerReads = { n: 0 };
   // Sign-ins, made below, offers the browser profiles on a setting's record.
+  // The areas the core turns off: none, as a dev or test core's.
+  let areasOff: ReadonlyArray<Area> = [];
+  let areasOffParts = partsOff(areasOff);
   const ownSettings = makeSettings(db.sql, hub, {
+    off: () => areasOffParts,
     offered: (key, revision) => Effect.suspend(() => signIns.offered(key, revision)),
     // A cookies file is at every path the tests set but one named no-such.
     statFile: (p) =>
@@ -1081,6 +1087,39 @@ const setup = Effect.gen(function* () {
           fs.writeFileSync(to, text);
           return to;
         };
+        if (input.output === "transcript") {
+          const text = fs.readFileSync(input.track.path, "utf8");
+          const lines = linesOf(servedOf(input.track.path, text), text, {
+            automatic: input.track.automatic,
+            kept: input.kept,
+          });
+          const transcript =
+            lines === undefined || lines === "too_large" || lines.length === 0
+              ? undefined
+              : {
+                  source: input.track.automatic ? ("automatic" as const) : ("uploaded" as const),
+                  ...(input.track.language === undefined ? {} : { language: input.track.language }),
+                  inSpokenLanguage: input.track.inSpokenLanguage,
+                  madeBy: { site: input.site },
+                  lines,
+                };
+          const files =
+            transcript !== undefined && input.file
+              ? [
+                  {
+                    path: write(
+                      "transcript.txt",
+                      transcriptFile({ ...input.head, source: "from captions" }, transcript.lines),
+                    ),
+                  },
+                ]
+              : [];
+          yield* end({
+            _tag: "done",
+            value: { files, notices: [], ...(transcript === undefined ? {} : { transcript }) },
+          });
+          return { _tag: "started" } as const;
+        }
         const files =
           input.output === "subtitles"
             ? input.tracks.flatMap((t, i) =>
@@ -1368,8 +1407,6 @@ const setup = Effect.gen(function* () {
   // The remover of finished downloads of the Tasks running, which a
   // restart stops with them, as the daemon's stop does.
   let remover: Fiber.Fiber<never, unknown> | undefined;
-  // The areas the core turns off: none, as a dev or test core's.
-  let areasOff: ReadonlyArray<Area> = [];
   const start = Effect.gen(function* () {
     let own: Dispatcher | undefined;
     const t = makeTasks(
@@ -1385,6 +1422,7 @@ const setup = Effect.gen(function* () {
         home: path.join(dir, "home"),
         homes,
         locale: "en-US",
+        off: areasOff,
         folderState,
         follow: host.follow,
         volumeOf: host.volumeOf,
@@ -1560,6 +1598,8 @@ const setup = Effect.gen(function* () {
   // A start after a crash: what ran before is left as the crash left it,
   // and new Tasks resume from the database, as the daemon's start does.
   const restart = Effect.gen(function* () {
+    // The crash takes Media's running passes with it.
+    passesRunning.clear();
     yield* real.drain;
     yield* start;
     yield* real.settleOrphans;
@@ -1569,7 +1609,10 @@ const setup = Effect.gen(function* () {
   // A core that turns `off` off, as a release's does, from its next start.
   const turnOff = (off: ReadonlyArray<Area>) =>
     Effect.andThen(
-      Effect.sync(() => void (areasOff = off)),
+      Effect.sync(() => {
+        areasOff = off;
+        areasOffParts = partsOff(off);
+      }),
       restart,
     );
   const device = yield* settings.thisDevice;
@@ -6786,7 +6829,7 @@ it.effect(
       const { id, key } = yield* h.add();
       const only = yield* h.tasks.writeAdd(
         key,
-        { choices: { "extras.transcript": true } },
+        { choices: { seedLimit: { _tag: "ratio", ratio: 2 } } },
         undefined,
         h.session,
         false,
@@ -6794,13 +6837,13 @@ it.effect(
       expect([only.outcome, only.skipped.map((x) => x.code)]).toEqual(["refused", ["not_built"]]);
       const r = yield* h.tasks.writeAdd(
         key,
-        { choices: { "extras.transcript": true, "quality.height": 480 } },
+        { choices: { seedLimit: { _tag: "ratio", ratio: 2 }, "quality.height": 480 } },
         undefined,
         h.session,
         false,
       );
       expect(r.skipped).toEqual([
-        { code: "not_built", ids: [], path: ["patch", "choices", "extras.transcript"] },
+        { code: "not_built", ids: [], path: ["patch", "choices", "seedLimit"] },
       ]);
       expect(r.paths).toEqual([["choices", "quality.height"]]);
       expect((yield* h.record(id))["resolved"]["quality.height"].value).toBe(480);
@@ -6823,14 +6866,15 @@ it.effect(
         { _tag: "task", where: { ids: [id] } },
       ]) {
         const edit = (choices: Rec) => h.call("edit", { batch: [{ ref, patch: { choices } }] });
-        const unbuilt = (yield* edit({ "extras.transcript": true }))["results"][0];
+        const unbuilt = (yield* edit({ seedLimit: { _tag: "ratio", ratio: 2 } }))["results"][0];
         expect([unbuilt["outcome"], unbuilt["skipped"].map((x: Rec) => x["code"])]).toEqual([
           "refused",
           ["not_built"],
         ]);
-        const mixed = (yield* edit({ "extras.transcript": true, "quality.height": 720 }))[
-          "results"
-        ][0];
+        const mixed = (yield* edit({
+          seedLimit: { _tag: "ratio", ratio: 2 },
+          "quality.height": 720,
+        }))["results"][0];
         expect([mixed["outcome"], mixed["skipped"].map((x: Rec) => x["code"])]).toEqual([
           "changed",
           ["not_built"],
@@ -8063,7 +8107,12 @@ it.effect(
         layer: { ...own, folder: "/once" },
       });
       const update = yield* h.tasks.copyOf(
-        { add: { inputs: [], choices: { "quality.hdr": "avoid", "extras.transcript": true } } },
+        {
+          add: {
+            inputs: [],
+            choices: { "quality.hdr": "avoid", seedLimit: { _tag: "ratio", ratio: 2 } },
+          },
+        },
         { to: "profile", key: "p" },
         h.session,
       );
@@ -10527,13 +10576,18 @@ it.effect(
       expect(music["choices"]["kind"]).toBe("audio");
       // What an edit skips `not_built` is listed as such, so a client can say so first.
       const edited = yield* h.call("edit", {
-        batch: [{ ref: { _tag: "defaults" }, patch: { choices: { "extras.transcript": true } } }],
+        batch: [
+          {
+            ref: { _tag: "defaults" },
+            patch: { choices: { seedLimit: { _tag: "ratio", ratio: 2 } } },
+          },
+        ],
       });
       expect(edited["results"][0]["skipped"][0]).toMatchObject({
         code: "not_built",
-        path: ["patch", "choices", "extras.transcript"],
+        path: ["patch", "choices", "seedLimit"],
       });
-      expect(schema["notBuilt"]["choices"]).toContain("extras.transcript");
+      expect(schema["notBuilt"]["choices"]).toContain("seedLimit");
       expect(schema["codes"]).toContainEqual(
         expect.objectContaining({ kind: "action", code: "cancel" }),
       );
@@ -10978,7 +11032,7 @@ it.effect("plans a draft per choice: invalid, not built, and an unknown key refu
       of: {
         _tag: "add",
         inputs: [{ _tag: "link", url: "https://fake.test/one" }],
-        choices: { "quality.height": -5, "extras.transcript": true, kind: "audio" },
+        choices: { "quality.height": -5, seedLimit: { _tag: "ratio", ratio: 2 }, kind: "audio" },
       },
     });
     const c = p["planned"][0]["choices"];
@@ -10989,8 +11043,8 @@ it.effect("plans a draft per choice: invalid, not built, and an unknown key refu
       invalid: { value: -5 },
     });
     expect(c["kind"]).toMatchObject({ value: "audio", layer: "add", source: "set" });
-    expect(c["extras.transcript"]).toMatchObject({ layer: "add", reason: { code: "not_built" } });
-    expect(c["extras.transcript"]["value"]).toBeUndefined();
+    expect(c["seedLimit"]).toMatchObject({ layer: "add", reason: { code: "not_built" } });
+    expect(c["seedLimit"]["value"]).toBeUndefined();
     const v = yield* h.call("plan", {
       of: {
         _tag: "add",
@@ -11034,7 +11088,7 @@ it.effect("edits a task's choices and saves the task as a new profile through th
       batch: [
         {
           ref: { _tag: "task", id },
-          patch: { choices: { "quality.height": 480, "extras.transcript": true } },
+          patch: { choices: { "quality.height": 480, seedLimit: { _tag: "ratio", ratio: 2 } } },
         },
       ],
     });
@@ -11042,7 +11096,7 @@ it.effect("edits a task's choices and saves the task as a new profile through th
       outcome: "changed",
       layer: "add",
       changed: [["choices", "quality.height"]],
-      skipped: [{ code: "not_built", path: ["patch", "choices", "extras.transcript"] }],
+      skipped: [{ code: "not_built", path: ["patch", "choices", "seedLimit"] }],
     });
     // A part of a patch this core doesn't serve is skipped, the rest applies.
     const tried = yield* h.call("edit", {
@@ -21158,5 +21212,396 @@ it.effect(
       const [first, second] = [[...(yield* press)], [...(yield* press)]];
       expect([first.length, second.length]).toEqual([1, 1]);
       expect(second[0]).toBeGreaterThan(first[0]!);
+    }),
+);
+
+// ---- Transcripts from an item's captions (ARCHITECTURE.md, Library, "A
+// transcript is made from the item's own captions in the spoken language").
+
+const vtt = `WEBVTT
+
+00:00:01.000 --> 00:00:03.000
+Hello there
+
+00:00:04.000 --> 00:00:06.000
+[Music]
+
+00:00:07.000 --> 00:00:09.000
+the year is 2024
+`;
+// A video with one caption track in its spoken language, as its downloader
+// says, or as the site serves it unmarked.
+const captioned = (spoken = true, more: Partial<Offer> = {}) =>
+  rich({
+    parts: [
+      { id: "picture", kind: "picture" },
+      { id: "sound", kind: "sound" },
+      {
+        id: "subtitle:en",
+        kind: "subtitle",
+        language: "en",
+        automatic: false,
+        ...(spoken ? { inSpokenLanguage: true as const } : {}),
+      },
+    ],
+    formats: [
+      { id: "v", carries: ["picture"], height: 720, videoCodec: "h264", size: 10 },
+      { id: "a", carries: ["sound"], audioCodec: "aac", size: 10 },
+      { id: "en.vtt", carries: ["subtitle:en"], container: "vtt" },
+    ],
+    ...more,
+  });
+// A subtitles step's fetch answered with the caption file's real text.
+const fetchedCaptions = (
+  c: Call<SiteEnded<ReadonlyArray<Fetched>>>,
+  body: string = vtt,
+): Effect.Effect<void> =>
+  c.end({
+    _tag: "done",
+    value: (c.picks as ReadonlyArray<Pick>).map((p) => {
+      const file = `${c.work}/${p.format}.captions`;
+      fs.writeFileSync(file, body);
+      return { format: p.format, parts: p.parts, path: file };
+    }),
+  });
+const transcriptsOf = (h: Effect.Success<typeof setup>) =>
+  Effect.map(h.call("find", { of: { _tag: "result", where: {} } }), (p) =>
+    (p["records"] as ReadonlyArray<Rec>).map((r) => ({
+      transcripts: r["transcripts"] as ReadonlyArray<Rec>,
+      checked: r["transcriptChecked"] as Rec | undefined,
+    })),
+  );
+
+it.effect(
+  "a task of kind transcript fetches only the spoken-language captions and delivers them as a text file, its text kept with the result",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({ choices: { folder, kind: "transcript" } });
+      yield* h.probe(captioned());
+      const f = yield* Queue.take(h.fetches);
+      expect(f.step.kind).toBe("subtitles");
+      expect(formatsOf(f.picks)).toEqual(["en.vtt"]);
+      yield* fetchedCaptions(f);
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].transcript.txt"]);
+      const text = fs.readFileSync(path.join(folder, "One [one].transcript.txt"), "utf8");
+      // The cue that is only a sound label is gone; a spoken number stays.
+      expect(text).toContain("[0:01] Hello there\n\n[0:07] the year is 2024\n");
+      expect(text).not.toContain("[Music]");
+      expect((done["outputs"] as ReadonlyArray<Rec>).map((o) => [o.output, o.state])).toEqual([
+        ["media", "delivered"],
+        ["transcript", "delivered"],
+      ]);
+      expect(noticeCodes(done)).toEqual([]);
+      const { transcripts, checked } = (yield* transcriptsOf(h))[0]!;
+      expect(transcripts).toMatchObject([
+        { source: "uploaded", language: "en", inSpokenLanguage: true, current: true },
+      ]);
+      expect(checked).toBeUndefined();
+    }),
+);
+
+it.effect(
+  "a task of kind transcript the core stopped while it made the transcript makes it once the core starts again, from the captions it fetched",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      h.outputWaits.add("transcript");
+      const { id } = yield* h.add({ choices: { folder, kind: "transcript" } });
+      yield* h.probe(captioned());
+      yield* fetchedCaptions(yield* Queue.take(h.fetches));
+      yield* h.until(id, () => h.passesRunning.has(`${id}.1.output.transcript`));
+      h.outputWaits.delete("transcript");
+      yield* h.restart;
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      expect(tree(folder)).toEqual(["One [one].transcript.txt"]);
+      expect(noticeCodes(done)).toEqual([]);
+      expect((yield* transcriptsOf(h))[0]!.transcripts).toMatchObject([
+        { source: "uploaded", language: "en", current: true },
+      ]);
+    }),
+);
+
+it.effect(
+  "a transcript beside the media makes a file once the media is delivered, and keeping one for search alone makes none",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const withFile = yield* h.add({
+        choices: { folder, "embed.cover": false, "extras.transcript": true },
+      });
+      yield* h.probe(captioned());
+      const f = yield* takeFetches(h, ["fetch", "subtitles"]);
+      // One fetch of the track, in the format the transcript reads.
+      expect(formatsOf(f["subtitles"]!.picks)).toEqual(["en.vtt"]);
+      yield* h.fetched(f["fetch"]!);
+      yield* fetchedCaptions(f["subtitles"]!);
+      const done = yield* h.until(withFile.id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].mp4", "One [one].transcript.txt"]);
+      expect((done["outputs"] as ReadonlyArray<Rec>).map((o) => [o.output, o.state])).toEqual([
+        ["media", "delivered"],
+        ["transcript", "delivered"],
+      ]);
+      expect((yield* transcriptsOf(h))[0]!.transcripts).toHaveLength(1);
+
+      // Kept for search alone, which is on as shipped: the text, no file.
+      const folder2 = path.join(h.dir, "out2");
+      const kept = yield* h.add({ choices: { folder: folder2, "embed.cover": false } });
+      yield* h.probe(captioned(true, { link: "https://fake.test/two" }), "fake", "two");
+      const g = yield* takeFetches(h, ["fetch", "subtitles"]);
+      yield* h.fetched(g["fetch"]!);
+      yield* fetchedCaptions(g["subtitles"]!);
+      const keptDone = yield* h.until(kept.id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder2)).toEqual(["One [two].mp4"]);
+      expect((keptDone["outputs"] as ReadonlyArray<Rec>).map((o) => [o.output, o.state])).toEqual([
+        ["media", "delivered"],
+        ["transcript", "delivered"],
+      ]);
+      expect(noticeCodes(keptDone)).toEqual([]);
+      expect((yield* transcriptsOf(h)).filter((r) => r.transcripts.length > 0)).toHaveLength(2);
+    }),
+);
+
+it.effect(
+  "a caption fetch the site refuses leaves the media delivered: quiet for a transcript kept for search, an extra not made for one asked as a file",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const refuse = (c: Call<SiteEnded<ReadonlyArray<Fetched>>>) =>
+        c.end({
+          _tag: "failed",
+          failure: { code: "engine_error", params: { engine: "x", output: "boom" } },
+        });
+      const quiet = yield* h.add({
+        choices: { folder: path.join(h.dir, "q"), "embed.cover": false },
+      });
+      yield* h.probe(captioned());
+      const q = yield* takeFetches(h, ["fetch", "subtitles"]);
+      yield* h.fetched(q["fetch"]!);
+      yield* refuse(q["subtitles"]!);
+      const quietDone = yield* h.until(quiet.id, (r) => r["state"]["_tag"] === "done");
+      expect(noticeCodes(quietDone)).toEqual([]);
+      expect((yield* transcriptsOf(h))[0]!.checked).toMatchObject({ reason: "captions_not_sent" });
+
+      const loud = yield* h.add({
+        choices: { folder: path.join(h.dir, "l"), "embed.cover": false, "extras.transcript": true },
+      });
+      yield* h.probe(captioned(true, { link: "https://fake.test/two" }), "fake", "two");
+      const l = yield* takeFetches(h, ["fetch", "subtitles"]);
+      yield* h.fetched(l["fetch"]!);
+      yield* refuse(l["subtitles"]!);
+      const loudDone = yield* h.until(loud.id, (r) => r["state"]["_tag"] === "done");
+      expect(loudDone["notices"]).toContainEqual(
+        expect.objectContaining({
+          code: "extra_not_made",
+          params: expect.objectContaining({ output: "transcript" }),
+        }),
+      );
+    }),
+);
+
+it.effect(
+  "a transcript not made for a cause on this computer, such as a full folder, records no reason on its result, its notice saying why",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      h.fetchHolds.byKind = { subtitles: fullHold(folder) };
+      const { id } = yield* h.add({
+        choices: { folder, "embed.cover": false, "extras.transcript": true },
+      });
+      yield* h.probe(captioned());
+      yield* h.fetched((yield* takeFetches(h, ["fetch"]))["fetch"]!);
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(done["notices"]).toContainEqual(
+        expect.objectContaining({
+          code: "extra_not_made",
+          params: expect.objectContaining({
+            output: "transcript",
+            reason: expect.objectContaining({ code: "folder_full" }),
+          }),
+        }),
+      );
+      const [result] = yield* transcriptsOf(h);
+      expect(result).toEqual({ transcripts: [], checked: undefined });
+    }),
+);
+
+it.effect(
+  "a second task of kind transcript for an item already had ends as a duplicate, fetching nothing",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const first = yield* h.add({ choices: { folder, kind: "transcript" } });
+      yield* h.probe(captioned());
+      yield* fetchedCaptions(yield* Queue.take(h.fetches));
+      yield* h.until(first.id, (r) => r["state"]["_tag"] === "done");
+      const second = yield* h.add({ choices: { folder, kind: "transcript" }, again: false });
+      yield* h.probe(captioned());
+      const dup = yield* h.until(second.id, (r) => r["state"]["_tag"] === "done");
+      expect(noticeCodes(dup)).toContain("duplicate");
+      expect(tree(folder)).toEqual(["One [one].transcript.txt"]);
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+    }),
+);
+
+it.effect(
+  "a track with no speech in it records no captions, quietly, and a task of kind transcript on it fails",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const labels = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n[Music]\n";
+      const kept = yield* h.add({
+        choices: { folder: path.join(h.dir, "k"), "embed.cover": false },
+      });
+      yield* h.probe(captioned());
+      const f = yield* takeFetches(h, ["fetch", "subtitles"]);
+      yield* h.fetched(f["fetch"]!);
+      yield* fetchedCaptions(f["subtitles"]!, labels);
+      const done = yield* h.until(kept.id, (r) => r["state"]["_tag"] === "done");
+      expect(noticeCodes(done)).toEqual([]);
+      expect((yield* transcriptsOf(h))[0]).toMatchObject({
+        transcripts: [],
+        checked: { reason: "no_captions" },
+      });
+
+      const only = yield* h.add({ choices: { folder: path.join(h.dir, "o"), kind: "transcript" } });
+      yield* h.probe(captioned(true, { link: "https://fake.test/two" }), "fake", "two");
+      yield* fetchedCaptions(yield* Queue.take(h.fetches), labels);
+      const failed = yield* h.until(only.id, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["state"]["failure"]).toMatchObject({ code: "pass_failed" });
+    }),
+);
+
+it.effect("a transcript of a section times its lines from the section's start", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const folder = path.join(h.dir, "out");
+    const { id } = yield* h.add({
+      choices: { folder, kind: "transcript", "section.range": { from: 3_000 } },
+    });
+    yield* h.probe(captioned());
+    yield* fetchedCaptions(yield* Queue.take(h.fetches));
+    yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+    const [name] = tree(folder);
+    expect(name).toMatch(/\.transcript\.txt$/);
+    const text = fs.readFileSync(path.join(folder, name!), "utf8");
+    // The line said at 7 s is at 4 s of the section; the one before it is cut away.
+    expect(text).toContain("[0:04] the year is 2024");
+    expect(text).not.toContain("Hello there");
+  }),
+);
+
+// Each area off, over a database written while it was on, as a dev build's
+// opened by a release or an older release's after a newer one.
+it.effect(
+  "with transcripts off, no profile, plan, question or download has one, a site that remembers its profile included, and a call for one is not built, and what was set while they were on is back once they are on again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const read = (ref: Rec) => h.call("get", { ref });
+      const profiles = () =>
+        Effect.map(
+          h.call("find", { of: { _tag: "profile", where: {} } }),
+          (p) => p["records"] as ReadonlyArray<Rec>,
+        );
+      const own = yield* profileOf(h, "Reader", { kind: "transcript", "quality.height": 720 });
+      yield* h.call("edit", {
+        batch: [
+          { ref: { _tag: "defaults" }, patch: { choices: { "extras.transcript": true } } },
+          { ref: { _tag: "profile", key: "builtin.transcript" }, patch: { name: "My words" } },
+          { ref: { _tag: "device", id: h.device }, patch: { activeProfile: "builtin.transcript" } },
+          { ref: { _tag: "site", site: "fake.test" }, patch: { profile: "builtin.transcript" } },
+        ],
+      });
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({ choices: { folder, kind: "transcript" } });
+      yield* h.probe(captioned());
+      yield* fetchedCaptions(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+
+      yield* h.turnOff(["transcripts", "transcript_search"]);
+      const shown = JSON.stringify([
+        yield* profiles(),
+        yield* read({ _tag: "defaults" }),
+        yield* read({ _tag: "device", id: h.device }),
+        (yield* h.call("plan", { of: { _tag: "add", inputs: [], profile: own } }))["planned"][0][
+          "choices"
+        ],
+      ]);
+      expect(shown.match(/.{0,60}(transcript|My words)/g)).toBeNull();
+      expect(shown).toContain('"Reader"');
+      for (const [payload, at] of [
+        [{ choices: { kind: "transcript" } }, ["choices", "kind"]],
+        [{ choices: { "extras.transcript": true } }, ["choices", "extras.transcript"]],
+        [{ profile: "builtin.transcript" }, ["profile"]],
+      ] as const)
+        expect(
+          yield* Effect.flip(
+            h.call("add", { inputs: [{ _tag: "link", url: "https://fake.test/two" }], ...payload }),
+          ),
+        ).toMatchObject({ _tag: "not_built", problems: [{ path: at }] });
+      // Its captions are not asked for, by the extra set in the defaults either.
+      const video = yield* h.add({ choices: { folder, "embed.cover": false } });
+      yield* h.probe(captioned());
+      yield* h.fetched((yield* takeFetches(h, ["fetch"]))["fetch"]!);
+      yield* h.until(video.id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].mp4", "One [one].transcript.txt"]);
+      const asks = yield* h.add({ choices: { folder, "*": "ask" } });
+      yield* h.probe(captioned(true, { link: "https://fake.test/two" }), "fake", "two");
+      const { question } = (yield* h.until(asks.id, asking))["state"];
+      expect(JSON.stringify(question)).not.toContain("transcript");
+      yield* send(h, question["answer"]);
+      yield* h.until(asks.id, (r) => !asking(r));
+
+      yield* h.turnOff([]);
+      const back = yield* profiles();
+      expect(back.find((p) => p["ref"]["key"] === own)!["spec"]["choices"]).toMatchObject({
+        kind: "transcript",
+      });
+      expect(back.find((p) => p["ref"]["key"] === "builtin.transcript")).toMatchObject({
+        message: "My words",
+      });
+      expect((yield* read({ _tag: "defaults" }))["spec"]["choices"]).toMatchObject({
+        "extras.transcript": true,
+      });
+    }),
+);
+
+it.effect(
+  "with search in transcripts off, a download asks its site for no captions, whether it was set to keep one or not, and a transcript asked for is still a file",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "defaults" }, patch: { choices: { "transcript.keep": true } } }],
+      });
+      yield* h.turnOff(["transcript_search"]);
+      expect(JSON.stringify(yield* h.call("get", { ref: { _tag: "defaults" } }))).not.toContain(
+        "transcript.keep",
+      );
+      const folder = path.join(h.dir, "out");
+      const plain = yield* h.add({ choices: { folder, "embed.cover": false } });
+      yield* h.probe(captioned());
+      yield* h.fetched((yield* takeFetches(h, ["fetch"]))["fetch"]!);
+      yield* h.until(plain.id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].mp4"]);
+
+      const words = yield* h.add({ choices: { folder, kind: "transcript" } });
+      yield* h.probe(captioned());
+      yield* fetchedCaptions(yield* Queue.take(h.fetches));
+      yield* h.until(words.id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].mp4", "One [one].transcript.txt"]);
+
+      yield* h.turnOff([]);
+      expect(
+        (yield* h.call("get", { ref: { _tag: "defaults" } }))["spec"]["choices"],
+      ).toMatchObject({ "transcript.keep": true });
     }),
 );

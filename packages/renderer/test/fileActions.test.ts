@@ -7,6 +7,7 @@ import { expect, it } from "vitest";
 import type { Action } from "../src/store.ts";
 import i18next from "i18next";
 import ICU from "i18next-icu";
+import { nothingOff, offInRelease, type OffParts, partsOff } from "@arroxy/contract/areas";
 import { catalogs } from "@arroxy/client/catalogs";
 import en from "../src/locales/en.json" with { type: "json" };
 import { editorOf } from "../src/view/choiceEditor.ts";
@@ -114,6 +115,7 @@ it("an action's pane shows the action's own choices as the action's, with nothin
       values: actionDraft(container, draft as never).shown as never,
       onChange: (v) => void (draft = v),
       below: "below" in beneath ? beneath.below : {},
+      off: nothingOff,
       edit: () => {},
       lead: ["container.video"],
       perInput: true,
@@ -157,6 +159,7 @@ it("a waiting download's choices show the row of its exact formats before anyone
       values: {},
       onChange: () => {},
       below: below as never,
+      off: nothingOff,
       edit: () => {},
       perInput: true,
       ...(query === undefined ? {} : { query }),
@@ -227,4 +230,41 @@ it("an open pane's action, read again from its result as it is now: at the resul
   const trashed = record([], "deleted");
   expect(actionNow(code, read, trashed)).toEqual({ ...read, result: trashed, why: "deleted" });
   expect(actionNow(code, read, null)).toEqual({ ...read, why: "removed" });
+});
+
+it("with transcripts off, no choice of one has a row or is found by search, and the kinds offered hold none, which with them on have all three", () => {
+  const i18n = i18next.createInstance();
+  void i18n.use(ICU).init({
+    lng: "en",
+    resources: { en: { translation: { ...en, code: catalogs.en } } },
+    initAsync: false,
+  });
+  const x = { t: i18n.t.bind(i18n), lang: "en", number: String } as never;
+  const said = (off: OffParts) => {
+    const editor = (query?: string) =>
+      editorOf(x, {
+        values: {},
+        onChange: () => {},
+        below: {},
+        off,
+        edit: () => {},
+        ...(query === undefined ? {} : { query }),
+      });
+    const { lead, sections } = editor();
+    const lines = [...lead, ...sections.flatMap((s) => s.lines)];
+    return {
+      rows: lines.map((l) => l.key).filter((k) => /transcript/.test(k)),
+      kinds: lines
+        .find((l) => l.key === "kind")!
+        .options.map((o) => o.value)
+        .filter((v) => v === "transcript"),
+      found: editor("transcript").found?.lines.map((l) => l.key) ?? [],
+    };
+  };
+  expect(said(nothingOff)).toEqual({
+    rows: ["extras.transcript", "transcript.keep"],
+    kinds: ["transcript"],
+    found: expect.arrayContaining(["kind", "extras.transcript", "transcript.keep"]),
+  });
+  expect(said(partsOff(offInRelease))).toEqual({ rows: [], kinds: [], found: [] });
 });

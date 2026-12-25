@@ -67,7 +67,7 @@ import {
   withoutActions,
 } from "@arroxy/contract/records";
 import { enumInfos, served } from "@arroxy/contract/served";
-import { type Area, offIn, partsOff, withoutOff } from "@arroxy/contract/areas";
+import { type Area, offChoice, offIn, partsOff, withoutOff } from "@arroxy/contract/areas";
 import type { Opened } from "@arroxy/os/opening";
 import { choiceMessages, settingFields } from "@arroxy/contract/values";
 import {
@@ -1259,7 +1259,9 @@ export const makeFront = (deps: {
           Object.entries(shippedFor(t)).filter(([k]) => !offParts.choices.has(k)),
         ),
       })),
-      uses: madeKinds.map((kind) => ({ kind, choices: uses(kind, servedChoices) })),
+      uses: madeKinds
+        .filter((kind) => !offChoice(offParts, "kind", kind))
+        .map((kind) => ({ kind, choices: uses(kind, servedChoices) })),
       notBuilt: {
         choices: servedChoices.filter((k) => !isBuilt(k)),
         settings: [...notBuiltSettings].filter((k) => !offParts.settings.has(k)),

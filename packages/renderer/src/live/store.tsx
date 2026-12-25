@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import type { OffParts } from "@arroxy/contract/areas";
 import { FindPage, WriteReport as WriteReportDef } from "@arroxy/contract/calls";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
@@ -38,6 +39,7 @@ import {
   popularQuery,
   kindUses,
   usesQuery,
+  offParts,
 } from "@arroxy/client/names";
 import { thumbnails } from "@arroxy/client/thumbnail";
 import type {
@@ -1005,6 +1007,12 @@ export function usePopular(): ReadonlyArray<HomeSite> | undefined {
  */
 export function useOff(): ReadonlySet<string> | undefined {
   return useLiveNames().off;
+}
+
+/** What the areas the core turns off own (client `offParts`), for a control that lists choices or their values. */
+export function useOffParts(): OffParts {
+  const { off } = useLiveNames();
+  return useMemo(() => offParts(off === undefined ? {} : { off }), [off]);
 }
 
 /**

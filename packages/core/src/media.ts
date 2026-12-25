@@ -109,6 +109,7 @@ import {
   type SubtitleFormat,
 } from "./media-subtitles.ts";
 import { isJpeg, type OutputInput, type OutputKey, outputMakers } from "./media-outputs.ts";
+import type { Transcribed } from "./media-transcript.ts";
 import {
   type Ended,
   type Failed,
@@ -273,6 +274,7 @@ export type MediaNotice =
       readonly code: "styles_dropped";
       readonly params: { readonly container: string; readonly language: string };
     }
+  | { readonly code: "subtitle_too_large"; readonly params: { readonly language?: string } }
   | {
       readonly code: "subtitle_left_out";
       readonly params: { readonly language: string; readonly why: "no_words" | "unreadable" };
@@ -432,6 +434,9 @@ export interface Made {
     readonly automatic?: boolean;
   }>;
   readonly notices: ReadonlyArray<MediaNotice>;
+  // A transcript's text, which Library keeps whether or not a file of it is
+  // delivered (`files` holds the file only when one was asked for).
+  readonly transcript?: Transcribed;
 }
 
 export const arrivedOf = (i: Inspected): Arrived => {

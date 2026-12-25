@@ -233,6 +233,7 @@
 // and a nested list is reached through the kept decision of the entry that
 // leads to it, so removing a list's task removes only it.
 
+import type { OffParts } from "@arroxy/contract/areas";
 import type { holds, TurnedAwayCode } from "@arroxy/contract/codes";
 import { listLevel } from "@arroxy/contract/choices";
 import { createHash } from "node:crypto";
@@ -567,6 +568,7 @@ export interface ListsDeps {
   readonly sql: SqlClient.SqlClient;
   readonly library: Library;
   readonly sites: () => Sites;
+  readonly off?: OffParts; // what the core's off areas own; nothing when absent
   readonly context: (task: string) => Effect.Effect<WalkContext | undefined, unknown>;
   // The walk's screen is about to judge rows: Tasks fixes the tab filter the
   // walk reads, if it has not (`context` then reads it as fixed).
@@ -2305,7 +2307,12 @@ export const makeLists = (deps: ListsDeps) => {
       }
       const data =
         list === undefined ? yield* listDataByKey(c, keyOf(r.list_site, r.list_id)) : list.data;
-      const s = screen(screenRowOf(d, data, yield* offerOf(r, d)), c.plan.choices, d.atSite ?? []);
+      const s = screen(
+        screenRowOf(d, data, yield* offerOf(r, d)),
+        c.plan.choices,
+        d.atSite ?? [],
+        deps.off,
+      );
       return s._tag === "turned_away"
         ? ({
             _tag: "turned_away",

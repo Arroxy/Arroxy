@@ -1368,6 +1368,7 @@
       "share": "H.264 and AAC in MP4, up to 720p, plays in every chat app.",
       "audio": "The best sound the site serves, with no picture.",
       "subtitles": "Only the subtitles, no picture or sound.",
+      "transcript": "Only the text of what's said, from the site's captions, with the time of each line.",
       "everything": "Every part the link has: video, sound, images and files.",
       "images": "The images only, at the best size the site serves.",
       "documents": "The files only, such as a book's or a post's.",

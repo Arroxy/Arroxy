@@ -726,6 +726,10 @@
       "text": "Every sound track is dubbed by AI or describes the picture, so Arroxy took the first",
       "note": "Notice that every audio track is an AI dubbing or a picture-description track, so the first one was taken."
     },
+    "subtitle_too_large": {
+      "text": "The captions are too large to make a transcript from",
+      "note": "Notice that a video's caption file was too big for Arroxy to read, so no transcript was made from it."
+    },
     "one_sound_track": {
       "text": "{container} holds one sound track, so these were left out: {languages}",
       "note": "Notice that the file type picked can hold only one audio track, so the video's other audio tracks aren't in the file. {container} is the file type, such as MP3; {languages} is a list of the names of the languages left out."
@@ -2600,6 +2604,14 @@
       "text": "Used only with AV1, H.264 or H.265 as the video codec",
       "note": "Note beside a setting explaining it applies only when the video codec is AV1, H.264 or H.265 (video compression formats). Keep codec names."
     },
+    "no_captions": {
+      "text": "The site has no captions for this video",
+      "note": "Note beside a transcript setting explaining it does nothing because the site offers no captions for the video being downloaded."
+    },
+    "no_spoken_captions": {
+      "text": "No captions in the language it's spoken in",
+      "note": "Note beside a transcript setting explaining it does nothing because the site offers no captions in the language the video is spoken in."
+    },
     "list_has_files": {
       "text": "Not used for a list, whose files each need a name of their own",
       "note": "Note beside the File name setting on a list (a playlist or channel): one name can't serve its many files."
@@ -3759,6 +3771,10 @@
         "text": "Subtitles only",
         "note": "Name of a ready-made profile that downloads only the subtitle files and no video or audio."
       },
+      "transcript": {
+        "text": "Transcript",
+        "note": "Name of a ready-made profile that saves only the text of what is said in a video, taken from the site's captions, with no video or sound."
+      },
       "everything": {
         "text": "Everything",
         "note": "Name of a ready-made profile that downloads every part a link has: video, sound, images and files."
@@ -4162,6 +4178,12 @@
       "seedLimit": {
         "text": "How long to share",
         "note": "Name of a setting for torrents: how long to keep uploading (seeding) to others after the download finishes. Row label."
+      },
+      "transcript": {
+        "keep": {
+          "text": "Keep a transcript for search",
+          "note": "Name of a yes/no setting: keep the text of what is said in each download, taken from the site's captions, so the library can search it. No file is saved by this setting. Row label in download or profile settings."
+        }
       }
     },
     "ChoiceAlso": {

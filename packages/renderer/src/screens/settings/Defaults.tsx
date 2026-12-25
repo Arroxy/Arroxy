@@ -19,6 +19,7 @@ import {
 import { ChoiceLine } from "@/screens/choices/ChoiceLine";
 import { isSection } from "@/screens/choices/SectionIcon";
 import { useDefaultsLayer } from "@/screens/profiles/EditPane";
+import { useOffParts } from "@/store";
 import { type Editor, editorOf } from "@/view/choiceEditor";
 import type { Beneath } from "@/view/choices";
 import { useEditLayer } from "@/view/editLayer";
@@ -55,6 +56,7 @@ export function DefaultsProvider({
   const x = useText();
   const edit = useEditLayer();
   const pins = usePins();
+  const off = useOffParts();
   const { beneath, ...layer } = useDefaultsLayer();
   const groups = parts.map(({ id, page, rows }) => ({
     id,
@@ -73,6 +75,7 @@ export function DefaultsProvider({
       ? undefined
       : editorOf(x, {
           ...layer,
+          off,
           below: beneath.below,
           edit,
           led,

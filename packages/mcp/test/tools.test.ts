@@ -160,7 +160,7 @@ describe("write and delete", () => {
 });
 
 describe("the reads", () => {
-  it("describe no type a release's core turns off, as the core it ships with serves none", async () => {
+  it("describe no type a release's core turns off, as the core it ships with serves none, nor any word of transcripts, as the server's instructions have none", async () => {
     const index = (await run("describe", {}, recording().core)).result.structuredContent;
     const types = (index.types as ReadonlyArray<{ type: string }>).map((t) => t.type);
     expect(types).toContain("task");
@@ -170,6 +170,10 @@ describe("the reads", () => {
         const one = await run("describe", { type: ref }, recording().core);
         expect(one.result.isError, ref).toBe(true);
       }
+    const told = [index, instructions];
+    for (const type of [...types, "choices"])
+      told.push((await run("describe", { type }, recording().core)).result.structuredContent);
+    expect(JSON.stringify(told)).not.toMatch(/transcript/i);
   });
 
   it("describe a section alone, a type's actions, filters or fields, as all that section holds, as the type's whole view shows it", async () => {

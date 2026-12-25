@@ -4839,6 +4839,10 @@
         "text": "Only the subtitles, no picture or sound.",
         "note": "Line under the name of the built-in profile Subtitles only in Profiles, saying what it makes."
       },
+      "transcript": {
+        "text": "Only the text of what's said, from the site's captions, with the time of each line.",
+        "note": "Line under the name of the built-in profile Transcript in Profiles, saying what it makes."
+      },
       "everything": {
         "text": "Every part the link has: video, sound, images and files.",
         "note": "Line under the name of the built-in profile Everything in Profiles, saying what it makes."

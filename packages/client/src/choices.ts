@@ -94,6 +94,7 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
         "extras.listFiles",
         "extras.playlist",
         "extras.transcript",
+        "transcript.keep",
       ],
     ],
     ["sponsorBlock", ["sponsorBlock.mode", "sponsorBlock.categories", "cut"]],

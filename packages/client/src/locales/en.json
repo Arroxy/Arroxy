@@ -198,6 +198,7 @@
     "tool_unreachable": "{tool} can't be set up: Arroxy can't download it and keeps trying. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
     "subtitle_tracks_gone": "Some subtitle tracks you picked are gone at the site: {tracks}",
     "only_dubbed_sound": "Every sound track is dubbed by AI or describes the picture, so Arroxy took the first",
+    "subtitle_too_large": "The captions are too large to make a transcript from",
     "one_sound_track": "{container} holds one sound track, so these were left out: {languages}",
     "sound_tracks_left_out": "{count, plural, one {# sound track of this file was left out} other {# sound tracks of this file were left out}}{named, select, all {: {languages}} some {, among them {languages}} none {} other {}}. {why, select, type {{container} holds one: to keep them, pick a type that holds several, such as M4A} choice {To keep them, set Sound tracks to All of them and download it again} both {To keep them, set Sound tracks to All of them, pick a type that holds several, such as M4A, as {container} holds one, and download it again} other {}}",
     "started_over": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}"
@@ -705,6 +706,8 @@
     "on_a_part": "Not used for a part of the video",
     "no_cut": "Used only to cut a part or SponsorBlock's segments",
     "no_convert_codec": "Used only with AV1, H.264 or H.265 as the video codec",
+    "no_captions": "The site has no captions for this video",
+    "no_spoken_captions": "No captions in the language it's spoken in",
     "list_has_files": "Not used for a list, whose files each need a name of their own",
     "named_beside": "Not used here: the file is named after the one it goes beside"
   },
@@ -1078,6 +1081,7 @@
       "share": "For sharing",
       "audio": "Audio only",
       "subtitles": "Subtitles only",
+      "transcript": "Transcript",
       "everything": "Everything",
       "images": "Images",
       "documents": "Documents",
@@ -1202,7 +1206,10 @@
       },
       "cut": "How to cut",
       "liveEnd": "When the live recording ends",
-      "seedLimit": "How long to share"
+      "seedLimit": "How long to share",
+      "transcript": {
+        "keep": "Keep a transcript for search"
+      }
     },
     "ChoiceAlso": {
       "quality": {
