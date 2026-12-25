@@ -144,18 +144,18 @@ jobs:
           upload: built
           name: built
   # Each release's own real-tool tests, at its tag, on the files that will be
-  # published.  They use the fixture site and reach no other.  What they say is
-  # an artifact, not the job's end: a release the version breaks something for
-  # goes on without it, while the others get it (`place`).  A job no runner took
-  # says nothing, and the next look starts again.
+  # published (scripts/tools/test-release.sh).  They use the fixture site and
+  # reach no other.  What they say is an artifact, not the job's end: a release
+  # the version breaks something for goes on without it, while the others get it
+  # (`place`).  A job no runner took says nothing, and the next look starts again.
   test:
     needs: [look, build]
     strategy:
       fail-fast: false
       matrix:
         of: ${{ fromJSON(needs.look.outputs.releases) }}
-        system: [linux, windows, macos]
-    runs-on: ${{ matrix.system == 'linux' && 'ubuntu-24.04' || matrix.system == 'windows' && 'windows-2025' || 'macos-15' }}
+        system: [linux, windows]
+    runs-on: ${{ matrix.system == 'linux' && 'ubuntu-24.04' || 'windows-2025' }}
     timeout-minutes: 60
     defaults:
       run:
@@ -165,53 +165,115 @@ jobs:
         run: *checkout
       - name: node
         run: bash src/scripts/ci-node.sh
-      - name: the release
-        env:
-          REF: ${{ matrix.of.ref }}
-        run: |
-          git init -q release
-          git -C release config core.autocrlf false
-          git -C release fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "${REF:-$GITHUB_SHA}"
-          git -C release checkout -q --detach FETCH_HEAD
-          cd release && bash scripts/ci-install.sh && node scripts/ci-electron.ts
       - name: take the build
         uses: ./src/.github/actions/run-files
         with:
           download: built
           name: built
-      - name: its tools cache
+      - name: test
         env:
           LIST_SHA256: ${{ needs.build.outputs.sha256 }}
           RELEASE: ${{ matrix.of.release }}
-        run: node src/scripts/tools/update.ts cache --release "$RELEASE" --folder built --out cache
-      - name: test
-        id: test
-        continue-on-error: true
-        timeout-minutes: 40
-        working-directory: release
-        # The daemon runs on Electron's executable where the app does so
-        # (check.yml); the screens' journeys need a browser and test no tool.
-        run: |
-          if [ "$RUNNER_OS" != Linux ]; then
-            ARROXY_BLACKBOX_RUNTIME=$(cd packages/shell && node -p 'require("electron")')
-            export ARROXY_BLACKBOX_RUNTIME
-          fi
-          # GitHub's Windows gives its temp folder by a short name (`RUNNER~1`),
-          # which no path a tool or Windows says back equals.
-          if [ "$RUNNER_OS" = Windows ]; then
-            export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
-          fi
-          ARROXY_DEV_TOOLS="$GITHUB_WORKSPACE/cache" npx vitest run .tools.test. "--project=!screens, real tools"
-      - name: verdict
-        env:
-          VERDICT: ${{ steps.test.outcome }}
-          FILE: ${{ matrix.of.release }}_${{ matrix.system }}
-        run: mkdir verdict && echo "$VERDICT" | tee "verdict/$FILE"
+          REF: ${{ matrix.of.ref }}
+          SYSTEM: ${{ matrix.system }}
+        run: bash src/scripts/tools/test-release.sh "$RELEASE" "$REF" "$SYSTEM"
       - name: hand on
         uses: ./src/.github/actions/run-files
         with:
           upload: verdict
           name: verdict-${{ matrix.of.release }}_${{ matrix.system }}
+  # The same on a Mac, of which GitHub is often short, of one kind and not of
+  # another.  So every kind is asked for at once, and the first to come tests
+  # every release, one after another: a run needs one Mac, whatever the number of
+  # releases.  Any that comes later finds it by the run's own jobs and ends there
+  # (scripts/ci-first-mac.sh); those still waited for by then are waited for no
+  # more (scripts/ci-spare-macs.sh).  GitHub's Intel Mac isn't asked for: it is
+  # so slow that the releases' own tests run past their time limits on it, which
+  # would refuse a good version.  An update brings an Intel Mac the same yt-dlp,
+  # or the same Python code of gallery-dl's.
+  mac:
+    needs: [look, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    permissions:
+      actions: read
+    concurrency:
+      group: spare-mac-${{ github.run_id }}-${{ matrix.runner }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        run: *checkout
+      - name: node
+        run: bash src/scripts/ci-node.sh
+      - name: claim
+        id: claim
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MAC: ${{ matrix.runner }}
+        run: bash src/scripts/ci-first-mac.sh
+      - name: take the build
+        if: steps.claim.outputs.mine == 'yes'
+        uses: ./src/.github/actions/run-files
+        with:
+          download: built
+          name: built
+      - name: test
+        if: steps.claim.outputs.mine == 'yes'
+        env:
+          LIST_SHA256: ${{ needs.build.outputs.sha256 }}
+          RELEASES: ${{ needs.look.outputs.releases }}
+        run: |
+          node -p 'JSON.parse(process.env.RELEASES).map((r) => `${r.release} ${r.ref}`).join("\n")' >releases.txt
+          while read -r release ref <&3; do
+            bash src/scripts/tools/test-release.sh "$release" "$ref" macos
+          done 3<releases.txt
+      - name: hand on
+        if: steps.claim.outputs.mine == 'yes'
+        uses: ./src/.github/actions/run-files
+        with:
+          upload: verdict
+          name: verdict-macos
+  arrived:
+    needs: build
+    runs-on: ubuntu-24.04
+    # Longer than GitHub looks for a Mac, and time for one the account waits for.
+    timeout-minutes: 60
+    permissions:
+      actions: read
+    outputs:
+      waiting: ${{ steps.arrived.outputs.waiting }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        run: *checkout
+      - name: arrived
+        id: arrived
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash src/scripts/ci-spare-macs.sh "take the build"
+  # Its concurrency group is what ends the wait.
+  spare:
+    needs: arrived
+    if: needs.arrived.outputs.waiting != '[]'
+    strategy:
+      matrix:
+        runner: ${{ fromJSON(needs.arrived.outputs.waiting) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: spare-mac-${{ github.run_id }}-${{ matrix.runner }}
+      cancel-in-progress: true
+    steps:
+      - run: echo "another Mac tests, so ${{ matrix.runner }} is waited for no more"
   # Defender takes a file it flags away as it is written, which breaks the tool
   # on every Windows: an upstream FFmpeg build once came flagged.  Its verdict is
   # an artifact, as the tests' are; with none, nothing is published.
@@ -259,7 +321,7 @@ jobs:
           upload: verdict
           name: verdict-defender
   place:
-    needs: [look, build, test, scan]
+    needs: [look, build, test, mac, scan]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -289,7 +351,8 @@ jobs:
           {
             echo "verdicts<<END"
             echo verdict-defender
-            node -p 'JSON.parse(process.env.RELEASES).flatMap((r) => process.env.SYSTEMS.split(",").map((s) => `verdict-${r.release}_${s}`)).join("\n")'
+            echo verdict-macos
+            node -p 'JSON.parse(process.env.RELEASES).flatMap((r) => ["linux", "windows"].map((s) => `verdict-${r.release}_${s}`)).join("\n")'
             echo END
           } >> "$GITHUB_OUTPUT"
       - name: take the build
