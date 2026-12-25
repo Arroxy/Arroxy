@@ -1740,9 +1740,9 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
   Release 1 must install over old Arroxy: its updater reads this repo's releases and follows their channels by version, and an Electron build packaged with electron-builder is what it installs as is.
   Release 1's macOS build is signed with a Developer ID Application certificate and notarized, which replaces the ad hoc signature, so Gatekeeper opens it after its one question for an app downloaded from the internet, and its disk image can update itself; old Arroxy's builds stay as they are.
   Windows stays unsigned.
-- **gallery-dl is one of the core's two downloaders, on in every package,** set up from the manifest like any tool where it lists a build: macOS on Apple silicon, Windows x64 and Linux x64, from gallery-dl's nightly standalone builds.
-  An Intel Mac and Linux on arm64 have none, so there it fails `no_tool_for_platform` and the core offers to install the user's own (`install-commands.ts`).
-  Why: a second downloader beside yt-dlp keeps the engine interface and the core honest about more than one downloader.
+- **gallery-dl is one of the core's two downloaders, on in every package,** set up from the manifest like any tool: upstream's newest stable, as the one wheel its author signs the checksum of, packed with a pinned Python for each platform (`scripts/tools/pins.json`).
+  Why: a second downloader beside yt-dlp keeps the engine interface and the core honest about more than one downloader; and a new version changes one signed file, the same on every platform.
+  Ruled out: upstream's standalone builds, which leave out an Intel Mac and Linux on arm64, are signed only for Windows and Linux, unpack themselves at every start, and bundle libraries whose sources would have to be found anew for each.
 - **Chromium's sandbox is dropped only where a probe finds it blocked:**
   the AppImage's and the tar.gz's launchers (`tarGz.ts`) pass `--no-sandbox` only where `unshare -Ur true` fails, as on Ubuntu 24.04 on, where AppArmor blocks unprivileged user namespaces, and the tar.gz's only where no setuid `chrome-sandbox` of root's stands in for them;
   elsewhere the app keeps it, the menu entry never passes it, Explore stays on with no warning, and the Flatpak stays sandboxed (zypak and bwrap).

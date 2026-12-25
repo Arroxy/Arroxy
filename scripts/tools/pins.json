@@ -181,186 +181,353 @@
     }
   },
   "gallery-dl": {
-    "version": "2026.10.31",
+    "version": "1.32.23",
     "licence": "GPL-2.0-only",
-    "note": "darwin-arm64, win32-x64 and linux-x64: gdl-org/builds' nightly standalone executables (upstream's stable releases moved to Codeberg and carry no files on GitHub, and only the nightlies have a macOS build), pinned to a build at least a week old; each SHA-256 is GitHub's asset digest. No one builds one for an Intel Mac or Linux on arm64, so Arroxy packs those itself, running nothing it fetches: python-build-standalone's CPython 3.13.18 (its 20261110 install_only_stripped runtime; each SHA-256 is GitHub's asset digest), gallery_dl from the commit the nightly was built from, so every platform runs the same gallery-dl, and the packages the nightly's requirements pin that gallery-dl needs, at those versions: requests and its dependencies, and PySocks for a SOCKS proxy route. The engine runs these two as `python -m gallery_dl`.",
+    "note": "gallery-dl's newest stable, the wheel its author publishes, one file for every platform, fetched from PyPI: its SHA-256 is in the SHA256SUMS of the release on Codeberg, which the author's key 3E09 F590 8333 DD83 DBDC E737 5680 CA38 9D36 5A88 signs. Arroxy packs it itself, running nothing it fetches, into python-build-standalone's CPython 3.14.11 (its 20261215 install_only_stripped runtime; each SHA-256 is GitHub's asset digest), with the packages it needs: requests and its dependencies, PySocks for a SOCKS proxy route, and Brotli, since a site may answer in it, as in zstd, which CPython 3.14 reads itself. The engine runs it as `python -m gallery_dl`.",
     "platforms": {
       "darwin-arm64": {
         "assets": [
           {
-            "url": "https://github.com/gdl-org/builds/releases/download/2026.10.31/gallery-dl_macos",
-            "sha256": "feadbaa0a6275653f1d25df5a9850510710488bb1ad2446fc241e09de314de16"
+            "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz",
+            "sha256": "31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/c4/df/eff64daee42cf54a4227942410e36123fd9f1facca3b9b21dbc3508fafd5/gallery_dl-1.32.23-py3-none-any.whl",
+            "sha256": "f21e8e5f821e631f5c0e4a38fb33603ce5c00a7cb7ff16866327296133eeac8c",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+            "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+            "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl",
+            "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/fc/ad/d07d7862a62ffa6d79d68074d14823243dd235a77c45262acbf6adeb28bf/charset_normalizer-3.5.2-py3-none-any.whl",
+            "sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl",
+            "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/8d/59/b4572118e098ac8e46e399a1dd0f2d85403ce8bbaad9ec79373ed6badaf9/PySocks-1.7.1-py3-none-any.whl",
+            "sha256": "2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/af/dd/641dd6072ea8c5e0ef7d1f8dc02149b4b0b77ef68fe12fc08b08320980d5/brotli-1.2.1-cp314-cp314-macosx_10_15_universal2.whl",
+            "sha256": "b8b2fc7901b31d5885f26521cf2d74feccdc126a272ba1d879b7545bb25468bc",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "git": "https://github.com/astral-sh/python-build-standalone.git",
+            "commit": "e71e6429170678ded6b7c5033cb9a71254df6260",
+            "paths": ["LICENSE*"],
+            "into": "licenses/python-build-standalone"
           }
         ],
-        "keep": ["."],
+        "keep": ["python/bin/python3.14", "python/lib/python3.14", "licenses"],
+        "drop": [
+          "python/lib/python3.14/idlelib",
+          "python/lib/python3.14/tkinter",
+          "python/lib/python3.14/turtledemo",
+          "python/lib/python3.14/turtle.py",
+          "python/lib/python3.14/ensurepip",
+          "python/lib/python3.14/config-3.14-*",
+          "python/lib/python3.14/lib-dynload/_tkinter.*",
+          "python/lib/python3.14/site-packages/pip",
+          "python/lib/python3.14/site-packages/pip-*.dist-info"
+        ],
         "files": {
-          "gallery-dl": "gallery-dl_macos"
+          "python": "python/bin/python3.14"
         }
       },
       "darwin-x64": {
         "assets": [
           {
-            "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.13.18%2B20261110-x86_64-apple-darwin-install_only_stripped.tar.gz",
-            "sha256": "d27d59a722db9f69926eb6d9564071247221f45a04da920ea7f3001c97e32f9b"
+            "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-x86_64-apple-darwin-install_only_stripped.tar.gz",
+            "sha256": "9e108fdb39f20ebcd1e618c3ece8d34e9b98731429e5f81729c867e94604b191"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/c4/df/eff64daee42cf54a4227942410e36123fd9f1facca3b9b21dbc3508fafd5/gallery_dl-1.32.23-py3-none-any.whl",
+            "sha256": "f21e8e5f821e631f5c0e4a38fb33603ce5c00a7cb7ff16866327296133eeac8c",
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
             "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
             "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl",
             "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/fc/ad/d07d7862a62ffa6d79d68074d14823243dd235a77c45262acbf6adeb28bf/charset_normalizer-3.5.2-py3-none-any.whl",
             "sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl",
             "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/8d/59/b4572118e098ac8e46e399a1dd0f2d85403ce8bbaad9ec79373ed6badaf9/PySocks-1.7.1-py3-none-any.whl",
             "sha256": "2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
-            "git": "https://github.com/mikf/gallery-dl.git",
-            "commit": "8b3f5ee361ee44187b71e310282837be4b1a0a2e",
-            "paths": ["gallery_dl"],
-            "into": "python/lib/python3.13/site-packages"
-          },
-          {
-            "git": "https://github.com/mikf/gallery-dl.git",
-            "commit": "8b3f5ee361ee44187b71e310282837be4b1a0a2e",
-            "paths": ["LICENSE"],
-            "into": "licenses/gallery-dl"
+            "url": "https://files.pythonhosted.org/packages/b2/b8/3c4a50dc10f098a022519042eab84f11ef8c29abb9270fca76086ac392c3/brotli-1.2.1-cp314-cp314-macosx_10_15_x86_64.whl",
+            "sha256": "de1bf30d819809a964060356032e6670c9923644666afaaf3d1719d05ddb844e",
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "git": "https://github.com/astral-sh/python-build-standalone.git",
-            "commit": "9244801782b78e4c4afc5c82a4524aa2101d3298",
+            "commit": "e71e6429170678ded6b7c5033cb9a71254df6260",
             "paths": ["LICENSE*"],
             "into": "licenses/python-build-standalone"
           }
         ],
-        "keep": ["python/bin/python3.13", "python/lib/python3.13", "licenses"],
+        "keep": ["python/bin/python3.14", "python/lib/python3.14", "licenses"],
         "drop": [
-          "python/lib/python3.13/idlelib",
-          "python/lib/python3.13/tkinter",
-          "python/lib/python3.13/turtledemo",
-          "python/lib/python3.13/turtle.py",
-          "python/lib/python3.13/ensurepip",
-          "python/lib/python3.13/config-3.13-*",
-          "python/lib/python3.13/lib-dynload/_tkinter.*",
-          "python/lib/python3.13/site-packages/pip",
-          "python/lib/python3.13/site-packages/pip-*.dist-info"
+          "python/lib/python3.14/idlelib",
+          "python/lib/python3.14/tkinter",
+          "python/lib/python3.14/turtledemo",
+          "python/lib/python3.14/turtle.py",
+          "python/lib/python3.14/ensurepip",
+          "python/lib/python3.14/config-3.14-*",
+          "python/lib/python3.14/lib-dynload/_tkinter.*",
+          "python/lib/python3.14/site-packages/pip",
+          "python/lib/python3.14/site-packages/pip-*.dist-info"
         ],
         "files": {
-          "python": "python/bin/python3.13"
+          "python": "python/bin/python3.14"
         }
       },
       "win32-x64": {
         "assets": [
           {
-            "url": "https://github.com/gdl-org/builds/releases/download/2026.10.31/gallery-dl_windows.exe",
-            "sha256": "86d17d76e999a08d0256b32552de7ad7e9ef62cf1769782d1de78fc9d52fd1d7"
+            "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+            "sha256": "2f672c11688b2da2978d8cdad544ae6b8260e015a913f0890b57855da0d7a69d"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/c4/df/eff64daee42cf54a4227942410e36123fd9f1facca3b9b21dbc3508fafd5/gallery_dl-1.32.23-py3-none-any.whl",
+            "sha256": "f21e8e5f821e631f5c0e4a38fb33603ce5c00a7cb7ff16866327296133eeac8c",
+            "into": "python/Lib/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+            "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+            "into": "python/Lib/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+            "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+            "into": "python/Lib/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl",
+            "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+            "into": "python/Lib/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/fc/ad/d07d7862a62ffa6d79d68074d14823243dd235a77c45262acbf6adeb28bf/charset_normalizer-3.5.2-py3-none-any.whl",
+            "sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685",
+            "into": "python/Lib/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl",
+            "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1",
+            "into": "python/Lib/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/8d/59/b4572118e098ac8e46e399a1dd0f2d85403ce8bbaad9ec79373ed6badaf9/PySocks-1.7.1-py3-none-any.whl",
+            "sha256": "2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5",
+            "into": "python/Lib/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/24/5e/80cd38322263da5e92ea4935423f1d3cfa2509201673dce77b772c47b997/brotli-1.2.1-cp314-cp314-win_amd64.whl",
+            "sha256": "972a2e19dbaab47d0aa77c1d07f71c930bdc53538f2b33decc905e92a4be5cbd",
+            "into": "python/Lib/site-packages"
+          },
+          {
+            "git": "https://github.com/astral-sh/python-build-standalone.git",
+            "commit": "e71e6429170678ded6b7c5033cb9a71254df6260",
+            "paths": ["LICENSE*"],
+            "into": "licenses/python-build-standalone"
           }
         ],
-        "keep": ["."],
+        "keep": ["python/python.exe", "python/*.dll", "python/DLLs", "python/Lib", "licenses"],
+        "drop": [
+          "python/Lib/idlelib",
+          "python/Lib/tkinter",
+          "python/Lib/turtledemo",
+          "python/Lib/turtle.py",
+          "python/Lib/ensurepip",
+          "python/DLLs/_tkinter.*",
+          "python/DLLs/tcl*",
+          "python/Lib/site-packages/pip",
+          "python/Lib/site-packages/pip-*.dist-info"
+        ],
         "files": {
-          "gallery-dl": "gallery-dl_windows.exe"
+          "python": "python/python.exe"
         }
       },
       "linux-x64": {
         "assets": [
           {
-            "url": "https://github.com/gdl-org/builds/releases/download/2026.10.31/gallery-dl_linux",
-            "sha256": "33ed8093403a84bca009415da5db1f942a4f1ecfce4a46d5ca4f7fa618051eda"
+            "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+            "sha256": "af8720bd1e0d71d84f3da6cbf0d8ac93fc1bc381e868f173c880a3f134bd0b19"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/c4/df/eff64daee42cf54a4227942410e36123fd9f1facca3b9b21dbc3508fafd5/gallery_dl-1.32.23-py3-none-any.whl",
+            "sha256": "f21e8e5f821e631f5c0e4a38fb33603ce5c00a7cb7ff16866327296133eeac8c",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+            "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+            "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl",
+            "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/fc/ad/d07d7862a62ffa6d79d68074d14823243dd235a77c45262acbf6adeb28bf/charset_normalizer-3.5.2-py3-none-any.whl",
+            "sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl",
+            "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/8d/59/b4572118e098ac8e46e399a1dd0f2d85403ce8bbaad9ec79373ed6badaf9/PySocks-1.7.1-py3-none-any.whl",
+            "sha256": "2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/c4/07/8948582ce173e8e43cea9fadb8c3c3ea94800fb9814119c9239c1ae6c797/brotli-1.2.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+            "sha256": "a998857af4fcd19920bdf5f30f0f1a23f38472a703d33e49168cd4fd32438377",
+            "into": "python/lib/python3.14/site-packages"
+          },
+          {
+            "git": "https://github.com/astral-sh/python-build-standalone.git",
+            "commit": "e71e6429170678ded6b7c5033cb9a71254df6260",
+            "paths": ["LICENSE*"],
+            "into": "licenses/python-build-standalone"
           }
         ],
-        "keep": ["."],
+        "keep": ["python/bin/python3.14", "python/lib/python3.14", "licenses"],
+        "drop": [
+          "python/lib/python3.14/idlelib",
+          "python/lib/python3.14/tkinter",
+          "python/lib/python3.14/turtledemo",
+          "python/lib/python3.14/turtle.py",
+          "python/lib/python3.14/ensurepip",
+          "python/lib/python3.14/config-3.14-*",
+          "python/lib/python3.14/lib-dynload/_tkinter.*",
+          "python/lib/python3.14/site-packages/pip",
+          "python/lib/python3.14/site-packages/pip-*.dist-info"
+        ],
         "files": {
-          "gallery-dl": "gallery-dl_linux"
+          "python": "python/bin/python3.14"
         }
       },
       "linux-arm64": {
         "assets": [
           {
-            "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.13.18%2B20261110-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
-            "sha256": "55c00325f7c1fddf325dfc621aabdfbbac4dc54adda224af88ec411dc12db239"
+            "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+            "sha256": "0d5e1d3b73331d78d11d2d8653f20fb6efb1ac2fac62845cd7fdd87dc2da2758"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/c4/df/eff64daee42cf54a4227942410e36123fd9f1facca3b9b21dbc3508fafd5/gallery_dl-1.32.23-py3-none-any.whl",
+            "sha256": "f21e8e5f821e631f5c0e4a38fb33603ce5c00a7cb7ff16866327296133eeac8c",
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
             "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
             "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl",
             "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/fc/ad/d07d7862a62ffa6d79d68074d14823243dd235a77c45262acbf6adeb28bf/charset_normalizer-3.5.2-py3-none-any.whl",
             "sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl",
             "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "url": "https://files.pythonhosted.org/packages/8d/59/b4572118e098ac8e46e399a1dd0f2d85403ce8bbaad9ec79373ed6badaf9/PySocks-1.7.1-py3-none-any.whl",
             "sha256": "2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5",
-            "into": "python/lib/python3.13/site-packages"
+            "into": "python/lib/python3.14/site-packages"
           },
           {
-            "git": "https://github.com/mikf/gallery-dl.git",
-            "commit": "8b3f5ee361ee44187b71e310282837be4b1a0a2e",
-            "paths": ["gallery_dl"],
-            "into": "python/lib/python3.13/site-packages"
-          },
-          {
-            "git": "https://github.com/mikf/gallery-dl.git",
-            "commit": "8b3f5ee361ee44187b71e310282837be4b1a0a2e",
-            "paths": ["LICENSE"],
-            "into": "licenses/gallery-dl"
+            "url": "https://files.pythonhosted.org/packages/11/95/54e7278ee3fc589a6ac3a9bc191b5412542949411f0b38c56614d0f51282/brotli-1.2.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+            "sha256": "a3942e2d365f009e5e7839114fa315e1a2bcfea12b52064a28f1a7281862a2a7",
+            "into": "python/lib/python3.14/site-packages"
           },
           {
             "git": "https://github.com/astral-sh/python-build-standalone.git",
-            "commit": "9244801782b78e4c4afc5c82a4524aa2101d3298",
+            "commit": "e71e6429170678ded6b7c5033cb9a71254df6260",
             "paths": ["LICENSE*"],
             "into": "licenses/python-build-standalone"
           }
         ],
-        "keep": ["python/bin/python3.13", "python/lib/python3.13", "licenses"],
+        "keep": ["python/bin/python3.14", "python/lib/python3.14", "licenses"],
         "drop": [
-          "python/lib/python3.13/idlelib",
-          "python/lib/python3.13/tkinter",
-          "python/lib/python3.13/turtledemo",
-          "python/lib/python3.13/turtle.py",
-          "python/lib/python3.13/ensurepip",
-          "python/lib/python3.13/config-3.13-*",
-          "python/lib/python3.13/lib-dynload/_tkinter.*",
-          "python/lib/python3.13/site-packages/pip",
-          "python/lib/python3.13/site-packages/pip-*.dist-info"
+          "python/lib/python3.14/idlelib",
+          "python/lib/python3.14/tkinter",
+          "python/lib/python3.14/turtledemo",
+          "python/lib/python3.14/turtle.py",
+          "python/lib/python3.14/ensurepip",
+          "python/lib/python3.14/config-3.14-*",
+          "python/lib/python3.14/lib-dynload/_tkinter.*",
+          "python/lib/python3.14/site-packages/pip",
+          "python/lib/python3.14/site-packages/pip-*.dist-info"
         ],
         "files": {
-          "python": "python/bin/python3.13"
+          "python": "python/bin/python3.14"
         }
       }
     }
