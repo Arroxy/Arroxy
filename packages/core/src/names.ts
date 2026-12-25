@@ -80,7 +80,7 @@ const TITLE_FLOOR = 40;
 const bytes = (s: string) => Buffer.byteLength(s);
 // Whole paths, NUL excluded: MAX_PATH on Windows counts UTF-16 units,
 // PATH_MAX elsewhere counts bytes.
-const pathLimit = (platform: NodeJS.Platform) =>
+export const pathLimit = (platform: NodeJS.Platform) =>
   platform === "win32" ? 259 : platform === "darwin" ? 1023 : 4095;
 const pathUsed = (p: string, platform: NodeJS.Platform) =>
   platform === "win32" ? p.length : bytes(p);

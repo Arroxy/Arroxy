@@ -149,6 +149,29 @@ describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
     ]);
   });
 
+  // The shell deletes a longer one for good and answers success, and takes the
+  // file `Foo` for `Foo.`.
+  it("takes a path as long as the shell holds, and leaves a longer one and a name that ends in a dot where they are", async () => {
+    const folder = fs.realpathSync.native(tempFolder("recycle"));
+    const long = (length: number) => path.join(folder, "n".repeat(length - folder.length - 1));
+    // Written as they are, which Windows does only past this prefix.
+    const as = (file: string) => `\\\\?\\${file}`;
+    const files = [long(259), long(260), path.join(folder, "Foo."), path.join(folder, "Foo")];
+    for (const f of files) fs.writeFileSync(as(f), f);
+    // Before the temp folder's own removal, which can't name `Foo.`.
+    onTestFinished(() => fs.rmSync(as(files[2]!), { force: true }));
+    const answers: Array<string> = [];
+    for (const f of files.slice(0, 3)) answers.push(await recycleBin(f));
+    const held = binned(files[0]!);
+    onTestFinished(() => {
+      for (const f of held === undefined ? [] : [held.data, held.info])
+        fs.rmSync(f, { force: true });
+    });
+    expect(answers).toEqual(["trashed", "no_trash", "no_trash"]);
+    expect(held !== undefined && fs.readFileSync(held.data, "utf8")).toBe(files[0]);
+    for (const f of files.slice(1)) expect(fs.readFileSync(as(f), "utf8")).toBe(f);
+  });
+
   it("fails when the shell moves nothing", async () => {
     const file = path.join(fs.realpathSync.native(tempFolder("recycle")), "Gone.mp4");
     // ERROR_FILE_NOT_FOUND, from the shell itself.

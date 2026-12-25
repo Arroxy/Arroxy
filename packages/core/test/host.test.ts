@@ -1413,7 +1413,7 @@ describe("trash", () => {
   // On Windows only a volume at a drive letter, not a network one,
   // has a Recycle Bin, and the bin's own settings are read from its volume.
   it.skipIf(process.platform !== "win32")(
-    "sends a file to the Recycle Bin only from a volume at a drive letter, naming the volume",
+    "sends a file to the Recycle Bin only from a volume at a drive letter, naming the volume, and never one whose path is too long for it or that it reads as another file's",
     async () => {
       const file = path.join(tmp(), "One.mp4");
       fs.writeFileSync(file, "one");
@@ -1438,21 +1438,28 @@ describe("trash", () => {
       // A mapped network drive.
       const network = [{ point: root, type: "smb", source: "\\\\nas\\films" }];
       expect(await Effect.runPromise(host(network).trash(file))).toBe("no_trash");
+      const drive = host([{ point: root, type: "local", source: volume }]);
+      const dir = path.dirname(file);
+      const long = (length: number) => path.join(dir, "n".repeat(length - dir.length - 1));
+      for (const f of [long(260), `${file}.`, `${file} `, path.join(dir, "Album.", "One.mp4")])
+        expect(await Effect.runPromise(drive.trash(f))).toBe("no_trash");
       expect(sent).toEqual([]);
-      expect(
-        await Effect.runPromise(host([{ point: root, type: "local", source: volume }]).trash(file)),
-      ).toBe("trashed");
-      expect(sent).toEqual([[file, "{6f1d3a2c-0000-0000-0000-100000000000}"]]);
+      fs.writeFileSync(long(259), "long");
+      for (const f of [file, long(259)])
+        expect(await Effect.runPromise(drive.trash(f))).toBe("trashed");
+      expect(sent).toEqual(
+        [file, long(259)].map((f) => [f, "{6f1d3a2c-0000-0000-0000-100000000000}"]),
+      );
     },
   );
 
   // A person is asked to delete for good by this answer alone.
   it.skipIf(process.platform !== "win32")(
-    "says which files a drive's Recycle Bin takes by the size it holds, none on a drive with no bin, and any where that can't be told, asking each drive once",
+    "says which files a drive's Recycle Bin takes by the size it holds, none on a drive with no bin or by a path too long for it, and any where that can't be told, asking each drive once",
     async () => {
       const root = path.parse(tmp()).root.toUpperCase();
       const file = path.join(root, "One.mp4");
-      const answers = (type: string, limit: () => Promise<number | undefined>) => {
+      const answers = (type: string, limit: () => Promise<number | undefined>, of = file) => {
         let asked = 0;
         const look = makeHost(() => Effect.void, undefined, {
           mounts: Effect.succeed([{ point: root, type, source: "test-drive" }]),
@@ -1463,7 +1470,7 @@ describe("trash", () => {
         }).trashLook();
         return Effect.runPromise(
           Effect.map(
-            Effect.forEach([100, 101], (size) => look(file, size)),
+            Effect.forEach([100, 101], (size) => look(of, size)),
             (takes) => ({ takes, asked }),
           ),
         );
@@ -1480,6 +1487,9 @@ describe("trash", () => {
         takes: ["no_trash", "no_trash"],
         asked: 0,
       });
+      expect(
+        await answers("local", async () => 100, path.join(root, "a".repeat(130), "b".repeat(130))),
+      ).toEqual({ takes: ["no_trash", "no_trash"], asked: 0 });
       expect((await answers("local", () => Promise.reject(new Error("no answer")))).takes).toEqual([
         "takes",
         "takes",

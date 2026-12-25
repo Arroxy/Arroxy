@@ -85,6 +85,7 @@ import { dotNetOnly } from "@arroxy/os/processes";
 import type { OsRegion } from "@arroxy/os/region";
 import { type FoundTool, makeFoundTools, type NoInstall, toolFolders } from "./found-tools.ts";
 import { type InstallCommand, managerPlaces } from "./install-commands.ts";
+import { pathLimit } from "./names.ts";
 import { type Reap, reapLeftovers, refusedTool, SpawnScope, spawnerLayer } from "./spawner.ts";
 import { type Micros, now, utcDay } from "./time.ts";
 import { afterRead } from "./db.ts";
@@ -752,13 +753,14 @@ export const redact = <T>(
 // drive that isn't fixed, as a network share or a removable drive, has no
 // Recycle Bin, and on `volume` (its `{GUID}`, from the mount table, else
 // asked of `mountvol`; a volume neither names has none) the user may have
-// set theirs to delete at once, or too small to take the file.  A policy, the
-// user's or the computer's (`NoRecycleFiles`, on when it isn't 0), can turn
-// every bin off.  Fails when PowerShell does, and when Windows won't let it
-// read one of these settings (the `throw` in `BIN_CAP`: without it `binLimit`'s
-// PowerShell goes on past a failed read, to a wrong answer); `Offline` when it gives no
-// answer in a while, as on a drive that stopped answering; PowerShell is
-// stopped then.
+// set theirs to delete at once, or too small to take the file.  A path the
+// shell can't hold, or reads as another file's, has none either
+// (`binDrive`).  A policy, the user's or the computer's (`NoRecycleFiles`, on
+// when it isn't 0), can turn every bin off.  Fails when PowerShell does, and
+// when Windows won't let it read one of these settings (the `throw` in
+// `BIN_CAP`: without it `binLimit`'s PowerShell goes on past a failed read,
+// to a wrong answer); `Offline` when it gives no answer in a while, as on a
+// drive that stopped answering; PowerShell is stopped then.
 // `binLimit` makes the same checks before a file is sent, for a caller that
 // asks the person first; the call makes them again, since a setting may
 // change in between.
@@ -841,9 +843,11 @@ const RECYCLER =
   "while ($null -ne ($line = [Console]::In.ReadLine())) { " +
   "try { " +
   "$f, $v = foreach ($p in $line.Split(' ')) { $u.GetString([Convert]::FromBase64String($p)) }; " +
+  "$other = $f -match '[. ](\\\\|$)'; " +
   "$f = [System.IO.Path]::GetFullPath($f); $root = [System.IO.Path]::GetPathRoot($f); " +
   BIN_CAP +
-  "if ($null -eq $cap -or [System.IO.FileInfo]::new($f).Length -gt $cap) { $a = 'no_trash' } " +
+  `if ($null -eq $cap -or $other -or $f.Length -gt ${pathLimit("win32")} -or ` +
+  "[System.IO.FileInfo]::new($f).Length -gt $cap) { $a = 'no_trash' } " +
   "elseif ($null -ne $began -and $began -ne \"$v $cap\") { $a = 'again' } " +
   `else { $began = "$v $cap"; ${SEND_TO_BIN}if ($r -ne 0) { throw ('SHFileOperation: ' + $r) }; $a = 'trashed' } ` +
   "} catch { $a = 'error ' + [Convert]::ToBase64String($u.GetBytes($_.Exception.Message)) }; " +
@@ -3960,11 +3964,15 @@ export const parseNetUse = (text: string): ReadonlyArray<Mount> =>
 
 // The drive whose Recycle Bin a file on Windows goes to, or none where it can
 // have none: only a volume mounted at a drive letter, not a network one, has
-// one.
+// one.  Nor does the shell's call take every file there: one whose path is
+// longer than `MAX_PATH` it deletes for good and answers success, and in a path
+// with a name that ends in a dot or a space it drops that end, so it takes the
+// file of the name without it.
 const binDrive = (
   file: string,
   mounts: ReadonlyArray<Mount>,
 ): { readonly root: string; readonly volume: string | undefined } | undefined => {
+  if (file.length > pathLimit("win32") || /[. ](?:\\|$)/.test(file)) return undefined;
   const m = mountAt(file, mounts, "win32");
   if (!/^[a-z]:\\$/i.test(m.point) || networkTypes.has(m.type)) return undefined;
   return { root: m.point, volume: /\{[0-9a-f-]+\}/i.exec(m.source)?.[0] };

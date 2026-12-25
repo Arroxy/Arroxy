@@ -1,0 +1,1 @@
+On Windows, Remove no longer deletes a file for good without asking when its path is longer than the Recycle Bin can take.
