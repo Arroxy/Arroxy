@@ -304,6 +304,9 @@ export interface Part {
   // A subtitle track the site machine-translated from another one, which
   // Arroxy never takes; an adapter may leave such tracks out of the offer.
   readonly translated?: boolean;
+  // A subtitle track its downloader knows is in the language the item is
+  // spoken in, as only a downloader can say: what a transcript is made from.
+  readonly inSpokenLanguage?: true;
   // A sound track the site dubbed by AI, or one describing the picture for
   // blind and low-vision listeners: labels clients show.
   readonly aiDubbed?: true;

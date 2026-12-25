@@ -14,7 +14,7 @@
 //                                    image?, segmented?, premium?, flaw?, listedSize? }] (its best
 //                                    first),
 //                                  subtitles: [{ id, language, name?, automatic,
-//                                    translated?, files: [{ ext, size, url }] }],
+//                                    translated?, spoken?, files: [{ ext, size, url }] }],
 //                                  thumbnails: [{ id, ext, width, height, size, url }] }
 //   GET /item/<id>/file            its first format's bytes
 //   GET /item/<id>/file/<format>   a format's bytes; with `?from=<ms>&to=<ms>`
@@ -199,6 +199,7 @@ export interface SubtitleTrack {
   readonly name?: string;
   readonly automatic?: boolean; // made by speech recognition
   readonly translated?: boolean; // machine-translated from another track
+  readonly spoken?: boolean; // in the language the item is spoken in, as the site says
   readonly files: ReadonlyArray<{ readonly ext: string; readonly text: string }>;
 }
 
@@ -985,7 +986,8 @@ export const jpeg96 = base64([
 // A video with everything a download can take beside its media: subtitles
 // uploaded in English (VTT and SRT) and German (a styled ASS), YouTube-style
 // automatic English captions (VTT), and a machine translation of those into
-// French, which is never taken; a description; three chapters; two thumbnails, the best a
+// French, which is never taken; both English tracks marked as in the
+// language it is spoken in; a description; three chapters; two thumbnails, the best a
 // WebP; a two-minute duration; and SponsorBlock segments: a sponsor read, a
 // self-promotion and an intro.  Its formats are a 1080p and a 720p
 // H.264 picture and English AAC sound, whose bytes may be fetched by
@@ -1028,6 +1030,7 @@ export const subtitled = (
         id: "en",
         language: "en",
         name: "English",
+        spoken: true,
         files: [
           { ext: "vtt", text: vtt(en) },
           { ext: "srt", text: srt(en) },
@@ -1039,6 +1042,7 @@ export const subtitled = (
         language: "en",
         name: "English (auto-generated)",
         automatic: true,
+        spoken: true,
         files: [{ ext: "vtt", text: vtt(spoken) }],
       },
       {
@@ -2192,6 +2196,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
           ...(t.name === undefined ? {} : { name: t.name }),
           automatic: t.automatic === true,
           ...(t.translated === true ? { translated: true } : {}),
+          ...(t.spoken === true ? { spoken: true } : {}),
           files: t.files.map((f) => ({
             ext: f.ext,
             size: Buffer.byteLength(f.text),

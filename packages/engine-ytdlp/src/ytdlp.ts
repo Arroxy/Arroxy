@@ -1699,13 +1699,33 @@ const subtitleOf = (key: string, automatic: boolean): Part | undefined => {
   };
 };
 
+// The language the item is spoken in, as yt-dlp knows it, or undefined.
+// On YouTube only its `-orig` speech recognition says it; elsewhere the
+// item's `language`, unless the extractor fills it in whatever the item
+// says (`und`; PeerTube's and Reddit's `en`).
+const spokenLanguageOf = (info: Obj): string | undefined => {
+  if (str(info, "extractor_key") === "Youtube") {
+    const auto = info["automatic_captions"];
+    const orig = isObj(auto) ? Object.keys(auto).find((k) => k.endsWith("-orig")) : undefined;
+    return orig === undefined ? undefined : subtitleOf(orig, true)?.language;
+  }
+  const said = str(info, "language")?.toLowerCase();
+  if (said === undefined || said === "und") return undefined;
+  if (said === "en" && ["PeerTube", "Reddit"].includes(str(info, "extractor_key") ?? ""))
+    return undefined;
+  return subtitleOf(said, false)?.language;
+};
+const primary = (language: string) => language.split("-")[0];
+
 // The item's subtitle tracks: every uploaded one, and of the automatic
 // ones only those in the spoken language, never a machine translation
 // (any whose URL asks for one with `tlang`).  On a proxy route, only files
 // fetched over HTTP.  Two keys naming one track keep the first: YouTube's
-// `-orig` one over its plain alias.
+// `-orig` one over its plain alias.  A track in the spoken language
+// (`spokenLanguageOf`), its primary subtag compared, says so.
 const subtitlesOf = (info: Obj, route: Route): ReadonlyArray<SubtitleTrack> => {
   const tracks = new Map<string, SubtitleTrack>();
+  const spoken = spokenLanguageOf(info);
   const add = (from: string, automatic: boolean) => {
     const byKey = info[from];
     if (!isObj(byKey)) return;
@@ -1722,8 +1742,12 @@ const subtitlesOf = (info: Obj, route: Route): ReadonlyArray<SubtitleTrack> => {
       );
       if (entries.length === 0 || entries.some((e) => /[?&]tlang=/.test(str(e, "url") ?? "")))
         continue;
-      const part = subtitleOf(key, automatic);
-      if (part === undefined || tracks.has(part.id)) continue;
+      const found = subtitleOf(key, automatic);
+      if (found === undefined || tracks.has(found.id)) continue;
+      const part =
+        spoken !== undefined && primary(found.language!) === primary(spoken)
+          ? { ...found, inSpokenLanguage: true as const }
+          : found;
       const name = entries.map((e) => str(e, "name")).find((n) => n !== undefined);
       tracks.set(part.id, {
         key,

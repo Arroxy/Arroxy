@@ -42,6 +42,7 @@ import {
 import {
   broadcaster,
   channelRoot,
+  directMp4,
   playlist,
   xPostVideo,
   xPostVideos,
@@ -1071,6 +1072,119 @@ describe("probe", () => {
         expect(format).toMatchObject({ id: "3", width: 1920, height: 1080 });
         expect(format).not.toHaveProperty("bitrate");
         expect(format).not.toHaveProperty("sizeApprox");
+      }),
+  );
+
+  it.effect(
+    "offers uploaded subtitles and the spoken language's automatic captions, never a machine translation, marking those in the spoken language",
+    () =>
+      Effect.gen(function* () {
+        const { offer } = yield* probed({
+          ...youtubeVideo,
+          // A live replay's chat, which yt-dlp lists as a subtitle.
+          subtitles: {
+            ...youtubeVideo.subtitles,
+            live_chat: [
+              {
+                url: "https://www.youtube.com/watch?v=aBcDeFgHiJk",
+                ext: "json",
+                video_id: "aBcDeFgHiJk",
+                protocol: "youtube_live_chat_replay",
+              },
+            ],
+          },
+        });
+        expect(offer.parts.filter((p) => p.kind === "subtitle")).toEqual([
+          {
+            id: "subtitle:en",
+            kind: "subtitle",
+            language: "en",
+            automatic: false,
+            inSpokenLanguage: true,
+            title: "English",
+          },
+          {
+            id: "subtitle:en-x-np7-2puul7o",
+            kind: "subtitle",
+            language: "en",
+            automatic: false,
+            inSpokenLanguage: true,
+            title: "English - SDH",
+          },
+          {
+            id: "subtitle:de",
+            kind: "subtitle",
+            language: "de",
+            automatic: false,
+            title: "German",
+          },
+          // `en-orig` and its alias `en` are one track.
+          {
+            id: "subtitle:en-x-auto",
+            kind: "subtitle",
+            language: "en",
+            automatic: true,
+            inSpokenLanguage: true,
+            title: "English (Original)",
+          },
+        ]);
+        expect(
+          offer.formats
+            .filter((f) => f.carries[0]?.startsWith("subtitle"))
+            .map((f) => [f.id, f.carries, f.container]),
+        ).toEqual([
+          ["sub:en:srv3", ["subtitle:en"], "srv3"],
+          ["sub:en:vtt", ["subtitle:en"], "vtt"],
+          ["sub:en-nP7-2PuUl7o:srv3", ["subtitle:en-x-np7-2puul7o"], "srv3"],
+          ["sub:en-nP7-2PuUl7o:vtt", ["subtitle:en-x-np7-2puul7o"], "vtt"],
+          ["sub:de:srv3", ["subtitle:de"], "srv3"],
+          ["sub:de:vtt", ["subtitle:de"], "vtt"],
+          ["auto:en-orig:srv3", ["subtitle:en-x-auto"], "srv3"],
+          ["auto:en-orig:vtt", ["subtitle:en-x-auto"], "vtt"],
+        ]);
+        // A site whose captions name regions and scripts, with no `-orig`,
+        // that says the item is spoken in Portuguese.
+        const other = yield* probed({
+          ...directMp4,
+          language: "pt",
+          subtitles: {
+            "pt-BR": [{ ext: "vtt", url: "https://media.example.org/pt.vtt" }],
+            // An underscore for the hyphen, as some extractors key them.
+            en_US: [{ ext: "vtt", url: "https://media.example.org/en.vtt" }],
+          },
+          automatic_captions: {
+            "zh-Hans": [{ ext: "vtt", url: "https://media.example.org/zh.vtt" }],
+          },
+        });
+        expect(other.offer.parts.filter((p) => p.kind === "subtitle")).toEqual([
+          {
+            id: "subtitle:pt-br",
+            kind: "subtitle",
+            language: "pt-br",
+            automatic: false,
+            inSpokenLanguage: true,
+          },
+          { id: "subtitle:en-us", kind: "subtitle", language: "en-us", automatic: false },
+          { id: "subtitle:zh-hans-x-auto", kind: "subtitle", language: "zh-hans", automatic: true },
+        ]);
+        expect(other.offer.formats.map((f) => f.id)).toContain("sub:en_US:vtt");
+        expect(other.offer.outputs).toEqual(["media", "subtitles"]);
+        // A language an extractor fills in whatever the item says marks none.
+        for (const said of [
+          { language: "und" },
+          { language: "en", extractor_key: "PeerTube" },
+          { language: "en", extractor_key: "Reddit" },
+        ]) {
+          const { offer: o } = yield* probed({
+            ...directMp4,
+            ...said,
+            subtitles: { en: [{ ext: "vtt", url: "https://media.example.org/en.vtt" }] },
+          });
+          expect(
+            o.parts.filter((p) => p.inSpokenLanguage === true),
+            JSON.stringify(said),
+          ).toEqual([]);
+        }
       }),
   );
 

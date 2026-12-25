@@ -331,6 +331,7 @@ const subtitlesOf = (
         title: str(t, "name"),
         automatic,
         translated: translated ? true : undefined,
+        inSpokenLanguage: t["spoken"] === true ? true : undefined,
       }),
     );
     for (const f of files) {
