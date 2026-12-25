@@ -488,23 +488,30 @@ export async function routeCore(
   // The window's pings the core hasn't answered to it yet, and who waits for none.
   let pings = 0;
   let quiet: Array<() => void> = [];
-  // The connection open now, which `drop` ends.
+  // The window's own connection, the one opened last, which `drop` ends. A page opened anew
+  // first says hello on one it leaves there, which the core drops once its handshake's time is
+  // up, so only this one's pings count, and only its end clears what is held.
   let current: { readonly end: () => Promise<void> } | undefined;
+  // What the last connection left goes: a ping it never answers is no longer waited for, and
+  // the window asks its watches again on the next, under new request ids.
+  const startOver = () => {
+    pings = 0;
+    for (const done of quiet.splice(0)) done();
+    ackedFor.clear();
+    for (const h of recordHolds) {
+      h.kept.clear();
+      h.refs.clear();
+    }
+  };
   await page.routeWebSocket(/\/core\/socket/, (ws) => {
     const core = ws.connectToServer();
-    current = { end: () => Promise.all([ws.close(), core.close()]).then(() => {}) };
+    const mine = { end: () => Promise.all([ws.close(), core.close()]).then(() => {}) };
+    current = mine;
     toPage = (m) => ws.send(m);
     toCore = (m) => core.send(m);
-    // A ping a closed connection never answers is no longer waited for.
+    startOver();
     ws.onClose(() => {
-      pings = 0;
-      for (const done of quiet.splice(0)) done();
-      // The window's next connection asks its watches again, under new request ids.
-      ackedFor.clear();
-      for (const h of recordHolds) {
-        h.kept.clear();
-        h.refs.clear();
-      }
+      if (current === mine) startOver();
     });
     ws.onMessage((m) => {
       const f = JSON.parse(String(m)) as {
@@ -524,7 +531,7 @@ export async function routeCore(
       // The window's ack of a frame `holdRecord` sent late, which the route acked for it.
       const owed = f._tag === "Ack" ? (ackedFor.get(f.requestId!) ?? 0) : 0;
       if (owed > 0) return void ackedFor.set(f.requestId!, owed - 1);
-      if (f._tag === "Ping") pings++;
+      if (f._tag === "Ping" && current === mine) pings++;
       if (f._tag === "Request") sent.set(f.id!, JSON.stringify(f.payload));
       if (f._tag === "Request")
         for (const h of holds) if (h.open && h.asks?.(JSON.stringify(f.payload))) h.ids.add(f.id!);
@@ -545,7 +552,7 @@ export async function routeCore(
       else if (f._tag === "Pong") {
         const answer = () => {
           ws.send(m);
-          if (--pings <= 0) for (const done of quiet.splice(0)) done();
+          if (current === mine && --pings <= 0) for (const done of quiet.splice(0)) done();
         };
         if (latency) setTimeout(answer, latency.pongMs);
         else answer();
