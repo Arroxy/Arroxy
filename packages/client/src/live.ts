@@ -28,15 +28,15 @@
 //   read so far, in its sort, as the core's snapshot never holds what has
 //   ended: each change its watch sends applies over them, a record that
 //   leaves goes from them too, and a reset reads them again from the first.
-// - A set of tasks is asked for without what `leftOut` names, which is most of
-//   a task's record and of which a row shows only `rowChoiceKeys`; a `whole`
-//   follow asks for all of it.
+// - A set of tasks or items is asked for without what `sentToLists` leaves
+//   out, which is most of such a record: of a task's choices a row shows only
+//   `rowChoiceKeys`; a `whole` follow asks for all of it.
 //
 // Browser-safe: it reaches the daemon only through a `Reach`.
 
 import { Cause, Effect, Exit, Fiber, Option, Scheduler, type Scope, Stream } from "effect";
 import { FindPage, WatchEvent } from "@arroxy/contract/calls";
-import { type Projected, TaskRecord } from "@arroxy/contract/records";
+import { ItemRecord, type Projected, TaskRecord } from "@arroxy/contract/records";
 import type { Read } from "@arroxy/contract/codec";
 import { read, readProjected } from "@arroxy/contract/decode";
 import { type Names, names, namesQuery, noNames, pickedIn } from "./names.ts";
@@ -184,6 +184,9 @@ export type Paging = {
   readonly first?: number;
 };
 
+/** A watch of how many records a set holds by one key, as `find` with that `groupBy` counts them. */
+export type Counting = { readonly groupBy: string };
+
 export type LiveState = {
   readonly connection: Connection;
   /** This session's device, once a session is open. */
@@ -315,15 +318,23 @@ export interface Live {
    * record for it, however large the set.
    * With "filling", its set appears with its first record, `filling` until
    * the rest of the snapshot is in: for a set too long to wait for whole.
-   * Tasks come without `resolved` but for a row's few choices
-   * (`rowChoices`); "whole" asks for all of it, for the few tasks whose
-   * choices are on screen.  With `fields`, its records hold those alone, for a
-   * record whose others take the core long to work out: one such follow a type.
+   * With `groupBy`, only its set's `groups` are kept, as a set of items or
+   * results has.  Tasks come without `resolved` but for a row's few choices
+   * (`rowChoices`), and items without what counts each entry of a list, which
+   * no row shows; "whole" asks for all of it, for the few whose choices are on
+   * screen.  With `fields`, its records hold those alone, for a record whose
+   * others take the core long to work out: one such follow a type.
    */
   readonly follow: (
     name: string,
     of: object,
-    as?: Paging | "actions" | "filling" | "whole" | { readonly fields: ReadonlyArray<string> },
+    as?:
+      | Paging
+      | Counting
+      | "actions"
+      | "filling"
+      | "whole"
+      | { readonly fields: ReadonlyArray<string> },
   ) => () => void;
   /**
    * Sends at once what was asked for in this turn. Without it, a browser sends it only once the
@@ -369,10 +380,12 @@ type Follow = {
   // records it holds: `held` has those with nothing in them, for no one but
   // `names`.
   actions: boolean;
-  // Its tasks are asked for whole, `leftOut` too.
+  // Its records are asked for whole, with what `sentToLists` leaves out.
   whole: boolean;
   // The only fields of its records asked for.
   only: ReadonlyArray<string> | undefined;
+  // Only its set's counts by this key are asked for.
+  groupBy: string | undefined;
   // While its first snapshot fills its set: when it is next shown with what
   // has come (`performance.now()`), since each showing copies them all;
   // undefined once that snapshot is in, and for a watch that shows it whole.
@@ -398,46 +411,74 @@ const writes: ReadonlySet<string> = new Set(["add", "edit", "remove"]);
 // How long until a filling set of `n` records is shown again, in ms: longer
 // as it grows, for the same reason, but soon while it doesn't fill a screen yet.
 const fillsAgain = (n: number) => (n < FIRST_ROWS ? 100 : 500 + n / 2);
+const fieldsBut = (record: typeof TaskRecord | typeof ItemRecord, ...out: ReadonlyArray<string>) =>
+  Object.keys(record.strict.fields).filter((k) => !["_tag", "ref", "revision", ...out].includes(k));
 // What a list isn't sent of a task: every choice resolved, with its reasons
 // and the layers under it, about nine tenths of the record.  The few a row
 // shows come by their paths, each one's value and why it doesn't act.
 const leftOut = "resolved";
-const rowFields = Object.keys(TaskRecord.strict.fields).filter(
-  (k) => !["_tag", "ref", "revision", leftOut].includes(k),
-);
 const valueAt = (key: string) => `${leftOut}.${key}.value`;
 const inactiveAt = (key: string) => `${leftOut}.${key}.inactive.code`;
-const sentToLists = [...rowFields, ...rowChoiceKeys.flatMap((k) => [valueAt(k), inactiveAt(k)])];
+// The fields a list asks for of a record, by its type; one of any other type
+// comes whole.  Of a list's item, not its completeness, which names every
+// entry several times over.
+const sentToLists: { readonly [type: string]: ReadonlyArray<string> } = {
+  task: [
+    ...fieldsBut(TaskRecord, leftOut),
+    ...rowChoiceKeys.flatMap((k) => [valueAt(k), inactiveAt(k)]),
+  ],
+  item: [
+    ...fieldsBut(ItemRecord, "list", "tasks"),
+    "list.libraryType",
+    "list.newestFirst",
+    "list.folders",
+  ],
+};
 // How much of its records a follow asks for: all, or what a list's row shows.
 type Cut = "whole" | "row";
 const cutOf = (f: Follow): Cut => {
   const { _tag, where } = f.of as { readonly _tag?: unknown; readonly where?: unknown };
   if (f.only !== undefined) return "row";
-  return f.whole || _tag !== "task" || where === undefined ? "whole" : "row";
+  return f.whole || where === undefined || sentToLists[String(_tag)] === undefined
+    ? "whole"
+    : "row";
 };
 // The fields a follow asks for, or undefined for whole records.
-const fieldsOf = (f: Follow): ReadonlyArray<string> | undefined =>
-  f.actions ? [] : (f.only ?? (cutOf(f) === "row" ? sentToLists : undefined));
-// A cut record as the store holds one: it lacks only what wasn't asked for,
-// and has a row's choices as `rowChoices`.
+const fieldsOf = (f: Follow): ReadonlyArray<string> | undefined => {
+  if (f.actions) return [];
+  if (f.only !== undefined) return f.only;
+  if (f.groupBy !== undefined || cutOf(f) === "whole") return undefined;
+  return sentToLists[String((f.of as { readonly _tag?: unknown })._tag)];
+};
+// A task's few choices a row shows, as `rowChoices`.
+const rowChoicesOf = (r: Read<typeof Projected>) => ({
+  rowChoices: Object.fromEntries(
+    rowChoiceKeys.flatMap((k) => {
+      const [value, code] = [r.fields[valueAt(k)], r.fields[inactiveAt(k)]];
+      return value === undefined
+        ? []
+        : [[k, { value, ...(code === undefined ? {} : { inactive: { code } }) }]];
+    }),
+  ),
+});
+// The parts asked for by their paths (`list.folders`), each where a whole
+// record has it, as the core sent it.
+const partsOf = (r: Read<typeof Projected>) => {
+  const parts: { [field: string]: { [part: string]: unknown } } = {};
+  for (const [k, v] of Object.entries(r.fields)) {
+    const [field, part] = k.split(".");
+    if (part !== undefined) (parts[field!] ??= {})[part] = v;
+  }
+  return parts;
+};
+// A cut record as the store holds one: it lacks only what wasn't asked for.
 const cutRecord = (r: Read<typeof Projected>): Held =>
   ({
     _tag: r.type,
     ref: r.ref,
     revision: r.revision,
     ...readProjected(r),
-    ...(r.type !== "task"
-      ? {}
-      : {
-          rowChoices: Object.fromEntries(
-            rowChoiceKeys.flatMap((k) => {
-              const [value, code] = [r.fields[valueAt(k)], r.fields[inactiveAt(k)]];
-              return value === undefined
-                ? []
-                : [[k, { value, ...(code === undefined ? {} : { inactive: { code } }) }]];
-            }),
-          ),
-        }),
+    ...(r.type === "task" ? rowChoicesOf(r) : partsOf(r)),
   }) as unknown as Held;
 type Refusal = { readonly code: string; readonly message: string };
 const refusalOf = (e: Refused): Refusal => ({
@@ -819,6 +860,7 @@ export const liveOn = (
       s.watch({
         of: f.of,
         ...(fields === undefined ? {} : { fields }),
+        ...(f.groupBy === undefined ? {} : { groupBy: [f.groupBy] }),
         ...(f.cursor === undefined ? {} : { cursor: f.cursor }),
       }),
       (raw) =>
@@ -1075,6 +1117,7 @@ export const liveOn = (
     },
     follow: (name, of, as) => {
       const only = typeof as === "object" && "fields" in as ? as.fields : undefined;
+      const groupBy = typeof as === "object" && "groupBy" in as ? as.groupBy : undefined;
       const paging = typeof as === "object" && "sort" in as ? as : undefined;
       const actions = as === "actions";
       const whole = as === "whole";
@@ -1083,6 +1126,7 @@ export const liveOn = (
         old !== undefined &&
         old.actions === actions &&
         old.whole === whole &&
+        old.groupBy === groupBy &&
         refKey([old.of, old.paged?.paging, old.only]) === refKey([of, paging, only])
           ? old
           : {
@@ -1100,6 +1144,7 @@ export const liveOn = (
               later: undefined,
               whole,
               only,
+              groupBy,
               paged:
                 paging === undefined
                   ? undefined

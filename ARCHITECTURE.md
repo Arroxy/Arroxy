@@ -1689,7 +1689,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   a read by `get` or a page of `find` carries no view, so it is no copy to keep or to replace, and a page's record stays as read until its own watch sends it;
   views of different starts of the daemon don't compare, so a client drops what it kept at each new session.
   A core that sends a whole record without its `view` is not read by this client; a cut one without it, from an older core, counts as the newest.
-  A window asks for its lists of downloads with `fields`, without each one's resolved choices (`live.ts`, `leftOut`): they are about nine tenths of a record. The few a row shows or is ordered by, such as the folder and the most height, are asked for alone (`status.ts`, `rowChoiceKeys`).
+  A window asks for its lists of downloads with `fields`, without each one's resolved choices (`live.ts`, `sentToLists`): they are about nine tenths of a record. The few a row shows or is ordered by, such as the folder and the most height, are asked for alone (`status.ts`, `rowChoiceKeys`).
   It asks for its lists of items without a list's completeness, which names every entry several times over: how many of a list's things are there, missing, on their way or gone is counted beside it (`library`).
   What shows a download's choices, such as its details or a question, watches that download whole.
   What the add panel's settings show of a paste is read whole from the few links that stand for all (`paste.ts`, `standIns`).
