@@ -173,8 +173,12 @@ describe("a link that leads straight to a file", () => {
     });
   });
 
-  it("asks when the add itself wants a kind the file isn't, and takes a document for a file", () => {
+  it("asks when the add itself wants a kind the file isn't, but takes a document as a file, and an archive as a document", () => {
     expect(plan({ add: { kind: "files" } }, fileOffer("manual.pdf")).made).toBe("documents");
+    expect(plan({ add: { kind: "documents" } }, fileOffer("scans.zip"))).toMatchObject({
+      made: "files",
+      notices: [],
+    });
     expect(plan({ add: { kind: "video" } }, fileOffer("one.iso")).wrongKind).toEqual({
       kind: "video",
       has: ["files"],

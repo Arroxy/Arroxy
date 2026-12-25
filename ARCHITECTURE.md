@@ -753,7 +753,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **A link's own file, such as a disk image, an app or a PDF, is saved as it is, whatever the profile** (`planner.ts`, `layersForFile`).
   Its library type is Files, whose folder is the "Folder for files" in Settings, and it keeps its own name, never a pattern.
   A profile's and Your defaults' kind, library type, names and filters on parts don't act on it, nor does the folder of a profile whose kind is another's; the plan lists that kind as one that doesn't act, so a client can say the profile wasn't used.
-  What the add or the task sets stands, and so does Your defaults' folder, under the one for files.
+  What the add or the task sets stands, and so does Your defaults' folder, under the one for files; Documents set there takes an archive too, as it did before other files had a kind of their own, so a script that asks for one goes on.
   What the file is comes from the ending of its name alone, in one function of the `engine` package (`files.ts`), which every downloader's offer goes by; an ending it doesn't know leaves the link what its downloader took it for.
   An entry of a list is judged as every entry is, its archive a document, as a post's attached one is.
   Why: a profile is made for media, and every new device starts on a video profile, so each file would stop at a question; and a video subscription never fills with attachments, while one for documents keeps its archives.

@@ -3210,7 +3210,13 @@ const resolveAll = (given: Layers, offer: Offer | undefined, known: Known): Plan
         (l.layer === "add" || l.layer === "list" || l.layer === "task") &&
         gives("kind", l.values?.["kind"]),
     );
-  const asking = follows ? { ...kind, source: "automatic" as const } : kind;
+  // An archive a link leads straight to was a document before other files had a
+  // kind of their own: Documents asked of one still takes it.
+  const wanted =
+    kind.value === "documents" && file?.sort === "archive"
+      ? { ...kind, value: "files" as const }
+      : kind;
+  const asking = follows ? { ...wanted, source: "automatic" as const } : wanted;
   // The item's own kinds count: a filter that leaves one part of several
   // never makes the item one of a single kind.
   const sole =

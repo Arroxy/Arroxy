@@ -4962,26 +4962,27 @@ export const makeTasks = (
               : all,
         };
       // A file's link that may have stopped working is looked up before its
-      // fetch goes on.
-      if (asksLink(t) && all.includes("fetch"))
+      // fetch goes on; no look-up helps a plan that makes nothing of the file.
+      if (asksLink(t) && all.includes("fetch") && !makesNothing(w.plan))
         return { kinds: all.map((k) => (k === "fetch" ? "probe" : k)) };
       const asked = yield* askOf(t, w.a, w.plan).pipe(Effect.orDie);
       return asked === undefined
         ? { kinds: all }
         : { kinds: all.filter((k) => !asked.holds.includes(k)), asked };
     });
+  // Whether the item can't give what the plan asks of it: its first step fails
+  // the task with why (`begin`), unless a question asks first.
+  const makesNothing = (plan: Plan) =>
+    plan.wrongKind !== undefined ||
+    plan.filteredOut !== undefined ||
+    plan.subtitlesMissing !== undefined ||
+    plan.tracksGone !== undefined ||
+    plan.sectionPastEnd !== undefined ||
+    plan.sectionNoPart !== undefined;
   const stepsOf = (t: TaskFacts, w: Work): ReadonlyArray<StepKey> => {
     const out: Array<StepKey> = [];
     if (w.rework === undefined && !w.list) {
-      if (
-        w.plan.wrongKind !== undefined ||
-        w.plan.filteredOut !== undefined ||
-        w.plan.subtitlesMissing !== undefined ||
-        w.plan.tracksGone !== undefined ||
-        w.plan.sectionPastEnd !== undefined ||
-        w.plan.sectionNoPart !== undefined
-      )
-        return [w.main?.step ?? "fetch"];
+      if (makesNothing(w.plan)) return [w.main?.step ?? "fetch"];
       if (w.main !== undefined && !w.mediaDelivered && w.remaining.length > 0)
         out.push(w.main.step);
     }
@@ -5264,6 +5265,10 @@ export const makeTasks = (
       if (t.want === "cancelled") return yield* cancel(id);
       if (isListTask(t)) return yield* advanceList(t);
       let w = probed(t) ? yield* workOf(t) : undefined;
+      if (w !== undefined && (yield* settleCarried(t, w))) {
+        t = (yield* taskRow(id))!;
+        w = yield* workOf(t);
+      }
       if (w !== undefined && (yield* settleExtras(t, w))) {
         t = (yield* taskRow(id))!;
         w = yield* workOf(t);
@@ -6577,49 +6582,55 @@ export const makeTasks = (
   // Files an earlier epoch's fetch finished carry into a restart only when
   // the new plan picks their format: within one epoch a complete file serves
   // its parts whatever a reprobe offers, but a restart makes what its plan
-  // picks.  With none left, nothing the files fixed stays fixed.
-  const settleCarried = (t: TaskRow, plan: Plan, offer: Offer) =>
+  // picks.  With none left, nothing the files fixed stays fixed.  Settled
+  // before the epoch's own fetch begins, and only by a plan that picks: while
+  // a question is open, or where the plan makes nothing, they wait, since the
+  // answer or an edit may still take them.  Says whether any moved or went.
+  const settleCarried = (t: TaskFacts, w: Work) =>
     Effect.gen(function* () {
+      if (t.epoch === 1 || w.rework !== undefined || w.list || "begin" in startedSteps(t))
+        return false;
       const carried = yield* sql<{ path: string; format: string | null }>`
         SELECT path, format FROM tasks_files WHERE task = ${t.id} AND epoch < ${t.epoch}`;
-      if (carried.length === 0) return;
-      const picks = plan.picks ?? [];
+      if (carried.length === 0) return false;
+      if (makesNothing(w.plan) || (yield* askOf(t, w.a, w.plan)) !== undefined) return false;
+      const offer = parse<Offer>(t.offer);
+      const picks = w.plan.picks ?? [];
       const picked = new Set(picks.map((p) => p.format));
-      const wf = yield* workFolderOf(t.id);
-      const at = wf === undefined ? undefined : yield* workAt(wf);
-      // A link straight to one file has one format, which another downloader
-      // may have named otherwise, as an older core's did: a file of the size
-      // its site says is that one.
+      // A link straight to one file has one format of one part, which another
+      // downloader may have named otherwise, as an older core's did.
       const [pick, ...others] = picks;
       const [only, ...more] = carried;
       if (
-        offer.file !== undefined &&
+        offer?.file !== undefined &&
         pick !== undefined &&
         others.length + more.length === 0 &&
-        only!.format !== null &&
-        only!.format !== pick.format &&
-        at?._tag === "mounted"
+        only!.format !== null
       ) {
-        const size = fileSize(offer);
-        const is = yield* orOffline(files.stat(path.join(at.path, only!.path)), undefined);
-        if (is !== undefined && (size === undefined || is.size === size)) {
-          yield* sql`UPDATE tasks_files SET epoch = ${t.epoch}, format = ${pick.format},
-            parts = ${JSON.stringify(pick.parts)} WHERE task = ${t.id} AND path = ${only!.path}`;
-          return;
-        }
+        yield* sql`UPDATE tasks_files SET epoch = ${t.epoch}, format = ${pick.format},
+          parts = ${JSON.stringify(pick.parts)} WHERE task = ${t.id} AND path = ${only!.path}`;
+        return true;
       }
+      const wf = yield* workFolderOf(t.id);
+      const at = wf === undefined ? undefined : yield* workAt(wf);
+      let settled = false;
       for (const c of carried)
-        if (c.format !== null && picked.has(c.format))
+        if (c.format !== null && picked.has(c.format)) {
           yield* sql`UPDATE tasks_files SET epoch = ${t.epoch} WHERE task = ${t.id} AND path = ${c.path}`;
+          settled = true;
+        }
         // On a drive that doesn't answer or isn't mounted, or while the
-        // system refuses, it and its record stay for the next restart to
-        // settle.
-        else if (at?._tag === "mounted" && (yield* removed(path.join(at.path, c.path))))
+        // system refuses, it and its record stay to be settled later.
+        else if (at?._tag === "mounted" && (yield* removed(path.join(at.path, c.path)))) {
           yield* sql`DELETE FROM tasks_files WHERE task = ${t.id} AND path = ${c.path}`;
-      if (!(yield* holdsFiles(t.id))) {
+          settled = true;
+        }
+      // An extra's step may be at work in the folder already.
+      if (!stepKeys.some((k) => runningStep(stepRef(t, k))) && !(yield* holdsFiles(t.id))) {
         yield* dropWorkFolder(t.id);
         yield* writeStarted(t.id, t.epoch, undefined);
       }
+      return settled;
     });
 
   // ---- Two inputs that turn out to lead to the same download: two of one
@@ -6887,7 +6898,6 @@ export const makeTasks = (
             // A walk this epoch started from carried lists found an item:
             // its add names no list now.
             if (isListTask(t)) yield* hub.publish({ type: "add", key: t.add_key });
-            if (t.rework === null) yield* settleCarried(t, plan, offer);
           }
           yield* hub.publish({ type: "task", key: t.id });
           return yield* probedTop(t.id);
@@ -12161,14 +12171,6 @@ export const makeTasks = (
           .length === 0
       )
         return false;
-      if (goesOnFrom === 1) {
-        // No probe of this epoch settles them: one already whole is only delivered.
-        const u = yield* taskRow(id);
-        const a = u === undefined ? undefined : yield* addRow(u.add_key);
-        const offer = parse<Offer>(u?.offer ?? null);
-        if (u !== undefined && a !== undefined && offer !== undefined)
-          yield* settleCarried(u, yield* planOf(u, a, offer), offer);
-      }
       yield* lists.restarted(id, t.epoch, t.epoch + 1);
       // What makes an ended task go again writes go (the contract's `retry`).
       if (t.ended !== null)

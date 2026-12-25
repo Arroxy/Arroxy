@@ -6564,15 +6564,16 @@ it.effect("leaves no pass output behind a Retry that carries nothing", () =>
 
 // Bug: a Retry of a file that came whole asked its site again, and began it
 // again where that couldn't continue it; one 1.1.0's gallery-dl had fetched,
-// as its format 1, was deleted.
+// as its format 1, was deleted, also one asked for as a document, which an
+// archive was then.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([
-  ["", "0", 10],
-  [" an older version fetched under another format", "1", undefined],
-] as const)("Retry of a whole file%s only delivers it", ([, format, size]) =>
+  ["", "0", 10, {}],
+  [" an older version fetched as a document", "1", undefined, { choices: { kind: "documents" } }],
+] as const)("Retry of a whole file%s only delivers it", ([, format, size, add]) =>
   Effect.gen(function* () {
     const h = yield* setup;
-    const { id } = yield* h.add();
+    const { id } = yield* h.add(add);
     const file = fileOfName("os.zip")!;
     const part = partOfFile(file, 10);
     const offer: SiteOffer = {
@@ -6586,8 +6587,8 @@ it.effect.each([
     const old: SiteOffer = {
       link: "https://fake.test/one",
       catalog: { title: "os" },
-      parts: [{ id: "image:1", kind: "image" }],
-      formats: [{ id: format, carries: ["image:1"], container: "zip" }],
+      parts: [{ id: "document:1", kind: "document" }],
+      formats: [{ id: format, carries: ["document:1"], container: "zip" }],
       outputs: ["media"],
     };
     yield* h.probe(size === undefined ? old : offer);
@@ -6602,10 +6603,76 @@ it.effect.each([
     yield* h.write(id, { retry: true });
     if (size === undefined) yield* h.probe(offer);
     const done = yield* Effect.raceFirst(
+      h.until(
+        id,
+        (r) => r["state"]["_tag"] === "done" || r["state"]["question"]?.["prompts"]?.length > 0,
+      ),
+      Effect.as(Effect.raceFirst(Queue.take(h.looks), Queue.take(h.fetches)), undefined),
+    );
+    expect(done?.["state"]["_tag"]).toBe("done");
+    expect(done?.["outputs"][0]["files"][0]).toMatch(/os[^/]*\.zip$/);
+  }),
+);
+
+// Bug: what was downloaded was deleted while a question asked what to make of
+// it, or where a filter left nothing of it, since no plan picked it then; and
+// a kind chosen at the Retry left the download in the queue, asking no site.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["its Retry asks a question", { kind: "images" }, "image", {}, { kind: "files" }],
+  [
+    "a kind chosen at its Retry asks one",
+    {},
+    "file",
+    { choices: { kind: "images" } },
+    { kind: "files" },
+  ],
+  [
+    "a filter leaves nothing of it",
+    { "filter.media": ["image"] },
+    "image",
+    {},
+    { "filter.media": null },
+  ],
+] as const)("a whole file stays while %s, and is delivered after", ([, first, kind, retry, then]) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const { id } = yield* h.add({ choices: first });
+    const file = fileOfName("os.iso")!;
+    const offer = (part: "image" | "file"): SiteOffer => ({
+      link: "https://fake.test/one",
+      ...(part === "file" ? { file } : {}),
+      catalog: { title: "os.iso" },
+      parts: [{ id: `${part}:1`, kind: part }],
+      formats: [{ id: "0", carries: [`${part}:1`], container: "iso", size: 10 }],
+      outputs: ["media"],
+    });
+    yield* h.probe(offer(kind));
+    h.gates.failDelivery = true;
+    const c = yield* Queue.take(h.fetches);
+    const whole = `${c.work}/f.iso`;
+    fs.writeFileSync(whole, "0123456789");
+    yield* c.end({
+      _tag: "done",
+      value: [{ format: "0", parts: c.picks[0]!.parts, path: whole }],
+    });
+    yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+    yield* h.write(id, { retry: true, ...retry });
+    if (kind === "image") yield* h.probe(offer("file"));
+    const stopped = yield* h.until(
+      id,
+      (r) =>
+        r["state"]["question"]?.["prompts"]?.length > 0 ||
+        r["state"]["failure"]?.["code"] === "filtered_out",
+    );
+    expect(fs.readFileSync(whole, "utf8")).toBe("0123456789");
+    const again = stopped["state"]["_tag"] === "failed";
+    yield* h.write(id, { choices: then, ...(again ? { retry: true } : {}) });
+    const done = yield* Effect.raceFirst(
       h.until(id, (r) => r["state"]["_tag"] === "done"),
       Effect.as(Effect.raceFirst(Queue.take(h.looks), Queue.take(h.fetches)), undefined),
     );
-    expect(done?.["outputs"][0]["files"][0]).toMatch(/os[^/]*\.zip$/);
+    expect(done?.["outputs"][0]["files"][0]).toMatch(/os[^/]*\.iso$/);
   }),
 );
 
