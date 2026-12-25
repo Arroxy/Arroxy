@@ -1154,16 +1154,15 @@ export const ImportAnswer = vstruct({
 // whatever order they come in.  Not a patch but one act.  `shown`: the
 // person's yes, as the `revision` of the record they were shown (ResetRecord).
 // Without it, with one the core no longer remembers, or where a part holds
-// anything that record didn't, nothing changes in the whole call, which is
-// refused `reset_unconfirmed` with the counts as they are now: read the record
-// again and ask again.  Only what a list the record had has added since by
-// itself, nobody having resumed, answered or started it again, goes unasked,
-// and its reading stops.  Each part
-// is looked at once more as its turn comes, and one with something new by then
-// stays whole.  Refused under `noDelete`, whatever its parts, and in an atomic
-// call.  One part that fails stays as it was, or is finished at the next
-// start, and the rest go on: the report's `changed` names each part done,
-// `skipped` each that wasn't.
+// anything that record didn't, or that somebody changed since, nothing changes
+// in the whole call, which is refused `reset_unconfirmed` with the counts as
+// they are now: read the record again and ask again.  Only what a list the
+// record had has added since by itself, nobody having written to it, goes
+// unasked, and its reading stops.  Each part is looked at once more as its turn
+// comes, and stays whole with something new by then, but for the downloads,
+// where only those somebody changed stay.  Refused under `noDelete`, whatever
+// its parts, and in an atomic call.  What fails to go stays, and the rest go
+// on: the report's `changed` names each part done, `skipped` each that wasn't.
 export const ResetAnswer = vstruct({ parts: arr(ResetPart), shown: opt(Revision) });
 
 // Creating under a generated key: a profile, a profile group, or pairing a device.

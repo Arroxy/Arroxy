@@ -558,7 +558,7 @@ const write: Tool = {
 const del: Tool = {
   name: "delete",
   description:
-    "Delete what can't come back: cancel a download and its partial files, remove a record, a sign-in's cookies, a result's files, or change a downloaded file itself (an action such as change container, loudness tags or embed, whose old file goes to the OS trash). Your agent host asks first.",
+    'Delete what can\'t come back: cancel a download and its partial files, remove a record, a sign-in\'s cookies, a result\'s files, or change a downloaded file itself (an action such as change container, loudness tags or embed, whose old file goes to the OS trash). Your agent host asks first. It also resets Arroxy, a part at a time: get {"ref": {"_tag": "reset_arroxy"}} says what each part would take; send its action with its slot naming the parts, and a host with forms asks the person itself, whatever yes is in it. Where an answer has askPerson.reset, show the person each of its parts with its count, and only on their yes send it again with the parts they picked as parts and its revision as shown.',
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,
