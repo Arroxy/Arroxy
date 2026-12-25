@@ -249,6 +249,9 @@ export type WatchedRef =
 // A watch's records as the front's `derived` reads them, by key: an
 // entry's id, an item's `keyStr`.
 export interface Watcher {
+  // Its client pages the set with `find`, so a start sends none of it, and
+  // `touched` names what a change moves of records never read here.
+  readonly paged?: true;
   // The set's keys, or those of `keys` in it.
   readonly select: (keys?: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<string>, unknown>;
   readonly record: (key: string) => Effect.Effect<Obj | undefined, unknown>;
@@ -1097,18 +1100,37 @@ export const makeEntries = (deps: EntriesDeps) => {
   // tasks: those it showed, and the item each task is for now.  A list's
   // library type moves with a delivery under it, which its result's change
   // brings.
+  //
+  // What the Library shows is paged by its clients.  Such a watch hasn't read
+  // the lists a change moves, so it finds them by their entries, at any depth;
+  // a change of a profile or a setting it tells of those it has sent alone.
   const itemWatcher = (scope: Extract<WatchScope, { _tag: "item" }>): Watcher => {
     const notes = makeNotes();
     const one = scope.where === undefined ? keyStr(scope) : undefined;
+    const paged = scope.where?.shown !== undefined && scope.where.ids === undefined;
+    const listsAbove = (item: ItemKey) =>
+      Effect.gen(function* () {
+        const above = new Map<string, ItemKey>();
+        for (const from = [item]; from.length > 0;)
+          for (const { list } of yield* library.entriesLeadingTo(from.pop()!, true))
+            if (!above.has(keyStr(list))) {
+              above.set(keyStr(list), list);
+              from.push(list);
+            }
+        return [...above.keys()];
+      });
     // The item and the items whose lists hold an entry leading to it.
     const holding = (item: ItemKey | undefined) =>
       item === undefined
         ? Effect.succeed([])
-        : Effect.map(library.entriesLeadingTo(item, true), (es) => [
-            keyStr(item),
-            ...es.flatMap((e) => notes.readers(`list:${keyStr(e.list)}`)),
-          ]);
+        : paged
+          ? Effect.map(listsAbove(item), (lists) => [keyStr(item), ...lists])
+          : Effect.map(library.entriesLeadingTo(item, true), (es) => [
+              keyStr(item),
+              ...es.flatMap((e) => notes.readers(`list:${keyStr(e.list)}`)),
+            ]);
     return {
+      ...(paged ? { paged } : {}),
       select: (keys) =>
         Effect.gen(function* () {
           const got =
@@ -1153,14 +1175,17 @@ export const makeEntries = (deps: EntriesDeps) => {
               const e = yield* library.entry(c.key);
               return e === undefined
                 ? []
-                : [keyStr(e.list), ...notes.readers(`list:${keyStr(e.list)}`)];
+                : paged
+                  ? yield* holding(e.list)
+                  : [keyStr(e.list), ...notes.readers(`list:${keyStr(e.list)}`)];
             }
             case "task": {
               // Those that showed it, and the item it is for now, which
               // its decision's entry names before its probe finds it.
               const out = [...notes.readers(`task:${c.key}`)];
               const d = yield* lists.decisionOf(c.key);
-              if (d !== undefined) out.push(keyStr(d.leadsTo));
+              if (d !== undefined)
+                out.push(...(paged ? yield* holding(d.leadsTo) : [keyStr(d.leadsTo)]));
               const now = yield* deps.taskItem(c.key);
               if (now !== undefined) out.push(keyStr(now));
               out.push(...(yield* movedBy(notes, c)));

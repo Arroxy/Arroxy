@@ -6319,6 +6319,9 @@ export const makeFront = (deps: {
           // Once a batch's read succeeded: what `touched` found moved is
           // what the next batch compares with.
           readonly settle?: Effect.Effect<void>;
+          // A start sends none of the set, which its client pages: one it
+          // pages may be any, so each that is no longer in the set is told.
+          readonly paged?: true;
         }) => {
           fresh = true;
           const stamps = new Map<string, string>();
@@ -6345,7 +6348,7 @@ export const makeFront = (deps: {
                 out.push({ ref: o.refOf(key), left: false, record, view });
               }
               for (const key of keys ?? [...stamps.keys()])
-                if (stamps.has(key) && !there.has(key)) {
+                if ((o.paged || stamps.has(key)) && !there.has(key)) {
                   stamps.delete(key);
                   out.push({ ref: o.refOf(key), left: true });
                 }
@@ -6369,7 +6372,7 @@ export const makeFront = (deps: {
               }),
             snapshot: Effect.andThen(
               Effect.sync(() => stamps.clear()),
-              Effect.map(read(), (ms) =>
+              Effect.map(o.paged ? Effect.succeed([]) : read(), (ms) =>
                 ms.flatMap((m) =>
                   m.left ? [] : [{ ref: m.ref, record: m.record!, view: m.view! }],
                 ),

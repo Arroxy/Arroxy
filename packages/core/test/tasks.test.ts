@@ -13347,8 +13347,55 @@ const playlistOf = (
         yield* h.fetched(yield* Queue.take(h.fetches));
         yield* h.until(task(name), (r) => r["state"]["_tag"] === "done");
       });
-    return { ref: { _tag: "item", site: "fake", id: "PL" }, task, got };
+    const failed = (name: string) =>
+      Effect.andThen(
+        probes.get(name)!.end({
+          _tag: "failed",
+          failure: { code: "gone", params: { site: "fake" } },
+        }),
+        h.until(task(name), (r) => r["state"]["_tag"] === "failed"),
+      );
+    return { ref: { _tag: "item", site: "fake", id: "PL" }, root: list.id, task, got, failed };
   });
+
+it.effect(
+  "a watch of what the Library shows starts with none of it, and then sends a playlist as a video of it fails, arrives or loses its file, also once the playlist's own download is removed, and says when it is taken out",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const list = yield* playlistOf(h, ["v1", "v2", "v3", "v4"]);
+      yield* list.got("v1");
+      // Does `change` beside a new watch, which has sent nothing yet, then
+      // reads what that watch sends of the playlist until `done`.
+      const hears = (change: Effect.Effect<unknown, unknown>, done: (e: Rec) => boolean) =>
+        Effect.gen(function* () {
+          const next = yield* h.watch({ of: { _tag: "item", where: { shown: ["entry"] } } });
+          expect([(yield* next)["_tag"], (yield* next)["_tag"]]).toEqual(["reset", "live"]);
+          yield* change;
+          for (;;) {
+            const e = yield* next;
+            if ((e["record"]?.["ref"] ?? e["ref"])["id"] === "PL" && done(e)) return e["record"];
+          }
+        });
+      const says = (have: number, missing: number) => (e: Rec) => {
+        const of = e["record"]?.["list"]["completeness"][0]["completeness"];
+        return of?.["have"]["count"] === have && of["missing"]["count"] === missing;
+      };
+
+      // Gone at its site, so no longer one to get.
+      yield* hears(list.failed("v2"), says(1, 2));
+      yield* hears(list.got("v3"), says(2, 1));
+      const [lost] = (yield* h.call("find", {
+        of: { _tag: "result", where: { item: [{ site: "fake", id: "v1" }] } },
+      }))["records"];
+      for (const f of lost["files"]) fs.rmSync(f["path"]);
+      const look = { batch: [{ ref: lost["ref"], patch: { locate: {} } }] };
+      yield* hears(h.call("edit", look), says(1, 2));
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: list.root } }] });
+      const now = yield* hears(list.failed("v4"), says(1, 1));
+      yield* hears(send(h, offered(now, "take_out")), (e) => e["_tag"] === "left");
+    }),
+);
 const lastOf = (p: Call<SiteEnded<Probed>>) => p.link.slice(p.link.lastIndexOf("/") + 1);
 
 it.effect(
