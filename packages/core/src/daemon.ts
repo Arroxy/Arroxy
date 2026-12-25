@@ -522,6 +522,8 @@ export const runDaemon = (
               conn.write(encodeFrame({ _tag: "session", device: current.device }));
               const fiber = runFork(serveRpc(conn, current.front, session, watches));
               sessions.add(fiber);
+              // Before `gone` below can run, so a session is never left counted.
+              const served = runPromise(Effect.exit(current.front.sessionServed(session)));
               // Either way the client is gone: a WebSocket's stream closes only
               // once both its sides finished.
               const gone = () => {
@@ -529,6 +531,7 @@ export const runDaemon = (
                 runFork(
                   Fiber.interrupt(fiber).pipe(
                     Effect.andThen(playing?.endSession(session.id) ?? Effect.void),
+                    Effect.andThen(Effect.promise(() => served)),
                     Effect.andThen(current.front.sessionClosed(session)),
                   ),
                 );
@@ -978,6 +981,7 @@ export const runDaemon = (
         update: update.current,
         updateState: update.state,
         updateCheck: update.checked,
+        server: unknown,
         installUpdate: update.install,
         cancelUpdate: update.cancel,
         routeChanged,

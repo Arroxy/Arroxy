@@ -58,6 +58,9 @@ import {
   TaskWant,
   ProfileFrom,
   SitePath,
+  SleepUnavailable,
+  SleepWaitsFor,
+  WhenDone,
 } from "./base.ts";
 import { DefaultsLayer, PlainLayer, ProfileResolved, ResolvedChoices } from "./choices.ts";
 import {
@@ -1010,6 +1013,26 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
       unanswered: "No update feed answered",
     }),
   ),
+  // Done for now (ARCHITECTURE.md, Waits, "Sleep when done"): nothing goes
+  // on, and nothing Arroxy starts by itself is due within the hour.  Absent:
+  // not done, or a core older than Sleep when done.  Told when the queue
+  // changes or while Sleep when done is on; else time alone may have ended
+  // it since this record was read.
+  doneForNow: opt(Yes),
+  // Sleep when done, while on (QueueW's `whenDone`), or why it isn't
+  // offered.
+  whenDone: opt(WhenDone),
+  whenDoneUnavailable: opt(SleepUnavailable),
+  // While it is on, one of these: what still goes on, with how many
+  // downloads where it is downloads or their start time; or, once the queue
+  // is done for now, when the app puts the computer to sleep, which clients
+  // count down to.
+  sleepWaitsFor: opt(struct({ what: SleepWaitsFor, count: opt(Schema.Int) })),
+  sleepAt: opt(Instant),
+  // The app on the core's computer holds off idle sleep (never the display
+  // or a closed lid): a start time waits, a video plays in Arroxy, or Sleep
+  // when done is on and the queue isn't done for now.
+  keepAwake: opt(Yes),
   // What a `stop` would cost now, which Quit shows first: checks that stop
   // until Arroxy runs again, live recordings that get a gap, ….
   ifStopped: arr(coded("IfStoppedCode", ifStopped, IfStoppedCode, { onUpdate: Schema.Boolean })),

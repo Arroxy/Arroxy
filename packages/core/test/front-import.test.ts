@@ -92,6 +92,7 @@ const harness = (state: {
       unfit: undefined,
       tasks: {
         recheckVersions: Effect.andThen(state.recheck ?? Effect.void, told("tasks")),
+        dues: () => [],
         // An empty queue.
         queueView: Effect.succeed({
           want: "go",

@@ -29,7 +29,14 @@ import { type Change, makeHub } from "../src/hub.ts";
 import { type ItemKey, makeLibrary } from "../src/library.ts";
 import type { Media } from "../src/media.ts";
 import type { OutputInput } from "../src/media-outputs.ts";
-import { type Ended, type Failed, type Hold, type StepRef, stepId } from "../src/model.ts";
+import {
+  type Ended,
+  type Failed,
+  type Hold,
+  type StepRef,
+  stepId,
+  taskOfStepId,
+} from "../src/model.ts";
 import { titleOnly } from "../src/names.ts";
 import { makeSettings } from "../src/settings.ts";
 import {
@@ -394,6 +401,7 @@ const setup = Effect.gen(function* () {
     speedLimitsChanged: () => Effect.void,
     limitedLater: () => undefined,
     running: (step: StepRef) => running.has(stepId(step)),
+    runningTasks: () => [...running].map(taskOfStepId),
     stop: (step: StepRef) =>
       Effect.andThen(
         Effect.suspend(() =>
@@ -453,6 +461,7 @@ const setup = Effect.gen(function* () {
         return { _tag: "started" } as const;
       }),
     running: (step: StepRef) => making.has(stepId(step)),
+    runningTasks: () => [...making].map(taskOfStepId),
     roomFor: () => 0,
     refused: () => Effect.succeed(undefined),
     waitingForRoom: () => [],

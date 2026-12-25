@@ -34,6 +34,7 @@ import {
   Tallied,
   TaskId,
   TaskWant,
+  WhenDone,
 } from "./base.ts";
 import {
   DefaultsLayer,
@@ -588,9 +589,27 @@ export const AddW = writable(
 // `update`: a version downloads that offered update for the app to install
 // (action `update`), null stops its download (`cancel_update`).
 export const QueueW = writable(
-  {},
+  {
+    // Sleep when done: once the queue is done for now, the app on the
+    // core's own computer puts it to sleep after a countdown any client can
+    // cancel by unsetting it.  Kept for this run of the core only, so a
+    // relaunch never sleeps the computer; offered only while that app is
+    // connected (the record's `whenDoneUnavailable`).
+    whenDone: unsettable(WhenDone, "What the computer does once downloads are done"),
+  },
   {
     want: GroupWant,
+    // Sent by the app when the record's `sleepAt` comes: taken only while
+    // `whenDone` is `sleep`, the queue is done for now and `sleepAt` came
+    // less than half a minute ago.  Taking it unsets `whenDone` in the same
+    // step, so a Cancel sent a moment earlier always wins, and one
+    // countdown sleeps the computer once.  The app puts its computer to
+    // sleep only once it is taken; otherwise skipped `not_sleeping`.
+    sleep: Yes,
+    // Sent by the app while a video plays in it, not while it is paused,
+    // and null once none does: the queue isn't done for now meanwhile.  It
+    // goes with the app's session.
+    playing: nullOr(Yes),
     retryTool: OwnText,
     // Tests a graphics card's encoder again (action `test_encoder`).
     testEncoder: EncoderId,

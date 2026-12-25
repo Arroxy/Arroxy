@@ -115,6 +115,7 @@ import {
   type Progress,
   type StepRef,
   stepId,
+  taskOfStepId,
 } from "./model.ts";
 import type { Convert } from "./planner.ts";
 import { endsAt } from "./progress.ts";
@@ -3147,6 +3148,9 @@ export const makeMedia = Effect.fn(function* (
         onNone: () => false,
         onSome: (f) => !reported.has(f),
       }),
+    // The tasks with a step running.
+    runningTasks: (): ReadonlyArray<string> =>
+      [...fibers].flatMap(([id, f]) => (reported.has(f) ? [] : [taskOfStepId(id)])),
     progressOf: (step: StepRef) => progress.get(keyOf(step)),
     // The hold a running step waits out with the file it made.
     waitOf: (step: StepRef) => waits.get(keyOf(step)),

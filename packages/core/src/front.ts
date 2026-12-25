@@ -140,6 +140,7 @@ import { fitted, leftOutOf, type Unfit } from "./fitted.ts";
 import { type Micros, now, rfc3339 } from "./time.ts";
 import type { Call } from "./uses.ts";
 import { type CrashReport, makeCrashes } from "./crashes.ts";
+import { makeWhenDone, type WhenDoneView } from "./whenDone.ts";
 import { toolWords } from "./tools.ts";
 import { ownEngineWords } from "./english.ts";
 import type { FoundTool } from "./found-tools.ts";
@@ -541,6 +542,8 @@ export const makeFront = (deps: {
   };
   // The newer Arroxy Host's update check found, and how this install takes it.
   readonly update: () => AppUpdate | undefined;
+  // This core runs on a server, which it never puts to sleep (whenDone.ts).
+  readonly server?: boolean;
   // What its latest look found while no newer release is offered (`checked`).
   readonly updateCheck?: () => UpdateCheckState | undefined;
   // Its download (see docs/adr/0011-every-request-on-the-users-route.md): where it stands, Install of a version, and its stop.
@@ -635,6 +638,52 @@ export const makeFront = (deps: {
       hub,
       devicesChanged: Effect.suspend(() => settings.votesChanged),
     });
+  // Whether a tool or the app's update is being fetched right now.  One held or
+  // tried again now and then may never arrive, and a download that waits for
+  // its tool counts by itself.
+  const settingUp = (tools: ReturnType<typeof deps.tools>, update: UpdateState | undefined) =>
+    (update?.phase === "downloading" && update.hold === undefined) ||
+    tools.some((t) => t.progress !== undefined);
+  // Sleep when done (whenDone.ts).  What a write leaves for after its
+  // answer's check, such as a removal's trashing or an import, runs inside
+  // `busy`, which counts as going on.
+  let filing = 0;
+  const busy = <A, E, R>(self: Effect.Effect<A, E, R>) =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => filing++),
+      () => self,
+      () => Effect.sync(() => filing--),
+    );
+  const whenDone = makeWhenDone({
+    server: deps.server === true,
+    hub,
+    outlook: () => ({
+      tasks: tasks.dues(),
+      setup: settingUp(deps.tools(), deps.updateState?.()),
+      files: filing > 0,
+    }),
+  });
+  // Sleep when done's offer: Don't sleep while it is on, else itself where
+  // the app can act on it.
+  const whenDoneActions = (v: WhenDoneView) => {
+    if (v.whenDoneUnavailable !== undefined) return [];
+    const code = v.whenDone === undefined ? "sleep_when_done" : "dont_sleep";
+    return [
+      {
+        code,
+        message: actions[code].message,
+        call: {
+          _tag: "edit",
+          batch: [
+            {
+              ref: { _tag: "queue" },
+              patch: { whenDone: v.whenDone === undefined ? "sleep" : null },
+            },
+          ],
+        },
+      },
+    ];
+  };
   // Whether the daemon is stopping (`stopping` below), which the queue's
   // record says and which ends every watch.
   let stopping = false;
@@ -1011,8 +1060,9 @@ export const makeFront = (deps: {
         deps.encoderNumbers ?? Effect.succeed([] as EncoderNumbers),
         Effect.map(settings.thisDevice, (d) => d === session.device),
         reset?.notices ?? Effect.succeed([]),
+        Effect.map(now, whenDone.view),
       ]),
-      ([q, told, found, numbers, own, ofReset]) => {
+      ([q, told, found, numbers, own, ofReset, { sleepAt, ...sleep }]) => {
         const enc = deps.encoders === undefined ? undefined : encoderView(numbers, q.revision);
         const need = needsYou(q, told);
         return {
@@ -1071,6 +1121,7 @@ export const makeFront = (deps: {
           // its notice.
           actions: [
             ...q.actions,
+            ...whenDoneActions(sleep),
             ...(enc?.actions ?? []),
             releaseNotesAction(deps.releaseNotes),
             ...found.filter((a) => a.code !== "install_tool"),
@@ -1104,6 +1155,8 @@ export const makeFront = (deps: {
             deps.update(),
           ),
           ...((c) => (c === undefined ? {} : { updateCheck: c }))(deps.updateCheck?.()),
+          ...sleep,
+          ...(sleepAt === undefined ? {} : { sleepAt: rfc3339(sleepAt) }),
           ifStopped:
             q.running.length === 0
               ? []
@@ -2331,6 +2384,10 @@ export const makeFront = (deps: {
       }
     | { readonly _tag: "settings"; readonly item: Item; readonly n: number }
     | { readonly _tag: "tool"; readonly tool: string; readonly item: Item }
+    // The queue's Sleep when done, and what only the app sends about it.
+    | { readonly _tag: "whenDone"; readonly on: boolean; readonly item: Item }
+    | { readonly _tag: "sleep"; readonly item: Item }
+    | { readonly _tag: "playing"; readonly plays: boolean; readonly item: Item }
     | { readonly _tag: "encoder"; readonly encoder: string; readonly item: Item }
     | { readonly _tag: "restore_encoder"; readonly encoder: string; readonly item: Item }
     | { readonly _tag: "update"; readonly version: string | null; readonly item: Item }
@@ -3215,6 +3272,22 @@ export const makeFront = (deps: {
             : { _tag: "task", ref, patch: p, item, skips }
         ) as Planned;
       }
+      if (tag === "queue" && patch["sleep"] === true)
+        return { _tag: "sleep", item, skips: beside(["sleep"]) } as Planned;
+      if (tag === "queue" && "playing" in patch)
+        return {
+          _tag: "playing",
+          plays: patch["playing"] === true,
+          item,
+          skips: beside(["playing"]),
+        } as Planned;
+      if (tag === "queue" && "whenDone" in patch)
+        return {
+          _tag: "whenDone",
+          on: patch["whenDone"] === "sleep",
+          item,
+          skips: beside(["whenDone"]),
+        } as Planned;
       if (tag === "queue" && "update" in patch)
         return {
           _tag: "update",
@@ -3626,9 +3699,14 @@ export const makeFront = (deps: {
             goesOn(writeLocked(p, session, removing, after)),
           ),
         );
+        if (after.length === 0) return report;
         const goes = removing ? restore : goesOn;
-        for (const a of after) if (a.look !== undefined) yield* goes(a.look);
-        for (const a of after) (report.results as Array<unknown>)[a.n] = yield* goes(a.run);
+        yield* busy(
+          Effect.gen(function* () {
+            for (const a of after) if (a.look !== undefined) yield* goes(a.look);
+            for (const a of after) (report.results as Array<unknown>)[a.n] = yield* goes(a.run);
+          }),
+        );
         return report;
       }),
     );
@@ -3726,6 +3804,20 @@ export const makeFront = (deps: {
             _tag: "invalid",
             message: "An atomic call holds no reset",
             problems: resets,
+          });
+        // Nor Sleep when done, which the core keeps in memory, where no
+        // rollback reaches.
+        const sleeps = batch.flatMap((item, n) =>
+          item.ref["_tag"] === "queue" &&
+          ["whenDone", "sleep", "playing"].some((k) => k in ((item.patch as Obj | undefined) ?? {}))
+            ? [{ path: ["batch", n, "patch"], ...said("sleep_never_atomic") }]
+            : [],
+        );
+        if (sleeps.length > 0)
+          return yield* refuse({
+            _tag: "invalid",
+            message: "An atomic call holds no Sleep when done",
+            problems: sleeps,
           });
         // Nor an Open, which starts a program on this computer that no
         // rollback takes back, while the call holds its task locks.
@@ -4109,6 +4201,35 @@ export const makeFront = (deps: {
               outcome: known ? "changed" : "refused",
               changed: [],
               skipped: known ? [] : [skipEntry("not_found", {}, undefined, 1, x.item.ref)],
+              reach: noReach,
+              notices: [],
+            });
+            continue;
+          }
+          if (x._tag === "whenDone" || x._tag === "sleep" || x._tag === "playing") {
+            const ref = x.item.ref;
+            const skip = (code: "sleep_unavailable" | "not_sleeping" | "app_only", why?: string) =>
+              skipEntry(code, why === undefined ? {} : { why }, undefined, 1, ref);
+            const r =
+              x._tag === "whenDone"
+                ? yield* whenDone.set(x.on, dryRun)
+                : x._tag === "sleep"
+                  ? yield* whenDone.sleep(session.id, dryRun)
+                  : (yield* whenDone.playing(session.id, x.plays, dryRun))
+                    ? ("unchanged" as const)
+                    : undefined;
+            const wrote = r === "changed" || r === "taken";
+            const skipped =
+              r === undefined
+                ? [skip("app_only")]
+                : wrote || r === "unchanged"
+                  ? []
+                  : [skip(x._tag === "sleep" ? "not_sleeping" : "sleep_unavailable", r)];
+            results.push({
+              ref,
+              outcome: skipped.length > 0 ? "refused" : wrote ? "changed" : "unchanged",
+              changed: wrote ? [["whenDone"]] : [],
+              skipped,
               reach: noReach,
               notices: [],
             });
@@ -5592,8 +5713,22 @@ export const makeFront = (deps: {
         );
         if (writes !== undefined) yield* writes;
       }).pipe(Effect.orDie),
-    // A session ended: the watch look-up it played goes with it.
-    sessionClosed: (session: Session) => tasks.endWatches(session),
+    // A session is served, so its calls are answered from now on until
+    // `sessionClosed`: the app's on the core's own computer can put that
+    // computer to sleep.
+    sessionServed: (session: Session) =>
+      Effect.gen(function* () {
+        const { id } = session;
+        if (session.client !== "shell" || id === undefined) return;
+        if ((yield* settings.thisDevice) === session.device) yield* whenDone.appOpened(id);
+      }).pipe(Effect.orDie),
+    // A session ended: the watch look-up it played goes with it, and so
+    // does what it did for Sleep when done.
+    sessionClosed: (session: Session) =>
+      Effect.andThen(
+        tasks.endWatches(session),
+        session.id === undefined ? Effect.void : whenDone.sessionClosed(session.id),
+      ),
     // The daemon is stopping (ARCHITECTURE.md, Daemon, "Startup state").
     stopping: Effect.suspend(() => {
       stopping = true;

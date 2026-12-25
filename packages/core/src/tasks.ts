@@ -221,6 +221,7 @@ import {
   stepKinds,
   type StepRef,
   stepId,
+  taskOfStepId,
 } from "./model.ts";
 import { numbered, type Segment } from "./names.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
@@ -328,6 +329,7 @@ import {
 } from "./sites.ts";
 import type { PlayRefusal, PlayTask, PlaybackPaths, Playing } from "./playing.ts";
 import { isDownloaded, isNote } from "./partials.ts";
+import { type Due, sooner } from "./whenDone.ts";
 import { makeBatch, unsizedOf, type Waits, waitingOf, type Weighed } from "./progress.ts";
 import { holdView as holdViewOf, type Mover } from "./hold-view.ts";
 import { fromRfc3339, now, rfc3339, type Micros } from "./time.ts";
@@ -1026,6 +1028,14 @@ const restingHolds: ReadonlySet<string> = new Set(["page_unread"]);
 const slowHolds: ReadonlySet<string> = new Set([...restingHolds, "turned_away"]);
 // Those and the start time the caller, or another, gave the add.
 const settlingHolds: ReadonlySet<string> = new Set([...slowHolds, "starts_at"]);
+// The holds Arroxy lifts by itself that may last for days with nothing to
+// do meanwhile: a task on one doesn't keep the queue from done for now.
+const idleHolds: ReadonlySet<string> = new Set([
+  ...restingHolds,
+  "folder_offline",
+  "not_yet_untimed",
+  "live_processing",
+]);
 // The failures a tool's fix (Set up again, Use Arroxy's own, Use your
 // tool) fixes, each naming its tool: every task one of them failed is
 // retried by that tool's fix (ARCHITECTURE.md, Failures, "A tool's fix").
@@ -18684,6 +18694,46 @@ export const makeTasks = (
       yield* tellLists(up);
     }).pipe(Effect.orDie);
 
+  // When each task with a step running or waiting goes on by itself, for
+  // Sleep when done (whenDone.ts), read from memory alone.  A step running
+  // counts whatever its task's record says, such as a file still being moved
+  // for a paused download.  A step held on another task goes on when that
+  // one does, so one behind a paused download waits on a person.
+  const dues = (): ReadonlyArray<Due> => {
+    const d = dispatcher();
+    const running = new Set([
+      ...[...landingSteps.keys()].map(taskOfStepId),
+      ...replacing,
+      ...library.carriedTasks(),
+      ...sites().runningTasks(),
+      ...media().runningTasks(),
+    ]);
+    const known = new Map<string, Due>();
+    const dueOf = (id: string): Due => {
+      const k = known.get(id);
+      if (k !== undefined) return k;
+      if (running.has(id)) return "now";
+      // Two that wait on each other move neither.
+      known.set(id, "never");
+      const due = d
+        .readyOf(id)
+        .map((step) => dueOfHold(d.lastHold(step)))
+        .reduce(sooner, "never");
+      known.set(id, due);
+      return due;
+    };
+    const dueOfHold = (h: Hold | undefined): Due => {
+      if (h === undefined) return "now";
+      const on = heldOn(h);
+      if (on !== undefined) return dueOf(on);
+      if (h.code === "starts_at") return "start";
+      return holds[h.code].fixed?.["movedBy"] === "person" || idleHolds.has(h.code)
+        ? "never"
+        : (h.until ?? "now");
+    };
+    return [...new Set([...running, ...d.readyTasks()])].map(dueOf);
+  };
+
   // What the queue's record takes from Tasks: its want, its actions, the
   // tasks' counts by state and by section, quiet look-ups left out as the
   // figure leaves them, the tasks that need a person, the one progress figure and the
@@ -21186,6 +21236,7 @@ export const makeTasks = (
         (ks) => ks.length > 0,
       ),
     queueView,
+    dues,
     select,
     setActions: (w: TaskWhere) => setActions(w),
     liveActions,

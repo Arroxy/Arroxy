@@ -10665,6 +10665,9 @@ export const makeSites = Effect.fn(function* (deps: {
       return l.fromNextStart ? "begins_again" : l.stale === true ? "looked_up_again" : "waits_turn";
     },
     running: (step: StepRef) => isRunning(stepId(step)),
+    // The tasks with a step running.
+    runningTasks: (): ReadonlyArray<string> =>
+      [...fibers].flatMap(([id, f]) => (reported.has(f) ? [] : [taskOfStepId(id)])),
     // What a result fetched from `fetchData` was made by: its downloader,
     // and the identity its look-up went out as.
     madeBy: (fetchData: FetchData) => ({

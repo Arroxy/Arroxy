@@ -9185,6 +9185,8 @@ export const makeLibrary = (
       }),
     // Whether Library is carrying out a delivery of the task's now.
     carrying: (task: string): boolean => runs.has(task),
+    // The tasks it carries one out for.
+    carriedTasks: (): Iterable<string> => runs.keys(),
     // Whether the task's main output is being delivered, its result to be
     // recorded whatever happens to the task.
     deliveringResult: (task: string): Effect.Effect<boolean, unknown> =>

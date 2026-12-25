@@ -365,6 +365,12 @@ Why a task isn't moving, one reason at a time: an open question, its want (pause
 **start time**:
 The time an add names before which none of its downloads starts; its links are still looked up at once.
 
+**done for now**:
+The queue with nothing running and nothing Arroxy starts by itself due within the hour, a start time always counting as due; not Done, the section of ended downloads.
+
+**Sleep when done**:
+The queue's switch that puts the computer Arroxy runs on to sleep once downloads are done for now, after a countdown of a minute any client can cancel; offered only while the app on that computer is open, and off again after each sleep, once that app is gone and at each start.
+
 **hold**:
 What the module running a step answers when the step can't start or go on, such as a cooldown, a missing sign-in, a folder offline or full, or no free slot: a code, when it lifts, and what gets past it.
 

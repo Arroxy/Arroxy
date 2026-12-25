@@ -3,7 +3,7 @@
 // on input and open on read (codec.ts).
 
 import { Schema } from "effect";
-import { annotate, enumOf, lit, opt, struct, Yes, OwnText, SiteText } from "./codec.ts";
+import { annotate, enumOf, lit, opt, phrasesOf, struct, Yes, OwnText, SiteText } from "./codec.ts";
 import { takesNote } from "./takes.ts";
 import { taskStates } from "./tags.ts";
 
@@ -395,6 +395,33 @@ export const TaskWant = annotate(
 );
 // An add's or the queue's.
 export const GroupWant = enumOf("GroupWant", { go: "Run", paused: "Paused" });
+// What the core's computer does once the queue is done for now (the
+// queue's `whenDone`): kept in memory, for this run of the core only.
+export const WhenDone = enumOf("WhenDone", { sleep: "Sleep the computer" });
+// Why the queue offers no Sleep when done: only the app on the core's own
+// computer can put it to sleep, and this core runs on a server, or no
+// such app is connected.
+export const SleepUnavailable = phrasesOf("SleepUnavailable", {
+  server: "Arroxy runs on a server, which it never puts to sleep",
+  no_app: "the Arroxy app isn't open on the computer that downloads",
+});
+// What still goes on while Sleep when done is on, the first that does.
+export const SleepWaitsFor = enumOf("SleepWaitsFor", {
+  downloads: "Downloads go on",
+  start_time: "Downloads wait for their start time",
+  playing: "A video plays in Arroxy",
+  setup: "Arroxy sets up a tool or downloads its update",
+  files: "Arroxy moves or deletes files",
+});
+// Why the app's `sleep` wasn't taken: Sleep when done is off, the queue
+// isn't done for now, its countdown hasn't ended, or it ended a while ago,
+// as when the computer slept or was stopped meanwhile.
+export const NotSleeping = phrasesOf("NotSleeping", {
+  off: "Sleep when done is off",
+  not_done: "downloads aren't done",
+  too_soon: "its countdown hasn't ended",
+  too_late: "its countdown ended a while ago",
+});
 
 // Who wrote a want or a layer, and when (ARCHITECTURE.md, Tasks, "Wants
 // are stored").

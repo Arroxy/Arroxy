@@ -24,6 +24,8 @@ import {
   StepKind,
   Tallied,
   TaskId,
+  NotSleeping,
+  SleepUnavailable,
 } from "./base.ts";
 import {
   annotate,
@@ -1861,6 +1863,9 @@ export const actions = {
   resume_downloads: a("Resume downloads"),
   // On the going queue: every pause an add or a download holds, lifted.
   resume_all: a("Resume all"),
+  // The queue's Sleep when done, on and off: off is also the countdown's Cancel.
+  sleep_when_done: a("Sleep when done"),
+  dont_sleep: a("Don't sleep"),
   check_now: a("Check now"),
   // Another copy of what Arroxy made or makes, never one that ends as a
   // duplicate; the paused one adds it paused.  Its call, by where it is:
@@ -2406,6 +2411,8 @@ export const actionOn = {
   pause_downloads: ["queue", "task"],
   resume_downloads: ["queue", "task"],
   resume_all: ["queue"],
+  sleep_when_done: ["queue"],
+  dont_sleep: ["queue"],
   check_now: ["task", "add"],
   download_again: ["task", "entry", "add", "link"],
   download_again_paused: ["task", "add", "link"],
@@ -2827,6 +2834,13 @@ export const skips = {
       }),
     ),
   }),
+  // The queue's `whenDone` set where nothing could act on it.
+  sleep_unavailable: e("Can't sleep when done: {why}", { why: SleepUnavailable.strict }),
+  // The app's `sleep`, not taken (QueueW's `sleep`).
+  not_sleeping: e("Not put to sleep: {why}", { why: NotSleeping.strict }),
+  // The queue's `sleep` or `playing` from anything but the app on the
+  // core's own computer.
+  app_only: e("Only the Arroxy app on the computer Arroxy runs on can send this"),
   // The edit's `open` on a task or a result whose file wasn't opened in its
   // app, and why: `not_here` a client that isn't on the computer the core runs on,
   // `not_done` no finished download, `no_file` its file isn't where Arroxy
@@ -2904,6 +2918,8 @@ export const problems = {
     "Answering the question about your earlier Arroxy can't be part of an all-or-nothing (atomic) change",
   ),
   reset_never_atomic: e("Resetting Arroxy can't be part of an all-or-nothing (atomic) change"),
+  // Sleep when done lives in the core's memory, which no rollback undoes.
+  sleep_never_atomic: e("Sleep when done can't be part of an all-or-nothing (atomic) change"),
   open_never_atomic: e("Opening a file can't be part of an all-or-nothing (atomic) change"),
   would_delete: e("Deletes something that can't come back: use the delete tool"),
   locate_never_atomic: e(

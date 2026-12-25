@@ -789,6 +789,8 @@ export const makeDispatcher = Effect.fn(function* (
     // or a cancel of a list's task withdraws its walk's steps.
     withdrawTask: (task: string) =>
       Effect.forEach([...(ofTask.get(task) ?? [])], (e) => withdraw(e.step), { discard: true }),
+    // The tasks with a ready step, in no order.
+    readyTasks: (): Iterable<string> => ofTask.keys(),
     // The task's ready steps, in no order.
     readyOf: (task: string): ReadonlyArray<StepRef> =>
       [...(ofTask.get(task) ?? [])].map((e) => e.step),

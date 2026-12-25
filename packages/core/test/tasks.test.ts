@@ -70,6 +70,7 @@ import {
   type Progress,
   type StepRef,
   stepId,
+  taskOfStepId,
 } from "../src/model.ts";
 import { type Item, makeSettings } from "../src/settings.ts";
 import { type BrowserRead, makeSignIns } from "../src/signins.ts";
@@ -697,6 +698,7 @@ const setup = Effect.gen(function* () {
       Effect.sync(() => void limitsTold.push(...ids)),
     limitedLater: () => undefined,
     running: (step: StepRef) => running.has(stepId(step)),
+    runningTasks: () => [...running].map(taskOfStepId),
     runsPast: (step: StepRef) => running.has(stepId(step)) && past.has(stepId(step)),
     // As Sites does when a slot and the site's cap have room: a test sets it.
     intoTurn: (step: StepRef) =>
@@ -1100,6 +1102,7 @@ const setup = Effect.gen(function* () {
         return { _tag: "started" } as const;
       }),
     running: (step: StepRef) => passesRunning.has(stepId(step)),
+    runningTasks: () => [...passesRunning].map(taskOfStepId),
     roomFor: (step: StepRef) => passRooms.get(stepId(step))?.room ?? 0,
     waitingForRoom: () => [...passRooms.values()].map((r) => r.step),
     stop: (step: StepRef) =>
@@ -20443,5 +20446,206 @@ it.effect(
         outputs: ["media"],
       });
       expect((yield* Queue.take(h.fetches)).speedLimit!.fromNextStart).toBe(true);
+    }),
+);
+
+// Sleep when done (ARCHITECTURE.md, Waits, "Sleep when done").
+const theQueue = { _tag: "queue" } as const;
+const heldFor = (code: string, params: Rec, until?: number) =>
+  ({
+    code,
+    params,
+    since: 0,
+    ...(until === undefined ? {} : { until }),
+    keys: ["never"],
+    startNow: false,
+    tryNow: false,
+  }) as unknown as Hold;
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["a download that runs", false, "runs"],
+  ["a file still being moved for a download paused meanwhile", false, "moved"],
+  ["a start time five hours away", false, "starts"],
+  ["a retry due in 59 minutes", false, heldFor("cooldown", { site: "fake.test" }, 3_540_000_000)],
+  ["a retry due in 61 minutes", true, heldFor("cooldown", { site: "fake.test" }, 3_660_000_000)],
+  ["a route that is down", false, heldFor("route_down", { route: "proxy" })],
+  ["a drive that is away", true, heldFor("folder_offline", { path: "/away" }, 30_000_000)],
+  ["a download behind a paused one", true, "behind"],
+] as const)("the queue with only %s is done for now: %s", ([, done, what]) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const doneForNow = Effect.map(queueOf(h), (q) => q["doneForNow"] === true);
+    expect(yield* doneForNow).toBe(true);
+    let moving: Effect.Success<ReturnType<typeof h.holdAt>> | undefined;
+    if (what === "starts") {
+      const r = yield* h.tasks.add(
+        {
+          inputs: [{ _tag: "link", url: "https://fake.test/one" }],
+          schedule: { _tag: "once", at: "1970-01-01T05:00:00.000000Z" },
+        } as never,
+        h.session,
+      );
+      if (r._tag !== "created") throw new Error("not added");
+      yield* h.probe(rich());
+      yield* h.until(r.tasks[0]!.id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "starts_at");
+    } else {
+      const { id } = yield* h.add();
+      if (typeof what === "object") {
+        yield* heldAt(h, id, what);
+        yield* h.until(id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === what.code);
+      } else if (what === "behind") {
+        h.passHolds.next = heldFor("slot", { resource: "cpu" });
+        yield* h.probe(separate);
+        yield* h.fetched(yield* Queue.take(h.fetches));
+        yield* h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "slot");
+        const second = yield* h.add({ again: undefined });
+        yield* h.probe(separate);
+        yield* h.until(second.id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "same_parts");
+        expect(yield* doneForNow).toBe(false);
+        yield* h.write(id, { want: "paused" });
+        yield* h.until(id, (x) => x["state"]["wait"]?.["_tag"] === "paused");
+      } else {
+        yield* h.probe(separate);
+        const f = yield* Queue.take(h.fetches);
+        if (what === "moved") {
+          moving = yield* h.holdAt("deliver");
+          yield* h.fetched(f);
+          yield* Deferred.await(moving.entered);
+          yield* h.write(id, { want: "paused" });
+        } else yield* h.until(id, (x) => x["state"]["_tag"] === "active");
+      }
+    }
+    expect(yield* doneForNow).toBe(done);
+    if (moving !== undefined) yield* Deferred.succeed(moving.go, undefined);
+  }),
+);
+const sleepSetup = Effect.gen(function* () {
+  const h = yield* setup;
+  const app = { device: h.device, client: "shell", id: "s-app" };
+  const edit = (patch: Rec, from: Rec = h.session) =>
+    Effect.map(
+      h.front.call(
+        "edit",
+        { batch: [{ ref: theQueue, patch }] },
+        from as never,
+      ) as Effect.Effect<Rec>,
+      (r) => r["results"][0] as Rec,
+    );
+  // What the write was refused for: its code, or its reason where it has one.
+  const refused = (r: Rec) => r["skipped"].map((x: Rec) => x["params"]?.["why"] ?? x["code"]);
+  const sleep = (from: Rec = app) =>
+    Effect.map(edit({ sleep: true }, from), (r) =>
+      r["skipped"].length === 0 ? "taken" : refused(r)[0],
+    );
+  const offers = Effect.map(queueOf(h), (q) =>
+    codesOf(q).filter((c) => c === "sleep_when_done" || c === "dont_sleep"),
+  );
+  return { h, app, edit, refused, sleep, offers };
+});
+it.effect(
+  "the computer goes to sleep once, on the app's word alone, a minute after the queue is done for now with Sleep when done on, and not after a Cancel",
+  () =>
+    Effect.gen(function* () {
+      const { h, app, edit, refused, sleep, offers } = yield* sleepSetup;
+      // With no app beside the core, nothing could act on it.
+      expect(yield* offers).toEqual([]);
+      expect((yield* queueOf(h))["whenDoneUnavailable"]).toBe("no_app");
+      expect(refused(yield* edit({ whenDone: "sleep" }))).toEqual(["no_app"]);
+      yield* h.front.sessionServed({ device: h.device, client: "cli", id: "s-cli" });
+      expect(yield* offers).toEqual([]);
+      yield* h.front.sessionServed(app);
+      expect(yield* offers).toEqual(["sleep_when_done"]);
+
+      // On while a download runs: it waits for it, and says so.
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      const f = yield* Queue.take(h.fetches);
+      yield* edit({ whenDone: "sleep" });
+      expect(yield* offers).toEqual(["dont_sleep"]);
+      const busy = yield* queueOf(h);
+      expect(busy).toMatchObject({
+        whenDone: "sleep",
+        sleepWaitsFor: { what: "downloads", count: 1 },
+        keepAwake: true,
+      });
+      expect(busy["sleepAt"]).toBeUndefined();
+      expect(yield* sleep()).toBe("not_done");
+      yield* f.end({ _tag: "failed", failure: { code: "gone", params: { site: "fake" } } });
+      yield* h.until(id, (x) => x["state"]["_tag"] === "failed");
+      const next = yield* h.watch({ of: theQueue });
+      const counted = (sleepAt: string | undefined) =>
+        Effect.gen(function* () {
+          for (;;) {
+            const e = (yield* next) as Rec;
+            const q = e["_tag"] === "queue" ? e : (e["record"] as Rec | undefined);
+            if (q?.["_tag"] === "queue" && q["sleepAt"] === sleepAt) return q;
+          }
+        });
+      const first = yield* counted("1970-01-01T00:01:00.000000Z");
+      expect(first["doneForNow"]).toBe(true);
+      expect(first["keepAwake"]).toBeUndefined();
+
+      // A video that plays in the app holds it off; paused, the minute starts again.
+      yield* TestClock.adjust("50 seconds");
+      yield* edit({ playing: true }, app);
+      expect((yield* counted(undefined))["sleepWaitsFor"]).toEqual({ what: "playing" });
+      expect(refused(yield* edit({ playing: true }))).toEqual(["app_only"]);
+      yield* edit({ playing: null }, app);
+      yield* counted("1970-01-01T00:01:50.000000Z");
+
+      yield* TestClock.adjust("59 seconds");
+      expect(yield* sleep()).toBe("too_soon");
+      // A Cancel from any device wins over the app's word a second later.
+      yield* h.callAs("phone", "edit", { batch: [{ ref: theQueue, patch: { whenDone: null } }] });
+      yield* TestClock.adjust("1 second");
+      expect(yield* sleep()).toBe("off");
+
+      // On over a queue already done, it still gives the whole minute.  A tool
+      // being fetched holds it off; one whose site keeps failing never does.
+      yield* edit({ whenDone: "sleep" });
+      const updating = { tool: "ffmpeg", version: "1", state: "updating" as const };
+      h.toolRows.push({ ...updating, progress: { done: 1, total: 2, unit: "bytes" } });
+      expect((yield* queueOf(h))["sleepWaitsFor"]).toEqual({ what: "setup" });
+      h.toolRows.splice(0, h.toolRows.length, updating);
+      expect((yield* queueOf(h))["sleepAt"]).toBe("1970-01-01T00:02:50.000000Z");
+      yield* TestClock.adjust("1 minute");
+      expect(yield* sleep(h.session)).toBe("app_only");
+      expect(yield* sleep()).toBe("taken");
+      expect((yield* queueOf(h))["whenDone"]).toBeUndefined();
+      expect(yield* sleep()).toBe("off");
+    }),
+);
+it.effect(
+  "Sleep when done goes off by itself when the computer slept through its countdown, once the app has been gone for half a minute, and at a restart, but not when the app's connection drops for a moment",
+  () =>
+    Effect.gen(function* () {
+      const { h, app, edit, sleep } = yield* sleepSetup;
+      // Read from the front that runs then.
+      const on = Effect.suspend(() =>
+        Effect.map(queueOf(h), (q) => (q as Rec)["whenDone"] === "sleep"),
+      );
+      yield* h.front.sessionServed(app);
+      yield* edit({ whenDone: "sleep" });
+      // A computer asleep runs no timer: only its clock has moved as it wakes.
+      yield* TestClock.setTime(10 * 60_000);
+      expect(yield* sleep()).not.toBe("taken");
+      expect(yield* on).toBe(false);
+
+      yield* edit({ whenDone: "sleep" });
+      yield* h.front.sessionClosed(app);
+      yield* TestClock.adjust("20 seconds");
+      yield* h.front.sessionServed({ ...app, id: "s-again" });
+      yield* TestClock.adjust("20 seconds");
+      expect(yield* on).toBe(true);
+      yield* h.front.sessionClosed({ ...app, id: "s-again" });
+      yield* TestClock.adjust("40 seconds");
+      expect(yield* queueOf(h)).toMatchObject({ whenDoneUnavailable: "no_app" });
+      expect(yield* on).toBe(false);
+
+      yield* h.front.sessionServed(app);
+      yield* edit({ whenDone: "sleep" });
+      yield* h.restart;
+      yield* h.front.sessionServed(app);
+      expect(yield* on).toBe(false);
     }),
 );
