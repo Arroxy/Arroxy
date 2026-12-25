@@ -633,6 +633,44 @@ it("what answers from this computer under a name of its own is kept from a frame
   expect(await said).toEqual({ page: { player: "read" }, frame: { player: "refused" } });
 });
 
+// A site of one's own in Explore: `answers` by path, else a 404.  Explore goes
+// out on the core's route, here straight to this computer.
+const siteOf = async (scenario: OpenScenario, answers: Record<string, http.RequestListener>) => {
+  const site = http.createServer((req, res) => {
+    const answer = answers[URL.parse(req.url ?? "", "http://x")?.pathname ?? ""];
+    if (answer === undefined) res.writeHead(404).end();
+    else answer(req, res);
+  });
+  const port = await listening(site);
+  closing(site);
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.flatMap(connect(scenario.data, "test"), (s) =>
+        s.call("edit", {
+          batch: [{ ref: { _tag: "setting", key: "route" }, patch: { value: { _tag: "direct" } } }],
+        }),
+      ),
+    ),
+  );
+  return `http://127.0.0.1:${port}`;
+};
+const html =
+  (body: string): http.RequestListener =>
+  (_req, res) =>
+    void res.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html>${body}`);
+// A click in Explore's page at `url`, as the mouse gives it.
+const clickIn = (app: ElectronApplication, url: string) =>
+  app.evaluate(({ webContents }, at) => {
+    const page = webContents.getAllWebContents().find((w) => w.getURL() === at)!;
+    for (const type of ["mouseDown", "mouseUp"] as const)
+      page.sendInputEvent({ type, x: 100, y: 100, button: "left", clickCount: 1 });
+  }, url);
+// In a page: runs `f` once it has painted, since Chromium drops a click before.
+const painted = (f: string) =>
+  `new PerformanceObserver(() => { ${f} }).observe({ type: "paint", buffered: true });`;
+// Where the page's part of these journeys lies.
+const bounds = { x: 0, y: 0, width: 400, height: 300 };
+
 // A site's own Download button, modeled on a page whose script starts the
 // download of a file its server sends as an attachment.
 it("a download a page starts itself in Explore becomes Arroxy's download of its link, never a file Electron saves", async () => {
@@ -681,6 +719,118 @@ it("a download a page starts itself in Explore becomes Arroxy's download of its 
     ),
   );
   expect(JSON.stringify(tasks)).toContain(file);
+});
+
+// Modeled on "Sign in with …": the site opens its window a moment after the
+// click, and the window answers the page that opened it.
+it("a site's sign-in window opens in Explore after a click alone, answers its page, and is a window of Arroxy's own with the site in its title", async () => {
+  const { scenario, app, page } = await open("held-step");
+  const told = new Map<string, () => void>();
+  const tells = (what: string) => new Promise<void>((ok) => told.set(what, ok));
+  const [tried, answered] = [tells("?tried"), tells("?signed-in")];
+  const site = await siteOf(scenario, {
+    "/": html(
+      `Welcome<script>
+        const signIn = () => window.open("/sign-in", "", "popup,frame=no,alwaysOnTop=yes,width=5000,height=50");
+        const tell = (what) => fetch("/told?" + what);
+        signIn();
+        window.open("/never");
+        ${painted('signIn(); tell("tried");')}
+        onclick = () => setTimeout(signIn, 1000);
+        onmessage = (e) => tell(e.data);
+      </script>`,
+    ),
+    "/sign-in": html(
+      `<title>Another name</title><script>opener.postMessage("signed-in", "*")</script>`,
+    ),
+    // A tab, which Explore opens in the page itself: it stays while no answer comes.
+    "/never": () => {},
+    "/told": (req, res) => {
+      told.get(URL.parse(req.url ?? "", "http://x")?.search ?? "")?.();
+      res.writeHead(204).end();
+    },
+  });
+  await explore(page, "place", { _tag: "show", bounds, home: `${site}/` });
+  await tried;
+  await clickIn(app, `${site}/`);
+  await answered;
+  // Those a page opened: Arroxy has windows of its own, on Windows a hidden one too.
+  const windows = await app.evaluate(({ BrowserWindow, screen }) =>
+    BrowserWindow.getAllWindows()
+      .filter((w) => w.webContents.opener !== null)
+      .map((w) => {
+        const at = w.getBounds();
+        const { workArea: area } = screen.getDisplayMatching(at);
+        return {
+          title: w.getTitle(),
+          shown: w.isVisible(),
+          over: w.isAlwaysOnTop(),
+          onScreen:
+            at.x >= area.x && at.y >= area.y && at.width < area.width && at.height < area.height,
+          readable: at.width >= 400 && at.height >= 300,
+        };
+      }),
+  );
+  // One: what the page tried before the click opened none.
+  expect(windows).toEqual([
+    { title: site, shown: true, over: false, onScreen: true, readable: true },
+  ]);
+});
+
+// Modeled on a sign-in button in a frame of the sign-in's own site, which tells
+// the page of a click through a port of its own.
+it("a press in a frame of another site opens the one window its page asks for then, and none more", async () => {
+  const { scenario, app, page } = await open("held-step");
+  const told = new Map<string, () => void>();
+  const tells = (what: string) => new Promise<void>((ok) => told.set(what, ok));
+  const [ready, asked, answered] = [tells("?ready"), tells("?asked"), tells("?answered")];
+  const site = await siteOf(scenario, {
+    "/": html(
+      `<iframe id="frame" style="position:fixed;inset:0;width:100%;height:100%"></iframe><script>
+        const signIn = (time) => window.open("/sign-in?" + time, "", "popup");
+        const tell = (what) => fetch("/told?" + what);
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = ({ data }) => {
+          signIn("first");
+          if (data === "ready") return tell(data);
+          setTimeout(() => (signIn("second"), tell("asked")), 300);
+        };
+        frame.onload = () => frame.contentWindow.postMessage("", "*", [port2]);
+        frame.src = "http://localhost:" + location.port + "/button";
+        onmessage = (e) => tell(e.data);
+      </script>`,
+    ),
+    "/button": html(
+      `Sign in<script>
+        onmessage = ({ ports: [page] }) => {
+          onmousedown = () => page.postMessage("pressed");
+          ${painted('page.postMessage("ready");')}
+        };
+      </script>`,
+    ),
+    "/sign-in": html(`<script>opener.postMessage("answered", "*")</script>`),
+    "/told": (req, res) => {
+      told.get(URL.parse(req.url ?? "", "http://x")?.search ?? "")?.();
+      res.writeHead(204).end();
+    },
+  });
+  await explore(page, "place", { _tag: "show", bounds, home: `${site}/` });
+  await ready;
+  await app.evaluate(async ({ webContents }, url) => {
+    const { debugger: page } = webContents.getAllWebContents().find((w) => w.getURL() === url)!;
+    const mouse = (type: string, button: string) =>
+      page.sendCommand("Input.dispatchMouseEvent", { type, button, x: 100, y: 100, clickCount: 1 });
+    await mouse("mouseMoved", "none");
+    await mouse("mousePressed", "left");
+    await mouse("mouseReleased", "left");
+  }, `${site}/`);
+  await Promise.all([asked, answered]);
+  const opened = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .filter((w) => w.webContents.opener !== null)
+      .map((w) => w.webContents.getURL()),
+  );
+  expect(opened).toEqual([`${site}/sign-in?first`]);
 });
 
 // What Chrome for Testing sent and answered for the same pages: the

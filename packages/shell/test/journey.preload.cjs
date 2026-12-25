@@ -118,10 +118,13 @@ app.on("second-instance", () => (secondLaunch = true));
 // Windows the app makes one that never loads anything, to hear the end of
 // the OS session (`quitOnSessionEnd`, main.ts).  A window that hasn't begun
 // loading by the next turn loads a blank page; the app's own windows load
-// theirs as they are made.
+// theirs as they are made.  One a site opened is loaded by the page that opened
+// it, a moment later, which a blank page would cancel.
 app.on("browser-window-created", (_e, w) => {
   setImmediate(() => {
-    if (!w.isDestroyed() && w.webContents.getURL() === "" && !w.webContents.isLoading())
+    if (w.isDestroyed()) return;
+    const { webContents: page } = w;
+    if (page.opener === null && page.getURL() === "" && !page.isLoading())
       void w.loadURL("about:blank");
   });
 });

@@ -70,6 +70,8 @@ import {
   withoutPartitioned,
   zooms,
 } from "./exploreRules.ts";
+import { popupPreferences, popupWindow } from "./explorePopup.ts";
+import { pressesIn } from "./presses.ts";
 import type { Look, Surroundings } from "./chromiumLook.ts";
 import { oldExploreCookies, oldExploreSettings } from "@arroxy/os/oldExplore";
 import { partitionedReader } from "./partitionedCookies.ts";
@@ -560,6 +562,12 @@ export const explore = (opts: {
 
   // Explore's open pages: its own and each popup.
   const pages = new Set<WebContents>();
+  // What was pressed in each.
+  const pressed = new WeakMap<WebContents, ReturnType<typeof pressesIn>>();
+  const loadIn = (wc: WebContents, url: string, asked = false) => {
+    pressed.get(wc)?.loads(url, asked);
+    void wc.loadURL(url);
+  };
   // What every page of Explore's, its own or a popup, may and may not do.
   const guard = (wc: WebContents) => {
     pages.add(wc);
@@ -591,29 +599,32 @@ export const explore = (opts: {
     });
     // A page never keeps the user on it by asking whether to leave.
     wc.on("will-prevent-unload", (e) => e.preventDefault());
+    const presses = pressesIn(wc);
+    pressed.set(wc, presses);
     wc.setWindowOpenHandler(({ url, disposition }) => {
       if (!web(url)) return { action: "deny" };
       // A tab, a middle or Ctrl click's too, opens in the page it was asked
       // from, since Explore has no tabs; a popup, such as a site's "sign in
       // with" window, opens as one, so it can answer the page that opened it.
       if (disposition !== "new-window") {
-        void wc.loadURL(url);
+        loadIn(wc, url, true);
         return { action: "deny" };
       }
+      if (!presses.mayOpen()) return { action: "deny" };
       return {
         action: "allow",
         overrideBrowserWindowOptions: {
-          autoHideMenuBar: true,
-          webPreferences: {
-            partition,
-            sandbox: true,
-            contextIsolation: true,
-            nodeIntegration: false,
-          },
+          webPreferences: { partition, ...popupPreferences(pageZoom / 100) },
+        },
+        // Arroxy's own window, and none for a page that opens one by itself.
+        createWindow: (asked) => {
+          const { webContents: page } = asked as { readonly webContents: WebContents };
+          guard(page);
+          if (!presses.opens()) return page;
+          return popupWindow(asked, BrowserWindow.fromWebContents(wc) ?? opts.window());
         },
       };
     });
-    wc.on("did-create-window", (popup) => guard(popup.webContents));
     wc.on("login", (e, _details, auth, answer) => {
       if (!auth.isProxy || proxyAuth.username === undefined) return;
       e.preventDefault();
@@ -769,7 +780,7 @@ export const explore = (opts: {
         .then(() => {
           const u = opening!;
           opening = undefined;
-          void view?.webContents.loadURL(u);
+          if (view !== undefined) loadIn(view.webContents, u);
         });
   };
   // The page, made on first use and opened at `first`.
@@ -844,7 +855,7 @@ export const explore = (opts: {
     const wc = view?.webContents;
     if (wc === undefined) return;
     givesKeys = true;
-    if (pageProblem?.code === "crashed") void wc.loadURL(wc.getURL() || kept.url || "");
+    if (pageProblem?.code === "crashed") loadIn(wc, wc.getURL() || kept.url || "");
     else wc.reload();
   };
 

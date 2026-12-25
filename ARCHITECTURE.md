@@ -1769,6 +1769,8 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
 - **A site open in Explore gets nothing from a local address:** what its page asks of this computer or a device beside it is refused without a question (`localGuard.ts`).
   A page the person opens at a local address, such as a router's, works.
   Why: a site a person downloads from has no business with their devices, and Chromium's own check, which asks the person, isn't one an Electron app can use.
+- **A page in Explore does nothing outside itself that the person didn't just ask for.**
+  A window it opens is Arroxy's own (`explorePopup.ts`): framed, on the screen, its site in its title, and only within 5 s of a click or key in the page, one for each, so a sign-in window that comes a moment after its click opens.
 
 **Ruled out:**
 
