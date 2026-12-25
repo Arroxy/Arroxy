@@ -176,12 +176,14 @@ const probeWith = (
     watching?: true;
     walk?: Walk;
     http?: HttpClient.HttpClient;
+    scratch?: string;
   } = {},
 ) => {
   const { commands, stdin, layer } = playback(script);
   const base = runOf();
   const run: Run = {
     ...base,
+    ...(opts.scratch === undefined ? {} : { scratch: opts.scratch }),
     tools: { ...base.tools, "yt-dlp": opts.ytdlp ?? ytdlpRef, ffmpeg: opts.ffmpeg ?? ffmpegRef },
     ...(opts.signedIn === true
       ? {
@@ -454,6 +456,12 @@ const probeError = (script: Script) =>
 // The values each `name` flag is given, wherever it stands.
 const flag = (args: ReadonlyArray<string> | undefined, name: string) =>
   args?.flatMap((a, i) => (a === name ? [args[i + 1]] : [])) ?? [];
+// The proxy a run's config file names, as it is written there.
+const proxyOf = (args: ReadonlyArray<string> | undefined) => {
+  const [file, ...more] = flag(args, "--config-locations");
+  expect(more).toEqual([]);
+  return /^--proxy (.+)$/m.exec(nodeFs.readFileSync(file!, "utf8"))?.[1];
+};
 
 // Captured: yt-dlp 2026.11.23, the pinned build, run with
 // youtube:player_client=mweb on 2026-12-03 (its video's id), signed out.
@@ -461,6 +469,33 @@ const sabrSkippedLine =
   "WARNING: [youtube] jNQXAC9IVRw: Some mweb client https formats have been skipped as they are missing a URL. YouTube may have enabled the SABR-only streaming experiment for the current session. See  https://github.com/yt-dlp/yt-dlp/issues/12482  for more details";
 
 describe("probe", () => {
+  // The words of a config file are a shell line's: a quote in one, as a
+  // password may have, is written as sh writes it.
+  it.effect(
+    "a proxy's address reaches yt-dlp, in a probe and a fetch, in a config file of the run's that only its user may read, never on its command line",
+    () =>
+      Effect.gen(function* () {
+        const route: Route = { _tag: "proxy", url: "http://ann:s3cr'et$1@proxy.example:3128" };
+        const { commands: probes } = yield* probeWith(
+          { stdout: [JSON.stringify(youtubeVideo)] },
+          { route, scratch: temp("ytdlp-scratch") },
+        );
+        const { commands: fetches } = yield* fetchWith(
+          yield* tempFolder,
+          { stdout: ['ARXTHUMB "2"'] },
+          [{ thumbnail: "2" }],
+          { route },
+        );
+        for (const { args } of [probes[0]!, fetches[0]!]) {
+          expect(proxyOf(args)).toBe(`'http://ann:s3cr'"'"'et$1@proxy.example:3128'`);
+          expect(args.join(" ")).not.toContain("s3cr");
+          expect(args).not.toContain("--proxy");
+          if (process.platform !== "win32")
+            expect(nodeFs.statSync(flag(args, "--config-locations")[0]!).mode & 0o077).toBe(0);
+        }
+      }),
+  );
+
   // The FFmpeg yt-dlp starts for a part of a video verifies TLS and, with
   // no certificate authorities of its own on macOS, or on a Linux without
   // `ca-certificates`, failed every HTTPS input; yt-dlp's environment
@@ -1429,6 +1464,7 @@ const fetchWith = (
   const base = runOf(500_000, opts.connections);
   const run: Run = {
     ...base,
+    scratch: temp("ytdlp-scratch"),
     ...(opts.http === undefined ? {} : { http: opts.http }),
     tools: { ...base.tools, "yt-dlp": opts.ytdlp ?? ytdlpRef, ffmpeg: opts.ffmpeg ?? ffmpegRef },
   };
@@ -3391,7 +3427,7 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
           value: [{ format: "2", parts: [], path: `${folder}/thumbnail.jpg` }],
         });
         const args = best.commands[0]?.args;
-        expect(flag(args, "--proxy")).toEqual(["http://127.0.0.1:8080"]);
+        expect(proxyOf(args)).toBe("http://127.0.0.1:8080");
         expect(flag(args, "--load-info-json")).toEqual([`${folder}/info.thumbnail.json`]);
         expect(args).toEqual(
           expect.arrayContaining([

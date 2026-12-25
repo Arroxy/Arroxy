@@ -61,6 +61,7 @@
 
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
+import { writeFile } from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 
@@ -978,6 +979,9 @@ const wordsOf = (line: string): { readonly said?: string } => {
 // The extractor an ERROR line names, such as `kick:clip`; none reads as "".
 const extractorOf = (line: string) => /^ERROR:\s*\[([^\]]+)\]/.exec(line)?.[1] ?? "";
 export const classify = (stderr: ReadonlyArray<string>, probing = false): DownloaderError => {
+  // A run that couldn't read its proxy's file (`writeRoute`), as one held for a moment.
+  const unrouted = stderr.find((l) => l.trimEnd().endsWith(`no such option: ${ROUTE_READ}`));
+  if (unrouted !== undefined) return engineError("write", backoff, { raw: unrouted });
   const errors = errorLines(stderr);
   const read = errors.map((l) => l.replace(FILE_ERROR, "$1<file>"));
   const warned = (r: RegExp) => stderr.some((l) => l.startsWith("WARNING:") && r.test(l));
@@ -1029,6 +1033,36 @@ export const classify = (stderr: ReadonlyArray<string>, probing = false): Downlo
 // the route.
 const beyondFfmpeg = (route: Route) => route._tag === "proxy" && !route.url.startsWith("http://");
 
+// A word as yt-dlp splits a value or a config file into words, like a shell's line.
+const quoted = (v: string) => (/^[\w@%+=:,./-]+$/.test(v) ? v : `'${v.replace(/'/g, `'"'"'`)}'`);
+
+// The config file every run of a proxied call reads its proxy from, in its
+// scratch folder and deleted with it: a proxy's address may hold an account,
+// which belongs on no command line.  yt-dlp goes on without a config file it
+// can't open, as one a virus scanner on Windows holds, or finds empty, and so
+// beside the route; the option the file defines last (`--alias`), which the
+// command line then needs, ends such a run before it asks for anything.
+const ROUTE_READ = "--arroxy-route";
+const routeFile = (run: Run) => `${run.scratch}/route.conf`;
+// Written before the call's first run, and whole even where the call ends meanwhile.
+const writeRoute = (route: Route, run: Run) =>
+  route._tag === "direct"
+    ? Effect.void
+    : Effect.tryPromise({
+        try: () =>
+          writeFile(
+            routeFile(run),
+            [
+              "# coding: utf-8",
+              `--proxy ${quoted(route.url)}`,
+              `--alias ${ROUTE_READ} --no-update`,
+              "",
+            ].join("\n"),
+            { mode: 0o600 },
+          ),
+        catch: (e) => engineError("write", backoff, { raw: String(e) }),
+      }).pipe(Effect.uninterruptible);
+
 interface Tools {
   readonly ytdlp: ToolRef;
   readonly js: ToolRef;
@@ -1079,7 +1113,6 @@ const ffmpegInput = (a: {
   readonly downloads?: boolean;
 }): ReadonlyArray<string> => {
   const roots = a.tools.ytdlp.files["ca-certificates"];
-  const quoted = (v: string) => (/^[\w@%+=:,./-]+$/.test(v) ? v : `'${v.replace(/'/g, `'"'"'`)}'`);
   const options = [
     ...(beyondFfmpeg(a.route) ? ["-http_proxy", "http://127.0.0.1:9"] : []),
     ...(a.downloads === true && a.tools.ffmpeg !== undefined
@@ -1107,8 +1140,9 @@ const baseArgs = (a: {
   ...UTF8_OUTPUT,
   ...pluginArgs(a.run, a.tools.ytdlp),
   ...(a.listing === true ? [] : ["--no-playlist"]),
-  "--proxy",
-  a.route._tag === "proxy" ? a.route.url : "",
+  ...(a.route._tag === "proxy"
+    ? ["--config-locations", routeFile(a.run), ROUTE_READ]
+    : ["--proxy", ""]),
   // yt-dlp hands some streams to FFmpeg, which can't use the route's proxy
   // (`beyondFfmpeg`); forced native, it keeps HLS and DASH to itself.  A
   // stream it hands over anyway, such as a manifest its own downloader
@@ -5418,6 +5452,7 @@ const instance = (
     Effect.gen(function* () {
       const link = askedLink(given);
       const tools = yield* toolsOf(run, false);
+      yield* writeRoute(route, run);
       const dump = dumpBy(tools.ytdlp, run);
       if (walk !== undefined && !INSTAGRAM_POST.test(link))
         return yield* listProbe({
@@ -5583,6 +5618,7 @@ const instance = (
         return yield* Effect.fail(
           engineError("bad_pick", notReadable, { params: { thumbnails: [...thumbnails] } }),
         );
+      yield* writeRoute(route, run);
       const c: Call = { spawner, fs, route, tools, data, folder, run, report };
       // Which player clients served the formats to fetch.
       const clients = [...new Set(media.flatMap((p) => playerClientOf(data, p.format) ?? []))];
