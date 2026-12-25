@@ -12,6 +12,9 @@
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "${configDir}/node_modules/.tsc/info",
+    "checkers": 1,
     "skipLibCheck": true,
     "types": []
   }

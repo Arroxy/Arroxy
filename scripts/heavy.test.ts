@@ -69,7 +69,7 @@ const settled = async (p: Promise<unknown>): Promise<boolean> => {
   return done;
 };
 
-test("every package's type check runs in a slot, so pnpm -r and a single package's both wait", () => {
+test("every package's type check is scripts/typecheck.ts, which takes half a slot, and the root's runs them all in one", () => {
   const root = new URL("..", import.meta.url);
   const scripts = (path: string) =>
     (
@@ -80,7 +80,7 @@ test("every package's type check runs in a slot, so pnpm -r and a single package
   const unlimited = fs
     .readdirSync(new URL("packages/", root))
     .map((p) => [p, scripts(`packages/${p}/package.json`)["typecheck"]] as const)
-    .filter(([, t]) => t !== undefined && !t.startsWith("node ../../scripts/heavy.ts run "));
+    .filter(([, t]) => t !== undefined && t !== "node ../../scripts/typecheck.ts");
   expect(unlimited).toEqual([]);
   expect(scripts("package.json")["typecheck"]).toMatch(/^node scripts\/heavy\.ts run /);
 });
