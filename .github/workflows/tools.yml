@@ -1,5 +1,5 @@
-# Keeps the published tools list on yt-dlp's newest stable with no person in
-# between (scripts/tools/update.ts, whose header says what each step does):
+# Keeps the published tools list on yt-dlp's and gallery-dl's newest stables with
+# no person in between (scripts/tools/update.ts, whose header says what each step does):
 # every hour it looks, and when there is a newer one, it builds it, tests the
 # very files it will publish with the code of the releases people run, has
 # Microsoft Defender scan the Windows ones, and publishes the list to both of
@@ -9,8 +9,8 @@
 #
 # Only `sign` enters the `tools` environment, which admits `main` alone and
 # holds the keys.  It installs no package and unpacks and runs nothing it is
-# given, only checks hashes, so the builds, their sources and yt-dlp itself, in
-# the jobs before it, never run beside a key.
+# given, only checks hashes, so the builds, their sources and the tools themselves,
+# in the jobs before it, never run beside a key.
 #
 # GitHub runs a schedule only as the default branch has it, and `look` runs on
 # `main` alone: while `main` isn't the default branch, only a run by hand
@@ -46,7 +46,7 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: "newest: yt-dlp's newest stable, as each hour. everything: every tool, as main pins it, with main's refused sites and order. withdraw, block, restore: the versions below. takedown: the files of the tools taken-down.json names"
+        description: "newest: one new stable of yt-dlp or gallery-dl, or the list signed again when due, as each hour. everything: every tool, as main pins it, with main's refused sites and order. withdraw, block, restore: the versions below. takedown: the files of the tools taken-down.json names"
         type: choice
         options: [newest, withdraw, block, restore, everything, takedown]
         default: newest
@@ -59,7 +59,7 @@ on:
         required: false
         default: ""
       candidate:
-        description: "Test main's own code too, as the release x.y.z it is about to be, and give it a yt-dlp only it works with"
+        description: "Test main's own code too, as the release x.y.z it is about to be, and give it a version only it works with"
         required: false
         default: ""
 permissions: {}
@@ -82,7 +82,7 @@ jobs:
       # What `sign` does: what was asked for, or `renew`.
       what: ${{ steps.look.outputs.what }}
       go: ${{ steps.look.outputs.go }}
-      version: ${{ steps.look.outputs.version }}
+      builds: ${{ steps.look.outputs.builds }}
       releases: ${{ steps.look.outputs.releases }}
     defaults:
       run:
@@ -136,7 +136,7 @@ jobs:
       - name: build
         id: build
         env:
-          VERSION: ${{ needs.look.outputs.version }}
+          BUILDS: ${{ needs.look.outputs.builds }}
         run: node src/scripts/tools/update.ts build --out built
       - name: hand on
         uses: ./src/.github/actions/run-files
@@ -172,6 +172,7 @@ jobs:
           name: built
       - name: test
         env:
+          BUILDS: ${{ needs.look.outputs.builds }}
           LIST_SHA256: ${{ needs.build.outputs.sha256 }}
           RELEASE: ${{ matrix.of.release }}
           REF: ${{ matrix.of.ref }}
@@ -190,7 +191,9 @@ jobs:
   # more (scripts/ci-spare-macs.sh).  GitHub's Intel Mac isn't asked for: it is
   # so slow that the releases' own tests run past their time limits on it, which
   # would refuse a good version.  An update brings an Intel Mac the same yt-dlp,
-  # or the same Python code of gallery-dl's.
+  # or the same Python code of gallery-dl's; a new Python pinned for gallery-dl
+  # is tried on both chips before it reaches main.  A run of every tool may bring
+  # an Intel Mac a program of its own, which this doesn't test.
   mac:
     needs: [look, build]
     strategy:
@@ -227,6 +230,7 @@ jobs:
       - name: test
         if: steps.claim.outputs.mine == 'yes'
         env:
+          BUILDS: ${{ needs.look.outputs.builds }}
           LIST_SHA256: ${{ needs.build.outputs.sha256 }}
           RELEASES: ${{ needs.look.outputs.releases }}
         run: |
@@ -370,7 +374,7 @@ jobs:
         env:
           BASE: ${{ needs.build.outputs.base }}
           LIST_SHA256: ${{ needs.build.outputs.sha256 }}
-          VERSION: ${{ needs.look.outputs.version }}
+          BUILDS: ${{ needs.look.outputs.builds }}
         run: |
           node src/scripts/tools/update.ts place --folder built --verdicts verdicts --releases releases
           mkdir list && cp built/manifest.json list/
@@ -430,7 +434,7 @@ jobs:
       - name: sign and publish
         env:
           WHAT: ${{ needs.look.outputs.what }}
-          VERSION: ${{ needs.look.outputs.version }}
+          BUILDS: ${{ needs.look.outputs.builds }}
           LIST_SHA256: ${{ needs.place.outputs.sha256 }}
           BASE: ${{ needs.build.outputs.base }}
           TOOLS_HOLD: ${{ vars.TOOLS_HOLD }}

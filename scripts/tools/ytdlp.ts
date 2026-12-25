@@ -11,13 +11,19 @@
 // put under a new tag would pass: `update.ts cache` asks each build its version.
 
 import { execFile } from "node:child_process";
-import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
-import type { Platform } from "../../packages/manifest/src/manifest.ts";
-import type { Pin } from "./stage.ts";
 import type { SourceItem, Sources } from "./sources.ts";
+import {
+  checkSignature,
+  get,
+  type Get,
+  hashesIn,
+  latestTag,
+  pypiFiles,
+  type Release,
+  type UpstreamPin,
+} from "./upstream.ts";
 
 const REPO = "https://github.com/yt-dlp/yt-dlp";
 const RAW = "https://raw.githubusercontent.com/yt-dlp/yt-dlp";
@@ -27,60 +33,18 @@ const run = promisify(execFile);
 /** A stable's version, `YYYY.MM.DD`, with a further number for a second one that day. */
 const isStable = (v: string) => /^\d{4}\.\d{2}\.\d{2}(\.\d+)?$/.test(v);
 
-/**
- * Upstream's newest stable, from where its `releases/latest` page leads,
- * which counts against no API limit.  Nightlies are another repository's.
- */
-export const newestStable = async (latest = `${REPO}/releases/latest`): Promise<string> => {
-  const res = await fetch(latest, { method: "HEAD", redirect: "manual" });
-  const version = res.headers.get("location")?.split("/releases/tag/")[1];
-  if (version === undefined || !isStable(version))
-    throw new Error(`${latest} leads to no stable release: HTTP ${res.status}`);
-  return version;
-};
-
-// An armored key's bytes, which gpgv's keyring takes: the base64 between the
-// armor's blank line and its checksum.
-const dearmored = (armored: string) =>
-  Buffer.from(armored.split(/\r?\n\r?\n/)[1]?.split(/\r?\n[=-]/)[0] ?? "", "base64");
-
-/** Throws unless `sig` is a signature of `bytes` by the key at `key`. */
-export const checkSignature = async (bytes: Uint8Array, sig: Uint8Array, key = KEY) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yt-dlp-sums-"));
-  try {
-    const at = (name: string, data: Uint8Array) => {
-      fs.writeFileSync(path.join(dir, name), data);
-      return path.join(dir, name);
-    };
-    // gpgv, not gpg: it trusts the one keyring it is given and nothing else.
-    await run("gpgv", [
-      "--keyring",
-      at("key.gpg", dearmored(fs.readFileSync(key, "utf8"))),
-      at("sums.sig", sig),
-      at("sums", bytes),
-    ]);
-  } catch (e) {
-    throw new Error(
-      `yt-dlp's checksums aren't signed by the key in ${path.basename(key)}: ${(e as { stderr?: string }).stderr?.trim() || e}`,
-      { cause: e },
-    );
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-};
+/** Upstream's newest stable.  Nightlies are another repository's. */
+export const newestStable = (latest = `${REPO}/releases/latest`): Promise<string> =>
+  latestTag(latest, isStable);
 
 /** Where a release is read from; a test gives its own. */
 export interface Upstream {
-  readonly get: (url: string) => Promise<Uint8Array>;
+  readonly get: Get;
   readonly commitOf: (version: string) => Promise<string>;
 }
 
 export const upstream: Upstream = {
-  get: async (url) => {
-    const res = await fetch(url, { redirect: "follow" });
-    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-    return new Uint8Array(await res.arrayBuffer());
-  },
+  get,
   commitOf: async (version) => {
     const { stdout } = await run("git", [
       "ls-remote",
@@ -121,12 +85,6 @@ export const requirementsIn = (text: string): ReadonlyMap<string, ReadonlySet<st
   return found;
 };
 
-/** yt-dlp's entry in `pins.json`. */
-export interface YtdlpPin {
-  readonly version: string;
-  readonly platforms?: { readonly [P in Platform]?: Pin };
-}
-
 /**
  * yt-dlp `version`'s pin and source, made from the repository's own (`pin` and
  * `source`), which say which file each platform takes and what a build keeps:
@@ -137,25 +95,18 @@ export interface YtdlpPin {
  * tag pins, and the parts `source` names from anywhere else, as they stand.
  * Throws when a file, a checksum or the signature isn't there.
  */
-export const releaseOf = async <P extends YtdlpPin>(
+export const releaseOf = async <P extends UpstreamPin>(
   version: string,
   pin: P,
   source: Sources[string],
   from: Upstream = upstream,
-): Promise<{ readonly pin: P; readonly source: Sources[string] }> => {
+): Promise<Release<P>> => {
   if (!isStable(version)) throw new Error(`${version} isn't a stable yt-dlp's version`);
   const text = async (url: string) => new TextDecoder().decode(await from.get(url));
   const release = `${REPO}/releases/download/${version}`;
   const sums = await from.get(`${release}/SHA2-256SUMS`);
-  await checkSignature(sums, await from.get(`${release}/SHA2-256SUMS.sig`));
-  const hashes = new Map(
-    new TextDecoder()
-      .decode(sums)
-      .trim()
-      .split("\n")
-      .map((line) => line.trim().split(/\s+\*?/))
-      .map(([hash, name]) => [name, hash] as const),
-  );
+  await checkSignature(sums, await from.get(`${release}/SHA2-256SUMS.sig`), KEY);
+  const hashes = hashesIn(sums);
   const platforms = Object.fromEntries(
     Object.entries(pin.platforms ?? {}).map(([platform, p]) => [
       platform,
@@ -164,7 +115,7 @@ export const releaseOf = async <P extends YtdlpPin>(
         assets: p.assets.map((asset) => {
           const name = "url" in asset ? path.posix.basename(new URL(asset.url).pathname) : "";
           const sha256 = hashes.get(name);
-          if (sha256 === undefined || !/^[0-9a-f]{64}$/.test(sha256))
+          if (sha256 === undefined)
             throw new Error(`yt-dlp ${version} has no signed checksum for ${platform}'s ${name}`);
           return { ...asset, url: `${release}/${name}`, sha256 };
         }),
@@ -184,14 +135,8 @@ export const releaseOf = async <P extends YtdlpPin>(
     [...bundled]
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(async ([at, pinned]) => {
-        const [name, v] = at.split("==");
-        const { urls } = JSON.parse(await text(`https://pypi.org/pypi/${name}/${v}/json`)) as {
-          readonly urls: ReadonlyArray<{
-            readonly packagetype: string;
-            readonly url: string;
-            readonly digests: { readonly sha256: string };
-          }>;
-        };
+        const [name = "", v = ""] = at.split("==");
+        const urls = await pypiFiles(name, v, from.get);
         const sdist = urls.find((u) => u.packagetype === "sdist" && pinned.has(u.digests.sha256));
         if (sdist === undefined)
           throw new Error(`PyPI has no source of ${at} that yt-dlp ${version} pins`);

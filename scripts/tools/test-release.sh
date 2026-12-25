@@ -4,7 +4,7 @@
 # Anything else that goes wrong ends this without one, as it says nothing of
 # the tools.
 #
-#   LIST_SHA256=<the built list's> bash src/scripts/tools/test-release.sh <release> <ref> <system>
+#   BUILDS=<what look found> LIST_SHA256=<the built list's> bash src/scripts/tools/test-release.sh <release> <ref> <system>
 #
 # Run in a job of tools.yml from the folder that holds this repository as `src`
 # and the build as `built`.  <ref> is the release's tag, or empty for this run's

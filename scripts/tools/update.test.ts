@@ -79,15 +79,21 @@ describe("what a look decides", () => {
       pinned: NEXT,
       is: "2027.01.02",
     },
-  ])("takes $case", (c) => expect(target(c.list, c.upstream, c.pinned)).toBe(c.is));
+  ])("takes $case", (c) => expect(target(c.list, "yt-dlp", c.upstream, c.pinned)).toBe(c.is));
 
   it("builds a yt-dlp newer than every listed one, gated ones too, and nothing else", () => {
-    expect(isNew(list([OLD]), NEXT)).toBe(true);
-    expect(isNew(list([OLD]), OLD)).toBe(false);
+    expect(isNew(list([OLD]), "yt-dlp", NEXT)).toBe(true);
+    expect(isNew(list([OLD]), "yt-dlp", OLD)).toBe(false);
     const gated = [{ ...at(NEXT), if: { core: "1.0.1" } }];
-    expect(isNew(list([], { tools: { "yt-dlp": { versions: [at(OLD)], gated } } }), NEXT)).toBe(
-      false,
-    );
+    const listed = list([], { tools: { "yt-dlp": { versions: [at(OLD)], gated } } });
+    expect(isNew(listed, "yt-dlp", NEXT)).toBe(false);
+  });
+
+  // Listed by its nightlies' dates until it was by its stables' numbers.
+  it("takes gallery-dl's stable for newer than the nightly listed before it", () => {
+    const l = list([], { tools: { "gallery-dl": { versions: [at("2026.10.31")] } } });
+    expect(target(l, "gallery-dl", "1.32.23", "2026.10.31")).toBe("1.32.23");
+    expect(isNew(l, "gallery-dl", "1.32.23")).toBe(true);
   });
 
   it("signs the list again when under fifteen days are left or a host serves another one", () => {
@@ -120,8 +126,14 @@ describe("who is given a new version", () => {
     l === undefined ? undefined : forCore(l, core).tools["yt-dlp"]?.versions.map((v) => v.version);
   const said = (o: Record<string, boolean>) => new Map(Object.entries(o));
   // What the workflow does with the list `made` that a build on `before` gives.
-  const place = (before: Manifest, made: Manifest, v: Map<string, boolean>, alone = true) =>
-    placed(before, proposed(before, made, alone), v);
+  const place = (
+    before: Manifest,
+    made: Manifest,
+    v: Map<string, boolean>,
+    alone: string | undefined = "yt-dlp",
+  ) => placed(before, proposed(before, made, alone), v);
+  const everything = (before: Manifest, made: Manifest, v: Map<string, boolean>) =>
+    placed(before, proposed(before, made), v);
   const built = list([NEXT, OLD]);
 
   it("gives it to everyone when every release's tests pass", () => {
@@ -171,6 +183,22 @@ describe("who is given a new version", () => {
     expect(seen(later, "1.0.1")).toEqual(["2027.03.04", fourth]);
   });
 
+  it("gives a new gallery-dl, too, only to the releases it works with, and leaves yt-dlp as it is", () => {
+    const tools = (version: string, ytdlp: string) => ({
+      "yt-dlp": { versions: [at(ytdlp)] },
+      "gallery-dl": { versions: [at(version)] },
+    });
+    const before = list([], { tools: tools("1.32.23", OLD) });
+    const made = list([], { tools: tools("1.32.24", NEXT) });
+    const l = place(before, made, said({ "1.0.0": false, "1.0.1": true }), "gallery-dl")!;
+    const lead = (core: string) =>
+      Object.values(forCore(l, core).tools).map((t) => t.versions[0]?.version);
+    expect([lead("1.0.0"), lead("1.0.1")]).toEqual([
+      [OLD, "1.32.23"],
+      [OLD, "1.32.24"],
+    ]);
+  });
+
   it("takes nothing but yt-dlp from main when only yt-dlp is updated, whatever else changed there", () => {
     const changed = list([NEXT, OLD], { refused: ["example\\.org"], orders: { "a.test": 1 } });
     const tools = { ...changed.tools, "gallery-dl": { versions: [at("2")] } };
@@ -178,25 +206,25 @@ describe("who is given a new version", () => {
     expect(l).toEqual(list([NEXT, OLD], { sequence: 2 }));
   });
 
-  it("gives a list that changes more than yt-dlp only when every release's tests pass, and keeps who has which yt-dlp", () => {
+  it("gives a list that changes a tool whose stables it doesn't follow only when every release's tests pass, and keeps who has which yt-dlp", () => {
     const gated = [{ ...at(NEXT), if: { core: "1.0.1" } }];
     const before = list([], {
-      tools: { "yt-dlp": { versions: [at(OLD)], gated }, "gallery-dl": { versions: [at("1")] } },
+      tools: { "yt-dlp": { versions: [at(OLD)], gated }, ffmpeg: { versions: [at("1")] } },
     });
     const main = list([], {
       tools: {
         "yt-dlp": { versions: [at(NEXT), at(OLD)] },
-        "gallery-dl": { versions: [at("2"), at("1")] },
+        ffmpeg: { versions: [at("2"), at("1")] },
       },
     });
     const fails = said({ "1.0.0": false, "1.0.1": true });
-    expect(place(before, main, fails, false)).toBeUndefined();
-    const l = place(before, main, said({ "1.0.0": true, "1.0.1": true }), false);
+    expect(everything(before, main, fails)).toBeUndefined();
+    const l = everything(before, main, said({ "1.0.0": true, "1.0.1": true }));
     expect([seen(l, "1.0.0"), seen(l, "1.0.1")]).toEqual([[OLD], [NEXT, OLD]]);
-    expect(l?.tools["gallery-dl"]?.versions[0]?.version).toBe("2");
+    expect(l?.tools["ffmpeg"]?.versions[0]?.version).toBe("2");
     // A new yt-dlp beside it can't take the blame either.
     const plain = { ...before, tools: { ...before.tools, "yt-dlp": { versions: [at(OLD)] } } };
-    expect(place(plain, main, fails, false)).toBeUndefined();
+    expect(everything(plain, main, fails)).toBeUndefined();
   });
 });
 

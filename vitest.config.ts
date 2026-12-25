@@ -159,11 +159,11 @@ const realToolsAt120 = [
 const notOnWindows = ["scripts/land*.test.ts"];
 
 /**
- * Test files only a run on Linux takes: the check of yt-dlp's signed
- * checksums, which runs gpgv, in a Linux job alone (tools.yml).  Neither
+ * Test files only a run on Linux takes: the checks of yt-dlp's and gallery-dl's
+ * signed checksums, which run gpgv, in a Linux job alone (tools.yml).  Neither
  * macOS nor its runner has gpgv.
  */
-const onlyOnLinux = ["scripts/tools/ytdlp.test.ts"];
+const onlyOnLinux = ["scripts/tools/gallerydl.test.ts", "scripts/tools/ytdlp.test.ts"];
 
 /** Test files a run on this computer's system leaves out. */
 export const leftOut = [
@@ -199,6 +199,7 @@ const startsProcesses = [
   "packages/shell/test/installTerminal.test.ts",
   "scripts/release-build.load.test.ts",
   "scripts/tools/build.test.ts",
+  "scripts/tools/gallerydl.test.ts",
   "scripts/tools/ytdlp.test.ts",
   "scripts/app-window.test.ts",
   "scripts/ci-artifact.test.ts",
