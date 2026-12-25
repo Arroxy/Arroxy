@@ -1385,6 +1385,11 @@ export const ResultRecord = record("result", SiteText, ResultOne, {
       arrived: opt(Arrived), // read from the file once delivered
       seen: opt(Instant), // last seen at its path, to within an hour; absent: never checked
       notFoundSince: opt(Instant), // missing from its path since; absent: not missing
+      // While offline, the drive it waits for, by the name a person knows it
+      // by (core's host.ts, `driveName`), such as `Media` for
+      // `/Volumes/Media`; absent while it isn't offline, or the core has no
+      // name for its drive.
+      drive: opt(OwnText),
       relocated: opt(Instant), // when Arroxy relocated it to this path; absent: never moved
       // Relocated by Arroxy's key in it, by the user's pick, or by its file
       // ID with another hash: rework and Remove treat it as changed since

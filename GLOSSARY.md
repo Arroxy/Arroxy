@@ -322,6 +322,12 @@ What Arroxy does when a result's file left the place it recorded: it records the
 **look-in folder**:
 A folder Arroxy searches for a result's file that left its place: a folder a result was delivered under, a list's own folder, or one the user added.
 
+**volume**:
+A filesystem Arroxy has seen mounted, such as a disk, a USB stick or a network share, under a key of the core's own that a result's files record and the core matches it by when it mounts again, wherever it mounts. While it isn't mounted, its files are offline.
+
+**drive**:
+The name a person knows a volume by, which an offline file says it waits for: the last folder of where it was mounted, such as Media for `/Volumes/Media`, or a Windows drive's letter, such as `E:`.
+
 ## Choices
 
 **choice**:

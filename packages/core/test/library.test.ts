@@ -115,7 +115,7 @@ const usbVolumes = (usb: string) => {
       }),
     forgotten: Effect.sync(() => (state.forgotten ? ["mount:usb"] : [])),
     // As Host's `at`: the path where the volume is mounted, else the hold of
-    // its path under the last mount point.
+    // its path under the last mount point, with the drive's name.
     at: (key: string, within: string, since: number) =>
       Effect.succeed(
         key === "mount:/"
@@ -128,6 +128,7 @@ const usbVolumes = (usb: string) => {
                   _tag: "offline",
                   path: path.join(state.at, within),
                   hold: folderOffline(path.join(state.at, within), since),
+                  drive: "USB",
                 } as const),
       ),
     present: (file: string) =>
@@ -1468,6 +1469,25 @@ it.effect(
       expect(yield* library.pageResults({ from: [source.result as never] }, undefined, 10)).toEqual(
         { keys: [copy.result], total: 1 },
       );
+    }),
+);
+
+// Clients show an offline result as "On <drive>, not connected".
+it.effect(
+  "an offline result's files name the drive they wait for, as Host names it, and a mounted one's none",
+  () =>
+    Effect.gen(function* () {
+      const { library, making, deliver, usb } = yield* setupOn();
+      yield* library.begin(making("t1"), 1);
+      const d = yield* deliver("t1");
+      const media = Effect.suspend(() => library.resultRecord(d.result)).pipe(
+        Effect.map((r) => (r!["files"] as ReadonlyArray<Rec>)[0]),
+      );
+      expect(yield* media).not.toHaveProperty("drive");
+      usb.state.mounted = false;
+      expect(yield* media).toMatchObject({ state: "offline", drive: "USB" });
+      usb.state.mounted = true;
+      expect(yield* media).not.toHaveProperty("drive");
     }),
 );
 

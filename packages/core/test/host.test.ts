@@ -131,6 +131,56 @@ const tmp = () => fs.realpathSync(tempFolder("host"));
 // Linux would ask the computer's own.
 const askPortal = () => Effect.fail(new Error("GDBus.Error: UnknownMethod"));
 
+// An offline file names the drive it waits for as a person knows it, which
+// clients show as "On <drive>, not connected".  None of these is mounted,
+// on any OS the test runs on; a share's row is in "volumes", from a mount
+// table.
+describe("the drive a file waits for while it isn't mounted", () => {
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    {
+      system: "a Mac's drive, by its name under /Volumes",
+      mount: "/Volumes/Media",
+      drive: "Media",
+    },
+    { system: "a Linux drive, by its mount folder's name", mount: "/media/ana/USB", drive: "USB" },
+    { system: "a Windows drive, by its letter", mount: "E:\\", drive: "E:" },
+    {
+      system: "a Windows volume mounted in a folder",
+      mount: "D:\\Mounts\\Backup",
+      drive: "Backup",
+    },
+  ])("names $system", ({ mount, drive }) =>
+    Effect.gen(function* () {
+      const host = yield* recorded(mount);
+      expect(yield* host.at("v_1", "a.mkv", 0)).toMatchObject({ _tag: "offline", drive });
+    }),
+  );
+
+  it.effect("names no drive for a volume Host has no record of", () =>
+    Effect.gen(function* () {
+      const host = yield* recorded("/Volumes/Media");
+      const at = yield* host.at("v_9", "a.mkv", 0);
+      expect(at._tag).toBe("offline");
+      expect(at).not.toHaveProperty("drive");
+    }),
+  );
+});
+
+// A Host whose one volume, `v_1`, was last mounted at `mount` and isn't now.
+const recorded = (mount: string) =>
+  Effect.gen(function* () {
+    const db = yield* openDatabase(tmp(), 1, () => Effect.void);
+    if (db._tag !== "open") return yield* Effect.die(db.failure);
+    yield* db.sql`INSERT INTO host_volumes (key, fs_id, mount, seen_at)
+      VALUES ('v_1', ${mount === "/" ? null : "there"}, ${mount}, 0)`;
+    return makeHost(() => Effect.void, undefined, {
+      sql: db.sql,
+      mounts: Effect.succeed([]),
+      fsId: () => Effect.succeed(undefined),
+    });
+  });
+
 describe.skipIf(process.platform === "win32")("volumes", () => {
   // A mount table the test changes, as plugging disks in and out would:
   // each disk has the filesystem ID Host reads as the OS would give it, or
@@ -283,6 +333,21 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
         });
         expect(fs.existsSync(drive)).toBe(false);
       }),
+  );
+
+  // A NAS added from Finder's sidebar mounts at its share's name; the
+  // server and user in its source are no name a person knows it by.
+  it.effect("names a share that isn't mounted by where it was mounted, as Finder does", () =>
+    Effect.gen(function* () {
+      const t = machine();
+      const media = path.join(t.at("Volumes"), "Media");
+      t.share(media, "//sam@Synology._smb._tcp.local/Media");
+      const host = hostOf(t);
+      const key = readyKey(yield* host.folderState(media, 0));
+      t.unplug(media);
+      yield* later;
+      expect(yield* host.at(key, "a.mkv", 0)).toMatchObject({ _tag: "offline", drive: "Media" });
+    }),
   );
 
   // Bug: Host read the whole mount table every 2 s while anything waited
@@ -1012,6 +1077,17 @@ describe.runIf(process.platform === "win32")("Windows drives", () => {
         expect(key).not.toBe("");
         expect(yield* host.mountOf(key)).toBeUndefined();
       }
+    }),
+  );
+
+  // A Mac's root, in a data folder moved to Windows, is offline there and
+  // has no name to give.
+  it.effect("names no drive for another OS's root, which has no folder name", () =>
+    Effect.gen(function* () {
+      const host = yield* recorded("/");
+      const at = yield* host.at("v_1", "a.mkv", 0);
+      expect(at._tag).toBe("offline");
+      expect(at).not.toHaveProperty("drive");
     }),
   );
 

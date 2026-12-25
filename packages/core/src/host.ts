@@ -396,6 +396,19 @@ export const joinRecorded = (base: string, ...parts: ReadonlyArray<string>): str
       ? path.posix.join(base, ...parts)
       : path.join(base, ...parts);
 const windowsStyle = (p: string) => /^[A-Za-z]:[\\/]|^\\\\/.test(p);
+// A volume's drive: the name a person knows it by, from where it was last
+// mounted, in the style of the OS that recorded it.  A drive letter's root
+// is its letter (`E:`); anything else, a share included, is the last folder
+// of its mount point, as macOS names a drive or share under `/Volumes` and
+// Linux under `/media/<user>`.  Undefined for a root with no folder name,
+// such as a Mac's `/` read on Windows.  Known limits: Host keeps no volume
+// label, so Windows' "Backup (E:)" is `E:`, and a mount point the OS
+// numbered for a clash is that number's name, such as "Untitled 1".
+const driveName = (mount: string): string | undefined => {
+  const trimmed = mount.replace(/[\\/]+$/, "");
+  if (/^[A-Za-z]:$/.test(trimmed)) return trimmed;
+  return (windowsStyle(mount) ? path.win32 : path.posix).basename(trimmed) || undefined;
+};
 // Whether `p` names a place on this OS at all, not on another's.
 const thisStyle = (p: string, platform: NodeJS.Platform) =>
   platform === "win32" ? windowsStyle(p) : p.startsWith("/");
@@ -3266,7 +3279,8 @@ export const makeHost = (
     // where the volume is mounted now, or the offline hold of that path under
     // the volume's last mount point while it isn't; the offline answer carries
     // that path too, for a read that wants the file's name while the volume is
-    // away.  Reads the mount table again unless `fresh` is false, so a drive
+    // away, and the drive it waits for as a person knows it (`driveName`).
+    // Reads the mount table again unless `fresh` is false, so a drive
     // unplugged a moment ago isn't taken for one there; a caller that only
     // reads may skip it.
     at: (
@@ -3276,15 +3290,26 @@ export const makeHost = (
       fresh = true,
     ): Effect.Effect<
       | { readonly _tag: "mounted"; readonly path: string }
-      | { readonly _tag: "offline"; readonly path: string; readonly hold: Hold }
+      | {
+          readonly _tag: "offline";
+          readonly path: string;
+          readonly hold: Hold;
+          readonly drive?: string;
+        }
     > =>
       Effect.gen(function* () {
         const mount = yield* mountOf(volume, fresh);
         if (mount !== undefined)
           return { _tag: "mounted", path: path.join(mount, within) } as const;
-        const last = (yield* volumes.all).get(volume)?.mount ?? "";
-        const where = joinRecorded(last, within);
-        return { _tag: "offline", path: where, hold: folderOffline(where, at) } as const;
+        const last = (yield* volumes.all).get(volume)?.mount;
+        const where = joinRecorded(last ?? "", within);
+        const drive = last === undefined ? undefined : driveName(last);
+        return {
+          _tag: "offline",
+          path: where,
+          hold: folderOffline(where, at),
+          ...(drive === undefined ? {} : { drive }),
+        } as const;
       }),
 
     // Takes back what a tool made at a volume's last mount point while the

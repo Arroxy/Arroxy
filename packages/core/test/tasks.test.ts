@@ -1388,7 +1388,7 @@ const setup = Effect.gen(function* () {
   // Each one hears of every path looked for, before the look.
   const beforeExists: Array<(file: string) => void> = [];
   const at: typeof host.at = (key, within, since, fresh) =>
-    Effect.flatMap(host.at(key, within, since, fresh), (r) => {
+    Effect.flatMap(host.at(key, within, since, fresh), (r): ReturnType<typeof host.at> => {
       if (r._tag === "mounted" && under(offline, r.path))
         return Effect.succeed({
           _tag: "offline",

@@ -163,7 +163,8 @@ export interface LibraryHost {
   // are, so only a person can say where what is on one is now (`Host.forgotten`).
   readonly forgotten: Effect.Effect<ReadonlyArray<string>>;
   // The path `within` a volume where it is mounted now, or that path under
-  // its last mount point, with its offline hold, while it isn't (`Host.at`).
+  // its last mount point, with its offline hold and the name a person knows
+  // its drive by, while it isn't (`Host.at`).
   readonly at: (
     volume: string,
     within: string,
@@ -171,7 +172,12 @@ export interface LibraryHost {
     fresh?: boolean,
   ) => Effect.Effect<
     | { readonly _tag: "mounted"; readonly path: string }
-    | { readonly _tag: "offline"; readonly path: string; readonly hold: Hold }
+    | {
+        readonly _tag: "offline";
+        readonly path: string;
+        readonly hold: Hold;
+        readonly drive?: string;
+      }
   >;
   // How many changes Host has seen, and a wait until it has seen more
   // (a drive answering again, the mount table changing).
@@ -251,6 +257,14 @@ const stateFrom = (
       : media.includes("offline")
         ? "offline"
         : "present";
+
+// A recorded file's state, given whether its volume is mounted now
+// (`fileState`).
+const stateAt = (
+  mounted: boolean,
+  f: { readonly not_found: number | null },
+): "present" | "offline" | "not_found" =>
+  !mounted ? "offline" : f.not_found !== null ? "not_found" : "present";
 
 // What a copy was made from: its source results, an array so that a merge of
 // several needs no second migration, the choices the action set, and `made`,
@@ -1122,6 +1136,8 @@ export interface ResultFileView {
   // missed it there (`check`); neither for a file never checked.
   readonly seen?: Micros;
   readonly notFoundSince?: Micros;
+  // The drive it waits for while offline (records.ts, ResultRecord).
+  readonly drive?: string;
   // When Arroxy relocated it to its path, and whether it was relocated as
   // changed since Arroxy made it (records.ts, ResultRecord).
   readonly relocated?: Micros;
@@ -2424,17 +2440,23 @@ export const makeLibrary = (
       const deleted = r.deleted !== null;
       const files: Array<ResultFileView> = [];
       for (const f of rows) {
+        // One read of its volume decides both its state and its drive.
+        const at = yield* host.at(f.volume, f.path, 0, false);
+        const is = deleted ? "deleted" : stateAt(at._tag === "mounted", f);
         files.push({
           output: f.output,
-          path: (yield* host.at(f.volume, f.path, 0, false)).path,
+          path: at.path,
           volume: f.volume,
           size: f.size,
           hash: f.hash,
           mtime: f.mtime,
-          state: deleted ? "deleted" : yield* fileState(f),
+          state: is,
           ...(f.arrived === null ? {} : { arrived: JSON.parse(f.arrived) as unknown }),
           ...(f.seen === null ? {} : { seen: f.seen }),
           ...(f.not_found === null ? {} : { notFoundSince: f.not_found }),
+          ...(!deleted && at._tag === "offline" && at.drive !== undefined
+            ? { drive: at.drive }
+            : {}),
           ...(f.relocated === null ? {} : { relocated: f.relocated }),
           ...(f.changed === 1 ? { changed: true as const } : {}),
         });
@@ -3701,9 +3723,7 @@ export const makeLibrary = (
       readonly volume: string;
       readonly not_found: number | null;
     }): Effect.Effect<"present" | "offline" | "not_found"> =>
-      Effect.map(looks.mountOf(f.volume), (mount) =>
-        mount === undefined ? "offline" : f.not_found !== null ? "not_found" : "present",
-      );
+      Effect.map(looks.mountOf(f.volume), (mount) => stateAt(mount !== undefined, f));
 
     // A result's state from its main output's files alone: a missing extra
     // is one the result lacks, never a reason to make its media again.
@@ -10202,6 +10222,7 @@ export const makeLibrary = (
             ...(f.arrived === undefined ? {} : { arrived: f.arrived }),
             ...(f.seen === undefined ? {} : { seen: rfc3339(f.seen) }),
             ...(f.notFoundSince === undefined ? {} : { notFoundSince: rfc3339(f.notFoundSince) }),
+            ...(f.drive === undefined ? {} : { drive: f.drive }),
             ...(f.relocated === undefined ? {} : { relocated: rfc3339(f.relocated) }),
             ...(f.changed === undefined ? {} : { changed: true }),
           })),
