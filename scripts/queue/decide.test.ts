@@ -36,6 +36,7 @@ import {
   probeRound,
   suspectsOf,
   takes,
+  toolsVerdict,
   ungrouped,
 } from "./decide.ts";
 import type { Replayed } from "./replay.ts";
@@ -894,6 +895,63 @@ describe("stackOf with an entry whose parent left the queue", () => {
       ]);
     },
   );
+});
+
+describe("toolsVerdict", () => {
+  const replayed = (onto: string, e: Entry): Replayed => ({
+    kind: "tip",
+    sha: `${onto}+${e.branch}`,
+  });
+  const caller = { pid: 7, start: null };
+  const red = { failed: "https://run/4" };
+  const waiting = state([entry(1, "p", { vetted: "p-1", caller }), entry(2, "c", { after: "p" })]);
+  const inStack = state(waiting.entries, [{ sha: "n+p", ids: [1], tips: ["n+p"] }]);
+
+  it("takes a waiting branch whose tests failed out of the queue, naming the run, and holds the branches behind it until it joins again", () => {
+    const r = toolsVerdict(waiting, "p", "p-1", caller, NOW, red);
+
+    expect(r.at).toBe("refused");
+    expect(r.state.entries[0]?.outcome).toEqual({
+      kind: "withdrawn",
+      at: NOW,
+      by: "check",
+      why: "https://run/4",
+    });
+    expect(r.lines.join("\n")).toContain("https://run/4");
+    expect(stackOf("n", r.state.entries, replayed, none)).toEqual([]);
+    const again = join(r.state, { branch: "p", base: "base", vetted: "p-2", caller, now: NOW });
+    expect(stackOf("n", again.state.entries, replayed, none).map((x) => x.ids)).toEqual([
+      [3],
+      [3, 2],
+    ]);
+  });
+
+  it.each<[string, State, string, number, string]>([
+    ["a stack that may land the branch holds it", inStack, "p-1", 7, "stacked"],
+    ["a newer commit has taken its place", waiting, "p-0", 7, "gone"],
+    ["another landing has taken its entry over", waiting, "p-1", 8, "gone"],
+  ])("changes nothing for a red once %s", (_n, s, vetted, pid, at) => {
+    const r = toolsVerdict(s, "p", vetted, { pid, start: null }, NOW, red);
+    expect(r).toMatchObject({ at, lines: [] });
+    expect(r.state).toBe(s);
+  });
+
+  it("gives up a red newer commit that waits to take a stacked one's place, and leaves the stacked one", () => {
+    const newer = join(inStack, {
+      branch: "p",
+      base: "base",
+      vetted: "p-2",
+      caller,
+      now: NOW,
+    }).state;
+
+    const r = toolsVerdict(newer, "p", "p-2", caller, NOW, red);
+
+    expect(r.at).toBe("refused");
+    expect(r.state.entries[0]).toMatchObject({ vetted: "p-1" });
+    expect(r.state.entries[0]?.outcome).toBeUndefined();
+    expect(r.state.entries[0]?.newer).toBeUndefined();
+  });
 });
 
 describe("stackOf while a red stack is searched", () => {

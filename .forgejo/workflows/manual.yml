@@ -158,7 +158,7 @@ jobs:
           done
       # The failed tests, recorded on the commit as the gate's jobs record them,
       # for `pnpm land`, which runs the real-tool tests a branch's changes reach
-      # here before the branch joins the queue (scripts/queue/tools-check.ts).
+      # here while the branch waits in the queue (scripts/queue/tools-check.ts).
       - name: report
         if: ${{ !cancelled() && steps.late.outputs.late != 'true' }}
         working-directory: src

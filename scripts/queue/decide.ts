@@ -940,7 +940,8 @@ const canLand = (s: State, st: Stack): boolean => {
  * Whether entry `id` is pinned: in a stack whose run can still land it
  * (`canLand`).  It then lands or is ejected with that stack, whoever waits
  * on it, so it can't be moved to go first or withdrawn (unless the queue is
- * stopped, `withdraw`); an entry only red stacks hold can be.
+ * stopped, `withdraw`), and a red real-tool check doesn't withdraw it
+ * (`toolsVerdict`); an entry only red stacks hold can be.
  */
 export const pinned = (s: State, id: number): boolean =>
   s.stacks.some((st) => canLand(s, st) && st.ids.includes(id));
@@ -1108,11 +1109,97 @@ export const withdrawUnstaked = (
   return withdrawn(s, e, now, by, why);
 };
 
+/** Whether two records name one process. */
+const sameCaller = (a: Caller, b: Caller): boolean =>
+  a.host === b.host && a.pid === b.pid && a.start === b.start;
+
+/** What a real-tool check found: a verdict its entry notes, or a red, by its run's link. */
+export type ToolsFound =
+  | { readonly tools: NonNullable<Entry["tools"]> }
+  | { readonly failed: string };
+
+/** Where a commit whose real-tool check runs is (`checkedAt`). */
+export type CheckedAt =
+  /** It waits, and no stack that can still land it holds it: the check judges it. */
+  | { readonly at: "waits"; readonly entry: Entry }
+  /** A stack that can still land it holds it: that stack's run judges it. */
+  | { readonly at: "stacked"; readonly entry: Entry }
+  /** Out of the queue, for a red of its own check. */
+  | { readonly at: "refused" }
+  /** Landed, withdrawn, ejected, replaced by a newer commit, or another landing's now, which checks it as it was told to. */
+  | { readonly at: "gone" };
+
+/**
+ * Where `branch`'s commit `vetted`, whose check the landing `caller` runs, is.
+ * A commit that waits to take the place of one in a stack (`Entry.newer`)
+ * waits, whatever holds the older one.
+ */
+export const checkedAt = (s: State, branch: string, vetted: string, caller: Caller): CheckedAt => {
+  const e = s.entries.find(
+    (x) =>
+      x.branch === branch &&
+      x.outcome === undefined &&
+      (x.vetted === vetted || x.newer?.vetted === vetted),
+  );
+  if (e !== undefined)
+    return !sameCaller(e.caller, caller)
+      ? { at: "gone" }
+      : e.vetted === vetted && pinned(s, e.id)
+        ? { at: "stacked", entry: e }
+        : { at: "waits", entry: e };
+  const left = newest(s.entries, (x) => x.branch === branch);
+  return left?.vetted === vetted &&
+    left.outcome?.kind === "withdrawn" &&
+    left.outcome.by === "check"
+    ? { at: "refused" }
+    : { at: "gone" };
+};
+
+/**
+ * What the real-tool check of `branch`'s commit `vetted`, which its landing
+ * `caller` ran beside the queue, does to its entry.  A verdict that isn't a red
+ * is noted on it (`Entry.tools`).  A red (`failed`, its run's link) withdraws
+ * an entry that waits, as its stack's run would fail in the same tests, so the
+ * entries behind it (`leftParent`) go once the branch joins again; of a commit
+ * that waits to take a stacked one's place, only that commit is given up.
+ * Anywhere else a red changes nothing.  `at` says where the commit was, or
+ * `refused` when a red took it out, now or before.
+ */
+export const toolsVerdict = (
+  s: State,
+  branch: string,
+  vetted: string,
+  caller: Caller,
+  now: number,
+  v: ToolsFound,
+): Changed & { readonly at: CheckedAt["at"] } => {
+  const place = checkedAt(s, branch, vetted, caller);
+  const same = { state: s, lines: [], at: place.at };
+  if (place.at === "refused" || place.at === "gone") return same;
+  const e = place.entry;
+  const put = (to: Entry): State => ({
+    ...s,
+    entries: s.entries.map((x) => (x === e ? to : x)),
+  });
+  if ("tools" in v)
+    return e.vetted === vetted ? { ...same, state: put({ ...e, tools: v.tools }) } : same;
+  if (place.at === "stacked") return same;
+  if (e.vetted === vetted) return { ...withdrawn(s, e, now, "check", v.failed), at: "refused" };
+  const { newer: _newer, ...rest } = e;
+  return {
+    state: put(rest),
+    lines: [
+      `${branch}'s ${short(vetted)} takes no one's place: its real-tool tests failed: ${v.failed}`,
+    ],
+    at: "refused",
+  };
+};
+
 const withdrawn = (
   s: State,
   e: Entry,
   now: number,
-  by: "request" | "broken",
+  by: "request" | "broken" | "check",
   why?: string,
 ): Changed => {
   const outcome: Outcome = {
@@ -1209,7 +1296,7 @@ export const outcomeLine = (e: Entry, o: Outcome): string => {
       return o.by === "broken"
         ? `withdrawn ${e.branch}: its moves kept breaking${o.why === undefined ? "" : `: ${o.why}`}`
         : o.by === "check"
-          ? `withdrawn ${e.branch}: its real-tool tests on Windows refused it before any stack took it`
+          ? `withdrawn ${e.branch}: its real-tool tests failed${o.why === undefined ? "" : `: ${o.why}`}`
           : `withdrawn ${e.branch} by land --withdraw`;
   }
 };
@@ -1503,7 +1590,8 @@ const REFUSED_LINE = new RegExp(
 const NO_TEST = "no failing test named";
 
 /**
- * The lines the queue's log keeps of a join `pnpm land` refused because
+ * The lines the queue's log keeps of a join `pnpm land` refused, or a branch
+ * its check took out of the queue, because
  * `failures` (the failing tests' record) failed where it checked: one for
  * each failing test, which the flow collector counts, or one saying none was
  * named (a crash, a log cut short).
@@ -2494,7 +2582,7 @@ export const renew = (s: State, prefixes: ReadonlyArray<Prefix>): Changed => {
       return st !== undefined && canLand(s, st);
     });
     if (live) return e;
-    const { newer, ...rest } = e;
+    const { newer, tools: _tools, ...rest } = e;
     lines.push(
       `renew ${e.branch}: ${short(newer.vetted)} takes the place of ${short(e.vetted)}, whose stacks failed`,
     );
@@ -2583,13 +2671,12 @@ export const join = (
   const waiting = s.entries.find((e) => e.branch === j.branch && e.outcome === undefined);
   const closes = [...new Set([...(waiting?.closes ?? []), ...(j.closes ?? [])])];
   const closing = closes.length === 0 ? {} : { closes };
-  const same = (a: Caller, b: Caller) => a.pid === b.pid && a.start === b.start;
   const first = (rest: string): string =>
     j.front === undefined ? rest : `${rest} to go first, asked by ${j.front}`;
   if (waiting !== undefined && (waiting.vetted === j.vetted || staked(s, waiting.id))) {
     const followed = waiting.vetted !== j.vetted;
     const front = j.front !== undefined && waiting.front !== true && !pinned(s, waiting.id);
-    const caller = !same(waiting.caller, j.caller);
+    const caller = !sameCaller(waiting.caller, j.caller);
     const newer = followed && waiting.newer?.vetted !== j.vetted;
     const keeps =
       (j.keep === true) !== (waiting.keep === true) ||

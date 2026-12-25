@@ -221,8 +221,8 @@ describe("pnpm land: callers that go away", () => {
 
     expect(await withdrawLanding(main, "part", f.caller(9).deps)).toBe(REFUSED);
 
-    // An older land.ts withdrew an entry whose check on Windows failed, with no clone
-    // recorded and no verdict written: --wait still reads it, and refuses with 3.
+    // Its real-tool check failed, and its landing died before it said so, with no
+    // verdict written: --wait refuses with 3.  An older land.ts recorded no clone and no run.
     await transact(main, f.deps.now, f.deps.sleep, (s) => ({
       state: {
         ...s,
@@ -239,7 +239,7 @@ describe("pnpm land: callers that go away", () => {
     const old = f.caller(9);
     expect(await waitFor("part", part, old.deps)).toBe(REFUSED);
     expect(old.errors.join("\n")).toContain(
-      "part's entry was withdrawn before any stack took it: its real-tool tests on Windows refused it",
+      "part's entry left the queue: its real-tool tests failed",
     );
   });
 

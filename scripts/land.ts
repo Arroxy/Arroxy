@@ -15,7 +15,8 @@
 //   pnpm land …                             the same
 //
 // `land <branch>` checks the branch and joins it to the queue, makes sure a
-// driver runs, and exits 0, printing `joined <branch> at <sha>, place N of M; its verdict: pnpm
+// driver runs, waits for its real-tool check, which runs meanwhile, and exits
+// 0, printing `joined <branch> at <sha>, place N of M; its verdict: pnpm
 // land --verdict <branch>`.  The driver, a
 // detached process, lands the entry or ejects it and finishes it (step 4),
 // and writes its verdict; `--verdict <branch>` prints it, and `--wait
@@ -93,8 +94,8 @@
 //     the queue's log, which `--status` lists for the last day and the flow's
 //     digest counts; `--front` is no exception.
 //     `--tested "<where>"`: the real-tool and screens tests passed on these very
-//     files elsewhere, as on GitHub's machines, so the join doesn't wait for the
-//     gate runners to run them; the log says where.
+//     files elsewhere, as on GitHub's machines, so the gate's runners don't run
+//     them again while the branch waits; the log says where.
 //     Refuses (3) first a branch whose commits beyond `next`, or beyond its
 //     waiting parent's commit, would publish what may not go public
 //     (queue/public-scan.ts, `publicScan`), and every branch while there is
@@ -131,31 +132,7 @@
 //     that failed them, and on Linux and Windows both for a file an earlier
 //     ejection of the branch named too (queue/rejoin.ts), which refuses (3)
 //     when one fails and joins, saying why, when they give no verdict or a
-//     file can't run alone; not for --front; and then the
-//     real-tool tests
-//     (`*.tools.test.ts`) that reach the branch's changes, which only the
-//     gate's runners can run: through manual.yml on the tree the related
-//     tests ran on (the branch merged onto next when it merges), one check
-//     of all those files on a Linux runner; on Windows only the queue's own
-//     run tests them, since a check there would take a runner that run waits
-//     for (queue/tools-check.ts).  A rejoin's check runs only the files that what
-//     changed since the branch's last pass reaches, and says which it kept
-//     (queue/tools-passed.ts); it
-//     refuses (3) with the failures when a test failed, except for the tests
-//     `next` fails too: the failing files run
-//     again on next's tree on that runner, and a test that fails there as
-//     well is next's, named with who last changed its file; a rerun with no
-//     verdict leaves every failing test the branch's; the check also
-//     runs the screens tests the branch changed and those that show a screen
-//     folder it changes or reached through imports, when they are few
-//     (queue/join-tests.ts, `screensTests`: the others are counted and left
-//     to the queue's run), and joins the branch without a check that has no
-//     verdict (in 25 minutes, or, while four or more entries wait,
-//     in up to an hour, queue/loaded.ts) or can't run, saying why; not for a branch landed
-//     with --front, nor while the queue is idle, where a red ejects only the
-//     branch (a join that finds the queue busy after all runs them first);
-//     behind a waiting parent (`--after`) the related tests take only the
-//     branch's own diff from the parent's vetted commit.
+//     file can't run alone; not for --front.
 //     A branch whose changes conflict with those of a waiting entry the queue
 //     would stack ahead of it is refused (9): before its checks, and at the
 //     join, for an entry that joined meanwhile.
@@ -169,7 +146,38 @@
 //     order, whose range runs from where the branch left `next` to that
 //     commit.  Only the run on `queue` gates a landing: the branch's
 //     own run, if any, is not waited for.
-//  3. Makes sure a driver runs, says the entry's place and exits 0; with
+//     Then, while the entry waits, runs the real-tool tests
+//     (`*.tools.test.ts`) that reach the branch's changes, which only the
+//     gate's runners can run: through manual.yml on the tree the related
+//     tests ran on (the branch merged onto next when it merges), one check
+//     of all those files on a Linux runner; on Windows only the queue's own
+//     run tests them, since a check there would take a runner that run waits
+//     for (queue/tools-check.ts).  The check also
+//     runs the screens tests the branch changed and those that show a screen
+//     folder it changes or reached through imports, when they are few
+//     (queue/join-tests.ts, `screensTests`: the others are counted and left
+//     to the queue's run).  A rejoin's check runs only the files that what
+//     changed since the branch's last pass reaches, and says which it kept
+//     (queue/tools-passed.ts).
+//     A test that fails takes the entry out of the queue (3), and the branches
+//     joined `--after` it wait until it joins again, except for a test
+//     `next` fails too, or `next` with the parent it was landed `--after`:
+//     the failing files run
+//     again on that tree on that runner, and a test that fails there as
+//     well isn't the branch's, and is named with who last changed its file; a rerun with no
+//     verdict leaves every failing test the branch's.  Once a stack whose run
+//     can still land the entry holds it, a red only is said: that run judges
+//     it.  No group or stack waits for the check: an open one, one with no
+//     verdict (in 25 minutes, and later only while no such stack
+//     holds the entry, until 15 minutes before this landing stops following,
+//     `CHECK_MARGIN_MS`; the landing stops waiting for one once the entry is
+//     out of the queue), one that can't run and one whose landing died
+//     hold nothing back.  Its verdict is on the entry (`Entry.tools`,
+//     which `--status` shows) and in the queue's log.  None for --front, nor
+//     for a branch that joins an idle queue, whose stack goes at once and
+//     whose red ejects only the branch.
+//  3. Makes sure a driver runs, says the entry's place, waits for the check
+//     of step 2 to end, and exits 0, or 3 when it took the entry out; with
 //     --hold, waits for the verdict as `--wait` does, with no limit, and
 //     exits with it.
 //  4. The driver, once the entry has landed, without --keep: deletes the branch, locally and on `forgejo`,
@@ -409,7 +417,7 @@
 //   next <sha>, queue <sha>|none
 //   (a checkout whose land lacks a change next made to land's own files runs next's copy of --status in its place, or refuses with the command to update)
 //   waiting:  (or "no entry waits"), in about the order stacks take them (queue/decide.ts, `lineup`): the stack last pushed, then those asked to go first, then the rest
-//     <place>. <branch> <commit> [(then <newer commit>)], joined <time>[, front, asked by <who>: goes first once ...][, after <parent>[, out of stacks until <parent> joins again: <parent>'s entry left the queue without landing (<how>); pnpm land <parent> lands it again]][, parked since <time> until next moves: <stack> failed in <files>, which no branch of its stack changed][, queue code]
+//     <place>. <branch> <commit> [(then <newer commit>)], joined <time>[, front, asked by <who>: goes first once ...][, real-tool tests passed|gave no verdict][, after <parent>[, out of stacks until <parent> joins again: <parent>'s entry left the queue without landing (<how>); pnpm land <parent> lands it again]][, parked since <time> until next moves: <stack> failed in <files>, which no branch of its stack changed][, queue code]
 //   starting:                               an older `land` waiting for its branch's own run (none now)
 //     <branch> <commit>, waiting for its own run since <time>, caller <pid> running|gone: pnpm land <branch> resumes it
 //   in flight: <tip> (<branches>) on queue: <no run yet|going|passed|red|cancelled> [<link>]
@@ -427,7 +435,7 @@
 //     <time> <how an entry left the queue>  from the state's log
 //   unreviewed landings, last day:          each branch that joined with --unreviewed, and why
 //     <time> unreviewed <branch> at <commit>: <why>
-//   failed join checks, last day:           each test that failed a join's check and refused the join
+//   failed join checks, last day:           each test that failed a branch's check, which refused the join or took the branch out of the queue
 //     [triage today: ]<file> > <test>: <n> branches (<names>)   "triage today" when it failed two or more branches' checks
 //   headroom: tests past 40% of their budget, and slow files that start late, in the queue run of next's tip
 //     <time> of <limit>: <test> (<job>); <who last changed its file>
@@ -443,8 +451,8 @@
 // (`ci-wait`'s `OUTAGE_MS`) before a landing gives up; any other failure
 // stops it at once.
 //
-// `land <branch>` without --hold exits 0 once joined, 3 for a refusal before
-// it, 7 for the removed-test guard.  The codes below
+// `land <branch>` without --hold exits 0 once joined and checked, 3 for a
+// refusal before it or a check after it whose red took the branch out, 7 for the removed-test guard.  The codes below
 // are a verdict's, which `--verdict`, `--wait` and `land --hold` exit with;
 // a driver's own exit is in its log.
 // Exit 0: landed, or its changes were on `next` already; the landed commit
@@ -454,7 +462,7 @@
 // `--wait` that finds no landing of the branch in the queue's records.
 // Exit 3: refused before anything changed: the gate, step 1, a usage error, a state
 // of another version, `--withdraw` with nothing to withdraw, or anything
-// going wrong before joining.
+// going wrong before joining.  Also an entry its real-tool check took out.
 // Exit 4: the branch conflicts with `next`: rebase it on `forgejo/next`,
 // push it and land it again.  The branch is as it was.
 // Exit 6: still waiting: `--verdict` while the entry waits or its verdict
@@ -577,6 +585,10 @@ import {
   type Suspect,
   openGroup,
   takes,
+  toolsVerdict,
+  checkedAt,
+  type CheckedAt,
+  type ToolsFound,
   ungrouped,
   namesNoTest,
   redIn,
@@ -618,13 +630,14 @@ import { importsOf, RENDERER_SOURCE_SCANS, screensTest } from "./queue/imports.t
 import { publicScan, type ScanResult } from "./queue/public-scan.ts";
 import { replay } from "./queue/replay.ts";
 import { driverArgs, ensureDriver } from "./i18n/merge.ts";
-import { loadedWait } from "./queue/loaded.ts";
 import {
   CHECK_ABANDONED_MS,
   checkBranchAt,
+  TOOLS_WAIT_MS,
   type ToolsCheck,
   toolsCheck,
   type ToolsRunner,
+  type Worth,
 } from "./queue/tools-check.ts";
 import { asPattern, type Lift, LIFT_PASSES, liftedQuarantines } from "./queue/quarantine-lift.ts";
 import { REJOIN_PASSES, type Rejoin, rejoinProofs } from "./queue/rejoin.ts";
@@ -869,8 +882,8 @@ const COPY_KEPT_MS = FOLLOW_MS + 30 * 60_000;
 /**
  * How long a branch landed `--after` a parent that hasn't joined yet waits,
  * its own checks done, for the parent to join: a parent's checks before it
- * joins take up to about an hour (the real-tool tests on Linux, 25 minutes, or
- * an hour while the queue is loaded, queue/loaded.ts).  Never past
+ * joins take up to about an hour (the repeats of a test file the queue ejected
+ * it for or a quarantine it lifts, 25 minutes each).  Never past
  * `FOLLOW_MS` from the landing's start, so its caller exits before its own
  * limit.
  */
@@ -1229,8 +1242,8 @@ export interface LandDeps {
     readonly runtime?: "electron";
     /** When it gives up for no verdict (queue/tools-check.ts, `toolsCheck`). */
     readonly until?: number;
-    /** Past `TOOLS_WAIT_MS` it waits on to `until` only while this holds (`toolsCheck`). */
-    readonly holds?: () => boolean;
+    /** How long its verdict is worth waiting for (`toolsCheck`). */
+    readonly worth?: () => Worth;
   }) => Promise<ToolsCheck>;
   /**
    * `staleBy` for the `land.ts` this process runs, a checkout's or a copy
@@ -1269,7 +1282,7 @@ export interface LandDeps {
    * state, and just before and after it pushes `next` or `queue`, dispatches
    * a run or cleans up after landing.  Points that start with `between: `
    * change nothing: they mark a window another caller's write can fall in
-   * (the state read and the probe listing, the idle check and the join), for
+   * (the state read and the probe listing), for
    * a test to hold open.
    */
   readonly trace?: (point: string) => void;
@@ -1769,7 +1782,7 @@ export const land = async (
   /** What each rejoin repeat said, for the same log. */
   const rejoinLines: Array<string> = [];
   // The real-tool tests the branch's changes reach, and the commit they run
-  // at; whether the queue was idle, so that they didn't.
+  // at.
   let toolsPlan:
     | {
         readonly sha: string;
@@ -1782,22 +1795,36 @@ export const land = async (
           | undefined;
       }
     | undefined;
-  let toolsIdle = false;
   /**
-   * Runs the real-tool tests and the screens tests on a Linux gate runner, as
-   * the queue's run would: the refusal's code, or undefined when the branch
-   * goes on.
+   * A `write` of the queue's state, whose home is Forgejo: an outage is waited
+   * out as a move waits one out, up to `OUTAGE_MS`, and then thrown.
    */
-  const toolsChecked = async (): Promise<number | undefined> => {
-    if (toolsPlan === undefined) return undefined;
-    const plan = toolsPlan;
-    /** What the check holds, as its lines call it. */
-    const what =
-      plan.screens.length > 0
-        ? plan.files.length > 0
-          ? "real-tool and screens"
-          : "screens"
-        : "real-tool";
+  const riding = async <T>(write: () => Promise<T>): Promise<T> => {
+    for (let since: number | undefined; ;)
+      try {
+        return await write();
+      } catch (e) {
+        if (!(e instanceof OutOfReach)) throw e;
+        since ??= d.now();
+        if (d.now() - since >= OUTAGE_MS) throw e;
+        await d.sleep(d.pollMs);
+      }
+  };
+  /** What the check holds, as its lines call it. */
+  const toolsHeld = (plan: NonNullable<typeof toolsPlan>): string =>
+    plan.screens.length > 0
+      ? plan.files.length > 0
+        ? "real-tool and screens"
+        : "screens"
+      : "real-tool";
+  /**
+   * Runs the real-tool tests and the screens tests of `plan` on a Linux gate
+   * runner, as the queue's run would, while the branch's entry waits, and
+   * puts what they found on the entry and in the queue's log: whether a red
+   * took the branch's commit out (queue/decide.ts, `toolsVerdict`).
+   */
+  const toolsChecked = async (plan: NonNullable<typeof toolsPlan>): Promise<boolean> => {
+    const what = toolsHeld(plan);
     const count = (files: ReadonlyArray<string>) =>
       `${files.length} file${files.length === 1 ? "" : "s"}`;
     const all = [...plan.files, ...plan.screens];
@@ -1810,15 +1837,51 @@ export const land = async (
         ? ""
         : `${count(kept)} passed at ${short(before.before)}, an earlier join of ${branch}, and nothing changed since reaches them`;
     const passed = () => recordPass(main, branch, { sha: plan.sha, files: all, at: d.now() });
+    /** Records the check's end, `line` for the log: where that left the commit. */
+    const ends = async (
+      v: ToolsFound,
+      line: string,
+      more: ReadonlyArray<string> = [],
+    ): Promise<CheckedAt["at"]> => {
+      const { result } = await riding(() =>
+        transact(main, d.now, d.sleep, (s) => {
+          // Refused already: another landing's red, or this one's, whose push went through with its answer lost.
+          if (checkedAt(s, branch, local, d.self).at === "refused")
+            return { state: s, lines: [], result: "refused" as const };
+          const r = toolsVerdict(s, branch, local, d.self, d.now(), v);
+          return {
+            state: r.state,
+            lines: [
+              `real-tool tests ${branch} at ${short(local)}: ${line}`,
+              ...r.lines,
+              ...(r.at === "refused" ? more : []),
+            ],
+            result: r.at,
+          };
+        }),
+      );
+      return result;
+    };
     if (files.length === 0) {
       passed();
-      toolsLine = `skipped on Linux, ${keptSay}`;
-      d.out(`joining without the ${what} tests on Linux: ${keptSay}`);
-      return undefined;
+      d.out(`no ${what} tests to run on Linux: ${keptSay}`);
+      await ends({ tools: "passed" }, `skipped on Linux, ${keptSay}`);
+      return false;
     }
-    /** A red whose failing tests `next` fails too: they are named, not the branch's. */
+    // What the branch's own commits stand on: `next`, or `next` with its waiting
+    // parent, whose own red isn't this branch's.
+    const under = from === base ? "next itself" : `next with ${opts.after ?? "its parent"}`;
+    const underTree = (): string => {
+      if (from === base) return `${next}^{tree}`;
+      try {
+        return git(["merge-tree", "--write-tree", next, from], main).trim();
+      } catch {
+        return `${from}^{tree}`;
+      }
+    };
+    /** A red whose failing tests `under` fails too: they are named, not the branch's. */
     type OnNext = { readonly kind: "on next"; readonly said: string };
-    /** A red with tests the branch brings, and the ones `next` has too. */
+    /** A red with tests the branch brings, and the ones `under` has too. */
     type Brought = {
       readonly kind: "brought";
       readonly t: Extract<ToolsCheck, { kind: "failed" }>;
@@ -1828,7 +1891,7 @@ export const land = async (
     };
     /**
      * What of a red the branch brings: its failing tests run again on a
-     * commit of `next`'s tree, and a test that fails there too is `next`'s.  A
+     * commit of the tree `under` it, and a test that fails there too isn't its own.  A
      * rerun that gives no verdict leaves every failing test the branch's.  The
      * commit is a child of `next`, so its statuses stay off `next`'s own.
      */
@@ -1841,11 +1904,12 @@ export const land = async (
         try {
           return await d.toolsCheck({
             sha: git(
-              ["commit-tree", `${next}^{tree}`, "-p", next, "-m", "real-tool tests of next"],
+              ["commit-tree", underTree(), "-p", next, "-m", `real-tool tests of ${under}`],
               main,
             ).trim(),
             files: failingFiles(lines),
             runner: "docker",
+            until: Math.min(d.now() + TOOLS_WAIT_MS, until - VERDICT_WRITE_MS),
           });
         } catch {
           return undefined;
@@ -1871,48 +1935,73 @@ export const land = async (
             shared: shared.length,
           };
     };
-    // It waits longer while the queue is loaded.
     const t = await d.toolsCheck({
       sha: plan.sha,
       files,
       runner: "docker",
-      ...loadedWait(() => readState(main).state, branch, d.now(), until - JOIN_MARGIN_MS),
+      until: until - CHECK_MARGIN_MS,
+      worth: () => {
+        try {
+          const { at } = checkedAt(readState(main).state, branch, local, d.self);
+          return at === "waits" ? "longer" : at === "stacked" ? "usual" : "none";
+        } catch {
+          return "longer";
+        }
+      },
     });
     const v = t.kind === "failed" ? await judge(t) : t;
     if (v.kind === "brought") {
-      await refused(
-        main,
-        d,
-        branch,
-        local,
-        "real tools on Linux",
-        v.mine.length === 0 ? v.t.text.split("\n") : v.mine.map((x) => `FAIL  ${x}`),
+      // Said before it is written: the failures are the caller's, wherever the entry is.
+      d.err(
+        `${branch} fails the ${what} tests its changes reach (${count(files)}) on Linux, ${v.t.link}\n${v.t.text.trim()}${v.shared > 0 ? `\n${v.shared} of them fail on ${under}, not the branch's: ${v.said}` : ""}`,
       );
-      return refuse(
-        `${branch} fails the ${what} tests its changes reach (${count(files)}) on Linux, ${v.t.link}, which would fail its stack's run: fix them, push and land again\n${v.t.text.trim()}${v.shared > 0 ? `\n${v.shared} of them fail on next itself, not the branch's: ${v.said}` : ""}`,
+      const at = await ends(
+        { failed: v.t.link },
+        `failed on Linux, ${count(files)}: ${v.t.link}`,
+        refusedLines(
+          branch,
+          local,
+          "real tools on Linux",
+          v.mine.length === 0 ? v.t.text.split("\n") : v.mine.map((x) => `FAIL  ${x}`),
+        ),
       );
+      const { entries } = readState(main).state;
+      const e = newest(entries, (x) => x.branch === branch);
+      d.err(
+        at === "refused"
+          ? e?.outcome === undefined && e !== undefined
+            ? `so ${short(local)} doesn't take the place of ${short(e.vetted)}, which stays in its stack: fix them, push and land again`
+            : `so ${branch} left the queue, whose run would fail in them: fix them, push and land again`
+          : at === "stacked"
+            ? `${branch} stays in the queue: its stack's run goes already, and judges it`
+            : `nothing in the queue changes: ${e?.outcome === undefined ? `another landing of ${branch} has its entry now` : outcomeLine(e, e.outcome)}`,
+      );
+      return at === "refused";
     }
     if (v.kind === "passed") passed();
-    toolsLine =
-      v.kind === "passed"
-        ? `passed on Linux, ${count(files)} in ${(v.ms / 60_000).toFixed(1)} min${keptSay === "" ? "" : `; ${keptSay}`}`
-        : v.kind === "on next"
-          ? `failing on next itself on Linux, ${v.said}`
-          : `skipped on Linux, ${v.reason}`;
     d.out(
       v.kind === "passed"
         ? `its ${what} tests passed on Linux (${v.link})${keptSay === "" ? "" : `; the other ${keptSay}`}`
         : v.kind === "on next"
-          ? `its ${what} tests that fail on Linux fail on next itself, so they are not the branch's: ${v.said}: joining`
-          : `joining without the ${what} tests on Linux: ${v.reason}`,
+          ? `its ${what} tests that fail on Linux fail on ${under}, so they are not the branch's: ${v.said}`
+          : `its ${what} tests on Linux gave no verdict, and it waits on without them: ${v.reason}`,
     );
-    return undefined;
+    const at = await ends(
+      { tools: v.kind === "passed" ? "passed" : "none" },
+      v.kind === "passed"
+        ? `passed on Linux, ${count(files)} in ${(v.ms / 60_000).toFixed(1)} min${keptSay === "" ? "" : `; ${keptSay}`}`
+        : v.kind === "on next"
+          ? `failing on ${under} on Linux, ${v.said}`
+          : `skipped on Linux, ${v.reason}`,
+    );
+    if (at === "refused")
+      d.err(`${branch} at ${short(local)} left the queue: another landing's check of it failed`);
+    return at === "refused";
   };
   /**
    * Runs each file of `proofs` `REJOIN_PASSES` times in a row on its runner
    * kind, one at a time: the refusal's code when one fails, else undefined.
-   * A run with no verdict lets the branch join, saying so, as the real-tool
-   * check's does.
+   * A run with no verdict lets the branch join, saying so.
    */
   const rejoinProven = async (r: Rejoin | undefined, sha: string): Promise<number | undefined> => {
     if (r === undefined) return undefined;
@@ -2017,7 +2106,7 @@ export const land = async (
         const r = d.relatedTests(folder, [
           ...new Set([...asked, ...d.readingTests(folder, touched)]),
         ]);
-        // Not for a branch asked to go first: the check would hold it back.
+        // Not for a branch asked to go first: the next stack takes it, whose run judges it.
         const tools = r.ok && opts.front !== true ? d.toolsTests(folder, touched) : undefined;
         const shown = r.ok && opts.front !== true ? d.screensTests(folder, touched) : undefined;
         const pass = lastPass(main, branch);
@@ -2065,10 +2154,6 @@ export const land = async (
       );
     }
     relatedOn = on;
-    // The real-tool tests its changes reach, which only gate runners run: a red in
-    // them would eject it from a stack, costing every branch in the stack the
-    // run.  Unless the queue is idle, where a red ejects only it, until a
-    // branch joins beside it (`NotIdle`).
     // A quarantine it lifts: the test must pass LIFT_PASSES times on the runner
     // kind it was skipped on, as a pass or two doesn't tell a flake gone.
     let lifted: ReadonlyArray<Lift>;
@@ -2108,20 +2193,6 @@ export const land = async (
         screens: screens?.run ?? [],
         covered,
       };
-      if (idleQueue(readState(main).state)) {
-        toolsIdle = true;
-        toolsLine = `skipped on Linux, ${IDLE}`;
-        const held =
-          toolsPlan.files.length === 0
-            ? "screens"
-            : toolsPlan.screens.length > 0
-              ? "real-tool and screens"
-              : "real-tool";
-        d.out(`joining without the ${held} tests on Linux: ${IDLE}`);
-      } else {
-        const refusal = await toolsChecked();
-        if (refusal !== undefined) return refusal;
-      }
     }
   }
 
@@ -2170,23 +2241,29 @@ export const land = async (
     ...(behind && from !== base ? { on: from } : {}),
     ...(opts.closes === undefined || opts.closes.length === 0 ? {} : { closes: opts.closes }),
   };
-  let joined: { readonly id: number; readonly followed: boolean };
+  let joined: { readonly id: number; readonly followed: boolean; readonly checks: boolean };
   let joinedState: State = state;
   try {
-    // Checks skipped for an idle queue hold only while the join finds it
-    // idle, in the same compare-and-swap, so two lands racing never stack
-    // together unchecked: one that finds another branch there checks first.
     const joinNow = () =>
       transact(main, d.now, d.sleep, (s) => {
         if (opts.front === true) {
           const w = s.entries.find((e) => e.branch === branch && e.outcome === undefined);
           if (w !== undefined && pinned(s, w.id)) throw new FrontStaked();
         }
-        if (toolsIdle && !idleQueue(s)) throw new NotIdle();
         return joinOnce(s);
       });
     const joinOnce = (s: State) => {
       const r = joinTakingOver(s, { ...joining, now: d.now() });
+      // A branch joining an idle queue goes into a stack alone at once, whose
+      // red ejects only it: its check would tell nothing sooner.  Read in the
+      // join's own compare-and-swap, so of two joining at once one is checked.
+      const checks = toolsPlan !== undefined && !idleQueue(s);
+      const said =
+        toolsPlan === undefined
+          ? toolsLine
+          : checks
+            ? "on Linux beside the queue, its verdict to come"
+            : `skipped on Linux, ${IDLE}`;
       // Which checks ran, and which were skipped, for the flow's digest.
       return {
         ...r,
@@ -2195,9 +2272,7 @@ export const land = async (
           ...(relatedOn === undefined
             ? []
             : [`related tests ${branch} at ${short(local)}: passed on ${relatedOn}`]),
-          ...(toolsLine === undefined
-            ? []
-            : [`real-tool tests ${branch} at ${short(local)}: ${toolsLine}`]),
+          ...(said === undefined ? [] : [`real-tool tests ${branch} at ${short(local)}: ${said}`]),
           ...(rejoinLines.length === 0
             ? []
             : [`rejoin repeats ${branch} at ${short(local)}: ${rejoinLines.join("; ")}`]),
@@ -2205,31 +2280,10 @@ export const land = async (
             ? []
             : [`unreviewed ${branch} at ${short(local)}: ${unreviewed}`]),
         ],
-        result: r,
+        result: { ...r, checks },
       };
     };
-    let j: Awaited<ReturnType<typeof joinNow>> | undefined;
-    let unreachableSince: number | undefined;
-    d.trace?.("between: the idle check and the join");
-    while (j === undefined) {
-      try {
-        j = await joinNow();
-      } catch (e) {
-        if (e instanceof NotIdle) {
-          toolsIdle = false;
-          const refusal = await toolsChecked();
-          if (refusal !== undefined) return refusal;
-          const beside = clash(readState(main).state);
-          if (beside !== undefined) return beside;
-        } else if (e instanceof OutOfReach) {
-          // The state's home is Forgejo: the join waits out an outage as a move does.
-          unreachableSince ??= d.now();
-          if (d.now() - unreachableSince >= OUTAGE_MS)
-            return refuse(`${UNREACHABLE_STATE}: ${e.message}`);
-          await d.sleep(d.pollMs);
-        } else throw e;
-      }
-    }
+    const j = await riding(joinNow);
     if (j.written) d.trace?.("wrote the state: joined");
     joined = j.result;
     joinedState = j.state;
@@ -2237,6 +2291,7 @@ export const land = async (
   } catch (e) {
     if (e instanceof VersionMismatch) return refuse(e.message);
     if (e instanceof FrontStaked) return refuse(frontStaked);
+    if (e instanceof OutOfReach) return refuse(`${UNREACHABLE_STATE}: ${e.message}`);
     throw e;
   }
   if (joined.followed)
@@ -2257,6 +2312,20 @@ export const land = async (
   d.out(
     `joined ${branch} at ${short(local)}, place ${place > 0 ? place : line.length} of ${line.length}; its verdict: pnpm land --verdict ${branch}`,
   );
+  if (toolsPlan !== undefined && !joined.checks)
+    d.out(`its ${toolsHeld(toolsPlan)} tests on Linux are its stack's run's: ${IDLE}`);
+  if (toolsPlan !== undefined && joined.checks) {
+    d.out(
+      `its ${toolsHeld(toolsPlan)} tests run on Linux while it waits: this ends with their verdict, and no group or stack waits for it`,
+    );
+    try {
+      if (await toolsChecked(toolsPlan)) return REFUSED;
+    } catch (err) {
+      d.err(
+        `${branch} waits on, and what its ${toolsHeld(toolsPlan)} tests did on Linux isn't in the queue: ${said(err)}`,
+      );
+    }
+  }
   if (opts.hold !== true) return LANDED;
   return awaitVerdict(branch, main, e?.id ?? joined.id, true, undefined, d);
 };
@@ -4138,7 +4207,7 @@ const finish = (e: Entry, f: Finishing, d: LandDeps): number => {
     case "withdrawn":
       if (o.by === "check") {
         d.err(
-          `${f.branch}'s entry was withdrawn before any stack took it: its real-tool tests on Windows refused it (the landing that ran them says why): fix them, push and land it again`,
+          `${f.branch}'s entry left the queue: its real-tool tests failed${o.why === undefined ? "" : `: ${o.why}`}: fix them, push and land it again`,
         );
         return REFUSED;
       }
@@ -4306,7 +4375,7 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
     d.out("waiting:");
     waiting.forEach((e, i) =>
       d.out(
-        `  ${i + 1}. ${e.branch} ${short(e.vetted)}${e.newer === undefined ? "" : ` (then ${short(e.newer.vetted)})`}, joined ${clock(e.joined)}${e.front === true ? `, front, asked by ${asked.get(e.branch) ?? "an earlier land"}: goes first once no stack's run is under way and no red stack is being searched` : ""}${e.after === undefined ? "" : `, after ${e.after}`}${((h) => (h === undefined ? "" : `, ${h}`))(heldForParent(state.entries, e))}${e.parked === undefined ? "" : `, parked since ${clock(e.parked.at)} until next moves: ${short(e.parked.sha)} failed in ${e.parked.files.join(", ")}, which no branch of its stack changed`}${queueCode(e) ? ", queue code" : ""}`,
+        `  ${i + 1}. ${e.branch} ${short(e.vetted)}${e.newer === undefined ? "" : ` (then ${short(e.newer.vetted)})`}, joined ${clock(e.joined)}${e.front === true ? `, front, asked by ${asked.get(e.branch) ?? "an earlier land"}: goes first once no stack's run is under way and no red stack is being searched` : ""}${e.tools === undefined ? "" : e.tools === "passed" ? ", real-tool tests passed" : ", real-tool tests gave no verdict"}${e.after === undefined ? "" : `, after ${e.after}`}${((h) => (h === undefined ? "" : `, ${h}`))(heldForParent(state.entries, e))}${e.parked === undefined ? "" : `, parked since ${clock(e.parked.at)} until next moves: ${short(e.parked.sha)} failed in ${e.parked.files.join(", ")}, which no branch of its stack changed`}${queueCode(e) ? ", queue code" : ""}`,
       ),
     );
   }
@@ -4829,15 +4898,14 @@ const CONFIG_TESTS = ["scripts/slowest-first.test.ts", "scripts/headroom.test.ts
 
 // Why a check was skipped for a branch the join puts into a stack alone.
 const IDLE = "the queue was idle";
-// The queue stopped being idle between the look that skipped the real-tool
-// tests and the join.
-class NotIdle extends Error {}
 /**
- * How long before a landing stops following its Linux check stops waiting
- * longer for a loaded queue (queue/loaded.ts): time for a red's rerun on
- * next's tree, and for the join.
+ * How long before a landing stops following its real-tool check gives up:
+ * time for a red's rerun on next's tree, which gives up `VERDICT_WRITE_MS`
+ * before the end, so the verdict reaches the queue before the landing ends.
  */
-const JOIN_MARGIN_MS = 40 * 60_000;
+const CHECK_MARGIN_MS = 15 * 60_000;
+/** How long before a landing stops following a red's rerun on next gives up: time to write the verdict. */
+const VERDICT_WRITE_MS = 2 * 60_000;
 
 /** `--front` on a pinned entry (queue/decide.ts, `pinned`), which it can't move. */
 class FrontStaked extends Error {}

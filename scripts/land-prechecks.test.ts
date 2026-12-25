@@ -1,10 +1,11 @@
-// pnpm land's checks before a branch joins: those that stop it at once
-// (static, an older checkout), the runs of its real-tool and screens tests on
-// the gate's runners and of the quarantines it lifts, and the queue's state
-// version.  The fake Forgejo is land.fake.ts.
+// pnpm land's checks of a branch: those that stop it before it joins (static,
+// an older checkout, the queue's state version, the runs of the quarantines it
+// lifts), and the runs of its real-tool and screens tests on the gate's runners
+// while it waits.  The fake Forgejo is land.fake.ts.
 
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { git, gitOk } from "./git.ts";
 import { drive, EJECTED, land, LANDED, REFUSED, relatedTests, runCommand, status } from "./land.ts";
@@ -16,24 +17,19 @@ import {
   fake,
   link,
   main,
+  nextLog,
   notIdle,
   repos,
+  root,
   T0,
   writeStateNow,
 } from "./land.fake.ts";
 import { join as joinQueue } from "./queue/decide.ts";
-import { readState, STATE_REF, type State } from "./queue/store.ts";
+import { readState, STATE_REF } from "./queue/store.ts";
 repos();
 
 /** The queue's whole log: each state change's message, which the flow collector reads. */
 const stateLog = (): string => git(["log", "--format=%B", STATE_REF], main);
-
-/** Another caller's join between this one's idle check and its own: the queue is busy now. */
-const busyNow = () =>
-  writeStateNow(
-    (s) => ({ ...s, stopped: { at: 0, sha: "0".repeat(40), why: "another caller's join" } }),
-    "stopped: another caller's join",
-  );
 
 /** The queue's state as a land.ts of another version wrote it: one this checkout can't read. */
 const stateOfVersion99 = () => {
@@ -77,19 +73,6 @@ describe("pnpm land: refusals", () => {
         "  packages/core/test/tasks.test.ts > a task starts: 1 branch (a)",
       ].join("\n"),
     );
-  });
-
-  it("a branch that skipped the real-tool tests for an idle queue, which another caller made busy before the branch joined, runs them first", async () => {
-    const f = fake();
-    f.toolsTests = () => ["packages/core/test/media.tools.test.ts"];
-    f.between = (point) => {
-      if (point === "between: the idle check and the join") busyNow();
-    };
-    const dir = branchWith("part");
-
-    expect(await land("part", { hold: true, keep: false }, dir, f.deps)).toBe(LANDED);
-
-    expect(f.toolsCalls.map((c) => c.runner)).toEqual(["docker"]);
   });
 
   // Each boots vitest on the repo, a few seconds on a Windows runner, so each
@@ -217,7 +200,7 @@ describe("pnpm land: refusals", () => {
   });
 });
 
-describe("pnpm land: the real-tool tests its changes reach, before it joins", () => {
+describe("pnpm land: the real-tool tests its changes reach, and those a branch must pass before it joins", () => {
   const tools = ["packages/core/test/media.tools.test.ts"];
   const treeOf = (rev: string) => git(["rev-parse", `${rev}^{tree}`], main).trim();
 
@@ -460,7 +443,7 @@ describe("pnpm land: the real-tool tests its changes reach, before it joins", ()
     );
   });
 
-  it("the screens tests its changes call for run with the real-tool tests: one that fails refuses the branch with 3 and its name, and the ones it leaves to the queue's run are said", async () => {
+  it("the screens tests its changes call for run with the real-tool tests: one that fails takes the branch out of the queue and ends its landing with 3 and its name, and the ones it leaves to the queue's run are said", async () => {
     const screen = "packages/renderer/test/screens/finished.test.ts";
     const dir = branchWith("part");
     await notIdle();
@@ -478,6 +461,8 @@ describe("pnpm land: the real-tool tests its changes reach, before it joins", ()
           }
         : { kind: "passed", ms: 0, link: link(6) };
 
+    // No driver takes it into a stack before the check ends.
+    f.drives = false;
     expect(await land("part", { hold: true, keep: false }, dir, f.deps)).toBe(REFUSED);
 
     expect(
@@ -490,7 +475,10 @@ describe("pnpm land: the real-tool tests its changes reach, before it joins", ()
     expect(f.lines.join("\n")).toContain(
       "9 screens tests its changes reach (more than 4) are left to the queue's run",
     );
-    expect(readState(main).state.entries).toEqual([]);
+    expect(readState(main).state.entries.map((e) => e.outcome)).toMatchObject([
+      { kind: "withdrawn", by: "check", why: link(7) },
+    ]);
+    f.drives = true;
 
     // With no real-tool test reached, the screens alone make a check.
     f.toolsTests = () => [];
@@ -503,7 +491,7 @@ describe("pnpm land: the real-tool tests its changes reach, before it joins", ()
     );
   });
 
-  it("a real-tool test that fails on next too is named as next's, with who last changed it, and refuses no branch; one only the branch brings refuses it with 3, as its own alone", async () => {
+  it("a real-tool test that fails on next too is named as next's, with who last changed it, and takes no branch out of the queue; one only the branch brings takes it out, as its own alone", async () => {
     const dash = dashTest;
     const subs = "packages/core/test/media.tools.test.ts > keeps subtitles";
     commitFilesOnNext({ "packages/core/test/media.tools.test.ts": "changed on next" });
@@ -520,6 +508,7 @@ describe("pnpm land: the real-tool tests its changes reach, before it joins", ()
     f.toolsTests = () => tools;
     f.toolsCheck = async (a) => (treeOf(a.sha) === nextTree ? red(8, dash) : red(7, dash, subs));
 
+    f.drives = false;
     expect(await land("part", { hold: true, keep: false }, dir, f.deps)).toBe(REFUSED);
 
     expect(f.toolsCalls.map((c) => [treeOf(c.sha), c.files])).toEqual([
@@ -534,6 +523,7 @@ describe("pnpm land: the real-tool tests its changes reach, before it joins", ()
     expect(stateLog()).not.toContain(`real tools on Linux: ${dash}`);
 
     // Every failure is next's.
+    f.drives = true;
     f.toolsCheck = async (a) => red(treeOf(a.sha) === nextTree ? 8 : 7, dash, subs);
     expect(await land("part", { hold: true, keep: false }, dir, f.deps)).toBe(LANDED);
     expect(f.lines.join("\n")).toMatch(
@@ -545,42 +535,84 @@ describe("pnpm land: the real-tool tests its changes reach, before it joins", ()
     );
   });
 
-  it.each([
-    [4, true],
-    [3, false],
-  ])(
-    "with %i other entries waiting for a stack, the Linux check waits on past 25 minutes while they still wait: %s",
-    async (waiting, holds) => {
-      const f = fake();
-      f.toolsTests = () => tools;
-      // Red on the branch, green on next: it is refused before it joins.
-      f.toolsCheck = async () =>
-        f.toolsCalls.length === 1
-          ? { kind: "failed", ms: 60_000, link: link(1), text: `FAIL  ${tools[0]} > merges` }
-          : { kind: "passed", ms: 60_000, link: link(2) };
-      const base = git(["rev-parse", "forgejo/next"], main).trim();
-      writeStateNow((s) => {
-        let state: State = {
-          ...s,
-          stopped: { at: 0, sha: "0".repeat(40), why: "a test's busy queue" },
-        };
-        for (let n = 0; n < waiting; n++)
-          state = joinQueue(state, {
-            branch: `other-${n}`,
-            base,
-            vetted: base,
-            caller: { pid: 9, start: null },
-            now: T0,
-          }).state;
-        return state;
-      }, "joined: others");
+  it("a branch that joins an idle queue runs no real-tool tests of its own, as its stack's run does alone with it, and one that joins while it waits runs them", async () => {
+    const f = fake();
+    f.drives = false;
+    f.toolsTests = () => ["packages/core/test/media.tools.test.ts"];
 
-      expect(await land("busy", { keep: false }, branchWith("busy"), f.deps)).toBe(3);
+    expect(await land("a", { keep: false }, branchWith("a"), f.deps)).toBe(LANDED);
+    expect(f.toolsCalls).toEqual([]);
+    expect(f.lines.join("\n")).toContain("are its stack's run's: the queue was idle");
 
-      const linux = f.toolsCalls[0];
-      expect(linux?.runner).toBe("docker");
-      expect(linux?.holds?.() ?? false).toBe(holds);
-      expect(linux?.until !== undefined).toBe(holds);
-    },
-  );
+    expect(await land("b", { keep: false }, branchWith("b"), f.deps)).toBe(LANDED);
+    expect(f.toolsCalls.map((c) => c.runner)).toEqual(["docker"]);
+    expect(readState(main).state.entries.map((e) => [e.branch, e.tools])).toEqual([
+      ["a", undefined],
+      ["b", "passed"],
+    ]);
+  });
+
+  it("a branch whose check still runs is taken into a stack, whose run then judges it: the check is waited for no longer than usual from then on, and its red changes nothing in the queue and is told to the landing's caller", async () => {
+    const f = fake();
+    await notIdle();
+    f.toolsTests = () => tools;
+    const held: Array<string | undefined> = [];
+    f.toolsCheck = async (a) => {
+      // The rerun of its failing files on next's tree.
+      if (f.toolsCalls.length > 1) return { kind: "passed", ms: 0, link: link(8) };
+      held.push(a.worth?.());
+      while (readState(main).state.stacks.length === 0) await f.deps.sleep(f.pollMs);
+      held.push(a.worth?.());
+      return red(7, dashTest);
+    };
+
+    expect(await land("part", { hold: true, keep: false }, branchWith("part"), f.deps)).toBe(
+      LANDED,
+    );
+
+    expect(held).toEqual(["longer", "usual"]);
+    expect(f.errors.join("\n")).toContain(
+      "part stays in the queue: its stack's run goes already, and judges it",
+    );
+    expect(f.errors.join("\n")).toContain(dashTest);
+    expect(nextLog()[0]).toBe("part.txt: part");
+    expect(f.violations()).toEqual([]);
+  });
+
+  it("a red that comes while Forgejo is out of reach is told at once, and takes the branch out of the queue once Forgejo is back", async () => {
+    const f = fake();
+    await notIdle();
+    f.drives = false;
+    f.toolsTests = () => tools;
+    f.toolsCheck = async () => {
+      if (f.toolsCalls.length > 1) return { kind: "passed", ms: 0, link: link(8) };
+      f.outage(5);
+      return red(7, dashTest);
+    };
+
+    expect(await land("part", { keep: false }, branchWith("part"), f.deps)).toBe(REFUSED);
+
+    expect(f.errors.join("\n")).toContain(dashTest);
+    expect(readState(main).state.entries.map((e) => e.outcome)).toMatchObject([
+      { kind: "withdrawn", by: "check", why: link(7) },
+    ]);
+  });
+
+  it("a red of a branch landed after a waiting parent, in a test the parent breaks, isn't the branch's: its check's failing files run again on next with the parent", async () => {
+    const f = fake();
+    f.drives = false;
+    branchWith("p");
+    expect(await land("p", { keep: false }, join(root, "p"), f.deps)).toBe(LANDED);
+    const child = join(root, "c");
+    git(["worktree", "add", "-q", "-b", "c", child, "p"], main);
+    commit(child, "c.txt", "c");
+    git(["push", "-q", "forgejo", "c"], child);
+    f.toolsTests = () => tools;
+    f.toolsCheck = async () => red(7, dashTest);
+
+    expect(await land("c", { keep: false, after: "p" }, child, f.deps)).toBe(LANDED);
+
+    expect(f.toolsCalls.map((c) => treeOf(c.sha))).toEqual([treeOf("c"), treeOf("p")]);
+    expect(f.lines.join("\n")).toContain("fail on next with p, so they are not the branch's");
+  });
 });
