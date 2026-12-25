@@ -599,6 +599,36 @@ export const ChoicesReach = enumOf("ChoicesReach", {
 // takes the current versions or a Retry; its row is its own until then.
 export const Handed = struct({ choice: ChoiceKey, to: SavedLayer, waits: opt(Yes) });
 
+// A result as its task shows it: its state, its files' sizes and how good its
+// media file is.  `size`: the bytes of the result's files as Library records
+// them, extras included (a later task's too), kept after the files are deleted
+// or removed.  `images`: how many of its main output's files are each one
+// image, as a post's are, its attached files and videos aside, which a client
+// says with `imagesSize`, their bytes, not `size`'s; absent below two, where
+// the size alone says it.
+export const MadeResult = struct({
+  ref: ResultOne,
+  state: RecordedState,
+  size: opt(Bytes),
+  images: opt(Count),
+  imagesSize: opt(Bytes),
+  // The one media file the result holds, as it arrived, read from the
+  // file itself: its bytes and its codec, and as `height` its picture
+  // size, what `1080p` names, beside the picture's own `width` and
+  // `lines`, its height in pixels: a wide film at 1920 by 804 says 1080,
+  // 1920 and 804.  Absent for a result of several files, such as a
+  // post's images or a split's chapters.
+  media: opt(
+    struct({
+      size: Bytes,
+      height: opt(Schema.Int),
+      width: opt(Schema.Int),
+      lines: opt(Schema.Int),
+      codec: opt(VideoCodec),
+    }),
+  ),
+});
+
 export const TaskRecord = record("task", SiteText, TaskOne, {
   // `choices`: the layer this task's own answers, actions and edits write,
   // as stored, which is its add's when it is its add's only task
@@ -723,37 +753,8 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   outputs: arr(Output),
   // The newest result it made, once it has ended, with that result's state,
   // which may change after it ended; absent for a task that made none, such
-  // as one that ended as a duplicate.  `size`: the bytes of the result's
-  // files as Library records them, extras included (a later task's too),
-  // kept after the files are deleted or removed.
-  // `images`: how many of its main output's files are each one image, as
-  // a post's are, its attached files and videos aside, which a client says
-  // with `imagesSize`, their bytes, not `size`'s; absent below two, where
-  // the size alone says it.
-  result: opt(
-    struct({
-      ref: ResultOne,
-      state: RecordedState,
-      size: opt(Bytes),
-      images: opt(Count),
-      imagesSize: opt(Bytes),
-      // The one media file the result holds, as it arrived, read from the
-      // file itself: its bytes and its codec, and as `height` its picture
-      // size, what `1080p` names, beside the picture's own `width` and
-      // `lines`, its height in pixels: a wide film at 1920 by 804 says 1080,
-      // 1920 and 804.  Absent for a result of several files, such as a
-      // post's images or a split's chapters.
-      media: opt(
-        struct({
-          size: Bytes,
-          height: opt(Schema.Int),
-          width: opt(Schema.Int),
-          lines: opt(Schema.Int),
-          codec: opt(VideoCodec),
-        }),
-      ),
-    }),
-  ),
+  // as one that ended as a duplicate.
+  result: opt(MadeResult),
   // Every choice resolved, the library type the planner picked included.
   resolved: ResolvedChoices,
   // The pin it reads every layer at, and the layers newer versions would

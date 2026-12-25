@@ -267,7 +267,7 @@ describe("the reads", () => {
     ]);
   });
 
-  it("name the next call from a wait's answer by its shape: wait again unsettled, else find those on a person, else find the waited tasks", async () => {
+  it("name the next call from a wait's answer by its shape: wait again unsettled, else find those on a person, else none where the answer says what was made, else find the waited tasks", async () => {
     const onPerson = (count: number) => ({
       count,
       of: { _tag: "task", where: { ids: ["t2"] } },
@@ -285,6 +285,10 @@ describe("the reads", () => {
       tool: "find",
       arguments: { of: { _tag: "task", where: { ids: ["t2"] } } },
     });
+    const made = { count: 1, had: 0, size: 1, folders: 1, each: [], lists: [] };
+    expect(await next({ settled: true, groups: [], onPerson: onPerson(0), made }, add)).toBe(
+      undefined,
+    );
     expect(await next({ settled: true, groups: [], onPerson: onPerson(0) }, add)).toEqual({
       tool: "find",
       arguments: { of: { _tag: "task", where: { add: ["a1"] } }, fields: expect.any(Array) },
@@ -293,6 +297,47 @@ describe("the reads", () => {
       tool: "find",
       arguments: { of: { _tag: "task", where: { under: ["t1"] } }, fields: expect.any(Array) },
     });
+  });
+
+  it("a wait on 3,000 downloads answers in no more than one on 30, its failures and what the rest brought whole", async () => {
+    // Hand-written, modeled on the core's wait on a playlist (contract `WaitAnswer`).
+    const of = (n: number, at = 0) => ({
+      _tag: "task",
+      where: { ids: Array.from({ length: n }, (_, i) => `t_${String(at + i).padStart(16, "0")}`) },
+    });
+    const answer = (n: number) => ({
+      settled: true,
+      groups: [
+        { key: { state: "done" }, count: n - 12, of: of(n - 12) },
+        { key: { state: "failed", failure: "gone" }, count: 12, of: of(12, n) },
+      ],
+      onPerson: {
+        count: 12,
+        of: of(12, n),
+        tasks: of(12, n).where.ids.map((id) => ({
+          ref: { _tag: "task", id },
+          title: "A video",
+          message: "A video: Failed: Removed at its site",
+          state: { _tag: "failed", failure: { code: "gone", message: "Removed at its site" } },
+        })),
+      },
+      made: {
+        count: n - 12,
+        had: 0,
+        size: 1_000_000 * n,
+        folder: "/films",
+        folders: 1,
+        notices: { count: 0, of: { _tag: "task", where: { add: ["a1"] } }, most: [] },
+        lists: [],
+      },
+    });
+    const said = async (n: number) =>
+      (await run("wait", { ref: { _tag: "add", key: "a1" } }, recording(() => answer(n)).core))
+        .result.structuredContent as any;
+    const [few, many] = [await said(30), await said(3_000)];
+    expect(JSON.stringify(many).length).toBeLessThanOrEqual(JSON.stringify(few).length + 20);
+    expect(many.made.count).toBe(2_988);
+    expect(many.onPerson.tasks).toHaveLength(12);
   });
 
   // Bug: past one result, the whole answer was replaced with too_big.

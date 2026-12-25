@@ -2140,7 +2140,6 @@
       "stillGoing": "Hâlâ sürüyor: bekleme zaman aşımına uğradı",
       "doneTask": "{had, select, true {{title}: zaten vardı, bu yüzden hiçbir şey yeniden indirilmedi} other {{title}}}",
       "moreFiles": "{count, plural, one {ve # dosya daha} other {ve # dosya daha}}",
-      "allDone": "{listed, select, yes {{count, plural, one {Toplam # tamamlandı: {command}} other {Toplam # tamamlandı: {command}}}} other {{count, plural, one {Toplam # tamamlandı} other {Toplam # tamamlandı}}}}",
       "taskRef": "görev {id}",
       "continuesTask": "{sized, select, yes {Görev {id} devam ediyor: aynı dosya, {done} / {size} korunuyor} other {{known, select, yes {Görev {id} devam ediyor: aynı dosya, {done} korunuyor} other {Görev {id} devam ediyor: aynı dosya}}}}",
       "anotherFile": "{sized, select, yes {Bu başka bir dosya: bunun boyutu {size}, {id} numaralı görevin dosya boyutu {yours}. Hiçbir şey değiştirilmedi.} other {Bu başka bir dosya. Hiçbir şey değiştirilmedi.}}",

@@ -2140,7 +2140,6 @@
       "stillGoing": "Ainda em andamento: o tempo de espera acabou",
       "doneTask": "{had, select, true {{title}: já tinha sido baixado, então nada foi baixado de novo} other {{title}}}",
       "moreFiles": "{count, plural, one {e mais # arquivo} many {e mais # de arquivos} other {e mais # arquivos}}",
-      "allDone": "{listed, select, yes {{count, plural, one {# concluído no total: {command}} many {# concluídos no total: {command}} other {# concluídos no total: {command}}}} other {{count, plural, one {# concluído no total} many {# concluídos no total} other {# concluídos no total}}}}",
       "taskRef": "tarefa {id}",
       "continuesTask": "{sized, select, yes {Continua a tarefa {id}: o mesmo arquivo, {done} de {size} guardados} other {{known, select, yes {Continua a tarefa {id}: o mesmo arquivo, {done} guardados} other {Continua a tarefa {id}: o mesmo arquivo}}}}",
       "anotherFile": "{sized, select, yes {Esse é outro arquivo: ele tem {size}, o da tarefa {id} tem {yours}. Nada foi alterado.} other {Esse é outro arquivo. Nada foi alterado.}}",

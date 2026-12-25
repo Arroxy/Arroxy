@@ -2140,7 +2140,6 @@
       "stillGoing": "Läuft noch: Zeitüberschreitung beim Warten",
       "doneTask": "{had, select, true {{title}: bereits vorhanden, daher wurde nichts erneut heruntergeladen} other {{title}}}",
       "moreFiles": "{count, plural, one {und # weitere Datei} other {und # weitere Dateien}}",
-      "allDone": "{listed, select, yes {{count, plural, one {Insgesamt # fertig: {command}} other {Insgesamt # fertig: {command}}}} other {{count, plural, one {Insgesamt # fertig} other {Insgesamt # fertig}}}}",
       "taskRef": "Aufgabe {id}",
       "continuesTask": "{sized, select, yes {Setzt Aufgabe {id} fort: dieselbe Datei, {done} von {size} bleiben erhalten} other {{known, select, yes {Setzt Aufgabe {id} fort: dieselbe Datei, {done} bleiben erhalten} other {Setzt Aufgabe {id} fort: dieselbe Datei}}}}",
       "anotherFile": "{sized, select, yes {Das ist eine andere Datei: Sie ist {size} groß, die von Aufgabe {id} {yours}. Es wurde nichts geändert.} other {Das ist eine andere Datei. Es wurde nichts geändert.}}",

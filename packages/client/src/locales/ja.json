@@ -2140,7 +2140,6 @@
       "stillGoing": "実行中：待機がタイムアウトしました",
       "doneTask": "{had, select, true {{title}：すでにあるため、再ダウンロードしませんでした} other {{title}}}",
       "moreFiles": "{count, plural, other {ほか#個のファイル}}",
-      "allDone": "{listed, select, yes {{count, plural, other {合計#件完了：{command}}}} other {{count, plural, other {合計#件完了}}}}",
       "taskRef": "タスク {id}",
       "continuesTask": "{sized, select, yes {タスク {id} を続行します：同じファイル、{done} / {size} を保持} other {{known, select, yes {タスク {id} を続行します：同じファイル、{done} を保持} other {タスク {id} を続行します：同じファイル}}}}",
       "anotherFile": "{sized, select, yes {これは別のファイルです：このファイルは {size}、タスク {id} のファイルは {yours} です。何も変更していません。} other {これは別のファイルです。何も変更していません。}}",

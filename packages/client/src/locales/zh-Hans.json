@@ -2140,7 +2140,6 @@
       "stillGoing": "仍在进行：等待超时",
       "doneTask": "{had, select, true {{title}：已有此文件，因此未重新下载} other {{title}}}",
       "moreFiles": "{count, plural, other {另有 # 个文件}}",
-      "allDone": "{listed, select, yes {{count, plural, other {共完成 # 项：{command}}}} other {{count, plural, other {共完成 # 项}}}}",
       "taskRef": "任务 {id}",
       "continuesTask": "{sized, select, yes {继续任务 {id}：同一文件，已保留 {done}，共 {size}} other {{known, select, yes {继续任务 {id}：同一文件，已保留 {done}} other {继续任务 {id}：同一文件}}}}",
       "anotherFile": "{sized, select, yes {这是另一个文件：它的大小为 {size}，任务 {id} 的文件大小为 {yours}。未做任何更改。} other {这是另一个文件。未做任何更改。}}",

@@ -19220,6 +19220,116 @@ it.effect(
     }),
 );
 
+// What whoever waited tells the person (contract calls.ts, WaitAnswer's `made`).
+it.effect(
+  "a settled wait says what its downloads brought: a few one by one, with files, quality and what each lacks, one already had counted apart and one deleted since with no path; more by their number, and how many lack the same, which its ref finds; subtitles alone by their files",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      // Adds a link for each of `arrivals`, an item and the height it arrives
+      // at, all picked at 1080p, and downloads them one after another, but one
+      // an earlier add downloaded.
+      const gotten = new Set<string>();
+      const add = (
+        name: string,
+        arrivals: ReadonlyArray<readonly [string, number]>,
+        sub?: string,
+      ) =>
+        Effect.gen(function* () {
+          const added = yield* h.call("add", {
+            inputs: arrivals.map((_, i) => ({
+              _tag: "link",
+              url: `https://fake.test/${name}${i}`,
+            })),
+            choices: { folder, "embed.cover": false, duplicates: "skip_present" },
+          });
+          const ids = added["tasks"].map((t: Rec) => t["ref"]["id"]) as Array<string>;
+          if (sub !== undefined) yield* h.write(ids[1]!, { choices: { folder: sub } });
+          for (const [item, height] of arrivals) {
+            const c = yield* Queue.take(h.probes);
+            const had = gotten.has(item);
+            gotten.add(item);
+            h.passArrived.next = { height, videoCodec: "h264" };
+            yield* h.probed(c, servedIn("h264"), "fake", item);
+            if (!had) yield* h.fetched(yield* Queue.take(h.fetches));
+            yield* h.until(c.step.task, (r) => r["state"]["_tag"] === "done");
+          }
+          return { ids, ref: { _tag: "add", key: added["add"]["key"] } };
+        });
+      const before = yield* add("z", [["zero", 1080]]);
+      const earlier = (yield* h.call("wait", { ref: before.ref }))["made"]["each"][0];
+      const few = yield* add(
+        "a",
+        [
+          ["one", 1080],
+          ["two", 720],
+          ["zero", 1080],
+        ],
+        path.join(folder, "sub"),
+      );
+      const { made } = yield* h.call("wait", { ref: few.ref });
+      expect(made).toMatchObject({ count: 2, had: 1, folders: 2, lists: [] });
+      const [one, two, again] = few.ids.map((id) =>
+        made["each"].find((d: Rec) => d["ref"]["id"] === id),
+      ) as [Rec, Rec, Rec];
+      expect(path.dirname(one["files"][0])).toBe(made["folder"]);
+      expect(one).toMatchObject({
+        result: { state: "present", media: { height: 1080 } },
+        notices: [],
+      });
+      expect(two["result"]["media"]["height"]).toBe(720);
+      expect(two["notices"]).toMatchObject([
+        { code: "quality_below", params: { picked: "1080p", arrived: "720p" } },
+      ]);
+      expect(again).toMatchObject({ had: true, files: earlier["files"], notices: [] });
+
+      yield* h.call("remove", { batch: [{ ref: one["result"]["ref"] }] });
+      const since = (yield* h.call("wait", { ref: few.ref }))["made"]["each"];
+      expect(since.find((d: Rec) => d["ref"]["id"] === few.ids[0])).toMatchObject({
+        files: [],
+        result: { state: "deleted" },
+      });
+
+      const many = yield* add(
+        "b",
+        Array.from({ length: 11 }, (_, i) => [`m${i}`, i < 2 ? 720 : 1080] as const),
+      );
+      const all = (yield* h.call("wait", { ref: many.ref }))["made"];
+      expect(all["each"]).toBeUndefined();
+      expect(all).toMatchObject({
+        count: 11,
+        had: 0,
+        folders: 1,
+        notices: { count: 2, most: [{ code: "quality_below", count: 2 }] },
+      });
+      const lacking = yield* h.call("find", { of: all["notices"]["of"] });
+      expect(lacking["records"].map((r: Rec) => r["ref"]["id"]).sort()).toEqual(
+        many.ids.slice(0, 2).sort(),
+      );
+
+      // Subtitles alone are the download's main files, each track one.
+      const subs = path.join(h.dir, "subs");
+      const { id } = yield* h.add({
+        choices: { folder: subs, kind: "subtitles", "subtitles.languages": ["en", "de"] },
+      });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const tracks = (yield* h.call("wait", { ref: { _tag: "task", id } }))["made"];
+      expect(tracks).toMatchObject({
+        count: 1,
+        folders: 1,
+        folder: path.join(path.dirname(made["folder"]), "subs"),
+      });
+      expect(tracks["size"]).toBeGreaterThan(0);
+      expect(tracks["each"][0]["files"].map((f: string) => path.basename(f)).sort()).toEqual([
+        "One [one].de.srt",
+        "One [one].en.srt",
+      ]);
+    }),
+);
+
 // An add's `where` names adds, whose tasks the wait follows (contract
 // calls.ts, WaitAnswer): read as a task's, it named tasks by add keys.
 it.effect(

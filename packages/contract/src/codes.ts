@@ -1913,6 +1913,58 @@ export const notices = {
     path: OwnText,
   }),
 };
+/**
+ * The notices whoever waited for a download hears as it ends (`WaitAnswer`'s
+ * `made`): what its files have less of than was asked, or that they need a
+ * second look.  The rest, such as a shortened name or a picture converted as
+ * asked, stay on its record.  A new notice that says either is named here too.
+ */
+export const endingNotices = [
+  "quality_below",
+  "subtitles_missing",
+  "subtitle_tracks_gone",
+  "subtitle_left_out",
+  "subtitle_too_large",
+  "subtitles_not_embedded",
+  "track_dropped",
+  "styles_dropped",
+  "one_sound_track",
+  "sound_tracks_left_out",
+  "only_dubbed_sound",
+  "extra_not_made",
+  "part_gone",
+  "files_skipped",
+  "live_gap",
+  "segments_missing",
+  "not_split",
+  "not_honored",
+  "taken_as_served",
+  "no_h264",
+  "picture_made_8bit",
+  "picture_made_8bit_sdr",
+  "picture_made_8bit_retagged",
+  "container_may_not_play",
+  "container_replaced",
+  "container_forced",
+  "loudness_not_tagged",
+  "site_proof_missing",
+  "formats_streamed_only",
+  "rework_not_made",
+  "old_file_kept",
+  "started_over",
+  "started_over_drive",
+  "mark_not_kept",
+] as const satisfies ReadonlyArray<keyof typeof notices>;
+/** The same of a list's own task: why it made nothing, or which entries it left out. */
+export const listEndingNotices = [
+  "nothing_kept",
+  "kept_first",
+  "sites_refused",
+  "entries_unrecognized",
+  "entries_wrong_kind",
+  "wrong_kind",
+  "list_not_walked",
+] as const satisfies ReadonlyArray<keyof typeof notices>;
 
 // Why a screen turned an entry away.  An entry turned away because another
 // entry of the add with the same item was, under the same choices about

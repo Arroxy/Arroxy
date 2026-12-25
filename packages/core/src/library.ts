@@ -8007,6 +8007,38 @@ export const makeLibrary = (
         (rows) => new Map(rows.map((r) => [r.id, r.size])),
       ),
 
+    // Where the main files of `results` are: how many folders hold them, and
+    // the deepest that holds them all, itself or in folders inside it; none
+    // where they are on several volumes, share only a volume's root, or are on
+    // one that isn't mounted.  Files removed or not found count for nothing.
+    foldersOf: (results: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        const rows = yield* sql<{ volume: string; path: string }>`
+          SELECT f.volume, f.path FROM library_files f JOIN library_results r ON r.id = f.result
+          WHERE f.result IN (SELECT value FROM json_each(${JSON.stringify(results)}))
+            AND f.output = 'media' AND f.not_found IS NULL AND r.deleted IS NULL`;
+        const dirs = new Map(
+          rows.map((f) => {
+            const dir = path.dirname(f.path);
+            return [`${f.volume} ${dir}`, { volume: f.volume, dir }] as const;
+          }),
+        );
+        const all = [...dirs.values()];
+        const [first] = all;
+        if (first === undefined || all.some((d) => d.volume !== first.volume))
+          return { count: all.length };
+        let shared = first.dir.split(path.sep);
+        for (const { dir } of all) {
+          const parts = dir.split(path.sep);
+          const differs = shared.findIndex((p, i) => p !== parts[i]);
+          if (differs >= 0) shared = shared.slice(0, differs);
+        }
+        const within = shared.join(path.sep);
+        if (within === "" || within === ".") return { count: all.length };
+        const at = yield* host.at(first.volume, within, 0, false);
+        return { count: all.length, ...(at._tag === "mounted" ? { folder: at.path } : {}) };
+      }),
+
     // The newest of `results`, with its state by `stateOf`'s rule, its
     // files' recorded bytes and, from two up, how many of its media files
     // are each one image (an `image:<n>` part alone, `partId`'s form);

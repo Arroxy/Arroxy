@@ -7698,9 +7698,17 @@
         "text": "{count, plural, one {and # more file} other {and # more files}}",
         "note": "Line under the first few file paths of one finished download, when it made more files than are listed. {count} is how many are not listed."
       },
-      "allDone": {
-        "text": "{listed, select, yes {{count, plural, one {# done in all: {command}} other {# done in all: {command}}}} other {{count, plural, one {# done in all} other {# done in all}}}}",
-        "note": "Line after the first few finished downloads printed when waiting for downloads ends, when more finished than are listed. {count} is how many finished in all, those listed included; {listed} is yes when {command} follows, the command that lists them all, kept as written."
+      "inFolder": {
+        "text": "{known, select, yes {{count, plural, one {{size} in {folder}} other {{size} in # folders in {folder}}}} other {{count, plural, one {{size} in one folder} other {{size} in # folders}}}}",
+        "note": "Line printed when waiting for many downloads ends: how much they brought and where it is. {size} is their size together, such as 38.2 MB; {count} is how many folders the files are in; {known} is yes when {folder} is given, the path of the one folder they are in or, with more, the folder that holds them all, kept as written."
+      },
+      "hadOfThem": {
+        "text": "{count, plural, one {# of them you already had, so it wasn't downloaded again} other {# of them you already had, so they weren't downloaded again}}",
+        "note": "Line under it: {count} of the links led to something already downloaded before, so Arroxy downloaded nothing for them."
+      },
+      "noticeCount": {
+        "text": "{count, plural, one {# of them: {words}} other {# of them: {words}}}",
+        "note": "Line under it: {count} is how many of the finished downloads the same thing holds for, {words} what it is, a sentence of its own, such as: Arrived at 720p, below the 1080p picked."
       },
       "taskRef": {
         "text": "task {id}",

@@ -2140,7 +2140,6 @@
       "stillGoing": "仍在進行：等待逾時",
       "doneTask": "{had, select, true {{title}：此項目已存在，因此未重新下載} other {{title}}}",
       "moreFiles": "{count, plural, other {另有 # 個檔案}}",
-      "allDone": "{listed, select, yes {{count, plural, other {共完成 # 項：{command}}}} other {{count, plural, other {共完成 # 項}}}}",
       "taskRef": "工作 {id}",
       "continuesTask": "{sized, select, yes {繼續工作 {id}：同一個檔案，已保留 {done}，共 {size}} other {{known, select, yes {繼續工作 {id}：同一個檔案，已保留 {done}} other {繼續工作 {id}：同一個檔案}}}}",
       "anotherFile": "{sized, select, yes {這是另一個檔案：它的大小是 {size}，工作 {id} 的檔案則是 {yours}。未做任何變更。} other {這是另一個檔案。未做任何變更。}}",

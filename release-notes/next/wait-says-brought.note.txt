@@ -1,0 +1,1 @@
+When an AI agent, arroxy add or arroxy task wait waits for your downloads, it now hears what came: how many, where their files are, and what came out less than you asked for, such as a lower quality or missing subtitles.

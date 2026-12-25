@@ -2140,7 +2140,6 @@
       "stillGoing": "Toujours en cours : délai d'attente dépassé",
       "doneTask": "{had, select, true {{title} : déjà présent, rien n'a donc été téléchargé à nouveau} other {{title}}}",
       "moreFiles": "{count, plural, one {et # autre fichier} many {et # d'autres fichiers} other {et # autres fichiers}}",
-      "allDone": "{listed, select, yes {{count, plural, one {# terminé au total : {command}} many {# terminés au total : {command}} other {# terminés au total : {command}}}} other {{count, plural, one {# terminé au total} many {# terminés au total} other {# terminés au total}}}}",
       "taskRef": "tâche {id}",
       "continuesTask": "{sized, select, yes {La tâche {id} reprend : même fichier, {done} sur {size} conservés} other {{known, select, yes {La tâche {id} reprend : même fichier, {done} conservés} other {La tâche {id} reprend : même fichier}}}}",
       "anotherFile": "{sized, select, yes {C’est un autre fichier : il fait {size} ; celui de la tâche {id} fait {yours}. Rien n’a été modifié.} other {C’est un autre fichier. Rien n’a été modifié.}}",

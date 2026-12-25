@@ -2140,7 +2140,6 @@
       "stillGoing": "Ещё выполняются: время ожидания истекло",
       "doneTask": "{had, select, true {{title}: файл уже существовал, поэтому ничего не загружено повторно} other {{title}}}",
       "moreFiles": "{count, plural, one {и ещё # файл} few {и ещё # файла} many {и ещё # файлов} other {и ещё # файла}}",
-      "allDone": "{listed, select, yes {{count, plural, one {Всего завершено: # — {command}} few {Всего завершено: # — {command}} many {Всего завершено: # — {command}} other {Всего завершено: # — {command}}}} other {{count, plural, one {Всего завершено: #} few {Всего завершено: #} many {Всего завершено: #} other {Всего завершено: #}}}}",
       "taskRef": "задача {id}",
       "continuesTask": "{sized, select, yes {Продолжается задача {id}: тот же файл, сохранено {done} из {size}} other {{known, select, yes {Продолжается задача {id}: тот же файл, сохранено {done}} other {Продолжается задача {id}: тот же файл}}}}",
       "anotherFile": "{sized, select, yes {Это другой файл: его размер — {size}, а размер файла задачи {id} — {yours}. Ничего не изменено.} other {Это другой файл. Ничего не изменено.}}",

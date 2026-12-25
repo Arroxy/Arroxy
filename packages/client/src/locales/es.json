@@ -2140,7 +2140,6 @@
       "stillGoing": "Siguen en curso: se agotó el tiempo de espera",
       "doneTask": "{had, select, true {{title}: ya existía, así que no se volvió a descargar nada} other {{title}}}",
       "moreFiles": "{count, plural, one {y # archivo más} many {y # de archivos más} other {y # archivos más}}",
-      "allDone": "{listed, select, yes {{count, plural, one {# terminada en total: {command}} many {# terminadas en total: {command}} other {# terminadas en total: {command}}}} other {{count, plural, one {# terminada en total} many {# terminadas en total} other {# terminadas en total}}}}",
       "taskRef": "tarea {id}",
       "continuesTask": "{sized, select, yes {Continúa la tarea {id}: el mismo archivo, {done} de {size} conservados} other {{known, select, yes {Continúa la tarea {id}: el mismo archivo, {done} conservados} other {Continúa la tarea {id}: el mismo archivo}}}}",
       "anotherFile": "{sized, select, yes {Ese es otro archivo: pesa {size} y el de la tarea {id}, {yours}. No se cambió nada.} other {Ese es otro archivo. No se cambió nada.}}",

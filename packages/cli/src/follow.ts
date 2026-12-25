@@ -14,13 +14,14 @@ import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { linksFoundIn, typedLink } from "@arroxy/client/links";
 import { actsUnder, wholeOver } from "@arroxy/client/question";
 import type { SchemaView } from "@arroxy/client/schema";
-import { checksLink, keptOf, turnedAway } from "@arroxy/client/status";
+import { checksLink, keptOf } from "@arroxy/client/status";
 import { dayAhead, startTimeAhead } from "@arroxy/client/startTime";
 import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
 import { type Coded, codeKey } from "@arroxy/client/text";
 import { commandLine, jsonTyped } from "@arroxy/os/commandLine";
 import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
+import { recordedStates } from "@arroxy/contract/base";
 import { AddReport, WaitAnswer } from "@arroxy/contract/calls";
 import type { Read } from "@arroxy/contract/codec";
 import { failures, fill, type notices, skips } from "@arroxy/contract/codes";
@@ -294,104 +295,6 @@ const restingLines = (wait: Wait, w: Wording) =>
     return lines;
   });
 
-// The list tasks a wait on `ref` follows, as the core's wait takes its tasks:
-// an add's, or those under the tasks it names, themselves included; none
-// where it names no list, which alone has tasks under it.  Found from the ref,
-// since the wait's groups leave out a done list's own task.  A set of adds,
-// which no command makes but only a ref typed as JSON, gives none.
-const listTasksOf = (ref: Obj) =>
-  Effect.gen(function* () {
-    const core = yield* Core;
-    const lists = (where: Obj): Obj => ({ _tag: "task", where: { ...where, listTask: true } });
-    if (ref["_tag"] === "add") return "key" in ref ? lists({ add: [ref["key"]] }) : undefined;
-    if ("id" in ref) return lists({ under: [ref["id"]] });
-    const where = (ref["where"] as Obj | undefined) ?? {};
-    if (where["listTask"] === false) return undefined;
-    const page = (yield* core.call("find", { of: lists(where), fields: ["message"] })) as Obj;
-    const tops = (page["projected"] as ReadonlyArray<Obj> | undefined) ?? [];
-    return tops.length === 0
-      ? undefined
-      : lists({ under: tops.map((t) => (t["ref"] as Obj)["id"]) });
-  });
-
-// What a settled wait's tasks say of themselves: of each list task it follows,
-// the notices that say why it made nothing or left entries out, or offer a
-// fix, of which only the list task's own record tells; and of the downloads
-// its groups count, what happened to their files.  Each by its id and name,
-// the notice in the catalog's words and, under it, the command of each fix it
-// offers.
-// What happened to a file itself.
-const ofAFile = ["started_over", "started_over_drive", "mark_not_kept"];
-// What any download's file lacks of what was asked.
-const notInFile = ["one_sound_track", "sound_tracks_left_out"];
-// A notice is said when it says why or offers a fix.
-const worthSaying = (n: Obj) =>
-  turnedAway.has(String(n["code"])) ||
-  ofAFile.includes(String(n["code"])) ||
-  notInFile.includes(String(n["code"])) ||
-  ((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).length > 0;
-const settledNotices = (wait: Wait, ref: Obj, w: Wording) =>
-  Effect.gen(function* () {
-    const core = yield* Core;
-    const offered = yield* Offered;
-    const listed = yield* listTasksOf(ref);
-    const lists =
-      listed === undefined
-        ? []
-        : (((yield* core.call("find", { of: listed })) as Obj)["records"] as
-            | ReadonlyArray<Obj>
-            | undefined);
-    // What happened to a file itself, such as that it started over, and what
-    // any download's file lacks, where they are few enough to say for each.
-    const files: Array<Obj> = [];
-    for (const g of wait.groups) {
-      if ((g.of as Obj)["_tag"] !== "task" || g.count > 20) continue;
-      const page = (yield* core.call("find", {
-        of: g.of,
-        fields: ["name", "summary", "notices"],
-      })) as Obj;
-      for (const p of (page["projected"] as ReadonlyArray<Obj> | undefined) ?? []) {
-        const { name, summary, notices } = p["fields"] as Obj;
-        const codes =
-          (summary as Obj | undefined)?.["sort"] === undefined
-            ? notInFile
-            : [...ofAFile, ...notInFile];
-        files.push({
-          _tag: "task",
-          ref: p["ref"],
-          name,
-          notices: ((notices as ReadonlyArray<Obj> | undefined) ?? []).filter((n) =>
-            codes.includes(String(n["code"])),
-          ),
-        });
-      }
-    }
-    const lines: Array<string> = [];
-    const seen = new Set<string>();
-    for (const t of [...(lists ?? []), ...files]) {
-      const id = String((t["ref"] as Obj).id);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      const title = String(t["name"] ?? "");
-      for (const n of (t["notices"] as ReadonlyArray<Obj> | undefined) ?? []) {
-        if (!worthSaying(n)) continue;
-        lines.push(
-          say("follow.taskNotice", {
-            id,
-            titled: title !== "",
-            title,
-            words: w.code("notice", n as Coded),
-          }),
-          // The command that sends each fix it offers.
-          ...((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).map(
-            (a) => `  ${actionText(w, a, offered?.(t, a))}`,
-          ),
-        );
-      }
-    }
-    return lines;
-  });
-
 /** That a stopped download starts over at its site, while that still matters. */
 export const restartLine = (task: Obj): ReadonlyArray<string> =>
   (task["summary"] as Obj | undefined)?.["restarts"] === true &&
@@ -412,79 +315,112 @@ const fileLines = (task: Obj, w: Wording): ReadonlyArray<string> => {
   ];
 };
 
-// What a settled wait made, as finding the file is the job after it: each
-// download it ended done, the first few by name, one that ended as a
-// duplicate saying it was already had, each with the first files its
-// delivered outputs list, the main output's first, a link's own file with
-// what it is (`fileLines`); then, when there are
-// more, how many in all and, for the wait of an add or of one task, the
-// command that lists them all.  A list's own task makes no file of its own.
-const DONE_SHOWN = 10;
-const FILES_SHOWN = 3;
-const doneFiles = (wait: Wait, ref: Obj, w: Wording) =>
+// A notice of the download or list `t` in the catalog's words and, under it,
+// the command of each fix it offers.
+const noticeSaid = (t: { readonly ref: unknown; readonly title: string }, n: Obj, w: Wording) =>
   Effect.gen(function* () {
+    const offered = yield* Offered;
+    // Its command names the notice it comes from, which the record holds.
+    const record = { _tag: "task", ref: t.ref, notices: [n] };
+    return [
+      say("follow.taskNotice", {
+        id: String((t.ref as Obj)["id"]),
+        titled: t.title !== "",
+        title: t.title,
+        words: w.code("notice", n as Coded),
+      }),
+      ...((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).map(
+        (a) => `  ${actionText(w, a, offered?.(record, a))}`,
+      ),
+    ];
+  });
+
+// What a settled wait's downloads brought, as finding the file is the job
+// after it (`WaitAnswer`'s `made`): a few each by its title, with its files
+// and how good they are; more by their folder, how many lack something and,
+// for the wait of an add or of one task, the command that lists those, or all
+// of them where none does; none where only ids name them, as a link that went
+// on with another add's download has it.
+// Then what the downloads lack and what the lists left out.
+const madeLines = (wait: Wait, ref: Obj, w: Wording) =>
+  Effect.gen(function* () {
+    const { made } = wait;
+    if (made === undefined) return [];
     const core = yield* Core;
     const lines: Array<string> = [];
-    // As a person types them: the core's groups name their tasks by id.
-    const whose =
-      ref["_tag"] === "add" && typeof ref["key"] === "string"
-        ? ["--request", ref["key"]]
-        : typeof ref["id"] === "string"
-          ? ["--under", ref["id"]]
-          : undefined;
-    for (const g of wait.groups) {
-      const of = g.of as Obj;
-      if ((g.key as Obj)["state"] !== "done" || g.count === 0 || of["_tag"] !== "task") continue;
-      const where = (of["where"] as Obj | undefined) ?? {};
-      const page = (yield* core.call("find", {
-        of: { ...of, where: { ...where, listTask: false } },
-        page: { limit: DONE_SHOWN },
-      })) as Obj;
-      const records = (page["records"] as ReadonlyArray<Obj> | undefined) ?? [];
-      for (const t of records) {
-        const outputs = (t["outputs"] as ReadonlyArray<Obj> | undefined) ?? [];
-        const files = [
-          ...outputs.filter((o) => o["output"] === "media"),
-          ...outputs.filter((o) => o["output"] !== "media"),
-        ].flatMap((o) =>
-          o["state"] === "delivered"
-            ? ((o["files"] as ReadonlyArray<string> | undefined) ?? [])
-            : [],
-        );
-        const had = ((t["notices"] as ReadonlyArray<Obj> | undefined) ?? []).some(
-          (n) => n["code"] === "duplicate",
-        );
-        lines.push(
-          `  ${say("follow.doneTask", { title: String(t["name"] ?? ""), had: String(had) })}`,
-          ...(had ? [] : fileLines(t, w).map((l) => `    ${l}`)),
-          ...files.slice(0, FILES_SHOWN).map((f) => `    ${f}`),
-          ...(files.length > FILES_SHOWN
-            ? [`    ${say("follow.moreFiles", { count: files.length - FILES_SHOWN })}`]
-            : []),
-        );
-      }
-      const total = typeof page["total"] === "number" ? page["total"] : records.length;
-      if (total > records.length)
-        lines.push(
-          `  ${say("follow.allDone", {
-            count: total,
-            listed: whose === undefined ? "no" : "yes",
-            command:
-              whose === undefined
-                ? ""
-                : commandLine([
-                    "arroxy",
-                    "task",
-                    "list",
-                    ...whose,
-                    "--state",
-                    "done",
-                    "--list-task",
-                    "false",
-                  ]),
-          })}`,
-        );
+    for (const d of made.each ?? []) {
+      // What a link's own file is, and whether its profile acts on it, are its record's to say.
+      const record =
+        d.sort === undefined || d.had === true
+          ? undefined
+          : yield* core.call("get", { ref: d.ref }).pipe(Effect.orElseSucceed(() => undefined));
+      const { media, size, state } = d.result ?? {};
+      const quality = [
+        ...(media?.height === undefined ? [] : [`${media.height}p`]),
+        ...(size === undefined || record !== undefined ? [] : [formatBytes(language(), size)]),
+      ].join(", ");
+      lines.push(
+        `  ${say("follow.doneTask", { title: d.title, had: String(d.had === true) })}`,
+        ...(record === undefined ? [] : fileLines(record as Obj, w).map((l) => `    ${l}`)),
+        ...(quality === "" ? [] : [`    ${quality}`]),
+        ...(state === undefined || state === "present"
+          ? []
+          : [
+              `    ${w.value("RecordedState", state, recordedStates[state as keyof typeof recordedStates])}`,
+            ]),
+        ...d.files.map((f) => `    ${f}`),
+        ...(d.moreFiles === undefined
+          ? []
+          : [`    ${say("follow.moreFiles", { count: d.moreFiles })}`]),
+      );
     }
+    if (made.notices !== undefined) {
+      // As a person types them: the wait's ref, where it is one request or one task.
+      const whose =
+        ref["_tag"] === "add" && typeof ref["key"] === "string"
+          ? ["--request", ref["key"]]
+          : typeof ref["id"] === "string"
+            ? ["--under", ref["id"]]
+            : undefined;
+      const codes = (made.notices.of as { where?: { notice?: ReadonlyArray<string> } }).where
+        ?.notice;
+      lines.push(
+        ...(made.folders === 0
+          ? []
+          : [
+              `  ${say("follow.inFolder", {
+                known: made.folder === undefined ? "no" : "yes",
+                folder: made.folder ?? "",
+                count: made.folders,
+                size: formatBytes(language(), made.size),
+              })}`,
+            ]),
+        ...(made.had === 0 ? [] : [`  ${say("follow.hadOfThem", { count: made.had })}`]),
+        ...made.notices.most.map(
+          (n) =>
+            `  ${say("follow.noticeCount", { count: n.count, words: w.code("notice", n as Coded) })}`,
+        ),
+        ...(whose === undefined || codes === undefined
+          ? []
+          : [
+              `  ${say("report.seeThem", {
+                command: commandLine([
+                  "arroxy",
+                  "task",
+                  "list",
+                  ...whose,
+                  "--state",
+                  "done",
+                  "--list-task",
+                  "false",
+                  ...codes.flatMap((c) => ["--notice", c]),
+                ]),
+              })}`,
+            ]),
+      );
+    }
+    for (const t of [...(made.each ?? []), ...made.lists])
+      for (const n of t.notices) lines.push(...(yield* noticeSaid(t, n as Obj, w)));
     return lines;
   });
 
@@ -1429,18 +1365,11 @@ const following = (ref: Obj, timeout: number | undefined) =>
         // leaves them out.
         // Only the text says them: --json prints the wait's answer as it came.
         const settled = wait.settled && asked.length === 0 && !(yield* Json);
-        const made = settled
-          ? yield* doneFiles(wait, ref, w).pipe(Effect.orElseSucceed(() => []))
-          : [];
-        const why = settled
-          ? yield* settledNotices(wait, ref, w).pipe(Effect.orElseSucceed(() => []))
-          : [];
+        const made = settled ? yield* madeLines(wait, ref, w) : [];
         const still = settled
           ? yield* restingLines(wait, w).pipe(Effect.orElseSucceed(() => []))
           : [];
-        yield* emit("wait", json, () =>
-          [waitText(wait, ref, w), ...still, ...made, ...why].join("\n"),
-        );
+        yield* emit("wait", json, () => [waitText(wait, ref, w), ...still, ...made].join("\n"));
         for (const task of asked) yield* emitQuestion(task);
         return wait;
       }

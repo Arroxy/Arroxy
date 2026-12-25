@@ -2140,7 +2140,6 @@
       "stillGoing": "Ще триває: час очікування вичерпано",
       "doneTask": "{had, select, true {{title}: такий файл уже існував, тому нічого не завантажено повторно} other {{title}}}",
       "moreFiles": "{count, plural, one {і ще # файл} few {і ще # файли} many {і ще # файлів} other {і ще # файлу}}",
-      "allDone": "{listed, select, yes {{count, plural, one {Усього завершено: # — {command}} few {Усього завершено: # — {command}} many {Усього завершено: # — {command}} other {Усього завершено: # — {command}}}} other {{count, plural, one {Усього завершено: #} few {Усього завершено: #} many {Усього завершено: #} other {Усього завершено: #}}}}",
       "taskRef": "завдання {id}",
       "continuesTask": "{sized, select, yes {Триває завдання {id}: той самий файл, збережено {done} з {size}} other {{known, select, yes {Триває завдання {id}: той самий файл, збережено {done}} other {Триває завдання {id}: той самий файл}}}}",
       "anotherFile": "{sized, select, yes {Це інший файл: його розмір — {size}, а розмір файлу завдання {id} — {yours}. Нічого не змінено.} other {Це інший файл. Нічого не змінено.}}",

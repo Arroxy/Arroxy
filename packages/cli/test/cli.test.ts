@@ -10103,40 +10103,27 @@ it("an add, or a wait on a task or a set, that settles with a list task whose no
   const tasks = { _tag: "task", where: { ids: ["t_1"] } };
   const fix = { _tag: "add", inputs: [{ _tag: "link", url: "https://x.test/c" }] };
   const list = {
-    _tag: "task",
     ref: task7.ref,
     // A list whose site gave an empty title: the core names it by its link.
-    name: "https://x.test/c",
-    summary: { link: "https://x.test/c", title: "" },
+    title: "https://x.test/c",
     notices: [
       {
         code: "kept_first",
         params: { count: 3 },
         message: "Kept 3",
         id: "n1",
+        cause: "choice",
+        at: "2026-12-22T00:00:00Z",
         actions: [{ code: "polish", message: "Polish it", call: fix }],
       },
     ],
-  };
-  const found = (p: Obj) => {
-    const where = (p["of"] as Obj)["where"] as Obj;
-    // A set of a site's tasks names an outer list, which task 7's is in.
-    if (p["fields"] !== undefined)
-      return {
-        _tag: "projected",
-        projected:
-          where["listTask"] === true ? [{ ref: { _tag: "task", id: "t_p" }, fields: {} }] : [],
-      };
-    const [under] = (where["add"] ?? where["under"] ?? []) as ReadonlyArray<string>;
-    const holdsIt = where["listTask"] === true && ["k", "7", "t_p"].includes(under!);
-    return { _tag: "records", records: holdsIt ? [list] : [] };
   };
   for (const args of [
     ["add", "https://x.test/c"],
     ["task", "wait", "7"],
     ["task", "wait", "--site", "youtube"],
   ]) {
-    const r = await run(args, (m, p) =>
+    const r = await run(args, (m) =>
       m === "add"
         ? {
             outcome: "created",
@@ -10150,10 +10137,9 @@ it("an add, or a wait on a task or a set, that settles with a list task whose no
               settled: true,
               groups: [{ key: { state: "done" }, count: 1, of: tasks }],
               onPerson: { count: 0, of: tasks, tasks: [] },
+              made: { ...madeNothing, each: [], lists: [list] },
             }
-          : m === "find"
-            ? found(p)
-            : {},
+          : {},
     );
     expect(r.printed).toContain(
       [
@@ -10167,34 +10153,46 @@ it("an add, or a wait on a task or a set, that settles with a list task whose no
   }
 });
 
+// What a settled wait brought (contract calls.ts, WaitAnswer's `made`), of nothing.
+const madeNothing = { count: 0, had: 0, size: 0, folders: 0, lists: [] };
+
 it("a wait that ends says of a finished file that it started over, and of any download which sound tracks its file type left out", async () => {
-  // Hand-written, modeled on FindAnswer's `projected` (calls.ts) and the two notices (codes.ts).
+  // Hand-written, modeled on WaitAnswer (calls.ts) and the two notices (codes.ts).
   const of = { _tag: "task", where: { ids: ["t_a", "t_b"] } };
-  const ended = (id: string, summary: Obj, code: string, params: Obj) => ({
+  const ended = (id: string, title: string, code: string, params: Obj) => ({
     ref: { _tag: "task", id },
-    fields: {
-      name: summary["title"],
-      summary,
-      notices: [{ code, params, message: "", id: "n1", actions: [] }],
-    },
+    title,
+    files: [],
+    notices: [
+      {
+        code,
+        params,
+        message: "",
+        id: "n1",
+        cause: "site",
+        at: "2026-12-22T00:00:00Z",
+        actions: [],
+      },
+    ],
   });
-  const r = await run(["task", "wait", "t_a"], (m, p) =>
+  const r = await run(["task", "wait", "t_a"], (m) =>
     m === "wait"
-      ? { ...settled, groups: [{ key: { state: "done" }, count: 2, of }] }
-      : m === "find" && p["fields"] !== undefined
-        ? {
-            _tag: "projected",
-            projected: [
-              ended("t_a", { title: "a.zip", sort: "archive" }, "started_over", {
-                why: "file_changed",
-              }),
-              ended("t_b", { title: "A film" }, "one_sound_track", {
+      ? {
+          ...settled,
+          groups: [{ key: { state: "done" }, count: 2, of }],
+          made: {
+            ...madeNothing,
+            count: 2,
+            each: [
+              ended("t_a", "a.zip", "started_over", { why: "file_changed" }),
+              ended("t_b", "A film", "one_sound_track", {
                 container: "mp3",
                 languages: ["de", "fr"],
               }),
             ],
-          }
-        : { _tag: "records", records: [] },
+          },
+        }
+      : {},
   );
   expect(r.printed).toContain('task t_a "a.zip": Started over: the file changed at its site');
   expect(r.printed).toContain(
@@ -10202,28 +10200,32 @@ it("a wait that ends says of a finished file that it started over, and of any do
   );
 });
 
-it("an add says how it went in a person's words, and once its downloads end, each by its title with where its files are, one already had saying so, and how many in all with the command that lists them; a wait on a filtered set says how many, and --json looks up no files", async () => {
-  // Hand-written, modeled on AddReport and WaitAnswer (calls.ts), the core's
-  // wait groups naming their tasks by id (tasks.ts), and a done task's record
-  // (records.ts, `name`, `outputs`; a duplicate's notice, codes.ts).
-  const tasks = { _tag: "task", where: { ids: ["t_a", "t_b"] } };
-  const done = (
-    id: string,
-    name: string,
-    files: ReadonlyArray<string>,
-    notices: Array<Obj> = [],
-  ) => ({
-    _tag: "task",
+it("an add says how it went in a person's words, and once its downloads end, each by its title with how good it is and where its files are, one already had saying so and one deleted since saying that; many by their folder, how many lack the same and the command that lists those, none where only their ids do; it asks the core for nothing more", async () => {
+  // Hand-written, modeled on AddReport and WaitAnswer (calls.ts).
+  const tasks = { _tag: "task", where: { ids: ["t_a", "t_b", "t_c"] } };
+  const done = (id: string, title: string, more: Obj) => ({
     ref: { _tag: "task", id },
-    name,
-    notices,
-    outputs: [
-      { output: "subtitles", required: false, state: "delivered", files: [`${files[0]}.en.srt`] },
-      { output: "media", required: true, state: "delivered", files },
-    ],
+    title,
+    files: [],
+    notices: [],
+    ...more,
   });
-  const finds: Array<Obj> = [];
-  const answer = (m: string, p: Obj) =>
+  const result = (state: string, height: number) => ({
+    ref: { _tag: "result", id: "r1" },
+    state,
+    size: 38_174_174,
+    media: { size: 38_174_174, height },
+  });
+  const each = [
+    done("t_a", "Caminandes 3: Llamigos", {
+      files: ["/films/Caminandes 3.mp4", "/films/Caminandes 3.jpg", "/films/Caminandes 3.srt"],
+      moreFiles: 1,
+      result: result("present", 720),
+    }),
+    done("t_b", "Me at the zoo", { had: true, files: ["/films/Me at the zoo.mp4"] }),
+    done("t_c", "A film", { result: result("deleted", 1080) }),
+  ];
+  const answer = (made: Obj) => (m: string) =>
     m === "add"
       ? {
           outcome: "created",
@@ -10238,63 +10240,73 @@ it("an add says how it went in a person's words, and once its downloads end, eac
       : m === "wait"
         ? {
             settled: true,
-            groups: [{ key: { state: "done" }, count: 12, of: tasks }],
+            groups: [{ key: { state: "done" }, count: 3, of: tasks }],
             onPerson: { count: 0, of: tasks, tasks: [] },
+            made: { ...madeNothing, ...made },
           }
-        : m === "find" && ((p["of"] as Obj)["where"] as Obj)["listTask"] === false
-          ? (finds.push(p),
-            {
-              _tag: "records",
-              total: 12,
-              records: [
-                done("t_a", "Caminandes 3: Llamigos", [
-                  "/films/Caminandes 3.mp4",
-                  "/films/Caminandes 3.jpg",
-                  "/films/Caminandes 3.info.json",
-                ]),
-                done(
-                  "t_b",
-                  "Me at the zoo",
-                  ["/films/Me at the zoo.mp4"],
-                  [{ code: "duplicate", message: "Already had: ended as a duplicate", id: "n1" }],
-                ),
-              ],
-            })
-          : { _tag: "records", records: [] };
-  const r = await run(["add", "https://x.test/a", "https://x.test/b"], answer);
+        : {};
+  const r = await run(["add", "https://x.test/a", "https://x.test/b"], answer({ each }));
   expect(r.code).toBe(0);
   expect(r.printed).toContain("Added 2 downloads\n  task t_a\n  task t_b\n");
   expect(r.printed).toContain(
     [
-      "12 done",
+      "3 done",
       "  Caminandes 3: Llamigos",
+      "    720p, 38 MB",
       "    /films/Caminandes 3.mp4",
       "    /films/Caminandes 3.jpg",
-      "    /films/Caminandes 3.info.json",
+      "    /films/Caminandes 3.srt",
       "    and 1 more file",
       "  Me at the zoo: already had, so nothing was downloaded again",
       "    /films/Me at the zoo.mp4",
-      "    /films/Me at the zoo.mp4.en.srt",
-      "  12 done in all: arroxy task list --request k --state done --list-task false",
+      "  A film",
+      "    1080p, 38 MB",
+      "    Removed in Arroxy, its record kept",
     ].join("\n"),
   );
-  // Only the wait's own done downloads, a few, not a list's own task.
-  expect(finds).toEqual([
-    { of: { _tag: "task", where: { ids: ["t_a", "t_b"], listTask: false } }, page: { limit: 10 } },
-  ]);
-  // One task's wait lists them under it; a set named by filters, which no
-  // command here retypes, says how many alone.
-  expect((await run(["task", "wait", "t_l"], answer)).printed).toContain(
-    "  12 done in all: arroxy task list --under t_l --state done --list-task false",
+  expect(r.calls.filter((c) => c.method === "find")).toEqual([]);
+  const lots = (of: Obj) => ({
+    count: 2_988,
+    had: 100,
+    size: 38_174_174,
+    folder: "/films",
+    folders: 2,
+    notices: {
+      count: 41,
+      of,
+      most: [
+        {
+          code: "quality_below",
+          params: { picked: "1080p", arrived: "720p" },
+          message: "Arrived at 720p, below the 1080p picked",
+          count: 41,
+        },
+      ],
+    },
+  });
+  const many = answer(
+    lots({ _tag: "task", where: { add: ["k"], state: ["done"], notice: ["quality_below"] } }),
   );
-  const set = await run(["task", "wait", "--site", "youtube"], answer);
-  expect(set.printed).toContain("\n  12 done in all\n");
-  expect(set.printed).not.toContain("undefined");
-  // --json prints the wait's answer as it came, so it looks up no files.
-  finds.length = 0;
-  const json = await run(["--json", "add", "https://x.test/a"], answer);
-  expect(json.printed).not.toContain("Caminandes");
-  expect(finds).toEqual([]);
+  const said = [
+    "  38 MB in 2 folders in /films",
+    "  100 of them you already had, so they weren't downloaded again",
+    "  41 of them: Arrived at 720p, below the 1080p picked",
+  ].join("\n");
+  expect((await run(["add", "https://x.test/a"], many)).printed).toContain(
+    `${said}\n  See them: arroxy task list --request k --state done --list-task false --notice quality_below`,
+  );
+  expect((await run(["task", "wait", "t_l"], many)).printed).toContain(
+    `${said}\n  See them: arroxy task list --under t_l --state done --list-task false --notice quality_below`,
+  );
+  // Known by their ids alone, as where a link went on with another add's
+  // download, no filter of the add's lists them, so no command does.
+  const byIds = await run(["add", "https://x.test/a"], answer(lots(tasks)));
+  expect(byIds.printed).toContain(said);
+  expect(byIds.printed).not.toContain("See them");
+  // A set named by filters, which no command here retypes, names none.
+  const set = await run(["task", "wait", "--site", "youtube"], many);
+  expect(set.printed).toContain(said);
+  expect(set.printed).not.toContain("See them");
   // Nothing added says so, rather than a code and a count of none.
   const none = await run(["add", "notalink"], () => ({
     outcome: "refused",

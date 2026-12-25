@@ -80,6 +80,8 @@ import {
   ignored as ignoredCodes,
   needs,
   notices,
+  endingNotices,
+  listEndingNotices,
   reasons,
   inactive as inactiveCodes,
   skips,
@@ -95,6 +97,7 @@ import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contr
 import { choiceOptions, noneKeys, profileHolds } from "@arroxy/contract/choices";
 import { compareNames } from "@arroxy/contract/order";
 import type { remakeNotBuilt } from "@arroxy/contract/plan";
+import { MADE_FILES, MADE_LISTED, MADE_NOTICES } from "@arroxy/contract/calls";
 import { asEntry } from "@arroxy/engine/files";
 import { takesLanguage } from "@arroxy/engine/media";
 import type { Chapter, Container, Kept as KeptStretch } from "@arroxy/engine/processor";
@@ -564,6 +567,8 @@ const offersDownloadWhere = `${livePasteAdd} AND ${pasteAdd}
 // section: its Remove clears the row.
 const quietWhere = `t.covered IS NULL
   AND EXISTS (SELECT 1 FROM tasks_adds a WHERE a.key = t.add_key AND ${lookingUpWhere})`;
+// A notice `n` the record of task `t` shows (SQL).
+const noticeShown = `n.task = t.id AND n.epoch = t.epoch AND n.dismissed IS NULL`;
 // A list's task done or cancelled whose walk kept an entry as a task, `t`
 // (SQL): those tasks stand for it in Downloads, from its own entry decisions,
 // which are final, so removing the tasks never brings it back.
@@ -1165,6 +1170,7 @@ export interface TaskWhere {
   readonly quietLookUp?: boolean;
   readonly listTask?: boolean;
   readonly failure?: ReadonlyArray<string>;
+  readonly notice?: ReadonlyArray<string>;
   readonly profile?: ReadonlyArray<string>;
   readonly versions?: "older";
   readonly reach?: string;
@@ -1210,6 +1216,7 @@ export const taskWhereFields = new Set([
   "quietLookUp",
   "listTask",
   "failure",
+  "notice",
   "profile",
   "versions",
   "reach",
@@ -1973,6 +1980,16 @@ const ownEditability = (state: TaskState, key: string, ctx: Ctx): Editable | und
   if (step === undefined || !(step in ctx.steps)) return { code: "changes_now" };
   return ctx.files && byFiles ? fixed("downloaded_part") : fixed("started");
 };
+
+// A result as its task shows it (contract `MadeResult`), from Library's `newestOf`.
+const madeResultView = (made: NonNullable<Effect.Success<ReturnType<Library["newestOf"]>>>) => ({
+  ref: { _tag: "result", id: made.id },
+  state: made.state,
+  ...(made.size === undefined ? {} : { size: made.size }),
+  ...(made.images === undefined ? {} : { images: made.images }),
+  ...(made.imagesSize === undefined ? {} : { imagesSize: made.imagesSize }),
+  ...(made.media === undefined ? {} : { media: made.media }),
+});
 
 // A task's state as an answer that lists tasks (`add`'s, `wait`'s) shows
 // it, the contract's ListedTaskState (records.ts): an unended one's wait
@@ -12576,6 +12593,11 @@ export const makeTasks = (
       if (w.add !== undefined) among("t.add_key", w.add);
       if (w.state !== undefined) among(`(${STATE})`, w.state);
       if (w.failure !== undefined) among("t.failure_code", w.failure);
+      if (w.notice !== undefined) {
+        where.push(`EXISTS (SELECT 1 FROM tasks_notices n WHERE ${noticeShown}
+          AND n.code IN (SELECT value FROM json_each(?)))`);
+        params.push(JSON.stringify(w.notice));
+      }
       if (w.item !== undefined) {
         where.push(`t.item_site IS NOT NULL AND (t.item_site, t.item_id) IN (
           SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))`);
@@ -18973,21 +18995,28 @@ export const makeTasks = (
         return out;
       },
     );
-  // The size each finished task's record gives its result (`result.size`); one with none is absent.
-  const sizesMade = (tasks: ReadonlyArray<Pick<TaskFacts, "id" | "state">>) =>
+  // The result each of these tasks' records shows, the newest it made, and its
+  // size; a task that made none is absent.
+  const newestMade = (tasks: ReadonlyArray<string>) =>
     Effect.gen(function* () {
-      const made = yield* resultsMade(tasks.filter((t) => t.state === "done").map((t) => t.id));
+      const made = yield* resultsMade(tasks);
       const sizes = yield* library.sizesOf([...made.values()].flat());
-      const out = new Map<string, number>();
+      const out = new Map<string, { readonly result: string; readonly size: number | null }>();
       // `sizesOf` gives them newest first.
       const newest = new Map([...sizes.keys()].map((id, i) => [id, i]));
       for (const [task, results] of made) {
         const first = results.toSorted((a, b) => newest.get(a)! - newest.get(b)!)[0]!;
-        const size = sizes.get(first);
-        if (size != null) out.set(task, size);
+        out.set(task, { result: first, size: sizes.get(first) ?? null });
       }
-      return out as ReadonlyMap<string, number>;
+      return out as ReadonlyMap<string, { readonly result: string; readonly size: number | null }>;
     });
+  // The size each finished task's record gives its result (`result.size`); one with none is absent.
+  const sizesMade = (tasks: ReadonlyArray<Pick<TaskFacts, "id" | "state">>) =>
+    Effect.map(
+      newestMade(tasks.filter((t) => t.state === "done").map((t) => t.id)),
+      (made): ReadonlyMap<string, number> =>
+        new Map([...made].flatMap(([id, { size }]) => (size === null ? [] : [[id, size]]))),
+    );
   // The size of what each row's finished tasks made, added up; none for a row that made nothing.
   const sizesTogether = (rows: ReadonlyArray<Pick<FinishedRow, "id" | "whole">>) =>
     Effect.map(sizesMade(rows.flatMap((r) => r.whole)), (sizes) => {
@@ -19916,14 +19945,7 @@ export const makeTasks = (
         ...(made === undefined
           ? {}
           : {
-              result: {
-                ref: { _tag: "result", id: made.id },
-                state: made.state,
-                ...(made.size === undefined ? {} : { size: made.size }),
-                ...(made.images === undefined ? {} : { images: made.images }),
-                ...(made.imagesSize === undefined ? {} : { imagesSize: made.imagesSize }),
-                ...(made.media === undefined ? {} : { media: made.media }),
-              },
+              result: madeResultView(made),
             }),
         resolved: resolvedView(plan, {
           editable: (k) => editabilityOf(state, k, ctx),
@@ -20663,89 +20685,233 @@ export const makeTasks = (
         return ids.filter((id) => !stoodFor.has(id));
       },
     );
+  // What a settled wait's done downloads brought (`WaitAnswer`'s `made`):
+  // `counted`, the tasks its answer counts, less every list's own; `all`, all of
+  // the wait's that are done, whose lists say what they left out.  `within`: a
+  // filter that names the wait's tasks whatever their number, where it has one.
+  const madeOf = (
+    all: ReadonlyArray<string>,
+    counted: ReadonlySet<string>,
+    limit: number,
+    within: TaskWhere | undefined,
+  ) =>
+    Effect.gen(function* () {
+      // Every notice read below, in one query, as a wait may hold thousands.
+      const codes = ["duplicate", ...endingNotices, ...listEndingNotices];
+      const told = yield* sql<{
+        task: string;
+        epoch: number;
+        code: string;
+        params: string;
+        dismissed: number | null;
+      }>`SELECT n.task, n.epoch, n.code, n.params, n.dismissed FROM tasks_notices n
+            JOIN tasks_tasks t ON t.id = n.task AND t.epoch = n.epoch
+            WHERE n.task IN (SELECT value FROM json_each(${JSON.stringify(all)}))
+              AND n.code IN (SELECT value FROM json_each(${JSON.stringify(codes)}))`;
+      const shown = (which: ReadonlyArray<string>, of: ReadonlySet<string>) =>
+        told.filter((n) => n.dismissed === null && which.includes(n.code) && of.has(n.task));
+      const ended = all.filter((id) => counted.has(id));
+      // Those that ended as a duplicate (`endedDuplicates`), by their epoch.
+      const had = new Map(
+        told.flatMap((n) =>
+          n.code === "duplicate" && counted.has(n.task) ? [[n.task, n.epoch] as const] : [],
+        ),
+      );
+      const results = yield* newestMade(ended.filter((id) => !had.has(id)));
+      // The lists' own tasks among some, whose rows are read whole: few, as a
+      // download with a result needs no look.
+      const listsAmong = (some: ReadonlyArray<string>) =>
+        Effect.map(
+          readLight(`${withLight} WHERE t.id IN (SELECT value FROM json_each(?))`, [
+            JSON.stringify(some),
+          ]),
+          (rows): ReadonlySet<string> => new Set(rows.filter(isListTask).map((t) => t.id)),
+        );
+      const own = yield* listsAmong(ended.filter((id) => !results.has(id) && !had.has(id)));
+      const done = ended.filter((id) => !own.has(id));
+      const brought = done.filter((id) => !had.has(id));
+      const at = yield* library.foldersOf([...results.values()].map((r) => r.result));
+      const few = done.length <= MADE_LISTED;
+      const among = (r: TaskRead, codes: ReadonlyArray<string>) =>
+        (r.notices as ReadonlyArray<Obj>).filter((n) => codes.includes(String(n["code"])));
+      const eachOf = (id: string) =>
+        Effect.gen(function* () {
+          const r = yield* taskRecord(id, false);
+          if (r === undefined) return [];
+          // One already had shows the result it was had as, its record none.
+          const epoch = had.get(id);
+          const theirs =
+            epoch === undefined ? undefined : mediaRowOf(yield* delivered(id, epoch))?.result;
+          const kept = theirs == null ? undefined : yield* library.newestOf([theirs]);
+          const result = r.result ?? (kept === undefined ? undefined : madeResultView(kept));
+          const outputs = r.outputs as ReadonlyArray<{
+            readonly output: string;
+            readonly state: string;
+            readonly files: ReadonlyArray<string>;
+          }>;
+          const files =
+            result?.state !== "present"
+              ? []
+              : [
+                  ...outputs.filter((o) => o.output === "media"),
+                  ...outputs.filter((o) => o.output !== "media"),
+                ].flatMap((o) => (o.state === "delivered" ? o.files : []));
+          return [
+            {
+              ref: r.ref,
+              title: r.name,
+              ...(had.has(id) ? { had: true } : {}),
+              files: files.slice(0, MADE_FILES),
+              ...(files.length > MADE_FILES ? { moreFiles: files.length - MADE_FILES } : {}),
+              ...(r.summary !== undefined && "sort" in r.summary ? { sort: r.summary.sort } : {}),
+              ...(result === undefined ? {} : { result }),
+              notices: among(r, endingNotices),
+            },
+          ];
+        });
+      // Past a few, by notice: those of the same words counted together.
+      const summed = () => {
+        const lacks = shown(endingNotices, new Set(done));
+        const tasks = [...new Set(lacks.map((n) => n.task))];
+        const same = new Map<string, { code: string; params: string; tasks: Set<string> }>();
+        for (const n of lacks) {
+          const k = `${n.code} ${n.params}`;
+          const g = same.get(k) ?? { code: n.code, params: n.params, tasks: new Set<string>() };
+          g.tasks.add(n.task);
+          same.set(k, g);
+        }
+        return {
+          count: tasks.length,
+          of: {
+            _tag: "task",
+            where:
+              within === undefined
+                ? { ids: tasks }
+                : {
+                    ...within,
+                    state: ["done"],
+                    listTask: false,
+                    notice: [...new Set(lacks.map((n) => n.code))],
+                  },
+          },
+          most: [...same.values()]
+            .sort((a, b) => b.tasks.size - a.tasks.size)
+            .slice(0, MADE_NOTICES)
+            .map((g) => ({
+              ...coded(notices, g.code, JSON.parse(g.params) as Obj),
+              count: g.tasks.size,
+            })),
+        };
+      };
+      const saying = new Set(shown(listEndingNotices, new Set(all)).map((n) => n.task));
+      const listed = yield* listsAmong([...saying]);
+      const lists = yield* Effect.forEach(
+        all.filter((id) => listed.has(id)).slice(0, limit),
+        (id) => taskRecord(id, false),
+      );
+      return {
+        count: brought.length,
+        had: had.size,
+        size: [...results.values()].reduce((n, r) => n + (r.size ?? 0), 0),
+        ...(at.folder === undefined ? {} : { folder: at.folder }),
+        folders: at.count,
+        ...(few ? { each: (yield* Effect.forEach(done, eachOf)).flat() } : { notices: summed() }),
+        lists: lists.flatMap((r) =>
+          r === undefined
+            ? []
+            : [{ ref: r.ref, title: r.name, notices: among(r, listEndingNotices) }],
+        ),
+      };
+    });
   // Settled once each task has ended, waits on a person or waits for long
   // (`settlingHolds`; `WaitAnswer`, contract calls.ts).  `goesOn`: the first
   // task it isn't settled for.
-  const waitLook = (ids: ReadonlyArray<string>, limit: number) =>
-    Effect.gen(function* () {
-      // Read in one snapshot, as the front reads its records.  A done or
-      // cancelled task is only counted, which its row alone tells, so its
-      // record isn't built.
-      const { over, recs, counted } = yield* env.snapshot(
-        Effect.gen(function* () {
-          const over = new Map(
-            (yield* sql<{ id: string; state: "done" | "cancelled" }>`
+  const waitLook = (ids: ReadonlyArray<string>, limit: number, within?: TaskWhere) =>
+    // Read in one snapshot, as the front reads its records, so that what the
+    // downloads brought is told of those it counts.
+    env.snapshot(
+      Effect.gen(function* () {
+        // A done or cancelled task is only counted, which its row alone tells,
+        // so its record isn't built.
+        const over = new Map(
+          (yield* sql<{ id: string; state: "done" | "cancelled" }>`
               SELECT id, end_state AS state FROM tasks_tasks
               WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
                 AND end_state IN ('done', 'cancelled')`).map((t) => [t.id, t.state] as const),
-          );
-          const read = yield* Effect.forEach(
-            ids.filter((id) => !over.has(id)),
-            (id) => taskRecord(id, false),
-          );
-          return {
-            over,
-            recs: read.filter((r) => r !== undefined),
-            counted: yield* countedOf(ids),
-          };
-        }),
-      );
-      // The tasks that need a person (ARCHITECTURE.md, Waits): those waiting on one, then the
-      // failed, which have no wait to say what for and whose failure does. The failed go last, so
-      // that the first `limit` always hold the questions a client asks before it settles.
-      const onPerson = [
-        ...recs.filter(waitsOnPerson),
-        ...recs.filter((r) => r.state._tag === "failed" && r.needsPerson),
-      ];
-      // Keyed by state and, where it has one, the failure's or hold's code,
-      // else what it waits on.
-      const groups = new Map<string, { key: Obj; of: Array<string> }>();
-      const byId = new Map(recs.map((r) => [r.ref.id, r]));
-      for (const id of counted) {
-        const s = byId.get(id)?.state ?? (over.has(id) ? { _tag: over.get(id)! } : undefined);
-        if (s === undefined) continue;
-        const w = s._tag === "queued" || s._tag === "active" ? s.wait : undefined;
-        const key =
-          s._tag === "failed"
-            ? { state: s._tag, failure: s.failure.code }
-            : w === undefined
-              ? { state: s._tag }
-              : "hold" in w
-                ? { state: s._tag, hold: w.hold.code }
-                : { state: s._tag, wait: w._tag };
-        const k = JSON.stringify(key);
-        const g = groups.get(k) ?? { key, of: [] as Array<string> };
-        g.of.push(id);
-        groups.set(k, g);
-      }
-      let goesOn: string | undefined;
-      for (const r of recs)
-        if (yield* keepsWaiting(r)) {
-          goesOn = r.ref.id;
-          break;
+        );
+        const read = yield* Effect.forEach(
+          ids.filter((id) => !over.has(id)),
+          (id) => taskRecord(id, false),
+        );
+        const recs = read.filter((r) => r !== undefined);
+        const counted = yield* countedOf(ids);
+        // The tasks that need a person (ARCHITECTURE.md, Waits): those waiting on one, then the
+        // failed, which have no wait to say what for and whose failure does. The failed go last, so
+        // that the first `limit` always hold the questions a client asks before it settles.
+        const onPerson = [
+          ...recs.filter(waitsOnPerson),
+          ...recs.filter((r) => r.state._tag === "failed" && r.needsPerson),
+        ];
+        // Keyed by state and, where it has one, the failure's or hold's code,
+        // else what it waits on.
+        const groups = new Map<string, { key: Obj; of: Array<string> }>();
+        const byId = new Map(recs.map((r) => [r.ref.id, r]));
+        for (const id of counted) {
+          const s = byId.get(id)?.state ?? (over.has(id) ? { _tag: over.get(id)! } : undefined);
+          if (s === undefined) continue;
+          const w = s._tag === "queued" || s._tag === "active" ? s.wait : undefined;
+          const key =
+            s._tag === "failed"
+              ? { state: s._tag, failure: s.failure.code }
+              : w === undefined
+                ? { state: s._tag }
+                : "hold" in w
+                  ? { state: s._tag, hold: w.hold.code }
+                  : { state: s._tag, wait: w._tag };
+          const k = JSON.stringify(key);
+          const g = groups.get(k) ?? { key, of: [] as Array<string> };
+          g.of.push(id);
+          groups.set(k, g);
         }
-      const answer = {
-        settled: goesOn === undefined,
-        groups: [...groups.values()].map((g) => ({
-          key: g.key,
-          count: g.of.length,
-          of: { _tag: "task", where: { ids: g.of } },
-        })),
-        onPerson: {
-          count: onPerson.length,
-          of: { _tag: "task", where: { ids: onPerson.map((r) => r.ref.id) } },
-          tasks: onPerson.slice(0, limit).map((r) => ({
-            ref: r.ref,
-            title: r.name,
-            message: r.message,
-            state: listedState(r.state),
+        let goesOn: string | undefined;
+        for (const r of recs)
+          if (yield* keepsWaiting(r)) {
+            goesOn = r.ref.id;
+            break;
+          }
+        const answer = {
+          settled: goesOn === undefined,
+          groups: [...groups.values()].map((g) => ({
+            key: g.key,
+            count: g.of.length,
+            of: { _tag: "task", where: { ids: g.of } },
           })),
-        },
-      };
-      return { answer, goesOn };
-    });
-  const waitAnswer = (ids: ReadonlyArray<string>, limit: number) =>
-    Effect.map(waitLook(ids, limit), (l) => l.answer);
+          onPerson: {
+            count: onPerson.length,
+            of: { _tag: "task", where: { ids: onPerson.map((r) => r.ref.id) } },
+            tasks: onPerson.slice(0, limit).map((r) => ({
+              ref: r.ref,
+              title: r.name,
+              message: r.message,
+              state: listedState(r.state),
+            })),
+          },
+          ...(goesOn === undefined
+            ? {
+                made: yield* madeOf(
+                  ids.filter((id) => over.get(id) === "done"),
+                  new Set(counted),
+                  limit,
+                  within,
+                ),
+              }
+            : {}),
+        };
+        return { answer, goesOn };
+      }),
+    );
+  const waitAnswer = (ids: ReadonlyArray<string>, limit: number, within?: TaskWhere) =>
+    Effect.map(waitLook(ids, limit, within), (l) => l.answer);
 
   // ---- `plan` (ARCHITECTURE.md, Choices, profiles and settings, "The
   // preview is the contract's `plan`"): the same layers and `resolve` as
@@ -23212,6 +23378,11 @@ export const makeTasks = (
       timeout?: number,
     ) =>
       Effect.gen(function* () {
+        // A filter that names every task of the wait, however many: none for a
+        // set, whose lists' tasks its own filter may not match, nor for an add
+        // whose link went on with another's download.
+        let within: TaskWhere | undefined =
+          "where" in ref ? undefined : "key" in ref ? { add: [ref.key] } : { under: [ref.id] };
         const idsOf = Effect.gen(function* () {
           const own = yield* waitIds(ref);
           if (!("key" in ref)) return own;
@@ -23220,6 +23391,7 @@ export const makeTasks = (
           const on = (
             parse<ReadonlyArray<Repeat>>((yield* addRow(ref.key))?.repeats ?? null) ?? []
           ).flatMap((r) => (r.of === undefined ? [r.task] : []));
+          if (on.length > 0) within = undefined;
           return [...new Set([...own.filter((id) => !gaveWay.has(id)), ...on])];
         });
         let one: string | undefined;
@@ -23253,7 +23425,7 @@ export const makeTasks = (
             xs = yield* idsOf;
           }
           ids = new Set(xs);
-          const all = yield* waitLook(xs, limit);
+          const all = yield* waitLook(xs, limit, within);
           one = all.goesOn;
           return all.answer;
         });
@@ -23284,7 +23456,7 @@ export const makeTasks = (
             : yield* Effect.map(Effect.timeoutOption(settled, `${timeout} millis`), Option.flatten);
         return Option.isSome(got) && got.value !== undefined
           ? got.value
-          : yield* Effect.flatMap(idsOf, (xs) => waitAnswer(xs, limit));
+          : yield* Effect.flatMap(idsOf, (xs) => waitAnswer(xs, limit, within));
       }).pipe(Effect.scoped),
     taskIdsOf: waitIds,
     exists: (

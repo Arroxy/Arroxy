@@ -29,7 +29,7 @@ export const questionOf = (t: Task) => unended(t)?.question;
 export const waitOf = (t: Task) => unended(t)?.wait;
 
 /** The notices that say what a list turned away: all of its entries, or those of a kind it can't take. */
-export const turnedAway: ReadonlySet<string> = new Set(["nothing_kept", "entries_wrong_kind"]);
+const turnedAway: ReadonlySet<string> = new Set(["nothing_kept", "entries_wrong_kind"]);
 const rowNotices: ReadonlySet<string> = new Set([
   ...turnedAway,
   "taken_as_served",

@@ -2140,7 +2140,6 @@
       "stillGoing": "Nadal trwa pobieranie: upłynął limit czasu oczekiwania",
       "doneTask": "{had, select, true {{title}: już pobrano, pominięto ponowne pobieranie} other {{title}}}",
       "moreFiles": "{count, plural, one {i jeszcze # plik} few {i jeszcze # pliki} many {i jeszcze # plików} other {i jeszcze # pliku}}",
-      "allDone": "{listed, select, yes {{count, plural, one {Łącznie ukończono: # — {command}} few {Łącznie ukończono: # — {command}} many {Łącznie ukończono: # — {command}} other {Łącznie ukończono: # — {command}}}} other {{count, plural, one {Łącznie ukończono: #} few {Łącznie ukończono: #} many {Łącznie ukończono: #} other {Łącznie ukończono: #}}}}",
       "taskRef": "zadanie {id}",
       "continuesTask": "{sized, select, yes {Kontynuowane jest zadanie {id}: ten sam plik, zachowano {done} z {size}} other {{known, select, yes {Kontynuowane jest zadanie {id}: ten sam plik, zachowano {done}} other {Kontynuowane jest zadanie {id}: ten sam plik}}}}",
       "anotherFile": "{sized, select, yes {To inny plik: ma {size}, a plik zadania {id} ma {yours}. Nic nie zmieniono.} other {To inny plik. Nic nie zmieniono.}}",

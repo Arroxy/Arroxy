@@ -2140,7 +2140,6 @@
       "stillGoing": "Nog bezig: wachttijd verstreken",
       "doneTask": "{had, select, true {{title}: al aanwezig, dus niets opnieuw gedownload} other {{title}}}",
       "moreFiles": "{count, plural, one {en nog # bestand} other {en nog # bestanden}}",
-      "allDone": "{listed, select, yes {{count, plural, one {In totaal # voltooid: {command}} other {In totaal # voltooid: {command}}}} other {{count, plural, one {In totaal # voltooid} other {In totaal # voltooid}}}}",
       "taskRef": "taak {id}",
       "continuesTask": "{sized, select, yes {Gaat verder met taak {id}: hetzelfde bestand, {done} van {size} bewaard} other {{known, select, yes {Gaat verder met taak {id}: hetzelfde bestand, {done} bewaard} other {Gaat verder met taak {id}: hetzelfde bestand}}}}",
       "anotherFile": "{sized, select, yes {Dat is een ander bestand: het is {size} groot en het bestand van taak {id} is {yours} groot. Er is niets gewijzigd.} other {Dat is een ander bestand. Er is niets gewijzigd.}}",
