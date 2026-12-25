@@ -456,6 +456,8 @@ export const holds = {
   // (ARCHITECTURE.md, Sign-ins, "A site asking the signed-in account").
   account_check: h("sign_in", "person", "{site} wants you to confirm it's you", site),
   not_yet: h("site", "arroxy", "Not available until {at}", { at: Instant }),
+  // Its add's start time (writes.ts, `Schedule`), which Start now passes.
+  starts_at: h("want", "arroxy", "Starts at {at}", { at: Instant }),
   // The site serves it later and doesn't say when, or the time it said has
   // passed.
   not_yet_untimed: h("site", "arroxy", "Not released yet; {site} hasn't said when", site),
@@ -1846,6 +1848,9 @@ export const actions = {
   back_in_line: a("Back in line"), // `want: go` on a task started now: back to its turn
   try_now: a("Try now"),
   limit_speed: a("Limit speed…", {}, "input"), // a slot for the limit, bytes/s or null
+  // On an add with downloads not started yet, and on each that waits for its
+  // time: a slot for the add's start time, or null for none.
+  change_start_time: a("Change start time…", {}, "input"),
   cancel: a("Cancel"),
   retry: a("Retry"), // the `retry` intent: a new attempt epoch, making only what is missing
   check_again: a("Check again"), // gone: a Retry under its own code, since it may not work
@@ -2392,6 +2397,7 @@ export const actionOn = {
   back_in_line: ["task"],
   try_now: ["task"],
   limit_speed: ["task"],
+  change_start_time: ["add", "task"],
   cancel: ["task"],
   retry: ["task", "queue"],
   check_again: ["task"],

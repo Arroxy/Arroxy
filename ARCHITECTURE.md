@@ -400,6 +400,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Host holds for a slot, a tool being set up or its download getting no answer, a route down, a site's host gone quiet on its route, or a folder offline or without room, a hold its `folderState`, `ensureTool` or route calls return whole and Library, Sites and Media pass up unchanged.
   Library holds for another task whose result would make this one had, for the task's own earlier attempt epoch's delivery, which it finishes by itself, and for the day a delivery's name waits on (`library.ts`, "The day a delivery's name waits on").
   Sites holds for a sign-in, an item not available yet, a cooldown or a block, pacing, a backoff, or another step's probe of the same item, whose end answers it; Media for a backoff.
+  Tasks answers one hold itself, before passing a step on: an add's start time (below).
   Sites and Media lease their own slots from Host.
   Why: a check made before a call can disagree with the call, so no module asks another whether a step would be held, orders reasons across owners or leases a slot for another.
 - **An offer never waits on a step's look at its work folder: that look, Library's `begin` included, runs away from the offer, before its site or tool is asked for a slot** (`tasks.ts`, "Looks"; `dispatcher.ts`, `wait`).
@@ -479,6 +480,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Each task's record carries its own trouble (`trouble`), worked out on each read as the counts are, so a client folds a count's tasks by that key the moment a task's record changes; clients show these counts and keys and decide no grouping themselves.
   Why: 300 downloads one site's cooldown holds read as one line with one time, and a fix offered on that line reaches every task it names, on every surface alike.
   Folding by the set a count's ref lists instead was ruled out: that read answers after the task's own record does, so a download that joined or left a trouble showed on the wrong side of its row until it did.
+- **An add's start time is a hold, not a pause:** until then Tasks holds each step of its tasks that makes something, on a task not active yet, with `starts_at`, which Start now passes (`tasks.ts`, `startsAt`).
+  Its probes run at once, so a question, a sign-in or a private video asks while the person is there, and what fails a download for good shows then too; a task already active goes on, and one tried again before the time waits for it as any other.
+  The Dispatcher offers the held step again at the time, on wake and on a jump of the clock, like any timed hold; such a task is left out of the queue's progress until it starts, a `wait` settles on it, and its trouble is about its time.
+  Why: Resume all and Resume downloads lift pauses, so a start time held as one would start a planned night's downloads at the first resume.
 - **The queue's pause has one way back, and the pauses under it another: Resume downloads lifts only the queue's own, and Resume all, offered only while the queue goes, lifts every add's and every task's.**
   The queue's record offers Pause downloads while it goes, whatever its tasks do, since that pause also holds links added later and Host's own downloads; ahead of it, Resume all while a task is paused by itself or by its add, with how many it lets go; and, paused, Resume downloads alone, with how many of its Paused section's tasks it lets go (`tasks.ts`, `queueOffers`).
   Resume all reaches the tasks and adds its record was read with, as a set's action does.

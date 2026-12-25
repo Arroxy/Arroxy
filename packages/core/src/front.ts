@@ -3244,6 +3244,8 @@ export const makeFront = (deps: {
           skips: beside(["retryTool"]),
         } as Planned;
       if (tag === "add" && item.ref["key"] !== undefined) {
+        if ((patch["schedule"] as Obj | null | undefined)?.["_tag"] === "repeat")
+          return yield* refuse(notBuilt(["schedule"], "subscriptions"));
         const allowed = [
           "want",
           "choices",
@@ -3256,6 +3258,7 @@ export const makeFront = (deps: {
           "restore",
           "remember",
           "speedLimit",
+          "schedule",
         ];
         const p = {
           ...Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k))),

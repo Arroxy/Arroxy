@@ -106,6 +106,8 @@ export const Slot = annotate(
         // A speed, such as Limit speed's limit: the call as composed
         // holds none there, and the core refuses it unfilled.
         byteRate: "A speed in bytes per second, or null for none",
+        // An add's Download and its change_start_time.
+        startAt: "The time its downloads start, or null for at once",
       }),
     ),
     prompt: opt(Schema.Int), // for an answer: the prompt's index in the question

@@ -893,6 +893,7 @@ interface AddRow {
   readonly shelved_by: string | null; // the paste that set it aside, if any
   readonly repeats: string; // `Repeat[]`, each input another task makes
   readonly speed_limit: number | null; // its tasks', in bytes per second (`speedLimitOf`)
+  readonly start_at: Micros | null; // its start time (`startsAt`)
 }
 // An input of an add whose download another task makes, as
 // `AddRecord.repeats` says.
@@ -974,6 +975,12 @@ export interface Troubled {
   readonly until?: string;
 }
 const troubleAbout = ["site", "tool", "path", "route", "resource", "engine"] as const;
+// A start time is what its hold is about, so adds with different times wait
+// under rows of their own.
+const holdAbout = (hold: { readonly code: string; readonly params?: unknown }) => {
+  const at = (hold.params as { readonly at?: unknown } | undefined)?.at;
+  return hold.code === "starts_at" && typeof at === "string" ? { about: at } : aboutOf(hold.params);
+};
 const aboutOf = (params: unknown) => {
   const p = (params ?? {}) as Record<string, unknown>;
   const k = troubleAbout.find((k) => typeof p[k] === "string");
@@ -994,7 +1001,7 @@ export const troubleOf = (state: {
   const hold = state.wait?._tag === "held" ? state.wait.hold : undefined;
   if (hold === undefined) return undefined;
   return {
-    trouble: { of: "hold", code: hold.code, ...aboutOf(hold.params) },
+    trouble: { of: "hold", code: hold.code, ...holdAbout(hold) },
     ...(hold.until === undefined ? {} : { until: hold.until }),
   };
 };
@@ -1017,6 +1024,8 @@ const restingHolds: ReadonlySet<string> = new Set(["page_unread"]);
 // itself, but hours or weeks on, and what may help sooner is the caller's to
 // hear of now.
 const slowHolds: ReadonlySet<string> = new Set([...restingHolds, "turned_away"]);
+// Those and the start time the caller, or another, gave the add.
+const settlingHolds: ReadonlySet<string> = new Set([...slowHolds, "starts_at"]);
 // The failures a tool's fix (Set up again, Use Arroxy's own, Use your
 // tool) fixes, each naming its tool: every task one of them failed is
 // retried by that tool's fix (ARCHITECTURE.md, Failures, "A tool's fix").
@@ -1196,6 +1205,8 @@ export interface AddPatch {
     readonly sizeOk?: SizeOk;
     readonly howMany?: number | "all";
     readonly again?: true;
+    readonly startAt?: string | null;
+    readonly speedLimit?: number | null;
   };
   // A paste's Clear, and the Undo of one set aside (`pasteWrite`).
   readonly clear?: true;
@@ -1204,6 +1215,9 @@ export interface AddPatch {
   readonly remember?: true;
   // Its tasks' speed limit, null to clear it (contract, `AddW`).
   readonly speedLimit?: number | null;
+  // Its schedule, of which the core acts on `once` and its start time
+  // (contract, `Schedule`); null is once, with none.
+  readonly schedule?: { readonly _tag: string; readonly at?: string | null } | null;
 }
 
 type SkipCode =
@@ -8884,6 +8898,28 @@ export const makeTasks = (
   // went to its site with across it (`offerIn`), and a main step its empty
   // work folder, its claim and the values it started with, which a longer
   // hold, or a pause, settles (`settleEmpty`).
+  // An add's start time holds each step of its tasks that makes something, a
+  // list's own files included, until then: Tasks answers this hold itself,
+  // before passing the step on (ARCHITECTURE.md, Waits, "An add's start time
+  // is a hold").  Start now passes it, and a task that is active goes on.
+  // The Dispatcher offers the step again at the time, on wake and on a jump
+  // of the clock.
+  const startsAt = (t: TaskFacts, a: AddRow, lane: Lane) =>
+    Effect.gen(function* () {
+      if (a.start_at === null || lane === "now") return undefined;
+      if (stateOf(t) !== "queued" && !isListTask(t)) return undefined;
+      const at = yield* now;
+      if (a.start_at <= at) return undefined;
+      return {
+        code: "starts_at",
+        params: { at: rfc3339(a.start_at) },
+        since: at,
+        until: a.start_at,
+        keys: [],
+        startNow: true,
+        tryNow: false,
+      } satisfies Hold;
+    });
   // What `offer` does under the lock, which a look does too (`lookAt`):
   // its reading of the task, with `folder` for its step's work folder,
   // whose answer other than `go` it answers.
@@ -9033,6 +9069,11 @@ export const makeTasks = (
       const file = isMain && step.kind === "fetch" && ownFile(t);
       const waits = file ? yield* linkHold(t, tryAt) : undefined;
       if (waits !== undefined) return { _tag: "hold", hold: waits } as const;
+      const starts = yield* startsAt(t, a, lane);
+      if (starts !== undefined) {
+        if (isMain) yield* settleEmpty(step);
+        return { _tag: "hold", hold: starts } as const;
+      }
       // Before its first byte, whichever way it was added: the file may be one
       // a download that waits for a new link holds part of.
       const continued = file ? yield* continuedBy(t) : undefined;
@@ -10010,6 +10051,36 @@ export const makeTasks = (
       : a.want === "paused"
         ? [groupAction("resume", { _tag: "add", key: a.key }, "go", a.revision)]
         : [groupAction("pause", { _tag: "add", key: a.key }, "paused", a.revision)];
+  // Its start time, which its action leaves as it stands when sent unfilled.
+  const changeStartTime = (a: AddRow) => ({
+    code: "change_start_time",
+    message: actionMessage("change_start_time"),
+    call: {
+      _tag: "edit",
+      batch: [
+        {
+          ref: { _tag: "add", key: a.key },
+          revision: String(a.revision),
+          patch: {
+            schedule: { _tag: "once", at: a.start_at === null ? null : rfc3339(a.start_at) },
+          },
+        },
+      ],
+    },
+    slots: [{ at: ["batch", 0, "patch", "schedule", "at"], need: "startAt" }],
+  });
+  // Offered while a download of the add hasn't started, a paste's look-ups
+  // aside, whose Download takes the time itself.
+  const startTimeActions = (a: AddRow, ts: ReadonlyArray<TaskFacts>) =>
+    ts.some((t) => t.quiet !== 1 && stateOf(t) === "queued" && wantOf(t) !== "cancelled")
+      ? [changeStartTime(a)]
+      : [];
+  // The slots every action that sends an add's `accept` has, at its place in
+  // the batch: when its downloads start, and how fast each may go.
+  const acceptSlots = (place: number) => [
+    { at: ["batch", place, "patch", "accept", "startAt"], need: "startAt" },
+    { at: ["batch", place, "patch", "accept", "speedLimit"], need: "byteRate" },
+  ];
   // The add's Download and Add without starting, while some task of
   // it is left to cover (`coverableOf`), with the size they start and a
   // slot for the yes it needs.  An add whose one task is a link naming
@@ -10062,12 +10133,17 @@ export const makeTasks = (
             // The list isn't listed again yet, so its size is unknown: the
             // add's Download over it asks the person's yes first, as it
             // would over a link not looked up.
-            ...(to === "list"
-              ? {
-                  slots: [
+            slots: [
+              ...(to === "list"
+                ? [
                     { at: ["batch", 1, "patch", "accept", "sizeOk"], need: "sizeOk" },
                     { at: ["batch", 1, "patch", "accept", "howMany"], need: "howMany" },
-                  ],
+                  ]
+                : []),
+              ...acceptSlots(1),
+            ],
+            ...(to === "list"
+              ? {
                   size: pausedSize(
                     remembered,
                     coverAddsPaused(covered, a, code.endsWith("_paused")),
@@ -10124,6 +10200,7 @@ export const makeTasks = (
           slots: [
             { at: ["batch", 0, "patch", "accept", "sizeOk"], need: "sizeOk" },
             { at: ["batch", 0, "patch", "accept", "howMany"], need: "howMany" },
+            ...acceptSlots(0),
           ],
           size: pausedSize(size, coverAddsPaused(covered, a, code.endsWith("_paused"))),
         }));
@@ -10176,6 +10253,7 @@ export const makeTasks = (
                 },
               ],
             },
+            slots: acceptSlots(0),
             // None where it starts nothing, as over a look-up that failed.
             size: pausedSize(
               one?.known === true && one.count === 0 ? one : sized(1, false),
@@ -12181,7 +12259,7 @@ export const makeTasks = (
       else rests.delete(id);
       yield* Effect.orDie(listsAbove(id));
     });
-  const slow = onlyHeldOn(slowHolds);
+  const settles = onlyHeldOn(settlingHolds);
   const tryable = (t: { readonly id: string; readonly epoch: number }) =>
     waitingSteps(t).some((step) => dispatcher().lastHold(step)?.tryNow === true);
   // Started (`STATE`), a step of its own running: it runs in its turn.
@@ -15075,13 +15153,25 @@ export const makeTasks = (
             about: { _tag: "profile", key: profile },
           });
       }
-      const limiting = p.speedLimit !== undefined && p.speedLimit !== a.speed_limit;
+      // The Download's own go with it, only where it covers a task, as First N's.
+      const accepting = covered.length > 0 ? p.accept : undefined;
+      const speedLimit = accepting?.speedLimit === undefined ? p.speedLimit : accepting.speedLimit;
+      const limiting = speedLimit !== undefined && speedLimit !== a.speed_limit;
+      const asksStart =
+        accepting?.startAt === undefined
+          ? p.schedule === undefined
+            ? undefined
+            : (p.schedule?.at ?? null)
+          : accepting.startAt;
+      const startAt = typeof asksStart === "string" ? fromRfc3339(asksStart) : asksStart;
+      const starting = startAt !== undefined && startAt !== a.start_at;
       const changes =
         keys.length > 0 ||
         switching ||
         moves.length > 0 ||
         wanting ||
         limiting ||
+        starting ||
         covered.length > 0 ||
         remembering.length > 0;
       if (expected !== undefined && expected !== String(a.revision) && changes)
@@ -15269,9 +15359,20 @@ export const makeTasks = (
         paths.push(["remember"]);
       }
       // Before the Download, so the downloads it starts start under it.
-      if (limiting && p.speedLimit !== undefined) {
-        if (!dry) yield* writeSpeedLimit(a, undefined, p.speedLimit);
+      if (limiting && speedLimit !== undefined) {
+        if (!dry) yield* writeSpeedLimit(a, undefined, speedLimit);
         paths.push(["speedLimit"]);
+      }
+      // Each task's steps are offered again, to wait for the time, or to go
+      // on at once where it was cleared or moved.
+      if (starting && startAt !== undefined) {
+        if (!dry) {
+          yield* sql`UPDATE tasks_adds SET start_at = ${startAt}, revision = revision + 1
+            WHERE key = ${key}`;
+          for (const t of ts) if (t.ended === null) yield* reofferU(t.id);
+          yield* hub.publish({ type: "add", key });
+        }
+        paths.push(["schedule"]);
       }
       // A want sent with a Download goes with it, as Add without starting's
       // pause: a Download that covers nothing, as one another client sent
@@ -15861,6 +15962,7 @@ export const makeTasks = (
     readonly unused: ReadonlySet<string>;
     readonly moving: (task: string) => Moves;
     readonly folder?: { readonly value: string; readonly restart: Obj };
+    readonly add: AddRow;
   }
   const pickHeld = (t: TaskRow, c: HoldCtx) =>
     c.folder === undefined ? [] : [pickFolder(t, c.folder.value, c.folder.restart)];
@@ -15944,6 +16046,7 @@ export const makeTasks = (
     system_proxy_down: none,
     not_yet: none,
     not_yet_untimed: none,
+    starts_at: (_p, _t, c) => [changeStartTime(c.add)],
     live_processing: none,
     cooldown: none,
     after_trial: none,
@@ -17237,6 +17340,7 @@ export const makeTasks = (
         off,
         unused,
         moving: (task) => waitedOn.get(task) ?? { actions: [], movedBy: "arroxy" },
+        add: a,
         ...(restart === undefined ? {} : { folder: { value: plan.folder.value, restart } }),
       };
 
@@ -18186,6 +18290,7 @@ export const makeTasks = (
         notices: [],
         actions: [
           ...addActions(a, ts),
+          ...startTimeActions(a, ts),
           ...(yield* acceptActions(a, ts)),
           ...(yield* clearActions(a)),
           ...(yield* restoreActions(a)),
@@ -18195,6 +18300,7 @@ export const makeTasks = (
           profile: a.profile,
           ...(choices === undefined ? {} : { choices }),
           ...(a.speed_limit === null ? {} : { speedLimit: a.speed_limit }),
+          ...(a.start_at === null ? {} : { schedule: { _tag: "once", at: rfc3339(a.start_at) } }),
         },
         ...(handedKeys(addLayerOf(a), a.profile).length === 0
           ? {}
@@ -18437,10 +18543,12 @@ export const makeTasks = (
           const section = yield* sectionOfFacts(t);
           const why = section === "paused" ? "paused" : section === "needsYou" ? "you" : undefined;
           if (why !== undefined) waits.set(t.id, why);
-          const held =
-            w._tag === "unknown" && why === undefined
-              ? (yield* troubleOfFacts(t))?.trouble
-              : undefined;
+          const held = why === undefined ? (yield* troubleOfFacts(t))?.trouble : undefined;
+          // One that waits for its start time joins the batch then.
+          if (held?.code === "starts_at") {
+            unended.set(t.id, { _tag: "out" });
+            continue;
+          }
           const waitsLong =
             why !== undefined || (held?.of === "hold" && !passingHolds.has(held.code));
           unended.set(t.id, waitsLong && w._tag === "unknown" ? { _tag: "unsized" } : w);
@@ -18670,11 +18778,11 @@ export const makeTasks = (
     return w !== undefined && (w.movedBy ?? w.hold?.movedBy) === "person";
   };
   // Whether a `wait` that covers the task goes on for it: it hasn't ended,
-  // and waits neither on a person nor for long (`slowHolds`).
+  // and waits neither on a person nor for long (`settlingHolds`).
   const keepsWaiting = (r: TaskRead) =>
     "ended" in r.state || waitsOnPerson(r)
       ? Effect.succeed(false)
-      : Effect.map(slow(r.ref.id), (x) => !x);
+      : Effect.map(settles(r.ref.id), (x) => !x);
   const waitedFor = (id: string) =>
     Effect.flatMap(env.snapshot(taskRecord(id, false)), (r) =>
       r === undefined ? Effect.succeed(false) : keepsWaiting(r),
@@ -18697,7 +18805,7 @@ export const makeTasks = (
       return undefined;
     });
   // Settled once each task has ended, waits on a person or waits for long
-  // (`slowHolds`; `WaitAnswer`, contract calls.ts).  `goesOn`: the first
+  // (`settlingHolds`; `WaitAnswer`, contract calls.ts).  `goesOn`: the first
   // task it isn't settled for.
   const waitLook = (ids: ReadonlyArray<string>, limit: number) =>
     Effect.gen(function* () {
@@ -21418,6 +21526,7 @@ export const makeTasks = (
         readonly want?: string;
         readonly taskWant?: string;
         readonly speedLimit?: number;
+        readonly schedule?: { readonly _tag: string; readonly at?: string | null };
         readonly facts?: Obj;
         readonly pin?: number;
         readonly remember?: true;
@@ -21654,14 +21763,15 @@ export const makeTasks = (
               yield* sql`
               INSERT INTO tasks_adds (key, inputs, profile, profile_from, profile_named, language, choices, choices_at, facts,
                 device, client, added, want, want_at, want_device, want_client, repeats,
-                speed_limit)
+                speed_limit, start_at)
               VALUES (${key}, ${JSON.stringify(inputs)}, ${profile}, ${resolved.from},
                 ${p.profile === undefined ? 0 : 1}, ${language},
                 ${p.choices === undefined ? null : JSON.stringify(p.choices)}, ${p.choices === undefined ? null : at},
                 ${JSON.stringify(facts)}, ${session.device}, ${session.client}, ${at},
                 ${p.want ?? null}, ${p.want === undefined ? null : at},
                 ${p.want === undefined ? null : session.device}, ${p.want === undefined ? null : session.client},
-                ${JSON.stringify(repeats)}, ${p.speedLimit ?? null})`;
+                ${JSON.stringify(repeats)}, ${p.speedLimit ?? null},
+                ${p.schedule?.at == null ? null : fromRfc3339(p.schedule.at)})`;
               const made = yield* Effect.forEach(kept, ({ input, i, id }, j) =>
                 Effect.gen(function* () {
                   const now_ = p.taskWant === "now";

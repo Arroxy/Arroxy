@@ -362,6 +362,9 @@ What the user wants of a task (go, paused, now or cancelled), of an add or of th
 **wait**:
 Why a task isn't moving, one reason at a time: an open question, its want (paused by itself, its add or the queue), its step's hold, or its turn; or, while its look-up runs, that the site has stopped answering it.
 
+**start time**:
+The time an add names before which none of its downloads starts; its links are still looked up at once.
+
 **hold**:
 What the module running a step answers when the step can't start or go on, such as a cooldown, a missing sign-in, a folder offline or full, or no free slot: a code, when it lifts, and what gets past it.
 

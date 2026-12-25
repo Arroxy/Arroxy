@@ -178,7 +178,18 @@ const dismiss = { dismiss: arr(NoticeId) };
 const created = { new: Yes, adopt: Yes };
 
 // `once`, or a subscription: `every` fixes the interval, absent adapts it.
-export const Schedule = oneOf([vtagged("once", {}), vtagged("repeat", { every: opt(Duration) })]);
+// `at`: the add's start time, before which none of its tasks starts making
+// anything, one tried again included; null or absent, none.  Its links are
+// still looked up at once, so a question or a sign-in asks while the person
+// is there.  Its tasks wait on the hold `starts_at`, which Start now passes;
+// a task that is active when it is set goes on, and a time already past
+// holds nothing.
+const startTime =
+  "The start time: none of its downloads starts before it, though their links are looked up at once";
+export const Schedule = oneOf([
+  vtagged("once", { at: optDescribed(nullOr(Instant), startTime) }),
+  vtagged("repeat", { every: opt(Duration) }),
+]);
 
 // How many entries a write that takes a list keeps, as the core can tell
 // before it runs (ARCHITECTURE.md, Contract and handshake, "A write that
@@ -328,8 +339,18 @@ export const AddFacts = vstruct({
 // keeps what its question preselects.  `again`: as an add's, a look-up
 // whose item a task in Downloads already makes starts too, and one whose
 // item is in Downloads or had makes another copy; absent, the first is
-// skipped `in_downloads` and stays looked up.
-const AddAccept = struct({ sizeOk: opt(SizeOk), howMany: opt(HowMany), again: opt(Yes) });
+// skipped `in_downloads` and stays looked up.  `startAt` and `speedLimit`:
+// the add's own (`schedule`, `speedLimit`), null for none, written in the
+// same write, so a Download refused, or that covers nothing, moves neither.
+// They are the add's, so they reach a download of it another Download
+// started before too.
+const AddAccept = struct({
+  sizeOk: opt(SizeOk),
+  howMany: opt(HowMany),
+  again: opt(Yes),
+  startAt: opt(nullOr(Instant)),
+  speedLimit: opt(nullOr(ByteRate)),
+});
 
 // Back to ‹profile›: unsets, in the layer this record's edits
 // write, the choices of the action's change list, less those in `omit`.

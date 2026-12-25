@@ -8585,6 +8585,36 @@ it.effect(
     }),
 );
 
+it.effect("a list's own files wait for its add's start time, though its walk runs at once", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const folder = path.join(h.dir, "shows");
+    const { id } = yield* h.add(linkOf("SH"), {
+      choices: { libraryType: "shows", folder },
+      schedule: { _tag: "once", at: "1970-01-01T01:00:00.000000Z" },
+    });
+    const c = yield* h.probeOf(id);
+    const sh = header("SH", { kind: "show", title: "The Show" });
+    yield* walk(c, "SH", sh, [items(1, 1)]);
+    const offer = listed("SH", sh);
+    if (offer._tag !== "done") throw new Error("listed");
+    yield* c.end({
+      ...offer,
+      value: {
+        ...offer.value,
+        offer: { ...offer.value.offer, thumbnails: [{ id: "best" }] },
+      },
+    });
+    yield* h.until(id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "starts_at");
+    expect(h.fetches).toEqual([]);
+    expect(h.made).toEqual([]);
+    yield* TestClock.adjust("1 hour");
+    const done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+    const steps = done["steps"] as ReadonlyArray<Rec>;
+    expect(steps.find((x) => x["part"] === "nfo")!["state"]).toBe("done");
+  }),
+);
+
 it.effect(
   "a list's speed limit holds for its downloads but one with its own, those already made and those left when its row is removed included, and whoever watches one that follows it hears of a change",
   () =>

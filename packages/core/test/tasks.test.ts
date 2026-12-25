@@ -20238,6 +20238,147 @@ it.effect(
 );
 
 it.effect(
+  "an add's start time holds its downloads until then but not their look-ups; it starts them by itself at that time, Start now passes it, and clearing it starts them at once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const at = "1970-01-01T01:00:00.000000Z";
+      const added = (link: string) =>
+        Effect.map(
+          h.tasks.add(
+            {
+              inputs: [{ _tag: "link", url: link }],
+              choices: { folder, "embed.cover": false },
+              schedule: { _tag: "once", at },
+            } as never,
+            h.session,
+          ),
+          (r) => (r._tag === "created" ? { id: r.tasks[0]!.id, key: r.key } : undefined)!,
+        );
+      const startsAt = (id: string) =>
+        h.until(id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "starts_at");
+      const first = yield* added("https://fake.test/one");
+      // Its look-up runs at once.
+      yield* h.probe(rich());
+      const held = yield* startsAt(first.id);
+      expect(held["state"]["_tag"]).toBe("queued");
+      expect(held["state"]["wait"]["hold"]).toMatchObject({
+        code: "starts_at",
+        params: { at },
+        movedBy: "arroxy",
+      });
+      expect(
+        ((yield* h.call("get", { ref: { _tag: "add", key: first.key } })) as Rec)["spec"][
+          "schedule"
+        ],
+      ).toEqual({ _tag: "once", at });
+      // A wait on it ends there, as on a person, its group naming the hold.
+      expect(yield* h.call("wait", { ref: { _tag: "add", key: first.key } })).toMatchObject({
+        settled: true,
+        groups: [{ key: { state: "queued", hold: "starts_at" }, count: 1 }],
+      });
+      // Neither its own Resume lifts it.
+      yield* h.write(first.id, { want: "paused" });
+      yield* h.until(first.id, (r) => r["state"]["wait"]?.["_tag"] === "paused");
+      yield* h.write(first.id, { want: "go" });
+      yield* startsAt(first.id);
+      // Nothing it holds counts in the queue's progress until it starts.
+      expect(
+        ((yield* h.call("get", { ref: { _tag: "queue" } })) as Rec)["progress"],
+      ).toBeUndefined();
+
+      // Start now passes it.
+      const second = yield* added("https://fake.test/two");
+      yield* h.probe(rich({ link: "https://fake.test/two" }), "fake", "two");
+      yield* startsAt(second.id);
+      yield* h.write(second.id, { want: "now" });
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(second.id);
+
+      // Cleared, the add's downloads start at once.
+      const third = yield* added("https://fake.test/three");
+      yield* h.probe(rich({ link: "https://fake.test/three" }), "fake", "three");
+      yield* startsAt(third.id);
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "add", key: third.key }, patch: { schedule: null } }],
+      });
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(third.id);
+
+      // At its time the first starts by itself.
+      yield* TestClock.adjust("1 hour");
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(first.id);
+    }),
+);
+
+it.effect(
+  "a start time set on an add whose download already runs lets it go on, and one moved later holds the rest until the new time",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const edit = (key: string, at: string) =>
+        h.call("edit", {
+          batch: [{ ref: { _tag: "add", key }, patch: { schedule: { _tag: "once", at } } }],
+        });
+      const running = yield* h.add({ choices: { folder, "embed.cover": false } });
+      yield* h.probe(rich());
+      const fetch = yield* Queue.take(h.fetches);
+      yield* edit(running.key, "1970-01-01T01:00:00.000000Z");
+      expect(h.stopped).toEqual([]);
+      yield* h.fetched(fetch);
+      yield* h.until(running.id, (r) => r["state"]["_tag"] === "done");
+
+      const later = yield* h.add({
+        inputs: [{ _tag: "link", url: "https://fake.test/two" }],
+        choices: { folder, "embed.cover": false },
+        schedule: { _tag: "once", at: "1970-01-01T01:00:00.000000Z" },
+      });
+      yield* h.probe(rich({ link: "https://fake.test/two" }), "fake", "two");
+      yield* h.until(later.id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "starts_at");
+      yield* edit(later.key, "1970-01-01T02:00:00.000000Z");
+      yield* TestClock.adjust("1 hour");
+      expect(((yield* h.record(later.id)) as Rec)["state"]["wait"]["hold"]["params"]["at"]).toBe(
+        "1970-01-01T02:00:00.000000Z",
+      );
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      // Well past it: the edit's hold may have begun its wait after the clock first moved.
+      yield* TestClock.adjust("3 hours");
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(later.id);
+    }),
+);
+
+it.effect(
+  "a paste's Download with a start time and a speed limit, filled in its slots, starts nothing before that time, then downloads under that limit, and a second that covers nothing moves neither",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const at = "1970-01-01T01:00:00.000000Z";
+      const p = yield* paste(h.call, "https://fake.test/one");
+      yield* h.probe(rich());
+      const add = (yield* h.call("get", { ref: { _tag: "add", key: p.key } })) as Rec;
+      const download = (add["actions"] as ReadonlyArray<Rec>).find((x) => x["code"] === "accept")!;
+      const slot = (need: string) =>
+        (download["slots"] as ReadonlyArray<Rec>).find((s) => s["need"] === need)!["at"];
+      const { method, payload } = forward(download["call"], [
+        { at: slot("startAt"), value: at },
+        { at: slot("byteRate"), value: 100_000 },
+      ]);
+      yield* h.call(method, payload);
+      yield* h.until(p.id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "starts_at");
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      yield* TestClock.adjust("1 hour");
+      const f = yield* Queue.take(h.fetches);
+      expect(f.step.task).toBe(p.id);
+      expect(yield* f.speedLimit!.now).toBe(100_000);
+      // Sent again, it covers nothing, and moves neither.
+      const again = forward(download["call"], [{ at: slot("startAt"), value: null }]);
+      yield* h.call(again.method, again.payload);
+      const after = (yield* h.call("get", { ref: { _tag: "add", key: p.key } })) as Rec;
+      expect(after["spec"]).toMatchObject({ schedule: { _tag: "once", at }, speedLimit: 100_000 });
+    }),
+);
+
+it.effect(
   "a download follows its own speed limit, else its add's, which goes with its fetch, a Retry's own included; an add of one input and its task keep one between them",
   () =>
     Effect.gen(function* () {

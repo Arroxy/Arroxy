@@ -55,6 +55,7 @@ import { links } from "./migrations/links.ts";
 import { offers } from "./migrations/offers.ts";
 import { second } from "./migrations/second.ts";
 import { speedLimits } from "./migrations/speed-limits.ts";
+import { startTimes } from "./migrations/start-times.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
 import { words } from "./migrations/words.ts";
 import { randomId } from "./ids.ts";
@@ -84,6 +85,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   betterTold,
   reset,
   speedLimits,
+  startTimes,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

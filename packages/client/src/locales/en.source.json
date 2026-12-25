@@ -792,6 +792,10 @@
       "text": "Not available until {at}",
       "note": "Queue status for content not yet released, such as a scheduled premiere. {at} is a date and time."
     },
+    "starts_at": {
+      "text": "Starts at {at}",
+      "note": "Queue status: the person set a start time for this download, and it waits until then. {at} is a date and time."
+    },
     "not_yet_untimed": {
       "text": "Not released yet; {site} hasn't said when",
       "note": "Queue status for content not yet released when the site gave no release time. {site} is the website's name."
@@ -1181,6 +1185,10 @@
     "try_now": {
       "text": "Try now",
       "note": "Button on a download waiting before an automatic retry; retries immediately instead of waiting out the delay."
+    },
+    "change_start_time": {
+      "text": "Change start time…",
+      "note": "Button or menu item on a download that waits for the time the person set, or on everything added together with it; asks for another time, or for none. The ellipsis says it asks first."
     },
     "limit_speed": {
       "text": "Limit speed…",
