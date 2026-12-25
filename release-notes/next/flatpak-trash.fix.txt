@@ -1,0 +1,1 @@
+In the Flatpak, a file Arroxy moves to the trash goes to your desktop's trash, where you can restore it. Before, a file in Downloads stayed where it was.

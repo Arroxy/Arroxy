@@ -1369,6 +1369,35 @@ describe("trash", () => {
     ).toBe("no_trash");
   });
 
+  // Bug: the Flatpak moved a file toward a trash of its own sandbox, which no
+  // rename from Downloads reaches, so nothing ever went to the trash there.
+  it("in the Flatpak, hands a file to the desktop's trash, says it went only once it has, and leaves in place one the desktop refuses", async () => {
+    const folder = tmp();
+    const trash = (name: string, desktop: (file: string) => void) => {
+      const file = path.join(folder, name);
+      fs.writeFileSync(file, "one");
+      const host = makeHost(() => Effect.void, undefined, {
+        sandboxed: true,
+        home: tmp(),
+        desktopTrash: async (f) => {
+          expect(f).toBe(file);
+          desktop(f);
+        },
+      });
+      return Effect.runPromise(host.trash(file));
+    };
+    const left = () => fs.readdirSync(folder);
+    expect(await trash("One.mp4", (f) => fs.rmSync(f))).toBe("trashed");
+    await expect(
+      trash("Two.mp4", () => {
+        throw new Error("Trash portal failed");
+      }),
+    ).rejects.toThrow("Trash portal failed");
+    // A desktop that answers yes and leaves the file.
+    await expect(trash("Three.mp4", () => {})).rejects.toThrow("is still there");
+    expect(left().sort()).toEqual(["Three.mp4", "Two.mp4"]);
+  });
+
   // On Windows only a volume at a drive letter, not a network one,
   // has a Recycle Bin, and the bin's own settings are read from its volume.
   it.skipIf(process.platform !== "win32")(

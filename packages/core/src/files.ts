@@ -10,11 +10,12 @@
 // A flush has `FLUSH_MS` instead, since it says nothing until it is done.
 // Every volume is watched, a local disk too, and a call is keyed by the
 // volume it reaches through links.  Anything else fails with the error
-// Node gave, unless the drive it was on has left (below).  Three OS calls
+// Node gave, unless the drive it was on has left (below).  Four OS calls
 // stay outside the guard, each made only once a guarded call on the same
 // path answered: setting up a watch (`watchDir`), as of a sign-ins file,
-// Windows' Recycle Bin (host.ts, `recycleBin`), and Windows' `attrib`,
-// which hides a dot-named folder `mkdir` made, waited for `HIDE_MS` at most.
+// Windows' Recycle Bin (host.ts, `recycleBin`), the Flatpak's `gio trash`
+// (host.ts, `desktopTrash`), and Windows' `attrib`, which hides a dot-named
+// folder `mkdir` made, waited for `HIDE_MS` at most.
 //
 // Windows refuses to rename a file, or over one, that another program has
 // open, and antivirus and the search indexer open files just written or

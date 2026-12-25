@@ -458,6 +458,9 @@ export interface HostOptions {
   // The account's name and the machine's that diagnostics leave out, as the
   // OS says by default; a test names its own.
   readonly names?: { readonly user?: string; readonly host?: string };
+  // Hands a file to the desktop's trash from inside the Flatpak,
+  // `desktopTrash` by default; a test sets its own.
+  readonly desktopTrash?: (file: string) => Promise<void>;
   // Sends a file to Windows' Recycle Bin, `recycleBin` by default; a test
   // sets its own; only the test of `recycleBin` itself touches the real one.
   readonly recycle?: (file: string, volume?: string) => Promise<"trashed" | "no_trash">;
@@ -924,6 +927,37 @@ export const trashFile = (
         ),
       );
     return "trashed";
+  });
+
+// How long the desktop has to answer: D-Bus's own calls give up sooner.
+const DESKTOP_TRASH_MS = 60_000;
+// Hands a file to the desktop's trash from inside the Flatpak: `gio`, which
+// its runtime has, asks the desktop's trash portal there, a program outside
+// the sandbox.  Fails with what it said when the desktop refuses the file,
+// or has no such portal.  It also refuses a file the person can't write to,
+// and a link, since the portal is handed the file opened for writing.
+const desktopTrash = (file: string) =>
+  new Promise<void>((resolve, reject) =>
+    execFile("gio", ["trash", "--", file], { timeout: DESKTOP_TRASH_MS }, (error, _, stderr) =>
+      error === null ? resolve() : reject(new Error(stderr.trim() || error.message)),
+    ),
+  );
+// Moves a file to the trash from inside the Flatpak, as `trashFile` does
+// anywhere else.  The sandbox can't do it itself: the trash its own
+// XDG_DATA_HOME names is one no file manager shows, and each folder it is
+// given is a mount of its own, which no rename leaves.  `send` answering
+// isn't the file having gone, so that is read again: "trashed" is said only
+// of a file no longer there.
+const trashFromSandbox = (
+  file: string,
+  files: Files,
+  send: (file: string) => Promise<void>,
+): Effect.Effect<"trashed", unknown> =>
+  Effect.gen(function* () {
+    if (!(yield* files.exists(file))) return "trashed" as const;
+    yield* Effect.tryPromise({ try: () => send(file), catch: (e) => e });
+    if (yield* files.exists(file)) return yield* Effect.fail(new Error(`${file} is still there`));
+    return "trashed" as const;
   });
 
 // The device of `p`, or of the nearest folder above it, as a home not
@@ -2564,12 +2598,15 @@ export const makeHost = (
     open: (file: string, dryRun: boolean): Effect.Effect<Opened> =>
       Effect.promise(() => openFile(file, dryRun ? inertOpener : (options.opener ?? systemOpener))),
 
-    // Moves a file to the OS's trash (`trashFile`); fails when it refuses.
+    // Moves a file to the OS's trash (`trashFile`, or in the Flatpak
+    // `trashFromSandbox`); fails when it refuses.
     // On Windows, only a volume mounted at a drive letter, not a network
     // one, has a Recycle Bin: anywhere else sending a file there deletes it
     // for good, so it answers `no_trash`.
     trash: (file: string): Effect.Effect<"trashed" | "no_trash", unknown> =>
       Effect.gen(function* () {
+        if (options.sandboxed === true)
+          return yield* trashFromSandbox(file, files, options.desktopTrash ?? desktopTrash);
         let recycle = options.recycle ?? recycleBin;
         if (platform === "win32") {
           const drive = binDrive(file, yield* mountTable());
