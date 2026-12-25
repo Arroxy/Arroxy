@@ -457,6 +457,7 @@ const setup = Effect.gen(function* () {
     progressOf: () => undefined,
     opOf: () => undefined,
     encoderOf: () => undefined,
+    waitOf: () => undefined,
     forget: () => {},
     containerOf: () => undefined,
   };

@@ -1622,6 +1622,36 @@ export const makeMedia = Effect.fn(function* (
   // A finished file's name, given once its drive has it: a drive slow to take
   // it is waited for, since the file made again would have as much to write.
   const rename = (from: string, to: string) => disk(files.finish(from, to));
+  // The folder hold of a step that waits out a silent drive with the file it
+  // made, by its key, until the drive answers.
+  const waits = new Map<string, Hold>();
+  // The calls of `step`, whose folder is `folder`, once a tool has made a file
+  // there: a drive that gives no answer, as one busy or asleep, is waited for,
+  // and the step says so, since a step held for its folder would make the file
+  // again.  A drive that left still holds it.
+  const keeping = (step: StepRef, folder: string) => {
+    const id = keyOf(step);
+    const silent = Effect.gen(function* () {
+      if (waits.has(id)) return;
+      // It goes on once the drive answers, never at a time.
+      const { until: _, ...hold } = folderOffline(folder, yield* now);
+      waits.set(id, hold);
+      yield* onProgress(step);
+    });
+    const over = Effect.suspend(() => (waits.delete(id) ? onProgress(step) : Effect.void));
+    return {
+      waited: <A>(at: string, call: Effect.Effect<A, unknown>): Effect.Effect<A, PassError> =>
+        disk(
+          call.pipe(
+            Effect.tapError((e) => (isOffline(e) ? silent : Effect.void)),
+            Effect.retry({ while: files.askAgain(at) }),
+            Effect.ensuring(over),
+          ),
+        ),
+      rename: (from: string, to: string) =>
+        disk(Effect.ensuring(files.finish(from, to, silent), over)),
+    };
+  };
   // A picture file's bytes, none when it can't be read; fails only `Offline`.
   const pictureOf = (file: string) =>
     files.read(file).pipe(
@@ -2372,6 +2402,7 @@ export const makeMedia = Effect.fn(function* (
           );
           const temps: Array<string> = [];
           yield* removeAtEnd(temps);
+          const { waited, rename } = keeping(step, input.work);
           const inst = yield* processor.open();
           const stamp = yield* stampOf(input.files);
           const kept = looked.get(id);
@@ -2559,8 +2590,9 @@ export const makeMedia = Effect.fn(function* (
           const ext = extensionOf(d.make.container);
           const final = path.join(input.work, `media.${ext}`);
           const temp = path.join(input.work, `media.pass.${ext}`);
-          temps.push(temp);
-          yield* disk(files.remove(temp));
+          const again = path.join(input.work, `media.again.${ext}`);
+          temps.push(temp, again);
+          for (const f of [temp, again]) yield* disk(files.remove(f));
           // A sound too quiet to measure gets no tags and isn't adjusted; one
           // FFmpeg can't measure, such as a codec it copies but can't
           // decode, gets neither, with a notice: even loudness is an extra.
@@ -2668,9 +2700,6 @@ export const makeMedia = Effect.fn(function* (
             madeRate !== undefined &&
             madeRate > d.holdTo
           ) {
-            const again = path.join(input.work, `media.again.${ext}`);
-            temps.push(again);
-            yield* disk(files.remove(again));
             const capped = yield* make({ ...used, maxRate: d.holdTo }, again).pipe(
               Effect.map((m): typeof first | undefined => m),
               Effect.catchIf(
@@ -2678,13 +2707,15 @@ export const makeMedia = Effect.fn(function* (
                 () => Effect.succeed(undefined),
               ),
             );
+            yield* slotFree;
             const sizeOf = (f: string) =>
-              Effect.map(disk(files.stat(f)), (st) => st?.size ?? Infinity);
+              Effect.map(waited(f, files.stat(f)), (st) => st?.size ?? Infinity);
             if (capped !== undefined && (yield* sizeOf(again)) < (yield* sizeOf(temp))) {
-              yield* slotFree;
               yield* rename(again, temp);
               done = capped;
-            } else yield* disk(files.remove(again));
+              // Its room goes back before the first file gets its name, which a
+              // full APFS drive refuses else.
+            } else yield* waited(again, files.remove(again));
           }
           const out = yield* inst.inspect({ path: temp, run });
           // A file that ended early may lack only its last bytes, so it is
@@ -2715,13 +2746,15 @@ export const makeMedia = Effect.fn(function* (
             done.eightBit === undefined
               ? []
               : [{ code: eightBitNotice[done.eightBit], params: {} }];
-          // A converted file larger than the files it came from says so.
+          // A converted file larger than the files it came from says so, where
+          // their drives answer: the file has its name, and waits for nothing
+          // more here.
           const sizes =
             encode === undefined
               ? []
               : yield* Effect.forEach([...input.files.map((f) => f.path), final], (f) =>
-                  Effect.map(disk(files.stat(f)), (st) => st?.size ?? 0),
-                );
+                  Effect.map(files.stat(f), (st) => st?.size ?? 0),
+                ).pipe(Effect.orElseSucceed(() => []));
           const after = sizes.at(-1) ?? 0;
           const before = sizes.slice(0, -1).reduce((a, b) => a + b, 0);
           const fell = fellBack.get(id);
@@ -2832,6 +2865,7 @@ export const makeMedia = Effect.fn(function* (
         const work = Effect.gen(function* () {
           const temps: Array<string> = [];
           yield* removeAtEnd(temps);
+          const { waited, rename } = keeping(step, input.work);
           const inst = yield* processor.open();
           ops.set(id, "inspect");
           const whole = yield* inst.inspect({ path: input.path, run });
@@ -2962,7 +2996,7 @@ export const makeMedia = Effect.fn(function* (
                   return yield* Effect.fail({ _tag: "unmade" as const, output: "media" });
                 if (!text.words) return [];
                 temps.push(to);
-                yield* disk(files.write(to, text.text));
+                yield* waited(to, files.write(to, text.text));
                 const codec = subtitleAs(container, x.format);
                 return [
                   {
@@ -3008,7 +3042,7 @@ export const makeMedia = Effect.fn(function* (
             const final = path.join(input.work, `chapter.${c.number}.${ext}`);
             const temp = path.join(input.work, `chapter.${c.number}.pass.${ext}`);
             temps.push(temp);
-            yield* disk(files.remove(temp));
+            yield* waited(temp, files.remove(temp));
             const cut = yield* inst.make({
               make: {
                 inputs: [
@@ -3062,7 +3096,7 @@ export const makeMedia = Effect.fn(function* (
             } else {
               const tagged = path.join(input.work, `chapter.${c.number}.tags.${ext}`);
               temps.push(tagged);
-              yield* disk(files.remove(tagged));
+              yield* waited(tagged, files.remove(tagged));
               const done = yield* inst.make({
                 make: {
                   inputs: [
@@ -3114,6 +3148,8 @@ export const makeMedia = Effect.fn(function* (
         onSome: (f) => !reported.has(f),
       }),
     progressOf: (step: StepRef) => progress.get(keyOf(step)),
+    // The hold a running step waits out with the file it made.
+    waitOf: (step: StepRef) => waits.get(keyOf(step)),
     // How many passes converting the picture run now on the processor or the
     // graphics card, which a step waiting for that slot counts ahead of it.
     convertingOn: (on: "cpu" | "gpu"): number =>

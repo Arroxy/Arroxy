@@ -5120,11 +5120,14 @@ export const makeTasks = (
       yield* waitsNoMore(step);
     });
   // The wait a step is trying to get past (contract `Step.again`): from when
-  // it leaves its hold, in line for its turn, and then as its try says.
+  // it leaves its hold, in line for its turn, and then as its try says; or the
+  // folder's, while a pass waits out a silent drive with the file it made.
   const againOf = (step: StepRef): Hold | undefined => {
     const past = dispatcher().pastHold(step);
     return (
-      sites().againOf(step) ?? (past !== undefined && slowHolds.has(past.code) ? past : undefined)
+      sites().againOf(step) ??
+      media().waitOf(step) ??
+      (past !== undefined && slowHolds.has(past.code) ? past : undefined)
     );
   };
   // The epoch's first making step started: the task is active from now.

@@ -799,6 +799,8 @@ const setup = Effect.gen(function* () {
   // Convert converts the picture on the processor.
   const passOps = new Map<string, "convert_picture">();
   const passEncoders = new Map<string, { readonly on: "cpu"; readonly name: string }>();
+  // The hold each running pass waits out with the file it made.
+  const passSilent = new Map<string, Hold>();
   // The container Media says a running pass makes its file in.
   const passContainers = new Map<string, "mkv">();
   // A file of its own holds, by its output, each time it is offered.
@@ -1094,6 +1096,7 @@ const setup = Effect.gen(function* () {
     progressOf: (step: StepRef) => progress.get(stepId(step)),
     opOf: (step: StepRef) => passOps.get(stepId(step)),
     encoderOf: (step: StepRef) => passEncoders.get(stepId(step)),
+    waitOf: (step: StepRef) => passSilent.get(stepId(step)),
     forget: () => {},
     containerOf: (step: StepRef) => passContainers.get(stepId(step)),
   };
@@ -1887,6 +1890,7 @@ const setup = Effect.gen(function* () {
     splits,
     passOps,
     passEncoders,
+    passSilent,
     passContainers,
     fail,
     stopped,
@@ -7629,6 +7633,25 @@ it.effect(
         expect([name, noticeCodes(had)]).toEqual([name, expect.arrayContaining(["duplicate"])]);
       }
     }),
+);
+
+it.effect("a running pass that waits for its silent folder with the file it made says so", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const { id } = yield* h.add();
+    yield* h.probe(separate);
+    h.passWaits.next = true;
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    const pass = yield* Queue.take(h.passRuns);
+    h.passSilent.set(stepId(pass.step), folderOffline("/w", 0));
+    expect((yield* h.record(id))["steps"]).toContainEqual(
+      expect.objectContaining({
+        kind: "pass",
+        state: "running",
+        again: expect.objectContaining({ code: "folder_offline" }),
+      }),
+    );
+  }),
 );
 
 // ---- Profiles from tasks and drafts, and `plan`.

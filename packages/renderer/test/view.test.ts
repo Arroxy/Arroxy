@@ -297,6 +297,25 @@ describe("a task's status line", () => {
       key: "status.pass.convert_picture",
     },
     {
+      what: "a made file whose folder's drive gives no answer",
+      t: () =>
+        task(
+          { _tag: "active" },
+          [
+            {
+              id: "s1",
+              kind: "pass",
+              op: "convert_picture",
+              state: "running",
+              outputs: [],
+              again: { ...hold("arroxy"), code: "folder_offline", params: { path: "/w" } },
+            },
+          ],
+          true,
+        ),
+      key: "status.held",
+    },
+    {
       what: "a pass a newer core added",
       t: () =>
         task(

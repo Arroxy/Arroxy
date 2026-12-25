@@ -580,8 +580,13 @@ export const makeFiles = (
             return again;
           });
   };
-  const finish = (from: string, dest: string): Effect.Effect<void, unknown> =>
+  const finish = (
+    from: string,
+    dest: string,
+    silent: Effect.Effect<void> = Effect.void,
+  ): Effect.Effect<void, unknown> =>
     Effect.gen(function* () {
+      const telling = Effect.tapError((e: unknown) => (isOffline(e) ? silent : Effect.void));
       // Flushed once: a second flush after one that failed succeeds, the
       // bytes it lost forgotten, so the first one's own answer is waited for.
       let flush: Promise<Flushed> | undefined;
@@ -592,6 +597,7 @@ export const makeFiles = (
         flushes
           .withPermits(1)(on(from, () => (flush = Promise.resolve(fileOps.sync(from))), FLUSH_MS))
           .pipe(
+            telling,
             Effect.catchIf(
               (e) => isOffline(e) && flush !== undefined,
               // Its answer is told once the drive counts as answering again, so
@@ -612,7 +618,7 @@ export const makeFiles = (
         if (asked && !(yield* exists(from)) && (yield* exists(dest))) return;
         asked = true;
         yield* rename(from, dest);
-      }).pipe(Effect.retry({ while: askAgain(from) }));
+      }).pipe(telling, Effect.retry({ while: askAgain(from) }));
     });
 
   // A folder named with a dot, as a download's work folder, is hidden on
@@ -1000,6 +1006,7 @@ export const makeFiles = (
     // was given, as a USB stick is with gigabytes, gives none until it has.
     // No time says which drive is dead: the OS ends what it asked of one that
     // left or broke, and this then fails, `Offline` where the drive left.
+    // `silent` runs each time a call gets none.
     finish,
     refuses: (dir: string, name: string): Effect.Effect<boolean, unknown> =>
       on(dir, () => fileOps.refuses(dir, name)),

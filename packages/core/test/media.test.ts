@@ -8,7 +8,7 @@ import type { Report } from "@arroxy/engine/downloader";
 import type { About, Inspected, Make, MakeDone, Processor, Tags } from "@arroxy/engine/processor";
 import type { Catalog, ProcessorError, ToolName } from "@arroxy/engine/values";
 import { fileOps, type Flushed, makeFiles as filesWith, Offline } from "../src/files.ts";
-import { folderFull, type FolderState, makeHost } from "../src/host.ts";
+import { folderFull, type FolderState, makeHost, pathOps } from "../src/host.ts";
 import {
   decide,
   encodeOf,
@@ -29,6 +29,7 @@ import { fixedMounts } from "./mounts.ts";
 import { manualTimers } from "./timers.ts";
 
 const tick = () => new Promise<void>((done) => setImmediate(done));
+const realOps = { ...fileOps };
 
 const hostOf = () => makeHost(() => Effect.void, undefined, { mounts: fixedMounts });
 
@@ -618,6 +619,7 @@ it.effect(
   () =>
     onSilentDrive(({ p, made, answers }) =>
       Effect.gen(function* () {
+        expect(p.media.waitOf(p.step)?.code).toBe("folder_offline");
         answers();
         expect(yield* Deferred.await(p.ended)).toMatchObject({ _tag: "done" });
         expect(made()).toBe(1);
@@ -654,6 +656,99 @@ it.effect(
         expect(fs.readdirSync(p.work).sort()).toEqual(["media.mp4", "picture.mp4", "sound.m4a"]);
       }),
     ),
+);
+
+// Runs `body` on a drive that answers until `hang`, and then nothing until
+// `back`.  `silent` waits until a call to it was given up on.
+const onHangingDrive = <A, E, R>(
+  body: (d: {
+    readonly hang: () => void;
+    readonly silent: Effect.Effect<void>;
+    readonly back: () => void;
+  }) => Effect.Effect<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    const timers = manualTimers();
+    const real = pathOps.call;
+    const asked = Promise.withResolvers<void>();
+    const answers = Promise.withResolvers<void>();
+    let hung = false;
+    pathOps.call = (f) => (hung ? (asked.resolve(), answers.promise.then(f)) : real(f));
+    const back = () => {
+      hung = false;
+      answers.resolve();
+    };
+    const silent = Effect.promise(async () => {
+      await asked.promise;
+      await tick();
+      timers.pass(10_000);
+      await tick();
+    });
+    try {
+      return yield* body({ hang: () => void (hung = true), silent, back });
+    } finally {
+      back();
+      pathOps.call = real;
+      Object.assign(fileOps, realOps);
+      timers.restore();
+    }
+  }).pipe(Effect.scoped);
+
+// Bug: a drive busy or asleep for some seconds once chapters were made had them
+// all deleted and made again.
+it.effect("a split whose drive gives no answer for a while makes each chapter once", () =>
+  onHangingDrive(({ hang, silent, back }) =>
+    Effect.gen(function* () {
+      let made = 0;
+      const p = yield* passWith((): Processor => ({
+        ...breaking,
+        open: () =>
+          Effect.map(breaking.open(), (inst) => ({
+            ...inst,
+            inspect: (a) =>
+              /picture|sound/.test(a.path)
+                ? inst.inspect(a)
+                : Effect.succeed({
+                    duration: 20,
+                    streams: [{ index: 0, kind: "picture" as const, codec: "h264" as const }],
+                  }),
+            make: ({ make }) =>
+              Effect.sync(() => (made++, fs.writeFileSync(make.output, `file ${made}`), {})),
+          })),
+      }));
+      expect(yield* Deferred.await(p.ended)).toMatchObject({ _tag: "done" });
+      made = 0;
+      fileOps.rename = async (from, to) => {
+        await realOps.rename(from, to);
+        if (made === 1) hang();
+      };
+      const ended = yield* Deferred.make<unknown>();
+      const step = { task: "t1", epoch: 1, kind: "split" } as const;
+      yield* p.media.split(
+        step,
+        {
+          path: path.join(p.work, "media.mp4"),
+          container: "mp4",
+          work: p.work,
+          room: 0,
+          chapters: [
+            { start: 0, end: 10_000, title: "One" },
+            { start: 10_000, end: 20_000, title: "Two" },
+          ],
+          cut: "exact",
+        },
+        (e) => Deferred.succeed(ended, e),
+      );
+      yield* silent;
+      expect(p.media.waitOf(step)?.code).toBe("folder_offline");
+      back();
+      expect(yield* Deferred.await(ended)).toMatchObject({
+        _tag: "done",
+        value: { files: [{ title: "One" }, { title: "Two" }] },
+      });
+      expect(made).toBe(2);
+    }),
+  ),
 );
 
 // Bug: only `no_space` asked about the folder, and a folder that had gone
@@ -2164,7 +2259,9 @@ describe("Convert", () => {
   // download 5 MB at Automatic.  The first run is uncapped, so a picture that
   // comes out no faster than the download's keeps its word's look; only one
   // above it runs again, held to the download's picture rate, and the
-  // smaller file stands.  The downloaded files hold 8 bytes.
+  // smaller file stands.  The downloaded files hold 8 bytes.  The file that
+  // doesn't stand is gone before the other gets its name, which a full APFS
+  // drive refuses else, and the conversion would be made again.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
   it.effect.each([
     [
@@ -2196,9 +2293,17 @@ describe("Convert", () => {
       "converted_larger",
     ],
   ] as const)(
-    "converts VP9 to AV1 at Automatic whose picture came out %s",
+    "converts VP9 to AV1 at Automatic, on a drive with no room for a name while a second file is there, whose picture came out %s",
     ([, outputs, caps, kept, notice]) =>
       Effect.gen(function* () {
+        fileOps.rename = async (from, to) => {
+          const second = fs
+            .readdirSync(path.dirname(from))
+            .find((f) => f.startsWith("media.again"));
+          if (second !== undefined && second !== path.basename(from))
+            throw Object.assign(new Error("ENOSPC: rename"), { code: "ENOSPC" });
+          await realOps.rename(from, to);
+        };
         let runs = 0;
         const { work, run, ended, made } = yield* converting((m) => {
           const out = outputs[runs++]!;
@@ -2216,7 +2321,52 @@ describe("Convert", () => {
         expect(end._tag === "done" && fs.readFileSync(end.value.path, "utf8")).toBe(kept);
         expect(end._tag === "done" && end.value.notices.map((n) => n.code)).toContain(notice);
         expect(fs.readdirSync(work).filter((f) => f.startsWith("media.again"))).toEqual([]);
-      }).pipe(Effect.scoped),
+      }).pipe(
+        Effect.ensuring(Effect.sync(() => void Object.assign(fileOps, realOps))),
+        Effect.scoped,
+      ),
+  );
+
+  // Bug: a drive busy or asleep for some seconds had a finished conversion
+  // deleted and made again, as often as it met one.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["named", ["1234"], "1234"],
+    ["made a second time to compare", ["1234567890", "123"], "123"],
+  ] as const)(
+    "keeps a conversion just %s while its drive gives no answer, and converts nothing again",
+    ([when, outputs, kept]) =>
+      onHangingDrive(({ hang, silent, back }) =>
+        Effect.gen(function* () {
+          let runs = 0;
+          const { media, step, run, ended, made } = yield* converting(
+            (m) =>
+              Effect.sync(() => {
+                fs.writeFileSync(m.output, outputs[runs++]!);
+                if (when !== "named" && runs === outputs.length) hang();
+              }),
+            "av1",
+          );
+          if (when === "named")
+            fileOps.rename = async (from, to) => {
+              await realOps.rename(from, to);
+              hang();
+            };
+          yield* run;
+          yield* silent;
+          // One that has its name waits for nothing more.
+          if (when !== "named") {
+            expect(media.waitOf(step)?.code).toBe("folder_offline");
+            // Its slot is another conversion's meanwhile.
+            expect(media.convertingOn("cpu")).toBe(0);
+            back();
+          }
+          const end = yield* ended;
+          expect(media.waitOf(step)).toBeUndefined();
+          expect(end._tag === "done" && fs.readFileSync(end.value.path, "utf8")).toBe(kept);
+          expect(made).toHaveLength(outputs.length);
+        }),
+      ),
   );
 
   // A made Matroska file names only its whole rate: the copied sound's is
