@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useText } from "@/i18n";
+import { useReadable } from "@/lib/readable";
 import { cn } from "@/lib/utils";
 import { type ResetRead, useStore } from "@/store";
 import { questions, setAsks } from "@/view/asking";
@@ -43,6 +44,7 @@ export function Reset() {
   const [on, setOn] = useState<ReadonlySet<string>>(new Set());
   // How often the core found more than the numbers shown: read again, and said.
   const [grown, setGrown] = useState(0);
+  const readable = useReadable(open && grown > 0 ? grown : undefined);
   const [busy, setBusy] = useState(false);
   const here = useRef(true);
   useEffect(() => {
@@ -181,7 +183,7 @@ export function Reset() {
             <Button
               variant="destructive"
               className="h-auto min-h-8 shrink py-1 whitespace-normal"
-              disabled={busy || picked.length === 0}
+              disabled={busy || !readable || picked.length === 0}
               onClick={() => void reset()}
             >
               {resetButton(x.t, x.lang, picked)}
