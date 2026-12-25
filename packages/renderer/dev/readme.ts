@@ -409,6 +409,8 @@ const cardOf = async (b: Browser, up: Up) => {
   const context = await b.newContext({
     viewport: { width: 1200, height: 630 },
     deviceScaleFactor: 2,
+    // The window sets the app's colours for the scheme it finds.
+    colorScheme: "dark",
   });
   try {
     const page = await context.newPage();
