@@ -28,6 +28,33 @@ const unended = (t: Task): Unended | undefined =>
 export const questionOf = (t: Task) => unended(t)?.question;
 export const waitOf = (t: Task) => unended(t)?.wait;
 
+/** The notices that say what a list turned away: all of its entries, or those of a kind it can't take. */
+export const turnedAway: ReadonlySet<string> = new Set(["nothing_kept", "entries_wrong_kind"]);
+const rowNotices: ReadonlySet<string> = new Set([
+  ...turnedAway,
+  "taken_as_served",
+  "better_signed_in",
+]);
+/**
+ * The notice a finished task's row says under its state, if it has one, since
+ * a plain Finished would hide it: what a list turned away, that a download
+ * whose link lacked what was asked took what the link had, that a signed-in
+ * account gets more at the site, which one download says for all of them, and
+ * that lyrics a click asked for weren't found.  Other notices stay with the
+ * task's own page, since many repeat on every download of a profile or only
+ * matter while it runs.
+ */
+export const rowNoticeOf = (t: Pick<Task, "state" | "notices">) =>
+  t.state._tag === "done"
+    ? t.notices.find(
+        (n) =>
+          rowNotices.has(n.code) ||
+          (n.code === "extra_not_made" &&
+            n.params?.output === "lyrics" &&
+            (n.params.reason as { readonly code?: string } | undefined)?.code !== "dropped"),
+      )
+    : undefined;
+
 /** A status line: a catalog key and its values, a tone and a progress ratio. */
 export type Status = {
   tone: Tone;

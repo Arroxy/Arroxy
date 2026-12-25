@@ -21,6 +21,7 @@ export {
   listRowStatusOf,
   listStatusOf,
   questionOf,
+  rowNoticeOf,
   type Status,
   statusOf,
   statusText,
@@ -58,29 +59,6 @@ export const sections: ReadonlyArray<Section> = TaskSection.strict.literals.filt
  */
 export const filesGone = (t: Task): string | undefined =>
   t.result && t.result.state !== "present" ? t.result.state : undefined;
-// The notices a row says beside its state, since a plain Finished would hide
-// them: a list that kept nothing, a download whose link lacked what was
-// asked, which took what the link had, that a signed-in account gets more
-// at the site, which one download says for all of them, and lyrics a click
-// asked for that weren't found.  Other notices stay in the details, since many repeat on every
-// download of a profile or only matter while it runs.
-const rowNotices: ReadonlySet<string> = new Set([
-  "nothing_kept",
-  "entries_wrong_kind",
-  "taken_as_served",
-  "better_signed_in",
-]);
-/** The notice a finished task's row says under its state, if it has one. */
-export const rowNoticeOf = (t: Task) =>
-  t.state._tag === "done"
-    ? t.notices.find(
-        (n) =>
-          rowNotices.has(n.code) ||
-          (n.code === "extra_not_made" &&
-            n.params?.output === "lyrics" &&
-            (n.params.reason as { readonly code?: string } | undefined)?.code !== "dropped"),
-      )
-    : undefined;
 /** An input as it reads: a link, a file's path, a result's id, or a newer core's own message for a kind this client doesn't know. */
 export const inputText = (i: Task["input"]): string =>
   i._tag === "link"

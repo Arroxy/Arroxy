@@ -16,7 +16,14 @@ import { dayAhead, startTimeAhead } from "@arroxy/client/startTime";
 import { formatDateTime, formatTime } from "@arroxy/client/format";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
 import type { ActionInfo, Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
-import { checksLink, keptOf, triesSameAccount, troubleFixes } from "@arroxy/client/status";
+import {
+  checksLink,
+  keptOf,
+  rowNoticeOf,
+  type Task,
+  triesSameAccount,
+  troubleFixes,
+} from "@arroxy/client/status";
 import type { Coded } from "@arroxy/client/text";
 import { FindPage } from "@arroxy/contract/calls";
 import { placeNames, recordedStates } from "@arroxy/contract/base";
@@ -3248,8 +3255,14 @@ const pageText = (
       typeof r["group"] === "string" ? (groupNames?.get(r["group"]) ?? r["group"]) : undefined;
     const text = lines?.of?.(r) ?? headline(r, w);
     const row = `${refText(r["ref"] as Obj)}  ${text}${group === undefined ? "" : `  (in ${group})`}`;
-    // A setting's row, with what Settings says under its name.
-    const hint = r["_tag"] === "setting" ? w.settingHint(r) : undefined;
+    // A setting's row, with what Settings says under its name; a finished
+    // task's, with the notice the window's row says.
+    const told =
+      r["_tag"] === "task" && r["state"] !== undefined && r["notices"] !== undefined
+        ? rowNoticeOf(r as unknown as Task)
+        : undefined;
+    const hint =
+      r["_tag"] === "setting" ? w.settingHint(r) : told && w.code("notice", told as Coded);
     return [
       row,
       ...(hint === undefined ? [] : [`  ${hint}`]),

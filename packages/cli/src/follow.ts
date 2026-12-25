@@ -14,7 +14,7 @@ import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { linksFoundIn, typedLink } from "@arroxy/client/links";
 import { actsUnder, wholeOver } from "@arroxy/client/question";
 import type { SchemaView } from "@arroxy/client/schema";
-import { checksLink, keptOf } from "@arroxy/client/status";
+import { checksLink, keptOf, turnedAway } from "@arroxy/client/status";
 import { dayAhead, startTimeAhead } from "@arroxy/client/startTime";
 import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
 import { type Coded, codeKey } from "@arroxy/client/text";
@@ -320,13 +320,13 @@ const listTasksOf = (ref: Obj) =>
 // its groups count, what happened to their files.  Each by its id and name,
 // the notice in the catalog's words and, under it, the command of each fix it
 // offers.
-const sayingWhy = ["entries_wrong_kind", "nothing_kept"];
-// A notice is said when it says why or offers a fix.
+// What happened to a file itself.
 const ofAFile = ["started_over", "started_over_drive", "mark_not_kept"];
 // What any download's file lacks of what was asked.
 const notInFile = ["one_sound_track", "sound_tracks_left_out"];
+// A notice is said when it says why or offers a fix.
 const worthSaying = (n: Obj) =>
-  sayingWhy.includes(String(n["code"])) ||
+  turnedAway.has(String(n["code"])) ||
   ofAFile.includes(String(n["code"])) ||
   notInFile.includes(String(n["code"])) ||
   ((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).length > 0;
