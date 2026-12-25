@@ -7,7 +7,8 @@ import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { tempFolder } from "../../packages/dev/src/temp.ts";
-import { checkSignature, newestStable, releaseOf, type Upstream } from "./ytdlp.ts";
+import { checkSignature } from "./upstream.ts";
+import { newestStable, releaseOf, type Upstream } from "./ytdlp.ts";
 
 const VERSION = "2026.12.12";
 // captured 2026-12-22 from yt-dlp 2026.12.12's release:
@@ -153,7 +154,7 @@ it.each([
 });
 
 it("takes only yt-dlp's own key's signature", async () => {
-  await checkSignature(SUMS, SIG);
+  await checkSignature(SUMS, SIG, path.join(import.meta.dirname, "yt-dlp-signing-key.asc"));
   const key = path.join(tempFolder("key"), "another.asc");
   fs.writeFileSync(key, ANOTHER_KEY);
   await expect(checkSignature(SUMS, SIG, key)).rejects.toThrow("aren't signed by the key");

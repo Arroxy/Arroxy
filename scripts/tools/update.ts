@@ -1,6 +1,7 @@
-// Keeps the published tools list on yt-dlp's newest stable with no person in
-// between: the steps of `.github/workflows/tools.yml`, one command for each, in
-// the order it runs them.  Only `sign` sees a key.
+// Keeps the published tools list on yt-dlp's and gallery-dl's newest stables
+// (`UPDATED`) with no person in between: the steps of
+// `.github/workflows/tools.yml`, one command for each, in the order it runs
+// them.  Only `sign` sees a key.
 //
 //   look     what there is to do: a newer stable to build, or a list to renew
 //            because it expires soon or a host serves another one
@@ -21,11 +22,16 @@
 // takes the newest of that one, the served one and upstream's, never one
 // withdrawn, so an old pin takes no one back (`target`).
 //
-// What a run is asked for is `WHAT`: `newest` (yt-dlp alone, everything else as
-// the served list has it), `everything` (each tool as the pins have it, with
+// A run updates one tool, so that a release's failing test says which one it
+// can't run.  With more than one thing to do, a look takes one by lot, so that
+// one that fails every time, such as a release its author didn't sign, keeps
+// neither the other tool nor the list's renewal waiting for long.
+//
+// What a run is asked for is `WHAT`: `newest` (one of `UPDATED` alone, everything
+// else as the served list has it), `everything` (each tool as the pins have it, with
 // main's order of downloaders, refused sites and consent places), `withdraw`,
-// `block`, `restore` or `takedown`; `look` turns `newest` into `renew` when the
-// list is all there is to publish.
+// `block`, `restore` or `takedown`; `look` turns `newest` into `renew` when it
+// takes the list's renewal.
 
 import { execFileSync, spawn } from "node:child_process";
 import * as crypto from "node:crypto";
@@ -60,9 +66,30 @@ import {
 import { type Carried, fetchCarried, KEY, readShipped } from "./shipped.ts";
 import type { Sources } from "./sources.ts";
 import { compareVersions, newestOf } from "./versions.ts";
-import { newestStable, releaseOf, type YtdlpPin } from "./ytdlp.ts";
+import * as galleryDl from "./gallerydl.ts";
+import type { Release, UpstreamPin } from "./upstream.ts";
+import * as ytDlp from "./ytdlp.ts";
 
-const YTDLP = "yt-dlp";
+/**
+ * The tools a new stable of which is published as it comes out: how each one's
+ * newest stable and a release's entries are read from upstream, and the command
+ * that makes a build say its version, whose
+ * first word names a file of the build.
+ */
+const UPDATED: {
+  readonly [tool: string]: {
+    readonly newestStable: () => Promise<string>;
+    readonly releaseOf: (
+      version: string,
+      pin: UpstreamPin,
+      source: Sources[string],
+    ) => Promise<Release>;
+    readonly says: readonly [file: string, ...args: ReadonlyArray<string>];
+  };
+} = {
+  "yt-dlp": { ...ytDlp, says: ["yt-dlp", "--ignore-config", "--version"] },
+  "gallery-dl": { ...galleryDl, says: ["python", "-I", "-m", "gallery_dl", "--version"] },
+};
 const DAY_MS = 86_400_000;
 /** A list with less left than this is published again as it is: half its term. */
 export const RENEW_MS = 15 * DAY_MS;
@@ -72,13 +99,15 @@ export const HOLD_MS = 2 * DAY_MS;
 const here = (name: string) => path.join(import.meta.dirname, name);
 const json = <T>(file: string) => JSON.parse(fs.readFileSync(file, "utf8")) as T;
 const sha256 = (bytes: Uint8Array) => crypto.createHash("sha256").update(bytes).digest("hex");
-type Pins = { readonly [tool: string]: YtdlpPin };
+type Pins = { readonly [tool: string]: UpstreamPin };
+/** The version to build of each tool a run updates. */
+type Builds = Readonly<Record<string, string>>;
 
-/** The yt-dlp a list published now should lead with: the newest known, but never one withdrawn. */
-export const target = (list: Manifest, upstream: string, pinned: string): string => {
-  const known = [upstream, pinned, ...everyVersion(list.tools[YTDLP]!).map((v) => v.version)];
-  const newest = newestOf(known.filter((v) => list.withdrawn?.includes(`${YTDLP}@${v}`) !== true));
-  if (newest === undefined) throw new Error("every known yt-dlp was withdrawn");
+/** The version of `tool` a list published now should lead with: the newest known, but never one withdrawn. */
+export const target = (list: Manifest, tool: string, upstream: string, pinned: string): string => {
+  const known = [upstream, pinned, ...everyVersion(list.tools[tool]!).map((v) => v.version)];
+  const newest = newestOf(known.filter((v) => list.withdrawn?.includes(`${tool}@${v}`) !== true));
+  if (newest === undefined) throw new Error(`every known ${tool} was withdrawn`);
   return newest;
 };
 
@@ -95,9 +124,9 @@ export const isHeld = (hold: string | undefined, nowMs: number): boolean => {
   return nowMs < until;
 };
 
-/** Whether `version` is newer than every yt-dlp `list` names. */
-export const isNew = (list: Manifest, version: string): boolean =>
-  everyVersion(list.tools[YTDLP]!).every((v) => compareVersions(version, v.version) > 0);
+/** Whether `version` is newer than every one of `tool` `list` names. */
+export const isNew = (list: Manifest, tool: string, version: string): boolean =>
+  everyVersion(list.tools[tool]!).every((v) => compareVersions(version, v.version) > 0);
 
 /**
  * Why to sign the served list again as it is, in words for the run's log; none
@@ -114,22 +143,15 @@ export const renewal = (
   return undefined;
 };
 
-/**
- * The list to test, and to publish if every release passes: `built`, which
- * `build.ts` made on `before`, with every version `before` gates still gated.
- * With `alone`, only yt-dlp's new version is taken from `built`: anything else
- * main has changed since waits for a run asked for it.  A yt-dlp `before`
- * already lists takes its new builds in its place, for the same cores; a new one
- * leads for all, the gated one before it stays listed to fall back to while it
- * is newer than what every core falls back to.
- */
-export const proposed = (before: Manifest, built: Manifest, alone: boolean): Manifest => {
-  const [is, was] = [built.tools[YTDLP]!, before.tools[YTDLP]!];
+// `tool` as a list made on one that has it as `was` lists it, from `is`, what
+// the build made of it: every version `was` gates still gated.
+const updated = (tool: string, before: Manifest, is: Tool): Pick<Tool, "versions" | "gated"> => {
+  const was = before.tools[tool]!;
   const next = is.versions[0]!;
   const inPlace = <V extends Version>(all: ReadonlyArray<V>) =>
     all.map((v) => (v.version === next.version ? { ...v, ...next } : v));
   const under = is.versions[1]?.version ?? "0";
-  const [versions, gated] = isNew(before, next.version)
+  const [versions, gated] = isNew(before, tool, next.version)
     ? [
         is.versions,
         (was.gated ?? [])
@@ -138,16 +160,35 @@ export const proposed = (before: Manifest, built: Manifest, alone: boolean): Man
           .map((g) => ({ ...g, after: next.version })),
       ]
     : [inPlace(was.versions), inPlace(was.gated ?? [])];
-  const { gated: _, ...rest } = alone ? was : is;
-  const tool: Tool = { ...rest, versions, ...(gated.length === 0 ? {} : { gated }) };
-  return alone
-    ? {
+  return { versions, ...(gated.length === 0 ? {} : { gated }) };
+};
+
+/**
+ * The list to test, and to publish if every release passes: `built`, which
+ * `build.ts` made on `before`, with every version `before` gates still gated.
+ * With `alone`, only that tool's new version is taken from `built`: anything
+ * else main has changed since waits for a run asked for it.  A version `before`
+ * already lists takes its new builds in its place, for the same cores; a new one
+ * leads for all, the gated one before it stays listed to fall back to while it
+ * is newer than what every core falls back to.
+ */
+export const proposed = (before: Manifest, built: Manifest, alone?: string): Manifest => {
+  const tools = Object.fromEntries(
+    (alone === undefined ? Object.keys(UPDATED) : [alone])
+      .filter((tool) => built.tools[tool] !== undefined && before.tools[tool] !== undefined)
+      .map((tool) => {
+        const { gated: _, ...rest } = (alone === undefined ? built : before).tools[tool]!;
+        return [tool, { ...rest, ...updated(tool, before, built.tools[tool]!) }];
+      }),
+  );
+  return alone === undefined
+    ? { ...built, tools: { ...built.tools, ...tools } }
+    : {
         ...before,
         sequence: built.sequence,
         expires: built.expires,
-        tools: { ...before.tools, [YTDLP]: tool },
-      }
-    : { ...built, tools: { ...built.tools, [YTDLP]: tool } };
+        tools: { ...before.tools, ...tools },
+      };
 };
 
 /** What a release's tests said of the new version, on every system: absent for no verdict. */
@@ -155,12 +196,12 @@ export type Verdicts = ReadonlyMap<string, boolean>;
 
 /**
  * `next`, a list `proposed` made on `before`, as the tests of each release
- * allow it, `verdicts` by release: as it is when all pass.  A new yt-dlp that
- * fails with an older release, when it is all that `next` changes, is gated to
- * the first release on which it and every later one passes, and `versions`
- * stays as `before` has it.  Answers undefined when no one may be given `next`:
+ * allow it, `verdicts` by release: as it is when all pass.  A new version of one
+ * of `UPDATED` that fails with an older release, when it is all that `next`
+ * changes, is gated to the first release on which it and every later one passes,
+ * and `versions` stays as `before` has it.  Answers undefined when no one may be given `next`:
  * the newest release fails, or an older one does and something other than
- * yt-dlp's new version may be why.
+ * that one new version may be why.
  */
 export const placed = (
   before: Manifest,
@@ -172,22 +213,27 @@ export const placed = (
   const failed = releases.findLastIndex((r) => verdicts.get(r) === false);
   if (failed === -1) return next;
   const from = releases[failed + 1];
-  const was = before.tools[YTDLP]!;
-  const version = next.tools[YTDLP]!.versions[0]!;
+  const [tool, ...others] = Object.keys(next.tools).filter(
+    (t) => !isDeepStrictEqual(before.tools[t], next.tools[t]),
+  );
+  const was = tool === undefined ? undefined : before.tools[tool];
+  if (tool === undefined || others.length > 0 || was === undefined || UPDATED[tool] === undefined)
+    return undefined;
+  const version = next.tools[tool]!.versions[0]!;
   const rest = (l: Manifest) => ({
     ...l,
     sequence: 0,
     expires: "",
-    tools: { ...l.tools, [YTDLP]: 0 },
+    tools: { ...l.tools, [tool]: 0 },
   });
   if (
     from === undefined ||
-    !isNew(before, version.version) ||
+    !isNew(before, tool, version.version) ||
     !isDeepStrictEqual(rest(before), rest(next))
   )
     return undefined;
   const gated = [{ ...version, if: { core: from } }, ...(was.gated ?? []).slice(0, 1)];
-  return { ...next, tools: { ...next.tools, [YTDLP]: { ...was, gated } } };
+  return { ...next, tools: { ...next.tools, [tool]: { ...was, gated } } };
 };
 
 /**
@@ -216,11 +262,12 @@ const download = async (list: Manifest, name: string, want: string) => {
 /**
  * Builds the list to test (`proposed`) and the builds no host serves yet into
  * `out`, over `carried`, the list served now, and answers the list's SHA-256.
- * `version` is the yt-dlp to build.
+ * `builds` are the versions to build of `UPDATED`'s tools: with `newest` one, and
+ * every other tool stays as listed; with `everything` all, beside the pins.
  */
 const build = async (o: {
   readonly what: "newest" | "everything";
-  readonly version: string;
+  readonly builds: Builds;
   readonly carried: Carried;
   readonly publicKey: string;
   readonly out: string;
@@ -233,11 +280,19 @@ const build = async (o: {
   const pins = json<Pins>(here("pins.json"));
   const sources = json<Sources>(here("sources.json"));
   const alone = o.what === "newest";
-  const asListed = alone ? Object.keys(list.tools).filter((t) => t !== YTDLP) : [];
-  const { pin, source } =
-    o.version === pins[YTDLP]!.version || asListed.includes(YTDLP)
-      ? { pin: pins[YTDLP]!, source: sources[YTDLP]! }
-      : await releaseOf(o.version, pins[YTDLP]!, sources[YTDLP]!);
+  const asListed = alone ? Object.keys(list.tools).filter((t) => o.builds[t] === undefined) : [];
+  const made = await Promise.all(
+    Object.entries(o.builds).map(async ([tool, version]) => {
+      const [pin, source] = [pins[tool]!, sources[tool]!];
+      const release =
+        version === pin.version
+          ? { pin, source }
+          : await UPDATED[tool]!.releaseOf(version, pin, source);
+      return [tool, release] as const;
+    }),
+  );
+  const each = (part: "pin" | "source") =>
+    Object.fromEntries(made.map(([tool, release]) => [tool, release[part]]));
   const at = (name: string, value: unknown) => {
     fs.writeFileSync(
       path.join(work, name),
@@ -265,9 +320,9 @@ const build = async (o: {
         "--public-key",
         at("key.pub", o.publicKey),
         "--pins",
-        at("pins.json", { ...(alone ? {} : pins), [YTDLP]: pin }),
+        at("pins.json", { ...(alone ? {} : pins), ...each("pin") }),
         "--sources",
-        at("sources.json", { ...(alone ? {} : sources), [YTDLP]: source }),
+        at("sources.json", { ...(alone ? {} : sources), ...each("source") }),
         "--out",
         o.out,
         "--base-url",
@@ -303,7 +358,9 @@ const build = async (o: {
     }
   }
   fs.rmSync(work, { recursive: true, force: true });
-  const bytes = encodeList(proposed(list, listIn(o.out), alone));
+  const bytes = encodeList(
+    proposed(list, listIn(o.out), alone ? Object.keys(o.builds)[0] : undefined),
+  );
   fs.writeFileSync(path.join(o.out, LIST), bytes);
   return sha256(bytes);
 };
@@ -326,11 +383,17 @@ const builtList = (folder: string): Manifest => {
  * Writes into `out` what `ARROXY_DEV_TOOLS` names: the version of each tool
  * the built list gives Arroxy `release` on `platform`, from `folder` or the
  * hosts, each byte the one that will be published, listed where the tests'
- * fixture site serves them and signed with a key made here; and checks that
- * yt-dlp's build is the version it is listed as, which upstream's signature
- * doesn't say.
+ * fixture site serves them and signed with a key made here; and checks that each
+ * of `builds` the release gets says it is that version, which upstream's
+ * signature may not.
  */
-const cache = async (folder: string, out: string, release: string, platform: Platform) => {
+const cache = async (
+  folder: string,
+  out: string,
+  release: string,
+  platform: Platform,
+  builds: Builds,
+) => {
   const list = forCore(builtList(folder), release);
   fs.mkdirSync(out, { recursive: true });
   const tools: Record<string, Tool> = {};
@@ -353,15 +416,21 @@ const cache = async (folder: string, out: string, release: string, platform: Pla
   fs.writeFileSync(path.join(out, SIG), signBytes(bytes, keys.privateKey));
   fs.writeFileSync(path.join(out, KEY), keys.publicKey);
 
-  const { version, platforms } = tools[YTDLP]!.versions[0]!;
-  const b = platforms[platform]!;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "yt-dlp-version-"));
-  await unpackTarBr(path.join(out, path.posix.basename(b.url)), dir);
-  const says = execFileSync(path.join(dir, b.files[YTDLP]!), ["--ignore-config", "--version"], {
-    encoding: "utf8",
-  }).trim();
-  fs.rmSync(dir, { recursive: true, force: true });
-  if (says !== version) throw new Error(`the build listed as yt-dlp ${version} says it is ${says}`);
+  for (const [tool, built] of Object.entries(builds)) {
+    const { version, platforms } = tools[tool]!.versions[0]!;
+    if (version !== built) {
+      console.error(`Arroxy ${release} gets ${tool} ${version}, not the ${built} built`);
+      continue;
+    }
+    const b = platforms[platform]!;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tool-version-"));
+    await unpackTarBr(path.join(out, path.posix.basename(b.url)), dir);
+    const [file, ...args] = UPDATED[tool]!.says;
+    const says = execFileSync(path.join(dir, b.files[file]!), args, { encoding: "utf8" }).trim();
+    fs.rmSync(dir, { recursive: true, force: true });
+    if (says !== version)
+      throw new Error(`the build listed as ${tool} ${version} says it is ${says}`);
+  }
 };
 
 /**
@@ -428,7 +497,7 @@ const api = async (at: string) => {
 };
 
 /**
- * The releases a new yt-dlp is tested with, oldest first, of `published`: the
+ * The releases a new version is tested with, oldest first, of `published`: the
  * first, which reads `versions` alone, and the newest three.  One between them
  * takes what its neighbours on both sides pass.
  */
@@ -449,7 +518,8 @@ const publishedReleases = async () =>
   });
 
 /** The artifact that says a version failed the newest release's tests or Defender's scan; it lasts a day, then both run again. */
-const refusalOf = (version: string, release: string) => `refused-${version}-on-${release}`;
+const refusalOf = (tool: string, version: string, release: string) =>
+  `refused-${tool}-${version}-on-${release}`;
 
 // Another run of this workflow started before this one that may still publish:
 // one older than three hours waits for a runner GitHub doesn't have, and a new
@@ -488,6 +558,19 @@ const movedTo = (what: string): ReadonlyArray<string> => {
   if (hosts !== "" && what !== "everything") throw new Error("HOSTS goes with everything");
   return hosts === "" ? [] : hosts.split(",");
 };
+// What `look` found to build, for the jobs after it.
+const buildsAsked = (): Builds => {
+  const builds = JSON.parse(need("BUILDS")) as Builds;
+  const tools = Object.keys(builds);
+  if (tools.length === 0 || !tools.every((t) => Object.hasOwn(UPDATED, t)))
+    throw new Error(`BUILDS names no tool to update: ${need("BUILDS")}`);
+  if (need("WHAT") === "newest" && tools.length > 1) throw new Error("newest updates one tool");
+  return builds;
+};
+const named = (builds: Builds) =>
+  Object.entries(builds)
+    .map(([tool, version]) => `${tool} ${version}`)
+    .join(" and ");
 const versionsAsked = () => need("VERSIONS").split(",");
 // Read strictly: a file that doesn't parse as the tools' names would otherwise
 // turn every takedown off.
@@ -509,17 +592,12 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
     const others: Array<string> = [];
     for (const url of list.hosts)
       if (!(await same(url, LIST, bytes)) || !(await same(url, SIG, sig))) others.push(url);
-    const version = target(
-      list,
-      await newestStable(),
-      json<Pins>(here("pins.json"))[YTDLP]!.version,
-    );
     const stop = (why: string) => {
       console.error(why);
       output({ what, go: "false" });
     };
     // A candidate, main's own code under the version it will be released as,
-    // tells whether a yt-dlp waits for that release.
+    // tells whether a version waits for that release.
     const candidate = process.env["CANDIDATE"] ?? "";
     if (candidate !== "" && !/^\d+\.\d+\.\d+$/.test(candidate))
       throw new Error(`a candidate is a version, x.y.z: ${candidate}`);
@@ -529,10 +607,10 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
     ];
     const newest = releases.at(-1);
     if (newest === undefined) throw new Error("no release is published to test with");
-    const refused = async () => {
+    const refused = async (tool: string, version: string) => {
       if (process.env["GITHUB_EVENT_NAME"] !== "schedule") return false;
       const { artifacts } = (await api(
-        `/actions/artifacts?name=${refusalOf(version, newest)}`,
+        `/actions/artifacts?name=${refusalOf(tool, version, newest)}`,
       )) as { readonly artifacts: ReadonlyArray<{ readonly expired: boolean }> };
       return artifacts.some((a) => !a.expired);
     };
@@ -540,27 +618,53 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
     const down = takenDownTools();
     if (what === "everything" && down.length > 0)
       throw new Error(`${down.join(", ")} is taken down: lift that first`);
-    // Why not to build a newer version, which leaves the list to be renewed.
-    const not = !isNew(list, version)
-      ? `yt-dlp ${version} is listed`
-      : down.length > 0
-        ? `${down.join(", ")} is taken down, so yt-dlp ${version} can't be tested`
-        : (await refused())
-          ? `yt-dlp ${version} was refused with Arroxy ${newest} within the last day`
-          : undefined;
-    const builds = what === "everything" || not === undefined;
-    const why = builds ? `to build: yt-dlp ${version}` : renewal(list, others, nowMs);
-    if (why === undefined) return stop(`nothing to do: ${not}, good until ${list.expires}`);
+    // One upstream that doesn't answer keeps no other tool, nor the list's
+    // renewal, waiting; with nothing else to do, the look fails for it.
+    const pins = json<Pins>(here("pins.json"));
+    const unread: Array<unknown> = [];
+    const newestKnown: Record<string, string> = {};
+    for (const [tool, { newestStable }] of Object.entries(UPDATED))
+      try {
+        newestKnown[tool] = target(list, tool, await newestStable(), pins[tool]!.version);
+      } catch (e) {
+        if (what === "everything") throw e;
+        console.log(`::warning::${tool}: ${e instanceof Error ? e.message : String(e)}`);
+        unread.push(e);
+      }
+    const not: Array<string> = [];
+    const todo: Array<{ readonly why: string; readonly builds?: Builds }> = [];
+    if (what === "everything")
+      todo.push({ why: `to build: ${named(newestKnown)}`, builds: newestKnown });
+    for (const [tool, version] of what === "everything" ? [] : Object.entries(newestKnown)) {
+      const why = !isNew(list, tool, version)
+        ? `${tool} ${version} is listed`
+        : down.length > 0
+          ? `${down.join(", ")} is taken down, so ${tool} ${version} can't be tested`
+          : (await refused(tool, version))
+            ? `${tool} ${version} was refused with Arroxy ${newest} within the last day`
+            : undefined;
+      if (why === undefined)
+        todo.push({ why: `to build: ${tool} ${version}`, builds: { [tool]: version } });
+      else not.push(why);
+    }
+    const due = what === "everything" ? undefined : renewal(list, others, nowMs);
+    if (due !== undefined) todo.push({ why: due });
+    const next = todo[Math.floor(Math.random() * todo.length)];
+    if (next === undefined && unread.length > 0) throw unread[0];
+    if (next === undefined)
+      return stop(`nothing to do: ${not.join(", ")}, good until ${list.expires}`);
+    const { why, builds } = next;
+    if (todo.length > 1) console.error(`one by lot of: ${todo.map((t) => t.why).join("; ")}`);
     if (isHeld(process.env["TOOLS_HOLD"], nowMs))
       return stop(`${why}, but publishing is held until ${process.env["TOOLS_HOLD"]}`);
     const going = await goingRun(nowMs);
     if (going !== undefined) return stop(`${why}, and run ${going} is at it`);
     console.error(why);
-    if (!builds) return output({ what: "renew", go: "false" });
+    if (builds === undefined) return output({ what: "renew", go: "false" });
     output({
       what,
       go: "true",
-      version,
+      builds: JSON.stringify(builds),
       releases: JSON.stringify(
         releases.map((r) => ({ release: r, ref: r === candidate ? "" : `refs/tags/v${r}` })),
       ),
@@ -573,7 +677,7 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
     const carried = await fetchCarried(shipped);
     const made = await build({
       what,
-      version: need("VERSION"),
+      builds: buildsAsked(),
       carried,
       publicKey: shipped.publicKey,
       out: path.resolve(out ?? ""),
@@ -588,12 +692,13 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
       path.resolve(out ?? ""),
       release ?? "",
       `${process.platform}-${process.arch}` as Platform,
+      buildsAsked(),
     ),
   unpack: async ({ folder = "", out = "" }) => {
     const builds = await unpackWindows(builtList(folder), folder, path.resolve(out));
-    // Such a run builds a new yt-dlp, for Windows too.
+    // Such a run builds a tool's new version, for Windows too.
     if (builds === 0 && need("WHAT") === "newest")
-      throw new Error("the build holds no Windows file of the new yt-dlp to scan");
+      throw new Error("the build holds no Windows file of the new version to scan");
     output({ builds: String(builds) });
   },
   // `verdicts` holds a file for each release and system, `<release>_<system>`,
@@ -618,29 +723,33 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
         const verdict = verdictOf(`${release}_${system}`);
         if (verdict !== "success" && verdict !== "failure")
           throw new Error(
-            `no verdict from Arroxy ${release}'s tests on ${system}: this says nothing of yt-dlp, and the next look tries again`,
+            `no verdict from Arroxy ${release}'s tests on ${system}: this says nothing of the tools, and the next look tries again`,
           );
         console.error(`Arroxy ${release} on ${system}: ${verdict}`);
         verdicts.set(release, (verdicts.get(release) ?? true) && verdict === "success");
       }
+    const builds = buildsAsked();
     const next = flagged ? undefined : placed(list, builtList(folder), verdicts);
     if (next === undefined) {
       const everything = need("WHAT") === "everything";
       const why = flagged
         ? "Defender flags a Windows file of a new build"
         : everything
-          ? "a release fails with a list that changes more than yt-dlp"
-          : `yt-dlp ${need("VERSION")} fails the newest release's tests`;
+          ? "a release fails with a list that changes more than one tool's version"
+          : `${named(builds)} fails the newest release's tests`;
       if (everything) throw new Error(`${why}: not published`);
       console.error(`${why}: not published`);
-      return output({ go: "false", refused: refusalOf(need("VERSION"), asked.at(-1)!.release) });
+      const [[tool, version]] = Object.entries(builds) as [[string, string]];
+      return output({ go: "false", refused: refusalOf(tool, version, asked.at(-1)!.release) });
     }
-    const only = next.tools[YTDLP]!.gated?.find((g) => g.version === need("VERSION"))?.if;
-    // Shown on the run's page, since the run is green.
-    if (only !== undefined)
-      console.log(
-        `::warning::yt-dlp ${need("VERSION")} goes only to Arroxy with ${JSON.stringify(only)}: an older release's tests failed`,
-      );
+    for (const [tool, version] of Object.entries(builds)) {
+      const only = next.tools[tool]!.gated?.find((g) => g.version === version)?.if;
+      // Shown on the run's page, since the run is green.
+      if (only !== undefined)
+        console.log(
+          `::warning::${tool} ${version} goes only to Arroxy with ${JSON.stringify(only)}: an older release's tests failed`,
+        );
+    }
     const after = encodeList(next);
     for (const { release } of asked) await readBy(path.join(releases, release), bytes, after);
     fs.writeFileSync(path.join(folder, LIST), after);
@@ -685,12 +794,13 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
           await revise({ ...o, change: (list) => list });
           return;
         }
+        const [[tool, version]] = Object.entries(buildsAsked()) as [[string, string]];
         const done = await publish({
           ...o,
           folder: path.resolve(folder),
           sha256: need("LIST_SHA256"),
           base: Number(need("BASE")),
-          ...(what === "newest" ? { only: { tool: YTDLP, version: need("VERSION") } } : {}),
+          ...(what === "newest" ? { only: { tool, version } } : {}),
           moveHosts: movedTo(what).length > 0,
         });
         if (done._tag === "overtaken")

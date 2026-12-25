@@ -1681,7 +1681,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A core puts the ones it takes in their place among `versions` as it reads the manifest (`forCore`), so nothing past that knows of them.
   Why: one manifest serves every release still installed, and holding a version back from all of them until the last one updates would hold back each site it fixes.
   Ruled out: a manifest of its own for each release, which is one more to sign, renew and withdraw from each time.
-- **A new stable yt-dlp is published with no person in between** (`scripts/tools/update.ts`, run by `.github/workflows/tools.yml`): it is taken as soon as upstream's signed checksums name it, built, and tested on each system with the real-tool tests of the releases people run, at their own tags, on the very files that go out.
+- **A new stable yt-dlp or gallery-dl is published with no person in between** (`scripts/tools/update.ts`, run by `.github/workflows/tools.yml`), one tool at a time: it is taken as soon as upstream's signed checksums name it, built, and tested on each system with the real-tool tests of the releases people run, at their own tags, on the very files that go out.
   Those tests decide who gets it: every release passing gives it to every core, an older one failing gates it to the releases after that one, and the newest failing gives it to no one.
   So does Microsoft Defender flagging a Windows file of a new build (`scripts/defender.ps1`), which holds the version back everywhere, since on Windows it would vanish as it is written.
   Every other tool changes only in a run started by hand, whose list goes out only when every release passes, since a failure there may be any tool's.
