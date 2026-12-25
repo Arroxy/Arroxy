@@ -85,6 +85,15 @@
       "time-left_lead": "Guarda quanto tempo manca.",
       "time-left": "Per ogni download e per tutti insieme.",
       "usage-marks": "I report di utilizzo anonimi ora possono indicare quali funzioni usi e quali impostazioni cambi, riportandone solo il nome. Puoi disattivare tutti i report in Impostazioni."
+    },
+    "v1_2_1": {
+      "agents-ask-you_lead": "Gli agenti chiedono a te.",
+      "agents-ask-you": "Un agente IA connesso ad Arroxy non può scegliere quali programmi usa Arroxy. Ti mostra invece il comando, e decidi tu.",
+      "care-with-files_lead": "Più attenzione ai file.",
+      "care-with-files": "Arroxy è più rigoroso sui file che apre e converte, e a un file che potrebbe avviare qualcosa sul tuo computer aggiunge .download alla fine del nome.",
+      "commands-paste-anywhere": "Su Windows, i comandi che Arroxy ti mostra da copiare ora funzionano anche nel Prompt dei comandi.",
+      "safer-explore_lead": "Esplora è più sicuro.",
+      "safer-explore": "Esplora usa un motore del browser più recente, con correzioni di sicurezza di novembre e dicembre. Una finestra aperta da un sito mostra sempre l'indirizzo di quel sito, e se una pagina cerca di avviare da sola un download, Arroxy ti chiede prima conferma."
     }
   }
 }

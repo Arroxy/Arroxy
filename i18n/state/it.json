@@ -30335,7 +30335,7 @@
       "back": "From the arrow next to Download, set a start time such as 2:00 tonight or a speed limit for that download only. You can change the limit during the download too."
     },
     "notes.v1_2_0.sleep-when-done_lead": {
-      "hash": "c5388482a8318055",
+      "hash": "f5461ab760f8265b",
       "meaning": "d1bb191d7ad48f8d",
       "review": "ok",
       "back": "Put the computer to sleep when finished."
@@ -30397,6 +30397,61 @@
       },
       "review": "ok",
       "back": "Usage reports can now also indicate, giving names only, whether Arroxy's requests appeared and whether you said yes, for example to give it a star on GitHub or leave feedback. You can turn them off in Settings."
+    },
+    "notes.v1_2_1.agents-ask-you_lead": {
+      "hash": "588bc937b39c8ee5",
+      "meaning": "c3f2a73b89b774dc",
+      "review": "ok",
+      "back": "Agents ask you."
+    },
+    "notes.v1_2_1.agents-ask-you": {
+      "hash": "42e643be1ca1b62d",
+      "meaning": "8dc52b5fd58a18da",
+      "review": "ok",
+      "back": "An AI agent connected to Arroxy can't choose which programs Arroxy uses. Instead it shows you the command, and you decide."
+    },
+    "notes.v1_2_1.care-with-files_lead": {
+      "hash": "91204fdb852f5324",
+      "meaning": "c05f382a449763a5",
+      "review": "ok",
+      "back": "More attention to files."
+    },
+    "notes.v1_2_1.care-with-files": {
+      "hash": "76484e35e3c1b2d3",
+      "meaning": "89cc0cefaa3575e8",
+      "terms": {
+        "download": "download",
+        "computer": "computer",
+        "convert": "converti"
+      },
+      "review": "ok",
+      "back": "Arroxy is stricter about the files it opens and converts, and to a file that could start something on your computer it adds .download at the end of the name."
+    },
+    "notes.v1_2_1.commands-paste-anywhere": {
+      "hash": "22fdaed61853f084",
+      "meaning": "6f939c0fc61a5561",
+      "review": "ok",
+      "back": "On Windows, the commands Arroxy shows you to copy now work in Command Prompt too."
+    },
+    "notes.v1_2_1.safer-explore_lead": {
+      "hash": "271766d349623051",
+      "meaning": "e06eee44a8a64d2b",
+      "terms": {
+        "Explore": "Esplora"
+      },
+      "review": "ok",
+      "back": "Explore is safer."
+    },
+    "notes.v1_2_1.safer-explore": {
+      "hash": "20a33f2aec1706fa",
+      "meaning": "8e23e9d1753eeefc",
+      "terms": {
+        "download": "download",
+        "browser": "browser",
+        "Explore": "Esplora"
+      },
+      "review": "ok",
+      "back": "Explore uses a more recent browser engine, with security fixes from November and December. A window opened by a site always shows that site's address, and if a page tries to start a download by itself, Arroxy asks you to confirm first."
     }
   },
   "models": {

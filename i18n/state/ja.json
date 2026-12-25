@@ -29731,7 +29731,7 @@
       "notes": "«速度上限» is smoother than stacking «だけの速度の上限»."
     },
     "notes.v1_2_0.sleep-when-done_lead": {
-      "hash": "c5388482a8318055",
+      "hash": "f5461ab760f8265b",
       "meaning": "d1bb191d7ad48f8d",
       "review": "ok",
       "back": "Sleep after completion."
@@ -29793,6 +29793,61 @@
       },
       "review": "ok",
       "back": "Usage reports can now also convey whether requests from Arroxy (such as starring it on GitHub or sending feedback) were shown and whether you agreed to them, using only their names. The reports can be turned off in Settings."
+    },
+    "notes.v1_2_1.agents-ask-you_lead": {
+      "hash": "588bc937b39c8ee5",
+      "meaning": "c3f2a73b89b774dc",
+      "review": "ok",
+      "back": "Agents check with the user."
+    },
+    "notes.v1_2_1.agents-ask-you": {
+      "hash": "42e643be1ca1b62d",
+      "meaning": "8dc52b5fd58a18da",
+      "review": "ok",
+      "back": "An AI agent connected to Arroxy can't choose the programs Arroxy uses. Instead the agent shows the command, and you can decide for yourself what to do."
+    },
+    "notes.v1_2_1.care-with-files_lead": {
+      "hash": "91204fdb852f5324",
+      "meaning": "c05f382a449763a5",
+      "review": "ok",
+      "back": "Handling files more carefully."
+    },
+    "notes.v1_2_1.care-with-files": {
+      "hash": "76484e35e3c1b2d3",
+      "meaning": "89cc0cefaa3575e8",
+      "terms": {
+        "download": "ダウンロード",
+        "computer": "コンピューター",
+        "convert": "変換"
+      },
+      "review": "ok",
+      "back": "The standards for the files Arroxy opens and converts have become stricter. Files that might launch something on the computer get .download at the end of their name."
+    },
+    "notes.v1_2_1.commands-paste-anywhere": {
+      "hash": "22fdaed61853f084",
+      "meaning": "6f939c0fc61a5561",
+      "review": "ok",
+      "back": "On Windows, the commands Arroxy shows for copying now work in Command Prompt too."
+    },
+    "notes.v1_2_1.safer-explore_lead": {
+      "hash": "271766d349623051",
+      "meaning": "e06eee44a8a64d2b",
+      "terms": {
+        "Explore": "探索"
+      },
+      "review": "ok",
+      "back": "Explore, more safely."
+    },
+    "notes.v1_2_1.safer-explore": {
+      "hash": "20a33f2aec1706fa",
+      "meaning": "8e23e9d1753eeefc",
+      "terms": {
+        "download": "ダウンロード",
+        "browser": "ブラウザー",
+        "Explore": "探索"
+      },
+      "review": "ok",
+      "back": "Explore's browser engine is now newer and includes the November and December security fixes. A window opened by a site always shows that site's address. When a page tries to start a download automatically, Arroxy first asks you whether to download it."
     }
   },
   "models": {

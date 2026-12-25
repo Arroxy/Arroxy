@@ -85,6 +85,15 @@
       "time-left_lead": "Voyez combien de temps il reste.",
       "time-left": "Pour chaque téléchargement, et pour tous ensemble.",
       "usage-marks": "Les rapports d’utilisation anonymes peuvent maintenant indiquer les fonctionnalités que vous utilisez et les réglages que vous modifiez, uniquement par leur nom. Vous pouvez désactiver tous les rapports dans Paramètres."
+    },
+    "v1_2_1": {
+      "agents-ask-you_lead": "Les agents vous consultent.",
+      "agents-ask-you": "Un agent IA connecté à Arroxy ne peut pas choisir les programmes qu’Arroxy utilise. L’agent vous montre la commande à la place, et c’est vous qui décidez.",
+      "care-with-files_lead": "Plus de prudence avec les fichiers.",
+      "care-with-files": "Arroxy est plus strict sur les fichiers qu’il ouvre et convertit, et un fichier qui pourrait lancer quelque chose sur votre ordinateur reçoit .download à la fin de son nom.",
+      "commands-paste-anywhere": "Sous Windows, les commandes qu’Arroxy vous propose de copier fonctionnent désormais aussi dans l’Invite de commandes.",
+      "safer-explore_lead": "Explorer est désormais plus sûr.",
+      "safer-explore": "Explorer utilise un moteur de navigateur plus récent, avec des correctifs de sécurité de novembre et décembre. Une fenêtre ouverte par un site affiche toujours l’adresse de ce site, et si une page lance d’elle-même un téléchargement, Arroxy vous demande d’abord votre accord."
     }
   }
 }

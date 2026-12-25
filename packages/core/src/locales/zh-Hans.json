@@ -85,6 +85,15 @@
       "time-left_lead": "看看还要多久。",
       "time-left": "每个下载的剩余时间，以及全部下载的总剩余时间。",
       "usage-marks": "匿名的使用情况报告现在可以说明你使用了哪些功能、更改了哪些设置，但只列出名称。你可以在“设置”中关闭所有报告。"
+    },
+    "v1_2_1": {
+      "agents-ask-you_lead": "智能体会先问你。",
+      "agents-ask-you": "连接到 Arroxy 的 AI 智能体不能选择 Arroxy 使用哪些程序，而是会向你显示命令，由你决定。",
+      "care-with-files_lead": "更谨慎地处理文件。",
+      "care-with-files": "Arroxy 对打开和转换哪些文件更加严格；如果某个文件可能会在你的电脑上启动程序，其文件名末尾会加上 .download。",
+      "commands-paste-anywhere": "在 Windows 上，Arroxy 显示出来供你复制的命令现在也能在命令提示符中使用。",
+      "safer-explore_lead": "更安全的“探索”。",
+      "safer-explore": "“探索”采用了更新的浏览器引擎，包含 11 月和 12 月的安全修复。网站打开的窗口始终会显示该网站的地址；如果页面试图自行开始下载，Arroxy 会先询问你。"
     }
   }
 }

@@ -32013,7 +32013,7 @@
       "notes": "«只限制這次下載的速度» is more natural in release notes than «只為該下載設定速度限制»."
     },
     "notes.v1_2_0.sleep-when-done_lead": {
-      "hash": "c5388482a8318055",
+      "hash": "f5461ab760f8265b",
       "meaning": "d1bb191d7ad48f8d",
       "review": "ok",
       "back": "Sleep after finishing."
@@ -32075,6 +32075,61 @@
       },
       "review": "ok",
       "back": "Usage reports can now also say whether requests Arroxy made to you, such as adding a star on GitHub or providing feedback, were shown and whether you agreed, with names only. You can turn the reports off in Settings."
+    },
+    "notes.v1_2_1.agents-ask-you_lead": {
+      "hash": "588bc937b39c8ee5",
+      "meaning": "c3f2a73b89b774dc",
+      "review": "ok",
+      "back": "Agents ask you first."
+    },
+    "notes.v1_2_1.agents-ask-you": {
+      "hash": "42e643be1ca1b62d",
+      "meaning": "8dc52b5fd58a18da",
+      "review": "ok",
+      "back": "An AI agent connected to Arroxy cannot choose which programs Arroxy uses. The agent shows you the command instead, and you decide."
+    },
+    "notes.v1_2_1.care-with-files_lead": {
+      "hash": "91204fdb852f5324",
+      "meaning": "c05f382a449763a5",
+      "review": "ok",
+      "back": "Handles files more cautiously."
+    },
+    "notes.v1_2_1.care-with-files": {
+      "hash": "76484e35e3c1b2d3",
+      "meaning": "89cc0cefaa3575e8",
+      "terms": {
+        "download": "下載",
+        "computer": "電腦",
+        "convert": "轉換"
+      },
+      "review": "ok",
+      "back": "Arroxy checks more strictly the files it is to open and convert; if a file might start something on your computer, .download is added to the end of its file name."
+    },
+    "notes.v1_2_1.commands-paste-anywhere": {
+      "hash": "22fdaed61853f084",
+      "meaning": "6f939c0fc61a5561",
+      "review": "ok",
+      "back": "On Windows, the commands Arroxy shows for you to copy can now also be used in Command Prompt."
+    },
+    "notes.v1_2_1.safer-explore_lead": {
+      "hash": "271766d349623051",
+      "meaning": "e06eee44a8a64d2b",
+      "terms": {
+        "Explore": "探索"
+      },
+      "review": "ok",
+      "back": "A safer Explore."
+    },
+    "notes.v1_2_1.safer-explore": {
+      "hash": "20a33f2aec1706fa",
+      "meaning": "8e23e9d1753eeefc",
+      "terms": {
+        "download": "下載",
+        "browser": "瀏覽器",
+        "Explore": "探索"
+      },
+      "review": "ok",
+      "back": "Explore now uses a newer browser engine, including the security fixes from November and December. A window opened by a website always shows that website's address; if a page tries to start a download on its own, Arroxy asks you first."
     }
   },
   "models": {

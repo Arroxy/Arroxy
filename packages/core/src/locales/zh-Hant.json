@@ -85,6 +85,15 @@
       "time-left_lead": "看看還要多久。",
       "time-left": "每個下載的剩餘時間，以及全部下載的總剩餘時間。",
       "usage-marks": "匿名的使用情況報告現在可以說明您使用了哪些功能、變更了哪些設定，但只會列出名稱。您可以在「設定」中關閉所有報告。"
+    },
+    "v1_2_1": {
+      "agents-ask-you_lead": "代理程式會先詢問您。",
+      "agents-ask-you": "連線到 Arroxy 的 AI 代理程式無法選擇 Arroxy 使用哪些程式。代理程式會改為向您顯示命令，由您決定。",
+      "care-with-files_lead": "更謹慎地處理檔案。",
+      "care-with-files": "Arroxy 對要開啟和轉換的檔案把關更嚴格；如果某個檔案可能會在您的電腦上啟動某些東西，其檔案名稱結尾會加上 .download。",
+      "commands-paste-anywhere": "在 Windows 上，Arroxy 顯示供您複製的命令，現在也能在命令提示字元中使用。",
+      "safer-explore_lead": "更安全的「探索」。",
+      "safer-explore": "「探索」改用較新的瀏覽器引擎，包含 11 月和 12 月的安全性修正。網站開啟的視窗一律會顯示該網站的網址；如果頁面試圖自行開始下載，Arroxy 會先詢問您。"
     }
   }
 }

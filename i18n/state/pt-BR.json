@@ -30407,7 +30407,7 @@
       "notes": "Use «durante o download» for the more natural UI phrasing."
     },
     "notes.v1_2_0.sleep-when-done_lead": {
-      "hash": "c5388482a8318055",
+      "hash": "f5461ab760f8265b",
       "meaning": "d1bb191d7ad48f8d",
       "review": "ok",
       "back": "Sleep when finished."
@@ -30470,6 +30470,61 @@
       },
       "review": "ok",
       "back": "Usage reports can now also say, giving only the names, whether Arroxy's requests, for things like giving it a star on GitHub or sending feedback, were displayed and whether you accepted them. You can turn them off in Settings."
+    },
+    "notes.v1_2_1.agents-ask-you_lead": {
+      "hash": "588bc937b39c8ee5",
+      "meaning": "c3f2a73b89b774dc",
+      "review": "ok",
+      "back": "Agents consult you."
+    },
+    "notes.v1_2_1.agents-ask-you": {
+      "hash": "42e643be1ca1b62d",
+      "meaning": "8dc52b5fd58a18da",
+      "review": "ok",
+      "back": "An AI agent connected to Arroxy can't choose which programs Arroxy uses. Instead, the agent shows the command, and you decide."
+    },
+    "notes.v1_2_1.care-with-files_lead": {
+      "hash": "91204fdb852f5324",
+      "meaning": "c05f382a449763a5",
+      "review": "ok",
+      "back": "More care with files."
+    },
+    "notes.v1_2_1.care-with-files": {
+      "hash": "76484e35e3c1b2d3",
+      "meaning": "89cc0cefaa3575e8",
+      "terms": {
+        "download": "download",
+        "computer": "computador",
+        "convert": "converter"
+      },
+      "review": "ok",
+      "back": "Arroxy is stricter with the files it opens and converts, and a file that may start something on your computer gets .download at the end of its name."
+    },
+    "notes.v1_2_1.commands-paste-anywhere": {
+      "hash": "22fdaed61853f084",
+      "meaning": "6f939c0fc61a5561",
+      "review": "ok",
+      "back": "Now, on Windows, the commands Arroxy shows for you to copy also work in Command Prompt."
+    },
+    "notes.v1_2_1.safer-explore_lead": {
+      "hash": "271766d349623051",
+      "meaning": "e06eee44a8a64d2b",
+      "terms": {
+        "Explore": "Explorar"
+      },
+      "review": "ok",
+      "back": "Explore is safer now."
+    },
+    "notes.v1_2_1.safer-explore": {
+      "hash": "20a33f2aec1706fa",
+      "meaning": "8e23e9d1753eeefc",
+      "terms": {
+        "download": "download",
+        "browser": "navegador",
+        "Explore": "Explorar"
+      },
+      "review": "ok",
+      "back": "Explore uses a newer browser engine, with security fixes from November and December. A window opened by a site always shows that site's address, and, if a page starts a download on its own, Arroxy asks you first."
     }
   },
   "models": {
