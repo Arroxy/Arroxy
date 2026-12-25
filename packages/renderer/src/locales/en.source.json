@@ -1225,6 +1225,24 @@
       }
     }
   },
+  "sleep": {
+    "label": {
+      "text": "Sleep when done",
+      "note": "Accessible name of the bar shown on every screen during the last minute before the computer goes to sleep."
+    },
+    "in": {
+      "text": "Downloads are done. The computer sleeps in {seconds, plural, one {# second} other {# seconds}}.",
+      "note": "Bar on every screen during the last minute before Sleep when done puts the computer to sleep. {seconds} counts down to 0. A Cancel button follows."
+    },
+    "soon": {
+      "text": "Downloads are done. The computer sleeps in a minute.",
+      "note": "Said once by screen readers when the countdown to sleep begins; the bar shows the seconds left."
+    },
+    "cancel": {
+      "text": "Cancel",
+      "note": "Button on the bar that counts down to the computer's sleep: keeps it awake and turns Sleep when done off."
+    }
+  },
   "queue": {
     "label": {
       "text": "Downloads",

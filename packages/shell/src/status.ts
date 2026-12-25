@@ -42,6 +42,10 @@ export interface QueueSeen {
     readonly share?: number;
   };
   readonly actions?: ReadonlyArray<Action>;
+  // Sleep when done (sleepWhenDone.ts).
+  readonly whenDone?: string;
+  readonly sleepAt?: string;
+  readonly keepAwake?: true;
   // The core's record's notices; `needsPerson` ones are notified.
   readonly notices?: ReadonlyArray<NoticeSeen>;
 }
@@ -80,6 +84,11 @@ export interface TrayStatus {
   // show its screens.
   readonly update: Action | undefined;
   readonly updateLabel: string | undefined;
+  // Sleep when done as the core offers it, turning it on, or off while on;
+  // none where no app could act on it.
+  readonly sleep:
+    | { readonly action: Action; readonly label: string; readonly on: boolean }
+    | undefined;
   // Restart to update's words, once the core's copy of the app's update is
   // down (see docs/adr/0011-every-request-on-the-users-route.md); the core offers it only to the app on its own computer.
   readonly restart: string | undefined;
@@ -107,6 +116,8 @@ const skipWords = (s: {
 
 const restartToUpdate: keyof typeof actions = "restart_to_update";
 const downloadUpdate: keyof typeof actions = "update";
+const sleepOn: keyof typeof actions = "sleep_when_done";
+const sleepOff: keyof typeof actions = "dont_sleep";
 const downloadingSection: typeof TaskSection.strict.Type = "downloading";
 
 /** The queue as the tray shows it. */
@@ -126,6 +137,7 @@ export const trayStatus = (q: QueueSeen): TrayStatus => {
     (a) => a.code === "pause_downloads" || a.code === "resume_downloads",
   );
   const update = q.actions?.find((a) => a.code === downloadUpdate);
+  const sleep = q.actions?.find((a) => a.code === sleepOn || a.code === sleepOff);
   return {
     line:
       !paused && downloading > 0 && isFinishing(p)
@@ -144,6 +156,12 @@ export const trayStatus = (q: QueueSeen): TrayStatus => {
     toggleLabel: toggle === undefined ? undefined : actionLabel(toggle),
     update,
     updateLabel: update === undefined ? undefined : actionLabel(update),
+    // One item, ticked while it is on, so it reads the same both ways.
+    sleep: sleep && {
+      action: sleep,
+      label: actionLabel({ code: sleepOn, message: "Sleep when done" }),
+      on: sleep.code === sleepOff,
+    },
     restart: (() => {
       const a = q.actions?.find((x) => x.code === restartToUpdate);
       return a === undefined ? undefined : actionLabel(a);

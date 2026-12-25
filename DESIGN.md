@@ -640,6 +640,12 @@ First start offers it once, as a line of its own, "Want Arroxy in {language}?", 
 Either way: the same first question and "Don't ask again", "Noted" for a few seconds in its place, then "Asked", with no count.
 Why: products that promise nothing look dead, and the entry is shown to excite users, so it stays below what works and never competes with it.
 
+**Sleep when done sits under More, with a moon on the line while it is on, and its last minute is a bar on every screen.**
+Under More it is an item with a check, and where the core doesn't offer it, dimmed with why under its name.
+The moon's hint says what it still waits for, and pressing it turns Sleep when done off.
+The bar counts the last minute down where the update's bar stands, in its place, with Cancel, on every client; the app says it in a notification too while none of its windows has the keyboard.
+Why: it is set now and then, not all day, so it takes no room while off; but a computer that sleeps under someone is worse than one that stays awake, so its last minute is where nobody at Arroxy can miss it.
+
 **An update shows twice: a bar to act on, an item that stays.**
 A newer Arroxy shows as a bar under the top row on every screen, over the whole main area, a side pane included, never over the sidebar: what it is, its one next step (Download the update, Stop downloading the update, Restart to update) and ×.
 × closes it for that version on every client, whatever the update does next; the sidebar's item goes on saying it.

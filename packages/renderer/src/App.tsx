@@ -91,6 +91,7 @@ import { useZoomKeys } from "@/zoomKeys";
 import { paintText, sidebarWidth } from "@/view/text";
 import { paintColours, rememberShown, useGlass } from "@/view/theme";
 import { paintZoom } from "@/view/zoom";
+import { SleepBar } from "@/components/sleep-bar";
 import { UpdateBar, UpdateItem } from "@/components/update-bar";
 import { TopArea, TopStrip } from "@/view/topRow";
 import { useCommandKeys } from "@/commands/dispatch";
@@ -733,7 +734,11 @@ function Frame({
               sidebar button and its shortcut already do. */}
                   </Sidebar>
                   <SidebarInset className="flex min-h-0 min-w-0 flex-row overflow-hidden">
-                    {s.connection._tag === "ready" ? <UpdateBar /> : null}
+                    {s.connection._tag !== "ready" ? null : s.queue.sleepAt !== undefined ? (
+                      <SleepBar at={s.queue.sleepAt} />
+                    ) : (
+                      <UpdateBar />
+                    )}
                     <TopArea whole>
                       {s.connection._tag !== "ready" ? (
                         <div data-ground="panel" className="flex min-w-0 flex-1 flex-col">

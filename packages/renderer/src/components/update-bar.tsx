@@ -3,10 +3,11 @@
 // sidebar's foot for as long as the update is offered.  Settings, Updates and
 // tools says the rest (update-details.tsx).
 import { CircleAlert, CircleArrowUp, RotateCw, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { CodedText } from "@/components/coded";
 import { DownloadProgress } from "@/components/download-progress";
 import { Hinted } from "@/components/hint";
+import { TopBar } from "@/components/top-bar";
 import { Button } from "@/components/ui/button";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { useText } from "@/i18n";
@@ -16,11 +17,7 @@ import { useAct, useActionText } from "@/view/action";
 import { useGo } from "@/view/nav";
 import { type Update, useUpdate } from "@/view/update";
 
-/**
- * The bar, which lies over the main area under its top row, whichever screen,
- * page or pane that row is of: it says how tall it is on the element around it
- * (`--under-top`), and each top row leaves that much under itself (index.css).
- */
+/** The bar (top-bar.tsx). */
 export function UpdateBar() {
   const u = useUpdate();
   return u?.notice === undefined ? null : <Bar u={u} notice={u.notice} />;
@@ -33,23 +30,6 @@ function Bar({ u, notice }: { u: Update; notice: NonNullable<Update["notice"]> }
   const go = useGo();
   // Whether an action is under way, such as a Restart to update whose download runs first.
   const [busy, setBusy] = useState(false);
-  const bar = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const el = bar.current;
-    const around = el?.parentElement;
-    if (!el || !around) return;
-    const tell = () => around.style.setProperty("--under-top", `${el.offsetHeight}px`);
-    tell();
-    const seen = new ResizeObserver(tell);
-    seen.observe(el);
-    return () => {
-      seen.disconnect();
-      around.style.removeProperty("--under-top");
-      // Focus in it, as after its ×, goes on to the item, not to nothing.
-      if (el.contains(document.activeElement))
-        document.querySelector<HTMLElement>("[data-update-item]")?.focus();
-    };
-  }, []);
   const press = (a: Action) => {
     setBusy(true);
     void act(a).finally(() => setBusy(false));
@@ -58,12 +38,8 @@ function Bar({ u, notice }: { u: Update; notice: NonNullable<Update["notice"]> }
   const failed = u.state === "failed";
   const Icon = failed ? CircleAlert : CircleArrowUp;
   return (
-    <section
-      ref={bar}
-      aria-label={x.t("update.label")}
-      data-slot="update-bar"
-      className="absolute inset-x-0 top-(--top-row-height,3rem) z-20 flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-update py-1.5 ps-4 pe-2 text-sm text-foreground"
-    >
+    // Focus in it, as after its ×, goes on to the item, not to nothing.
+    <TopBar label={x.t("update.label")} slot="update-bar" next="[data-update-item]">
       <Icon
         className={cn("size-4 shrink-0", failed ? "text-destructive" : "text-primary")}
         aria-hidden
@@ -121,7 +97,7 @@ function Bar({ u, notice }: { u: Update; notice: NonNullable<Update["notice"]> }
           </Hinted>
         ) : null}
       </span>
-    </section>
+    </TopBar>
   );
 }
 

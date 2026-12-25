@@ -1,0 +1,2 @@
+Sleep when done
+Turn it on in the menu of Downloads or of the tray icon, and Arroxy puts your computer to sleep once downloads are done, after a minute in which you can cancel.

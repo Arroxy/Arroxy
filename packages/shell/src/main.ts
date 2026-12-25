@@ -265,10 +265,11 @@ const show = () => {
     windowMenus(window, app.isPackaged);
     devMenu?.scenarioWindow(window, dataFolder);
     shown?.window(window);
-    // A reload, or a renderer that died, closed Settings' recorder.
+    // A reload, or a renderer that died, closed Settings' recorder and the player.
     const reloaded = () => {
       shown?.pauseHotkey(false);
       shown?.tryHotkey(false);
+      shown?.playing("window", false);
     };
     window.webContents.on("did-navigate", reloaded);
     window.webContents.on("render-process-gone", reloaded);
@@ -912,11 +913,14 @@ const main = async () => {
     balloons: ["portable", "scoop"].includes(thisInstall().kind),
   });
   shown = tray;
+  powerMonitor.on("suspend", tray.interrupted);
+  powerMonitor.on("resume", tray.interrupted);
   const b = explore({
     window: () => window,
     folder: app.getPath("userData"),
     packaged: app.isPackaged,
     add: (call) => shown?.add(call) ?? Promise.resolve(),
+    playing: (page, plays) => shown?.playing(page, plays),
     look,
   });
   browser = b;
@@ -951,6 +955,7 @@ const main = async () => {
   answerRenderer("arroxy:notifications-settings", () =>
     openNotificationSettings(process.platform, (url) => shell.openExternal(url)),
   );
+  answerRenderer("arroxy:playing", (plays) => tray.playing("window", plays === true));
   answerRenderer("arroxy:clipboard-listen", watch.listen);
   answerRenderer("arroxy:versions", () => ({
     electron: process.versions.electron,

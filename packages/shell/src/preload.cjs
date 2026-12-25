@@ -125,6 +125,7 @@ const arroxyShell = {
     test: () => invoke("arroxy:notifications-test"),
     openSettings: () => invoke("arroxy:notifications-settings"),
   },
+  playing: (plays) => invoke("arroxy:playing", plays),
   // The clipboard watch (clipboard.ts): `on` hears each copy's links and
   // tells the shell the page listens, so a copy read before it did comes.
   clipboard: {

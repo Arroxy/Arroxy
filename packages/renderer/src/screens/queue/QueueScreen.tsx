@@ -226,6 +226,7 @@ export function QueueScreen({
             found={shows.found}
             run={list.run}
             onClear={clear && (() => list.run(clear, undefined, { what: clearing }))}
+            queue={s.queue}
           />
           <PickedLine
             picked={picked}

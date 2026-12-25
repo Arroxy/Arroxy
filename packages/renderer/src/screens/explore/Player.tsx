@@ -34,6 +34,7 @@ import { Hinted } from "@/components/hint";
 import { PortalContainer } from "@/components/portal-container";
 import { Spinner } from "@/components/ui/spinner";
 import { SliderControl, SliderRange, SliderThumb } from "@/components/ui/slider";
+import { bridge } from "@/live/bridge";
 import type { Playback } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -106,6 +107,13 @@ export function Player({
     onReady(ready);
     return () => onReady(false);
   }, [ready, onReady]);
+  // The app keeps its computer awake meanwhile.
+  const watched = playing && stage !== "failed";
+  useEffect(() => {
+    if (!watched) return;
+    void bridge()?.playing(true);
+    return () => void bridge()?.playing(false);
+  }, [watched]);
   /** Moves the video, and the bar at once: the element says its new time only once it has it. */
   const seek = (to: number) => {
     if (!video.current) return;

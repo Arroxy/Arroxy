@@ -587,8 +587,8 @@ export const queueLineText = (
 };
 
 /**
- * That Sleep when done is on and what it still waits for, as the window, the
- * tray and the CLI say it; undefined while it is off.
+ * That Sleep when done is on and what it still waits for, as the window and the
+ * CLI say it; undefined while it is off.
  */
 export const sleepWaitsText = (
   t: Translate,

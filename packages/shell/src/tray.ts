@@ -6,6 +6,7 @@
 
 import * as fs from "node:fs";
 import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import {
   app,
   BrowserWindow,
@@ -15,6 +16,7 @@ import {
   Menu,
   nativeImage,
   Notification,
+  powerSaveBlocker,
   Tray,
 } from "electron";
 import type { HotkeyState } from "@arroxy/client/bridge";
@@ -31,6 +33,7 @@ import {
 } from "./hotkey.ts";
 import { happened, notifier } from "./notifications.ts";
 import { say, spoken, translate } from "./say.ts";
+import { makeSleeper, sleepNow } from "./sleepWhenDone.ts";
 import {
   type Action,
   type AddSeen,
@@ -81,6 +84,10 @@ export interface Presence {
   // (`HotkeyHolder`); each answers how it stands after.
   readonly askHotkey: () => HotkeyState;
   readonly tryHotkey: (trying: boolean) => HotkeyState;
+  // Whether a video plays in `page`, any value that stands for it (sleepWhenDone.ts).
+  readonly playing: (page: unknown, plays: boolean) => void;
+  // The computer goes to sleep, or wakes, by itself or by the person's hand.
+  readonly interrupted: () => void;
   // One test notification, as the wizard's Allow… sends: macOS asks its
   // permission on the first, which Electron can't read.
   readonly testNotification: () => void;
@@ -148,6 +155,35 @@ export const presence = (opts: {
     notified.now();
   };
 
+  // Holds off idle sleep, never the display's, while the core says to.
+  let blocker: number | undefined;
+  const sleeper = makeSleeper({
+    now: Date.now,
+    after: (ms, f) => {
+      const t = setTimeout(f, ms);
+      return () => clearTimeout(t);
+    },
+    awake: (on) => {
+      if (on) blocker ??= powerSaveBlocker.start("prevent-app-suspension");
+      else if (blocker !== undefined) {
+        powerSaveBlocker.stop(blocker);
+        blocker = undefined;
+      }
+    },
+    sleep: () =>
+      sleepNow(process.platform, (file, args) =>
+        promisify(execFile)(file, [...args], { windowsHide: true }),
+      ),
+    failed: (why) => notify(say("notice.notSlept"), why),
+    // The window shows the countdown itself, but for a video over all of it.
+    soon: () => {
+      const seen = BrowserWindow.getFocusedWindow();
+      if (seen === null || !windows.has(seen) || seen.isFullScreen())
+        notify(say("notice.sleepSoon"), say("notice.sleepSoonBody"));
+    },
+    wentOff: () => notify(say("notice.sleepOff"), ""),
+  });
+
   // An add's payload, told in a notification; `from`, the way in that made it.
   const send = async (
     payload: {
@@ -210,6 +246,19 @@ export const presence = (opts: {
     }
   };
 
+  // Sleep when done, sent as it is: the core keeps it in memory, so it goes
+  // in no all-or-nothing call and costs nothing to confirm.
+  const switchSleep = async (a: Action, label: string) => {
+    const { _tag, ...payload } = a.call;
+    try {
+      const r = (await core?.call(_tag, payload)) as WriteSeen | undefined;
+      const skipped = r === undefined ? [] : skippedText(r);
+      if (skipped.length > 0) dialog.showErrorBox(couldNot(label), skipped.join("\n"));
+    } catch (e) {
+      dialog.showErrorBox(couldNot(label), callFailureText(translate(), e));
+    }
+  };
+
   const render = () => {
     const ready = core !== undefined;
     const line = ready
@@ -220,9 +269,10 @@ export const presence = (opts: {
     const update = status.update;
     const updateLabel = status.updateLabel ?? "";
     const restart = status.restart;
+    const sleep = status.sleep;
     const now = shortcut.state();
     const hotkey = now._tag === "registered" ? accelerator(now.keys) : undefined;
-    const seen = JSON.stringify([spoken(), line, ready, hotkey, toggleNow, update, restart]);
+    const seen = JSON.stringify([spoken(), line, ready, hotkey, toggleNow, update, restart, sleep]);
     if (tray !== undefined && seen !== menu) {
       menu = seen;
       tray.setToolTip(say("tray.tooltip", { line }));
@@ -244,6 +294,17 @@ export const presence = (opts: {
                   label: toggleLabel,
                   enabled: ready,
                   click: () => void carryOut(toggleNow),
+                },
+              ]),
+          ...(sleep === undefined
+            ? []
+            : [
+                {
+                  label: sleep.label,
+                  type: "checkbox" as const,
+                  checked: sleep.on,
+                  enabled: ready,
+                  click: () => void switchSleep(sleep.action, sleep.label),
                 },
               ]),
           ...(update === undefined
@@ -334,12 +395,14 @@ export const presence = (opts: {
   return {
     connect: (c) => {
       core = c;
+      sleeper.connect(c);
       if (c === undefined) shortcut.use(undefined);
       render();
     },
     queue: (q) => {
       queueSeen = q;
       status = trayStatus(q);
+      sleeper.queue(q);
       needs.notices(q.notices ?? []);
       render();
     },
@@ -371,6 +434,8 @@ export const presence = (opts: {
     pauseHotkey: (paused) => shortcut.pause(paused),
     askHotkey: () => shortcut.ask(),
     tryHotkey: (trying) => shortcut.tryIt(trying),
+    playing: sleeper.playing,
+    interrupted: sleeper.interrupted,
     testNotification: () =>
       notify(say("tray.testNotificationTitle"), say("tray.testNotificationBody")),
   };

@@ -131,6 +131,8 @@ export const explore = (opts: {
   readonly folder: string;
   readonly packaged: boolean;
   readonly add: (call: unknown) => Promise<void>;
+  /** Whether a page plays a video a person watches. */
+  readonly playing: (page: WebContents, plays: boolean) => void;
   /** Gives the session stock Chromium's look (`chromiumLook.ts`). */
   readonly look: (ses: Session, around: Surroundings) => Look;
 }) => {
@@ -562,6 +564,25 @@ export const explore = (opts: {
   const guard = (wc: WebContents) => {
     pages.add(wc);
     wc.once("destroyed", () => pages.delete(wc));
+    // A video counts as watched while it can be heard, or while it fills the
+    // screen, as with the sound off.  A silent one inside a page doesn't: an
+    // advert plays for as long as the page is open.
+    let heard = false;
+    let runs = false;
+    let fills = false;
+    const watched = () => opts.playing(wc, heard || (runs && fills));
+    const over = () => {
+      heard = runs = fills = false;
+      watched();
+    };
+    wc.on("audio-state-changed", (e) => ((heard = e.audible), watched()));
+    wc.on("media-started-playing", () => ((runs = true), watched()));
+    wc.on("media-paused", () => ((runs = false), watched()));
+    wc.on("enter-html-full-screen", () => ((fills = true), watched()));
+    wc.on("leave-html-full-screen", () => ((fills = false), watched()));
+    wc.on("did-navigate", over);
+    wc.on("render-process-gone", over);
+    wc.once("destroyed", over);
     look.watch(wc);
     // WebRTC's UDP would go around the proxy and show the user's address.
     wc.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");

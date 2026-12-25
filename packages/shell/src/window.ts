@@ -114,6 +114,7 @@ type Single = {
   readonly "arroxy:hotkey-try": ShellBridge["hotkey"]["tryIt"];
   readonly "arroxy:notifications-test": ShellBridge["notifications"]["test"];
   readonly "arroxy:notifications-settings": ShellBridge["notifications"]["openSettings"];
+  readonly "arroxy:playing": ShellBridge["playing"];
   readonly "arroxy:versions": ShellBridge["versions"];
   readonly "arroxy:no-graphics": ShellBridge["noGraphics"];
   readonly "arroxy:capture": ShellBridge["captureWindow"];

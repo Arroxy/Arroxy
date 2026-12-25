@@ -297,6 +297,12 @@ export type ShellBridge = {
      */
     readonly openSettings: () => Promise<boolean>;
   };
+  /**
+   * Says whether the page's own player plays a video, not while it is
+   * paused, so the computer stays awake meanwhile.  A reload of the window
+   * says it plays none.
+   */
+  readonly playing: (plays: boolean) => Promise<void>;
   /** The clipboard watch, while the device's preference has it on. */
   readonly clipboard: {
     /**

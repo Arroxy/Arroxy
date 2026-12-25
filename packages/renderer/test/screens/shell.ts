@@ -324,6 +324,7 @@ function standInMain() {
       if (updateRefused !== undefined) throw new Error(updateRefused);
     },
     "arroxy:tray": async () => tray,
+    "arroxy:playing": async () => {},
     // A plain 1x1 PNG, hand-written; the window re-encodes it as WebP.
     "arroxy:capture": async () => {
       standIn.captures++;

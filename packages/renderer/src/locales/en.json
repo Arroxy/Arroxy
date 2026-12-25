@@ -333,6 +333,12 @@
       "failed": "Update failed"
     }
   },
+  "sleep": {
+    "label": "Sleep when done",
+    "in": "Downloads are done. The computer sleeps in {seconds, plural, one {# second} other {# seconds}}.",
+    "soon": "Downloads are done. The computer sleeps in a minute.",
+    "cancel": "Cancel"
+  },
   "queue": {
     "label": "Downloads",
     "speed": "{speed}/s",

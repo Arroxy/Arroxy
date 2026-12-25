@@ -1,10 +1,21 @@
 // The line over Downloads' list: its chips, each with how many rows it
 // shows, Find, the filter menu with sites, kinds and time, the finished part's order,
-// what the queue offers of every download, and Clear under More.  Under it, a
+// what the queue offers of every download, a moon while Sleep when done is on, and
+// Clear and Sleep when done under More.  Under it, a
 // chip for each site and kind and the time picked, which its ✕ takes off, and what the
 // picks hide of what needs the person.
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDownUp, MoreHorizontal, Pause, Play, Rows3, Table2, ListX, X } from "lucide-react";
+import {
+  ArrowDownUp,
+  Moon,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Rows3,
+  Table2,
+  ListX,
+  X,
+} from "lucide-react";
 import {
   Chips,
   type FilterGroup,
@@ -22,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { WorkingButton } from "@/components/working-button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -30,10 +42,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { sleepWaitsText } from "@arroxy/client/status";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { type Action, type Task, useCountsOnce, useWhole } from "@/store";
-import { opensPane, useActionText } from "@/view/action";
+import { type Action, type Queue, type Task, useCountsOnce, useWhole } from "@/store";
+import { opensPane, useAct, useActionText } from "@/view/action";
 import { type DoneSort, menuSorts } from "@/view/doneSort";
 import { rowsBy, type WholeList } from "@/view/downloadRows";
 import {
@@ -77,6 +90,7 @@ export function DownloadsBar({
   found,
   run,
   onClear,
+  queue,
 }: {
   picked: Picked;
   onPick: (to: Picked) => void;
@@ -107,11 +121,17 @@ export function DownloadsBar({
   run: (a: Action) => Promise<unknown> | undefined;
   /** Clears the finished part shown; none while there is nothing to clear. */
   onClear?: (() => void) | undefined;
+  /** The queue, for Sleep when done; none leaves it out. */
+  queue?: Queue;
 }) {
   const x = useText();
   const label = useActionText();
+  const act = useAct();
+  // Sleep when done as the core offers it: on, off or, with neither, why not.
+  const sleepOn = queue?.actions.find((a) => a.code === "sleep_when_done");
+  const sleepOff = queue?.actions.find((a) => a.code === "dont_sleep");
   const [ref, short] = useShort(
-    `${x.lang} ${picked.chip} ${chips.map((c) => String(counts[c] ?? "").length).join(" ")} ${shows} ${(found ?? actions).map((a) => a.code).join(" ")}`,
+    `${x.lang} ${picked.chip} ${chips.map((c) => String(counts[c] ?? "").length).join(" ")} ${shows} ${(found ?? actions).map((a) => a.code).join(" ")} ${sleepOff !== undefined}`,
   );
   // In little room the bar takes two lines, and a selection's one. It stays as tall, while the
   // width does, or the list would move under a second click, which then picks another row.
@@ -289,6 +309,22 @@ export function DownloadsBar({
               </Hinted>
             );
           })}
+          {sleepOff ? (
+            <Hinted
+              hint={(queue && sleepWaitsText(x.t, queue)) || label(sleepOff)}
+              render={
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-8 shrink-0 text-primary"
+                  aria-label={label(sleepOff)}
+                  onClick={() => void act(sleepOff)}
+                />
+              }
+            >
+              <Moon aria-hidden />
+            </Hinted>
+          ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -307,6 +343,31 @@ export function DownloadsBar({
                 <ListX aria-hidden />
                 {x.t("queue.clearFinished")}
               </DropdownMenuItem>
+              {sleepOn || sleepOff || queue?.whenDoneUnavailable ? (
+                <DropdownMenuCheckboxItem
+                  closeOnClick
+                  checked={sleepOff !== undefined}
+                  disabled={!sleepOn && !sleepOff}
+                  onCheckedChange={() => {
+                    const a = sleepOff ?? sleepOn;
+                    if (a) void act(a);
+                  }}
+                >
+                  <Moon aria-hidden />
+                  <span className="flex min-w-0 flex-col">
+                    {x.code("action", { code: "sleep_when_done", message: "Sleep when done" })}
+                    {queue?.whenDoneUnavailable ? (
+                      <span className="text-xs whitespace-normal text-muted-foreground">
+                        {x.code("skip", {
+                          code: "sleep_unavailable",
+                          params: { why: queue?.whenDoneUnavailable },
+                          message: "",
+                        })}
+                      </span>
+                    ) : null}
+                  </span>
+                </DropdownMenuCheckboxItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
