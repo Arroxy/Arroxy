@@ -20,7 +20,6 @@ import {
   agentsScreen,
   askedAt,
   chaptersPicked,
-  editorGroup,
   explore,
   EXPLORE_WIDTH,
   pasteInList,
@@ -32,7 +31,6 @@ import {
   languagesNamed,
   pointAway,
   schemes,
-  scrolledTo,
   type Shot,
   takeAll,
 } from "./shots.ts";
@@ -71,22 +69,20 @@ const shots: Record<string, Shot> = {
   // The kinds of file Audio only can save, listed, MP3 picked.
   "audio-only-mp3": {
     alone: true,
-    size: { width: 766, height: 494 },
+    size: { width: 766, height: 696 },
     to: async (p) => {
-      const group = await editorGroup(p, "Audio only", "File types");
+      await profileEditor(p);
+      await p.getByRole("row", { name: /^Audio only/ }).click();
+      // Among the pinned choices, which lead the editor.
       const type = p.getByRole("combobox", { name: "Audio file type" });
       await type.click();
       await p.getByRole("option", { name: "MP3" }).click();
       const field = await held(type);
-      // At the top of the profiles' list, so Audio only is in sight in a window this short.
-      const topRow = await held(p.getByRole("row", { name: /^1080p for TVs/ }));
       const mp3 = p.getByRole("option", { name: "MP3" });
       return async () => {
         // Closed first when the language before left it open.
         if (await mp3.isVisible()) await p.keyboard.press("Escape");
         await mp3.waitFor({ state: "hidden" });
-        await scrolledTo(group);
-        await scrolledTo(topRow);
         // By key, the pointer away: the list opens under a pointer on its
         // field, and moving that off again can clear the picked row's highlight.
         await p.mouse.move(0, 0);
