@@ -5024,8 +5024,8 @@ describe("browser read", () => {
 });
 
 // Captured: what yt-dlp 2026.12.12 gave for a public Go+ track, signed out
-// (`-J`, 2026-12-24), its links left out, which yt-dlp then downloaded with no
-// warning.  The whole format and Bilibili's lines are hand-written from
+// (`-J`, 2026-12-24), its links left out but its page's, which yt-dlp then
+// downloaded with no warning.  The whole format and Bilibili's lines are hand-written from
 // soundcloud.py and bilibili.py.
 it.effect(
   "an item the site gives only a preview of is refused as one, by SoundCloud's formats or Bilibili's warnings, as a list's item and as a pasted link, one with whole formats beside a preview offers those alone, and a preview picked before is looked up again",
@@ -5052,6 +5052,7 @@ it.effect(
         duration: 30,
         extractor: "soundcloud",
         extractor_key: "Soundcloud",
+        webpage_url: "https://soundcloud.com/kendrick-lamar-music/humble",
         formats: previews,
       };
       const ways = [{ own: "315137496" }, { walk: { filters: [] } }];
@@ -5064,7 +5065,10 @@ it.effect(
       const whole = { ...track, formats: [...previews, format("http_mp3_1_0", "http")] };
       const bilibili = { ...whole, extractor: "BiliBili", formats: [format("30280", "https")] };
       for (const way of ways) {
-        expect(errorOf(yield* probed(track, way))).toMatchObject(refused);
+        expect(errorOf(yield* probed(track, way))).toMatchObject({
+          ...refused,
+          stoppedAt: track.webpage_url,
+        });
         const offered = yield* probed(whole, way);
         expect(
           offered._tag === "Success" && offered.value._tag === "probed"

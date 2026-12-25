@@ -2417,8 +2417,14 @@ const probedOf = (
       engineError("upcoming", at === undefined ? { _tag: "not_yet" } : { _tag: "not_yet", at }),
     );
   }
-  if (onlyPreview(info, stderr))
-    return Effect.fail(engineError("preview_only", { _tag: "wall", reason: "preview" }));
+  if (onlyPreview(info, stderr)) {
+    // Not the page asked, where that shows another site's item.
+    const own = str(info, "webpage_url");
+    return Effect.fail({
+      ...engineError("preview_only", { _tag: "wall", reason: "preview" }),
+      ...(own === undefined ? {} : { stoppedAt: own }),
+    });
+  }
   const { whole: read, section } = unclipped(info);
   const gives = signedInGivesOf(stderr);
   const lost = lostOf(stderr, info, route);
