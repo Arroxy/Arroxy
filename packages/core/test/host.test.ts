@@ -873,8 +873,10 @@ describe("the mount table", () => {
   describe("a Windows mount table named in any script", () => {
     // Captured on Windows 11 x64 at code page 437 (2026-12-09): `mountvol`
     // and `net use` with a volume mounted at `C:\Мітка` and `Z:` mapped to
-    // `\\localhost\Тека`, then the whole read (`wholeMounts`) of the same
-    // table, decoded.
+    // `\\localhost\Тека`; then, hand-written, the whole read
+    // (`wholeMounts`) of the same table and a connection with no letter, in
+    // the form Windows Server 2025 gave a folder mount and a share named in
+    // Cyrillic and Chinese (2026-12-25), decoded.
     const mountvol = [
       "Possible values for VolumeName along with current mount points are:",
       "",
@@ -896,10 +898,13 @@ describe("the mount table", () => {
       "The command completed successfully.",
       "",
     ].join("\r\n");
-    const json =
-      '[{"point":"C:\\\\","type":"local","source":"\\\\\\\\?\\\\Volume{78fda3dd-7c79-47db-b98b-c9f0d3d496b9}\\\\"},' +
-      '{"point":"C:\\\\\\u041c\\u0456\\u0442\\u043a\\u0430","type":"local","source":"\\\\\\\\?\\\\Volume{eb77a528-0000-0000-0000-010000000000}\\\\"},' +
-      '{"point":"Z:","type":"smb","source":"\\\\\\\\localhost\\\\\\u0422\\u0435\\u043a\\u0430"}]';
+    const lines = [
+      'local\tWin32_Directory.Name="C:\\\\"\tWin32_Volume.DeviceID="\\\\\\\\?\\\\Volume{78fda3dd-7c79-47db-b98b-c9f0d3d496b9}\\\\"',
+      'local\tWin32_Directory.Name="C:\\\\Мітка"\tWin32_Volume.DeviceID="\\\\\\\\?\\\\Volume{eb77a528-0000-0000-0000-010000000000}\\\\"',
+      "smb\tZ:\t\\\\localhost\\Тека",
+      "smb\t\t\\\\localhost\\nowhere",
+      "",
+    ].join("\n");
     const whole = [
       {
         point: "C:\\",
@@ -927,14 +932,13 @@ describe("the mount table", () => {
 
     it.effect("is read again whole where the tools lost a letter, once per table", () =>
       Effect.gen(function* () {
-        expect(parseWholeMounts(json)).toEqual(whole);
+        expect(parseWholeMounts(lines)).toEqual(whole);
         // Hand-written: a volume mounted on a folder of a volume with no
         // letter, which no user's path starts with, as `mountvol` drops it.
-        const unlettered = [
-          { point: "\\\\?\\Volume{y}\\Archive", type: "local", source: "\\\\?\\Volume{x}\\" },
-        ];
-        expect(parseWholeMounts(JSON.stringify(unlettered))).toEqual([]);
-        const read = asked(parseWholeMounts(json));
+        const unlettered =
+          'local\tWin32_Directory.Name="\\\\\\\\?\\\\Volume{y}\\\\Archive"\tWin32_Volume.DeviceID="\\\\\\\\?\\\\Volume{x}\\\\"';
+        expect(parseWholeMounts(unlettered)).toEqual([]);
+        const read = asked(parseWholeMounts(lines));
         // Another table than the other tests', so none of them read it first.
         const vols = latin1(`${mountvol}\r\n`);
         expect(yield* windowsMounts(vols, latin1(netUse), read.whole)).toEqual(whole);

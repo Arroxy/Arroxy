@@ -20,6 +20,18 @@ export const osProgram = (name: "open" | "powershell" | "ps" | "taskkill" | "xat
           ? `${systemRoot()}\\System32\\taskkill.exe`
           : `${systemRoot()}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
 
+/**
+ * What each PowerShell script Arroxy runs for itself begins with, so that it
+ * calls .NET alone: a command a module has, such as `Get-Process`,
+ * `New-Object` or `ConvertTo-Json`, fails at once.  To find one, PowerShell
+ * reads the installed modules until one has it, and the list it keeps of them
+ * can't be read while another process holds it: a small question then took 11
+ * to 29 s instead of half a second, on a machine with many modules (GitHub's
+ * Windows image, 2026-12-25).  PowerShell's own few, such as `ForEach-Object`,
+ * and programs on the PATH stay.
+ */
+export const dotNetOnly = "$PSModuleAutoLoadingPreference = 'None'; ";
+
 // What an OS program prints, trimmed, run without blocking the daemon, in
 // an environment of its own and with its stderr kept from the daemon's;
 // rejects when it fails or prints nothing.  `ps` runs in the C locale but
@@ -57,10 +69,7 @@ const askOS = (name: "powershell" | "ps", args: ReadonlyArray<string>): Promise<
 // which prints each path as base64 of UTF-16, never in the console's code
 // page, which turns a letter it lacks into `?` (a Cyrillic user name on
 // English Windows); a process whose path PowerShell can't read prints no
-// line, as that fails inside the `try`.  It calls .NET alone, never a command
-// such as `Get-Process`: PowerShell reads the installed modules until it finds
-// the one that has a command, and what it learns it keeps in LOCALAPPDATA,
-// which this environment lacks, so each run would read them again.
+// line, as that fails inside the `try`.
 // The run takes about a second, which only three paths pay: Force stop,
 // the first start after a crash that left tools running, and a start that
 // finds the data folder held while nothing answers at the endpoint its
@@ -106,7 +115,7 @@ export const startsOf = async (
       ? askOS("powershell", [
           "-NoProfile",
           "-Command",
-          `foreach ($id in ${pids.join(",")}) { try { $p = [Diagnostics.Process]::GetProcessById($id); '{0}|{1}|{2}' -f $id, ([DateTimeOffset]$p.StartTime).ToUnixTimeMilliseconds(), [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($p.MainModule.FileName)) } catch {} }; exit 0`,
+          `${dotNetOnly}foreach ($id in ${pids.join(",")}) { try { $p = [Diagnostics.Process]::GetProcessById($id); '{0}|{1}|{2}' -f $id, ([DateTimeOffset]$p.StartTime).ToUnixTimeMilliseconds(), [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($p.MainModule.FileName)) } catch {} }; exit 0`,
         ])
       : askOS("ps", ["-o", "pid=,lstart=,comm=", "-p", pids.join(",")])
   ).catch(() => "");

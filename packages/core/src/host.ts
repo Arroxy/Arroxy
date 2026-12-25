@@ -81,6 +81,7 @@ import {
   usesOfDownload,
 } from "./uses.ts";
 import type { Area } from "@arroxy/contract/areas";
+import { dotNetOnly } from "@arroxy/os/processes";
 import type { OsRegion } from "@arroxy/os/region";
 import { type FoundTool, makeFoundTools, type NoInstall, toolFolders } from "./found-tools.ts";
 import { type InstallCommand, managerPlaces } from "./install-commands.ts";
@@ -759,10 +760,6 @@ export const redact = <T>(
 // `binLimit` makes the same checks before a file is sent, for a caller that
 // asks the person first; the call makes them again, since a setting may
 // change in between.
-// Both read the bin's settings through .NET, never with a PowerShell command
-// such as `Get-ItemProperty`: to find one, PowerShell reads the installed
-// modules until one has it, which can take most of a minute where there are
-// very many.
 const RECYCLE_MS = 60_000;
 const NO_RECYCLE_BIN = 3;
 // Leaves in `$cap` the most bytes a file may have for the bin of `$root` to
@@ -819,7 +816,7 @@ const inPowerShell = (script: string, env: Readonly<Record<string, string>>, abo
   new Promise<{ readonly out: string; readonly noBin: boolean }>((resolve, reject) =>
     execFile(
       "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-Command", script],
+      ["-NoProfile", "-NonInteractive", "-Command", dotNetOnly + script],
       { env: { ...process.env, ...env }, windowsHide: true, timeout: RECYCLE_MS },
       (error, stdout) =>
         error === null
@@ -836,6 +833,7 @@ const inPowerShell = (script: string, env: Readonly<Record<string, string>>, abo
 // deletes for good what is over it: once the drive's bin is another or takes
 // another size, the answer is `again`, the file left for a new process.
 const RECYCLER =
+  dotNetOnly +
   "$u = [System.Text.Encoding]::UTF8; " +
   BIN_CALL +
   "while ($null -ne ($line = [Console]::In.ReadLine())) { " +
@@ -3872,13 +3870,15 @@ const wholeRead = new Map<
   { readonly table: ReadonlyArray<Mount>; readonly until?: number }
 >();
 
-// Windows' mount table through PowerShell, which keeps every letter: each
-// volume's mount points (`Win32_MountPoint`) and each mapped drive, an
-// unavailable one included (`Get-SmbMapping`), printed as base64 of UTF-16,
-// never in the console's code page; any error fails the whole read, so a
-// half of it never stands for the table.  It takes one to three seconds,
-// longer on a loaded machine (over 5 s on a CI runner), so it has 15 s and
-// runs only where `windowsMounts` needs it.
+// Windows' mount table asked of WMI through PowerShell, which keeps every
+// letter: each volume's mount points (`Win32_MountPoint`) and each mapped
+// drive, an unavailable one included (`MSFT_SmbMapping`), a line each,
+// printed as base64 of UTF-16, never in the console's code page; any error
+// fails the whole read, so a half of it never stands for the table.  It takes
+// about a third of a second, two on a busy machine, and has 15 for one busier
+// still; it runs only where `windowsMounts` needs it.  Ruled out: `mountvol`
+// and `net use` in a console set to UTF-8, where `net use` still loses the
+// letters.
 export const wholeMounts: Effect.Effect<ReadonlyArray<Mount>, unknown> = Effect.flatMap(
   run(
     system32("WindowsPowerShell\\v1.0\\powershell.exe"),
@@ -3886,39 +3886,46 @@ export const wholeMounts: Effect.Effect<ReadonlyArray<Mount>, unknown> = Effect.
       "-NoProfile",
       "-NonInteractive",
       "-Command",
-      "$r = @(); " +
-        "$ErrorActionPreference = 'Stop'; " +
-        "Get-CimInstance Win32_MountPoint | ForEach-Object { $r += [pscustomobject]@{ point = $_.Directory.Name; type = 'local'; source = $_.Volume.DeviceID } }; " +
-        "Get-SmbMapping | ForEach-Object { if ($_.LocalPath) { $r += [pscustomobject]@{ point = $_.LocalPath; type = 'smb'; source = $_.RemotePath } } }; " +
-        "[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((ConvertTo-Json -Compress -InputObject @($r))))",
+      `${dotNetOnly}$ErrorActionPreference = 'Stop'; $r = ''; ` +
+        "foreach ($m in ([wmisearcher]'SELECT * FROM Win32_MountPoint').Get()) " +
+        '{ $r += "local`t" + $m[\'Directory\'] + "`t" + $m[\'Volume\'] + "`n" }; ' +
+        "foreach ($m in [System.Management.ManagementObjectSearcher]::new(" +
+        "'root\\Microsoft\\Windows\\SMB', 'SELECT * FROM MSFT_SmbMapping').Get()) " +
+        '{ $r += "smb`t" + $m[\'LocalPath\'] + "`t" + $m[\'RemotePath\'] + "`n" }; ' +
+        "[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($r))",
     ],
     {},
     15_000,
   ),
   (out) =>
-    Effect.try(() =>
-      parseWholeMounts(Buffer.from(out.toString("latin1").trim(), "base64").toString("utf16le")),
-    ),
+    Effect.try(() => {
+      const table = parseWholeMounts(
+        Buffer.from(out.toString("latin1").trim(), "base64").toString("utf16le"),
+      );
+      // Windows has its own drive at least, so a table with none wasn't read.
+      if (!table.some((m) => m.type === "local")) throw new Error("no volume in the mount table");
+      return table;
+    }),
 );
 
-// `wholeMounts`' JSON as the table's entries, each point as the tools'
+// `wholeMounts`' lines as the table's entries, each point as the tools'
 // parsers write it: a drive's root in capitals with its backslash, a
-// folder without one.  An entry missing a field is left out, and so is a
-// folder on a volume with no letter (`\\?\Volume{…}\dir`), which
-// `parseMountvol` leaves out too and no user's path starts with.
-export const parseWholeMounts = (json: string): ReadonlyArray<Mount> => {
-  const rows: unknown = JSON.parse(json);
-  if (!Array.isArray(rows)) return [];
-  return rows.flatMap((r: unknown) => {
-    if (typeof r !== "object" || r === null) return [];
-    const { point, type, source } = r as { point?: unknown; type?: unknown; source?: unknown };
-    if (typeof point !== "string" || typeof source !== "string" || point === "") return [];
-    if (point.startsWith("\\\\?\\")) return [];
+// folder without one.  WMI names a folder and a volume by a reference,
+// `Win32_Directory.Name="C:\\Data"`, its backslashes doubled.  A connection
+// with no letter maps none and is left out, and so is a folder on a volume
+// with no letter (`\\?\Volume{…}\dir`), which `parseMountvol` leaves out too
+// and no user's path starts with.
+export const parseWholeMounts = (text: string): ReadonlyArray<Mount> =>
+  text.split("\n").flatMap((line) => {
+    const [type, a = "", b = ""] = line.split("\t");
     if (type !== "local" && type !== "smb") return [];
-    const p = point.replace(/\\+$/, "");
-    return [{ point: /^[a-z]:$/i.test(p) ? `${p.toUpperCase()}\\` : p, type, source }];
+    const named = (ref: string) =>
+      type === "smb" ? ref : (/="(.*)"$/.exec(ref)?.[1] ?? "").replace(/\\(.)/g, "$1");
+    const point = named(a).replace(/\\+$/, "");
+    const source = named(b);
+    if (point === "" || source === "" || point.startsWith("\\\\?\\")) return [];
+    return [{ point: /^[a-z]:$/i.test(point) ? `${point.toUpperCase()}\\` : point, type, source }];
   });
-};
 
 // Windows' `mountvol` with no arguments: each volume's name
 // (`\\?\Volume{…}\`) on a line of its own, then each folder it is mounted
