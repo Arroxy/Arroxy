@@ -134,7 +134,12 @@ const videoMenu = async (p: Page) => {
 const shots: Record<string, Shot> = {
   // The README's one picture of the whole app, its sidebar open, tall enough
   // for some of the finished downloads.
-  downloads: { sidebar: true, size: { width: 936, height: 800 }, to: async () => {} },
+  downloads: {
+    sidebar: true,
+    size: { width: 936, height: 800 },
+    // The finished rows come last, and their thumbnails after them.
+    to: (p) => row(p, readme.done.at(-1)!.title).waitFor(),
+  },
   list: {
     to: async (p) => {
       await choose(p, readme.list);
@@ -162,10 +167,11 @@ const shots: Record<string, Shot> = {
       await pointAway(p);
     },
   },
-  // What a finished video's menu does to its file.
+  // What a finished video's menu does to its file, in a window tall enough for
+  // the languages whose longer words take two lines in it.
   fileMenu: {
     scenario: "finished-video",
-    size: { width: 766, height: 720 },
+    size: { width: 766, height: 920 },
     to: async (p) => {
       const menu = over(await held(await videoMenu(p)));
       await p.mouse.move(0, 0);

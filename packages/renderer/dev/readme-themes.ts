@@ -23,7 +23,6 @@ import {
   pointAway,
   type Scheme,
   schemes,
-  sidebar,
   take,
   type Up,
   webp,
@@ -63,7 +62,6 @@ const wearing = async (b: Browser, up: Up, look: Look, scheme: Scheme) => {
           .locator(`meta[name="theme-color"][content="${background}"]`)
           .waitFor({ state: "attached" });
         await p.locator(`html${look.glass ? "[data-glass]" : ":not([data-glass])"}`).waitFor();
-        await sidebar(p).getByRole("button", { name: "Feedback", exact: true }).waitFor();
         // Aurora's sky is blurred behind the panes a frame after there is glass.
         await p.evaluate(
           () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
@@ -93,7 +91,11 @@ const page = (aurora: Pair, others: ReadonlyArray<Pair>) => `<style>
 </style><main>${whole(aurora.dark)}${whole(aurora.light)}${others.map(halves).join("")}</main>`;
 
 await buildRenderer();
-const browser = await launch();
+// A headless Chromium draws on the processor unless told, and the window then has no glass.
+const browser = await launch([
+  "--enable-gpu",
+  ...(process.platform === "darwin" ? ["--use-angle=metal"] : []),
+]);
 try {
   // Each theme on a daemon of its own: the demo's stopped downloads go on after some minutes.
   const pair = async (look: Look): Promise<Pair> => {

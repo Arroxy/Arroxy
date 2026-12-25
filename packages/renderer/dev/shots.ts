@@ -293,7 +293,10 @@ export const take = async (
     // Every scenario's queue holds downloads: until one shows, the window is starting.
     await page.locator("[role=row][data-key]").first().waitFor();
     if (!shot.cut) await layMac(page, "left");
-    if (!shot.sidebar) await hideSidebar(page);
+    // Feedback joins an open sidebar once the core says where it goes.
+    if (shot.sidebar)
+      await sidebar(page).getByRole("button", { name: "Feedback", exact: true }).waitFor();
+    else await hideSidebar(page);
     const lights = await shot.to(page, up);
     for (const language of languages) {
       if (language !== "en") {
