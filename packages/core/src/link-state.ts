@@ -1,6 +1,8 @@
 // What becomes of a download of a person's own link to one file when that link
 // can't simply go on: it is asked again, waits for a new link, or starts over
-// (ARCHITECTURE.md, Failures, "A link that stopped working").
+// (ARCHITECTURE.md, Failures, "A link that stopped working").  Of any other
+// download it holds only what `driveLost` writes: how often its drive lost the
+// finished file.
 //
 // The rules alone, as steps from one state to the next, with no request and no
 // write: Tasks keeps the state with the task and does what it says.
@@ -59,9 +61,11 @@ export interface LinkState {
   readonly overs?: number;
   /**
    * How often its drive lost what a finished fetch wrote, since a person last
-   * began it or gave it a link.
+   * began it or gave it a link.  Any download's, not only a link's to one file.
    */
   readonly lost?: number;
+  /** The volume it is counted for: another drive counts from the start. */
+  readonly lostOn?: string;
   /**
    * It did so, and no byte came since: where the downloader has no notes of
    * what is here, that is the drive's doing.
@@ -157,6 +161,7 @@ export const personAsks = (s: LinkState, link?: string): LinkState => ({
     "refused",
     "overs",
     "lost",
+    "lostOn",
     "fresh",
     "for",
     "silent",
@@ -211,9 +216,13 @@ export const cannotGoOn = (
 /** Its drive lost what a finished fetch wrote: `tooOften` when it has to fail. */
 export const driveLost = (
   s: LinkState,
+  volume: string,
 ): { readonly next: LinkState; readonly tooOften: boolean } => {
-  const lost = (s.lost ?? 0) + 1;
-  return { next: { ...s, lost, fromLoss: true }, tooOften: lost > LOST_WAITS.length };
+  const lost = (s.lostOn === volume ? (s.lost ?? 0) : 0) + 1;
+  return {
+    next: { ...s, lost, lostOn: volume, fromLoss: true },
+    tooOften: lost > LOST_WAITS.length,
+  };
 };
 /**
  * It starts over for that: its site is asked nothing twice, nor is it counted

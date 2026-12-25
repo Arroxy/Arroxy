@@ -624,7 +624,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Where the download's own site answers but the file can't go on, because it changed there or the site can't continue one, it is asked again a little later (`ASK_AGAIN`), then the file starts over by itself with the notice `started_over`; what it had is deleted first, once the link has just answered (`Sites.fetch`; Engines, "A downloader never goes on").
   It does so at once, then after 5 and after 30 minutes (`OVER_WAITS`), and then fails with `started_over_often`, whose Retry is the person's.
   Where its drive lost what a finished fetch wrote and the downloader's notes went with it, the site isn't the cause: the file starts over without the site being asked twice, from a new link to the same file too, with the notice `started_over_drive`.
-  Each loss of a finished fetch is counted, whatever came between, and past the fourth the download fails with `drive_failed` (`driveLost`).
+  Such losses are counted as any download's are ("When a drive is gone, full or silent").
   Why: bytes are the one thing here that can't be asked for again cheaply, so nothing is given up on one answer; and a site that breaks off every time must not send the same gigabytes for ever.
   Ruled out: a failure, whose Retry would ask the same dead link; keeping the old bytes beside the new ones, which needs the room twice.
 - **An error's class stays inside the module that runs its engine.**
@@ -675,6 +675,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Nothing is called finished until its drive says it has it, nothing is deleted only because the drive is silent, and one drive never holds up downloads to another (Subprocesses and files, "The core touches files only through Host's file service").
   One limit is known: a download whose drive falls silent keeps its slot and its site's place until the drive answers, so once such downloads fill either, the next one waits whatever its drive.
   A fetch's error of its drive holds it `drive_error` for each of a backoff's waits, then fails it `drive_failed`; a try that gets further than any before it starts the waits over, they are the drive's alone, whatever its site made the download wait, and a restart keeps their count.
+  Every download also counts how often its drive lost what a finished fetch wrote (`driveLost`), since the file is then fetched again: past the fourth loss it fails with `drive_failed`. Only a person's Retry, start over or new link, or another drive, starts that count again; the drive leaving and coming back doesn't.
   An error no wait changes fails it at once: `drive_failed` where the system refuses the file, `file_too_big` where it says the drive takes no file that large, or before anything is written where the drive's kind and the file's size are known (`Plan.largest`).
   Why: a loose cable or a sleeping hub passes by itself, but a failing drive needs a person, who otherwise read of a site that was well.
   Ruled out: trying for ever, which says nothing is wrong; and code for a fault that neither loses a file Arroxy called finished nor holds up downloads to other drives, which gets a clear message and Retry.

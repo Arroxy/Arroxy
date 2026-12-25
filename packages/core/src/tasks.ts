@@ -8021,7 +8021,9 @@ export const makeTasks = (
         const wf = yield* workFolderOf(t.id);
         const there = wf === undefined ? undefined : yield* workAt(wf);
         const lost =
-          e.lost !== undefined && isMain && ownFile(t) ? driveLost(linkStateOf(t)) : undefined;
+          e.lost !== undefined && isMain && wf !== undefined
+            ? driveLost(linkStateOf(t), wf.volume)
+            : undefined;
         if (lost !== undefined) yield* writeLinkState(t, lost.next);
         if (wf !== undefined && there?._tag === "offline") {
           yield* env.takeBack(wf.volume, wf.path);

@@ -7878,6 +7878,48 @@ it.effect(
     }),
 );
 
+// Bug: where a drive left each time a file finished, or its connection broke in
+// between, nothing counted, so a video could be fetched whole again for ever.
+it.effect(
+  "a video its drive loses each time it finishes fails with Retry after the fifth loss, and a Retry counts anew",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      const lose = Effect.gen(function* () {
+        const fetch = yield* Queue.take(h.fetches);
+        const at = (yield* Clock.currentTimeMillis) * 1000;
+        // Held on no key: Host's watch of the drives may let go of one that
+        // names it at the same moment of the test's clock.
+        const hold: Hold = {
+          code: "folder_offline",
+          params: { path: path.dirname(fetch.work) },
+          since: at,
+          until: at + 5_000_000,
+          keys: [],
+          startNow: false,
+          tryNow: true,
+        };
+        yield* fetch.end({ _tag: "hold", hold, lost: "it is shorter" });
+      });
+      const waits = h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "folder_offline");
+      for (let i = 0; i < 4; i++) {
+        yield* lose;
+        yield* waits;
+        yield* TestClock.adjust("5 seconds");
+      }
+      yield* lose;
+      const failed = yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["state"]["failure"]).toMatchObject({ code: "drive_failed" });
+      yield* h.write(id, { retry: true });
+      // It looks the video up again only where what it knows is too old.
+      yield* Effect.forkChild(h.probe(separate));
+      yield* lose;
+      yield* waits;
+    }),
+);
+
 // Bug: the start over its own link had due took what was kept with it, even
 // where the new link could go on from there, or led to another file.
 it.effect(
