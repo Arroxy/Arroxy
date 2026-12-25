@@ -2349,13 +2349,6 @@
       "point1": "Une liste de titres de chansons devient une liste de téléchargements",
       "point2": "Chaque résultat indique sa durée et sa chaîne, et un clic suffit pour en changer s'il ne correspond pas"
     },
-    "scheduler": {
-      "name": "Planification",
-      "heading": "Lancez vos téléchargements à l'heure de votre choix",
-      "body": "Donnez une heure de début à un téléchargement, par exemple la nuit, et il reste dans la file d'attente jusque-là.",
-      "point1": "Ralentissez uniquement les téléchargements que vous choisissez",
-      "point2": "L'ordinateur se met en veille quand tout est terminé"
-    },
     "aiSummary": {
       "name": "Résumés",
       "heading": "Découvrez ce que dit une vidéo avant de la regarder",

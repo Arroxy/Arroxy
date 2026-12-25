@@ -2349,13 +2349,6 @@
       "point1": "Uma lista de nomes de músicas vira uma lista de downloads",
       "point2": "Cada resultado mostra a duração e o canal, e basta um clique para trocar um resultado errado por outro"
     },
-    "scheduler": {
-      "name": "Downloads agendados",
-      "heading": "Inicie downloads no horário que você escolher",
-      "body": "Defina quando um download deve começar, por exemplo de madrugada, e ele esperará na fila até lá.",
-      "point1": "Reduza a velocidade só dos downloads que você escolher",
-      "point2": "O computador entra em repouso quando tudo termina"
-    },
     "aiSummary": {
       "name": "Resumos",
       "heading": "Saiba do que um vídeo trata antes de assistir a ele",

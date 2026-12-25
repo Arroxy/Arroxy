@@ -2396,13 +2396,6 @@
       "point1": "A list of song names becomes a list of downloads",
       "point2": "Each result shows its length and channel, and a wrong match is one click to swap"
     },
-    "scheduler": {
-      "name": "Scheduled downloads",
-      "heading": "Start downloads at a time you pick",
-      "body": "Give a download a start time, such as at night, and it waits in the queue until then.",
-      "point1": "Slow down only the downloads you choose",
-      "point2": "The computer sleeps when everything is done"
-    },
     "aiSummary": {
       "name": "Summaries",
       "heading": "Know what a video says before you watch it",

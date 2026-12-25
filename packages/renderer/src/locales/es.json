@@ -2349,13 +2349,6 @@
       "point1": "Una lista de nombres de canciones se convierte en una lista de descargas",
       "point2": "Cada resultado muestra su duración y su canal, y si no es el correcto, lo cambias por otro con un clic"
     },
-    "scheduler": {
-      "name": "Programar descargas",
-      "heading": "Inicia las descargas a la hora que elijas",
-      "body": "Asigna una hora de inicio a una descarga, por ejemplo de noche, y esperará en la cola hasta entonces.",
-      "point1": "Reduce la velocidad solo de las descargas que elijas",
-      "point2": "El equipo entra en suspensión cuando todo termina"
-    },
     "aiSummary": {
       "name": "Resúmenes",
       "heading": "Entérate de lo que dice un video antes de verlo",

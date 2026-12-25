@@ -352,6 +352,8 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - Cards, or a table in a wide window: pick its columns, move and resize them, and sort by size, name or date.
 - Select several downloads and act on them together.
 - Add without starting.
+- Start downloads at a time you pick, such as at night, and let the computer sleep when they're done.
+- Give one download, or a whole playlist, a speed limit of its own.
 - Each download's details: its files, its choices (change them while it waits) and its steps.
 - How long is left, for each download and for all of them together.
 - Every wait says why: a free download slot, the connection, a full or offline drive, a site asking to slow down, a sign-in.
@@ -676,7 +678,6 @@ What Arroxy plans, in the order it is likely to arrive, and a few ideas you can 
 - **Self-hosting**: Run Arroxy on a NAS or a home server
 - **Browser extension**: Send the page you're on to Arroxy
 - **Search**: Search YouTube, YouTube Music and more
-- **Scheduled downloads**: Start downloads at a time you pick
 
 ### Later
 

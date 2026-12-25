@@ -2349,13 +2349,6 @@
       "point1": "Een lijst met songtitels wordt een lijst met downloads",
       "point2": "Bij elk resultaat zie je de duur en het kanaal, en een verkeerd resultaat vervang je met één klik door een ander"
     },
-    "scheduler": {
-      "name": "Downloads plannen",
-      "heading": "Start downloads op het tijdstip dat jij kiest",
-      "body": "Stel voor een download een starttijd in, bijvoorbeeld 's nachts, en hij blijft tot dan in de wachtrij staan.",
-      "point1": "Vertraag alleen de downloads die je kiest",
-      "point2": "De computer gaat in de slaapstand als alles klaar is"
-    },
     "aiSummary": {
       "name": "Samenvattingen",
       "heading": "Ontdek waar een video over gaat voordat je hem bekijkt",

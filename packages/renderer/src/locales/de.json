@@ -2349,13 +2349,6 @@
       "point1": "Aus einer Liste mit Songtiteln wird eine Liste mit Downloads",
       "point2": "Jedes Ergebnis zeigt Länge und Kanal, und ein falscher Treffer lässt sich mit einem Klick durch einen anderen ersetzen"
     },
-    "scheduler": {
-      "name": "Download-Zeitplan",
-      "heading": "Downloads zur gewünschten Uhrzeit starten",
-      "body": "Legen Sie für einen Download eine Startzeit fest, etwa nachts, und er bleibt bis dahin in der Warteschlange.",
-      "point1": "Sie drosseln nur die Downloads, die Sie auswählen",
-      "point2": "Wenn alles fertig ist, wird der Computer in den Schlafmodus versetzt"
-    },
     "aiSummary": {
       "name": "Zusammenfassungen",
       "heading": "Schon vor dem Ansehen wissen, worum es in einem Video geht",

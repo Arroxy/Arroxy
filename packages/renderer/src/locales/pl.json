@@ -2349,13 +2349,6 @@
       "point1": "Lista tytułów piosenek zamienia się w listę pobierań",
       "point2": "Przy każdym wyniku widać czas trwania i kanał, a nietrafiony wynik zmienisz na inny jednym kliknięciem"
     },
-    "scheduler": {
-      "name": "Harmonogram pobierań",
-      "heading": "Rozpoczynaj pobieranie o wybranej godzinie",
-      "body": "Ustaw godzinę rozpoczęcia, na przykład w nocy, a pobieranie poczeka do tego czasu w kolejce.",
-      "point1": "Ogranicz szybkość tylko wybranych pobierań",
-      "point2": "Komputer przechodzi w stan uśpienia, gdy wszystko się zakończy"
-    },
     "aiSummary": {
       "name": "Streszczenia",
       "heading": "Dowiedz się, o czym jest film, zanim go obejrzysz",

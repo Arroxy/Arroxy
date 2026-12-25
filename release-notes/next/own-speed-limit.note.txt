@@ -1,1 +1,0 @@
-One download, or a whole playlist, can have a speed limit of its own: set it in its details, or with arroxy add --speed-limit 2M.

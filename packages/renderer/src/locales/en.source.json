@@ -8472,29 +8472,6 @@
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. A fact the person can rely on, not a sentence of promotion."
       }
     },
-    "scheduler": {
-      "name": {
-        "text": "Scheduled downloads",
-        "note": "Sidebar item and page name of a feature Arroxy does not have yet: scheduled downloads: a download that starts at a time the person sets. Shown in the Coming group; a short name, not a sentence.",
-        "limit": 20
-      },
-      "heading": {
-        "text": "Start downloads at a time you pick",
-        "note": "Heading of the preview page for a feature Arroxy does not have yet: scheduled downloads: a download that starts at a time the person sets. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
-      },
-      "body": {
-        "text": "Give a download a start time, such as at night, and it waits in the queue until then.",
-        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: scheduled downloads: a download that starts at a time the person sets. Written to the person, saying what it will do."
-      },
-      "point1": {
-        "text": "Slow down only the downloads you choose",
-        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: scheduled downloads: a download that starts at a time the person sets. A fact the person can rely on, not a sentence of promotion."
-      },
-      "point2": {
-        "text": "The computer sleeps when everything is done",
-        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: scheduled downloads: a download that starts at a time the person sets. A fact the person can rely on, not a sentence of promotion."
-      }
-    },
     "aiSummary": {
       "name": {
         "text": "Summaries",

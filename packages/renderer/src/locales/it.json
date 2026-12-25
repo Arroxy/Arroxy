@@ -2349,13 +2349,6 @@
       "point1": "Un elenco di brani diventa un elenco di download",
       "point2": "Ogni risultato mostra durata e canale, e se è sbagliato ne scegli un altro con un clic"
     },
-    "scheduler": {
-      "name": "Download programmati",
-      "heading": "Avvia i download all'ora che scegli tu",
-      "body": "Imposta un'ora di inizio per un download, ad esempio di notte, e fino ad allora resta in coda.",
-      "point1": "Rallenta solo i download che scegli",
-      "point2": "Quando tutto è finito, il computer va in sospensione"
-    },
     "aiSummary": {
       "name": "Riassunti",
       "heading": "Scopri cosa dice un video prima di guardarlo",

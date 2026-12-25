@@ -2349,13 +2349,6 @@
       "point1": "Şarkı adlarından oluşan bir liste, indirme listesine dönüşür",
       "point2": "Her sonuçta süre ve kanal görünür; yanlış sonucu tek tıklamayla başka bir sonuçla değiştirebilirsiniz"
     },
-    "scheduler": {
-      "name": "Planlı indirmeler",
-      "heading": "İndirmeleri seçtiğiniz saatte başlatın",
-      "body": "Bir indirmenin başlayacağı saati seçin, örneğin gece geç bir saati; indirme o saate kadar kuyrukta bekler.",
-      "point1": "Yalnızca seçtiğiniz indirmeleri yavaşlatın",
-      "point2": "Her şey bittiğinde bilgisayar uyku moduna geçer"
-    },
     "aiSummary": {
       "name": "Özetler",
       "heading": "Bir videonun ne anlattığını izlemeden önce öğrenin",
