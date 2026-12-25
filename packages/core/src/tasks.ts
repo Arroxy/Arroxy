@@ -88,7 +88,7 @@ import { clearsWords, english, fixWords, said } from "./english.ts";
 import { choiceMessages, settingFields } from "@arroxy/contract/values";
 import type { FixSource } from "./signins.ts";
 import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
-import { choiceOptions, profileHolds } from "@arroxy/contract/choices";
+import { choiceOptions, noneKeys, profileHolds } from "@arroxy/contract/choices";
 import { compareNames } from "@arroxy/contract/order";
 import type { remakeNotBuilt } from "@arroxy/contract/plan";
 import { asEntry } from "@arroxy/engine/files";
@@ -1380,8 +1380,8 @@ export const splitChoices = (patch: Obj | null) => {
 // step that fetches the main output holds longer than a minute, is paused
 // or is replaced leaving no file in it (`settleEmpty`; a hold that lifts
 // sooner keeps them, `offerIn`), and when the task ends other than done with no files to
-// carry; a restart keeps only the fetch's, while its files carry.  An
-// action's copy, which fetches nothing, loses what its pass read when that
+// carry; a restart keeps only the fetch's, while its files carry, but for a
+// choice it read as off.  An action's copy, which fetches nothing, loses what its pass read when that
 // pass stops or holds with no complete file (`unreadByPass`).
 // Why: a fetch held in a cooldown before its first byte can still change
 // its quality.
@@ -1428,17 +1428,31 @@ const readerStep = (key: string) => {
   return r === undefined ? undefined : stepOfReader[r];
 };
 // What `step` records as started: the values of the choices it first
-// reads, but an asked one, which its answer sets, and a switch.
-const startedValues = (plan: Plan, step: string): Obj =>
-  Object.fromEntries(
-    // A path is fixed whole, the folders of a pattern a typed name stands in
-    // for included.
-    [...new Map([...pathChoices(plan), ...Object.entries(plan.choices)])].flatMap(([k, c]) =>
-      readerStep(k) === step && c.value !== undefined && c.asked === undefined && !switches(k)
-        ? [[k, c.value] as const]
-        : [],
-    ),
+// reads, but an asked one, which its answer sets, and a switch.  A choice
+// that `none` turns off and that had no value is recorded as `none`, so a
+// section set too late doesn't name a whole file as a part; one set that
+// doesn't act on the item (`inactive`) isn't, and a list's walk reads one
+// missing from its record as unset instead (`walkContext`).
+const startedValues = (plan: Plan, step: string): Obj => {
+  // A path is fixed whole, the folders of a pattern a typed name stands in
+  // for included.
+  const choices = new Map([...pathChoices(plan), ...Object.entries(plan.choices)]);
+  const set = [...choices].flatMap(([k, c]) =>
+    readerStep(k) === step && c.value !== undefined && c.asked === undefined && !switches(k)
+      ? [[k, c.value] as const]
+      : [],
   );
+  const unset = walkReaders.has(step as Reader)
+    ? []
+    : [...noneKeys].filter(
+        (k) =>
+          readerStep(k) === step &&
+          plan.inactive?.[k] === undefined &&
+          choices.get(k)?.value === undefined &&
+          choices.get(k)?.asked === undefined,
+      );
+  return Object.fromEntries([...set, ...unset.map((k) => [k, "none"] as const)]);
+};
 // The step each first reader is in a task's plan, `main` being its main
 // output's step.  Total, so a new reader names its step here.  A list's
 // screen is its walk's probe steps; seeding, not built, runs after delivery.
@@ -2058,7 +2072,7 @@ const ownOf = (l: OwnLayer, r: LayerReader, plan: Plan) => (key: string) => {
   const v = l.values?.[key];
   if (!decides(key, v) || savedFor(l.saved?.[key], r)) return undefined;
   const c = plan.choices[key];
-  return c?.layer === "started" && !same(c.value, v) ? { later: v } : {};
+  return c?.layer === "started" && !same(c.none === true ? "none" : c.value, v) ? { later: v } : {};
 };
 // A layer's markers once a write sets or unsets `keys`.
 const unmarked = (saved: Saved | undefined, keys: Iterable<string>): Saved | undefined => {
@@ -3481,14 +3495,29 @@ export const makeTasks = (
   // Before an engine call: the values of the choices `step` first reads,
   // once per epoch, so a resumed or re-offered step keeps what it started
   // with.  An asked one is left to its answer, which a list's walk reads
-  // when it comes (`answerList`).
+  // when it comes (`answerList`).  A restart that carries the file lets go of
+  // what the fetch read as off, and fetches nothing: the first step after it
+  // reads that again, for the fetch.
   const recordStarted = (id: string, step: string, plan: Plan) =>
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       if (t === undefined) return;
       const steps = startedSteps(t);
       if (step in steps) return;
-      yield* writeStarted(id, t.epoch, { ...steps, [step]: startedValues(plan, step) });
+      const { fetch } = steps;
+      const off =
+        fetch === undefined || (step !== "pass" && step !== "deliver")
+          ? {}
+          : Object.fromEntries(
+              Object.entries(startedValues(plan, "fetch")).filter(
+                ([k]) => noneKeys.has(k) && !(k in fetch),
+              ),
+            );
+      yield* writeStarted(id, t.epoch, {
+        ...steps,
+        ...(Object.keys(off).length === 0 ? {} : { fetch: { ...fetch, ...off } }),
+        [step]: startedValues(plan, step),
+      });
       yield* listsAbove(id);
     });
   // A list's task says what the tasks under it take from its layer
@@ -12196,7 +12225,10 @@ export const makeTasks = (
         // With nothing carried the folder isn't fixed any more.
         if (!(yield* holdsFiles(id))) yield* dropWorkFolder(id);
       }
-      const fetchValues = startedSteps(t)["fetch"];
+      // A choice it read as off takes what was set since: no file carried says it.
+      const read = startedSteps(t)["fetch"];
+      const fetchValues =
+        read && Object.fromEntries(Object.entries(read).filter(([k, v]) => !isNone(k, v)));
       const started =
         !fresh && fetchValues !== undefined && (yield* holdsFiles(id))
           ? JSON.stringify({ [String(t.epoch + 1)]: { fetch: fetchValues } })

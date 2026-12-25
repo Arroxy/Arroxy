@@ -7573,6 +7573,58 @@ it.effect(
     }),
 );
 
+// Bug: nothing held that no section was set as the pass began, so a refused one
+// still named the whole file as a part, which never counted as the item.
+it.effect(
+  "a section set while the file is being made is refused, and the file is named and had as the whole it is",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const plain = { "embed.cover": false };
+      const stretch = { from: 10_000, to: 20_000 };
+      for (const [name, offer, set, late] of [
+        ["whole", {}, {}, stretch],
+        // A clip's link asked for whole, then given its own stretch again.
+        ["clip", { section: stretch }, { "section.range": "none" }, null],
+        // One whose file a Retry carries, which it doesn't fetch again.
+        ["retried", {}, {}, stretch],
+      ] as const) {
+        const link = `https://fake.test/${name}`;
+        const input = { inputs: [{ _tag: "link", url: link }] };
+        const probed = h.probe(rich({ link, ...offer }), "fake.test", `/${name}`);
+        const { id } = yield* h.add({ ...input, choices: { ...plain, ...set } });
+        yield* probed;
+        if (name === "retried") {
+          h.fail.next = true;
+          yield* h.fetched(yield* Queue.take(h.fetches));
+          yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+          h.passWaits.next = true;
+          yield* h.write(id, { retry: true });
+          yield* probed;
+        } else {
+          h.passWaits.next = true;
+          yield* h.fetched(yield* Queue.take(h.fetches));
+        }
+        const pass = yield* Queue.take(h.passRuns);
+        expect(
+          (yield* h.write(id, { choices: { "section.range": late } }))["skipped"],
+        ).toMatchObject([{ code: "started" }]);
+        yield* pass.finish;
+        const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+        expect([name, JSON.stringify(done["outputs"])]).not.toMatchObject([
+          name,
+          expect.stringContaining("0m10s"),
+        ]);
+        const again = (yield* h.call("add", { ...input, choices: { ...plain, ...set } }))[
+          "tasks"
+        ][0]["ref"]["id"] as string;
+        yield* probed;
+        const had = yield* h.until(again, (r) => r["state"]["_tag"] === "done");
+        expect([name, noticeCodes(had)]).toEqual([name, expect.arrayContaining(["duplicate"])]);
+      }
+    }),
+);
+
 // ---- Profiles from tasks and drafts, and `plan`.
 
 it.effect(

@@ -698,6 +698,8 @@ const giversOf = (
   });
   const top = given[0];
   if (top?.layer !== "started") return given;
+  // Off with nothing beneath it to turn off reads as unset.
+  if (top.none === true && given.length === 1 && below === undefined) return [];
   const recorded = levels.find((l) => l.layer === "started")?.recorded?.(key);
   const from = [...given.slice(1), ...(below === undefined ? [] : [below])].find((g) =>
     same(g.value, top.value),
