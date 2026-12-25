@@ -7972,6 +7972,87 @@ it.effect(
     }),
 );
 
+// Bug: a Retry looks the link up again, and failed with that look-up though
+// all it still had to make was here.
+it.effect(
+  "a Retry whose video has since gone, or turned private, is finished from the video file it has, without an extra it lacks, and one that must fetch the video, or asks for its link's list, fails as its look-up does",
+  () =>
+    Effect.gen(function* () {
+      const gone = { _tag: "gone" } as const;
+      const offline = {
+        _tag: "failed",
+        failure: { code: "engine_error", params: { engine: "x", output: "no route" } },
+      } as const;
+      const signIn: Hold = {
+        code: "sign_in",
+        params: { site: "youtube", why: "private", tried: [] },
+        since: 0,
+        keys: ["signin:youtube"],
+        startNow: false,
+        tryNow: false,
+      };
+      const cases: ReadonlyArray<{
+        readonly what: string;
+        readonly lookUps: ReadonlyArray<typeof gone | typeof offline | Hold>;
+        readonly ends: "done" | "failed";
+        readonly offer?: SiteOffer;
+        readonly fetched?: false;
+        readonly choices?: Obj;
+      }> = [
+        { what: "gone", lookUps: [gone], ends: "done" },
+        { what: "private", lookUps: [signIn], ends: "done" },
+        { what: "gone after a Retry offline", lookUps: [offline, gone], ends: "done" },
+        { what: "gone, its cover to fetch again", lookUps: [gone], ends: "done", offer: rich() },
+        { what: "gone, never fetched", lookUps: [gone], ends: "failed", fetched: false },
+        {
+          what: "its list gone",
+          lookUps: [gone],
+          ends: "failed",
+          choices: { itemOrList: "list" },
+        },
+      ];
+      const url =
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+      for (const { what, lookUps, ends, offer = separate, fetched = true, choices } of cases) {
+        const h = yield* setup;
+        const { id } = yield* h.add({
+          inputs: [{ _tag: "link", url }],
+          choices: { itemOrList: "item" },
+        });
+        yield* h.probe(offer, "youtube", "dQw4w9WgXcQ");
+        const fetches = yield* takeFetches(
+          h,
+          offer === separate ? ["fetch"] : ["fetch", "thumbnail"],
+        );
+        if (fetched) {
+          h.fail.next = true;
+          for (const f of Object.values(fetches)) yield* h.fetched(f);
+        } else yield* fetches["fetch"]!.end(offline);
+        yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+        for (const [i, lookUp] of lookUps.entries()) {
+          if ("code" in lookUp) h.probeHolds.next = lookUp;
+          yield* h.write(id, { retry: true, ...(choices === undefined ? {} : { choices }) });
+          if ("_tag" in lookUp) yield* (yield* Queue.take(h.probes)).end(lookUp);
+          yield* h.until(
+            id,
+            (r) => r["epoch"] === i + 2 && ["done", "failed"].includes(r["state"]["_tag"]),
+          );
+        }
+        const ended = yield* h.record(id);
+        expect([what, ended["state"]["_tag"]]).toEqual([what, ends]);
+        expect([what, yield* Queue.size(h.fetches)]).toEqual([what, 0]);
+        if (ends === "failed") {
+          expect([what, ended["state"]["failure"]["code"]]).toEqual([what, "gone"]);
+          continue;
+        }
+        const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))[
+          "records"
+        ] as ReadonlyArray<Rec>;
+        expect([what, result!["gone"]]).toEqual([what, lookUps.at(-1) === gone]);
+      }
+    }),
+);
+
 // The conversion's step says how long it ran, what it read and made, and
 // what it did beside, which a restart keeps.
 it.effect(

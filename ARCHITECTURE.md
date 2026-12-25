@@ -38,11 +38,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: only a stamp newer than an end or a hold acts, so no one-time action needs a counter.
 - What pauses a task is one rule in Tasks (`verbs.ts`, "One pause rule").
 - **A restart is a fresh attempt epoch that makes only what is missing by Library's state.**
-  It starts from the probe when the task is a list's or a missing output needs the offer, answered from a fresh offer when Sites has one, and otherwise from the delivered files and the result Library recorded.
+  It starts from its own probe, answered from a fresh offer when Sites has one, so a Retry sees what the site offers now.
+  When the site refuses that probe, or it waits for a sign-in, a task that has its main output's files goes on from the offer its last probe found, each extra still to fetch ending as a notice (`tasks.ts`, `goesOnWithout`); any other fails or waits as its probe did.
   An output whose file isn't found is missing and is made again with a notice; one on an offline folder is present, and a step that reads it meets the folder's hold.
   Start over, the `start_over` intent on any task holding files, stops the task and discards its files before that restart.
   A task that ended, done, failed or cancelled, keeps the data its downloader kept for fetching until a restart drops it; a restart that doesn't probe again ends without it.
-  Why: a video made private since never blocks its transcript, and the library can still learn an item's fields after the fact, such as who posted it, from tasks that ended since their last probe.
+  Why: a video made private or removed since never blocks work this computer can finish from files it has, and the library can still learn an item's fields after the fact, such as who posted it, from tasks that ended since their last probe.
 - **Whether a choice can still change is one rule in Tasks, from its first reader and the task's state,** which `get`, `plan` and `edit` all report.
   The planner names each choice's first reader, `begin` counted (`planner.ts`, "Which step first reads each choice").
   A choice changes now until its first reader starts, and the planner then works the steps out again; an answer that sets choices is such an edit.

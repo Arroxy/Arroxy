@@ -228,6 +228,7 @@ import {
   type Hold,
   type Progress,
   nameOf,
+  ownProbe,
   refOf,
   type ReworkRefused,
   type StepKey,
@@ -7407,13 +7408,54 @@ export const makeTasks = (
         }
         if (e._tag === "hold") return yield* readyHeld(t, step, e.hold);
         const site = sites().rules.recognize(inputUrl(t));
-        yield* end(
-          t.id,
-          "failed",
-          e._tag === "gone" ? goneAt(site._tag === "link" ? site.site : "") : e.failure,
-        );
+        const failure =
+          e._tag === "gone" ? goneAt(site._tag === "link" ? site.site : "") : e.failure;
+        // A name not found may be the connection's doing, and come back.
+        const refused =
+          failure.code === "preview_only" ||
+          (failure.code !== "host_not_found" && causeOfReason(failure) === "site");
+        if (refused && (yield* goesOnWithout(t, failure))) return;
+        yield* end(t.id, "failed", failure);
       }).pipe(failOnDefect(step.task), Effect.asVoid),
     );
+
+  // A task whose own probe the site refused, or that waits for a sign-in,
+  // the item gone or private since, goes on from the offer an earlier probe
+  // found (`tasks_offers` keeps it until a probe finds another) when that
+  // still answers what the task asks for and its main output's files were
+  // all fetched: the rest is this computer's work, and an extra still to
+  // fetch ends as a notice, as one does that its site refuses
+  // (ARCHITECTURE.md, Tasks, "A restart").  Whether it went on; if not,
+  // nothing changed.
+  const goesOnWithout = (t: TaskFacts, why: { readonly code: string; readonly params: Obj }) =>
+    Effect.gen(function* () {
+      const a = yield* addRow(t.add_key);
+      const [kept] = yield* sql<{ offer: string }>`SELECT offer FROM tasks_offers
+        WHERE task = ${t.id} AND epoch < ${t.epoch} AND list = 0`;
+      if (a === undefined || kept === undefined || t.offer !== null) return false;
+      const plan = yield* planOf(t, a, JSON.parse(kept.offer) as Offer);
+      const named = sites().rules.recognize(inputUrl(t));
+      if (named._tag === "link" && takesList(plan.choices, named.names)) return false;
+      const fetched = new Set(
+        (yield* sql<{ format: string }>`SELECT format FROM tasks_files
+          WHERE task = ${t.id} AND step = 'fetch' AND complete = 1`).map((f) => f.format),
+      );
+      const picks = plan.picks ?? [];
+      if (mainStepOf(plan) !== "fetch" || picks.length === 0) return false;
+      if (!picks.every((p) => fetched.has(p.format))) return false;
+      yield* sql`UPDATE tasks_offers SET epoch = ${t.epoch} WHERE task = ${t.id}`;
+      const back = yield* taskRow(t.id);
+      const w = back === undefined ? undefined : yield* workOf(back);
+      if (back === undefined || w === undefined) return false;
+      // SponsorBlock's segments aren't the site's to refuse.
+      for (const e of w.extras)
+        if (e.state === "pending" && e.step.step !== "segments")
+          yield* extraEnded(back, e.step.step, reasonOf(why));
+      if (why.code === "gone") yield* markGone(t, yield* now);
+      yield* hub.publish({ type: "task", key: t.id });
+      yield* probedTop(t.id);
+      return true;
+    });
 
   // The probe's data went stale or the site changed the formats: probe
   // again, keeping every complete file.  A list task keeps its offer, which
@@ -7426,7 +7468,10 @@ export const makeTasks = (
         yield* writeLinkState(t, { ...linkStateOf(t), asks: true });
       else if (listOffer(t) !== undefined)
         yield* sql`UPDATE tasks_offers SET fetch_data = NULL WHERE task = ${t.id} AND epoch = ${t.epoch}`;
-      else yield* sql`DELETE FROM tasks_offers WHERE task = ${t.id} AND epoch = ${t.epoch}`;
+      // No epoch's now, but kept for `goesOnWithout`.
+      else
+        yield* sql`UPDATE tasks_offers SET epoch = epoch - 1
+          WHERE task = ${t.id} AND epoch = ${t.epoch}`;
       yield* hub.publish({ type: "task", key: t.id });
       yield* advanceU(t.id, step);
     });
@@ -22299,7 +22344,7 @@ export const makeTasks = (
     // A step got a hold, or its hold lifted, which `record` records: its
     // record shows it, so the task is marked changing until that is logged,
     // and an extra's hold may let the pass, or the task's end, stop waiting
-    // for it.
+    // for it, and a restart's look-up go on without the site (`goesOnWithout`).
     // The lists above count it in or out of what still goes on as it starts
     // or stops resting (`resting`).
     held: (step: StepRef, record: Effect.Effect<void>) =>
@@ -22318,6 +22363,27 @@ export const makeTasks = (
         yield* restingTold(step.task);
         const hold = dispatcher().lastHold(step);
         if (hold !== undefined) yield* toLog({ of: "hold", code: hold.code, params: hold.params });
+        // A look-up that waits for a sign-in, or on a page no downloader can
+        // read, as a private one may be, may not be needed.  One the person
+        // chose to make signed in is, since what is here may have been fetched
+        // without; so is one whose sign-in expired, which hides that choice.
+        const refused = (h: Hold | undefined) =>
+          h?.code === "page_unread" ||
+          (h?.code === "sign_in" && h.params.why !== "chosen" && h.params.why !== "expired");
+        if (ownProbe(step) && refused(hold))
+          yield* forkFree(
+            locked(step.task)(
+              Effect.gen(function* () {
+                // Read again under the lock: a sign-in or Try now may have let
+                // the look-up start meanwhile, whose end then decides.
+                const still = dispatcher().lastHold(step);
+                const t = yield* current(step);
+                if (t === undefined || still === undefined || runningStep(step)) return;
+                if (!refused(still)) return;
+                yield* goesOnWithout(t, still);
+              }),
+            ).pipe(Effect.ignore),
+          );
         // An extra held may end as a notice (`settleExtras`).
         if (
           hold !== undefined &&
