@@ -643,6 +643,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Library stores each recorded file's last check, which records read, and checks refresh it, never a timer** (`library.ts`, `check`):
   every check writes what it found, so a record and an act never disagree, and an act on a file checks it first.
   Checks run over every recorded file at the start, over a volume's files when it mounts, over a result's files when a client reads its record and they were last checked over a minute ago, before every act on a file, and over the files at or under a path a folder watch tells of.
+  A list's `.m3u`, written anew after each of the list's videos, asks each folder once what it holds and checks only the files whose record says otherwise (`playlistLooks`): a look at every file would take a list of thousands most of a minute while others download.
   A file at its recorded path is seen whatever its size; whether it changed is rework's and Remove's rule.
   A path two results record, as once a file deleted outside Arroxy left its name to a later download, is one result's alone (`ownerAt`): the one's whose size and time the file there has, else whose contents, else the one's whose file Arroxy put there last; the others' read not found and are searched for elsewhere.
   Two spellings a drive takes for one, as in another case, are one path only when Arroxy puts a file there.

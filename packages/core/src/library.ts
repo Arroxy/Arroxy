@@ -667,6 +667,9 @@ const CHECK_AGAIN: Micros = 60_000_000;
 const SEEN_EVERY: Micros = 3_600_000_000;
 // How many results Library's fiber checks before it looks at the drives again.
 const CHECK_CHUNK = 64;
+// How many entries of a playlist are read at a time, other work going on
+// between.
+const PLAYLIST_CHUNK = 128;
 const partOf = (f: WorkFile) =>
   f.part ?? (f.chapter === undefined ? f.parts.join(",") : `${CHAPTER}${f.chapter.number}`);
 const chapterOf = (part: string) =>
@@ -5565,63 +5568,141 @@ export const makeLibrary = (
       ORDER BY place IS NULL, place, date_day IS NULL, date_day, date_count IS NULL, date_count,
         recorded`;
 
-  // An item's files of `kind` a playlist lists: its newest result's media
-  // file that is present, else one that is offline, wherever it is now; a
-  // split result's chapters in order, each with its title and length.
-  const filesOfKind = (item: ItemKey, kind: string) =>
-    Effect.gen(function* () {
-      type Listed = { readonly file: string; readonly title?: string; readonly ms?: number };
-      let offline: ReadonlyArray<Listed> | undefined;
-      // Writing a playlist is an act: it checks the files it lists first.
-      yield* check(
-        (yield* sql<{ id: string }>`
-          SELECT id FROM library_results
-          WHERE item_site = ${item.site} AND item_id = ${item.id} AND kind = ${kind}
-            AND deleted IS NULL`).map((r) => r.id),
-      );
-      for (const r of yield* resultsOf(item.site, item.id, kind)) {
-        const state = yield* stateOf(r);
-        if (state !== "present" && state !== "offline") continue;
-        const rows = yield* sql<{
-          path: string;
-          volume: string;
-          part: string;
-          arrived: string | null;
-        }>`
-          SELECT path, volume, part, arrived FROM library_files
-          WHERE result = ${r.id} AND output = 'media' AND part GLOB 'chapter:*'`;
-        const record = JSON.parse(
-          (yield* sql<{ record: string }>`SELECT record FROM library_results WHERE id = ${r.id}`)[0]
-            ?.record ?? "{}",
-        ) as ResultRecord;
-        const listed: ReadonlyArray<Listed> =
-          rows.length > 0
-            ? yield* Effect.forEach(rows.toSorted(byChapter), (c) =>
-                Effect.gen(function* () {
-                  const n = chapterOf(c.part);
-                  const title = record.split?.chapters.find((x) => x.number === n)?.title;
-                  const seconds =
-                    c.arrived === null
-                      ? undefined
-                      : (JSON.parse(c.arrived) as { duration?: number }).duration;
-                  return {
-                    file: (yield* host.at(c.volume, c.path, 0, false)).path,
-                    ...(title === undefined || title === "" ? {} : { title }),
-                    ...(seconds === undefined ? {} : { ms: seconds * 1000 }),
+  // What one write of a playlist has seen of the drives, so it asks where a
+  // volume is, and what a folder holds, once however many files are there.
+  const playlistLooks = () => {
+    const mounts = new Map<string, string | undefined>();
+    const mountOf = (volume: string) =>
+      mounts.has(volume)
+        ? Effect.succeed(mounts.get(volume))
+        : Effect.tap(host.mountOf(volume), (m) => Effect.sync(() => void mounts.set(volume, m)));
+    type Held = { readonly files: ReadonlySet<string>; readonly like: ReadonlySet<string> };
+    const folders = new Map<string, Held | undefined>();
+    // The files in `folder` by name, and all it holds by `clashKey`; undefined
+    // when it can't be listed.
+    const holds = (folder: string) =>
+      folders.has(folder)
+        ? Effect.succeed(folders.get(folder))
+        : Effect.map(Effect.result(disk.entries(folder)), (es) => {
+            const held =
+              es._tag === "Failure"
+                ? undefined
+                : {
+                    files: new Set(es.success.filter((e) => e.file).map((e) => e.name)),
+                    like: new Set(es.success.map((e) => clashKey(e.name))),
                   };
-                }),
-              )
-            : yield* Effect.map(
-                (() => {
-                  const f = [...r.media].sort((a, b) => a.path.length - b.path.length)[0]!;
-                  return host.at(f.volume, f.path, 0, false);
-                })(),
-                (at) => [{ file: at.path }],
-              );
-        if (state === "present") return listed;
-        offline ??= listed;
+            folders.set(folder, held);
+            return held;
+          });
+    // Whether the file's record says what its folder shows, so that it needs
+    // no check of its own.
+    const agrees = (f: {
+      readonly volume: string;
+      readonly path: string;
+      readonly not_found: number | null;
+    }) =>
+      Effect.gen(function* () {
+        const mount = yield* mountOf(f.volume);
+        if (mount === undefined) return true;
+        const at = path.join(mount, f.path);
+        const held = yield* holds(path.dirname(at));
+        if (held === undefined) return false;
+        const name = path.basename(at);
+        return f.not_found === null ? held.files.has(name) : !held.like.has(clashKey(name));
+      });
+    const fileAt = (f: { readonly volume: string; readonly path: string }) =>
+      Effect.flatMap(mountOf(f.volume), (mount) =>
+        mount === undefined
+          ? Effect.map(host.at(f.volume, f.path, 0, false), (a) => a.path)
+          : Effect.succeed(path.join(mount, f.path)),
+      );
+    return { agrees, fileAt, stateOf: onDrives({ ...host, mountOf }).stateOf };
+  };
+
+  // The files of `kind` a playlist lists for each of `items`, by item
+  // (`itemKeyOf`): its newest result's media file that is present, else one
+  // that is offline, wherever it is now; a split result's chapters in order,
+  // each with its title and length.  None for an item without either.
+  type Listed = { readonly file: string; readonly title?: string; readonly ms?: number };
+  const filesOfKind = (
+    items: ReadonlyArray<ItemKey>,
+    kind: string,
+    looks: ReturnType<typeof playlistLooks>,
+  ) =>
+    Effect.gen(function* () {
+      const read = sql<{
+        item: number;
+        result: string;
+        path: string;
+        volume: string;
+        part: string;
+        not_found: number | null;
+        arrived: string | null;
+      }>`
+        SELECT i.key AS item, r.id AS result, f.path, f.volume, f.part, f.not_found, f.arrived
+        FROM json_each(${JSON.stringify(items.map((i) => [i.site, i.id]))}) i
+        CROSS JOIN library_results r ON r.item_site = i.value ->> 0 AND r.item_id = i.value ->> 1
+          AND r.kind = ${kind} AND r.deleted IS NULL AND r.part_copy = 0
+        JOIN library_files f ON f.result = r.id AND f.output = 'media'
+        ORDER BY i.key, r.made DESC, r.rowid, f.path`;
+      let rows = yield* read;
+      // Writing a playlist is an act, which checks the files it lists first:
+      // here by their folders' listings, one look for all the files in each,
+      // and by a check of their own those a listing doesn't bear out.
+      const doubted = new Set<string>();
+      for (const f of rows) if (!(yield* looks.agrees(f))) doubted.add(f.result);
+      if (doubted.size > 0) {
+        yield* check([...doubted]);
+        rows = yield* read;
       }
-      return offline;
+      const listed = new Map<string, ReadonlyArray<Listed>>();
+      const offline = new Map<string, ReadonlyArray<Listed>>();
+      for (const files of Map.groupBy(rows, (f) => f.result).values()) {
+        const item = itemKeyOf(items[files[0]!.item]!);
+        if (listed.has(item)) continue;
+        const media = decidingOf(files);
+        const state = yield* looks.stateOf({ deleted: false, media });
+        if (state === "present") listed.set(item, yield* listedOf(media, looks.fileAt));
+        else if (state === "offline" && !offline.has(item))
+          offline.set(item, yield* listedOf(media, looks.fileAt));
+      }
+      return new Map([...offline, ...listed]);
+    });
+  // One result's files as a playlist lists them.
+  const listedOf = (
+    media: ReadonlyArray<{
+      readonly result: string;
+      readonly path: string;
+      readonly volume: string;
+      readonly part: string;
+      readonly arrived: string | null;
+    }>,
+    fileAt: ReturnType<typeof playlistLooks>["fileAt"],
+  ): Effect.Effect<ReadonlyArray<Listed>, unknown> =>
+    Effect.gen(function* () {
+      if (chapterOf(media[0]!.part) === undefined)
+        return [
+          { file: yield* fileAt(media.toSorted((a, b) => a.path.length - b.path.length)[0]!) },
+        ];
+      const record = JSON.parse(
+        (yield* sql<{ record: string }>`
+          SELECT record FROM library_results WHERE id = ${media[0]!.result}`)[0]?.record ?? "{}",
+      ) as ResultRecord;
+      return yield* Effect.forEach(media, (c) =>
+        Effect.gen(function* () {
+          const n = chapterOf(c.part);
+          const title = record.split?.chapters.find((x) => x.number === n)?.title;
+          const seconds =
+            c.arrived === null
+              ? undefined
+              : (JSON.parse(c.arrived) as { duration?: number }).duration;
+          return {
+            file: yield* fileAt(c),
+            ...(title === undefined || title === "" ? {} : { title }),
+            ...(seconds === undefined ? {} : { ms: seconds * 1000 }),
+          };
+        }),
+      );
     });
 
   // The playlist's text: extended M3U, an `#EXTINF` of each entry's length
@@ -5631,18 +5712,29 @@ export const makeLibrary = (
   const playlistText = (list: ItemKey, kind: string, dir: string) =>
     Effect.gen(function* () {
       const lines = ["#EXTM3U"];
-      for (const e of yield* inNumberOrder(list)) {
-        const listed = yield* filesOfKind({ site: e.leads_site, id: e.leads_id }, kind);
-        for (const l of listed ?? []) {
-          const ms = listed!.length > 1 ? l.ms : (e.duration ?? undefined);
-          const seconds = ms === undefined ? -1 : Math.round(ms / 1000);
-          const title = (
-            listed!.length > 1
-              ? (l.title ?? path.basename(l.file, path.extname(l.file)))
-              : (e.title ?? path.basename(l.file, path.extname(l.file)))
-          ).replace(/[\r\n]+/g, " ");
-          lines.push(`#EXTINF:${seconds},${title}`);
-          lines.push(path.relative(dir, l.file).split(path.sep).join("/"));
+      const looks = playlistLooks();
+      const entries = (yield* inNumberOrder(list)).map((e) => ({
+        ...e,
+        item: { site: e.leads_site, id: e.leads_id },
+      }));
+      for (let i = 0; i < entries.length; i += PLAYLIST_CHUNK) {
+        if (i > 0) yield* Effect.yieldNow;
+        const chunk = entries.slice(i, i + PLAYLIST_CHUNK);
+        const items = chunk.map((e) => e.item);
+        const files = yield* filesOfKind(items, kind, looks);
+        for (const e of chunk) {
+          const listed = files.get(itemKeyOf(e.item)) ?? [];
+          for (const l of listed) {
+            const ms = listed.length > 1 ? l.ms : (e.duration ?? undefined);
+            const seconds = ms === undefined ? -1 : Math.round(ms / 1000);
+            const title = (
+              listed.length > 1
+                ? (l.title ?? path.basename(l.file, path.extname(l.file)))
+                : (e.title ?? path.basename(l.file, path.extname(l.file)))
+            ).replace(/[\r\n]+/g, " ");
+            lines.push(`#EXTINF:${seconds},${title}`);
+            lines.push(path.relative(dir, l.file).split(path.sep).join("/"));
+          }
         }
       }
       return `${lines.join("\n")}\n`;
