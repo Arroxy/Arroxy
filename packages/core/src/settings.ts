@@ -84,6 +84,7 @@ import { between, neighbours, type Ordered, placeIn, shippedOrder } from "./orde
 import { bypasses } from "@arroxy/os/systemProxy";
 import type { ComputerProxy } from "./computerProxy.ts";
 import type { Files } from "./files.ts";
+import { sameData } from "./db.ts";
 
 export type Obj = { readonly [key: string]: unknown };
 type Path = ReadonlyArray<string | number>;
@@ -1244,7 +1245,28 @@ export const makeSettings = (
       });
     });
 
+  // A profile's layers at a pin, read once per state of the database inside a
+  // snapshot (db.ts, `sameData`): what is asked of thousands of tasks reads the
+  // same few, several times for each.  A draft's are read each time.
+  const layersPerData = new WeakMap<object, Map<string, SettingsLayers>>();
   const layers = (
+    profile: string | null | undefined,
+    pin: number,
+    draft?: Draft,
+  ): Effect.Effect<SettingsLayers, unknown> =>
+    Effect.gen(function* () {
+      const data = draft === undefined ? yield* sameData : undefined;
+      if (data === undefined) return yield* layersRead(profile, pin, draft);
+      let kept = layersPerData.get(data);
+      if (kept === undefined) layersPerData.set(data, (kept = new Map()));
+      const key = profile == null ? `${pin}` : `${pin} ${profile}`;
+      const known = kept.get(key);
+      if (known !== undefined) return known;
+      const found = yield* layersRead(profile, pin);
+      kept.set(key, found);
+      return found;
+    });
+  const layersRead = (
     profile: string | null | undefined,
     pin: number,
     draft?: Draft,

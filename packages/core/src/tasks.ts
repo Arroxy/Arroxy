@@ -5396,6 +5396,7 @@ export const makeTasks = (
         }),
       );
     });
+  type Coverable = Effect.Success<ReturnType<typeof coverableOf>>[number];
   // How many downloads the add's Download starts of a task it covers: a
   // shown list question's own Accept's size, or while it lists its page
   // at most its site's count (`atMost`); one for a video, or a link not
@@ -11167,11 +11168,13 @@ export const makeTasks = (
   // or that switch alone (`choose_item`), or the list kept (`keep_list`).
   // Once switched, it offers the way back the same way: its list, as
   // `download_list`, `download_list_paused` and `choose_list`.
-  const acceptActions = (a: AddRow, ts: ReadonlyArray<TaskFacts>) =>
+  const acceptActions = (
+    a: AddRow,
+    ts: ReadonlyArray<TaskFacts>,
+    covered: ReadonlyArray<Coverable>,
+  ) =>
     Effect.gen(function* () {
-      if (a.removing === 1 || a.shelved_until !== null) return [];
-      const covered = yield* coverableOf(a);
-      if (covered.length === 0) return [];
+      if (a.removing === 1 || a.shelved_until !== null || covered.length === 0) return [];
       const size = coveredSize(covered);
       const only = ts.length === 1 && covered.length === 1 ? covered[0]!.t : undefined;
       const way = only === undefined ? undefined : yield* switchOf(only);
@@ -11633,13 +11636,16 @@ export const makeTasks = (
   // link still looked up, from its tasks and what its Download covers
   // (`coverableOf`, `taskSize`), so a client shows them and sums nothing.
   // A list's word is what its site calls its entries; an item's, its kind.
-  const pasteFigures = (a: AddRow, ts: ReadonlyArray<TaskFacts>) =>
+  const pasteFigures = (
+    a: AddRow,
+    ts: ReadonlyArray<TaskFacts>,
+    covered: ReadonlyArray<Coverable>,
+  ) =>
     Effect.gen(function* () {
       if (a.removing === 1 || !(yield* isPaste(a.key))) return undefined;
       const top = ts.filter((t) => t.input_index !== null);
       const quiet = top.filter((t) => t.quiet === 1);
       if (quiet.length === 0) return undefined;
-      const covered = yield* coverableOf(a);
       const lists: Array<{ task: string; takes: Size; of?: number }> = [];
       const words = new Set<"video" | "track" | "other">();
       for (const c of covered) {
@@ -20013,6 +20019,8 @@ export const makeTasks = (
       const a = yield* addRow(key);
       if (a === undefined) return undefined;
       const ts = yield* tasksOfAdd(key);
+      // Its Download's size and a paste's figures read it: most of what the record costs.
+      const covered = a.removing === 1 ? [] : yield* coverableOf(a);
       const choices = parse<Obj>(a.choices);
       const lt = oneInput(a) ? (yield* listTasksOf(key))[0] : undefined;
       const completeness = full ? yield* entries.ofAdd(key) : undefined;
@@ -20048,7 +20056,7 @@ export const makeTasks = (
         actions: [
           ...addActions(a, ts),
           ...startTimeActions(a, ts),
-          ...(yield* acceptActions(a, ts)),
+          ...(yield* acceptActions(a, ts, covered)),
           ...(yield* clearActions(a)),
           ...(yield* restoreActions(a)),
         ],
@@ -20075,7 +20083,7 @@ export const makeTasks = (
         ...(lt === undefined ? {} : { list: lt.list, listTask: { _tag: "task", id: lt.t.id } }),
         ...(completeness === undefined ? {} : { completeness }),
         ...nonEmptyActions("profileActions", backs),
-        ...(yield* Effect.map(pasteFigures(a, ts), (paste) =>
+        ...(yield* Effect.map(pasteFigures(a, ts, covered), (paste) =>
           paste === undefined ? {} : { paste },
         )),
       };

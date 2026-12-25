@@ -5179,11 +5179,11 @@ it.effect(
         expect.not.arrayContaining([stepId(video.step)]),
       ]);
       yield* video.end(itemProbed("y"));
-      const lookedUp = yield* h.until(m, (x) => x["summary"]?.["title"] === "y");
-      expect([lookedUp["state"]["wait"]["_tag"], lookedUp["state"]["wait"]["by"]]).toEqual([
-        "paused",
-        "add",
-      ]);
+      const lookedUp = yield* h.until(
+        m,
+        (x) => x["summary"]?.["title"] === "y" && x["state"]["wait"]?.["_tag"] === "paused",
+      );
+      expect(lookedUp["state"]["wait"]["by"]).toBe("add");
       expect(yield* h.entryTasks(later.key, m)).toEqual([]);
     }),
 );
