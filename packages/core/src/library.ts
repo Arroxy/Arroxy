@@ -2524,6 +2524,14 @@ export const makeLibrary = (
         (yield* spelledAt(v.key, [{ within: rel, at: dest }]))(rel).length > 1
       )
         return false;
+      // Nor one that may be of this file by a way round no check could put
+      // right (`putRight`).
+      const name = path.sep + path.basename(dest);
+      const named = yield* sql<{ stem: string; path: string }>`
+        SELECT r.stem, f.path FROM library_files f JOIN library_results r ON r.id = f.result
+        WHERE f.volume = ${v.key} AND substr(f.path, ${-[...name].length}) = ${name}
+          AND f.relocated IS NULL AND r.deleted IS NULL`;
+      if (named.some((r) => tailsIn(r.stem, r.path).includes(rel))) return false;
       return (yield* disk.hash(dest)) === g.hash;
     });
 
@@ -3366,6 +3374,31 @@ export const makeLibrary = (
   const outOf = `..${path.sep}`;
   const walked = (mount: string, within: string) =>
     within.startsWith(outOf) ? path.relative(mount, path.join(mount, within)) : within;
+  // Where a file recorded by such a way may lie: each end of its recorded
+  // path that is in the folder of its result's `stem`, which that core
+  // recorded rightly, or on the volume's root any end, the shortest first;
+  // none for a path that doesn't look like such a way.  The way went up from
+  // that folder by as many folders as the link's path has, then down from the
+  // root, so it may lead to nothing, or never leave the volume
+  // (`Talks/Volumes/X/Talks/2026/One.mp4`), as on Windows, where it holds a
+  // whole path (`.\Talks\D:\Talks\One.mp4`).  One way isn't seen and stays as
+  // recorded: from a link on a drive mounted inside a folder that its target
+  // lies under too, it lacks the stem's folder.
+  const tailsIn = (stem: string, recorded: string): ReadonlyArray<string> => {
+    if (recorded.startsWith(stem)) return [];
+    const folder = path.dirname(stem);
+    if (folder !== ".") {
+      const inIt = path.sep + folder + path.sep;
+      const ends: Array<string> = [];
+      for (let i = recorded.length; i > 0 && (i = recorded.lastIndexOf(inIt, i - 1)) >= 0;)
+        ends.push(recorded.slice(i + 1));
+      return ends;
+    }
+    if (!recorded.startsWith(outOf) && !path.isAbsolute(recorded)) return [];
+    const names = recorded.split(path.sep);
+    const down = names.slice(names.lastIndexOf("..") + 1);
+    return down.map((_, i) => down.slice(-1 - i).join(path.sep)).filter((t) => t !== recorded);
+  };
   // What two spellings of one place there share.
   const placeKey = (mount: string, within: string) => clashKey(walked(mount, within));
   // Each of `files` on `volume`, by its path there (`within`), with that
@@ -3632,6 +3665,100 @@ export const makeLibrary = (
       return out;
     });
 
+  interface Checked extends Placing {
+    readonly path: string;
+    readonly volume: string;
+    readonly size: number;
+    readonly mtime: number;
+    readonly hash: string;
+    readonly made: number;
+    readonly row: number;
+    readonly output: string;
+    readonly part: string;
+    readonly relocated: number | null;
+    readonly stem: string;
+    readonly home: string; // its result's volume, which `stem` is on
+  }
+  // Records each of `rows`, `result`'s files, at its right place where a
+  // core before 1.2.0 recorded it by a way round (`tailsIn`), and answers
+  // whether it did.  Only once that place is certain: the recorded way leads
+  // there; or the file there has the size and time recorded, and none where
+  // the way leads has.  A media file's place, which begins with its result's
+  // stem, is certain too once the way leads to nothing and nothing is there,
+  // or only what another result records: the file is gone, and reads so from
+  // then on.  Any other file there may be it, edited, or the person's own,
+  // so the record stays until the search or the person finds the file, and
+  // Remove says until then that it can't see it (`goneFrom`).  Whose the file
+  // at the place is, the check that follows judges as for any other.
+  const putRight = (result: string, rows: ReadonlyArray<Checked>) =>
+    Effect.gen(function* () {
+      let put = false;
+      for (const f of rows) {
+        // Relocated since, or on another drive, its stem says nothing of it.
+        if (f.relocated !== null || f.volume !== f.home) continue;
+        const places = tailsIn(f.stem, f.path);
+        if (places.length === 0) continue;
+        const mount = yield* host.mountOf(f.volume);
+        if (mount === undefined) continue;
+        const lies = (p: string) => path.join(mount, p);
+        const same = places.find((p) => lies(p) === lies(f.path));
+        let right = same;
+        let ifAnothers = false;
+        if (right === undefined) {
+          const looked = yield* Effect.result(
+            Effect.forEach([f.path, ...places], (p) => disk.stat(lies(p))),
+          );
+          if (looked._tag === "Failure") continue;
+          const [at, ...there] = looked.success;
+          const isIt = (st: FileStat | undefined) => st?.size === f.size && st.mtime === f.mtime;
+          if (isIt(at)) continue;
+          right = places[there.findIndex(isIt)];
+          if (right === undefined && at === undefined && f.output === "media") {
+            // A chapter's is in the folder named after the stem (`destOf`).
+            const begins = chapterOf(f.part) === undefined ? f.stem : f.stem + path.sep;
+            const i = places.findIndex((p) => p.startsWith(begins));
+            right = places[i];
+            ifAnothers = there[i] !== undefined;
+          }
+        }
+        if (right === undefined) continue;
+        const to = right;
+        const lists = yield* sql.withTransaction(
+          Effect.gen(function* () {
+            const written = yield* sql`UPDATE library_files SET path = ${to}
+              WHERE result = ${result} AND volume = ${f.volume} AND path = ${f.path}
+                AND relocated IS NULL
+                AND EXISTS (SELECT 1 FROM library_results r
+                  WHERE r.id = library_files.result AND r.deleted IS NULL)
+                AND NOT EXISTS (SELECT 1 FROM library_files o
+                  WHERE o.result = ${result} AND o.path = ${to})
+                AND NOT EXISTS (SELECT 1 FROM library_replacing x WHERE x.result = ${result})
+                AND NOT EXISTS (SELECT 1 FROM library_making_files k WHERE k.volume = ${f.volume}
+                  AND k.was = ${f.path})
+                AND ${
+                  ifAnothers
+                    ? sql`EXISTS (SELECT 1 FROM library_files f
+                        JOIN library_results r ON r.id = f.result
+                        WHERE f.volume = ${f.volume} AND f.path = ${to} AND f.result <> ${result}
+                          AND r.deleted IS NULL AND ${keepsPlace})`
+                    : sql`1 = 1`
+                }
+              RETURNING 1`;
+            if (written.length === 0) return undefined;
+            // It showed at that place already.
+            if (same !== undefined) return [];
+            yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
+            yield* changed({ type: "result", key: result });
+            return yield* markPlaylistsOf(result);
+          }),
+        );
+        if (lists === undefined) continue;
+        put = true;
+        if (lists.length > 0) askSearch({ _tag: "playlists", lists });
+      }
+      return put;
+    });
+
   // The one reader of the disk for a recorded file's state (ARCHITECTURE.md,
   // Library, "Library stores each recorded file's last check"): stats each
   // file of each of `results` not removed, on a volume mounted now, and
@@ -3641,10 +3768,11 @@ export const makeLibrary = (
   // already was; and a `result` change for each result a file of which went
   // missing or came back.  A file that is another result's (`ownerAt`) is not
   // found for this one, which loses the place.  A file it can't read, as on a share that doesn't
-  // answer, keeps what was stored.  A result with a file newly missing is
-  // searched for by Library's search fiber (`queueSearch`).  `dry` stores
-  // nothing and hands nothing on.  Answers the files it found newly
-  // missing, as `result\0path`.
+  // answer, keeps what was stored.  A file an older core recorded by a way
+  // round is first recorded at its right place (`putRight`).  A result with
+  // a file newly missing is searched for by Library's search fiber
+  // (`queueSearch`).  `dry` stores nothing and hands nothing on.  Answers the
+  // files it found newly missing, as `result\0path`.
   const check = (
     results: ReadonlyArray<string>,
     dry = false,
@@ -3683,23 +3811,14 @@ export const makeLibrary = (
             WHERE ${as} RETURNING 1`,
         });
       for (const result of results) {
-        const rows = yield* sql<{
-          path: string;
-          volume: string;
-          size: number;
-          mtime: number;
-          hash: string;
-          not_found: number | null;
-          seen: number | null;
-          file_id: string | null;
-          made: number;
-          row: number;
-        }>`
+        const read = sql<Checked>`
           SELECT f.path, f.volume, f.size, f.mtime, f.hash, f.not_found, f.seen, f.file_id,
-            r.made, r.rowid AS row
+            f.output, f.part, f.relocated, r.stem, r.volume AS home, r.made, r.rowid AS row
           FROM library_files f
           JOIN library_results r ON r.id = f.result
           WHERE f.result = ${result} AND r.deleted IS NULL`;
+        let rows = yield* read;
+        if (!dry && (yield* putRight(result, rows))) rows = yield* read;
         for (const f of rows) {
           const mount = yield* host.mountOf(f.volume);
           if (mount === undefined) continue;
@@ -5012,7 +5131,9 @@ export const makeLibrary = (
     );
   // What the search fiber is handed (`runSearches`): results to search
   // for; paths a watch told of; volumes whose mount changed, whose files it
-  // forgets; every file not found; or the files nearby a pick's (`nearby`).
+  // forgets; every file not found; the files nearby a pick's (`nearby`); or
+  // lists whose playlists `putRight` marked, written here since a check may
+  // run inside a playlist's own write.
   // A `library_nearby` row: the folder a pick moved a file from and the one
   // it moved it to, each from its volume's mount point, and the picked file's
   // old place.
@@ -5068,6 +5189,7 @@ export const makeLibrary = (
       }
     | { readonly _tag: "paths"; readonly paths: ReadonlyArray<string> }
     | { readonly _tag: "mounts"; readonly volumes: ReadonlyArray<string> }
+    | { readonly _tag: "playlists"; readonly lists: ReadonlyArray<ItemKey> }
     | { readonly _tag: "all" };
   let searchAsks: Queue.Queue<SearchAsk> | undefined;
   const askSearch = (a: SearchAsk) => {
@@ -5086,6 +5208,9 @@ export const makeLibrary = (
         const asks = yield* Queue.takeAll(q);
         yield* Effect.ignoreCause(
           Effect.gen(function* () {
+            const lists = asks.flatMap((a) => (a._tag === "playlists" ? a.lists : []));
+            if (lists.length > 0)
+              yield* writeDue([...new Map(lists.map((l) => [itemKeyOf(l), l])).values()]);
             const volumes = asks.flatMap((a) => (a._tag === "mounts" ? a.volumes : []));
             const paths = outermost(asks.flatMap((a) => (a._tag === "paths" ? a.paths : [])));
             const added = yield* searchLock.withPermits(1)(
@@ -8464,9 +8589,21 @@ export const makeLibrary = (
         });
       // Whether a file not found at `at` is gone from a folder that is there:
       // its own, or the one the result was saved into, whose folders the
-      // person may delete whole.
-      const goneFrom = (at: string) =>
+      // person may delete whole.  Never one still recorded by a way round
+      // (`putRight`), which says nothing of the folder its file is in.
+      const goneFrom = ({ path: at, volume }: ResultFileView) =>
         Effect.gen(function* () {
+          const mount = yield* host.mountOf(volume);
+          const recorded = yield* sql<{ path: string; stem: string }>`
+            SELECT f.path, r.stem FROM library_files f JOIN library_results r ON r.id = f.result
+            WHERE f.result = ${id} AND f.volume = ${volume} AND f.relocated IS NULL`;
+          if (
+            mount !== undefined &&
+            recorded.some(
+              (f) => path.join(mount, f.path) === at && tailsIn(f.stem, f.path).length > 0,
+            )
+          )
+            return false;
           if (yield* there(path.dirname(at))) return true;
           const r = (yield* sql<{ root: string | null; root_volume: string | null }>`
             SELECT root, root_volume FROM library_results WHERE id = ${id}`)[0];
@@ -8495,7 +8632,7 @@ export const makeLibrary = (
             } as const;
           const unseen: Array<LeftFile> = [];
           for (const f of v.files)
-            if (f.output === "media" && f.state === "not_found" && !(yield* goneFrom(f.path)))
+            if (f.output === "media" && f.state === "not_found" && !(yield* goneFrom(f)))
               unseen.push({ path: f.path, why: "unseen" });
           if (unseen.length > 0) return { _tag: "refused", revision: now, files: unseen } as const;
           return { _tag: "removed", revision: now, view: v } as const;

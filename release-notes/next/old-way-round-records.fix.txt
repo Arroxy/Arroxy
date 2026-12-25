@@ -1,0 +1,1 @@
+Downloads that Arroxy before 1.2.0 saved through a linked folder, or into one picked in the Flatpak, are found where they are, so Remove takes their files too.

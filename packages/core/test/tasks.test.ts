@@ -12528,22 +12528,61 @@ it.effect.each([
     }),
 );
 
+// The path an earlier Arroxy recorded for `file`, in the drive's folder
+// `into`, saved through a link to that folder at `link`, both from the
+// test's own folder.
+const wayRound = (h: Effect.Success<typeof setup>, link: string, into: string, file: string) =>
+  path.join(into, path.relative(path.join(path.dirname(h.drive.point), link), file));
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["a link", "a/b/c/link", ""],
+  ["a link to a folder deep in its drive", "link", "Media/Talks/2026"],
+] as const)(
+  "a download an earlier Arroxy recorded where its file isn't, saved through %s, is found where it is: Remove trashes it though later subtitles made the wrong folder, says a deleted one is removed, and leaves one edited since, saying it isn't located",
+  ([, link, into]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.bin = true;
+      const folder = path.join(h.drive.point, into);
+      const removed = (then: (file: string, wrong: string) => void) =>
+        Effect.gen(function* () {
+          const { file, done } = yield* doneTask(h, folder, { duplicates: "again" });
+          const ref = done["result"]["ref"] as Rec;
+          const way = wayRound(h, link, into, file);
+          yield* h.sql`UPDATE library_files SET path = ${way} WHERE result = ${ref["id"]}`;
+          then(file, path.join(h.drive.point, way));
+          const [r] = (yield* h.call("remove", { batch: [{ ref }] }))["results"];
+          return { file, said: [r["outcome"], r["skipped"].map((s: Rec) => s["code"])] };
+        });
+      const kept = yield* removed((_, wrong) => {
+        // The other way leads out of the test's own folder.
+        if (into !== "") fs.mkdirSync(path.dirname(wrong), { recursive: true });
+      });
+      expect(kept.said).toEqual(["removed", []]);
+      expect(fs.existsSync(kept.file)).toBe(false);
+      expect((yield* removed((file) => fs.rmSync(file))).said).toEqual(["removed", []]);
+      const edited = yield* removed((file) => fs.appendFileSync(file, "edited"));
+      expect(edited.said).toEqual(["refused", ["not_located"]]);
+      expect(fs.existsSync(edited.file)).toBe(true);
+    }),
+);
+
 // The newer download, recorded where its file is, and the older one, recorded
 // by a way round through a link as the bug above did, name one place.
-it.effect(
-  "removing a download an earlier Arroxy recorded by a way round to its file leaves a newer download's file that has its name",
-  () =>
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["by a way round to its file", "link"],
+  ["where its file isn't", "a/b/c/link"],
+] as const)(
+  "removing a download an earlier Arroxy recorded %s leaves a newer download's file that has its name",
+  ([, link]) =>
     Effect.gen(function* () {
       const h = yield* setup;
       h.drive.bin = true;
       const { file, done } = yield* doneTask(h, h.drive.point);
       const older = done["result"]["ref"] as Rec;
-      yield* h.sql`UPDATE library_files SET
-        path = ${path.join("..", path.basename(h.drive.point), path.basename(file))}`;
-      expect(yield* h.call("get", { ref: older })).toMatchObject({
-        state: "present",
-        files: [{ path: file }],
-      });
+      yield* h.sql`UPDATE library_files SET path = ${wayRound(h, link, "", file)}`;
       fs.rmSync(file);
       const again = yield* doneTask(h, h.drive.point, { duplicates: "again" });
       expect(again.done["result"]["ref"]).not.toEqual(older);
@@ -12561,16 +12600,19 @@ it.effect(
 
 // Bug: the same bytes downloaded again took the older download's file for one
 // nobody recorded, so both had one file, and removing either trashed it.
-it.effect(
-  "downloading again what an earlier Arroxy recorded by a way round to its file makes a file of its own, and removing the new one leaves the older one's",
-  () =>
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["by a way round to its file", "link"],
+  ["where its file isn't", "a/b/c/link"],
+] as const)(
+  "downloading again what an earlier Arroxy recorded %s makes a file of its own, and removing the new one leaves the older one's",
+  ([, link]) =>
     Effect.gen(function* () {
       const h = yield* setup;
       h.drive.bin = true;
       const { file, done } = yield* doneTask(h, h.drive.point);
       const older = done["result"]["ref"] as Rec;
-      yield* h.sql`UPDATE library_files SET
-        path = ${path.join("..", path.basename(h.drive.point), path.basename(file))}`;
+      yield* h.sql`UPDATE library_files SET path = ${wayRound(h, link, "", file)}`;
       const again = yield* doneTask(h, h.drive.point, { duplicates: "again" });
       const newer = again.done["result"]["ref"] as Rec;
       expect(newer).not.toEqual(older);
