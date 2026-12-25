@@ -15,7 +15,7 @@ import { deletingParts } from "./deletes.ts";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { viewOf } from "./db.ts";
-import { Deferred, Effect, Exit, Result, Schema, Semaphore, Stream } from "effect";
+import { Deferred, Duration, Effect, Exit, Result, Schema, Semaphore, Stream } from "effect";
 import {
   AddReport,
   FindPage,
@@ -391,6 +391,14 @@ const comparePlaces = (p: RowPlace, q: RowPlace) => {
 const OFFERED_WITHIN = "2 seconds";
 // How often a watch of the queue sends a change that only moved progress.
 const QUEUE_PROGRESS_EVERY = 1_000_000;
+// How long a watch rests after a batch whose work took `took`, both in µs:
+// four times as long, at most half a second, and not at all after a quick
+// one, as nearly every batch is.  Why: what one change moved may take a read
+// of every download there is to tell, a tenth of a second with thousands.  A
+// write of many downloads, such as a Pause, takes turns with that work, so
+// watches that did it again after each download held a Pause of 200 for over
+// half a minute.  All that changes during a rest is one batch.
+const restAfter = (took: number) => (took < 50_000 ? 0 : Math.min(4 * took, 500_000));
 const noReach = {
   tasks: { count: 0, of: ids([]) },
   adds: { count: 0, of: { _tag: "add", where: { ids: [] } } },
@@ -5226,6 +5234,27 @@ export const makeFront = (deps: {
                   : { _tag: "record", cursor: cursor(seq), view: got.view, record: got.record },
               ),
           );
+        // What the batch under way has cost (`restAfter`): the watch's own
+        // work, never a wait for its client to take what it sends.
+        let worked = 0;
+        const working = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+          Effect.flatMap(now, (from) =>
+            Effect.ensuring(
+              work,
+              Effect.map(now, (to) => void (worked += to - from)),
+            ),
+          );
+        // Comes after a batch, never before one, so a change after a quiet
+        // moment is sent at once.  The log keeps what comes meanwhile, and a
+        // stop ends the rest.  Progress alone moves no count, so none follows
+        // it, else a press would wait nearly always while downloads run.
+        const restAfterBatch = (es: ReadonlyArray<Logged>) =>
+          Effect.suspend(() => {
+            const pause = es.every((e) => e.change.progress === true) ? 0 : restAfter(worked);
+            return pause === 0
+              ? Effect.void
+              : Effect.race(Effect.sleep(Duration.micros(BigInt(pause))), Deferred.await(stopped));
+          });
         // A set's actions, sent when its total or a verb's count changed since
         // the last sent; the reaches of those last sent outlive any number of other
         // reads until the watch ends.
@@ -5255,7 +5284,7 @@ export const makeFront = (deps: {
                   return Stream.fromEffect(
                     encode(WatchEvent, { _tag: "actions", cursor: cursor(seq), ...a }),
                   );
-                }),
+                }).pipe(working),
               );
         // Starting over: `reset`, the matching records now, the set's
         // actions and `live`, the client holding only what this sends.
@@ -5301,6 +5330,7 @@ export const makeFront = (deps: {
         const batchOf = (es: ReadonlyArray<Logged>, at: number) =>
           Stream.unwrap(
             Effect.gen(function* () {
+              worked = 0;
               const sent = new Map<string, { m: Match; seq: number }>();
               const put = (ms: ReadonlyArray<Match>, seq: number) => {
                 for (const m of ms) {
@@ -5333,14 +5363,14 @@ export const makeFront = (deps: {
                       seq,
                       m.left,
                       m.record === undefined ? undefined : { record: m.record, view: m.view! },
-                    ),
+                    ).pipe(working),
                   ),
                 ),
                 moved === undefined
                   ? Stream.empty
                   : actionsEvent(Math.max(moved, xs.at(-1)?.seq ?? moved), !inside),
               );
-            }),
+            }).pipe(working),
           );
         // A watch resumes from its cursor, or starts over: with no
         // cursor, one the log can't resume, and once its client read too
@@ -5366,9 +5396,12 @@ export const makeFront = (deps: {
           Stream.takeUntil((x) => x.ends),
           Stream.flatMap(({ b }) => {
             const behind = b.find(isBehind);
-            return behind !== undefined
-              ? startOver(behind.seq)
-              : batchOf(b as ReadonlyArray<Logged>, b.at(-1)!.seq);
+            if (behind !== undefined) return startOver(behind.seq);
+            const es = b as ReadonlyArray<Logged>;
+            return Stream.concat(
+              batchOf(es, es.at(-1)!.seq),
+              Stream.fromEffectDrain(restAfterBatch(es)),
+            );
           }),
         );
       }),

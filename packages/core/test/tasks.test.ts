@@ -1365,7 +1365,10 @@ const setup = Effect.gen(function* () {
         ...t,
         setCounts: (w) =>
           Effect.andThen(
-            Effect.sync(() => void setCounts.n++),
+            Effect.suspend(() => {
+              setCounts.n++;
+              return TestClock.adjust(setCounts.takes);
+            }),
             t.setCounts(w),
           ),
       },
@@ -1448,7 +1451,8 @@ const setup = Effect.gen(function* () {
   });
   // The front's reads of a view of the database, and of a set's counts.
   const frontReads = { n: 0 };
-  const setCounts = { n: 0 };
+  // `takes`: how far a count moves the clock, as one over thousands does.
+  const setCounts = { n: 0, takes: 0 };
   // What Sites answers for each item's thumbnail, by `site/id`.
   const thumbnails = new Map<string, ThumbnailAnswer>();
   // What Sites' reader answers for each address a test gives a page.
@@ -4970,6 +4974,45 @@ it.effect(
           kept,
         );
       }
+    }),
+);
+
+// Bug: with thousands of downloads a watch worked its set out again after
+// each download a Pause reached, which held a Pause of 200 for over half a
+// minute.
+it.effect(
+  "a set watch that worked long on a change sends the next ones together once it has rested, their last state, with the set's actions worked out once; a change after a quiet moment is sent at once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }] });
+      const ids: Array<string> = [];
+      for (let i = 0; i < 6; i++)
+        ids.push((yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${i}` }] })).id);
+      const next = yield* h.watch({ of: { _tag: "task", where: {} } });
+      yield* eventsUntil(next, (e) => e["_tag"] === "live");
+      const counted = h.setCounts.n;
+      h.setCounts.takes = 100;
+      const heard = yield* Queue.unbounded<Rec>();
+      yield* Effect.forkScoped(Effect.forever(Effect.flatMap(next, (e) => Queue.offer(heard, e))));
+      const batch = eventsUntil(Queue.take(heard), (e) => e["_tag"] === "actions");
+      const wants = (es: ReadonlyArray<Rec>) =>
+        es.flatMap((e) =>
+          e["_tag"] === "record" ? [[e["record"]["ref"]["id"], e["record"]["want"]]] : [],
+        );
+      const [first, second, ...others] = ids;
+      yield* h.write(first!, { want: "paused" });
+      expect(wants(yield* batch)).toEqual([[first, "paused"]]);
+      // The clock stands still, so the watch rests until it is moved.
+      yield* h.write(second!, { want: "paused" });
+      yield* h.write(second!, { want: "go" });
+      for (const id of others) yield* h.write(id, { want: "paused" });
+      yield* TestClock.adjust("500 millis");
+      expect(wants(yield* batch)).toEqual([[second, "go"], ...others.map((id) => [id, "paused"])]);
+      expect(h.setCounts.n - counted).toBe(2);
+      yield* TestClock.adjust("500 millis");
+      yield* h.write(second!, { want: "paused" });
+      expect(wants(yield* batch)).toEqual([[second, "paused"]]);
     }),
 );
 
