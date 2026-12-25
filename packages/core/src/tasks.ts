@@ -6584,16 +6584,23 @@ export const makeTasks = (
   // its parts whatever a reprobe offers, but a restart makes what its plan
   // picks.  With none left, nothing the files fixed stays fixed.  Settled
   // before the epoch's own fetch begins, and only by a plan that picks: while
-  // a question is open, or where the plan makes nothing, they wait, since the
-  // answer or an edit may still take them.  Says whether any moved or went.
+  // a question holds that fetch, or where the plan makes nothing, they wait,
+  // since the answer or an edit may still take them.  Says whether any moved
+  // or went.
   const settleCarried = (t: TaskFacts, w: Work) =>
     Effect.gen(function* () {
       if (t.epoch === 1 || w.rework !== undefined || w.list || "begin" in startedSteps(t))
         return false;
+      if (makesNothing(w.plan)) return false;
+      if ((yield* askOf(t, w.a, w.plan))?.holds.includes(mainStepOf(w.plan)) === true) return false;
+      // One that stayed on a drive that was away may be noted by a later epoch
+      // too: the last one's word of it counts.
+      yield* sql`DELETE FROM tasks_files AS f WHERE task = ${t.id} AND EXISTS (
+        SELECT 1 FROM tasks_files g WHERE g.task = f.task AND g.step = f.step
+          AND g.path = f.path AND g.epoch > f.epoch)`;
       const carried = yield* sql<{ path: string; format: string | null }>`
         SELECT path, format FROM tasks_files WHERE task = ${t.id} AND epoch < ${t.epoch}`;
       if (carried.length === 0) return false;
-      if (makesNothing(w.plan) || (yield* askOf(t, w.a, w.plan)) !== undefined) return false;
       const offer = parse<Offer>(t.offer);
       const picks = w.plan.picks ?? [];
       const picked = new Set(picks.map((p) => p.format));

@@ -6676,6 +6676,47 @@ it.effect.each([
   }),
 );
 
+// Bug: a question that only an extra waits for had the whole video downloaded
+// again beside itself, and a file two earlier tries had noted, as one left
+// while its drive was away, made each Retry fail.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["an extra's question is open", true],
+  ["two earlier tries noted it", false],
+] as const)("a whole video is delivered by its Retry where %s", ([, asks]) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const { id } = yield* h.add({ choices: { "embed.cover": false } });
+    yield* h.probe(rich());
+    h.gates.failDelivery = true;
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+    if (asks)
+      // On below the ask, so the question holds the thumbnail's own step.
+      yield* h.defaults({ "extras.thumbnail": true });
+    else
+      yield* h.sql`INSERT INTO tasks_files (task, epoch, step, path, parts, format, complete)
+        SELECT task, epoch - 1, step, path, parts, format, complete FROM tasks_files
+        WHERE task = ${id} AND step = 'fetch'`;
+    yield* h.write(id, {
+      ...(asks ? { choices: { "extras.thumbnail": "ask" } } : {}),
+      retry: true,
+    });
+    yield* h.probe(rich());
+    const delivered = yield* Effect.raceFirst(
+      h.until(
+        id,
+        (r) =>
+          ["done", "failed"].includes(r["state"]["_tag"]) ||
+          (r["outputs"].find((o: Rec) => o["output"] === "media")["state"] === "delivered" &&
+            r["state"]["wait"]?.["_tag"] === "question"),
+      ),
+      Effect.as(Queue.take(h.fetches), undefined),
+    );
+    expect(delivered?.["state"]["_tag"]).toBe(asks ? "active" : "done");
+  }),
+);
+
 // Bug: Retry kept the file that had come short, so it failed the same way
 // every time and only a new download got past it.
 it.effect("Retry after a file came out short fetches its files again", () =>
