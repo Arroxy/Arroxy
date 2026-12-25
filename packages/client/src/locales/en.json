@@ -548,7 +548,7 @@
     "with_add_only": "Removed only with its add",
     "cleared_here": "Signed out of {site} in Arroxy: Explore clears its cookies",
     "token_sign_in_not_supported_yet": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
-    "not_located": "{path} wasn't found: {why, select, not_found {none of the folders Arroxy looks in holds it} offline {its drive isn't connected} folder_offline {a folder Arroxy looks in didn't answer} unreadable {{file} couldn't be read} missing {there's no file at {file}} taken {{file} is another download's file} other {{why}}}",
+    "not_located": "{path} wasn't found: {why, select, not_found {none of the folders Arroxy looks in holds it} offline {its drive isn't connected} folder_offline {a folder Arroxy looks in didn't answer} unreadable {{file} couldn't be read} missing {there's no file at {file}} taken {{file} belongs to another download, or to another part of this one} other {{why}}}",
     "not_opened": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} failed {the computer's opener couldn't be started} other {{why}}}",
     "this_device_only": "Set only on the computer Arroxy runs on: there, run {command}",
     "no_file_at": "Arroxy can't read cookies from {path}: {why, select, missing {nothing is there} not_a_file {it isn't a file} other {{why}}}",

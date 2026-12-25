@@ -5069,8 +5069,13 @@ export const makeLibrary = (
   // A file the user picked for `m`: relocated as it is when it holds the
   // contents Arroxy delivered, else as changed, known by Arroxy's key for
   // its item when its tags hold it; `own` when `m` already
-  // records it.  Why not, when it can't be.
-  const pickFor = (m: Missing, file: string, recorded: Effect.Success<typeof recordedNow>) =>
+  // records it.  Why not, when it can't be.  `known`: its hash, once read.
+  const pickFor = (
+    m: Missing,
+    file: string,
+    recorded: Effect.Success<typeof recordedNow>,
+    known?: string,
+  ) =>
     Effect.gen(function* () {
       const not = (why: "offline" | "unreadable" | "missing" | "taken") =>
         ({ _tag: "not", why }) as const;
@@ -5086,7 +5091,7 @@ export const makeLibrary = (
       )
         return { _tag: "own" } as const;
       if (recorded(to, m)) return not("taken");
-      const h = yield* Effect.result(disk.hash(file));
+      const h = yield* Effect.result(known === undefined ? disk.hash(file) : Effect.succeed(known));
       if (h._tag === "Failure") return not(isOffline(h.failure) ? "offline" : "unreadable");
       const same = h.success === m.hash;
       const keyed =
@@ -5098,6 +5103,7 @@ export const makeLibrary = (
           : false;
       return {
         _tag: "relocation",
+        hash: h.success,
         r: { m, to, by: same ? "hash" : keyed ? "key" : "pick", changed: !same && !neverRead(m) },
       } as const;
     });
@@ -5160,7 +5166,8 @@ export const makeLibrary = (
   // folder choice is, the user's pick (`pickFor`) for its main missing
   // media file, or, with none missing, for one whose drive never came back
   // (`neverHere`), or one Arroxy relocated, so a wrong relocation is
-  // undone; the pick's folder unless a look-in folder
+  // undone; but for the one of the result's files whose contents it holds,
+  // such as another chapter; the pick's folder unless a look-in folder
   // holds it; and, once the pick is written, the files nearby, which the
   // search fiber relocates in their own time, each with its own `result`
   // change.  A dry run stores nothing, not even its check, and answers the
@@ -5247,10 +5254,10 @@ export const makeLibrary = (
           const name = clashKey(path.basename(file));
           const pickOf = (of: ReadonlyArray<Missing>) =>
             of.find((f) => clashKey(path.basename(f.path)) === name) ?? of[0];
-          const m =
+          let m =
             pickOf(decidingOf(missing)) ??
             pickOf(decidingOf(media.filter(neverHere))) ??
-            decidingOf(media.filter((f) => f.relocated !== null))[0];
+            pickOf(decidingOf(media.filter((f) => f.relocated !== null)));
           if (m === undefined) return [];
           if (m.at === undefined && !neverHere(m)) {
             not(m, "offline");
@@ -5260,9 +5267,40 @@ export const makeLibrary = (
           // names no file.
           const picked = yield* host.folderAt(file);
           const recorded = yield* recordedNow;
-          const p = path.isAbsolute(picked)
+          let p: Effect.Success<ReturnType<typeof pickFor>> = path.isAbsolute(picked)
             ? yield* pickFor(m, path.normalize(picked), recorded)
-            : ({ _tag: "not", why: "missing" } as const);
+            : { _tag: "not", why: "missing" };
+          // What the file holds tells more than its name: another file of
+          // this result, missing or relocated, is the one meant, and one
+          // that is where Arroxy put it, or already there, is none.
+          const hash =
+            p._tag === "relocation"
+              ? p.r.by === "hash"
+                ? undefined
+                : p.hash
+              : p._tag === "not" && p.why === "taken" && media.length > 1
+                ? Option.getOrUndefined(yield* Effect.option(disk.hash(path.normalize(picked))))
+                : undefined;
+          const held = media.filter((f) => f.hash === hash);
+          if (held.length > 0) {
+            const meant =
+              pickOf(held.filter((f) => f.not_found !== null || neverHere(f))) ??
+              pickOf(held.filter((f) => f.relocated !== null));
+            const q =
+              meant === undefined
+                ? undefined
+                : yield* pickFor(meant, path.normalize(picked), recorded, hash);
+            if (meant !== undefined && meant.at === undefined && !neverHere(meant)) {
+              not(meant, "offline");
+              return [];
+            }
+            if (meant === undefined || q === undefined || q._tag === "own")
+              p = { _tag: "not", why: "taken" };
+            else {
+              m = meant;
+              p = q;
+            }
+          }
           if (p._tag === "own") return [];
           if (p._tag === "not") {
             answers.push({ ...named(m), _tag: "not_located", why: p.why, file: picked });

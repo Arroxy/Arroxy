@@ -2026,7 +2026,7 @@
       "note": "Reason a sign-in setting for a website was not applied: the website wants a sign-in this version of the app cannot do. {site} is the website's name."
     },
     "not_located": {
-      "text": "{path} wasn't found: {why, select, not_found {none of the folders Arroxy looks in holds it} offline {its drive isn't connected} folder_offline {a folder Arroxy looks in didn't answer} unreadable {{file} couldn't be read} missing {there's no file at {file}} taken {{file} is another download's file} other {{why}}}",
+      "text": "{path} wasn't found: {why, select, not_found {none of the folders Arroxy looks in holds it} offline {its drive isn't connected} folder_offline {a folder Arroxy looks in didn't answer} unreadable {{file} couldn't be read} missing {there's no file at {file}} taken {{file} belongs to another download, or to another part of this one} other {{why}}}",
       "note": "Answer of Find it for a downloaded file it could not locate. {path} is where the file used to be; {why} says why: no folder Arroxy searches has it, its drive isn't connected, a folder Arroxy searches is on a drive that didn't respond, or the file the person chose ({file}) could not be read, isn't there or is a folder, or already belongs to another download. {candidates}, files with the same name, is not shown."
     },
     "not_opened": {

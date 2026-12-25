@@ -2066,6 +2066,50 @@ const deliverSplit = (
     );
   });
 
+// Bug: a file pointed at was taken for the first chapter unless it had another's name.
+it.effect(
+  "a file pointed at for a download split into chapters is taken for the chapter whose contents it holds, whatever its name, and never put in another's place",
+  () =>
+    Effect.gen(function* () {
+      const { library, folder, making, work, db } = yield* setup;
+      yield* library.begin(making("t1"), 1);
+      const d = yield* deliverSplit(library, work, "t1", ["One", "Two", "Three"], true);
+      if (d._tag !== "delivered") return yield* Effect.die(d._tag);
+      const at = (name: string) => path.join(folder, name);
+      const [one, two, three, whole] = d.files.map((f) => f.path) as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      const places = Effect.map(
+        db.sql<{ path: string }>`
+          SELECT path FROM library_files WHERE result = ${d.result} ORDER BY rowid`,
+        (rows) => rows.map((r) => path.basename(r.path)),
+      );
+      const start = [one, two, three, whole].map((p) => path.basename(p));
+      const pick = (name: string) => library.locate(d.result, at(name), false);
+      const taken = { files: [{ _tag: "not_located", why: "taken" }] };
+      expect(yield* places).toEqual(start);
+      // The first missing, and a copy of the second, which is there, pointed at.
+      fs.renameSync(one, at("first.mp4"));
+      fs.copyFileSync(two, at("copy.mp4"));
+      expect(yield* pick("copy.mp4")).toMatchObject(taken);
+      expect(yield* places).toEqual(start);
+      // The third and the whole file missing too.
+      fs.renameSync(three, at("third.mp4"));
+      fs.renameSync(whole, at("all of it.mp4"));
+      yield* pick("third.mp4");
+      yield* pick("all of it.mp4");
+      yield* pick("first.mp4");
+      expect(yield* places).toEqual(["first.mp4", start[1], "third.mp4", "all of it.mp4"]);
+      // None missing, and one put right.
+      fs.copyFileSync(at("third.mp4"), at("the third.mp4"));
+      yield* pick("the third.mp4");
+      expect(yield* places).toEqual(["first.mp4", start[1], "the third.mp4", "all of it.mp4"]);
+    }),
+);
+
 it.effect(
   "a list's .m3u lists a split entry's chapters in order, each with its title and length",
   () =>
