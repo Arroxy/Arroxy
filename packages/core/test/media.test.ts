@@ -1209,6 +1209,42 @@ describe("embedding subtitles", () => {
     expect(d.embedded.subtitles).toEqual([{ language: "de", automatic: false }]);
   });
 
+  // Bug: a site's subtitle file with no words took the video's own subtitles
+  // in its language with it, so the finished video had none.
+  it("keeps the video's own track, styles and all, where the file in its language is left out, and only there", () => {
+    const own = (index: number, language: string) => ({
+      index,
+      kind: "subtitle" as const,
+      codec: "ass" as const,
+      language,
+    });
+    const d = made(
+      decide(
+        one({
+          files: [{ path: "/w/clip.mkv", parts: ["picture", "sound"] }],
+          embed: { subtitles: [sub("en", false, "srt"), sub("de", false, "srt")] },
+        }),
+        [{ streams: [...muxed()[0]!.streams, own(2, "en"), own(3, "de")] }],
+        {
+          served: ["srt", "srt"],
+          texts: [
+            "1\n00:00:01,000 --> 00:00:03,000\n \n\n",
+            "1\n00:00:01,000 --> 00:00:03,000\nHallo\n",
+          ],
+        },
+      ),
+    );
+    expect(d.make.container).toBe("mkv");
+    expect(
+      d.make.inputs[0]?.streams.filter((x) => x.kind === "subtitle").map((x) => x.index),
+    ).toEqual([2]);
+    expect(d.writes.map((w) => w.from.language)).toEqual(["de"]);
+    expect(d.embedded.subtitles.map((x) => x.language).sort()).toEqual(["de", "en"]);
+    const codes = d.notices.map((n) => n.code);
+    expect(codes).toContain("subtitle_left_out");
+    expect(codes).not.toContain("styles_dropped");
+  });
+
   // Matroska can't hold MP4's own text format, so a delivered MP4 made
   // again as Matroska has its own tracks written as SRT, others copied.
   it("writes each own track in a format the container holds", () => {

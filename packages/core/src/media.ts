@@ -208,9 +208,9 @@ export interface PassInput {
   readonly loudness?: "tags" | "adjust";
   readonly work: string; // the work folder
   // What is embedded, each on when present.  Subtitles embed only into a
-  // video or a picture, the input's own tracks in other languages kept;
-  // a cover with no path is the input's own.  Off, the input's own tracks,
-  // cover, chapters and tags are left out.
+  // video or a picture, and each that goes in replaces the input's own track
+  // in its language; a cover with no path is the input's own.  Off, the
+  // input's own tracks, cover, chapters and tags are left out.
   readonly embed?: {
     readonly subtitles?: ReadonlyArray<SubtitleFile>;
     // The site's, or `own`: the input's own, which a pass that cuts nothing
@@ -1080,18 +1080,19 @@ export const decide = (
   const served = supplied.map((f, i) => facts.served?.[i] ?? servedOf(f.path));
   // The inputs' own subtitle tracks, kept while subtitles are embedded and
   // no file of their language replaces them.
-  const suppliedLanguages = new Set(supplied.map((f) => languageKey(f.language)));
-  const own =
+  const ownTracks =
     visual && embed.subtitles !== undefined
       ? input.files.flatMap((_, file) =>
           (inspected[file]?.streams ?? [])
-            .filter(
-              (s) =>
-                s.kind === "subtitle" && !suppliedLanguages.has(languageKey(s.language ?? "und")),
-            )
+            .filter((s) => s.kind === "subtitle")
             .map((stream) => ({ file, stream })),
         )
       : [];
+  const keptBeside = (files: ReadonlyArray<SubtitleFile>) => {
+    const languages = new Set(files.map((f) => languageKey(f.language)));
+    return ownTracks.filter((o) => !languages.has(languageKey(o.stream.language ?? "und")));
+  };
+  const own = keptBeside(supplied);
 
   const picTake = takes.find((t) => t.part === "picture");
   const picStream = picTake?.stream;
@@ -1371,12 +1372,13 @@ export const decide = (
   const writes: Array<SubtitleWrite> = [];
   const subInputs: Array<Make["inputs"][number]> = [];
   const embeddedSubs: Array<{ language: string; automatic: boolean }> = [];
+  const leftOut: Array<MediaNotice> = [];
   supplied.forEach((f, i) => {
     const kind = subtitleKind(served[i]!);
     const fit = subtitleFit(container, kind);
     // A bitmap track can't be cut apart from its media, so a cut drops it.
     if (fit === "no" || (kind === "bitmap" && kept !== undefined)) {
-      notices.push({
+      leftOut.push({
         code: "track_dropped",
         params: { kind, container, language: f.language },
       });
@@ -1396,7 +1398,7 @@ export const decide = (
               kept: cut.kept,
             });
       if (made === undefined || !made.words) {
-        notices.push({
+        leftOut.push({
           code: "subtitle_left_out",
           params: { language: f.language, why: made === undefined ? "unreadable" : "no_words" },
         });
@@ -1434,6 +1436,21 @@ export const decide = (
     });
     embeddedSubs.push({ language: f.language, automatic: f.automatic });
   });
+  // A file left out replaces no track: the pass is decided again as though it
+  // weren't here, so the container suits the track that stays.
+  const written = writes.map((w) => w.from);
+  if (keptBeside(written).length > own.length) {
+    const goesIn = supplied.map((f) => written.includes(f));
+    const again = decide({ ...input, embed: { ...embed, subtitles: written } }, inspected, {
+      ...facts,
+      served: served.filter((_, i) => goesIn[i]),
+      ...(facts.texts === undefined ? {} : { texts: facts.texts.filter((_, i) => goesIn[i]) }),
+    });
+    return again._tag === "make" || again._tag === "none"
+      ? { ...again, notices: [...again.notices, ...leftOut] }
+      : again;
+  }
+  notices.push(...leftOut);
   const ownTaken = own.filter((o) => {
     const kind = streamKind(o.stream);
     const fit = subtitleFit(container, kind);
@@ -3125,10 +3142,12 @@ export const makeMedia = Effect.fn(function* (
               automatic: x.f.automatic,
               kept: input.kept,
             });
-            // As the pass left them out, so the file's own tracks line up.
+            // As the pass left them out.
             return cut === undefined || !cut.words ? [] : [{ ...x, format, text: cut.text }];
           });
-          for (const st of whole.streams.filter((x) => x.kind === "subtitle").slice(texts.length))
+          // A pass puts the media's own tracks before the site's.
+          const tracks = whole.streams.filter((x) => x.kind === "subtitle");
+          for (const st of tracks.slice(0, Math.max(0, tracks.length - texts.length)))
             notices.push({
               code: "track_dropped",
               params: {

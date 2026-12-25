@@ -1,0 +1,1 @@
+A video keeps its own subtitles when the site's subtitle file in the same language is empty or can't be read.
