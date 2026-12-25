@@ -4882,12 +4882,32 @@ const youtubeListOf = (link: string): YoutubeList | undefined => {
   }
   return undefined;
 };
-// The link yt-dlp is asked for: YouTube Music's page of a podcast or an
-// episode as the playlist or the video it shows.  yt-dlp (2026.12.12) reads
+// A SoundCloud search as yt-dlp is asked for it, before its words, and the
+// words such a search's link looks for, of everything or of tracks: on one
+// line, as yt-dlp takes them (`writeLinks`) and a title shows them.
+const SOUNDCLOUD_SEARCH = "scsearchall:";
+const soundcloudWords = (link: string): string | undefined => {
+  const u = URL.parse(link);
+  return u !== null &&
+    /^(?:www\.|m\.)?soundcloud\.com$/i.test(u.hostname) &&
+    /^\/+search(?:\/+sounds)?\/*$/.test(u.pathname)
+    ? u.searchParams
+        .get("q")
+        ?.replace(/\p{Cc}+/gu, " ")
+        .trim() || undefined
+    : undefined;
+};
+// What yt-dlp is asked for in a link's place.  A SoundCloud search as
+// yt-dlp's own search for tracks, since it (2026.12.12) reads no search page
+// of SoundCloud's; `all` lists on for as long as the walk wants, 200 tracks
+// a request.  YouTube Music's page of a podcast or an episode as the
+// playlist or the video it shows.  yt-dlp (2026.12.12) reads
 // `/podcast/<id>` as an empty list and fails on `/browse/MPED<id>` and
 // `/show/VL<id>`; it does read `/browse/MPSP<id>`, as that same playlist.
 // And a Vimeo video with the page it plays on (`linkFor`).
 const askedLink = (link: string): string => {
+  const words = soundcloudWords(link);
+  if (words !== undefined) return `${SOUNDCLOUD_SEARCH}${words}`;
   const parsed = parseYoutubeLink(link);
   if (parsed?.podcast !== true) return linkFor(link);
   const { page, list } = parsed;
@@ -5034,13 +5054,23 @@ const listKindOfLink = (link: string, list: string | undefined): ListKind | unde
     return "playlist";
   return undefined;
 };
-// The header from a row's list fields.
+// The header from a row's list fields.  A SoundCloud search's link is its
+// page's on the site, for what yt-dlp was asked (`askedLink`).
 const headerOf = (row: Obj, link: string): ListHeader => {
   const total = int(row, "playlist_count");
-  const own = str(row, "playlist_webpage_url") ?? link;
+  const listed = str(row, "playlist_webpage_url") ?? link;
+  // A search's words as it was asked for, which yt-dlp may give back otherwise
+  // spaced, so the list stays the one its link names.
+  const words = [link, listed]
+    .find((l) => l.startsWith(SOUNDCLOUD_SEARCH))
+    ?.slice(SOUNDCLOUD_SEARCH.length);
+  const own =
+    words === undefined
+      ? listed
+      : `https://soundcloud.com/search/sounds?${new URLSearchParams({ q: words })}`;
   const yt = youtubeListOf(own) ?? youtubeListOf(link);
-  const kind = yt?.kind ?? (feedRow(row) ? "feed" : "playlist");
-  const title = str(row, "playlist_title");
+  const kind = words === undefined ? (yt?.kind ?? (feedRow(row) ? "feed" : "playlist")) : "search";
+  const title = words ?? str(row, "playlist_title");
   const uploader = str(row, "playlist_uploader") ?? str(row, "playlist_channel");
   const catalog = compact<Catalog>({ title, uploader });
   return compact<ListHeader>({
@@ -5053,7 +5083,7 @@ const headerOf = (row: Obj, link: string): ListHeader => {
     title,
     catalog: Object.keys(catalog).length === 0 ? undefined : catalog,
     tab: yt?.tab,
-    account: accountOfList(row, own),
+    account: words === undefined ? accountOfList(row, own) : undefined,
   });
 };
 // A YouTube channel's own link, by its id, where its fields give one.
@@ -5195,9 +5225,12 @@ const linkFor = (link: string): string => {
 const entryOf = (row: Obj, position: number, dump: Dump, route: Route): Entry | undefined => {
   const type = str(row, "_type") ?? "video";
   const flat = type === "url" || type === "url_transparent";
-  const raw = flat
-    ? (str(row, "url") ?? str(row, "webpage_url"))
-    : (str(row, "webpage_url") ?? str(row, "url"));
+  // A SoundCloud search's rows give their track's API address beside its
+  // page, which is the one a person can open.
+  const paged = !flat || str(row, "playlist_webpage_url")?.startsWith(SOUNDCLOUD_SEARCH) === true;
+  const raw = paged
+    ? (str(row, "webpage_url") ?? str(row, "url"))
+    : (str(row, "url") ?? str(row, "webpage_url"));
   if (raw === undefined) return undefined;
   const id = str(row, "id");
   const archived = flat ? undefined : archivedLink(row);

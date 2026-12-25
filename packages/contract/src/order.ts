@@ -138,6 +138,7 @@ export const endedStanding = (t: {
 
 const inRow: ReadonlySet<string> = new Set([
   "nothing_kept",
+  "only_previews",
   "entries_wrong_kind",
   "taken_as_served",
   "better_signed_in",

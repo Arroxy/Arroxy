@@ -354,6 +354,10 @@
       "text": "{count, plural, one {Nothing kept to download: {filters} turned # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} away} other {Nothing kept to download: {filters} turned # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} away}}",
       "note": "Notice that the person's filters rejected every item of a list, so nothing will download. {count} is the number of items; {filters} names the filters; {entryWord} picks the noun."
     },
+    "only_previews": {
+      "text": "{count, plural, one {Nothing to download: {site} gives only a preview of # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {Nothing to download: {site} gives only a preview of # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}",
+      "note": "Notice on a finished search that found songs, but the website plays only a short preview of each to people without a paid membership, so nothing was downloaded. {site} is the website's name; {count} is the number of songs; {entryWord} picks the noun."
+    },
     "entries_wrong_kind": {
       "text": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part, so it wasn't downloaded} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} have no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part, so they weren't downloaded}}",
       "note": "Notice that some items of a list were not downloaded because they have none of the kind of content the person asked for (for example an album of songs asked for as video). {count} is the number of items; {entryWord} picks the noun (videos, tracks, posts, items); {kind} selects the noun for the missing content: video, sound, picture, image, document, subtitle."
@@ -1272,6 +1276,10 @@
       "text": "Not picked",
       "note": "Reason shown for a list item that the person did not select."
     },
+    "preview_only": {
+      "text": "Only a preview",
+      "note": "Reason a search result can't be picked, shown next to it: the website plays only a short preview of this song to people without a paid membership, so there is no whole song to download."
+    },
     "pasted_as": {
       "text": "Another link of the paste downloads it",
       "note": "Reason an item was skipped: another link in the same paste already downloads it."
@@ -1293,6 +1301,10 @@
     "not_picked": {
       "text": "Not picked",
       "note": "Reason in the preview shown for a list item the person did not select."
+    },
+    "preview_only": {
+      "text": "Only a preview",
+      "note": "Reason a search result can't be picked, shown next to it before adding: the website plays only a short preview of this song to people without a paid membership. Same wording as the skipped-item reason."
     },
     "pasted_as": {
       "text": "Another link of the paste downloads it",

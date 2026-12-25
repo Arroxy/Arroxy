@@ -1411,6 +1411,15 @@ export const notices = {
       entryWord: EntryWord.strict,
     },
   ), // action add_channel_videos
+  // A search's complete walk never added a task, though nobody left a result
+  // out and no link of its paste took one: the site gives only a preview of
+  // `count` of them (`preview_only`).
+  // `entryWord`: what the site calls its entries.
+  only_previews: c(
+    "site",
+    "Nothing to download: {site} gives only a preview of {count, plural, one {# entry} other {# entries}}",
+    { ...site, count: Tallied, entryWord: EntryWord.strict },
+  ),
   // A list task's complete walk turned `count` entries away `wrong_kind`,
   // those of its incomplete walks before it included, whether or not it
   // kept others: they have none of the binding kind.  `kind` names what
@@ -2158,6 +2167,7 @@ export const duplicateNotices = ["duplicate", "copy_had"] as const satisfies Rea
 /** The same of a list's own task: why it made nothing, or which entries it left out. */
 export const listEndingNotices = [
   "nothing_kept",
+  "only_previews",
   "kept_first",
   "sites_refused",
   "entries_unrecognized",
@@ -2176,6 +2186,9 @@ export const turnedAway = {
   before_start: e("Dated before the subscription's start", same),
   wrong_kind: e("Has no {kind} part", { ...kind, ...has, ...same }),
   not_picked: e("Not picked", same),
+  // A search's result the site gives only a preview of to someone not signed
+  // in, as SoundCloud does of the tracks it plays to its members alone.
+  preview_only: e("Only a preview", same),
   // A paste's entry that another ticked link of the paste, `input` (its
   // index), downloads alone, which no answer picked.
   pasted_as: e("Another link of the paste downloads it", { input: Schema.Int, ...same }),

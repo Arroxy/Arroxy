@@ -602,6 +602,60 @@ it.effect("lists a hashtag's page as a playlist, never a search, from a captured
   }),
 );
 
+// yt-dlp reads no search page of SoundCloud's, only its own `scsearch`
+// address, which no browser opens and which would key the search apart from
+// its link.
+it.effect(
+  "lists a SoundCloud search, of everything or of tracks, by yt-dlp's own search, as a search under the site's link, each track by its page, from a captured walk",
+  () =>
+    Effect.gen(function* () {
+      const walk = JSON.parse(
+        fs.readFileSync(
+          new URL("captured/soundcloud-search-listing.json", import.meta.url),
+          "utf8",
+        ),
+      ) as { readonly command: ReadonlyArray<string>; readonly stdout: ReadonlyArray<string> };
+      const link = "https://soundcloud.com/search/sounds?q=glaring+lamps";
+      const closing = walk.stdout.slice(-1);
+      // Words yt-dlp gives back otherwise spaced still name the search asked for.
+      const spaced = "https://soundcloud.com/search/sounds?q=song+%231";
+      const { headers: own } = yield* list(spaced, [
+        { stdout: closing.map((l) => l.replaceAll("glaring lamps", "song#1")) },
+      ]);
+      expect(own).toMatchObject([{ link: spaced, kind: "search", title: "song #1" }]);
+      for (const [asked, stdout] of [
+        [link, walk.stdout],
+        ["https://soundcloud.com/search?q=glaring%20lamps", walk.stdout],
+        [link, closing], // it found nothing
+      ] as const) {
+        const { commands, headers, rows } = yield* list(asked, [{ stdout }]);
+        expect(commands.map((c) => c.args.at(-1))).toEqual([walk.command.at(-1)]);
+        expect(headers).toEqual([
+          {
+            link,
+            kind: "search",
+            newestFirst: false,
+            title: "glaring lamps",
+            catalog: { title: "glaring lamps" },
+          },
+        ]);
+        expect(rows.map((r) => [r.link, r.siteId, r.isList, r.duration])).toEqual(
+          stdout === closing
+            ? []
+            : [
+                ["https://soundcloud.com/themondayz/glaring-lamps", "719277655", false, 201_619],
+                [
+                  "https://soundcloud.com/themondayz/the-mondayz-maralia-glaring",
+                  "826958165",
+                  false,
+                  30_000,
+                ],
+              ],
+        );
+      }
+    }),
+);
+
 it.effect("lists a Topic channel's uploads as its Videos tab, which it lacks", () =>
   Effect.gen(function* () {
     const topic = "https://www.youtube.com/channel/UCfixturetopicAAAAAAAAAA";

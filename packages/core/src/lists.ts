@@ -845,7 +845,9 @@ type RowOutcome =
 // An entry row's data: the row as listed, and its entry probe's outcome.
 interface RowData {
   readonly link: string;
-  readonly row: ListedRow;
+  // As its listing gave it, and whether it was only a preview then: a page
+  // and its answer judge it alike, though the person signs in between.
+  readonly row: ListedRow & Pick<ScreenRow, "preview">;
   readonly probed?: RowProbed; // the listing's whole offer, as a gallery's
   readonly outcome?: RowOutcome;
   readonly atSite?: ReadonlyArray<Filter["field"]>; // the filters its listing applied at the site
@@ -2300,6 +2302,15 @@ export const makeLists = (deps: ListsDeps) => {
     };
   };
 
+  // A row as its list of `kind` holds it, with whether it is only a preview
+  // as things stand now.
+  const asListed = (
+    { preview: _preview, ...row }: RowData["row"],
+    kind: string | undefined,
+  ): Effect.Effect<RowData["row"]> =>
+    Effect.map(deps.sites().previewOnly(row.leadsTo.site, kind, row.duration), (preview) =>
+      preview ? { ...row, preview } : row,
+    );
   // A row as the planner screens it: what its listing said, its offer once
   // an entry probe or the listing gave one, and the kind and tab of the
   // list it sits in, as that list's header says.
@@ -3312,11 +3323,13 @@ export const makeLists = (deps: ListsDeps) => {
                 const seen = new Set<string>();
                 // A list an answer gave a profile gives it to its entries.
                 const profile = listDataOf(l0).profile;
+                const kind = listDataOf(l0).header?.kind;
                 for (const [i, row] of rows.entries()) {
                   const e = noted[i];
                   if (e === undefined || seen.has(e.id)) continue;
                   seen.add(e.id);
-                  const { link, probed, ...listed } = row;
+                  const { link, probed, ...given } = row;
+                  const listed = yield* asListed(given, kind);
                   const pick = listDataOf(l0).picks?.[e.id];
                   yield* sql`
                   INSERT OR IGNORE INTO tasks_walked (task, add_key, epoch, row, list_site, list_id, entry, seq, position, state, data)
@@ -5715,8 +5728,10 @@ export const makeLists = (deps: ListsDeps) => {
     restarted: (task: string, from: number, to: number) =>
       sql.withTransaction(
         Effect.gen(function* () {
+          const kinds = new Map<string, string | undefined>();
           for (const l of yield* listRowsOf(task, from)) {
             const data = listDataOf(l);
+            kinds.set(JSON.stringify([l.list_site, l.list_id]), data.header?.kind);
             const fresh =
               l.state === "ended" || l.state === "bounded" || data.header?.changes === true;
             const {
@@ -5746,7 +5761,10 @@ export const makeLists = (deps: ListsDeps) => {
           }
           for (const r of yield* entryRowsOf(task, from)) {
             const d = rowDataOf(r);
-            const { outcome: _o, probe: _p, ...kept } = d;
+            const { outcome: _o, probe: _p, ...rest } = d;
+            const kind = kinds.get(JSON.stringify([r.list_site, r.list_id]));
+            // Judged afresh, as after a sign-in.
+            const kept: RowData = { ...rest, row: yield* asListed(d.row, kind) };
             yield* sql`
               INSERT OR IGNORE INTO tasks_walked (task, add_key, epoch, row, list_site, list_id, entry, seq, position, state, data)
               VALUES (${task}, ${r.add_key}, ${to}, 'entry', ${r.list_site}, ${r.list_id}, ${r.entry}, ${r.seq},
@@ -5811,7 +5829,7 @@ export const makeLists = (deps: ListsDeps) => {
         return (yield* wrongKindOf(task)).filter((e) => !taken.has(e));
       }),
 
-    // The walk is complete: it ends, and two notices on its task count what
+    // The walk is complete: it ends, and notices on its task count what
     // it turned away, each decided on its own.
     // `entries_wrong_kind`: the entries any walk of the task turned away
     // `wrong_kind`, since a decision is written once, in the epoch that
@@ -5829,6 +5847,9 @@ export const makeLists = (deps: ListsDeps) => {
     // a filter turned away count, never `wrong_kind`, `not_picked`,
     // `before_start` or undecided ones.  Its fix is the filter edit, which
     // offers the list again.
+    // `only_previews`: when no walk of the task ever added a task and the
+    // site gives only a preview of results of it (`preview_only`), those
+    // results, unless an answer left one out or the paste's own link takes one.
     // Why: under Music, a channel with no Releases tab ended Done with
     // nothing and no word why, and a Retry can't help, since its decisions
     // are final; under the default video kind, so did an album of songs.
@@ -5886,6 +5907,20 @@ export const makeLists = (deps: ListsDeps) => {
           });
         }
         if (added.length > 0) return;
+        const reasons = new Map(
+          (yield* sql<{ code: string; site: string; n: number }>`
+            SELECT json_extract(reason, '$.code') AS code, min(leads_site) AS site, count(*) AS n
+            FROM tasks_decisions
+            WHERE add_key = ${c.add} AND walk_task = ${c.task} AND decision = 'turned_away'
+            GROUP BY code`).map((r) => [r.code, r]),
+        );
+        const previews = reasons.get("preview_only");
+        if (previews !== undefined && !reasons.has("not_picked") && !reasons.has("pasted_as"))
+          yield* deps.notice(c.task, c.epoch, "only_previews", {
+            site: previews.site,
+            count: previews.n,
+            entryWord: yield* wordOfAway("preview_only"),
+          });
         const away = yield* sql<{ filter: string; n: number }>`
           SELECT json_extract(reason, '$.params.filter') AS filter, count(*) AS n
           FROM tasks_decisions

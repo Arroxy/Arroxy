@@ -105,6 +105,7 @@
     "sites_refused": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} is at a site Arroxy doesn't download from} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} are at sites Arroxy doesn't download from}}",
     "entries_unrecognized": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} leads to a page Arroxy doesn't download} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} lead to pages Arroxy doesn't download}}",
     "nothing_kept": "{count, plural, one {Nothing kept to download: {filters} turned # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} away} other {Nothing kept to download: {filters} turned # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} away}}",
+    "only_previews": "{count, plural, one {Nothing to download: {site} gives only a preview of # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {Nothing to download: {site} gives only a preview of # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}",
     "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part, so it wasn't downloaded} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} have no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part, so they weren't downloaded}}",
     "better_signed_in": "{what, select, quality {{site} gives signed-in people a higher quality of this} original {{site} gives signed-in people the original file of this} files {{site} gives signed-in people more of this post's files} formats {{site} gives signed-in people more formats of this} other {{site} gives signed-in people more of this}}",
     "site_proof_missing": "Went without {site}'s site proof; some formats or subtitles may be missing",
@@ -342,6 +343,7 @@
     "before_start": "Dated before the subscription's start",
     "wrong_kind": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
     "not_picked": "Not picked",
+    "preview_only": "Only a preview",
     "pasted_as": "Another link of the paste downloads it"
   },
   "draft_turned_away": {
@@ -349,6 +351,7 @@
     "before_start": "Dated before the subscription's start",
     "wrong_kind": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
     "not_picked": "Not picked",
+    "preview_only": "Only a preview",
     "pasted_as": "Another link of the paste downloads it"
   },
   "wait": {

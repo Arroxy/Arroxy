@@ -6545,13 +6545,29 @@ it.each([
   ["youtube-music", `https://music.youtube.com/search?q=${typed}`],
   ["x", `https://x.com/search?q=${typed}&src=typed_query`],
   ["bluesky", `https://bsky.app/search?q=${typed}`],
+  ["soundcloud", `https://soundcloud.com/search/sounds?q=${typed}`],
+  ["soundcloud", `https://soundcloud.com/search?q=${typed}`],
 ] as const)("a search typed for %s is the list that %s pasted names, a search", (key, pasted) => {
   const list = names(rules.linkOf({ _tag: "search", on: key, words: hardWords })!).list;
   expect(list).toEqual(names(pasted).list);
   expect(list?.kind).toBe("search");
   expect(new URLSearchParams(list!.key!.id.split("?")[1]).get("q")).toBe(hardWords);
   expect(rules.wordsOf(pasted)).toBe(hardWords);
+  expect(rules.wordsOf(pasted.replace("?", "/?"))).toBe(hardWords);
 });
+
+// Its account may get the whole track, as a SoundCloud member's does.
+it.effect(
+  "a search's track listed at the length of SoundCloud's preview is only a preview until the site has a working sign-in",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const previewOnly = h.sites.previewOnly("soundcloud", "search", 30_000);
+      expect(yield* previewOnly).toBe(true);
+      yield* signedInAt(h, "soundcloud");
+      expect(yield* previewOnly).toBe(false);
+    }),
+);
 
 // An account's page on X, Instagram, Bluesky and TikTok, its profile or a tab, is
 // keyed by the account's own id its listing reports, never by the name a

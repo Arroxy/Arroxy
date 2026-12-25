@@ -320,19 +320,25 @@ interface SiteRule {
   // How its items' thumbnails are fetched for clients (see docs/adr/0011-every-request-on-the-users-route.md).
   readonly thumbnails?: ThumbnailRule;
   readonly searches?: ReadonlyArray<SearchRule>;
+  // The length, in ms, of the preview the site gives in place of an item it
+  // sells, where its search lists the item at that length and marks it in
+  // no other way.
+  readonly previewLength?: number;
 }
 // A site's search link: one search the site offers, by the key a search
 // names it by, its name for people, its search page and that page's
 // parameter for the words.  `names` reads the link they make back as a list
 // of kind `search` keyed by those words as given, so a typed search and the
 // same search pasted are one list.  A site with two searches keys the second apart, as YouTube
-// Music's.  Only a site whose search page a downloader on the signed list
-// reads has one.
+// Music's.  `also` is the path of another page of the site's that takes the
+// words the same way and names the same search.  Only a site whose search a
+// downloader on the signed list reads has one.
 interface SearchRule {
   readonly key: string;
   readonly name: string;
   readonly page: string;
   readonly param: string;
+  readonly also?: string;
 }
 // An input as stored or sent: the contract's `Input`, read loosely.
 interface InputLike {
@@ -684,11 +690,12 @@ const vimeoNames = (u: URL): Named => {
 // itself.  A user's page and its tabs, and a set, by the numeric id their
 // listing reports, as an account's page elsewhere is, under `users/` and
 // `sets/`, since users', sets' and tracks' ids are separate sequences that
-// would otherwise meet.  A track's related lists and every other page
-// yt-dlp lists, as a station or a search, by its path (`orPath`).  A short
-// link (`on.soundcloud.com`), which Share gives for a track, a set and a
-// user alike, by its path too: its probe follows it to what it shares,
-// keyed by the link its offer reports.
+// would otherwise meet.  A search by its words, whether of everything or of
+// tracks, since the yt-dlp adapter lists the tracks either finds.  A track's
+// related lists and every other page yt-dlp lists, as a station, by its path
+// (`orPath`).  A short link (`on.soundcloud.com`), which Share gives for a
+// track, a set and a user alike, by its path too: its probe follows it to
+// what it shares, keyed by the link its offer reports.
 const SOUNDCLOUD_TABS = ["tracks", "albums", "sets", "reposts", "likes", "spotlight", "comments"];
 const SOUNDCLOUD_PAGES = ["discover", "stations", "search", "you", "upload", "charts", "pages"];
 // What follows a track's slug that names a list of its own, never a
@@ -721,6 +728,10 @@ const soundcloudNames = (u: URL): Named => {
         forAccount: (n) => `sets/${n}`,
       },
     };
+  if (a === "search" && (b === undefined || (b === "sounds" && c === undefined))) {
+    const q = queryOf(u, "q");
+    return q === "" ? {} : search(`search?${q}`);
+  }
   if (SOUNDCLOUD_PAGES.includes(user)) return {};
   if (b === undefined)
     return {
@@ -1988,6 +1999,19 @@ const everyRule: ReadonlyArray<SiteRule> = [
     ],
     names: orPath((u) => u, soundcloudNames),
     entries: "tracks",
+    searches: [
+      {
+        ...searchAt("soundcloud", "SoundCloud", "https://soundcloud.com/search/sounds"),
+        also: "/search",
+      },
+    ],
+    // Read from yt-dlp's answer to a search of 200 tracks, 2026-12: each of
+    // the 6 SoundCloud plays only to its members was listed at exactly 30
+    // seconds, and no other track was.  So a whole track of exactly 30
+    // seconds reads as a preview in a search too, though its own link still
+    // downloads it.  Nor are the filters of a pasted search link asked for,
+    // since yt-dlp's search takes none.
+    previewLength: 30_000,
     types: {
       "soundcloud.com": "music",
       "m.soundcloud.com": "music",
@@ -2177,7 +2201,7 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     const page = new URL(q.page);
     return {
       param: q.param,
-      path: page.pathname,
+      paths: [page.pathname, ...(q.also === undefined ? [] : [q.also])],
       rule: ruleOfHost(rules, page.hostname.replace(/^www\./, "")),
     };
   });
@@ -2541,6 +2565,8 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     ruled: (site: string): boolean => ruleOf(site) !== undefined,
     entryWordOf: (site: string, kind?: ListKind, tab?: Tab) =>
       entryWordFor(ruleOf(site), kind, tab),
+    listsPreview: (site: string, kind: string | undefined, length: number | undefined) =>
+      kind === "search" && length !== undefined && ruleOf(site)?.previewLength === length,
     searches,
     linkOf: (input: InputLike): string | undefined => {
       if (input._tag === "link") return String(input.url ?? "");
@@ -2552,14 +2578,16 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     wordsOf: (link: string): string | undefined => {
       const u = link.includes("?") ? URL.parse(link) : null;
       if (u === null) return undefined;
+      const path = `/${segments(u).join("/")}`;
       // Any host of the search's site, such as its phone one.
       const x = searchPages.find(
         (p) =>
-          u.pathname === p.path &&
+          p.paths.includes(path) &&
           p.rule !== undefined &&
           ruleOfHost(rules, u.hostname.replace(/^www\./, "")) === p.rule,
       );
-      return (x && u.searchParams.get(x.param)) || undefined;
+      const words = x && u.searchParams.get(x.param);
+      return words?.trim() ? words : undefined;
     },
     embeddedFrom: (pasted: string, media: string) => {
       const p = recognize(pasted);
@@ -2659,6 +2687,13 @@ export interface SiteRules {
   // What the site calls its lists' entries, given a list's kind and, for a
   // channel's tab, which one.
   readonly entryWordOf: (site: string, kind?: ListKind, tab?: Tab) => EntryWord;
+  // Whether a list of `kind` at the site, listing an item at `length` (ms),
+  // says it has only a preview of it.
+  readonly listsPreview: (
+    site: string,
+    kind: string | undefined,
+    length: number | undefined,
+  ) => boolean;
   // The searches the rules' sites offer, in the rules' order.
   readonly searches: ReadonlyArray<SearchRule>;
   // The link of the page an input names: a link's own, or its search's for a
@@ -2757,6 +2792,7 @@ export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
     hostsOf: r.hostsOf,
     ruled: r.ruled,
     entryWordOf: r.entryWordOf,
+    listsPreview: r.listsPreview,
     searches: r.searches,
     linkOf: r.linkOf,
     wordsOf: r.wordsOf,
@@ -4677,11 +4713,13 @@ const answeredBy = (e: DownloaderError) => {
 };
 
 // What Sites asks Sign-ins (signins.ts): a site's sign-in as an attempt
-// starting now uses it, which looks at its sources first; whether the user
-// chose its downloads use the sign-in; and that the site signed a
+// starting now uses it, which looks at its sources first; whether it has a
+// working one, as its record shows it, which waits for no look; whether the
+// user chose its downloads use the sign-in; and that the site signed a
 // credential out, answered with the site's sign-in after.
 export interface SitesSignIns {
   readonly credential: (site: string) => Effect.Effect<SignInState>;
+  readonly signedIn: (site: string) => Effect.Effect<boolean>;
   readonly useOf: (site: string) => Effect.Effect<"needed" | "better" | "always">;
   readonly isOff: (site: string) => Effect.Effect<boolean>;
   readonly expire: (credential: Credential) => Effect.Effect<SignInState>;
@@ -12254,6 +12292,13 @@ export const makeSites = Effect.fn(function* (deps: {
         yield* signIns.expire(st.credential);
         return false;
       }),
+    // Whether the site would give only a preview of an item its list of
+    // `kind` shows at `length` (ms): never where it has a working sign-in,
+    // whose account may get the whole of it.
+    previewOnly: (site: string, kind: string | undefined, length: number | undefined) =>
+      deps.rules.listsPreview(site, kind, length)
+        ? Effect.map(signIns.signedIn(site), (signedIn) => !signedIn)
+        : Effect.succeed(false),
     // The rules this core goes by (`siteRules`).
     rules: deps.rules,
     // An input's link as an add and a plan read it: `recognize`'s answer,

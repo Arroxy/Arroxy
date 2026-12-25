@@ -317,6 +317,9 @@ const setup = Effect.gen(function* () {
   // does, held while every slot (and the `extra` its lane may run past
   // them) is taken; off, every probe starts.
   const slotted = { on: false };
+  // `members.on`: the site has a working sign-in, whose account gets whole
+  // what others get a preview of.
+  const members = { on: false };
   // `spaced.on`: each request, a probe or a fetch, starts 6 s or more after
   // the last one, as a site's spacing has it, and joins `requests` as it
   // starts.
@@ -472,6 +475,8 @@ const setup = Effect.gen(function* () {
     // The manifest's refusal, by host: a test refuses a site by adding it.
     refuses: (link: string) => refusing.has(new URL(link).host),
     rules,
+    previewOnly: (...a: Parameters<typeof rules.listsPreview>) =>
+      Effect.succeed(!members.on && rules.listsPreview(...a)),
     asInput: (link: string): Recognized => {
       const r = rules.recognize(link);
       return r._tag === "link" && refusing.has(new URL(r.cleaned).host)
@@ -792,6 +797,7 @@ const setup = Effect.gen(function* () {
     toolVersion,
     slotted,
     useSettings: host.useSettings,
+    members,
     spaced,
     requests,
     offline,
@@ -1234,13 +1240,27 @@ it.effect(
 );
 
 // A search means its top result.  The channels a site's search returns, even
-// under a videos-only filter, are turned away and take no place.
+// under a videos-only filter, are turned away and take no place, and so is a
+// track SoundCloud plays 30 seconds of to anyone not signed in, whose
+// download could only fail.
 it.effect(
-  "a search keeps its top result, a channel among its results taking no place, and offers Download the rest; a how many the person set holds",
+  "a search keeps its top result, a channel or a track the site has only a preview of among its results taking no place, says so where it found nothing else, and offers Download the rest; a how many the person set holds",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const results = [listRow("CH", 1, { listKind: "channel" }), ...items(2, 9)];
+      const track = (id: string, position: number, duration: number): WalkRow => ({
+        leadsTo: { site: "soundcloud", id },
+        isList: false,
+        position,
+        link: `https://soundcloud.com/ann/${id}`,
+        title: `Track ${id}`,
+        duration,
+      });
+      const results = [
+        listRow("CH", 1, { listKind: "channel" }),
+        track("91", 2, 30_000),
+        ...items(3, 9),
+      ];
       const kept = (choices: Rec) =>
         Effect.gen(function* () {
           const { id, key } = yield* h.add(linkOf("SR"), { choices });
@@ -1252,12 +1272,58 @@ it.effect(
           return { links: linksOf(yield* h.entryTasks(key, id)), notice: notice(r, "kept_first") };
         });
       const top = yield* kept({});
-      expect(top.links).toEqual(["v2"]);
+      expect(top.links).toEqual(["v3"]);
       expect(top.notice?.["actions"][0]["call"]["batch"][0]["patch"]).toEqual({
         rest: {},
         retry: true,
       });
-      expect((yield* kept({ howMany: 5 })).links).toEqual(range(2, 6));
+      expect((yield* kept({ howMany: 5 })).links).toEqual(range(3, 7));
+      // Choosing first shows the preview, with why it can't be picked.
+      const asked = yield* h.add(linkOf("SA"), { choices: { entries: "ask" } });
+      const c = yield* h.probeOf(asked.id);
+      const sa = header("SA", { kind: "search" });
+      yield* walk(c, "SA", sa, [[track("91", 1, 30_000), track("92", 2, 30_001)]]);
+      yield* c.end(listed("SA", sa));
+      const shown = yield* listedOf(h, yield* openQuestion(h, asked.id));
+      expect(shown.map((e: Rec) => [e["out"]?.["code"], e["preselected"] === true])).toEqual([
+        ["preview_only", false],
+        [undefined, true],
+      ]);
+      // Signed in since, Download still takes the one the page ticked.
+      h.members.on = true;
+      yield* send(h, answering(yield* openQuestion(h, asked.id), {}));
+      expect((yield* h.entryTasks(asked.key, asked.id)).map((t) => t.link)).toEqual([
+        "https://soundcloud.com/ann/92",
+      ]);
+      // With nothing but previews found, the search says why it took none.
+      h.members.on = false;
+      const none = yield* h.add(linkOf("SB"));
+      const n = yield* h.probeOf(none.id);
+      const sb = header("SB", { kind: "search" });
+      yield* walk(n, "SB", sb, [[track("91", 1, 30_000), track("93", 2, 30_000)]]);
+      yield* n.end(listed("SB", sb));
+      const ended = yield* h.until(none.id, (x) => x["state"]["_tag"] === "done");
+      expect(notice(ended, "only_previews")?.["params"]).toMatchObject({
+        site: "soundcloud",
+        count: 2,
+      });
+      // A Retry after a sign-in offers what its account can now have whole.
+      const cut = yield* h.add(linkOf("SC"), { choices: { entries: "ask" } });
+      const first = yield* h.probeOf(cut.id);
+      const sc = header("SC", { kind: "search" });
+      yield* walk(first, "SC", sc, [[track("91", 1, 30_000)]]);
+      yield* first.end({
+        _tag: "failed",
+        failure: { code: "engine_error", params: { engine: "yt-dlp", output: "cut" } },
+      });
+      yield* h.until(cut.id, (x) => x["state"]["_tag"] === "failed");
+      h.members.on = true;
+      yield* h.write(cut.id, { retry: true });
+      const again = yield* h.probeOf(cut.id);
+      yield* walk(again, "SC", sc, [[track("91", 1, 30_000)]]);
+      yield* again.end(listed("SC", sc));
+      const offered = yield* listedOf(h, yield* openQuestion(h, cut.id));
+      expect(offered.map((e: Rec) => e["out"])).toEqual([undefined]);
     }),
 );
 

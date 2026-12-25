@@ -337,6 +337,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "sites_refused.entryWord": (r) => one(r, entryWords),
   "entries_unrecognized.entryWord": (r) => one(r, entryWords),
   "nothing_kept.entryWord": (r) => one(r, entryWords),
+  "only_previews.entryWord": (r) => one(r, entryWords),
   "entries_wrong_kind.entryWord": (r) => one(r, entryWords),
   "browser_unreadable.reason": str,
   "updated.imported": imported,

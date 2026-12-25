@@ -5188,18 +5188,20 @@ export interface ScreenRow {
   // The part kinds its listing says its item holds, which judge the kind
   // where no offer came yet.
   readonly holds?: ReadonlyArray<PartKind>;
+  // The site would give only a preview of the item (`Sites.previewOnly`).
+  readonly preview?: boolean;
 }
 // What a screen needs and the row lacks.
 export type ScreenField = "title" | "date" | "duration" | "live" | "kind";
 // `about`: whether a turn-away is about the item, which another entry of
 // the add leading to that item shares (`sameItemAs`), or about this entry
-// alone: its position, or a nested list's kind, which depends on where it
-// sits.
+// alone: its position, a nested list's kind, which depends on where it
+// sits, or a preview, which only a search's listing tells.
 export type Screened =
   | { readonly _tag: "kept" }
   | {
       readonly _tag: "turned_away";
-      readonly code: "filter" | "wrong_kind";
+      readonly code: "filter" | "wrong_kind" | "preview_only";
       readonly params: { readonly [k: string]: unknown };
       readonly about: "item" | "entry";
     }
@@ -5257,7 +5259,9 @@ export const itemEntryKeys: ReadonlyArray<string> = [
 // filter is an ordinary choice"), under the list task's resolved choices.
 // A nested list is judged by `filter.tab` alone, never a post, and by
 // Arroxy's own value only in a list whose kind judges tabs (shipped.ts,
-// `listKinds`).  An item entry by each item filter, its position and the
+// `listKinds`).  An item the site would give only a preview of is turned
+// away under any choice, unless an offer came, whose own probe judged that.
+// Any other item entry by each item filter, its position and the
 // binding kind: turned away by the first that fails, in that order of
 // cost (position, title, length, date, views, live, kind), even while
 // another lacks what it needs; otherwise sent to an entry probe for every
@@ -5297,6 +5301,8 @@ export const screen = (
   }
   const o = row.offer;
   const probed = o !== undefined;
+  if (row.preview === true && !probed)
+    return { _tag: "turned_away", code: "preview_only", params: {}, about: "entry" };
   // A field the row lacks: probe for it unless an offer already came, or
   // the site applied its filter.
   const lacking = (field: Exclude<ScreenField, "kind">, at?: Filter["field"]): Verdict =>

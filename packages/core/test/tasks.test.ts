@@ -832,6 +832,7 @@ const setup = Effect.gen(function* () {
       Effect.succeed({ engine: d.downloader, identity: d.identity }),
     // The manifest's refusal, by host: a test refuses a site by adding it.
     refuses: (link: string) => refusing.has(new URL(link).host),
+    previewOnly: () => Effect.succeed(false),
     rules,
     asInput: (link: string): Recognized => {
       const r = rules.recognize(link);

@@ -1812,6 +1812,10 @@
         "text": "Nothing kept",
         "note": "Status of one finished download in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: 'Nothing kept to download: Length turned 12 videos away'. Nothing in the list was downloaded: the person's own filters turned some of it away, and the rest wasn't picked."
       },
+      "only_previews": {
+        "text": "Only previews",
+        "note": "Status of one finished search in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: 'Nothing to download: SoundCloud gives only a preview of 2 tracks'. The website plays only a short part of each song it found."
+      },
       "entries_wrong_kind": {
         "text": "{count, number} left out",
         "note": "Status of one finished download in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: '3 posts have no video part, so they weren't downloaded'. {count}: how many of the list's items."
