@@ -9931,7 +9931,7 @@ it("a core whose start failed is shown by its reason, with what the message does
   expect(hint).toContain(`dev.ts start --data ${shellWord(core.dir)}`);
 });
 
-it("task wait on a task the core has none of says so as task show does, and exits 1, its refusal kept whole in JSON", async () => {
+it("task wait on a task or a request the core has none of says so as its show does, and exits 1, its refusal kept whole in JSON", async () => {
   // Hand-written, as the core refuses a wait on a ref it has no record of (contract calls.ts, WaitAnswer).
   const refusal = {
     _tag: "invalid",
@@ -9941,6 +9941,16 @@ it("task wait on a task the core has none of says so as task show does, and exit
   const answer = (m: string) => (m === "wait" ? new Refused({ refusal }) : {});
   const text = await run(["task", "wait", "t_nope"], answer, [staysOpen]);
   expect([text.code, text.printed]).toEqual([1, "No task t_nope\nSee them: arroxy task list\n"]);
+  // Waited for as the request itself, which counts a download its link went on
+  // with: a filter of its tasks is empty then, which reads as done.
+  const request = await run(["task", "wait", "--request", "k"], answer, [staysOpen]);
+  expect(request.calls.find((c) => c.method === "wait")?.payload).toMatchObject({
+    ref: { _tag: "add", key: "k" },
+  });
+  expect([request.code, request.printed]).toEqual([
+    1,
+    "No request k\nSee them: arroxy request list\n",
+  ]);
   const json = await run(["--json", "task", "wait", "t_nope"], answer, [staysOpen]);
   expect(json.code).toBe(1);
   expect(JSON.parse(json.printed)).toEqual({ type: "refusal", value: refusal });

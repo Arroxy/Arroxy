@@ -1934,7 +1934,10 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
       );
   }
 
-  // `task wait`: one task, or the tasks a filter names, followed to the end.
+  // `task wait`: one task, one request, or the tasks a filter names, followed
+  // to the end.  A request named alone is waited for as itself, since a link
+  // of it may go on as another request's download, which no filter of its own
+  // tasks finds.
   const waitFlags = fieldFlags(filters, ["ref", "set", "timeout"]);
   if (t.type === "task")
     commands.push(
@@ -1953,18 +1956,27 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             const word = Option.getOrUndefined(i["ref"] as Option.Option<string>);
             const json = Option.getOrUndefined(i["refJson"] as Option.Option<string>);
             const where = yield* withSet(waitFlags.values(i), i);
-            const ref =
-              word === undefined && json === undefined ? { _tag: "task", where } : yield* pick(i);
+            const requests = Object.keys(where).length === 1 ? where["add"] : undefined;
+            const ref: Obj =
+              word !== undefined || json !== undefined
+                ? yield* pick(i)
+                : Array.isArray(requests) && requests.length === 1
+                  ? { _tag: "add", key: requests[0] }
+                  : { _tag: "task", where };
             const wait = yield* settle(
               ref,
               Option.getOrUndefined(i["timeout"] as Option.Option<number>),
             ).pipe(
-              // A task the core has none of is said as `show` says it.
+              // A task or a request the core has none of is said as `show` says it.
               Effect.catchTag("Refused", (r) =>
                 Effect.gen(function* () {
                   if (!notFound(r)) return yield* r;
                   yield* emit("refusal", r.refusal, () =>
-                    absentText(noun, { ref }, n.own.has("list")),
+                    absentText(
+                      ref["_tag"] === "add" ? "request" : noun,
+                      { ref },
+                      n.own.has("list"),
+                    ),
                   );
                   return yield* new Exit({ code: exitCodes.failed });
                 }),
