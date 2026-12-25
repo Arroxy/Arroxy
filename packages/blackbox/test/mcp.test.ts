@@ -506,7 +506,20 @@ describe("a site's text through the adapter", () => {
       duration: 60,
       chapters: [{ start: 0, end: 60, title: `${MARK} chapter` }],
     });
-    site = await fixture.start([marked("s1"), marked("s2"), marked("s3")], {
+    const cue = (at: string, text: string) => `${at}:01.000 --> ${at}:04.000\n${MARK} ${text}\n`;
+    const spoken = {
+      ...fixture.item("s4", 16 * 1024),
+      subtitles: [
+        {
+          id: "en",
+          language: "en",
+          name: "English",
+          spoken: true,
+          files: [{ ext: "vtt", text: `WEBVTT\n\n${cue("00:00", "hello workshop")}` }],
+        },
+      ],
+    };
+    site = await fixture.start([marked("s1"), marked("s2"), marked("s3"), spoken], {
       lists: [
         {
           id: "marked",
@@ -595,6 +608,20 @@ describe("a site's text through the adapter", () => {
     reads.push(sent.value);
     const answered = await h.tool("write", { call: list["asked"].question.answer.call });
     expect(answered.error).toBe(false);
+
+    // What a video says, read from its transcript and found in it.
+    await h.tool("add", {
+      key: "said",
+      inputs: [{ _tag: "link", url: fixture.link("s4") }],
+      choices: { folder: tempFolder("said"), kind: "transcript" },
+    });
+    await read("wait", { ref: { _tag: "add", key: "said" } });
+    const found = await read("find", { of: { _tag: "result", where: { text: "hello" } } });
+    expect(found["records"][0].hits.count).toBe(1);
+    const said = await read("find", {
+      of: { _tag: "passage", where: { result: [found["records"][0].ref.id] } },
+    });
+    expect(said["records"]).toHaveLength(1);
 
     const all = JSON.stringify(reads);
     // The marks were read, each inside an untrusted value.

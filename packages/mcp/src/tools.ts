@@ -96,6 +96,12 @@ const JOBS = [
   "Pause, resume or cancel: get the task, then write the action it offers. A list's task that has ended offers these over its downloads that haven't, each action's reach saying how many; once that task is removed, find tasks by origin, its id, with state queued and active, for them.",
   "Find a file: get a task or find tasks, and read where its files are.",
   "Put the computer to sleep once downloads are done: get the queue, then write its sleep_when_done action, or dont_sleep to cancel; where it isn't offered, the queue's whenDoneUnavailable says why.",
+  ...(offInRelease.includes("transcript_search")
+    ? []
+    : [
+        "Read what a download says: find passages of its result; with none, the result's transcriptChecked says why.",
+        "Search downloads for words said in them: find results by text; those whose transcript says the words come with their hits.",
+      ]),
 ];
 
 const describeTool: Tool = {
