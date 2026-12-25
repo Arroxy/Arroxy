@@ -3105,7 +3105,8 @@ export const makeLibrary = (
     // found and deleted too; the best such result first.  Never one for
     // "again".  `begin` and completeness both ask it.  A link's one file is
     // had whichever of `alsoKept`'s kinds it was recorded as.  `counts`:
-    // which results count at all, for an action's copy (`sameCopy`).
+    // which results count at all, for an action's copy (`sameCopy`), which
+    // compares what converted it, so a copy whose codec wasn't read counts.
     const hadOf = (
       item: { readonly site: string; readonly id: string },
       kind: string,
@@ -3119,7 +3120,10 @@ export const makeLibrary = (
         for (const r of yield* resultsOf(item.site, item.id, kind))
           if (
             (parts === undefined || holdsParts(kind, r.parts, parts)) &&
-            (codec === undefined || r.codec === codec || r.parts.length === 0) &&
+            (codec === undefined ||
+              r.codec === codec ||
+              (counts !== undefined && r.codec === undefined) ||
+              r.parts.length === 0) &&
             (counts === undefined || (yield* counts(r)))
           )
             found.push({ r, state: yield* stateOf(r) });

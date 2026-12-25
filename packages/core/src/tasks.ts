@@ -4046,23 +4046,33 @@ export const makeTasks = (
       ...(src.codec === undefined ? {} : { codec: src.codec }),
     });
     if (evenedAlready(plan, offer, src, own)) return { outcome: "nothing" } as const;
+    // A picture whose codec nobody recorded may need the Convert the action
+    // itself asks for, by its codec or its switch, whichever layer gives the
+    // other: the pass reads it, for a copy, never a remake in place
+    // that would trash the file as if it had been converted.
+    const convertUnknown =
+      src.codec === undefined &&
+      (own["convert.missing"] === true || own["quality.codec"] !== undefined) &&
+      convertCodecOf(plan.choices, plan.made) !== undefined;
     if (
       plan.section !== undefined ||
       (plan.made !== undefined && plan.made !== src.kind) ||
       plan.split !== undefined ||
       plan.loudness === "adjust" ||
-      needs.convert
+      needs.convert ||
+      convertUnknown
     )
       return {
         outcome: "copy",
-        // A layer's convert or sound-only choice adds a pass only where this file needs it.
+        // A layer's convert or sound-only choice adds a pass only where this file
+        // needs it, or may, where its codec is unknown.
         // A file that holds its loudness tags keeps them: a layer's tags add
         // nothing, and turning its adjustment off is tags, never off, which a
         // remake can't do.
         also: alsoOf(plan.choices)
           .filter(
             (r) =>
-              (r.pass !== "convert" || needs.convert) &&
+              (r.pass !== "convert" || needs.convert || convertUnknown) &&
               (r.pass !== "audio" || (plan.made !== undefined && plan.made !== src.kind)) &&
               (r.pass !== "loudness" ||
                 src.record.embedded?.loudness !== true ||
@@ -4092,14 +4102,8 @@ export const makeTasks = (
           ),
       } as const;
     // A picture already in the codec asked for needs no Convert, so the rest
-    // of what was picked, such as a container, still may change the file. One
-    // whose codec nobody recorded may need it: it is never remade in place
-    // as if it had been converted.
-    const convertUnknown =
-      src.codec === undefined && convertCodecOf(plan.choices, plan.made) !== undefined;
-    const others = Object.entries(own).filter(
-      ([key]) => key !== "convert.missing" || convertUnknown,
-    );
+    // of what was picked, such as a container, still may change the file.
+    const others = Object.entries(own).filter(([key]) => key !== "convert.missing");
     if (outcomeOf(others.map(([key, value]) => ({ key, value }))) !== "in_place")
       return { outcome: "nothing" } as const;
     const remake = remakeOf(remade, src.record, own, {

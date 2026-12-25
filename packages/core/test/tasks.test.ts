@@ -12860,6 +12860,8 @@ it.effect(
         { "container.audio": "m4a" },
         { ...mp3, audioBitrate: "320" },
         { ...mp3, loudness: "adjust" },
+        // Neither file says its codec.
+        { kind: "video", "quality.codec": "h264", "convert.missing": true },
       ])
         expect([choices, yield* comes(choices), yield* comes(choices)]).toEqual([
           choices,
@@ -13250,12 +13252,16 @@ it.effect(
         [{}, "nothing"],
       ] as ReadonlyArray<readonly [Rec, string]>)
         expect([picked, (yield* converted(picked))["outcome"]]).toEqual([picked, comes]);
-      // One whose codec nobody recorded may still need converting, so it is
-      // never remade in place, its old file in the trash, as if it had been.
-      const unread = { "quality.codec": "h264", "container.video": "mkv" };
-      expect(yield* planOf(source, { ...convert["choices"], ...unread })).toMatchObject({
-        outcome: "nothing",
-      });
+      // One whose codec nobody recorded may need converting: a copy, never
+      // remade in place, its old file in the trash, as if it had been.
+      const unread = { ...convert["choices"], "quality.codec": "h264" };
+      for (const more of [{}, { "container.video": "mkv" }])
+        expect(yield* planOf(source, { ...unread, ...more })).toMatchObject({ outcome: "copy" });
+      yield* h.defaults({ "convert.missing": true });
+      expect(
+        yield* planOf(source, { "quality.codec": "h264", "container.video": "mkv" }),
+      ).toMatchObject({ outcome: "copy", also: [{ pass: "convert" }] });
+      yield* h.defaults({ "convert.missing": null });
       // add refuses it in the same words, for a client that shows the refusal as it is.
       const refused = yield* Effect.flip(
         h.call("add", {
