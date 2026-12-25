@@ -108,7 +108,7 @@ import { choiceOptions, noneKeys, profileHolds } from "@arroxy/contract/choices"
 import { channelOf, compareNames, qualityRank } from "@arroxy/contract/order";
 import type { remakeNotBuilt } from "@arroxy/contract/plan";
 import { MADE_FILES, MADE_LISTED, MADE_NOTICES } from "@arroxy/contract/calls";
-import { asEntry } from "@arroxy/engine/files";
+import { asEntry, withoutTurns } from "@arroxy/engine/files";
 import { languageKey, takesLanguage } from "@arroxy/engine/media";
 import type { Chapter, Container, Kept as KeptStretch } from "@arroxy/engine/processor";
 import {
@@ -2639,6 +2639,10 @@ const ownLinkOf = (t: TaskRow, s: LinkState) =>
   (s.tries === undefined && s.was !== undefined ? s.was.link : s.link) ?? inputUrl(t);
 // The size an offer of one file says it has.
 const fileSize = (o: Offer | undefined) => o?.formats[0]?.size;
+// The name of a link's own file, to compare: an offer an older Arroxy stored
+// may hold marks, and spaces beside them, that names are read without now.
+const fileName = (o: Offer | undefined) =>
+  o?.file === undefined ? undefined : withoutTurns(o.file.name).trim();
 // The task's first probe, while it runs this epoch.
 const firstProbe = (t: TaskRow, step: StepRef) =>
   step.kind === "probe" && step.on === undefined && !probed(t);
@@ -9311,7 +9315,7 @@ export const makeTasks = (
           const differs =
             continues === "another" ||
             (size !== undefined && was !== undefined && size !== was) ||
-            offer.file?.name !== had?.file?.name;
+            fileName(offer) !== fileName(had);
           // By a person's Start over: from here on as any, with the choices it
           // has now.  A given link that leads to another file by now is none
           // they agreed to.
@@ -16030,7 +16034,7 @@ export const makeTasks = (
   const continuedBy = (t: TaskFacts) =>
     Effect.gen(function* () {
       const offer = parse<Offer>(t.offer);
-      const name = offer?.file?.name;
+      const name = fileName(offer);
       const size = fileSize(offer);
       const s = linkStateOf(t);
       if (
@@ -16054,7 +16058,7 @@ export const makeTasks = (
         [t.id],
       )) {
         const o = parse<Offer>(u.offer);
-        if (o?.file?.name !== name || fileSize(o) !== size || !awaitsLink(u)) continue;
+        if (fileName(o) !== name || fileSize(o) !== size || !awaitsLink(u)) continue;
         if (((yield* keptBytes(u.id)) ?? 0) > 0) waiting.push(u);
       }
       const one =

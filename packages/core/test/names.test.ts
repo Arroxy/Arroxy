@@ -30,9 +30,10 @@ describe("templates", () => {
   });
 });
 
-it("never lets a name turn its text around, which would show another ending", () => {
-  const name = [{ text: "holiday\u202egpj", field: "title", state: "present" }] as const;
-  expect(fit(name, { folder: "/d", platform: "linux" })).toMatchObject({ stem: "holidaygpj" });
+it("never lets a name turn its text around, which would show another ending, nor leaves two spaces where such a mark was", () => {
+  const text = "\u200fmy \u061c holiday\u202egpj\u2067";
+  const name = [{ text, field: "title", state: "present" }] as const;
+  expect(fit(name, { folder: "/d", platform: "linux" })).toMatchObject({ stem: "my holidaygpj" });
 });
 
 describe("a typed name", () => {

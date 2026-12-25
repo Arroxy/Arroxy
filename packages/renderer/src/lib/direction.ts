@@ -21,7 +21,8 @@ const led = (value: string): string => {
     first === undefined ? own !== value : !rtlLetter.test(first) && rtlLetter.test(own);
   return backwards ? `\u200f${value}` : value;
 };
-const rtlLetter = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+/** Finds a letter of a script that reads right to left. */
+export const rtlLetter = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
 
 const whole = (lang: string) => (part: string) =>
   dirOf(lang) === "rtl" ? `\u2068${led(part)}\u2069` : part;

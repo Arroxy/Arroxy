@@ -38,11 +38,11 @@ export interface NamedFile {
 
 /**
  * A name without control characters and those that turn the direction text is
- * shown in (Unicode's embeddings, overrides and isolates), which can show
- * `gpj.exe` as `exe.jpg`.
+ * shown in (Unicode's bidirectional controls), which can show `gpj.exe` as
+ * `exe.jpg`.
  */
 export const withoutTurns = (name: string): string =>
-  name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, "");
+  name.replace(/[\p{Cc}\p{Bidi_Control}]/gu, "");
 
 /**
  * The file a name says it is; undefined where its ending says nothing.  A
@@ -75,16 +75,16 @@ export const savedEnding = (ending: string): string =>
 export const stemOfFile = (file: NamedFile): string =>
   file.name.slice(0, -(file.ending.length + 1));
 
-// The last part of a link's path alone, since a query or a fragment may name
-// another file; undefined where there is none.
+// The last part of a link's path alone, `withoutTurns`, since a query or a
+// fragment may name another file; undefined where there is none.
 const lastOf = (link: string): string | undefined => {
   const last = /^https?:\/\/[^/?#]*([^?#]*)/i.exec(link)?.[1]?.split("/").at(-1);
   if (last === undefined || last === "") return undefined;
   try {
-    return decodeURIComponent(last);
+    return withoutTurns(decodeURIComponent(last)) || undefined;
   } catch {
     // An escape that is no text (`%E0%A4%A`): the name as the link has it.
-    return last;
+    return withoutTurns(last) || undefined;
   }
 };
 
@@ -162,7 +162,7 @@ const textOf = (raw: string): string => {
 
 /**
  * The file name a `Content-Disposition` header gives (RFC 6266), without any
- * folder it names; undefined where it gives none.
+ * folder it names and `withoutTurns`; undefined where it gives none.
  */
 export const nameInHeader = (header: string): string | undefined => {
   const [, charset, coded] = /filename\*\s*=\s*([\w-]*)'[^']*'([^;\s]+)/i.exec(header) ?? [];
@@ -176,8 +176,8 @@ export const nameInHeader = (header: string): string | undefined => {
     } catch {
       // Not what it says: the plain name stands.
     }
-  const last = name?.split(/[/\\]/).at(-1)?.trim();
-  return last === undefined || /^\.*$/.test(last) ? undefined : last;
+  const last = withoutTurns(name?.split(/[/\\]/).at(-1) ?? "").trim();
+  return /^\.*$/.test(last) ? undefined : last;
 };
 
 /**
@@ -295,7 +295,7 @@ export const fileServed = (o: {
   readonly links: ReadonlyArray<string>;
   readonly media: (ending: string) => boolean;
 }): NamedFile | undefined => {
-  const given = o.name === undefined ? undefined : withoutTurns(o.name);
+  const given = withoutTurns(o.name ?? "") || undefined;
   const last = given === undefined ? undefined : /[^.]\.([a-z0-9]{1,16})$/i.exec(given)?.[1];
   if (last !== undefined && o.media(last.toLowerCase())) return undefined;
   const known =
