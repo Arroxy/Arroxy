@@ -3562,6 +3562,13 @@ const isRefusal = (a: Tried["answer"]) =>
 // kept here alone.
 const signInMayChange = (a: Tried["answer"]) =>
   isRefusal(a) || a === "nothing" || a === "answered" || a === "unreadable" || a === "gone";
+// Whether an answer is the site's own word on the item, or its limit, rather
+// than what a downloader made of the page.
+const siteAnswered = (a: Tried["answer"]) =>
+  isRefusal(a) || a === "gone" || a === "answered" || a === "allowance";
+// Whether a probe was stopped at one of its ceilings, which says nothing sure
+// about the page.
+const atCeiling = (a: Tried["answer"]) => a === "too_many" || a === "too_slow";
 // Whether a site met the downloader with a check that it isn't a bot, in its
 // own words or as an anti-bot challenge.
 const asksIfBot = (e: DownloaderError) =>
@@ -3616,7 +3623,7 @@ export const endOf = (
     };
   if (or === "gone") return { _tag: "gone" };
   if (or !== undefined) return { _tag: "failed", on: or };
-  if (answers.every((a) => a === "too_many" || a === "too_slow")) return { _tag: "backoff" };
+  if (answers.every(atCeiling)) return { _tag: "backoff" };
   return {
     _tag: "failed",
     on:
@@ -4485,13 +4492,20 @@ export const makeSites = Effect.fn(function* (deps: {
   // (`namedOf`), such as gallery-dl's files it can't use, which a ladder no
   // downloader read ends with, whoever answered last.
   // `link`: the one the ladder reads, which a hand-off leaves for another;
-  // `nested`: it lists a list inside another.
+  // `nested`: it lists a list inside another.  `refused`: the downloaders whose
+  // tool the system wouldn't run, which had no turn and get none while the
+  // ladder is open.
   type Trail = {
     link: string;
     nested: boolean;
     turns: Array<Tried>;
     open: boolean;
     named: { [I in Identity["_tag"]]?: Failed };
+    refused: Array<{
+      readonly engine: string;
+      readonly identity: Identity["_tag"];
+      readonly failure: Failed;
+    }>;
   };
   const trails = new Map<string, Trail>();
   // The step's open ladder's turns, a new ladder's where it has none.
@@ -4504,6 +4518,7 @@ export const makeSites = Effect.fn(function* (deps: {
       turns: [],
       open: true,
       named: {},
+      refused: [],
     };
     trails.set(id, fresh);
     return fresh;
@@ -6112,10 +6127,6 @@ export const makeSites = Effect.fn(function* (deps: {
               e.code === "no_list_id")
           ? Effect.logWarning(`${engine}: ${e.code}`, e.raw)
           : Effect.void;
-    // A tool whose file went missing, as antivirus quarantine does: the next
-    // attempt's `ensureTool` checks it again and reinstalls it.
-    if (e._tag === "spawn_error")
-      return e.reason.startsWith("missing") ? backoff() : ended(failedWith(e));
     // On a route found down, the step waits for it and costs no attempt.
     const backoffOnRoute = (after?: number, noAnswer?: true, fromSite?: true) =>
       Effect.flatMap(host.routeDownAfter(signed.route, at), (hold) =>
@@ -6284,6 +6295,17 @@ export const makeSites = Effect.fn(function* (deps: {
     // the ladder ends on starts it again from its top when it lifts.
     const ladderEnded = (turns: ReadonlyArray<Tried>, who: Who) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | Again | Elsewhere> {
+        // A downloader the system wouldn't run may have read what the others
+        // couldn't, so it is why, unless one brought the site's own word.
+        // Stopped at a probe's ceilings alone, the ladder backs off as ever.
+        const refused = trailOf(id).refused.findLast((r) => r.identity === a.identity);
+        const answers = turns.filter((t) => t.identity === a.identity).map((t) => t.answer);
+        if (
+          refused !== undefined &&
+          !answers.some(siteAnswered) &&
+          (answers.length === 0 || !answers.every(atCeiling))
+        )
+          return { _tag: "failed", failure: refused.failure };
         const own = ownProbe(step) && signed.fromList !== true;
         const end = endOf(turns, {
           signIn: !takesSignIn(site) ? "none" : (yield* signIns.isOff(site)) ? "off" : "on",
@@ -6547,6 +6569,21 @@ export const makeSites = Effect.fn(function* (deps: {
           return ended(failedWith(e));
       }
     };
+    // A tool whose file went missing, as antivirus quarantine does: the next
+    // attempt's `ensureTool` checks it again and reinstalls it.  One the system
+    // refuses to run says nothing of the link, so in a probe's ladder the next
+    // downloader has its turn.
+    if (e._tag === "spawn_error") {
+      if (e.reason.startsWith("missing")) return backoff();
+      const refused = refusedTool(e);
+      if (refused === undefined || signed.ladder === undefined || who === undefined)
+        return ended(failedWith(e));
+      const trail = trailOf(id);
+      trail.refused.push({ engine, identity: a.identity, failure: refused });
+      return signed.ladder.next
+        ? Effect.succeed({ _tag: "elsewhere", sent: false } satisfies Elsewhere)
+        : ladderEnded(trail.turns, who);
+    }
     if (answer !== undefined && who !== undefined && signed.ladder !== undefined) {
       const next = signed.ladder.next;
       return Effect.gen(function* () {
@@ -8981,9 +9018,10 @@ export const makeSites = Effect.fn(function* (deps: {
             // from its top.
             const rungsAs = (as: Who): ReadonlyArray<Downloader> => {
               const every = ladderFor(link, as.identity);
+              const { turns, refused } = trailOf(id);
               const had = new Set(
-                trailOf(id)
-                  .turns.filter((t) => t.identity === as.identity)
+                [...turns, ...refused]
+                  .filter((t) => t.identity === as.identity)
                   .map((t) => t.engine),
               );
               const left = every.filter((d) => !had.has(d.id));
@@ -9308,6 +9346,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 const trail = trailOf(id);
                 trail.turns = trail.turns.filter((t) => t.identity !== as.identity);
                 delete trail.named[as.identity];
+                trail.refused = trail.refused.filter((r) => r.identity !== as.identity);
                 return climb(rungsAs(as), 0, as, true);
               });
             return yield* climb(rungs, 0, who, inFiber);

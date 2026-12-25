@@ -3172,6 +3172,48 @@ it.effect(
     }),
 );
 
+// Bug: a gallery-dl Windows refused ended the look-up of every link no site
+// rule routes, though yt-dlp could read it.
+it.effect(
+  "a downloader the system refuses to run leaves the link to the next one, and is the failure only where the site itself said nothing",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* ladderSetup;
+      const refused = {
+        _tag: "spawn_error",
+        tool: "gallery-dl",
+        reason: "gallery-dl.exe won't run (UNKNOWN)",
+        refused: true,
+      } as DownloaderError;
+      const ends = (task: string, how: Parameters<typeof h.finish>[1]) =>
+        Effect.gen(function* () {
+          yield* h.probe(task, `https://example.org/${task}`);
+          yield* Deferred.fail((yield* h.gdl).end, refused);
+          const end = yield* h.finish(yield* h.ytd, how);
+          yield* TestClock.adjust("1 minute");
+          return end;
+        });
+      expect(servedBy(yield* ends("a", { ok: probed("https://example.org/a") }))).toBe("yt-dlp");
+      expect(yield* ends("b", { error: cannotRead })).toMatchObject({
+        e: { _tag: "failed", failure: { code: "tool_refused", params: { tool: "gallery-dl" } } },
+      });
+      const answered = { ...failing({ _tag: "downloader", why: "answered" }), said: "Not here." };
+      expect(yield* ends("c", { error: answered as DownloaderError })).toMatchObject({
+        e: { _tag: "failed", failure: { code: "site_answered" } },
+      });
+      // Offered again after a wait, it goes on at the next, never at the
+      // refused one, whose start Windows shows a message for.
+      const waits = yield* ends("d", { error: failing({ _tag: "backoff" }) });
+      yield* TestClock.adjust("10 minutes");
+      yield* h.probe("d", "https://example.org/d");
+      expect(waits).toMatchObject({ e: { _tag: "hold" } });
+      expect(servedBy(yield* h.finish(yield* h.ytd, { ok: probed("https://example.org/d") }))).toBe(
+        "yt-dlp",
+      );
+      expect(yield* h.asked[0]).toBe(0);
+    }),
+);
+
 it.effect("a downloader that can't read a link spends none of a signed-in account's pacing", () =>
   Effect.gen(function* () {
     const h = yield* ladderSetup;
