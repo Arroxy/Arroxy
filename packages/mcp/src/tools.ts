@@ -95,6 +95,7 @@ const JOBS = [
   "Fix what holds many downloads at once: get the queue and read its troubles, each a hold or failure about one site, tool or folder with how many it holds; find a trouble's of, then write the fix action that set offers, which reaches every download in it. Retry all failed is the queue's own retry action.",
   "Pause, resume or cancel: get the task, then write the action it offers. A list's task that has ended offers these over its downloads that haven't, each action's reach saying how many; once that task is removed, find tasks by origin, its id, with state queued and active, for them.",
   "Find a file: get a task or find tasks, and read where its files are.",
+  "Put the computer to sleep once downloads are done: get the queue, then write its sleep_when_done action, or dont_sleep to cancel; where it isn't offered, the queue's whenDoneUnavailable says why.",
 ];
 
 const describeTool: Tool = {

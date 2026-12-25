@@ -28,6 +28,10 @@
     },
     "notice": {
       "nothingAdded": "Nothing added",
+      "notSlept": "The computer didn't go to sleep",
+      "sleepSoon": "Downloads are done. The computer sleeps in a minute",
+      "sleepSoonBody": "Open Arroxy to cancel",
+      "sleepOff": "Sleep when done was turned off",
       "stillStarting": "Arroxy is still starting. Try again in a moment.",
       "noLinkTitle": "No link to download",
       "noLinkBody": "Copy a link, then try again.",
@@ -336,6 +340,8 @@
     "pause_downloads": "Pause downloads",
     "resume_downloads": "Resume downloads",
     "resume_all": "Resume all",
+    "sleep_when_done": "Sleep when done",
+    "dont_sleep": "Don't sleep",
     "check_now": "Check now",
     "download_again": "Download again",
     "download_again_paused": "Add again without starting",
@@ -560,6 +566,9 @@
     "token_sign_in_not_supported_yet": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
     "not_located": "{path} wasn't found: {why, select, not_found {none of the folders Arroxy looks in holds it} offline {its drive isn't connected} folder_offline {a folder Arroxy looks in didn't answer} unreadable {{file} couldn't be read} missing {there's no file at {file}} taken {{file} belongs to another download, or to another part of this one} other {{why}}}",
     "not_opened": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} failed {the computer's opener couldn't be started} other {{why}}}",
+    "sleep_unavailable": "{why, select, server {Can't sleep when done: Arroxy runs on a server, which it never puts to sleep} no_app {Open the Arroxy app on the computer that downloads, and it can sleep when done} other {Can't sleep when done: {why}}}",
+    "not_sleeping": "Not put to sleep: {why, select, off {Sleep when done is off} not_done {downloads aren't done} too_soon {its countdown hasn't ended} too_late {its countdown ended a while ago} other {{why}}}",
+    "app_only": "Only the Arroxy app on the computer Arroxy runs on can send this",
     "this_device_only": "Set only on the computer Arroxy runs on: there, run {command}",
     "no_file_at": "Arroxy can't read cookies from {path}: {why, select, missing {nothing is there} not_a_file {it isn't a file} other {{why}}}",
     "not_a_tool_file": "{path} isn't a file Arroxy can run: {why, select, missing {nothing is there} not_a_file {it isn't a file} not_executable {it can't be run} relative {it isn't a full path} no_ffprobe {no ffprobe is beside it} other {{why}}}",
@@ -583,6 +592,7 @@
     "import_never_atomic": "Answering the question about your earlier Arroxy can't be part of an all-or-nothing (atomic) change",
     "reset_never_atomic": "Resetting Arroxy can't be part of an all-or-nothing (atomic) change",
     "open_never_atomic": "Opening a file can't be part of an all-or-nothing (atomic) change",
+    "sleep_never_atomic": "Sleep when done can't be part of an all-or-nothing (atomic) change",
     "would_delete": "Deletes something that can't come back: use the delete tool",
     "locate_never_atomic": "Find it can't be part of an all-or-nothing (atomic) change: the place it records for a file can't be undone",
     "named_twice": "Named twice",
@@ -1767,7 +1777,8 @@
       "allPaused": "All downloads paused",
       "downloading": "{count, plural, =0 {Nothing downloading} other {# downloading}}",
       "finishing": "{count, plural, other {# finishing}}",
-      "needYou": "{count, plural, one {# needs you} other {# need you}}"
+      "needYou": "{count, plural, one {# needs you} other {# need you}}",
+      "sleepWaits": "{what, select, downloads {Sleeps when done. Waiting for {count, plural, one {# download} other {# downloads}}} start_time {Sleeps when done. Waiting for downloads that start later} playing {Sleeps when done. A video is playing} setup {Sleeps when done. Arroxy is still setting something up} files {Sleeps when done. Files are still being moved} other {Sleeps when done}}"
     }
   },
   "setting": {
@@ -1897,6 +1908,8 @@
       "nameListAs": "Name the list as {form}, or by its link",
       "coreNamesNo": "The core names no {want} for {word}{why, select, none {} other {: {why}}}",
       "needsApp": "{label} needs the Arroxy app: only a person can do it there",
+      "doneForNow": "done for now: nothing runs, and nothing starts by itself within the hour",
+      "sleepsAt": "sleeps at {at}: arroxy queue dont-sleep keeps the computer awake",
       "doesntApplySet": "{verb} doesn't apply to this set now.",
       "keyPrompt": "Your key for {key} (nothing shows as you type): ",
       "keyFromStdin": "Read the key from stdin instead of asking",

@@ -49,6 +49,7 @@ import {
 import {
   bytesText,
   queueLineText,
+  sleepWaitsText,
   type Status,
   statusOf,
   statusText,
@@ -132,6 +133,8 @@ export type Wording = {
   readonly flag: (choice: string) => string;
   /** Why a task isn't moving, from its state's `wait` (`waitText`). */
   readonly wait: (wait: TaskWait) => string;
+  /** That Sleep when done is on and what it waits for, from the queue's record (`sleepWaitsText`). */
+  readonly sleepWaits: (queue: Obj) => string | undefined;
   /** What the person can do about a hold, and what follows (`holdHelpText`). */
   readonly waitHelp: (wait: TaskWait) => string | undefined;
   /** What a failure says under its sentence, where it has such words (`failureHelpText`). */
@@ -303,6 +306,8 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
     },
     imported: (report) => importedText(en, language(), report, named()),
     flag: (choice) => flagHint(choices, choice),
+    sleepWaits: (queue) =>
+      sleepWaitsText(en, queue as unknown as Parameters<typeof sleepWaitsText>[1]) || undefined,
     wait: (wait) =>
       waitText(en, wait, named(), timeParams(language(), Date.now(), wait.hold?.params)),
     waitHelp: (wait) =>

@@ -10301,3 +10301,36 @@ it("profile list and show name a shipped profile and group a newer core sends by
   const shown = await run(["profile", "show", "builtin.best_4k"], () => profile);
   expect(shown.printed).toContain("builtin.best_4k: Best 4K");
 });
+
+it("the queue's view says how Sleep when done stands: what it still waits for, or when the computer sleeps and the command that keeps it awake; where the queue doesn't offer it, that view and its command say why", async () => {
+  // Hand-written, modeled on the queue record (records.ts, QueueRecord).
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    revision: "0",
+    message: "Downloading",
+    want: "go",
+    notices: [],
+    actions: [],
+    tasks: [],
+    needsPerson: { count: 0, of: { _tag: "task", where: { needsPerson: true } } },
+    troubles: [],
+    tools: [],
+  };
+  const shown = async (more: object) =>
+    (await run(["queue", "show"], () => ({ ...queue, ...more }))).printed;
+  expect(
+    await shown({ whenDone: "sleep", sleepWaitsFor: { what: "downloads", count: 2 } }),
+  ).toContain("  Sleeps when done. Waiting for 2 downloads\n");
+  expect(
+    await shown({ whenDone: "sleep", doneForNow: true, sleepAt: "2026-12-13T23:30:00Z" }),
+  ).toMatch(/\n  sleeps at [^\n]*:30[^\n]*: arroxy queue dont-sleep keeps the computer awake\n/);
+  const why = "Open the Arroxy app on the computer that downloads, and it can sleep when done";
+  expect(await shown({ whenDoneUnavailable: "no_app" })).toContain(`  ${why}\n`);
+  const refused = await run(["queue", "sleep-when-done"], () => ({
+    ...queue,
+    whenDoneUnavailable: "no_app",
+  }));
+  expect(refused.code).not.toBe(0);
+  expect(refused.printed.split("\n")[0]).toBe(why);
+});

@@ -586,6 +586,22 @@ export const queueLineText = (
   return first === "" || second === "" ? fallback : [first, second].filter(Boolean).join(" · ");
 };
 
+/**
+ * That Sleep when done is on and what it still waits for, as the window, the
+ * tray and the CLI say it; undefined while it is off.
+ */
+export const sleepWaitsText = (
+  t: Translate,
+  q: Pick<Queue, "whenDone" | "sleepWaitsFor">,
+): string | undefined =>
+  q.whenDone === undefined
+    ? undefined
+    : t("code.status.queue.sleepWaits", {
+        what: q.sleepWaitsFor?.what ?? "",
+        count: q.sleepWaitsFor?.count ?? 0,
+        defaultValue: "",
+      });
+
 /** The window's formatters a status line or a step's line words its values with (`useText`). */
 export type Words = {
   readonly t: Translate;

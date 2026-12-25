@@ -11,6 +11,7 @@ import { bytesOf, formatBytes } from "@arroxy/client/bytes";
 import { afterForGood, forGoodOf } from "@arroxy/client/forGood";
 import { typedLink } from "@arroxy/client/links";
 import { startTimeTyped } from "@arroxy/client/startTime";
+import { formatTime } from "@arroxy/client/format";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
 import type { ActionInfo, Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
 import { checksLink, keptOf, troubleFixes } from "@arroxy/client/status";
@@ -835,6 +836,16 @@ const reportRemoval = (sent: Obj, forGood: boolean) =>
       return yield* new Exit({ code: exitCodes.failed });
   });
 
+// Why the queue doesn't offer Sleep when done, as its record says.
+const noSleepText = (queue: Obj, w: Wording): string | undefined =>
+  typeof queue["whenDoneUnavailable"] === "string"
+    ? w.code("skip", {
+        code: "sleep_unavailable",
+        params: { why: queue["whenDoneUnavailable"] },
+        message: "",
+      })
+    : undefined;
+
 // Sends the one action that matches the code and the params given.
 const run = (
   noun: string,
@@ -852,6 +863,8 @@ const run = (
     // An action that is an add, followed as `arroxy add` follows one.
     readonly noWait?: boolean;
     readonly timeout?: number | undefined;
+    // Why the record doesn't offer it now, where the record says.
+    readonly whyNot?: string | undefined;
   } & Fills,
 ) =>
   Effect.gen(function* () {
@@ -870,15 +883,17 @@ const run = (
       // the record offers is told whole, each with its own place.
       const elsewhere = o.at?.all.filter((p) => p.action["code"] === code) ?? [];
       const shown = o.at === undefined ? acts : elsewhere.length > 0 ? elsewhere : o.at.all;
-      const why = picked(acts, code, params).some((p) => reachesNone(p.action))
-        ? say("tree.reachesNone", { verb })
-        : acts.some((p) => p.action["code"] === code)
-          ? say("tree.takesNoValues", { verb })
-          : elsewhere.length > 0
-            ? say("tree.notOfferedFrom", { verb, from: o.at!.from })
-            : "where" in ref
-              ? say("tree.doesntApplySet", { verb })
-              : say("tree.doesntApply", { verb, what: wordsOf(noun) });
+      const why =
+        o.whyNot ??
+        (picked(acts, code, params).some((p) => reachesNone(p.action))
+          ? say("tree.reachesNone", { verb })
+          : acts.some((p) => p.action["code"] === code)
+            ? say("tree.takesNoValues", { verb })
+            : elsewhere.length > 0
+              ? say("tree.notOfferedFrom", { verb, from: o.at!.from })
+              : "where" in ref
+                ? say("tree.doesntApplySet", { verb })
+                : say("tree.doesntApply", { verb, what: wordsOf(noun) }));
       yield* emit(
         "error",
         {
@@ -2269,6 +2284,7 @@ const actionCommand = (
         yield* run(noun, n, ref, acts, a.code, params, {
           ...o,
           at: from === undefined ? undefined : { from, all: placesOf(record) },
+          whyNot: a.code === "sleep_when_done" ? noSleepText(record, yield* Wording) : undefined,
         });
       }).pipe(Effect.catchTag("Refused", refused)),
   ).pipe(Command.withDescription(actionHelp[t.type]?.[a.code] ?? helpOf(a.message)));
@@ -2718,6 +2734,13 @@ const recordText = (
     const figure = r["progress"] as Obj | undefined;
     if (figure !== undefined)
       lines.push(`  progress: ${w.figure(figure, r["unsized"] as number | undefined)}`);
+    if (r["doneForNow"] === true) lines.push(`  ${say("tree.doneForNow")}`);
+    // Sleep when done: its countdown, what it waits for, or why it isn't offered.
+    const sleeps =
+      typeof r["sleepAt"] === "string"
+        ? say("tree.sleepsAt", { at: formatTime(language(), r["sleepAt"], Date.now()) })
+        : (w.sleepWaits(r) ?? noSleepText(r, w));
+    if (sleeps !== undefined) lines.push(`  ${sleeps}`);
     const tally = r["needsPerson"] as Obj | undefined;
     const tasks = Number(tally?.["count"] ?? 0);
     const all = Number(r["needsYou"] ?? 0);

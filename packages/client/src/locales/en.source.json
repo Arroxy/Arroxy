@@ -97,6 +97,22 @@
         "text": "Nothing added",
         "note": "Title of a notification: the link was not added to the queue. Its body says why."
       },
+      "notSlept": {
+        "text": "The computer didn't go to sleep",
+        "note": "Title of a system notification: downloads were done and Sleep when done was on, but the computer refused to go to sleep. The computer's own reason follows as the body."
+      },
+      "sleepSoon": {
+        "text": "Downloads are done. The computer sleeps in a minute",
+        "note": "Title of a system notification shown as Sleep when done's countdown begins. Its body says how to stop it."
+      },
+      "sleepSoonBody": {
+        "text": "Open Arroxy to cancel",
+        "note": "Body of the notification that the computer sleeps in a minute: a click on it opens Arroxy's window, where a Cancel button stops it."
+      },
+      "sleepOff": {
+        "text": "Sleep when done was turned off",
+        "note": "Title of a system notification: Sleep when done was on, and went off by itself because Arroxy lost touch with its background part for a while. The computer stays awake."
+      },
       "stillStarting": {
         "text": "Arroxy is still starting. Try again in a moment.",
         "note": "Body of the Nothing added notification when the person asked to add a link before the app's core was running."
@@ -1230,6 +1246,14 @@
       "text": "Resume all",
       "note": "Button above the list of downloads: continues every paused download, whether the person paused it alone or added it paused."
     },
+    "sleep_when_done": {
+      "text": "Sleep when done",
+      "note": "Menu item, switch or command: once on, the computer goes to sleep a minute after all downloads are done; any device can cancel during that minute."
+    },
+    "dont_sleep": {
+      "text": "Don't sleep",
+      "note": "Button or command that turns Sleep when done off, also during the last minute's countdown before the computer would go to sleep."
+    },
     "check_now": {
       "text": "Check now",
       "note": "Button that makes Arroxy test right away whether a waiting condition (such as a connection or an update) has cleared, instead of waiting for the next automatic check."
@@ -2073,6 +2097,18 @@
       "text": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} failed {the computer's opener couldn't be started} other {{why}}}",
       "note": "Reason a finished download's file was not opened in its app. {why} says why: the client is not on the computer running Arroxy, the download isn't finished, the file is gone, its drive isn't connected, the path is one the computer won't open, the file's folder was shown instead because the file isn't a kind that only shows or plays, no app on the computer opens files of its kind (so its folder was shown), the computer Arroxy runs on has no screen at all (such as a server), or the computer's opener couldn't start."
     },
+    "sleep_unavailable": {
+      "text": "{why, select, server {Can't sleep when done: Arroxy runs on a server, which it never puts to sleep} no_app {Open the Arroxy app on the computer that downloads, and it can sleep when done} other {Can't sleep when done: {why}}}",
+      "note": "Reason Sleep when done can't be turned on, shown where the switch would be. {why}: Arroxy runs on a server, or the Arroxy app isn't open on the computer that would go to sleep."
+    },
+    "not_sleeping": {
+      "text": "Not put to sleep: {why, select, off {Sleep when done is off} not_done {downloads aren't done} too_soon {its countdown hasn't ended} too_late {its countdown ended a while ago} other {{why}}}",
+      "note": "Reason the app did not put the computer to sleep. {why}: Sleep when done was turned off, downloads aren't done, the minute's countdown hasn't ended, or it ended so long ago that the computer must have slept meanwhile."
+    },
+    "app_only": {
+      "text": "Only the Arroxy app on the computer Arroxy runs on can send this",
+      "note": "Reason a request was refused: only the desktop app itself, on the computer that downloads, sends it."
+    },
     "this_device_only": {
       "text": "Set only on the computer Arroxy runs on: there, run {command}",
       "note": "Reason a setting cannot be changed from this device: it applies only on the computer running Arroxy, where the shown command must be run. {command} is a command line."
@@ -2157,6 +2193,10 @@
     },
     "open_never_atomic": {
       "text": "Opening a file can't be part of an all-or-nothing (atomic) change",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
+    },
+    "sleep_never_atomic": {
+      "text": "Sleep when done can't be part of an all-or-nothing (atomic) change",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
     },
     "would_delete": {
@@ -5883,6 +5923,10 @@
       "needYou": {
         "text": "{count, plural, one {# needs you} other {# need you}}",
         "note": "Line saying how many downloads and notices are stopped and waiting for the person to do something, after the downloading count and a middle dot. Plural by count."
+      },
+      "sleepWaits": {
+        "text": "{what, select, downloads {Sleeps when done. Waiting for {count, plural, one {# download} other {# downloads}}} start_time {Sleeps when done. Waiting for downloads that start later} playing {Sleeps when done. A video is playing} setup {Sleeps when done. Arroxy is still setting something up} files {Sleeps when done. Files are still being moved} other {Sleeps when done}}",
+        "note": "Shown while Sleep when done is on: once downloads are done, the computer goes to sleep. {what} says what it still waits for: {count} downloads, downloads with a start time ahead, a video the person watches in Arroxy, a tool or an update of Arroxy being fetched, or files being moved or deleted. No final period."
       }
     }
   },
@@ -6351,6 +6395,14 @@
       "needsApp": {
         "text": "{label} needs the Arroxy app: only a person can do it there",
         "note": "Error line when an action can only be done in the app's window. {label} is the action's own words."
+      },
+      "doneForNow": {
+        "text": "done for now: nothing runs, and nothing starts by itself within the hour",
+        "note": "Line of the CLI's queue view when downloads are done for now. Lowercase, like the view's other lines."
+      },
+      "sleepsAt": {
+        "text": "sleeps at {at}: arroxy queue dont-sleep keeps the computer awake",
+        "note": "Line of the CLI's queue view during the minute before Sleep when done puts the computer to sleep. {at} is the time it sleeps; the command stays as is. Lowercase, like the view's other lines."
       },
       "doesntApplySet": {
         "text": "{verb} doesn't apply to this set now.",
