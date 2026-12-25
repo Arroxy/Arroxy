@@ -152,6 +152,8 @@ export interface Header {
   readonly branch?: string;
   /** The tree of a release's parent cut, proved the cut's way against the candidate's parent. */
   readonly parentTree?: string;
+  /** What a release ships behind (`behind.ts`), and the reason `gate open` was given for it. */
+  readonly behind?: { readonly said: string; readonly despite: string };
   readonly number: number;
   readonly dryRun: boolean;
   /**
@@ -256,6 +258,7 @@ export const newRecord = (h: Header): string =>
     `dry_run: ${h.dryRun}`,
     ...(h.asks === undefined ? [] : [`asks: ${h.asks.join(", ")}`]),
     ...(h.branch === undefined ? [] : [`branch: ${h.branch}`]),
+    ...(h.behind === undefined ? [] : [`behind: ${h.behind.said}`, `despite: ${h.behind.despite}`]),
     `runner: ${h.runner}`,
     `opened: ${h.opened}`,
     "---",
@@ -307,6 +310,9 @@ export const parseRecord = (text: string): Record => {
       : {}),
     ...(fields.has("parent_tree") ? { parentTree: field("parent_tree") } : {}),
     ...(fields.has("branch") ? { branch: field("branch") } : {}),
+    ...(fields.has("behind")
+      ? { behind: { said: field("behind"), despite: field("despite") } }
+      : {}),
     number: Number(field("number")),
     dryRun: field("dry_run") === "true",
     ...(fields.has("asks") ? { asks: field("asks").split(", ") } : {}),

@@ -383,6 +383,7 @@ const gate = async (
       return github.github;
     },
     publishCheck,
+    behind: () => [],
     carriedProblems,
     macosProblems,
     queueBusy: () => queueBusy,
@@ -3056,6 +3057,7 @@ describe("step 3, an update from the commit's parent", () => {
             throw new Error("this test reaches no GitHub");
           },
           publishCheck: () => ({ ok: true, said: "" }),
+          behind: () => [],
           carriedProblems: () => [],
           macosProblems: () => [],
           queueBusy: () => false,

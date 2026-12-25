@@ -9,7 +9,7 @@ import type { StackVerdict } from "../queue/decide.ts";
 import { type Cut, proveCut } from "./record.ts";
 
 export const OPEN_USAGE =
-  "open <commit> --version x.y.z --dry-run [--parent <sha>] | open <commit> --version x.y.z --cut <sha> --parent <sha> [--without-forgejo] [--branch release-<n>]";
+  "open <commit> --version x.y.z --dry-run [--parent <sha>] | open <commit> --version x.y.z --cut <sha> --parent <sha> [--without-forgejo] [--branch release-<n>] [--despite <why>]";
 
 /** What `gate open` was told. */
 export interface OpenOptions {
@@ -22,6 +22,8 @@ export interface OpenOptions {
   readonly leavesOut?: string;
   /** A release's branch on Forgejo whose tip is the candidate, when it isn't next's (`releaseBranchRefusal`). */
   readonly branch?: string;
+  /** Why a release ships what is behind (`behind.ts`), on one line. */
+  readonly despite?: string;
 }
 
 /**
@@ -41,6 +43,7 @@ export const openOptions = (
       parent: { type: "string" },
       "without-forgejo": { type: "boolean" },
       branch: { type: "string" },
+      despite: { type: "string" },
     },
     allowPositionals: true,
   });
@@ -50,7 +53,10 @@ export const openOptions = (
   const { version, cut, parent } = values;
   if (commit === undefined || more.length > 0 || version === undefined) return usage;
   if (dryRun)
-    return cut !== undefined || values["without-forgejo"] === true || values.branch !== undefined
+    return cut !== undefined ||
+      values["without-forgejo"] === true ||
+      values.branch !== undefined ||
+      values.despite !== undefined
       ? usage
       : { commit, version, dryRun, ...(parent === undefined ? {} : { parent }) };
   if (cut === undefined || parent === undefined || !/^[0-9a-f]{40}$/.test(parent)) return usage;
@@ -62,6 +68,9 @@ export const openOptions = (
     cut,
     ...(values["without-forgejo"] === true ? { leavesOut: ".forgejo/" } : {}),
     ...(values.branch === undefined ? {} : { branch: values.branch }),
+    ...(values.despite === undefined
+      ? {}
+      : { despite: values.despite.replaceAll(/\s+/g, " ").trim() }),
   };
 };
 
