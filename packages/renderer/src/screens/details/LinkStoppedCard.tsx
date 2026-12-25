@@ -12,6 +12,7 @@ import { type Action, useStore } from "@/store";
 import { useAct, useActionText } from "@/view/action";
 import { downloadCodes } from "@/view/arroxy";
 import type { LinkStopped } from "@/view/linkStopped";
+import { unsavedBy, unsavedToast } from "@/view/refused";
 
 /** A page's address a window may open: a web page's alone. */
 export const webPage = (page: unknown): string | undefined =>
@@ -68,16 +69,19 @@ export function useNewLink(): NewLinkField {
     startOver: (a) => sending(() => act(a)),
     separately: () =>
       sending(async () => {
-        const plan = await s
-          .plan({ of: { _tag: "add", inputs: [{ _tag: "link", url }] } })
-          .catch(() => undefined);
-        const offered = plan?.planned[0]?.input?.actions ?? [];
-        const a = downloadCodes.flatMap((c) => offered.filter((o) => o.code === c))[0];
-        const sent = a && (await s.send(a).catch(() => undefined));
-        if (!sent?.added?.length) return s.toast({ key: "toast.addUnknown" });
-        setLink("");
-        setSettled(true);
-        s.toast({ key: "add.downloading", values: { count: 1 } });
+        try {
+          const plan = await s.plan({ of: { _tag: "add", inputs: [{ _tag: "link", url }] } });
+          const offered = plan.planned[0]?.input?.actions ?? [];
+          const a = downloadCodes.flatMap((c) => offered.filter((o) => o.code === c))[0];
+          if (a === undefined) return s.toast({ key: "explore.view.notDownloadable" });
+          // The store's own toast says what became of it: added, or why not.
+          const sent = await s.send(a);
+          if (!sent?.added?.length) return;
+          setLink("");
+          setSettled(true);
+        } catch (e) {
+          s.toast(unsavedToast(unsavedBy(e)));
+        }
       }),
   };
 }
