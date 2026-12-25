@@ -1,4 +1,4 @@
-<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
+<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
 
 <div align="center">
 
@@ -303,6 +303,8 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 - Kaarten, of een tabel in een breed venster: kies de kolommen, verplaats ze, pas de breedte aan en sorteer op grootte, naam of datum.
 - Selecteer meerdere downloads en doe er in één keer iets mee.
 - Toevoegen zonder te starten.
+- Start downloads op een tijdstip dat je kiest, bijvoorbeeld 's nachts, en laat de computer in de slaapstand gaan als ze klaar zijn.
+- Stel voor één download of een hele afspeellijst een eigen snelheidslimiet in.
 - De details van elke download: de bestanden, de keuzes (te wijzigen zolang de download wacht) en de stappen.
 - Hoelang het nog duurt, voor elke download apart en voor alles samen.
 - Bij elke wachttijd staat de reden: geen vrije plek voor downloads, de verbinding, een schijf die vol of offline is, een site die vraagt om het rustiger aan te doen, een aanmelding.
@@ -618,7 +620,6 @@ Wat er voor Arroxy gepland staat, in de volgorde waarin het er waarschijnlijk ko
 - **Zelf hosten**: Draai Arroxy op een NAS of een thuisserver
 - **Browserextensie**: Stuur de pagina waarop je bent naar Arroxy
 - **Online zoeken**: Doorzoek YouTube, YouTube Music en meer
-- **Downloads plannen**: Start downloads op het tijdstip dat jij kiest
 
 ### Later
 
@@ -640,7 +641,7 @@ Er zijn nog geen datums bekend. Over de laatste drie is nog niets besloten: stem
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy werkt zonder account en bewaart je downloads, profielen en aanmeldingen op je computer. Het verstuurt anonieme gebruiksrapporten: waar de wet dat vereist, vraagt het eerst toestemming; elders laat het je dat weten, en je kunt ze altijd uitzetten. Ze vermelden de versie van Arroxy, hoe en wanneer het is geïnstalleerd, je systeem en taal, hoe vaak downloads per site zijn gelukt en of je er was aangemeld, hoe het klaarzetten van zijn hulpprogramma's verliep en, alleen bij naam, de functies die je hebt gebruikt en de instellingen die je hebt gewijzigd; nooit je links, bestanden, aanmeldingen of de waarde van een instelling. Onze server telt ook je land mee. Feedback wordt alleen verstuurd als je op Versturen klikt, en het formulier laat precies zien wat erin staat. Het vraagt toestemming voordat het een link toevoegt.
+Arroxy werkt zonder account en bewaart je downloads, profielen en aanmeldingen op je computer. Het verstuurt anonieme gebruiksrapporten: waar de wet dat vereist, vraagt het eerst toestemming; elders laat het je dat weten, en je kunt ze altijd uitzetten. Ze vermelden de versie van Arroxy, hoe en wanneer het is geïnstalleerd, je systeem en taal, hoe vaak downloads per site zijn gelukt en of je er was aangemeld, hoe het klaarzetten van zijn hulpprogramma's verliep en, alleen bij naam, de functies die je hebt gebruikt en de instellingen die je hebt gewijzigd; nooit je links, bestanden, aanmeldgegevens of de waarde van een instelling. Onze server telt ook je land mee. Feedback wordt alleen verstuurd als je op Versturen klikt, en het formulier laat precies zien wat erin staat. Het vraagt toestemming voordat het een link toevoegt.
 
 ## <a id="help"></a>💬 Hulp en feedback
 

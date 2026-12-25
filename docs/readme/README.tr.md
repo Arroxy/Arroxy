@@ -1,4 +1,4 @@
-<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
+<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
 
 <div align="center">
 
@@ -303,6 +303,8 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - Kartlar veya geniş bir pencerede tablo: sütunları seçin, taşıyın, genişliklerini değiştirin; indirmeleri boyuta, ada veya tarihe göre sıralayın.
 - Birkaç indirmeyi seçip birlikte yönetin.
 - Başlatmadan ekleyin.
+- İndirmeleri seçtiğiniz saatte (örneğin gece) başlatın ve tamamlandıklarında bilgisayarın uyku moduna geçmesini sağlayın.
+- Tek bir indirme veya oynatma listesinin tamamı için ayrı bir hız sınırı belirleyin.
 - Her indirmenin ayrıntıları: dosyaları, seçenekleri (beklerken değiştirebilirsiniz) ve adımları.
 - Ne kadar süre kaldığını hem her indirme için ayrı ayrı hem de tümü için görürsünüz.
 - Her beklemenin nedeni görünür: aynı anda indirme sınırı, bağlantı, dolu veya bağlı olmayan bir sürücü, yavaşlama isteyen bir site, oturum açma.
@@ -618,7 +620,6 @@ Arroxy'nin planları (büyük olasılıkla gelecekleri sırayla) ve oy verebilec
 - **Kendi sunucunuzda**: Arroxy'yi bir NAS'ta veya ev sunucusunda çalıştırın
 - **Tarayıcı uzantısı**: Bulunduğunuz sayfayı Arroxy'ye gönderin
 - **Arama**: YouTube, YouTube Music ve diğer sitelerde arama yapın
-- **Planlı indirmeler**: İndirmeleri seçtiğiniz saatte başlatın
 
 ### Daha sonra
 
@@ -640,7 +641,7 @@ Henüz tarih yok. Son üçü için henüz karar verilmedi: uygulamada vereceğin
 
 ## <a id="privacy"></a>🔒 Gizlilik
 
-Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde bunu size bildirir; raporları istediğiniz zaman kapatabilirsiniz. Bu raporlar Arroxy'nin sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını, Arroxy'nin araçlarının hazırlanmasının nasıl sonuçlandığını ve kullandığınız özelliklerin ve değiştirdiğiniz ayarların yalnızca adlarını içerir; bağlantılarınızı, dosyalarınızı, oturumlarınızı veya bir ayarın değerini asla içermez. Sunucumuz ülkenizi de sayıma katar. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir. Herhangi bir bağlantı eklemeden önce size sorar.
+Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde bunu size bildirir; raporları istediğiniz zaman kapatabilirsiniz. Bu raporlar Arroxy'nin sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını, Arroxy'nin araçlarının hazırlanmasının nasıl sonuçlandığını ve kullandığınız özelliklerin ve değiştirdiğiniz ayarların yalnızca adlarını içerir; bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Sunucumuz ülkenizi de sayıma katar. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir. Herhangi bir bağlantı eklemeden önce size sorar.
 
 ## <a id="help"></a>💬 Yardım ve geri bildirim
 

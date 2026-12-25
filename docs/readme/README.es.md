@@ -1,4 +1,4 @@
-<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
+<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
 
 <div align="center">
 
@@ -303,6 +303,8 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 - Tarjetas o, en una ventana ancha, una tabla: elige sus columnas, muévelas, cambia su ancho y ordena por tamaño, nombre o fecha.
 - Selecciona varias descargas y aplica una acción a todas a la vez.
 - Agrega sin iniciar.
+- Inicia las descargas a la hora que elijas, por ejemplo de noche, y deja que el equipo se suspenda cuando terminen.
+- Fija un límite de velocidad propio para una descarga o una lista de reproducción entera.
 - Los detalles de cada descarga: sus archivos, sus opciones (puedes cambiarlas mientras espera) y sus pasos.
 - Cuánto tiempo falta, para cada descarga y para todas juntas.
 - Cada espera dice por qué: un espacio de descarga libre, la conexión, una unidad llena o desconectada, un sitio que pide ir más despacio, un inicio de sesión.
@@ -618,7 +620,6 @@ Lo que Arroxy tiene planeado, en el orden en que probablemente llegará, y algun
 - **Autoalojamiento**: Ejecuta Arroxy en un NAS o un servidor doméstico
 - **Ext. de navegador**: Envía a Arroxy la página en la que estás
 - **Búsqueda en línea**: Busca en YouTube, YouTube Music y otros sitios
-- **Programar descargas**: Inicia las descargas a la hora que elijas
 
 ### Más adelante
 
@@ -640,7 +641,7 @@ Todavía no hay fechas. Las tres últimas funciones aún no están decididas: tu
 
 ## <a id="privacy"></a>🔒 Privacidad
 
-Arroxy no usa cuentas y guarda tus descargas, perfiles e inicios de sesión en tu equipo. Envía informes de uso anónimos: donde la ley lo exige, primero te pide permiso; en los demás lugares te avisa, y puedes desactivarlos cuando quieras. Indican la versión de Arroxy, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste y los ajustes que cambiaste; nunca tus enlaces, archivos, inicios de sesión ni el valor de un ajuste. Nuestro servidor también contabiliza tu país. Los comentarios solo se envían cuando presionas Enviar, y el formulario muestra exactamente qué incluyen. Te pide permiso antes de agregar cualquier enlace.
+Arroxy no usa cuentas y guarda tus descargas, perfiles e inicios de sesión en tu equipo. Envía informes de uso anónimos: donde la ley lo exige, primero te pide permiso; en los demás lugares te avisa, y puedes desactivarlos cuando quieras. Indican la versión de Arroxy, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, cómo resultó la preparación de las herramientas de Arroxy y, solo por su nombre, las funciones que usaste y los ajustes que cambiaste; nunca tus enlaces, archivos, datos de inicio de sesión ni el valor de un ajuste. Nuestro servidor también contabiliza tu país. Los comentarios solo se envían cuando presionas Enviar, y el formulario muestra exactamente qué incluyen. Te pide permiso antes de agregar cualquier enlace.
 
 ## <a id="help"></a>💬 Ayuda y comentarios
 

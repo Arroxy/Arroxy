@@ -1,4 +1,4 @@
-<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
+<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
 
 <div align="center">
 
@@ -303,6 +303,8 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 - Riquadri o, in una finestra larga, una tabella: scegli le colonne, spostale, ridimensionale e ordina per dimensione, nome o data.
 - Seleziona più download e gestiscili insieme.
 - Aggiungi senza avviare.
+- Avvia i download all'ora che preferisci, ad esempio di notte, e lascia che il computer vada in sospensione quando sono completati.
+- Imposta un limite di velocità specifico per un singolo download o per un'intera playlist.
 - I dettagli di ogni download: i file, le opzioni (che puoi cambiare finché è in attesa) e i passaggi.
 - Quanto tempo manca, per ogni download e per tutti insieme.
 - Per ogni attesa è indicato il motivo: uno slot di download libero, la connessione, un'unità piena o non connessa, un sito che chiede di rallentare, un accesso.
@@ -618,7 +620,6 @@ Che cosa è previsto per Arroxy, nell'ordine in cui è probabile che arrivi, e a
 - **Self-hosting**: Esegui Arroxy su un NAS o un server domestico
 - **Estensione browser**: Invia ad Arroxy la pagina che stai visitando
 - **Ricerca online**: Cerca su YouTube, YouTube Music e altri siti
-- **Download programmati**: Avvia i download all'ora che scegli tu
 
 ### Più avanti
 
@@ -640,7 +641,7 @@ Ancora nessuna data. Le ultime tre funzioni dell'elenco non sono ancora decise: 
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy non richiede un account e tiene download, profili e accessi sul tuo computer. Invia report di utilizzo anonimi: dove la legge lo prevede, prima ti chiede il permesso; altrove ti informa, e puoi disattivarli in qualsiasi momento. Indicano la versione di Arroxy, come e quando è stato installato, il tuo sistema e la tua lingua, con quale frequenza i download hanno funzionato su ogni sito e se vi avevi effettuato l'accesso, com'è andata la configurazione dei suoi strumenti e, solo per nome, le funzioni che hai usato e le impostazioni che hai modificato; mai i tuoi link, file, accessi o il valore di un'impostazione. Il nostro server conteggia anche il tuo Paese. Il feedback parte solo quando premi Invia, e il modulo mostra esattamente che cosa viene inviato. Ti chiede il permesso prima di aggiungere qualsiasi link.
+Arroxy non richiede un account e tiene download, profili e accessi sul tuo computer. Invia report di utilizzo anonimi: dove la legge lo prevede, prima ti chiede il permesso; altrove ti informa, e puoi disattivarli in qualsiasi momento. Indicano la versione di Arroxy, come e quando è stato installato, il tuo sistema e la tua lingua, con quale frequenza i download hanno funzionato su ogni sito e se vi avevi effettuato l'accesso, com'è andata la configurazione dei suoi strumenti e, solo per nome, le funzioni che hai usato e le impostazioni che hai modificato; mai i tuoi link, file, dati di accesso o il valore di un'impostazione. Il nostro server conteggia anche il tuo Paese. Il feedback parte solo quando premi Invia, e il modulo mostra esattamente che cosa viene inviato. Ti chiede il permesso prima di aggiungere qualsiasi link.
 
 ## <a id="help"></a>💬 Aiuto e feedback
 

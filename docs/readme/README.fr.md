@@ -1,4 +1,4 @@
-<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
+<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
 
 <div align="center">
 
@@ -303,6 +303,8 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 - Des cartes ou, dans une fenêtre large, un tableau : choisissez ses colonnes, déplacez-les, redimensionnez-les, et triez par taille, par nom ou par date.
 - Sélectionnez plusieurs téléchargements pour agir sur tous à la fois.
 - Ajouter sans démarrer.
+- Lancer les téléchargements à l'heure de votre choix, la nuit par exemple, et laisser l'ordinateur se mettre en veille quand ils sont terminés.
+- Définir une limite de vitesse propre à un téléchargement ou à une playlist entière.
 - Les détails de chaque téléchargement : ses fichiers, ses options (modifiables tant qu'il attend) et ses étapes.
 - Le temps restant, pour chaque téléchargement et pour l'ensemble.
 - Chaque attente est expliquée : une place libre pour télécharger, le réseau, un disque plein ou non connecté, un site qui demande de ralentir, une connexion à un compte.
@@ -618,7 +620,6 @@ Ce qui est prévu pour Arroxy, dans l'ordre d'arrivée probable, et quelques id�
 - **Auto-hébergement**: Faites tourner Arroxy sur un NAS ou un serveur domestique
 - **Extension navigateur**: Envoyez la page où vous êtes à Arroxy
 - **Recherche en ligne**: Cherchez sur YouTube, YouTube Music et d'autres sites
-- **Planification**: Lancez vos téléchargements à l'heure de votre choix
 
 ### Plus tard
 
@@ -640,7 +641,7 @@ Pas encore de dates. Les trois dernières fonctionnalités ne sont pas encore d�
 
 ## <a id="privacy"></a>🔒 Confidentialité
 
-Arroxy fonctionne sans compte et garde vos téléchargements, vos profils et vos connexions sur votre ordinateur. Il envoie des rapports d'utilisation anonymes : là où la loi l'exige, il demande d'abord votre accord ; ailleurs, il vous en informe, et vous pouvez les désactiver à tout moment. Ils indiquent la version d'Arroxy, comment et quand il a été installé, votre système et votre langue, à quelle fréquence les téléchargements ont fonctionné sur chaque site et si vous y étiez connecté, comment s'est passée la mise en place de ses outils et, uniquement par leur nom, les fonctionnalités que vous avez utilisées et les paramètres que vous avez modifiés, sans jamais inclure vos liens, vos fichiers, vos connexions ni la valeur d'un paramètre. Notre serveur comptabilise aussi votre pays. Vos commentaires ne partent que lorsque vous cliquez sur Envoyer, et le formulaire montre exactement ce qui est envoyé. Il demande votre accord avant d'ajouter le moindre lien.
+Arroxy fonctionne sans compte et garde vos téléchargements, vos profils et vos connexions sur votre ordinateur. Il envoie des rapports d'utilisation anonymes : là où la loi l'exige, il demande d'abord votre accord ; ailleurs, il vous en informe, et vous pouvez les désactiver à tout moment. Ils indiquent la version d'Arroxy, comment et quand il a été installé, votre système et votre langue, à quelle fréquence les téléchargements ont fonctionné sur chaque site et si vous y étiez connecté, comment s'est passée la mise en place de ses outils et, uniquement par leur nom, les fonctionnalités que vous avez utilisées et les paramètres que vous avez modifiés, sans jamais inclure vos liens, vos fichiers, vos identifiants de connexion ni la valeur d'un paramètre. Notre serveur comptabilise aussi votre pays. Vos commentaires ne partent que lorsque vous cliquez sur Envoyer, et le formulaire montre exactement ce qui est envoyé. Il demande votre accord avant d'ajouter le moindre lien.
 
 ## <a id="help"></a>💬 Aide et commentaires
 

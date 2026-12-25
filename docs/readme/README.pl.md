@@ -1,4 +1,4 @@
-<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
+<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
 
 <div align="center">
 
@@ -303,6 +303,8 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 - Kafelki albo, w szerokim oknie, tabela: wybieraj kolumny, przesuwaj je, zmieniaj ich szerokość i sortuj pobierania według rozmiaru, nazwy lub daty.
 - Zaznacz kilka pobierań i wykonaj na nich jedną czynność naraz.
 - Dodawaj bez uruchamiania.
+- Rozpoczynaj pobieranie o wybranej godzinie, na przykład w nocy, i ustaw przejście komputera w tryb uśpienia po jego zakończeniu.
+- Ustaw osobny limit prędkości dla jednego pobierania albo dla całej playlisty.
 - Szczegóły każdego pobierania: pliki, opcje (możesz je zmienić, dopóki czeka) i etapy.
 - Widać, ile czasu zostało: dla każdego pobierania i dla wszystkich razem.
 - Przy każdym oczekiwaniu widać powód: limit jednoczesnych pobierań, połączenie, pełny lub odłączony dysk, prośba witryny o zwolnienie tempa, logowanie.
@@ -618,7 +620,6 @@ Plany Arroxy, w kolejności, w jakiej prawdopodobnie się pojawią, oraz kilka p
 - **Własny serwer**: Uruchom Arroxy na serwerze NAS lub serwerze domowym
 - **Rozszerzenie**: Wyślij otwartą stronę do Arroxy
 - **Wyszukiwanie**: Szukaj w YouTube, YouTube Music i innych witrynach
-- **Harmonogram pobierań**: Rozpoczynaj pobieranie o wybranej godzinie
 
 ### Później
 

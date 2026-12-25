@@ -1,4 +1,4 @@
-<!-- Translated from README.md at de0f912ff096867ba6d489ccf757440d47b4a2f5. -->
+<!-- Translated from README.md at 25e17e86941ffb34de5033a558a4f6f50efcf7fa. -->
 
 <div align="center">
 
@@ -303,6 +303,8 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 - Karten oder, in einem breiten Fenster, eine Tabelle: Wählen Sie die Spalten aus, verschieben Sie sie, ändern Sie ihre Breite und sortieren Sie nach Größe, Name oder Datum.
 - Wählen Sie mehrere Downloads aus und führen Sie eine Aktion für alle zugleich aus.
 - Hinzufügen, ohne zu starten.
+- Downloads zu einer selbst gewählten Uhrzeit starten, etwa nachts, und den Computer in den Standby wechseln lassen, sobald sie fertig sind.
+- Für einen einzelnen Download oder eine ganze Playlist ein eigenes Geschwindigkeitslimit festlegen.
 - Details zu jedem Download: seine Dateien, seine Optionen (änderbar, solange er wartet) und seine Schritte.
 - Sie sehen, wie lange es noch dauert, für jeden Download einzeln und für alle zusammen.
 - Wartet ein Download, steht der Grund dabei: kein freier Platz für Downloads, die Verbindung, ein volles oder nicht verbundenes Laufwerk, eine Website, die um langsamere Anfragen bittet, eine Anmeldung.
@@ -618,7 +620,6 @@ Was für Arroxy geplant ist, in der voraussichtlichen Reihenfolge, und einige Id
 - **Self-Hosting**: Arroxy auf einem NAS oder Heimserver betreiben
 - **Browsererweiterung**: Die geöffnete Seite an Arroxy senden
 - **Online-Suche**: YouTube, YouTube Music und weitere Websites durchsuchen
-- **Download-Zeitplan**: Downloads zur gewünschten Uhrzeit starten
 
 ### Später
 
@@ -640,7 +641,7 @@ Termine gibt es noch keine. Über die letzten drei Punkte ist noch nicht entschi
 
 ## <a id="privacy"></a>🔒 Datenschutz
 
-Arroxy kommt ohne Konto aus und behält Ihre Downloads, Profile und Anmeldungen auf Ihrem Computer. Es sendet anonyme Nutzungsberichte: Wo das Gesetz es verlangt, fragt es vorher; anderswo weist es Sie darauf hin, und Sie können die Berichte jederzeit deaktivieren. Sie enthalten die Version von Arroxy, Ihr System und Ihre Sprache, Angaben dazu, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung der Arroxy-Tools verlaufen ist, sowie ausschließlich die Namen der von Ihnen verwendeten Funktionen und geänderten Einstellungen, aber niemals Ihre Links, Dateien, Anmeldungen oder Einstellungswerte. Unser Server zählt außerdem Ihr Land mit. Feedback wird nur gesendet, wenn Sie auf „Senden“ klicken, und das Formular zeigt genau, was es enthält. Es fragt Sie, bevor es einen Link hinzufügt.
+Arroxy kommt ohne Konto aus und behält Ihre Downloads, Profile und Anmeldungen auf Ihrem Computer. Es sendet anonyme Nutzungsberichte: Wo das Gesetz es verlangt, fragt es vorher; anderswo weist es Sie darauf hin, und Sie können die Berichte jederzeit deaktivieren. Sie enthalten die Version von Arroxy, Ihr System und Ihre Sprache, Angaben dazu, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung der Arroxy-Tools verlaufen ist, sowie ausschließlich die Namen der von Ihnen verwendeten Funktionen und geänderten Einstellungen, aber niemals Ihre Links, Dateien, Anmeldedaten oder Einstellungswerte. Unser Server zählt außerdem Ihr Land mit. Feedback wird nur gesendet, wenn Sie auf „Senden“ klicken, und das Formular zeigt genau, was es enthält. Es fragt Sie, bevor es einen Link hinzufügt.
 
 ## <a id="help"></a>💬 Hilfe und Feedback
 
