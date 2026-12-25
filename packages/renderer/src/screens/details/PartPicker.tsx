@@ -41,7 +41,7 @@ import {
   touchedBy,
   whatOf,
 } from "@/view/part";
-import { sizeWord } from "@/view/picker";
+import { plannedSize } from "@/view/picker";
 
 /** What the part picker reads of the offer. */
 export type PartOffer = {
@@ -265,9 +265,7 @@ export function PartPicker({
           length: show(to - picked.from),
           total: show(L),
         })}
-        {size && !drawing
-          ? ` · ${x.t(`picker.size.${sizeWord(size)}`, { size: x.bytes(size.bytes) })}`
-          : null}
+        {size && !drawing ? ` · ${plannedSize(x, size)}` : null}
       </>
     );
   };

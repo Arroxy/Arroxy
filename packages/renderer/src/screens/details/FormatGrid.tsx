@@ -17,6 +17,7 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { columnOf, fileTypeWords, type Picks, pickFormat } from "@/view/formats";
 import { marksWords, offeredWords } from "@/view/value";
+import { sizeKnown } from "@/view/picker";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupCard } from "@/components/ui/radio-group";
 
@@ -292,12 +293,13 @@ function ConvertedGrid({
     const size = x.bytes(c.size.bytes);
     const codec = c.codec ?? converted.codec;
     const target = columnOf(x.t, "video", codec as never, undefined).name;
+    const sized = c.converts ? x.t("formats.convertedSize", { size }) : size;
     const from = columnOf(x.t, "video", f.videoCodec, f.container).name;
     return (
       <FormatCard
         key={c.source}
         f={f}
-        main={x.joined([target, c.converts ? x.t("formats.convertedSize", { size }) : size])}
+        main={x.joined([target, sizeKnown(c.size) ? sized : x.t("formats.sizeUnknown")])}
         sub={x.joined(
           c.frameRate !== undefined && f.frameRate
             ? [

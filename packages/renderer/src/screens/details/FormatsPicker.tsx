@@ -35,13 +35,13 @@ import {
   isTwin,
   pickTile,
   placed,
+  plannedSize,
   type Places,
   setStable,
   type SoundTile,
   soundOrder,
   soundTilesOf,
   subtitleTracksOf,
-  sizeWord,
   tickedTracks,
   tickSound,
   tickTracks,
@@ -282,7 +282,7 @@ export function pickedLine(x: ReturnType<typeof useText>, props: FormatsPickerPr
   return said.length
     ? x.t("picker.picked.line", {
         what: x.joined(said, ", "),
-        size: props.size === undefined ? "" : sizeText(x, props.size),
+        size: props.size === undefined ? "" : plannedSize(x, props.size),
         sized: props.size === undefined ? "no" : "yes",
       })
     : x.t("picker.picked.nothing");
@@ -410,9 +410,6 @@ export function FormatsPicker(props: FormatsPickerProps) {
     </div>
   );
 }
-
-const sizeText = (x: ReturnType<typeof useText>, size: Size) =>
-  x.t(`picker.size.${sizeWord(size)}`, { size: x.bytes(size.bytes) });
 
 const kbps = (f: Format | undefined) =>
   f === undefined ? 0 : Math.round((f.audioBitrate ?? f.bitrate ?? 0) / 1000);
