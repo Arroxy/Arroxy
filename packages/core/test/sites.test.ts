@@ -1694,6 +1694,78 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
+// Bug: with the computer offline, each check of a site offered every download
+// that waited on it, every ten seconds, which kept the processor busy with
+// thousands.
+it.effect(
+  "each check of a site that doesn't answer has the queue offer a few of the downloads that wait on it, not all, even while others hold every slot, nor does the one that then tries for them, and they go on once it gets through",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setupWith({ slots: { probe: 1 } });
+      h.set.gentle = "off";
+      h.set.hostAnswers = false;
+      for (let n = 0; n < 2; n++) {
+        yield* h.probe("first", "https://example.org/first");
+        yield* h.finish(yield* h.call, {
+          error: failing({ _tag: "backoff", noAnswer: true }),
+        });
+        yield* TestClock.adjust("5 seconds");
+      }
+      let offers = 0;
+      const went = new Set<string>();
+      const queue = yield* makeDispatcher(({ task }) =>
+        Effect.gen(function* () {
+          offers++;
+          const r = yield* h.probe(task, `https://example.org/${task}`);
+          if (r._tag === "started") went.add(task);
+          return r;
+        }),
+      );
+      const probe = (task: string) => ({ task, kind: "probe", epoch: 1 }) as const;
+      const waiting = Array.from({ length: 40 }, (_, i) => `${i}`);
+      for (const [order, task] of waiting.entries())
+        yield* queue.ready(probe(task), { turn: "a", lane: "turn", order });
+      // What woke since, and each pass that brings, until nothing wakes.
+      const passed = Effect.gen(function* () {
+        yield* queue.caughtUp([], "1 minute");
+        while (h.keys.length > 0) {
+          for (const key of h.keys.splice(0)) yield* queue.wake(key);
+          yield* queue.caughtUp([], "1 minute");
+        }
+      });
+      yield* passed;
+      yield* h.probe("other", "https://vimeo.com/76979871");
+      const other = yield* h.call;
+      for (let check = 0; check < 4; check++) {
+        const before = offers;
+        yield* TestClock.adjust("10 seconds");
+        // By itself, whatever else goes on.
+        const { keys } = queue.lastHold(probe("39"))!;
+        expect(keys.some((k) => h.keys.includes(k))).toBe(true);
+        yield* passed;
+        expect(offers - before).toBeLessThan(10);
+        expect(queue.lastHold(probe("39"))).toMatchObject({ code: "no_answer" });
+        expect(queue.lastHold(probe("39"))?.until).toBeGreaterThan(yield* now);
+      }
+      expect(went.size).toBe(0);
+      yield* h.finish(other, { ok: probed("https://vimeo.com/76979871") });
+      h.set.hostAnswers = true;
+      const before = offers;
+      yield* TestClock.adjust("10 seconds");
+      yield* passed;
+      expect([...went]).toEqual(["0"]);
+      expect(offers - before).toBeLessThan(10);
+      expect(queue.lastHold(probe("39"))).toMatchObject({ code: "no_answer" });
+      expect(queue.lastHold(probe("39"))?.until).toBeUndefined();
+      for (let n = 1; n < waiting.length; n++) {
+        yield* h.finish(yield* h.call, { ok: probed("https://example.org/x") });
+        yield* TestClock.adjust("1 second");
+        yield* passed;
+      }
+      expect(went.size).toBe(waiting.length);
+    }).pipe(Effect.scoped),
+);
+
 // This computer's proxy (the `system` route) holds as the user's own does,
 // in words that name the computer's.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each

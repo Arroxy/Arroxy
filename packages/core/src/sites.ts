@@ -4449,8 +4449,10 @@ const quietHostHold = (
   since: q.since,
   ...(q.until === undefined ? {} : { until: q.until }),
   keys: q.keys,
+  wakes: true,
   startNow: false,
   tryNow: a.identity === "anonymous",
+  spends: true,
 });
 // The origin a step's link names, whose host liveness it shares.
 const originOf = (link: string | undefined) => {
@@ -8282,6 +8284,20 @@ export const makeSites = Effect.fn(function* (deps: {
         const mayPassAsWaitedOn = () =>
           waitedOn && opts.noSlot !== true && (paced.get(site)?.waitedOn ?? 0) < WAITED_ON_PAST;
         let pastAsWaitedOn = extra === 0 && mayPassAsWaitedOn();
+        const waits =
+          origin === undefined || step.playing === true
+            ? undefined
+            : yield* host.hostWait(
+                route,
+                origin,
+                at,
+                stamped,
+                id,
+                a.identity === "anonymous" ? tryAt : undefined,
+              );
+        // A Try now that waits for its answer isn't the last one's.
+        const lastTry = (q: QuietHold) => (q.trying ? undefined : triedOn(stepId(step), q));
+        if (waits !== undefined) return yield* held(quietHostHold(site, waits, a, lastTry(waits)));
         // A playback is no request in the site's cap: it holds no place in
         // it for as long as it plays, nor waits for the spacing.
         const paces =
@@ -8327,9 +8343,7 @@ export const makeSites = Effect.fn(function* (deps: {
         if (hostQuiet === "tried") trying ||= playedAt === undefined;
         else if (hostQuiet !== undefined) {
           yield* lease.release;
-          // A Try now that waits for its answer isn't the last one's.
-          const last = hostQuiet.trying ? undefined : triedOn(stepId(step), hostQuiet);
-          return yield* held(quietHostHold(site, hostQuiet, a, last));
+          return yield* held(quietHostHold(site, hostQuiet, a, lastTry(hostQuiet)));
         }
         // Ended with its refusal when a newer manifest refuses its link
         // (`refusalsChanged`), from here on.

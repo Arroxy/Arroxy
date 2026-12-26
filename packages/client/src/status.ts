@@ -710,8 +710,13 @@ const withoutLeft: { readonly [key: string]: string } = {
 };
 
 // The holds at whose time the first in line asks for all (the core's
-// `Hold.wakes`): a site's spacing, and a proxy that is away.
-const firstAsks: ReadonlySet<string> = new Set(["pacing", "route_down", "system_proxy_down"]);
+// `Hold.wakes`): a site's spacing, and a proxy or a site that doesn't answer.
+const firstAsks: ReadonlySet<string> = new Set([
+  "pacing",
+  "route_down",
+  "system_proxy_down",
+  "no_answer",
+]);
 // Whether such a hold lasts past the time it had: one ahead of it took that
 // turn, and the core tells it of no other before its own comes.
 const passedBy = (x: Pick<Words, "left">, s: Status) =>

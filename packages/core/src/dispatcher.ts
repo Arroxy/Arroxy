@@ -45,8 +45,9 @@
 //
 // Of the steps held on the same keys by a hold that wakes (`Hold.wakes`), as a
 // site's spacing is, only the first in order is offered at its time, and the
-// next once that one started.  Held so again for a minute or less, it stands
-// for the others, whose holds `lastHold` answers with its time.  Held longer
+// next once that one started.  Held so again for about a minute or less, it stands
+// for the others, whose holds `lastHold` answers with its time, or with none
+// while it has none, as while one step tries for all.  Held longer
 // (`STANDS_FOR`) or by anything else, as the site's cap or a full resource, it
 // says nothing of them, so each is offered.  A Start now among them whose owner
 // answers for it later keeps the others back until then.  Why: a turn that comes every few seconds offered all of
@@ -94,10 +95,12 @@ const OFFERS_A_TURN = 8;
 // comes, while none of them starts.  Why: the first may be held for more than
 // the turn that came, as a signed-in account's step, and one behind it go.
 const HOLDS_A_TURN = 8;
-// The longest a hold that wakes may last to stand for the steps behind, in µs.
+// The longest a hold that wakes may last to stand for the steps behind, in µs:
+// well past the minute between two checks of a site that gives no answer, which
+// the offer that brings the check counts from a moment later.
 // Why: a longer one, as for an account's hour, is news to each, and their owner
 // lets go of what they hold meanwhile (`tasks.ts`, `FOUND_FOR`).
-const STANDS_FOR = 60_000_000;
+const STANDS_FOR = 90_000_000;
 
 export type Lane = "now" | "question" | "turn";
 /**
@@ -600,11 +603,12 @@ export const makeDispatcher = Effect.fn(function* (
         const still = new Set<string>();
         for (const x of entries.values()) {
           const until = x.held?.until;
-          if (until === undefined) continue;
-          const wakes_ = x.held!.wakes === true;
+          const wakes_ = x.held?.wakes === true;
+          if (until === undefined && !wakes_) continue;
           const on = JSON.stringify(x.held!.keys);
-          if (wakes_ && (until > at || (x.waiting !== undefined && x.lane === "now")))
+          if (wakes_ && ((until ?? Infinity) > at || (x.waiting !== undefined && x.lane === "now")))
             still.add(on);
+          if (until === undefined) continue;
           if (x.waiting !== undefined) continue;
           heldUntil(until);
           if (until > at || (starts && !wakes_)) continue;
@@ -644,7 +648,11 @@ export const makeDispatcher = Effect.fn(function* (
           if (d.next !== e) continue;
           d.next = undefined;
           if (started) d.left = 1;
-          else if (e.waiting !== undefined ? e.lane === "now" : e.held?.wakes && e.held.until! > at)
+          else if (
+            e.waiting !== undefined
+              ? e.lane === "now"
+              : e.held?.wakes === true && (e.held.until ?? Infinity) > at
+          )
             d.left = 0;
           else if (entries.get(stepId(e.step)) === e) d.left--;
           if (d.left > 0) offerNext(d);
@@ -722,7 +730,7 @@ export const makeDispatcher = Effect.fn(function* (
           // behind it.
           if (before?.wakes === true && before.until! <= at) {
             const on = JSON.stringify(before.keys);
-            if (r.hold.wakes === true && r.hold.until! - at <= STANDS_FOR) each.delete(on);
+            if (r.hold.wakes === true && (r.hold.until ?? at) - at <= STANDS_FOR) each.delete(on);
             else if (!each.has(on)) {
               each.add(on);
               for (const x of entries.values())
@@ -1029,7 +1037,10 @@ export const makeDispatcher = Effect.fn(function* (
     // such hold on its keys, whichever step got it.
     lastHold: (step: StepRef) => {
       const h = entries.has(stepId(step)) ? lastHolds.get(stepId(step)) : undefined;
-      return h?.wakes === true ? latest.get(JSON.stringify(h.keys)) : h;
+      if (h?.wakes !== true) return h;
+      const { until: _, ...own } = h;
+      const { since, until } = latest.get(JSON.stringify(h.keys)) ?? h;
+      return { ...own, since, ...(until === undefined ? {} : { until }) };
     },
     // The hold a ready step was offered again without, as by Try now, while
     // it waits for its turn.

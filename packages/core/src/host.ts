@@ -3076,6 +3076,7 @@ export const makeHost = (
     routeDownAfter: routes.downAfter,
     // Host liveness, a route's per host (routes.ts): a step's wait while
     // its host is quiet, and how its request to the host ended.
+    hostWait: routes.hostWait,
     hostGate: routes.hostGate,
     checkEnd: routes.checkEnd,
     hostEnded: routes.hostEnded,

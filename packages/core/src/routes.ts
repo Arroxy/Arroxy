@@ -231,6 +231,11 @@ export const makeRoutes = (
     if (q.passed !== undefined) return q.passed + PRESSED_FIRST;
     return q.checked + QUIET_WAITS[q.wait]!;
   };
+  // Whether the wait since a quiet host's last check is over.  Checked while
+  // the clock ran ahead, it is as soon as that is set right; a step may read
+  // its time a moment before another's check.
+  const isDue = (q: Quiet, at: Micros) =>
+    at < q.checked - QUIET_WAITS[0]! || at >= q.checked + QUIET_WAITS[q.wait]!;
   const quietHold = (key: string, q: Quiet, at: Micros, pressed = false): QuietHold => {
     const until = untilOf(q, at) as Micros | undefined;
     return {
@@ -244,15 +249,24 @@ export const makeRoutes = (
   // one brought a check before.  One that waits behind a trial has no time of
   // its own, and a pass of the queue may skip it for another that got a time,
   // which may be paused or removed before that comes: nothing else would wake it.
+  // Never before the clock reads that time: a step offered a hair early would
+  // get the same wait again, and no other wake.
   const wakeWhenDue = (key: string, q: Quiet) =>
     Effect.gen(function* () {
       const { checked } = q;
       const at = yield* now;
+      const due = untilOf(q, at) ?? at;
+      // Or once the clock was set back past it, when the step offered brings a
+      // check (`isDue`): ten seconds more than that asks, since the
+      // step reads the clock a moment later.
+      const most = QUIET_WAITS[q.wait]! + 2 * QUIET_WAITS[0]!;
+      const rest = Effect.map(now, (t) => (due - t > most ? 0 : Math.ceil(due - t)));
       yield* Effect.forkDetach(
         Effect.andThen(
-          Effect.sleep(
-            Duration.micros(BigInt(Math.max(0, Math.ceil((untilOf(q, at) ?? at) - at)))),
-          ),
+          Effect.gen(function* () {
+            for (let us = yield* rest; us > 0; us = yield* rest)
+              yield* Effect.sleep(Duration.micros(BigInt(us)));
+          }),
           Effect.suspend(() =>
             quiet.get(key) === q &&
             q.checked === checked &&
@@ -288,6 +302,60 @@ export const makeRoutes = (
       }
       yield* onKey(triedKey(key));
       yield* wakeWhenDue(key, q);
+    });
+  // Starts a quiet host's check, one a step brings at `at` and `stamp`, and
+  // answers the hold that step waits for its end with.
+  const startCheck = (
+    key: string,
+    q: Quiet,
+    at: Micros,
+    stamp: Micros,
+    pressed: boolean,
+    route: Route,
+    origin: string,
+  ) =>
+    Effect.gen(function* () {
+      q.checked = at;
+      q.passed = undefined;
+      q.pressed = pressed;
+      const end = (q.running = yield* Deferred.make<void>());
+      const held = quietHold(key, q, at, pressed);
+      yield* Effect.forkDetach(
+        Effect.ensuring(runCheck(key, q, stamp, route, origin), Deferred.succeed(end, undefined)),
+        { startImmediately: true },
+      );
+      return held;
+    });
+  const hostWait = (
+    route: Route,
+    origin: string,
+    at: Micros,
+    stamp: Effect.Effect<Micros>,
+    step: string,
+    tryAt?: Micros,
+  ): Effect.Effect<QuietHold | undefined> =>
+    Effect.gen(function* () {
+      const key = quietKey(route, origin);
+      const wait = () => {
+        const q = quiet.get(key);
+        if (q === undefined || q.trial === step) return undefined;
+        const pressed = (tryAt ?? -1) > q.stamp;
+        if (q.trial !== undefined || q.running !== undefined) {
+          if (pressed && q.running !== undefined) q.pressed = true;
+          return quietHold(key, q, at, pressed);
+        }
+        if (q.passed !== undefined) return undefined;
+        return pressed || isDue(q, at) ? { brings: q, pressed } : quietHold(key, q, at);
+      };
+      const first = wait();
+      if (first === undefined || !("brings" in first)) return first;
+      // A check answers a Try now made before it, even one the clock, set back
+      // since, puts later: else that step would bring check after check.
+      const stamped = Math.max(yield* stamp, tryAt ?? 0) as Micros;
+      // Another step may have brought the check meanwhile.
+      const then = wait();
+      if (then === undefined || !("brings" in then)) return then;
+      return yield* startCheck(key, then.brings, at, stamped, then.pressed, route, origin);
     });
   // The trial a step holds ends with no word on its host: its wait is over
   // now, so the next step offered checks the host again.
@@ -396,6 +464,11 @@ export const makeRoutes = (
         down.set(key, d);
         return yield* hold(route, d);
       }),
+    // The wait `hostGate` gives a step until a check passed, asked before the
+    // step queues for its site's turn or a slot: a check needs neither, and each
+    // step would move from the host's wait to theirs and back at every check.
+    // `stamp` is read only for a check the step brings.
+    hostWait,
     // Before a step's request to `origin` on `route`: its wait while the
     // host is quiet.  Once the wait since the last check is over, or the
     // step's Try now (`tryAt`, a stamp, read as every Try now is) has had
@@ -418,17 +491,15 @@ export const makeRoutes = (
       tryAt?: Micros,
     ): Effect.Effect<QuietHold | "tried" | undefined> =>
       Effect.gen(function* () {
+        const held = yield* hostWait(route, origin, at, Effect.succeed(stamp), step, tryAt);
+        if (held !== undefined) return held;
         const key = quietKey(route, origin);
         const q = quiet.get(key);
-        if (q === undefined || q.trial === step) return undefined;
+        if (q?.passed === undefined || q.trial === step) return undefined;
         const pressed = (tryAt ?? -1) > q.stamp;
-        if (q.trial !== undefined || q.running !== undefined) {
-          if (pressed && q.running !== undefined) q.pressed = true;
-          return quietHold(key, q, at, pressed);
-        }
         // Passed later than now: the clock was set back.
-        if (q.passed !== undefined) q.passed = Math.min(q.passed, at) as Micros;
-        if (q.passed !== undefined && at < q.passed + PASS_KEPT) {
+        q.passed = Math.min(q.passed, at) as Micros;
+        if (at < q.passed + PASS_KEPT) {
           if (q.pressed === true && !pressed && at < q.passed + PRESSED_FIRST)
             return quietHold(key, q, at);
           q.trial = step;
@@ -436,20 +507,7 @@ export const makeRoutes = (
           q.pressed = false;
           return pressed ? "tried" : undefined;
         }
-        // Checked while the clock ran ahead, it is due as soon as that is set
-        // right; a step may read its time a moment before another's check.
-        const waited = at < q.checked - QUIET_WAITS[0]! || at >= q.checked + QUIET_WAITS[q.wait]!;
-        if (!waited && !pressed) return quietHold(key, q, at);
-        q.checked = at;
-        q.passed = undefined;
-        q.pressed = pressed;
-        const end = (q.running = yield* Deferred.make<void>());
-        const held = quietHold(key, q, at, pressed);
-        yield* Effect.forkDetach(
-          Effect.ensuring(runCheck(key, q, stamp, route, origin), Deferred.succeed(end, undefined)),
-          { startImmediately: true },
-        );
-        return held;
+        return yield* startCheck(key, q, at, stamp, pressed, route, origin);
       }),
     // Until the check of `origin` on `route` that runs now, if any, ends.
     checkEnd: (route: Route, origin: string): Effect.Effect<void> =>
