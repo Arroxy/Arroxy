@@ -60,7 +60,13 @@ import { live, servesAgain, type Started } from "./life.ts";
 import { answerDialogs } from "./dialogs.ts";
 import { displayThere } from "./display.ts";
 import { installCommandOf, openInstallTerminal, thisComputer } from "./installTerminal.ts";
-import { configHome, launchedByLoginWindow, linuxAutostart, loginItem } from "./loginItem.ts";
+import {
+  applyLoginItem,
+  configHome,
+  launchedByLoginWindow,
+  linuxAutostart,
+  loginItem,
+} from "./loginItem.ts";
 import { applyMenuEntry, dataDirs, dataHome } from "./menuEntry.ts";
 import { oldArroxyArgs } from "./oldArroxy.ts";
 import { builtReporting, reportingArgs } from "./reporting.ts";
@@ -139,8 +145,10 @@ const inDock = (shows: boolean) => {
   if (shows) void app.dock.show();
   else app.dock.hide();
 };
-// Whether this start is hidden: asked so, or on macOS, whose login items
-// take no arguments, opened by the OS at login.
+// Whether this start is hidden: asked so, as a login asks (loginItem.ts),
+// or on macOS opened by the OS at login otherwise: reopened by it, or by the
+// main-app login item an earlier Arroxy registered, until this one's start
+// replaces that.
 const startsHidden = (async () =>
   process.argv.includes(HIDDEN) ||
   (process.platform === "darwin" &&
@@ -490,9 +498,7 @@ const assets = fileURLToPath(new URL("../assets/", import.meta.url));
 const appIcon = path.join(assets, "icon.png");
 
 // Start at login as the core's setting says, wherever a login can start
-// this app again (loginItem.ts).  Unless the setting was just turned on, an
-// item the user switched off in the system stays off: on Windows one that is
-// already right is left alone, since setting it again clears that.
+// this app again (loginItem.ts).
 let loginOn: boolean | undefined;
 const applyStartAtLogin = (on: boolean) => {
   const turnedOn = on && loginOn === false;
@@ -509,14 +515,11 @@ const applyStartAtLogin = (on: boolean) => {
       turnedOn,
       written: path.join(app.getPath("userData"), "login-entry"),
     });
-  else if (item._tag === "item") {
-    const how = {
-      ...(item.path === undefined ? {} : { path: item.path }),
-      args: [...item.args],
-    };
-    if (on && !turnedOn && app.getLoginItemSettings(how).openAtLogin) return;
-    app.setLoginItemSettings({ openAtLogin: on, ...how });
-  }
+  else if (item._tag === "item")
+    applyLoginItem(item, on, turnedOn, {
+      get: (of) => app.getLoginItemSettings(of),
+      set: (s) => app.setLoginItemSettings(s),
+    });
 };
 
 // The AppImage's own app-menu entry as the core's setting says, wherever

@@ -7,7 +7,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Configuration } from "electron-builder";
 import { RELEASE_FEED } from "../../core/src/feeds.ts";
-import { APP_ID, APP_NAME, MAC_COMMAND, PRODUCT_NAME } from "../src/identity.ts";
+import { APP_ID, APP_NAME, LOGIN_AGENT, MAC_COMMAND, PRODUCT_NAME } from "../src/identity.ts";
 import { SESSION_MODULE } from "../src/sessionBlock.ts";
 import type { Reporting } from "../src/reporting.ts";
 import type { Os, Package, Target } from "./packages.ts";
@@ -239,6 +239,16 @@ export const configuration = (
     extraResources: [
       // `extraResources` lands in `Contents/Resources`, MAC_COMMAND's first part.
       { from: fileURLToPath(new URL("arroxy.sh", import.meta.url)), to: MAC_COMMAND[1] },
+      // What the launch agent below runs: it opens the app hidden.
+      { from: fileURLToPath(new URL("login.cjs", import.meta.url)), to: "login.cjs" },
+    ],
+    // `extraFiles` lands in `Contents`: the launch agent a login starts the
+    // app hidden by (loginItem.ts, LOGIN_AGENT).
+    extraFiles: [
+      {
+        from: fileURLToPath(new URL("login-agent.plist", import.meta.url)),
+        to: `Library/LaunchAgents/${LOGIN_AGENT}`,
+      },
     ],
     extendInfo: {
       // Starts out of the Dock; `inDock` (main.ts) decides when it enters.

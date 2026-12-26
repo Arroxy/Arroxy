@@ -13,6 +13,15 @@
 export const APP_ID = "com.arroxy.app";
 
 /**
+ * The launch agent a macOS login starts this app hidden by: the property
+ * list the bundle ships in `Contents/Library/LaunchAgents`
+ * (packages/shell/package/login-agent.plist), which opens the app
+ * with `--hidden` and ends.  A main-app login item takes no arguments, and
+ * the Apple event that says it launched at login came at only some logins.
+ */
+export const LOGIN_AGENT = `${APP_ID}.login.plist`;
+
+/**
  * The name the package stages, which Electron and the packager derive the
  * app's own places from: Electron's default profile folder, the updater's
  * cache folder, the uninstaller's app-data folder, the Linux binary, a

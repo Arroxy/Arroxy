@@ -1,9 +1,9 @@
-// Start at login: the core's `start_at_login` setting, which the app
-// applies to the OS on each change and checks at each start (ARCHITECTURE.md,
-// Daemon, "Start at login applies").  macOS and Windows keep it as a login
-// item, which main.ts sets through Electron; Linux as an XDG autostart
-// entry, written here.  Node only, so tests run it with a config folder of
-// their own.
+// Start at login: the core's `start_at_login` setting, which the app applies
+// to the OS on each change and checks at each start (ARCHITECTURE.md, Daemon,
+// "Start at login applies").  Windows keeps it as a login item and macOS as a
+// launch agent of the bundle's, which main.ts sets through Electron; Linux as
+// an XDG autostart entry, written here.  Node only, so tests run it with a
+// config folder of their own.
 
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
@@ -15,17 +15,23 @@ import {
   loginUnsupported,
   thisComputer,
 } from "@arroxy/os/installKind";
-import { APP_ID, PRODUCT_NAME } from "./identity.ts";
+import { APP_ID, LOGIN_AGENT, PRODUCT_NAME } from "./identity.ts";
 
 /**
  * How a login starts this app, hidden in the tray: the OS's login item
  * (`path` already quoted for Windows' Run key, which Electron writes as
- * given), an XDG autostart entry's Exec line, or none where a login can't
- * start this app again, with why (`loginUnsupported`).
+ * given; on macOS the bundle's launch agent `LOGIN_AGENT`), an XDG
+ * autostart entry's Exec line, or none where a login can't start this app
+ * again, with why (`loginUnsupported`).
  */
 export type LoginItem =
   | { readonly _tag: "none"; readonly reason: LoginUnsupported }
-  | { readonly _tag: "item"; readonly path?: string; readonly args: ReadonlyArray<string> }
+  | {
+      readonly _tag: "item";
+      readonly path?: string;
+      readonly args: ReadonlyArray<string>;
+      readonly agent?: string;
+    }
   | { readonly _tag: "autostart"; readonly exec: string };
 
 export const loginItem = (h: {
@@ -48,14 +54,60 @@ export const loginItem = (h: {
   });
   const reason = loginUnsupported({ ...h, install });
   if (reason !== undefined) return { _tag: "none", reason };
-  // A login item on macOS takes no arguments; main.ts asks who launched
-  // the app (`launchedByLoginWindow`).
-  if (h.platform === "darwin") return { _tag: "item", args: [] };
+  // The agent passes `--hidden` itself (`LOGIN_AGENT`).
+  if (h.platform === "darwin") return { _tag: "item", args: [], agent: LOGIN_AGENT };
   // A portable build and an AppImage start as the file the user has, never
   // the copy that runs.
   const exe = "file" in install ? install.file : h.execPath;
   if (h.platform === "win32") return { _tag: "item", path: `"${exe}"`, args: [HIDDEN] };
   return { _tag: "autostart", exec: [exe, HIDDEN].map(execWord).join(" ") };
+};
+
+/** The OS's login items, as Electron's `app` keeps them on macOS and Windows. */
+export interface LoginItems {
+  readonly get: (of: LoginItemOf) => { readonly openAtLogin: boolean; readonly status?: string };
+  readonly set: (s: LoginItemOf & { readonly openAtLogin: boolean }) => void;
+}
+/** One of them: by default the app itself, on Windows as `path` with `args`. */
+type LoginItemOf = {
+  readonly type?: "agentService";
+  readonly serviceName?: string;
+  readonly path?: string;
+  readonly args?: Array<string>;
+};
+
+/**
+ * Turns `item` on or off in the OS's login items.  Unless the setting was just
+ * `turnedOn`, one the user switched off in the system stays off: one already
+ * there is left alone, since setting it again clears that on Windows, and a
+ * macOS agent isn't added beside an earlier Arroxy's item, the app itself,
+ * that was switched off.  Otherwise the agent, once macOS has it on, replaces
+ * that item, so a login starts the app once.  An agent switched off in System
+ * Settings can be turned on only there.
+ */
+export const applyLoginItem = (
+  item: Extract<LoginItem, { _tag: "item" }>,
+  on: boolean,
+  turnedOn: boolean,
+  items: LoginItems,
+) => {
+  const kept = on && !turnedOn;
+  if (item.agent === undefined) {
+    const own = { ...(item.path === undefined ? {} : { path: item.path }), args: [...item.args] };
+    if (kept && items.get(own).openAtLogin) return;
+    return items.set({ openAtLogin: on, ...own });
+  }
+  const agent = { type: "agentService", serviceName: item.agent } as const;
+  // Never added, macOS says either of one.
+  const added = (of: LoginItemOf) =>
+    !["not-registered", "not-found"].includes(items.get(of).status ?? "not-found");
+  if (!on) {
+    for (const own of [{}, agent]) if (added(own)) items.set({ openAtLogin: false, ...own });
+    return;
+  }
+  if (kept && items.get({}).status === "requires-approval") return;
+  if (!kept || !added(agent)) items.set({ openAtLogin: true, ...agent });
+  if (added({}) && items.get(agent).status === "enabled") items.set({ openAtLogin: false });
 };
 
 /**
@@ -156,8 +208,8 @@ const lsappinfo = (args: ReadonlyArray<string>) =>
  * asked for each launch (`lsappinfo`'s `LSParentASN`), and a person's open
  * from Finder, the Dock or `open` records another or none.  Electron's
  * `wasOpenedAtLogin` reads the launch's Apple event instead, which the
- * SMAppService login item it registers carries at only some logins.  False
- * when `lsappinfo` doesn't answer, so the window shows.
+ * main-app login item it registered in earlier versions carried at only some
+ * logins.  False when `lsappinfo` doesn't answer, so the window shows.
  */
 export const launchedByLoginWindow = async (
   pid: number,
