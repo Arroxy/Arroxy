@@ -434,6 +434,15 @@ export interface SubtitlesGot {
   readonly listTask?: string;
   readonly source: Source;
 }
+// Whether subtitles that come go into files, inside the video or both, as the
+// two switches and the languages named say together.  `layer`: the first that
+// sets a switch, `shipped` where none does.
+export interface SubtitlesPlaced {
+  readonly value: "files" | "inside" | "both";
+  readonly layer: LayerCode;
+  readonly listTask?: string;
+  readonly source: Source;
+}
 
 // One resolved choice, as `plan` and `get` report it.  `value` is absent
 // when this core doesn't act on the choice yet (`not_built`).  `beneath` is
@@ -452,7 +461,10 @@ export interface Choice {
   // layers below give (`beneath`, what unsetting it gives).
   readonly none?: true;
   // On `subtitles.languages` alone: what the subtitles come to.
-  readonly subtitles?: SubtitlesGot & { readonly beneath?: SubtitlesGot };
+  readonly subtitles?: SubtitlesGot & {
+    readonly beneath?: SubtitlesGot;
+    readonly where?: SubtitlesPlaced & { readonly beneath?: SubtitlesPlaced };
+  };
   readonly beneath?: Resolved<unknown>;
   // A question asks it; the value, layer and source above are then its
   // preselection.  `layer`: the one that set `ask` or `"*": "ask"`; `why`,
@@ -764,7 +776,9 @@ const subtitlesNamedIn = (levels: ReadonlyArray<Level>): Level | undefined => {
 };
 // What the choices about subtitles come to in `levels`, and `beneath`, what
 // unsetting the languages and exact tracks gives where the layer that decides
-// names either.  `kind`: what the download makes, where a layer says it: an
+// names either, and its switches with them where they alone would keep
+// subtitles on.  `where` says it of the switches, with `beneath` what unsetting
+// both gives.  `kind`: what the download makes, where a layer says it: an
 // audio file has none, and a download of subtitles alone always some.
 const subtitlesIn = (
   levels: ReadonlyArray<Level>,
@@ -798,27 +812,74 @@ const subtitlesIn = (
         "automatic",
     };
   };
+  const without = (ls: ReadonlyArray<Level>, at: number, keys: ReadonlyArray<string>) =>
+    ls.with(at, {
+      ...ls[at]!,
+      values: Object.fromEntries(
+        Object.entries(ls[at]!.values ?? {}).filter(([k]) => !keys.includes(k)),
+      ),
+    });
+  // Subtitles that are all the download makes go nowhere else.
+  const besides = !madeKinds.includes(kind as Made) || kindActs("extras.subtitles", kind as Made);
+  const placed = (
+    ls: ReadonlyArray<Level>,
+  ): (SubtitlesPlaced & { readonly at: number }) | undefined => {
+    if (!besides || read(ls).value === "off") return undefined;
+    const on = (key: string) => giversOf(ls, key)[0]?.value === true;
+    const inside = on("embed.subtitles");
+    const files = on("extras.subtitles") || subtitlesNamedIn(ls) !== undefined;
+    const at = ls.findIndex(
+      (l) =>
+        l.layer !== "started" &&
+        l.layer !== "shipped" &&
+        subtitleSwitches.some((k) => gives(k, l.values?.[k])),
+    );
+    const by = ls[at];
+    return {
+      at,
+      value: inside ? (files ? "both" : "inside") : "files",
+      layer: by?.layer ?? "shipped",
+      ...(by?.listTask === undefined ? {} : { listTask: by.listTask }),
+      source:
+        by?.source(subtitleSwitches.find((k) => gives(k, by.values?.[k])) ?? "extras.subtitles") ??
+        "automatic",
+    };
+  };
+  const where = (): { readonly where?: NonNullable<Choice["subtitles"]>["where"] & object } => {
+    const now = placed(levels);
+    if (now === undefined) return {};
+    const { at, ...said } = now;
+    // What a started step recorded holds over no layer's switches once they go.
+    const unstarted = levels.filter((l) => l.layer !== "started");
+    const set = at < 0 ? -1 : unstarted.indexOf(levels[at]!);
+    const under = set < 0 ? undefined : placed(without(unstarted, set, subtitleSwitches));
+    if (under === undefined) return { where: said };
+    const { at: _, ...beneath } = under;
+    return { where: { ...said, beneath } };
+  };
   const { at, ...now } = read(levels);
   const by = levels[at];
-  if (by === undefined) return now;
-  if (!subtitleNames.some((k) => gives(k, by.values?.[k]))) return now;
-  const values = Object.fromEntries(
-    Object.entries(by.values ?? {}).filter(([k]) => !subtitleNames.includes(k)),
-  );
-  const { at: _, ...beneath } = read(levels.with(at, { ...by, values }));
-  return { ...now, beneath };
+  if (by === undefined || !subtitleNames.some((k) => gives(k, by.values?.[k])))
+    return { ...now, ...where() };
+  // Subtitles only this layer's switches would keep on are its own doing: beneath it they are off.
+  const alone = read(without(levels, at, subtitleSays));
+  const { at: _, ...beneath } =
+    alone.value === "off" ? alone : read(without(levels, at, subtitleNames));
+  return { ...now, ...where(), beneath };
 };
 /**
  * `patch`, an edit of a layer holding `base`, with what naming subtitles
  * takes back: languages named, none included, clear the layer's own exact
  * tracks, and languages or exact tracks its switches set to off, each unless
  * the patch says it.  So languages picked always come, over a profile whose
- * switches are off too.  Unsetting them clears nothing else.
+ * switches are off too.  A layer with one switch on keeps the other off: its
+ * subtitles come, where it says.  Unsetting them clears nothing else.
  */
 export const subtitlesWrite = (base: Obj, patch: Obj): Obj => {
   const names = (k: string) => patch[k] !== null && gives(k, patch[k]);
+  const on = subtitleSwitches.some((k) => (patch[k] === undefined ? base[k] : patch[k]) === true);
   const cleared = [
-    ...(subtitleNames.some(names) ? subtitleSwitches.filter((k) => base[k] === false) : []),
+    ...(!on && subtitleNames.some(names) ? subtitleSwitches.filter((k) => base[k] === false) : []),
     ...(names("subtitles.languages") ? ["subtitles.tracks"] : []),
   ].filter((k) => base[k] !== undefined && patch[k] === undefined);
   return cleared.length === 0

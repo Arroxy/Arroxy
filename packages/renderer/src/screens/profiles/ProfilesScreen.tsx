@@ -7,7 +7,6 @@
 // record. A user's own profile is deleted by the same `remove` that hides a
 // built-in: either way it is kept out of sight, never erased (see docs/adr/0009-choices-in-layers-kept-in-the-core.md), so the
 // downloads that follow it keep working and it can come back.
-import { codeKey } from "@arroxy/client/text";
 import { OneLine } from "@/components/coded";
 import { useMainFoot } from "@/components/main-foot";
 import { byOrder } from "@arroxy/client/profiles";
@@ -77,6 +76,7 @@ import { IconPicker } from "./IconPicker";
 import { Label } from "@/components/ui/label";
 import { ListGrid, ListSection, selectedRowOf, useListRow } from "@/components/list-grid";
 import { ListPage } from "@/components/list-page";
+import { choiceNames } from "@/view/value";
 
 // A header button's long words wrap inside it rather than run past a narrow page.
 const wraps = "h-auto min-h-6 max-w-full min-w-0 shrink py-1 text-start whitespace-normal";
@@ -307,10 +307,9 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
   const remove = p.actions.find((a) => a.code === "remove");
   const canUse = !restore && !active;
   const makeAll = makeAllDefaults(p.actions);
-  const choiceNames = (keys: ReadonlyArray<string>) =>
-    x.lists().format(keys.map((k) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k })));
+  const namesOf = (keys: ReadonlyArray<string>) => x.lists().format(choiceNames(x, keys));
   const makeHint =
-    makeAll && x.t("choices.makeTheseDefaultsHint", { choices: choiceNames(makeRows(makeAll)) });
+    makeAll && x.t("choices.makeTheseDefaultsHint", { choices: namesOf(makeRows(makeAll)) });
   // Each of the header's buttons goes once pressed, so focus moves to its menu.
   const useForNew = () => {
     s.setPrefs({ activeProfile: p.ref.key });
@@ -320,7 +319,7 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
     void act(a).then((r) => {
       // `act` has said why where it was refused.
       if (!r || unsavedIn(r)) return;
-      const choices = choiceNames(takenIn(r));
+      const choices = namesOf(takenIn(r));
       s.toast(savedToast(r, { key: "choices.madeTheseDefaults", values: { choices } }));
       // Never from where the person went meanwhile.
       if ([button, document.body].includes(document.activeElement as HTMLElement))

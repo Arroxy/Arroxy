@@ -35,9 +35,10 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
       "subtitles",
       [
         "subtitles.languages",
+        // The two that say where subtitles go, which a client may show as one.
+        "extras.subtitles",
         "embed.subtitles",
         "embed.showSubtitles",
-        "extras.subtitles",
         "subtitles.sources",
         "subtitles.format",
         "subtitles.place",

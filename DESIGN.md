@@ -478,6 +478,8 @@ A choice that can't matter here has no row, pinned or not: a video's download ha
 The filters on kind of media, size and language judge a video's own parts too, so one that is set shows undimmed.
 The line of the layers, lowest first, is the key to the rows' colours: it stands under the search, over the rows it explains, and stays there while they scroll or the search narrows them.
 A search stands on top, but where the screen has one of its own, such as Settings: it finds a choice by its name, a value or another word people use for it, one that does nothing now too, and shows the live row.
+A question with one answer is one row, however many choices the core keeps for it: where subtitles go (as separate files, inside the video, or both) stands under Subtitles, which alone says that none come, and is gone while they are off.
+Ruled out: a switch for each place, which read as able to contradict each other, and with both off left a language that downloads nothing.
 A value that takes more than a menu (a range, a name pattern, languages) opens from the value, so every row stays one line high, and every control has one width, so their edges make one column.
 Why: a person who came to change the quality met sixty rows, each with a sentence and links of its own, and couldn't tell which mattered.
 

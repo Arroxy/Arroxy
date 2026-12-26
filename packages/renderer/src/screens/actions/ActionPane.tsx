@@ -70,7 +70,7 @@ export function ActionPane({
   const planned = answer.plan?.planned[0];
   const outcome = planned?.outcome;
   const beneath = actionBeneath(
-    beneathFrom(answer, planned?.choices, "add", layerName),
+    beneathFrom(answer, planned?.choices, "add", layerName, undefined, undefined, true),
     ownChoices(action),
     label(action),
   );

@@ -1153,6 +1153,11 @@
       "entries": "This list and every download it adds",
       "unknown": "This download, and every download it adds if its link turns out to be a list"
     },
+    "SubtitlesWhere": {
+      "files": "As separate files",
+      "inside": "Inside the video",
+      "both": "Both"
+    },
     "ChoiceKey": {
       "kind": "What to download",
       "quality": {
@@ -1176,7 +1181,7 @@
         "languages": "Subtitles",
         "sources": "Who made the subtitles",
         "format": "Subtitle format",
-        "place": "Where subtitle files go",
+        "place": "Folder for subtitle files",
         "tracks": "Subtitle tracks"
       },
       "embed": {

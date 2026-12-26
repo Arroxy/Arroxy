@@ -3583,6 +3583,10 @@
       "text": "Videos, no Shorts",
       "note": "Value of the Channel tabs option when only a channel's ordinary videos are taken. Shorts is YouTube's name for its short vertical videos."
     },
+    "whereSubtitlesGo": {
+      "text": "Where subtitles go",
+      "note": "Name of a setting, under “Subtitles” (which says whether they come and in which languages): its values are As separate files, Inside the video and Both. Row label in download or profile settings, and the setting's name in lists of what was changed."
+    },
     "bySwitches": {
       "text": "From the choices in the Subtitles section",
       "note": "Sentence saying where the Subtitles option's value comes from: from the more detailed subtitle options in the section headed Subtitles on the same screen (choices.group.subtitles). Use the same word as that heading."

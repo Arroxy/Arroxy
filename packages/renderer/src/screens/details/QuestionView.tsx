@@ -106,6 +106,15 @@ import {
 import { holdAsks, type questionOf, statusOf, waitOf } from "@/view/task";
 import { ToneIcon, useStatusText } from "@/components/task-bits";
 import { Label } from "@/components/ui/label";
+import {
+  insideSwitch,
+  named,
+  switchesFor,
+  whereOf,
+  whereRow,
+  wheres,
+  whereSwitches,
+} from "@/view/subtitlesWhere";
 
 // What a file's question leaves out: all but its folder, its name being asked above.
 const allButPlace: ReadonlySet<Key> = new Set(
@@ -952,6 +961,31 @@ export function QuestionView({
         set: (v) => answerRow(i, p.choice as Key, v),
       };
     });
+  // Both subtitle switches asked are one row, which answers both; none while subtitles are off,
+  // which the languages' row says.
+  const files = asked[whereRow];
+  const inside = asked[insideSwitch];
+  const noneAnswered = !tracksSet && same(asked["subtitles.languages"]?.value, []);
+  if (files !== undefined && inside !== undefined) {
+    const place = (a: Asked, b: Asked, of: "value" | "suggested") =>
+      whereOf(a[of] === true, b[of] === true);
+    delete asked[insideSwitch];
+    delete asked[whereRow];
+    if (!noneAnswered && place(files, inside, "value") !== undefined)
+      asked[whereRow] = {
+        value: place(files, inside, "value"),
+        suggested: place(files, inside, "suggested"),
+        changed: files.changed || inside.changed,
+        options: wheres,
+        own: files.own || inside.own,
+        set: (v) => {
+          const next = [...picks];
+          for (const [k, w] of Object.entries(switchesFor(v)))
+            next[choiceAt(k)] = w === undefined ? undefined : { value: w };
+          setPicks(tidy(next));
+        },
+      };
+  }
   // A quiet look-up draws no asked rows: its editor's rows are the layer's, as they were.  Which
   // entries or how many is asked above the editor, and the layer holds only that it is to be asked.
   const unasked = new Set(
@@ -964,9 +998,19 @@ export function QuestionView({
   const answerRow = (i: number, key: Key, v: unknown) => {
     const next = [...picks];
     next[i] = v === undefined ? undefined : { value: v };
-    // Languages picked are the later word over a switch turned off before them.
-    if (key === "subtitles.languages" && v !== undefined && !same(v, []))
-      for (const k of ["embed.subtitles", "extras.subtitles"]) {
+    // Languages picked are the later word over switches turned off before them, but where one is
+    // on: it says where they go.
+    if (
+      key === "subtitles.languages" &&
+      v !== undefined &&
+      !same(v, []) &&
+      !whereSwitches.some((k) => {
+        const p = q.prompts[choiceAt(k)];
+        const preselected = p?._tag === "choice" ? p.preselected : undefined;
+        return (next[choiceAt(k)] ? next[choiceAt(k)]!.value : preselected) === true;
+      })
+    )
+      for (const k of whereSwitches) {
         const j = choiceAt(k);
         if (j >= 0 && next[j]?.value === false) next[j] = undefined;
       }
@@ -1569,7 +1613,9 @@ function TaskChoicesOf({
       ) : (
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span className="size-1.5 rounded-full bg-primary" aria-hidden />
-          {answer.named.size ? x.t("question.changed", { count: answer.named.size }) : null}
+          {answer.named.size
+            ? x.t("question.changed", { count: named([...answer.named]).length })
+            : null}
           <Button variant="outline" size="xs" onClick={back}>
             {x.t("question.undoChanges")}
           </Button>
@@ -1615,6 +1661,8 @@ function TaskChoicesOf({
           layerName,
           undefined,
           t.handed,
+          // One switch asked alone is no pair: each stands for itself.
+          asked?.[insideSwitch] !== undefined || typeof asked?.[whereRow]?.value === "boolean",
         )}
         profileKey={t.readsProfile}
         notes={notes}

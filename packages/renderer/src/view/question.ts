@@ -11,6 +11,7 @@ import { actsUnder, unaskedActsUnder } from "@arroxy/client/question";
 import { arroxys, isAccepted, perInput } from "./choices";
 import type { Task } from "../store";
 import { questionOf } from "./task";
+import { insideSwitch, whereOf, whereRow } from "./subtitlesWhere.ts";
 
 type Question = NonNullable<ReturnType<typeof questionOf>>;
 export type Prompt = Question["prompts"][number];
@@ -34,7 +35,8 @@ const placeOf = (prompts: ReadonlyArray<Prompt>, choice: string) =>
 
 /**
  * What the draft gives a choice: its pick, and subtitles as files where
- * languages are picked and neither switch is, as the core reads such an answer.
+ * languages are picked and neither switch is, or is on as the core
+ * preselected it, as the core reads such an answer.
  */
 export const pickedIn =
   (prompts: ReadonlyArray<Prompt>, picks: Drafted) =>
@@ -44,7 +46,10 @@ export const pickedIn =
     return choice === "extras.subtitles" &&
       named !== undefined &&
       !same(named, []) &&
-      ![...switches].some((k) => of(k) !== undefined)
+      ![...switches].some((k) => {
+        const p = prompts[placeOf(prompts, k)];
+        return of(k) !== undefined || (p?._tag === "choice" && p.preselected === true);
+      })
       ? { value: true }
       : of(choice);
   };
@@ -128,19 +133,43 @@ const readResolved = (t: Task): Task["resolved"] => {
     readonly value?: unknown;
     readonly source?: string;
     readonly inactive?: unknown;
-    readonly subtitles?: { readonly value?: unknown };
+    readonly subtitles?: {
+      readonly value?: unknown;
+      readonly where?: { readonly value?: unknown };
+    };
+  };
+  // Where subtitles that come go under the answer: each switch as picked, else as preselected,
+  // else as a layer sets it; files where neither is on, as the core puts languages named alone.
+  const goTo = () => {
+    const rowOf = (k: string) => (t.resolved as { readonly [k: string]: Row | undefined })[k];
+    const on = (k: string) => {
+      const p = q.prompts[at(k)];
+      const pick = picks[at(k)];
+      if (pick !== undefined) return pick.value === true;
+      return p?._tag === "choice"
+        ? p.preselected === true
+        : rowOf(k)?.value === true && !arroxys(rowOf(k));
+    };
+    // Subtitles that are all the download makes go nowhere else.
+    const p = q.prompts[at("kind")];
+    const kind =
+      picks[at("kind")]?.value ?? (p?._tag === "choice" ? p.preselected : rowOf("kind")?.value);
+    return kind === "subtitles" || kind === "transcript"
+      ? undefined
+      : (whereOf(on(whereRow), on(insideSwitch)) ?? "files");
   };
   // What the subtitles come to under the answer, in place of the core's word under the preselection.
-  const come = (row: Row, on: boolean): Row =>
-    row.subtitles === undefined
-      ? row
-      : {
-          ...row,
-          subtitles: {
-            ...row.subtitles,
-            value: on && !same(row.value, []) ? row.value : "off",
-          },
-        };
+  const come = (row: Row, on: boolean): Row => {
+    if (row.subtitles === undefined) return row;
+    const { where: was, ...subtitles } = row.subtitles;
+    if (!on || same(row.value, [])) return { ...row, subtitles: { ...subtitles, value: "off" } };
+    const to = goTo();
+    const where =
+      to === undefined || to === was?.value
+        ? was
+        : { value: to, layer: "task", source: "set", ...(was && { beneath: was }) };
+    return { ...row, subtitles: { ...subtitles, value: row.value, ...(where && { where }) } };
+  };
   const now = (k: string, r: Row): Row | undefined => {
     const i = at(k);
     // A saved pick is the person's answer, which Download writes to the task's own layer.

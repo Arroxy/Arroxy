@@ -9,8 +9,17 @@ import { describe, expect, it } from "vitest";
 import i18next from "i18next";
 import ICU from "i18next-icu";
 import { catalogs } from "@arroxy/client/catalogs";
+import { withPin } from "@arroxy/client/pins";
+import { nothingOff } from "@arroxy/contract/areas";
 import en from "../src/locales/en.json" with { type: "json" };
-import { beneathFrom, beneathOf, typedValue } from "../src/view/choices.ts";
+import { editorOf } from "../src/view/choiceEditor.ts";
+import {
+  beneathFrom,
+  beneathOf,
+  type Draft,
+  typedValue,
+  withSubtitles,
+} from "../src/view/choices.ts";
 import { exactText, valueText } from "../src/view/value.ts";
 
 // Hand-written resolved choices, modeled on what `plan` answers for a draft add.
@@ -232,6 +241,240 @@ describe("how a choice's value reads", () => {
     expect(valueText(x, "names.item", "{track|place:02} {title}")).toBe(
       "‹track number or place in the list› ‹title›",
     );
+  });
+});
+
+describe("where subtitles go is one row over the two switches", () => {
+  const i18n = i18next.createInstance();
+  void i18n.use(ICU).init({
+    lng: "en",
+    resources: { en: { translation: { ...en, code: catalogs.en } } },
+    initAsync: false,
+  });
+  const x = {
+    t: i18n.t.bind(i18n),
+    has: (k: string) => i18n.exists(k),
+    lang: "en",
+    number: String,
+    code: (kind: string, c: { readonly code: string }) => `${kind}.${c.code}`,
+    name: { profile: (p: string) => p },
+  } as never;
+  const given = (layer: string, value: unknown) => ({
+    value,
+    layer,
+    source: layer === "shipped" ? "automatic" : "set",
+    reason: reason(layer),
+  });
+  /** What the core resolves: whether the subtitles come, what the switches read, and what they come to. */
+  const core = (
+    files: object,
+    inside: object,
+    subtitles: {
+      readonly value: unknown;
+      readonly layer: string;
+      readonly where?: object;
+      readonly beneath?: object;
+    },
+    languages: object = {},
+  ) =>
+    resolved({
+      kind: given("shipped", "video"),
+      "extras.subtitles": files,
+      "embed.subtitles": inside,
+      "subtitles.languages": {
+        ...given("defaults", ["de"]),
+        ...languages,
+        subtitles: { source: "set", ...subtitles },
+      },
+    });
+  const editor = (values: object, choices: never, layer: "add" | "profile", query?: string) => {
+    const written: Array<object> = [];
+    const e = editorOf(x, {
+      values: values as Draft,
+      off: nothingOff,
+      onChange: (v) => written.push(v),
+      below: beneathOf(choices, layer, name),
+      here: layer === "add" ? "download" : "profile",
+      edit: () => {},
+      query,
+    });
+    const lines = [...e.lead, ...e.sections.flatMap((s) => s.lines)];
+    const at = (label: string) => lines.find((l) => l.label === label);
+    return { e, at, written, place: at("Where subtitles go") };
+  };
+  const place = (value: string, layer: string, beneath?: object) => ({
+    value,
+    layer,
+    source: layer === "shipped" ? "automatic" : "set",
+    ...(beneath && { beneath }),
+  });
+
+  // Separate files for this download alone, over a profile that puts them inside, in your
+  // defaults' German.
+  const filesHere = core(
+    given("add", true),
+    { ...given("add", false), beneath: { value: true, layer: "profile", source: "set" } },
+    {
+      value: ["de"],
+      layer: "add",
+      where: place("files", "add", place("inside", "profile")),
+    },
+  );
+  it("says what the two come to over every layer, marks it as the layer's that set either, and names what lies beneath", () => {
+    const here = editor({ "extras.subtitles": true, "embed.subtitles": false }, filesHere, "add");
+    expect(here.place).toMatchObject({
+      text: "As separate files",
+      tone: "download",
+      unset: { text: "Inside the video" },
+    });
+    // A profile saved with files alone, over defaults that put them inside.
+    const one = editor(
+      { "extras.subtitles": true },
+      core(given("profile", true), given("defaults", true), {
+        value: ["de"],
+        layer: "profile",
+        where: place("both", "profile", place("inside", "defaults")),
+      }),
+      "profile",
+    );
+    expect(one.place).toMatchObject({ text: "Both", tone: "profile" });
+    for (const r of [here, one])
+      for (const label of ["Subtitles inside the video file", "Subtitles as separate files"])
+        expect(r.at(label)).toBeUndefined();
+  });
+
+  it("writes both switches at once, takes both back, and shows a pick before the core has read it", () => {
+    const { place: row, written } = editor({}, filesHere, "add");
+    for (const v of ["files", "inside", "both", undefined]) row!.set(v);
+    expect(written).toEqual([
+      { "extras.subtitles": true, "embed.subtitles": false },
+      { "extras.subtitles": false, "embed.subtitles": true },
+      { "extras.subtitles": true, "embed.subtitles": true },
+      {},
+    ]);
+    expect(editor(written[1]!, filesHere, "add").place).toMatchObject({ text: "Inside the video" });
+  });
+
+  it("is gone while subtitles are off, which the Subtitles row says and turns round, though the switches say it: a search for either's name finds that row", () => {
+    const off = { "extras.subtitles": false, "embed.subtitles": false };
+    const {
+      place: row,
+      at,
+      written,
+    } = editor(
+      off,
+      core(given("add", false), given("add", false), { value: "off", layer: "add" }),
+      "add",
+    );
+    expect(row).toBeUndefined();
+    expect(at("Subtitles")).toMatchObject({ text: "Off" });
+    at("Subtitles")!
+      .acts.find((a) => a.code === "undo")!
+      .run();
+    at("Subtitles")!.set(["de"]);
+    expect(written).toEqual([{}, { "subtitles.languages": ["de"] }]);
+    const found = editor(
+      off,
+      core(given("add", false), given("add", false), { value: "off", layer: "add" }),
+      "add",
+      "inside the video file",
+    ).e.found!.lines.map((l) => l.label);
+    expect(found).toContain("Subtitles");
+    expect(found).not.toContain("Where subtitles go");
+  });
+
+  it("stands aside on a finished file, whose Embed is the one switch", () => {
+    const e = editorOf(x, {
+      values: {},
+      off: nothingOff,
+      onChange: () => {},
+      below: beneathOf(filesHere, "add", name, [], true),
+      lead: ["embed.subtitles"],
+      edit: () => {},
+    });
+    expect(e.lead.map((l) => l.label)).toEqual(["Subtitles inside the video file"]);
+  });
+
+  it("keeps separate files alone as languages are picked, so an inside beneath doesn't come back, also where the layer only says not inside", () => {
+    const files = { "extras.subtitles": true, "embed.subtitles": false };
+    for (const values of [files, { "embed.subtitles": false }]) {
+      const { at, written } = editor(values, filesHere, "add");
+      at("Subtitles")!.set(["en"]);
+      expect(written).toEqual([{ ...files, "subtitles.languages": ["en"] }]);
+    }
+  });
+
+  it("goes back to off as the subtitles picked here are undone, though this layer says where they go", () => {
+    const values = {
+      "subtitles.languages": ["de"],
+      "extras.subtitles": false,
+      "embed.subtitles": true,
+    };
+    const { at, written } = editor(
+      values,
+      core(given("add", false), given("add", true), {
+        value: ["de"],
+        layer: "add",
+        beneath: { value: "off", layer: "shipped", source: "automatic" },
+        where: place("inside", "add", place("files", "shipped")),
+      }),
+      "add",
+    );
+    at("Subtitles")!
+      .acts.find((a) => a.code === "undo")!
+      .run();
+    expect(written).toEqual([{}]);
+  });
+
+  // Just this once's Off over a profile that has none: German inside, picked before, goes whole.
+  it("is off once Off is picked where the profile has none, though the switches said inside", () => {
+    const paste = {
+      "subtitles.languages": ["de"],
+      "extras.subtitles": false,
+      "embed.subtitles": true,
+    } as Draft;
+    expect(withSubtitles(paste, [], { where: "inside", under: "off", inherits: true })).toEqual({});
+  });
+
+  it("stays in sight in a profile that makes audio, as a value it keeps for videos, also once its languages are undone", () => {
+    const no = { inactive: { code: "not_for_kind", message: "", params: { kind: "audio" } } };
+    const files = { kind: "audio", "extras.subtitles": true, "embed.subtitles": false };
+    const { e, written } = editor(
+      { ...files, "subtitles.languages": ["de"] },
+      core(
+        { ...given("profile", true), ...no },
+        { ...given("profile", false), ...no },
+        {
+          value: "off",
+          layer: "profile",
+          beneath: { value: "off", layer: "defaults", source: "set" },
+        },
+        no,
+      ),
+      "profile",
+    );
+    expect(e.kept.map((l) => [l.label, l.text])).toContainEqual([
+      "Where subtitles go",
+      "As separate files",
+    ]);
+    e.kept.find((l) => l.label === "Subtitles")!.set(undefined);
+    expect(written).toEqual([files]);
+  });
+
+  it("takes a pin of either switch as its own, and unpinning it takes both off", () => {
+    const old = { pinned: ["embed.subtitles", "loudness"] };
+    const e = editorOf(x, {
+      values: {},
+      off: nothingOff,
+      onChange: () => {},
+      below: beneathOf(filesHere, "add", name),
+      pins: { pins: old, pin: () => {} },
+      edit: () => {},
+    });
+    expect(e.lead.map((l) => l.label)).toContain("Where subtitles go");
+    expect(withPin(old, { choice: "extras.subtitles", on: false, kind: "video" }).pinned).toEqual([
+      "loudness",
+    ]);
   });
 });
 

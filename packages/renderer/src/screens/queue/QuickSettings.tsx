@@ -25,7 +25,6 @@ import {
   RotateCcw,
   SlidersVertical,
 } from "lucide-react";
-import { codeKey } from "@arroxy/client/text";
 import { offChoice } from "@arroxy/contract/areas";
 import { choiceGroups, offeredValues, quickSettings } from "@arroxy/client/choices";
 import { Button } from "@/components/ui/button";
@@ -75,6 +74,18 @@ import { usePins } from "@/view/pins";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { useLineText } from "@/view/refused";
 import type { LineId, PasteSite, ProfileLine } from "@/view/siteProfile";
+import {
+  asOneRow,
+  insideSwitch,
+  subtitlesUnder,
+  type SwitchesRead,
+  whereIn,
+  whereRow,
+  wheres,
+  whereSwitches,
+  withWhere,
+} from "@/view/subtitlesWhere";
+import { choiceNames } from "@/view/value";
 import { PerSitePicker, ProfileWhy, useChip, useScope, useYours } from "./SiteProfile";
 
 type Choices = Plan["planned"][number]["choices"];
@@ -85,6 +96,7 @@ type Resolved = {
   readonly inactive?: unknown;
   readonly beneath?: { readonly value?: unknown };
   readonly subtitles?: Got & { readonly beneath?: Got };
+  readonly read?: SwitchesRead;
 };
 /** What the subtitles come to, as the core says it: `off`, or their languages. */
 type Got = { readonly value: unknown; readonly layer: string };
@@ -96,7 +108,9 @@ const icons: { readonly [k: string]: LucideIcon } = {
   folder: Folder,
 };
 // Every choice the editor lists, in its order: the order the line names a paste's other changes in.
-const editorOrder: ReadonlyArray<Key> = choiceGroups.flatMap((g) => g.keys);
+const editorOrder: ReadonlyArray<Key> = choiceGroups
+  .flatMap((g) => g.keys)
+  .filter((k) => k !== insideSwitch);
 // A link's item or list is that link's own answer, a list's entries, how many and their order
 // are the list's own, picked in its pane, and `*` makes the paste ask: none is a change from
 // the profile.
@@ -117,7 +131,10 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * (`accepted`) gives way to the layers below, so it changes nothing.
  */
 const sets = (values: Draft, key: string) =>
-  Object.hasOwn(values, key) && !isAccepted((values as { readonly [k: string]: unknown })[key]);
+  (key === whereRow ? whereSwitches : [key]).some(
+    (k) =>
+      Object.hasOwn(values, k) && !isAccepted((values as { readonly [k: string]: unknown })[k]),
+  );
 
 /** One choice as the line and Just this once show it. */
 type Setting = {
@@ -147,7 +164,7 @@ type Setting = {
 /** `values` without `key`, the rest kept. */
 const without = (values: Draft, key: string): Draft => {
   const next: Record<string, unknown> = { ...values };
-  delete next[key];
+  for (const k of key === whereRow ? whereSwitches : [key]) delete next[k];
   return next as Draft;
 };
 
@@ -165,7 +182,9 @@ function useSetting(
   const off = useOffParts();
   const valueText = useValueText();
   const places = folderPlaces(x.name.places).map(placeValue);
-  const choices = (resolved ?? {}) as { readonly [k: string]: Resolved | undefined };
+  const choices = asOneRow(resolved ?? {}) as { readonly [k: string]: Resolved | undefined };
+  const variesIn = (key: Key) =>
+    (key === whereRow ? whereSwitches : [key]).some((k) => varied?.(k) === true);
   const kind =
     (values as Draft & { readonly kind?: unknown }).kind ?? givenOf(choices["kind"])?.value;
   // A quick setting's words stand alone; any other names its choice.
@@ -186,26 +205,37 @@ function useSetting(
     // What the profile gives it: beneath the paste's own value, where the plan has it.
     const given = got ?? r;
     const profiles = profileGives(key, choices);
-    const mine = (values as { readonly [k: string]: unknown })[key];
+    const placed = key === whereRow ? choices[key] : undefined;
+    const mine =
+      key === whereRow
+        ? whereIn(values, placed?.read && { value: placed.value, read: placed.read })
+        : (values as { readonly [k: string]: unknown })[key];
     // The profile's own value is no change, as after an Update made it the profile's,
     // unless another link's profile gives another.
-    const unchanged = (v: unknown) => same(v, profiles) && varied?.(key) !== true;
+    const unchanged = (v: unknown) => same(v, profiles) && !variesIn(key);
     const own = sets(values, key) && !(given !== undefined && unchanged(mine));
     // Languages picked where a switch leaves subtitles off read as the core says, once it has read them.
     const seen = got !== undefined && same(mine, choices[key]?.value) ? read(got.value) : mine;
     // A value just taken back reads as the profile's at once: the core's last answer still has it.
     // Where the links' profiles give different ones, none of them is what applies.
-    const differs = !own && varied?.(key) === true;
+    const differs = !own && variesIn(key);
     const value = own ? seen : differs ? undefined : (profiles ?? read(given?.value));
     const offered =
       key === "folder"
         ? places
         : key === "subtitles.languages"
           ? subtitleModes(kind)
-          : offeredValues(key).filter((v) => !offChoice(off, key, v));
+          : key === whereRow
+            ? wheres
+            : offeredValues(key).filter((v) => !offChoice(off, key, v));
     const all = [...offered, "ask"];
     const options = value === undefined || all.some((o) => same(o, value)) ? all : [value, ...all];
-    const name = x.t(codeKey("value", `ChoiceKey.${key}`), { defaultValue: key });
+    const name = choiceNames(x, [key])[0]!;
+    const place = choices[whereRow];
+    const subtitles = {
+      where: whereIn(values, place?.read && { value: place.value, read: place.read }),
+      under: got?.layer === "add" ? subtitlesUnder(choices) : undefined,
+    };
     const bare = (v: unknown) => valueText.bare(key, v as never);
     // Links that save to different folders: how many, rather than the first one's.
     const several = key === "folder" && !own && folders > 1;
@@ -228,18 +258,23 @@ function useSetting(
       value,
       text,
       beside: value !== undefined && !several && namesIt ? bare(value) : text,
-      inherited: varied?.(key) === true ? undefined : profiles,
+      inherited: variesIn(key) ? undefined : profiles,
       differs,
       options,
       optionText: bare,
       pick: (v) => {
         const next =
           key === "subtitles.languages"
-            ? withSubtitles(values, v)
-            : ({ ...values, [key]: v } as Draft);
-        return unchanged(v) ? without(next, key) : next;
+            ? withSubtitles(values, v, { ...subtitles, inherits: unchanged(v) })
+            : key === whereRow
+              ? withWhere(values, v)
+              : ({ ...values, [key]: v } as Draft);
+        return unchanged(v) && key !== "subtitles.languages" ? without(next, key) : next;
       },
-      reset: () => without(values, key),
+      reset: () =>
+        key === "subtitles.languages"
+          ? withSubtitles(values, undefined, subtitles)
+          : without(values, key),
     };
   };
 }

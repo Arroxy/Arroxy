@@ -120,8 +120,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   One that sets a switch leaves the switches as set, and one that only names them turns subtitles on, where a switch already on says, else as files (`planner.ts`, `subtitlesNamedIn`).
   An answer that sets one switch and leaves files as suggested (`accepted`) keeps the files the question showed.
   A save to your defaults leaves a subtitle choice where it was set when a download would get other subtitles without it there, which the planner judges by resolving both ways (`subtitlesHeld`).
-  An edit that names languages, none included, also clears what its layer held against them: its switches set to off and its exact tracks (`subtitlesWrite`), so languages picked always come.
+  An edit that names languages, none included, also clears what its layer held against them: its switches set to off, unless the other is on there and says where they go, and its exact tracks (`subtitlesWrite`), so languages picked always come.
   What all these choices come to is one fact, `subtitles` on the resolved languages, with the layer that decides and what taking the languages back gives: a client that read it from the switches would say Off where a newer core says German.
+  The fact's `where` says the same of the two switches: files, inside or both, with the layer of the first that is set and what unsetting both gives, and it is absent while subtitles are off.
+  So a client shows them as one choice that writes both at once in the layer it edits (`subtitlesWhere.ts`) and hides it while subtitles are off, since only the languages turn them on and off for a person.
+  It has no Make this your default of its own, which would turn subtitles on in defaults that have them off; the review of every change saves it.
+  Ruled out: two switches side by side, which read as able to contradict each other.
+  They stay two in the contract: saved profiles hold them, and a finished file's Embed is only the second.
   An empty list of languages is none: nothing is made, whatever a switch says.
   The switch stays Automatic, its reason naming the layer, and a save writes it as a row of its own where the layer it goes to sets a switch that would otherwise hold over the languages.
   Why: a person who picks German wants German subtitles, whichever client they pick it in; a client that wrote the switch beside the languages would leave every other client, and every agent, with languages that do nothing.

@@ -39,7 +39,6 @@ import {
 import { type Profile, type ProfileGroup, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { codeKey } from "@arroxy/client/text";
 import { useValueText } from "@/screens/choices/words";
 import { useEdit } from "@/view/edit";
 import { useEditLayer } from "@/view/editLayer";
@@ -47,6 +46,8 @@ import { useGo } from "@/view/nav";
 import { activeProfileOf, profileName, shownProfilesOf } from "@/view/profile";
 import { groupName, profilesByGroup } from "@/view/profileGroups";
 import { unmarked } from "@/lib/direction";
+import { insideSwitch, isWhere, whereOf, whereRow, whereSwitches } from "@/view/subtitlesWhere";
+import { choiceName, choiceNames } from "@/view/value";
 
 /** The icon codes the core accepts, in the order the icon picker lists them. */
 export const iconCodes = [
@@ -85,10 +86,29 @@ export const iconByCode = (code: string | undefined): LucideIcon =>
 
 type Chosen = { readonly value?: unknown; readonly source?: string };
 /** The choices a profile sets, in the core's order; one given way to the layers below is no value it makes. */
-const setsOf = (p: Profile) =>
-  Object.entries(p.layer as Readonly<Record<string, Chosen | undefined>>).flatMap(([k, l]) =>
-    l?.value === undefined || l.value === "inherit" ? [] : [[k, l] as const],
-  );
+const setsOf = (p: Profile) => {
+  const layer = p.layer as Readonly<Record<string, Chosen | undefined>>;
+  // One set alone stands for itself: what the two come to is for the layers beneath to say too.
+  const both = whereSwitches.every((k) => typeof layer[k]?.value === "boolean");
+  const none = JSON.stringify(layer["subtitles.languages"]?.value) === "[]";
+  const place =
+    both && !none
+      ? whereOf(layer[whereRow]?.value === true, layer[insideSwitch]?.value === true)
+      : undefined;
+  // The two that say where subtitles go are one line, and off is the subtitles'.
+  const off = whereSwitches.every((k) => layer[k]?.value === false);
+  const said: Readonly<Record<string, Chosen | undefined>> = {
+    ...layer,
+    ...(off ? { "subtitles.languages": { ...layer[whereRow]!, value: [] } } : {}),
+  };
+  return Object.entries(said).flatMap(([k, l]): ReadonlyArray<readonly [string, Chosen]> => {
+    if (l?.value === undefined || l.value === "inherit") return [];
+    if (!(whereSwitches as ReadonlyArray<string>).includes(k)) return [[k, l]];
+    if (none) return [];
+    if (!both) return [[k, l]];
+    return place === undefined || k !== whereRow ? [] : [[k, { ...l, value: place }]];
+  });
+};
 
 /**
  * What a profile of the user's own makes, in a few words: its kind and its
@@ -251,7 +271,7 @@ export function ProfileSwitcher({
                 {sets.map(([k, l]) => (
                   <div key={k} className="contents">
                     <dt className="opacity-70">
-                      {x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k })}
+                      {isWhere(l.value) ? choiceNames(x, [k])[0] : choiceName(x, k)}
                     </dt>
                     <dd className="flex items-center gap-1.5">
                       {show(k as Parameters<typeof show>[0], l.value)}

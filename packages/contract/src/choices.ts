@@ -92,6 +92,7 @@ import {
   SubtitleLanguages,
   SubtitlePlace,
   SubtitleSources,
+  SubtitlesWhere,
   VideoContainer,
   WhichEntries,
 } from "./values.ts";
@@ -396,6 +397,15 @@ const InvalidChoice = annotate(
 // choice says them (`auto`, the add's language).  `tracks`: exact tracks
 // stand in for the languages.  `layer`, `source`: the first layer, from the
 // download down, that says whether subtitles come or in which languages.
+// `where`: whether they go into files, inside the video or both, absent where
+// they are off or are all the download makes; its own `layer` is the first that
+// sets a switch, and its `beneath` what unsetting both switches there gives.
+const whereFields = {
+  value: SubtitlesWhere,
+  layer: LayerCode,
+  listTask: opt(TaskId),
+  source: ChoiceSource,
+};
 const subtitlesFields = {
   value: anyOf([
     literal("SubtitlesOff", "off", "No subtitles come with the download"),
@@ -409,7 +419,9 @@ const subtitlesFields = {
 const Subtitles = annotate(
   struct({
     ...subtitlesFields,
-    // What unsetting the languages and exact tracks gives, where that layer names either.
+    where: opt(struct({ ...whereFields, beneath: opt(struct(whereFields)) })),
+    // What unsetting the languages and exact tracks gives, where that layer names either: `off`
+    // where only the layer's own switches would keep subtitles on, which go with them.
     beneath: opt(struct(subtitlesFields)),
   }),
   { identifier: "Subtitles" },

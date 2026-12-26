@@ -57,6 +57,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { switchesFor, whereOf, wheres } from "@/view/subtitlesWhere";
 import { FormatCard, PictureFormats, kindOf, useSizeOf } from "./FormatGrid";
 import { WhyPick } from "./WhyPick";
 
@@ -888,7 +889,14 @@ function SubtitlesSection({
           ) : null}
           {group(x.t("picker.subtitles.people", { count: people.length }), people)}
           {group(x.t("picker.subtitles.automatic", { count: automatic.length }), automatic)}
-          {ticked.length && choosable ? (
+          {ticked.length && places.inside && places.files ? (
+            segmented(
+              x.t("choices.whereSubtitlesGo"),
+              whereOf(places.files.on, places.inside.on),
+              wheres.map((w) => [w, x.t(codeKey("value", `SubtitlesWhere.${w}`))]),
+              (v) => onChoices(switchesFor(v)),
+            )
+          ) : ticked.length && choosable ? (
             <div
               role="group"
               aria-label={x.t("picker.subtitles.put")}

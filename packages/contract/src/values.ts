@@ -416,7 +416,8 @@ export const AudioBitrate = enumOf("AudioBitrate", {
 });
 
 // Subtitle tracks, as files (`extras.subtitles`), embedded (`embed.subtitles`)
-// or as the main output (`kind: subtitles`).  A base code takes its regional
+// or as the main output (`kind: subtitles`); `SubtitlesWhere` is what the two
+// switches come to together.  A base code takes its regional
 // variants; machine-translated tracks are never taken.  Under `kind:
 // subtitles`, `auto` takes the language spoken when the add's has none.
 // A layer that sets it, or `subtitles.tracks`, turns subtitles on, as files,
@@ -442,6 +443,11 @@ export const SubtitleFormat = enumOf("SubtitleFormat", {
   vtt: "WebVTT",
   ass: "ASS",
   lrc: "LRC",
+});
+export const SubtitlesWhere = enumOf("SubtitlesWhere", {
+  files: "As separate files",
+  inside: "Inside the video",
+  both: "Both",
 });
 export const SubtitlePlace = enumOf("SubtitlePlace", {
   beside: "Beside the media",
@@ -1173,7 +1179,7 @@ export const choiceMessages = {
     "Which sound tracks: auto (the add's language, else the original), single, selected or all",
   audioBitrate: "The bitrate a sound conversion makes",
   "embed.subtitles":
-    "Embed subtitles in the media file; set alone, no subtitle files are made beside it",
+    "Embed subtitles in the media file; set alone, no subtitle files are made beside it, and with extras.subtitles they go to both",
   "embed.showSubtitles":
     "Mark the first embedded subtitle track as default, so that most players show it by themselves; when off, no track is marked",
   "embed.chapters": "Embed the site's chapters in the media file",
@@ -1185,7 +1191,8 @@ export const choiceMessages = {
   "split.chapters":
     "One file per chapter, named and tagged by its title, in a folder named after the item",
   "split.keepWhole": "Also keep the whole file, beside the chapters' folder",
-  "extras.subtitles": "Subtitles as files of their own",
+  "extras.subtitles":
+    "Subtitles as files of their own; for files alone, set embed.subtitles to false too, as a profile may have it on",
   "extras.thumbnail": "The thumbnail, as JPEG",
   "extras.description": "The description, as text",
   "extras.nfo": "An NFO file for media servers",

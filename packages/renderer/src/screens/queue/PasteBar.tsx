@@ -95,7 +95,7 @@ import type { Size } from "@/view/size";
 import { useAct, useActionText } from "@/view/action";
 import { useValueText } from "@/screens/choices/words";
 import { profileUnused } from "@arroxy/client/file";
-import { folderName } from "@/view/value";
+import { folderName, choiceNames } from "@/view/value";
 import { activeProfileOf, downloadHint, profileNameOf } from "@/view/profile";
 import {
   type LineId,
@@ -1780,13 +1780,7 @@ function PasteChoices({
                 .map((g) =>
                   x.t("add.offersGroup", {
                     links: g.plans.length,
-                    changes: x
-                      .lists()
-                      .format(
-                        g.changes.map((k) =>
-                          x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k }),
-                        ),
-                      ),
+                    changes: x.lists().format(choiceNames(x, g.changes)),
                   }),
                 )
                 .join(" "),

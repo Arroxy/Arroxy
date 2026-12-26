@@ -124,13 +124,21 @@ import {
 import { QuestionView } from "./QuestionView";
 import { entriesOf, isOneOfList, listKindOf } from "./paneName";
 import { useFormatsText } from "./FormatGrid";
-import { exactText } from "@/view/value";
+import { exactText, choiceName, choiceNames } from "@/view/value";
 import { profileNameOf } from "@/view/profile";
 import type { Exact } from "@/view/formats";
 import { Transcript, useTranscriptOf } from "./Transcript";
 import { WhyPick } from "./WhyPick";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useMakeDefault } from "@/view/makeDefault";
+import {
+  asOneRow,
+  isWhere,
+  named,
+  whereRow,
+  whereSwitches,
+  subtitlesUnder,
+} from "@/view/subtitlesWhere";
 
 /**
  * Where the pane stands among a paste's questions: the `n`th of
@@ -1094,6 +1102,11 @@ type Resolved = {
 };
 const resolvedOf = (t: WholeTask, k: Key) =>
   t.resolved[k as keyof WholeTask["resolved"]] as Resolved | undefined;
+// Each choice as its row reads it: the two subtitle switches are one row.
+const rowsOf = (t: WholeTask) =>
+  asOneRow(t.resolved as { readonly [k: string]: unknown }) as {
+    readonly [K in Key]?: Resolved;
+  };
 
 // Follow, which names the profile it goes back to following: its list's, else its add's.
 const isFollow = (a: Action) => a.code === "inherit_profile" || a.code === "follow_profile";
@@ -1149,6 +1162,7 @@ function Choices({
   // A choice that doesn't act on what the download makes isn't one of its choices. The part to
   // download, which no profile holds, stands just before how it is cut; the exact subtitle
   // tracks, which take the language rule's place, just after it.
+  const resolved = rowsOf(t);
   const rows = editorKeys
     .flatMap((k) =>
       k === "cut"
@@ -1158,16 +1172,34 @@ function Choices({
           : [k],
     )
     .flatMap((k) => {
-      const r = resolvedOf(t, k);
+      const r = resolved[k];
       return r && r.value !== undefined && r.inactive === undefined ? [[k, r] as const] : [];
     });
-  const name = (k: Key) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k });
+  const name = (k: Key) =>
+    k === whereRow && isWhere(resolved[k]?.value) ? choiceNames(x, [k])[0]! : choiceName(x, k);
   // Clear takes its own button away: focus goes on to Change.
   const changeRef = useRef<HTMLButtonElement>(null);
   const tell = useTellReport();
+  // What a row's Clear unsets: where subtitles go is two choices, and subtitles only this
+  // download's switches would keep on take those with them.
+  const clears = (k: Key): ReadonlyArray<Key> =>
+    k === whereRow && isWhere(resolved[k]?.value)
+      ? whereSwitches
+      : (k === "subtitles.languages" || k === "subtitles.tracks") &&
+          subtitlesUnder(resolved) === "off"
+        ? [k, ...whereSwitches]
+        : [k];
   const clear = (k: Key) =>
     void s
-      .edit([{ ref: t.ref, patch: { choices: { [k]: null } }, revision: t.revision } as never])
+      .edit([
+        {
+          ref: t.ref,
+          patch: {
+            choices: Object.fromEntries(clears(k).map((w) => [w, null])),
+          },
+          revision: t.revision,
+        } as never,
+      ])
       .then(
         (r) => {
           const told = tell(r);
@@ -1478,7 +1510,7 @@ function ChoicesEditor({
     const now = { ...Object.fromEntries(late), ...layerPatch(base, d) };
     setKept(Object.keys(now).length === 0 ? undefined : (now as Draft));
   };
-  const changeCount = Object.keys(patch).length;
+  const changeCount = named(Object.keys(patch)).length;
   const change = { ref: t.ref, patch: { choices: patch }, revision: t.revision };
   const answer = usePlanWait(
     { of: { _tag: "edit", batch: [change] } } as never,
@@ -1509,10 +1541,10 @@ function ChoicesEditor({
           {x.t("details.changeTitle")}
         </h3>
         <p className="text-xs text-muted-foreground">{x.t("details.profileStays")}</p>
-        {late.map(([k]) => (
+        {named(late.map(([k]) => k)).map((k) => (
           <p key={k} className="text-xs text-muted-foreground">
             {x.joined([
-              x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k }),
+              choiceNames(x, [k])[0]!,
               x.code("editable", resolvedOf(t, k as Key)!.editable!),
             ])}
           </p>

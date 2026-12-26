@@ -1248,6 +1248,11 @@ describe("naming subtitle languages turns subtitles on", () => {
       { value: ["de"], layer: "add", beneath: { value: "off", layer: "shipped" } },
     ],
     [
+      "German named and put inside over nothing",
+      { add: { ...german, "embed.subtitles": true } },
+      { value: ["de"], layer: "add", beneath: { value: "off", layer: "shipped" } },
+    ],
+    [
       "none, over a profile that names German",
       { profile: profileOf(german), add: { "subtitles.languages": [] } },
       { value: "off", layer: "add", beneath: { value: ["de"], layer: "profile" } },
@@ -1261,6 +1266,51 @@ describe("naming subtitle languages turns subtitles on", () => {
     const { choices, inactive } = extra({ ...l, add: { kind: "video", ...l.add } });
     const languages = choices["subtitles.languages"] ?? inactive?.["subtitles.languages"]?.choice;
     expect(languages?.subtitles).toMatchObject(got);
+  });
+
+  // What every client's row over the two switches reads; the plan makes the same.
+  const filesOnly = { "extras.subtitles": true, "embed.subtitles": false };
+  it.each<[string, Draft, string, Record<string, unknown> | undefined]>([
+    [
+      "separate files for this download, over a profile that puts them inside, in the defaults' languages",
+      { defaults: german, profile: profileOf({ "embed.subtitles": true }), add: filesOnly },
+      "files",
+      { value: "files", layer: "add", beneath: { value: "inside", layer: "profile" } },
+    ],
+    [
+      "a profile saved with inside alone",
+      { profile: profileOf({ ...german, "embed.subtitles": true }) },
+      "inside",
+      { value: "inside", layer: "profile", beneath: { value: "files", layer: "shipped" } },
+    ],
+    [
+      "a profile saved with files alone, over defaults that put them inside",
+      { defaults: { "embed.subtitles": true }, profile: profileOf({ "extras.subtitles": true }) },
+      "files,inside",
+      { value: "both", layer: "profile", beneath: { value: "inside", layer: "defaults" } },
+    ],
+    [
+      "languages alone",
+      { profile: profileOf(german) },
+      "files",
+      { value: "files", layer: "shipped", source: "automatic" },
+    ],
+    [
+      "files recorded by a started step, taken back for a profile's inside",
+      {
+        profile: profileOf({ ...german, "embed.subtitles": true }),
+        add: filesOnly,
+        started: filesOnly,
+      },
+      "files",
+      { value: "files", layer: "add", beneath: { value: "inside", layer: "profile" } },
+    ],
+    ["languages with both off", { profile: profileOf({ ...german, ...off }) }, "none", undefined],
+  ])("where they go is said as the plan makes them: %s", (_, l, made, got) => {
+    expect(placesOf(l)).toBe(made);
+    const { choices, inactive } = extra({ ...l, add: { kind: "video", ...l.add } });
+    const languages = choices["subtitles.languages"] ?? inactive?.["subtitles.languages"]?.choice;
+    expect({ where: languages?.subtitles?.where }).toMatchObject({ where: got });
   });
 
   // A save writes the rows into one layer, where a switch the profile holds

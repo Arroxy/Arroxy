@@ -15,6 +15,14 @@ import { isNamesKey } from "@arroxy/contract/values";
 import type { Line, UnsavedLines } from "../store.ts";
 import type { Problem } from "@arroxy/client/text";
 import { type Range, ranges } from "./range.ts";
+import {
+  asOneRow,
+  isWhere,
+  type SwitchesRead,
+  switchesFor,
+  whereRow,
+  whereSwitches,
+} from "./subtitlesWhere.ts";
 
 export type { Key };
 export { severalOf };
@@ -253,6 +261,7 @@ type Resolved = {
         readonly inactive?: Coded;
         readonly subtitles?: SubtitlesSaid & { readonly beneath?: SubtitlesSaid };
         readonly own?: object;
+        readonly read?: SwitchesRead;
         readonly asked?: { readonly layer: string };
         readonly beneath?: {
           readonly value?: unknown;
@@ -293,6 +302,8 @@ export type Below = {
   readonly askedBy?: string | undefined;
   /** On the subtitle languages alone: what the subtitles come to. */
   readonly subtitles?: SubtitlesBelow | undefined;
+  /** On where subtitles go alone: what the two switches come to, and the values of theirs the core read for it. */
+  readonly where?: { readonly value: unknown; readonly read: SwitchesRead } | undefined;
 };
 
 /** Off (`"off"`), the download's language (`"auto"`), the languages, or `exactTracks`, and whose word that is. */
@@ -312,15 +323,36 @@ export type SubtitlesBelow = SubtitlesGot & {
  * A layer's draft with its subtitles picked as `v`, `undefined` unsetting
  * them. The last pick holds: exact tracks picked before go, and so does a
  * switch turned off there, which would leave languages picked after it doing
- * nothing.
+ * nothing. A layer that says where they go keeps saying it (`where`, what its
+ * switches come to over the layers beneath), written whole, so neither place
+ * comes back from beneath. `under`: what the subtitles come to beneath the
+ * layer; off, unsetting them takes its switches too, which would keep them on.
+ * `inherits`: `v` is what the layers beneath give, so the layer stops saying it.
  */
-export const withSubtitles = (draft: Draft, v: unknown): Draft => {
-  const next: Record<string, unknown> = { ...draft, "subtitles.languages": v };
+export const withSubtitles = (
+  draft: Draft,
+  v: unknown,
+  {
+    where,
+    under,
+    inherits = false,
+  }: { readonly where?: unknown; readonly under?: unknown; readonly inherits?: boolean } = {},
+): Draft => {
+  const next: Record<string, unknown> = {
+    ...draft,
+    ...(v !== undefined && isWhere(where) ? switchesFor(where) : {}),
+    "subtitles.languages": v,
+  };
   delete next["subtitles.tracks"];
-  if (v === undefined) delete next["subtitles.languages"];
-  else if (!Array.isArray(v) || v.length)
-    for (const k of ["extras.subtitles", "embed.subtitles"]) if (next[k] === false) delete next[k];
-  return next as Draft;
+  if (v === undefined) {
+    delete next["subtitles.languages"];
+    if (under === "off" && whereSwitches.some((k) => next[k] === true))
+      for (const k of whereSwitches) delete next[k];
+  } else if ((!Array.isArray(v) || v.length) && !whereSwitches.some((k) => next[k] === true))
+    for (const k of whereSwitches) if (next[k] === false) delete next[k];
+  return inherits && v !== undefined
+    ? withSubtitles(next as Draft, undefined, { under })
+    : (next as Draft);
 };
 /** The subtitles' value while exact tracks are picked, in place of languages. */
 export const exactTracks = "tracks";
@@ -331,20 +363,28 @@ export const exactTracks = "tracks";
  * other, what applies now, a built-in's own value or Automatic's included.
  * `layer`: the layer's code; null over a download's own layer, its add's or
  * its task's, where each choice's `own` says whether it is set there.
+ * The two subtitle switches are one row (`asOneRow`), but where `apart`: an
+ * action on a finished file, whose Embed is about the file alone.
  */
 export const beneathOf = (
   resolved: Resolved,
   layer: string | null,
   layerName: (layer: string, source?: string) => string,
   handed: ReadonlyArray<Handed> = [],
+  apart = false,
 ): Readonly<Record<string, Below>> =>
   Object.fromEntries(
-    Object.entries(resolved).flatMap(([k, r]) => {
+    Object.entries(apart ? resolved : asOneRow(resolved)).flatMap(([k, r]) => {
       if (r === undefined) return [];
       const own = layer === null ? r.own !== undefined : r.layer === layer && r.source === "set";
       // A value handed to another layer is still stored here and the plan reads it as
       // set here, but it is that layer's value now: what the row inherits.
-      const to = own ? handed.find((h) => h.choice === k)?.to : undefined;
+      const to = own
+        ? handed.find(
+            (h) => h.choice === k || (k === whereRow && whereSwitches.includes(h.choice as Key)),
+          )?.to
+        : undefined;
+      const where = r.read && { value: r.value, read: r.read };
       const said = r.subtitles;
       const got = (s: SubtitlesSaid): SubtitlesGot => ({
         value: s.tracks ? exactTracks : s.value,
@@ -378,6 +418,7 @@ export const beneathOf = (
             inactive: r.inactive,
             askedBy: r.asked?.layer,
             ...(subtitles && { subtitles }),
+            ...(where && { where }),
           }
         : {
             source: "automatic",
@@ -386,6 +427,7 @@ export const beneathOf = (
             inactive: r.inactive,
             askedBy: r.asked?.layer,
             ...(subtitles && { subtitles }),
+            ...(where && { where }),
           };
       return [[k, below]];
     }),
@@ -479,13 +521,18 @@ export const beneathFrom = (
   layerName: (layer: string, source?: string) => string,
   mixed?: ReadonlySet<string>,
   handed?: ReadonlyArray<Handed>,
+  apart?: boolean,
 ): Beneath => {
-  const below = () =>
-    Object.fromEntries(
-      Object.entries(beneathOf((choices ?? {}) as Resolved, layer, layerName, handed)).map(
+  const below = (): Readonly<Record<string, Below>> => ({
+    // The first link's subtitles may be off, so it says nothing of where the others' go.
+    ...(["subtitles.languages", ...whereSwitches].some((k) => mixed?.has(k))
+      ? { [whereRow]: { source: "automatic", name: "", mixed: true } }
+      : {}),
+    ...Object.fromEntries(
+      Object.entries(beneathOf((choices ?? {}) as Resolved, layer, layerName, handed, apart)).map(
         ([k, b]) => [
           k,
-          mixed?.has(k)
+          mixed?.has(k) || (k === whereRow && whereSwitches.some((w) => mixed?.has(w)))
             ? {
                 ...b,
                 layer: undefined,
@@ -496,7 +543,8 @@ export const beneathFrom = (
             : b,
         ],
       ),
-    );
+    ),
+  });
   if (answer.failed)
     return {
       _tag: "failed",

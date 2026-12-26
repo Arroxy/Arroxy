@@ -4038,6 +4038,20 @@
         "note": "Label saying the settings apply to this download, and, if its link turns out to be a list (playlist or channel), also to each download the list adds. A sentence, may wrap."
       }
     },
+    "SubtitlesWhere": {
+      "files": {
+        "text": "As separate files",
+        "note": "Value of the setting “Where subtitles go”: subtitles are saved as files of their own next to the video, not in it. Reads after the setting's name."
+      },
+      "inside": {
+        "text": "Inside the video",
+        "note": "Value of the setting “Where subtitles go”: subtitles are put into the video file itself, where the player turns them on or off. Same words as the option in the picker of formats and files (picker.subtitles.inside)."
+      },
+      "both": {
+        "text": "Both",
+        "note": "Value of the setting “Where subtitles go”, after “As separate files” and “Inside the video”: subtitles go into the video and are saved as separate files too."
+      }
+    },
     "ChoiceKey": {
       "kind": {
         "text": "What to download",
@@ -4113,8 +4127,8 @@
           "note": "Name of a setting choosing the file format of subtitles, such as SRT or VTT. Row label in download or profile settings."
         },
         "place": {
-          "text": "Where subtitle files go",
-          "note": "Name of a setting choosing the folder where separate subtitle files are saved, for example beside the video. Row label in download or profile settings."
+          "text": "Folder for subtitle files",
+          "note": "Name of a setting choosing which folder separate subtitle files are saved in: beside the video, or in a subtitles folder there. Row label in download or profile settings, two rows under “Where subtitles go”, so it must read as clearly another thing."
         },
         "tracks": {
           "text": "Subtitle tracks",

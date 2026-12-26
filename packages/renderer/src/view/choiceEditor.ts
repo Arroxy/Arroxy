@@ -25,10 +25,19 @@ import {
   subtitleModes,
   withSubtitles,
 } from "./choices";
+import {
+  insideSwitch,
+  subtitlesUnder,
+  whereIn,
+  whereRow,
+  wheres,
+  whereSwitches,
+  withWhere,
+} from "./subtitlesWhere";
 import type { EditTarget } from "./editLayer";
 import type { RowDefault } from "./makeDefault";
 import { sourceText, sourceWord } from "./source";
-import { bareWords, buttonWords, makesText, valueText } from "./value";
+import { bareWords, buttonWords, choiceName, makesText, valueText } from "./value";
 
 type Text = ReturnType<typeof useText>;
 type Inactive = NonNullable<Below["inactive"]>;
@@ -247,7 +256,6 @@ export type Editor = {
 const subtitles: Key = "subtitles.languages";
 /** Reasons that say no more than Automatic does. */
 const plain: ReadonlySet<string> = new Set(["library_type", "planner_pick", "layer"]);
-const switches: ReadonlySet<Key> = new Set<Key>(["embed.subtitles", "extras.subtitles"]);
 // The choices about a list's entries that judge an item's own parts too: they act on one item.
 const ofParts: ReadonlySet<Key> = new Set<Key>(["filter.media", "filter.size", "filter.language"]);
 const ofLists: ReadonlySet<Key> = new Set(
@@ -262,9 +270,11 @@ const besideList: { readonly [K in Key]?: Key } = {
   "names.list": "extras.playlist",
 };
 const rows = new Map(choiceGroups.flatMap((g) => g.rows.map((r) => [r.key, r] as const)));
-/** The key of the row that edits a choice: a choice's own, or the subtitles' for exact tracks. */
+// Both subtitle switches as one row, in place of the first's (`subtitlesWhere.ts`).
+const where: ChoiceRow = { key: whereRow, control: "select", values: wheres };
+/** The key of the row that edits a choice: a choice's own, the subtitles' for exact tracks, or where subtitles go for either switch. */
 export const rowOf = (choice: string): Key =>
-  choice === "subtitles.tracks" ? subtitles : (choice as Key);
+  choice === "subtitles.tracks" ? subtitles : choice === insideSwitch ? whereRow : (choice as Key);
 
 /** What decides which choices have a row: the part of an editor's input that `rowRules` reads. */
 type RowInput = Pick<
@@ -276,6 +286,7 @@ type RowInput = Pick<
   | "perInput"
   | "oneItem"
   | "skip"
+  | "lead"
   | "led"
   | "applied"
   | "asked"
@@ -291,7 +302,17 @@ type RowInput = Pick<
 const rowRules = (x: Text, input: RowInput) => {
   const { values, below, here = "download", asked, unasked, skip } = input;
   const pending = input.applied && layerPatch(input.applied, values);
-  const waits = (k: Key) => pending !== undefined && k in pending;
+  // The switches stand for themselves where the plan or the question has one of them alone.
+  const apart =
+    input.lead?.includes(insideSwitch) === true ||
+    below[insideSwitch] !== undefined ||
+    asked?.[insideSwitch] !== undefined ||
+    typeof asked?.[whereRow]?.value === "boolean";
+  const isWhereRow = (k: Key) => k === whereRow && !apart;
+  // The choices a row writes.
+  const writes = (k: Key): ReadonlyArray<Key> => (isWhereRow(k) ? whereSwitches : [k]);
+  const rowDef = (k: Key): ChoiceRow | undefined => (isWhereRow(k) ? where : rows.get(k));
+  const waits = (k: Key) => pending !== undefined && writes(k).some((w) => w in pending);
   const inactiveOf = (k: Key) => (input.inactive ? input.inactive[k] : below[k]?.inactive);
 
   // What lies beneath a row: for the subtitles, what every choice about them comes to there.
@@ -301,11 +322,15 @@ const rowRules = (x: Text, input: RowInput) => {
     return s === undefined ? b : { ...b, ...(s.here ? (s.beneath ?? s) : s) };
   };
   const own = (k: Key): unknown => {
+    if (isWhereRow(k)) {
+      const w = whereIn(values, below[k]?.where);
+      return w === "inherit" ? undefined : w;
+    }
     const v =
       values[k] ?? (k === subtitles && values["subtitles.tracks"] ? exactTracks : undefined);
     return v === "inherit" ? undefined : v;
   };
-  const gaveWay = (k: Key) => values[k] === "inherit";
+  const gaveWay = (k: Key) => writes(k).some((w) => values[w] === "inherit");
   // What the row reads as this layer's: for the subtitles, what the core says comes of the pick,
   // or the pick itself until the core has read it.
   const ownNow = (k: Key): unknown => {
@@ -319,13 +344,19 @@ const rowRules = (x: Text, input: RowInput) => {
   const kind =
     below["kind"]?.mixed && own("kind") === undefined ? undefined : (valueOf("kind") ?? "video");
 
-  const pinned = pinnedFor(kind, input.pins?.pins);
+  const pinned = [...new Set(pinnedFor(kind, input.pins?.pins).map((k) => (apart ? k : rowOf(k))))];
   // Whether a layer beneath sets it, rather than Arroxy.
   const someones = (k: Key) => {
     const b = below[k];
     return b !== undefined && b.source !== "automatic" && !b.mixed;
   };
-  const setHere = (k: Key) => values[k] !== undefined || own(k) !== undefined;
+  const setHere = (k: Key) =>
+    writes(k).some((w) => values[w] !== undefined) || own(k) !== undefined;
+  // The Subtitles row alone says that none come, and turns them on.
+  const noSubtitles =
+    !below[subtitles]?.mixed &&
+    below[whereRow]?.inactive?.code !== "not_for_kind" &&
+    (ownNow(subtitles) === "off" || below[subtitles]?.subtitles?.value === "off");
   // Your defaults, and a profile of no one kind, reach downloads of every kind, while the core
   // plans them over a sample of one: none of their choices is for another kind.
   const makes = own("kind") ?? (below["kind"]?.source === "built_in" ? valueOf("kind") : undefined);
@@ -361,6 +392,8 @@ const rowRules = (x: Text, input: RowInput) => {
   const picksNothing = (k: Key) =>
     onAFile && k.startsWith("quality.") && below[k] === undefined && !setHere(k);
   const canShow = (d: ChoiceRow) =>
+    !(d.key === insideSwitch && !apart) &&
+    !(isWhereRow(d.key) && noSubtitles && !asked?.[d.key]) &&
     !input.off.choices.has(d.key) &&
     // A choice of a feature this core doesn't ship has no row: the core says it isn't offered.
     below[d.key]?.reason?.code !== "not_built" &&
@@ -377,6 +410,7 @@ const rowRules = (x: Text, input: RowInput) => {
     if (input.led !== undefined && rowOf(input.led) === k) return true;
     if (keeps(k)) return false;
     if (setHere(k) || waits(k)) return true;
+    if (isWhereRow(k) && planned && below[k] === undefined) return false;
     if (
       idle(k) !== undefined ||
       aboutLists(k) ||
@@ -391,6 +425,11 @@ const rowRules = (x: Text, input: RowInput) => {
     return why ? x.code("inactive", why) : aboutLists(k) ? x.t("choices.listsOnly") : undefined;
   };
   return {
+    rowDef,
+    isWhereRow,
+    // Subtitles are off, so nothing but the Subtitles row speaks of where they go.
+    unplaced: noSubtitles && !apart,
+    apart,
     waits,
     beneath,
     own,
@@ -418,9 +457,9 @@ export const pinnedRows = (
   input: RowInput,
   also: ReadonlyArray<Key> = [],
 ): ReadonlyArray<{ readonly def: ChoiceRow; readonly inactiveText: string | undefined }> => {
-  const { pinned, canShow, shows, inactiveText } = rowRules(x, input);
+  const { rowDef, pinned, canShow, shows, inactiveText } = rowRules(x, input);
   return [...new Set([...pinned, ...also])].flatMap((k) => {
-    const def = rows.get(k);
+    const def = rowDef(k);
     return def !== undefined && (also.includes(k) ? canShow(def) : shows(def))
       ? [{ def, inactiveText: inactiveText(k) }]
       : [];
@@ -430,8 +469,11 @@ export const pinnedRows = (
 /** The rows an editor holds, and all each says. */
 export const editorOf = (x: Text, input: EditorInput): Editor => {
   const { values, below, here = "download", asked, unasked } = input;
-  const label = (k: Key) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k });
   const {
+    rowDef,
+    isWhereRow,
+    unplaced,
+    apart,
     waits,
     beneath,
     own,
@@ -447,6 +489,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     shows,
     inactiveText,
   } = rowRules(x, input);
+  const label = (k: Key) => (isWhereRow(k) ? x.t("choices.whereSubtitlesGo") : choiceName(x, k));
   const pinOf = (k: Key): Line["pin"] => {
     const { pins } = input;
     if (pins === undefined || input.lead !== undefined) return undefined;
@@ -475,7 +518,9 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     hint:
       makesText(x, d.key, v) ??
       // The catalog has no hint for either, and `exactTracks` is no value `valueText` can word.
-      (v === "ask" || v === exactTracks ? undefined : buttonWords(x, d.key, v).hint || undefined),
+      (v === "ask" || v === exactTracks || isWhereRow(d.key)
+        ? undefined
+        : buttonWords(x, d.key, v).hint || undefined),
     suggested: suggested !== undefined && same(v, suggested),
   });
   const optionsOf = (
@@ -540,7 +585,16 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     const now = isSet ? mine : b?.mixed ? undefined : b?.value;
     const given = b === undefined || b.mixed ? undefined : b.value;
     const set = (v: unknown) =>
-      k === subtitles ? input.onChange(withSubtitles(values, v)) : write({ [k]: v });
+      k === subtitles
+        ? input.onChange(
+            withSubtitles(values, v, {
+              where: apart ? undefined : own(whereRow),
+              under: below[k]?.subtitles?.here ? subtitlesUnder(below) : undefined,
+            }),
+          )
+        : isWhereRow(k)
+          ? input.onChange(withWhere(values, v))
+          : write({ [k]: v });
 
     const beneathTone = kindOf(false, here, b);
     const from = bySwitch
@@ -558,7 +612,8 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
         ? hereTag
         : tagOf(tone, b);
 
-    const makes = input.makeDefault?.(k);
+    // Where subtitles go, saved alone, would turn them on in defaults that have them off.
+    const makes = isWhereRow(k) ? undefined : input.makeDefault?.(k);
     // The value Make this your default writes, named where it is short and says something
     // without the row's name: not a list, a switch, or "any".
     const after = makes?.after;
@@ -579,7 +634,16 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
               run: () => set(undefined),
             },
           ]
-        : []),
+        : // Off by this layer's switches, which have no row of their own to take it back.
+          bySwitch && unplaced
+          ? [
+              {
+                code: "undo" as const,
+                text: x.t("choices.undoThis"),
+                run: () => input.onChange(withWhere(values, undefined)),
+              },
+            ]
+          : []),
       ...(follows
         ? [
             {
@@ -725,18 +789,20 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   const line = (d: ChoiceRow): Line =>
     asked?.[d.key] ? askedLine(d, asked[d.key]!) : layerLine(d);
 
-  const asks = [...rows.values()].filter((d) => asked?.[d.key]?.own && shows(d)).map(line);
+  const defs = [...rows.keys()].map((k) => rowDef(k)!);
+  const asks = defs.filter((d) => asked?.[d.key]?.own && shows(d)).map(line);
   const onTop = new Set(asks.map((l) => l.key));
   const lead = (input.lead ?? pinned).flatMap((k) => {
-    const d = rows.get(k);
+    const d = rowDef(k);
     return d !== undefined && !onTop.has(k) && (input.lead ? canShow(d) : shows(d))
       ? [line(d)]
       : [];
   });
   const askers = new Set(asks.map((l) => askerOf(below[l.key]?.askedBy)));
   const leads = new Set([...onTop, ...lead.map((l) => l.key)]);
-  const groups: NonNullable<EditorInput["groups"]> =
-    input.groups ?? choiceGroups.map((g) => ({ ...g, name: x.t(`choices.group.${g.id}`) }));
+  const groups: NonNullable<EditorInput["groups"]> = (
+    input.groups ?? choiceGroups.map((g) => ({ ...g, name: x.t(`choices.group.${g.id}`) }))
+  ).map((g) => ({ ...g, rows: g.rows.map((r) => rowDef(r.key) ?? r) }));
   const sections = groups.flatMap((g) => {
     const lines = g.rows
       .filter((d) => (input.pinnedStay === true || !leads.has(d.key)) && shows(d))
@@ -745,7 +811,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     const telling = lines.filter(
       (l) =>
         // The Subtitles row above says what its switches come to.
-        !(switches.has(l.key) && leads.has(subtitles)) &&
+        !(whereSwitches.includes(l.key) && leads.has(subtitles)) &&
         (l.unapplied !== undefined || (l.tone !== "automatic" && !carried(l))),
     );
     return [
@@ -757,6 +823,15 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       },
     ];
   });
+  // The words a row is found by beside its name: the subtitles' too where, off, they have no
+  // row that says where they go, and that row's by the names of the switches it stands for.
+  const alsoOf = (k: Key): string =>
+    [k, ...(isWhereRow(k) || (k === subtitles && unplaced) ? whereSwitches : [])]
+      .flatMap((w) => [
+        x.t(codeKey("value", `ChoiceAlso.${w}`), { defaultValue: "" }),
+        ...(w === k && !isWhereRow(k) ? [] : [choiceName(x, w)]),
+      ])
+      .join(" ");
   const query = input.query?.trim() ?? "";
   const hits =
     query === ""
@@ -779,7 +854,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
           ({ d, section, under }) => ({
             name: label(d.key),
             section: under === undefined ? section : `${under} ${section}`,
-            also: x.t(codeKey("value", `ChoiceAlso.${d.key}`), { defaultValue: "" }),
+            also: alsoOf(d.key),
             values: valuesOf(d).map((v) =>
               valueText(bareWords(x), d.key, d.control === "several" ? [v] : v),
             ),
@@ -795,7 +870,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
           : [...askers][0]!,
     lead,
     sections,
-    kept: [...rows.values()]
+    kept: defs
       .filter((d) => keeps(d.key) && own(d.key) !== undefined && canShow(d) && !shows(d))
       .map(line),
     found: hits && {
