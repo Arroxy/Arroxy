@@ -1,0 +1,1 @@
+With a proxy that is away, thousands of waiting downloads no longer keep the processor busy.

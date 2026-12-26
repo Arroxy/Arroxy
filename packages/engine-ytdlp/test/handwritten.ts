@@ -348,6 +348,34 @@ export const youtubeVideo = {
   _version: versionField,
 };
 
+// `yt-dlp -J https://media.example.org/clips/launch.mp4`: the generic
+// extractor's direct link, one format named by its MIME subtype, no codecs.
+export const directMp4 = {
+  id: "launch",
+  title: "launch",
+  timestamp: 1_793_534_400,
+  direct: true,
+  formats: [
+    {
+      format_id: "mp4",
+      url: "https://media.example.org/clips/launch.mp4",
+      ext: "mp4",
+      protocol: "https",
+      http_headers: { "User-Agent": "Mozilla/5.0", "Sec-Fetch-Mode": "navigate" },
+      format: "mp4 - unknown",
+    },
+  ],
+  webpage_url: "https://media.example.org/clips/launch.mp4",
+  webpage_url_basename: "launch.mp4",
+  webpage_url_domain: "media.example.org",
+  extractor: "generic",
+  extractor_key: "Generic",
+  upload_date: "20261101",
+  ext: "mp4",
+  epoch: 1_793_980_900,
+  _type: "video",
+};
+
 // `yt-dlp -J https://x.com/jo/status/11` for a post with two videos, as
 // twitter.py's TwitterIE returns it: a playlist under the post's id, each
 // entry under its media's `id_str`, titled with its number in a post with

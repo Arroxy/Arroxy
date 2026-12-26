@@ -17,6 +17,7 @@ import {
 } from "../src/live.ts";
 import { ConnectError, Refused, type Session } from "../src/session.ts";
 import { translator } from "../src/text.ts";
+import { rowChoice, type Task } from "../src/status.ts";
 
 // The one part of a hello the store reads once a session is open.
 const hello = { daemon: { startedAt: "2026-01-01T00:00:00.000Z" } } as never;
@@ -192,6 +193,71 @@ it("a set's 40,000 records arriving after its snapshot show without stalling the
   );
 });
 
+it("a long list's first entries show while the rest come, told apart from the whole list until its last one is in", async () => {
+  const a = fakeSession();
+  const l = start([{ _tag: "session", session: a.session }]);
+  await ready(l);
+  const walk = { task: "t", epoch: 1 };
+  l.follow("rows", { _tag: "listed", where: { walk } });
+  const entry = (_: unknown, i: number) => ({
+    _tag: "record",
+    cursor: `c${i}`,
+    view: 1,
+    record: listed(walk, i),
+  });
+  const all = Array.from({ length: 250 }, entry);
+  await a.push({ _tag: "reset", cursor: "s" }, ...all.slice(0, 150));
+  const first = l.get().sets["rows"];
+  expect([...(first?.coming?.values() ?? [])].map((r) => r.message)).toEqual(
+    Array.from({ length: 100 }, (_, i) => `e${i}`),
+  );
+  expect(first?.records.size).toBe(0);
+  await a.push(...all.slice(150), { _tag: "live", cursor: "c" });
+  const whole = l.get().sets["rows"];
+  expect(whole?.records.size).toBe(250);
+  expect(whole?.coming).toBeUndefined();
+});
+
+// Bug: a window opened only once the core had read every link of a paste of
+// thousands left waiting, minutes after a start.
+it("a filling set shows with its first record and says more are coming, until its snapshot is in", async () => {
+  const a = fakeSession();
+  const l = start([{ _tag: "session", session: a.session }]);
+  l.follow("rows", { _tag: "task", where: { quietLookUp: true } }, "filling");
+  await ready(l);
+  const record = (i: number) => ({
+    _tag: "projected",
+    view: 1,
+    cursor: "s:0",
+    record: {
+      type: "task",
+      ref: { _tag: "task", id: `t${i}` },
+      revision: "1",
+      fields: {
+        "resolved.folder.value": "music",
+        "resolved.quality.height.value": 1080,
+        "resolved.quality.height.inactive.code": "not_for_kind",
+      },
+    },
+  });
+  await a.push({ _tag: "reset", cursor: "s:0" }, record(0));
+  expect(l.get().sets["rows"]).toMatchObject({ filling: true });
+  expect(l.get().sets["rows"]?.records.size).toBe(1);
+  await a.push(record(1), record(2), { _tag: "live", cursor: "s:1" });
+  expect(l.get().sets["rows"]?.filling).toBeUndefined();
+  // Each with the few choices a row shows, and whether they act on it.
+  const rows = [...l.get().sets["rows"]!.records.values()] as unknown as ReadonlyArray<Task>;
+  expect(
+    rows.map((r) => [rowChoice(r, "folder"), rowChoice(r, "quality.height"), r.resolved]),
+  ).toEqual(
+    Array.from({ length: 3 }, () => [
+      { value: "music" },
+      { value: 1080, inactive: { code: "not_for_kind" } },
+      undefined,
+    ]),
+  );
+});
+
 it("a set two screens follow stays until both let go, and following it again with the same ref shares its watch", async () => {
   const a = fakeSession();
   const l = start([{ _tag: "session", session: a.session }]);
@@ -335,6 +401,22 @@ it("a watch the core refuses says so on its set, and a call it refuses rejects w
   const s = await until(l, (x) => x.sets["profiles"]?.refused !== undefined);
   expect(s.sets["profiles"]?.refused).toEqual({ code: "not_built", message: refusal.message });
   await expect(l.call("edit", { batch: [] })).rejects.toEqual(new CallRefused(refusal));
+});
+
+it("a call stopped while it waits is cancelled in its session, and rejects", async () => {
+  let cancelled = 0;
+  const a = fakeSession((method) =>
+    method === "plan"
+      ? Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(() => cancelled++)))
+      : Effect.succeed({}),
+  );
+  const l = start([{ _tag: "session", session: a.session }]);
+  await ready(l);
+  const stop = new AbortController();
+  const asked = l.call("plan", {}, stop.signal);
+  stop.abort();
+  await expect(asked).rejects.toBeInstanceOf(ConnectError);
+  expect(cancelled).toBe(1);
 });
 
 // A failure the core didn't map to a refusal reaches the caller as an error
@@ -646,4 +728,103 @@ it("no two sets of the store ever hold different copies of one record, through 3
       for (const c of held) expect(c).toBe(held[0]);
     }
   }
+});
+
+// A task as the core sends one (hand-written, modeled on the contract's
+// TaskRecord), whole and as a list's watch asks for it.
+const taskRef = { _tag: "task", id: "t1" };
+const cutTask = (revision: string) => ({
+  type: "task",
+  ref: taskRef,
+  revision,
+  fields: {
+    message: revision,
+    notices: [],
+    actions: [],
+    spec: {},
+    choicesReach: "task",
+    readsProfile: "p1",
+    want: "go",
+    input: { _tag: "link", url: "https://x.test/v" },
+    add: "a1",
+    origin: [],
+    state: { _tag: "queued" },
+    needsPerson: false,
+    added: { at: "2026-01-01T00:00:00.000Z", device: "d1", client: "cli" },
+    epoch: 1,
+    steps: [],
+    outputs: [],
+    name: "V",
+  },
+});
+const wholeTask = (revision: string, height: number) => {
+  const { type, fields, ...envelope } = cutTask(revision);
+  const why = { code: "layer", params: { layer: "profile" }, message: "Set in profile" };
+  return {
+    _tag: type,
+    ...envelope,
+    ...fields,
+    resolved: {
+      "quality.height": { value: height, layer: "profile", source: "set", reason: why },
+    },
+  };
+};
+it("a task open in its details shows the choices it was last sent, whatever copies its list is sent before or after them, also after a reconnect", async () => {
+  const a = routedSession();
+  const b = routedSession();
+  const l = start([
+    { _tag: "session", session: a.session },
+    { _tag: "session", session: b.session },
+  ]);
+  const list = { _tag: "task", where: {} };
+  // The copy a set shows: its revision and the height it resolved.
+  const shown = (name: string) =>
+    [...(l.get().sets[name]?.records.values() ?? [])].map((r) => {
+      const t = r as { revision?: string; resolved?: { "quality.height"?: { value?: unknown } } };
+      return [t.revision, t.resolved?.["quality.height"]?.value];
+    })[0];
+  const cut = (n: number, view: number) => ({
+    _tag: "projected",
+    cursor: `l:${n}`,
+    view,
+    record: cutTask(`r${n}`),
+  });
+  const whole = (n: number, view: number, height: number) => ({
+    _tag: "record",
+    cursor: `d:${n}`,
+    view,
+    record: wholeTask(`r${n}`, height),
+  });
+  l.follow("rows", list);
+  await ready(l);
+  await a.push(list, { _tag: "reset", cursor: "l:0" }, cut(2, 6), { _tag: "live", cursor: "l:2" });
+  expect(shown("rows")).toEqual(["r2", undefined]);
+
+  l.follow("details", taskRef, "whole");
+  await a.push(taskRef, { _tag: "reset", cursor: "d:0" }, whole(1, 5, 720), {
+    _tag: "live",
+    cursor: "d:1",
+  });
+  expect([shown("details"), shown("rows")]).toEqual([
+    ["r1", 720],
+    ["r2", undefined],
+  ]);
+  // A change of the choices: the list's copy, read last, comes first.
+  await a.push(list, cut(3, 8));
+  expect(shown("details")).toEqual(["r1", 720]);
+  await a.push(taskRef, whole(4, 7, 1080));
+  expect([shown("details"), shown("rows")]).toEqual([
+    ["r4", 1080],
+    ["r3", undefined],
+  ]);
+
+  a.drop();
+  await until(l, (s) => s.connection._tag !== "ready");
+  await ready(l);
+  // Both watches go on from where they were, so only what changed is sent.
+  await b.push(list, cut(5, 1));
+  expect([shown("details"), shown("rows")]).toEqual([
+    ["r4", 1080],
+    ["r5", undefined],
+  ]);
 });

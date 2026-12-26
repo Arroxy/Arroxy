@@ -1,0 +1,2 @@
+Hold the frame rate you want
+Convert when the site doesn't have it now also brings the frame rate down to the one you set, on a new download or a finished one.

@@ -311,3 +311,17 @@ export const unpackTarBr = async (
     signal === undefined ? {} : { signal },
   );
 };
+
+// The room what `archive` holds takes: its tar's size, a little over its files'.
+export const unpackedSize = async (archive: string, signal?: AbortSignal): Promise<number> => {
+  let size = 0;
+  await pipeline(
+    fs.createReadStream(archive),
+    zlib.createBrotliDecompress(),
+    async (source: AsyncIterable<Buffer>) => {
+      for await (const chunk of source) size += chunk.length;
+    },
+    signal === undefined ? {} : { signal },
+  );
+  return size;
+};

@@ -16,7 +16,9 @@ import {
   LayerCode,
   Offset,
   PageToken,
+  Bytes,
   Revision,
+  SitePath,
   Tallied,
   View,
 } from "./base.ts";
@@ -42,8 +44,18 @@ import {
   SiteText,
   Yes,
 } from "./codec.ts";
-import { coded, ProblemCode, problems, SkipCode, skips, Takes } from "./codes.ts";
+import {
+  coded,
+  NoticeCode,
+  notices,
+  ProblemCode,
+  problems,
+  SkipCode,
+  skips,
+  Takes,
+} from "./codes.ts";
 import { takesNote } from "./takes.ts";
+import { FileSort } from "./values.ts";
 import { Action, Notice, PathIn } from "./outcomes.ts";
 import { PlanAnswer, PlanPayload, ProfileUsed } from "./plan.ts";
 import {
@@ -66,11 +78,13 @@ import {
   SiteField,
   TaskField,
   ListedTaskState,
+  MadeResult,
   ListedField,
   PassageField,
   SitePageField,
   SearchSuggestionsField,
   ThumbnailField,
+  LyricsField,
   DiagnosticsField,
   FeedbackField,
   VoteField,
@@ -133,6 +147,7 @@ import {
   SitePageOne,
   SearchSuggestionsOne,
   ThumbnailOne,
+  LyricsOne,
   DiagnosticsOne,
   FeedbackOne,
   ImportOne,
@@ -180,6 +195,9 @@ export const Refusal = annotate(
       message: OwnText,
       changed: arr(struct({ ref: CoreRef, revision: Revision })),
     }),
+    // A write the disk with the core's data had no room for.  Of a call that
+    // names several things, some may be stored.
+    tagged("disk_full", { message: OwnText }),
   ]),
   { identifier: "Refusal" },
 );
@@ -227,12 +245,14 @@ export const Skip = annotate(
 // play whole, for a plain video element.  `live`: the item is a live
 // stream, whose manifest moves as it goes on: it has no length, so
 // `duration` is 0, and a player seeks only within the stretch its manifest
-// holds now.
+// holds now.  `pictures`: what to call each picture of the manifest, found
+// there by its own height: its picture size (GLOSSARY.md).
 export const PlaybackPaths = struct({
   manifest: opt(OwnText),
   media: opt(OwnText),
   duration: Offset, // the item's length; 0 for a live stream
   live: opt(Yes),
+  pictures: opt(arr(struct({ height: Schema.Int, pictureSize: Schema.Int }))),
   captions: arr(struct({ language: SiteText, label: SiteText, path: OwnText })),
 });
 
@@ -323,12 +343,14 @@ export const AddReport = struct({
 // A field `find` or `get` may name, or a part of one by a dotted path
 // (`state.question.prompts`): the path's first name is one of the type's own
 // fields, a later one a key of letters, digits, `_` and `-`, and a part the
-// record lacks is left out of the answer.  It reaches only into objects,
-// never an array's entries.  A refusal names the type's own fields in its
+// record lacks is left out of the answer.  A key that holds dots itself is named
+// as it is, as a choice's is in `resolved.quality.height.value`; where a path
+// fits two ways, the longest key wins at each step.  It reaches only into
+// objects, never an array's entries.  A refusal names the type's own fields in its
 // note, since the pattern can't list them as an enum does.
 const KEY = "[A-Za-z0-9_-]+";
 /** Whether a dotted path can name `key` as a part, after a field's name. */
-export const isPartKey = (key: string) => new RegExp(`^${KEY}$`).test(key);
+export const isPartKey = (key: string) => new RegExp(`^${KEY}(?:\\.${KEY})*$`).test(key);
 const fieldOrPart = <F extends Field>(fields: F) => {
   const names = (
     fields as unknown as { readonly strict: { readonly literals: ReadonlyArray<string> } }
@@ -405,6 +427,11 @@ const findExtras = {
       largest:
         "By the size of the files a finished task made, largest first; tasks that finished with none, or haven't finished, come last",
       name: "By name, A to Z, numbers in it by their value",
+      site: "By the site it is from, A to Z as by name; tasks from no site come last",
+      channel:
+        "By who made it, such as its channel, A to Z as by name, a link's own file by its host; tasks that name no one come last",
+      quality:
+        "By the quality of the file an ended task's record shows (its result's media), best first: videos by picture size, then sounds by bitrate; tasks whose file doesn't say, or that have none, come last",
     }),
     "The order of the records",
   ),
@@ -508,7 +535,8 @@ export const WatchPayload = annotate(anyOf(watches), { identifier: "WatchPayload
 export const WatchEvent = oneOf([
   tagged("reset", { cursor: Cursor }),
   tagged("record", { cursor: Cursor, view: View, record: AnyRecord }),
-  tagged("projected", { cursor: Cursor, record: Projected }),
+  // `view`: as a whole record's, absent from one with no fields.
+  tagged("projected", { cursor: Cursor, view: opt(View), record: Projected }),
   // Removed, no longer in the set, or one the core can't send (ARCHITECTURE.md,
   // Contract and handshake, "One record the contract refuses").  After a resume it may name a record
   // the client doesn't hold, since the core can't tell which records the
@@ -543,14 +571,22 @@ export const WaitPayload = struct({
 // payload's `timeout` passes first.  Groups by state and the failure's or
 // hold's code, else the wait's kind ({state: done}, {state: failed,
 // failure: gone}, {state: active, hold: sign_in}, {state: queued, wait:
-// paused}), each with the ref that lists its tasks; `onPerson` lists the
-// first `limit` tasks that need someone: those that failed, with their
-// failure, and those that wait on a person, with what they wait on.  Why: an
+// paused}), each with the ref that lists its tasks.  They count downloads: a
+// done list's own task is in none once its entries' tasks stand for it, while
+// one that kept nothing, failed, was cancelled or still goes on is in its
+// group.  So a wait can settle with no group at all, as on a done list whose
+// downloads were all removed.  `onPerson` lists the first `limit` tasks that
+// need someone: those that failed, with their failure, and those that wait on
+// a person, with what they wait on.  Why: an
 // agent that adds a playlist wants its files, not its expansion, a caller
 // with its own time limit, such as an MCP tool call, still gets the
 // answer, and a 300-task add answers in one page.  A ref that names one
 // task or add the core has none of is refused as `invalid`, `not_found` at
 // `ref`: a mistyped id must not read as a wait that ended.
+//
+// `made`, once settled: what the downloads that are done brought, for whoever
+// waited to say with no record read, in a size that doesn't grow with their
+// number.  Its counts leave out a list's own task, as it makes no file.
 export const WaitAnswer = struct({
   settled: Schema.Boolean,
   groups: arr(Group),
@@ -566,7 +602,63 @@ export const WaitAnswer = struct({
       }),
     ),
   }),
+  made: opt(
+    struct({
+      count: reqDescribed(Tallied, "How many downloads are done and brought files of their own"),
+      had: reqDescribed(
+        Tallied,
+        "How many more ended without downloading anything, as the person already had the item; count leaves them out",
+      ),
+      size: reqDescribed(Bytes, "The bytes of what those in count brought, together"),
+      folder: optDescribed(
+        SitePath,
+        "The deepest folder that holds every main file of those in count, itself or in folders inside it; absent where none does, such as on two drives",
+      ),
+      folders: reqDescribed(
+        Tallied,
+        "How many folders those files are in: past 1, folder isn't the only one",
+      ),
+      // Each download, where they are `MADE_LISTED` or fewer in `count` and `had`
+      // together; else `notices` says what they lack.
+      each: optDescribed(
+        arr(
+          struct({
+            ref: TaskOne,
+            title: SiteText,
+            had: opt(Yes),
+            // Its first files, the main ones first, and how many more it has;
+            // none unless its result is `present`, whose `state` says why.
+            files: arr(SitePath),
+            moreFiles: opt(Count),
+            sort: opt(FileSort), // what a link's own file is, such as a disk image
+            // For one already had, the result the person has.
+            result: opt(MadeResult),
+            notices: arr(Notice), // those of `endingNotices` it has
+          }),
+        ),
+        "Each of these downloads, only where they are few",
+      ),
+      // The commonest first, at most `MADE_NOTICES`, those with the same code
+      // and params counted together; `of` lists every download with any.
+      notices: optDescribed(
+        struct({
+          count: Tallied,
+          of: CoreRef,
+          most: arr(coded("NoticeCode", notices, NoticeCode, { count: Tallied })),
+        }),
+        "Where they are many: how many of them, those already had included, lack something asked for or want a second look, the ref that lists them, and what they lack",
+      ),
+      // At most `limit` lists, each with those of `listEndingNotices` it has.
+      lists: arr(struct({ ref: TaskOne, title: SiteText, notices: arr(Notice) })),
+    }),
+  ),
 });
+/** The most downloads a wait's `made` lists one by one. */
+export const MADE_LISTED = 10;
+/** The most files it names of each. */
+export const MADE_FILES = 3;
+/** The most different notices it counts where the downloads are more. */
+export const MADE_NOTICES = 10;
 
 // One record by its ref, whole; or only the fields or parts of them
 // `fields` names, as `find`'s `fields` takes them, answered as
@@ -601,6 +693,7 @@ export const GetPayload = annotate(
     getOf(SearchSuggestionsOne, SearchSuggestionsField),
     getOf(SchemaOne, SchemaField),
     getOf(ThumbnailOne, ThumbnailField),
+    getOf(LyricsOne, LyricsField),
     getOf(DiagnosticsOne, DiagnosticsField),
     getOf(FeedbackOne, FeedbackField),
     getOf(VoteOne, VoteField),

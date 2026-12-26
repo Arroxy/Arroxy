@@ -1,0 +1,1 @@
+In a playlist, a video you already have now says which folder it is in, with Open and Show in folder.

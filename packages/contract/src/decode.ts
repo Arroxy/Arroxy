@@ -3,7 +3,7 @@
 // forwards an action's call unread (ARCHITECTURE.md, Contract and handshake,
 // "One integer contract version").
 
-import { Result, Schema, SchemaAST, SchemaIssue, SchemaParser } from "effect";
+import { Option, Result, Schema, SchemaAST, SchemaIssue, SchemaParser } from "effect";
 import { methods, type MethodName, Refusal } from "./calls.ts";
 import { refusals } from "./codes.ts";
 import { type Def, type In, type Read } from "./codec.ts";
@@ -456,15 +456,33 @@ export const readProjected = (row: Read<typeof Projected>): { readonly [k: strin
   if (types === undefined) return {};
   const out: { [k: string]: unknown } = {};
   for (const [k, v] of Object.entries(row.fields)) {
-    for (const t of types) {
-      const f = (t.lenient.fields as { readonly [k: string]: Schema.Top })[k];
-      if (f === undefined) continue;
-      const one = Schema.decodeUnknownOption(
-        Schema.Struct({ [k]: f }) as unknown as Schema.ConstraintDecoder<unknown>,
-      )({ [k]: v });
-      if (one._tag === "Some") out[k] = (one.value as { readonly [k: string]: unknown })[k];
-      break;
-    }
+    const one = fieldReader(String(row.type), types, k)?.({ [k]: v });
+    if (one?._tag === "Some") out[k] = (one.value as { readonly [k: string]: unknown })[k];
   }
   return out;
+};
+
+type FieldReader = (one: { readonly [k: string]: unknown }) => Option.Option<unknown>;
+// Kept, since making one takes far longer than reading a field with it, and a
+// list reads the same fields of thousands of rows.
+const fieldReaders = new Map<string, FieldReader | undefined>();
+const fieldReader = (
+  type: string,
+  types: (typeof recordTypes)[keyof typeof recordTypes],
+  k: string,
+): FieldReader | undefined => {
+  const key = `${type} ${k}`;
+  if (fieldReaders.has(key)) return fieldReaders.get(key);
+  const f = types
+    .map((t) => (t.lenient.fields as { readonly [k: string]: Schema.Top })[k])
+    .find((f) => f !== undefined);
+  const reader =
+    f === undefined
+      ? undefined
+      : (Schema.decodeUnknownOption(
+          Schema.Struct({ [k]: f }) as unknown as Schema.ConstraintDecoder<unknown>,
+        ) as FieldReader);
+  // Only a field some record type has: a newer core's names could be any number.
+  if (reader !== undefined) fieldReaders.set(key, reader);
+  return reader;
 };

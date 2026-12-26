@@ -10,6 +10,8 @@ import type { OldUnread } from "@arroxy/os/oldExplore";
 
 /** What `oldSignIns` needs of Explore: to push its jar, and to take the old cookies. */
 export interface TakesOld {
+  /** Runs a copy, whole, while nothing clears Explore's data. */
+  readonly copying: <A>(copy: () => Promise<A>) => Promise<A>;
   /** Rejects where the core couldn't be told. */
   readonly push: () => Promise<void>;
   readonly take: (from: string, keep: ReadonlyArray<string>) => Promise<OldUnread | undefined>;
@@ -71,8 +73,9 @@ export const oldSignIns = (opts: {
       : undefined;
   };
   // Answers whether it is to be made again later.
-  const once = async (): Promise<boolean> => {
-    if ((await waiting()) === undefined) return false;
+  const once = async (): Promise<boolean> =>
+    (await waiting()) !== undefined && explore.copying(copyNow);
+  const copyNow = async (): Promise<boolean> => {
     // The core works `keep` out from Explore's jar as it holds it.
     await explore.push();
     const signIns = await waiting();

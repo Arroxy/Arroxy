@@ -13,20 +13,26 @@ import { Button } from "@/components/ui/button";
 export const LAYER_PAD = 16;
 
 /**
- * Each reason, with what it is about, such as a link, beneath it, whole: a
- * long one wraps anywhere rather than being cut short, which would leave its
- * end unreadable from the keyboard.
+ * Each reason, with what it is about beneath it, whole: the downloads, by
+ * their titles (`names`), or a link or a path (`about`), where a long one wraps
+ * anywhere rather than being cut short, which would leave its end unreadable
+ * from the keyboard.
  */
 export function ToastLines({
   lines,
 }: {
-  lines: ReadonlyArray<{ readonly text: string; readonly about?: string | undefined }>;
+  lines: ReadonlyArray<{
+    readonly text: string;
+    readonly names?: string | undefined;
+    readonly about?: string | undefined;
+  }>;
 }) {
   return (
     <ul className="flex flex-col gap-1">
       {lines.map((l, i) => (
         <li key={i} className="min-w-0">
           <bdi>{l.text}</bdi>
+          {l.names ? <bdi className="block text-xs wrap-anywhere">{l.names}</bdi> : null}
           {l.about ? (
             <bdi dir="ltr" className="block font-mono text-xs break-all">
               {l.about}

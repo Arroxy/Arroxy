@@ -80,16 +80,18 @@ export function Appearance() {
  */
 function Drawings({
   title,
-  also = "",
+  values,
+  also,
   reset,
   children,
 }: {
   title: string;
-  also?: string;
+  values: ReadonlyArray<string>;
+  also: string;
   reset: ReturnType<typeof usePrefReset>;
   children: ReactNode;
 }) {
-  const found = useFound(title, also);
+  const found = useFound(title, { values, also });
   return (
     <section data-found={title} {...found} className="rounded-lg transition-colors">
       <h2 className="flex min-h-6 items-center gap-1 px-1 text-base font-semibold">
@@ -200,7 +202,12 @@ function LightOrDark() {
   const { theme, lightTheme, darkTheme } = s.prefs;
   const title = x.pref("theme");
   return (
-    <Drawings title={title} also={x.pref("lightTheme")} reset={usePrefReset("theme")}>
+    <Drawings
+      title={title}
+      values={(["system", "light", "dark"] as const).map((t) => x.t(`settings.themes.${t}`))}
+      also={`${x.pref("lightTheme")} ${x.t("settings.also.theme")}`}
+      reset={usePrefReset("theme")}
+    >
       <RadioGroup
         value={theme}
         onValueChange={(v) => s.setPrefs({ theme: v as Prefs["theme"] })}
@@ -331,7 +338,8 @@ function Themes() {
   return (
     <Drawings
       title={x.pref("lightTheme")}
-      also={[x.pref("theme"), ...themeIds.map(nameOf)].join(" ")}
+      values={themeIds.map(nameOf)}
+      also={`${x.pref("theme")} ${x.t("settings.also.lightTheme")}`}
       reset={usePrefReset("lightTheme", "darkTheme")}
     >
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] gap-3">
@@ -592,10 +600,15 @@ function Colours() {
   const at = contrasts.indexOf(contrast.value);
   return (
     <Group title={x.t("settings.colours")}>
-      <Row label={accentName} reset={resets.accent}>
+      <Row
+        label={accentName}
+        reset={resets.accent}
+        values={Object.keys(accents).map((k) => x.t(`settings.accents.${k}`))}
+        also={x.t("settings.also.accent")}
+      >
         <Accent />
       </Row>
-      <Row label={contrastName} reset={resets.contrast}>
+      <Row label={contrastName} reset={resets.contrast} also={x.t("settings.also.contrast")}>
         <span className="flex w-[calc(16rem*var(--words))] max-w-full items-center gap-3">
           <Slider
             label={contrastName}
@@ -644,6 +657,7 @@ export function GlassRow({
       hint={off === undefined ? undefined : x.t(`settings.noGlass.${off}`)}
       icon={icon}
       reset={reset}
+      also={x.t("settings.also.glass")}
     >
       <span
         className={cn(
@@ -768,10 +782,16 @@ function TextGroup() {
         // Where the box offers two fonts, why it offers no more.
         hint={s.shell === undefined ? x.t("settings.fontHintBrowser") : undefined}
         reset={resets.font}
+        also={x.t("settings.also.font")}
       >
         <Font label={font} />
       </Row>
-      <Row label={textSize} hint={x.t("settings.textSizeHint")} reset={resets.textSize}>
+      <Row
+        label={textSize}
+        hint={x.t("settings.textSizeHint")}
+        reset={resets.textSize}
+        also={x.t("settings.also.textSize")}
+      >
         <span className="flex w-[calc(16rem*var(--words))] max-w-full items-center gap-3">
           <Slider
             label={textSize}
@@ -789,6 +809,7 @@ function TextGroup() {
         label={zoom}
         hint={x.t("settings.zoomHint", { primary: keysText("Mod") })}
         reset={resets.zoom}
+        also={x.t("settings.also.zoom")}
       >
         <Select
           value={String(s.prefs.zoom)}
@@ -824,7 +845,14 @@ function Language() {
   const reset = usePrefReset("language");
   return (
     <Group title={language}>
-      <Row label={language} hint={languageHint} reset={reset}>
+      <Row
+        label={language}
+        hint={languageHint}
+        reset={reset}
+        // Each by its name in the window's language and its own.
+        values={options.map((l) => `${languageName(l, x.lang)} ${languageName(l, l)}`)}
+        also={x.t("settings.also.language")}
+      >
         {/* System is a value of its own: Base UI reads "" as none, which
             would draw System in the placeholder's grey. */}
         <Select

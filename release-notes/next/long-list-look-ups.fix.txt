@@ -1,0 +1,1 @@
+While a long playlist is being looked up, Arroxy answers sooner, and the playlist fills in several times as fast.

@@ -87,17 +87,22 @@ const keyOf = (node: Node, key: string): Node | undefined => {
 };
 
 // The schema of a projected record's `path`: a field of its type, or a part
-// of one named by a dotted path (`state.question.offer`).
+// of one named by a dotted path (`state.question.offer`), whose keys may hold
+// dots themselves (`resolved.quality.height.value`).  None where the path fits
+// two ways: the core picks by what the record holds, which no schema tells.
 const partOf = (type: string, path: string): Node | undefined => {
   const [head, ...rest] = path.split(".");
-  let at = head === undefined ? undefined : fieldOf(type, head);
-  for (const key of rest) {
-    if (at === undefined) return undefined;
+  const reach = (at: Node, names: ReadonlyArray<string>): ReadonlyArray<Node> => {
     // A part under a site's text stays wrapped whole.
-    if (marked(resolve(at))) return at;
-    at = keyOf(at, key);
-  }
-  return at;
+    if (names.length === 0 || marked(resolve(at))) return [at];
+    return names.flatMap((_, i) => {
+      const next = keyOf(at, names.slice(0, i + 1).join("."));
+      return next === undefined ? [] : reach(next, names.slice(i + 1));
+    });
+  };
+  const field = head === undefined ? undefined : fieldOf(type, head);
+  const found = field === undefined ? [] : reach(field, rest);
+  return found.length === 1 ? found[0] : undefined;
 };
 
 // A projected record (`find` with `fields`): the contract types its `fields`

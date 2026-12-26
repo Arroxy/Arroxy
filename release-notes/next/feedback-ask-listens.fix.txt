@@ -1,0 +1,1 @@
+Arroxy no longer asks for feedback within 30 days after you sent some. A vote for a feature or a language no longer counts as your answer to that question.

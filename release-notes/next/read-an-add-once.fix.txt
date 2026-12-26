@@ -1,0 +1,1 @@
+Arroxy no longer takes minutes to start after you add thousands of links at once and pause them.

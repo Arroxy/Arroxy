@@ -6,7 +6,10 @@
 // calls; it never sees a cursor, a reset or a session.
 //
 // - A watch's `reset` starts a snapshot that is held back until its `live`,
-//   so a screen never shows half of one; events after `live` apply at once.
+//   so a screen never takes half of one for all; only a question's entries,
+//   which may be thousands, show their first ones before (`coming`), and a
+//   filling set what has come so far, saying so (`filling`).
+//   Events after `live` apply at once.
 // - `left` for a record the store doesn't hold is ignored: after a resume
 //   the core may name one it can't tell the client never had.
 // - `actions` and `counts` replace what the set held before.
@@ -25,13 +28,17 @@
 //   read so far, in its sort, as the core's snapshot never holds what has
 //   ended: each change its watch sends applies over them, a record that
 //   leaves goes from them too, and a reset reads them again from the first.
+// - A set of tasks is asked for without what `leftOut` names, which is most of
+//   a task's record and of which a row shows only `rowChoiceKeys`; a `whole`
+//   follow asks for all of it.
 //
 // Browser-safe: it reaches the daemon only through a `Reach`.
 
 import { Cause, Effect, Exit, Fiber, Option, type Scope, Stream } from "effect";
 import { FindPage, WatchEvent } from "@arroxy/contract/calls";
+import { type Projected, TaskRecord } from "@arroxy/contract/records";
 import type { Read } from "@arroxy/contract/codec";
-import { read } from "@arroxy/contract/decode";
+import { read, readProjected } from "@arroxy/contract/decode";
 import { type Names, names, namesQuery, noNames } from "./names.ts";
 import {
   ConnectError,
@@ -43,6 +50,7 @@ import {
   Refused,
   type Session,
 } from "./session.ts";
+import { rowChoiceKeys } from "./status.ts";
 import { catalogWords, type CodedWords, type Problem, type Translate } from "./text.ts";
 import { type Endpoint, webSocketChannel } from "./websocket.ts";
 
@@ -134,6 +142,11 @@ type CountsEvent = Extract<Event, { readonly _tag: "counts" }>;
  */
 export type Watched = {
   readonly records: ReadonlyMap<string, Held>;
+  /**
+   * On a watch of actions alone, whose `records` stay empty: the keys (`refKey`) of the
+   * records its set holds, less the finished downloads a fresh watch leaves out.
+   */
+  readonly names?: ReadonlySet<string>;
   readonly refused?: { readonly code: string; readonly message: string };
   readonly actions?: ActionsEvent["actions"];
   readonly total?: ActionsEvent["total"];
@@ -146,7 +159,17 @@ export type Watched = {
    * may belong after it, among rows not read yet.
    */
   readonly ahead?: { readonly last: Held; readonly sent: ReadonlySet<string> };
+  /**
+   * On a question's `listed` entries while their first snapshot still comes,
+   * which takes seconds for thousands: the first of them, to look at, never
+   * to act on; `records` is empty until all are in.
+   */
+  readonly coming?: ReadonlyMap<string, Held>;
+  /** On a filling watch: its first snapshot is still coming, so more records are to come. */
+  readonly filling?: true;
 };
+/** How many entries are shown before the rest are in: more than a pane holds. */
+const FIRST_ROWS = 100;
 /** How a paged watch reads `find`: its sort, turned around or not, and how many records a page holds. */
 export type Paging = {
   readonly sort: string;
@@ -165,7 +188,7 @@ export type LiveState = {
   readonly device?: string;
   /** When the daemon of that session started, on the core's clock. */
   readonly daemonStarted?: string;
-  /** Each followed watch's records by name, once its first snapshot is live. */
+  /** Each followed watch's records by name, once its first snapshot is live, or before, `coming` or `filling`. */
   readonly sets: Readonly<Record<string, Watched>>;
   /** The core's names for its sites and tools; none until it answers. */
   readonly names: Names;
@@ -276,14 +299,28 @@ export interface Live {
    * watch is live: for a set whose records the watch's snapshot leaves out
    * once ended, such as history.  Its set appears once the first page is
    * in, or with `refused` when the core refuses to read it.  With
-   * "actions", only its set's actions and total are kept, its `records`
-   * empty: the core then works out no record for it, however large the set.
+   * "actions", only its set's actions, its total and which records it holds
+   * (`names`) are kept, its `records` empty: the core then works out no
+   * record for it, however large the set.
+   * With "filling", its set appears with its first record, `filling` until
+   * the rest of the snapshot is in: for a set too long to wait for whole.
+   * Tasks come without `resolved` but for a row's few choices
+   * (`rowChoices`); "whole" asks for all of it, for the few tasks whose
+   * choices are on screen.
    */
-  readonly follow: (name: string, of: object, as?: Paging | "actions") => () => void;
+  readonly follow: (
+    name: string,
+    of: object,
+    as?: Paging | "actions" | "filling" | "whole",
+  ) => () => void;
   /** Reads a paged watch's next page, if it has one and isn't reading one. */
   readonly more: (name: string) => void;
-  /** A contract call; rejects `CallRefused` when the core refuses it, `CoreFailed` when it fails on its own bug, `ConnectError` with no session. */
-  readonly call: (method: string, payload: unknown) => Promise<unknown>;
+  /**
+   * A contract call; rejects `CallRefused` when the core refuses it, `CoreFailed` when it fails on
+   * its own bug, `ConnectError` with no session, or once `stop` is aborted, which ends the core's
+   * work on it too: for a read, such as a plan, since a write may be done by then.
+   */
+  readonly call: (method: string, payload: unknown, stop?: AbortSignal) => Promise<unknown>;
   readonly close: () => void;
 }
 
@@ -311,9 +348,61 @@ type Follow = {
   set: Watched | undefined;
   fiber: Fiber.Fiber<void, never> | undefined;
   paged: Paged | undefined;
-  // Only its set's actions are asked for.
+  // No field of its records is asked for, only its set's actions and which
+  // records it holds: `held` has those with nothing in them, for no one but
+  // `names`.
   actions: boolean;
+  // Its tasks are asked for whole, `leftOut` too.
+  whole: boolean;
+  // While its first snapshot fills its set: when it is next shown with what
+  // has come (`performance.now()`), since each showing copies them all;
+  // undefined once that snapshot is in, and for a watch that shows it whole.
+  showsAt: number | undefined;
+  // How many records it showed as that snapshot last began: one cut off by a
+  // lost session starts over, and shows only once it holds as many again.
+  shown: number;
 };
+const isListed = (of: object) => (of as { readonly _tag?: unknown })._tag === "listed";
+// How long until a filling set of `n` records is shown again, in ms: longer
+// as it grows, since each showing copies and draws them all.  A change to a
+// record it shows is shown at once.
+const fillsAgain = (n: number) => 500 + n / 2;
+// What a list isn't sent of a task: every choice resolved, with its reasons
+// and the layers under it, about nine tenths of the record.  The few a row
+// shows come by their paths, each one's value and why it doesn't act.
+const leftOut = "resolved";
+const rowFields = Object.keys(TaskRecord.strict.fields).filter(
+  (k) => !["_tag", "ref", "revision", leftOut].includes(k),
+);
+const valueAt = (key: string) => `${leftOut}.${key}.value`;
+const inactiveAt = (key: string) => `${leftOut}.${key}.inactive.code`;
+const sentToLists = [...rowFields, ...rowChoiceKeys.flatMap((k) => [valueAt(k), inactiveAt(k)])];
+// How much of its records a follow asks for: all, or what a list's row shows.
+type Cut = "whole" | "row";
+const cutOf = (f: Follow): Cut => {
+  const { _tag, where } = f.of as { readonly _tag?: unknown; readonly where?: unknown };
+  return f.whole || _tag !== "task" || where === undefined ? "whole" : "row";
+};
+// The fields a follow asks for, or undefined for whole records.
+const fieldsOf = (f: Follow): ReadonlyArray<string> | undefined =>
+  f.actions ? [] : cutOf(f) === "row" ? sentToLists : undefined;
+// A cut record as the store holds one: it lacks only what wasn't asked for,
+// and has a row's choices as `rowChoices`.
+const cutRecord = (r: Read<typeof Projected>): Held =>
+  ({
+    _tag: r.type,
+    ref: r.ref,
+    revision: r.revision,
+    ...readProjected(r),
+    rowChoices: Object.fromEntries(
+      rowChoiceKeys.flatMap((k) => {
+        const [value, code] = [r.fields[valueAt(k)], r.fields[inactiveAt(k)]];
+        return value === undefined
+          ? []
+          : [[k, { value, ...(code === undefined ? {} : { inactive: { code } }) }]];
+      }),
+    ),
+  }) as unknown as Held;
 type Refusal = { readonly code: string; readonly message: string };
 const refusalOf = (e: Refused): Refusal => ({
   code: String(e.refusal["_tag"] ?? "refused"),
@@ -424,30 +513,53 @@ export const liveOn = (
   // doing, so no two sets of watches show different copies of one record. A page
   // of `find` carries no view, so it is no copy to keep or to replace: its record
   // stays as read until its own watch sends it.
-  const newest = new Map<string, { readonly view: number; readonly record: Held }>();
+  //
+  // Whole records and cut ones are kept apart, each newest among its own kind:
+  // a cut copy that took a whole one's place would take away what it lacks.
+  // So a list's row and the same task's details may differ until the next event.
+  type Newest = Map<string, { readonly view: number; readonly record: Held }>;
+  const newest: { readonly [C in Cut]: Newest } = {
+    whole: new Map(),
+    row: new Map(),
+  };
+  const cuts = Object.keys(newest) as ReadonlyArray<Cut>;
   // Records no set holds any more are dropped from `newest` once it has doubled since
   // the last time, so its cost follows what the sets hold, not what they ever held.
   let pruneAt = 1024;
-  const holds = (g: Follow, k: string) => g.held.has(k) || g.pending?.has(k) === true;
+  const holds = (g: Follow, k: string) =>
+    !g.actions && (g.held.has(k) || g.pending?.has(k) === true);
   const prune = (except: string) => {
-    if (newest.size < pruneAt) return;
-    for (const k of newest.keys())
-      if (k !== except && ![...follows.values()].some((g) => holds(g, k))) newest.delete(k);
-    pruneAt = Math.max(1024, newest.size * 2);
+    const size = () => cuts.reduce((n, c) => n + newest[c].size, 0);
+    if (size() < pruneAt) return;
+    for (const cut of cuts)
+      for (const k of newest[cut].keys())
+        if (k !== except && ![...follows.values()].some((g) => cutOf(g) === cut && holds(g, k)))
+          newest[cut].delete(k);
+    pruneAt = Math.max(1024, size() * 2);
   };
-  const newestOf = (k: string, record: Held, view: number): Held => {
-    const was = newest.get(k);
+  const newestOf = (f: Follow, k: string, record: Held, sent: number | undefined): Held => {
+    const cut = cutOf(f);
+    const was = newest[cut].get(k);
+    // An older core gives a cut record no view: it counts as the newest.
+    const view = sent ?? was?.view ?? 0;
     if (was !== undefined && was.view > view) return was.record;
     prune(k);
-    newest.set(k, { view, record });
+    newest[cut].set(k, { view, record });
     for (const [name, g] of follows) {
+      if (g.actions || cutOf(g) !== cut) continue;
       const had = g.held.has(k);
       if (had) g.held.set(k, record);
-      if (g.pending?.has(k)) g.pending.set(k, record);
+      if (g.pending?.has(k)) {
+        g.pending.set(k, record);
+        if (fills(g)) publish(name, g);
+      }
       if (had && g.set?.refused === undefined) publish(name, g);
     }
     return record;
   };
+  // Whether `g` shows its first snapshot as it comes, now.
+  const fills = (g: Follow) =>
+    g.showsAt !== undefined && g.pending !== undefined && g.pending.size >= g.shown;
   let session: Session | undefined;
   // Whether a watch ended since the last session opened, which says its
   // core is stopping.
@@ -468,16 +580,35 @@ export const liveOn = (
   // once per batch, when the batch's notice goes out or `get` reads it
   // first, since a copy per event costs n²/2 over a set of n records.
   const dirty = new Map<string, Follow>();
+  const none: ReadonlyMap<string, Held> = new Map();
   const flush = () => {
     if (dirty.size === 0) return;
     const sets = { ...state.sets };
     for (const [name, f] of dirty) {
       const p = f.paged;
       // A watch that sends again is no longer refused; a paged one, while its last read was.
-      const { refused: _answered, ahead: _was, ...was } = f.set ?? {};
+      const {
+        refused: _answered,
+        ahead: _was,
+        coming: _first,
+        filling: _whole,
+        ...was
+      } = f.set ?? {};
+      const filling = f.showsAt !== undefined;
       f.set = {
         ...was,
-        records: new Map(p === undefined ? f.held : [...p.pages, ...f.held]),
+        ...(f.actions
+          ? { records: none, names: new Set(f.held.keys()) }
+          : {
+              records: new Map(
+                filling
+                  ? (f.pending ?? f.held)
+                  : p === undefined
+                    ? f.held
+                    : [...p.pages, ...f.held],
+              ),
+            }),
+        ...(filling ? { filling } : {}),
         ...(p === undefined ? {} : { more: typeof p.next === "string" }),
         ...(p?.last === undefined || typeof p.next !== "string"
           ? {}
@@ -512,10 +643,17 @@ export const liveOn = (
     setState({ sets: set === undefined ? rest : { ...rest, [name]: set } });
   };
 
+  // Shows a filling set with the record that came last, when it is time to again.
+  const filled = (name: string, f: Follow) => {
+    if (!fills(f) || performance.now() < f.showsAt!) return;
+    f.showsAt = performance.now() + fillsAgain(f.pending!.size);
+    publish(name, f);
+  };
   const apply = (name: string, f: Follow, e: Event) => {
     if (e._tag === "unknown") return; // an event this client doesn't know: nothing it shows
     if (e._tag === "reset") {
       f.pending = new Map();
+      f.shown = f.set?.records.size ?? 0;
       return;
     }
     if (f.pending === undefined || e._tag === "live") f.cursor = e.cursor;
@@ -524,7 +662,22 @@ export const liveOn = (
         // A record this client can't read as any type it knows: nothing a screen can show.
         if (e.record._tag === "unknown") return;
         const k = refKey(e.record.ref);
-        (f.pending ?? f.held).set(k, newestOf(k, e.record, e.view));
+        (f.pending ?? f.held).set(k, newestOf(f, k, e.record, e.view));
+        if (f.set === undefined && f.pending?.size === FIRST_ROWS && isListed(f.of)) {
+          f.set = { records: f.held, coming: new Map(f.pending) };
+          setSet(name, f.set);
+        }
+        filled(name, f);
+        break;
+      }
+      case "projected": {
+        const k = refKey(e.record.ref);
+        const held = f.pending ?? f.held;
+        // One of a set of names already there says only that it changed, which moves no name.
+        if (f.actions && held.has(k)) return;
+        const record = cutRecord(e.record);
+        held.set(k, f.actions ? record : newestOf(f, k, record, e.view));
+        filled(name, f);
         break;
       }
       case "left": {
@@ -532,6 +685,7 @@ export const liveOn = (
         f.paged?.reading?.gone.add(k);
         const had = (f.pending ?? f.held).delete(k);
         if (!(f.paged?.pages.delete(k) ?? false) && !had) return;
+        if (fills(f)) publish(name, f);
         break;
       }
       case "live":
@@ -539,6 +693,7 @@ export const liveOn = (
           f.held = f.pending;
           f.pending = undefined;
         }
+        f.showsAt = undefined;
         // A start over may have missed what left: the pages are read again.
         if (f.paged !== undefined) readPage(name, f, true);
         break;
@@ -549,17 +704,18 @@ export const liveOn = (
         f.set = { ...f.set, records: f.held, groups: e.groups };
         break;
       default:
-        // A projected record or an event this client doesn't know: nothing it shows.
+        // An event this client doesn't know: nothing it shows.
         return;
     }
     if (f.pending === undefined) publish(name, f);
   };
 
-  const once = (s: Session, name: string, f: Follow) =>
-    Stream.runForEach(
+  const once = (s: Session, name: string, f: Follow) => {
+    const fields = fieldsOf(f);
+    return Stream.runForEach(
       s.watch({
         of: f.of,
-        ...(f.actions ? { fields: [] } : {}),
+        ...(fields === undefined ? {} : { fields }),
         ...(f.cursor === undefined ? {} : { cursor: f.cursor }),
       }),
       (raw) =>
@@ -573,6 +729,7 @@ export const liveOn = (
           apply(name, f, e);
         }),
     );
+  };
   // Whether a session ended on a frame this client can't read
   // (`Session.broken`): a core and a client that don't agree, which no new
   // session mends, so none is tried.
@@ -594,7 +751,12 @@ export const liveOn = (
         if (e instanceof ConnectError) return;
         if (e instanceof Refused) {
           flush();
-          f.set = { ...f.set, records: f.held, refused: refusalOf(e) };
+          const { coming: _first, filling: _whole, ...was } = f.set ?? {};
+          f.set = {
+            ...was,
+            ...(f.actions ? { records: none, names: new Set() } : { records: f.held }),
+            refused: refusalOf(e),
+          };
           setSet(name, f.set);
           return;
         }
@@ -644,12 +806,19 @@ export const liveOn = (
       Effect.gen(function* () {
         for (let tries = 0; ; tries++) {
           const { sort, reverse } = p.paging;
+          const fields = fieldsOf(f);
           const page = {
             limit: after === undefined ? opening : p.paging.limit,
             ...(after === undefined ? {} : { after }),
           };
           const r = yield* Effect.exit(
-            s.call("find", { of: f.of, sort, ...(reverse ? { reverse } : {}), page }),
+            s.call("find", {
+              of: f.of,
+              sort,
+              ...(reverse ? { reverse } : {}),
+              ...(fields === undefined ? {} : { fields }),
+              page,
+            }),
           );
           if (Exit.isSuccess(r) || !Cause.hasDies(r.cause)) return r;
           yield* Effect.sleep(retryMs[Math.min(tries, retryMs.length - 1)]!);
@@ -663,11 +832,13 @@ export const liveOn = (
         if (Exit.isFailure(r) || dropped()) return r;
         const got = r.value as {
           readonly records?: ReadonlyArray<unknown>;
+          readonly projected?: ReadonlyArray<unknown>;
           readonly next?: unknown;
         };
-        records.push(...(got.records ?? []));
+        const rows = got.records === undefined ? "projected" : "records";
+        records.push(...(got[rows] ?? []));
         if (records.length >= deep || typeof got.next !== "string")
-          return Exit.succeed({ ...got, ...(got.records === undefined ? {} : { records }) });
+          return Exit.succeed({ ...got, ...(got[rows] === undefined ? {} : { [rows]: records }) });
         from = got.next;
       }
     });
@@ -690,13 +861,18 @@ export const liveOn = (
             }
             const pages = new Map(first ? [] : p.pages);
             if (first) p.last = undefined;
-            if (got._tag === "records")
-              for (const rec of got.records) {
-                if (rec._tag === "unknown") continue; // nothing a screen can show
-                const k = refKey(rec.ref);
-                p.last = rec as Held;
-                if (!reading.gone.has(k)) pages.set(k, rec as Held);
-              }
+            const rows =
+              got._tag === "records"
+                ? (got.records as ReadonlyArray<Held>)
+                : got._tag === "projected"
+                  ? got.projected.map(cutRecord)
+                  : [];
+            for (const rec of rows) {
+              if (rec._tag === "unknown") continue; // nothing a screen can show
+              const k = refKey(rec.ref);
+              p.last = rec;
+              if (!reading.gone.has(k)) pages.set(k, rec);
+            }
             p.pages = pages;
             p.next = "next" in got && typeof got.next === "string" ? got.next : null;
             p.refused = undefined;
@@ -729,7 +905,7 @@ export const liveOn = (
       }
       session = d.session;
       // Views count from each start of the daemon: those of another session don't compare.
-      newest.clear();
+      for (const cut of cuts) newest[cut].clear();
       stopping = false;
       const named = yield* askNames(d.session);
       setState({
@@ -793,12 +969,14 @@ export const liveOn = (
       return () => listeners.delete(l);
     },
     follow: (name, of, as) => {
-      const paging = as === "actions" ? undefined : as;
+      const paging = typeof as === "string" ? undefined : as;
       const actions = as === "actions";
+      const whole = as === "whole";
       const old = follows.get(name);
       const f: Follow =
         old !== undefined &&
         old.actions === actions &&
+        old.whole === whole &&
         refKey([old.of, old.paged?.paging]) === refKey([of, paging])
           ? old
           : {
@@ -810,6 +988,9 @@ export const liveOn = (
               set: undefined,
               fiber: undefined,
               actions,
+              showsAt: as === "filling" ? 0 : undefined,
+              shown: 0,
+              whole,
               paged:
                 paging === undefined
                   ? undefined
@@ -842,7 +1023,7 @@ export const liveOn = (
       const f = follows.get(name);
       if (f !== undefined) readPage(name, f, false);
     },
-    call: async (method, payload) => {
+    call: async (method, payload, stop) => {
       const s = session;
       // With no session, why there is none, as the connection's state says.
       if (s === undefined)
@@ -850,7 +1031,7 @@ export const liveOn = (
           code: noSession[state.connection._tag] ?? "unreachable",
           message: "Not connected to the core",
         });
-      const exit = await Effect.runPromiseExit(s.call(method, payload));
+      const exit = await Effect.runPromiseExit(s.call(method, payload), { signal: stop });
       if (Exit.isSuccess(exit)) return exit.value;
       const e = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
       if (e instanceof Refused) throw new CallRefused(e.refusal);

@@ -1,0 +1,1 @@
+When a video's surround sound can't be downloaded, Arroxy now takes its stereo sound and says so, instead of failing the whole download.

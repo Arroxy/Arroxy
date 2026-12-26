@@ -15,7 +15,6 @@ import { Effect, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import type { Route } from "@arroxy/engine/values";
 import { noRegion } from "../src/consent.ts";
-import { openDatabase } from "../src/db.ts";
 import type { Install } from "@arroxy/os/installKind";
 import {
   type AnswerCount,
@@ -34,6 +33,7 @@ import { servedRoute } from "./served-route.ts";
 import { now } from "../src/time.ts";
 import { makeUses, marks } from "../src/uses.ts";
 import type { SetupReport } from "../src/tools.ts";
+import { openFresh } from "./fresh.ts";
 
 // A collector answering `status`, each hit's query as an object.
 interface Collector {
@@ -86,7 +86,7 @@ const harness = Effect.gen(function* () {
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-reports-"))),
     (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   const on = { yes: true, answered: true };
   const route: { now: Route } = { now: { _tag: "direct" } };
@@ -353,7 +353,7 @@ it.effect(
 // The stats server's tests run against this same file under the same hash, so
 // a change to the query is made in both places or fails one of them.
 const USAGE_WIRE = new URL("./fixtures/usage-wire.json", import.meta.url);
-const USAGE_WIRE_SHA256 = "608add24c11460ba759a85f0f52baef15a16fbf5acac6d82dc1ba197f5407987";
+const USAGE_WIRE_SHA256 = "40ac3313bca1a84054257f087a76c8043a5303aa7429f89ef68677bdb09846f1";
 
 it("sends the hits the stats server's example shows, field for field", () => {
   const text = fs.readFileSync(USAGE_WIRE);

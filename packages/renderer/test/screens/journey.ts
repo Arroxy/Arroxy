@@ -363,7 +363,7 @@ export async function openDetails(page: Page, row = page.locator("[role=row][dat
   await expect(row).toBeFocused();
   await page.keyboard.press("Enter");
   const details = page.getByRole("complementary", {
-    name: /^(Download details|Choose from the |Download this video)/,
+    name: /^(Download details|Choose from the |Download this)/,
   });
   await expect(details).toBeVisible();
   return details;
@@ -372,7 +372,18 @@ export async function openDetails(page: Page, row = page.locator("[role=row][dat
 /** The paste bar's settings line: its profile, the values the paste changes and Save. */
 export const settingsLine = (page: Page) => page.getByRole("group", { name: "Download settings" });
 
-/** Opens the settings line's picker, with the paste's one-time changes beside the profiles. */
+/** Opens Just this once, beside the settings line's picker: the pinned choices, to change for the paste alone. */
+export async function openJustThisOnce(page: Page) {
+  // Its name ends with how many choices are changed, once any is.
+  await settingsLine(page)
+    .getByRole("button", { name: /^Just this once/ })
+    .click();
+  const once = page.getByRole("dialog", { name: "Just this once", exact: true });
+  await expect(once).toBeVisible();
+  return once;
+}
+
+/** Opens the settings line's picker, the list of profiles. */
 export async function openPicker(page: Page) {
   await settingsLine(page)
     .getByRole("button", { name: /^Profile: .*Switch profile$/ })
@@ -385,9 +396,9 @@ export async function openPicker(page: Page) {
   return picker;
 }
 
-/** Opens every choice of the paste, or of the next look-up, in the side pane: the picker's All choices…. */
+/** Opens every choice of the paste, or of the next look-up, in the side pane: Just this once's All choices…. */
 export async function allChoices(page: Page) {
-  await (await openPicker(page)).getByRole("button", { name: "All choices…" }).click();
+  await (await openJustThisOnce(page)).getByRole("button", { name: "All choices…" }).click();
 }
 
 /**
@@ -445,7 +456,8 @@ export type Hold = {
  * request `asks` picks, never sent to the core, with `refusal` as the core
  * refuses a call, in the frame the core sends one (captured from a dev core
  * refusing a relative folder, 2026-11-18); with `always`, every request it picks
- * until `lift`, since a window's reading may ask twice before it settles.
+ * until `lift`, since a window's reading may ask twice before it settles. `answer` answers every
+ * request `asks` picks, never sent to the core either, with what `value` makes of its payload.
  * With `latency`, each ping is answered that much later, as a loaded machine does.
  */
 export async function routeCore(
@@ -484,6 +496,10 @@ export async function routeCore(
   let refusing:
     | { asks: (payload: string) => boolean; refusal: unknown; always: boolean; seen: () => void }
     | undefined;
+  let answering: { asks: (payload: string) => boolean; value: (payload: string) => unknown } = {
+    asks: () => false,
+    value: () => undefined,
+  };
   let toPage: (m: string | Buffer) => void = () => {};
   // The window's pings the core hasn't answered to it yet, and who waits for none.
   let pings = 0;
@@ -527,6 +543,10 @@ export async function routeCore(
         // One line of the core's NDJSON.
         ws.send(`${JSON.stringify({ _tag: "Exit", requestId: f.id, exit })}\n`);
         return seen();
+      }
+      if (f._tag === "Request" && answering.asks(JSON.stringify(f.payload))) {
+        const exit = { _tag: "Success", value: answering.value(JSON.stringify(f.payload)) };
+        return ws.send(`${JSON.stringify({ _tag: "Exit", requestId: f.id, exit })}\n`);
       }
       // The window's ack of a frame `holdRecord` sent late, which the route acked for it.
       const owed = f._tag === "Ack" ? (ackedFor.get(f.requestId!) ?? 0) : 0;
@@ -576,6 +596,9 @@ export async function routeCore(
           refusing = undefined;
         },
       };
+    },
+    answer(asks: (payload: string) => boolean, value: (payload: string) => unknown) {
+      answering = { asks, value };
     },
     /**
      * Resolves once the core has answered every ping the window has sent and the window has

@@ -1,0 +1,135 @@
+import * as fs from "node:fs";
+import { describe, expect, it } from "vitest";
+import { type Line, linesOf, transcriptFile } from "../src/media-transcript.ts";
+
+// Hand-written, modeled on YouTube's automatic captions as yt-dlp saves
+// them in WebVTT: each line rolls up into the next cue, a 10 ms cue
+// repeats the finished lines, and words carry timestamps.
+const rolling = `WEBVTT
+Kind: captions
+Language: en
+
+00:00:00.000 --> 00:00:02.000 align:start position:0%
+ 
+[Music]
+
+00:00:02.000 --> 00:00:04.000 align:start position:0%
+ 
+in<00:00:02.500><c> 2024</c><00:00:03.000><c> we</c>
+
+00:00:04.000 --> 00:00:04.010 align:start position:0%
+in 2024 we
+ 
+
+00:00:04.010 --> 00:00:06.000 align:start position:0%
+in 2024 we
+moved [laughs] house
+
+00:00:06.000 --> 00:00:06.010 align:start position:0%
+moved [laughs] house
+ 
+
+00:00:06.010 --> 00:00:08.000 align:start position:0%
+moved [laughs] house
+\u266a\u266a
+`;
+
+// Hand-written, modeled on an uploader's SRT: numbered cues, markup and
+// lines broken inside a cue.
+const uploaded = `1
+00:00:01,000 --> 00:00:03,000
+<i>Hello</i> &amp; welcome
+
+2
+00:00:03,000 --> 00:00:05,000
+2
+
+3
+00:00:05,000 --> 00:00:07,000
+to the second
+part
+`;
+
+describe("caption tracks as lines", () => {
+  it("say each line of rolling automatic captions once, drop cues that are only sound labels, and keep a label inside a line and every digit", () => {
+    expect(linesOf("vtt", rolling, { automatic: true })).toEqual([
+      { at: 2000, end: 4010, text: "in 2024 we" },
+      { at: 4010, end: 6010, text: "moved [laughs] house" },
+    ]);
+  });
+
+  it("strip markup and line breaks from an uploader's cues, keeping a cue that is only a number", () => {
+    expect(linesOf("srt", uploaded, { automatic: false })).toEqual([
+      { at: 1000, end: 3000, text: "Hello & welcome" },
+      { at: 3000, end: 5000, text: "2" },
+      { at: 5000, end: 7000, text: "to the second part" },
+    ]);
+  });
+
+  it("are timed to a section cut from the item, from 0 at its start", () => {
+    expect(linesOf("srt", uploaded, { automatic: false, kept: [{ from: 3000 }] })).toEqual([
+      { at: 0, end: 2000, text: "2" },
+      { at: 2000, end: 4000, text: "to the second part" },
+    ]);
+  });
+});
+
+// Captured from YouTube with yt-dlp; each file's header says how.
+const captured = (name: string) =>
+  (
+    JSON.parse(fs.readFileSync(new URL(`captured/${name}.json`, import.meta.url), "utf8")) as {
+      readonly text: string;
+    }
+  ).text;
+
+describe("captured caption tracks as lines", () => {
+  it("read YouTube's speech recognition in json3 once per line, as said", () => {
+    const lines = linesOf("json3", captured("youtube-captions-orig"), { automatic: true });
+    if (lines === "too_large" || lines === undefined) throw new Error("not read");
+    expect(lines.slice(0, 7).map((l) => [l.at, l.text])).toEqual([
+      [19_560, "Hear that?"],
+      [21_960, "That's nothing."],
+      [24_840, "Which is what I, as a speaker at today's"],
+      [27_320, "conference,"],
+      [28_520, "have for you all."],
+      [30_400, "I have nothing."],
+      [32_480, "Nada."],
+    ]);
+    expect(new Set(lines.map((l) => l.text)).size).toBe(lines.length);
+  });
+
+  it("read an uploader's WebVTT, dropping its 9 cues that are only a sound label", () => {
+    const lines = linesOf("vtt", captured("youtube-captions-uploaded"), { automatic: false });
+    if (lines === "too_large" || lines === undefined) throw new Error("not read");
+    expect(lines).toHaveLength(128 - 9);
+    expect(lines.slice(0, 4).map((l) => [l.at, l.text])).toEqual([
+      [0, "Translator: Gustavo Rocha Reviewer: Ariana Bleau Lugo"],
+      [19_514, "Hear that?"],
+      [21_762, "That's nothing."],
+      [24_736, "Which is what I, as a speaker at today's conference,"],
+    ]);
+    expect(lines.some((l) => /^\(\w+\)$/.test(l.text))).toBe(false);
+  });
+});
+
+describe("the transcript file", () => {
+  it("heads its passages with the title, link and source, each passage led by its time", () => {
+    const lines: ReadonlyArray<Line> = [
+      { at: 0, end: 1000, text: "Hello" },
+      { at: 1000, end: 2000, text: "there." },
+      { at: 3_725_000, end: 3_726_000, text: "Later on." },
+    ];
+    expect(
+      transcriptFile(
+        {
+          title: "A video",
+          link: "https://fake.test/v",
+          source: "From the uploader's captions, en",
+        },
+        lines,
+      ),
+    ).toBe(
+      "A video\nhttps://fake.test/v\nFrom the uploader's captions, en\n\n[0:00] Hello there.\n\n[1:02:05] Later on.\n",
+    );
+  });
+});

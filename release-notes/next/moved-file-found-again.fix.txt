@@ -1,0 +1,1 @@
+On Windows, Linux and network drives, Arroxy finds a finished file you rename or move on its drive by itself each time, not only the first time after a start. One moved to another drive or a network share may still need Find it.

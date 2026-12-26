@@ -1,0 +1,1 @@
+A paused download on a nearly full drive no longer asks for room for what it has already downloaded.

@@ -1,0 +1,1 @@
+A link straight to a file shows its size in the Downloads table before it downloads, when its site gives one.

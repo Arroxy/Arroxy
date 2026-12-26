@@ -36,3 +36,22 @@ export const startTimeTyped = (text: string, from: Date = new Date()): string | 
   if (first.getMonth() !== mo - 1 || first.getDate() !== day || h > 23 || m > 59) return undefined;
   return new Date(y, mo - 1, day, h, m).toISOString();
 };
+
+// How long past a moment may be and still be meant: a command takes time to send.
+const JUST_PAST = 60_000;
+/**
+ * The moment typed (`startTimeTyped`), where it is still to come; undefined
+ * for one already past, as a slip in the day or the month gives, which would
+ * start the downloads at once.
+ */
+export const startTimeAhead = (text: string, from: Date = new Date()): string | undefined => {
+  const at = startTimeTyped(text, from);
+  return at !== undefined && Date.parse(at) > from.getTime() - JUST_PAST ? at : undefined;
+};
+
+/** The day after `from` as a person types it, for an example that is still to come. */
+export const dayAhead = (from: Date = new Date()): string => {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+};

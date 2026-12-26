@@ -208,9 +208,12 @@ it("a packaged start on the user's own data folder reads as Arroxy, asks about o
   let output = "";
   onTestFinished(({ task }) => {
     if (task.result?.state !== "fail") return;
-    const log = path.join(s.data, "daemon.log");
+    const read = (name: string) => {
+      const log = path.join(s.data, name);
+      return fs.existsSync(log) ? fs.readFileSync(log, "utf8").slice(-3000) : "(none)";
+    };
     throw new Error(
-      `reached: ${reached.join(", ") || "(nothing: the launch never returned)"}\nthe app's output:\n${output.slice(-3000)}\ndaemon.log:\n${fs.existsSync(log) ? fs.readFileSync(log, "utf8").slice(-3000) : "(none)"}`,
+      `reached: ${reached.join(", ") || "(nothing: the launch never returned)"}\nthe app's output:\n${output.slice(-3000)}\ndaemon.log:\n${read("daemon.log")}\ncore.log:\n${read("core.log")}`,
     );
   });
   const app = await electron.launch({
@@ -481,7 +484,7 @@ const explain = async (
     (e: unknown) => `(unreadable: ${String(e)})`,
   );
   console.error(
-    `app-update.yml:\n${read(path.join(resources, "app-update.yml"))}\nfeed: ${fs.readdirSync(feedDir).join(", ")}\nproxy requests:\n${proxy.requests.join("\n")}\nqueue: ${queue}\napp output:\n${output().slice(-4000)}\ndaemon.log:\n${read(path.join(data, "daemon.log"))}`,
+    `app-update.yml:\n${read(path.join(resources, "app-update.yml"))}\nfeed: ${fs.readdirSync(feedDir).join(", ")}\nproxy requests:\n${proxy.requests.join("\n")}\nqueue: ${queue}\napp output:\n${output().slice(-4000)}\ndaemon.log:\n${read(path.join(data, "daemon.log"))}\ncore.log:\n${read(path.join(data, "core.log"))}`,
   );
 };
 
@@ -547,7 +550,7 @@ it.runIf(onCiWindows)(
           version = "(unreadable)";
         }
         console.error(
-          `installed version: ${version}\nArroxy.exe running:\n${running}\nthe default data folder exists: ${fs.existsSync(defaultData())}\napp output:\n${output.slice(-3000)}\ndaemon.log:\n${read(path.join(s.data, "daemon.log"))}`,
+          `installed version: ${version}\nArroxy.exe running:\n${running}\nthe default data folder exists: ${fs.existsSync(defaultData())}\napp output:\n${output.slice(-3000)}\ndaemon.log:\n${read(path.join(s.data, "daemon.log"))}\ncore.log:\n${read(path.join(s.data, "core.log"))}`,
         );
       }
       proxy.close();
@@ -645,7 +648,7 @@ it.runIf(onCiWindows)(
           () => "(tasklist failed)",
         );
         console.error(
-          `arroxy task --help: exited ${String(help?.seen.exited)}, output closed ${String(help?.seen.closed)}\noutput so far:\n${help?.seen.output.slice(-3000) ?? "(not run)"}\nprocesses:\n${running}\nthe default data folder held: ${String(lockHeld(defaultData()))}\ndaemon.log:\n${read(path.join(defaultData(), "daemon.log"))}\nthe command's side file:\n${read(path.join(osPlace(os.homedir(), shell, "win32").folders[0] ?? "", "arroxy.shim"))}`,
+          `arroxy task --help: exited ${String(help?.seen.exited)}, output closed ${String(help?.seen.closed)}\noutput so far:\n${help?.seen.output.slice(-3000) ?? "(not run)"}\nprocesses:\n${running}\nthe default data folder held: ${String(lockHeld(defaultData()))}\ndaemon.log:\n${read(path.join(defaultData(), "daemon.log"))}\ncore.log:\n${read(path.join(defaultData(), "core.log"))}\nthe command's side file:\n${read(path.join(osPlace(os.homedir(), shell, "win32").folders[0] ?? "", "arroxy.shim"))}`,
         );
       }
       // A command that never ended, with what it started; the installed
@@ -760,7 +763,7 @@ it.runIf(process.platform === "linux")(
         const read = (f: string) =>
           fs.existsSync(f) ? fs.readFileSync(f, "utf8").slice(-3000) : "(none)";
         console.error(
-          `arroxy task --help: exited ${String(help?.seen.exited)}, output closed ${String(help?.seen.closed)}\noutput so far:\n${help?.seen.output.slice(-3000) ?? "(not run)"}\nthe installing app's output:\n${output.slice(-3000)}\nrunning the app: ${JSON.stringify(runningOf(exe))}\nthe user's shell: ${os.userInfo().shell ?? "(none)"}\n.bashrc:\n${read(path.join(s.home, ".bashrc"))}\ndaemon.log:\n${read(path.join(data, "daemon.log"))}`,
+          `arroxy task --help: exited ${String(help?.seen.exited)}, output closed ${String(help?.seen.closed)}\noutput so far:\n${help?.seen.output.slice(-3000) ?? "(not run)"}\nthe installing app's output:\n${output.slice(-3000)}\nrunning the app: ${JSON.stringify(runningOf(exe))}\nthe user's shell: ${os.userInfo().shell ?? "(none)"}\n.bashrc:\n${read(path.join(s.home, ".bashrc"))}\ndaemon.log:\n${read(path.join(data, "daemon.log"))}\ncore.log:\n${read(path.join(data, "core.log"))}`,
         );
       }
       if (help !== undefined && !help.seen.closed) help.process.kill("SIGKILL");
@@ -948,6 +951,50 @@ it.runIf(onCiWindows)(
     const kept = await app.startsAtLogin();
     await app.uninstallAsUpdate();
     expect({ kept, after: await app.startsAtLogin() }).toEqual({ kept: true, after: false });
+  },
+);
+
+// What runs from the folder is Arroxy's own binary as Node, alone, as an
+// agent's `arroxy mcp` is once the app has quit.  The folder's name has an
+// apostrophe, as a user's own (`C:\Users\O'Brien`) may.
+it.runIf(onCiWindows)(
+  "an install over the app ends a process that still runs from its folder, and one that runs from elsewhere goes on",
+  async () => {
+    await keepUserPath();
+    const dir = sandbox().dir;
+    const installed = path.join(dir, "O'Brien");
+    const install = () =>
+      nsis(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S"], `/D=${installed}`);
+    const runs: Array<ChildProcess> = [];
+    const start = async (exe: string) => {
+      const p = spawn(exe, ["-e", "console.log('runs'); setInterval(() => {}, 1000)"], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      runs.push(p);
+      await new Promise((ok, fail) => {
+        p.stdout!.once("data", ok);
+        p.once("error", fail);
+        p.once("exit", () => fail(new Error(`${exe} ended`)));
+      });
+      return p;
+    };
+    onTestFinished(async () => {
+      for (const p of runs) await endTree(p);
+      await nsis(path.join(installed, "Uninstall Arroxy.exe"), ["/S"], `_?=${installed}`).catch(
+        () => {},
+      );
+    });
+    await install();
+    const inside = await start(path.join(installed, "Arroxy.exe"));
+    const outside = await start(unpacked().exe);
+    await install();
+    const ended = (p: ChildProcess) => p.exitCode !== null || p.signalCode !== null;
+    expect({ inside: ended(inside), outside: ended(outside) }).toEqual({
+      inside: true,
+      outside: false,
+    });
+    expect(fs.existsSync(path.join(installed, "Arroxy.exe"))).toBe(true);
   },
 );
 

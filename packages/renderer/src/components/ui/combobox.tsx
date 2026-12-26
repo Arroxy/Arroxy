@@ -1,5 +1,6 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon, SearchIcon } from "lucide-react";
+import { usePopupRoom } from "@/components/portal-container";
 import { cn } from "@/lib/utils";
 
 /**
@@ -40,7 +41,12 @@ function ComboboxContent({
 }) {
   return (
     <ComboboxPrimitive.Portal>
-      <ComboboxPrimitive.Positioner align="end" sideOffset={4} className="isolate z-50">
+      <ComboboxPrimitive.Positioner
+        {...usePopupRoom()}
+        align="end"
+        sideOffset={4}
+        className="isolate z-50"
+      >
         <ComboboxPrimitive.Popup
           data-slot="combobox-content"
           className={cn(

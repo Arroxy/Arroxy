@@ -1,0 +1,1 @@
+After a start, the add panel says at once that a long paste is still being read, and its ✕ clears it.

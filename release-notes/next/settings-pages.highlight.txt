@@ -1,0 +1,2 @@
+Settings in short pages
+Each page of Settings now answers one question, and the choices you pin have a page of their own. Search looks inside them all: type vpn to find the proxy, or a choice's name to go straight to it.

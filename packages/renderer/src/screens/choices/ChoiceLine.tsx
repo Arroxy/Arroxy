@@ -84,6 +84,7 @@ export function ChoiceLine({
       data-asked={line.asked ? key : undefined}
       data-inactive={line.inactive}
       data-guessed={line.guessed}
+      data-score={line.score}
       className={cn(
         // Positioned, so its hidden source line scrolls with it rather than stretch the page.
         // The control goes under a name whose longest word leaves it no room.

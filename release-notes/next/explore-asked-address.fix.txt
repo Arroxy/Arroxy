@@ -1,0 +1,1 @@
+Download in Explore takes the address you just asked for, even while the page before it still shows.

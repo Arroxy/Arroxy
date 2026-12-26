@@ -3,8 +3,8 @@
 // Download adds the page with the profile its link gets (its site's, else
 // the one for new downloads), its icon the profile's; the split button's
 // chevron opens the profile picker, whose pick is for the next download
-// only, as the add bar's is, with its one-time changes beside the
-// profiles: both go once it is added or the page changes; Choose…, the wand beside it, asks
+// only, as the add bar's is, and beside it stands Just this once: both go
+// once it is added or the page changes; Choose…, the wand beside it, asks
 // everything first.
 // What goes in the address bar is a link, else words for the search engine.
 // Home opens a menu of pages to start from: Following, the search engine's home, the
@@ -27,14 +27,16 @@ import {
   Newspaper,
   Plus,
   RefreshCw,
+  RotateCcw,
   Shield,
+  ShieldAlert,
+  ShieldEllipsis,
   ShieldOff,
   Wand2,
   X,
   ZoomIn,
 } from "lucide-react";
 import { ButtonGroup } from "@/components/ui/button-group";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   OverPage,
   Tooltip,
@@ -59,6 +61,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { SidebarToggle } from "@/components/page";
 import type { HomeSite } from "@arroxy/client/names";
+import { zoomEnds, zoomStep } from "@arroxy/client/explore";
 import { useCountsOnce, useOff, usePopular, useStore } from "@/store";
 import { cn } from "@/lib/utils";
 import { useTallRow, useTopRow } from "@/view/topRow";
@@ -73,12 +76,13 @@ import {
   type ExploreState,
   useExploreState,
 } from "@/store";
+import { useAct } from "@/view/action";
 import { useGo } from "@/view/nav";
-import { showEverything } from "@/view/picked";
+import { linesNow } from "@/view/links";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { type Draft } from "@/view/choices";
 import { ProfileSwitcher, profileIcon } from "@/screens/profiles/ProfileSwitcher";
-import { OneTimeChanges } from "@/screens/queue/QuickSettings";
+import { JustThisOnce } from "@/screens/queue/QuickSettings";
 import { coversValues } from "@/screens/queue/SiteProfile";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type ViewChoice, canBack, canForward, keepView, placeOf, storedView } from "@/view/arroxy";
@@ -91,6 +95,8 @@ import { type WatchDownload, useWatchDownload } from "./watchDownload";
 import { againFills, inDownloadsOf } from "@/view/again";
 import { VerdictNote } from "@/screens/queue/PasteRow";
 import { Bar, looks } from "./ProblemBar";
+import { type OpenDownload, PageAndDownloads, PanelButton } from "./DownloadsPanel";
+import { addBeside, ShowDownload } from "@/view/downloadsPanel";
 
 // What the banner says over a page an action opened, by what it is for.
 const signInLines = {
@@ -99,7 +105,13 @@ const signInLines = {
   get_access: "explore.gettingAccess",
 } as const;
 
-const pageZooms = [50, 67, 80, 90, 100, 110, 125, 150, 175, 200];
+// The shield says what happens to ads, never only what was asked for.
+const shields = {
+  off: { icon: ShieldOff, hint: "explore.adBlockOff" },
+  starting: { icon: ShieldEllipsis, hint: "explore.adBlockStarts" },
+  on: { icon: Shield, hint: "explore.adBlockOn" },
+  failed: { icon: ShieldAlert, hint: "explore.adBlockFails" },
+} as const;
 
 /** An icon-only toolbar button whose hint names what it does. */
 function IconButton({
@@ -107,6 +119,7 @@ function IconButton({
   label,
   pressed,
   disabled,
+  keepsFocus,
   onClick,
   children,
 }: {
@@ -114,6 +127,8 @@ function IconButton({
   label?: string;
   pressed?: boolean;
   disabled?: boolean;
+  /** One its own press can disable keeps the focus then. */
+  keepsFocus?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -127,6 +142,9 @@ function IconButton({
           aria-pressed={pressed}
           aria-label={label ?? hint}
           disabled={disabled}
+          focusableWhenDisabled={keepsFocus}
+          // Kept focusable, it is only marked as off, so it is drawn so.
+          className="aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
           onClick={onClick}
         />
       }
@@ -136,75 +154,140 @@ function IconButton({
   );
 }
 
-/** The page's zoom: a magnifier that opens smaller, the percentage, larger and reset. */
-function PageZoom({ zoom, set }: { zoom: number; set: (z: number) => void }) {
+/**
+ * The page's zoom: a magnifier that opens Smaller, the percentage, Larger and
+ * Reset beside it, in the toolbar itself, since a popup would cover the very
+ * page the zoom changes. They stay until the magnifier is pressed again, or
+ * Escape. A percentage typed counts on Enter or once its field is left; what
+ * is no number, or Escape, puts the page's own back.
+ */
+function PageZoom({
+  zoom,
+  set,
+  open,
+  setOpen,
+}: {
+  zoom: number;
+  set: (z: number) => void;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}) {
   const x = useText();
-  const i = pageZooms.indexOf(zoom);
-  const step = (d: -1 | 1) => {
-    const at = i < 0 ? pageZooms.findIndex((z) => z > zoom) - (d < 0 ? 1 : 0) : i + d;
-    const z = pageZooms[Math.min(pageZooms.length - 1, Math.max(0, at))];
-    if (z !== undefined) set(z);
-  };
+  const [typed, setTyped] = useState<string>();
+  const magnifier = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  // While nothing is typed, the field's number is picked whole, for the next to replace it.
+  useEffect(() => {
+    if (typed === undefined && document.activeElement === field.current) field.current?.select();
+  }, [typed, zoom]);
   const label = x.t("explore.pageZoom", { zoom: x.percent(zoom / 100) });
-  const native = useNativeHint(label);
+  const take = () => {
+    // Its first number: "112.5" is 112, and Turkish writes "%112".
+    const percent = Number.parseInt(/\d+/.exec(typed ?? "")?.[0] ?? "", 10);
+    setTyped(undefined);
+    if (!Number.isNaN(percent) && percent !== zoom) set(percent);
+  };
   return (
-    <Popover>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <PopoverTrigger
-              render={
-                <Button
-                  size="icon-sm"
-                  variant={zoom === 100 ? "ghost" : "secondary"}
-                  aria-label={label}
-                />
-              }
-            />
-          }
-          title={native}
-        >
-          <ZoomIn aria-hidden />
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
-      <PopoverContent align="end" className="flex w-auto flex-row items-center gap-1 p-1.5">
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={x.t("explore.zoomOut")}
-          disabled={zoom <= pageZooms[0]!}
-          onClick={() => step(-1)}
-        >
-          <Minus aria-hidden />
-        </Button>
-        <span className="w-12 text-center text-sm tabular-nums" aria-live="polite">
-          {x.percent(zoom / 100)}
-        </span>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={x.t("explore.zoomIn")}
-          disabled={zoom >= pageZooms[pageZooms.length - 1]!}
-          onClick={() => step(1)}
-        >
-          <Plus aria-hidden />
-        </Button>
-        <Button size="sm" variant="outline" disabled={zoom === 100} onClick={() => set(100)}>
-          {x.t("explore.zoomReset")}
-        </Button>
-      </PopoverContent>
-    </Popover>
+    <div
+      className="flex shrink-0 items-center gap-1"
+      onKeyDown={(ev) => {
+        if (ev.key !== "Escape" || !open) return;
+        // Its own step back: the next Escape is the window's.
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typed !== undefined) return setTyped(undefined);
+        setOpen(false);
+        magnifier.current?.focus();
+      }}
+    >
+      <Hinted
+        hint={label}
+        render={
+          <Button
+            ref={magnifier}
+            size="icon-sm"
+            variant={open || zoom !== 100 ? "secondary" : "ghost"}
+            aria-expanded={open}
+            aria-label={label}
+            onClick={() => setOpen(!open)}
+          />
+        }
+      >
+        <ZoomIn aria-hidden />
+      </Hinted>
+      {open ? (
+        <div role="group" aria-label={label} className="flex items-center">
+          <IconButton
+            hint={x.t("explore.zoomOut")}
+            keepsFocus
+            disabled={zoom <= zoomEnds.least}
+            onClick={() => set(zoomStep(zoom, -1))}
+          >
+            <Minus aria-hidden />
+          </IconButton>
+          <Input
+            ref={field}
+            className="h-7 w-13 px-1 text-center text-xs tabular-nums md:text-xs"
+            inputMode="numeric"
+            aria-label={x.t("explore.zoomPercent")}
+            value={typed ?? x.percent(zoom / 100)}
+            onMouseDown={(ev) => {
+              if (typed !== undefined) return;
+              ev.preventDefault();
+              ev.currentTarget.focus();
+              ev.currentTarget.select();
+            }}
+            onFocus={(ev) => ev.currentTarget.select()}
+            onChange={(ev) => setTyped(ev.target.value)}
+            onBlur={take}
+            onKeyDown={(ev) => {
+              if (ev.key === "Enter" && !ev.nativeEvent.isComposing) take();
+            }}
+          />
+          <span className="sr-only" aria-live="polite">
+            {x.percent(zoom / 100)}
+          </span>
+          <IconButton
+            hint={x.t("explore.zoomIn")}
+            keepsFocus
+            disabled={zoom >= zoomEnds.most}
+            onClick={() => set(zoomStep(zoom, 1))}
+          >
+            <Plus aria-hidden />
+          </IconButton>
+          <IconButton
+            hint={x.t("explore.zoomReset")}
+            keepsFocus
+            disabled={zoom === 100}
+            onClick={() => set(100)}
+          >
+            <RotateCcw aria-hidden />
+          </IconButton>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
-// Whether the spare-account notice was dismissed: a convenience of this window.
+// What this window remembers of the lines Explore says once: "1" at `spareKey`
+// once the spare-account one was dismissed; at `linkMenuKey` "1" after the first
+// Download pressed over the site's own page, "2" from the second, when the line on
+// the links' own menu shows, which does the same without opening each page, and
+// "3" once that was dismissed.
 const spareKey = "arroxy.explore.spareSeen";
-const spareSeen = () => {
+const linkMenuKey = "arroxy.explore.linkMenu";
+const remembered = (key: string) => {
   try {
-    return localStorage.getItem(spareKey) === "1";
+    return localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
+  }
+};
+const remember = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Said again next time.
   }
 };
 
@@ -212,6 +295,9 @@ const spareSeen = () => {
 // own element). A native page is drawn above them all; the window's toasts
 // show over it in the shell's layer meanwhile (ToastPlace).
 const overlays = "[data-base-ui-portal] > *";
+// Where those portals are: straight in the page's body, or inside the one of the popup that
+// opened them. A player in full screen holds its own, over no native page.
+const portals = ":scope > [data-base-ui-portal]";
 // How long what covers the page waits for its picture, in ms: longer than most
 // captures take, shorter than a person takes for a press that did nothing.
 const PICTURE_WAIT = 300;
@@ -224,7 +310,9 @@ const meets = (a: DOMRect, b: DOMRect) =>
  * is over the area, the page hides with its sound playing on, and the area
  * shows the picture this answers in its place, so nothing blinks; a picture
  * that is late, fails or can't be taken never keeps the page over what was
- * opened. Not `active`, as while the Arroxy view shows, the page is placed nowhere.
+ * opened. So it does while `area` says it is covered (`data-covered`), as by Downloads in a narrow
+ * window. While `area` says Downloads stands over the site (`data-over`), the page is laid out as
+ * wide as the room they share. Not `active`, as while the Arroxy view shows, the page is placed nowhere.
  * It tells `ToastPlace` whether the page shows.
  */
 function usePage(
@@ -281,6 +369,8 @@ function usePage(
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const box = el.getBoundingClientRect();
+        for (const p of document.body.querySelectorAll(portals))
+          drawn.observe(p, { childList: true, subtree: true });
         const popups = [...document.querySelectorAll(overlays)];
         for (const o of popups)
           if (!watched.has(o)) {
@@ -288,7 +378,9 @@ function usePage(
             sized.observe(o);
             drawn.observe(o, { attributeFilter: ["style"] });
           }
-        const over = popups.some((o) => meets(o.getBoundingClientRect(), box));
+        const over =
+          el.dataset["covered"] !== undefined ||
+          popups.some((o) => meets(o.getBoundingClientRect(), box));
         if (over) {
           if (!covered) void cover();
           covered = true;
@@ -298,20 +390,25 @@ function usePage(
         const n = ++covers;
         const { x, y, width, height } = box;
         // The picture stays until the page is back over it.
-        void send({ _tag: "show", bounds: { x, y, width, height }, home: homeNow.current }).then(
-          () => {
-            if (gone || n !== covers) return;
-            setShot(undefined);
-            shows(true);
-          },
-        );
+        const room =
+          el.dataset["over"] === undefined ? null : el.closest<HTMLElement>("[data-page-room]");
+        const whole = room === null ? {} : { whole: room.getBoundingClientRect().width };
+        const bounds = { x, y, width, height };
+        void send({ _tag: "show", bounds, home: homeNow.current, ...whole }).then(() => {
+          if (gone || n !== covers) return;
+          setShot(undefined);
+          shows(true);
+        });
       });
     };
     const sized = new ResizeObserver(update);
     sized.observe(el);
     const drawn = new MutationObserver(update);
     update();
-    drawn.observe(document.body, { childList: true, subtree: true });
+    // Only popups coming and going: the window's own lists change many times a second, and what
+    // moves the area changes its size.
+    drawn.observe(document.body, { childList: true });
+    drawn.observe(el, { attributeFilter: ["data-covered", "data-over"] });
     // A language written the other way mirrors the window: the area moves and
     // keeps its size.
     drawn.observe(document.documentElement, { attributeFilter: ["dir"] });
@@ -491,13 +588,14 @@ const noExplore: Explore = {
   cookies: async () => [],
   toasts: async () => {},
   onToast: () => () => {},
+  onAdd: () => () => {},
 };
 const blankState: ExploreState = {
   url: "",
   canBack: false,
   canForward: false,
   loading: false,
-  adBlock: false,
+  adBlock: "off",
   pageZoom: 100,
 };
 
@@ -534,14 +632,14 @@ function ViewSwitch({
         render={<ToggleGroupItem value="arroxy" aria-label={x.t("explore.view.arroxy")} />}
       >
         <AppMark className="size-4" />
-        <span className="@max-[38rem]/bar:hidden">{x.t("explore.view.arroxy")}</span>
+        <span className="@max-[41rem]/bar:hidden">{x.t("explore.view.arroxy")}</span>
       </Hinted>
       <Hinted
         hint={x.t("explore.view.originalHint")}
         render={<ToggleGroupItem value="original" aria-label={x.t("explore.view.original")} />}
       >
         <Globe aria-hidden />
-        <span className="@max-[38rem]/bar:hidden">{x.t("explore.view.original")}</span>
+        <span className="@max-[41rem]/bar:hidden">{x.t("explore.view.original")}</span>
       </Hinted>
     </ToggleGroup>
   );
@@ -557,11 +655,14 @@ function ViewSwitch({
   );
 }
 
-export function ExploreScreen() {
+export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
   const s = useStore();
   const x = useText();
   const go = useGo();
-  const [spare, setSpare] = useState(!spareSeen());
+  const act = useAct(); // for a visit's download, tried again
+  const [spare, setSpare] = useState(remembered(spareKey) !== "1");
+  const [linkMenu, setLinkMenu] = useState(remembered(linkMenuKey) === "2");
+  const [zooming, setZooming] = useState(false);
   const explore = s.explore;
   const area = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -580,10 +681,15 @@ export function ExploreScreen() {
   const off = useOff();
   const viewOn = off !== undefined && !off.has("youtube_view");
   const arroxy = viewOn && choice === "arroxy" && history.active && place !== undefined;
+  // As it comes on screen with a page or a view, and once the device is known.
+  useEffect(() => {
+    if (arroxy || e.url !== "") s.exploreOpened();
+  }, [arroxy, e.url, s]);
   const choiceNow = useRef(choice);
   choiceNow.current = choice;
   // The shell's page is one the view opened, such as a video: Back there returns to the view.
   const returnable = !arroxy && opened !== undefined && e.url === opened;
+  const Shielded = shields[e.adBlock].icon;
   const arroxyNow = useRef(arroxy);
   arroxyNow.current = arroxy;
   // The keys and mouse buttons that move a page back, forward or reload it move the view's own places
@@ -603,7 +709,12 @@ export function ExploreScreen() {
       if (!(el instanceof HTMLElement)) return false;
       if (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))
         return false;
-      if (el.closest("[role=dialog], [role=alertdialog], [role=menu], [data-pane]")) return false;
+      if (
+        el.closest(
+          "[role=dialog], [role=alertdialog], [role=menu], [data-pane], [data-downloads-panel]",
+        )
+      )
+        return false;
       return root.current?.contains(el) === true;
     };
     const key = (ev: KeyboardEvent) => {
@@ -679,7 +790,7 @@ export function ExploreScreen() {
   // Pressed once, a Download adds once; the buttons rest while it does.
   const [adding, setAdding] = useState(false);
   const busy = useRef(false);
-  // The next download's one-time changes, made in the profile picker: they go once it is added,
+  // The next download's one-time changes, made in Just this once: they go once it is added,
   // or the page changes.
   const [once, setOnce] = useState<Draft>({});
   const [picked, setPicked] = useState<string>();
@@ -726,12 +837,9 @@ export function ExploreScreen() {
   } as unknown as PlanPayload;
   const { plan, waiting, failed } = usePlanWait(
     payload,
-    // Planned again when the device's profile or a site's changes, which the core reads, and
+    // Planned again when a line of the list changes, the device's own profile among them, and
     // when a download of its item starts, ends or goes, so Download again follows Downloads.
-    JSON.stringify([
-      s.prefs.activeProfile ?? null,
-      s.sites.map((q) => [q.ref.site, q.spec.profile ?? null]),
-    ]),
+    linesNow(s),
     true,
     { follow: true },
   );
@@ -759,6 +867,10 @@ export function ExploreScreen() {
   const profile = activeProfileOf(s.profiles, planned?.profile?.key ?? s.prefs.activeProfile);
   const site = e.signingIn ? x.name.site(e.signingIn) : "";
   const { asks } = e;
+  // The download a visit for access is for, tried again by its own action.
+  const visitor =
+    e.signInAction === "get_access" ? s.tasks.find((t) => t.ref.id === e.signInTask) : undefined;
+  const tryAgain = visitor?.actions.find((a) => a.code === "try_now" || a.code === "retry");
   const offered = (code: string) => page?.actions.find((a) => a.code === code);
   const [item, list, download, ask, addPaused] = [
     "download_item",
@@ -806,11 +918,18 @@ export function ExploreScreen() {
       if (isResults(latest) && a !== ask) return;
       const now = standsIn && !anew ? latest?.actions.find((b) => b.code === code) : a;
       if (now === undefined) return;
-      const r = await s.send(now, anew ? againFills(now) : [], {
-        shows: ["in_downloads"],
-        from: "explore",
-      });
-      if ((r?.added?.length ?? 0) > 0) showEverything();
+      const r = await addBeside((told) =>
+        s.send(now, anew ? againFills(now) : [], { shows: ["in_downloads"], ...told }),
+      );
+      const made = r?.added?.[0];
+      // Not over Arroxy's view, whose rows have menus of their own.
+      if (made !== undefined && !arroxyNow.current) {
+        const said = remembered(linkMenuKey);
+        if (said === "1") setLinkMenu(true);
+        if (said === null || said === "1") remember(linkMenuKey, said === null ? "1" : "2");
+      }
+      // Choose… asks in the panel at once, unless the person left Explore meanwhile.
+      if (made !== undefined && a === ask && shows.current !== undefined) openDownload(made);
       // The toolbar and its changes are another page's by now, or gone: a toast says instead that
       // the link is already in Downloads, which `shows` kept out of the add's own.
       if (shows.current !== address) {
@@ -895,11 +1014,19 @@ export function ExploreScreen() {
       void explore.do({ _tag: "go", url: place.address });
     if (v === "arroxy" && nativeViewable) arroxyView.visit({ address: e.url });
   };
+  // The panel's side is the screen's own, whatever way the language reads.
+  const panelAtStart = (s.prefs.downloadsSide === "left") === (x.dir === "ltr");
+  const openDownload = (id: string) => downloads.onSelect(id, [id]);
   const lookUp = results ? ask : (list ?? plain ?? item);
   const named = profile && { profile: profileName(x.t, profile) };
   const hint = named ? x.t("explore.downloadHint", named) : x.t("explore.downloadPageHint");
   const menuName = named ? x.t("switcher.label", named) : x.t("switcher.labelNone");
   const ProfileIcon = profile ? profileIcon(profile) : Download;
+  // The profiles and Just this once show what the page's own Download would do.
+  const heardPicker = (open: boolean) => {
+    pickerOpen.current = open;
+    if (open) setOwnDownload(true);
+  };
   // The download carries one-time changes: a dot on its button says so.
   const changed = Object.keys(once).length ? (
     <span
@@ -923,6 +1050,7 @@ export function ExploreScreen() {
           role="toolbar"
         >
           <SidebarToggle />
+          {panelAtStart ? <PanelButton closeOther={downloads.closeOther} /> : null}
           <HomeMenu
             engine={s.prefs.searchEngine}
             go={(url) => void navigate(url)}
@@ -962,7 +1090,15 @@ export function ExploreScreen() {
             <RefreshCw className={!arroxy && e.loading ? "animate-spin" : ""} aria-hidden />
           </IconButton>
           <form
-            className="relative mx-1 min-w-[min(22rem,calc(100%-0.5rem))] flex-1"
+            // At least so wide, and all of it still fits one row in a window as it first opens, also
+            // beside the window's own buttons on Windows and Linux.
+            className={cn(
+              "relative mx-1 flex-1",
+              // The open zoom takes its room from the address, so the page under them stays put.
+              zooming
+                ? "min-w-[min(5rem,calc(100%-0.5rem))]"
+                : "min-w-[min(12rem,calc(100%-0.5rem))]",
+            )}
             // An address reads left to right in every language, its lock beside its start.
             dir="ltr"
             onSubmit={(ev) => {
@@ -983,7 +1119,13 @@ export function ExploreScreen() {
                 aria-hidden
               />
             ) : null}
-            <AddressInput address={address} label={x.t("explore.address")} />
+            <AddressInput
+              address={address}
+              label={x.t("explore.address")}
+              empty={x.t("explore.addressEmpty", {
+                engine: x.t(`settings.engine.${engineOf(s.prefs.searchEngine)}`),
+              })}
+            />
           </form>
           {viewOn ? (
             <ViewSwitch
@@ -993,14 +1135,19 @@ export function ExploreScreen() {
             />
           ) : null}
           <IconButton
-            hint={x.t(e.adBlock ? "explore.adBlockOn" : "explore.adBlockOff")}
+            hint={x.t(shields[e.adBlock].hint)}
             label={x.t("explore.adBlock")}
-            pressed={e.adBlock}
-            onClick={() => explore.do({ _tag: "adBlock", on: !e.adBlock })}
+            pressed={e.adBlock !== "off"}
+            onClick={() => explore.do({ _tag: "adBlock", on: e.adBlock === "off" })}
           >
-            {e.adBlock ? <Shield aria-hidden /> : <ShieldOff aria-hidden />}
+            <Shielded className={e.adBlock === "failed" ? "text-warning" : undefined} aria-hidden />
           </IconButton>
-          <PageZoom zoom={e.pageZoom} set={(z) => explore.do({ _tag: "pageZoom", pageZoom: z })} />
+          <PageZoom
+            zoom={e.pageZoom}
+            set={(z) => void explore.do({ _tag: "pageZoom", pageZoom: z })}
+            open={zooming}
+            setOpen={setZooming}
+          />
           {/* On a narrow toolbar the two adds show only their icons (their words stay for readers), so it stays one line. */}
           <ButtonGroup className="ms-1 shrink-0">
             {item && list ? (
@@ -1017,7 +1164,7 @@ export function ExploreScreen() {
                   }
                 >
                   <Download aria-hidden />
-                  <span className="@max-[38rem]/bar:sr-only">{x.action(again ?? item)}</span>
+                  <span className="@max-[41rem]/bar:sr-only">{x.action(again ?? item)}</span>
                 </Hinted>
                 <Hinted
                   hint={
@@ -1028,7 +1175,7 @@ export function ExploreScreen() {
                   render={<Button size="sm" disabled={adding} onClick={onPress(() => add(list))} />}
                 >
                   <ListVideo aria-hidden />
-                  <span className="@max-[38rem]/bar:sr-only">{x.action(list)}</span>
+                  <span className="@max-[41rem]/bar:sr-only">{x.action(list)}</span>
                   {changed}
                 </Hinted>
               </>
@@ -1060,9 +1207,9 @@ export function ExploreScreen() {
                 }
               >
                 {watched ? (
-                  <Download className="@max-[48rem]/bar:hidden" aria-hidden />
+                  <Download className="@max-[53rem]/bar:hidden" aria-hidden />
                 ) : (
-                  <ProfileIcon className="@max-[48rem]/bar:hidden" aria-hidden />
+                  <ProfileIcon className="@max-[53rem]/bar:hidden" aria-hidden />
                 )}
                 {shownAgain ? x.action(shownAgain) : x.t("explore.download")}
                 {watched ? null : changed}
@@ -1070,16 +1217,13 @@ export function ExploreScreen() {
             )}
             {watched ? null : (
               <ProfileSwitcher
-                onOpenChange={(open) => {
-                  pickerOpen.current = open;
-                  if (open) setOwnDownload(true);
-                }}
+                onOpenChange={heardPicker}
                 own={{
                   value: profile?.ref.key ?? "",
                   onPick: setPicked,
                   downloads: 1,
                   title: x.t("add.site.title", coversValues(1)),
-                  scope: x.t("add.site.scopeNoSite", coversValues(1)),
+                  scope: x.t("add.site.scopeOnly", coversValues(1)),
                 }}
                 trigger={
                   <Button
@@ -1090,16 +1234,7 @@ export function ExploreScreen() {
                     className="border-s! border-primary-foreground/20"
                   />
                 }
-                once={() => (
-                  <OneTimeChanges
-                    values={once}
-                    onChange={setOnce}
-                    resolved={planned?.choices}
-                    saves={planned?.actions ?? []}
-                    downloads={list && !item ? "list" : 1}
-                    profile={profile?.ref.key}
-                  />
-                )}
+                grouped
                 foot={
                   <Button
                     size="sm"
@@ -1114,6 +1249,19 @@ export function ExploreScreen() {
               />
             )}
           </ButtonGroup>
+          {watched ? null : (
+            <JustThisOnce
+              icon
+              values={once}
+              onChange={setOnce}
+              resolved={planned?.choices}
+              saves={planned?.actions ?? []}
+              downloads={list && !item ? "list" : 1}
+              oneItem={page?.names === "item"}
+              profile={profile?.ref.key}
+              onOpenChange={heardPicker}
+            />
+          )}
           {/* Choose… beside Download, not in its menu. */}
           <Hinted
             hint={x.t("explore.chooseHint")}
@@ -1130,6 +1278,7 @@ export function ExploreScreen() {
           >
             <Wand2 aria-hidden />
           </Hinted>
+          {panelAtStart ? null : <PanelButton closeOther={downloads.closeOther} />}
         </div>
       </OverPage.Provider>
       <div data-ground="panel">
@@ -1141,7 +1290,7 @@ export function ExploreScreen() {
           <p className="border-b px-3 py-2 text-sm text-muted-foreground" role="status">
             <VerdictNote
               v={{ _tag: "in_downloads", task: repeat.of }}
-              show={(task) => go("queue", { task })}
+              show={openDownload}
               again={() => {
                 refocus.current = true;
                 void add(repeat.action, true);
@@ -1184,9 +1333,31 @@ export function ExploreScreen() {
             <span className="min-w-0 flex-1">
               {x.t(signInLines[e.signInAction ?? "sign_in"], { site })}
             </span>
-            <Button size="xs" variant="outline" className="shrink-0" onClick={() => go("signIns")}>
-              {x.t("explore.backToSignIns")}
-            </Button>
+            {visitor && tryAgain ? (
+              <Button
+                size="xs"
+                className="shrink-0"
+                onClick={() => {
+                  void act(tryAgain);
+                  void explore.do({ _tag: "endSignIn" });
+                  go("queue", { task: visitor.ref.id });
+                }}
+              >
+                {x.t("explore.tryAgain")}
+              </Button>
+            ) : (
+              <Button
+                size="xs"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => {
+                  void explore.do({ _tag: "endSignIn" });
+                  go("signIns");
+                }}
+              >
+                {x.t("explore.backToSignIns")}
+              </Button>
+            )}
             <Button
               size="icon-xs"
               variant="ghost"
@@ -1206,47 +1377,72 @@ export function ExploreScreen() {
               className="shrink-0"
               onClick={() => {
                 setSpare(false);
-                try {
-                  localStorage.setItem(spareKey, "1");
-                } catch {
-                  /* shown again next time */
-                }
+                remember(spareKey, "1");
               }}
             >
               {x.t("explore.gotIt")}
             </Button>
           </div>
+        ) : linkMenu && !arroxy ? (
+          <Bar
+            look={looks.info}
+            actions={
+              <Button
+                size="xs"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => {
+                  setLinkMenu(false);
+                  remember(linkMenuKey, "3");
+                }}
+              >
+                {x.t("explore.gotIt")}
+              </Button>
+            }
+          >
+            {x.t("explore.linkMenu")}
+          </Bar>
         ) : null}
       </div>
-      {/* The shell lays Explore's page over this area; covered, its picture shows here. */}
-      <div
-        ref={area}
-        data-ground="panel"
-        className="relative grid flex-1 place-items-center bg-muted/40 text-sm text-muted-foreground"
-      >
-        {arroxy ? (
-          <ArroxyView
-            does={{
-              address,
-              following: place !== undefined && "following" in place,
-              showFollowing: () => arroxyView.visit({ following: true }),
-              reloads,
-              open: (url) => arroxyView.visit({ address: url }),
-              watch: (url) => void watch(url),
-              original: toOriginal,
-              lookUp: lookUp === undefined ? undefined : () => void add(lookUp),
-              recognized: kindOf,
-            }}
-          />
-        ) : shot ? (
-          <img src={shot} alt="" className="absolute inset-0 size-full" draggable={false} />
-        ) : (
-          <div className="flex flex-col items-center gap-2">
-            <Globe className="size-8" aria-hidden />
-            {x.t("explore.pageHere")}
+      <PageAndDownloads
+        downloads={downloads}
+        site={!arroxy}
+        page={(covered, over) => (
+          // The shell lays Explore's page over this area; covered, its picture shows here.
+          <div
+            ref={area}
+            data-covered={covered || undefined}
+            data-over={over || undefined}
+            data-ground="panel"
+            className="relative grid flex-1 place-items-center bg-muted/40 text-sm text-muted-foreground"
+          >
+            {arroxy ? (
+              <ShowDownload.Provider value={openDownload}>
+                <ArroxyView
+                  does={{
+                    address,
+                    following: place !== undefined && "following" in place,
+                    showFollowing: () => arroxyView.visit({ following: true }),
+                    reloads,
+                    open: (url) => arroxyView.visit({ address: url }),
+                    watch: (url) => void watch(url),
+                    original: toOriginal,
+                    lookUp: lookUp === undefined ? undefined : () => void add(lookUp),
+                    recognized: kindOf,
+                  }}
+                />
+              </ShowDownload.Provider>
+            ) : shot ? (
+              <img src={shot} alt="" className="absolute inset-0 size-full" draggable={false} />
+            ) : (
+              <div className="flex flex-col items-center gap-2">
+                <Globe className="size-8" aria-hidden />
+                {x.t("explore.pageHere")}
+              </div>
+            )}
           </div>
         )}
-      </div>
+      />
     </div>
   );
 }
@@ -1260,7 +1456,16 @@ export function ExploreScreen() {
  * changes again.  The click that enters the field picks the whole address,
  * for a paste to replace, and Escape puts the page's address back.
  */
-function AddressInput({ address, label }: { address: string; label: string }) {
+function AddressInput({
+  address,
+  label,
+  empty,
+}: {
+  address: string;
+  label: string;
+  /** What the field says while nothing is in it. */
+  empty: string;
+}) {
   const [typed, setTyped] = useState<string>();
   const field = useRef<HTMLInputElement>(null);
   // The address being typed over, while one is; and whether the text was sent.
@@ -1346,7 +1551,8 @@ function AddressInput({ address, label }: { address: string; label: string }) {
         // The field keeps the focus, so the next click is the one that enters it.
         entering.current = true;
       }}
-      className="h-8 ps-8 font-mono text-xs"
+      className="h-8 ps-8 font-mono text-xs placeholder:font-sans placeholder:[unicode-bidi:plaintext]"
+      placeholder={empty}
       aria-label={label}
     />
   );

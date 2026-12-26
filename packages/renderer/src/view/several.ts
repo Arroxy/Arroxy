@@ -2,8 +2,8 @@
 // opened files, the links found in it, and those links grouped by the site
 // that claims each, as the core's light plan says. The links no known site
 // claims are one group that starts unticked, since most such pages hold
-// nothing to download; every other link starts ticked, and the person turns
-// a group or a single link from there. Pure, so a test drives it without a
+// nothing to download, and so does a link the person has; every other link
+// starts ticked, and the person turns a group or a single link from there. Pure, so a test drives it without a
 // screen.
 import { linksFoundIn } from "@arroxy/client/links";
 import type { Plan } from "@/store";
@@ -92,6 +92,10 @@ export type SiteGroup = {
   readonly sites: number;
   /** How many of its links are ticked. */
   readonly ticked: number;
+  /** The links its own tick turns on (`reachOf`). */
+  readonly reach: ReadonlyArray<string>;
+  /** Whether every one of those is ticked. */
+  readonly all: boolean;
 };
 
 // A link no known site claims, which the light plan gives the generic site
@@ -107,9 +111,27 @@ const hostOf = (link: string, ip: InputPlan) => {
   }
 };
 
-/** Whether a found link is ticked: as the person turned it, else ticked unless no known site claims it. */
+/**
+ * Whether the link leads to one item the person has or has in Downloads, whose look-up the core
+ * then starts unticked. Not one that also names a list, which is looked up as the list, nor one
+ * that goes on with a stopped download.
+ */
+export const isHad = (ip: InputPlan) =>
+  (ip.names === "item" || ip.names === "unsaid") &&
+  (ip.verdict?._tag === "had" || ip.verdict?._tag === "in_downloads");
+
+/** What one tick over several rows turns on: those the person doesn't have, or all where they have every one. */
+export const reachOf = <A>(rows: ReadonlyArray<A>, had: (row: A) => boolean) => {
+  const fresh = rows.filter((r) => !had(r));
+  return fresh.length ? fresh : rows;
+};
+
+/**
+ * Whether a found link is ticked: as the person turned it, else ticked unless no known site claims
+ * it or the person has it. One they have and tick downloads again.
+ */
 export const tickedOf = (d: SeveralDraft, link: string, ip: InputPlan) =>
-  d.turned[link] ?? !isOther(ip);
+  d.turned[link] ?? !(isOther(ip) || isHad(ip));
 
 /** The light plan's answer for each link it has planned, by the link as sent. */
 export type SitePlans = ReadonlyMap<string, InputPlan>;
@@ -136,12 +158,17 @@ export const groupsOf = (
     by.set(key, g);
   }
   return [...by]
-    .map(([key, g]) => ({
-      key,
-      links: g.links,
-      sites: key === otherSites ? g.hosts.size : 1,
-      ticked: g.ticked,
-    }))
+    .map(([key, g]) => {
+      const reach = reachOf(g.links, (l) => isHad(plans.get(l)!));
+      return {
+        key,
+        links: g.links,
+        sites: key === otherSites ? g.hosts.size : 1,
+        ticked: g.ticked,
+        reach,
+        all: reach.every((l) => tickedOf(d, l, plans.get(l)!)),
+      };
+    })
     .sort((a, b) =>
       a.key === otherSites
         ? 1
@@ -184,3 +211,22 @@ export const wantsSeveral = (inputs: ReadonlyArray<InputPlan>, ticked: ReadonlyS
   inputs.some(
     (ip) => ip.unclaimed === true && !(ip.input._tag === "link" && ticked.has(ip.input.url)),
   );
+
+/**
+ * Of the tasks a look-up of `inputs` made, those of the links the person has yet `ticked` in
+ * Several links: the core starts them unticked, so their tick is sent after them. `skipped`: the
+ * places of the inputs it made no task of; the rest have theirs in order.
+ */
+export const tickedAgain = (
+  inputs: ReadonlyArray<InputPlan>,
+  ticked: ReadonlySet<string>,
+  skipped: ReadonlySet<number>,
+  tasks: ReadonlyArray<string>,
+): ReadonlyArray<string> =>
+  inputs
+    .filter((_, i) => !skipped.has(i))
+    .flatMap((ip, n) =>
+      isHad(ip) && ip.input._tag === "link" && ticked.has(ip.input.url) && tasks[n] !== undefined
+        ? [tasks[n]]
+        : [],
+    );

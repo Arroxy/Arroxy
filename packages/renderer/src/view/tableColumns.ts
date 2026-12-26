@@ -28,13 +28,13 @@ export const columnSizes: Readonly<
 > = {
   name: { size: 220, min: 160 },
   type: { size: 96, min: 64 },
-  status: { size: 164, min: 120 },
+  status: { size: 180, min: 120 },
   size: { size: 84, min: 64 },
   speed: { size: 92, min: 72 },
   left: { size: 92, min: 72 },
   channel: { size: 120, min: 80 },
   site: { size: 120, min: 72 },
-  quality: { size: 84, min: 56 },
+  quality: { size: 104, min: 56 },
   added: { size: 140, min: 80 },
   ended: { size: 136, min: 80 },
   folder: { size: 240, min: 100 },
@@ -46,12 +46,28 @@ export const WIDE_ROOM = 102;
 const CHANNEL_ROOM = 54;
 /** The room the name takes before the other columns grow, in px at the usual text size. */
 const nameRoom = 360;
-/** How many times their starting widths the columns get in `room` px, never less nor much more. */
-export const shareOf = (visible: Readonly<Record<ColumnId, boolean>>, room: number) => {
+/** The status's start where it says a running download's speed and time left too, in px at the usual text size. */
+const STATUS_WITH_BOTH = 232;
+/**
+ * How wide a column starts in `width` rem of room, in px at the usual text
+ * size: the status wider while neither the speed nor the time left has a
+ * column of its own, but not in a window without room for the channel, whose
+ * names need it more.
+ */
+export const startOf = (
+  id: ColumnId,
+  visible: Readonly<Record<ColumnId, boolean>>,
+  width: number,
+): number =>
+  id === "status" && width >= CHANNEL_ROOM && !visible.speed && !visible.left
+    ? STATUS_WITH_BOTH
+    : columnSizes[id].size;
+/** How many times their starting widths the columns get in `width` rem, never less nor much more. */
+export const shareOf = (visible: Readonly<Record<ColumnId, boolean>>, width: number) => {
   const others = columnIds.filter((id) => id !== "name" && visible[id]);
-  const start = others.reduce((n, id) => n + columnSizes[id].size, nameRoom);
+  const start = others.reduce((n, id) => n + startOf(id, visible, width), nameRoom);
   // Beside the row's edges, its button and its ⋯.
-  return Math.min(1.6, Math.max(1, (room - 100) / start));
+  return Math.min(1.6, Math.max(1, (width * 16 - 100) / start));
 };
 
 const usual: ReadonlySet<ColumnId> = new Set(["name", "status", "size", "channel", "ended"]);
@@ -71,6 +87,9 @@ export const columnSorts: Partial<Readonly<Record<ColumnId, readonly [DoneSort, 
   size: ["largest", "smallest"],
   added: ["added", "added_oldest"],
   ended: ["ended", "ended_oldest"],
+  site: ["site", "site_back"],
+  channel: ["channel", "channel_back"],
+  quality: ["best", "worst"],
 };
 /** The orders whose values go up the list's length, as `aria-sort` says it. */
 export const ascending: ReadonlySet<DoneSort> = new Set([
@@ -78,6 +97,9 @@ export const ascending: ReadonlySet<DoneSort> = new Set([
   "smallest",
   "added_oldest",
   "ended_oldest",
+  "site",
+  "channel",
+  "worst",
 ]);
 
 /** What the person changed of the columns; what is absent is as it comes. */

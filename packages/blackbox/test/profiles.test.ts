@@ -75,7 +75,7 @@ describe("a profile of the user's", () => {
     Effect.gen(function* () {
       const ref = yield* create({ name: "Mine", choices: { "quality.height": 480 } });
       const extra = yield* edit(ref, {
-        choices: { "extras.transcript": true, "quality.height": 360 },
+        choices: { seedLimit: { _tag: "ratio", ratio: 2 }, "quality.height": 360 },
       });
       expect(extra).toMatchObject({
         outcome: "changed",
@@ -83,7 +83,7 @@ describe("a profile of the user's", () => {
         skipped: [
           expect.objectContaining({
             code: "not_built",
-            path: ["patch", "choices", "extras.transcript"],
+            path: ["patch", "choices", "seedLimit"],
           }),
         ],
       });

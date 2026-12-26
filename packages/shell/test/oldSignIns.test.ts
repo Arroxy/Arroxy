@@ -51,6 +51,7 @@ const core = (state: "offered" | "waiting" | "done" = "offered") => {
 const explores = (over: Partial<TakesOld> = {}): TakesOld => {
   let hosts: ReadonlyArray<string> | undefined;
   return {
+    copying: (copy) => copy(),
     push: async () => {},
     take: async () => undefined,
     spared: () => hosts,
@@ -59,6 +60,33 @@ const explores = (over: Partial<TakesOld> = {}): TakesOld => {
   };
 };
 const settle = () => vi.advanceTimersByTimeAsync(0);
+
+it("a copy is one turn of Explore's, from reading which sites to leave alone to telling the core, so a clear of Explore's data never falls into the middle of it", async () => {
+  const c = core();
+  const did: Array<string> = [];
+  const explore = explores({
+    copying: async (copy) => {
+      did.push("begins");
+      const again = await copy();
+      did.push("ends");
+      return again;
+    },
+    push: async () => void did.push("push"),
+    take: async () => void did.push("take"),
+  });
+  const s = oldSignIns({
+    call: async (method, payload) => {
+      if (method === "edit") did.push("edit");
+      return c.call(method, payload);
+    },
+    explore,
+  });
+  c.answered();
+  s.queue(c.queue());
+  await settle();
+  expect(did).toEqual(["begins", "push", "take", "edit", "ends"]);
+  s.stop();
+});
 
 it("copies what waits, less what the core keeps, after Explore's own jar went, and tells the core once", async () => {
   const c = core();

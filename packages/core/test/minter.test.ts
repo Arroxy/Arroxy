@@ -19,6 +19,7 @@ it.effect("a minter that fails says so in the log without the proxy's address or
       spawner: Layer.succeed(Spawner, {
         spawn: () => Effect.fail({ reason: "no such file" }),
       } as never),
+      inUse: () => Effect.void,
       refused: () => false,
       userAgent: "ArroxyTest/1.0",
     });

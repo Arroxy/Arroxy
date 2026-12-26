@@ -1,0 +1,1 @@
+While a slow drive is still writing a finished file, its download, and any other that waits for that drive, says so instead of "The folder is offline".

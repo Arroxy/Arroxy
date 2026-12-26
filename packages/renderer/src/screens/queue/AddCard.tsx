@@ -9,24 +9,32 @@
 // before the Download: a kind the item lacks, with its fix (the question's
 // own answer, which switches the profile and starts nothing), a sign-in
 // its site waits for, and why it failed.
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import { Info, ListVideo } from "lucide-react";
 import { fileFacts } from "@arroxy/client/file";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { CodedText, OneLine, TaskTitle } from "@/components/coded";
-import { StatusBar, Thumb, ToneIcon, useStatusText } from "@/components/task-bits";
+import { StatusBar, Thumb, ToneIcon, usePicture, useStatusText } from "@/components/task-bits";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { type Action, type Plan, type Task, useStore } from "@/store";
+import { type Action, type Plan, type Task, useHeldNow, useStore } from "@/store";
 import { useAct, useActionText } from "@/view/action";
 import { useWaited } from "@/view/plan";
 import { profileNameOf } from "@/view/profile";
 import type { Prompt } from "@/view/question";
 import { keptLine, keptOf } from "@arroxy/client/status";
-import { hasTitle, questionOf, statusOf, titleOf, waitOf, triesFirst } from "@/view/task";
+import {
+  hasTitle,
+  inListText,
+  questionOf,
+  statusOf,
+  titleOf,
+  waitOf,
+  triesFirst,
+} from "@/view/task";
 import { linkStoppedOf } from "@/view/linkStopped";
-import { looksUp, type Verdict, VerdictNote } from "./PasteRow";
+import { lookedUpKind, looksUp, type Verdict, VerdictNote } from "./PasteRow";
 
 type Kind = NonNullable<NonNullable<Plan["planned"][number]["input"]>["list"]>["kind"];
 type Missing = Extract<Prompt, { _tag: "missing" }>;
@@ -41,25 +49,6 @@ export const missingOf = (t: Task | undefined) => {
   const slot = answer?.slots?.find((s) => s.need === "answer" && s.prompt === at);
   return { prompt: q.prompts[at] as Missing, answer, slot };
 };
-
-/** A picture of `item`, as the core keeps it; none while it has none. */
-function useItemPicture(item: { readonly site: string; readonly id: string } | undefined) {
-  const s = useStore();
-  const [url, setUrl] = useState<{ of: string; url: string }>();
-  const key = item ? `${item.site} ${item.id}` : "";
-  useEffect(() => {
-    if (!item) return;
-    let live = true;
-    void s.thumbnail(item).then((u) => {
-      if (live && u) setUrl({ of: key, url: u });
-    });
-    return () => {
-      live = false;
-    };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`
-  }, [key, s.thumbnail]);
-  return url?.of === key ? url.url : undefined;
-}
 
 /**
  * The card. `t`: the box's link's task once its look-up made one; `link`:
@@ -91,10 +80,11 @@ export function AddCard({
   goesOn?: Task | undefined;
   show: (task: string) => void;
 }) {
-  const t =
+  const t = useHeldNow(
     goesOn && (lookUp === undefined || lookUp.state._tag === "failed" || !hasTitle(lookUp))
       ? goesOn
-      : lookUp;
+      : lookUp,
+  );
   const x = useText();
   const s = useStore();
   const act = useAct();
@@ -110,7 +100,7 @@ export function AddCard({
   const untitled = t === undefined || (looking && !hasTitle(t));
   // What the library has stands in for a title the look-up hasn't given.
   const stands = had !== undefined && (t === undefined || !hasTitle(t));
-  const picture = useItemPicture(stands ? item : named?.item);
+  const picture = usePicture(stands ? item : named?.item);
   const listed = t?.summary?.list;
   const st = t ? statusOf(t) : undefined;
   const lookedUp = st?.key === "status.lookedUp";
@@ -218,7 +208,7 @@ export function AddCard({
     <>
       <Spinner className="size-3.5 shrink-0" aria-hidden />
       <span id={statusId} className="truncate">
-        {x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
+        {x.t("add.lookingUpKind", { kind: lookedUpKind(t, kind) })}
       </span>
     </>
   ) : failedNote ? (
@@ -261,17 +251,7 @@ export function AddCard({
     <>
       {x.joined([named.by, named.duration === undefined ? undefined : x.length(named.duration)])}
       {named.by || named.duration !== undefined ? " · " : null}
-      <ListVideo className="inline size-3.5 align-[-0.2em]" aria-hidden />{" "}
-      {/* A Mix's title says Mix already. */}
-      {x.t(listed?.kind === "mix" ? "add.card.inMix" : "add.card.inList", {
-        kind: listed?.kind ?? "playlist",
-        title: t?.summary?.title ?? "",
-        hasTotal: total === undefined ? "no" : "yes",
-        total: total ?? 0,
-        word: listed?.entryWord ?? "videos",
-        had: listed?.had ?? 0,
-        all: total !== undefined && total > 0 && (listed?.had ?? 0) >= total ? "yes" : "no",
-      })}
+      <ListVideo className="inline size-3.5 align-[-0.2em]" aria-hidden /> {inListText(x.t, t)}
     </>
   ) : listFacts ? (
     listFacts
@@ -358,7 +338,7 @@ export function AddCard({
                 {spin && picture && !quiet ? (
                   <Spinner className="me-1.5 inline size-3.5 align-[-0.2em]" aria-hidden />
                 ) : null}
-                {quietWords ?? x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
+                {quietWords ?? x.t("add.lookingUpKind", { kind: lookedUpKind(t, kind) })}
               </span>
             )}
             {idle ? null : (

@@ -9,7 +9,33 @@ import type { Coded, CodeKind, Translate } from "./text.ts";
 import en from "./locales/en.json" with { type: "json" };
 
 /** A task as the core sends it. */
-export type Task = Read<typeof TaskRecord>;
+export type WholeTask = Read<typeof TaskRecord>;
+/** The choices a list's row shows or is ordered by, of all a task resolved. */
+export const rowChoiceKeys = [
+  "folder",
+  "libraryType",
+  "quality.height",
+  "quality.formats",
+  "container.audio",
+] as const;
+export type RowChoiceKey = (typeof rowChoiceKeys)[number];
+type Resolved = WholeTask["resolved"];
+type RowChoices = {
+  readonly [K in RowChoiceKey]?: {
+    readonly value: NonNullable<Resolved[K]>["value"];
+    /** There where the choice doesn't act on what the task makes. */
+    readonly inactive?: { readonly code: string };
+  };
+};
+/** A task as a list holds it: of the choices it resolved only a row's, all while something asked for it whole. */
+export type Task = Omit<WholeTask, "resolved"> &
+  Partial<Pick<WholeTask, "resolved">> & {
+    /** What a list's copy has in place of `resolved`: read both with `rowChoice`. */
+    readonly rowChoices?: RowChoices;
+  };
+/** What `t`, a list's copy or a whole one, resolved for a choice a row shows; undefined, or without a value, where it has none. */
+export const rowChoice = <K extends RowChoiceKey>(t: Task, key: K): RowChoices[K] | undefined =>
+  (t.resolved?.[key] as RowChoices[K]) ?? t.rowChoices?.[key];
 
 export type Tone =
   | "running"
@@ -27,6 +53,47 @@ const unended = (t: Task): Unended | undefined =>
   t.state._tag === "queued" || t.state._tag === "active" ? (t.state as Unended) : undefined;
 export const questionOf = (t: Task) => unended(t)?.question;
 export const waitOf = (t: Task) => unended(t)?.wait;
+
+/**
+ * Whether a task only puts a transcript beside a finished download, as Make a
+ * transcript asks: that file is all it made, though its record lists the
+ * download's own too.
+ */
+export const makesTranscript = (t: Pick<Task, "summary">): boolean =>
+  t.summary?.did?.includes("make_transcript") === true;
+
+/** The notices that say what a list turned away: all of its entries, or those of a kind it can't take. */
+const turnedAway: ReadonlySet<string> = new Set(["nothing_kept", "entries_wrong_kind"]);
+const rowNotices: ReadonlySet<string> = new Set([
+  ...turnedAway,
+  "taken_as_served",
+  "better_signed_in",
+  "duplicate",
+  "copy_had",
+]);
+/**
+ * The notice a finished task's row says under its state, if it has one, since
+ * a plain Finished would hide it: what a list turned away, that a download
+ * whose link lacked what was asked took what the link had, that a signed-in
+ * account gets more at the site, which one download says for all of them,
+ * that Arroxy had the file already, so none is in the folder this one was
+ * for, that lyrics a click asked for weren't found, and that a transcript
+ * which is all a task was to make wasn't made.  Other notices stay with the
+ * task's own page, since many repeat on every download of a profile or only
+ * matter while it runs.
+ */
+export const rowNoticeOf = (t: Pick<Task, "state" | "notices" | "summary">) =>
+  t.state._tag === "done"
+    ? t.notices.find(
+        (n) =>
+          rowNotices.has(n.code) ||
+          (n.code === "sound_tracks_left_out" && n.params?.why === "empty") ||
+          (n.code === "extra_not_made" &&
+            (makesTranscript(t) ||
+              (n.params?.output === "lyrics" &&
+                (n.params.reason as { readonly code?: string } | undefined)?.code !== "dropped"))),
+      )
+    : undefined;
 
 /** A status line: a catalog key and its values, a tone and a progress ratio. */
 export type Status = {
@@ -355,13 +422,14 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
       ? { tone: "waiting", key: "status.inLineAt", values: { position: w.position } }
       : { tone: "waiting", key: "status.inLine" };
   const run = t.steps.find((x) => x.state === "running");
-  // Its file is made and waits for the folder's drive to answer.
-  if (run?.again?.code === "folder_offline")
+  // Its file is made and waits for the folder's drive to have it, or to answer.
+  if (run?.again?.code === "drive_writing" || run?.again?.code === "folder_offline")
     return {
       tone: "waiting",
       key: "status.held",
       values: {},
       coded: { kind: "hold", ...run.again },
+      ...(ratio !== undefined ? { ratio } : {}),
     };
   if (run?.kind === "fetch") {
     const r = run.progress;
@@ -402,9 +470,11 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
   if (run?.kind === "pass") {
     const op = run.op && passOps.has(run.op) ? run.op : "other";
     const what =
-      where === "pane" && op === "convert_picture" && run.to
-        ? { what: "status.convertingTo", to: run.to }
-        : { what: `status.pass.${op}` };
+      op === "convert_picture" && run.secondRun
+        ? { what: "status.convertingAgain" }
+        : where === "pane" && op === "convert_picture" && run.to
+          ? { what: "status.convertingTo", to: run.to }
+          : { what: `status.pass.${op}` };
     const r = run.progress;
     if (!r?.total) return { tone: "running", key: what.what, values: what };
     const ratio = Math.min(1, (r.done ?? 0) / r.total);
@@ -415,9 +485,21 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
       ratio,
     };
   }
-  if (run?.kind === "deliver") return { tone: "running", key: "status.delivering" };
+  if (run?.kind === "deliver") {
+    // Its files on their way to another drive, which takes a while.
+    const r = run.progress;
+    if (!r?.total) return { tone: "running", key: "status.delivering" };
+    const ratio = Math.min(1, (r.done ?? 0) / r.total);
+    return {
+      tone: "running",
+      key: "status.passing",
+      values: { what: "status.delivering", percent: ratio },
+      ratio,
+    };
+  }
   if (run?.kind === "seed") return { tone: "running", key: "status.seeding" };
   if (run?.kind === "segments") return { tone: "running", key: "status.segments" };
+  if (run?.kind === "lyrics") return { tone: "running", key: "status.lyrics" };
   // In line with no wait of its own and nothing running: waiting there, as
   // its section says. One looking up its link may sit in In line too, and
   // reads as looking up; a paste's look-up has no section.
@@ -436,7 +518,20 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
 
 // Why a sign-in is waited for, where that is the one item's own (contract
 // `SignInWhy`): downloads that wait for the same sign-in differ in it.
-const itemWhys: ReadonlySet<unknown> = new Set(["age", "members", "premium", "private"]);
+const itemWhys: ReadonlySet<unknown> = new Set([
+  "age",
+  "members",
+  "premium",
+  "private",
+  "link_refused",
+  "link_refused_signed_in",
+]);
+
+/**
+ * Whether a trouble whose tasks share `why` is their links' to files, which their
+ * site refused, so a sign-in to it is the smaller choice.
+ */
+const linksRefused = (why: string | undefined): boolean => why === "link_refused";
 
 /**
  * A trouble's line (GLOSSARY.md, trouble), as a row that stands for all
@@ -445,9 +540,14 @@ const itemWhys: ReadonlySet<unknown> = new Set(["age", "members", "premium", "pr
  * other 79 follow if it gets through"), those words, with `count`; else the
  * status of `one` of them, with `until`, when the soonest of the trouble's
  * holds lifts, for the time its own line names; and no progress, which is
- * each task's own.
+ * each task's own.  `why`: the reason they share, as the count carries it.
  */
-export const troubleStatus = (one: Task, until: string | undefined, count: number): Status => {
+export const troubleStatus = (
+  one: Task,
+  until: string | undefined,
+  count: number,
+  why?: string,
+): Status => {
   const { ratio: _, ...own } = statusOf(one);
   // How one task's Try now went is that task's, never its trouble's; so is
   // what the site said of its item, where the row stands for others too.
@@ -465,7 +565,8 @@ export const troubleStatus = (one: Task, until: string | undefined, count: numbe
     coded.key === "status.heldUntil" && until !== undefined
       ? { ...coded, values: { ...coded.values, until } }
       : coded;
-  const many = s.coded !== undefined && s.coded.code in en.trouble;
+  const code = linksRefused(why) ? "link_refused" : s.coded?.code;
+  const many = s.coded !== undefined && code !== undefined && code in en.trouble;
   if (many)
     return {
       ...s,
@@ -473,7 +574,7 @@ export const troubleStatus = (one: Task, until: string | undefined, count: numbe
       ...(s.coded!.code === "after_trial" ? { key: "status.held", values: {} } : {}),
       coded: {
         kind: "trouble",
-        code: s.coded!.code,
+        code,
         message: s.coded!.message,
         params: { ...(s.coded!.params as object | undefined), count },
       },
@@ -502,6 +603,25 @@ export const triesFirst = (hold: { readonly code: string } | undefined): boolean
   hold?.code === "page_unread" || hold?.code === "turned_away";
 
 /**
+ * Whether Try now passes a wait for a sign-in by asking the same once more, with
+ * the account the site refused or for the link it refused, rather than without
+ * a sign-in the wait was for.
+ */
+export const triesSameAccount = (hold: {
+  readonly code: string;
+  readonly params?: unknown;
+}): boolean =>
+  hold.code === "sign_in" &&
+  [
+    "refused",
+    "no_access",
+    "account_age",
+    "account_members",
+    "link_refused",
+    "link_refused_signed_in",
+  ].includes(String((hold.params as { readonly why?: unknown } | undefined)?.why));
+
+/**
  * A trouble's fixes among the actions on its set: what the details of
  * `one` of its tasks lead with, the fix that lifts the trouble first.
  * First the codes it offers on its failure or its hold, in their order,
@@ -509,7 +629,8 @@ export const triesFirst = (hold: { readonly code: string } | undefined): boolean
  * then the ways to try the same again, which lift it only once its cause
  * has gone: of a failed one, its first own action that deletes nothing
  * (Retry, or Check again for one removed at its site), and Try now,
- * which leads where `triesFirst` says so.
+ * which leads where `triesFirst` says so, or the reason they share (`why`) is
+ * that their links were refused.
  * What a row standing for the trouble leads with, in this order, whatever
  * order the set lists them in; the set's other actions, such as Pause,
  * are any selection's.
@@ -517,11 +638,14 @@ export const triesFirst = (hold: { readonly code: string } | undefined): boolean
 export const troubleFixes = <A extends { readonly code: string }>(
   one: Task,
   actions: ReadonlyArray<A>,
+  why?: string,
 ): ReadonlyArray<A> => {
   const w = waitOf(one);
   const failed = one.state._tag === "failed";
   const leads = [
-    ...(w?._tag === "held" && triesFirst(w.hold) ? [{ code: "try_now" }] : []),
+    ...((w?._tag === "held" && triesFirst(w.hold)) || linksRefused(why)
+      ? [{ code: "try_now" }]
+      : []),
     ...(one.state._tag === "failed" ? one.state.failure.actions : []),
     ...(w?._tag === "held" ? w.hold.actions : []),
     ...(failed ? one.actions.filter((a) => !a.deletes).slice(0, 1) : []),
@@ -541,28 +665,8 @@ export const downloadingCount = (q: Pick<Queue, "sections">) =>
   q.sections.find((g) => g.key.section === "downloading")?.count ?? 0;
 
 /**
- * Whether every byte the queue's figure counts is in, so what is left is work
- * on the files, such as a merge, a conversion or the move into their folder,
- * or something the figure counts no bytes of, such as subtitles.  The core
- * sends a figure only while a download is unended, and one of unknown size
- * that still runs leaves it without its total (contract `Progress`).  So a
- * client says they are finishing, not that they download the whole of their
- * size.  Never of an estimated total: a download that passes its estimate
- * raises the total to what it has, so the two are equal while its bytes still
- * come.
- */
-export const isFinishing = (
-  p: { readonly done?: number; readonly total?: number; readonly estimate?: true } | undefined,
-): boolean =>
-  p?.estimate !== true &&
-  p?.done !== undefined &&
-  p.total !== undefined &&
-  p.total > 0 &&
-  p.done >= p.total;
-
-/**
  * The queue in one line, as the tray's menu shows it: all paused, or how
- * many download, or finish once their bytes are all in (`isFinishing`), and
+ * many download, or finish once nothing is left to download, and
  * how many need the person, as the core counts them.
  * `fallback`: the core's message, for a queue this catalog can't word.
  */
@@ -577,7 +681,7 @@ export const queueLineText = (
     q.want === "paused" || q.waiting === "paused"
       ? t("code.status.queue.allPaused", { defaultValue: "" })
       : t(
-          count > 0 && isFinishing(q.progress)
+          count > 0 && q.progress?.finishing
             ? "code.status.queue.finishing"
             : "code.status.queue.downloading",
           { count, defaultValue: "" },
@@ -631,6 +735,22 @@ const withoutLeft: { readonly [key: string]: string } = {
   "status.passingLeft": "status.passing",
 };
 
+// The holds at whose time the first in line asks for all (the core's
+// `Hold.wakes`): a site's spacing, and a proxy or a site that doesn't answer.
+const firstAsks: ReadonlySet<string> = new Set([
+  "pacing",
+  "route_down",
+  "system_proxy_down",
+  "no_answer",
+]);
+// Whether such a hold lasts past the time it had: one ahead of it took that
+// turn, and the core tells it of no other before its own comes.
+const passedBy = (x: Pick<Words, "left">, s: Status) =>
+  s.key === "status.heldUntil" &&
+  firstAsks.has(s.coded?.code ?? "") &&
+  typeof s.values?.["until"] === "string" &&
+  x.left(s.values["until"]) === undefined;
+
 /**
  * The status's sentence, its sizes, speeds and times formatted for the
  * window's language. `ended`: how it says when a download ended, relative
@@ -670,7 +790,8 @@ export const statusText = (
     f["what"] = x.t(`code.${v["what"]}`, { to: f["to"], defaultValue: "" });
   if (s.coded) f["reason"] = x.code(s.coded.kind, s.coded);
   // A question about a choice this catalog has no line for reads as a general one.
-  const key = left === undefined ? (withoutLeft[s.key] ?? s.key) : s.key;
+  const key =
+    left === undefined ? (withoutLeft[s.key] ?? (passedBy(x, s) ? "status.held" : s.key)) : s.key;
   const words = `code.${key}`;
   return x.t(x.has(words, f) || !key.startsWith("status.ask.") ? words : "code.status.ask.other", {
     ...f,

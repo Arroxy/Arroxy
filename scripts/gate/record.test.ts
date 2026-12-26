@@ -91,6 +91,15 @@ describe("the record", () => {
     expect(() => parseRecord(edit(textOf(GREEN)))).toThrow(/the record/);
   });
 
+  it("keeps what a release ships behind, and the reason given for it", () => {
+    const behind = {
+      said: "Electron is 45.8.10, and 46.0.0 has been out for 9 days, a new major version",
+      despite: "46.0.0 breaks sign-ins: next release",
+    };
+    expect(recordOf([], { ...HEADER, behind }).header.behind).toEqual(behind);
+    expect(recordOf([]).header.behind).toBeUndefined();
+  });
+
   it("has a journey end only after it started, and no started row for anything else", () => {
     expect(refusal([], row(`2/${EXE}`, "ended", "green"))).toMatch(/no started row/);
     expect(refusal([], row("ci/check-1", "started", "-"))).toMatch(/isn't a journey/);

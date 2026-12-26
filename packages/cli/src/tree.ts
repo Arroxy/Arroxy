@@ -9,13 +9,22 @@ import { Effect, Option, Schema, Stream } from "effect";
 import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
 import { bytesOf, formatBytes } from "@arroxy/client/bytes";
 import { afterForGood, forGoodOf } from "@arroxy/client/forGood";
+import { lengthText } from "@arroxy/client/length";
 import { typedLink } from "@arroxy/client/links";
-import { startTimeTyped } from "@arroxy/client/startTime";
-import { formatTime } from "@arroxy/client/format";
+import { lyricsFrom } from "@arroxy/client/lyrics";
+import { dayAhead, startTimeAhead } from "@arroxy/client/startTime";
+import { formatDateTime, formatTime } from "@arroxy/client/format";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
 import type { ActionInfo, Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
-import { checksLink, keptOf, troubleFixes } from "@arroxy/client/status";
-import type { Coded } from "@arroxy/client/text";
+import {
+  checksLink,
+  keptOf,
+  rowNoticeOf,
+  type Task,
+  triesSameAccount,
+  troubleFixes,
+} from "@arroxy/client/status";
+import { codeKey, type Coded, profileFromText } from "@arroxy/client/text";
 import { FindPage } from "@arroxy/contract/calls";
 import { placeNames, recordedStates } from "@arroxy/contract/base";
 import { skips } from "@arroxy/contract/codes";
@@ -30,6 +39,7 @@ import { decidedLegend, picksText } from "./why.ts";
 import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
 import { feedbackSend, feedbackText, noAddress } from "./feedback.ts";
+import { lineValueWords } from "./links.ts";
 import { askCommand, voteFeature, voteLanguage, voteText } from "./vote.ts";
 import { resetCommand } from "./reset.ts";
 import { importBring, importedParts, importText, noQuestion } from "./import.ts";
@@ -37,6 +47,8 @@ import { goBackText, noWayBack } from "./go-back.ts";
 import { notesText } from "./notes.ts";
 import {
   continuesText,
+  refusedText,
+  startOverTells,
   exitOf,
   notFound,
   reportAdded,
@@ -64,7 +76,7 @@ import {
   sizeText,
   updateLines,
 } from "./report.ts";
-import { language, say } from "./say.ts";
+import { language, say, wordsFor } from "./say.ts";
 import { howManyValue, setPairs, stateOf, usage, usageSay } from "./values.ts";
 import {
   inputText,
@@ -76,11 +88,14 @@ import {
   plainWording,
   recordName,
   rowLength,
+  type SetTakes,
+  setTakesOf,
   siteRecordLine,
   signInLine,
   type TaskWait,
   Wording,
 } from "./words.ts";
+import { hitLines, passageLines, passagePageLines, transcriptLines } from "./transcripts.ts";
 
 type Obj = { readonly [k: string]: unknown };
 type Needs =
@@ -91,6 +106,8 @@ type Needs =
 type Built = Command.Command<any, any, any, any, Needs>;
 type Mutable = { [k: string]: unknown };
 
+// The notices of a file that began again from the beginning by itself.
+const startedOver: ReadonlySet<string> = new Set(["started_over", "started_over_drive"]);
 const kebab = (code: string) => code.replaceAll("_", "-");
 
 // The values a command's flags gave, with `--set`'s over them.
@@ -100,7 +117,8 @@ const withSet = (given: Mutable, input: Obj) =>
     return given;
   });
 
-// A ref from its short form: one field takes the word, `<site>/<id>` two.
+// A ref from its short form: one field takes the word, two `<first>/<second>`,
+// such as an item's `<site>/<id>` or a passage's `<result>/<start in ms>`.
 const refFields = (t: TypeInfo) => {
   const seen = new Map<string, Field>();
   for (const v of t.variants) for (const f of v.ref) if (!seen.has(f.key)) seen.set(f.key, f);
@@ -310,6 +328,24 @@ const send = (call: Obj) =>
     return (yield* core.call(String(_tag), payload)) as Obj;
   });
 
+// Prints the notices `call`'s dry run reports, and gives their codes: what the
+// person should know before it is sent.  Nothing with --json, whose reader gets
+// them on the write's report.
+const tellFirst = (call: Obj) =>
+  Effect.gen(function* () {
+    if (yield* Json) return [];
+    const report = yield* send({ ...call, dryRun: true });
+    const notices = [
+      ...((report["results"] as ReadonlyArray<Obj> | undefined) ?? []).flatMap(
+        (r) => (r["notices"] as ReadonlyArray<Obj> | undefined) ?? [],
+      ),
+      ...((report["notices"] as ReadonlyArray<Obj> | undefined) ?? []),
+    ];
+    const w = yield* Wording;
+    for (const line of notices.flatMap((n) => noticeLines(w, n))) yield* stdout(line);
+    return notices.map((n) => String(n["code"]));
+  });
+
 // An action with where it sits on its record: `from` as `--from` takes it,
 // absent for the record's own.
 interface Placed {
@@ -433,6 +469,8 @@ interface NounCommands {
   readonly paramKeysOf: (code: string) => ReadonlyArray<string>;
   /** The subcommand an action's code is, as `verbOf` names it. */
   readonly verb: (code: string) => string;
+  /** What its `set` takes, for `callCommand`; nothing of another type's. */
+  readonly setTakes: SetTakes;
 }
 // An action's command's flags: its params', then the filters'.
 const actionFlags = (t: TypeInfo, params: ReadonlyArray<Field>) => {
@@ -446,6 +484,7 @@ const nounCommands = (t: TypeInfo): NounCommands => ({
   paramFlagsOf: (code) => actionFlags(t, t.actions.find((a) => a.code === code)?.params ?? []).own,
   paramKeysOf: (code) => (t.actions.find((a) => a.code === code)?.params ?? []).map((f) => f.key),
   verb: (code) => verbOf(t, code),
+  setTakes: setTakesOf([t]),
 });
 // An action's subcommand: its code in kebab case, less a last word that
 // repeats the noun it sits under (`profile duplicate`, not
@@ -640,7 +679,7 @@ const commandText = (
       ? undefined
       : (p.from ?? (sends(keys) === 1 ? undefined : "own"));
   if (sends(keys, from) > 1 && p.action["call"] !== undefined)
-    return callCommand(p.action["call"] as Obj);
+    return callCommand(p.action["call"] as Obj, n.setTakes);
   // A file, a folder or a speed the action asks for is the person's to give:
   // its flag is shown with a placeholder, so the command shown is one that runs.
   const asks = [
@@ -672,6 +711,20 @@ const commandText = (
   );
 };
 
+// The command one offered action's line shows: its call where a command of
+// the noun's own has its verb.
+const lineCommand = (
+  noun: string,
+  ref: Obj,
+  n: NounCommands,
+  p: Placed,
+  all: ReadonlyArray<Placed>,
+) =>
+  reportCommand(p.action) ??
+  (n.own.has(n.verb(String(p.action["code"]))) && p.action["call"] !== undefined
+    ? callCommand(p.action["call"] as Obj, n.setTakes)
+    : commandText(noun, ref, n, p, all));
+
 /**
  * The command that sends `action`, one of the actions `record` offers, as
  * `show` writes it; its call where `view` has no type for the record.
@@ -681,10 +734,13 @@ export const offeredCommand = (view: SchemaView, record: Obj, action: Obj): stri
   const all = placesOf(record);
   const p = all.find((q) => q.action === action);
   return t === undefined || p === undefined
-    ? callCommand(action["call"] as Obj)
-    : commandText(nounOf(t.type), record["ref"] as Obj, nounCommands(t), p, all);
+    ? callCommand(action["call"] as Obj, setTakesOf(view.types))
+    : lineCommand(nounOf(t.type), record["ref"] as Obj, nounCommands(t), p, all);
 };
 
+// The most of the diagnostics' log lines `show` prints, so the versions above
+// them stay on the screen.
+const LOG_SHOWN = 50;
 // One recent download of the diagnostics: how it went, then its choices,
 // each with its value where the core says it and the layer that set it.
 const recentLines = (d: Obj): ReadonlyArray<string> => {
@@ -755,18 +811,15 @@ const actionLine = (
   const a = p.action;
   const label = labelOf(ref, a, w);
   if (appOnly(a)) return `${label}: in the Arroxy app`;
-  const command =
-    reportCommand(a) ??
-    (n.own.has(n.verb(String(a["code"]))) && a["call"] !== undefined
-      ? callCommand(a["call"] as Obj)
-      : commandText(noun, ref, n, p, all));
-  return `${command}  ${label}${tail}`;
+  return `${lineCommand(noun, ref, n, p, all)}  ${label}${tail}`;
 };
 
 // Why the core lists an action unavailable, as its tail: `being_made` is a
 // second remake the core would refuse (`remake_underway`, the words the
 // window shows); any other state is the file's own.
 const heldText = (a: Obj, w: Wording) => {
+  const refused = a["refused"] as { readonly code: string; readonly message: string } | undefined;
+  if (refused !== undefined) return ` ${say("tree.held", { why: w.code("skip", refused) })}`;
   const state = a["unavailable"];
   // A set's action that leaves tasks out says why in its `leftOut` tail.
   if (typeof state !== "string" || a["leftOut"] !== undefined) return "";
@@ -789,6 +842,8 @@ const offeredText = (
   w: Wording,
   all: ReadonlyArray<Placed> = acts,
   paused?: number,
+  // What an action does that its words don't say, on a line under it.
+  tells: (code: unknown) => string | undefined = () => undefined,
 ) => {
   const words = wordsOf(noun);
   if (acts.length === 0) return `This ${words} offers no actions now`;
@@ -802,6 +857,7 @@ const offeredText = (
       )
       .flatMap((p) => [
         `  ${actionLine(noun, ref, n, w, p, all, reachText(p.action, paused))}${heldText(p.action, w)}`,
+        ...[tells(p.action["code"])].flatMap((l) => (l === undefined ? [] : [`    ${l}`])),
         ...changeLines(p.action),
       ]),
   ].join("\n");
@@ -934,8 +990,13 @@ const run = (
       yield* emit("error", { code: "needs_app", action }, () => why);
       return yield* new Exit({ code: exitCodes.failed });
     }
-    if (action["confirm"] !== undefined && !(yield* confirmed(label(), o.yes)))
-      return yield* usageSay("tree.needsYes", () => ({ label: label() }));
+    if (action["confirm"] !== undefined) {
+      // One that deletes nothing says what it costs, as its dry run tells.
+      if (action["deletes"] === undefined && !o.yes)
+        yield* tellFirst(exact(action)["call"] as Obj).pipe(Effect.catchTag("Refused", refused));
+      if (!(yield* confirmed(label(), o.yes)))
+        return yield* usageSay("tree.needsYes", () => ({ label: label() }));
+    }
     // When its size asks (contract `Size`), a list's answer or Download
     // the rest needs the person's yes (contract `SizeOk`): the size it
     // showed, or `true` with `--yes`.
@@ -1047,13 +1108,16 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
     const running = (t: Obj) => ["queued", "active"].includes(stateOf(t).name ?? "");
     const overs = (t: Obj) =>
       JSON.stringify(
-        (t["notices"] as ReadonlyArray<Obj>).filter((n) => n["code"] === "started_over"),
+        (t["notices"] as ReadonlyArray<Obj>).filter((n) => startedOver.has(String(n["code"]))),
       );
     // Whether it goes on from what was kept is known once its first new bytes
     // came: begun again, it says so only then.  A hold, or its end, comes first
     // where it doesn't get that far.
     let before: { readonly overs: string; readonly done: number | undefined } | undefined;
+    // Its file wasn't found before this link, so nothing was kept to go on from.
+    let unfound = false;
     const known = (t: Obj) => {
+      if (running(t) && (t["summary"] as Obj | undefined)?.["sort"] === undefined) unfound = true;
       const now = { overs: overs(t), done: keptOf(t as never).done };
       const hold = holdOf(t);
       if (!running(t) || hold?.["movedBy"] === "person") return true;
@@ -1089,17 +1153,26 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
     const hold = holdOf(task);
     if (hold?.code !== "link_stopped") {
       const goesOn =
+        !unfound &&
         running(task) &&
         hold === undefined &&
         !paused(task) &&
         (before === undefined || overs(task) === before.overs);
-      const over = (task["notices"] as ReadonlyArray<Coded>).find((n) => n.code === "started_over");
+      const over = (task["notices"] as ReadonlyArray<Coded>).find((n) => startedOver.has(n.code));
       yield* emit("record", task, () =>
         goesOn
           ? continuesText(task)
           : over !== undefined && running(task) && hold === undefined
             ? w.code("notice", over)
-            : (w.status(task) ?? String(task["message"])),
+            : [
+                w.status(task) ?? String(task["message"]),
+                // Its new link needs the person first, as for a sign-in.
+                ...(hold?.["movedBy"] === "person"
+                  ? [
+                      `  ${say("follow.seeNeeds", { command: commandLine(["arroxy", "task", "show", String(ref["id"])]) })}`,
+                    ]
+                  : []),
+              ].join("\n"),
       );
       if (hold?.["movedBy"] === "person") return yield* new Exit({ code: exitCodes.onPerson });
       if (running(task) && (hold !== undefined || paused(task)))
@@ -1114,6 +1187,7 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
     };
     const bytes = (n: number | undefined) => (n === undefined ? "" : formatBytes(language(), n));
     const sized = refused?.size !== undefined && size !== undefined && refused.size !== size;
+    const startOver = `  ${say("follow.startOverWith", { command: commandLine(["arroxy", "task", "start-over", String(ref["id"])]) })}`;
     yield* emit("record", task, () =>
       refused?.why === "another_file"
         ? [
@@ -1123,13 +1197,15 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
               id: ref["id"],
               yours: bytes(size),
             }),
-            `  ${say("follow.separately", { command: commandLine(["arroxy", "add", link]) })}`,
+            // Its own link given again, whose file changed since.
+            (hold["actions"] as ReadonlyArray<Obj> | undefined)?.some(
+              (a) => a["code"] === "start_over",
+            )
+              ? startOver
+              : `  ${say("follow.separately", { command: commandLine(["arroxy", "add", link]) })}`,
           ].join("\n")
         : refused?.why === "cannot_continue"
-          ? [
-              say("follow.linkCannotContinue"),
-              `  ${say("follow.startOverWith", { command: commandLine(["arroxy", "task", "start-over", String(ref["id"])]) })}`,
-            ].join("\n")
+          ? [say("follow.linkCannotContinue"), startOver].join("\n")
           : say("follow.linkNotWorking"),
     );
     return yield* new Exit({ code: exitCodes.failed });
@@ -1162,6 +1238,7 @@ const troubleWords = (groups: ReadonlyArray<Obj>, w: Wording, view?: SchemaView)
             const one = (json["records"] as ReadonlyArray<Obj> | undefined)?.[0];
             if (one === undefined) return undefined;
             const until = typeof g["until"] === "string" ? g["until"] : undefined;
+            const why = typeof g["why"] === "string" ? g["why"] : undefined;
             const of = g["of"] as Obj;
             const t = view?.types.find((x) => x.type === of["_tag"]);
             const all = placed(
@@ -1174,6 +1251,7 @@ const troubleWords = (groups: ReadonlyArray<Obj>, w: Wording, view?: SchemaView)
                 : troubleFixes(
                     one as Parameters<typeof troubleFixes>[0],
                     all.map((p) => p.action as { readonly code: string }),
+                    why,
                   ).map((a) =>
                     actionLine(
                       nounOf(t.type),
@@ -1185,7 +1263,7 @@ const troubleWords = (groups: ReadonlyArray<Obj>, w: Wording, view?: SchemaView)
                     ),
                   );
             return {
-              words: w.trouble(one, until, Number(g["count"])) ?? String(one["message"]),
+              words: w.trouble(one, until, Number(g["count"]), why) ?? String(one["message"]),
               fixes,
             };
           },
@@ -1299,6 +1377,15 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             : `Which ${words}`,
     ),
     Argument.optional,
+  );
+  // An action's command takes several, each acted on by itself.
+  const refsArg = Argument.String(noun).pipe(
+    Argument.withDescription(
+      n.own.has("list")
+        ? `Which ${words}, or several, as arroxy ${noun} list shows them`
+        : `Which ${words}, or several`,
+    ),
+    Argument.atLeast(0),
   );
   const refFlag = Flag.String("ref").pipe(
     Flag.withDescription(`Which ${words}, as --json prints its "ref", for scripts`),
@@ -1553,9 +1640,15 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             const none =
               ((json["records"] ?? json["groups"]) as ReadonlyArray<unknown> | undefined)
                 ?.length === 0;
+            const lines: PageLines = {
+              ...signIns,
+              several: Array.isArray(where["result"]) && where["result"].length > 1,
+              hits: (result) =>
+                listOf(view)({ _tag: "passage", where: { result: [result], text: where["text"] } }),
+            };
             yield* emit("page", json, () =>
               [
-                pageText(noun, json, next, listOf(view), w, groups, troubles, signIns),
+                pageText(noun, json, next, listOf(view), w, groups, troubles, lines),
                 ...(none && json["problem"] === undefined ? unmatched(noun, where) : []),
               ].join("\n"),
             );
@@ -1705,12 +1798,25 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
         const patch = yield* patchOf(i, flags);
         if (Object.keys(patch).length === 0) return yield* usageSay("tree.nothingToSet");
         const revision = record["revision"];
-        yield* reportWrite(
-          yield* send({
-            _tag: "edit",
-            batch: [{ ref, patch, ...(revision === undefined ? {} : { revision }) }],
-          }),
-        );
+        const call = {
+          _tag: "edit",
+          batch: [{ ref, patch, ...(revision === undefined ? {} : { revision }) }],
+        };
+        // A tool's own file asks first, as the core's offer of one does; a
+        // script isn't asked, and reads the same words on the report.
+        const tool = /^tools\.(.+)$/.exec(String(ref["key"]))?.[1];
+        const file = patch["value"];
+        if (tool !== undefined && typeof file === "string" && (yield* canAsk)) {
+          const costs = yield* tellFirst(call);
+          const w = yield* Wording;
+          const use = w.code("action", {
+            code: "use_found_tool",
+            message: file,
+            params: { tool, path: file },
+          });
+          if (costs.includes("own_tool") && !(yield* confirmed(use, false))) return;
+        }
+        yield* reportWrite(yield* send(call));
         // A setting the app can't apply here says why after its change, as
         // `show` does; a script reads it on the record.
         const why = record["unsupported"];
@@ -1923,7 +2029,10 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
       );
   }
 
-  // `task wait`: one task, or the tasks a filter names, followed to the end.
+  // `task wait`: one task, one request, or the tasks a filter names, followed
+  // to the end.  A request named alone is waited for as itself, since a link
+  // of it may go on as another request's download, which no filter of its own
+  // tasks finds.
   const waitFlags = fieldFlags(filters, ["ref", "set", "timeout"]);
   if (t.type === "task")
     commands.push(
@@ -1942,18 +2051,27 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             const word = Option.getOrUndefined(i["ref"] as Option.Option<string>);
             const json = Option.getOrUndefined(i["refJson"] as Option.Option<string>);
             const where = yield* withSet(waitFlags.values(i), i);
-            const ref =
-              word === undefined && json === undefined ? { _tag: "task", where } : yield* pick(i);
+            const requests = Object.keys(where).length === 1 ? where["add"] : undefined;
+            const ref: Obj =
+              word !== undefined || json !== undefined
+                ? yield* pick(i)
+                : Array.isArray(requests) && requests.length === 1
+                  ? { _tag: "add", key: requests[0] }
+                  : { _tag: "task", where };
             const wait = yield* settle(
               ref,
               Option.getOrUndefined(i["timeout"] as Option.Option<number>),
             ).pipe(
-              // A task the core has none of is said as `show` says it.
+              // A task or a request the core has none of is said as `show` says it.
               Effect.catchTag("Refused", (r) =>
                 Effect.gen(function* () {
                   if (!notFound(r)) return yield* r;
                   yield* emit("refusal", r.refusal, () =>
-                    absentText(noun, { ref }, n.own.has("list")),
+                    absentText(
+                      ref["_tag"] === "add" ? "request" : noun,
+                      { ref },
+                      n.own.has("list"),
+                    ),
                   );
                   return yield* new Exit({ code: exitCodes.failed });
                 }),
@@ -2005,7 +2123,8 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
           n,
           a,
           noun,
-          refArg,
+          // A new link is one download's, and a type of one record has no other to name.
+          a.code === "new_link" || byType(t) ? refArg : refsArg,
           refFlag,
           setFlag,
           pick,
@@ -2040,7 +2159,8 @@ const actionCommand = (
   n: NounCommands,
   a: ActionInfo,
   noun: string,
-  refArg: Argument.Argument<Option.Option<string>>,
+  // The record it acts on, or each of several.
+  refArg: Argument.Argument<Option.Option<string> | ReadonlyArray<string>>,
   refFlag: Flag.Flag<Option.Option<string>>,
   setFlag: Flag.Flag<ReadonlyArray<string>>,
   pick: (input: Obj) => ReturnType<typeof refOf>,
@@ -2155,14 +2275,14 @@ const actionCommand = (
             ),
             startAt: Flag.String("start-at").pipe(
               Flag.withDescription(
-                "For Change start time and Download: when the downloads start, such as 02:00 or 2026-12-08 02:00 on this computer, or none for at once",
+                `For Change start time and Download: when the downloads start, such as 02:00 or ${dayAhead()} 02:00 on this computer, or none for at once`,
               ),
               Flag.filterMap(
                 (text) => {
                   if (text.trim().toLowerCase() === "none") return Option.some<string | null>(null);
-                  return Option.fromUndefinedOr<string | null | undefined>(startTimeTyped(text));
+                  return Option.fromUndefinedOr<string | null | undefined>(startTimeAhead(text));
                 },
-                () => say("tree.startAtExpected"),
+                () => say("tree.startAtExpected", { day: dayAhead() }),
               ),
               Flag.optional,
             ),
@@ -2193,7 +2313,9 @@ const actionCommand = (
             choices[k] = overFlags(choices[k], v);
           else where[k] = overFlags(where[k], v);
         }
-        const word = Option.getOrUndefined(i["ref"] as Option.Option<string>);
+        const given = i["ref"] as Option.Option<string> | ReadonlyArray<string>;
+        const words = Option.isOption(given) ? Option.toArray(given) : given;
+        const word = words[0];
         const json = Option.getOrUndefined(i["refJson"] as Option.Option<string>);
         const from = Option.getOrUndefined(i["from"] as Option.Option<string>);
         // `defaults unset <choice>`: the word names the layer, never a choice
@@ -2273,19 +2395,33 @@ const actionCommand = (
             o,
           );
         }
-        const ref = yield* pick(i);
-        const record = yield* send({ _tag: "get", ref });
-        if (record["_tag"] === "absent") {
-          yield* emit("record", record, () => absentText(noun, record, n.own.has("list")));
-          return yield* new Exit({ code: exitCodes.failed });
-        }
-        const acts = actionsAt(record, from);
-        if (acts === undefined) return yield* usageSay("tree.fromNothing", { from });
-        yield* run(noun, n, ref, acts, a.code, params, {
-          ...o,
-          at: from === undefined ? undefined : { from, all: placesOf(record) },
-          whyNot: a.code === "sleep_when_done" ? noSleepText(record, yield* Wording) : undefined,
-        });
+        const one = (named: string | undefined) =>
+          Effect.gen(function* () {
+            const ref = yield* pick({ ...i, ref: Option.fromUndefinedOr(named) });
+            const record = yield* send({ _tag: "get", ref });
+            if (record["_tag"] === "absent") {
+              yield* emit("record", record, () => absentText(noun, record, n.own.has("list")));
+              return yield* new Exit({ code: exitCodes.failed });
+            }
+            const acts = actionsAt(record, from);
+            if (acts === undefined) return yield* usageSay("tree.fromNothing", { from });
+            yield* run(noun, n, ref, acts, a.code, params, {
+              ...o,
+              at: from === undefined ? undefined : { from, all: placesOf(record) },
+              whyNot:
+                a.code === "sleep_when_done" ? noSleepText(record, yield* Wording) : undefined,
+            });
+          }).pipe(Effect.catchTag("Refused", refused));
+        if (words.length < 2) return yield* one(word);
+        if (json !== undefined) return yield* usageSay("tree.refAlone", { given: words.join(" ") });
+        // Each by itself, so one that can't take it stops none after it; the
+        // command ends as the first that didn't go.
+        let failed: Exit | undefined;
+        for (const w of words)
+          yield* one(w).pipe(
+            Effect.catchTag("Exit", (e) => Effect.sync(() => void (failed ??= e))),
+          );
+        if (failed !== undefined) return yield* failed;
       }).pipe(Effect.catchTag("Refused", refused)),
   ).pipe(Command.withDescription(actionHelp[t.type]?.[a.code] ?? helpOf(a.message)));
 };
@@ -2414,7 +2550,7 @@ const unsetValue = (r: Obj, w: Wording) => {
 // A setting's value in the words Settings shows it in, with the value
 // `setting set` takes beside it; undefined where Settings shows no words.
 const settingWords = (key: string, value: unknown, w: Wording) => {
-  const words = w.settingValue(key, value);
+  const words = lineValueWords(key, value, w) ?? w.settingValue(key, value);
   return words === undefined ? undefined : `${words} (${valueText(value)})`;
 };
 // A setting record's value as `setting show` and `setting list` say it:
@@ -2428,6 +2564,27 @@ const settingValueOf = (r: Obj, w: Wording) => {
 // A recorded result's or file's state in the contract's words.
 const stateWords = (state: string): string | undefined =>
   (recordedStates as { readonly [k: string]: string })[state];
+
+// How a song's lyrics were last looked up, and the command that prints them;
+// none for a record that says nothing of any.
+const lyricsState = (r: Obj, w: Wording): ReadonlyArray<string> => {
+  const lyrics = r["_tag"] === "result" ? (r["lyrics"] as Obj | undefined) : undefined;
+  if (lyrics === undefined) return [];
+  const state = String(lyrics["state"]);
+  const read = commandLine(["arroxy", "lyrics", "show", String((r["ref"] as Obj)["id"])]);
+  const site = w.name.site(String((r["item"] as Obj)["site"]));
+  const from = lyricsFrom(String(lyrics["source"]), site);
+  const has = state === "timed" || state === "plain";
+  return [`lyrics state: ${w.value("LyricsState", state)}${has ? `, from ${from}: ${read}` : ""}`];
+};
+
+// A song's words, a line each, with when each is sung where it is known.
+const lyricsLines = (r: Obj): ReadonlyArray<string> =>
+  (r["lines"] as ReadonlyArray<Obj>).map((l) =>
+    typeof l["at"] === "number"
+      ? `${lengthText(Math.floor(l["at"] / 1000) * 1000).padStart(5)}  ${String(l["text"])}`.trimEnd()
+      : String(l["text"]),
+  );
 
 const recordText = (
   noun: string,
@@ -2462,6 +2619,9 @@ const recordText = (
   if (r["_tag"] === "import") return importText(r, w);
   if (r["_tag"] === "rollback") return goBackText(r);
   if (r["_tag"] === "notes") return notesText(r);
+  if (r["_tag"] === "passage")
+    return [`${named(noun, r["ref"] as Obj)}:`, ...passageLines(r)].join("\n");
+  if (r["_tag"] === "lyrics") return lyricsLines(r).join("\n");
   const acts = placesOf(r);
   const lines = [`${named(noun, r["ref"] as Obj)}: ${recordName(r, w)}`];
   // A site page: who made it and when, then its first rows, or why the site
@@ -2492,7 +2652,8 @@ const recordText = (
   const hint = r["_tag"] === "setting" ? w.settingHint(r) : undefined;
   if (hint !== undefined) lines.push(`  ${hint}`);
   const state = stateOf(r);
-  if (state.name !== undefined) lines.push(`  state: ${state.name}`);
+  // Cookies that may be a visit's alone are called no sign-in: its message says what they are.
+  if (state.name !== undefined && r["maybeVisit"] !== true) lines.push(`  state: ${state.name}`);
   if (typeof r["want"] === "string") lines.push(`  want: ${r["want"]}`);
   // What it offers isn't known yet, so its actions below may change.
   if (r["pending"] === true)
@@ -2531,6 +2692,7 @@ const recordText = (
   if (typeof embedded?.["host"] === "string" && typeof embedded["page"] === "string")
     lines.push(`  ${say("tree.embeddedFrom", { host: embedded["host"], page: embedded["page"] })}`);
   lines.push(...restartLine(r).map((l) => `  ${l}`));
+  if (r["_tag"] === "result") lines.push(...transcriptLines(r, w));
   // Why it ended or isn't moving, which its fixes below act on.
   const failure = state.fields["failure"] as Coded | null | undefined;
   if (failure) {
@@ -2544,11 +2706,14 @@ const recordText = (
     lines.push(
       `  wait: ${w.wait(wait)}${percentOf((wait["hold"] as Obj | undefined)?.["progress"])}`,
     );
+    const hold = wait["hold"] as Coded | undefined;
+    const refused = hold && refusedText(hold);
+    if (refused !== undefined) lines.push(`  why: ${refused}`);
     const help = w.waitHelp(wait);
     if (help !== undefined) lines.push(`  to do: ${help}`);
-    const hold = wait["hold"] as Coded | undefined;
     if (hold !== undefined) lines.push(...triedLines(w.tried(hold)));
-    // A wait Arroxy only guessed at lets Try now pass it, by trying without a sign-in.
+    // A wait Arroxy only guessed at lets Try now pass it, by trying without
+    // a sign-in, and one for another account by asking again with this one.
     const heldHold = wait["hold"] as Obj | undefined;
     // A shared key's spent allowance ends at once with a key of the person's
     // own, where the core offers one, which is typed or piped, never written
@@ -2576,9 +2741,15 @@ const recordText = (
     const tryNow = trying.find((p) => p.action["code"] === "try_now");
     if (tryNow !== undefined)
       lines.push(
-        `  or try without a sign-in: ${commandText(noun, r["ref"] as Obj, n, tryNow, acts)}`,
+        `  or try ${
+          triesSameAccount(hold as Coded) ? "again" : "without a sign-in"
+        }: ${commandText(noun, r["ref"] as Obj, n, tryNow, acts)}`,
       );
   }
+  // What a download is to get, but a link's own file, whose line says it.
+  const toGet = r["_tag"] === "task" ? r["size"] : undefined;
+  if (typeof toGet === "number" && (r["summary"] as Obj | undefined)?.["sort"] === undefined)
+    lines.push(`  size: ${formatBytes("en-US", toGet)}`);
   // An ended task's result, whether its files are still there, and what the
   // download got.
   const result = r["_tag"] === "task" ? (r["result"] as Obj | undefined) : undefined;
@@ -2592,14 +2763,20 @@ const recordText = (
     lines.push(
       `  result: ${refText(result["ref"] as Obj)}, ${w.value("RecordedState", state, words)}${images}${size}`,
     );
-    // Where its file is, which Show in folder names (contract `show_folder`:
-    // a client that can't show it names its path), as `result show` says it.
-    const shown = ((r["actions"] ?? []) as ReadonlyArray<Obj>).find(
-      (a) => a["code"] === "show_folder",
+  }
+  // Where the file it made is, which Show in folder names (contract
+  // `show_folder`: a client that can't show it names its path), as `result
+  // show` says it: a transcript's own task has no result, only that file.
+  const shown =
+    r["_tag"] === "task"
+      ? ((r["actions"] ?? []) as ReadonlyArray<Obj>).find((a) => a["code"] === "show_folder")
+      : undefined;
+  const at = (shown?.["params"] as Obj | undefined)?.["path"];
+  if (typeof at === "string") {
+    const output = result === undefined ? "transcript" : "media";
+    lines.push(
+      `  ${result === undefined ? "" : "  "}${say("follow.output", { output, fallback: output, path: at })}`,
     );
-    const at = (shown?.["params"] as Obj | undefined)?.["path"];
-    if (typeof at === "string")
-      lines.push(`    ${say("follow.output", { output: "media", fallback: "media", path: at })}`);
   }
   // A result's files where they are, since its task may be gone, each by
   // its kind as `plan` names it; one not there says why.
@@ -2612,6 +2789,7 @@ const recordText = (
         `  ${say("follow.output", { output, fallback: output.replaceAll("_", " "), path: String(f["path"]) })}${gone}`,
       );
     }
+  lines.push(...lyricsState(r, w).map((l) => `  ${l}`));
   // Each field and choice by its flag's name, which sets it, and its value
   // in the words that flag takes.
   // A choice handed to another layer (Make this your default, Update) stays
@@ -2661,7 +2839,14 @@ const recordText = (
       lines.push("  inputs:", ...(v as ReadonlyArray<Obj>).map((x) => `    ${inputText(x)}`));
     else if (k === "speedLimit" && typeof v === "number")
       lines.push(`  ${flagName(k)}: ${measureText("rate", v)}`);
-    else lines.push(`  ${flagName(k)}: ${valueText(v)}`);
+    // Once at a time: by the flag that sets it, on the person's own clock.
+    else if (k === "schedule" && typeof (v as Obj | null)?.["at"] === "string")
+      lines.push(
+        `  ${flagName("startAt")}: ${formatDateTime(language(), (v as Obj)["at"] as string)}`,
+      );
+    // A task's profile has its line below, with why it has that one.
+    else if (k !== "profile" || typeof r["readsProfile"] !== "string")
+      lines.push(`  ${flagName(k)}: ${valueText(v)}`);
   // The speed limit a task follows that isn't its own, and whose it is.
   const follows = r["followsSpeedLimit"] as Obj | undefined;
   if (typeof follows?.["limit"] === "number" && follows["from"] !== "own") {
@@ -2693,7 +2878,14 @@ const recordText = (
   if (reads !== undefined) {
     const named =
       profileName === undefined || profileName === reads ? reads : `${profileName} (${reads})`;
-    lines.push(`  profile: ${named}`);
+    // From a core older than the lines, its name alone.
+    const from = r["profileFrom"];
+    const site = String((r["line"] as Obj | undefined)?.["site"] ?? r["site"] ?? "");
+    lines.push(
+      typeof from === "string"
+        ? `  ${say("follow.profile", { why: profileFromText(wordsFor(), from, { profile: named, site: w.name.site(site) }) })}`
+        : `  profile: ${named}`,
+    );
     const resolved = (r["resolved"] as Obj | undefined) ?? {};
     const fromIt = Object.entries(resolved).filter(
       ([c, x]) =>
@@ -2846,7 +3038,7 @@ const recordText = (
   }
   // The diagnostics record's: this machine, the core's notices in words,
   // Host's recent tool setups, each with the error its downloads last met,
-  // and clients' recent crashes.
+  // clients' recent crashes and the log's newest lines.
   const platform = r["platform"] as Obj | undefined;
   if (platform !== undefined)
     lines.push(
@@ -2893,6 +3085,14 @@ const recordText = (
             .map((l) => `    ${l.trim()}`),
         );
   }
+  // The newest lines of what Arroxy did and what went wrong, in the log's own English.
+  const log = (r["log"] as ReadonlyArray<Obj> | undefined) ?? [];
+  for (const l of log.slice(0, LOG_SHOWN))
+    lines.push(
+      `  log: ${String(l["at"])} ${l["problem"] === true ? "problem: " : ""}${String(l["message"])}`,
+    );
+  if (log.length > LOG_SHOWN)
+    lines.push(`  log: ${log.length - LOG_SHOWN} older lines: arroxy diagnostics show --json`);
   for (const step of (r["steps"] as ReadonlyArray<Obj> | undefined) ?? []) {
     const a = step["attempt"] as Obj | undefined;
     if (step["kind"] === "pass") lines.push(`  ${passText(step, w)}`);
@@ -2915,6 +3115,7 @@ const recordText = (
         w,
         acts,
         typeof paused === "number" ? paused : undefined,
+        (code) => (code === "start_over" ? startOverTells(r) : undefined),
       ),
     );
   return lines.join("\n");
@@ -2969,7 +3170,7 @@ const encoderLines = (
   const acts = placesOf(queue);
   const command = (p: Placed) =>
     queueType === undefined
-      ? callCommand(p.action["call"] as Obj)
+      ? callCommand(p.action["call"] as Obj, setTakesOf(view.types))
       : commandText("queue", queue["ref"] as Obj, nounCommands(queueType), p, acts);
   const lines: Array<string> = [];
   for (const row of rows) {
@@ -3024,7 +3225,15 @@ const timeLeft = (seconds: number) => {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 === 0 ? "" : ` ${m % 60} min`}`;
 };
 // Media's files of their own, each the output of a pass of its own.
-const ownOutputs = ["subtitles", "thumbnail", "description", "metadata", "list_files"];
+const ownOutputs = [
+  "subtitles",
+  "thumbnail",
+  "transcript",
+  "description",
+  "metadata",
+  "lyrics",
+  "list_files",
+];
 // The key of the words for a pass that makes one file of its own: a list's
 // two files read apart by their part, and a subtitles-only task's tracks,
 // whose output is its media, by theirs.
@@ -3064,6 +3273,9 @@ const passText = (step: Obj, w: Wording) => {
       : "";
   return [
     `${what}: ${w.value("StepState", String(step["state"]))}`,
+    ...(step["secondRun"] === true
+      ? [`, ${wordsFor()(codeKey("status", "secondRun"), { defaultValue: "" })}`]
+      : []),
     ...(encoder === undefined
       ? []
       : [`, on ${w.value("EncoderPlace", String(encoder["on"]))} (${String(encoder["name"])})`]),
@@ -3107,12 +3319,23 @@ const eventText = (noun: string, e: Obj, w: Wording) => {
   return "";
 };
 
+// How a page's records read where their type or the list asked for has its
+// own way: `of`, each record's line; `none`, what an empty page says;
+// `several`, the list spans several results' paragraphs, so each result
+// heads its own; `hits`, the command that lists every moment a search
+// found in a result, by its id.
+interface PageLines {
+  readonly of?: (r: Obj) => string;
+  readonly none?: ReadonlyArray<string>;
+  readonly several?: boolean;
+  readonly hits?: (result: unknown) => string;
+}
+
 // A page's records as the core sent them, whatever their type, and the
 // token of the next page; or its counts, each by its values with their
 // flags' names and the command that lists what it counts.
 // `groupNames`: the name each profile group shows, by its key, which a
-// profile's line gives after its own; `lines`: a record type's own line
-// for each record, and what an empty page says, where the type has them.
+// profile's line gives after its own.
 const pageText = (
   noun: string,
   json: Obj,
@@ -3122,7 +3345,7 @@ const pageText = (
   groupNames?: ReadonlyMap<string, string>,
   // Counts by trouble: each group's trouble in words and its fixes, in their order.
   troubles?: ReadonlyArray<TroubleText | undefined>,
-  lines?: { readonly of?: (r: Obj) => string; readonly none?: ReadonlyArray<string> },
+  lines?: PageLines,
 ) => {
   if (json["_tag"] === "groups") {
     const groups = json["groups"] as ReadonlyArray<Obj>;
@@ -3143,17 +3366,31 @@ const pageText = (
       .join("\n");
   }
   const records = (json["records"] as ReadonlyArray<Obj> | undefined) ?? [];
-  const out = records.map((r) => {
+  const line = (r: Obj) => {
     const read = siteRecordLine(r);
     if (read !== undefined) return read;
     const group =
       typeof r["group"] === "string" ? (groupNames?.get(r["group"]) ?? r["group"]) : undefined;
     const text = lines?.of?.(r) ?? headline(r, w);
     const row = `${refText(r["ref"] as Obj)}  ${text}${group === undefined ? "" : `  (in ${group})`}`;
-    // A setting's row, with what Settings says under its name.
-    const hint = r["_tag"] === "setting" ? w.settingHint(r) : undefined;
-    return hint === undefined ? row : `${row}\n  ${hint}`;
-  });
+    // A setting's row, with what Settings says under its name; a finished
+    // task's, with the notice the window's row says.
+    const told =
+      r["_tag"] === "task" && r["state"] !== undefined && r["notices"] !== undefined
+        ? rowNoticeOf(r as unknown as Task)
+        : undefined;
+    const hint =
+      r["_tag"] === "setting" ? w.settingHint(r) : told && w.code("notice", told as Coded);
+    return [
+      row,
+      ...(hint === undefined ? [] : [`  ${hint}`]),
+      ...(lines?.hits === undefined ? [] : hitLines(r, lines.hits)),
+    ].join("\n");
+  };
+  const out =
+    noun === "passage"
+      ? [...passagePageLines(records, lines?.several === true, refText)]
+      : records.map(line);
   // A site read that gave none, or held its next page, says why, never that none matches.
   const problem = json["problem"] as Obj | undefined;
   if (problem !== undefined) out.push(pageProblemText(problem, w));

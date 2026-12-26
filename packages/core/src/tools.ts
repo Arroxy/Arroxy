@@ -43,8 +43,9 @@
 // takes a newer one between attempts.  A tool that works keeps working:
 // while the newest version can't be readied, retrying or failed, the
 // newest installed version still listed answers.  An old version is
-// deleted once nothing runs from it.  Every hold and failure carries the
-// key `tool:<tool>`, which Host emits when a setup ends or fails.
+// deleted once a newer one is ready and nothing runs from it (`inUse`).
+// Every hold and failure carries the key `tool:<tool>`, which Host emits
+// when a setup ends or fails.
 //
 // Host also sets up ahead (`setUpAhead`), at each start and as soon as the
 // manifest names a newer version, the newest listed version of every tool
@@ -107,7 +108,7 @@ import {
   type Verdict,
 } from "@arroxy/manifest/manifest";
 import { verify } from "@arroxy/manifest/sign";
-import { unpackTarBr } from "@arroxy/manifest/tar";
+import { unpackedSize, unpackTarBr } from "@arroxy/manifest/tar";
 import type { noInstallReasons } from "@arroxy/contract/outcomes";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { ownToolWords } from "@arroxy/contract/values";
@@ -151,9 +152,6 @@ export interface ToolsDeps {
   // A newer manifest changed the places where usage reports ask first
   // (`consentRegions`), which may change what the setting ships as.
   readonly onConsentPlaces?: Effect.Effect<void>;
-  // Called with each chunk's size before it is written: the speed limit's
-  // place, which may delay the download.
-  readonly limit?: (bytes: number) => Effect.Effect<void>;
   // Each setup that downloads, as it starts and as it ends (usage
   // reports, reports.ts): in a fiber of its own, so no setup waits for
   // it, except as the core stops (`quit`), when it is awaited.
@@ -239,7 +237,8 @@ export interface ToolsNotice {
     | "tool_changed"
     | "tool_check_failed"
     | "no_tool_for_platform"
-    | "tool_unreachable";
+    | "tool_unreachable"
+    | "tool_no_room";
   readonly params: { readonly [k: string]: unknown };
   // The tool it is about.
   readonly tool?: string;
@@ -373,6 +372,10 @@ export const LOOK_KEY = "tools:look";
 const ASKED_GAP: Micros = 600_000_000;
 const UNANSWERED_GAP: Micros = 60_000_000;
 const LIST_LIMIT = 1 << 20;
+// How long at least an old version outlives its last use, and the setup of the
+// one that takes its place: whoever was answered with it just before has begun by then
+// (`inUse`), and Windows has let go of its files.
+const TIDY_AFTER: Micros = 60_000_000;
 // Each tool's newest listed version, which a newer list changes when a
 // downloader has a new one.
 const newestVersions = (list: Manifest): string =>
@@ -443,6 +446,11 @@ interface Setup {
   // between tries too, which `toolNotice` reads.  A check failure or any
   // other ends it, so bytes that never check fail as `tool_check_failed`.
   unserved?: { readonly since: Micros; readonly tries: number } | undefined;
+  // Since when its tries have failed for want of room on the tools' drive, and
+  // how many bytes the last one lacked.
+  full?: { readonly since: Micros; readonly missing: number } | undefined;
+  // The bytes it needs free, once a try has run out of room: until then, `leastRoom`.
+  needs?: number;
   checks: number; // failed checks in a row
   // The most bytes of the build a try has held since one last ended in a failed
   // check (`download`).
@@ -521,10 +529,13 @@ const sizeOf = (file: string) =>
     (st) => st?.size ?? 0,
   );
 
-// Every delete Host's tools make, of a file or a folder with all it holds.
-// Exported for tests that play a disk refusing one, as Windows does while
-// a file is open or Defender scans it (EBUSY).
+// Every delete Host's tools make, of a file or a folder with all it holds,
+// every unpack and every look at the room there is.  Exported for tests that
+// play a disk refusing one, as Windows does a delete while a file is open or
+// Defender scans it (EBUSY), and a full disk an unpack.
 export const toolOps = {
+  unpack: unpackTarBr,
+  room: (dir: string) => Effect.orElseSucceed(files.room(dir), () => undefined),
   remove: (p: string): Effect.Effect<void, unknown> => files.remove(p),
 };
 
@@ -532,7 +543,11 @@ export const toolOps = {
 const io = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, Failure> =>
   Effect.mapError(call, disk);
 const disk = (e: unknown): Failure => ({ _tag: "disk", reason: String(e) });
+// Whether a disk failure is a full disk's.
+const noRoom = (f: Failure) => f._tag === "disk" && /ENOSPC|EDQUOT/.test(f.reason);
 const remove = (p: string) => io(Effect.suspend(() => toolOps.remove(p)));
+// The room a build takes at least: its archive, and what it holds, never less.
+const leastRoom = (build: Build) => 2 * build.size;
 // A rename through Host's file service, its error such a failure.
 const move = (from: string, to: string) => Effect.mapError(files.rename(from, to), disk);
 
@@ -748,7 +763,6 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
                   s.asked = false;
                   if (have + chunk.length > build.size)
                     return yield* Effect.fail<Failure>({ _tag: "check", reason: "too long" });
-                  if (deps.limit !== undefined) yield* deps.limit(chunk.length);
                   // A write can't be called back: one under way ends before
                   // the file is closed.
                   yield* Effect.uninterruptible(io(out.write(chunk)));
@@ -821,6 +835,46 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       if (failed !== undefined) return yield* Effect.fail(failed);
     });
 
+  // Fails as a full disk does while `build` has no room, before a byte of it
+  // is fetched.
+  const roomFor = (s: Setup, build: Build, partial: string) =>
+    Effect.gen(function* () {
+      const free = yield* toolOps.room(partials);
+      const lacks = (s.needs ?? leastRoom(build)) - (yield* sizeOf(partial)) - (free ?? Infinity);
+      if (lacks > 0)
+        return yield* Effect.fail<Failure>({
+          _tag: "disk",
+          reason: `ENOSPC: ${lacks} bytes short`,
+        });
+    });
+  // After a full disk: gives back the room of what was fetched, which the
+  // person's downloads and the database need more, and says how much is
+  // missing.  A whole archive is measured first, so it is fetched again only
+  // once there is room for all it holds: a tenth over its own size, as a disk
+  // gives each file whole blocks, and more after each try that lacked still more.
+  const ranOut = (s: Setup, build: Build, partial: string) =>
+    Effect.gen(function* () {
+      if ((yield* sizeOf(partial)) === build.size) {
+        const unpacked = yield* Effect.tryPromise((signal) => unpackedSize(partial, signal)).pipe(
+          Effect.orElseSucceed(() => build.size),
+        );
+        s.needs = Math.ceil(1.1 * Math.max(build.size + unpacked, s.needs ?? 0));
+      }
+      yield* remove(partial).pipe(Effect.ignore);
+      const needs = s.needs ?? leastRoom(build);
+      const lacks = needs - ((yield* toolOps.room(partials)) ?? 0);
+      s.full = {
+        since: s.full?.since ?? (yield* now),
+        missing: Math.max(lacks, Math.ceil(needs / 10)),
+      };
+    });
+
+  // An unpack's error: a full disk's says nothing against the archive, as any
+  // other does.
+  const unpackError = (e: unknown): Failure => {
+    const f = disk(e);
+    return noRoom(f) ? f : { _tag: "check", reason: `unpack: ${String(e)}` };
+  };
   const install = (tool: ToolName, version: string, build: Build, partial: string) =>
     Effect.gen(function* () {
       const tmp = yield* io(files.mkdtemp(path.join(folder, `.tmp-${tool}-`)));
@@ -830,8 +884,8 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       const stop = new AbortController();
       let unpacking: Promise<void> | undefined;
       const unpack = Effect.tryPromise({
-        try: () => (unpacking = unpackTarBr(partial, tmp, stop.signal)),
-        catch: (e): Failure => ({ _tag: "check", reason: `unpack: ${String(e)}` }),
+        try: () => (unpacking = toolOps.unpack(partial, tmp, stop.signal)),
+        catch: unpackError,
       }).pipe(
         Effect.onInterrupt(() =>
           Effect.promise(() => {
@@ -938,6 +992,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
           f._tag === "network"
             ? { since: s.unserved?.since ?? at, tries: (s.unserved?.tries ?? 0) + 1 }
             : undefined;
+        if (!noRoom(f)) s.full = undefined;
         if (f._tag === "blocked") {
           s.phase = {
             _tag: "failed",
@@ -979,8 +1034,11 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         yield* tell(s, tool, "started");
       } else s.report.tries++;
       yield* io(files.mkdir(partials));
-      yield* download(s, tool, build, partial);
-      yield* install(tool, s.version, build, partial);
+      yield* roomFor(s, build, partial).pipe(
+        Effect.andThen(download(s, tool, build, partial)),
+        Effect.andThen(install(tool, s.version, build, partial)),
+        Effect.tapError((f) => (noRoom(f) ? ranOut(s, build, partial) : Effect.void)),
+      );
     }).pipe(
       Effect.matchEffect({
         onSuccess: () =>
@@ -990,9 +1048,10 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
               s.checks = 0;
               s.most = 0;
               s.unserved = undefined;
+              s.full = undefined;
               s.phase = idle;
             }),
-            tell(s, tool, "ok"),
+            Effect.andThen(tidyLater(tool), tell(s, tool, "ok")),
           ),
         onFailure: (f) =>
           Effect.gen(function* () {
@@ -1111,6 +1170,8 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       ).pipe(Effect.andThen(move(`${file}.tmp`, file)), Effect.ignore);
       yield* liftRetries;
       yield* setUpUnasked;
+      // A list may go back to a version already there, with no setup to end.
+      for (const tool of Object.keys(next.tools)) yield* tidyLater(tool as ToolName);
       if (refusedChanged && deps.onRefused !== undefined) yield* deps.onRefused;
       // A place added where reports asked no question puts the question to
       // the user, which every client reads off the core's record.
@@ -1305,14 +1366,68 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
     });
   let running: Scope.Scope | undefined; // from start until the core stops
 
-  // ---- At start.
+  // ---- Deleting what nothing will run.
 
-  // Deletes unpacks cut short, partial downloads no listed build names, and
-  // every version nothing will run: one not listed, or older than both the
-  // newest listed and the newest installed one still listed that checks out.
+  // The versions of `tool` worth keeping: the newest listed, and the newest
+  // installed one still listed that checks out.
+  const kept = (tool: ToolName) =>
+    Effect.gen(function* () {
+      const builds = platform === undefined ? [] : buildsFor(list, tool, platform);
+      const keep = new Set<string>(builds.slice(0, 1).map((b) => b.version));
+      for (const b of builds)
+        if ((yield* installed(tool, b.version, b.build))._tag === "ready") {
+          keep.add(b.version);
+          break;
+        }
+      return keep;
+    });
   // One the disk won't read or delete, such as a version a process left by a
   // crash or antivirus holds open on Windows, waits for the next start: none
-  // of it is needed, so it never keeps the core from starting.
+  // of it is needed, so it never fails its caller.
+  const drop = (name: string) =>
+    toolOps
+      .remove(path.join(folder, name))
+      .pipe(Effect.catch((e) => Effect.logWarning(`${name} in tools left for the next start`, e)));
+  const within = (name: string) =>
+    files
+      .readdir(path.join(folder, name))
+      .pipe(Effect.catch((e) => Effect.as(Effect.logWarning(`${name} in tools not read`, e), [])));
+
+  // How many hold each version, by its folder's path in `folder` (`inUse`).
+  const users = new Map<string, number>();
+  // The tools a `tidyLater` waits to tidy, each with how often it was asked to.
+  const untidy = new Map<ToolName, number>();
+  // Deletes the versions of `tool` not worth keeping that nothing uses, once
+  // `TIDY_AFTER` has passed with no other call for it.  Nothing while the core
+  // stops: the next start does it (`clean`).
+  const tidyLater = (tool: ToolName): Effect.Effect<void> =>
+    Effect.suspend(() => {
+      if (running === undefined) return Effect.void;
+      const asked = untidy.get(tool);
+      untidy.set(tool, (asked ?? 0) + 1);
+      if (asked !== undefined) return Effect.void;
+      const quiet = Effect.gen(function* () {
+        for (let seen = 0; seen !== untidy.get(tool);) {
+          seen = untidy.get(tool) ?? 0;
+          yield* Effect.sleep(Duration.micros(BigInt(TIDY_AFTER)));
+        }
+      }).pipe(Effect.ensuring(Effect.sync(() => void untidy.delete(tool))));
+      const tidy = oneAtATime(tool)(
+        Effect.gen(function* () {
+          const keep = yield* kept(tool);
+          for (const version of yield* within(tool)) {
+            const name = path.join(tool, version);
+            if (keep.has(version) || users.has(name)) continue;
+            found.delete(`${tool}\0${version}`);
+            yield* drop(name);
+          }
+        }),
+      );
+      return Effect.asVoid(Effect.forkIn(Effect.andThen(quiet, tidy), running));
+    });
+
+  // At start: deletes unpacks cut short, partial downloads no listed build
+  // names, and every version not worth keeping.
   // A tools folder that can't be read itself fails the start, which says so:
   // no tool could be set up there.
   const clean = Effect.gen(function* () {
@@ -1321,28 +1436,8 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
     for (const tool of Object.keys(list.tools)) {
       const builds = platform === undefined ? [] : buildsFor(list, tool, platform);
       for (const b of builds) shas.add(b.build.sha256);
-      const newest = builds[0];
-      if (newest !== undefined) keep.add(path.join(tool, newest.version));
-      for (const b of builds)
-        if ((yield* installed(tool as ToolName, b.version, b.build))._tag === "ready") {
-          keep.add(path.join(tool, b.version));
-          break;
-        }
+      for (const v of yield* kept(tool as ToolName)) keep.add(path.join(tool, v));
     }
-    const drop = (name: string) =>
-      toolOps
-        .remove(path.join(folder, name))
-        .pipe(
-          Effect.catch((e) => Effect.logWarning(`${name} in tools left for the next start`, e)),
-        );
-    const within = (name: string) =>
-      files
-        .readdir(path.join(folder, name))
-        .pipe(
-          Effect.catch((e) =>
-            Effect.as(Effect.logWarning(`${name} in tools not read at start`, e), []),
-          ),
-        );
     for (const entry of yield* files.entries(folder)) {
       if (entry.name.startsWith(".tmp-")) yield* drop(entry.name);
       else if (entry.name === ".partial") {
@@ -1407,9 +1502,14 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       // for it, and falls back only once it has failed.
       if (s.phase._tag !== "running") {
         // No setup starts on a route found down: the step holds
-        // `route_down`, which lifts once the route answers.
+        // `route_down`, which lifts once the route answers, or once the tool
+        // is there another way, as when the user sets their own.
         const down = yield* deps.route.gate(buildSources(list, newest.build), at);
-        if (down !== undefined) return (yield* fallback) ?? ({ _tag: "hold", hold: down } as const);
+        if (down !== undefined)
+          return (
+            (yield* fallback) ??
+            ({ _tag: "hold", hold: { ...down, keys: [...down.keys, toolKey(tool)] } } as const)
+          );
         if (have._tag === "broken") {
           const cleared = yield* clearBroken(s, tool, have, at);
           if (cleared._tag === "failed") return yield* failed(cleared);
@@ -1425,7 +1525,8 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   // its newest version failed, which needs a person while no older one
   // works; it has no build for this computer while the downloads may run
   // it, saying, of a tool no user may run their own of, what can't run
-  // without it (`ownOnly`); or no version runs and no source served its
+  // without it (`ownOnly`); its drive is full, which only a person can change;
+  // or no version runs and no source served its
   // build a second try in a row, which Arroxy tries again by itself.  `stuck`: no version of it
   // runs, which every tool `stuck` reads as stuck has, with this notice.
   const toolNotice = (
@@ -1469,6 +1570,20 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         stuck: !olderWorks,
       };
     }
+    // A setup goes on by itself once there is room; meanwhile an older version
+    // may run.  No install of the user's own is offered: it would need room too.
+    if (s?.version === newest.version && s.full !== undefined)
+      return {
+        notice: {
+          id: `tool_no_room:${tool}`,
+          code: "tool_no_room",
+          params: { tool, path: folder, missing: s.full.missing },
+          tool,
+          at: s.full.since,
+          ...(works(builds) ? {} : { needsPerson: true as const }),
+        },
+        stuck: false,
+      };
     // Only from the second failed try, so one passing outage or
     // server error offers no install of the user's own.
     if (s?.unserved !== undefined && s.unserved.tries >= 2 && !works(builds))
@@ -1500,6 +1615,39 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         if (tool === "js-runtime") return { _tag: "ready", ref: jsRuntime() } as const;
         return yield* oneAtATime(tool)(decide(tool, at, tryAt, opts));
       }),
+
+    // Keeps the versions `refs` name or borrow files from on disk until the
+    // scope closes, for whoever runs them: a newer one set up meanwhile deletes
+    // the older, `TIDY_AFTER` on.  Taken as the work that runs them starts,
+    // which is well within that of the answer that gave them.
+    inUse: (refs: ReadonlyArray<ToolRef>): Effect.Effect<void, never, Scope.Scope> => {
+      const names = new Set<string>();
+      const tools = new Set<ToolName>();
+      for (const file of refs.flatMap((r) => [r.dir, ...Object.values(r.files)])) {
+        const [tool, version] = path.relative(folder, file).split(path.sep);
+        if (tool === undefined || version === undefined || !isToolName(tool)) continue;
+        names.add(path.join(tool, version));
+        tools.add(tool);
+      }
+      return Effect.acquireRelease(
+        Effect.sync(() => {
+          for (const n of names) users.set(n, (users.get(n) ?? 0) + 1);
+        }),
+        () =>
+          Effect.suspend(() => {
+            for (const n of names) {
+              const left = (users.get(n) ?? 0) - 1;
+              if (left > 0) users.set(n, left);
+              else users.delete(n);
+            }
+            const old = [...tools].filter((tool) => {
+              const newest = platform === undefined ? [] : buildsFor(list, tool, platform);
+              return !names.has(path.join(tool, newest[0]?.version ?? ""));
+            });
+            return Effect.forEach(old, tidyLater, { discard: true });
+          }),
+      );
+    },
 
     // The listed version of `tool` whose files a user's own tool borrows,
     // deciding as `ensureTool` does for a caller no step stands

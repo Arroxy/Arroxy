@@ -6,10 +6,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "@effect/vitest";
+import { onTestFinished } from "vitest";
 import { Deferred, Duration, Effect, Fiber, Logger, Scheduler } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { keepLastCopies, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
+import { keepLastCopies, migrations, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
+import { linkProfiles } from "../src/migrations/link-profiles.ts";
+import { offersWords, wordsOfOffers } from "../src/migrations/offers-words.ts";
 
 const folder = Effect.acquireRelease(
   Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-db-"))),
@@ -255,3 +258,78 @@ it.effect(
       expect(read(dir, "SELECT count(*) AS n FROM t WHERE n = 1")).toEqual([{ n: 1 }]);
     }),
 );
+
+// Someone who updates keeps the profile each of their links got: a wrong step
+// here would turn their songs from video to sound, or back, without a word.
+it.each([
+  ["used before, with or without a window", true],
+  ["new", false],
+] as const)(
+  "the lines that pick a link's profile come to a database %s: offered and off to one, on from the start to the other, and YouTube Music keeps the profile YouTube's links had",
+  (_, used) => {
+    const at = migrations.indexOf(linkProfiles);
+    const db = new DatabaseSync(":memory:");
+    for (const s of migrations.slice(0, at).flat()) db.exec(s);
+    if (used)
+      db.exec(`INSERT INTO core_clock (one, last_stamp) VALUES (1, 42);
+        INSERT INTO settings_devices (id, name, active_profile)
+          VALUES ('d', 'This computer', 'builtin.1080p');
+        INSERT INTO settings_sites (site, profile, revision)
+          VALUES ('youtube', 'mine', 3), ('tiktok', 'other', 1)`);
+    for (const s of migrations[at]!) db.exec(s);
+    expect(
+      db.prepare("SELECT lines_offered_at AS at, lines_declined AS no FROM host_heartbeat").all(),
+    ).toEqual([{ at: used ? 42 : null, no: 0 }]);
+    expect(db.prepare("SELECT site, profile, off FROM settings_sites ORDER BY site").all()).toEqual(
+      used
+        ? [
+            { site: "music.youtube.com", profile: "mine", off: 0 },
+            { site: "tiktok", profile: "other", off: 0 },
+            { site: "youtube", profile: "mine", off: 0 },
+          ]
+        : [],
+    );
+    db.close();
+  },
+);
+
+it("an offer damaged on its drive, or one that says no more than it must, neither stops the upgrade that reads every offer's words nor a later write", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-offers-words-"));
+  onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "arroxy.db");
+  const at = migrations.indexOf(offersWords);
+  let db = new DatabaseSync(file);
+  for (const s of migrations.slice(0, at).flat()) db.exec(s);
+  db.exec("PRAGMA foreign_keys = OFF");
+  const put = (task: string, offer: string) =>
+    db.prepare("INSERT INTO tasks_offers (task, epoch, offer) VALUES (?, 1, ?)").run(task, offer);
+  const said = {
+    link: "https://site.test/1",
+    catalog: { title: "One", artist: "A", uploader: "U" },
+    file: { sort: "other" },
+  };
+  put("whole", JSON.stringify(said));
+  put("bare", "{}");
+  put("odd", '{"link":null,"catalog":"text"}');
+  put("rotten", '{"link":"https://rotten.test/"}');
+  db.close();
+  // One byte of its text gone, as a drive may lose it: no JSON any more.
+  const bytes = fs.readFileSync(file);
+  bytes[bytes.indexOf('"https://rotten.test/')] = 0x78;
+  fs.writeFileSync(file, bytes);
+
+  db = new DatabaseSync(file);
+  onTestFinished(() => db.close());
+  db.exec("PRAGMA foreign_keys = OFF");
+  for (const s of migrations[at]!) db.exec(s);
+  put("later", "{}");
+  db.exec("UPDATE tasks_offers SET epoch = 2 WHERE task <> 'rotten'");
+  const none = { link: null, title: null, artist: null, uploader: null, file: 0 };
+  expect(db.prepare(wordsOfOffers).all('["bare","later","odd","rotten","whole"]')).toEqual([
+    { task: "bare", ...none },
+    { task: "later", ...none },
+    { task: "odd", ...none },
+    { task: "rotten", ...none, file: null },
+    { task: "whole", link: said.link, ...said.catalog, file: 1 },
+  ]);
+});

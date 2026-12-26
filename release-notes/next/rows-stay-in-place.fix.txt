@@ -1,0 +1,1 @@
+Downloads no longer jumps while you read it: rows in view stay where they are when a download starts, ends or goes above them.

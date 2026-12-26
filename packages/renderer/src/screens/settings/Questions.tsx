@@ -15,7 +15,12 @@ export function Questions() {
   return (
     <Group title={x.t("settings.asks.title")} hint={x.t("settings.asks.hint")}>
       {asked.map((q) => (
-        <Row key={q} label={x.t(`settings.asks.${q}`)} hint={x.t(`settings.asks.${q}Hint`)}>
+        <Row
+          key={q}
+          label={x.t(`settings.asks.${q}`)}
+          hint={x.t(`settings.asks.${q}Hint`)}
+          also={x.t("settings.also.asks")}
+        >
           <Switch
             checked={asks(q)}
             onCheckedChange={(on) => setAsks(q, on)}
@@ -23,7 +28,11 @@ export function Questions() {
           />
         </Row>
       ))}
-      <Row label={x.t("settings.asks.all")} hint={x.t("settings.asks.always")}>
+      <Row
+        label={x.t("settings.asks.all")}
+        hint={x.t("settings.asks.always")}
+        also={x.t("settings.also.asks")}
+      >
         <Button
           size="sm"
           variant="outline"

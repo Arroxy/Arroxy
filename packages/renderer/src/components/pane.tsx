@@ -305,6 +305,7 @@ export function SplitButton({
   more,
   moreLabel,
   hint,
+  why,
   describedBy,
 }: {
   label: ReactNode;
@@ -312,6 +313,8 @@ export function SplitButton({
   /** What the main button does, and its shortcut, shown in its tooltip. */
   hint?: { readonly text: string; readonly keys: Keys };
   disabled?: boolean;
+  /** Why the main button is disabled: its hint then, for which it keeps the pointer and focus. */
+  why?: string | undefined;
   /** The id of the line that says why the main button is disabled. */
   describedBy?: string | undefined;
   /** The main action is on its way: off, keeping focus, and marked busy. */
@@ -333,12 +336,17 @@ export function SplitButton({
       </span>
     </DropdownMenuItem>
   );
+  // A label with a path in it wraps inside the group rather than push the arrow off the pane.
+  const wraps =
+    "h-auto min-h-7 min-w-0 shrink py-0.5 text-start whitespace-normal [overflow-wrap:anywhere]";
   const main = (
     <Button
       size="sm"
+      // Held, it stays hoverable, so its hint says why; it is drawn dim all the same.
+      className={cn(wraps, why !== undefined && "opacity-50")}
       variant={variant}
       disabled={(disabled ?? false) || busy}
-      focusableWhenDisabled={busy}
+      focusableWhenDisabled={busy || why !== undefined}
       aria-busy={busy || undefined}
       aria-describedby={describedBy}
       aria-keyshortcuts={hint?.keys}
@@ -346,14 +354,19 @@ export function SplitButton({
     />
   );
   return (
-    <ButtonGroup>
+    <ButtonGroup className="max-w-full shrink-0">
       {hint ? (
-        <Hinted hint={hint.text} keys={hint.keys} render={main}>
+        <Hinted
+          hint={why ?? hint.text}
+          {...(why === undefined ? { keys: hint.keys } : {})}
+          render={main}
+        >
           {label}
         </Hinted>
       ) : (
         <Button
           size="sm"
+          className={wraps}
           variant={variant}
           disabled={(disabled ?? false) || busy}
           focusableWhenDisabled={busy}
@@ -372,7 +385,7 @@ export function SplitButton({
                 size="icon-sm"
                 variant={variant}
                 aria-label={moreLabel}
-                className={quiet ? undefined : "border-s! border-primary-foreground/20"}
+                className={cn("h-auto", !quiet && "border-s! border-primary-foreground/20")}
               />
             }
           >

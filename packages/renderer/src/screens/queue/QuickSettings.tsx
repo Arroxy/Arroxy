@@ -1,19 +1,18 @@
 // The profile and what a paste changes from it, in two shapes: the add bar's
-// profile card beside its download tiles (`card`), the picker over the
-// Remember box; or a settings line, as Watch's, the profile with the
-// Remember box beside it and a line under it saying why it applies
-// (`SiteProfile.tsx`). Either then shows only what the paste changes from
-// the profile, each value a link that opens its options and the way back,
-// then Save ▾. The profile's picker
-// holds the one-time changes beside the profiles: the quick settings as
-// rows of pills, the subtitles' with every language to tick under them,
-// Reset all, Save and All choices…, which opens every choice
-// in the side pane. A change is the paste's own (its adds' layer, or the
-// draft the next look-up takes), so it goes once the paste is downloaded;
-// picking the profile's own value is no change at all. What the profile
-// gives each choice is the core's, from the plan of the paste, or of the
-// draft alone before any link.
-import { type ReactNode, useState } from "react";
+// profile card beside its download tiles (`card`); or a settings line, as
+// Watch's, with a line under it saying why the profile applies
+// (`SiteProfile.tsx`). Either holds the profile's picker and, beside it, Just
+// this once; then only what the paste changes from the profile, each value a
+// link that opens its options and the way back, then Save ▾.
+// Just this once (`JustThisOnce`) offers the choices the person pinned, the
+// rows the choices editor leads with, whichever profile the links get, and any
+// other the paste changes: each a row of pills or its own field, then Reset all, Save and All choices…, which
+// opens every choice in the side pane. A change is the paste's own (its adds'
+// layer, or the draft the next look-up takes), so it goes once the paste is
+// downloaded; picking the profile's own value is no change at all. What the
+// profile gives each choice is the core's, from the plan of the paste, or of
+// the draft alone before any link.
+import { type ReactElement, useId, useRef, useState } from "react";
 import {
   Captions,
   Check,
@@ -24,9 +23,10 @@ import {
   Gauge,
   type LucideIcon,
   RotateCcw,
-  SlidersHorizontal,
+  SlidersVertical,
 } from "lucide-react";
 import { codeKey } from "@arroxy/client/text";
+import { offChoice } from "@arroxy/contract/areas";
 import { choiceGroups, offeredValues, quickSettings } from "@arroxy/client/choices";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,16 +38,31 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
-import { type Coded, useText } from "@/i18n";
+import { OneLine } from "@/components/coded";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useValueText } from "@/screens/choices/words";
 import { folderPlaces, placeValue, useFolderChooser } from "@/screens/choices/FolderField";
+import { ChoicePanel, TextControl } from "@/screens/choices/ChoiceControl";
 import { LanguageField } from "@/screens/choices/LanguageField";
+import { isSection, SectionIcon } from "@/screens/choices/SectionIcon";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
+import { useHeld, usePressing } from "@/components/pressing";
 import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
-import { type Action, type Plan, useStore } from "@/store";
+import { type Action, type Plan, useOffParts, useStore } from "@/store";
+import { pinnedRows } from "@/view/choiceEditor";
 import {
+  type Below,
+  beneathOf,
+  type ChoiceRow,
   type Draft,
   givenOf,
   isAccepted,
@@ -55,9 +70,12 @@ import {
   subtitleModes,
   withSubtitles,
 } from "@/view/choices";
+import { profileGives } from "@/view/paste";
+import { usePins } from "@/view/pins";
 import { activeProfileOf, profileName } from "@/view/profile";
-import type { PasteSite, ProfileLine } from "@/view/siteProfile";
-import { PerSitePicker, ProfileWhy, RememberBox, useChip, useScope, useYours } from "./SiteProfile";
+import { useLineText } from "@/view/refused";
+import type { LineId, PasteSite, ProfileLine } from "@/view/siteProfile";
+import { PerSitePicker, ProfileWhy, useChip, useScope, useYours } from "./SiteProfile";
 
 type Choices = Plan["planned"][number]["choices"];
 type Resolved = {
@@ -84,6 +102,14 @@ const editorOrder: ReadonlyArray<Key> = choiceGroups.flatMap((g) => g.keys);
 // the profile.
 const notChanges = new Set<string>(["*", "itemOrList", "profile", "entries", "howMany", "order"]);
 
+// Of them, those with a row in the editor, which the list's own pane sets.
+const listsOwn = new Set<Key>(["entries", "howMany", "order"]);
+// The choices whose value takes more than pills.
+const inPanel = new Set<ChoiceRow["control"]>(["name", "range", "several", "languages"]);
+// Those typed, whose text passes through values the core refuses and the profile's own on its way.
+const typedIn = new Set<ChoiceRow["control"]>(["text", "name", "range"]);
+const sectionOf = (key: Key) => choiceGroups.find((g) => g.keys.includes(key))?.id;
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -93,20 +119,26 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const sets = (values: Draft, key: string) =>
   Object.hasOwn(values, key) && !isAccepted((values as { readonly [k: string]: unknown })[key]);
 
-/** One choice as the line and the picker show it. */
+/** One choice as the line and Just this once show it. */
 type Setting = {
   readonly key: Key;
   readonly name: string;
   /** The paste sets it. */
   readonly own: boolean;
-  /** Its value now: the paste's, else the profile's; undefined while the core hasn't said. */
+  /** Its value now: the paste's, else the profile's; undefined while the core hasn't said, or where the links' differ. */
   readonly value: unknown;
   /** Its value in words, standing alone. */
   readonly text: string;
+  /** Its value in words, beside its name. */
+  readonly beside: string;
+  /** What the profile gives it; undefined where nothing does, or where the links' give different values. */
+  readonly inherited: unknown;
+  /** The links' profiles give it different values, and the paste sets none. */
+  readonly differs: boolean;
   /** What it offers, its value among them. */
   readonly options: ReadonlyArray<unknown>;
   readonly optionText: (v: unknown) => string;
-  /** The paste's choices with `v` picked: none for it where `v` is the profile's own value. */
+  /** The paste's choices with `v` picked: none for it where `v` is what every link's profile gives. */
   readonly pick: (v: unknown) => Draft;
   /** The paste's choices without it. */
   readonly reset: () => Draft;
@@ -120,70 +152,22 @@ const without = (values: Draft, key: string): Draft => {
 };
 
 /**
- * Each quick setting, then each other choice the paste sets, with what the
- * profile gives it beneath the paste (`resolved`).
+ * One choice as the line and Just this once show it, with what the profile
+ * gives it beneath the paste (`resolved`, `varied`).
  */
-function useSettings(values: Draft, resolved: Choices | undefined, folders: number) {
+function useSetting(
+  values: Draft,
+  resolved: Choices | undefined,
+  folders: number,
+  varied: ((key: string) => boolean) | undefined,
+) {
   const x = useText();
+  const off = useOffParts();
   const valueText = useValueText();
   const places = folderPlaces(x.name.places).map(placeValue);
   const choices = (resolved ?? {}) as { readonly [k: string]: Resolved | undefined };
   const kind =
     (values as Draft & { readonly kind?: unknown }).kind ?? givenOf(choices["kind"])?.value;
-  const setting = (key: Key): Setting => {
-    const r = givenOf(choices[key]);
-    // Arroxy's own value that doesn't act reads as the core's reason, where it gives one.
-    const inactive = r === undefined ? choices[key]?.inactive : undefined;
-    // The subtitles read what the core says comes of every choice about them,
-    // none as the empty list that turns them off.
-    const got = key === "subtitles.languages" ? choices[key]?.subtitles : undefined;
-    const read = (v: unknown) => (v === "off" ? [] : v);
-    // What the profile gives it: beneath the paste's own value, where the plan has it.
-    const given = got ?? r;
-    const profiles = read(given?.layer === "add" ? given.beneath?.value : given?.value);
-    const mine = (values as { readonly [k: string]: unknown })[key];
-    // The profile's own value is no change, as after an Update made it the profile's.
-    const own = sets(values, key) && !(given !== undefined && same(mine, profiles));
-    // Languages picked where a switch leaves subtitles off read as the core says, once it has read them.
-    const seen = got !== undefined && same(mine, choices[key]?.value) ? read(got.value) : mine;
-    // A value just taken back reads as the profile's at once: the core's last answer still has it.
-    const value = own ? seen : (profiles ?? read(given?.value));
-    const offered =
-      key === "folder"
-        ? places
-        : key === "subtitles.languages"
-          ? subtitleModes(kind)
-          : offeredValues(key);
-    const all = [...offered, "ask"];
-    const options = value === undefined || all.some((o) => same(o, value)) ? all : [value, ...all];
-    const name = x.t(codeKey("value", `ChoiceKey.${key}`), { defaultValue: key });
-    const bare = (v: unknown) => valueText.bare(key, v as never);
-    // Links that save to different folders: how many, rather than the first one's.
-    const several = key === "folder" && !own && folders > 1;
-    return {
-      key,
-      name,
-      own,
-      value,
-      text: several
-        ? x.t("switcher.savesMany", { count: folders })
-        : value === undefined
-          ? inactive === undefined
-            ? "…"
-            : x.code("inactive", inactive as Coded)
-          : standalone(key, value, bare(value), name),
-      options,
-      optionText: bare,
-      pick: (v) => {
-        const next =
-          key === "subtitles.languages"
-            ? withSubtitles(values, v)
-            : ({ ...values, [key]: v } as Draft);
-        return same(v, profiles) ? without(next, key) : next;
-      },
-      reset: () => without(values, key),
-    };
-  };
   // A quick setting's words stand alone; any other names its choice.
   const standalone = (key: Key, v: unknown, text: string, name: string) => {
     if (key === "quality.height" && typeof v === "number") return x.t("add.line.height", { n: v });
@@ -193,19 +177,71 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
         : x.t("add.line.noSubtitles");
     return quickSettings.includes(key) ? text : x.t("add.line.other", { name, value: text });
   };
-  const others = editorOrder
-    .filter((k) => !quickSettings.includes(k) && !notChanges.has(k) && sets(values, k))
-    .map(setting)
-    .filter((r) => r.own);
-  // A quick setting `resolved` lacks doesn't act here and has no value
-  // someone set: it isn't offered, as a question hides one its answer
-  // doesn't make act. No subtitle languages read as none.
-  const offered = (k: Key) =>
-    resolved === undefined ||
-    k === "subtitles.languages" ||
-    choices[k] !== undefined ||
-    sets(values, k);
-  return { quick: quickSettings.filter(offered).map(setting), others };
+  return (key: Key): Setting => {
+    const r = givenOf(choices[key]);
+    // The subtitles read what the core says comes of every choice about them,
+    // none as the empty list that turns them off.
+    const got = key === "subtitles.languages" ? choices[key]?.subtitles : undefined;
+    const read = (v: unknown) => (v === "off" ? [] : v);
+    // What the profile gives it: beneath the paste's own value, where the plan has it.
+    const given = got ?? r;
+    const profiles = profileGives(key, choices);
+    const mine = (values as { readonly [k: string]: unknown })[key];
+    // The profile's own value is no change, as after an Update made it the profile's,
+    // unless another link's profile gives another.
+    const unchanged = (v: unknown) => same(v, profiles) && varied?.(key) !== true;
+    const own = sets(values, key) && !(given !== undefined && unchanged(mine));
+    // Languages picked where a switch leaves subtitles off read as the core says, once it has read them.
+    const seen = got !== undefined && same(mine, choices[key]?.value) ? read(got.value) : mine;
+    // A value just taken back reads as the profile's at once: the core's last answer still has it.
+    // Where the links' profiles give different ones, none of them is what applies.
+    const differs = !own && varied?.(key) === true;
+    const value = own ? seen : differs ? undefined : (profiles ?? read(given?.value));
+    const offered =
+      key === "folder"
+        ? places
+        : key === "subtitles.languages"
+          ? subtitleModes(kind)
+          : offeredValues(key).filter((v) => !offChoice(off, key, v));
+    const all = [...offered, "ask"];
+    const options = value === undefined || all.some((o) => same(o, value)) ? all : [value, ...all];
+    const name = x.t(codeKey("value", `ChoiceKey.${key}`), { defaultValue: key });
+    const bare = (v: unknown) => valueText.bare(key, v as never);
+    // Links that save to different folders: how many, rather than the first one's.
+    const several = key === "folder" && !own && folders > 1;
+    const text = several
+      ? x.t("switcher.savesMany", { count: folders })
+      : value === undefined
+        ? resolved === undefined
+          ? "…"
+          : differs
+            ? x.t("choices.mixed")
+            : // Nothing gives it a value: a filter keeps everything, any other is Arroxy's to pick.
+              x.t(key.startsWith("filter.") ? "choices.any" : "choices.automatic")
+        : standalone(key, value, bare(value), name);
+    // Beside its name, only a quick setting's words that don't name it again.
+    const namesIt = key === "subtitles.languages" ? !same(value, []) : !quickSettings.includes(key);
+    return {
+      key,
+      name,
+      own,
+      value,
+      text,
+      beside: value !== undefined && !several && namesIt ? bare(value) : text,
+      inherited: varied?.(key) === true ? undefined : profiles,
+      differs,
+      options,
+      optionText: bare,
+      pick: (v) => {
+        const next =
+          key === "subtitles.languages"
+            ? withSubtitles(values, v)
+            : ({ ...values, [key]: v } as Draft);
+        return unchanged(v) ? without(next, key) : next;
+      },
+      reset: () => without(values, key),
+    };
+  };
 }
 
 /**
@@ -219,37 +255,48 @@ export function QuickSettings({
   values,
   onChange,
   resolved,
+  planned,
+  varied,
   folders,
   saves,
   downloads,
+  oneItem,
   profile,
   onAllChoices,
   onPicker,
   saving,
+  pressing = false,
   card,
 }: {
   /**
    * The add bar's profile card, beside its download tile and as tall: the
-   * picker over the Remember box, or beside it where the card has the bar's
-   * width, then a line of what the paste changes, with no chip and no line
-   * under it; else the settings line.
+   * picker and Just this once, one under the other where they don't fit side
+   * by side, then a line of what the paste changes, with no chip; why its
+   * links get the profile is the caller's to place (`ProfileWhy`).  Else the
+   * settings line, with that under it.
    */
   card?: boolean;
-  /** Hears the picker, or the line's list of languages, open and close: each shows what the profile gives. */
+  /** Hears the picker, Just this once and the line's list of languages open and close: each shows what the profile gives. */
   onPicker: (open: boolean) => void;
   values: Draft;
   onChange: (v: Draft) => void;
   resolved: Choices | undefined;
+  /** The core's plan of `values`, which says why it refuses one, where `resolved` is a task's own. */
+  planned?: Choices | undefined;
+  /** Whether the profiles of the paste's links give a choice different values (`pasteVaried`). */
+  varied?: ((key: string) => boolean) | undefined;
   /** How many folders the paste's links save to, each once. */
   folders: number;
   saves: ReadonlyArray<Action>;
   /** Which downloads Save's changes reach (`SaveOffer`). */
   downloads: number | "list";
+  /** The paste is one item, not a list (`EditorInput`). */
+  oneItem?: boolean | undefined;
   /**
    * The paste's profile as the core planned its links (`line`), and what
-   * the picker and the box write: a profile for this paste's downloads
-   * (`onPick`), Remember and Forget for its sites, a site's own (`onSite`).
-   * `enabled`: the paste's add exists, which the box writes to.
+   * the picker and the line under it write: a profile for this paste's
+   * downloads (`onPick`), the way back to what its links get (`onBack`), the
+   * picked one for a line of the list (`onKeep`), a site's own (`onSite`).
    */
   profile: {
     readonly line: ProfileLine;
@@ -257,30 +304,32 @@ export function QuickSettings({
     readonly embeddedFrom?:
       | { readonly host: string; readonly entryWord: string; readonly page: string }
       | undefined;
-    readonly enabled: boolean;
     readonly onPick: (profile: string) => void;
-    readonly onRemember: () => void;
-    readonly onForget: (sites: ReadonlyArray<PasteSite>) => void;
+    readonly onBack: () => void;
+    readonly onKeep: (id: LineId) => void;
     readonly onSite: (site: PasteSite, profile: string | null) => void;
   };
   /** Opens every choice of the paste, or of the draft, in the side pane; none where there is no pane. */
   onAllChoices: (() => void) | undefined;
   /** A change made here is on its way to the core: the line is busy until it lands. */
   saving: boolean;
+  /** Something around it is pressed (`usePressing`): what the line says stays, so nothing moves from under the pointer. */
+  pressing?: boolean | undefined;
 }) {
   const x = useText();
-  const { quick, others } = useSettings(values, resolved, folders);
+  const setting = useSetting(values, resolved, folders, varied);
   // The languages stay on the line while their list is open: a tick back to the profile's own
   // is often on the way to another language.
   const [ticking, setTicking] = useState(false);
-  const changed = [
-    ...quick.filter((r) => r.own || (ticking && r.key === "subtitles.languages")),
-    ...others,
-  ];
+  // A field left by a press writes what was typed in it, which adds to the line.
+  const changed = useHeld(
+    changedIn(values, setting, ticking ? "subtitles.languages" : undefined),
+    pressing,
+  );
   const yours = useYours();
   const { line } = profile;
   const shown = line.kind === "one" ? (line.profile ?? yours) : undefined;
-  const back = useBack(shown);
+  const back = useBack(shown, line.kind === "perSite");
   const clear = () => onChange(withoutChanges(values));
   const chip = useChip();
   const scope = useScope();
@@ -333,8 +382,10 @@ export function QuickSettings({
         <div
           className={cn(
             "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1",
+            // Each half the card's height, so one under the other they are as tall as the tile;
+            // a finger gets more, and the card grows where they are.
             card &&
-              "flex-col items-start gap-y-0 @sm/profile:flex-row @sm/profile:items-center [&_button]:h-6 [&_button]:max-w-full [&>label]:min-h-6 [&>label]:max-w-full [&>label]:px-2 [&>label]:text-xs [&_[data-slot=checkbox]]:after:-inset-y-1",
+              "justify-between gap-x-1 gap-y-0 [&_button]:h-[calc(1.5rem*var(--words))] [&_button]:max-w-full pointer-coarse:[&_button]:h-[calc(2.25rem*var(--words))]",
           )}
         >
           {line.kind === "perSite" ? (
@@ -347,6 +398,7 @@ export function QuickSettings({
             />
           ) : (
             <ProfileSwitcher
+              grouped
               own={{
                 value: shown ?? "",
                 onPick: profile.onPick,
@@ -354,34 +406,25 @@ export function QuickSettings({
                 ...(line.sites.length === 0 && line.from === "yours"
                   ? {}
                   : { chip: { ...chip(line), ...(card ? { quiet: true } : {}) } }),
-                ...scope(line, downloads, profile.enabled),
+                ...scope(downloads),
               }}
               onOpenChange={onPicker}
-              once={(close) => (
-                <OneTimeChanges
-                  values={values}
-                  onChange={onChange}
-                  resolved={resolved}
-                  folders={folders}
-                  saves={saves}
-                  downloads={downloads}
-                  profile={shown}
-                  onAllChoices={
-                    onAllChoices &&
-                    (() => {
-                      close();
-                      onAllChoices();
-                    })
-                  }
-                />
-              )}
             />
           )}
-          <RememberBox
-            line={line}
-            enabled={profile.enabled}
-            onRemember={profile.onRemember}
-            onForget={profile.onForget}
+          <JustThisOnce
+            values={values}
+            onChange={onChange}
+            resolved={resolved}
+            planned={planned}
+            varied={varied}
+            folders={folders}
+            saves={saves}
+            downloads={downloads}
+            oneItem={oneItem}
+            each={line.kind === "perSite"}
+            profile={shown}
+            onAllChoices={onAllChoices}
+            onOpenChange={onPicker}
           />
         </div>
         {card ? (
@@ -395,12 +438,14 @@ export function QuickSettings({
         )}
       </div>
       {card ? null : (
-        <ProfileWhy
-          line={line}
-          yours={yours}
-          canRemember={profile.enabled}
-          embeddedFrom={profile.embeddedFrom}
-        />
+        <div className="px-1 pb-1">
+          <ProfileWhy
+            line={line}
+            onKeep={profile.onKeep}
+            onBack={profile.onBack}
+            embeddedFrom={profile.embeddedFrom}
+          />
+        </div>
       )}
     </>
   );
@@ -408,13 +453,16 @@ export function QuickSettings({
 
 /**
  * "Back to ‹profile›", for the profile `key`, the one the paste's links
- * get, else this device's: every way back's words.
+ * get, else this device's; to each link's own, where they get different ones
+ * (`each`): every way back's words.
  */
-function useBack(key?: string) {
+function useBack(key: string | undefined, each: boolean) {
   const x = useText();
   const s = useStore();
   const p = activeProfileOf(s.profiles, key ?? s.prefs.activeProfile);
-  return x.t("save.back", { profile: p ? profileName(x.t, p) : "" });
+  return each
+    ? x.t("links.backToEach")
+    : x.t("save.back", { profile: p ? profileName(x.t, p) : "" });
 }
 
 /** `values` without its changes, keeping what is no change: a link's own answer, the list's own picks. */
@@ -424,44 +472,107 @@ const withoutChanges = (values: Draft): Draft =>
   ) as Draft;
 
 /**
- * The one-time changes beside the profiles in a picker, the paste bar's or
- * Explore's: `values` over what `resolved` says the profile gives, Save
- * from `saves`, and All choices… where the picker has a pane to open.
+ * What `values` changes from the profile, each choice as `setting` reads it:
+ * the quick settings first, then the rest in the editor's order; and `also`,
+ * whether it is changed or not.
  */
-export function OneTimeChanges({
-  values,
-  onChange,
-  resolved,
-  folders = 1,
-  saves,
-  downloads,
-  onAllChoices,
-  profile,
-}: {
-  /** The profile the changes are from, its Back to ‹profile›'s; else this device's. */
-  profile?: string | undefined;
-  values: Draft;
-  onChange: (v: Draft) => void;
-  resolved: Choices | undefined;
-  /** How many folders the links save to, each once. */
-  folders?: number;
-  saves: ReadonlyArray<Action>;
-  /** Which downloads Save's changes reach (`SaveOffer`). */
-  downloads: number | "list";
-  onAllChoices?: (() => void) | undefined;
+const changedIn = (values: Draft, setting: (key: Key) => Setting, also?: Key) =>
+  [...quickSettings, ...editorOrder.filter((k) => !quickSettings.includes(k))]
+    .filter((k) => k === also || (!notChanges.has(k) && sets(values, k)))
+    .map(setting)
+    .filter((r) => r.own || r.key === also);
+
+/**
+ * Just this once: a button beside the profile's picker, on the add bar, on
+ * Watch and in Explore (`icon`), whose popover changes the pinned choices for
+ * these downloads alone: `values` over what `resolved` says the profile
+ * gives, Save from `saves`, and All choices… where there is a pane to open.
+ */
+export function JustThisOnce({
+  onOpenChange,
+  icon = false,
+  ...changes
+}: Parameters<typeof OnceChanges>[0] & {
+  /** Hears the popover open and close. */
+  onOpenChange?: ((open: boolean) => void) | undefined;
+  /** Its icon alone, on a toolbar with no room for its words, which its hint and its name then say. */
+  icon?: boolean | undefined;
 }) {
-  const { quick, others } = useSettings(values, resolved, folders);
-  const back = useBack(profile);
-  return (
-    <OnceChanges
-      settings={quick}
-      onChange={onChange}
-      back={back}
-      changed={quick.some((r) => r.own) || others.length > 0}
-      save={<SaveOffer menu="offers" actions={saves} downloads={downloads} />}
-      onReset={() => onChange(withoutChanges(values))}
-      onAllChoices={onAllChoices}
+  const x = useText();
+  const [open, setOpenState] = useState(false);
+  const setOpen = (o: boolean) => {
+    setOpenState(o);
+    onOpenChange?.(o);
+  };
+  const popup = useRef<HTMLDivElement>(null);
+  const [pressing, press] = usePressing();
+  const { values, resolved, varied, folders = 1, each = false, onAllChoices } = changes;
+  const setting = useSetting(values, resolved, folders, varied);
+  const count = changedIn(values, setting).length;
+  const any = count > 0;
+  const name = x.t("add.once.title");
+  // Its colour says a change by eye alone: its name and its hint count them.
+  const said = any
+    ? x.lists({ type: "unit" }).format([name, x.t("question.changed", { count })])
+    : name;
+  const button: ReactElement = icon ? (
+    <Button
+      size="icon-sm"
+      variant="outline"
+      className={cn("shrink-0 rounded-full", any && "border-primary/70 bg-primary/10 text-primary")}
+      aria-label={said}
+      title={said}
     />
+  ) : (
+    <Button
+      variant="ghost"
+      aria-label={any ? said : undefined}
+      title={any ? said : undefined}
+      className={cn(
+        "h-8 min-w-0 shrink justify-start gap-2 px-2 text-start aria-expanded:bg-muted",
+        any && "text-primary hover:text-primary aria-expanded:text-primary",
+      )}
+    />
+  );
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger render={button}>
+        <SlidersVertical aria-hidden className="size-4 shrink-0" />
+        {icon ? null : (
+          <>
+            <OneLine className="min-w-0 font-normal">{name}</OneLine>
+            <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </>
+        )}
+      </PopoverTrigger>
+      {/* Focus starts on the popover itself, as the profiles' does. */}
+      <PopoverContent
+        {...press}
+        ref={popup}
+        initialFocus={popup}
+        align="end"
+        capped
+        className="w-[min(25rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
+      >
+        <PopoverHeader className="shrink-0 gap-0 px-5 pt-3">
+          <PopoverTitle>{name}</PopoverTitle>
+          <PopoverDescription>
+            {x.t("add.once.scope", { of: each ? "each" : "one" })}
+          </PopoverDescription>
+        </PopoverHeader>
+        <OnceChanges
+          {...changes}
+          pressing={pressing}
+          onAllChoices={
+            onAllChoices &&
+            (() => {
+              setOpen(false);
+              onAllChoices();
+            })
+          }
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -605,132 +716,325 @@ function SubtitlesPicker({
 }
 
 /**
- * The one-time changes beside the profiles in the picker: each quick setting
- * as a row that opens its values (`SubtitlesPicker`, else pills), one at a time, a changed one with
- * its own way back; once anything changed, Reset all and Save; then All
- * choices….
+ * Just this once's rows: each pinned choice and each other one these links
+ * change (`pinnedRows`), opening its values or its field, one at a time, a
+ * changed one with its own way back; under them, always in sight, Reset all
+ * and Save once anything changed, and All choices….
  */
 function OnceChanges({
-  settings,
+  values,
   onChange,
-  back,
-  save,
-  changed,
-  onReset,
+  resolved,
+  planned = resolved,
+  varied,
+  folders = 1,
+  saves,
+  downloads,
+  oneItem,
+  each = false,
+  profile,
   onAllChoices,
+  pressing = false,
 }: {
-  settings: ReadonlyArray<Setting>;
+  values: Draft;
   onChange: (v: Draft) => void;
+  resolved: Choices | undefined;
+  /** The core's plan of `values`, which says why it refuses one, where `resolved` is a task's own. */
+  planned?: Choices | undefined;
+  /** Whether the profiles of the paste's links give a choice different values (`pasteVaried`). */
+  varied?: ((key: string) => boolean) | undefined;
+  /** How many folders the links save to, each once. */
+  folders?: number | undefined;
+  saves: ReadonlyArray<Action>;
+  /** Which downloads Save's changes reach (`SaveOffer`). */
+  downloads: number | "list";
+  /** The links are one item, not a list (`EditorInput`). */
+  oneItem?: boolean | undefined;
+  /** The links have different profiles. */
+  each?: boolean | undefined;
+  /** The profile the changes are from, its Back to ‹profile›'s; else this device's. */
+  profile?: string | undefined;
+  onAllChoices?: (() => void) | undefined;
+  /** Something in the popover is pressed: its rows stay where they are. */
+  pressing?: boolean | undefined;
+}) {
+  const x = useText();
+  const off = useOffParts();
+  const pins = usePins();
+  const back = useBack(profile, each);
+  const [opened, setOpened] = useState<Key>();
+  // What the open row's field holds, once typed in.
+  const [typing, setTyping] = useState<Typing>();
+  const setting = useSetting(values, resolved, folders, varied);
+  const below = belowOf(resolved, varied);
+  const judged = planned === resolved ? below : belowOf(planned, varied);
+  const changes = changedIn(values, setting).map((c) => c.key);
+  const changed = changes.length > 0;
+  // A choice once changed keeps its row until the popover closes, so taking the change back,
+  // or picking a kind whose pins lack it, takes no row from under the pointer.
+  const [kept, setKept] = useState<ReadonlyArray<Key>>(changes);
+  const more = changes.filter((k) => !kept.includes(k));
+  if (more.length > 0) setKept([...kept, ...more]);
+  const rows = pinnedRows(x, { values, off, below, pins, oneItem, skip: listsOwn }, kept);
+  return (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3 pt-2">
+        <ul className="flex flex-col">
+          {rows.map(({ def, inactiveText }) => (
+            <OnceRow
+              key={def.key}
+              def={def}
+              setting={setting(def.key)}
+              inactive={inactiveText}
+              invalid={judged[def.key]?.invalid}
+              back={back}
+              open={opened === def.key}
+              onOpen={(open) => {
+                setOpened(open ? def.key : undefined);
+                setTyping(undefined);
+              }}
+              typing={opened === def.key ? typing : undefined}
+              onTyping={setTyping}
+              pressing={pressing}
+              onChange={onChange}
+            />
+          ))}
+        </ul>
+        {/* How a choice comes to be here, until the person has changed a pin. */}
+        {onAllChoices && pins !== undefined && pins.pins === undefined ? (
+          <p className="px-2 text-xs text-muted-foreground">{x.t("add.once.pin")}</p>
+        ) : null}
+      </div>
+      {changed || onAllChoices ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-1 border-t px-4 py-3">
+          {changed ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setTyping(undefined);
+                  onChange(withoutChanges(values));
+                }}
+              >
+                {x.t("add.once.reset")}
+              </Button>
+              <SaveOffer menu="offers" actions={saves} downloads={downloads} />
+            </>
+          ) : null}
+          {onAllChoices ? (
+            <Button size="sm" variant="outline" className="ms-auto" onClick={onAllChoices}>
+              {x.t("add.once.all")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+// What lies beneath the paste, as the editor's rules read it (`beneathOf`). Where the links
+// make different kinds, none of them speaks for the kind, nor says what has no use.
+const belowOf = (
+  resolved: Choices | undefined,
+  varied: ((key: string) => boolean) | undefined,
+): Readonly<Record<string, Below>> => {
+  const below = beneathOf((resolved ?? {}) as never, "add", (layer) => layer);
+  if (varied?.("kind") !== true) return below;
+  return Object.fromEntries(
+    Object.entries(below).map(([k, b]) => [
+      k,
+      k === "kind"
+        ? { ...b, mixed: true as const }
+        : b.inactive?.code === "not_for_kind"
+          ? { ...b, inactive: undefined }
+          : b,
+    ]),
+  );
+};
+
+/** What a field holds: a value, or undefined for none. */
+type Typing = { readonly value: unknown };
+
+/**
+ * A choice's row: its value beside its name, and under them what sets it, while `open`. A
+ * typed value is written as its field is left, whole: half typed, a name pattern is one the
+ * core refuses, and each letter would have the whole paste planned again.
+ */
+function OnceRow({
+  def,
+  setting: r,
+  inactive,
+  invalid,
+  back,
+  open,
+  onOpen,
+  typing,
+  onTyping,
+  pressing,
+  onChange,
+}: {
+  def: ChoiceRow;
+  setting: Setting;
+  /** Why it does nothing now, if it does. */
+  inactive: string | undefined;
+  /** Why the core refuses its value, if it does. */
+  invalid: Below["invalid"];
   /** The way back's words: Back to ‹profile›. */
   back: string;
-  /** Save ▾, its offers alone: Reset all beside it is the way back. */
-  save: ReactNode;
-  /** The paste changes something from the profile, here or elsewhere. */
-  changed: boolean;
-  onReset: () => void;
-  onAllChoices: (() => void) | undefined;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  /** What its field holds while it is typed in, a choice whose value is typed. */
+  typing: Typing | undefined;
+  onTyping: (t: Typing | undefined) => void;
+  pressing: boolean;
+  onChange: (v: Draft) => void;
 }) {
   const x = useText();
   const chooseFolder = useFolderChooser();
-  const [opened, setOpened] = useState<Key>();
+  const lineText = useLineText();
+  const why = useId();
+  const wrong = useId();
+  // Of the value the paste has, not of one being typed over it.
+  const now = typing && !same(typing.value, r.value) ? undefined : invalid;
+  // What comes as a press leaves its field shows once the press is over.
+  const { problem, own } = useHeld({ problem: now, own: r.own }, pressing);
+  // The pattern's own field says what is wrong with it.
+  const refused =
+    problem === undefined || (open && def.control === "name") ? undefined : lineText(problem);
+  const said =
+    [inactive !== undefined && why, refused !== undefined && wrong].filter(Boolean).join(" ") ||
+    undefined;
+  const typed = typedIn.has(def.control);
+  const section = sectionOf(def.key);
+  const Icon = icons[def.key];
+  const write = (v: unknown) => onChange(v === undefined ? r.reset() : r.pick(v));
+  const line = {
+    key: def.key,
+    def,
+    label: r.name,
+    text: typing?.value === undefined ? r.beside : r.optionText(typing.value),
+    value: r.value,
+    picked: typing ? typing.value : r.own ? r.value : undefined,
+    inherited: r.inherited,
+    open: r.differs || r.value === "ask",
+    invalid: problem,
+    options: r.options.map((value) => ({ value, text: r.optionText(value) })),
+    set: (v: unknown) => (typed ? onTyping({ value: v }) : write(v)),
+  };
+  // Leaves a typed value with the paste; the field goes on showing it, the profile's own too.
+  const leave = () => {
+    if (typing && !same(typing.value, r.own ? r.value : undefined)) write(typing.value);
+  };
   return (
-    <div className="flex flex-col gap-1">
-      <p className="px-2 text-sm">
-        <span className="font-medium">{x.t("add.once.title")}</span>{" "}
-        <span className="text-muted-foreground">{x.t("add.once.scope")}</span>
-      </p>
-      <ul className="flex flex-col">
-        {settings.map((r) => {
-          const Icon = icons[r.key] ?? SlidersHorizontal;
-          const on = opened === r.key;
-          return (
-            <li key={r.key} className="flex flex-col">
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  aria-expanded={on}
-                  onClick={() => setOpened(on ? undefined : r.key)}
-                  className={cn(
-                    "h-auto min-w-0 flex-1 justify-start gap-2.5 px-2 py-2 text-start font-normal hover:bg-muted/60",
-                    on && "bg-muted/60",
-                  )}
-                >
-                  <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="shrink-0 font-medium">{r.name}</span>
-                  <span
-                    className={cn(
-                      "ms-auto truncate",
-                      r.own ? "text-primary" : "text-muted-foreground",
-                    )}
-                  >
-                    {r.text}
-                  </span>
-                  <ChevronDown
-                    aria-hidden
-                    className={cn(
-                      "size-4 shrink-0 text-muted-foreground transition-transform",
-                      on && "rotate-180",
-                    )}
-                  />
-                </Button>
-                {r.own ? (
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    className="rounded-full text-muted-foreground"
-                    aria-label={x.t("add.once.back", { name: r.name, back })}
-                    title={back}
-                    onClick={() => onChange(r.reset())}
-                  >
-                    <RotateCcw aria-hidden />
-                  </Button>
-                ) : null}
-              </div>
-              {on && r.key === "subtitles.languages" ? (
-                <div className="ps-8 pe-2 pt-1 pb-2.5">
-                  <SubtitlesPicker setting={r} onChange={onChange} />
-                </div>
-              ) : on ? (
-                <div
-                  role="radiogroup"
-                  aria-label={r.name}
-                  className="flex flex-wrap gap-1.5 ps-8 pe-2 pt-1 pb-2.5"
-                >
-                  <Pills setting={r} onChange={onChange} />
-                  {r.key === "folder" ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="rounded-full font-normal"
-                      onClick={() =>
-                        chooseFolder(r.value as string | undefined, (f) => onChange(r.pick(f)))
-                      }
-                    >
-                      <FolderOpen aria-hidden />
-                      {x.t("add.line.chooseFolder")}
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      <div className="flex flex-wrap items-center gap-1 px-1 pt-1">
-        {changed ? (
-          <>
-            <Button size="sm" variant="outline" onClick={onReset}>
-              {x.t("add.once.reset")}
-            </Button>
-            {save}
-          </>
-        ) : null}
-        {onAllChoices ? (
-          <Button size="sm" variant="outline" className="ms-auto" onClick={onAllChoices}>
-            {x.t("add.once.all")}
+    <li className="flex flex-col">
+      <div className="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          aria-expanded={open}
+          aria-describedby={said}
+          onClick={() => onOpen(!open)}
+          className={cn(
+            "h-auto min-w-0 flex-1 justify-start gap-2.5 px-2 py-2 text-start font-normal hover:bg-muted/60",
+            open && "bg-muted/60",
+          )}
+        >
+          {Icon ? (
+            <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          ) : section !== undefined && isSection(section) ? (
+            <SectionIcon id={section} className="size-4 shrink-0 text-muted-foreground" />
+          ) : null}
+          {/* The name wraps before its value loses its room. */}
+          <span
+            className={cn(
+              "min-w-0 font-medium whitespace-normal",
+              inactive !== undefined && "text-muted-foreground",
+            )}
+          >
+            {r.name}
+          </span>
+          <OneLine
+            className={cn(
+              "ms-auto min-w-[min(6rem,40%)] text-end",
+              r.own ? "text-primary" : "text-muted-foreground",
+            )}
+          >
+            {r.beside}
+          </OneLine>
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              open && "rotate-180",
+            )}
+          />
+        </Button>
+        {own ? (
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            className="rounded-full text-muted-foreground"
+            aria-label={x.t("add.once.back", { name: r.name, back })}
+            title={back}
+            onClick={() => {
+              onTyping(undefined);
+              onChange(r.reset());
+            }}
+          >
+            <RotateCcw aria-hidden />
           </Button>
         ) : null}
       </div>
-    </div>
+      {inactive === undefined ? null : (
+        <p id={why} className="ps-8.5 pe-2 pb-1 text-xs text-muted-foreground">
+          {inactive}
+        </p>
+      )}
+      {refused === undefined ? null : (
+        <p id={wrong} className="ps-8.5 pe-2 pb-1 text-xs text-destructive">
+          {refused}
+        </p>
+      )}
+      {!open ? null : (
+        <div
+          className="ps-8 pe-2 pt-1 pb-2.5"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) leave();
+          }}
+          // Escape closes the popover with the field still in it; Enter on a button is its press.
+          onKeyDown={(e) => {
+            if (e.key === "Escape" || (e.key === "Enter" && e.target instanceof HTMLInputElement))
+              leave();
+          }}
+        >
+          {def.key === "subtitles.languages" ? (
+            <SubtitlesPicker setting={r} onChange={onChange} />
+          ) : def.key !== "folder" && def.control === "text" ? (
+            <TextControl line={line} describedBy={said} />
+          ) : inPanel.has(def.control) ? (
+            <div className="flex flex-col gap-3">
+              <ChoicePanel line={line} describedBy={said} />
+            </div>
+          ) : (
+            <div role="radiogroup" aria-label={r.name} className="flex flex-wrap gap-1.5">
+              <Pills setting={r} onChange={onChange} />
+              {def.key === "folder" ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full font-normal"
+                  onClick={() =>
+                    chooseFolder(r.value as string | undefined, (f) => onChange(r.pick(f)))
+                  }
+                >
+                  <FolderOpen aria-hidden />
+                  {x.t("add.line.chooseFolder")}
+                </Button>
+              ) : null}
+            </div>
+          )}
+        </div>
+      )}
+    </li>
   );
 }

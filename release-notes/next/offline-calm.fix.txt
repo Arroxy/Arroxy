@@ -1,0 +1,1 @@
+While you are offline, thousands of waiting downloads no longer keep the processor busy.

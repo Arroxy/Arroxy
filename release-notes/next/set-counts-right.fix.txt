@@ -1,0 +1,1 @@
+The bar over a set of downloads no longer goes on saying a wrong number, or offering what no download there needs, after downloads came and went quickly or the connection broke.

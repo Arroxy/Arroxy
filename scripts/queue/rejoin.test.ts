@@ -52,6 +52,12 @@ describe("rejoinProofs", () => {
     expect(rejoinProofs([left("b", ejected(job("linux suite")))], "a")).toBeUndefined();
   });
 
+  it("still asks for the files of an ejection when the branch's own check took it out of the queue since", () => {
+    const red = left("a", ejected(job("linux suite")));
+    const since = left("a", { kind: "withdrawn", at: 0, by: "check", why: "red" });
+    expect(rejoinProofs([since, red], "a")?.proofs.map((p) => p.files)).toEqual([["x.test.ts"]]);
+  });
+
   it("asks for each failing file on the runner kind whose job failed it, run as that job ran it, files sharing a runner and setup together, for an ejection through what the files import too", () => {
     const failures = [
       ...job("windows suite", "packages/core/test/x.test.ts"),

@@ -6,16 +6,18 @@ import { inDownloadsToast } from "./again";
 import { useGo } from "./nav";
 import { layerPatch } from "./choices";
 import { usePlanWait } from "./plan";
-import { problemsOf, skipsOf, unsavedBy, unsavedToast } from "./refused";
+import { problemsOf, skipsOf, type Unsaved, unsavedBy, unsavedToast } from "./refused";
 
+/** A value the core refused that its editor goes on showing: which choice's, and why. */
+export type Refused = { readonly choice: string; readonly why: Unsaved };
 type Values = { readonly [k: string]: unknown };
 /** A record the layer writes, as last shown. */
 export type Target = { readonly ref: EditItem["ref"]; readonly revision: string };
-/** What one write sets: choices, and for an add its profile, or Remember for its sites. */
+/** What one write sets: choices, and for an add its profile, or no profile of its own (`inheritProfile`). */
 type Patch = {
   readonly choices?: Values;
   readonly profile?: string;
-  readonly remember?: true;
+  readonly inheritProfile?: true;
 };
 // `targets`: the records as shown when the change was made, written unless
 // the layer still shows the same first record, whose records now are written.
@@ -48,7 +50,9 @@ const reachedIds = (of: unknown): ReadonlyArray<string> => {
  * before. With `planned`, where the editor's plan says why, a refused value
  * stays in its field until the person changes it; without, it goes back
  * with a toast, as a choice the core skipped, or that never reached it,
- * does. `write` sends any other patch, such as an add's profile, in the same
+ * does. `refused`: such a value, while it is the one shown: the records hold
+ * another, though nothing is on its way.
+ * `write` sends any other patch, such as an add's profile, in the same
  * line. `saving`: a change is on its way, or a target doesn't show it yet.
  * `settled`: nothing is on its way, every target shows the last write, and the
  * window holds every task a write reached as the core holds it, so an action
@@ -92,6 +96,8 @@ export function useLayerWrites<V extends Values>(
     new Map<string, { was?: string; held?: string; now?: string; asking?: true }>(),
   );
   const lost = useRef(0);
+  // The last value of each choice the core refused, where such a value stays.
+  const refusals = useRef(new Map<string, { at: string; value: string; refused: Refused }>());
   const tell = (told: Omit<Toast, "id">) => {
     lost.current += 1;
     s.toast(told);
@@ -146,10 +152,10 @@ export function useLayerWrites<V extends Values>(
     const l = line.current;
     if (l.now) {
       const last = l.next.at(-1);
-      // Remember keeps what the downloads read once the writes before it
-      // land, so a later write never folds into it, nor it into one.
-      const remember = last?.patch.remember === true || w.patch.remember === true;
-      if (last?.at === w.at && !remember)
+      // Going back to no profile of its own never folds with a write that
+      // names one, which the core refuses beside it.
+      const back = last?.patch.inheritProfile === true || w.patch.inheritProfile === true;
+      if (last?.at === w.at && !back)
         l.next[l.next.length - 1] = {
           ...w,
           patch: {
@@ -223,6 +229,13 @@ export function useLayerWrites<V extends Values>(
           });
         if (named.size) {
           if (!o?.planned) drop(w, [...named], unsavedToast(why));
+          else
+            for (const k of named)
+              refusals.current.set(k, {
+                at: w.at,
+                value: JSON.stringify(w.patch.choices?.[k]),
+                refused: { choice: k, why },
+              });
         } else if (keys.length) drop(w, keys, unsavedToast(why));
         else tell(unsavedToast(why));
       })
@@ -286,6 +299,12 @@ export function useLayerWrites<V extends Values>(
     write: (patch: Patch) => send({ at, targets, patch }),
     saving,
     settled,
+    refused: Object.entries(mine)
+      .map(([k, v]) => {
+        const no = refusals.current.get(k);
+        return no?.at === at && no.value === JSON.stringify(v) ? no.refused : undefined;
+      })
+      .find((no) => no !== undefined),
     lost: lost.current,
   };
 }

@@ -84,7 +84,20 @@ export function ChoiceControl(props: Props) {
   return <PanelControl {...props} />;
 }
 
-function TextControl({ line, describedBy }: Props) {
+/** What a choice's own field reads of its row, and how it writes it. */
+export type FieldLine = Pick<
+  Line,
+  "key" | "def" | "label" | "text" | "value" | "picked" | "inherited" | "open" | "invalid" | "set"
+> & { readonly options: ReadonlyArray<Pick<Option, "value" | "text">> };
+
+/** A choice typed as text. */
+export function TextControl({
+  line,
+  describedBy,
+}: {
+  line: FieldLine;
+  describedBy: string | undefined;
+}) {
   // What the person types stays as typed until they leave the field, where the
   // value it gives reads another way, such as "cats, " on the way to "cats, dogs".
   const [typing, setTyping] = useState<{ text: string; held: unknown }>();
@@ -187,9 +200,7 @@ const listOf = (v: unknown): ReadonlyArray<string> | undefined =>
 
 /** A value that takes more than a menu, on one line until it is opened. */
 function PanelControl({ line, describedBy, name, site }: Props) {
-  const x = useText();
-  const { def, label, picked, inherited, set } = line;
-  const hint = x.t(`choices.panelHint.${def.key}`, { defaultValue: "" });
+  const { def, label } = line;
   const named = def.control === "name";
   return (
     <Popover>
@@ -219,63 +230,85 @@ function PanelControl({ line, describedBy, name, site }: Props) {
         )}
       >
         <PopoverTitle className="text-sm">{label}</PopoverTitle>
-        {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-        {line.open && (def.control === "several" || def.control === "languages") ? (
-          <p className="text-xs text-muted-foreground">
-            {x.t("choices.tickInstead", { value: line.text })}
-          </p>
-        ) : null}
-        {named ? (
-          <TemplateField
-            label={label}
-            describedBy={describedBy}
-            value={typeof picked === "string" ? picked : ""}
-            inherited={typeof inherited === "string" ? inherited : undefined}
-            invalid={line.invalid}
-            name={def.key === "names.item" ? name : undefined}
-            set={set}
-          />
-        ) : def.control === "range" && def.range ? (
-          <RangeField
-            label={label}
-            describedBy={describedBy}
-            range={def.range}
-            value={picked}
-            inherited={inherited}
-            set={set}
-          />
-        ) : def.control === "several" ? (
-          // Unset, the boxes show what applies; a tick sets this layer's own list.
-          <SeveralField
-            choice={def.key}
-            label={label}
-            describedBy={describedBy}
-            values={listOf(def.values)!}
-            picked={line.open ? [] : (listOf(picked ?? inherited) ?? def.unsetReads ?? [])}
-            set={set}
-          />
-        ) : (
-          <>
-            {def.control === "subtitles" ? <SubtitlesModes line={line} /> : null}
-            <LanguageField
-              label={label}
-              describedBy={describedBy}
-              picked={listOf(picked ?? inherited) ?? []}
-              site={site}
-              // No language left is no subtitles, where the download can go without them.
-              set={(v) =>
-                set(v ?? line.options.find((o) => Array.isArray(o.value) && !o.value.length)?.value)
-              }
-            />
-          </>
-        )}
+        <ChoicePanel line={line} describedBy={describedBy} name={name} site={site} />
       </PopoverContent>
     </Popover>
   );
 }
 
+/** What such a value opens: its hint and its field, wherever they stand. */
+export function ChoicePanel({
+  line,
+  describedBy = "",
+  name,
+  site,
+}: {
+  line: FieldLine;
+  describedBy?: string | undefined;
+  name?: ReadonlyArray<NamePiece> | undefined;
+  site?: ReadonlyArray<string> | undefined;
+}) {
+  const x = useText();
+  const { def, label, picked, inherited, set } = line;
+  const hint = x.t(`choices.panelHint.${def.key}`, { defaultValue: "" });
+  return (
+    <>
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      {line.open && (def.control === "several" || def.control === "languages") ? (
+        <p className="text-xs text-muted-foreground">
+          {x.t("choices.tickInstead", { value: line.text })}
+        </p>
+      ) : null}
+      {def.control === "name" ? (
+        <TemplateField
+          label={label}
+          describedBy={describedBy}
+          value={typeof picked === "string" ? picked : ""}
+          inherited={typeof inherited === "string" ? inherited : undefined}
+          invalid={line.invalid}
+          name={def.key === "names.item" ? name : undefined}
+          set={set}
+        />
+      ) : def.control === "range" && def.range ? (
+        <RangeField
+          label={label}
+          describedBy={describedBy}
+          range={def.range}
+          value={picked}
+          inherited={inherited}
+          set={set}
+        />
+      ) : def.control === "several" ? (
+        // Unset, the boxes show what applies; a tick sets this layer's own list.
+        <SeveralField
+          choice={def.key}
+          label={label}
+          describedBy={describedBy}
+          values={listOf(def.values)!}
+          picked={line.open ? [] : (listOf(picked ?? inherited) ?? def.unsetReads ?? [])}
+          set={set}
+        />
+      ) : (
+        <>
+          {def.control === "subtitles" ? <SubtitlesModes line={line} /> : null}
+          <LanguageField
+            label={label}
+            describedBy={describedBy}
+            picked={listOf(picked ?? inherited) ?? []}
+            site={site}
+            // No language left is no subtitles, where the download can go without them.
+            set={(v) =>
+              set(v ?? line.options.find((o) => Array.isArray(o.value) && !o.value.length)?.value)
+            }
+          />
+        </>
+      )}
+    </>
+  );
+}
+
 /** Off, the download's language or Ask, over the languages to pick instead. */
-function SubtitlesModes({ line }: { line: Line }) {
+function SubtitlesModes({ line }: { line: FieldLine }) {
   const x = useText();
   const code = (v: unknown) => (v === "off" ? "[]" : JSON.stringify(v));
   return (

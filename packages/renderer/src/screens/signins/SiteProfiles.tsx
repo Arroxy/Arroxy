@@ -1,12 +1,9 @@
-// A site's profile on the Sites screen: the profile its links get when an
-// add names none, kept apart from its sign-in (ARCHITECTURE.md, Adds and
-// subscriptions, "Which profile a link gets"), so signing out never forgets
-// it and forgetting it never signs out. Each site's row picks or forgets
-// it; "Give a site a profile…" takes a link or a site's name, which the
-// core reads through its site rules; Forget all forgets every site's, once
-// asked, as removing a profile sites remember does. Forgetting offers the
-// core's Undo, which remembers each profile again.
-import { type FormEvent, useRef, useState } from "react";
+// The sites' lines of the list of which profile a link gets (view/links.ts):
+// on Sites, in words with the way to the list; on the list's page, "Give a
+// site a profile…", which takes a link or a site's name the core reads
+// through its site rules, and Remove all, which forgets every site's once
+// asked.  Forgetting offers the core's Undo, which gives each its line again.
+import { type FormEvent, type RefObject, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,7 +28,6 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -39,8 +35,9 @@ import { lists } from "@/lib/direction";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, type Site, type WriteReport, useStore } from "@/store";
-import { activeProfileOf, profileName, profileNameOf, shownProfilesOf } from "@/view/profile";
-import { unsaved, unsavedBy, unsavedIn, unsavedToast } from "@/view/refused";
+import { useLinks, useShowLinks } from "@/view/links";
+import { activeProfileOf, profileName, shownProfilesOf } from "@/view/profile";
+import { unsavedBy, unsavedIn, unsavedToast } from "@/view/refused";
 
 /** Writes each site's profile, `null` forgetting it, in one call. */
 function useSetSites() {
@@ -120,65 +117,52 @@ const named = (q: Site): SiteNamed => ({ key: q.ref.site, host: q.hosts[0] ?? q.
 const hostsText = (lang: string, sites: ReadonlyArray<Site>) =>
   lists(lang).format(sites.map((q) => named(q).host));
 
-/**
- * A site's profile, its box the profile alone: "Default (‹your profile›)"
- * while it remembers none, else the one it remembers, wearing the site's
- * mark. Picking Default forgets it, with the core's Undo.
- */
-export function SiteProfilePicker({ site, label }: { site: string; label: string }) {
-  const s = useStore();
+/** Which profile a site's links get, in words, and Change, which opens the list at its line. */
+export function SiteProfile({ site }: { site: string }) {
   const x = useText();
-  const set = useSetSites();
-  const forget = useForget();
-  const record = s.sites.find((q) => q.ref.site === site);
-  const kept = record?.spec.profile;
-  const yours = activeProfileOf(s.profiles, s.prefs.activeProfile);
-  const shown = shownProfilesOf(s.profiles);
-  const name = (key: string) => profileNameOf(x.t, s.profiles, key);
-  const write = (profile: string) =>
-    void unsaved(set([{ site, profile }])).then((why) => why && s.toast(unsavedToast(why)));
-  const yoursName = yours ? profileName(x.t, yours) : "";
+  const links = useLinks();
+  const show = useShowLinks();
+  const id = `site:${site}` as const;
+  const line = links.one ? undefined : links.lineOf(id);
   return (
-    <Select
-      value={kept ?? ""}
-      onValueChange={(v) =>
-        v === "" || v === null ? record && void forget([named(record)]) : write(v as string)
-      }
-    >
-      <SelectTrigger
-        size="sm"
-        aria-label={label}
-        className={cn("min-w-36", kept !== undefined && "border-site/50 text-site")}
+    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+      <span className={cn(line?.on && "text-site")}>
+        {line === undefined
+          ? links.one
+            ? links.nameOf(links.rest)
+            : x.t("links.byLink")
+          : line.on
+            ? links.nameOf(line.profile)
+            : x.t("links.profileOff", { profile: links.nameOf(line.profile) })}
+      </span>
+      <Button
+        size="xs"
+        variant="outline"
+        aria-label={x.t("links.changeFor", { line: x.name.site(site) })}
+        onClick={() => show(line === undefined ? [] : [id])}
       >
-        <SelectValue>{kept === undefined ? yoursName : name(kept)}</SelectValue>
-      </SelectTrigger>
-      <SelectContent align="start" alignItemWithTrigger={false}>
-        <SelectItem value="">{x.t("sites.default", { value: yoursName })}</SelectItem>
-        <SelectSeparator />
-        {shown.map((p) => (
-          <SelectItem key={p.ref.key} value={p.ref.key}>
-            {profileName(x.t, p)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+        {x.t("links.change")}
+      </Button>
+    </span>
   );
 }
 
 /**
- * "Give a site a profile…" and "Forget all": the first takes a link or
- * a site's name, as the core's site rules read it, and a profile.
+ * "Give a site a profile…" and "Remove all": the first takes a link or
+ * a site's name, as the core's site rules read it, and a profile. `giveRef`:
+ * the first's button, for the focus of a row that goes.
  */
-export function SiteProfileActions() {
+export function SiteProfileActions({ giveRef }: { giveRef?: RefObject<HTMLButtonElement | null> }) {
   const s = useStore();
   const x = useText();
   const set = useSetSites();
   const forget = useForget();
   const [open, setOpen] = useState(false);
-  // Forget all's question, and the button focus goes to once every site forgot.
+  // Remove all's question, and the button focus goes to once every site forgot.
   const [asking, setAsking] = useState(false);
   const forgot = useRef(false);
-  const setFor = useRef<HTMLButtonElement>(null);
+  const own = useRef<HTMLButtonElement>(null);
+  const setFor = giveRef ?? own;
   const [word, setWord] = useState("");
   const [profile, setProfile] = useState<string>();
   const [error, setError] = useState<string>();
@@ -267,7 +251,8 @@ export function SiteProfileActions() {
           </form>
         </PopoverContent>
       </Popover>
-      {s.sites.length ? (
+      {/* One site's row has its own Remove. */}
+      {s.sites.length > 1 || asking ? (
         <Dialog
           open={asking}
           onOpenChange={(o) => {

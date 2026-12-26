@@ -844,6 +844,22 @@ const extractorError = /^\[(?!download\]|gallery-dl\])[^\]]+\]\[error\] /;
 // Whether `e` is the error gallery-dl's words gave Arroxy no reading of.
 const isGeneric = (e: DownloaderError) => e._tag === "engine_error" && e.code === "gallery_dl";
 
+// What a system's error on a file of the run's own means, by its number: any
+// other may pass (`write`).  A name the drive can't hold comes from the site.
+const driveErrors: Readonly<Record<string, readonly [code: string, class_: DownloaderClass]>> = {
+  "Errno 28": ["no_space", backoff],
+  "WinError 112": ["no_space", backoff],
+  "Errno 27": ["file_too_big", final],
+  "Errno 1": ["write_refused", final],
+  "Errno 13": ["write_refused", final],
+  "Errno 30": ["write_refused", final],
+  "WinError 5": ["write_refused", final],
+  "WinError 19": ["write_refused", final],
+  "Errno 36": ["gallery_dl", unreadable],
+  "Errno 63": ["gallery_dl", unreadable],
+  "WinError 123": ["gallery_dl", unreadable],
+  "WinError 206": ["gallery_dl", unreadable],
+};
 // A failed run's error from what it logged: the last error line's class
 // and message, or the last HTTP status a download met or request of one that
 // got no answer.
@@ -855,12 +871,11 @@ export const classifyLog = (
   for (const line of stderr.toReversed()) {
     // An error of a file's own, which ends the run (job.py, `run`): it says
     // nothing of the site, whatever an earlier file met there.
-    if (
-      /\]\[error\] Unable to download data:\s+(?!Connection|gaierror)\w+: \[(?:Errno|WinError) \d+\]/.test(
+    const own =
+      /\]\[error\] Unable to download data:\s+(?!Connection|gaierror)\w+: \[((?:Errno|WinError) \d+)\]/.exec(
         line,
-      )
-    )
-      return engineError("gallery_dl", unreadable, line);
+      );
+    if (own !== null) return engineError(...(driveErrors[own[1]!] ?? ["write", backoff]), line);
     const e = /^\[[^\]]+\]\[error\] (\w+): (.*)$/.exec(line);
     if (e !== null) return classify(e[1]!, e[2]!, now);
     // An extraction that aborts is logged by its message alone, with no class
@@ -878,9 +893,11 @@ export const classifyLog = (
     // What an extractor only warned of before it gave up (common.py,
     // `request`): the site asking to slow down, in trouble or silent, which
     // its last words, as Pinterest's "API request failed", leave out.
-    const passing =
-      /^\[(?!gallery-dl\])[^\]]+\]\[warning\] (.*'(?:429|5\d\d) .*|.*timed out.*)$/.exec(line);
-    if (passing !== null) return classify("HttpError", passing[1]!, now);
+    const warned = /^\[(?!gallery-dl\])[^\]]+\]\[warning\] (.*)$/.exec(line)?.[1];
+    if (warned !== undefined && /'(?:429|5\d\d) /.test(warned))
+      return classify("HttpError", warned, now);
+    const unreached = warned === undefined ? undefined : noAnswerIn(warned);
+    if (unreached !== undefined) return unreached;
     if (line.startsWith("[gallery-dl][error] Unsupported URL"))
       return engineError("unsupported", noReader, line);
   }
@@ -1100,6 +1117,23 @@ const AT_A_WALL = /"GET \/(?:accounts\/login\/|users\/login|challenge(?:\/|\.htm
 // Whether a status refuses the request, where a page past a list's last one
 // may well be not found.
 const refuses = (status: number) => status >= 400 && status !== 404 && status !== 410;
+// A 403 of Pinterest's or Tumblr's API, as `-v` logs it, and its host.  Their
+// readers (pinterest.py, tumblr.py) end with words that don't name it, or break
+// on the page that came with it.
+const REFUSED_BY_API =
+  /^\[urllib3\.connectionpool\]\[debug\] https:\/\/(api\.tumblr\.com|(?:[\w-]+\.)?pinterest\.[a-z.]+):\d+ ".*" 403\b/;
+// What such a 403 means, `answer` being the first line of what Pinterest sent
+// with it: the reason it words, as an error's `message`; a request it no longer
+// takes, which a newer gallery-dl may word anew; else a connection turned away,
+// which another downloader may still get past.
+const refusedByApi = (host: string, answer = ""): DownloaderError => {
+  const raw = `'403 Forbidden' for 'https://${host}/'`;
+  const words = /"message":\s*"([^"\\]+)/.exec(answer)?.[1];
+  if (words !== undefined) return classify("AbortExtraction", words);
+  if (answer.startsWith("Invalid Resource Request"))
+    return engineError("gallery_dl", unreadable, `${raw}: Invalid Resource Request`);
+  return engineError("sign_in", { _tag: "downloader", why: "turned_away" }, raw);
+};
 // Whether a line is what `-v` adds that is no one's error: a debug line, or
 // a traceback's, the last of which names the exception again.  Kept out of
 // a run's stderr, so its error reads as without `-v` and no request's URL,
@@ -1121,7 +1155,8 @@ const verboseOnly = () => {
 // lines once the process ends.  `requests`: a probe's, raised by each
 // response its verbose log shows, and told each wait it announces; with it,
 // `refused` says whether the last request of the run was refused or got no
-// answer.
+// answer, and `byApi`, set only where that was a 403 of Pinterest's or Tumblr's
+// API, what it means (`refusedByApi`).
 const runOnce = <E>(
   spawner: Spawner["Service"],
   command: Command,
@@ -1137,6 +1172,8 @@ const runOnce = <E>(
     const out: Array<string> = [];
     let printed = false;
     let refused = false;
+    let apiHost: string | undefined;
+    let byApi: DownloaderError | undefined;
     const take = (l: string) =>
       Effect.suspend(() => {
         if (isChallenge(l)) return Effect.sync(() => void held.push(l));
@@ -1150,8 +1187,12 @@ const runOnce = <E>(
           const response = requests === undefined ? null : RESPONSE.exec(l);
           if (response !== null) {
             refused = refuses(Number(response[1])) || AT_A_WALL.test(l);
+            apiHost = REFUSED_BY_API.exec(l)?.[1];
+            byApi = apiHost === undefined ? undefined : refusedByApi(apiHost);
             return requests!.one;
           }
+          const answer = /^\[pinterest\]\[debug\] Server response: (.*)$/.exec(l)?.[1];
+          if (apiHost !== undefined && answer !== undefined) byApi = refusedByApi(apiHost, answer);
           if (UNANSWERED.test(l)) refused = true;
           const wait = waitOf(l);
           return Effect.andThen(
@@ -1164,7 +1205,7 @@ const runOnce = <E>(
       { concurrency: "unbounded" },
     );
     for (const l of arrayLines(out)) yield* take(l);
-    return { exit, stderr, held, printed, refused };
+    return { exit, stderr, held, printed, refused, ...(byApi === undefined ? {} : { byApi }) };
   });
 // How gallery-dl goes out as a browser: Firefox's headers and TLS ciphers.
 const AS_BROWSER = ["-o", "browser=firefox"];
@@ -1175,6 +1216,7 @@ type Ran = {
   readonly held: ReadonlyArray<string>;
   readonly printed: boolean;
   readonly refused: boolean;
+  readonly byApi?: DownloaderError;
 };
 const pause = (run: Run) =>
   Effect.gen(function* () {
@@ -1328,14 +1370,16 @@ const runJsonRaw = <E>(
     // What the extractor logged, where Arroxy knows its words: read as if
     // the run exited 0, so no exit bits stand in for words.
     const known = classifyLog(ran.stderr, 0);
-    if (failed !== undefined) {
-      // An error gallery-dl's words say nothing of, as TikTok's profile
-      // reader's "could not extract rehydration data" after it logged the
-      // site's status, is the logged error's.
-      const e = classify(str(failed.kwdict, "error") ?? "", str(failed.kwdict, "message") ?? "");
-      return yield* Effect.fail(isGeneric(e) && !isGeneric(known) ? known : e);
-    }
-    if (ran.exit !== 0) return yield* Effect.fail(classifyLog(ran.stderr, ran.exit));
+    // An error gallery-dl's words say nothing of, as TikTok's profile
+    // reader's "could not extract rehydration data" after it logged the
+    // site's status, is the logged error's, else the refusal's it left out.
+    const told = (e: DownloaderError) =>
+      !isGeneric(e) ? e : !isGeneric(known) ? known : (ran.byApi ?? e);
+    if (failed !== undefined)
+      return yield* Effect.fail(
+        told(classify(str(failed.kwdict, "error") ?? "", str(failed.kwdict, "message") ?? "")),
+      );
+    if (ran.exit !== 0) return yield* Effect.fail(told(classifyLog(ran.stderr, ran.exit)));
     const logged = emptied ? ran.stderr.findLast((l) => extractorError.test(l)) : undefined;
     if (logged !== undefined && !found) {
       if (!isGeneric(known)) return yield* Effect.fail(known);

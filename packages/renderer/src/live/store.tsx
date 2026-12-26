@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import type { OffParts } from "@arroxy/contract/areas";
 import { FindPage, WriteReport as WriteReportDef } from "@arroxy/contract/calls";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
@@ -19,10 +20,13 @@ import {
   AddRecord,
   FeedbackRecord,
   GoBackRecord,
+  GotProjected,
   ResetRecord,
   ImportRecord,
+  LogLine,
   NotesRecord,
   SitePageRecord,
+  LyricsRecord,
   ResultRecord,
   TaskRecord,
 } from "@arroxy/contract/records";
@@ -38,6 +42,7 @@ import {
   popularQuery,
   kindUses,
   usesQuery,
+  offParts,
 } from "@arroxy/client/names";
 import { thumbnails } from "@arroxy/client/thumbnail";
 import type {
@@ -51,6 +56,7 @@ import type {
   FeedbackRead,
   VoteRead,
   ImportRead,
+  Lyrics,
   GoBackRead,
   ResetRead,
   Listed,
@@ -71,6 +77,7 @@ import type {
   SitePage,
   Store,
   Task,
+  WholeTask,
   Toast,
   TypeDefaults,
   WriteReport,
@@ -80,7 +87,7 @@ import { AddGone } from "./addGone";
 import { bridge } from "./bridge";
 import { liveExplore } from "./explore";
 import { playBase, reachOf } from "./reach";
-import { sendAdd } from "../view/added";
+import { onlyAdded, sendAdd } from "../view/added";
 import { finishedUnder } from "../view/downloads";
 import { skipsOf, unsaved, unsavedToast } from "../view/refused";
 import { heldPrefs } from "./heldPrefs";
@@ -88,7 +95,7 @@ import { lastShown } from "../view/theme";
 
 // The watches every window keeps: each record type a screen reads, all of it.
 const base = {
-  tasks: { _tag: "task", where: {} },
+  tasks: { _tag: "task", where: { quietLookUp: false } },
   queue: { _tag: "queue" },
   // Removed profiles too: Profiles shows them on request and restores them.
   profiles: { _tag: "profile", where: { state: ["active", "removed"] } },
@@ -104,6 +111,10 @@ const base = {
   // None where the core has no feedback address.
   votes: { _tag: "vote" },
 } as const;
+
+// The other tasks, those that wait quietly, such as the links of a paste: on their own, as the
+// core may take a minute to read a paste of thousands, which no window waits for.
+const quiet = { _tag: "task", where: { quietLookUp: true } } as const;
 
 const records = <T,>(s: LiveState, name: keyof typeof base) =>
   [...(s.sets[name]?.records.values() ?? [])] as unknown as ReadonlyArray<T>;
@@ -161,6 +172,8 @@ const devicePrefs = [
   "closeToTray",
   "hotkeyOn",
   "hotkey",
+  "downloadsSide",
+  "downloadsPosition",
 ] as const satisfies ReadonlyArray<Pref>;
 
 const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
@@ -178,6 +191,8 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     clipboardWatch: boolean;
     notifications: boolean;
     closeToTray: boolean;
+    downloadsSide: string;
+    downloadsPosition: string;
     hotkeyOn: boolean;
     hotkey: NonNullable<Prefs["hotkey"]>;
     zoom: number;
@@ -202,6 +217,10 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     hotkeyOn: spec.hotkeyOn ?? d?.shipped.hotkeyOn ?? false,
     hotkey: spec.hotkey ?? d?.shipped.hotkey,
     searchEngine: engine ?? shippedEngine,
+    // A side or a position a newer core has is the one Arroxy ships.
+    downloadsSide: (spec.downloadsSide ?? d?.shipped.downloadsSide) === "left" ? "left" : "right",
+    downloadsPosition:
+      (spec.downloadsPosition ?? d?.shipped.downloadsPosition) === "over" ? "over" : "beside",
     userSet: new Set<Pref>([
       ...devicePrefs.filter((k) => spec[k] !== undefined),
       ...(engine === null ? [] : (["searchEngine"] as const)),
@@ -249,6 +268,7 @@ const core = () => {
   if (opened) return opened;
   const l = live(reachOf());
   for (const [name, of] of Object.entries(base)) l.follow(name, of);
+  l.follow("quiet", quiet, "filling");
   return (opened = l);
 };
 const pictures = thumbnails((ref) => core().call("get", { ref }));
@@ -365,9 +385,44 @@ const deviceOf = (s: LiveState) =>
   records<Device>(s, "devices").find((d) => (d.ref as { id?: string }).id === s.device);
 const none: ReadonlyArray<string> = [];
 
+// Whether some of the quiet tasks are still to come.
+const tasksComing = (s: LiveState) =>
+  s.sets["quiet"] === undefined || s.sets["quiet"].filling === true;
+// One that a Download takes moves from one watch to the other, whose newer copy counts while both
+// hold it; for a moment neither may.
+const tasksOf = (s: LiveState): ReadonlyArray<Task> => {
+  const own = s.sets["tasks"]?.records;
+  return [
+    ...records<Task>(s, "tasks"),
+    ...([...(s.sets["quiet"]?.records ?? [])] as unknown as ReadonlyArray<[string, Task]>).flatMap(
+      ([k, t]) => (own?.has(k) ? [] : [t]),
+    ),
+  ];
+};
+
+const resumeAdd = (t: Task | undefined) => t?.actions.find((a) => a.code === "resume_add");
+// How many downloads each add's pause holds, by the add, worked out once for
+// each change of the tasks.
+const heldCounts = (() => {
+  let of: ReadonlyArray<unknown> = [];
+  let counts: ReadonlyMap<string, number> = new Map();
+  return (s: LiveState) => {
+    const now = [s.sets["tasks"], s.sets["quiet"]];
+    if (now.some((w, i) => w !== of[i]) || of.length === 0) {
+      const next = new Map<string, number>();
+      for (const t of tasksOf(s))
+        if (resumeAdd(t) !== undefined) next.set(t.add, (next.get(t.add) ?? 0) + 1);
+      of = now;
+      counts = next;
+    }
+    return counts;
+  };
+})();
+
 // The window's connection: ready only once every base watch has its first
-// snapshot, so no screen shows a record missing; failed when the core
-// refuses one, as a window without it can't work.
+// snapshot, so no screen shows a record missing, but for the quiet tasks
+// (`Store.tasksComing`); failed when the core refuses one, as a window
+// without it can't work.
 const connectionOf = (s: LiveState): Connection => {
   if (s.connection._tag !== "ready") return s.connection;
   const sets = Object.keys(base).map((n) => s.sets[n]);
@@ -397,6 +452,7 @@ const shell: Shell | undefined = shellBridge && {
   hotkey: shellBridge.hotkey,
   notifications: shellBridge.notifications,
   versions: shellBridge.versions,
+  showLogs: shellBridge.showLogs,
 };
 
 /**
@@ -426,12 +482,16 @@ const storeOf = (c: Held, s: LiveState): Store => {
   return made.store;
 };
 
+// The UTC day, as usage reports count, this window last said Explore was opened.
+let exploreTold = "";
+
 const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
   const { prefs: held, toasts, setToasts, engine, setEngine, copied, setCopied, offered } = own;
   const explore = liveExplore();
   const device = deviceOf(s);
   const votes = records<VoteRead>(s, "votes")[0];
-  const call = (method: string, payload: unknown) => l.call(method, payload);
+  const call = (method: string, payload: unknown, stop?: AbortSignal) =>
+    l.call(method, payload, stop);
   const adding = (payload: unknown, quiet: boolean, shows?: ReadonlyArray<string>) => {
     const p = payload as AddPayload;
     const copied = p.inputs.filter((i) => i._tag === "link" && offered.delete(i.url));
@@ -442,11 +502,15 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       new Set(shows),
     );
   };
-  const tasks = [...records<Task>(s, "tasks")].sort((a, b) =>
-    String(b.added.at).localeCompare(String(a.added.at)),
+  // Those of one add, in the order of its links.
+  const tasks = [...tasksOf(s)].sort(
+    (a, b) =>
+      String(b.added.at).localeCompare(String(a.added.at)) ||
+      (a.inputIndex ?? 0) - (b.inputIndex ?? 0),
   );
   return {
     tasks,
+    ...(tasksComing(s) ? { tasksComing: true as const } : {}),
     queue: ([...(s.sets["queue"]?.records.values() ?? [])][0] as Queue | undefined) ?? noQueue,
     profiles: records<Profile>(s, "profiles"),
     profileGroups: records<ProfileGroup>(s, "profileGroups"),
@@ -488,7 +552,8 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       if (method === "add") {
         const quiet = o?.quiet ?? false;
         const { ids, add, skipped, said, unknown } = await adding(payload, quiet, o?.shows);
-        if (said && !quiet) setToasts((ts) => [...ts, { id: nextToast++, ...said }]);
+        if (said && !quiet && !(o?.listed && onlyAdded(said)))
+          setToasts((ts) => [...ts, { id: nextToast++, ...said }]);
         return {
           dryRun: false,
           results: [],
@@ -527,8 +592,16 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       read(ResetRecord, await call("get", { ref: { _tag: "reset_arroxy" } })) as ResetRead,
     notes: async (language) =>
       read(NotesRecord, await call("get", { ref: { _tag: "notes", language } })) as NotesRead,
+    logs: async () => {
+      const r = read(
+        GotProjected,
+        await call("get", { ref: { _tag: "diagnostics" }, fields: ["log"] }),
+      );
+      const { log } = r.fields as { readonly log?: ReadonlyArray<unknown> };
+      return (log ?? []).map((l) => read(LogLine, l));
+    },
     getTask: async (id) =>
-      read(TaskRecord, await call("get", { ref: { _tag: "task", id } })) as Task,
+      read(TaskRecord, await call("get", { ref: { _tag: "task", id } })) as WholeTask,
     taskRevisions: async (ids) => {
       const out = new Map<string, string>();
       for (let after: string | undefined, first = true; first || after !== undefined;) {
@@ -566,6 +639,13 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
           },
         }),
       ) as SitePage,
+    exploreOpened: () => {
+      const today = new Date().toISOString().slice(0, 10);
+      if (device === undefined || exploreTold === today) return;
+      exploreTold = today;
+      // Lost, it is one mark less: nothing of the person's waits on it.
+      call("edit", { batch: [{ ref: device.ref, patch: { opened: "explore" } }] }).catch(() => {});
+    },
     pageRows: async (of, after) => {
       const found = read(
         FindPage,
@@ -627,6 +707,7 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
         ...(paths.media === undefined ? {} : { media: url(paths.media) }),
         duration: paths.duration,
         ...(paths.live === true ? { live: true as const } : {}),
+        ...(paths.pictures === undefined ? {} : { pictures: paths.pictures }),
         captions: paths.captions.map((c) => ({
           language: c.language,
           label: c.label,
@@ -636,6 +717,12 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
     },
     getResult: async (id) =>
       read(ResultRecord, await call("get", { ref: { _tag: "result", id } })) as Result,
+    getLyrics: async (id) => {
+      const r = await call("get", { ref: { _tag: "lyrics", result: id } });
+      return (r as { _tag?: unknown })._tag === "absent"
+        ? undefined
+        : (read(LyricsRecord, r) as Lyrics);
+    },
     resultsUnder: async (lists, narrowed) => {
       const out = new Set<string>();
       const of = finishedUnder(lists, narrowed);
@@ -661,7 +748,7 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       }
       return [...out];
     },
-    plan: async (p) => read(PlanAnswer, await call("plan", p)) as Plan,
+    plan: async (p, stop) => read(PlanAnswer, await call("plan", p, stop)) as Plan,
     edit: async (items, o) => {
       const r = reportOf(
         await call("edit", { batch: items, ...(o?.dryRun ? { dryRun: true } : {}) }),
@@ -825,6 +912,68 @@ export function useRefSets(refs: ReadonlyArray<unknown>, only?: "actions") {
   );
 }
 
+/**
+ * `t`, held by its add's pause, with how many downloads that pause holds now
+ * on its add's Resume, which its status line reads too.  The core doesn't
+ * send a download again because others left or joined that pause
+ * (ARCHITECTURE.md, Contract and handshake), so the count its record carries
+ * is as old as the record; the window holds every download not over yet, and
+ * counts those whose own record offers that Resume.
+ */
+export function useHeldNow<T extends Task | undefined>(t: T): T {
+  const l = useCore();
+  const held = resumeAdd(t);
+  const add = held?.reach && t?.add;
+  const count = useSyncExternalStore(l.subscribe, () => {
+    const s = l.get();
+    return add === undefined || tasksComing(s) ? undefined : heldCounts(s).get(add);
+  });
+  return useMemo(() => {
+    if (!t || !held?.reach || count === undefined || count === held.reach.count) return t;
+    const now = { ...held, reach: { ...held.reach, count } };
+    return { ...t, actions: t.actions.map((a) => (a === held ? now : a)) };
+  }, [t, held, count]);
+}
+
+/** Which downloads a set holds, and what the core offers of them: what `useMatches` gives. */
+export type Matches = {
+  readonly ids: ReadonlySet<string>;
+  /** How many it holds, those in the section `done` too, which `ids` leaves out; none where it was refused before it answered. */
+  readonly total: number | undefined;
+  readonly actions: ReadonlyArray<Action>;
+  /** Why the core refused it, such as a core too old for one of its filters; `ids` is empty then. */
+  readonly refused: { readonly code: string; readonly message: string } | undefined;
+};
+/**
+ * Which downloads the set `of` of tasks holds, how many, and what the core offers of
+ * them, kept current while the calling screen shows them, for a caller that has their
+ * records from elsewhere: the core works out none, so even thousands come soon.
+ * `ids` leaves out those in the section `done`, as a watch does; `total` and `actions`
+ * are the whole set's. Undefined until it has answered, and while `of` is undefined.
+ */
+export function useMatches(of: object | undefined): Matches | undefined {
+  const l = useCore();
+  const name = of === undefined ? undefined : refName(of, "actions");
+  useEffect(
+    () => (name === undefined || of === undefined ? undefined : l.follow(name, of, "actions")),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of`
+    [l, name],
+  );
+  const set = useSyncExternalStore(l.subscribe, () =>
+    name === undefined ? undefined : l.get().sets[name],
+  );
+  return useMemo(
+    () =>
+      set && {
+        ids: new Set([...(set.names ?? [])].map((k) => (JSON.parse(k) as { id: string }).id)),
+        total: set.total,
+        actions: (set.actions ?? []) as ReadonlyArray<Action>,
+        refused: set.refused,
+      },
+    [set],
+  );
+}
+
 /** A set read a page at a time and kept current: what `usePaged` gives. */
 export type Paged<T> = {
   /** The records read so far, with every change since, in no order. */
@@ -973,6 +1122,52 @@ export function useCountsOnce(
 }
 
 /**
+ * Every record `of` names, read with `find` a page at a time, and again
+ * whenever `changes` does; undefined until the first read is whole, or while
+ * `of` is undefined, the last read while the next is on its way, and null when
+ * the core refuses it.  For a set the core serves by `find` alone, such as
+ * one result's passages, which a watch doesn't carry: `changes` is what moves
+ * when they do, such as their result's revision.
+ */
+export function useRead<T>(
+  of: object | undefined,
+  changes: unknown,
+): ReadonlyArray<T> | null | undefined {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useRead outside StoreProvider");
+  const l = c.core;
+  const key = of === undefined ? undefined : refKey([of, changes]);
+  const [got, setGot] = useState<ReadonlyArray<T> | null>();
+  useEffect(() => {
+    if (of === undefined || key === undefined) return;
+    let stale = false;
+    const read = async () => {
+      const all: Array<T> = [];
+      let after: unknown;
+      do {
+        const page = { limit: PAGE, ...(after === undefined ? {} : { after }) };
+        const r = (await l.call("find", { of, page })) as {
+          readonly records?: ReadonlyArray<T>;
+          readonly next?: unknown;
+        };
+        all.push(...(r.records ?? []));
+        after = r.next;
+      } while (!stale && after !== undefined);
+      return all;
+    };
+    read().then(
+      (all) => stale || setGot(all),
+      () => stale || setGot(null),
+    );
+    return () => {
+      stale = true;
+    };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `of` and `changes`
+  }, [l, key]);
+  return key === undefined ? undefined : got;
+}
+
+/**
  * The sites Explore's Home offers past the ones you download from, as the
  * core serves them, read once when the caller mounts: undefined until the
  * core answers, and none when the find is refused.
@@ -1005,6 +1200,12 @@ export function usePopular(): ReadonlyArray<HomeSite> | undefined {
  */
 export function useOff(): ReadonlySet<string> | undefined {
   return useLiveNames().off;
+}
+
+/** What the areas the core turns off own (client `offParts`), for a control that lists choices or their values. */
+export function useOffParts(): OffParts {
+  const { off } = useLiveNames();
+  return useMemo(() => offParts(off === undefined ? {} : { off }), [off]);
 }
 
 /**
@@ -1088,12 +1289,12 @@ export function useFollowed(): ReadonlyArray<Followed> | undefined {
  * The name Library gives the list `key` names (its item record's message),
  * followed while the calling component shows it, for the downloads a list
  * made once its own task is gone, which no task record names any more;
- * undefined with no key, until the core's first snapshot, or for a list
- * Library doesn't know.
+ * null for a list Library has no name for or the core refuses to read, and
+ * undefined with no key or until the core has answered.
  */
 export function useListName(
   key: { readonly site: string; readonly id: string } | undefined,
-): string | undefined {
+): string | null | undefined {
   const c = useContext(Ctx);
   if (!c) throw new Error("useListName outside StoreProvider");
   const l = c.core;
@@ -1110,9 +1311,10 @@ export function useListName(
   const set = useSyncExternalStore(l.subscribe, () =>
     name === undefined ? undefined : l.get().sets[name],
   );
-  if (set === undefined || set.refused !== undefined) return undefined;
+  if (set === undefined) return undefined;
+  if (set.refused !== undefined) return null;
   const r = [...set.records.values()][0] as { readonly message?: unknown } | undefined;
-  return typeof r?.message === "string" ? r.message : undefined;
+  return typeof r?.message === "string" ? r.message : null;
 }
 
 const tasksIn = (sets: ReadonlyArray<LiveState["sets"][string]>): ReadonlyArray<Task> =>
@@ -1130,14 +1332,16 @@ const tasksIn = (sets: ReadonlyArray<LiveState["sets"][string]>): ReadonlyArray<
  * holds, such as the list a task was picked in, or the caller's last watch
  * held, and `complete` is false: a named task missing then may still come.
  * After it, this watch alone says which tasks there are;
- * a record's copy is the newest the window holds, whichever watch sent it
- * (live.ts, `newest`). `reading`: the core has neither answered this watch
+ * a record's copy is the newest the window holds of its cut, whichever watch
+ * sent it (live.ts, `newest`). `reading`: the core has neither answered this watch
  * nor refused it.
  */
 export function useNamedTasks(where: {
   readonly ids?: ReadonlyArray<string>;
   readonly add?: ReadonlyArray<string>;
   readonly quietLookUp?: boolean;
+  /** Each with its resolved choices too, which the list otherwise leaves out. */
+  readonly whole?: true;
 }): {
   readonly tasks: ReadonlyArray<Task>;
   readonly complete: boolean;
@@ -1155,9 +1359,10 @@ export function useNamedTasks(where: {
       ...(where.quietLookUp === undefined ? {} : { quietLookUp: where.quietLookUp }),
     },
   };
-  const name = `named ${refKey(of)}`;
+  const as = where.whole ? "whole" : undefined;
+  const name = `named ${as ?? ""} ${refKey(of)}`;
   useEffect(
-    () => (named ? l.follow(name, of) : undefined),
+    () => (named ? l.follow(name, of, as) : undefined),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of`
     [l, name, named],
   );
@@ -1209,11 +1414,31 @@ export function useNamedTasks(where: {
 }
 
 /**
- * The records a question's `listed` ref names, in listing order, followed
- * while the calling screen shows them; undefined until the core's first
- * snapshot. Re-renders the caller only when they change.
+ * `t` with its resolved choices, which no list's tasks carry, kept current
+ * while the calling screen shows it; `t` as given until they are in, which
+ * `isWhole` tells.
  */
-export function useListed(of: unknown): ReadonlyArray<Listed> | undefined {
+export function useWholeTask(t: Task): Task {
+  const l = useCore();
+  const { id } = t.ref;
+  const name = `whole ${id}`;
+  useEffect(() => l.follow(name, { _tag: "task", id }, "whole"), [l, name, id]);
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  const [own] = set?.records.values() ?? [];
+  return (own as unknown as Task | undefined) ?? t;
+}
+
+/**
+ * The records a question's `listed` ref names, in listing order, followed
+ * while the calling screen shows them; undefined until all of the core's
+ * first snapshot is in. `coming`, of a long list until then: the first of
+ * them, to show and never to act on, since the rest are not known.
+ * Re-renders the caller only when they change.
+ */
+export function useListed(of: unknown): {
+  readonly listed: ReadonlyArray<Listed> | undefined;
+  readonly coming: ReadonlyArray<Listed> | undefined;
+} {
   const c = useContext(Ctx);
   if (!c) throw new Error("useListed outside StoreProvider");
   const l = c.core;
@@ -1221,32 +1446,89 @@ export function useListed(of: unknown): ReadonlyArray<Listed> | undefined {
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of`
   useEffect(() => l.follow(name, of as object), [l, name]);
   const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
-  return useMemo(
-    () =>
-      set === undefined
-        ? undefined
-        : ([...set.records.values()] as unknown as ReadonlyArray<Listed>),
-    [set],
-  );
+  return useMemo(() => {
+    const all = (of: ReadonlyMap<string, unknown>) =>
+      [...of.values()] as unknown as ReadonlyArray<Listed>;
+    if (set === undefined) return { listed: undefined, coming: undefined };
+    return set.coming === undefined
+      ? { listed: all(set.records), coming: undefined }
+      : { listed: undefined, coming: all(set.coming) };
+  }, [set]);
 }
 
 /**
  * The result `id` names as the core holds it now, followed while the calling
  * component shows it: undefined until the watch's first snapshot is live, or
- * when the core refuses the watch; null once the result isn't there.
+ * when the core refuses the watch, or for no `id`; null once the result isn't there.
  */
-export function useResultNow(id: string): Result | null | undefined {
+export function useResultNow(id: string | undefined): Result | null | undefined {
   const c = useContext(Ctx);
   if (!c) throw new Error("useResultNow outside StoreProvider");
   const l = c.core;
   const of = { _tag: "result", id };
-  const name = `result ${refKey(of)}`;
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `id`
-  useEffect(() => l.follow(name, of), [l, name]);
-  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  const name = id === undefined ? undefined : `result ${refKey(of)}`;
+  useEffect(
+    () => (name === undefined ? undefined : l.follow(name, of)),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `id`
+    [l, name],
+  );
+  const set = useSyncExternalStore(l.subscribe, () =>
+    name === undefined ? undefined : l.get().sets[name],
+  );
   return set === undefined || set.refused !== undefined
     ? undefined
     : (([...set.records.values()][0] as unknown as Result | undefined) ?? null);
+}
+
+/**
+ * The adds of the paste a window finds as it opens, by key, and how many
+ * links each holds, until `usePaste` has them: the core works out a paste of
+ * thousands for seconds, and gives its links at once. None where none waits.
+ */
+export function usePasteComing(): ReadonlyMap<string, number> {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("usePasteComing outside StoreProvider");
+  const l = c.core;
+  const read = usePasteRead();
+  const device = useSyncExternalStore(l.subscribe, () => l.get().device);
+  const [found, setFound] = useState<ReadonlyMap<string, number>>(noLinks);
+  useEffect(() => {
+    if (device === undefined || read) return;
+    let stale = false;
+    const of = { _tag: "add", where: { device: [device], offersDownload: true } };
+    l.call("find", { of, fields: ["spec.inputs"], page: { limit: PAGE } }).then(
+      (r) => {
+        const { projected = [] } = r as {
+          readonly projected?: ReadonlyArray<{
+            readonly ref: { readonly key: string };
+            readonly fields: { readonly [f: string]: ReadonlyArray<unknown> | undefined };
+          }>;
+        };
+        const links = projected.map(
+          (a) => [a.ref.key, a.fields["spec.inputs"]?.length ?? 0] as const,
+        );
+        if (!stale) setFound(new Map(links));
+      },
+      // Without it the paste shows once `usePaste` has it.
+      () => {},
+    );
+    return () => {
+      stale = true;
+    };
+  }, [l, device, read]);
+  return read ? noLinks : found;
+}
+const noLinks: ReadonlyMap<string, number> = new Map();
+
+/** Whether the core has answered the watch `usePaste` follows, so that no paste there means none. */
+export function usePasteRead(): boolean {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("usePasteRead outside StoreProvider");
+  const l = c.core;
+  return useSyncExternalStore(l.subscribe, () => {
+    const { device, sets } = l.get();
+    return sets[`paste ${device}`] !== undefined;
+  });
 }
 
 /**
