@@ -583,14 +583,42 @@ it.effect(
 );
 
 it.effect(
-  "remove hides a profile, moves the devices using it to 1080p video, switches off the lines that gave it to a site's links or to music, and Undo puts them all back, as it does a line removed while its profile is hidden",
+  "remove hides a profile, moves the devices using it to 1080p video, switches off the lines that gave it to a site's links or to music, and Undo puts them all back, as it does a line removed while its profile is hidden; whoever shows how many devices use a profile hears each that gains or loses one",
   () =>
     Effect.gen(function* () {
-      const { settings, device, profile, remove, setActive, run, record, site, one, siteRecord } =
-        yield* setup;
+      const {
+        settings,
+        device,
+        profile,
+        remove,
+        setActive,
+        run,
+        record,
+        site,
+        one,
+        siteRecord,
+        hub,
+      } = yield* setup;
       yield* profile("mine", { new: true, name: "Mine" });
       yield* profile("other", { new: true, name: "Other" });
-      yield* setActive("mine");
+      // The profiles `act` tells of; the setting logged after ends the read.
+      const heard = <A, E>(act: Effect.Effect<A, E>) =>
+        Effect.gen(function* () {
+          const from = hub.current();
+          const did = yield* act;
+          yield* hub.publish({ type: "setting", key: "route" });
+          const told = yield* Stream.runCollect(
+            Stream.takeUntil(
+              (yield* hub.since(from))!,
+              (e) => "change" in e && e.change.key === "route",
+            ),
+          );
+          const profiles = [...told].flatMap((e) =>
+            "change" in e && e.change.type === "profile" ? [e.change.key] : [],
+          );
+          return { did, profiles: [...new Set(profiles)].sort() };
+        });
+      expect((yield* heard(setActive("mine"))).profiles).toEqual(["builtin.1080p", "mine"]);
       const music = { _tag: "setting", key: "music_profile" } as const;
       yield* one([{ ref: music, patch: { value: { profile: "mine", on: true } } }]);
       yield* site("instagram", "mine");
@@ -612,7 +640,8 @@ it.effect(
       expect(Result.isSuccess(decodeStrict(AnyRecord, dev))).toBe(true);
       expect((yield* record("mine")).followers.devices.count).toBe(1);
 
-      const removed = yield* remove("mine");
+      const { did: removed, profiles: moved } = yield* heard(remove("mine"));
+      expect(moved).toContain("builtin.1080p");
       expect(removed.outcome).toBe("hidden");
       expect(removed.notices).toMatchObject([
         {

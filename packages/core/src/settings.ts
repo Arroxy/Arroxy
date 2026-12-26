@@ -2158,7 +2158,13 @@ export const makeSettings = (
         }
         yield* sql`UPDATE settings_devices SET revision = revision + 1 WHERE id = ${id}`;
         changes.push({ type: "device", key: id });
-        if (changed.some((c) => c[0] === "activeProfile")) changes.push(...everyDefaults);
+        const picked = sets.find(([column]) => column === "active_profile");
+        if (picked !== undefined) {
+          changes.push(...everyDefaults);
+          // Each profile's record counts the devices that use it.
+          for (const key of [row.active_profile, picked[1]])
+            if (key !== null) changes.push({ type: "profile", key: String(key) });
+        }
         // The queue's record tells of old Arroxy's look only while no other is picked.
         if (changed.some((c) => lookKeys.includes(String(c[0]))))
           changes.push({ type: "queue", key: "" });
@@ -2206,10 +2212,11 @@ export const makeSettings = (
       // The report tells whoever pressed Remove in a window of that device.
       const sawIt = (id: string) => id === o.who.device && isPersonsClient(o.who.client);
       if (!o.dryRun) {
-        if (successor.removed !== undefined) {
+        // Its record counts the devices that use it, too.
+        if (successor.removed !== undefined || devices.length > 0)
           changes.push({ type: "profile", key: successor.key });
+        if (successor.removed !== undefined)
           yield* profileRow(successor, { removed: null, revision: successor.revision + 1 });
-        }
         yield* profileRow(now, { removed: o.at, revision });
         for (const d of devices) {
           yield* sql`UPDATE settings_devices SET active_profile = ${successor.key},
