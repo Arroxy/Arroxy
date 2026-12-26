@@ -12,7 +12,7 @@
 // `select`s need params no help has.
 
 import { Context } from "effect";
-import type { Field } from "@arroxy/client/schema";
+import type { Field, TypeInfo } from "@arroxy/client/schema";
 import type { Names, Namer } from "@arroxy/client/names";
 import { namer, noNames, profileName } from "@arroxy/client/names";
 import type { Imported } from "@arroxy/contract/codes";
@@ -131,6 +131,8 @@ export type Wording = {
   readonly imported: (report: typeof Imported.strict.Type) => ReadonlyArray<string>;
   /** How a person types a choice: its flag, or its parts' flags. */
   readonly flag: (choice: string) => string;
+  /** The fields each record type's `set` takes, so a command shown is one that runs. */
+  readonly setTakes: SetTakes;
   /** What a value typed for a choice sends, read as its flag reads it on `add` (`answerTyped`). */
   readonly typed: (choice: string, text: string) => unknown;
   /** Why a task isn't moving, from its state's `wait` (`waitText`). */
@@ -145,6 +147,18 @@ export type Wording = {
   readonly tried: (reason: Coded) => ReadonlyArray<string>;
 };
 
+/** The fields `arroxy <noun> set` has a flag for, by the noun's record type; none for one with no `set`. */
+export type SetTakes = (type: string) => ReadonlySet<string>;
+/** What the `set` of each of `types` takes: the fields its records' spec has. */
+export const setTakesOf =
+  (types: ReadonlyArray<TypeInfo>): SetTakes =>
+  (type) =>
+    new Set(
+      types
+        .filter((t) => t.type === type)
+        .flatMap((t) => t.variants.flatMap((v) => v.spec.map((f) => f.key))),
+    );
+
 /** A task state's `wait`, as the CLI reads it off the wire. */
 export type TaskWait = Obj & {
   readonly _tag: string;
@@ -156,8 +170,12 @@ export type TaskWait = Obj & {
 export const measureText = (kind: BytesKind, n: number): string =>
   `${kind === "size" ? formatBytes(language(), n) : formatSpeed(language(), n)} (${n})`;
 
-/** The wording of one core, whose schema served `names` and `choices`. */
-export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wording => {
+/** The wording of one core, whose schema served `names`, `choices` and `types`. */
+export const wordingOf = (
+  names: Names,
+  choices: ReadonlyArray<Field> = [],
+  types: ReadonlyArray<TypeInfo> = [],
+): Wording => {
   // Looked up at each use, so what `inEnglish` asks for reaches every word.
   const en: Translate = (key, values) => wordsFor()(key, values);
   // Built at each use, as `en` is, so a language or a list is worded in the
@@ -308,6 +326,7 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
     },
     imported: (report) => importedText(en, language(), report, named()),
     flag: (choice) => flagHint(choices, choice),
+    setTakes: setTakesOf(types),
     typed: (choice, text) => answerTyped(choices, choice, text),
     sleepWaits: (queue) =>
       sleepWaitsText(en, queue as unknown as Parameters<typeof sleepWaitsText>[1]) || undefined,

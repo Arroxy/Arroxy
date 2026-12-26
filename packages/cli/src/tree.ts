@@ -86,6 +86,8 @@ import {
   plainWording,
   recordName,
   rowLength,
+  type SetTakes,
+  setTakesOf,
   siteRecordLine,
   signInLine,
   type TaskWait,
@@ -447,6 +449,8 @@ interface NounCommands {
   readonly paramKeysOf: (code: string) => ReadonlyArray<string>;
   /** The subcommand an action's code is, as `verbOf` names it. */
   readonly verb: (code: string) => string;
+  /** What its `set` takes, for `callCommand`; nothing of another type's. */
+  readonly setTakes: SetTakes;
 }
 // An action's command's flags: its params', then the filters'.
 const actionFlags = (t: TypeInfo, params: ReadonlyArray<Field>) => {
@@ -460,6 +464,7 @@ const nounCommands = (t: TypeInfo): NounCommands => ({
   paramFlagsOf: (code) => actionFlags(t, t.actions.find((a) => a.code === code)?.params ?? []).own,
   paramKeysOf: (code) => (t.actions.find((a) => a.code === code)?.params ?? []).map((f) => f.key),
   verb: (code) => verbOf(t, code),
+  setTakes: setTakesOf([t]),
 });
 // An action's subcommand: its code in kebab case, less a last word that
 // repeats the noun it sits under (`profile duplicate`, not
@@ -654,7 +659,7 @@ const commandText = (
       ? undefined
       : (p.from ?? (sends(keys) === 1 ? undefined : "own"));
   if (sends(keys, from) > 1 && p.action["call"] !== undefined)
-    return callCommand(p.action["call"] as Obj);
+    return callCommand(p.action["call"] as Obj, n.setTakes);
   // A file, a folder or a speed the action asks for is the person's to give:
   // its flag is shown with a placeholder, so the command shown is one that runs.
   const asks = [
@@ -697,7 +702,7 @@ const lineCommand = (
 ) =>
   reportCommand(p.action) ??
   (n.own.has(n.verb(String(p.action["code"]))) && p.action["call"] !== undefined
-    ? callCommand(p.action["call"] as Obj)
+    ? callCommand(p.action["call"] as Obj, n.setTakes)
     : commandText(noun, ref, n, p, all));
 
 /**
@@ -709,7 +714,7 @@ export const offeredCommand = (view: SchemaView, record: Obj, action: Obj): stri
   const all = placesOf(record);
   const p = all.find((q) => q.action === action);
   return t === undefined || p === undefined
-    ? callCommand(action["call"] as Obj)
+    ? callCommand(action["call"] as Obj, setTakesOf(view.types))
     : lineCommand(nounOf(t.type), record["ref"] as Obj, nounCommands(t), p, all);
 };
 
@@ -3098,7 +3103,7 @@ const encoderLines = (
   const acts = placesOf(queue);
   const command = (p: Placed) =>
     queueType === undefined
-      ? callCommand(p.action["call"] as Obj)
+      ? callCommand(p.action["call"] as Obj, setTakesOf(view.types))
       : commandText("queue", queue["ref"] as Obj, nounCommands(queueType), p, acts);
   const lines: Array<string> = [];
   for (const row of rows) {

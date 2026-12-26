@@ -19,6 +19,7 @@ import {
   Headline,
   noticeLines,
   Offered,
+  type SetTakes,
   type Wording as Words,
   Wording,
 } from "./words.ts";
@@ -469,7 +470,8 @@ export const actionText = (w: Words, a: Obj, shown?: string) => {
   const action = w.code("action", a as Coded);
   if (appOnly(a)) return say("report.actionInApp", { action });
   const command =
-    shown ?? (a["call"] === undefined ? reportCommand(a) : callCommand(a["call"] as Obj));
+    shown ??
+    (a["call"] === undefined ? reportCommand(a) : callCommand(a["call"] as Obj, w.setTakes));
   return command === undefined ? action : say("report.actionRun", { action, command });
 };
 
@@ -663,9 +665,10 @@ export const appOnly = (a: Obj) =>
 // The command that does what a call does: an edit that sets
 // one record's plain fields, unguarded by a revision, as that record's
 // `set` with a flag per field (`arroxy device set d1 --active-profile
-// work`), a setting's unsetting as `arroxy setting unset`, and any other as
-// `arroxy call`, the call whole.
-export const callCommand = (call: Obj) => {
+// work`), where `set` takes them all (`takes`, by record type), a setting's
+// unsetting as `arroxy setting unset`, and any other, such as one that starts
+// a download over, as `arroxy call`, the call whole.
+export const callCommand = (call: Obj, takes: SetTakes) => {
   const batch = call["_tag"] === "edit" ? (call["batch"] as ReadonlyArray<Obj> | undefined) : [];
   const item = batch?.length === 1 ? batch[0] : undefined;
   const ref = item?.["ref"] as Obj | undefined;
@@ -688,7 +691,7 @@ export const callCommand = (call: Obj) => {
     call["atomic"] === undefined &&
     words.length === 1 &&
     Object.keys(patch).length > 0 &&
-    Object.values(patch).every(plain)
+    Object.entries(patch).every(([k, v]) => plain(v) && takes(String(ref["_tag"])).has(k))
   )
     return commandLine([
       "arroxy",

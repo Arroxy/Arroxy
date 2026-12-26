@@ -346,7 +346,7 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
           )
         : Effect.void,
     ),
-    Effect.provideService(Wording, wordingOf(view.names, view.choices)),
+    Effect.provideService(Wording, wordingOf(view.names, view.choices, view.types)),
     Effect.provideService(Offered, (record, action) => offeredCommand(view, record, action)),
     Effect.provideService(Headline, headline),
     Effect.provideService(ChangedLines, (r, changed, w) => changedLines(view, r, changed, w)),
