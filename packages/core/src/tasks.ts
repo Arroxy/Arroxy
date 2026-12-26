@@ -821,9 +821,9 @@ interface LightRow {
   // answer decides it.
   readonly covered: string | null;
   readonly unticked: number | null; // 1 when unticked in its paste (`ticked`)
+  readonly speed_limit: number | null; // its own, in bytes per second (`speedLimitOf`)
 }
 interface TaskRow extends LightRow {
-  readonly speed_limit: number | null; // its own, in bytes per second (`speedLimitOf`)
   readonly offer: string | null;
   readonly fetch_data: string | null;
 }
@@ -940,6 +940,7 @@ const lightColumns = Object.keys({
   silent_clip: 0,
   covered: 0,
   unticked: 0,
+  speed_limit: 0,
 } satisfies Record<keyof LightRow, 0>);
 // What a search matches of a task, beside its ids and its site.
 interface Words {
@@ -3076,9 +3077,7 @@ export const makeTasks = (
         FROM up JOIN tasks_tasks p ON p.id = up.task
         WHERE p.speed_limit IS NOT NULL ORDER BY up.depth LIMIT 1
       )`;
-  const withFacts = factsOver(
-    `t.speed_limit, f.offer, f.fetch_data, ${speedFollows} AS speed_follows`,
-  );
+  const withFacts = factsOver(`f.offer, f.fetch_data, ${speedFollows} AS speed_follows`);
   const withLight = factsOver("f.size AS offer_size", offerSaid);
   // Tasks with their facts, from a query over `withFacts`: whether a walk
   // listed its own list is Lists' to say, for those not probed yet.
@@ -15729,16 +15728,31 @@ export const makeTasks = (
     }).pipe(Effect.orDie);
 
   // Writes a speed limit: the task `t`'s own, or the add's when `t` is absent
-  // or its add's only task.  Each task whose followed limit, or whose it is,
-  // that changes moves its revision, and its watchers hear.
+  // or its add's only task.
   const writeSpeedLimit = (a: AddRow, t: TaskRow | undefined, limit: number | null) =>
     Effect.gen(function* () {
       const onAdd = t === undefined || (yield* landsOnAdd(t, a));
-      const ids = onAdd
-        ? (yield* sql<{ id: string }>`SELECT id FROM tasks_tasks WHERE add_key = ${a.key}`).map(
-            (x) => x.id,
-          )
-        : yield* lists.under([t.id]);
+      yield* writeSpeedLimits(
+        { adds: onAdd ? [a.key] : [], tasks: onAdd ? [] : [t.id] },
+        t === undefined ? [] : [t.id],
+        limit,
+      );
+    });
+  // Writes `limit` as the own one of these adds and tasks, for `asked`, the
+  // tasks a person wrote it on.  Each task whose followed limit, or whose it
+  // is, that changes moves its revision, and its watchers hear.
+  const writeSpeedLimits = (
+    on: { readonly adds: ReadonlyArray<string>; readonly tasks: ReadonlyArray<string> },
+    asked: ReadonlyArray<string>,
+    limit: number | null,
+  ) =>
+    Effect.gen(function* () {
+      const adds = JSON.stringify(on.adds);
+      const ids = [
+        ...(yield* sql<{ id: string }>`SELECT id FROM tasks_tasks
+          WHERE add_key IN (SELECT value FROM json_each(${adds}))`).map((x) => x.id),
+        ...(on.tasks.length === 0 ? [] : yield* lists.under(on.tasks)),
+      ];
       // Whom `speedLimitOf` gives one, as it does.
       const limits = Effect.map(
         sql.unsafe<{ readonly id: string; readonly follows: string | null }>(
@@ -15753,16 +15767,16 @@ export const makeTasks = (
         (rows) => new Map(rows.map((r) => [r.id, r.follows])),
       );
       const before = yield* limits;
-      if (onAdd)
-        yield* sql`UPDATE tasks_adds SET speed_limit = ${limit}, revision = revision + 1
-          WHERE key = ${a.key}`;
-      else yield* sql`UPDATE tasks_tasks SET speed_limit = ${limit} WHERE id = ${t.id}`;
+      yield* sql`UPDATE tasks_adds SET speed_limit = ${limit}, revision = revision + 1
+        WHERE key IN (SELECT value FROM json_each(${adds}))`;
+      yield* sql`UPDATE tasks_tasks SET speed_limit = ${limit}
+        WHERE id IN (SELECT value FROM json_each(${JSON.stringify(on.tasks)}))`;
       const reached = new Set(
         [...(yield* limits)].flatMap(([id, l]) => (before.get(id) === l ? [] : [id])),
       );
-      // The one written hears of it whatever it follows, as an add's only
+      // Those written hear of it whatever they follow, as an add's only
       // task whose own limit is its add's.
-      if (t !== undefined) reached.add(t.id);
+      for (const id of asked) reached.add(id);
       yield* sql`UPDATE tasks_tasks SET revision = revision + 1
         WHERE id IN (SELECT value FROM json_each(${JSON.stringify([...reached])}))`;
       // The events alone, without `hub`'s look at each one's section, sizes
@@ -15772,7 +15786,7 @@ export const makeTasks = (
           sites().speedLimitsChanged(reached),
           events.publishAll([
             ...[...reached].map((key) => ({ type: "task" as const, key })),
-            ...(onAdd ? [{ type: "add" as const, key: a.key }] : []),
+            ...on.adds.map((key) => ({ type: "add" as const, key })),
           ]),
         ),
       );
@@ -17861,113 +17875,181 @@ export const makeTasks = (
         : Effect.asVoid(
             sql`UPDATE tasks_tasks SET touched = touched + 1 WHERE add_key = ${of.add}`,
           );
-  // Change folder over `members`, each written as `writeItem` writes it, but
+  // A verb's write over `members`, each written as `writeItem` writes it, but
   // all judged and stored in one transaction: what came of each, less those left
-  // to be written by themselves: a list, whose folder others read; one whose
-  // question the folder may answer; and one whose lock someone holds, which may
-  // be beginning.  Only those the verb applies to, so no file moves.
-  // Why: each written, told and offered again before the next, thousands of
-  // downloads took a minute.
-  const foldersTogether = (
+  // to be written by themselves: those `how.alone` names, and one whose lock
+  // someone holds, which may be beginning.  One that ended meanwhile and says
+  // so already is unchanged, not skipped.
+  // Why: each written and told before the next, thousands of downloads took
+  // seconds to a minute.
+  const together = <W>(
     members: ReadonlyArray<{ readonly id: string; readonly revision?: number }>,
-    folder: string,
     verb: Verb,
+    how: {
+      readonly alone?: (
+        rows: ReadonlyArray<LightFacts>,
+      ) => Effect.Effect<ReadonlySet<string>, unknown>;
+      // What the write makes of the row it lands on, or undefined when that says so already.
+      readonly write: (own: LightRow | AddRow) => W | undefined;
+      // What the answer says of one changed on that layer.
+      readonly changed: (layer: "add" | "task") => Outcome;
+      // Stores them, moving the revisions of the rows and of the tasks that
+      // read them; may leave telling of them for after the commit.
+      readonly store: (rows: Together<W>) => Effect.Effect<void, unknown>;
+      // What else follows, under the same locks, once they are stored.
+      readonly follow?: (rows: Together<W>) => Effect.Effect<unknown, unknown>;
+    },
   ) =>
     lockedFree(
       members.map((m) => m.id),
       (free) =>
         Effect.gen(function* () {
           const outcomes = new Map<string, Outcome>();
-          const d = dispatcher();
-          const some = members.filter(
-            (m) => free.has(m.id) && !d.readyOf(m.id).some((step) => d.laneOf(step) === askingLane),
-          );
-          const ids = JSON.stringify(some.map((m) => m.id));
-          const { written, adds } = yield* sql.withTransaction(
+          const some = members.filter((m) => free.has(m.id));
+          const stored = yield* sql.withTransaction(
             Effect.gen(function* () {
               const q = yield* queueRow;
               const rows = new Map(
                 (yield* readLight(`${withLight} WHERE t.id IN (SELECT value FROM json_each(?))`, [
-                  ids,
+                  JSON.stringify(some.map((m) => m.id)),
                 ])).map((t) => [t.id, t] as const),
               );
               const adds = yield* addsOf([...rows.values()].map((t) => t.add_key));
               const parents = yield* lists.parentsOf([...rows.keys()]);
-              const alone = new Set(
-                (yield* sql<{ task: string }>`SELECT task FROM tasks_list_layers
-                WHERE task IN (SELECT value FROM json_each(${ids}))
-              UNION SELECT task FROM tasks_questions
-                WHERE task IN (SELECT value FROM json_each(${ids})) AND closed IS NULL`).map(
-                  (r) => r.task,
-                ),
+              const alone = yield* (
+                how.alone?.([...rows.values()]) ?? Effect.succeed(new Set<string>())
               );
-              const layers: Record<
-                "add" | "task",
-                Array<readonly [string, string, string | null]>
-              > = {
-                add: [],
-                task: [],
+              const on = {
+                adds: new Array<readonly [string, W]>(),
+                tasks: new Array<readonly [string, W]>(),
+                written: new Array<string>(),
               };
-              const written: Array<string> = [];
               const judged: Array<string> = [];
               for (const m of some) {
+                if (alone.has(m.id)) continue;
+                judged.push(m.id);
                 const t = rows.get(m.id);
                 const a = t === undefined ? undefined : adds.get(t.add_key);
-                if (t !== undefined && (isListTask(t) || alone.has(t.id))) continue;
-                judged.push(m.id);
                 if (t === undefined || a === undefined) {
                   outcomes.set(m.id, { _tag: "skipped", code: "changed_since" });
                   continue;
                 }
                 const layer = oneInput(a) && !parents.has(t.id) ? "add" : "task";
-                const own = layer === "add" ? a : t;
-                const w = writeOf(parse<Obj>(own.choices) ?? {}, { folder }, savedOf(own.saved));
+                const w = how.write(layer === "add" ? a : t);
                 if (m.revision !== undefined && m.revision !== t.revision)
                   outcomes.set(
                     m.id,
-                    w.keys.length === 0
+                    w === undefined
                       ? { _tag: "unchanged" }
                       : { _tag: "skipped", code: "changed_since" },
                   );
                 else if (!verb.applies(factsOf(t, a, q)))
                   outcomes.set(m.id, { _tag: "skipped", code: "no_longer_applies" });
-                else if (w.keys.length === 0) outcomes.set(m.id, { _tag: "unchanged" });
+                else if (w === undefined) outcomes.set(m.id, { _tag: "unchanged" });
                 else {
-                  layers[layer].push([
-                    layer === "add" ? a.key : t.id,
-                    JSON.stringify(w.after),
-                    w.saved === undefined ? null : JSON.stringify(w.saved),
-                  ]);
-                  written.push(t.id);
-                  outcomes.set(m.id, { _tag: "changed", paths: [["choices", "folder"]], layer });
+                  if (layer === "add") on.adds.push([a.key, w]);
+                  else on.tasks.push([t.id, w]);
+                  on.written.push(t.id);
+                  outcomes.set(m.id, how.changed(layer));
                 }
               }
               yield* touch({ ids: judged });
-              const at = yield* stamp;
-              for (const [table, key, rows] of [
-                ["tasks_tasks", "id", layers.task],
-                ["tasks_adds", "key", layers.add],
-              ] as const)
-                if (rows.length > 0)
-                  yield* sql.unsafe(
-                    `UPDATE ${table} SET choices = w.choices, choices_at = ?, saved = w.saved,
-                     revision = revision + 1
-                   FROM (SELECT value ->> '$[0]' AS at, value ->> '$[1]' AS choices,
-                     value ->> '$[2]' AS saved FROM json_each(?)) w WHERE ${table}.${key} = w.at`,
-                    [at, JSON.stringify(rows)],
-                  );
-              // Its tasks read an add's layer, so each moves on with it (`writeLayer`).
-              const moved = layers.add.map(([key]) => key);
-              if (moved.length > 0)
-                yield* sql`UPDATE tasks_tasks SET revision = revision + 1
-                WHERE add_key IN (SELECT value FROM json_each(${JSON.stringify(moved)}))`;
-              return { written, adds: moved };
+              yield* how.store(on);
+              return on;
             }),
           );
+          yield* how.follow?.(stored) ?? Effect.void;
+          return outcomes;
+        }),
+    );
+  // What `together` writes: on which adds and tasks, by key and id, and the
+  // tasks it was asked of.
+  type Together<W> = {
+    readonly adds: ReadonlyArray<readonly [string, W]>;
+    readonly tasks: ReadonlyArray<readonly [string, W]>;
+    readonly written: ReadonlyArray<string>;
+  };
+  // Limit speed over `members`.
+  const limitsTogether = (
+    members: ReadonlyArray<{ readonly id: string; readonly revision?: number }>,
+    limit: number | null,
+    verb: Verb,
+  ) =>
+    together(members, verb, {
+      write: (own) => (own.speed_limit === limit ? undefined : true),
+      changed: () => ({ _tag: "changed", paths: [["speedLimit"]] }),
+      store: ({ adds, tasks, written }) =>
+        writeSpeedLimits(
+          { adds: adds.map(([key]) => key), tasks: tasks.map(([id]) => id) },
+          written,
+          limit,
+        ),
+    });
+  // Change folder over `members`.  Alone go a list, whose folder others read,
+  // and one whose question the folder may answer.  Only those the verb applies
+  // to, so no file moves.
+  const foldersTogether = (
+    members: ReadonlyArray<{ readonly id: string; readonly revision?: number }>,
+    folder: string,
+    verb: Verb,
+  ) => {
+    const d = dispatcher();
+    return together(members, verb, {
+      alone: (rows) => {
+        const ids = JSON.stringify(rows.map((t) => t.id));
+        return Effect.map(
+          sql<{ task: string }>`SELECT task FROM tasks_list_layers
+              WHERE task IN (SELECT value FROM json_each(${ids}))
+            UNION SELECT task FROM tasks_questions
+              WHERE task IN (SELECT value FROM json_each(${ids})) AND closed IS NULL`,
+          (own) =>
+            new Set([
+              ...own.map((r) => r.task),
+              ...rows
+                .filter(
+                  (t) =>
+                    isListTask(t) || d.readyOf(t.id).some((step) => d.laneOf(step) === askingLane),
+                )
+                .map((t) => t.id),
+            ]),
+        );
+      },
+      write: (own) => {
+        const w = writeOf(parse<Obj>(own.choices) ?? {}, { folder }, savedOf(own.saved));
+        return w.keys.length === 0
+          ? undefined
+          : {
+              choices: JSON.stringify(w.after),
+              saved: w.saved === undefined ? null : JSON.stringify(w.saved),
+            };
+      },
+      changed: (layer) => ({ _tag: "changed", paths: [["choices", "folder"]], layer }),
+      store: ({ adds, tasks }) =>
+        Effect.gen(function* () {
+          const at = yield* stamp;
+          for (const [table, key, rows] of [
+            ["tasks_tasks", "id", tasks],
+            ["tasks_adds", "key", adds],
+          ] as const)
+            if (rows.length > 0)
+              yield* sql.unsafe(
+                `UPDATE ${table} SET choices = w.choices, choices_at = ?, saved = w.saved,
+                   revision = revision + 1
+                 FROM (SELECT value ->> '$[0]' AS at, value ->> '$[1].choices' AS choices,
+                   value ->> '$[1].saved' AS saved FROM json_each(?)) w WHERE ${table}.${key} = w.at`,
+                [at, JSON.stringify(rows)],
+              );
+          // Its tasks read an add's layer, so each moves on with it (`writeLayer`).
+          if (adds.length > 0)
+            yield* sql`UPDATE tasks_tasks SET revision = revision + 1
+              WHERE add_key IN (SELECT value FROM json_each(${JSON.stringify(adds.map(([key]) => key))}))`;
+        }),
+      follow: ({ adds, written }) =>
+        Effect.gen(function* () {
           // The folder is no part of a waiting download's place or its size.
           yield* (yield* changesOf(
             [
-              ...adds.map((key) => ({ type: "add" as const, key })),
+              ...adds.map(([key]) => ({ type: "add" as const, key })),
               ...written.map((key) => ({ type: "task" as const, key })),
             ],
             (id) => ({ place: places.get(id)?.held === undefined, size: true }),
@@ -17983,9 +18065,9 @@ export const makeTasks = (
               yield* waitsNoMore(step);
               yield* d.reoffer(step);
             }
-          return outcomes;
         }),
-    );
+    });
+  };
   // One item of a write: a task, or a set's tasks.  `expected` is the
   // revision the item was read at, for a single task.  Nothing changes when
   // `dry`; the outcomes say what would.  `notBuilt`: the patch's choices
@@ -18880,17 +18962,16 @@ export const makeTasks = (
       yield* toldOnce(
         Effect.gen(function* () {
           const folder = p.choices?.["folder"];
-          const together =
-            !dry &&
-            verb?.write._tag === "folder" &&
-            members.length > 1 &&
-            Object.keys(p).length === 1 &&
-            // Being asked for one opens a question on each, the ordinary way's to do.
-            typeof folder === "string" &&
-            folder !== "ask"
-              ? yield* foldersTogether(members, folder, verb)
-              : undefined;
-          for (const m of members) outcomes.set(m.id, together?.get(m.id) ?? (yield* one(m)));
+          const atOnce =
+            dry || verb === undefined || members.length < 2 || Object.keys(p).length > 1
+              ? undefined
+              : verb.write._tag === "speedLimit" && p.speedLimit !== undefined
+                ? yield* limitsTogether(members, p.speedLimit, verb)
+                : // Being asked for one opens a question on each, the ordinary way's to do.
+                  verb.write._tag === "folder" && typeof folder === "string" && folder !== "ask"
+                  ? yield* foldersTogether(members, folder, verb)
+                  : undefined;
+          for (const m of members) outcomes.set(m.id, atOnce?.get(m.id) ?? (yield* one(m)));
         }),
       );
       return { outcomes, notBuilt };
