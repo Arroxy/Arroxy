@@ -195,3 +195,29 @@ it("a page a site has loaded ahead is told from the window's own page and from a
     expect(loadedAhead({ resourceType: "other", requestHeaders })).toBe(false);
   }
 });
+
+// Behind a proxy no look-up tells a name's side (ADR 0011).
+it("a name only a home or a company network answers for is refused to a site's page, behind a proxy too, and not to such a network's own page or to the person", async () => {
+  const { guard, asked, from, opens } = home({ direct: false });
+  for (const host of [
+    "router",
+    "nas.local",
+    "nas.lan",
+    "box.home.arpa",
+    "wiki.corp",
+    "db.internal.",
+  ])
+    for (const url of [`http://${host}/`, `https://${host}/`, `wss://${host}/`]) {
+      expect([url, await guard.refusesRequest(from("https://site.test", url))]).toEqual([
+        url,
+        true,
+      ]);
+      expect(await guard.refusesRequest(from("null", url))).toBe(true);
+      expect([url, await guard.refusesRequest(from("http://intranet", url))]).toEqual([url, false]);
+    }
+  expect(await opens("http://nas.lan/", "10.0.0.8")).toBe(true);
+  expect(await guard.refusesRequest(from("https://site.test", "https://local.site.test/"))).toBe(
+    false,
+  );
+  expect(asked).toEqual([]);
+});

@@ -6,8 +6,8 @@
 // The address that answers decides, since a name's look-up here isn't shared
 // with the request:
 // - before a request goes (`refusesRequest`): an address written as a number,
-//   `localhost`, and for plain http and sockets a name that leads to a local
-//   address;
+//   `localhost`, a name only a home or a company network answers for, and for
+//   plain http and sockets a name that leads to a local address;
 // - at its answer (`refusesAnswer`): a local address, whatever its name.
 //   **An origin keeps the side, local or public, that first answered for it
 //   until the app ends;** an answer from the other is refused, the window's
@@ -21,7 +21,8 @@
 // own (sandboxed); and by name, until the app starts again, a device's page
 // that came from the cache, a service worker or a proxy first, a server that
 // is public in one place and local in another, and an http site a Wi-Fi's
-// sign-in page answered for first.
+// sign-in page answered for first; and what a company's page with a public name
+// asks of a name only its network answers for.
 //
 // Plain Node: no Electron import.
 
@@ -101,6 +102,14 @@ const global6 = new BlockList();
 global6.addSubnet("2000::", 3, "ipv6");
 
 type Side = "local" | "public";
+
+// The names no site on the internet can have: those kept for a home or a
+// company network (RFC 6762 with its appendix G, RFC 8375, ICANN's
+// `.internal`), and one with no dot, as a router's or a player's.
+const homeOnly = (host: string): boolean =>
+  /^[^.:]+\.?$|\.(local|lan|home\.arpa|internal|localdomain|home|corp|intranet|private)\.?$/.test(
+    host,
+  );
 
 const within = (list: BlockList, ip: string): boolean =>
   list.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4");
@@ -206,9 +215,16 @@ export const localGuard = (network: Network, waitMs: number): LocalGuard => {
     !askerIsLocal(r.initiatorOrigin) &&
     r.resourceType !== "mainFrame";
 
+  // Whether a page asks by a name only a home network answers for, with a name
+  // of another kind itself.  A company's page asks its neighbours so, through a
+  // proxy too: those go by the other checks.
+  const asksHome = (r: GuardedRequest): boolean =>
+    homeOnly(new URL(r.url).hostname) &&
+    (r.initiatorOrigin === "null" || !homeOnly(new URL(r.initiatorOrigin ?? r.url).hostname));
+
   return {
     refusesRequest: async (r) =>
-      /^(http|ws)s?:/.test(r.url) && siteAsks(r) && (await targetIsLocal(r.url)),
+      /^(http|ws)s?:/.test(r.url) && siteAsks(r) && (asksHome(r) || (await targetIsLocal(r.url))),
     refusesAnswer: async (r) => {
       if (r.ip === undefined || r.ip === "") return false;
       const { hostname, origin } = new URL(r.url);
