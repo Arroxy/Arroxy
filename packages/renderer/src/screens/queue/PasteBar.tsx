@@ -84,6 +84,7 @@ import {
   pasteIsOne,
   pasteNotAdded,
   pasteMixed,
+  pasteVaried,
   pasteNotes,
   pastePlans,
   pasteOffers,
@@ -400,11 +401,11 @@ export function PasteBar({
   // Where the files go, each folder once: a link's from what its task resolved once the look-up
   // has told its library type, which the plan of the bare link can't know; else its plan's.
   const valueText = useValueText();
-  const folders = pasteFolders(
-    plans,
-    (q) => (links.length ? undefined : rows[plans.indexOf(q)]?.resolved["folder"]?.value),
-    { short: (v) => valueText.bare("folder", v as never), full: (v) => v },
-  ).length;
+  const taskOf = new Map(links.length ? [] : plans.map((q, i) => [q, rows[i]] as const));
+  const folders = pasteFolders(plans, (q) => taskOf.get(q)?.resolved["folder"]?.value, {
+    short: (v) => valueText.bare("folder", v as never),
+    full: (v) => v,
+  }).length;
   return (
     <AddFrame
       root={{ ...box, ...press }}
@@ -528,6 +529,10 @@ export function PasteBar({
             onChange={options.change}
             // A looked-up link's task knows its library type, which the plan of the bare link can't.
             resolved={!links.length && rows[0] ? resolvedNow(rows[0]) : lined?.choices}
+            varied={pasteVaried(plans, (q) => {
+              const t = taskOf.get(q);
+              return t && resolvedNow(t);
+            })}
             folders={folders}
             saves={saves}
             downloads={covers}

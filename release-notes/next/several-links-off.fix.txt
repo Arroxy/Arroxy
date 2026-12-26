@@ -1,0 +1,1 @@
+Several links pasted at once: turning subtitles off for them, or picking a value the first link has already, now counts for each of them.

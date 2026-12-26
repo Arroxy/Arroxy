@@ -452,10 +452,16 @@ export const pasteFolders = (
 
 type Row = {
   readonly value?: unknown;
+  /** On the subtitle languages alone: what every choice about subtitles comes to. */
+  readonly subtitles?: {
+    readonly value?: unknown;
+    readonly layer?: string;
+    readonly beneath?: { readonly value?: unknown };
+  };
   readonly layer?: string;
   readonly source?: string;
   readonly own?: object;
-  readonly inactive?: unknown;
+  readonly inactive?: { readonly code?: string };
   readonly beneath?: {
     readonly value?: unknown;
     readonly layer?: string;
@@ -483,6 +489,44 @@ export const pasteMixed = (plans: ReadonlyArray<Planned>): ReadonlySet<string> =
         mixed.add(k);
     }
   return mixed;
+};
+
+/**
+ * What a link's profile gives a choice beneath the paste's own value: the
+ * subtitle languages as every choice about subtitles leaves them, none where
+ * they are off; undefined where the link's `choices` have no value for it.
+ */
+export const profileGives = (key: string, choices: object | undefined): unknown => {
+  const row = (choices as { readonly [k: string]: Row | undefined } | undefined)?.[key];
+  const r = (key === "subtitles.languages" ? row?.subtitles : undefined) ?? givenOf(row);
+  const v = r?.layer === "add" ? r.beneath?.value : r?.value;
+  return v === "off" ? [] : v;
+};
+
+// Whether a link has no use for the choice, whatever is picked, as a song for subtitles.
+const unused = (key: string, choices: object | undefined) =>
+  (choices as { readonly [k: string]: Row | undefined } | undefined)?.[key]?.inactive?.code ===
+  "not_for_kind";
+
+/**
+ * Whether the profiles of the paste's links give a choice different values
+ * (`profileGives`), as where their sites have profiles of their own: a pick
+ * equal to the first link's is then a change for another. A link that has no
+ * use for the choice doesn't count. `resolved` is what
+ * a link's task resolved, once its look-up told its library type; else its
+ * plan's own choices are read.
+ */
+export const pasteVaried = (
+  plans: ReadonlyArray<Planned>,
+  resolved: (plan: Planned) => object | undefined,
+): ((key: string) => boolean) => {
+  // Read at the first question, which few draws of a bar with thousands of links ask.
+  let links: ReadonlyArray<object | undefined> | undefined;
+  return (key) => {
+    links ??= pastePlans(plans).map((q) => resolved(q) ?? q.choices);
+    const first = profileGives(key, links[0]);
+    return links.some((c) => !unused(key, c) && !same(first, profileGives(key, c)));
+  };
 };
 
 // What a link's plan offers to save: each profile action and Make this your default, by what it changes.

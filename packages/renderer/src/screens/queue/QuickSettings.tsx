@@ -56,6 +56,7 @@ import {
   subtitleModes,
   withSubtitles,
 } from "@/view/choices";
+import { profileGives } from "@/view/paste";
 import { activeProfileOf, profileName } from "@/view/profile";
 import type { LineId, PasteSite, ProfileLine } from "@/view/siteProfile";
 import { PerSitePicker, ProfileWhy, useChip, useScope, useYours } from "./SiteProfile";
@@ -107,7 +108,7 @@ type Setting = {
   /** What it offers, its value among them. */
   readonly options: ReadonlyArray<unknown>;
   readonly optionText: (v: unknown) => string;
-  /** The paste's choices with `v` picked: none for it where `v` is the profile's own value. */
+  /** The paste's choices with `v` picked: none for it where `v` is what every link's profile gives. */
   readonly pick: (v: unknown) => Draft;
   /** The paste's choices without it. */
   readonly reset: () => Draft;
@@ -122,9 +123,14 @@ const without = (values: Draft, key: string): Draft => {
 
 /**
  * Each quick setting, then each other choice the paste sets, with what the
- * profile gives it beneath the paste (`resolved`).
+ * profile gives it beneath the paste (`resolved`, `varied`).
  */
-function useSettings(values: Draft, resolved: Choices | undefined, folders: number) {
+function useSettings(
+  values: Draft,
+  resolved: Choices | undefined,
+  folders: number,
+  varied: ((key: string) => boolean) | undefined,
+) {
   const x = useText();
   const off = useOffParts();
   const valueText = useValueText();
@@ -142,10 +148,12 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
     const read = (v: unknown) => (v === "off" ? [] : v);
     // What the profile gives it: beneath the paste's own value, where the plan has it.
     const given = got ?? r;
-    const profiles = read(given?.layer === "add" ? given.beneath?.value : given?.value);
+    const profiles = profileGives(key, choices);
     const mine = (values as { readonly [k: string]: unknown })[key];
-    // The profile's own value is no change, as after an Update made it the profile's.
-    const own = sets(values, key) && !(given !== undefined && same(mine, profiles));
+    // The profile's own value is no change, as after an Update made it the profile's,
+    // unless another link's profile gives another.
+    const unchanged = (v: unknown) => same(v, profiles) && varied?.(key) !== true;
+    const own = sets(values, key) && !(given !== undefined && unchanged(mine));
     // Languages picked where a switch leaves subtitles off read as the core says, once it has read them.
     const seen = got !== undefined && same(mine, choices[key]?.value) ? read(got.value) : mine;
     // A value just taken back reads as the profile's at once: the core's last answer still has it.
@@ -181,7 +189,7 @@ function useSettings(values: Draft, resolved: Choices | undefined, folders: numb
           key === "subtitles.languages"
             ? withSubtitles(values, v)
             : ({ ...values, [key]: v } as Draft);
-        return same(v, profiles) ? without(next, key) : next;
+        return unchanged(v) ? without(next, key) : next;
       },
       reset: () => without(values, key),
     };
@@ -221,6 +229,7 @@ export function QuickSettings({
   values,
   onChange,
   resolved,
+  varied,
   folders,
   saves,
   downloads,
@@ -242,6 +251,8 @@ export function QuickSettings({
   values: Draft;
   onChange: (v: Draft) => void;
   resolved: Choices | undefined;
+  /** Whether the profiles of the paste's links give a choice different values (`pasteVaried`). */
+  varied?: ((key: string) => boolean) | undefined;
   /** How many folders the paste's links save to, each once. */
   folders: number;
   saves: ReadonlyArray<Action>;
@@ -270,7 +281,7 @@ export function QuickSettings({
   saving: boolean;
 }) {
   const x = useText();
-  const { quick, others } = useSettings(values, resolved, folders);
+  const { quick, others } = useSettings(values, resolved, folders, varied);
   // The languages stay on the line while their list is open: a tick back to the profile's own
   // is often on the way to another language.
   const [ticking, setTicking] = useState(false);
@@ -363,6 +374,7 @@ export function QuickSettings({
                   values={values}
                   onChange={onChange}
                   resolved={resolved}
+                  varied={varied}
                   folders={folders}
                   saves={saves}
                   downloads={downloads}
@@ -429,6 +441,7 @@ export function OneTimeChanges({
   values,
   onChange,
   resolved,
+  varied,
   folders = 1,
   saves,
   downloads,
@@ -440,6 +453,8 @@ export function OneTimeChanges({
   values: Draft;
   onChange: (v: Draft) => void;
   resolved: Choices | undefined;
+  /** Whether the profiles of the paste's links give a choice different values (`pasteVaried`). */
+  varied?: ((key: string) => boolean) | undefined;
   /** How many folders the links save to, each once. */
   folders?: number;
   saves: ReadonlyArray<Action>;
@@ -447,7 +462,7 @@ export function OneTimeChanges({
   downloads: number | "list";
   onAllChoices?: (() => void) | undefined;
 }) {
-  const { quick, others } = useSettings(values, resolved, folders);
+  const { quick, others } = useSettings(values, resolved, folders, varied);
   const back = useBack(profile);
   return (
     <OnceChanges
