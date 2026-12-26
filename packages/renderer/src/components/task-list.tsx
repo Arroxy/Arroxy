@@ -407,14 +407,20 @@ export function useTaskList({
     narrowed ? pickedTasks.flatMap((t) => (standsForList(t) && isOver(t) ? [t.ref.id] : [])) : [],
   );
   const unread = narrowed && [...sel.picked].some((id) => !there.has(id));
-  // A download the pick hides isn't in its list's part, which an open list's rows show.
+  // A download the pick hides isn't in its list's part, which an open list's rows show; nor is
+  // one that failed or still goes, whose row is its own.
   const inView = new Set(rows.flatMap((r) => r.ids));
   const others = known.flatMap((t) =>
     sel.picked.has(t.ref.id) &&
     !lists.has(t.ref.id) &&
-    !t.origin.some(
-      ({ task: of }) =>
-        of !== undefined && lists.has(of) && (!expanded.has(`list:${of}`) || inView.has(t.ref.id)),
+    !(
+      t.section === "done" &&
+      t.origin.some(
+        ({ task: of }) =>
+          of !== undefined &&
+          lists.has(of) &&
+          (!expanded.has(`list:${of}`) || inView.has(t.ref.id)),
+      )
     )
       ? [t.ref.id]
       : [],
