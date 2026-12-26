@@ -296,6 +296,7 @@ import type {
   SitesWalk,
   Started,
 } from "./sites.ts";
+import { offerIsList } from "./migrations/damaged-words.ts";
 import { randomId } from "./ids.ts";
 import { now, type Micros } from "./time.ts";
 import type { TaskWant } from "./verbs.ts";
@@ -1449,8 +1450,8 @@ export const placesOver = (
  * this epoch, both NULL while it has none.  The index it names holds both, so
  * a look at thousands of tasks reads none of their offers, tens of KB each.
  */
-export const offerSaid =
-  "LEFT JOIN tasks_offers f INDEXED BY tasks_offers_light ON f.task = t.id AND f.epoch = t.epoch";
+export const offerSaid = `LEFT JOIN (SELECT task, epoch, size, ${offerIsList} AS list
+    FROM tasks_offers INDEXED BY tasks_offers_light) f ON f.task = t.id AND f.epoch = t.epoch`;
 
 /** What an answer to a list's question takes, as `answerSize` counts it. */
 export interface AnswerSize {

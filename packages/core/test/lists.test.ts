@@ -64,6 +64,7 @@ import {
   type TaskWhere,
 } from "../src/tasks.ts";
 import { type Micros, now, rfc3339 } from "../src/time.ts";
+import { damage } from "./damage.ts";
 import { openFresh } from "./fresh.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -5754,6 +5755,27 @@ it.effect(
       expect(yield* h.tasks().addRecord(second.key)).toBeUndefined();
       expect(yield* h.record(agents.ids[0]!)).toBeDefined();
       expect(yield* h.record(paste.ids[0]!)).toBeDefined();
+    }),
+);
+
+// Bug: SQLite left a removed add whose facts a drive had damaged in the index
+// that names the look-ups a session held, so every later start stopped there.
+it.effect(
+  "an agent's look-up whose stored facts its drive damaged can be removed, and the next start still goes on with a download under way",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add(VA);
+      yield* h.probeOf(id);
+      const agent = { ...h.session, client: "mcp", id: "s_agent" };
+      const look = yield* pasted(h, [VB], {}, agent);
+      const [stored] = yield* h.sql<{ facts: string }>`
+        SELECT facts FROM tasks_adds WHERE key = ${look.key}`;
+      damage(h.dir, stored!.facts);
+      yield* h.tasks().removeAdd(look.key, undefined, agent, false);
+      expect(yield* h.tasks().addRecord(look.key)).toBeUndefined();
+      yield* h.restart;
+      yield* h.probeOf(id);
     }),
 );
 

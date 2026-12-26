@@ -51,6 +51,7 @@ import { appearance } from "./migrations/appearance.ts";
 import { askMarks } from "./migrations/ask-marks.ts";
 import { betterTold } from "./migrations/better-told.ts";
 import { colours } from "./migrations/colours.ts";
+import { damagedWords, dropUnguarded } from "./migrations/damaged-words.ts";
 import { failing } from "./migrations/failing.ts";
 import { downloadsSide } from "./migrations/downloads-side.ts";
 import { feedbackSent } from "./migrations/feedback-sent.ts";
@@ -126,6 +127,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   offersWords,
   pickedFolders,
   transcriptWork,
+  damagedWords,
 ];
 export const SCHEMA = migrations.length;
 // The last schema of a version that only freed what it deleted
@@ -496,8 +498,16 @@ const migrateDamaged = (sql: SqlClient.SqlClient, last: Effect.Effect<void, unkn
       return sql
         .withTransaction(
           Effect.gen(function* () {
+            const at = (yield* sql.unsafe<{ user_version: number }>("PRAGMA user_version"))[0]!;
+            // Where the upgrade makes them anew, they would refuse the mend.
+            if (at.user_version <= migrations.indexOf(damagedWords))
+              for (const s of dropUnguarded) yield* sql.unsafe(s);
             const replaced = yield* replaceDamagedTexts(sql);
             if (replaced.length === 0) return yield* Effect.failCause(cause);
+            // SQLite finds a text's old entries by the text, so those of a
+            // damaged one stay in the indexes over its words.
+            yield* sql.unsafe("REINDEX tasks_adds");
+            yield* sql.unsafe("REINDEX tasks_tasks");
             yield* migrate(sql, last);
             return replaced;
           }),

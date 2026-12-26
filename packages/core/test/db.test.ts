@@ -15,6 +15,7 @@ import { fileOps } from "../src/files.ts";
 import { linkProfiles } from "../src/migrations/link-profiles.ts";
 import { offersWords, wordsOfOffers } from "../src/migrations/offers-words.ts";
 import { pickedFolders } from "../src/migrations/picked-folders.ts";
+import { damage } from "./damage.ts";
 
 const folder = Effect.acquireRelease(
   Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-db-"))),
@@ -204,6 +205,32 @@ describe.each(["1.0.0", "1.2.2"])("the database saved from %s", (version) => {
       }),
   );
 });
+
+// Bug: 1.3's own indexes read an add's facts, so where a drive damaged them
+// after 1.3 had made its database, no later upgrade could replace them, and one
+// that reads them would have stopped at every start.
+it.effect(
+  "the database saved from 1.3.0, an add's facts damaged since, takes an upgrade that reads every add, the facts replaced and the add paused",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* folder;
+      const saved = path.join(import.meta.dirname, "captured/databases/1.3.0.db");
+      fs.copyFileSync(saved, path.join(dir, "arroxy.db"));
+      const facts = '{"lookUp":1,"damaged":"here"}';
+      const [{ key }] = read(dir, "SELECT min(key) AS key FROM tasks_adds") as [{ key: string }];
+      older(dir, `UPDATE tasks_adds SET facts = '${facts}' WHERE key = '${key}'`);
+      damage(dir, facts);
+      // A later release's, which SQLite checks every add for.
+      const later = migrations as Array<ReadonlyArray<string>>;
+      later.push(["ALTER TABLE tasks_adds ADD COLUMN later TEXT CHECK (later IS NULL)"]);
+      yield* Effect.addFinalizer(() => Effect.sync(() => void later.pop()));
+      const opened = yield* Effect.scoped(openDatabase(dir, 1, () => Effect.void));
+      expect(opened._tag).toBe("open");
+      expect(read(dir, `SELECT facts, want FROM tasks_adds WHERE key = '${key}'`)).toEqual([
+        { facts: "{}", want: "paused" },
+      ]);
+    }),
+);
 
 // Bug: a full disk read as "Updating the database failed", which no room freed
 // seemed to help.  The refusal is hand-written as a full tmpfs gave it for the

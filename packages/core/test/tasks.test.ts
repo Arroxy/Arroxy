@@ -108,6 +108,7 @@ import { makeTasks, type TaskPatch, type Tasks, type TaskWhere } from "../src/ta
 import { makeStampClock } from "../src/clock.ts";
 import { type Micros, now } from "../src/time.ts";
 import { makeTranscripts } from "../src/transcripts.ts";
+import { damage } from "./damage.ts";
 import { openFresh } from "./fresh.ts";
 import { type Area, areaParts, partsOff } from "@arroxy/contract/areas";
 
@@ -5035,6 +5036,36 @@ it.effect(
         outcome: "refused",
         skipped: [{ code: "not_opened", params: { why: "no_file" } }],
       });
+    }),
+);
+
+// Bug: SQLite refused each write of a row whose stored offer a drive had
+// damaged, as an index worked its words out from it.
+it.effect(
+  "a download whose looked-up details its drive damaged can still be read, removed, and downloaded again, looked up anew",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const finished = Effect.gen(function* () {
+        const { id } = yield* h.add();
+        yield* h.probe(separate);
+        yield* h.fetched(yield* Queue.take(h.fetches));
+        yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+        return id;
+      });
+      const [gone, again] = [yield* finished, yield* finished];
+      const [stored] = yield* h.sql<{ offer: string }>`
+        SELECT offer FROM tasks_offers WHERE task = ${gone}`;
+      damage(h.dir, stored!.offer);
+      yield* h.restart;
+      expect((yield* h.record(gone))["state"]["_tag"]).toBe("done");
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: gone } }] });
+      yield* h.removed(gone);
+      // Its Download again.
+      yield* h.write(again, { choices: { duplicates: "again" }, retry: true });
+      yield* h.probe(separate);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(again, (x) => x["state"]["_tag"] === "done" && x["epoch"] === 2);
     }),
 );
 

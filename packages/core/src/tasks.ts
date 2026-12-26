@@ -255,6 +255,7 @@ import {
   shiftChapters,
   through,
 } from "./media-cuts.ts";
+import { offerIsList, saidIn } from "./migrations/damaged-words.ts";
 import { type OfferWords, wordsOfOffers } from "./migrations/offers-words.ts";
 import {
   contractStepOf,
@@ -520,8 +521,9 @@ export const addSetFields: ReadonlySet<string> = new Set<keyof AddSet>([
 // add's own layer need not set `"*"`: a look-up asks unless an answer wrote
 // another value there (`lookUpLayer`).  The index `tasks_adds_look_ups` has
 // this very condition, so a change here takes a migration that makes it anew.
-const lookUpAdd = `json_extract(a.facts, '$.lookUp') IS 1
-  AND coalesce(json_extract(a.choices, '$."*"'), 'ask') = 'ask'`;
+const lookUpOf = (alias: string) => `${saidIn(`${alias}.facts`, "$.lookUp")} IS 1
+  AND coalesce(${saidIn(`${alias}.choices`, '$."*"')}, 'ask') = 'ask'`;
+const lookUpAdd = lookUpOf("a");
 // The choices a look-up add (`facts.lookUp`) reads as its own layer: what
 // the core sets for a look-up, under the client's own `choices`, which
 // alone the add stores.
@@ -544,12 +546,12 @@ const lookingUpWhere = `${lookUpAdd} AND ${undecidedTop}`;
 // of the player's or one of a caller's (a CLI's or an agent's), which have
 // only the quiet wait, Download and removal (ARCHITECTURE.md, Adds and
 // subscriptions).  Absent, it is the paste's.
-const holderOf = (alias: string) => `coalesce(json_extract(${alias}.facts, '$.holder'), 'paste')`;
+const holderOf = (alias: string) => `coalesce(${saidIn(`${alias}.facts`, "$.holder")}, 'paste')`;
 // The holders a session holds, which end with it.
 type Holder = "paste" | SessionHolder;
 type SessionHolder = "watch" | "caller";
 const sessionHeld = (alias: string) =>
-  `json_extract(${alias}.facts, '$.holder') IN ('watch', 'caller')`;
+  `${saidIn(`${alias}.facts`, "$.holder")} IN ('watch', 'caller')`;
 /**
  * Whether a look-up from this kind of client goes to its device's paste:
  * a person's own client's (`isPersonsClient`, an allow-list, since
@@ -559,7 +561,7 @@ const sessionHeld = (alias: string) =>
 export const keepsPaste = isPersonsClient;
 // The session a watch or caller look-up is bound to: two windows of one
 // device each keep their own, so a second never takes the first's Download away.
-const watchSession = (alias: string) => `json_extract(${alias}.facts, '$.session')`;
+const watchSession = (alias: string) => saidIn(`${alias}.facts`, "$.session");
 const pasteAdd = `${lookUpAdd} AND ${holderOf("a")} = 'paste'`;
 const pasteLookingUp = `${pasteAdd} AND ${undecidedTop}`;
 // Of a look-up add, one waiting for its Download: still looked up,
@@ -585,8 +587,7 @@ const livePasteAdd = `a.removing IS NOT 1 AND a.shelved_until IS NULL
       AND EXISTS (SELECT 1 FROM tasks_tasks t WHERE t.add_key = a.key AND ${waitingTask}))
     OR NOT EXISTS (SELECT 1 FROM tasks_adds n WHERE n.rowid > a.rowid AND n.device IS a.device
     AND n.removing IS NOT 1 AND n.shelved_until IS NULL
-    AND json_extract(n.facts, '$.lookUp') IS 1 AND ${holderOf("n")} = 'paste'
-    AND coalesce(json_extract(n.choices, '$."*"'), 'ask') = 'ask'
+    AND ${lookUpOf("n")} AND ${holderOf("n")} = 'paste'
     AND EXISTS (SELECT 1 FROM tasks_tasks t WHERE t.add_key = n.key AND ${waitingTask})))`;
 // A paste waiting for its Download, `a` (SQL): a look-up add not on its way
 // out with a task waiting for it, ticked or not, so a paste whose every link
@@ -603,7 +604,7 @@ const offersDownloadWhere = `${livePasteAdd} AND ${pasteAdd}
 const quietWhere = `t.covered IS NULL
   AND EXISTS (SELECT 1 FROM tasks_adds a WHERE a.key = t.add_key AND ${lookingUpWhere})`;
 // An add of downloads, `a` (SQL), not the one of a result's own task (`resultWork`).
-const downloadsAdd = `json_extract(a.facts, '$.ofResult') IS NULL`;
+const downloadsAdd = `${saidIn("a.facts", "$.ofResult")} IS NULL`;
 // A notice `n` the record of task `t` shows (SQL).
 const noticeShown = `n.task = t.id AND n.epoch = t.epoch AND n.dismissed IS NULL`;
 // A list's task done or cancelled whose walk kept an entry as a task, `t`
@@ -3068,14 +3069,25 @@ export const makeTasks = (
     });
   const hub: Hub = { ...events, publish: (c) => publishAll([c]), publishAll };
 
+  // An item's own offer, not its list's, nor one damaged on its drive, which
+  // is as none: SQLite refuses to read it, and to change any column of its row
+  // unless the offer is replaced too.
+  const itemsOwn = sql.literal("CASE WHEN json_valid(offer) THEN list END = 0");
+  // Moves task `id`'s offer of epoch `from` by `by` epochs; a damaged one goes.
+  const moveOffer = (id: string, from: number, by: 1 | -1) =>
+    Effect.andThen(
+      sql`DELETE FROM tasks_offers WHERE task = ${id} AND epoch = ${from} AND NOT json_valid(offer)`,
+      sql`UPDATE tasks_offers SET epoch = epoch + ${by} WHERE task = ${id} AND epoch = ${from}`,
+    );
   // Takes the offer of the epoch task `id` just left into the one it is in,
   // in the transaction that moved it.
   const offerCarried = (id: string) =>
-    sql`UPDATE tasks_offers SET epoch = epoch + 1
-      WHERE task = ${id} AND epoch + 1 = (SELECT epoch FROM tasks_tasks WHERE id = ${id})`;
+    Effect.flatMap(sql<{ epoch: number }>`SELECT epoch FROM tasks_tasks WHERE id = ${id}`, ([t]) =>
+      t === undefined ? Effect.void : moveOffer(id, t.epoch - 1, 1),
+    );
   const factsOver = (
     columns: string,
-    offer = "LEFT JOIN tasks_offers f ON f.task = t.id AND f.epoch = t.epoch",
+    offer: string,
   ) => `SELECT ${lightColumns.map((c) => `t.${c}`).join(", ")}, ${columns}, w.path AS wf, w.volume AS wf_volume,
       coalesce(w.moving ->> '$.folder', w.folder) AS wf_folder, w.library_type AS wf_type,
       w.moving IS NOT NULL AS wf_moves,
@@ -3122,7 +3134,12 @@ export const makeTasks = (
         FROM up JOIN tasks_tasks p ON p.id = up.task
         WHERE p.speed_limit IS NOT NULL ORDER BY up.depth LIMIT 1
       )`;
-  const withFacts = factsOver(`f.offer, f.fetch_data, ${speedFollows} AS speed_follows`);
+  const wholeFacts = `f.offer, f.fetch_data, ${speedFollows} AS speed_follows`;
+  // Whether it is a list's comes from the index, as `offerSaid` says.
+  const wholeOffer = `LEFT JOIN (SELECT task, epoch, size, offer, fetch_data, ${offerIsList} AS list
+      FROM tasks_offers INDEXED BY tasks_offers_light) f ON f.task = t.id AND f.epoch = t.epoch`;
+  // One damaged on its drive is as none.
+  const withFacts = factsOver(wholeFacts, `${wholeOffer} AND json_valid(f.offer)`);
   const withLight = factsOver("f.size AS offer_size", offerSaid);
   // Tasks with their facts, from a query over `withFacts`: whether a walk
   // listed its own list is Lists' to say, for those not probed yet.
@@ -3360,8 +3377,21 @@ export const makeTasks = (
         )
           yield* hub.publish({ type: "task", key: id });
     }).pipe(Effect.orDie);
+  // The tasks whose offer a read here found whole.  A start reads each open
+  // task several times over, and looking through tens of KB for damage each
+  // time adds to it; one a drive damages after its first read is found at the
+  // next start.
+  const wholeOffers = new Set<string>();
+  const withFoundWhole = factsOver(wholeFacts, wholeOffer);
   const taskRow = (id: string) =>
-    Effect.map(readFacts(`${withFacts} WHERE t.id = ?`, [id]), (r) => r[0]);
+    Effect.map(
+      readFacts(`${wholeOffers.has(id) ? withFoundWhole : withFacts} WHERE t.id = ?`, [id]),
+      ([t]) => {
+        if (t === undefined) wholeOffers.delete(id);
+        else if (t.offer !== null) wholeOffers.add(id);
+        return t;
+      },
+    );
   // Whether the rework record in column `col` is an action's remake, as
   // `remakes` reads one.  A done task keeps its last rework's record, which
   // names no action: `IS 1` reads that as no, where `= 1` would give NULL,
@@ -4320,7 +4350,7 @@ export const makeTasks = (
       const whole = yield* sql<{ step: string; format: string | null }>`
         SELECT step, format FROM tasks_files WHERE task = ${t.id} AND complete = 1`;
       const [had] = yield* sql<{ offer: string }>`
-        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND list = 0`;
+        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND ${itemsOwn}`;
       if (had === undefined) return false;
       const main = (yield* planOf(t, a, JSON.parse(had.offer) as Offer)).steps?.find((s) => s.main);
       const picks = main !== undefined && "picks" in main ? main.picks : [];
@@ -8944,7 +8974,7 @@ export const makeTasks = (
   const othersLeadingToSame = (t: TaskRow) =>
     Effect.gen(function* () {
       const own = yield* sql<TaskRow>`SELECT t.*, f.offer, f.fetch_data FROM tasks_tasks t
-        JOIN tasks_offers f ON f.task = t.id AND f.epoch = t.epoch
+        JOIN tasks_offers f ON f.task = t.id AND f.epoch = t.epoch AND json_valid(f.offer)
         WHERE t.add_key = ${t.add_key} AND t.id <> ${t.id} AND t.input_index IS NOT NULL
           AND t.item_site = ${t.item_site} AND t.item_id IS ${t.item_id}`;
       const others = own.map((u) => ({ u, before: t.input_index! < u.input_index! }));
@@ -9103,7 +9133,7 @@ export const makeTasks = (
       if (t.epoch === 1) return undefined;
       const [had] = yield* sql<{ offer: string; identity: string | null }>`
         SELECT offer, fetch_data ->> '$.identity' AS identity FROM tasks_offers
-        WHERE task = ${t.id} AND epoch < ${t.epoch} AND list = 0`;
+        WHERE task = ${t.id} AND epoch < ${t.epoch} AND ${itemsOwn}`;
       const here = new Set(
         (yield* sql<{ format: string }>`SELECT format FROM tasks_files
           WHERE task = ${t.id} AND epoch < ${t.epoch} AND step = 'fetch' AND complete = 1`).map(
@@ -9158,7 +9188,7 @@ export const makeTasks = (
       const { ruled, itemKeyOf } = sites().rules;
       if (!ruled(t.item_site) || !ruled(item.site)) return false;
       const [had] = yield* sql<{ offer: string }>`
-        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND list = 0`;
+        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND ${itemsOwn}`;
       if (had === undefined) return false;
       // The key it was given then may be one today's rules write anew.
       const { link, siteId } = JSON.parse(had.offer) as Offer;
@@ -9294,7 +9324,7 @@ export const makeTasks = (
     Effect.gen(function* () {
       const a = yield* addRow(t.add_key);
       const [kept] = yield* sql<{ offer: string }>`SELECT offer FROM tasks_offers
-        WHERE task = ${t.id} AND epoch < ${t.epoch} AND list = 0`;
+        WHERE task = ${t.id} AND epoch < ${t.epoch} AND ${itemsOwn}`;
       if (a === undefined || kept === undefined || t.offer !== null) return false;
       const plan = yield* planOf(t, a, JSON.parse(kept.offer) as Offer);
       const named = sites().rules.recognize(inputUrl(t));
@@ -9332,9 +9362,7 @@ export const makeTasks = (
       else if (listOffer(t) !== undefined)
         yield* sql`UPDATE tasks_offers SET fetch_data = NULL WHERE task = ${t.id} AND epoch = ${t.epoch}`;
       // No epoch's now, but kept for `goesOnWithout`.
-      else
-        yield* sql`UPDATE tasks_offers SET epoch = epoch - 1
-          WHERE task = ${t.id} AND epoch = ${t.epoch}`;
+      else yield* moveOffer(t.id, t.epoch, -1);
       yield* hub.publish({ type: "task", key: t.id });
       yield* advanceU(t.id, step);
     });
@@ -14119,7 +14147,7 @@ export const makeTasks = (
       if (session.id === undefined) return;
       const adds = yield* sql.unsafe<{ key: string }>(
         `SELECT key FROM tasks_adds a WHERE ${sessionHeld("a")}
-          AND json_extract(a.facts, '$.session') = ? AND a.removing IS NOT 1`,
+          AND ${watchSession("a")} = ? AND a.removing IS NOT 1`,
         [session.id],
       );
       yield* endWatchAdds(
@@ -14221,8 +14249,8 @@ export const makeTasks = (
       const waiting = yield* sql<{ key: string }>`
         SELECT b.key FROM tasks_adds b
         WHERE b.device IS ${device} AND b.key <> ${kept} AND b.removing IS NOT 1
-          AND coalesce(json_extract(b.facts, '$.holder'), 'paste') = ${holder}
-          AND (${holder} = 'paste' OR json_extract(b.facts, '$.session') IS ${session.id ?? null})
+          AND ${sql.literal(holderOf("b"))} = ${holder}
+          AND (${holder} = 'paste' OR ${sql.literal(watchSession("b"))} IS ${session.id ?? null})
           AND b.shelved_until IS NULL
           AND (${older ? 0 : 1} = 1
             OR b.rowid < (SELECT rowid FROM tasks_adds WHERE key = ${kept}))
@@ -16682,7 +16710,7 @@ export const makeTasks = (
         stereo === undefined
           ? []
           : yield* sql<{ offer: string }>`
-              SELECT offer FROM tasks_offers WHERE task = ${id} AND list = 0`;
+              SELECT offer FROM tasks_offers WHERE task = ${id} AND ${itemsOwn}`;
       const came =
         had !== undefined &&
         holdsStereo(
@@ -17111,6 +17139,7 @@ export const makeTasks = (
       walkTold.delete(id);
       olderKnown.delete(id);
       remakesKnown.delete(id);
+      wholeOffers.delete(id);
       media().forget(id);
       // The add a removal of it is under way for goes with its last task,
       // before either's watchers hear of it.
@@ -17238,7 +17267,19 @@ export const makeTasks = (
         (yield* sql`SELECT 1 FROM tasks_tasks WHERE add_key = ${key} LIMIT 1`).length > 0
       )
         return;
-      yield* sql`DELETE FROM tasks_adds WHERE key = ${key}`;
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const [row] = yield* sql<{ whole: number }>`
+            SELECT ifnull(json_valid(facts), 1) AND ifnull(json_valid(choices), 1) AS whole
+            FROM tasks_adds WHERE key = ${key}`;
+          // SQLite asks a row's texts which indexes hold it.  Of an add whose
+          // texts a drive damaged it would leave the entries there, so that each
+          // later look through those indexes fails, the first of them at every
+          // start, or miss some and refuse to delete it.
+          if (row?.whole === 0) yield* sql`REINDEX tasks_adds`;
+          yield* sql`DELETE FROM tasks_adds WHERE key = ${key}`;
+        }),
+      );
       yield* hub.publish({ type: "add", key });
     });
   // A paste's start time and speed limit are its downloads', so they go with the
@@ -17527,7 +17568,7 @@ export const makeTasks = (
       if (site === null || id === null) return false;
       // What its last look-up that found it said, an earlier attempt's included.
       const [kept] = yield* sql<{ offer: string }>`
-        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND list = 0`;
+        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND ${itemsOwn}`;
       const offer = parse<Offer>(kept?.offer ?? null);
       if (offer === undefined) return false;
       // As its next epoch reads them, which no started step fixes.
