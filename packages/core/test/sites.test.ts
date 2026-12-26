@@ -2224,6 +2224,53 @@ it.effect(
     }),
 );
 
+// The format's own trouble, as a surround track its site refuses.
+it.effect(
+  "a fetch says which format it won't get past once fresh links are refused too, it failed three times alike or it ends, never for its drive, its folder or a site that doesn't answer",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const link = "http://fixture.test/item/f";
+      yield* h.probe("p", link);
+      const ok = yield* h.finish(yield* h.call, { ok: probed(link) });
+      const data = (ok.e as { value: Probed }).value.fetchData;
+      // `away`: its folder's drive is gone as each ends.
+      const ends = (task: string, error: DownloaderError, times: number, away = false) =>
+        Effect.gen(function* () {
+          const out: Array<string | undefined> = [];
+          for (let i = 0; i < times; i++) {
+            yield* h.fetch(task, "fixture", data);
+            const call = yield* h.call;
+            if (away) h.gone.add(h.dir);
+            const { e } = yield* h.finish(call, { error });
+            h.gone.delete(h.dir);
+            out.push((e as { readonly stuck?: string }).stuck);
+            yield* TestClock.adjust("20 minutes");
+          }
+          return out;
+        });
+      const of = (cls: DownloaderClass, code = "test") =>
+        ({ ...failing(cls), code, format: "dolby" }) as DownloaderError;
+      const none = undefined;
+      expect({
+        refused: yield* ends("a", of({ _tag: "reprobe" }), 2),
+        failing: yield* ends("b", of({ _tag: "backoff" }), 3),
+        ended: yield* ends("c", of({ _tag: "final" }), 1),
+        silent: yield* ends("d", of({ _tag: "backoff", noAnswer: true }), 3),
+        // The fifth is the last.
+        drive: yield* ends("e", of({ _tag: "backoff" }, "write"), 5),
+        folder: yield* ends("f", of({ _tag: "reprobe" }), 1, true),
+      }).toEqual({
+        refused: [none, "dolby"],
+        failing: [none, none, "dolby"],
+        ended: ["dolby"],
+        silent: [none, none, none],
+        drive: [none, none, none, none, none],
+        folder: [none],
+      });
+    }),
+);
+
 it.effect("an error met while the folder is full or unusable is the folder's, at no attempt", () =>
   Effect.gen(function* () {
     const { sites, dir, probe, fetch, call, end, finish, pauseFolderCheck, step, onEnd } =

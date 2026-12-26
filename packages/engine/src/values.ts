@@ -232,9 +232,13 @@ export interface Gone {
 // where the tool goes from the link asked to others by itself, as from a page
 // to the video it shows, whose site is then the one that answered; for a
 // preview, the item's own page.  Absent where the tool didn't say, or the
-// link can't be asked for without its page.
+// link can't be asked for without its page.  `format`: of a fetch of several
+// formats, the one whose download ended so, where the tool takes them in turn.
 export type DownloaderError =
-  | ((EngineError<DownloaderClass> | Gone) & { readonly stoppedAt?: string })
+  | ((EngineError<DownloaderClass> | Gone) & {
+      readonly stoppedAt?: string;
+      readonly format?: string;
+    })
   | SpawnError;
 export type ProcessorError = EngineError<ProcessorClass> | SpawnError;
 

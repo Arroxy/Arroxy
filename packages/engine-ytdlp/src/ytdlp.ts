@@ -950,6 +950,9 @@ const engineError = (
   cls: DownloaderClass,
   extra: { readonly params?: Obj; readonly raw?: string; readonly said?: string } = {},
 ): DownloaderError => ({ _tag: "engine_error", code, class: cls, ...extra });
+// `e` as the end of one format's download, where it is known which.
+const ofFormat = (e: DownloaderError, format: Json | undefined): DownloaderError =>
+  typeof format !== "string" || e._tag !== "engine_error" ? e : { ...e, format };
 
 // yt-dlp's advice at a country block (`GeoRestrictedError`), on a line of its
 // own after the error's, or after the countries that may watch (YoutubeDL.py).
@@ -3527,7 +3530,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       if (ran.exit !== 0) {
         // Its formats come in turn, so the first without a file is the one.
         const at = ids.find((id) => !files.has(id));
-        const error = classify(ran.stderr);
+        const error = ofFormat(classify(ran.stderr), at);
         // An empty file ends as a cut connection does; its site tells them
         // apart, but for one it ever gave a size or a byte of, which is only
         // empty for now.
@@ -3572,10 +3575,13 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       const missing = ids.filter((id) => !files.has(id));
       if (missing.length > 0)
         return yield* Effect.fail(
-          engineError("files_missing", notReadable, {
-            params: { formats: missing },
-            raw: ran.stderr.slice(-5).join("\n"),
-          }),
+          ofFormat(
+            engineError("files_missing", notReadable, {
+              params: { formats: missing },
+              raw: ran.stderr.slice(-5).join("\n"),
+            }),
+            missing[0],
+          ),
         );
       const pages: Array<string> = [];
       for (const id of ids)
@@ -3587,7 +3593,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       if (pages.length > 0) {
         for (const id of pages) yield* drop(id);
         yield* notes.keep;
-        return yield* Effect.fail(engineError("media_url_refused", reprobe));
+        return yield* Effect.fail(ofFormat(engineError("media_url_refused", reprobe), pages[0]));
       }
       const stitched: Array<string> = [];
       for (const id of ids) {
@@ -3633,7 +3639,10 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       // Changed again while it was fetched whole: try later.
       if (run > 0)
         return yield* Effect.fail(
-          engineError("changed_at_site", backoff, { params: { formats: stitched } }),
+          ofFormat(
+            engineError("changed_at_site", backoff, { params: { formats: stitched } }),
+            stitched[0],
+          ),
         );
       for (const id of stitched) {
         yield* drop(id);
@@ -3950,7 +3959,10 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
             c.run,
           ),
         );
-        if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr));
+        if (ran.exit !== 0)
+          return yield* Effect.fail(
+            ofFormat(classify(ran.stderr), named.find((w) => !printed.has(w.name))?.id),
+          );
         for (const w of named)
           if (w.bytes === undefined)
             finals.set(w.id, finalUrl(hops, str(format(w.id), "url") ?? ""));
@@ -4264,14 +4276,17 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
           c.run,
         ),
       );
-      if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr));
       const missing = left.filter((id) => !printed.has(id));
+      if (ran.exit !== 0) return yield* Effect.fail(ofFormat(classify(ran.stderr), missing[0]));
       if (missing.length > 0)
         return yield* Effect.fail(
-          engineError("files_missing", notReadable, {
-            params: { formats: missing },
-            raw: ran.stderr.slice(-5).join("\n"),
-          }),
+          ofFormat(
+            engineError("files_missing", notReadable, {
+              params: { formats: missing },
+              raw: ran.stderr.slice(-5).join("\n"),
+            }),
+            missing[0],
+          ),
         );
 
       // The cut: FFmpeg reads the local files, never the site.  Every file
@@ -6076,7 +6091,10 @@ const instance = (
         fetched.push(
           ...(yield* range === undefined
             ? fetchFormats(c, media, fresh === true)
-            : fetchPart(c, media, range)),
+            : Effect.mapError(fetchPart(c, media, range), (e) =>
+                // Its other errors of one format name it for the person.
+                "params" in e ? ofFormat(e, e.params?.["format"]) : e,
+              )),
         );
       if (subtitles.length > 0) fetched.push(...(yield* fetchSubtitles(c, subtitles)));
       for (const id of thumbnails) fetched.push(yield* fetchThumbnail(c, id));

@@ -15752,6 +15752,85 @@ it.effect(
     }),
 );
 
+// A video whose sound comes in surround and in stereo.
+const inSurround = (): Offer =>
+  rich({
+    parts: [
+      { id: "picture", kind: "picture" },
+      { id: "sound", kind: "sound" },
+    ],
+    formats: [
+      { id: "v", carries: ["picture"], height: 720, videoCodec: "h264", size: 10 },
+      { id: "a", carries: ["sound"], audioCodec: "aac", channels: 2, size: 10 },
+      { id: "dolby", carries: ["sound"], audioCodec: "eac3", channels: 6, size: 10 },
+    ],
+  });
+// Bug: a surround track its site wouldn't give failed the whole download.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+it.effect.each<
+  readonly [string, Extract<OwnEnded<ReadonlyArray<Fetched>>, { _tag: "hold" | "failed" }>]
+>([
+  ["is refused again", { _tag: "hold", hold: heldBy("cooldown", true) }],
+  [
+    "fails for good",
+    {
+      _tag: "failed",
+      failure: { code: "engine_error", params: { tool: "yt-dlp", output: "no sound" } },
+    } as never,
+  ],
+])(
+  "a download asked for surround sound takes stereo and says so once its surround track %s, and a Retry asks for surround again until the stereo has come",
+  ([, end]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: { folder, "quality.channels": "surround", "embed.cover": false },
+      });
+      // Each wait has a key of its own, as one woken before lifts at once.
+      const gaveUp = (f: Call<OwnEnded<ReadonlyArray<Fetched>>>, key: string) =>
+        end._tag === "failed"
+          ? f.end({ ...end, stuck: "dolby" })
+          : Effect.gen(function* () {
+              yield* f.end({ ...end, hold: { ...end.hold, keys: [key] }, stuck: "dolby" });
+              yield* h.until(id, (r) => r["state"]["wait"]?.["_tag"] === "held");
+              yield* h.wake(key);
+            });
+      yield* h.probe(inSurround());
+      const first = yield* Queue.take(h.fetches);
+      expect(formatsOf(first.picks)).toEqual(["dolby", "v"]);
+      yield* gaveUp(first, "first");
+      const second = yield* Queue.take(h.fetches);
+      expect(formatsOf(second.picks)).toEqual(["a", "v"]);
+      yield* second.end({ _tag: "failed", failure: { code: "gone", params: { site: "fake" } } });
+      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      yield* h.write(id, { retry: true });
+      yield* h.probe(inSurround());
+      const third = yield* Queue.take(h.fetches);
+      expect(formatsOf(third.picks)).toEqual(["dolby", "v"]);
+      yield* gaveUp(third, "third");
+      h.fail.with = { code: "pass_failed", params: { tool: "ffmpeg", output: "broke" } };
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      yield* h.write(id, { retry: true });
+      // A look-up that fails between leaves it so.
+      yield* (yield* Queue.take(h.probes)).end({
+        _tag: "failed",
+        failure: { code: "host_not_found", params: { site: "fake.test" } },
+      } as never);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      yield* h.write(id, { retry: true });
+      yield* h.probe(inSurround());
+      const done = yield* Effect.raceFirst(
+        h.until(id, (r) => r["state"]["_tag"] === "done"),
+        Effect.flatMap(Queue.take(h.fetches), (f) =>
+          Effect.die(`fetched again: ${formatsOf(f.picks).join(", ")}`),
+        ),
+      );
+      expect(noticeCodes(done)).toEqual(["stereo_taken"]);
+    }),
+);
+
 // A finished download an action acts on, and its result's id.
 // `chapters`: the file holds the item's chapters, as a download does by default.
 // `more`: the download's other choices.

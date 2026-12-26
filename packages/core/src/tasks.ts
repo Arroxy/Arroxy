@@ -1629,7 +1629,7 @@ export const splitChoices = (patch: Obj | null) => {
 // or is replaced leaving no file in it (`settleEmpty`; a hold that lifts
 // sooner keeps them, `offerIn`), and when the task ends other than done with no files to
 // carry; a restart keeps only the fetch's, while its files carry, but for a
-// choice it read as off.  An action's copy, which fetches nothing, loses what its pass read when that
+// choice it read as off, and the stereo that came (`KEPT`).  An action's copy, which fetches nothing, loses what its pass read when that
 // pass stops or holds with no complete file (`unreadByPass`).
 // Why: a fetch held in a cooldown before its first byte can still change
 // its quality.
@@ -1640,8 +1640,25 @@ const startedSteps = (t: TaskRow): StartedSteps =>
   {};
 // Names a change couldn't fit past `begin` keep what they were, as the
 // core's started value under `kept`, with the source they had: by choice,
-// `{value, source}`.
+// `{value, source}`.  So does the stereo a download takes once its surround
+// sound won't come (`takeStereo`), which holds with no file here too; a restart
+// drops it, but where the stereo came whole.
 const KEPT = "kept";
+const CHANNELS = "quality.channels";
+// Whether `files` hold stereo of a sound track `offer` has in surround too.
+const holdsStereo = (
+  offer: Offer,
+  files: ReadonlyArray<{ readonly format: string; readonly parts: ReadonlyArray<string> }>,
+): boolean => {
+  const surround = offer.formats.filter((f) => (f.channels ?? 0) > 2);
+  const sounds = offer.parts.filter(
+    (p) => p.kind === "sound" && surround.some((f) => f.carries.includes(p.id)),
+  );
+  return files.some(
+    (file) =>
+      !surround.some((f) => f.id === file.format) && sounds.some((p) => file.parts.includes(p.id)),
+  );
+};
 type Kept = { readonly [key: string]: { readonly value: unknown; readonly source: Source } };
 const keptOf = (t: TaskRow) => (startedSteps(t)[KEPT] ?? {}) as Kept;
 // The started values; `kept: false` leaves the kept names out, as a fit of
@@ -6378,7 +6395,12 @@ export const makeTasks = (
       if (w !== undefined && w.main?.step !== step.kind) return;
       yield* dropWorkFolder(t.id);
       if (Object.keys(startedSteps(t)).length === 0) return;
-      yield* writeStarted(t.id, t.epoch, undefined);
+      const { [CHANNELS]: channels } = keptOf(t);
+      yield* writeStarted(
+        t.id,
+        t.epoch,
+        channels === undefined ? undefined : { [KEPT]: { [CHANNELS]: channels } },
+      );
       yield* hub.publish({ type: "task", key: t.id });
       yield* listsAbove(t.id);
     });
@@ -8331,12 +8353,17 @@ export const makeTasks = (
           yield* sql`UPDATE tasks_files SET epoch = ${t.epoch} WHERE task = ${t.id} AND path = ${c.path}`;
         return true;
       }
-      const { fetch, ...rest } = startedSteps(t);
+      const { fetch, [KEPT]: _kept, ...rest } = startedSteps(t);
       if (fetch === undefined || fetch["section.range"] !== undefined) return false;
       const taken = yield* sql`SELECT 1 FROM tasks_files
         WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = 'fetch' LIMIT 1`;
       if (taken.length > 0) return false;
-      yield* writeStarted(t.id, t.epoch, rest);
+      // The stereo a restart kept for its file goes with that, never a name.
+      const { [CHANNELS]: _stereo, ...names } = keptOf(t);
+      yield* writeStarted(t.id, t.epoch, {
+        ...rest,
+        ...(Object.keys(names).length === 0 ? {} : { [KEPT]: names }),
+      });
       return true;
     });
 
@@ -9136,6 +9163,38 @@ export const makeTasks = (
       return there.hold;
     });
 
+  // Has a download whose surround sound won't come, `format` the one that
+  // carries it, take the stereo its site serves for the same parts, and says
+  // whether it does: not where the site serves none, nor where the format is
+  // the person's own pick.  Whoever asks for surround asks for it where it is
+  // offered, so it is never what fails a download.  Every sound track takes
+  // stereo then, where it has it: it is one choice.
+  const takeStereo = (id: string, format: string) =>
+    Effect.gen(function* () {
+      const t = yield* taskRow(id);
+      const w = t === undefined ? undefined : yield* workOf(t);
+      if (t === undefined || w === undefined) return false;
+      const channelsOf = (f: string) => w.offer.formats.find((x) => x.id === f)?.channels ?? 0;
+      if (channelsOf(format) <= 2) return false;
+      const steps: StartedSteps = {
+        ...startedSteps(t),
+        [KEPT]: {
+          ...keptOf(t),
+          [CHANNELS]: { value: "stereo", source: w.plan.choices[CHANNELS]?.source ?? "automatic" },
+        },
+      };
+      const parts = w.remaining.find((p) => p.format === format)?.parts ?? [];
+      const plan = yield* planOf(
+        { ...t, started_values: JSON.stringify({ [String(t.epoch)]: steps }) },
+        w.a,
+        w.offer,
+      );
+      const instead = (plan.picks ?? []).filter((p) => p.parts.some((x) => parts.includes(x)));
+      if (instead.length === 0 || instead.some((p) => channelsOf(p.format) > 2)) return false;
+      yield* writeStarted(id, t.epoch, steps);
+      return true;
+    });
+
   // A fetch's end: the main output's, or an extra's subtitle tracks or
   // thumbnail.  An extra's failure, or a removal at its site, is the
   // extra's alone: a notice, never the task's failure.
@@ -9167,6 +9226,8 @@ export const makeTasks = (
         }
         if (e._tag === "hold") {
           if (isMain) yield* settleEmpty(step);
+          // The wait stands: its next try is the stereo's.
+          if (isMain && e.stuck !== undefined) yield* takeStereo(t.id, e.stuck);
           yield* readyHeld(t, step, e.hold);
           // The pass may stop waiting for an extra held on what won't lift soon.
           return isMain ? undefined : yield* advanceU(t.id);
@@ -9203,7 +9264,12 @@ export const makeTasks = (
           const site = t.item_site ?? "";
           return yield* end(t.id, "failed", { code: "gone", params: { site } });
         }
-        if (e._tag === "failed") return yield* end(t.id, "failed", e.failure);
+        if (e._tag === "failed") {
+          if (e.stuck === undefined || !(yield* takeStereo(t.id, e.stuck)))
+            return yield* end(t.id, "failed", e.failure);
+          yield* hub.publish({ type: "task", key: t.id });
+          return yield* advanceU(t.id, step);
+        }
         yield* newBytes(step, linkStateOf(t).fresh !== undefined);
         for (const f of e.value)
           yield* sql`
@@ -12452,6 +12518,8 @@ export const makeTasks = (
                     w.pass.arrived as { width?: number; height?: number; frameRate?: number },
                   );
             if (below !== undefined) yield* notice(t.id, t.epoch, "quality_below", below);
+            if (CHANNELS in keptOf(t) && holdsStereo(w.offer, w.inputs))
+              yield* notice(t.id, t.epoch, "stereo_taken", {});
           }
           // A Cancel that landed during the move ends the task cancelled; the
           // delivered files stay.
@@ -15769,12 +15837,44 @@ export const makeTasks = (
         if (!(yield* holdsFiles(id))) yield* dropWorkFolder(id);
       }
       // A choice it read as off takes what was set since: no file carried says it.
+      // Surround that gave way to stereo is tried again, but where the stereo
+      // came: it stays the download's.
       const read = startedSteps(t)["fetch"];
+      const { [CHANNELS]: stereo } = keptOf(t);
+      // The last one it had: its epoch's own look-up may have failed.
+      const [had] =
+        stereo === undefined
+          ? []
+          : yield* sql<{ offer: string }>`
+              SELECT offer FROM tasks_offers WHERE task = ${id} AND list = 0`;
+      const came =
+        had !== undefined &&
+        holdsStereo(
+          JSON.parse(had.offer) as Offer,
+          (yield* sql<{
+            format: string | null;
+            parts: string;
+          }>`SELECT format, parts FROM tasks_files
+            WHERE task = ${id} AND step = 'fetch'`).map((f) => ({
+            format: f.format ?? "",
+            parts: JSON.parse(f.parts) as ReadonlyArray<string>,
+          })),
+        );
       const fetchValues =
-        read && Object.fromEntries(Object.entries(read).filter(([k, v]) => !isNone(k, v)));
+        read &&
+        Object.fromEntries(
+          Object.entries(read).filter(
+            ([k, v]) => !isNone(k, v) && !(stereo !== undefined && k === CHANNELS),
+          ),
+        );
       const started =
         !fresh && fetchValues !== undefined && (yield* holdsFiles(id))
-          ? JSON.stringify({ [String(t.epoch + 1)]: { fetch: fetchValues } })
+          ? JSON.stringify({
+              [String(t.epoch + 1)]: {
+                fetch: fetchValues,
+                ...(came ? { [KEPT]: { [CHANNELS]: stereo } } : {}),
+              },
+            })
           : null;
       // A file whose bytes are carried keeps what says how to go on with them
       // too: its link is looked up again, not as a new download's.

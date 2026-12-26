@@ -478,6 +478,10 @@
       "text": "Arrived at {arrived}, below the {picked} picked",
       "note": "Notice that the downloaded quality was lower than the chosen one. {arrived} is the quality received; {picked} is the quality the person selected, such as 1080p."
     },
+    "stereo_taken": {
+      "text": "The surround sound couldn't be downloaded, so this has stereo sound",
+      "note": "Notice on a finished download. The site offers the video with surround sound (Dolby 5.1), but that sound track couldn't be downloaded, so the file has the site's stereo sound track instead."
+    },
     "picture_converted": {
       "text": "Converted the picture to {to, select, h264 {H.264 so it plays everywhere} hevc {H.265} av1 {AV1} other {{to}}}: the site serves this video only as {from}",
       "note": "Notice that the video picture was re-encoded to another codec. {to} selects the new codec (H.264, H.265, AV1); {from} is the original codec the site provides."

@@ -2818,10 +2818,24 @@ export type OwnEnded<A> = (SiteEnded<A> | OwnEnd) & {
   // The fetch had finished, and its drive lost what it wrote.
   // How the system or Arroxy told of it.
   readonly lost?: string;
+  // Of a fetch that waits or failed, the format it won't get past: its site
+  // refused it with fresh links too, it ended the same way `STUCK_AFTER` times
+  // in a row, or nothing more is tried.  Never for what its drive or folder
+  // met, or a request that got no answer, which say nothing of the format.
+  readonly stuck?: string;
 };
 type OwnEnd =
   | { readonly _tag: "stopped" }
   | { readonly _tag: "start_over"; readonly why: Exclude<Continues, "yes"> };
+// What `folderFailure` ends a step with.
+const folderFailures: ReadonlySet<string> = new Set<ReturnType<typeof folderFailure>["code"]>([
+  "file_too_big",
+  "pick_folder",
+  "folder_never_shared",
+  "folder_not_shared",
+]);
+// The failures in a row that say it is the format: some 35 seconds.
+const STUCK_AFTER = 3;
 /** What looking a link up again says: its file now, and whether it continues. */
 export type LookedAgain = Probed & { readonly continues: Continues };
 
@@ -11400,10 +11414,35 @@ export const makeSites = Effect.fn(function* (deps: {
           closing(step, () =>
             Effect.suspend(() => {
               if (had !== undefined && isOwnEnd(told)) progress.set(stepId(step), had);
-              return onEnd_(wakesOnRefusal(lost === undefined ? told : { ...told, lost }));
+              const stuck = stuckOn(told);
+              return onEnd_(
+                wakesOnRefusal({
+                  ...told,
+                  ...(lost === undefined ? {} : { lost }),
+                  ...(stuck === undefined ? {} : { stuck }),
+                }),
+              );
             }),
           )(e),
         );
+      };
+      // What ended this attempt at one of its formats (`OwnEnded`'s `stuck`).
+      let met: DownloaderError | undefined;
+      const stuckOn = (told: OwnEnded<Got>) => {
+        if (met === undefined || met._tag !== "engine_error" || ofDrive(met)) return undefined;
+        const { class: cls, format } = met;
+        if (cls._tag === "backoff" && cls.noAnswer === true) return undefined;
+        if (told._tag === "failed")
+          return folderFailures.has(told.failure.code) ? undefined : format;
+        if (told._tag !== "hold") return undefined;
+        const { code, params } = told.hold;
+        // Any other hold is the folder's, the site's or a sign-in's.
+        const over =
+          (cls._tag === "reprobe" && code === "backoff") ||
+          (code === "failing" &&
+            (cls._tag === "reprobe" ||
+              ((params as { readonly times?: number }).times ?? 0) >= STUCK_AFTER));
+        return over ? format : undefined;
       };
       // Why a finished fetch's drive lost what it wrote, once it did.
       let lost: string | undefined;
@@ -11538,16 +11577,19 @@ export const makeSites = Effect.fn(function* (deps: {
                                 // earlier one's save left whole, which came as that run asked.
                                 if (more.role !== "extra" && step.playing !== true)
                                   fetchedAs.set(step.task, identity._tag);
-                                return yield* inst.fetch({
-                                  data: now_.data,
-                                  picks,
-                                  folder,
-                                  ...(more.range === undefined ? {} : { range: more.range }),
-                                  ...(now_.fresh ? { fresh: true as const } : {}),
-                                  run,
-                                  ending: Effect.never,
-                                  report: first(r),
-                                });
+                                met = undefined;
+                                return yield* inst
+                                  .fetch({
+                                    data: now_.data,
+                                    picks,
+                                    folder,
+                                    ...(more.range === undefined ? {} : { range: more.range }),
+                                    ...(now_.fresh ? { fresh: true as const } : {}),
+                                    run,
+                                    ending: Effect.never,
+                                    report: first(r),
+                                  })
+                                  .pipe(Effect.tapError((e) => Effect.sync(() => void (met = e))));
                               }),
                             ),
                           ),

@@ -3114,7 +3114,7 @@ describe("fetch", () => {
   );
 
   it.effect(
-    "fails a run that exits 0 without every picked file, and a failed run by its ERROR line",
+    "fails a run that exits 0 without every picked file, and a failed run by its ERROR line, each naming the format that didn't come",
     () =>
       Effect.gen(function* () {
         const folder = yield* tempFolder;
@@ -3130,18 +3130,24 @@ describe("fetch", () => {
           code: "files_missing",
           class: { _tag: "downloader", why: "unreadable" },
           params: { formats: ["140"] },
+          format: "140",
         });
         const refused = yield* fetchWith(
           folder,
           {
+            stdout: [`ARXFILE "137" ${JSON.stringify(`${folder}/137.mp4`)}`],
             stderr: ["ERROR: unable to download video data: HTTP Error 403: Forbidden"],
             exit: 1,
           },
-          [{ format: "137", parts: ["picture"] }],
+          [
+            { format: "137", parts: ["picture"] },
+            { format: "140", parts: ["sound:en"] },
+          ],
         );
         expect(errorOf(refused.result)).toMatchObject({
           code: "media_url_refused",
           class: { _tag: "reprobe" },
+          format: "140",
         });
       }),
   );
@@ -3442,6 +3448,7 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
                 error: {
                   code: "section_no_index",
                   params: { format: "flv-1", reason: "no_index" },
+                  format: "flv-1",
                 },
               },
             ],

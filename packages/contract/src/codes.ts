@@ -1595,6 +1595,9 @@ export const notices = {
     picked: SiteText,
     arrived: SiteText,
   }),
+  // The site served surround sound the download couldn't get, and stereo,
+  // which it took.
+  stereo_taken: c("site", "The surround sound couldn't be downloaded, so this has stereo sound"),
   // Convert made the picture `to` from what the site served, `from`.
   picture_converted: c(
     "choice",
@@ -2005,6 +2008,7 @@ export const notices = {
  */
 export const endingNotices = [
   "quality_below",
+  "stereo_taken",
   "subtitles_missing",
   "subtitle_tracks_gone",
   "subtitle_left_out",

@@ -136,6 +136,7 @@
     "live_gap_ahead": "{count, plural, one {Pausing leaves a gap in # live recording} other {Pausing leaves a gap in # live recordings}}",
     "part_gone": "One part was removed at its site",
     "quality_below": "Arrived at {arrived}, below the {picked} picked",
+    "stereo_taken": "The surround sound couldn't be downloaded, so this has stereo sound",
     "picture_converted": "Converted the picture to {to, select, h264 {H.264 so it plays everywhere} hevc {H.265} av1 {AV1} other {{to}}}: the site serves this video only as {from}",
     "frame_rate_converted": "Converted the picture to {to} fps: {why, select, site {the site serves {height}p only at {from} fps} download {the download was at {from} fps} other {}}{motion, select, uneven {. Motion may stutter, as {from} pictures a second don't divide evenly into {to}} even {} other {}}",
     "encoder_fallback": "The graphics card couldn't convert this video, so the processor did; it took longer",
