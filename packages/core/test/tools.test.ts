@@ -202,8 +202,9 @@ const setup = (
     );
     // Each look for a list, and each download, as it asks whether the route
     // answers, before any request goes out.
-    // `known`: each setup of its own, as it reads what is known of the route.
-    const looks = { n: 0, known: 0 };
+    const looks = { n: 0 };
+    // Each setup of its own, as it reads what is known of the route.
+    const readsKnown = yield* Queue.unbounded<void>();
     const tools = makeTools(
       {
         folder,
@@ -221,10 +222,7 @@ const setup = (
               return served.gate(urls, at);
             }),
           known: (urls, at) =>
-            Effect.suspend(() => {
-              looks.known++;
-              return served.known(urls, at);
-            }),
+            Effect.andThen(Queue.offer(readsKnown, undefined), served.known(urls, at)),
         },
         wanted: () => Effect.succeed(want.yes),
         stamp: Effect.sync(() => clock.stamp),
@@ -258,6 +256,7 @@ const setup = (
       refusedChanges,
       route,
       looks,
+      readsKnown,
       keyQueue,
     };
   });
@@ -1169,7 +1168,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const a = yield* Effect.promise(() => archive());
-      const { tools, key, route, looks } = yield* setup(
+      const { tools, key, route, readsKnown } = yield* setup(
         listOf(1, [{ version: "1", build: build("https://127.0.0.1:1/y.tar.br", a) }]),
       );
       let sent = 0;
@@ -1190,16 +1189,22 @@ it.effect(
       yield* key("yt-dlp");
       const refused = { _tag: "hold", hold: { code: "proxy_refused", until: 3600 * S } };
       expect(yield* tools.ensureTool("yt-dlp", 1)).toMatchObject(refused);
-      const before = { sent, looks: looks.known };
+      const before = sent;
+      yield* Queue.clear(readsKnown);
       yield* Effect.scoped(
         Effect.gen(function* () {
           yield* tools.setUpAhead(["yt-dlp"]);
           yield* tools.start;
-          while (looks.known < before.looks + 4) yield* TestClock.adjust("30 seconds");
+          // One step for each read, so the clock stays within the refusal's hour
+          // however slow the disk that each setup looks at first.
+          for (let n = 0; n < 4; n++) {
+            yield* Queue.take(readsKnown);
+            yield* TestClock.adjust("30 seconds");
+          }
         }),
       );
       expect(yield* tools.ensureTool("yt-dlp", 600 * S)).toMatchObject(refused);
-      expect(sent).toBe(before.sent);
+      expect(sent).toBe(before);
     }),
 );
 
