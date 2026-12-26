@@ -141,9 +141,14 @@
 //    (Tasks records them at the answer), an item entry they would turn
 //    away, or whose item another entry of the add was turned away for, is
 //    shown unticked with why (`out`), counting toward the page but not the
-//    budget, and judged again at each settle, a profile switch included,
-//    while a change to the filters the site applies lists the list again
-//    from its top (`relist`); a list
+//    budget, and judged again at a settle once a choice that judges it
+//    changed, a profile switch included, or the add turned its item away.
+//    Where every choice is asked at once, as a look-up asks them, an item
+//    entry is judged by them all, as its Download would take them
+//    (`shownUnder`): why, a pasted list says what one added at once does,
+//    but that no entry is looked up for a choice still asked, so one whose
+//    listing doesn't say what it holds stays unmarked.  A change to the filters the site applies lists the list again
+//    from its top (`relist`).  A list
 //    entry the tab filter turns away is decided, tabs being fixed when the
 //    listing starts.  On any other page one they turn away is decided.  No
 //    other entry's task exists before the answer.  The question is pending
@@ -2090,6 +2095,27 @@ export const makeLists = (deps: ListsDeps) => {
   });
   const judgedUnderOf = (c: WalkContext) => c.judgedUnder ?? itemChoicesOf(c.plan);
 
+  // The walk a which-entries page's item entry is judged by: its choices as
+  // its Download would take them now.  Where every choice is asked at once
+  // (`"*": "ask"`, as a look-up does), each stands at its preselected value,
+  // so the page says of an entry what a list added with none asked says; one
+  // a layer set to `ask` itself (`Prompt.own`) is undecided until the person
+  // answers, and reads as unset there too.  Its turn-away only marks the row
+  // (`RowData.out`), where a list entry's hides it, which no choice still
+  // asked may do (`unaskedOf`).
+  const shownUnder = (c: WalkContext): WalkContext => ({
+    ...c,
+    plan: {
+      ...c.plan,
+      choices: Object.fromEntries(
+        Object.entries(c.plan.choices).filter(
+          ([k]) => !c.asks.prompts.some((p) => p.key === k && p.own === true),
+        ),
+      ),
+    },
+    judgedUnder: judgedUnderOf(c),
+  });
+
   // Whether its question asks a choice that judges list entries (the
   // planner's `listEntryKeys`), so a page of one list entry still has
   // something to choose.
@@ -2354,6 +2380,7 @@ export const makeLists = (deps: ListsDeps) => {
         return by as ReadonlyMap<string, ReadonlyArray<DecisionDb>>;
       },
     );
+  const noneAway: ReadonlyMap<string, ReadonlyArray<DecisionDb>> = new Map();
   // Screens one unscreened or probed row.
   // A row an answer picked (`RowData.picked`) is screened the same way, the
   // filters winning over the pick; one it left out (`RowData.left`) is
@@ -2450,10 +2477,19 @@ export const makeLists = (deps: ListsDeps) => {
   // probe is wanted when a filter needs it.  A decided row, or one an
   // earlier answer picked, is screened as any row.  Answers whether the row
   // is shown with why it is out, which takes no place of the list's budget.
+  // What holds for the whole page is read once for it: the list's `data`, the
+  // walk under its unasked choices (`at`), and as its item entries are judged
+  // (`shown`).
   const showOne = (
     c: WalkContext,
     r: WalkedDb,
-    page: { readonly which: boolean; readonly fill: boolean },
+    page: {
+      readonly which: boolean;
+      readonly fill: boolean;
+      readonly data: ListData;
+      readonly at: WalkContext;
+      readonly shown: WalkContext;
+    },
     added: Array<Added>,
   ) =>
     Effect.gen(function* () {
@@ -2462,30 +2498,43 @@ export const makeLists = (deps: ListsDeps) => {
         yield* screenOne(c, r, added);
         return false;
       }
-      const at = unaskedOf(c);
-      const s = yield* judge(at, r, d);
+      const { at, shown } = page;
+      const s = yield* judge(at, r, d, page);
       if (s._tag === "turned_away" && (!page.which || d.row.isList)) {
         yield* screenOne(at, r, added);
         return false;
       }
       const row = d.row;
+      // Judged by the unasked choices, a list entry is kept here.  One those
+      // keep has no other entry turned away for its item, which both read alike.
+      const out =
+        !page.which || row.isList
+          ? undefined
+          : itemEntryKeys.every((k) => at.plan.choices[k] === shown.plan.choices[k])
+            ? s._tag === "turned_away"
+              ? s.reason
+              : undefined
+            : yield* outOf(shown, r, d, page, s._tag === "turned_away" ? undefined : noneAway);
       const known = d.outcome !== undefined || d.probed !== undefined;
+      // An entry is looked up for what an unasked choice needs of it, never
+      // for one still asked: a paste would ask its site about each entry
+      // before the person decided anything.
       const lacks =
         !d.row.isList &&
         !known &&
         (page.which
           ? page.fill &&
-            s._tag !== "turned_away" &&
+            out === undefined &&
             (s._tag === "probe" || row.title === undefined || row.duration === undefined)
           : s._tag === "probe");
       const { probe: _p, out: _o, lib: _l, ...rest } = d;
       yield* setRow(r, "shown", {
         ...rest,
         ...(lacks ? { probe: true as const } : {}),
-        ...(s._tag === "turned_away" ? { out: s.reason } : {}),
+        ...(out === undefined ? {} : { out }),
       });
       if (!d.row.isList) unjudged.add(c.task);
-      return s._tag === "turned_away";
+      return out !== undefined;
     });
   // Library's verdict on a row's item, as `begin` would judge its task
   // (`m`, its `entryMaker`): under its duplicates choice, of the kind and
@@ -2637,25 +2686,33 @@ export const makeLists = (deps: ListsDeps) => {
       return out;
     });
   // A which-entries page's shown rows judged again under the choices as
-  // they stand, as after a profile switch, when those or the add's entries
-  // turned away for their item changed since the last time (`judged`):
-  // each row's `out` follows them, written only where it changed, so
+  // they stand (`shownUnder`), as after a profile switch, when one that
+  // judges them or the add's entries turned away for their item under the
+  // same choices changed
+  // since the last time (`judged`): each row's `out` follows them, written only where it changed, so
   // `watch` resends only those.  A row that would be kept now gets no
   // entry probe; the answer's screen probes it if a filter needs it.
   const rejudge = (c: WalkContext, l: WalkedDb) =>
     Effect.gen(function* () {
-      const at = unaskedOf(c);
+      const at = shownUnder(c);
       const away = (yield* sql<{ n: number }>`SELECT count(*) AS n FROM tasks_decisions
-        WHERE add_key = ${c.add} AND decision = 'turned_away' AND about = 'item'`)[0]!.n;
+        WHERE add_key = ${c.add} AND decision = 'turned_away' AND about = 'item'
+          AND judged_under = ${judgedUnderOf(at)}`)[0]!.n;
       const judged = createHash("sha256")
-        .update(JSON.stringify([at.plan.choices, away]))
+        .update(
+          JSON.stringify([
+            itemEntryKeys.map((k) => at.plan.choices[k] ?? null),
+            ...(away === 0 ? [] : [away, judgedUnderOf(at)]),
+          ]),
+        )
         .digest("base64url");
       const data = listDataOf(l);
       if (data.judged === judged) return;
+      const others = yield* awayOf(at);
       for (const r of yield* entryRowsOf(c.task, c.epoch, keyOf(l.list_site, l.list_id), "shown")) {
         const d = rowDataOf(r);
         if (d.row.isList || d.picked === true) continue;
-        const out = yield* outOf(at, r, d, { data });
+        const out = yield* outOf(at, r, d, { data }, others);
         if (JSON.stringify(out) === JSON.stringify(d.out)) continue;
         const { out: _o, ...rest } = d;
         yield* setRow(r, "shown", { ...rest, ...(out === undefined ? {} : { out }) });
@@ -2668,7 +2725,11 @@ export const makeLists = (deps: ListsDeps) => {
     r: WalkedDb,
     d: RowData,
     list?: { readonly data: ListData | undefined },
-  ) => Effect.map(judge(at, r, d, list), (s) => (s._tag === "turned_away" ? s.reason : undefined));
+    away?: ReadonlyMap<string, ReadonlyArray<DecisionDb>>,
+  ) =>
+    Effect.map(judge(at, r, d, list, away), (s) =>
+      s._tag === "turned_away" ? s.reason : undefined,
+    );
   // A which-entries page follows its choices as they stand: listed again
   // from its top when the filters the site applies changed (`relist`), its
   // rows judged again otherwise.  It decides nothing and starts no listing,
@@ -2942,6 +3003,7 @@ export const makeLists = (deps: ListsDeps) => {
       const list = keyOf(l.list_site, l.list_id);
       let data = listDataOf(l);
       const at = unaskedOf(c);
+      const shown = shownUnder(c);
       const budget = budgetRoom(c, list);
       const page = roomBy(
         Effect.map(
@@ -2958,7 +3020,7 @@ export const makeLists = (deps: ListsDeps) => {
         const d = rowDataOf(r);
         const show = (fill: boolean) =>
           Effect.gen(function* () {
-            const out = yield* showOne(c, r, { which, fill }, added);
+            const out = yield* showOne(c, r, { which, fill, data, at, shown }, added);
             const away = yield* turnedAway(c, r);
             budget.after(d, away || out);
             page.after(d, away);
@@ -3448,7 +3510,7 @@ export const makeLists = (deps: ListsDeps) => {
             const at = unaskedOf(c);
             const out =
               l !== undefined && !d.row.isList && d.picked !== true && (yield* asksWhich(c, l))
-                ? yield* outOf(at, r.row, filled, { data: listDataOf(l) })
+                ? yield* outOf(shownUnder(c), r.row, filled, { data: listDataOf(l) })
                 : undefined;
             yield* setRow(r.row, "shown", { ...filled, ...(out === undefined ? {} : { out }) });
             if (rejudge) {
@@ -4293,10 +4355,9 @@ export const makeLists = (deps: ListsDeps) => {
         ([k, v]) => JSON.stringify(c.plan.choices[k]?.value) !== JSON.stringify(v?.value),
       );
       // So is an item entry under an item filter or the kind its question
-      // asks, which the page's verdict leaves out (`showOne` judges by the
-      // unasked choices) and the answer judges by, as a look-up's question
-      // asks the kind its Download takes.
-      const shown = unasked(c);
+      // asks and the page's verdict leaves out (`shownUnder`), which the
+      // answer judges by.
+      const shown = shownUnder(c).plan.choices;
       const asksItems = itemEntryKeys.some((k) => k in c.plan.choices && !(k in shown));
       // Read once for every row judged afresh, a look-up's whole page among them.
       const away = differs || asksItems ? yield* awayOf(after) : undefined;
@@ -4352,13 +4413,6 @@ export const makeLists = (deps: ListsDeps) => {
         const d = rowDataOf(r);
         const at = { entry: r.entry, position: r.position };
         const pasted = overlap(d.row) !== undefined;
-        // Named by no answer, one another link of the paste downloads
-        // counts nowhere (`overlapsOf`).
-        if (edited && pasted && !o.also.has(r.entry) && !o.again.has(r.entry)) {
-          read.push({ ...at, d, given, out: d.out, had: false, pasted });
-          continue;
-        }
-        if (profile !== undefined && gone.has(profile)) continue;
         const kept = o.kept.has(r.entry);
         let out: Why | undefined = d.out;
         if (
@@ -4368,7 +4422,20 @@ export const makeLists = (deps: ListsDeps) => {
         ) {
           const s = yield* judge(after, r, d, list, away);
           out = s._tag === "turned_away" ? s.reason : undefined;
+          if (screening && JSON.stringify(out) !== JSON.stringify(d.out))
+            entries.push({
+              entry: r.entry,
+              ...(out === undefined ? {} : { out }),
+              ...(d.lib?.had === true ? { had: true as const } : {}),
+            });
         }
+        // Named by no answer, one another link of the paste downloads
+        // counts nowhere (`overlapsOf`).
+        if (edited && pasted && !o.also.has(r.entry) && !o.again.has(r.entry)) {
+          read.push({ ...at, d, given, out, had: false, pasted });
+          continue;
+        }
+        if (profile !== undefined && gone.has(profile)) continue;
         // Library's verdict on the entry's item as it stands, for the entries
         // the answer keeps: the page's own mark, or under the profile it gives.
         let had = d.lib?.had === true;

@@ -3724,7 +3724,7 @@ it.effect(
 );
 
 it.effect(
-  "a list's question asks once, for all the shown entries its profile's kind leaves none of, which profile they read, preselecting none: the answer's missing profile keeps them, and left out they are turned away as before; an answer under a profile the user doesn't have writes nothing, not even its other choices; a kind the add set asks nothing",
+  "a list's question asks once, for all the shown entries its profile's kind leaves none of, which profile they read, preselecting none, whether the list was added asking which entries, asking everything or looked up first, as a paste is, and a kind the draft picks instead judges them again: the answer's missing profile keeps them, and left out they are turned away as before; an answer under a profile the user doesn't have writes nothing, not even its other choices; a kind the add set asks nothing",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3820,6 +3820,33 @@ it.effect(
         _tag: "turned_away",
         reason: { code: "wrong_kind" },
       });
+
+      // Asking every choice, or looked up first, it says the same of each entry and asks the
+      // same, tells which of them a kind picked instead judges otherwise, and follows the profile
+      // its add is given meanwhile.
+      const outs = (x: Rec) =>
+        Effect.map(listedOf(h, x), (es) => es.map((e) => (e["out"] as Rec)?.["code"]));
+      for (const [list, facts] of [
+        ["PO", {}],
+        ["PQ", { facts: { lookUp: true } }],
+      ] as const) {
+        const all = yield* ask(list, { profile: "vid", choices: { "*": "ask" }, ...facts });
+        expect(yield* outs(all.q)).toEqual([undefined, "wrong_kind", "wrong_kind"]);
+        expect(missingOf(all.q)).toEqual(missingOf(q));
+        expect(all.q["answer"]["size"]).toEqual(q["answer"]["size"]);
+        const documents = yield* screenedOf(h, answering(all.q, {}, { kind: "documents" }));
+        expect(documents?.["entries"].map((e: Rec) => e["out"]?.["code"])).toEqual([
+          "wrong_kind",
+          undefined,
+          undefined,
+        ]);
+        const switched = { profile: "builtin.everything" };
+        expect(
+          (yield* h.tasks().writeAdd(all.key, switched, undefined, h.session, false)).skipped,
+        ).toEqual([]);
+        const wide = yield* h.until(all.id, (x) => missingOf(x["state"]["question"]) === undefined);
+        expect(yield* outs(wide["state"]["question"])).toEqual([undefined, undefined, undefined]);
+      }
 
       // A kind the add set asks nothing: the person asked for that kind.
       const set = yield* ask("PN", { choices: { entries: "ask", kind: "video" } });

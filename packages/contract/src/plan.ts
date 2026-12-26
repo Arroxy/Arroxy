@@ -348,7 +348,9 @@ export const PartPick = annotate(
 // entry the question shows that the draft gives a profile, by a row or
 // `profile`, kept or not, with its verdict under that profile (`out`
 // absent: that profile keeps it) and whether its result is one the add's
-// duplicates choice skips there (`had`).  An entry the draft keeps that
+// duplicates choice skips there (`had`); and each other the question shows
+// that the draft's choices judge otherwise than its listed record says,
+// with that verdict.  An entry the draft keeps that
 // the question doesn't show counts one in its profile's group, whose count
 // is then not known, since the walk may never list it and its filters
 // judge it only then.

@@ -256,15 +256,12 @@ export function EntryList({
   onBase,
   onBar,
   screened,
-  missingPicked = false,
 }: {
   p: EntriesPrompt;
   /** The list was pasted: One for all's profile is the paste bar's, on its settings line, not the pane's. */
   onBar?: boolean | undefined;
-  /** The core's judgment of the answer as picked: entries given a profile judged under it, and which entries the preselection then keeps. */
+  /** The core's judgment of the answer as picked: each entry it judges otherwise than its record says, by a profile given or a choice changed, and which entries the preselection then keeps. */
   screened: Screened | undefined;
-  /** A profile is picked for the entries the list's kind leaves none of (the `missing` prompt): they read as the core judges them under it. */
-  missingPicked?: boolean;
   /** The profile every entry takes unless given another, the download's or the one picked for all of them: a key; none until the core has named the download's. */
   base: string | undefined;
   /** One for all of them: the profile every entry the answer keeps takes, which the download's own stays beside. */
@@ -295,16 +292,12 @@ export function EntryList({
     () => (screened?.preselected === undefined ? undefined : new Set<string>(screened.preselected)),
     [screened],
   );
-  // An entry given a profile reads as that profile judges it, once the core has.
+  // An entry reads as the answer judges it, once the core has.
   const entries = useMemo(
     (): ReadonlyArray<Entry> =>
       (listed ?? []).map((e) => {
         const id = (e.ref as { entry: string }).entry;
-        const g = given.get(id);
-        const v =
-          (some && g !== undefined && g !== base) || (missingPicked && e.out?.code === "wrong_kind")
-            ? verdicts.get(id)
-            : undefined;
+        const v = verdicts.get(id);
         return {
           ...e,
           id,
@@ -319,7 +312,7 @@ export function EntryList({
           turnedAway: e.out !== undefined,
         };
       }),
-    [listed, given, base, some, verdicts, preselected, missingPicked],
+    [listed, verdicts, preselected],
   );
   const [order, setOrder] = useState<Order>("list");
   const ordered = useMemo(() => orderOf(entries, order), [entries, order]);

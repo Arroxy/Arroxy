@@ -1151,7 +1151,13 @@ export function QuestionView({
       ) : null}
       {q.prompts.map((p, i) =>
         // A file's name is the field above, never a pattern too.
-        !layout.open.includes(i) || (isFile && i === nameAt) ? null : (
+        !layout.open.includes(i) ||
+        (isFile && i === nameAt) ||
+        // Nor what to do with a list's entries of no such kind, once another kind is picked.
+        (p._tag === "missing" &&
+          p.entries !== undefined &&
+          picks[i] === undefined &&
+          (answerSlot("kind") ?? p.kind) !== p.kind) ? null : (
           <div key={i} className="contents">
             {p._tag === "unknown" ? (
               <p key={i} className="text-sm">
@@ -1177,10 +1183,7 @@ export function QuestionView({
                 base={base}
                 onBase={setBase}
                 onBar={pastedList}
-                screened={screened}
-                missingPicked={
-                  typeof picks[q.prompts.findIndex((p) => p._tag === "missing")]?.value === "string"
-                }
+                screened={planFailed ? undefined : screened}
               />
             ) : p._tag === "entries" ? (
               <HowMany
