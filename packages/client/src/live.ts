@@ -142,6 +142,11 @@ type CountsEvent = Extract<Event, { readonly _tag: "counts" }>;
  */
 export type Watched = {
   readonly records: ReadonlyMap<string, Held>;
+  /**
+   * On a watch of actions alone, whose `records` stay empty: the keys (`refKey`) of the
+   * records its set holds, less the finished downloads a fresh watch leaves out.
+   */
+  readonly names?: ReadonlySet<string>;
   readonly refused?: { readonly code: string; readonly message: string };
   readonly actions?: ActionsEvent["actions"];
   readonly total?: ActionsEvent["total"];
@@ -294,8 +299,9 @@ export interface Live {
    * watch is live: for a set whose records the watch's snapshot leaves out
    * once ended, such as history.  Its set appears once the first page is
    * in, or with `refused` when the core refuses to read it.  With
-   * "actions", only its set's actions and total are kept, its `records`
-   * empty: the core then works out no record for it, however large the set.
+   * "actions", only its set's actions, its total and which records it holds
+   * (`names`) are kept, its `records` empty: the core then works out no
+   * record for it, however large the set.
    * With "filling", its set appears with its first record, `filling` until
    * the rest of the snapshot is in: for a set too long to wait for whole.
    * Tasks come without `resolved` but for a row's few choices
@@ -342,7 +348,9 @@ type Follow = {
   set: Watched | undefined;
   fiber: Fiber.Fiber<void, never> | undefined;
   paged: Paged | undefined;
-  // Only its set's actions are asked for.
+  // No field of its records is asked for, only its set's actions and which
+  // records it holds: `held` has those with nothing in them, for no one but
+  // `names`.
   actions: boolean;
   // Its tasks are asked for whole, `leftOut` too.
   whole: boolean;
@@ -518,7 +526,8 @@ export const liveOn = (
   // Records no set holds any more are dropped from `newest` once it has doubled since
   // the last time, so its cost follows what the sets hold, not what they ever held.
   let pruneAt = 1024;
-  const holds = (g: Follow, k: string) => g.held.has(k) || g.pending?.has(k) === true;
+  const holds = (g: Follow, k: string) =>
+    !g.actions && (g.held.has(k) || g.pending?.has(k) === true);
   const prune = (except: string) => {
     const size = () => cuts.reduce((n, c) => n + newest[c].size, 0);
     if (size() < pruneAt) return;
@@ -537,7 +546,7 @@ export const liveOn = (
     prune(k);
     newest[cut].set(k, { view, record });
     for (const [name, g] of follows) {
-      if (cutOf(g) !== cut) continue;
+      if (g.actions || cutOf(g) !== cut) continue;
       const had = g.held.has(k);
       if (had) g.held.set(k, record);
       if (g.pending?.has(k)) {
@@ -571,6 +580,7 @@ export const liveOn = (
   // once per batch, when the batch's notice goes out or `get` reads it
   // first, since a copy per event costs n²/2 over a set of n records.
   const dirty = new Map<string, Follow>();
+  const none: ReadonlyMap<string, Held> = new Map();
   const flush = () => {
     if (dirty.size === 0) return;
     const sets = { ...state.sets };
@@ -587,9 +597,17 @@ export const liveOn = (
       const filling = f.showsAt !== undefined;
       f.set = {
         ...was,
-        records: new Map(
-          filling ? (f.pending ?? f.held) : p === undefined ? f.held : [...p.pages, ...f.held],
-        ),
+        ...(f.actions
+          ? { records: none, names: new Set(f.held.keys()) }
+          : {
+              records: new Map(
+                filling
+                  ? (f.pending ?? f.held)
+                  : p === undefined
+                    ? f.held
+                    : [...p.pages, ...f.held],
+              ),
+            }),
         ...(filling ? { filling } : {}),
         ...(p === undefined ? {} : { more: typeof p.next === "string" }),
         ...(p?.last === undefined || typeof p.next !== "string"
@@ -653,10 +671,12 @@ export const liveOn = (
         break;
       }
       case "projected": {
-        // One of a set whose actions alone are asked for says only that it changed.
-        if (f.actions) return;
         const k = refKey(e.record.ref);
-        (f.pending ?? f.held).set(k, newestOf(f, k, cutRecord(e.record), e.view));
+        const held = f.pending ?? f.held;
+        // One of a set of names already there says only that it changed, which moves no name.
+        if (f.actions && held.has(k)) return;
+        const record = cutRecord(e.record);
+        held.set(k, f.actions ? record : newestOf(f, k, record, e.view));
         filled(name, f);
         break;
       }
@@ -732,7 +752,11 @@ export const liveOn = (
         if (e instanceof Refused) {
           flush();
           const { coming: _first, filling: _whole, ...was } = f.set ?? {};
-          f.set = { ...was, records: f.held, refused: refusalOf(e) };
+          f.set = {
+            ...was,
+            ...(f.actions ? { records: none, names: new Set() } : { records: f.held }),
+            refused: refusalOf(e),
+          };
           setSet(name, f.set);
           return;
         }

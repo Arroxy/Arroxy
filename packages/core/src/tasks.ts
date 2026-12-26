@@ -14179,8 +14179,8 @@ export const makeTasks = (
       return out;
     });
   // What a search matches of each of `ts`, kept with its offer where the
-  // offer alone says it: once it is no action's and no look-up's that can
-  // still switch between its video and its list (`ownSummaryOf`).
+  // offer alone says it: it is no action's and no look-up's that can still
+  // switch between its video and its list (`ownSummaryOf`).
   const wordsOf = (ts: ReadonlyArray<LightFacts>) =>
     Effect.gen(function* () {
       const out = new Map<string, Words>();
@@ -14188,20 +14188,26 @@ export const makeTasks = (
       const offerless: Array<LightFacts> = [];
       const others: Array<string> = [];
       const may = yield* keepsHere;
-      for (const t of ts) {
-        const settled = t.ended !== null || t.started !== null || t.covered !== null;
-        if (!settled || (t.offered === 1 ? resultOf(t) : addsToOf(t)) !== undefined) {
-          others.push(t.id);
-          continue;
-        }
-        if (t.offered === 0) {
-          offerless.push(t);
-          continue;
-        }
+      const rest = ts.filter((t) => {
         const words = may(changedAt(t.id)) ? keptOfferOf(t)?.words : undefined;
-        if (words === undefined) unread.push(t);
-        else out.set(t.id, words);
-      }
+        if (words !== undefined) out.set(t.id, words);
+        return words === undefined;
+      });
+      // Only one still to start may switch (`switchOf`).
+      const lookUps = yield* lookUpAddsOf(
+        rest.flatMap((t) =>
+          t.ended === null && t.started === null && t.covered === null ? [t.id] : [],
+        ),
+      );
+      const maySwitch = (t: LightFacts) => {
+        if (!lookUps.has(t.id)) return false;
+        const r = sites().rules.recognize(inputUrl(t));
+        return r._tag === "link" && r.names === "both";
+      };
+      for (const t of rest)
+        if ((t.offered === 1 ? resultOf(t) : addsToOf(t)) !== undefined || maySwitch(t))
+          others.push(t.id);
+        else (t.offered === 0 ? offerless : unread).push(t);
       if (unread.length > 0) {
         const offers = yield* sql.unsafe<OfferWords>(wordsOfOffers, [
           JSON.stringify(unread.map((t) => t.id)),
@@ -26594,6 +26600,9 @@ export const makeTasks = (
         (r) => r[0]?.n ?? 0,
       ),
     revisionOf: (id: string) => Effect.map(taskRow(id), (t) => t?.revision),
+    // Those of `ids` there are, in one read.
+    revisionsOf: (ids: ReadonlyArray<string>) =>
+      Effect.map(lightOf(ids), (ts) => new Map(ts.map((t) => [t.id, t.revision]))),
     // The task's kept decision, if a list added it.
     decisionOf: (id: string) => lists.decisionOf(id),
     // An add's entry as the entries' views show it (`entries.shown`), its

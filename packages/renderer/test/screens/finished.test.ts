@@ -109,6 +109,8 @@ test("Downloads shows what needs the person first, then every download that fini
   // Only q001's link holds this, not its title.
   await findBox(page).fill("item/q001");
   await expect(every).toHaveText([/Fixture q001/]);
+  await findBox(page).fill("item/q004");
+  await expect(every).toHaveText([/Fixture q004/]);
   await findBox(page).fill("item/nothing-like-it");
   await expect(page.getByText("No download matches.")).toBeVisible();
 });

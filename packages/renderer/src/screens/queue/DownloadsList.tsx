@@ -49,13 +49,7 @@ export function useDownloadsList({
 }) {
   const s = useStore();
   const picked = usePicked();
-  // Find's words as typed; the core is asked a moment after typing stops.
   const [find, setFind] = useState(picked.text);
-  useEffect(() => {
-    if (find.trim() === picked.text) return;
-    const later = setTimeout(() => pick({ ...picked, text: find.trim() }), 250);
-    return () => clearTimeout(later);
-  }, [find, picked]);
   // Everything shown again from elsewhere, as after an add, empties Find too.
   useEffect(() => {
     if (!narrows(picked)) setFind("");
@@ -94,12 +88,30 @@ export function useDownloadsList({
   const table = view === "table" && room >= TABLE_ROOM;
   const columns = useColumns(room);
   const shows = useDownloads({ picked, sort, table, selected, onSelect });
+  // Find's words as typed.  The core is asked for them at once, in the redraw that shows the
+  // letter.  While the first rows of the words before are still to come, only the newest are
+  // asked for, once those are in or 250 ms after the last key; and those an input method is
+  // still at work on, 250 ms after its last key.
+  const [composing, setComposing] = useState(false);
+  const atOnce = shows.begun && !composing;
+  const onFind = (text: string, composing: boolean) => {
+    setFind(text);
+    setComposing(composing);
+    if (shows.begun && !composing && text.trim() !== picked.text)
+      pick({ ...picked, text: text.trim() });
+  };
+  useEffect(() => {
+    if (find.trim() === picked.text) return;
+    const later = setTimeout(() => pick({ ...picked, text: find.trim() }), atOnce ? 0 : 250);
+    return () => clearTimeout(later);
+  }, [find, picked, atOnce]);
   return {
     ...shows,
     ref,
     picked,
     find,
     setFind,
+    onFind,
     sort,
     onSort,
     view,
@@ -155,7 +167,7 @@ export function DownloadsList({
           pick(to);
         }}
         find={shows.find}
-        onFind={shows.setFind}
+        onFind={shows.onFind}
         counts={shows.counts}
         toCome={shows.toCome}
         sort={sort}
@@ -175,6 +187,7 @@ export function DownloadsList({
         }
         actions={actions}
         found={shows.found}
+        foundWaits={shows.foundWaits}
         run={list.run}
         onClear={clear && (() => list.run(clear, undefined, { what: clearing }))}
         queue={s.queue}

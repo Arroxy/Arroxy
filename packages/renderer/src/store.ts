@@ -560,6 +560,7 @@ export {
   useNamedTasks,
   useWholeTask,
   usePaged,
+  useMatches,
   useWhole,
   useCountsOnce,
   useRead,

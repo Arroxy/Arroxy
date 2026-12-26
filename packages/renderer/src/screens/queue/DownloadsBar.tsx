@@ -45,7 +45,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { sleepWaitsText } from "@arroxy/client/status";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { type Action, type Queue, type Task, useCountsOnce, useWhole } from "@/store";
+import { type Action, type Queue, type Task, useCountsOnce, useMatches } from "@/store";
 import { asksValue, useAct, useActionText } from "@/view/action";
 import { type DoneSort, menuSorts } from "@/view/doneSort";
 import { rowsBy, type WholeList } from "@/view/downloadRows";
@@ -89,6 +89,7 @@ export function DownloadsBar({
   bulk,
   actions,
   found,
+  foundWaits,
   run,
   onClear,
   queue,
@@ -97,7 +98,8 @@ export function DownloadsBar({
   onPick: (to: Picked) => void;
   /** Find's words as typed; `picked.text` follows a moment later. */
   find: string;
-  onFind: (text: string) => void;
+  /** As `FindBox` tells it. */
+  onFind: (text: string, composing: boolean) => void;
   /** How many rows each chip shows, once the core has said. */
   counts: Readonly<Record<Chip, number | undefined>>;
   /** What is still to come, whatever is picked, which the menu counts by site and kind. */
@@ -118,6 +120,8 @@ export function DownloadsBar({
   actions: ReadonlyArray<Action>;
   /** While Find, a site or a kind narrows the list, what the core offers of what is left, in place of `actions`. */
   found?: ReadonlyArray<Action> | undefined;
+  /** `found` is still for the words or picks before, so none of it can be pressed. */
+  foundWaits?: boolean;
   /** Runs one, settled once the window shows it done, or it failed. */
   run: (a: Action) => Promise<unknown> | undefined;
   /** Clears the finished part shown; none while there is nothing to clear. */
@@ -267,6 +271,7 @@ export function DownloadsBar({
                         "@max-3xl/bar:size-8 @max-3xl/bar:px-0 @3xl/bar:not-aria-busy:[&>svg]:hidden",
                     )}
                     aria-label={label(a)}
+                    disabled={foundWaits}
                     press={() => run(a)}
                     icon={Icon ? <Icon aria-hidden /> : null}
                   />
@@ -420,9 +425,8 @@ function useRowCounts(
     by,
   );
   const words = liveMatches({ ...picked, sites: [], kinds: [] });
-  const found = useWhole<Task>(words, "added");
-  if (!ended || !done || (words && (!found || found.more))) return last.current;
-  const has = found && new Set(found.records.map((t) => t.ref.id));
+  const found = useMatches(words);
+  if (!ended || !done || (words && !found)) return last.current;
   const among = (picks: ReadonlyArray<string>, value: string | undefined) =>
     picks.length === 0 || (value !== undefined && picks.includes(value));
   const counts = new Map(
@@ -430,7 +434,7 @@ function useRowCounts(
       by,
       tasks.filter(
         (t) =>
-          has?.has(t.ref.id) !== false &&
+          found?.ids.has(t.ref.id) !== false &&
           among(others.sites, t.site) &&
           among(others.kinds, t.kind),
       ),

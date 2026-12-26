@@ -26,7 +26,8 @@ export function FindBox({
   short = false,
 }: {
   value: string;
-  onChange: (value: string) => void;
+  /** `composing`: an input method is still at work on it, so its last sign may be half of one. */
+  onChange: (value: string, composing: boolean) => void;
   placeholder: string;
   label: string;
   /** Its size where the bar has room. */
@@ -74,13 +75,13 @@ export function FindBox({
             onClick={() => setOpen(true)}
             onChange={(e) => {
               setOpen(true);
-              onChange(e.target.value);
+              onChange(e.target.value, (e.nativeEvent as InputEvent).isComposing);
             }}
             onKeyDown={(e) => {
               if (e.key !== "Escape") return;
               if (value !== "") {
                 e.stopPropagation();
-                onChange("");
+                onChange("", false);
               } else if (open) setOpen(false);
             }}
             placeholder={placeholder}

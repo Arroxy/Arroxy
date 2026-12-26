@@ -5619,27 +5619,28 @@ export const makeFront = (deps: {
           cursorAt = hub.timeOf(seq);
           return `${startId}:${seq}:${cursorAt}`;
         };
+        // A download none of whose fields are asked for says that it changed,
+        // its record never worked out: a client of its set's actions, or of
+        // which downloads it holds.
+        const namedEvent = (ref: Watched, revision: number | undefined, seq: number) =>
+          encode(
+            WatchEvent,
+            revision === undefined
+              ? { _tag: "left", cursor: cursor(seq), ref }
+              : {
+                  _tag: "projected",
+                  cursor: cursor(seq),
+                  record: { type: "task", ref, revision: String(revision), fields: {} },
+                },
+          );
         const recordEvent = (
           ref: Watched,
           seq: number,
           left: boolean,
           read?: { readonly record: Obj; readonly view: number },
         ): Effect.Effect<unknown, unknown> =>
-          // A download none of whose fields are asked for says that it changed,
-          // its record never worked out: a client of its set's actions alone.
           fields?.length === 0 && !left && ref._tag === "task"
-            ? Effect.flatMap(tasks.revisionOf(ref.id), (revision) =>
-                encode(
-                  WatchEvent,
-                  revision === undefined
-                    ? { _tag: "left", cursor: cursor(seq), ref }
-                    : {
-                        _tag: "projected",
-                        cursor: cursor(seq),
-                        record: { type: "task", ref, revision: String(revision), fields: {} },
-                      },
-                ),
-              )
+            ? Effect.flatMap(tasks.revisionOf(ref.id), (revision) => namedEvent(ref, revision, seq))
             : Effect.flatMap(
                 left
                   ? Effect.succeed(undefined)
@@ -5754,6 +5755,25 @@ export const makeFront = (deps: {
                 Effect.replicateEffect(Effect.yieldNow, ANSWER_TURNS, { discard: true }),
               ),
         );
+        // In one view: a press stored between the two reads was sent, and the
+        // counts before it remembered, so that a press back to them sent nothing.
+        const actionsNow = deps.snapshot(
+          Effect.gen(function* () {
+            if (where === undefined || actionsOf === undefined) return undefined;
+            const c = yield* tasks.setCounts(where);
+            return { c, a: c.counts === lastCounts ? undefined : yield* actionsOf(where) };
+          }),
+        );
+        // The event that tells them, none where no count changed.
+        const tellActions = (now: Effect.Success<typeof actionsNow>, seq: number) =>
+          Effect.gen(function* () {
+            if (now === undefined) return [];
+            counted = now.c.tasks;
+            lastOutside = now.c.outside;
+            if (now.a === undefined) return [];
+            lastCounts = now.c.counts;
+            return [yield* encode(WatchEvent, { _tag: "actions", cursor: cursor(seq), ...now.a })];
+          });
         const actionsEvent = (seq: number, outsideOnly = false) =>
           actionsOf === undefined
             ? Stream.empty
@@ -5766,27 +5786,29 @@ export const makeFront = (deps: {
                     (yield* outsideOf) === lastOutside
                   )
                     return Stream.empty;
-                  // In one view: a press stored between the two reads was sent,
-                  // and the counts before it remembered, so that a press back to
-                  // them sent nothing.
-                  const { c, a } = yield* deps.snapshot(
-                    Effect.gen(function* () {
-                      const c = yield* tasks.setCounts(where!);
-                      return {
-                        c,
-                        a: c.counts === lastCounts ? undefined : yield* actionsOf(where!),
-                      };
-                    }),
-                  );
-                  counted = c.tasks;
-                  lastOutside = c.outside;
-                  if (a === undefined) return Stream.empty;
-                  lastCounts = c.counts;
-                  return Stream.fromEffect(
-                    encode(WatchEvent, { _tag: "actions", cursor: cursor(seq), ...a }),
-                  );
+                  return Stream.fromIterable(yield* tellActions(yield* actionsNow, seq));
                 }).pipe(working, (counting) => Effect.andThen(answered, counting)),
               );
+        // What a start sends of a watch that asks for no fields: which records
+        // its set holds, then its actions, both of one view, so that thousands
+        // are looked through once, and at once, too quick for a client's write
+        // to need to go ahead of what is left.
+        const naming = (seq: number) =>
+          Stream.fromIterableEffect(
+            Effect.gen(function* () {
+              const { refs, revisions, now } = yield* deps.snapshot(
+                Effect.gen(function* () {
+                  const refs = (yield* snapshot).map((x) => ("ref" in x ? x.ref : x));
+                  const ids = refs.flatMap((r) => (r._tag === "task" ? [r.id] : []));
+                  return { refs, revisions: yield* tasks.revisionsOf(ids), now: yield* actionsNow };
+                }),
+              );
+              const named = yield* Effect.forEach(refs, (r) =>
+                namedEvent(r, r._tag === "task" ? revisions.get(r.id) : undefined, seq),
+              );
+              return [...named, ...(yield* tellActions(now, seq))];
+            }).pipe(working),
+          );
         // Sends `ms`, each at its event's cursor.  The tasks clients write
         // meanwhile (`wrote`) go before what is left, at the last cursor sent:
         // a resume from there still reads all they went ahead of, and their own
@@ -5857,20 +5879,22 @@ export const makeFront = (deps: {
               ),
             ),
             Stream.concat(
-              Stream.unwrap(
-                Effect.map(snapshot, (xs) =>
-                  sending(
-                    xs.map((x) => ({
-                      m: { ...("ref" in x ? x : { ref: x }), left: false },
-                      seq: from,
-                    })),
+              fields?.length === 0 && of["_tag"] === "task"
+                ? naming(from)
+                : Stream.concat(
+                    Stream.unwrap(
+                      Effect.map(snapshot, (xs) =>
+                        sending(
+                          xs.map((x) => ({
+                            m: { ...("ref" in x ? x : { ref: x }), left: false },
+                            seq: from,
+                          })),
+                        ),
+                      ),
+                    ),
+                    actionsEvent(from),
                   ),
-                ),
-              ),
-              Stream.concat(
-                actionsEvent(from),
-                Stream.fromEffect(encode(WatchEvent, { _tag: "live", cursor: cursor(from) })),
-              ),
+              Stream.fromEffect(encode(WatchEvent, { _tag: "live", cursor: cursor(from) })),
             ),
           );
         };

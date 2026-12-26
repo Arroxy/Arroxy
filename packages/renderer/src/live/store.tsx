@@ -935,6 +935,45 @@ export function useHeldNow<T extends Task | undefined>(t: T): T {
   }, [t, held, count]);
 }
 
+/** Which downloads a set holds, and what the core offers of them: what `useMatches` gives. */
+export type Matches = {
+  readonly ids: ReadonlySet<string>;
+  /** How many it holds, those in the section `done` too, which `ids` leaves out; none where it was refused before it answered. */
+  readonly total: number | undefined;
+  readonly actions: ReadonlyArray<Action>;
+  /** Why the core refused it, such as a core too old for one of its filters; `ids` is empty then. */
+  readonly refused: { readonly code: string; readonly message: string } | undefined;
+};
+/**
+ * Which downloads the set `of` of tasks holds, how many, and what the core offers of
+ * them, kept current while the calling screen shows them, for a caller that has their
+ * records from elsewhere: the core works out none, so even thousands come soon.
+ * `ids` leaves out those in the section `done`, as a watch does; `total` and `actions`
+ * are the whole set's. Undefined until it has answered, and while `of` is undefined.
+ */
+export function useMatches(of: object | undefined): Matches | undefined {
+  const l = useCore();
+  const name = of === undefined ? undefined : refName(of, "actions");
+  useEffect(
+    () => (name === undefined || of === undefined ? undefined : l.follow(name, of, "actions")),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of`
+    [l, name],
+  );
+  const set = useSyncExternalStore(l.subscribe, () =>
+    name === undefined ? undefined : l.get().sets[name],
+  );
+  return useMemo(
+    () =>
+      set && {
+        ids: new Set([...(set.names ?? [])].map((k) => (JSON.parse(k) as { id: string }).id)),
+        total: set.total,
+        actions: (set.actions ?? []) as ReadonlyArray<Action>,
+        refused: set.refused,
+      },
+    [set],
+  );
+}
+
 /** A set read a page at a time and kept current: what `usePaged` gives. */
 export type Paged<T> = {
   /** The records read so far, with every change since, in no order. */
