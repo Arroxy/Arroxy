@@ -1717,6 +1717,7 @@ export const makeHost = (
   const toBring = Latch.makeUnsafe(true);
   // Opened to stop bringing them, once a reset leaves them behind.
   const leftBehindNow = Latch.makeUnsafe(false);
+  let bringing = false;
   const used: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
   // Of those, the leases taken past the slots (`lease`).
   const past: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
@@ -3511,6 +3512,8 @@ export const makeHost = (
       unasked = yield* lookFor(parts, u.place, u.data ?? {});
       if (offersSome(unasked) && machine?.onChange !== undefined) yield* machine.onChange;
     }),
+    /** Whether `bringOldData` is bringing some over right now. */
+    bringingOldData: () => bringing,
     // Brings the old downloads over, for as long as the core runs: whenever
     // an answer, or an earlier run cut short, left them waiting, and at its
     // start where the last try may do better now.
@@ -3528,11 +3531,13 @@ export const makeHost = (
         )
           continue;
         leftBehindNow.closeUnsafe();
+        bringing = true;
         const r = yield* downloads.bring(place).pipe(
           Effect.catchCause((c) =>
             Effect.as(Effect.logWarning("old_downloads_failed", c), { failed: "error" as const }),
           ),
           Effect.raceFirst(Effect.as(leftBehindNow.await, undefined)),
+          Effect.ensuring(Effect.sync(() => (bringing = false))),
         );
         if (r === undefined) continue;
         const { failed: _, ...kept } = before;

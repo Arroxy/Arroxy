@@ -1052,6 +1052,7 @@ export const runDaemon = (
           answer: host.answerImport,
           signInsCopied: host.signInsCopied,
           leave: host.leaveOldData,
+          bringing: host.bringingOldData,
         },
         diagnostics: host.diagnostics,
         ...(host.feedback === undefined ? {} : { feedback: host.feedback }),

@@ -1615,6 +1615,7 @@ const setup = Effect.gen(function* () {
         question: Effect.succeed(undefined),
         answer: () => Effect.die("no question"),
         signInsCopied: () => Effect.succeed(false),
+        bringing: () => false,
         leave: (part) =>
           part === resetStops.at
             ? Effect.andThen(Queue.offer(resetStops.reached, part), Deferred.await(resetStops.over))

@@ -561,6 +561,8 @@ export const makeFront = (deps: {
     ) => Effect.Effect<boolean>;
     // Reset Arroxy takes `part`: what was still to come over of it stays behind.
     readonly leave: (part: typeof ResetPart.strict.Type) => Effect.Effect<void>;
+    // Old downloads are being brought over right now, beside the answer.
+    readonly bringing: () => boolean;
   };
   // The newer Arroxy Host's update check found, and how this install takes it.
   readonly update: () => AppUpdate | undefined;
@@ -671,7 +673,8 @@ export const makeFront = (deps: {
     tools.some((t) => t.progress !== undefined);
   // Sleep when done (whenDone.ts).  What a write leaves for after its
   // answer's check, such as a removal's trashing or an import, and a Reset
-  // Arroxy a start finishes run inside `busy`, which counts as going on.
+  // Arroxy a start finishes run inside `busy`, which counts as going on.  Old
+  // downloads come over beside the import's answer, so Host says while they do.
   let filing = 0;
   const busy = <A, E, R>(self: Effect.Effect<A, E, R>) =>
     Effect.acquireUseRelease(
@@ -685,7 +688,7 @@ export const makeFront = (deps: {
     outlook: () => ({
       tasks: tasks.dues(),
       setup: settingUp(deps.tools(), deps.updateState?.()),
-      files: filing > 0,
+      files: filing > 0 || deps.upgradeImport?.bringing() === true,
     }),
   });
   // Sleep when done's offer: Don't sleep while it is on, else itself where

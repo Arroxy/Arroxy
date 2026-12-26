@@ -164,6 +164,7 @@ const harness = (state: {
             return "done" as const;
           }),
         leave: () => Effect.void,
+        bringing: () => false,
         signInsCopied: (failed) =>
           Effect.andThen(
             state.copied ?? Effect.void,
