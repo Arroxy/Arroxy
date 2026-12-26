@@ -9,13 +9,13 @@
 // before the Download: a kind the item lacks, with its fix (the question's
 // own answer, which switches the profile and starts nothing), a sign-in
 // its site waits for, and why it failed.
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import { Info, ListVideo } from "lucide-react";
 import { fileFacts } from "@arroxy/client/file";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { CodedText, OneLine, TaskTitle } from "@/components/coded";
-import { StatusBar, Thumb, ToneIcon, useStatusText } from "@/components/task-bits";
+import { StatusBar, Thumb, ToneIcon, usePicture, useStatusText } from "@/components/task-bits";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, type Plan, type Task, useStore } from "@/store";
@@ -49,25 +49,6 @@ export const missingOf = (t: Task | undefined) => {
   const slot = answer?.slots?.find((s) => s.need === "answer" && s.prompt === at);
   return { prompt: q.prompts[at] as Missing, answer, slot };
 };
-
-/** A picture of `item`, as the core keeps it; none while it has none. */
-function useItemPicture(item: { readonly site: string; readonly id: string } | undefined) {
-  const s = useStore();
-  const [url, setUrl] = useState<{ of: string; url: string }>();
-  const key = item ? `${item.site} ${item.id}` : "";
-  useEffect(() => {
-    if (!item) return;
-    let live = true;
-    void s.thumbnail(item).then((u) => {
-      if (live && u) setUrl({ of: key, url: u });
-    });
-    return () => {
-      live = false;
-    };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`
-  }, [key, s.thumbnail]);
-  return url?.of === key ? url.url : undefined;
-}
 
 /**
  * The card. `t`: the box's link's task once its look-up made one; `link`:
@@ -118,7 +99,7 @@ export function AddCard({
   const untitled = t === undefined || (looking && !hasTitle(t));
   // What the library has stands in for a title the look-up hasn't given.
   const stands = had !== undefined && (t === undefined || !hasTitle(t));
-  const picture = useItemPicture(stands ? item : named?.item);
+  const picture = usePicture(stands ? item : named?.item);
   const listed = t?.summary?.list;
   const st = t ? statusOf(t) : undefined;
   const lookedUp = st?.key === "status.lookedUp";

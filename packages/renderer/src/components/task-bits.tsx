@@ -72,13 +72,23 @@ export function useStatusText() {
  * change asks again; a picture once shown is kept for the window's life.
  */
 export function useThumbnail(t: Task): string | undefined {
+  const wait = (t.state as { wait?: { _tag?: string } }).wait?._tag;
+  return usePicture(t.item, `${t.state._tag} ${wait} ${t.steps.length}`);
+}
+
+/**
+ * The picture the core serves for `item`, once it has one; while it has none, it is asked
+ * again whenever `changes` does.
+ */
+export function usePicture(
+  item: { readonly site: string; readonly id: string } | undefined,
+  changes = "",
+): string | undefined {
   const { thumbnail } = useStoreNow()();
   const [url, setUrl] = useState<{ of: string; url: string }>();
-  const item = t.item;
   const key = item ? `${item.site} ${item.id}` : "";
   const shown = url?.of === key ? url.url : undefined;
-  const wait = (t.state as { wait?: { _tag?: string } }).wait?._tag;
-  const cue = shown ? "" : `${t.state._tag} ${wait} ${t.steps.length}`;
+  const cue = shown ? "" : changes;
   useEffect(() => {
     if (!item || shown) return;
     let live = true;
@@ -88,7 +98,7 @@ export function useThumbnail(t: Task): string | undefined {
     return () => {
       live = false;
     };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`, `cue` for the task's changes
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`, and `cue` asks again
   }, [key, cue, thumbnail]);
   return shown;
 }

@@ -100,9 +100,17 @@ import { keysText } from "@/components/shortcut";
 import { Hinted, isCut } from "@/components/hint";
 import { keysOf, useArea, useCommand } from "@/commands/dispatch";
 import { PaneArea } from "@/components/pane";
+import { usePicture } from "@/components/task-bits";
 import { type Coded, useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { type Action, type Listed, type Plan, useListed, useStore } from "@/store";
+import {
+  type Action,
+  type Listed,
+  type Plan,
+  useListed,
+  // oxlint-disable-next-line no-restricted-imports -- the list here reads it, its rows never
+  useStore as useStoreInList,
+} from "@/store";
 import { useAct } from "@/view/action";
 import { sameRow } from "@/view/sameRow";
 import { slotOf, slotValue } from "@/view/slots";
@@ -205,7 +213,7 @@ const columnsOf = (
 ];
 /** A row's height in px: 44, or what its two lines need in larger words. */
 const useRowHeight = () => {
-  const { textSize, zoom } = useStore().prefs;
+  const { textSize, zoom } = useStoreInList().prefs;
   // The lines are 1.25 and 1 rem of words at 14 px, with a quarter rem over and under them.
   return Math.ceil(0.16 * zoom * Math.max(2.75, 0.5 + 2.25 * (textSize / 14)));
 };
@@ -326,7 +334,7 @@ export function EntryList({
   const [order, setOrder] = useState<Order>("list");
   const ordered = useMemo(() => orderOf(entries, order), [entries, order]);
   const [ticks, setTicks] = useState<Ticks>(start?.state.ticks ?? untouched);
-  const s = useStore();
+  const s = useStoreInList();
   const offered = shownProfilesOf(s.profiles);
   /** A row's profile, as Show and its menu name it. */
   const profileOf = useCallback(
@@ -1066,19 +1074,9 @@ export function EntryList({
  * there is none, with the entry's length in its corner.
  */
 function EntryThumb({ e }: { e: Entry }) {
-  const s = useStore();
   const x = useText();
-  const [url, setUrl] = useState<string>();
   const item = e.leadsTo;
-  const key = `${item.site} ${item.id}`;
-  useEffect(() => {
-    let live = true;
-    void s.thumbnail(item).then((u) => live && u && setUrl(u));
-    return () => {
-      live = false;
-    };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`
-  }, [key, s.thumbnail]);
+  const url = usePicture(item);
   const hue = [...item.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   return (
     // Shown at every width, as a row's picture and length are what tells

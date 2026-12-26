@@ -11,7 +11,7 @@ import { Copy } from "lucide-react";
 import { Hinted } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { type Task, useStore } from "@/store";
+import { type Task, useStoreNow } from "@/store";
 import { type Status, statusText, titleOf } from "@/view/task";
 import { bareWords, valueText } from "@/view/value";
 import { pathsIn } from "@arroxy/client/text";
@@ -197,14 +197,14 @@ export const folderOf = (path: string): string | undefined => {
 export function PathText({ path, copy: copyable = true }: { path: string; copy?: boolean }) {
   const x = useText();
   const { folders, name } = pathCut(x.name.homeShort(path));
-  const s = useStore();
+  const now = useStoreNow();
   const copy = () =>
     void (navigator.clipboard?.writeText(path) ?? Promise.reject(new Error("No clipboard")))
       .then(
         () => true,
         () => false,
       )
-      .then((copied) => s.toast({ key: copied ? "task.pathCopied" : "task.pathNotCopied" }));
+      .then((copied) => now().toast({ key: copied ? "task.pathCopied" : "task.pathNotCopied" }));
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-0.5 align-bottom">
       <Hinted
