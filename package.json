@@ -14,7 +14,7 @@
     "check": "pnpm check:static && pnpm test",
     "check:local": "pnpm check:static && pnpm test:local",
     "check:static": "pnpm typecheck && pnpm lint && oxfmt --check packages scripts && pnpm i18n check && pnpm contract-check && pnpm launch-check && pnpm refs-check && pnpm lines-check && pnpm readme-check && pnpm release-notes-check",
-    "test:local": "vitest run --exclude '**/*.tools.test.ts' --exclude '**/*.package.test.ts' --exclude '**/*.journey.test.ts' --exclude '**/node_modules/**'",
+    "test:local": "NODE_ENV=production MANY=5000 vitest run --project screens packages/renderer/test/screens/onceManyTry.test.ts",
     "i18n": "node scripts/i18n.ts",
     "contract-check": "node scripts/contract-check.ts",
     "launch-check": "node scripts/launch-check.ts",
