@@ -22,11 +22,11 @@
 // hold back a link added meanwhile nor wait out another add's burst, and a
 // download whose links expired never waits behind adds made after it.
 //
-// A held step is offered again, in turn order, at its hold's time or when
-// an event matches one of its keys, which it only compares, stopping at
-// the first that gets the same hold again, a hold Try now passes excepted,
-// since a later step's Try now may get past what an earlier step's
-// doesn't.  A key that wakes while a pass runs lifts the steps held on it
+// A held step is offered again, in turn order, at its hold's time (a hold that
+// wakes: see below) or when an event matches one of its keys, which it only
+// compares, stopping at the first that gets the same hold again, a hold Try
+// now passes excepted, since a later step's Try now may get past what an
+// earlier step's doesn't.  A key that wakes while a pass runs lifts the steps held on it
 // in that pass, a hold that lands after its key woke included, and never
 // waits for the pass to end.  It keeps no hold for a step readied again,
 // as after a pause or a lane change, nor across a start.  Why: a lifted
@@ -42,6 +42,16 @@
 // thousands would give to whichever it had come to, and hundreds held for
 // one spacing come due together, again and again, so offering them all would
 // keep the pass from the steps behind them.
+//
+// Of the steps held on the same keys by a hold that wakes (`Hold.wakes`), as a
+// site's spacing is, only the first in order is offered at its time, and the
+// next once that one started.  Held so again for a minute or less, it stands
+// for the others, whose holds `lastHold` answers with its time.  Held longer
+// (`STANDS_FOR`) or by anything else, as the site's cap or a full resource, it
+// says nothing of them, so each is offered.  A Start now among them whose owner
+// answers for it later keeps the others back until then.  Why: a turn that comes every few seconds offered all of
+// thousands, and one that needs no answer from its owner took it from the
+// Start now each time.
 //
 // A wake from sleep or a jump of the wall clock offers every held step
 // again, as the start does, so its owner answers it by the clock as it now
@@ -84,6 +94,10 @@ const OFFERS_A_TURN = 8;
 // comes, while none of them starts.  Why: the first may be held for more than
 // the turn that came, as a signed-in account's step, and one behind it go.
 const HOLDS_A_TURN = 8;
+// The longest a hold that wakes may last to stand for the steps behind, in µs.
+// Why: a longer one, as for an account's hour, is news to each, and their owner
+// lets go of what they hold meanwhile (`tasks.ts`, `FOUND_FOR`).
+const STANDS_FOR = 60_000_000;
 
 export type Lane = "now" | "question" | "turn";
 /**
@@ -196,8 +210,10 @@ export const makeDispatcher = Effect.fn(function* (
     if (own === undefined) ofTask.set(e.step.task, new Set([e]));
     else own.add(e);
   };
-  // Each ready step's last hold.
+  // Each ready step's last hold, and by its keys the last hold that wakes
+  // (`Hold.wakes`), whose time holds for each step such a hold holds on them.
   const lastHolds = new Map<string, Hold>();
+  const latest = new Map<string, Hold>();
   const lastTurn = new Map<string, number>();
   // Each key's latest turn, by the step that took it, with the key's last
   // turn before it: what a step that redoes that turn gives back.
@@ -491,8 +507,8 @@ export const makeDispatcher = Effect.fn(function* (
   // site's cooldown on the route it waits for, says nothing of it.  Holds
   // Try now passes don't count, so a trial that ended offers each step held
   // on its limit.  A step whose own time came is never skipped, since its
-  // timer has fired and nothing else may wake it, nor is one with a key no
-  // such hold came back on, as a cooldown on another site shares only the
+  // timer has fired and nothing else may wake it, unless its hold wakes; nor
+  // is one with a key no such hold came back on, as a cooldown on another site shares only the
   // route's.  Every other step is offered, so one behind a full resource
   // that waits on another still goes, and at start each ready step gets its
   // own hold.
@@ -521,15 +537,19 @@ export const makeDispatcher = Effect.fn(function* (
             return false;
           }),
         );
+      // The keys on which each step is offered though its hold wakes.
+      const each = new Set<string>();
       const lifted = ({ held: h, again, waiting }: Entry) =>
         waiting === undefined &&
         (again === true ||
           h === undefined ||
-          (h.until !== undefined && h.until <= at) ||
+          (h.until !== undefined &&
+            h.until <= at &&
+            (h.wakes !== true || each.has(JSON.stringify(h.keys)))) ||
           (h.keys.some((k) => keys.has(k)) && !spentOn(h.keys)));
       const order = passOrder([...entries.values()], (x) => {
         const id = stepId(x.step);
-        return entries.get(id) === x && !tried.has(id) && lifted(x);
+        return entries.get(id) === x && !tried.has(id) && (lifted(x) || isNext(x));
       });
       // A key woken while the pass runs lifts the steps held on it in this
       // pass, which may last as long as steps keep being readied, not in the
@@ -553,7 +573,6 @@ export const makeDispatcher = Effect.fn(function* (
       const heldUntil = (until: number) => {
         if (until > at) nextDue = Math.min(nextDue, until);
       };
-      for (const x of entries.values()) if (x.held?.until !== undefined) heldUntil(x.held.until);
       // The steps whose hold's time came, by the keys they are held on.
       // `next`, the one of them offered again now; `left`, how many more may
       // answer a hold before the rest wait.
@@ -563,30 +582,44 @@ export const makeDispatcher = Effect.fn(function* (
         left: number;
       }
       let due = new Map<string, Due>();
+      const isNext = (x: Entry) => {
+        for (const d of due.values()) if (d.next === x) return true;
+        return false;
+      };
       let dueUpTo = at;
-      // The clock came to `nextDue`.  Keys on which no step came due since the
-      // last time go on where they were.
-      const comeDue = () => {
+      // The clock came to `nextDue`: keys on which no step came due since the
+      // last time go on where they were.  Or the pass starts, whose order has
+      // every step that is due but those whose holds wake: of these it gets
+      // the first on each keys.
+      const comeDue = (starts = false) => {
         nextDue = Infinity;
         const now_ = new Map<string, Due>();
         const fresh = new Set<string>();
+        // Keys on which such a hold still holds one step, so all of them, or
+        // a Start now waits for its owner's answer.
+        const still = new Set<string>();
         for (const x of entries.values()) {
           const until = x.held?.until;
-          if (until === undefined || x.waiting !== undefined) continue;
-          heldUntil(until);
-          if (until > at) continue;
+          if (until === undefined) continue;
+          const wakes_ = x.held!.wakes === true;
           const on = JSON.stringify(x.held!.keys);
+          if (wakes_ && (until > at || (x.waiting !== undefined && x.lane === "now")))
+            still.add(on);
+          if (x.waiting !== undefined) continue;
+          heldUntil(until);
+          if (until > at || (starts && !wakes_)) continue;
           const d = now_.get(on);
           if (d === undefined) now_.set(on, { steps: new Set([x]), left: HOLDS_A_TURN });
           else d.steps.add(x);
-          if (until <= dueUpTo) continue;
+          if (until <= dueUpTo && !starts) continue;
           fresh.add(on);
-          if (!tried.has(stepId(x.step))) order.place(x);
+          if (!starts && !tried.has(stepId(x.step))) order.place(x);
         }
         for (const [on, d] of due) if (!fresh.has(on)) now_.set(on, d);
+        for (const on of fresh) each.delete(on);
         due = now_;
         dueUpTo = at;
-        for (const on of fresh) offerNext(due.get(on)!);
+        for (const on of fresh) if (!still.has(on)) offerNext(due.get(on)!);
       };
       // Offers the first in order of `d` that is still due and behind no step
       // that waits, each once.
@@ -604,12 +637,15 @@ export const makeDispatcher = Effect.fn(function* (
         retry(d.next);
       };
       // `e` was offered: the next of its due steps goes, up to the first held
-      // after one started, whose hold says when the turn after comes.
+      // after one started, whose hold says when the turn after comes, or held
+      // by a hold that wakes, or a Start now that waits for its owner's answer.
       const offeredDue = (e: Entry, started: boolean) => {
         for (const d of due.values()) {
           if (d.next !== e) continue;
           d.next = undefined;
           if (started) d.left = 1;
+          else if (e.waiting !== undefined ? e.lane === "now" : e.held?.wakes && e.held.until! > at)
+            d.left = 0;
           else if (entries.get(stepId(e.step)) === e) d.left--;
           if (d.left > 0) offerNext(d);
         }
@@ -621,6 +657,7 @@ export const makeDispatcher = Effect.fn(function* (
         }
       };
       running = Object.assign(order, { woke, retry, spend, heldUntil, keys });
+      comeDue(true);
       // The step offered last, and whether it started.
       let last: Entry | undefined;
       let took = false;
@@ -657,6 +694,7 @@ export const makeDispatcher = Effect.fn(function* (
         delete e.early;
         // Unless the step was withdrawn or readied again while it was offered.
         const current = entries.get(id) === e;
+        const before = e.held;
         if (r._tag === "wait") {
           if (!current) continue;
           // Kept for the offer its key wakes.
@@ -680,6 +718,22 @@ export const makeDispatcher = Effect.fn(function* (
           // carry a Try now that passes it, which the Dispatcher can't see.
           if (spends(r.hold) && lifted.length === 0) spend(r.hold.keys);
           if (current) yield* hold(e, r.hold);
+          // Its turn came, and what holds it now doesn't stand for those
+          // behind it.
+          if (before?.wakes === true && before.until! <= at) {
+            const on = JSON.stringify(before.keys);
+            if (r.hold.wakes === true && r.hold.until! - at <= STANDS_FOR) each.delete(on);
+            else if (!each.has(on)) {
+              each.add(on);
+              for (const x of entries.values())
+                if (
+                  x.held?.wakes === true &&
+                  JSON.stringify(x.held.keys) === on &&
+                  !tried.has(stepId(x.step))
+                )
+                  order.place(x);
+            }
+          }
           if (current && r.found !== undefined) e.found = r.found;
           if (current && lifted.length > 0) {
             for (const k of lifted) keys.add(k);
@@ -754,12 +808,15 @@ export const makeDispatcher = Effect.fn(function* (
       // What the owner's record reads, in the owner's marks.
       yield* held(
         e.step,
-        Effect.sync(() => void lastHolds.set(stepId(e.step), h)),
+        Effect.sync(() => {
+          lastHolds.set(stepId(e.step), h);
+          if (h.wakes === true) latest.set(JSON.stringify(h.keys), h);
+        }),
       );
       yield* settle(stepId(e.step));
       if (e.timer !== undefined) yield* Fiber.interrupt(e.timer);
-      if (h.until !== undefined) {
-        running?.heldUntil(h.until);
+      if (h.until !== undefined) running?.heldUntil(h.until);
+      if (h.until !== undefined && h.wakes !== true) {
         const wait = Math.max(0, h.until - (yield* now));
         // Its own fiber yields, though readied where yielding is off, as
         // Tasks readies new tasks.
@@ -964,8 +1021,12 @@ export const makeDispatcher = Effect.fn(function* (
           { concurrency: "unbounded", discard: true },
         );
       }).pipe(Effect.timeoutOption(within), Effect.asVoid),
-    lastHold: (step: StepRef) =>
-      entries.has(stepId(step)) ? lastHolds.get(stepId(step)) : undefined,
+    // The hold the step last got; one that wakes with the time of the last
+    // such hold on its keys, whichever step got it.
+    lastHold: (step: StepRef) => {
+      const h = entries.has(stepId(step)) ? lastHolds.get(stepId(step)) : undefined;
+      return h?.wakes === true ? latest.get(JSON.stringify(h.keys)) : h;
+    },
     // The hold a ready step was offered again without, as by Try now, while
     // it waits for its turn.
     pastHold: (step: StepRef) => entries.get(stepId(step))?.past,

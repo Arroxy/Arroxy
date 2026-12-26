@@ -712,6 +712,14 @@ const withoutLeft: { readonly [key: string]: string } = {
   "status.passingLeft": "status.passing",
 };
 
+// Whether a site's spacing holds it past the time it had: one ahead of it
+// took that turn, and the core tells it of no other before its own comes.
+const passedBy = (x: Pick<Words, "left">, s: Status) =>
+  s.key === "status.heldUntil" &&
+  s.coded?.code === "pacing" &&
+  typeof s.values?.["until"] === "string" &&
+  x.left(s.values["until"]) === undefined;
+
 /**
  * The status's sentence, its sizes, speeds and times formatted for the
  * window's language. `ended`: how it says when a download ended, relative
@@ -751,7 +759,8 @@ export const statusText = (
     f["what"] = x.t(`code.${v["what"]}`, { to: f["to"], defaultValue: "" });
   if (s.coded) f["reason"] = x.code(s.coded.kind, s.coded);
   // A question about a choice this catalog has no line for reads as a general one.
-  const key = left === undefined ? (withoutLeft[s.key] ?? s.key) : s.key;
+  const key =
+    left === undefined ? (withoutLeft[s.key] ?? (passedBy(x, s) ? "status.held" : s.key)) : s.key;
   const words = `code.${key}`;
   return x.t(x.has(words, f) || !key.startsWith("status.ask.") ? words : "code.status.ask.other", {
     ...f,

@@ -319,7 +319,7 @@ it("a look-up whose site has stopped answering says so, naming the site, with wh
   expect(statusText(x, s)).toBe("No answer from example.com yet (last heard 45 seconds ago)");
 });
 
-it("when a download tries again reads as now once that time has come or passed, never as past, on its own line and on its trouble's, and the time left of one that runs is said until it passes", () => {
+it("when a download tries again reads as now once that time has come or passed, never as past, on its own line and on its trouble's, and a time left, or a site's spacing, is said until it passes", () => {
   const t = translator("en", { en });
   const now = Date.parse("2026-12-09T18:00:00Z");
   const x: Words = {
@@ -337,23 +337,27 @@ it("when a download tries again reads as now once that time has come or passed, 
   const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
   // Hand-written, modeled on a task its site asked to slow down (records.ts,
   // TaskRecord; codes.ts, `cooldown`) and one downloading with a time it ends.
-  const cooling = (until: string) =>
+  const held = (code: string) => (until: string) =>
     ({
       state: {
         _tag: "queued",
         wait: {
           _tag: "held",
-          hold: { code: "cooldown", message: "", params: { site: "example.com" }, until },
+          hold: { code, message: "", params: { site: "example.com", cap: false }, until },
         },
       },
       steps: [],
     }) as unknown as Task;
+  const [cooling, spaced] = [held("cooldown"), held("pacing")];
   const fetching = (eta: string) =>
     ({
       state: { _tag: "active" },
       steps: [{ kind: "fetch", state: "running", progress: { done: 1, total: 4, rate: 2, eta } }],
     }) as unknown as Task;
   const slow = "example.com asked Arroxy to slow down";
+  expect(statusText(x, statusOf(spaced(at(3))))).toBe(
+    "Spacing requests to example.com (tries again in 3 seconds)",
+  );
   expect(statusText(x, statusOf(cooling(at(300))))).toBe(`${slow} (tries again in 5 minutes)`);
   for (const passed of [0, -1, -90]) {
     expect(statusText(x, statusOf(cooling(at(passed))))).toBe(`${slow} (tries again now)`);
@@ -361,6 +365,8 @@ it("when a download tries again reads as now once that time has come or passed, 
       `${slow} (tries again now)`,
     );
     expect(statusText(x, statusOf(fetching(at(passed))))).toBe("1 B of 4 B · 2 B/s");
+    // One ahead of it took that turn.
+    expect(statusText(x, statusOf(spaced(at(passed))))).toBe("Spacing requests to example.com");
   }
   expect(statusText(x, statusOf(fetching(at(600))))).toBe("1 B of 4 B · 2 B/s · about 10 min left");
 });

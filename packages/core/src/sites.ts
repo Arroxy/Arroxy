@@ -7988,9 +7988,18 @@ export const makeSites = Effect.fn(function* (deps: {
           Effect.as(Effect.andThen(release(id), wakeInTurn(site, hold)), {
             _tag: "hold",
             hold:
-              hold.code === "pacing" && credential !== undefined
-                ? { ...hold, keys: [...hold.keys, accountPacingKey(site)] }
-                : hold,
+              hold.code !== "pacing"
+                ? hold
+                : {
+                    ...hold,
+                    ...(credential === undefined
+                      ? {}
+                      : { keys: [...hold.keys, accountPacingKey(site)] }),
+                    // A look-up's own probe may go sooner than the others.
+                    ...(hold.until === undefined || opts.lookUp === true
+                      ? {}
+                      : { wakes: true as const }),
+                  },
           } as const);
         const gate = gateOf(a, id, at, tryAt);
         if (gate._tag === "hold") return yield* held(gate.hold);

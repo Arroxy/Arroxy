@@ -21711,6 +21711,8 @@ export const makeTasks = (
   ) =>
     Effect.gen(function* () {
       const sections = new Map<TaskSection, number>(sectionOrder.map((s) => [s, 0]));
+      const at = (yield* now) / 1000;
+      const soonest = (ms: number) => (ms < at ? Infinity : ms);
       // Each section's tasks by trouble, with when the soonest lifts.
       const troubles = new Map<
         string,
@@ -21733,9 +21735,11 @@ export const makeTasks = (
         const g = troubles.get(id) ?? troubles.set(id, { key, count: 0 }).get(id)!;
         g.why = sharedWhy(g.why, g.count, tr.why);
         g.count++;
+        // One whose time has passed waits behind another (`lastHold`), so it
+        // counts only where none is ahead.
         if (
           tr.until !== undefined &&
-          (g.until === undefined || Date.parse(tr.until) < Date.parse(g.until))
+          (g.until === undefined || soonest(Date.parse(tr.until)) < soonest(Date.parse(g.until)))
         )
           g.until = tr.until;
       }

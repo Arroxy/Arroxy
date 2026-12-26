@@ -2903,6 +2903,41 @@ it.effect("an account's full hour never keeps a signed-out step of its site wait
   }),
 );
 
+// Bug: each of a site's turns asked it about every download waiting for it,
+// though one could go: seconds of work a turn with thousands.
+it.effect("a site's turn has the queue offer it a few of the downloads that wait, not all", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    h.set.gentle = "off";
+    let offers = 0;
+    const queue = yield* makeDispatcher(({ task }) =>
+      Effect.suspend(() => {
+        offers++;
+        return h.probe(task, `https://example.org/${task}`);
+      }),
+    );
+    for (let i = 0; i < 40; i++)
+      yield* queue.ready(
+        { task: `${i}`, kind: "probe", epoch: 1 },
+        { turn: "a", lane: "turn", order: i },
+      );
+    const went: Array<string> = [];
+    const turn = Effect.gen(function* () {
+      const c = yield* h.call;
+      went.push(c.link);
+      yield* h.finish(c, { ok: probed(c.link) });
+      const before = offers;
+      yield* TestClock.adjust("1 second");
+      for (const key of h.keys.splice(0)) yield* queue.wake(key);
+      yield* queue.caughtUp([], "1 minute");
+      return offers - before;
+    });
+    yield* turn;
+    for (let i = 0; i < 3; i++) expect(yield* turn).toBeLessThan(6);
+    expect(went).toEqual([0, 1, 2, 3].map((i) => `https://example.org/${i}`));
+  }),
+);
+
 // ARCHITECTURE.md, Waits, "Start now jumps the queue": it runs beside the
 // queue's requests, never in their place.
 it.effect(

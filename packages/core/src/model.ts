@@ -132,6 +132,9 @@ export type Hold = HoldReason & {
   // Though Try now passes it, a step held on the same keys gets it again
   // (Dispatcher, `spend`): Try now readies its own steps without their hold.
   readonly spends?: true;
+  // Its owner wakes its keys at `until`, when one step may go: any other held
+  // on the same keys would get it again (Dispatcher, "a hold that wakes").
+  readonly wakes?: true;
 };
 
 export type Failed = Coded<typeof failures>;
