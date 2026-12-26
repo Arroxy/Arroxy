@@ -1366,6 +1366,12 @@ export const notices = {
     known: Schema.Boolean,
     leftOut: Tallied,
   }),
+  // An answer to a list's question, on its report alone: it took so many
+  // entries that their downloads are made a part at a time, so the list shows
+  // fewer for a moment.
+  taken_in_parts: c("choice", "Taking {count}; their downloads appear a part at a time", {
+    count: Tallied,
+  }),
   kept_first: c("choice", "Kept {count}", {
     count: Tallied,
     of: Schema.optionalKey(Tallied),

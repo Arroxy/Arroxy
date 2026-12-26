@@ -334,6 +334,10 @@
       "text": "{known, select, true {Downloading {count, number}} other {Downloading}}{leftOut, plural, =0 {} one { · # link left out} other { · # links left out}}",
       "note": "Status after pasting links. {known} is true when the number of items is known; {count} is the number of items being downloaded; {leftOut} is the number of pasted links skipped."
     },
+    "taken_in_parts": {
+      "text": "Taking {count, number}. Their downloads appear in the list a hundred or so at a time.",
+      "note": "Reply after a person chose hundreds or thousands of items of a list (playlist or channel) to download. {count} is how many of them will be downloaded, always more than 150. The list shows fewer downloads for a moment, until all are there."
+    },
     "kept_first": {
       "text": "{count, plural, one {Kept # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {Kept # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}",
       "note": "Notice on a list (playlist or channel) whose download stopped after keeping as many items as it was set to take; the rest can still be downloaded. {count} is how many were kept, not necessarily the list's first ones; {entryWord} picks the noun for the items (videos, tracks, posts, items)."

@@ -1022,8 +1022,67 @@ it.effect(
       order.push("answered");
       yield* Fiber.join(reads);
       expect(order).toEqual(["read", "answered"]);
-      expect((yield* h.entryTasks(key, id)).length).toBe(200);
+      // Before the wait below, which reads the list at each change of it.
       expect(counts()).toBeLessThan(100);
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect((yield* h.entryTasks(key, id)).length).toBe(200);
+    }),
+);
+
+// Bug: an answer made every download it took before it ended, and every other
+// change waited for it: 13 s for a setting at 5,000.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["by itself", {}, {}],
+  [
+    "as a filter set in the same answer lists it anew, which fails",
+    { fails: true },
+    { "filter.position": { max: 400 } },
+  ],
+  ["under its add's pause, over a stop of the core", { paused: true, stop: true }, {}],
+  ["over a Cancel and a Retry of the list", { cancel: true }, {}],
+] as const)(
+  "an answer that takes 400 of a list ends once a part of their downloads is made, saying how many it took, and the rest are made after it: %s",
+  ([, how, choices]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const pl = header("PL");
+      const { id, key } = yield* h.add(linkOf("PL"), { choices: { entries: "ask" } });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", pl, [titled(1, 400)], true);
+      yield* c.end(listed("PL", pl));
+      yield* h
+        .tasks()
+        .writeItem({ _tag: "task", id }, { list: "all" }, undefined, h.session, false);
+      if ("paused" in how)
+        yield* h.tasks().writeAdd(key, { want: "paused" }, undefined, h.session, false);
+      const q = yield* openQuestion(h, id);
+      const keep = (yield* listedOf(h, q)).map((e) => e["id"]);
+      const made = Effect.map(
+        h.sql<{ n: number }>`SELECT count(*) AS n FROM tasks_tasks
+          WHERE add_key = ${key} AND id <> ${id}`,
+        ([x]) => x!.n,
+      );
+      const took = yield* send(h, answering(q, { keep, sizeOk: true }, choices));
+      expect(yield* made).toBeLessThan(400);
+      expect(notice(took as Rec, "taken_in_parts")?.["params"]).toEqual({ count: 400 });
+      if ("stop" in how) yield* h.restart;
+      if ("fails" in how) {
+        yield* (yield* h.probeOf(id)).end(failedTab);
+        yield* h.until(id, (x) =>
+          x["state"]["_tag"] === "failed" ? Effect.map(made, (n) => n >= 400) : false,
+        );
+      } else {
+        if ("cancel" in how) {
+          yield* h.write(id, { want: "cancelled" });
+          yield* h.write(id, { retry: true });
+          const again = yield* h.probeOf(id);
+          yield* walk(again, "PL", pl, [titled(1, 400)], true);
+          yield* again.end(listed("PL", pl));
+        }
+        yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      }
+      expect(yield* made).toBe(400);
     }),
 );
 
@@ -5573,7 +5632,10 @@ it.effect(
           order,
           { _tag: "kept", kind: "picture" },
         ]);
-        expect(linksOf(yield* h.entryTasks(key, id))).toEqual(["v1", "v3"]);
+        // Made in the order they take their turn.
+        expect(linksOf(yield* h.entryTasks(key, id))).toEqual(
+          "order" in order ? ["v3", "v1"] : ["v1", "v3"],
+        );
       }
     }),
 );

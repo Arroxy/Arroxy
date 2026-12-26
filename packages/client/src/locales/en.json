@@ -100,6 +100,7 @@
     "duplicate": "Already had: ended as a duplicate",
     "copy_had": "Already had as {file}: ended as a duplicate",
     "paste_downloading": "{known, select, true {Downloading {count, number}} other {Downloading}}{leftOut, plural, =0 {} one { · # link left out} other { · # links left out}}",
+    "taken_in_parts": "Taking {count, number}. Their downloads appear in the list a hundred or so at a time.",
     "kept_first": "{count, plural, one {Kept # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {Kept # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}",
     "list_not_walked": "A list inside it wasn't looked through",
     "sites_refused": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} is at a site Arroxy doesn't download from} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} are at sites Arroxy doesn't download from}}",

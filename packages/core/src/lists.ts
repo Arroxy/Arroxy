@@ -20,7 +20,8 @@
 //    again writes nothing twice, since rows are keyed by entry.
 //  * An add decides an entry once, for good: one decision per add and
 //    entry, with the walk or check that made it, which outlives its task
-//    being cleared.  Kept, with its task, the kind it was kept under (its
+//    being cleared.  Kept, with its task, made with it or soon after
+//    (`makeKept`), the kind it was kept under (its
 //    list's task's resolved kind) and, once its task has passed `begin`,
 //    the kind that task made and its plan's parts; or turned away and why
 //    (a filter; dated before its subscription's start; `wrong_kind`, with
@@ -39,7 +40,7 @@
 //    entry leading to a list another walk of the add walks, or to one on
 //    its own origin, is kept and not walked again.
 //  * Rows are screened in listing order by the planner's `screen`: kept (an
-//    item entry's task is added at once, a list entry is walked), turned
+//    item entry's task is added, a list entry is walked), turned
 //    away with the filter's code, or held for an entry probe, which counts
 //    as kept toward the budget until it ends.  An item entry leading to an
 //    item another entry of the add was turned away for, for a reason about
@@ -720,7 +721,8 @@ type ListState = "open" | "ended" | "stopped" | "bounded" | "failed";
 // `shown`: on the page an open or pending question holds.
 // `refused`: at a site the manifest refuses, left undecided (see the walk's
 // rules above).
-type RowState = "unscreened" | "probing" | "waiting" | "shown" | "refused";
+// `kept`: decided so, its task not made yet (`MADE_AT_ONCE`).
+type RowState = "unscreened" | "probing" | "waiting" | "shown" | "refused" | "kept";
 // As rows are counted: `out`, a shown row its filters would leave out
 // (`RowData.out`), which counts toward its page, a load limit's listed
 // entries, but not toward its budget, as a row they turned away doesn't;
@@ -1493,6 +1495,13 @@ export const placesOver = (
  */
 export const offerSaid = `LEFT JOIN (SELECT task, epoch, size, ${offerIsList} AS list
     FROM tasks_offers INDEXED BY tasks_offers_light) f ON f.task = t.id AND f.epoch = t.epoch`;
+
+// The most tasks one write makes for entries it keeps: a write holds every
+// other client's (front.ts, `writes`), and an answer that kept 5,000 entries
+// took a second and a half to decide them and eleven more to make and ready
+// their tasks.  The rest are made as many at a time after it, others having
+// their turn between (`makeKept`).
+const MADE_AT_ONCE = 150;
 
 /** What an answer to a list's question takes, as `answerSize` counts it. */
 export interface AnswerSize {
@@ -2288,9 +2297,10 @@ export const makeLists = (deps: ListsDeps) => {
   // Writes a decision, once per add and entry: a kept item entry's task is
   // added with it, in the same transaction, only when this call wrote the
   // decision, so a second walk of the list in the add, or a repeated
-  // flush, adds no second task.  The row goes either way.  `profile`: the
-  // profile an answer gave the entry, its task reading the choices the
-  // answer changed over it.
+  // flush, adds no second task.  Past `MADE_AT_ONCE` the row stays, `kept`,
+  // until `makeKept` makes its task; else it goes.  `profile`: the profile an
+  // answer gave the entry, its task reading the choices the answer changed
+  // over it.  `probe`: what `outcomeOf` reads of the row.
   const decide = (
     c: WalkContext,
     r: WalkedDb,
@@ -2329,8 +2339,7 @@ export const makeLists = (deps: ListsDeps) => {
       if (wrote.length > 0) yield* library.entryChanged(r.entry);
       if (wrote.length > 0 && decision._tag === "turned_away" && d.outside === true)
         yield* moveBudget(c.add, keyOf(r.list_site, r.list_id), -1);
-      yield* dropRow(r);
-      if (wrote.length === 0 || decision._tag !== "kept") return;
+      if (wrote.length === 0 || decision._tag !== "kept") return void (yield* dropRow(r));
       yield* library.hold(r.entry, undefined, c.askedAt ?? at);
       // Its add keeps something: the list itself is the person's, again
       // even after a trash of it while its add still listed.
@@ -2341,22 +2350,49 @@ export const makeLists = (deps: ListsDeps) => {
         if (own !== undefined)
           yield* library.own(keyOf(own.list_site, own.list_id), "added", c.askedAt);
       }
-      if (d.row.isList) return;
+      if (!d.row.isList && added.length >= MADE_AT_ONCE) return void (yield* setRow(r, "kept", d));
+      yield* dropRow(r);
+      if (!d.row.isList) yield* makeTask(c, r, d, decision.probe, added);
+    });
+  // Adds a kept item entry's task.
+  const makeTask = (
+    c: WalkContext,
+    r: WalkedDb,
+    d: RowData,
+    probe: EntryOutcome | undefined,
+    added: Array<Added>,
+  ) =>
+    Effect.gen(function* () {
       const task = yield* deps.addTask({
         list: c.task,
         link: d.link,
         item: d.row.leadsTo,
         turnOrder: turnOrderIn(c, r),
         landsIn: landsIn(c, keyOf(r.list_site, r.list_id)),
-        ...(decision.probe === undefined ? {} : { probe: decision.probe }),
+        ...(probe === undefined ? {} : { probe }),
         ...(d.profile === undefined ? {} : { profile: d.profile }),
         ...(d.again === true ? { again: true as const } : {}),
       });
       yield* sql`UPDATE tasks_decisions SET task = ${task} WHERE add_key = ${c.add} AND entry = ${r.entry}`;
-      added.push({
-        id: task,
-        ...(decision.probe?._tag === "hold" ? { hold: decision.probe.hold } : {}),
-      });
+      added.push({ id: task, ...(probe?._tag === "hold" ? { hold: probe.hold } : {}) });
+    });
+  // Makes the tasks of entries kept before, in the order their list takes
+  // them, up to `MADE_AT_ONCE` with those `added` holds, and answers whether
+  // more are left.  Under a pause too: each copies it, as those the answer
+  // made did.
+  const makeKept = (c: WalkContext, added: Array<Added>) =>
+    Effect.gen(function* () {
+      const room = Math.max(0, MADE_AT_ONCE - added.length);
+      const rows = yield* sql<WalkedDb>`SELECT * FROM tasks_walked
+        WHERE task = ${c.task} AND epoch = ${c.epoch} AND row = 'entry' AND state = 'kept'
+        ORDER BY ${sql.literal(reversed(c.plan.choices) ? "seq DESC" : "seq")} LIMIT ${room + 1}`;
+      for (const r of rows.slice(0, room)) {
+        const d = rowDataOf(r);
+        const probe = yield* outcomeOf(r, d);
+        yield* dropRow(r);
+        yield* makeTask(c, r, d, probe, added);
+      }
+      return rows.length > room;
     });
 
   // The lists on the list task's own origin, and its own list: a list
@@ -2987,7 +3023,8 @@ export const makeLists = (deps: ListsDeps) => {
           };
       }
       yield* sql`DELETE FROM tasks_walked WHERE task = ${c.task} AND epoch = ${c.epoch}
-        AND row = 'entry' AND list_site = ${l.list_site} AND list_id = ${l.list_id}`;
+        AND row = 'entry' AND list_site = ${l.list_site} AND list_id = ${l.list_id}
+        AND state <> 'kept'`;
       leaving.add(c.task);
       const entry = l.entry === "" ? undefined : l.entry;
       yield* deps.dismiss(c.task, c.epoch, "sites_refused", { entry });
@@ -3176,7 +3213,14 @@ export const makeLists = (deps: ListsDeps) => {
         state = "ended";
       if (reversed(c.plan.choices) && listedEnough(state, left)) {
         const { lastSeq } = yield* toProbeOf(c.task, c.epoch, list);
-        for (const r of yield* entryRowsOf(c.task, c.epoch, list, "waiting", lastSeq)) {
+        // The last first, as they take their turn.
+        for (const r of (yield* entryRowsOf(
+          c.task,
+          c.epoch,
+          list,
+          "waiting",
+          lastSeq,
+        )).toReversed()) {
           const d = rowDataOf(r);
           const probe = yield* outcomeOf(r, d);
           yield* decide(
@@ -3566,12 +3610,13 @@ export const makeLists = (deps: ListsDeps) => {
         });
       }
       // Undecided: a row held for `reversed` or a question, one a paused
-      // walk left to screen in a list it still screens, or its own entry.
+      // walk left to screen in a list it still screens, or its own entry; or
+      // kept, its task still to make.
       const undecided = yield* sql<{ n: number }>`SELECT count(*) AS n FROM tasks_walked e
         JOIN tasks_walked l ON l.task = e.task AND l.epoch = e.epoch AND l.row = 'list'
           AND l.list_site = e.list_site AND l.list_id = e.list_id
         WHERE e.task = ${c.task} AND e.epoch = ${c.epoch} AND e.row = 'entry'
-          AND (e.state IN ('waiting', 'shown')
+          AND (e.state IN ('waiting', 'shown', 'kept')
             OR (e.state = 'unscreened' AND l.state IN ('open', 'ended')))`;
       return {
         steps,
@@ -3870,6 +3915,8 @@ export const makeLists = (deps: ListsDeps) => {
         state: "unscreened",
         data: "{}",
       };
+      // It has no row that could wait for its task (`makeKept`).
+      const made: Array<Added> = [];
       yield* decide(
         c,
         row,
@@ -3878,8 +3925,9 @@ export const makeLists = (deps: ListsDeps) => {
           _tag: "kept",
           probe: { _tag: "offer", probed: { ...probed, offer: itemOffer(probed.offer) } },
         },
-        added,
+        made,
       );
+      added.push(...made);
     });
 
   // The list task's first probe ended with its list's offer, `c.own`, in
@@ -4227,7 +4275,8 @@ export const makeLists = (deps: ListsDeps) => {
   // the task for the list's own parts with its first answer and brings the
   // walk in line.  Answers the tasks it added, which the caller readies
   // (`answered`), and the entry probes it made needless, which the caller
-  // stops, both once that transaction committed.  Tasks calls it once
+  // stops, both once that transaction committed; and, where it kept more
+  // than it made tasks for, how many entries it took (`taken`).  Tasks calls it once
   // the answer's choices are written and its round closed, and refuses
   // first what `pickRefusal` refuses.  `asked`: what the question asked of
   // the entries when the answer was read, which the answer answers even
@@ -4241,7 +4290,11 @@ export const makeLists = (deps: ListsDeps) => {
     Effect.gen(function* () {
       const added: Array<Added> = [];
       const stop: Array<StepRef> = [];
-      const out = { added, stop };
+      const out: {
+        readonly added: typeof added;
+        readonly stop: typeof stop;
+        taken?: number;
+      } = { added, stop };
       const read = yield* deps.context(task);
       if (read === undefined || read.ended) return out;
       const c: WalkContext = { ...read, paused: false, pausedAsking: false };
@@ -4250,6 +4303,7 @@ export const makeLists = (deps: ListsDeps) => {
       const l = (yield* pageList(c)) ?? (yield* askingList(c));
       if (l === undefined) return out;
       const list = keyOf(l.list_site, l.list_id);
+      const had = yield* keptOf(c.add, list);
       const rows = yield* listedRowsOf(c);
       const which = asked?._tag === "which";
       const page = yield* question(c);
@@ -4447,6 +4501,10 @@ export const makeLists = (deps: ListsDeps) => {
       // Only the page's list is decided whatever the want; the walk's
       // other lists follow it as the task's want lets them.
       yield* settle(c, (yield* listRowOf(c.task, c.epoch, l.entry))!, added);
+      if (yield* anyRows(c.task, c.epoch, list, ["kept"])) {
+        const { kept, pending } = yield* leftOf(c, list);
+        out.taken = kept - had + pending;
+      }
       return out;
     });
   // Writes the add's row for a list: its question over, its budget, and
@@ -5151,13 +5209,16 @@ export const makeLists = (deps: ListsDeps) => {
     // that added) and the days its look-ups passed are counted; every step
     // it may have running, for a pause or a cancel, and the listings to
     // stop, which list under site filters a which-entries page no longer has
-    // (`relist`).  Under the list task's lock.
+    // (`relist`); and whether it kept entries whose tasks are still to make
+    // (`more`), which another call goes on with.  Under the list task's lock.
     steps: (c: WalkContext) =>
       Effect.gen(function* () {
         const added: Array<Added> = [];
+        let more = false;
         const stop = yield* sql.withTransaction(
           Effect.gen(function* () {
             yield* library.settledOnce(settleAll(c, added));
+            more = yield* makeKept(c, added);
             const out: Array<StepRef> = [];
             const probe = (on: string): StepRef => ({
               task: c.task,
@@ -5184,8 +5245,24 @@ export const makeLists = (deps: ListsDeps) => {
           ...(yield* listSteps(c)),
           stop,
           judged,
+          more,
         };
       }),
+    // Makes a part of the tasks still to make (`makeKept`) for a list that
+    // ended meanwhile, readies them, and answers whether more are left.
+    makeRest: (c: WalkContext) =>
+      Effect.gen(function* () {
+        const added: Array<Added> = [];
+        const more = yield* sql.withTransaction(makeKept(c, added));
+        yield* deps.added(added);
+        return more;
+      }),
+    owesTasks: (task: string) =>
+      Effect.map(
+        sql`SELECT 1 FROM tasks_walked
+          WHERE task = ${task} AND row = 'entry' AND state = 'kept' LIMIT 1`,
+        (rows) => rows.length > 0,
+      ),
     // The walk's steps that may run now, as the last `steps` left them,
     // read without settling anything: each with whether it opens or fills
     // in its question, for how a step readied on its own, after a hold or
@@ -5906,7 +5983,8 @@ export const makeLists = (deps: ListsDeps) => {
 
     // A restart's new epoch carries the walk over: every list row (a list
     // listed to its end, or one that changes at each listing, from its top
-    // again), and the rows not decided yet, unscreened, each list marked
+    // again), the rows not decided yet, unscreened, and those kept whose
+    // tasks are still to make, each list marked
     // `carried` with the site filters they were listed under.  The old
     // epoch's rows go.
     restarted: (task: string, from: number, to: number) =>
@@ -5945,14 +6023,15 @@ export const makeLists = (deps: ListsDeps) => {
           }
           for (const r of yield* entryRowsOf(task, from)) {
             const d = rowDataOf(r);
-            const { outcome: _o, probe: _p, ...rest } = d;
+            const { outcome: _o, probe: _p, ...undecided } = d;
             const kind = kinds.get(JSON.stringify([r.list_site, r.list_id]));
-            // Judged afresh, as after a sign-in.
-            const kept: RowData = { ...rest, row: yield* asListed(d.row, kind) };
+            // Judged afresh, as after a sign-in, but one kept already.
+            const kept: RowData =
+              r.state === "kept" ? d : { ...undecided, row: yield* asListed(d.row, kind) };
             yield* sql`
               INSERT OR IGNORE INTO tasks_walked (task, add_key, epoch, row, list_site, list_id, entry, seq, position, state, data)
               VALUES (${task}, ${r.add_key}, ${to}, 'entry', ${r.list_site}, ${r.list_id}, ${r.entry}, ${r.seq},
-                ${r.position}, 'unscreened', ${JSON.stringify(kept)})`;
+                ${r.position}, ${r.state === "kept" ? "kept" : "unscreened"}, ${JSON.stringify(kept)})`;
             // The whole offer its listing gave stays its look-up.
             if (kept.probed !== undefined)
               yield* sql`INSERT OR IGNORE INTO tasks_walked_probes
@@ -6164,6 +6243,14 @@ export const makeLists = (deps: ListsDeps) => {
         // A list task going counts its lists' open days, so no entry's
         // delivery waits on a day only a later walk would count.
         yield* countDays(task);
+        // An entry it kept whose task it never made is decided by none, so
+        // another list of its add may still keep it.
+        for (const r of yield* sql<{ entry: string }>`DELETE FROM tasks_decisions
+          WHERE decision = 'kept' AND task IS NULL AND (add_key, entry) IN (
+            SELECT add_key, entry FROM tasks_walked
+            WHERE task = ${task} AND row = 'entry' AND state = 'kept')
+          RETURNING entry`)
+          yield* library.entryChanged(r.entry);
         const at = yield* now;
         for (const r of yield* sql<{ entry: string }>`UPDATE tasks_decisions SET removed = ${at},
           removed_with_result = ${withResult ? 1 : 0} WHERE task = ${task} AND removed IS NULL

@@ -260,6 +260,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: the user at the screen gets the question at once, while a subscription's never runs past Pause downloads, and a list left waiting for its answer never holds back a link added meanwhile, nor waits out another add's burst to fill in its page.
 - **An answer is stored whole or not at all:** its choices, the profile and the want sent beside it, its question's end and what it decides of a list's page are one transaction, and steps stop and start only once it is stored (`tasks.ts`, `writeItem`).
   Why: written one after the other, a disk that filled in between left a question answered without the entries a person ticked, and the list then downloaded them all.
+  Of a list it decides every entry in that transaction, but makes the downloads of the first part only and says how many it took (`taken_in_parts`); the rest are made a part at a time after it, its lock let go between, under a pause too.
+  Why: writes run one at a time, so an answer that made 5,000 downloads kept every other change waiting for 13 seconds.
 - **A question's Discard, before any answer beyond item or list and before any output started, removes its task, and its add once no task of it is left;** after either, and on a subscription's list task, it is the answer that leaves every prompt as preselected, drops the asked extras and, on a list, keeps none of the page.
   A closed window is never Discard.
   Why: another client can finish a question a window left, and the core, not each client, decides what Discard removes, so a subscription survives a dismissed check.

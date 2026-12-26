@@ -251,7 +251,7 @@ _Avoid_: job, which means a CI job or a Windows Job Object
 The list a task came from: the list's task, the list's site and id, and the entry's numbers in it, one level per list when lists nest.
 
 **entry decision**:
-What one add decided about one entry: kept, with its task, or turned away and why.
+What one add decided about one entry: kept, its task made with it or soon after, or turned away and why.
 
 **walk**:
 One pass of a list's task over its list and the lists it keeps in it, in one attempt epoch.

@@ -7335,6 +7335,27 @@ export const makeTasks = (
       const a = yield* addRow(t.add_key);
       if (a !== undefined) yield* recordStarted(id, "tabs", yield* planOf(t, a));
     });
+  // Goes on with a list that kept entries whose tasks are still to make, in a
+  // fiber of its own that first gives others their turn: a write waiting for
+  // its lock, as a Pause of it does, and the edit whose answer took them come
+  // before.  A list that failed meanwhile, as its site did, still makes them:
+  // a person took them.
+  const goOnLater = (id: string): Effect.Effect<unknown> =>
+    forkFree(
+      Effect.andThen(
+        letOthers,
+        locked(id)(
+          Effect.gen(function* () {
+            if ((yield* taskRow(id))?.end_state !== "failed")
+              return yield* advanceU(id).pipe(failOnDefect(id));
+            const c = yield* walkContext(id);
+            if (c !== undefined && (yield* lists.makeRest(c))) yield* goOnLater(id);
+          }),
+        ).pipe(
+          Effect.catchCause((c) => Effect.logWarning("a list's downloads weren't all made", c)),
+        ),
+      ),
+    );
   const advanceList = (t: TaskFacts) =>
     Effect.gen(function* () {
       const c = yield* walkContext(t.id);
@@ -7344,6 +7365,7 @@ export const makeTasks = (
       // Its shown rows' verdicts, judged after the walk's write.
       if (walk.judged) yield* hub.publish({ type: "task", key: t.id });
       for (const s of walk.stop) if (runningStep(s)) yield* stopStep(s);
+      if (walk.more) yield* goOnLater(t.id);
       if (walk.complete) yield* fixTabs(t.id);
       yield* fixScreen(t.id, c);
       const asked = yield* lists.question(c);
@@ -7992,6 +8014,8 @@ export const makeTasks = (
       yield* listsAbove(id);
       if (t !== undefined) yield* hub.publish({ type: "add", key: t.add_key });
       if (state === "done") yield* nudgeRemoveDone;
+      if (state === "failed" && before?.ended === null && (yield* lists.owesTasks(id)))
+        yield* goOnLater(id);
     });
 
   const dropWorkFolder = (id: string) =>
@@ -18412,12 +18436,17 @@ export const makeTasks = (
   // for what its probe met.
   const listAnswered = (
     id: string,
-    { added, stop }: Effect.Success<ReturnType<typeof lists.answer>>,
+    { added, stop, taken }: Effect.Success<ReturnType<typeof lists.answer>>,
   ) =>
     orOnceWritable(
       id,
       Effect.gen(function* () {
-        const readied = yield* Effect.exit(lists.answered(id, added));
+        const readied = yield* Effect.exit(
+          taken === undefined
+            ? lists.answered(id, added)
+            : // The walk goes on past them after the edit, which others wait for.
+              Effect.andThen(entriesAdded(added), goOnLater(id)),
+        );
         for (const s of stop) if (runningStep(s)) yield* stopStep(s);
         yield* readied;
       }),
@@ -19443,7 +19472,7 @@ export const makeTasks = (
           // A restart its check let through and its write found another
           // remake of the result begun since (`restart`).
           let overtaken: "retry" | "startOver" | undefined;
-          const refiltered: Array<Obj> = [];
+          const told: Array<Obj> = [];
           // An answer to its walk's question (`walksList`).
           const answering = p.pick !== undefined && (yield* walksList(t, a));
           // Beside an answer, what the edit stores and what follows that wait:
@@ -19479,7 +19508,7 @@ export const makeTasks = (
             // A list's answer sets what its walk asked, which it reads at
             // once: no filter edited, nothing left for a Retry.
             if (isListTask(t) && !answering && c.keys.some(refilters(t)))
-              refiltered.push(yield* refilterNotice(t, a, c.own, yield* now));
+              told.push(yield* refilterNotice(t, a, c.own, yield* now));
             paths.push(...c.moved.map((k): Path => ["choices", k]));
             layer = c.layer;
             notMade = answering ? [] : c.notMade;
@@ -19640,6 +19669,8 @@ export const makeTasks = (
           // adds copy it: Add without starting.
           let wanted = false;
           let stored = false;
+          // Whether its answer kept more than it made tasks for.
+          let leftRows = false;
           if (p.pick !== undefined && next("pick") === "apply") {
             if (!dry) {
               // Only a want its own verdict lets through; a Cancel beside an
@@ -19708,6 +19739,9 @@ export const makeTasks = (
                 ? whole
                 : hub.changing({ type: "task" }, whole);
               stored = true;
+              leftRows = listAnswer?.taken !== undefined;
+              if (listAnswer?.taken !== undefined)
+                told.push(noticeOf("taken_in_parts", { count: listAnswer.taken }, yield* now));
               if (listAnswer !== undefined) yield* listAnswered(t.id, listAnswer);
               for (const end of followed) yield* end;
               // Item or list alone can bring a probed link naming both into
@@ -19888,7 +19922,14 @@ export const makeTasks = (
             yield* follows(
               Effect.gen(function* () {
                 if (picks) yield* noteMove(m.id);
-                yield* reofferU(m.id);
+                // A list with rows left to make tasks for is brought in line
+                // as it goes on with them (`listAnswered`).
+                if (leftRows)
+                  yield* Effect.andThen(
+                    offeredAgain(m.id),
+                    hub.publish({ type: "task", key: m.id }),
+                  );
+                else yield* reofferU(m.id);
                 if (picks && isListTask(t))
                   for (const id of yield* holdingWhole(yield* lists.under([m.id])))
                     if (id !== m.id) yield* locked(id)(Effect.andThen(noteMove(id), reofferU(id)));
@@ -19939,7 +19980,7 @@ export const makeTasks = (
               : {}),
             ...(lostFile === undefined ? {} : { lostFile }),
             partSkips: partSkips.map((s) => (s.code === "not_found" ? { ...s, ...newProfile } : s)),
-            ...(refiltered.length === 0 ? {} : { notices: refiltered }),
+            ...(told.length === 0 ? {} : { notices: told }),
           } as const;
         });
       const one = (m: Member) =>
