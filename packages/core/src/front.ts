@@ -3803,9 +3803,10 @@ export const makeFront = (deps: {
   // brings one task after another in line with what is wanted, and those it
   // hadn't reached would never follow.  Only the daemon's stop ends it.
   // What it stored by then stands, and the next start follows it: settings,
-  // a queue's or an add's want whole, a set's as far as it came; a search or
-  // a send it cut isn't taken up again.  It runs in a fiber of its own, so
-  // it wraps the locks it takes, which are a fiber's.
+  // a queue's or an add's want and a set's Pause or Resume whole, a set's
+  // other writes as far as they came; a search or a send it cut isn't taken
+  // up again.  It runs in a fiber of its own, so it wraps the locks it takes,
+  // which are a fiber's.
   const whole = <A, E>(self: Effect.Effect<A, E>) =>
     Effect.uninterruptible(
       Effect.raceFirst(

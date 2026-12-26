@@ -4167,6 +4167,56 @@ it.effect.each(["the chosen ones", "all"] as const)(
       expect(h.setCounts.n - counted).toBeLessThan(30);
     }),
 );
+// Bug: a Pause forgot where each download stood, so with thousands waiting the
+// next read of the queue worked every one of them out again.
+it.effect(
+  "after a Pause of all with many downloads waiting, the queue's record is read without reading for each of them",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.probeHolds.each = noSlot;
+      const added = yield* h.call("add", {
+        inputs: Array.from({ length: 100 }, (_, i) => ({
+          _tag: "link",
+          url: `https://fake.test/n${i}`,
+        })),
+      });
+      const ids: ReadonlyArray<string> = added["tasks"].map((t: Rec) => t["ref"]["id"]);
+      for (const id of ids)
+        yield* h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "slot");
+      yield* h.call("get", { ref: theQueue });
+      // Told once brought in line; a watch would read them, which places them.
+      const left = new Set(ids);
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const changes = (yield* h.hub.since(h.hub.current()))!;
+          yield* h.call("edit", { batch: [{ ref: theQueue, patch: { want: "paused" } }] });
+          yield* changes.pipe(
+            Stream.takeUntil((e) => {
+              if ("change" in e && e.change.type === "task") left.delete(e.change.key);
+              return left.size === 0;
+            }),
+            Stream.runDrain,
+          );
+        }),
+      );
+      let reads = 0;
+      const queue = yield* Effect.acquireUseRelease(
+        Effect.sync(() => {
+          const all = StatementSync.prototype.all;
+          StatementSync.prototype.all = function (this: StatementSync, ...args) {
+            reads++;
+            return all.apply(this, args as Parameters<typeof all>);
+          };
+          return all;
+        }),
+        () => h.call("get", { ref: theQueue }),
+        (all) => Effect.sync(() => void (StatementSync.prototype.all = all)),
+      );
+      expect(queue["want"]).toBe("paused");
+      expect(reads).toBeLessThan(ids.length);
+    }),
+);
 it.effect(
   "a watch that names no fields hears which downloads changed and the set's actions, no record read for it; one that names a field hears that field",
   () =>

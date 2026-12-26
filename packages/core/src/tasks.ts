@@ -4247,7 +4247,9 @@ export const makeTasks = (
 
   // One task's changes run one at a time: a want write, an offer and a
   // step's end never interleave, so a Cancel can't land between an offer's
-  // check and its fetch starting.  Internal steps call the unlocked forms.
+  // check and its fetch starting.  Only a press on the queue or a set stores
+  // its wants without the locks, then takes each task's (`bringInLine`).
+  // Internal steps call the unlocked forms.
   // A change logs its event before its lock goes, and the task is marked
   // changing while its lock is held (`Hub.changing`).
   // The fiber holding a lock takes it again at once, as an atomic call's
@@ -13737,9 +13739,10 @@ export const makeTasks = (
   // writes it, but all judged and stored in one transaction and logged
   // together before any is brought in line, which goes on after the answer
   // (`bringInLine`).  So the answer says the wants are stored: a download
-  // that runs stops within moments of it, and one whose want is stored
-  // starts nothing meanwhile (`offerIn`).  A crash after the answer loses
-  // none of them, since the start brings every task in line (`resumeAll`).
+  // that runs stops within moments of it, as does a step whose offer read the
+  // want before, and no other starts meanwhile (`offerIn`).  A crash after
+  // the answer loses none of them, since the start brings every task in line
+  // (`resumeAll`).
   // `named`: the one the write names by its id, brought in line before the
   // answer, as the contract has it (writes.ts, `editPayload`).
   // `byItself`: as `writeItem`'s.
@@ -13971,12 +13974,19 @@ export const makeTasks = (
           Cause.hasInterruptsOnly(c) ? Effect.void : locked(t.id)(failOrWait(t.id, c)),
         ),
       );
-    // A list's walk may run a look-up on any of its lists.
-    const runs = (t: LightFacts) =>
-      isListTask(t) || stepKeys.some((k) => runningStep(stepRef(t, k)));
-    const running = tasks.filter(runs);
-    const rest = tasks.filter((t) => !runs(t));
     return Effect.gen(function* () {
+      const me = yield* Effect.fiberId;
+      // A step whose offer read the wants before a Pause was stored may start
+      // yet, and holds its task's lock until it has.  A lock this write holds
+      // itself, as an add's does, it got once any such offer was over; one a
+      // look at a work folder holds starts nothing, and may be held for long.
+      const mayStart = (t: LightFacts) =>
+        want === "paused" && locks.has(t.id) && !looksOn.has(t.id) && holders.get(t.id) !== me;
+      // A list's walk may run a look-up on any of its lists.
+      const runs = (t: LightFacts) =>
+        isListTask(t) || mayStart(t) || stepKeys.some((k) => runningStep(stepRef(t, k)));
+      const running = tasks.filter(runs);
+      const rest = tasks.filter((t) => !runs(t));
       const told = Latch.makeUnsafe(false);
       const marked = Latch.makeUnsafe(false);
       const inLine = toldOnce(
