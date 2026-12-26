@@ -7786,6 +7786,10 @@
         "text": "{why, select, another_file {{sized, select, yes {The link tried last leads to another file: it is {size}, yours is {yours}} other {The link tried last leads to another file}}} cannot_continue {The link tried last is from a site that can't continue a download} other {The link tried last didn't work}}",
         "note": "Terminal line under a download of one file whose link stopped working: why the link asked most recently, a new one or its own again, didn't get it going. {size} is that link's file, {yours} the size of the file being downloaded. No final period."
       },
+      "startOverTells": {
+        "text": "{known, select, yes {deletes the {kept} kept} other {deletes what is kept}} and downloads the whole file from the link tried last",
+        "note": "Terminal line under the command Start over, in small letters, saying what it does: it deletes the part already downloaded ({kept}, a size) and downloads the file again from the start, from the link asked most recently. No final period."
+      },
       "sameItemAs": {
         "text": "{why}, as entry {entry} was",
         "note": "Reason an entry of a list would be left out, ending by pointing to the entry it duplicates. {why} is the reason already in the user's language; {entry} is the other entry's number."

@@ -48,6 +48,7 @@ import { notesText } from "./notes.ts";
 import {
   continuesText,
   refusedText,
+  startOverTells,
   exitOf,
   notFound,
   reportAdded,
@@ -821,6 +822,8 @@ const offeredText = (
   w: Wording,
   all: ReadonlyArray<Placed> = acts,
   paused?: number,
+  // What an action does that its words don't say, on a line under it.
+  tells: (code: unknown) => string | undefined = () => undefined,
 ) => {
   const words = wordsOf(noun);
   if (acts.length === 0) return `This ${words} offers no actions now`;
@@ -834,6 +837,7 @@ const offeredText = (
       )
       .flatMap((p) => [
         `  ${actionLine(noun, ref, n, w, p, all, reachText(p.action, paused))}${heldText(p.action, w)}`,
+        ...[tells(p.action["code"])].flatMap((l) => (l === undefined ? [] : [`    ${l}`])),
         ...changeLines(p.action),
       ]),
   ].join("\n");
@@ -1131,7 +1135,15 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
           ? continuesText(task)
           : over !== undefined && running(task) && hold === undefined
             ? w.code("notice", over)
-            : (w.status(task) ?? String(task["message"])),
+            : [
+                w.status(task) ?? String(task["message"]),
+                // Its new link needs the person first, as for a sign-in.
+                ...(hold?.["movedBy"] === "person"
+                  ? [
+                      `  ${say("follow.seeNeeds", { command: commandLine(["arroxy", "task", "show", String(ref["id"])]) })}`,
+                    ]
+                  : []),
+              ].join("\n"),
       );
       if (hold?.["movedBy"] === "person") return yield* new Exit({ code: exitCodes.onPerson });
       if (running(task) && (hold !== undefined || paused(task)))
@@ -3055,6 +3067,7 @@ const recordText = (
         w,
         acts,
         typeof paused === "number" ? paused : undefined,
+        (code) => (code === "start_over" ? startOverTells(r) : undefined),
       ),
     );
   return lines.join("\n");

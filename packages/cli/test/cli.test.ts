@@ -6648,6 +6648,14 @@ it("a download whose link stopped working says why the link tried last didn't ta
   }
 });
 
+it("task show says under Start over what it deletes, and that it downloads the whole file from the link tried last", async () => {
+  const { record } = stoppedFile({ why: "cannot_continue" });
+  const shown = await run(["task", "show", "t_1"], () => record);
+  expect(shown.printed).toMatch(
+    /arroxy task start-over t_1.*\n\s+deletes the 4 MB kept and downloads the whole file from the link tried last\n/,
+  );
+});
+
 it("plan of a link that doesn't say whether it is one video or a list says so first, with the add that takes just one and the one that takes the whole list, and a gallery's in a gallery's words, each add the plan's own with its profile and choices; a link that says what it is gets no such line", async () => {
   // Hand-written, modeled on PlanAnswer (plan.ts): `input.names`, and its
   // `list` for a link read as a gallery.

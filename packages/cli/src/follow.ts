@@ -144,6 +144,21 @@ const refusedLines = (id: string, hold: Coded & Obj): ReadonlyArray<string> => {
     ...(offersStartOver(hold) ? [`  ${say("follow.startOverWith", { command: over })}`] : []),
   ];
 };
+/**
+ * What Start over does to `task`, whose link stopped working and whose hold
+ * offers it: it deletes what is kept and begins from the link asked last.
+ * None for any other download.
+ */
+export const startOverTells = (task: Obj): string | undefined => {
+  const hold = (stateOf(task).fields["wait"] as { readonly hold?: Coded & Obj } | undefined)?.hold;
+  if (hold?.code !== "link_stopped" || !offersStartOver(hold)) return undefined;
+  const { done } = keptOf(task as never);
+  return say("follow.startOverTells", {
+    known: done === undefined ? "no" : "yes",
+    kept: done === undefined ? "" : formatBytes(language(), done),
+  });
+};
+
 /** That a download goes on with a link just given: which, and how much of its file is kept. */
 export const continuesText = (task: Obj) => {
   const { done, size } = keptOf(task as never);
