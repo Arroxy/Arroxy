@@ -718,11 +718,15 @@ export interface DecisionRow {
   readonly profile?: string;
 }
 
-// A thing kept that never had a file, by a decision that kept it; `gone`: it
-// is no longer at its site.
-export interface NeverCame {
+// A thing kept that has no file as its list keeps it, by a decision that kept
+// it.  `came`: it had one, since removed; `gone`: it is no longer at its site;
+// `otherwise`: the list holds a file of it all the same, of another kind or of
+// a part of it.
+export interface NotThere {
   readonly decision: DecisionRow;
+  readonly came: boolean;
   readonly gone: boolean;
+  readonly otherwise: boolean;
 }
 
 // One level of a task's origin, outermost list first: the list, the list
@@ -5794,33 +5798,56 @@ export const makeLists = (deps: ListsDeps) => {
         WHERE list_site = ${list.site} AND list_id = ${list.id}
           AND decision = 'kept' AND walks_site IS NOT NULL`,
 
-    // What these lists kept that never had a file of a kind they kept it
-    // under, whatever became of its task, in the order decided: no list, nor
-    // one whose download found another item than its entry leads to.  A file
-    // since trashed or not found came all the same.
-    neverCame: (lists: ReadonlyArray<ItemKey>) =>
-      Effect.map(
-        sql<DecisionDb & { readonly gone: number }>`
+    // What these lists kept that has no file of a kind they kept it under,
+    // whatever became of its task, in the order decided: each that never had
+    // one, and of those whose every one was removed, each a list holds
+    // `otherwise`.  No list, nor one whose download found another item than
+    // its entry leads to.  A file not found stands all the same.
+    notThere: (lists: ReadonlyArray<ItemKey>) =>
+      Effect.suspend(() => {
+        const asKept = sql`SELECT 1 FROM library_results r
+          CROSS JOIN tasks_decisions o
+            ON (o.list_site, o.list_id) IN asked AND o.decision = 'kept'
+            AND o.leads_site = r.item_site AND o.leads_id = r.item_id
+          WHERE r.item_site = d.leads_site AND r.item_id = d.leads_id AND r.part_copy = 0
+            AND ${sql.literal(isOfKindSql("r", "coalesce(o.made, o.kind)"))}`;
+        return Effect.map(
+          sql<
+            DecisionDb & {
+              readonly came: number;
+              readonly gone: number;
+              readonly otherwise: number;
+            }
+          >`
           WITH asked (site, id) AS (
-            SELECT l.value ->> 'site', l.value ->> 'id' FROM json_each(${JSON.stringify(lists)}) l)
-          SELECT d.*, EXISTS (SELECT 1 FROM library_items i
-            WHERE i.site = d.leads_site AND i.id = d.leads_id AND i.gone IS NOT NULL) AS gone
-          FROM tasks_decisions d
-          WHERE (d.list_site, d.list_id) IN asked
-            AND d.decision = 'kept' AND d.is_list = 0 AND d.walks_site IS NULL
-            AND d.removed_with_result IS NOT 1
-            AND ((d.leads_site = d.list_site AND d.leads_id = d.list_id)
-              OR NOT EXISTS (SELECT 1 FROM library_lists l
-                WHERE l.site = d.leads_site AND l.id = d.leads_id))
-            AND NOT EXISTS (SELECT 1 FROM library_results r
-              CROSS JOIN tasks_decisions o
-                ON (o.list_site, o.list_id) IN asked AND o.decision = 'kept'
-                AND o.leads_site = r.item_site AND o.leads_id = r.item_id
-              WHERE r.item_site = d.leads_site AND r.item_id = d.leads_id AND r.part_copy = 0
-                AND ${sql.literal(isOfKindSql("r", "coalesce(o.made, o.kind)"))})
-          ORDER BY d.at, d.position`,
-        (rows) => rows.map((d): NeverCame => ({ decision: decisionOfDb(d), gone: d.gone === 1 })),
-      ),
+            SELECT l.value ->> 'site', l.value ->> 'id' FROM json_each(${JSON.stringify(lists)}) l),
+          lacked AS (
+            SELECT d.*, d.removed_with_result IS 1 OR EXISTS (${asKept}) AS came,
+              EXISTS (SELECT 1 FROM library_items i
+                WHERE i.site = d.leads_site AND i.id = d.leads_id AND i.gone IS NOT NULL) AS gone,
+              EXISTS (SELECT 1 FROM library_results r
+                  WHERE r.item_site = d.leads_site AND r.item_id = d.leads_id AND r.deleted IS NULL)
+                AND EXISTS (SELECT 1 FROM library_holds h
+                  JOIN library_items i ON i.site = h.site AND i.id = h.id AND i.taken_out IS NULL
+                  WHERE h.site = d.leads_site AND h.id = d.leads_id
+                    AND (h.list_site, h.list_id) IN asked) AS otherwise
+            FROM tasks_decisions d
+            WHERE (d.list_site, d.list_id) IN asked
+              AND d.decision = 'kept' AND d.is_list = 0 AND d.walks_site IS NULL
+              AND ((d.leads_site = d.list_site AND d.leads_id = d.list_id)
+                OR NOT EXISTS (SELECT 1 FROM library_lists l
+                  WHERE l.site = d.leads_site AND l.id = d.leads_id))
+              AND NOT EXISTS (${asKept} AND r.deleted IS NULL))
+          SELECT * FROM lacked WHERE NOT came OR otherwise ORDER BY at, position`,
+          (rows) =>
+            rows.map((d): NotThere => ({
+              decision: decisionOfDb(d),
+              came: d.came === 1,
+              gone: d.gone === 1,
+              otherwise: d.otherwise === 1,
+            })),
+        );
+      }),
 
     // Every list some add decided entries of, oldest decided first.
     decidedLists: () =>

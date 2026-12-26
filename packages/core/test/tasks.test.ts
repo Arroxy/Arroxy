@@ -13307,6 +13307,7 @@ const playlistOf = (
   h: Effect.Success<typeof setup>,
   names: ReadonlyArray<string>,
   folder = path.join(h.dir, "out"),
+  choices: Rec = {},
 ) =>
   Effect.gen(function* () {
     const header: ListHeader = {
@@ -13314,13 +13315,14 @@ const playlistOf = (
       kind: "playlist",
       newestFirst: false,
     };
-    const list = yield* addLink(h, header.link, folder);
+    const list = yield* addLink(h, header.link, folder, choices);
     const c = yield* Queue.take(h.probes);
     yield* c.walk!.list({ site: "fake", id: "PL" }, header);
     yield* c.walk!.entries(
       names.map((id, i) => ({
         leadsTo: { site: "fake", id },
         isList: false,
+        holds: ["picture", "sound"] as const,
         position: i + 1,
         link: `https://fake.test/${id}`,
       })),
@@ -13399,19 +13401,29 @@ it.effect(
 const lastOf = (p: Call<SiteEnded<Probed>>) => p.link.slice(p.link.lastIndexOf("/") + 1);
 
 it.effect(
-  "a page of the Library says of a playlist how many of its videos arrived, can still be got, are on their way and left their site, and offers to get as many as it says, without naming its every entry; a watch of the playlist alone hears it as one on its way is cancelled, its own download removed",
+  "a page of the Library says of a playlist how many of its videos arrived, can still be got, are on their way and left their site, one the person has the sound of alone counted as not arrived and nowhere else, and offers to get as many as it says, without naming its every entry; a watch of the playlist alone hears it as one on its way is cancelled, its own download removed",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      const list = yield* playlistOf(h, ["here", "gone", "one", "two", "coming"]);
+      const out = path.join(h.dir, "out");
+      const names = ["here", "gone", "one", "two", "coming"];
+      const list = yield* playlistOf(h, names, out, { kind: "video" });
       yield* list.got("here");
       yield* list.failed("gone");
       for (const name of ["one", "two"]) {
         yield* h.write(list.task(name), { want: "cancelled" });
         yield* h.until(list.task(name), (r) => r["state"]["_tag"] === "cancelled");
       }
+      const sound = yield* h.add({
+        inputs: [{ _tag: "link", url: "https://fake.test/two" }],
+        choices: { folder: out, "embed.cover": false, kind: "audio" },
+      });
+      yield* probedAs(yield* Queue.take(h.probes), "two", separate);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(sound.id, (r) => r["state"]["_tag"] === "done");
+      const ids = [{ site: "fake", id: "PL" }];
       const { projected } = yield* h.call("find", {
-        of: { _tag: "item", where: { shown: ["entry"] } },
+        of: { _tag: "item", where: { shown: ["entry"], ids } },
         fields: ["library", "actions", "list.newestFirst"],
       });
       expect(projected).toHaveLength(1);
@@ -13424,7 +13436,6 @@ it.effect(
       expect(JSON.stringify(fields)).not.toContain(`"_tag":"entry"`);
 
       yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: list.root } }] });
-      const ids = [{ site: "fake", id: "PL" }];
       const next = yield* h.watch({ of: { _tag: "item", where: { ids } }, fields: ["library"] });
       yield* eventsUntil(next, (e) => e["_tag"] === "live");
       yield* h.write(list.task("coming"), { want: "cancelled" });
@@ -22238,11 +22249,11 @@ const probeAs = (h: Effect.Success<typeof setup>, id: string, offer: Offer) =>
 // The queue's figure, as a client reads it on the queue's record.
 const figure = (h: Effect.Success<typeof setup>) =>
   Effect.map(h.call("get", { ref: { _tag: "queue" } }), (q) => q["progress"]);
-const addLink = (h: Effect.Success<typeof setup>, url: string, folder: string) =>
+const addLink = (h: Effect.Success<typeof setup>, url: string, folder: string, choices: Rec = {}) =>
   h.add({
     inputs: [{ _tag: "link", url }],
     again: undefined,
-    choices: { folder, "embed.cover": false },
+    choices: { folder, "embed.cover": false, ...choices },
   });
 
 // Bug: a link whose look-up began with no hold to lift could read "In line" in

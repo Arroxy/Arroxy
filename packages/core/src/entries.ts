@@ -53,7 +53,7 @@ import {
   titleOfEntry,
 } from "./library.ts";
 import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
-import { type DecisionRow, type Lists, type NeverCame, sized } from "./lists.ts";
+import { type DecisionRow, type Lists, type NotThere, sized } from "./lists.ts";
 import { isByOffer, joinLayers, type Layers } from "./planner.ts";
 import { type Micros, rfc3339 } from "./time.ts";
 import type { ItemWhere } from "./library-page.ts";
@@ -578,16 +578,23 @@ export const makeEntries = (deps: EntriesDeps) => {
       return tally(kept, owed, add);
     });
 
-  // What a list and the lists it holds kept that never had a file, each
-  // thing once: `missing`, by its newest decision, what Get all that is
-  // missing downloads; how many are `coming`, which a download is for now;
-  // and how many were `gone` at their site first.  It reads those alone, so
-  // a list that lacks little costs little, however long it is.
+  // What a list and the lists it holds kept that never had a file as they
+  // keep it, each thing once: `missing`, by its newest decision, what Get all
+  // that is missing downloads; how many are `coming`, which a download is for
+  // now; and how many were `gone` at their site first.  `otherwise`: how many
+  // things the list has another file of alone, such as a song's video, those
+  // among them; `removed`, the rest of these, whose file as kept was removed.
+  // It reads those alone, so a list that lacks little costs little, however
+  // long it is.
   const lacking = (list: ItemKey) =>
     Effect.gen(function* () {
-      const never = new Map<string, NeverCame>();
-      for (const n of yield* lists.neverCame(yield* library.heldLists(list)))
-        never.set(itemKeyOf(n.decision.leadsTo), n);
+      const never = new Map<string, NotThere>();
+      const otherwise = new Set<string>();
+      for (const n of yield* lists.notThere(yield* library.heldLists(list))) {
+        const key = itemKeyOf(n.decision.leadsTo);
+        if (!n.came) never.set(key, n);
+        if (n.otherwise) otherwise.add(key);
+      }
       const there = [...never.values()].filter((n) => !n.gone).map((n) => n.decision);
       const now =
         there.length === 0
@@ -598,6 +605,8 @@ export const makeEntries = (deps: EntriesDeps) => {
         missing,
         coming: there.length - missing.length,
         gone: never.size - there.length,
+        otherwise: otherwise.size,
+        removed: [...otherwise].filter((k) => !never.has(k)).length,
       };
     });
 
@@ -908,6 +917,7 @@ export const makeEntries = (deps: EntriesDeps) => {
               },
             ];
       const view = asked("actions") || asked("library") ? yield* library.shownView(key) : undefined;
+      const removed = (view?.removed ?? 0) + (lacks?.removed ?? 0);
       const files =
         view === undefined || !asked("library") ? undefined : yield* library.filesHeld(key);
       const taking =
@@ -945,6 +955,10 @@ export const makeEntries = (deps: EntriesDeps) => {
           : {
               library: {
                 ...view,
+                // Library counts a thing with any file; the list has it as it
+                // keeps it, or counts it below.
+                things: view.things - (lacks?.otherwise ?? 0),
+                ...(removed === 0 ? {} : { removed }),
                 newest: rfc3339(view.newest),
                 ...(view.takenOutSince === undefined
                   ? {}

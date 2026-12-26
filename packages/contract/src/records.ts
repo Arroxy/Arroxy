@@ -1250,16 +1250,17 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
       shown: Shown,
       chip: Chip,
       newest: Instant, // when its newest file was made
-      // A list's: how many things it holds that have files and aren't taken
-      // out, those of the lists it holds included and lists not counted;
-      // then those the person took out, and those whose files they removed.
+      // A list's: how many things it holds that have files as it keeps them,
+      // a list of songs their sound, and aren't taken out, those of the lists
+      // it holds included and lists not counted; then those the person took
+      // out, and those whose files they removed.
       things: Schema.Int,
       takenOut: opt(Schema.Int),
       removed: opt(Schema.Int),
       // When the person took it out itself.
       takenOutSince: opt(Instant),
       // A list's, besides `things`: how many things it kept that never had
-      // a file, those of the lists it holds included.  `get_missing` gets
+      // such a file, those of the lists it holds included.  `get_missing` gets
       // those `missing`; those `coming` have a download under way or
       // queued, and those `gone` left their site first.
       missing: opt(Schema.Int),

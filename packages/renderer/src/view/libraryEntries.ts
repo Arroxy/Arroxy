@@ -200,12 +200,17 @@ export type Standing =
   | { readonly _tag: "gone" }
   | { readonly _tag: "trashed" }
   | { readonly _tag: "missing"; readonly task: string | undefined };
-/** From its own record and, once it is read, its item's. */
+/** Whether files stand behind a result's state, wherever they are now. */
+const stands = (state: string) => ["present", "offline", "not_found"].includes(state);
+/**
+ * From its own record and, once it is read, its item's.  It is here as the
+ * list keeps it: a song whose video alone the Library has didn't arrive.
+ */
 export const standingOf = (e: Entry, item: LibraryItem | undefined): Standing => {
   const kept = e.decisions.flatMap(({ decision: d }) => (d._tag === "kept" ? [d] : []));
   if (item?.library?.shown === "taken_out") return { _tag: "taken_out" };
-  if (item?.library !== undefined) return { _tag: "here" };
-  if (kept.some((d) => ["present", "offline", "not_found"].includes(d.result)))
+  const files = item?.results.filter((r) => stands(r.state)).map((r) => r.kind) ?? [];
+  if (kept.some((d) => stands(d.result) || files.includes(d.made ?? d.kind)))
     return { _tag: "here" };
   if (kept.some((d) => d.taskState?._tag === "queued" || d.taskState?._tag === "active"))
     return { _tag: "coming" };
