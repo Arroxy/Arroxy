@@ -6865,9 +6865,10 @@ export const makeLibrary = (
 
   // A result of `kind` was recorded for `item`, or an entry of a list was
   // had by one: every playlist of that kind of a list with an entry leading
-  // to it is marked to be written again, and the entry's own list's (`made`),
-  // made where it has none.  In the caller's transaction, beside what
-  // it records; answers the lists marked, which `writeDue` then writes.
+  // to it is marked to be written again, one still due its first write too,
+  // since that write may have read the library already; and the entry's own
+  // list's (`made`), made where it has none.  In the caller's transaction,
+  // beside what it records; answers the lists marked, which `writeDue` then writes.
   const markPlaylists = (
     item: ItemKey,
     kind: string,
@@ -6892,9 +6893,12 @@ export const makeLibrary = (
             dir = excluded.dir, base = excluded.base, second = coalesce(second, excluded.second)`;
       }
       const lists = yield* sql<{ list_site: string; list_id: string }>`
-        SELECT DISTINCT p.list_site, p.list_id FROM library_playlists p
-        JOIN library_entries e ON e.list_site = p.list_site AND e.list_id = p.list_id
-        WHERE p.kind = ${kind} AND e.leads_site = ${item.site} AND e.leads_id = ${item.id}`;
+        SELECT DISTINCT e.list_site, e.list_id FROM library_entries e
+        WHERE e.leads_site = ${item.site} AND e.leads_id = ${item.id}
+          AND (EXISTS (SELECT 1 FROM library_playlists p
+              WHERE p.list_site = e.list_site AND p.list_id = e.list_id AND p.kind = ${kind})
+            OR EXISTS (SELECT 1 FROM library_playlists_due d
+              WHERE d.list_site = e.list_site AND d.list_id = e.list_id AND d.kind = ${kind}))`;
       for (const l of lists)
         yield* sql`INSERT INTO library_playlists_due (list_site, list_id, kind, marks)
           VALUES (${l.list_site}, ${l.list_id}, ${kind}, 1)
