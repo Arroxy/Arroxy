@@ -763,8 +763,8 @@
       "note": "Notice that a helper tool, such as FFmpeg, could not be set up or updated because the drive holding Arroxy's tools has no free space. {tool} is the tool's name, {path} the folder, {missing} how much more must be free, such as 430 MB. Arroxy tries again by itself once there is room."
     },
     "subtitle_tracks_gone": {
-      "text": "Some subtitle tracks you picked are gone at the site: {tracks}",
-      "note": "Notice that subtitle tracks the person selected no longer exist on the website. {tracks} is a list of the track or language names."
+      "text": "The site didn't offer some subtitle tracks you picked: {tracks}",
+      "note": "Notice that the website didn't offer some of the subtitle tracks the person selected, which may be gone there or only held back this time. {tracks} is a list of the track or language names."
     },
     "only_dubbed_sound": {
       "text": "Every sound track is dubbed by AI or describes the picture, so Arroxy took the first",
@@ -1201,8 +1201,8 @@
       "note": "Error: the helper tool the person configured is not at the given location. {tool} is the tool's name; {path} is the file location. Same as the notice."
     },
     "subtitle_tracks_gone": {
-      "text": "The subtitle tracks you picked are gone at the site: {tracks}",
-      "note": "Error: the subtitle tracks the person selected no longer exist on the website. {tracks} is a list of names. Same as the notice."
+      "text": "The site didn't offer the subtitle tracks you picked: {tracks}",
+      "note": "Error: the website offered none of the subtitle tracks the person selected, which may be gone there or only held back this time. {tracks} is a list of names. Same as the notice."
     },
     "started_over_often": {
       "text": "{why, select, cannot_continue {The download broke off, and {site} can't continue a file from the middle} file_changed {The file at {site} keeps changing} other {The download broke off too often}}",

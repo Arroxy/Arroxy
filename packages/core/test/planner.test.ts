@@ -1586,6 +1586,16 @@ describe("exact subtitle tracks", () => {
     ]);
   });
 
+  it("names the tracks picked to embed as gone where the item lists no subtitles at all", () => {
+    const add = { "embed.subtitles": true, "subtitles.tracks": [enSub.id] };
+    expect(resolve(layers({ add }), dash, known()).notices).toEqual([
+      {
+        code: "subtitle_tracks_gone",
+        params: { tracks: [{ part: enSub.id, language: "en" }] },
+      },
+    ]);
+  });
+
   it("asks the languages and sources only while no tracks are picked", () => {
     const prompts = extra({ add: { "*": "ask", "extras.subtitles": true } }).prompts ?? [];
     const whileOf = (key: string) => prompts.find((x) => x.key === key)?.actsWhile;

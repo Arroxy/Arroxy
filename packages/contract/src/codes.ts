@@ -930,7 +930,7 @@ export const failures = {
   }),
   // A subtitles-only download whose picked tracks the item no longer
   // serves any of, each by its id and what that says of it.
-  subtitle_tracks_gone: fl("site", "The subtitle tracks picked are gone at the site", goneTracks),
+  subtitle_tracks_gone: fl("site", "The site didn't offer the subtitle tracks picked", goneTracks),
   // A transcript task whose caption track holds no word said: only sound
   // labels, or nothing.
   no_speech: fl("site", "The captions have no words said"),
@@ -1628,7 +1628,7 @@ export const notices = {
     },
   ),
   // Picked subtitle tracks the item no longer serves; the rest are taken.
-  subtitle_tracks_gone: c("site", "Some subtitle tracks picked are gone at the site", goneTracks), // actions pick_tracks_again, use_track_languages
+  subtitle_tracks_gone: c("site", "The site didn't offer some subtitle tracks picked", goneTracks), // actions pick_tracks_again, use_track_languages
   subtitles_not_embedded: c("choice", "Subtitles weren't embedded"), // action rework (Embed now)
   // The subtitle tracks the download went on without, where others came or
   // several were asked for: all in one.  Actions rework (Embed now) and

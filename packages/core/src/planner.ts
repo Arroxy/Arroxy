@@ -3785,8 +3785,11 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       : { ...planR, tracksGone: { tracks: (subs?.gone ?? exactTracks).map(goneOf) } };
   if (subs !== undefined && subs.missing.length > 0)
     notices.push({ code: "subtitles_missing", params: { languages: subs.missing } });
-  if (subs !== undefined && subs.gone.length > 0)
-    notices.push({ code: "subtitle_tracks_gone", params: { tracks: subs.gone.map(goneOf) } });
+  // With no subtitles listed at all none are embedded, so every track picked
+  // for it is gone.
+  const gone = subs?.gone ?? exactTracks ?? [];
+  if (gone.length > 0)
+    notices.push({ code: "subtitle_tracks_gone", params: { tracks: gone.map(goneOf) } });
   const subtitlePicks = tracksTaken.map((t): Pick => ({ format: t.format, parts: [t.part] }));
   // The transcript's track is fetched by the subtitles step in the format
   // the transcript reads best, unless the subtitle files or the embedding
