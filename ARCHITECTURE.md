@@ -211,7 +211,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Settings says for each of its settings which part it belongs to, or that it is kept (`settings.ts`, `resetWith`), so a new one must choose.
   The `reset_arroxy` record counts what each part would take, and the one edit of it carries the person's yes: the parts, and the `revision` of the record they were shown, whose contents the core remembers.
   A part with anything in it that record didn't have as it is now, a download somebody wrote to since, a setting set again or another sign-in at the same site among them, resets nothing at all (`reset_unconfirmed`), and the client asks again.
-  So it is while the parts go, which takes seconds with thousands of downloads: of the downloads, each somebody wrote to meanwhile stays and goes on, and any other part that got something new stays whole.
+  So it is while the parts go, which with thousands of downloads takes up to half a minute: of the downloads, each somebody wrote to meanwhile stays and goes on, and any other part that got something new stays whole.
   A person's every write to a download, or to its add, counts in its row (`touched`), so what the yes covers needs no list of the writes that matter, and still holds after a crash.
   Why not a yes to the counts: one download gone since would make room for another, or for a whole playlist, that nobody was told of.
   One thing goes unasked: what a list has added since that the record had, by itself: nobody has written to that list, or paused or resumed the queue, since (`tasks.ts`, `toldOf`); the reset stops its reading.

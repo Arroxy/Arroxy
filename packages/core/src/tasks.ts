@@ -17055,12 +17055,13 @@ export const makeTasks = (
   // work folder go, the library's results and its entry decision stay.  A
   // delivery Library is moving lands on its own, the work folder going once
   // it has; a task whose rework's replace runs is cancelled as a Cancel
-  // from `session` would, and removed once the replace ends.
-  const removeTask = (id: string, session: Session) =>
+  // from `session` would, and removed once the replace ends.  `t` as its
+  // caller read it under the task's lock, since a read holds its whole offer
+  // and people remove thousands at once.
+  const removeTask = (t: TaskFacts, session: Session) =>
     Effect.gen(function* () {
-      const t = yield* taskRow(id);
-      if (t === undefined) return;
-      if (t.ended !== null || !finishingMove(t)) return yield* removeNow(id);
+      const { id } = t;
+      if (t.ended !== null || !finishingMove(t)) return yield* removeRow(t);
       removing.add(id);
       // It alone: what a removed list added goes on by itself.
       yield* setWant(id, "cancelled", stampedBy(yield* stamp, session));
@@ -17265,14 +17266,19 @@ export const makeTasks = (
       } else yield* locked(t.id)(resultWorkGone(t));
     }
   });
+  const removeById = (id: string, session: Session) =>
+    Effect.flatMap(taskRow(id), (t) => (t === undefined ? Effect.void : removeTask(t, session)));
   // A task its cancel leaves unended, its move to finish, goes once it ends.
   const removeNow = (id: string): Effect.Effect<void, unknown> =>
+    Effect.flatMap(taskRow(id), (t) => (t === undefined ? Effect.void : removeRow(t)));
+  const removeRow = (t: TaskFacts): Effect.Effect<void, unknown> =>
     Effect.gen(function* () {
-      const t = yield* taskRow(id);
-      if (t === undefined) return;
+      const { id } = t;
       if (env.playing !== undefined) yield* env.playing().endTask(id);
-      yield* cancel(id);
-      if ((yield* taskRow(id))?.ended === null) return void removing.add(id);
+      if (t.ended === null) {
+        yield* cancel(id);
+        if ((yield* taskRow(id))?.ended === null) return void removing.add(id);
+      }
       yield* dropWorkFolder(id);
       // A main output Library is still delivering counts as made.
       const made =
@@ -17406,7 +17412,7 @@ export const makeTasks = (
             const t = yield* taskRow(r.id);
             const on = yield* settings.removeDoneSince;
             if (t !== undefined && on !== undefined && (yield* goesDone(t, on)))
-              yield* removeTask(t.id, { device: "", client: "core" });
+              yield* removeTask(t, { device: "", client: "core" });
           }),
         ).pipe(
           Effect.as(true),
@@ -17516,9 +17522,9 @@ export const makeTasks = (
   // behind.  Decided after the removal, so two removals of an add's last
   // tasks at once still take it; a removal that waits for its files to move
   // marks the add, which goes with it.
-  const removeWithAdd = (t: TaskRow, session: Session) =>
+  const removeWithAdd = (t: TaskFacts, session: Session) =>
     Effect.gen(function* () {
-      yield* removeTask(t.id, session);
+      yield* removeTask(t, session);
       yield* addGoesWithLast(t);
     });
   // `t`'s add goes once `t`, being removed, is its last task.
@@ -17549,7 +17555,7 @@ export const makeTasks = (
         yield* sql`UPDATE tasks_adds SET removing = 1 WHERE key = ${key}`;
         yield* toldOnce(
           Effect.gen(function* () {
-            for (const id of ids) yield* locked(id)(removeTask(id, session));
+            for (const id of ids) yield* locked(id)(removeById(id, session));
           }),
         );
         yield* dropAddIfDone(key);
@@ -19402,7 +19408,7 @@ export const makeTasks = (
               "id" in ref && (t.headed === 1 || isListTask(t))
                 ? (yield* lists.readersUnder(m.id, false)).filter((r) => r.lists === 0).length
                 : 0;
-            if (!dry) yield* t.quiet === 1 ? removeWithAdd(t, session) : removeTask(m.id, session);
+            if (!dry) yield* t.quiet === 1 ? removeWithAdd(t, session) : removeTask(t, session);
             return {
               _tag: "changed",
               ...(left === 0
@@ -29171,7 +29177,7 @@ export const makeTasks = (
         yield* toldOnce(
           Effect.forEach(
             yield* tasksOfAdd(r.key),
-            (t) => locked(t.id)(removeTask(t.id, { device: "", client: "core" })),
+            (t) => locked(t.id)(removeById(t.id, { device: "", client: "core" })),
             { discard: true },
           ),
         );
