@@ -130,7 +130,7 @@ const siteAnswering = (
   let asked = 0;
   return HttpClient.make((request) =>
     Effect.sync(() => {
-      const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(request.headers["range"] ?? "")!;
+      const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(request.headers["range"] ?? "bytes=0-")!;
       return HttpClientResponse.fromWeb(
         request,
         answer(Number(from), to === "" ? Infinity : Number(to), request.url, asked++),
@@ -1637,6 +1637,7 @@ const fetchWith = (
     readonly ffmpeg?: ToolRef;
     readonly http?: HttpClient.HttpClient;
     readonly fresh?: true;
+    readonly cookies?: string; // the sign-in's cookies.txt
     readonly fs?: (fs: FileSystem.FileSystem) => Partial<FileSystem.FileSystem>;
   } = {},
 ) => {
@@ -1647,6 +1648,7 @@ const fetchWith = (
     ...base,
     scratch: temp("ytdlp-scratch"),
     ...(opts.http === undefined ? {} : { http: opts.http }),
+    ...(opts.cookies === undefined ? {} : { cookies: { file: opts.cookies } }),
     tools: { ...base.tools, "yt-dlp": opts.ytdlp ?? ytdlpRef, ffmpeg: opts.ffmpeg ?? ffmpegRef },
   };
   return Effect.gen(function* () {
@@ -1678,6 +1680,63 @@ const fetchWith = (
 };
 
 describe("fetch", () => {
+  // X serves its recorded Spaces from another domain, some for FFmpeg alone.
+  it.effect(
+    "yt-dlp reads a stream marked for FFmpeg itself only on a host the sign-in has cookies for, and never one FFmpeg must cut or whose playlist yt-dlp can't take",
+    () =>
+      Effect.gen(function* () {
+        const cookies = path.join(yield* tempFolder, "cookies.txt");
+        nodeFs.writeFileSync(
+          cookies,
+          "# Netscape HTTP Cookie File\n#HttpOnly_.site.test\tTRUE\t/\tTRUE\t0\tsid\t1\n",
+        );
+        const stream = (id: string, host: string, more: object = {}) => ({
+          format_id: id,
+          url: `https://${host}/${id}.m3u8`,
+          ext: "mp4",
+          protocol: "m3u8",
+          ...more,
+        });
+        const info = {
+          id: "x",
+          title: "X",
+          formats: [
+            stream("theirs", "video.site.test"),
+            stream("lookalike", "notsite.test"),
+            stream("elsewhere", "cdn.test"),
+            stream("cut", "site.test", { downloader_options: { ffmpeg_args_out: ["-vf", "x"] } }),
+            stream("of-playlists", "site.test"),
+            stream("late-init", "site.test"),
+            stream("encrypted", "site.test"),
+            stream("refused", "site.test"),
+          ],
+        };
+        const segment = "#EXTINF:2,\ns.ts\n";
+        const playlists: Readonly<Record<string, string>> = {
+          "of-playlists": "#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n",
+          "late-init": `${segment}#EXT-X-MAP:URI="i.mp4"\n${segment}`,
+          encrypted: `#EXT-X-KEY:METHOD=SAMPLE-AES,URI="k"\n${segment}`,
+        };
+        const http = siteAnswering((_from, _to, url) => {
+          const id = /([\w-]+)\.m3u8/.exec(url)![1]!;
+          return id === "refused"
+            ? new Response(null, { status: 403 })
+            : new Response(`#EXTM3U\n${playlists[id] ?? segment}#EXT-X-ENDLIST\n`);
+        });
+        const picks = info.formats.map((f) => ({ format: f.format_id, parts: ["picture"] }));
+        const told = (signIn: object) =>
+          Effect.gen(function* () {
+            const folder = yield* tempFolder;
+            yield* fetchWith(folder, {}, picks, { info, http, ...signIn });
+            const { formats } = JSON.parse(nodeFs.readFileSync(`${folder}/info.json`, "utf8"));
+            return formats.map((f: { protocol: string }) => f.protocol);
+          });
+        const toFfmpeg = info.formats.slice(1).map(() => "m3u8");
+        expect(yield* told({ cookies })).toEqual(["m3u8_native", ...toFfmpeg]);
+        expect(yield* told({})).toEqual(["m3u8", ...toFfmpeg]);
+      }),
+  );
+
   // yt-dlp raises a stream's number for each whole piece, joined or not, and
   // deletes a piece's file last (yt-dlp 2026.12.12, downloader/fragment.py);
   // a file's name gets a full-width letter for one it can't hold.

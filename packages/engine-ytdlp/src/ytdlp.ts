@@ -2746,9 +2746,14 @@ const unwritten = (e: PlatformError.PlatformError) =>
 // addresses and the cookies its site set, and the folder can lie where others read.
 const writeInfo = (c: Call, info: Obj, name?: string) => {
   const file = `${c.folder}/info${name === undefined ? "" : `.${name}`}.json`;
+  // One there keeps the rights it was made with.
   return c.fs
-    .writeFileString(file, JSON.stringify(info), { mode: 0o600 })
-    .pipe(Effect.as(file), Effect.mapError(unwritten));
+    .remove(file, { force: true })
+    .pipe(
+      Effect.andThen(c.fs.writeFileString(file, JSON.stringify(info), { mode: 0o600 })),
+      Effect.as(file),
+      Effect.mapError(unwritten),
+    );
 };
 
 // The arguments every run of a fetch starts with, loading `infoFile`.
@@ -2971,16 +2976,88 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
   });
 type Notes = Effect.Success<ReturnType<typeof notesIn>>;
 
+// The hosts `run`'s sign-in has cookies for, from its cookies file
+// (Netscape's format, a cookie a line, its host first).
+const cookieHosts = (fs: FileSystem.FileSystem, run: Run) =>
+  run.cookies === undefined
+    ? Effect.succeed([])
+    : fs.readFileString(run.cookies.file).pipe(
+        Effect.map((text) =>
+          text
+            .split(/\r?\n/)
+            .map((l) => l.replace(/^#HttpOnly_/, "").split("\t"))
+            .flatMap(([host, ...more]) =>
+              more.length < 6 || host!.startsWith("#") ? [] : [host!.replace(/^\./, "")],
+            ),
+        ),
+        Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })),
+      );
+// The info with each stream of `ids` yt-dlp would hand to FFmpeg (`m3u8`), on a
+// host `run`'s sign-in has cookies for, marked as one yt-dlp reads itself, so the
+// cookies stay in yt-dlp.  Only one whose playlist, read first, its own
+// downloader can take: any other, such as one of playlists or with an encryption
+// it doesn't know, stays FFmpeg's, and so does one FFmpeg must cut or map
+// (`ffmpeg_args`, `ffmpeg_args_out`), since a download that fails would cost more.
+const readByYtdlp = (fs: FileSystem.FileSystem, run: Run, info: Obj, ids: ReadonlySet<string>) =>
+  Effect.gen(function* () {
+    const hosts = yield* cookieHosts(fs, run);
+    const cut = (o: Obj) => {
+      const options = o["downloader_options"];
+      return isObj(options) && Object.keys(options).some((k) => k.startsWith("ffmpeg_args"));
+    };
+    const theirs = objs(info, "formats").filter((f) => {
+      const at = URL.parse(str(f, "url") ?? "")?.hostname ?? "";
+      return (
+        ids.has(str(f, "format_id") ?? "") &&
+        protocolOf(f) === "m3u8" &&
+        !cut(f) &&
+        hosts.some((h) => at === h || at.endsWith(`.${h}`))
+      );
+    });
+    if (theirs.length === 0 || cut(info)) return info;
+    const own = new Set(yield* Effect.filter(theirs, (f) => takenByYtdlp(run, f)));
+    return {
+      ...info,
+      formats: objs(info, "formats").map((f) =>
+        own.has(f) ? { ...f, protocol: "m3u8_native" } : f,
+      ),
+    };
+  });
+// Whether yt-dlp's own downloader takes the stream `f` whole, by its playlist
+// (`parseMedia`): it stops at an init that comes after a segment.  No, where the
+// site doesn't give the playlist.
+const takenByYtdlp = (run: Run, f: Obj): Effect.Effect<boolean> => {
+  const a = askedOf(run, f);
+  if (a === undefined) return Effect.succeed(false);
+  const headers = { ...a.headers, "accept-encoding": "identity" };
+  return a.http.execute(HttpClientRequest.get(a.url, { headers })).pipe(
+    Effect.flatMap((res) =>
+      res.status === 200 ? Effect.mapError(res.text, String) : Effect.fail("not given"),
+    ),
+    Effect.timeout("30 seconds"),
+    Effect.map((text) => {
+      const m = parseMedia(text, a.url);
+      return (
+        m._tag === "media" &&
+        m.segments.length > 0 &&
+        !m.segments.some((s) => s.tags.some((t) => t.startsWith("#EXT-X-MAP")))
+      );
+    }),
+    Effect.orElseSucceed(() => false),
+  );
+};
+
 const formatIn = (info: Obj, id: string): Obj =>
   objs(info, "formats").find((x) => str(x, "format_id") === id) ?? {};
-// The files a whole format has in a work folder, of its `names`: finished or
-// not.
+// The files a format has in a work folder, of its `names`: finished or not, and
+// yt-dlp's note of the pieces a part of a stream holds.
 const heldOf = (names: ReadonlyArray<string>, id: string, format: Obj) => {
   const name = named(`${id}.${str(format, "ext")}`);
   const at = (end: string) => names.find((n) => named(n) === `${name}${end}`);
-  return compact<{ readonly file?: string; readonly part?: string }>({
+  return compact<{ readonly file?: string; readonly part?: string; readonly pieces?: string }>({
     file: at(""),
     part: at(".part"),
+    pieces: at(".ytdl"),
   });
 };
 // The info of a link straight to one file, with the ending that file has in the
@@ -3294,7 +3371,15 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
     const names = call.fs
       .readDirectory(call.folder)
       .pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
-    const c: Call = { ...call, data: withEndingHeld(call.data, yield* names) };
+    const c: Call = {
+      ...call,
+      data: yield* readByYtdlp(
+        call.fs,
+        call.run,
+        withEndingHeld(call.data, yield* names),
+        new Set(picks.map((p) => p.format)),
+      ),
+    };
     const parts = new Map<string, Set<string>>();
     for (const p of picks) {
       const set = parts.get(p.format) ?? new Set<string>();
@@ -3401,6 +3486,24 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
     // What the site is held to for those that go on unchecked.
     const conditions = new Map<string, string>();
     const left = yield* names;
+    // yt-dlp and FFmpeg may take turns at a stream, as it is fetched signed in and
+    // out, and neither goes on from the other's: of a part with no note of its
+    // pieces, FFmpeg's, yt-dlp would write its own after it; and with a note left
+    // beside what FFmpeg writes next, it would take that for its own.
+    for (const id of ids) {
+      const format = formatIn(c.data, id);
+      const { part, pieces } = heldOf(left, id, format);
+      const protocol = protocolOf(format);
+      if (protocol === "m3u8_native" && part !== undefined && pieces === undefined) {
+        lost = true;
+        yield* clear(c.fs, at(part));
+      } else if (protocol === "m3u8" && !beyondFfmpeg(c.route) && pieces !== undefined) {
+        lost = true;
+        // The note last, so a crash in between is met again.
+        const names = left.filter((n) => part !== undefined && n.startsWith(part));
+        for (const name of [...names, pieces]) yield* clear(c.fs, at(name));
+      }
+    }
     for (const id of whole) {
       const format = formatIn(c.data, id);
       const { file, part } = heldOf(left, id, format);
