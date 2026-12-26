@@ -6,7 +6,9 @@
 // calls; it never sees a cursor, a reset or a session.
 //
 // - A watch's `reset` starts a snapshot that is held back until its `live`,
-//   so a screen never shows half of one; events after `live` apply at once.
+//   so a screen never takes half of one for all; only a question's entries,
+//   which may be thousands, show their first ones before (`coming`).
+//   Events after `live` apply at once.
 // - `left` for a record the store doesn't hold is ignored: after a resume
 //   the core may name one it can't tell the client never had.
 // - `actions` and `counts` replace what the set held before.
@@ -146,7 +148,15 @@ export type Watched = {
    * may belong after it, among rows not read yet.
    */
   readonly ahead?: { readonly last: Held; readonly sent: ReadonlySet<string> };
+  /**
+   * On a question's `listed` entries while their first snapshot still comes,
+   * which takes seconds for thousands: the first of them, to look at, never
+   * to act on; `records` is empty until all are in.
+   */
+  readonly coming?: ReadonlyMap<string, Held>;
 };
+/** How many entries are shown before the rest are in: more than a pane holds. */
+const FIRST_ROWS = 100;
 /** How a paged watch reads `find`: its sort, turned around or not, and how many records a page holds. */
 export type Paging = {
   readonly sort: string;
@@ -165,7 +175,7 @@ export type LiveState = {
   readonly device?: string;
   /** When the daemon of that session started, on the core's clock. */
   readonly daemonStarted?: string;
-  /** Each followed watch's records by name, once its first snapshot is live. */
+  /** Each followed watch's records by name, once its first snapshot is live, or `coming`. */
   readonly sets: Readonly<Record<string, Watched>>;
   /** The core's names for its sites and tools; none until it answers. */
   readonly names: Names;
@@ -314,6 +324,7 @@ type Follow = {
   // Only its set's actions are asked for.
   actions: boolean;
 };
+const isListed = (of: object) => (of as { readonly _tag?: unknown })._tag === "listed";
 type Refusal = { readonly code: string; readonly message: string };
 const refusalOf = (e: Refused): Refusal => ({
   code: String(e.refusal["_tag"] ?? "refused"),
@@ -474,7 +485,7 @@ export const liveOn = (
     for (const [name, f] of dirty) {
       const p = f.paged;
       // A watch that sends again is no longer refused; a paged one, while its last read was.
-      const { refused: _answered, ahead: _was, ...was } = f.set ?? {};
+      const { refused: _answered, ahead: _was, coming: _first, ...was } = f.set ?? {};
       f.set = {
         ...was,
         records: new Map(p === undefined ? f.held : [...p.pages, ...f.held]),
@@ -525,6 +536,10 @@ export const liveOn = (
         if (e.record._tag === "unknown") return;
         const k = refKey(e.record.ref);
         (f.pending ?? f.held).set(k, newestOf(k, e.record, e.view));
+        if (f.set === undefined && f.pending?.size === FIRST_ROWS && isListed(f.of)) {
+          f.set = { records: f.held, coming: new Map(f.pending) };
+          setSet(name, f.set);
+        }
         break;
       }
       case "left": {
@@ -594,7 +609,8 @@ export const liveOn = (
         if (e instanceof ConnectError) return;
         if (e instanceof Refused) {
           flush();
-          f.set = { ...f.set, records: f.held, refused: refusalOf(e) };
+          const { coming: _first, ...was } = f.set ?? {};
+          f.set = { ...was, records: f.held, refused: refusalOf(e) };
           setSet(name, f.set);
           return;
         }

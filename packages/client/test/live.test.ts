@@ -192,6 +192,31 @@ it("a set's 40,000 records arriving after its snapshot show without stalling the
   );
 });
 
+it("a long list's first entries show while the rest come, told apart from the whole list until its last one is in", async () => {
+  const a = fakeSession();
+  const l = start([{ _tag: "session", session: a.session }]);
+  await ready(l);
+  const walk = { task: "t", epoch: 1 };
+  l.follow("rows", { _tag: "listed", where: { walk } });
+  const entry = (_: unknown, i: number) => ({
+    _tag: "record",
+    cursor: `c${i}`,
+    view: 1,
+    record: listed(walk, i),
+  });
+  const all = Array.from({ length: 250 }, entry);
+  await a.push({ _tag: "reset", cursor: "s" }, ...all.slice(0, 150));
+  const first = l.get().sets["rows"];
+  expect([...(first?.coming?.values() ?? [])].map((r) => r.message)).toEqual(
+    Array.from({ length: 100 }, (_, i) => `e${i}`),
+  );
+  expect(first?.records.size).toBe(0);
+  await a.push(...all.slice(150), { _tag: "live", cursor: "c" });
+  const whole = l.get().sets["rows"];
+  expect(whole?.records.size).toBe(250);
+  expect(whole?.coming).toBeUndefined();
+});
+
 it("a set two screens follow stays until both let go, and following it again with the same ref shares its watch", async () => {
   const a = fakeSession();
   const l = start([{ _tag: "session", session: a.session }]);

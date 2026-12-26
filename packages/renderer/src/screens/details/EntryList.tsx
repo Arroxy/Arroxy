@@ -239,6 +239,8 @@ type Choice = { readonly key: ProfileKey; readonly name: string };
 /** A profile key as text, for a React key and a form value: never empty, which reads as none. */
 const keyText = (k: ProfileKey) => (k === own ? "own" : `:${k}`);
 
+const none: ReadonlyArray<Entry> = [];
+
 /** A tick that may reach past what is listed: the first `n` you don't have, or positions `from` to `to`. */
 type Reach =
   | { readonly kind: "first"; readonly n: number }
@@ -277,7 +279,9 @@ export function EntryList({
   lookBusy: boolean;
 }) {
   const x = useText();
-  const listed = useListed(p.listed.of);
+  // `listed` is every row, `coming` a long list's first ones, shown until the rest are in.
+  const { listed, coming } = useListed(p.listed.of);
+  const loading = listed === undefined;
   const [profiles, setProfiles] = useState<Profiles>(start?.state.profiles ?? "one");
   const [given, setGiven] = useState<Given>(start?.state.given ?? new Map());
   const some = profiles === "some";
@@ -295,7 +299,7 @@ export function EntryList({
   // An entry reads as the answer judges it, once the core has.
   const entries = useMemo(
     (): ReadonlyArray<Entry> =>
-      (listed ?? []).map((e) => {
+      (listed ?? coming ?? []).map((e) => {
         const id = (e.ref as { entry: string }).entry;
         const v = verdicts.get(id);
         return {
@@ -312,7 +316,7 @@ export function EntryList({
           turnedAway: e.out !== undefined,
         };
       }),
-    [listed, verdicts, preselected],
+    [listed, coming, verdicts, preselected],
   );
   const [order, setOrder] = useState<Order>("list");
   const ordered = useMemo(() => orderOf(entries, order), [entries, order]);
@@ -344,15 +348,17 @@ export function EntryList({
   }, [more, p, screened]);
   // The rest takes the download's profile, so Show of another hides its row.
   const restShown = restOf !== undefined && !(some && show !== undefined && show !== own);
-  const count = countOf(ticks, entries, restOf);
-  const answer = answerOf(ticks, entries, restOf);
-  const toSend = some ? profilesOf(entries, given, base) : [];
+  // Counted and answered only once every row is known.
+  const known = loading ? none : entries;
+  const count = countOf(ticks, known, restOf);
+  const answer = answerOf(ticks, known, restOf);
+  const toSend = some ? profilesOf(known, given, base) : [];
   // The answer follows the ticks, the profiles and the rows listed meanwhile.
   const said = JSON.stringify([answer, count.total, toSend, profiles, [...given]]);
   useEffect(() => {
-    // Until the core's listing arrives no row is there to tick, so a touched list's answer would
-    // read "none", which a held question saves over the picks it was reopened with.
-    if (listed === undefined && answer !== undefined) return;
+    // Until every entry is in, none counts (`known`), so a touched list's answer would read
+    // "none", which a held question saves over the picks it was reopened with.
+    if (loading && answer !== undefined) return;
     onPick({
       value: answer?.keep,
       again: answer?.again,
@@ -397,7 +403,10 @@ export function EntryList({
           entries.find((e) => e.id === key)!,
           restOf,
         );
-  const set = (t: Ticks) => setTicks(t);
+  // Never from a long list's first rows, which Tick all would take for every one.
+  const set = (t: Ticks) => {
+    if (!loading) setTicks(t);
+  };
   // A date order, Only the first… or Positions… reaching past what is
   // listed: once the listing is idle, List all lists the whole list for a
   // date order, once per pick of it, so Stop listing stops it; List more
@@ -570,7 +579,7 @@ export function EntryList({
   // lies after it, never between it and the choices below. Those are longer
   // than any pane (`data-long`), so the list leaves room for their top alone.
   const [room, setRoom] = useState<number>();
-  const drawn = listed !== undefined;
+  const drawn = !loading || coming !== undefined;
   useLayoutEffect(() => {
     const list = listRef.current;
     const host = list && scrollHostOf(list);
@@ -656,19 +665,21 @@ export function EntryList({
         onBase={onBase}
         onBar={onBar === true}
         downloads={count.total || undefined}
-        loading={listed === undefined}
+        loading={loading}
       />
       <h3 className="sr-only">{x.t("question.entries", { entryWord: p.list.entryWord })}</h3>
-      {listed === undefined ? (
+      {!drawn ? (
         <div className="flex flex-col gap-2 rounded-lg border p-3" aria-busy>
           {[0, 1, 2].map((k) => (
             <Skeleton key={k} className="h-4 rounded-md" />
           ))}
         </div>
       ) : (
+        // While the rest is still coming, the first rows can be scrolled, not acted on.
         <>
           <div className="flex items-center gap-2 ps-3 text-xs text-muted-foreground">
             <Checkbox
+              disabled={loading}
               checked={anyOn && everyOn}
               indeterminate={anyOn && !everyOn}
               // A press with only those you have left unticked unticks the rest.
@@ -676,12 +687,15 @@ export function EntryList({
               aria-label={x.t("chooser.tickAll", { entryWord: p.list.entryWord })}
             />
             <span aria-live="polite">
-              {tickedWords}
-              {after ? ` · ${after}` : null}
+              {loading ? <Spinner className="size-3" /> : tickedWords}
+              {after && !loading ? ` · ${after}` : null}
             </span>
           </div>
           {/* In less room the menus wrap under Find rather than squeeze it. */}
-          <div className="@container/menus flex flex-wrap items-center gap-2">
+          <div
+            className="@container/menus flex flex-wrap items-center gap-2 inert:opacity-50"
+            inert={loading}
+          >
             <InputGroup className="h-8 min-w-40 flex-1">
               <InputGroupAddon>
                 <Search aria-hidden />
@@ -930,7 +944,11 @@ export function EntryList({
             elementRef={listRef}
           >
             <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
-              <div role="presentation" style={{ height: v.getTotalSize(), position: "relative" }}>
+              <div
+                role="presentation"
+                inert={loading}
+                style={{ height: v.getTotalSize(), position: "relative" }}
+              >
                 {v.getVirtualItems().map((it) => {
                   const r = shown[it.index]!;
                   return (
@@ -959,7 +977,7 @@ export function EntryList({
                 })}
               </div>
             </div>
-            {restOf && restShown ? (
+            {restOf && restShown && !loading ? (
               <RestRow
                 word={p.list.entryWord}
                 ticked={restTicked(ticks, restOf)}
@@ -1551,7 +1569,7 @@ function ProfileSection({
   /** How many downloads the answer makes, when counted and any. */
   downloads: number | undefined;
   /**
-   * The list hasn't arrived: there are no rows to give a profile to, and a choice made now would
+   * The list isn't all here: not every row can be given a profile yet, and a choice made now would
    * be held back with the answer and lost if the question closes first, so none is offered.
    */
   loading: boolean;

@@ -1303,10 +1303,15 @@ export function useNamedTasks(where: {
 
 /**
  * The records a question's `listed` ref names, in listing order, followed
- * while the calling screen shows them; undefined until the core's first
- * snapshot. Re-renders the caller only when they change.
+ * while the calling screen shows them; undefined until all of the core's
+ * first snapshot is in. `coming`, of a long list until then: the first of
+ * them, to show and never to act on, since the rest are not known.
+ * Re-renders the caller only when they change.
  */
-export function useListed(of: unknown): ReadonlyArray<Listed> | undefined {
+export function useListed(of: unknown): {
+  readonly listed: ReadonlyArray<Listed> | undefined;
+  readonly coming: ReadonlyArray<Listed> | undefined;
+} {
   const c = useContext(Ctx);
   if (!c) throw new Error("useListed outside StoreProvider");
   const l = c.core;
@@ -1314,13 +1319,14 @@ export function useListed(of: unknown): ReadonlyArray<Listed> | undefined {
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of`
   useEffect(() => l.follow(name, of as object), [l, name]);
   const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
-  return useMemo(
-    () =>
-      set === undefined
-        ? undefined
-        : ([...set.records.values()] as unknown as ReadonlyArray<Listed>),
-    [set],
-  );
+  return useMemo(() => {
+    const all = (of: ReadonlyMap<string, unknown>) =>
+      [...of.values()] as unknown as ReadonlyArray<Listed>;
+    if (set === undefined) return { listed: undefined, coming: undefined };
+    return set.coming === undefined
+      ? { listed: all(set.records), coming: undefined }
+      : { listed: undefined, coming: all(set.coming) };
+  }, [set]);
 }
 
 /**

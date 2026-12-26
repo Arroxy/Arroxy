@@ -258,6 +258,7 @@ import { sameData } from "./db.ts";
 import type {
   Duplicates,
   EntryNumbers,
+  EntryRow,
   ItemKey,
   Library,
   ListedRow,
@@ -1686,15 +1687,28 @@ export const makeLists = (deps: ListsDeps) => {
           AND decision = 'kept' AND NOT (leads_site = list_site AND leads_id = list_id)`,
       (r) => r[0]!.n,
     );
+  // The list's rows in `states`.  A row's data is read only where the shown
+  // rows count apart from those left out, as a page may hold thousands.
+  const rowsIn = (task: string, epoch: number, list: ItemKey, states: ReadonlyArray<Counted>) => {
+    const whole = states.includes("shown") === states.includes("out");
+    const plain = states.filter((s) => s !== "out" && (whole || s !== "shown"));
+    const apart = whole
+      ? sql``
+      : sql` OR (state = 'shown' AND (json_extract(data, '$.out') IS NOT NULL) = ${
+          states.includes("out") ? 1 : 0
+        })`;
+    return sql`FROM tasks_walked
+      WHERE task = ${task} AND epoch = ${epoch} AND row = 'entry'
+        AND list_site = ${list.site} AND list_id = ${list.id}
+        AND (state IN ${sql.in(plain)}${apart})`;
+  };
   const countRows = (task: string, epoch: number, list: ItemKey, states: ReadonlyArray<Counted>) =>
     Effect.map(
-      sql<{ state: string; n: number }>`SELECT CASE
-          WHEN state = 'shown' AND json_extract(data, '$.out') IS NOT NULL THEN 'out'
-          ELSE state END AS state, count(*) AS n FROM tasks_walked
-        WHERE task = ${task} AND epoch = ${epoch} AND row = 'entry'
-          AND list_site = ${list.site} AND list_id = ${list.id} GROUP BY 1`,
-      (r) => r.filter((x) => states.includes(x.state as Counted)).reduce((s, x) => s + x.n, 0),
+      sql<{ n: number }>`SELECT count(*) AS n ${rowsIn(task, epoch, list, states)}`,
+      (r) => r[0]!.n,
     );
+  const anyRows = (task: string, epoch: number, list: ItemKey, states: ReadonlyArray<Counted>) =>
+    Effect.map(sql`SELECT 1 ${rowsIn(task, epoch, list, states)} LIMIT 1`, (r) => r.length > 0);
   // The add's row for the list, if any.
   const budgetRow = (add: string, list: ItemKey) =>
     Effect.map(
@@ -1888,7 +1902,7 @@ export const makeLists = (deps: ListsDeps) => {
       if (l.state !== "open" && l.state !== "ended") return false;
       if (l.state === "open" && listDataOf(l).toEnd !== true) return true;
       const list = keyOf(l.list_site, l.list_id);
-      return (yield* countRows(c.task, c.epoch, list, ["shown", "out", "unscreened"])) > 0;
+      return yield* anyRows(c.task, c.epoch, list, ["shown", "out", "unscreened"]);
     });
   // Whether a row is screened whatever its list's budget: one the add
   // decided, which keeps nothing new, or one an answer picked or left out.
@@ -1957,9 +1971,7 @@ export const makeLists = (deps: ListsDeps) => {
   const pageList = (c: WalkContext) =>
     Effect.gen(function* () {
       for (const l of yield* listRowsOf(c.task, c.epoch))
-        if (
-          (yield* countRows(c.task, c.epoch, keyOf(l.list_site, l.list_id), ["shown", "out"])) > 0
-        )
+        if (yield* anyRows(c.task, c.epoch, keyOf(l.list_site, l.list_id), ["shown", "out"]))
           return l;
       return undefined;
     });
@@ -3079,7 +3091,7 @@ export const makeLists = (deps: ListsDeps) => {
     Effect.gen(function* () {
       if (l.state !== "open" || listDataOf(l).toEnd === true) return false;
       const list = keyOf(l.list_site, l.list_id);
-      const waits = (yield* countRows(c.task, c.epoch, list, ["unscreened"])) > 0;
+      const waits = yield* anyRows(c.task, c.epoch, list, ["unscreened"]);
       // A page lists until a row past it shows whether more is left.
       const st = yield* standing(c, l, asking, near);
       if (st !== "free") return !waits && st === "asking" && !halted(listDataOf(l));
@@ -3894,33 +3906,32 @@ export const makeLists = (deps: ListsDeps) => {
     Effect.map(entriesAsked(c, keyOf(l.list_site, l.list_id)), (e) => e?._tag === "which");
   // One shown row as the page shows it: what its probe or listing told of
   // it, and the library's state of its item as last judged (`lib`).
-  const shownOf = (r: WalkedDb) =>
-    Effect.gen(function* () {
-      const d = rowDataOf(r);
-      const e = yield* library.entry(r.entry);
-      const kept = keptProbed(d);
-      const title = kept?.catalog.title ?? d.row.title ?? e?.title;
-      const catalog = kept?.catalog ?? e?.catalog;
-      const duration = kept?.duration ?? d.row.duration;
-      const live = kept === undefined ? d.row.live : kept.live;
-      const result = d.lib?.state;
-      const had = d.lib?.had === true;
-      return {
-        id: r.entry,
-        position: r.position,
-        leadsTo: d.row.leadsTo,
-        isList: d.row.isList,
-        numbers: e?.numbers ?? {},
-        ...(title === undefined ? {} : { title }),
-        ...(catalog === undefined || Object.keys(catalog).length === 0 ? {} : { catalog }),
-        ...(duration === undefined ? {} : { duration }),
-        ...(live === undefined ? {} : { live }),
-        ...(result === undefined ? {} : { result }),
-        had,
-        probing: d.probe === true,
-        ...(d.out === undefined ? {} : { out: d.out }),
-      } satisfies Omit<ShownEntry, "preselected">;
-    });
+  // `e`: the library's row of its entry.
+  const shownOf = (r: WalkedDb, e: EntryRow | undefined) => {
+    const d = rowDataOf(r);
+    const kept = keptProbed(d);
+    const title = kept?.catalog.title ?? d.row.title ?? e?.title;
+    const catalog = kept?.catalog ?? e?.catalog;
+    const duration = kept?.duration ?? d.row.duration;
+    const live = kept === undefined ? d.row.live : kept.live;
+    const result = d.lib?.state;
+    const had = d.lib?.had === true;
+    return {
+      id: r.entry,
+      position: r.position,
+      leadsTo: d.row.leadsTo,
+      isList: d.row.isList,
+      numbers: e?.numbers ?? {},
+      ...(title === undefined ? {} : { title }),
+      ...(catalog === undefined || Object.keys(catalog).length === 0 ? {} : { catalog }),
+      ...(duration === undefined ? {} : { duration }),
+      ...(live === undefined ? {} : { live }),
+      ...(result === undefined ? {} : { result }),
+      had,
+      probing: d.probe === true,
+      ...(d.out === undefined ? {} : { out: d.out }),
+    } satisfies Omit<ShownEntry, "preselected">;
+  };
 
   // `pickOutcome` over the question `q`, with the ids the answer names to
   // download again that the page doesn't show and Library recorded as
@@ -4824,20 +4835,25 @@ export const makeLists = (deps: ListsDeps) => {
     listedEntries: (c: WalkContext, entries?: ReadonlySet<string>) =>
       Effect.gen(function* () {
         const out: Array<ShownEntry & { readonly list: ItemKey }> = [];
-        const rows = yield* listedRowsOf(c);
+        const rows = (yield* listedRowsOf(c)).filter(
+          (r) => entries === undefined || entries.has(r.entry),
+        );
         const keeps = yield* keptByPreselection(c);
         const overlap = yield* overlapsOf(c);
-        for (const r of rows)
-          if (entries === undefined || entries.has(r.entry)) {
-            const shown = yield* shownOf(r);
-            const pastedAs = overlap(shown);
-            out.push({
-              list: keyOf(r.list_site, r.list_id),
-              ...shown,
-              preselected: keeps.has(r.entry),
-              ...(pastedAs === undefined ? {} : { pastedAs }),
-            });
-          }
+        // In one read: a list may show thousands.
+        const known = new Map(
+          (yield* library.entriesById(rows.map((r) => r.entry))).map((e) => [e.id, e]),
+        );
+        for (const r of rows) {
+          const shown = shownOf(r, known.get(r.entry));
+          const pastedAs = overlap(shown);
+          out.push({
+            list: keyOf(r.list_site, r.list_id),
+            ...shown,
+            preselected: keeps.has(r.entry),
+            ...(pastedAs === undefined ? {} : { pastedAs }),
+          });
+        }
         return out;
       }),
     // The walk's steps that may run now and whether it is complete, once
