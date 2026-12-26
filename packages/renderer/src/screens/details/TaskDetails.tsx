@@ -5,7 +5,15 @@ import { fileFacts } from "@arroxy/client/file";
 import { checksLink, makesTranscript, triesSameAccount } from "@arroxy/client/status";
 import { codeKey, profileFromText } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
-import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -225,6 +233,19 @@ export function TaskDetails({
     ran(a);
   };
   const { stands } = useAway({ task: t.ref.id });
+  // The core may tell that a question has gone long before it answers the call that answered it.
+  // The pane is done with the question at whichever comes first: closed only by the call's own
+  // answer, it closed under whoever had gone on in the download's details.
+  const answered = onAnswered ?? onClose;
+  const asks = useRef(q?.opened);
+  asks.current = q?.opened;
+  const [answering, setAnswering] = useState<NonNullable<typeof q>["opened"]>();
+  useLayoutEffect(() => {
+    if (answering === undefined || answering === q?.opened) return;
+    setAnswering(undefined);
+    answered();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs as the answered question goes
+  }, [answering, q?.opened]);
   const newLinkField = useNewLink();
   // The task whose choices the pane edits in place of its details.
   // One left half done, as by picking another row, is open again when its task is.
@@ -765,22 +786,26 @@ export function TaskDetails({
     </Pane>
   );
   // An open question's answer leads the footer, the task's own actions on its arrow.
-  if (q)
+  if (q) {
+    const at = q.opened;
     return (
       <QuestionView
-        key={q.opened}
+        key={at}
         q={q}
         keep={t.ref.id}
-        // An answer that lands once another row is picked leaves that row's pane open.
+        // An answer that lands once another row is picked, or once its question has gone, leaves
+        // the pane open.
         onDone={() => {
-          if (stands()) (onAnswered ?? onClose)();
+          if (stands() && asks.current === at) answered();
         }}
+        onSending={(on) => setAnswering((was) => (on ? at : was === at ? undefined : was))}
         {...(toPaste ? { onBack: toPaste.onClick } : {})}
         frame={frame}
         // Its Download again is the answer's own.
         others={more(ordered.filter((a) => !a.code.startsWith("download_again")))}
       />
     );
+  }
   if (editing === t.ref.id)
     return <ChoicesEditor t={t} frame={frame} onDone={doneEditing} opened={opened} />;
   return frame(

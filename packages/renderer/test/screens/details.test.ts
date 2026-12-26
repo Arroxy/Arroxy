@@ -178,8 +178,9 @@ const taskRecord = (data: string) =>
     ),
   );
 
-test("a download's quality grid starts at the formats the quality rule picks; formats picked in it are its answer, each with what the grid showed of it, and read in its Choices as the grid words them, in one row of their own", async () => {
+test("a download's quality grid starts at the formats the quality rule picks; formats picked in it are its answer, each with what the grid showed of it, and read in its Choices as the grid words them, in one row of their own; its Download closes the details as its question goes, not when the core's answer comes, so they stay once opened again", async () => {
   const { page, scenario } = await journey(browser, "item-question");
+  const core = await routeCore(page);
   const details = await openDetails(page);
   // The grid starts at the core's preselection under the shipped rule
   // (Highest quality: 1080p; Best sound): the fixture video's 1080p
@@ -210,12 +211,16 @@ test("a download's quality grid starts at the formats the quality rule picks; fo
   )![1];
   const height = `${offered.find((f) => f.id === pictureId)!.height}p`;
   const bitrate = /^\d+ kbit\/s/.exec(await checked("Sound").innerText())![0];
+  const answer = core.hold((sent) => sent.startsWith('{"method":"edit"'));
   await details.getByRole("button", { name: "Download", exact: true }).click();
   await expect(page.locator("[role=row][data-key]").first()).not.toContainText(
     "Waiting for your choices",
   );
+  await expect(details).toHaveCount(0);
   const again = await openDetails(page);
   await again.getByRole("tab", { name: "Choices" }).click();
+  answer.release();
+  await core.answered();
   const rows = again.locator("dl > div").filter({ hasText: bitrate });
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText(height);

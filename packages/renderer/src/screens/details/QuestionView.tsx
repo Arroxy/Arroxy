@@ -181,6 +181,7 @@ export function QuestionView({
   q,
   keep,
   onDone,
+  onSending,
   onBack = onDone,
   frame,
   others = [],
@@ -192,6 +193,8 @@ export function QuestionView({
    */
   keep: string;
   onDone: () => void;
+  /** An answer that ends the question goes out, and later lands or is refused. */
+  onSending: (on: boolean) => void;
   /** Leaves the question without answering, as a paste's link's Back to the paste does; else `onDone`. */
   onBack?: () => void;
   /**
@@ -694,13 +697,17 @@ export function QuestionView({
     downloadAt.current?.querySelector("button")?.focus();
   }, [asking]);
   const notSent = (why: Unsaved) => (stands() ? setProblem(unsavedText(why)) : away(why));
+  const sends = (on: boolean) => {
+    setSending(on);
+    if (!goesOn) onSending(on);
+  };
   // Sends the answer as picked, with the yes to its size when `yes`. The
   // question closes only once the answer lands; a big or uncounted list's
   // asks the yes first, and one refused or cut off says why in place, under
   // the ask when it was the yes.
   const download = async (yes: boolean, how: typeof answer = answer) => {
     if (!how) return done();
-    setSending(true);
+    sends(true);
     setProblem(undefined);
     setCopy(undefined);
     try {
@@ -737,11 +744,11 @@ export function QuestionView({
     } catch (e) {
       notSent(unsavedBy(e));
     } finally {
-      setSending(false);
+      sends(false);
     }
   };
   const downloadAgain = async (again: Action) => {
-    setSending(true);
+    sends(true);
     setCopy(undefined);
     try {
       const why = unsavedIn(await s.send(again));
@@ -750,7 +757,7 @@ export function QuestionView({
     } catch (e) {
       notSent(unsavedBy(e));
     } finally {
-      setSending(false);
+      sends(false);
     }
   };
   const ask = useSizeAsk({
