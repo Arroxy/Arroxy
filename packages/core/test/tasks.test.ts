@@ -1225,7 +1225,11 @@ const setup = Effect.gen(function* () {
     roomFor: (step: StepRef) => passRooms.get(stepId(step))?.room ?? 0,
     waitingForRoom: () => [...passRooms.values()].map((r) => r.step),
     stop: (step: StepRef) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
+        if (passesRunning.has(stepId(step))) {
+          if (stopGate.reached !== undefined) yield* Deferred.succeed(stopGate.reached, undefined);
+          if (stopGate.value !== undefined) yield* Deferred.await(stopGate.value);
+        }
         passesRunning.delete(stepId(step));
         passRooms.delete(stepId(step));
       }),
@@ -15048,7 +15052,26 @@ it.effect(
       expect((yield* h.write(paused, { choices: opus }))["skipped"]).toEqual([]);
       yield* h.write(paused, { want: "go" });
       expect([yield* ended(paused), yield* comes(opus)]).toEqual(["made", "had"]);
-      // So it does for one paused as its pass, cut off by a quit, hasn't begun again.
+      // But not where the pass had just ended: its file is there to deliver.
+      const m4a = { "container.audio": "m4a", loudness: "adjust" };
+      h.passWaits.next = true;
+      const over = yield* sent(m4a);
+      const ending = yield* Queue.take(h.passRuns);
+      const stops = { value: yield* Deferred.make<void>(), reached: yield* Deferred.make<void>() };
+      Object.assign(h.stopGate, stops);
+      const pausing = yield* Effect.forkChild(h.write(over, { want: "paused" }));
+      yield* Deferred.await(stops.reached);
+      yield* ending.finish;
+      yield* Deferred.succeed(stops.value, undefined);
+      yield* Fiber.join(pausing);
+      delete h.stopGate.value;
+      delete h.stopGate.reached;
+      expect((yield* h.write(over, { choices: opus }))["skipped"]).toMatchObject([
+        { code: "started" },
+      ]);
+      yield* h.write(over, { want: "go" });
+      expect([yield* ended(over), yield* comes(m4a)]).toEqual(["made", "had"]);
+      // One paused as its pass, cut off by a quit, hasn't begun again can change too.
       const flac = { "container.audio": "flac" };
       const wav = { "container.audio": "wav" };
       h.passWaits.next = true;

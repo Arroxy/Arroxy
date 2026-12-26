@@ -6381,7 +6381,9 @@ export const makeTasks = (
           yield* takeBack(step);
           if (runningStep(step) && kind !== "deliver") {
             yield* stopStep(step);
-            yield* releaseIfEmpty(id, t.epoch);
+            // One that ended just before the stop still lands, with its file:
+            // what it started with stays as its file has it.
+            if (!landingSteps.has(stepId(step))) yield* releaseIfEmpty(id, t.epoch);
             yield* hub.publish({ type: "task", key: id });
           } else if (w?.main?.step === kind) yield* settleEmpty(step);
           // An action's copy has no main step: its pass, stopped as Arroxy
@@ -8745,7 +8747,8 @@ export const makeTasks = (
         if (t === undefined) return;
         if (e._tag === "hold") {
           yield* unreadByPass(t.id);
-          return yield* readyHeld(t, step, e.hold);
+          yield* readyHeld(t, step, e.hold);
+          return yield* advanceU(t.id);
         }
         const rework = t.rework !== null;
         // The finished file stays, and an edit's rework says why; an action's
