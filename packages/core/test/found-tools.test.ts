@@ -24,15 +24,14 @@ const tool = (dir: string, name: string, body = "#!/bin/sh\n") => {
   return file;
 };
 
-// Looks in `dirs` alone, counting each file's version run; what each
-// tool prints is hand-written, modeled on yt-dlp's, gallery-dl's and
+// Looks in `dirs` alone, noting each file it runs for its version; what
+// each tool prints is hand-written, modeled on yt-dlp's, gallery-dl's and
 // FFmpeg's own `--version` / `-version`.
 const finder = (
   dirs: ReadonlyArray<string>,
   o: {
     readonly own?: OwnTools;
     readonly toolsFolder?: string;
-    readonly runs?: boolean;
     // Where package managers may be.
     readonly managers?: ReadonlyArray<ManagerPlace> | "sandboxed";
     // The tools Arroxy can't set up, every one unless given.
@@ -47,7 +46,7 @@ const finder = (
   const found = makeFoundTools({
     files: makeFiles(),
     platform: process.platform,
-    folders: Effect.succeed(dirs.map((dir) => ({ dir, runs: o.runs ?? true }))),
+    folders: Effect.succeed(dirs),
     ...(o.toolsFolder === undefined ? {} : { toolsFolder: o.toolsFolder }),
     own: () => o.own ?? {},
     ...(o.managers === undefined ? {} : { managers: Effect.succeed(o.managers) }),
@@ -76,31 +75,21 @@ const finder = (
   return { found, runs, replaced, told: () => told, changed };
 };
 
-it("looks for a tool on the PATH first, then in Homebrew's, MacPorts', Nix's and WinGet's folders and ~/.local/bin, nowhere in a sandbox, a Flatpak or a Snap, and on macOS runs only a package manager's files", () => {
+it("looks for a tool on the PATH first, then in Homebrew's, MacPorts', Nix's and WinGet's folders and ~/.local/bin, and nowhere in a sandbox, a Flatpak or a Snap", () => {
   const mac = toolFolders(
     { PATH: '/usr/bin:relative/bin::/opt/homebrew/bin/:"/quoted/bin"' },
     "darwin",
     "/Users/jo",
   );
-  expect(mac.slice(0, 3)).toEqual([
-    { dir: "/usr/bin", runs: false },
-    { dir: "/opt/homebrew/bin/", runs: true },
-    { dir: "/quoted/bin", runs: false },
-  ]);
-  expect(mac).toContainEqual({ dir: "/usr/local/bin", runs: true });
-  expect(mac).toContainEqual({ dir: "/opt/local/bin", runs: true });
-  expect(mac).toContainEqual({ dir: "/Users/jo/.nix-profile/bin", runs: true });
-  // An unzipped file someone put on the PATH would show Gatekeeper's dialog.
-  expect(mac.at(-1)).toEqual({ dir: "/Users/jo/.local/bin", runs: false });
-  expect(mac.filter((f) => f.dir.startsWith("/opt/homebrew/bin"))).toHaveLength(1);
-  expect(toolFolders({ PATH: "/usr/bin" }, "linux", "/home/jo")).toContainEqual({
-    dir: "/home/linuxbrew/.linuxbrew/bin",
-    runs: true,
-  });
-  expect(toolFolders({ PATH: "/usr/bin" }, "linux", "/home/jo")[0]).toEqual({
-    dir: "/usr/bin",
-    runs: true,
-  });
+  expect(mac.slice(0, 3)).toEqual(["/usr/bin", "/opt/homebrew/bin/", "/quoted/bin"]);
+  expect(mac).toContain("/usr/local/bin");
+  expect(mac).toContain("/opt/local/bin");
+  expect(mac).toContain("/Users/jo/.nix-profile/bin");
+  expect(mac.at(-1)).toBe("/Users/jo/.local/bin");
+  expect(mac.filter((d) => d.startsWith("/opt/homebrew/bin"))).toHaveLength(1);
+  const linux = toolFolders({ PATH: "/usr/bin" }, "linux", "/home/jo");
+  expect(linux[0]).toBe("/usr/bin");
+  expect(linux).toContain("/home/linuxbrew/.linuxbrew/bin");
   const windows = toolFolders(
     {
       Path: 'C:\\Windows\\system32;"C:\\Program Files\\Python\\Scripts"',
@@ -109,7 +98,7 @@ it("looks for a tool on the PATH first, then in Homebrew's, MacPorts', Nix's and
     },
     "win32",
     "C:\\Users\\Jo",
-  ).map((f) => f.dir);
+  );
   expect(windows.slice(0, 4)).toEqual([
     "C:\\Windows\\system32",
     "C:\\Program Files\\Python\\Scripts",
@@ -117,7 +106,7 @@ it("looks for a tool on the PATH first, then in Homebrew's, MacPorts', Nix's and
     "D:\\Programs\\WinGet\\Links",
   ]);
   // Without the variables that name them, no WinGet folder is guessed.
-  expect(toolFolders({ Path: "C:\\Windows" }, "win32", "C:\\Users\\Jo").map((f) => f.dir)).toEqual([
+  expect(toolFolders({ Path: "C:\\Windows" }, "win32", "C:\\Users\\Jo")).toEqual([
     "C:\\Windows",
     "C:\\Users\\Jo\\.local\\bin",
   ]);
@@ -169,7 +158,7 @@ it.effect(
 );
 
 it.effect(
-  "offers each tool found, with its version from one run per file as it is now, and the set file's version, never the file its setting names, even before the next look, Arroxy's own, an FFmpeg without ffprobe or a file the system refuses to run, and tells a change only when one happens",
+  "offers each tool found and runs none of them, only the file a setting names, once as it is now, for its version; never offers that file, even before the next look, Arroxy's own, an FFmpeg without ffprobe or a file the system refused to run once chosen, and tells a change only when one happens",
   () =>
     Effect.gen(function* () {
       const dir = yield* tmp;
@@ -186,13 +175,13 @@ it.effect(
         toolsFolder: arroxys,
       });
       yield* found.look;
-      expect(found.found()).toEqual([{ tool: "yt-dlp", path: ytdlp, version: "2025.10.22" }]);
+      expect(found.found()).toEqual([{ tool: "yt-dlp", path: ytdlp }]);
       expect(found.ownVersion("gallery-dl")).toBe("1.30.2");
       expect(told()).toBe(1);
 
       // Nothing changed: no run and nothing told.
       yield* found.look;
-      expect(runs).toEqual([ytdlp, own]);
+      expect(runs).toEqual([own]);
       expect(told()).toBe(1);
 
       // Set or moved since the last look: the file set is offered no more,
@@ -204,13 +193,13 @@ it.effect(
       delete set["yt-dlp"];
       set["gallery-dl"] = own;
 
-      // An update replaces the file: it runs once more.  FFmpeg with its
-      // ffprobe is offered.
-      fs.writeFileSync(ytdlp, "#!/bin/sh\n# newer\n", { mode: 0o755 });
+      // An update replaces both files: the set one alone runs again.  FFmpeg
+      // with its ffprobe is offered.
+      for (const f of [ytdlp, own]) fs.writeFileSync(f, "#!/bin/sh\n# newer\n", { mode: 0o755 });
       const ffmpeg = path.join(bin, exe("ffmpeg"));
       tool(bin, "ffprobe");
       yield* found.look;
-      expect(runs.filter((r) => r === ytdlp)).toHaveLength(2);
+      expect(runs).toEqual([own, own]);
       expect(found.found().map((f) => f.path)).toEqual([ytdlp, ffmpeg]);
       expect(told()).toBe(2);
 
@@ -220,9 +209,13 @@ it.effect(
       expect(found.found().map((f) => f.tool)).toEqual(["ffmpeg"]);
       expect(told()).toBe(3);
 
-      // Refused, as by Windows, which shows a message each time: run once.
-      const blocked = finder([bin], { refused: true });
+      // Chosen, then refused, as by Windows, which shows a message each
+      // time: run once, and not offered again when the setting is reset.
+      const chosen: { -readonly [T in keyof OwnTools]: OwnTools[T] } = { ffmpeg };
+      const blocked = finder([bin], { own: chosen, refused: true });
       yield* blocked.found.look;
+      yield* blocked.found.look;
+      delete chosen.ffmpeg;
       yield* blocked.found.look;
       expect(blocked.found.found()).toEqual([]);
       expect(blocked.runs).toEqual([ffmpeg]);
