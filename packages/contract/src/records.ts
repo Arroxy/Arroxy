@@ -959,6 +959,10 @@ const EncoderRow = struct({
   speed: opt(struct({ faster: OwnText, auto: OwnText, slower: OwnText })),
 });
 
+// `version` runs, and `newest` is the one the list names, when that isn't it:
+// each this computer's own, as a person reads it, such as FFmpeg's "9.1", so
+// the two may read the same where only the build is newer.  `setups` of the
+// diagnostics record names the builds whole.
 const ToolRow = struct({
   tool: OwnText,
   version: opt(OwnText),

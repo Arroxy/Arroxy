@@ -103,6 +103,7 @@ import {
   listSources,
   refuses,
   type Platform,
+  readVersion,
   thisPlatform,
   type Manifest,
   type Verdict,
@@ -1672,7 +1673,9 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
     // The queue record's tools: each the list names for this machine, with
     // the version that runs and, when that isn't it, the newest listed.
     // A failure shows on the newest even while an older one runs.
-    // As the last look at each version found it (`found`).
+    // As the last look at each version found it (`found`).  Each version as a
+    // person reads it (`readVersion`), so a new build of one release has the
+    // same words as the build it replaces.
     tools: (): ReadonlyArray<ToolRow> =>
       Object.keys(list.tools).flatMap((name): ReadonlyArray<ToolRow> => {
         const tool = name as ToolName;
@@ -1683,8 +1686,9 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         const setup = states.get(tool);
         const s = setup?.version === newest.version ? setup : undefined;
         const failed = s?.phase._tag === "failed";
+        const read = (version: string) => readVersion(tool, version, platform!);
         if (!failed && foundOf(tool, newest.version)._tag === "ready")
-          return [{ tool, version: newest.version, state: "ready" }];
+          return [{ tool, version: read(newest.version), state: "ready" }];
         const fallback = builds
           .slice(1)
           .map((b) => foundOf(tool, b.version))
@@ -1692,8 +1696,8 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         const runs = fallback?._tag === "ready" ? fallback.ref.version : undefined;
         const row = (state: ToolState, progress?: Progress): ToolRow => ({
           tool,
-          ...(runs === undefined ? {} : { version: runs }),
-          newest: newest.version,
+          ...(runs === undefined ? {} : { version: read(runs) }),
+          newest: read(newest.version),
           state,
           ...(progress === undefined ? {} : { progress }),
         });

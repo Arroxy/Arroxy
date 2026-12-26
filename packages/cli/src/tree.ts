@@ -3020,7 +3020,11 @@ const recordText = (
             : `your own file isn't at ${own}`
           : w.value("ToolState", state, (toolStates as { readonly [k: string]: string })[state]);
       const version = typeof t["version"] === "string" ? ` ${t["version"]}` : "";
-      const newest = typeof t["newest"] === "string" ? ` (newest ${t["newest"]})` : "";
+      // A newer build of the same release reads as the one that runs.
+      const newest =
+        typeof t["newest"] === "string" && t["newest"] !== t["version"]
+          ? ` (newest ${t["newest"]})`
+          : "";
       lines.push(
         `  tool ${tool(name)}${version}: ${stateText}${newest}${percentOf(t["progress"])}`,
       );

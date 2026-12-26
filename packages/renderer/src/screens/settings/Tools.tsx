@@ -171,7 +171,8 @@ function ToolLine({ tool }: { tool: string }) {
             <span className="block">
               {x.t("settings.toolDownloading", { version: row.newest })}
             </span>
-          ) : row?.newest ? (
+          ) : row?.newest && row.newest !== row.version ? (
+            // A newer build of the same release reads as the one that runs, so it isn't named.
             <span className="block">
               {x.t(row.version ? "settings.toolNewest" : "settings.toolToSetUp", {
                 version: row.newest,
