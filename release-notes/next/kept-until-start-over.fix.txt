@@ -1,0 +1,1 @@
+If a file changed at its site while its download was stopped, the old and the new part no longer end up mixed in one file. And a download whose link stopped working keeps what it has until you press Start over.
