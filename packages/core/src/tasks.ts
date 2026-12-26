@@ -10891,6 +10891,8 @@ export const makeTasks = (
         const room = yield* passRoom(input.files);
         passStarted.set(stepId(step), yield* now);
         const r = yield* media().pass(step, { ...input, room }, onPassEnd(step), tryAt);
+        // One that waits read nothing yet, so its choices can still change.
+        if (r._tag === "hold") yield* unreadByPass(t.id);
         // An action's copy has no fetch step: its pass is what reads the
         // fetch's choices, such as the file type, once it runs.
         if (r._tag === "started" && w.source !== undefined && w.rework === undefined)

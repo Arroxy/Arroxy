@@ -1,0 +1,1 @@
+A copy of a finished file that waits for FFmpeg can have its loudness, cover and other choices changed meanwhile.
