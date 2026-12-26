@@ -2984,6 +2984,7 @@ export const makeTasks = (
   const letGo = setTimeout(() => {
     everyOf = new WeakMap();
     lastFinished = undefined;
+    selectedOf = new WeakMap();
     askedOfAdds = new WeakMap();
   }, KEPT_FOR).unref();
   const everyTask = (kept = false): Effect.Effect<EveryTask | undefined, unknown> =>
@@ -13030,7 +13031,31 @@ export const makeTasks = (
   // the pause rule, text and kind, each with its one rule here, and
   // `versions` over the rows it leaves.  As one view, so a watch that asks
   // outside a snapshot never reads a task between two changes.
-  const selectTasks = (w: Omit<TaskWhere, "finishedRow">) => env.snapshot(readTasks(w));
+  const selectTasks = (w: Omit<TaskWhere, "finishedRow">) => env.snapshot(tasksHere(w));
+  const tasksHere = (w: Omit<TaskWhere, "finishedRow">) =>
+    Effect.gen(function* () {
+      // One snapshot asks for the same set again: a first page for its actions,
+      // a watch for its actions after their counts.  Kept for that snapshot
+      // alone, since where a task stands may move in the next though its data
+      // stays, and by the data, as `everyOf`, so it goes when that does.
+      const read = yield* startOf;
+      const data = yield* sameData;
+      const of = JSON.stringify(w);
+      const had = data === undefined ? undefined : selectedOf.get(data);
+      if (had !== undefined && had.read === read && had.of === of) return had.got;
+      const got = yield* readTasks(w);
+      if (read !== undefined && data !== undefined) {
+        selectedOf.set(data, { read, of, got });
+        letGo.refresh();
+      }
+      return got;
+    });
+  interface Selected {
+    readonly read: number;
+    readonly of: string;
+    readonly got: Effect.Success<ReturnType<typeof readTasks>>;
+  }
+  let selectedOf = new WeakMap<object, Selected>();
   const readTasks = (w: Omit<TaskWhere, "finishedRow">) =>
     Effect.gen(function* () {
       const q = yield* queueRow;

@@ -4230,7 +4230,7 @@ it.effect(
     }),
 );
 it.effect(
-  "a watch that names no fields hears which downloads changed and the set's actions, no record read for it; one that names a field hears that field",
+  "a watch or a find that names no fields hears which downloads changed, or which there are, and the set's actions, no record read for it; a watch that names a field hears that field",
   () =>
     Effect.gen(function* () {
       const { h, ids, all, write, stops } = yield* twoRunning;
@@ -4240,17 +4240,20 @@ it.effect(
       yield* eventsUntil(bare, (e) => e["_tag"] === "live");
       yield* write("paused");
       const told = yield* eventsUntil(bare, (e) => e["_tag"] === "actions");
+      const found = yield* h.call("find", { of: all, fields: [] });
       expect(h.records.n).toBe(read);
-      expect(told.slice(0, -1).map((e) => e["record"])).toEqual(
-        yield* Effect.forEach(ids, (id) =>
-          Effect.map(h.record(id), (r) => ({
-            type: "task",
-            ref: r["ref"],
-            revision: r["revision"],
-            fields: {},
-          })),
-        ),
+      const named = yield* Effect.forEach(ids, (id) =>
+        Effect.map(h.record(id), (r) => ({
+          type: "task",
+          ref: r["ref"],
+          revision: r["revision"],
+          fields: {},
+        })),
       );
+      expect(told.slice(0, -1).map((e) => e["record"])).toEqual(named);
+      expect(found["projected"]).toEqual(named);
+      expect(found["total"]).toBe(ids.length);
+      expect(found["actions"].map((a: Rec) => a["code"])).toContain("resume");
       expect(told.at(-1)!["actions"].map((a: Rec) => a["code"])).toContain("resume");
       const wants = yield* h.watch({ of: all, fields: ["want"] });
       const start = yield* eventsUntil(wants, (e) => e["_tag"] === "live");

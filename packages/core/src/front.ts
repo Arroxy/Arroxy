@@ -4852,7 +4852,18 @@ export const makeFront = (deps: {
         const w = yield* taskWhere(where, ["of"]);
         const got = yield* tasks.page(w, taskSort ?? "added", after, limit, reverse);
         if (got === undefined) return yield* notAPage();
-        const { records, held } = yield* filled(got.rows, (r) => tasks.taskRecord(r.t.id, false));
+        // With none of their fields asked for, the page's downloads are answered
+        // from their rows, no record worked out for them: a client that only asks
+        // which ones the set names.
+        const { records, held } = yield* filled(got.rows, (r) =>
+          fields?.length === 0
+            ? Effect.succeed({
+                _tag: "task",
+                ref: { _tag: "task", id: r.t.id },
+                revision: String(r.t.revision),
+              })
+            : tasks.taskRecord(r.t.id, false),
+        );
         // The set's total and actions come on its first page (`find`).
         return page(records, {}, held < got.rows.length ? got.rows[held - 1]!.token : got.next);
       }
