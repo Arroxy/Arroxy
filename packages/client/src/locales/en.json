@@ -337,7 +337,8 @@
     "no_speech": "The captions have no spoken words"
   },
   "extra_end": {
-    "subtitles_left_out": "The {language} subtitles were left out: {why, select, no_words {they hold no words} unreadable {they couldn't be read} other {{why}}}",
+    "subtitles_left_out": "The {language} subtitles were left out: {why, select, no_words {they hold no words} unreadable {they couldn't be read} not_held {they are pictures, which its file can't take} other {{why}}}",
+    "file_busy": "Another change to its file hasn't finished",
     "none_found": "No lyrics were found for this song",
     "dropped": "You turned it off before it finished",
     "had": "The main file was already downloaded",
@@ -1592,7 +1593,8 @@
       "no_language": "the site has none in a language asked for",
       "too_large": "its captions are too big to read",
       "failed": "the site's captions couldn't be fetched",
-      "had": "it has all that was asked for already"
+      "had": "it has all that was asked for already",
+      "not_inside": "Couldn't put them inside the video"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "taking its loudness tags out",
@@ -2297,7 +2299,9 @@
     "subtitles": {
       "notHere": "{download} is no finished video Arroxy can get subtitles for",
       "saved": "saved {path}",
+      "inside": "inside the video's file now: {languages}",
       "kept": "kept their text; read it: {command}",
+      "notSent": "couldn't get those in {languages}",
       "noLanguage": "the site has none in {languages}",
       "had": "it has these subtitles already",
       "paused": "your downloads are paused, and so is this; go on: arroxy queue resume-downloads",

@@ -1279,8 +1279,13 @@ export const makeFront = (deps: {
     readonly asked: number;
     readonly at: number;
     readonly count: number;
+    readonly inside: boolean;
   }) => {
     const params = { count: last.count, asked: last.asked };
+    const again = {
+      _tag: "edit",
+      batch: [{ ref: { _tag: "queue" }, patch: { gettingText: "again" } }],
+    };
     return {
       id: incompleteId,
       code: "subtitles_incomplete",
@@ -1292,10 +1297,8 @@ export const makeFront = (deps: {
         {
           code: "text_again",
           message: actions.text_again.message,
-          call: {
-            _tag: "edit",
-            batch: [{ ref: { _tag: "queue" }, patch: { gettingText: "again" } }],
-          },
+          call: again,
+          ...deletesMark(again, { againInside: last.inside }),
         },
         { code: "dismiss", message: actions.dismiss.message, call: dismissCall(incompleteId) },
       ],
@@ -4579,7 +4582,12 @@ export const makeFront = (deps: {
               if (yield* tasks.isRemake(id)) remaking.add(n);
         const deleting = deletingParts(
           { method: removing ? "remove" : "edit", payload: p },
-          { remaking },
+          {
+            remaking,
+            againInside:
+              batch.some((item) => item.patch?.["gettingText"] === "again") &&
+              (yield* tasks.transcript.ended)?.inside === true,
+          },
         );
         if (deleting.length > 0)
           return yield* refuse({

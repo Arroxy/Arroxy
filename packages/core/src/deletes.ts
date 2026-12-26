@@ -22,11 +22,14 @@ export type WritePath = ReadonlyArray<string | number>;
  * What decides a call's deletes beyond its payload: `remaking`, the
  * positions in an edit's batch whose task ref, one task or a set, names an
  * action's remake in place (Tasks' `isRemake`), which a Retry runs again;
- * `remakes`, the positions of an add's inputs its sort made remakes in place.
+ * `remakes`, the positions of an add's inputs its sort made remakes in place;
+ * `againInside`, what the last Get subtitles for several was asked for.
  */
 export interface DeleteFacts {
   readonly remaking?: ReadonlySet<number>;
   readonly remakes?: ReadonlySet<number>;
+  /** An edit's Try again for the videos left without some subtitles asks for some inside their files. */
+  readonly againInside?: boolean;
 }
 
 /** A call as the contract sends it: its method and its payload. */
@@ -36,7 +39,15 @@ export interface WriteCall {
 }
 
 // The parts of one `edit` item that delete, as paths inside its `patch`.
-const patchDeletes = (ref: Obj, patch: Obj, remakes: boolean): ReadonlyArray<WritePath> => {
+const patchDeletes = (
+  ref: Obj,
+  patch: Obj,
+  remakes: boolean,
+  againInside: boolean,
+): ReadonlyArray<WritePath> => {
+  // Get subtitles that puts them inside a finished file makes it again.
+  const asks = (patch["subtitles"] as { readonly get?: Obj } | undefined)?.get;
+  if (asks?.["embed.subtitles"] === true) return [["subtitles", "get", "embed.subtitles"]];
   switch (ref["_tag"]) {
     case "task":
       return [
@@ -49,6 +60,8 @@ const patchDeletes = (ref: Obj, patch: Obj, remakes: boolean): ReadonlyArray<Wri
         // over, or goes to the trash, or stays beside it where there is none.
         ...(Array.isArray(patch["rework"]) && patch["rework"].length > 0 ? [["rework"]] : []),
       ];
+    case "queue":
+      return againInside && patch["gettingText"] === "again" ? [["gettingText"]] : [];
     case "add":
       // A paste's Clear removes the look-ups it was waiting on.
       return patch["clear"] === true ? [["clear"]] : [];
@@ -89,6 +102,7 @@ export const deletingParts = (
           (item["ref"] as Obj | undefined) ?? {},
           (item["patch"] as Obj | undefined) ?? {},
           facts.remaking?.has(n) === true,
+          facts.againInside === true,
         ).map((p) => ["batch", n, "patch", ...p]),
       );
     case "add":

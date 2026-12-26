@@ -992,6 +992,13 @@ const subtitleLeftOut = phrasesOf("SubtitleLeftOut", {
   unreadable: "they couldn't be read",
 }).strict;
 
+// Why subtitles asked for a finished file gave none of them.
+const subtitlesLeftOut = phrasesOf("SubtitlesLeftOut", {
+  no_words: "they hold no words",
+  unreadable: "they couldn't be read",
+  not_held: "they are pictures, which its file can't take",
+}).strict;
+
 // Why an extra wasn't made: the hold or failure that ended it, with that
 // code's own params (a sign-in's site, an engine's raw output), or one of
 // these, which make no extra at all.
@@ -1007,8 +1014,11 @@ export const extraEnds = {
   // `subtitle_left_out` says it of a download.
   subtitles_left_out: c("site", "The {language} subtitles were left out: {why}", {
     language: SiteText,
-    why: subtitleLeftOut,
+    why: subtitlesLeftOut,
   }),
+  // Get subtitles asked for them inside a file that something else is making
+  // again, or is to.
+  file_busy: c("library", "Another change to its file hasn't finished"),
   // What was asked for it has none, as a lyrics site of a song.
   none_found: c("site", "There was none to get"),
 };
@@ -1065,6 +1075,12 @@ export const causeOfReason = (reason: unknown): CauseValue | undefined => {
 export const ExtraReason = annotate(reasonOf("ExtraReason", [holds, failures, extraEnds]), {
   identifier: "ExtraReason",
 });
+// Why subtitles asked for a finished file didn't come, or not inside it.
+// Named as well.
+export const TextReason = annotate(
+  reasonOf("TextReason", [holds, failures, extraEnds, reworkEnds]),
+  { identifier: "TextReason" },
+);
 const EarlierReason = reasonOf("EarlierReason", [holds, failures]);
 const ReworkReason = reasonOf("ReworkReason", [failures, reworkEnds]);
 export const WalkReason = reasonOf("WalkReason", [failures]);

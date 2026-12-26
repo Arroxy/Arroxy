@@ -21,6 +21,7 @@ import { useGo } from "@/view/nav";
 import { pasteMixed } from "@/view/paste";
 import { usePlanWait } from "@/view/plan";
 import { slotOf } from "@/view/slots";
+import { insideSwitch } from "@/view/subtitlesWhere";
 
 const fileName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 const subtitleFiles = (r: Result) => r.files.filter((f) => f.output === "subtitles");
@@ -47,7 +48,7 @@ export function GetSubtitles({
   const go = useGo();
   const reveal = useReveal();
   const label = useActionText();
-  const { fills, ready, editor } = useAsk(action);
+  const { fills, ready, replaces, editor } = useAsk(action);
   // What the result had at the press; `ended` once what was asked is over.
   const [before, setBefore] = useState<Result>();
   const [ended, setEnded] = useState(false);
@@ -81,7 +82,7 @@ export function GetSubtitles({
       note={
         <span aria-live="polite">
           {why === undefined
-            ? x.t("getSubtitles.note")
+            ? x.t(replaces ? "getSubtitles.noteInside" : "getSubtitles.note")
             : x.t(`actionPane.notNow.${why}`, { defaultValue: x.t("actionPane.notNow.any") })}
         </span>
       }
@@ -143,7 +144,7 @@ export function GetSubtitlesOfSeveral({
   const store = useStoreNow();
   const label = useActionText();
   const count = action.reach?.count ?? 1;
-  const { fills, ready, editor } = useAsk(action, count);
+  const { fills, ready, replaces, editor } = useAsk(action, count);
   const [sending, setSending] = useState(false);
   const send = async () => {
     setSending(true);
@@ -160,7 +161,7 @@ export function GetSubtitlesOfSeveral({
       context={<span className="truncate">{x.t("getSubtitles.reach", { count })}</span>}
       closeLabel={x.t("actionPane.close")}
       onClose={onClose}
-      note={x.t("getSubtitles.noteSeveral")}
+      note={x.t(replaces ? "getSubtitles.noteSeveralInside" : "getSubtitles.noteSeveral")}
       actions={
         <Button size="sm" disabled={!ready || sending} onClick={() => void send()}>
           {label(action)}
@@ -172,8 +173,8 @@ export function GetSubtitlesOfSeveral({
   );
 }
 
-// The choices to ask with, over what the downloads' profiles say, and what
-// they fill in the action.
+// The choices to ask with, over what the downloads' profiles say, what they
+// fill in the action, and whether they replace each video's file.
 function useAsk(action: Action, downloads = 1) {
   const layerName = useLayerName();
   const [draft, setDraft] = useState<Draft>({});
@@ -199,7 +200,8 @@ function useAsk(action: Action, downloads = 1) {
       values={draft}
       onChange={setDraft}
       beneath={beneath}
-      lead={keys}
+      // In the one row that says where they go, as in a profile.
+      lead={keys.filter((k) => k !== insideSwitch)}
       acts={new Set(keys)}
       groups={[]}
       perInput
@@ -208,10 +210,11 @@ function useAsk(action: Action, downloads = 1) {
       downloads={downloads}
     />
   );
-  return { fills, ready: beneath._tag !== "waiting", editor };
+  const replaces = asked[insideSwitch] === true;
+  return { fills, ready: beneath._tag !== "waiting", replaces, editor };
 }
 
-/** What came of the last press: the files it put beside the video, the texts it kept, and what is missing with why. Nothing where someone stopped it. */
+/** What came of the last press: the languages it put inside the video, the files beside it, the texts it kept, and what is missing with why. Nothing where someone stopped it. */
 function Came({
   before,
   result,
@@ -226,15 +229,25 @@ function Came({
   const x = useText();
   const had = new Set(subtitleFiles(before).map((f) => f.path));
   const files = subtitleFiles(result).filter((f) => !had.has(f.path));
+  const put = (result.subtitlesInside ?? []).filter((l) => !before.subtitlesInside?.includes(l));
   const madeOf = (r: Result) => new Set((r.transcripts ?? []).map((t) => t.made));
   const kept = [...madeOf(result)].some((m) => !madeOf(before).has(m));
   const missing =
     result.transcriptChecked?.at === before.transcriptChecked?.at
       ? undefined
       : result.transcriptChecked;
-  if (files.length === 0 && !kept && missing === undefined) return null;
+  if (files.length + put.length === 0 && !kept && missing === undefined) return null;
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3" role="status">
+      {put.length === 0 ? null : (
+        <p>
+          {x.t("getSubtitles.inside", {
+            languages: x
+              .lists({ type: "conjunction" })
+              .format(put.map((l) => windowName(l, x.lang))),
+          })}
+        </p>
+      )}
       {files.map((f) => (
         <div key={f.path} className="flex items-center gap-2">
           <bdi className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -246,7 +259,7 @@ function Came({
           </Button>
         </div>
       ))}
-      {files.length === 0 && kept ? (
+      {files.length + put.length === 0 && kept ? (
         <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1">{x.t("getSubtitles.kept")}</span>
           <Button size="sm" variant="outline" onClick={onRead}>
@@ -267,23 +280,31 @@ function Came({
 export function Missing({ checked }: { checked: NonNullable<Result["transcriptChecked"]> }) {
   const x = useText();
   const failure = noticeWhy({ params: { reason: checked.failure } });
-  const languages = (checked.languages ?? []).map((l) => windowName(l, x.lang));
+  const named = (of: ReadonlyArray<string> = []) =>
+    of.length === 0
+      ? undefined
+      : x.lists({ type: "conjunction" }).format(of.map((l) => windowName(l, x.lang)));
+  const languages = named(checked.languages);
+  const notSent = named(checked.notSent);
+  const unsent =
+    notSent === undefined ? undefined : x.t("getSubtitles.notSent", { languages: notSent });
   const said = [
     checked.reason === "no_language"
       ? undefined
       : checked.reason === "had"
         ? x.t("getSubtitles.nothing")
-        : checked.reason === "failed"
-          ? x.t("getSubtitles.failed")
-          : x.t(`details.transcript.why.${checked.reason}`, {
-              defaultValue: x.t("getSubtitles.failed"),
-            }),
+        : checked.reason === "not_inside"
+          ? x.t("getSubtitles.notInside")
+          : checked.reason === "failed"
+            ? notSent === undefined
+              ? x.t("getSubtitles.failed")
+              : unsent
+            : x.t(`details.transcript.why.${checked.reason}`, {
+                defaultValue: x.t("getSubtitles.failed"),
+              }),
     failure && "reason" in failure ? x.code(failure.kind, failure.reason) : undefined,
-    languages.length === 0
-      ? undefined
-      : x.t("getSubtitles.noLanguage", {
-          languages: x.lists({ type: "conjunction" }).format(languages),
-        }),
+    checked.reason === "failed" ? undefined : unsent,
+    languages === undefined ? undefined : x.t("getSubtitles.noLanguage", { languages }),
   ];
   return said.filter((t) => t !== undefined).join(" ");
 }

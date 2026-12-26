@@ -228,7 +228,9 @@ const strip = (node: unknown, off: OffParts, name: string): unknown => {
         .filter(
           (m) => !isOff(m, off) && !(name === "RemovableRef" && off.removes.has(onlyTag(m) ?? "")),
         )
-        .map((m) => strip(withoutPatchFields(m, off), off, name));
+        .map((m) => withoutPatchFields(m, off))
+        .filter((m) => m !== undefined)
+        .map((m) => strip(m, off, name));
     } else if (k === "properties" && isNode(v)) {
       out[k] = Object.fromEntries(
         Object.entries(v)
@@ -248,13 +250,16 @@ const strip = (node: unknown, off: OffParts, name: string): unknown => {
   }
   return out;
 };
-// An edit item of a ref whose patch has fields `off` owns, without them.
+// An edit item of a ref whose patch has fields `off` owns, without them; none
+// for one that needs such a field, as nothing it asks is left.
 const withoutPatchFields = (m: unknown, off: OffParts): unknown => {
   if (!isNode(m) || !isNode(m["properties"])) return m;
   const ref = m["properties"]["ref"];
   const patch = m["properties"]["patch"];
   const gone = off.patch.get(onlyTag(ref) ?? "");
   if (gone === undefined || !isNode(patch) || !isNode(patch["properties"])) return m;
+  if (((patch["required"] ?? []) as ReadonlyArray<string>).some((p) => gone.includes(p)))
+    return undefined;
   const props = Object.fromEntries(
     Object.entries(patch["properties"]).filter(([p]) => !gone.includes(p)),
   );

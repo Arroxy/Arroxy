@@ -93,7 +93,7 @@ import {
   updateHow,
   UpdateHowCode,
   actionOn,
-  ExtraReason,
+  TextReason,
   noticePlaces,
   goBack,
   GoBackCode,
@@ -1306,6 +1306,7 @@ export const TranscriptMissing = enumOf("TranscriptMissing", {
   too_large: "The captions are too large to read",
   failed: "They couldn't be got, as `failure` says",
   had: "It has all that was asked for already",
+  not_inside: "They couldn't be put inside its file, as `failure` says",
 });
 // One transcript a result has.  `current` is the one search and passages
 // read: one in the language spoken before one that isn't, then the
@@ -1403,19 +1404,23 @@ export const ResultRecord = record("result", SiteText, ResultOne, {
   // one a link's download made.  A list of results, so that merging several
   // needs no new field.
   from: opt(struct({ results: arr(ResultOne), set: PlainLayer })),
+  // The languages of the subtitles inside its media file; absent for none.
+  subtitlesInside: opt(arr(SiteText)),
   // Always sent, empty for none: a client of 1.3.0 fails to read a result without it.
   transcripts: opt(arr(Transcript)),
   // What asking for its transcript or subtitles last came to, when that
   // brought none, or not in each language asked, and when; absent where all of
   // it came, and as it was where the person stopped it.  `languages`: those the
   // site has none in, for `no_language`, or beside another reason.  `failure`:
-  // what stopped it, for `failed`.
+  // what stopped it, for `failed` and `not_inside`.  `notSent`: the languages
+  // that didn't come though the site has them, beside any reason.
   transcriptChecked: opt(
     struct({
       reason: TranscriptMissing,
       at: Instant,
       languages: opt(arr(SiteText)),
-      failure: opt(ExtraReason),
+      notSent: opt(arr(SiteText)),
+      failure: opt(TextReason),
     }),
   ),
   // They are being got (`get_transcript`, `get_subtitles`), since when, and

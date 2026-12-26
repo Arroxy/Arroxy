@@ -48,7 +48,8 @@ export type TranscriptMissing =
   | "captions_not_sent"
   | "too_large"
   | "failed"
-  | "had";
+  | "had"
+  | "not_inside";
 
 // What making a transcript came to: one, made from its source's lines, or
 // why there is none.  `madeBy` says what made it (for captions: the site,
@@ -69,6 +70,8 @@ export type Outcome =
       readonly failure?: { readonly [k: string]: unknown };
       // Those asked for that the site has none in, for `no_language`.
       readonly languages?: ReadonlyArray<string>;
+      // Those it has that didn't come, whatever else the reason tells of.
+      readonly notSent?: ReadonlyArray<string>;
     };
 
 // What of its item a result's file holds: the stretches, absent for the
@@ -284,10 +287,11 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
         Effect.gen(function* () {
           if (outcome._tag === "missing") {
             yield* sql`INSERT OR REPLACE INTO library_transcript_checks
-              (result, reason, at, failure, languages, batch)
+              (result, reason, at, failure, languages, not_sent, batch)
               VALUES (${result}, ${outcome.reason}, ${at},
                 ${outcome.failure === undefined ? null : JSON.stringify(outcome.failure)},
                 ${outcome.languages === undefined ? null : JSON.stringify(outcome.languages)},
+                ${outcome.notSent === undefined ? null : JSON.stringify(outcome.notSent)},
                 ${batch ?? null})`;
             return;
           }
@@ -351,7 +355,8 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
           at: number;
           failure: string | null;
           languages: string | null;
-        }>`SELECT reason, at, failure, languages FROM library_transcript_checks WHERE result = ${result}`)[0];
+          not_sent: string | null;
+        }>`SELECT reason, at, failure, languages, not_sent FROM library_transcript_checks WHERE result = ${result}`)[0];
         return {
           transcripts: rows.map((r) => {
             const t = new DataView(r.times.buffer, r.times.byteOffset, r.times.byteLength);
@@ -376,6 +381,9 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
                   ...(check.languages === null
                     ? {}
                     : { languages: JSON.parse(check.languages) as ReadonlyArray<string> }),
+                  ...(check.not_sent === null
+                    ? {}
+                    : { notSent: JSON.parse(check.not_sent) as ReadonlyArray<string> }),
                 },
               }),
         };

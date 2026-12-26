@@ -877,6 +877,7 @@ export const subtitlesWrite = (base: Obj, patch: Obj): Obj => {
 export const subtitleAsks: ReadonlyArray<string> = [
   "subtitles.languages",
   "extras.subtitles",
+  "embed.subtitles",
   "extras.subtitleText",
   "subtitles.place",
   "subtitles.format",
@@ -906,7 +907,8 @@ const overValues = (l: Layers, of: (values: Obj) => Obj): Layers => ({
  * download brings along, they say nothing here, and the subtitles come as files.
  */
 export const planToAsk = (under: Layers, given: Obj, known: Known): Plan => {
-  // They can't go into the file yet, so no layer's word that they do counts.
+  // Putting them inside makes a finished file again, which only a person's own
+  // word does: no profile's or default's that says how a download comes counts.
   const beneath = overValues(under, (l) => lessOf(l, ["embed.subtitles"]));
   // An empty list of languages is none named, never none at all.
   const add: Obj = {
@@ -923,8 +925,10 @@ export const planToAsk = (under: Layers, given: Obj, known: Known): Plan => {
   const said = choices["subtitles.languages"] ?? inactive?.["subtitles.languages"]?.choice;
   if (said?.subtitles?.value !== "off") return resolve({ ...beneath, add }, undefined, known);
   const silent = overValues(beneath, (l) => lessOf(l, subtitleSays));
-  // Text alone, said by itself, is a place.
-  const wants = add["extras.subtitleText"] !== true || add["extras.subtitles"] !== undefined;
+  // Text alone, or inside the file, said by itself, is a place.
+  const wants =
+    (add["extras.subtitleText"] !== true && add["embed.subtitles"] !== true) ||
+    add["extras.subtitles"] !== undefined;
   return resolve({ ...silent, add }, undefined, {
     ...known,
     ...(wants ? { wantsSubtitles: true as const } : {}),

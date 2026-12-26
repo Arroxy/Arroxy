@@ -583,7 +583,11 @@ export const ResultW = writable(
     // skipped `not_settable`; what it leaves out is as the profile its
     // download used and your defaults say, whatever that download chose for
     // itself.  Where those have subtitles off, or inside the file, they come
-    // as files.  The download's own choices stay as they are.  A file it has
+    // as files: only `embed.subtitles` said here puts them inside, which makes
+    // the finished file again from itself and deletes the one before
+    // (`noDelete`).  A file that can't be made again, as one another program
+    // changed, stays as it is, and the rest that was asked still comes.
+    // The download's own choices stay as they are.  A file it has
     // in the format asked isn't got again.  `unchanged` while its file is
     // away, as the action's `unavailable` says.
     subtitles: struct({ get: PlainLayer }),

@@ -27287,7 +27287,7 @@ it.effect(
 );
 
 it.effect(
-  "a transcript being got as the core stops is got once it starts again, for a song whose file is gone too, making no file",
+  "a transcript being got as the core stops is got once it starts again, for a song whose file is gone too, making no file; its stored facts damaged by the drive, the downloads still go on",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -27305,6 +27305,20 @@ it.effect(
       yield* fetchedCaptions(yield* Queue.take(h.fetches));
       expect((yield* settledTranscript(h, ref))["transcripts"]).toHaveLength(1);
       expect(tree(folder)).toEqual([]);
+
+      const other = yield* withoutTranscript(h, { folder, duplicates: "again" }, separate);
+      yield* transcriptAct(h, other, "get");
+      yield* Queue.take(h.probes);
+      const { id } = yield* h.add({ choices: { folder } });
+      yield* Queue.take(h.probes);
+      h.running.clear();
+      yield* h.sql`PRAGMA ignore_check_constraints = ON`;
+      yield* h.sql`UPDATE tasks_adds SET facts = 'x' WHERE key =
+        (SELECT add_key FROM tasks_tasks WHERE of_result IS NOT NULL)`;
+      yield* h.restart;
+      let back = yield* Queue.take(h.probes);
+      if (back.step.task !== id) back = yield* Queue.take(h.probes);
+      expect(back.step.task).toBe(id);
     }),
 );
 
@@ -27387,6 +27401,131 @@ it.effect(
 );
 
 it.effect(
+  "a language the site refuses to send for Get subtitles costs none of the others, as files, as text alone or inside, and is named with why",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const ref = yield* withoutTranscript(h, { folder });
+      const asked = (get: Rec) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          yield* getSubtitles(h, ref, { ...get, "subtitles.languages": ["de", "en"] });
+          yield* h.probe(inTwo);
+          const f = yield* Queue.take(h.fetches);
+          const file = `${f.work}/de.captions`;
+          fs.writeFileSync(file, vtt);
+          const got = (f.picks as ReadonlyArray<Pick>)
+            .filter((p) => p.format === "de.vtt")
+            .map((p): Fetched => ({ ...p, path: file }));
+          yield* f.end({ ...refusedAgain(4, true), got });
+          return yield* settledTranscript(h, ref);
+        });
+      const lacks = { reason: "failed", notSent: ["en"], failure: { code: "kept_failing" } };
+      const german = [{ language: "de" }];
+
+      const text = yield* asked({ "extras.subtitleText": true, "extras.subtitles": false });
+      expect(text).toMatchObject({ transcripts: german, transcriptChecked: lacks });
+      expect(tree(folder)).toEqual(["One [one].mp4"]);
+      const files = yield* asked({ "extras.subtitles": true });
+      expect(files).toMatchObject({ transcripts: german, transcriptChecked: lacks });
+      expect(tree(folder)).toEqual(["One [one].de.srt", "One [one].mp4"]);
+      const inside = yield* asked({ "embed.subtitles": true, "extras.subtitles": false });
+      expect(inside).toMatchObject({ subtitlesInside: ["de"], transcriptChecked: lacks });
+    }),
+);
+
+it.effect(
+  "Get subtitles puts those a finished file lacks inside it only when asked there, never by a setting or a call that must not delete, with the rest of the file as it was and files beside it where both are asked, and a later change of the file keeps them; a file another program changed, or that nothing could be put in, stays as it is, which is said, and its files beside still come",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.bin = true;
+      const folder = path.join(h.drive.point, "out"); // not the data folder's drive
+      const ref = yield* withoutTranscript(h, { folder, "embed.tags": true });
+      const [task] = yield* h.sql<{ id: string }>`SELECT id FROM tasks_tasks`;
+      const file = path.join(folder, "One [one].mp4");
+      const read = () => fs.readFileSync(file, "utf8");
+      const passed = h.passes.length;
+      yield* h.defaults({ "embed.subtitles": true, "extras.subtitles": false });
+      const both = { "extras.subtitles": true, "embed.subtitles": true };
+      const inside = { "extras.subtitles": false, "embed.subtitles": true };
+      const asked = (get: Rec, picks: ReadonlyArray<string>) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          expect(yield* getSubtitles(h, ref, get)).toEqual(["changed", []]);
+          yield* h.probe(inTwo);
+          if (picks.length > 0) {
+            const f = yield* Queue.take(h.fetches);
+            expect([f.step.kind, formatsOf(f.picks)]).toEqual(["subtitles", picks]);
+            yield* fetchedCaptions(f);
+          }
+          return yield* settledTranscript(h, ref);
+        });
+
+      const original = read();
+      const byDefault = yield* asked({ "subtitles.languages": ["en"] }, ["en.vtt"]);
+      expect(byDefault["subtitlesInside"]).toBeUndefined();
+      expect([h.passes.length, read()]).toEqual([passed, original]);
+      const get = { ...both, "subtitles.languages": ["de"] };
+      const refused = yield* Effect.flip(
+        h.call("edit", { batch: [{ ref, patch: { subtitles: { get } } }], noDelete: true }),
+      );
+      expect(refused).toMatchObject({ problems: [{ code: "would_delete" }] });
+
+      // One fetch for the file and the text.
+      const german = yield* asked({ ...get, ...inside }, ["de.vtt"]);
+      expect(german["transcriptChecked"]).toBeUndefined();
+      expect(german["subtitlesInside"]).toEqual(["de"]);
+      expect(german["transcripts"]).toHaveLength(2);
+      expect(h.passes).toHaveLength(passed + 1);
+      expect(h.passes.at(-1)).toMatchObject({
+        files: [{ path: file }],
+        container: { video: "mp4" },
+        embed: { subtitles: [{ language: "de" }], tags: {} },
+      });
+      expect(read()).not.toBe(original);
+      expect(tree(folder)).toEqual(["One [one].en.srt", "One [one].mp4"]);
+      expect((yield* asked({ ...get, ...inside }, []))["transcriptChecked"]).toMatchObject({
+        reason: "had",
+      });
+      expect((yield* asked(get, ["de.vtt"]))["transcriptChecked"]).toBeUndefined();
+      expect(h.passes).toHaveLength(passed + 1);
+
+      let remade = read();
+
+      h.fail.next = true;
+      const kept = yield* asked({ ...inside, "subtitles.languages": ["en"] }, ["en.vtt"]);
+      expect(kept["transcriptChecked"]).toMatchObject({
+        reason: "not_inside",
+        failure: { code: "pass_failed" },
+      });
+      expect([kept["subtitlesInside"], read()]).toEqual([["de"], remade]);
+
+      const ran = h.passes.length;
+      yield* h.write(task!.id, {
+        retry: true,
+        rework: ["media"],
+        choices: { "embed.tags": false },
+      });
+      yield* h.until(task!.id, (r) => r["state"]["_tag"] === "done" && h.passes.length > ran);
+      expect(h.passes.at(-1)?.embed?.subtitles).toEqual([]);
+      remade = read();
+
+      fs.appendFileSync(file, " retagged by another app");
+      fs.rmSync(path.join(folder, "One [one].en.srt"));
+      const changed = yield* asked({ ...both, "subtitles.languages": ["en"] }, ["en.vtt"]);
+      expect(changed["transcriptChecked"]).toMatchObject({
+        reason: "not_inside",
+        failure: { code: "rework_refused", params: { why: "changed" } },
+      });
+      expect(read()).toBe(`${remade} retagged by another app`);
+      expect(tree(folder)).toEqual(["One [one].de.srt", "One [one].en.srt", "One [one].mp4"]);
+      expect(yield* h.sql`SELECT id FROM tasks_tasks WHERE of_result IS NOT NULL`).toEqual([]);
+    }),
+);
+
+it.effect(
   "Get subtitles for several downloads is one work over the finished videos among them: the queue's pause holds it and a stop ends it all; the queue says how many are done, then how many lack some, and Try again asks for those alone, with what was asked for, until it is dismissed",
   () =>
     Effect.gen(function* () {
@@ -27409,7 +27548,7 @@ it.effect(
       const queue = h.call("get", { ref: { _tag: "queue" } });
       const want = (want: string) =>
         h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want } }] });
-      const press = (languages: ReadonlyArray<string>, of = ids) =>
+      const press = (languages: ReadonlyArray<string>, of = ids, where: Rec = {}) =>
         Effect.gen(function* () {
           const set = yield* h.call("find", { of: { _tag: "task", where: { ids: of } } });
           const offered = (set["actions"] as ReadonlyArray<Rec>).find(
@@ -27418,7 +27557,10 @@ it.effect(
           const videos = of.filter((id) => id !== ids[3]).length;
           expect(offered["reach"]["count"]).toBe(videos);
           const call = structuredClone(offered["call"]);
-          call["batch"][0]["patch"]["subtitles"]["get"] = { "subtitles.languages": languages };
+          call["batch"][0]["patch"]["subtitles"]["get"] = {
+            ...where,
+            "subtitles.languages": languages,
+          };
           const { _tag, ...edit } = call;
           const r = yield* h.call("edit", edit);
           expect(r["results"][0]).toMatchObject({
@@ -27499,10 +27641,15 @@ it.effect(
         (q) => q["notices"][0]?.["params"]["count"] === 2,
       );
       yield* press(["fr"], [ids[0]!]);
-      yield* press(["nl"], [ids[1]!]);
+      yield* press(["nl"], [ids[1]!], { "embed.subtitles": true });
       yield* answers([]);
       yield* answers([]);
       yield* both;
+      // Asked for inside its file, one would be made again.
+      const again = { ref: { _tag: "queue" }, patch: { gettingText: "again" } };
+      expect(yield* Effect.flip(h.call("edit", { batch: [again], noDelete: true }))).toMatchObject({
+        problems: [{ code: "would_delete" }],
+      });
       yield* send("text_again");
       yield* answers([]);
       yield* answers([]);
@@ -27795,10 +27942,17 @@ it.effect(
 );
 
 it.effect(
-  "subtitles a finished file is given later are kept as text too, timed as the part of the video the file holds",
+  "subtitles a finished file is given later are kept as text too, timed as the part of the video the file holds, as are those put inside a copy of it",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
+      const chaptered = {
+        ...twoTongues,
+        chapters: [
+          { title: "A", start: 0, end: 5_000 },
+          { title: "B", start: 5_000, end: 60_000 },
+        ],
+      };
       const { id } = yield* h.add({
         choices: {
           folder: path.join(h.dir, "out"),
@@ -27808,7 +27962,7 @@ it.effect(
           "section.range": { from: 3_000 },
         },
       });
-      yield* h.probe(twoTongues);
+      yield* h.probe(chaptered);
       const f = yield* takeFetches(h, ["fetch", "subtitles"]);
       yield* h.fetched(f["fetch"]!);
       yield* fetchedCaptions(f["subtitles"]!);
@@ -27835,5 +27989,22 @@ it.effect(
       });
       // Said at 7 s, which is 4 s into the part.
       expect(said["records"]).toMatchObject([{ ref: { at: 4_000 } }]);
+      // Trimmed to begin 1 s into the part.
+      const copy = yield* copying(h, done["result"]["ref"]["id"]).sent({
+        kind: "video",
+        "section.range": { from: 1_000 },
+      });
+      const made = yield* h.until(copy, (r) => r["state"]["_tag"] === "done");
+      const ref = made["result"]["ref"] as Rec;
+      const inside = { "embed.subtitles": true, "extras.subtitles": false };
+      yield* getSubtitles(h, ref, { ...inside, "subtitles.languages": ["en"] });
+      const { chapters } = yield* h.call("get", { ref });
+      expect(chapters).toMatchObject([{ title: "A", end: 1_000 }, { title: "B" }]);
+      yield* h.probe(chaptered);
+      yield* fetchedCaptions(yield* Queue.take(h.fetches));
+      const given = yield* settledTranscript(h, ref);
+      expect(given["subtitlesInside"]).toContain("en");
+      expect(given["chapters"]).toEqual(chapters);
+      expect(h.passes.at(-1)).toMatchObject({ embed: { held: [{ from: 4_000 }] } });
     }),
 );

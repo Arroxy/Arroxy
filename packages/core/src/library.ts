@@ -107,6 +107,7 @@ import { audioContainers, videoContainers } from "./containers.ts";
 import { resultActs, timed } from "./kindUses.ts";
 import { hasWords, type LyricsRecord } from "./lyrics.ts";
 import { holdsWhole, keptOf, through } from "./media-cuts.ts";
+import { saidIn } from "./migrations/damaged-words.ts";
 import { decodeText } from "./media-subtitles.ts";
 import { type CopyFile, copyThrough, type Made, same, subtitleAsks } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
@@ -1252,6 +1253,7 @@ export interface ResultView {
   readonly revision: number;
   readonly loudnessTags: boolean; // the file holds loudness tags Arroxy wrote
   readonly loudnessNotTagged: boolean; // its pass was asked for them and wrote none
+  readonly subtitlesInside: ReadonlyArray<string>; // the languages of those in its file
   readonly container?: string; // that its pass made
   readonly sort?: string; // what sort of file its link led straight to
   readonly chapters: ResultRecord["chapters"];
@@ -2377,6 +2379,7 @@ export const makeLibrary = (
         made_from: string | null;
         loudness_tags: number | null;
         loudness_not_tagged: number | null;
+        inside: string | null;
         chapters: string | null;
         lyrics: string | null;
         container: string | null;
@@ -2386,6 +2389,7 @@ export const makeLibrary = (
           r.deleted, r.engine, r.identity, r.formats, r.left_out, r.revision, i.catalog, i.gone,
           r.made_from, json_extract(r.record, '$.embedded.loudness') AS loudness_tags,
           json_extract(r.record, '$.embedded.loudnessNotTagged') AS loudness_not_tagged,
+          json_extract(r.record, '$.embedded.subtitles') AS inside,
           json_extract(r.record, '$.chapters') AS chapters,
           json_extract(r.record, '$.lyrics') AS lyrics,
           json_extract(r.record, '$.container') AS container,
@@ -2464,6 +2468,12 @@ export const makeLibrary = (
         revision: r.revision,
         loudnessTags: r.loudness_tags === 1,
         loudnessNotTagged: r.loudness_not_tagged === 1,
+        subtitlesInside:
+          r.inside === null
+            ? []
+            : (JSON.parse(r.inside) as ReadonlyArray<{ readonly language: string }>).map(
+                (s) => s.language,
+              ),
         ...(r.container === null ? {} : { container: r.container }),
         ...(r.sort === null ? {} : { sort: r.sort }),
         chapters:
@@ -10168,6 +10178,7 @@ export const makeLibrary = (
                   set: v.from.set,
                 },
               }),
+          ...(v.subtitlesInside.length === 0 ? {} : { subtitlesInside: v.subtitlesInside }),
           transcripts: said.transcripts,
           ...(said.checked === undefined ? {} : { transcriptChecked: said.checked }),
         };
@@ -10611,20 +10622,22 @@ export const makeLibrary = (
         }),
       ),
     // The results a batch left without some of their subtitles (contract
-    // `ResultWhere.textMissing`): how many, them with the choices each was
+    // `ResultWhere.textMissing`): how many, and whether any was asked for
+    // inside its file; them with the choices each was
     // asked for with, and letting go of them all, which leaves each result
     // saying why.
     textMissingCount: Effect.map(
-      sql<{ n: number }>`
-        SELECT count(*) AS n FROM library_transcript_checks c
+      sql<{ n: number; inside: number | null }>`
+        SELECT count(*) AS n, max(${sql.literal(saidIn("c.batch", '$."embed.subtitles"'))} = 1) AS inside
+        FROM library_transcript_checks c
         JOIN library_results r ON r.id = c.result AND r.deleted IS NULL
         WHERE c.batch IS NOT NULL`,
-      (rows) => rows[0]!.n,
+      (rows) => ({ count: rows[0]!.n, inside: rows[0]!.inside === 1 }),
     ),
     textMissing: sql<{ result: string; asked: string }>`
       SELECT c.result, c.batch AS asked FROM library_transcript_checks c
       JOIN library_results r ON r.id = c.result AND r.deleted IS NULL
-      WHERE c.batch IS NOT NULL`,
+      WHERE json_valid(c.batch)`,
     forgetTextMissing: sql`
       UPDATE library_transcript_checks SET batch = NULL WHERE batch IS NOT NULL`,
     // Whether the result keeps a transcript of each of these tracks, which a

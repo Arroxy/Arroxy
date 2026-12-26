@@ -10841,9 +10841,17 @@
       "text": "Only subtitles are downloaded, not the videos again.",
       "note": "Line at the foot of the side pane Get subtitles, for several finished videos, beside its main button."
     },
+    "noteSeveralInside": {
+      "text": "Only subtitles are downloaded, not the videos again. Each video's file is replaced by one that has them inside; the old ones go to the trash.",
+      "note": "Line at the foot of the side pane Get subtitles, for several finished videos, once the person picked to have them inside the videos or both inside and as files."
+    },
     "note": {
       "text": "Only subtitles are downloaded, not the video again.",
       "note": "Line at the foot of the side pane Get subtitles, for a finished video, beside its main button."
+    },
+    "noteInside": {
+      "text": "Only subtitles are downloaded, not the video again. The video's file is replaced by one that has them inside; the old one goes to the trash.",
+      "note": "Line at the foot of the side pane Get subtitles, for a finished video, once the person picked to have them inside the video or both inside and as files."
     },
     "getting": {
       "text": "Getting the subtitles",
@@ -10853,9 +10861,17 @@
       "text": "Saved {name}",
       "note": "Side pane Get subtitles, once a subtitle file was put beside the video; a button after it shows the file in its folder. {name} is the file's name."
     },
+    "inside": {
+      "text": "Now inside the video: {languages}",
+      "note": "Side pane Get subtitles, once subtitles were put into the video file itself. {languages} is one language's name or several in a list, such as French and Polish."
+    },
     "kept": {
       "text": "Their text is kept with this download.",
       "note": "Side pane Get subtitles, once subtitles were got as text alone, with no file; the button after it is Show the transcript."
+    },
+    "notSent": {
+      "text": "Couldn't get the subtitles in {languages}.",
+      "note": "Side pane Get subtitles, on the languages the site has and didn't send; why follows as a sentence of its own. {languages} is one language's name or several in a list, such as French and Polish."
     },
     "noLanguage": {
       "text": "The site has no subtitles in {languages}.",
@@ -10864,6 +10880,10 @@
     "failed": {
       "text": "Couldn't get the subtitles.",
       "note": "Side pane Get subtitles; a sentence saying why may follow."
+    },
+    "notInside": {
+      "text": "Couldn't put the subtitles inside the video.",
+      "note": "Side pane Get subtitles; the video file stayed as it was. A sentence saying why may follow."
     },
     "nothing": {
       "text": "You already have these subtitles.",

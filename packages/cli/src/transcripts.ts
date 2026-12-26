@@ -76,19 +76,25 @@ const dayOf = (instant: unknown) =>
 
 /** Why the last asking brought no subtitles or transcript, or not in each language asked. */
 export const missingText = (checked: Obj, w: Wording): string => {
-  const languages = checked["languages"] as ReadonlyArray<string> | undefined;
-  const none =
-    languages === undefined
-      ? undefined
-      : say("subtitles.noLanguage", {
-          languages: languages.map((l) => w.name.language(l)).join(", "),
-        });
+  const named = (key: "languages" | "notSent") =>
+    (checked[key] as ReadonlyArray<string> | undefined)?.map((l) => w.name.language(l)).join(", ");
+  const languages = named("languages");
+  const none = languages === undefined ? undefined : say("subtitles.noLanguage", { languages });
+  const unsent = named("notSent");
+  const notSent =
+    unsent === undefined ? undefined : say("subtitles.notSent", { languages: unsent });
   const reason = String(checked["reason"]);
   if (none !== undefined && reason === "no_language") return none;
-  const why = reasonWords(w, { params: { reason: checked["failure"] } });
+  const failure = checked["failure"] as Obj | undefined;
+  const why = reasonWords(w, { params: { reason: failure } });
+  // Then the failure is why they didn't come, not that another was left out.
+  const ofThem = reason === "failed" && failure?.["code"] !== "subtitles_left_out";
   return [
-    `${w.value("TranscriptMissing", reason, reason)}${why === undefined ? "" : `: ${why}`}`,
+    `${
+      notSent !== undefined && ofThem ? notSent : w.value("TranscriptMissing", reason, reason)
+    }${why === undefined ? "" : `: ${why}`}`,
     ...(none === undefined ? [] : [none]),
+    ...(notSent === undefined || ofThem ? [] : [notSent]),
   ].join("; ");
 };
 

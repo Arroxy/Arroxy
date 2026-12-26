@@ -1,5 +1,5 @@
 // `arroxy subtitles <download>…`: subtitles for finished videos, got from their
-// site and put beside them, no video downloaded again; it waits, and says
+// site and put beside them or inside them, no video downloaded again; it waits, and says
 // which files came and what the site has none of, for each as it ends.  It
 // composes the calls the window's Get subtitles makes, one write for several,
 // and holds no rule of its own: what it leaves out is as each download's
@@ -20,6 +20,7 @@ import { Wording } from "./words.ts";
 
 type Obj = { readonly [k: string]: unknown };
 const list = (r: Obj, k: string) => (r[k] ?? []) as ReadonlyArray<Obj>;
+const inside = (r: Obj) => (r["subtitlesInside"] ?? []) as ReadonlyArray<string>;
 const files = (r: Obj) =>
   list(r, "files").flatMap((f) => (f["output"] === "subtitles" ? [String(f["path"])] : []));
 
@@ -34,6 +35,8 @@ const ended = (download: string, ref: Obj, before: Obj) =>
     const after = (yield* core.call("get", { ref })) as Obj;
     const had = new Set(files(before));
     const came = files(after).filter((f) => !had.has(f));
+    const held = new Set(inside(before));
+    const put = inside(after).filter((l) => !held.has(l));
     const made = new Set(list(before, "transcripts").map((t) => t["made"]));
     const kept = list(after, "transcripts").filter((t) => !made.has(t["made"]));
     const checked = after["transcriptChecked"] as Obj | undefined;
@@ -44,9 +47,13 @@ const ended = (download: string, ref: Obj, before: Obj) =>
     const lacks = missing !== undefined && missing["reason"] !== "had";
     if (wait.onPerson.count > 0)
       return { after, lines: [say("subtitles.paused")], code: exitCodes.onPerson };
+    const stopped = came.length + put.length + kept.length === 0 && missing === undefined;
     const lines = [
       ...came.map((path) => say("subtitles.saved", { path })),
-      ...(came.length > 0
+      ...(put.length === 0
+        ? []
+        : [say("subtitles.inside", { languages: put.map((l) => w.name.language(l)).join(", ") })]),
+      ...(came.length + put.length > 0
         ? []
         : kept.map((t) =>
             say("subtitles.kept", {
@@ -57,9 +64,8 @@ const ended = (download: string, ref: Obj, before: Obj) =>
           )),
       ...(lacks ? [missingText(missing, w)] : []),
       ...(missing?.["reason"] === "had" ? [say("subtitles.had")] : []),
-      ...(came.length + kept.length > 0 || missing !== undefined ? [] : [say("subtitles.stopped")]),
+      ...(stopped ? [say("subtitles.stopped")] : []),
     ];
-    const stopped = came.length + kept.length === 0 && missing === undefined;
     return { after, lines, code: lacks || stopped ? exitCodes.failed : exitCodes.done };
   });
 
@@ -78,9 +84,14 @@ export const subtitlesCommand = Command.make(
       ),
       Flag.optional,
     ),
-    textOnly: Flag.Boolean("text-only").pipe(
-      Flag.withDescription("Make no file: keep their text, which arroxy transcript reads"),
-      Flag.withDefault(false),
+    where: Flag.ChoiceWithValue(
+      "where",
+      (["files", "inside", "both", "transcripts"] as const).map((v) => [v, v] as const),
+    ).pipe(
+      Flag.withDescription(
+        "As files beside the video; inside it, which replaces the video's file with one that has them; both; or in transcripts, their text alone, which arroxy transcript reads",
+      ),
+      Flag.optional,
     ),
     format: Flag.ChoiceWithValue(
       "format",
@@ -104,15 +115,20 @@ export const subtitlesCommand = Command.make(
         ?.split(",")
         .map((l) => l.trim())
         .filter((l) => l !== "");
+      const where =
+        Option.getOrUndefined(i.where) ??
+        (Option.isSome(i.format) ? ("files" as const) : undefined);
       const get = {
         ...(languages === undefined || languages.length === 0
           ? {}
           : { "subtitles.languages": languages.join() === "spoken" ? "spoken" : languages }),
-        ...(i.textOnly
-          ? { "extras.subtitles": false, "extras.subtitleText": true }
-          : Option.isSome(i.format)
-            ? { "extras.subtitles": true }
-            : {}),
+        ...(where === undefined
+          ? {}
+          : {
+              "extras.subtitles": where === "files" || where === "both",
+              "embed.subtitles": where === "inside" || where === "both",
+              "extras.subtitleText": where === "transcripts",
+            }),
         ...(Option.isNone(i.format) ? {} : { "subtitles.format": i.format.value }),
       };
       const fresh = asked.filter((a) => a.before["transcriptGetting"] === undefined);
@@ -156,7 +172,11 @@ export const subtitlesCommand = Command.make(
     { command: "arroxy subtitles <id> --language de,fr", description: "In German and French" },
     { command: "arroxy subtitles <id> <id> <id>", description: "For several downloads" },
     {
-      command: "arroxy subtitles <id> --text-only",
+      command: "arroxy subtitles <id> --where inside",
+      description: "Into the video's own file, for a player to turn on",
+    },
+    {
+      command: "arroxy subtitles <id> --where transcripts",
       description: "Their text to read and search, with no file",
     },
   ]),

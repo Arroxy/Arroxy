@@ -3105,12 +3105,17 @@
   "getSubtitles": {
     "reach": "{count, plural, one {# video} other {# videos}}",
     "noteSeveral": "Only subtitles are downloaded, not the videos again.",
+    "noteSeveralInside": "Only subtitles are downloaded, not the videos again. Each video's file is replaced by one that has them inside; the old ones go to the trash.",
     "note": "Only subtitles are downloaded, not the video again.",
+    "noteInside": "Only subtitles are downloaded, not the video again. The video's file is replaced by one that has them inside; the old one goes to the trash.",
     "getting": "Getting the subtitles",
     "saved": "Saved {name}",
+    "inside": "Now inside the video: {languages}",
     "kept": "Their text is kept with this download.",
+    "notSent": "Couldn't get the subtitles in {languages}.",
     "noLanguage": "The site has no subtitles in {languages}.",
     "failed": "Couldn't get the subtitles.",
+    "notInside": "Couldn't put the subtitles inside the video.",
     "nothing": "You already have these subtitles."
   }
 }

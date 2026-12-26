@@ -72,7 +72,7 @@ interface HoldRow {
  * downloaded it again.  Acting on a file counts when it makes another file, or
  * when a choice or profile set on that finished thing itself asks for its file
  * to be made otherwise.  What does neither, such as Embed now for subtitles
- * that came late, a transcript or a look-up of a song's lyrics, says nothing
+ * that came late, Get subtitles, a transcript or a look-up of a song's lyrics, says nothing
  * about keeping the thing, so doing it to a whole playlist leaves the
  * playlist's trash whole.
  */

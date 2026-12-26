@@ -901,6 +901,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The queue's pause holds it, a site's limits make it wait instead of ending it, and its Stop ends it all: unlike one video's, it may take hours, and the queue tells of it all that time.
   A press while one goes on joins it.
   Once it ends, the queue's notice `subtitles_incomplete` says how many videos lack some, until it is dismissed or another begins; their results (`textMissing`) say why, and Try again asks for those alone, each with the choices given at its press.
+  Asked for inside the file, that same work first makes the file again from itself with the tracks it lacks, as an action's remake does, changing nothing else, and then puts the files beside it where both were asked, all from one fetch (`startInside`).
+  Only the person's own word at the press does so, never a profile or your defaults that put subtitles inside: those say how a download comes, and a finished file goes to the trash for it, so a call that must not delete is refused (`deletes.ts`).
+  A file that can't be made again, as one another program changed or one Arroxy never read whole, stays as it is, which its result says, and the rest that was asked goes on.
+  The tracks put in count as the file's own from then on: a later edit of the download's languages takes none of them out.
   Why: a done download that went back to work would read as downloaded again and stand in no finished list meanwhile, and off says what a download brings along, never that someone who asks for subtitles wants none.
 - Arroxy never touches a result's file after delivering it unless the user asks (`library.ts`, "Arroxy never touches a result's file").
 - **Library stores each recorded file's last check, which records read, and checks refresh it, never a timer** (`library.ts`, `check`):

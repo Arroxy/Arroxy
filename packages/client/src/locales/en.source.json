@@ -1259,8 +1259,12 @@
   },
   "extra_end": {
     "subtitles_left_out": {
-      "text": "The {language} subtitles were left out: {why, select, no_words {they hold no words} unreadable {they couldn't be read} other {{why}}}",
-      "note": "Reason shown after “Couldn't get the subtitles.”, when a finished video's subtitles were asked for and the site's track gave no file. {language} is that track's language, such as German. {why} picks the clause after the colon."
+      "text": "The {language} subtitles were left out: {why, select, no_words {they hold no words} unreadable {they couldn't be read} not_held {they are pictures, which its file can't take} other {{why}}}",
+      "note": "Reason shown after “Couldn't get the subtitles.”, when a finished video's subtitles were asked for and the site's track gave no file. {language} is that track's language, such as German. {why} picks the clause after the colon. The last one is for subtitles that are images of words, not text."
+    },
+    "file_busy": {
+      "text": "Another change to its file hasn't finished",
+      "note": "Reason shown after “Couldn't put the subtitles inside the video.”: something else the person asked for, such as changing the file's type, is making the same video file again, or is paused before it does."
     },
     "none_found": {
       "text": "No lyrics were found for this song",
@@ -5506,6 +5510,10 @@
       "had": {
         "text": "it has all that was asked for already",
         "note": "What the last request for subtitles came to, in a downloaded video's details: it already had every subtitle asked for, so nothing was downloaded."
+      },
+      "not_inside": {
+        "text": "Couldn't put them inside the video",
+        "note": "Why asking for subtitles didn't bring all of them: they came, but couldn't be put into the video file, for a reason that may follow after a colon, such as that another program changed the file. The file stayed as it was."
       }
     },
     "RemakeNotBuilt": {
@@ -7820,9 +7828,17 @@
         "text": "saved {path}",
         "note": "Output of arroxy subtitles, one line for each subtitle file put beside the video."
       },
+      "inside": {
+        "text": "inside the video's file now: {languages}",
+        "note": "Output of arroxy subtitles once subtitles were put into the video file itself, where a player turns them on. {languages} is their names, such as French, Polish."
+      },
       "kept": {
         "text": "kept their text; read it: {command}",
         "note": "Output of arroxy subtitles when the subtitles were got as text alone, with no file. {command} is the command that prints it."
+      },
+      "notSent": {
+        "text": "couldn't get those in {languages}",
+        "note": "Output of arroxy subtitles for the languages the site has subtitles in and didn't send, and the end of a line in a download's details; a colon and why follow. {languages} is their names, such as French, Polish."
       },
       "noLanguage": {
         "text": "the site has none in {languages}",

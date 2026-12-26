@@ -526,7 +526,8 @@ const makesNoDownload: ReadonlySet<string> = new Set([
 // ones named by their ids are a set too.
 const ofSetAlone = (t: { readonly type: string }, a: { readonly code: string }) =>
   t.type === "task" && a.code === "get_subtitles";
-const aboutSubtitles = /^(subtitles\.(languages|sources|format|place)|extras\.subtitle.*)$/;
+const aboutSubtitles =
+  /^(subtitles\.(languages|sources|format|place)|extras\.subtitle.*|embed\.subtitles)$/;
 const ownSubcommands = (t: TypeInfo): ReadonlySet<string> =>
   new Set([
     ...(t.gets ? ["show"] : []),

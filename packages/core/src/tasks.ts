@@ -2040,15 +2040,34 @@ const followedIfSaid = (key: string) => aboutSubtitles(key) || key === "embed.sh
 // plan's `embed.subtitles` is false too where the site offers no track to put
 // in: the file then keeps what it has.  So it does under a list or a profile
 // that names no languages for what comes next, whose edit offers no remake.
-const takesSubtitlesOut = (plan: Plan, none: boolean | undefined) =>
-  none === true ||
-  (plan.choices["embed.subtitles"] ?? plan.inactive?.["embed.subtitles"]?.choice)?.value === false;
+// Nor do those of a file whose record names no track as taken from its site by
+// its download, as Get subtitles put them there, unless the edit is about
+// subtitles.
+const takesSubtitlesOut = (
+  plan: Plan,
+  r:
+    | {
+        readonly noSubtitles?: boolean;
+        readonly subtitles?: boolean;
+        readonly record: ResultRecord;
+      }
+    | undefined,
+) =>
+  r?.noSubtitles === true ||
+  ((r === undefined ||
+    r.subtitles === true ||
+    r.record.embedded?.subtitles.some((h) => h.site === true) === true) &&
+    (plan.choices["embed.subtitles"] ?? plan.inactive?.["embed.subtitles"]?.choice)?.value ===
+      false);
 
-// The stretches of the item a result's file holds, where it was cut: those
-// its cut kept (a part's included), else, for a record from before they were
+// The stretches of the item a result's file holds, undefined for the whole: for a
+// copy, those it was made with, its source's cuts among them; else those its
+// cut kept (a part's included), else, for a record from before they were
 // recorded, the ones its segments asked for.
 const stretchesHeld = (offer: Offer, record: ResultRecord | undefined) => {
   const cutBefore = record?.cut?.segments;
+  if (record?.holds !== undefined)
+    return holdsWhole({ kept: record.holds }) ? undefined : record.holds;
   return (
     record?.cut?.kept ??
     (cutBefore === undefined ? undefined : keptStretches({ segments: cutBefore }, offer.duration))
@@ -2302,9 +2321,15 @@ const stateOf = (t: LightFacts): TaskState => t.state;
 const askingLane: Lane = "question";
 
 // The choices Get subtitles was given for several (below, "A result's own
-// task"), where the add is one of those; undefined for any other.
-const batchOf = (a: Pick<AddRow, "facts">) =>
-  (JSON.parse(a.facts) as { readonly batch?: Obj }).batch;
+// task"), where the add is one of those; undefined for any other, and where a
+// drive damaged them, which must keep no other download from going on.
+const batchOf = (a: Pick<AddRow, "facts">): Obj | undefined => {
+  try {
+    return (JSON.parse(a.facts) as { readonly batch?: Obj }).batch;
+  } catch {
+    return undefined;
+  }
+};
 // What pauses a task, or its step in `lane` (verbs.ts, "One pause rule").
 // A task that becomes paused stops its running step, keeping its
 // work folder, or has its waiting step withdrawn from the Dispatcher, and is
@@ -2585,6 +2610,15 @@ const factsOfAdd = (a: AddRow) => {
 // The step row that names the subtitle tracks a task's result has already
 // (`gate`), and the text formats a subtitle file can be made in.
 const HAD_TRACKS = "had:subtitles";
+// The step row that says Get subtitles is over with the inside of its result's
+// file, and what came of it (`insideEnded`).
+const INSIDE = "inside:subtitles";
+interface Inside {
+  readonly put?: true; // they, or some of them, are in it now
+  readonly reason?: Obj; // why its file couldn't take them
+  readonly unsent?: Obj; // why they, or some of them, didn't come; none of these: it had them
+  readonly notSent?: ReadonlyArray<string>; // the languages of those, with `unsent`
+}
 const textFormats: ReadonlySet<string> = new Set([".srt", ".vtt", ".ass", ".lrc"]);
 // The add's layer as its task reads it: of a look-up add, with the look-up's
 // own choices under the stored ones (`lookUpLayer`).  `own`: the layer as
@@ -4988,6 +5022,12 @@ export const makeTasks = (
     // That remake only looks a song's lyrics up, which changes no choice the
     // file was made with (shown.ts, `Own`).
     readonly looksUp?: true;
+    // Get subtitles' (`startInside`), which puts the tracks its own task
+    // fetches inside the file and changes nothing else of it.
+    readonly adds?: true;
+    // Its word on whether a player shows them by itself: the file's, where it
+    // has some, else the download's own.
+    readonly shows?: boolean;
     // Whether the edit that sent it was about subtitles; absent in a target
     // stored before it was kept.
     readonly subtitles?: boolean;
@@ -5067,8 +5107,7 @@ export const makeTasks = (
       .filter((h) => !staying.has(base(h)))
       .map((h) => h.language);
     const dropped =
-      without.length > 0 ||
-      (takesSubtitlesOut(plan, r.noSubtitles) && (had?.subtitles.length ?? 0) > 0);
+      without.length > 0 || (takesSubtitlesOut(plan, r) && (had?.subtitles.length ?? 0) > 0);
     const reshows =
       r.showsSubtitles === true &&
       emb !== undefined &&
@@ -5590,14 +5629,28 @@ export const makeTasks = (
             });
       // An action's remake asks no site and converts nothing: it does what
       // `remakeOf` says of the file.
-      const remake =
+      const asked =
         rework?.action === true
-          ? remakeOf(plan, rework.record, (yield* layersOf(t, a)).add ?? {}, {
-              parts: rework.parts,
-              ...(rework.codec === undefined ? {} : { picture: rework.codec }),
-              ...(rework.soundCodec === undefined ? {} : { sound: rework.soundCodec }),
-            })
+          ? remakeOf(
+              plan,
+              rework.record,
+              rework.adds === true ? {} : ((yield* layersOf(t, a)).add ?? {}),
+              {
+                parts: rework.parts,
+                ...(rework.codec === undefined ? {} : { picture: rework.codec }),
+                ...(rework.soundCodec === undefined ? {} : { sound: rework.soundCodec }),
+              },
+            )
           : undefined;
+      const remake: Remake | undefined =
+        asked === undefined || rework?.adds !== true
+          ? asked
+          : {
+              ...asked,
+              changes: true,
+              subtitles: true,
+              showsSubtitles: rework.shows ?? plan.embed?.hidesSubtitles !== true,
+            };
       const needs =
         rework === undefined
           ? undefined
@@ -5605,9 +5658,10 @@ export const makeTasks = (
             ? reworkNeeds(plan, offer, rework)
             : ((n) => {
                 // An action's remake fetches SponsorBlock's segments and the
-                // song's lyrics alone.
+                // song's lyrics alone, and Get subtitles' its tracks.
+                const fetches = rework?.adds === true ? "subtitles" : "segments";
                 const steps: ReadonlyArray<PlannedStep> = [
-                  ...n.steps.filter((x) => x.step === "segments"),
+                  ...n.steps.filter((x) => x.step === fetches),
                   ...(remake.lyrics === "look_up" ? [lyricsStep] : []),
                 ];
                 return {
@@ -5788,8 +5842,11 @@ export const makeTasks = (
           ? (plan.outputs ?? [])
           : remake?.lyrics === "look_up"
             ? [{ output: "lyrics", required: false, from: ["lyrics"] } as const]
-            : // The text of the subtitles it fetches.
-              plan.texts !== undefined && needs?.steps.some((s) => s.step === "subtitles") === true
+            : // The text of the subtitles it fetches, which Get subtitles' task
+              // keeps once it is over with the file.
+              rework.adds !== true &&
+                plan.texts !== undefined &&
+                needs?.steps.some((s) => s.step === "subtitles") === true
               ? [{ output: "transcript", required: false, from: ["subtitles"] } as const]
               : []
       ).flatMap((o): ReadonlyArray<PlannedOutput> =>
@@ -5857,7 +5914,11 @@ export const makeTasks = (
           return [];
         const source = o.from[0] === undefined ? undefined : extraOf(o.from[0]);
         // Its own track came, whatever becomes of the step's others.
-        const came = o.part !== undefined && source?.files.some((f) => f.parts.includes(o.part!));
+        // Text kept of all of them is of those that came, once the rest are given up.
+        const came =
+          o.part !== undefined
+            ? source?.files.some((f) => f.parts.includes(o.part!))
+            : o.output === "transcript" && source?.state === "not_made" && source.files.length > 0;
         const state: "delivered" | "not_made" | "made" | "ready" | "waiting" | "blocked" =
           row?.state === "delivered"
             ? "delivered"
@@ -6950,6 +7011,12 @@ export const makeTasks = (
       const told = missing.length > 0;
       yield* notMadeOutputs(t, w, which, reason, captionsMissing(step, reason), told);
       if (told) yield* sayMissing(t.id, t.epoch, missing, reason);
+      // Text asked for by itself is kept of the tracks that came.
+      const text = w.outputs.find((x) => x.o.output === "transcript" && x.o.part === undefined);
+      if (e === undefined || text?.came !== true || !textAsked(w)) return;
+      if (t.of_result === null)
+        return yield* notice(t.id, t.epoch, "extra_not_made", { output: "transcript", reason });
+      yield* sayMissing(t.id, t.epoch, missingTracks(w, e.left), reason);
     });
   // The subtitle tracks of `picks` that the task's files go without: each one
   // where every track is a file of its own, and else those the media has no
@@ -7924,6 +7991,15 @@ export const makeTasks = (
         yield* stopWalk(id, before.epoch);
         if (before.ended === null) yield* lists.walkEnded(id, before.epoch);
       }
+      // Get subtitles that couldn't put them inside its result's file leaves
+      // it as it is, and goes on with what else was asked.
+      if (
+        before?.of_result != null &&
+        before.ended === null &&
+        before.want !== "cancelled" &&
+        remakes(before)
+      )
+        return yield* insideEnded(before, failed && reasonOf(failed));
       // A rework epoch of a done task ends done whatever happens; a task
       // whose input is a result remakes its file as its own task, ending as any.
       const rework =
@@ -10391,6 +10467,11 @@ export const makeTasks = (
         // A rework pass that changed nothing returns the result's own file,
         // which no work folder holds: its end says so, with no row.
         const own = w?.rework !== undefined && e.value.unchanged === true;
+        // None of the tracks went in: the file stays as it is, and why is told.
+        if (w?.rework?.adds === true && !e.value.embedded.subtitles.some((s) => s.site === true)) {
+          for (const n of e.value.notices) yield* notice(t.id, t.epoch, n.code, n.params);
+          return yield* insideEnded(t);
+        }
         // One write: a pass's file alone counts as the pass done, so one kept
         // without its end would be delivered with nothing saying what was cut.
         yield* sql.withTransaction(
@@ -10942,8 +11023,11 @@ export const makeTasks = (
       ...(rm !== undefined
         ? {
             embed: {
-              ...(rm.subtitles ? { subtitles: [] } : {}),
-              ...(rm.showsSubtitles === undefined ? {} : { shows: shows(rm.showsSubtitles, true) }),
+              ...(rm.subtitles ? { subtitles: tracks } : {}),
+              ...(rm.showsSubtitles === undefined
+                ? {}
+                : { shows: shows(rm.showsSubtitles, w.rework?.adds !== true) }),
+              ...(held === undefined ? {} : { held }),
               // The file's own chapters, which Media carries only through no
               // cut: SponsorBlock's gets them from the record, the item's,
               // to move by what it cuts.  A cut whose segments all lie past
@@ -10979,8 +11063,7 @@ export const makeTasks = (
           : {
               embed: {
                 ...(emb.subtitles ||
-                ((rec?.embedded?.subtitles.length ?? 0) > 0 &&
-                  !takesSubtitlesOut(w.plan, w.rework?.noSubtitles))
+                ((rec?.embedded?.subtitles.length ?? 0) > 0 && !takesSubtitlesOut(w.plan, w.rework))
                   ? { subtitles: emb.subtitles ? tracks : [] }
                   : {}),
                 shows: shows(emb.hidesSubtitles !== true, w.rework?.showsSubtitles === true),
@@ -11213,6 +11296,104 @@ export const makeTasks = (
       const hold = driveWriting(path.dirname(folder), yield* now);
       return { ...hold, keys: [...hold.keys, savedKey(folder)] } satisfies Hold;
     });
+  // Get subtitles asked for them inside its result's file: before anything
+  // else of what was asked, the file is made again from itself with those it
+  // lacks (`ReworkOf.adds`), each fetched once for all that reads it.  Then
+  // its gate comes back here, with the rest still to do.  Undefined where
+  // there is nothing to put in, or no more: a file that can't be made again is
+  // left as it is, and the rest goes on.
+  const startInside = (t: TaskFacts, w: Work, step: StepRef, result: string) =>
+    Effect.gen(function* () {
+      if (t.of_result === null || w.plan.embed?.subtitles !== true) return undefined;
+      if ((w.plan.subtitles?.tracks.length ?? 0) === 0) return undefined;
+      if ((yield* stepEnds(t.id, t.epoch)).has(INSIDE)) return undefined;
+      const over = (told: Inside) =>
+        Effect.as(setStepEnd(t.id, t.epoch, INSIDE, "done", { ...told }), undefined);
+      const v = yield* library.reworkable(result, undefined);
+      if (v._tag === "refused")
+        return yield* over({ reason: { code: "rework_refused", params: { why: v.why } } });
+      if (v._tag === "offline")
+        return yield* over({
+          reason: { code: "folder_offline", params: { path: path.dirname(v.path) } },
+        });
+      const { _tag: _, path: _file, libraryType: _type, partCopy: _part, ...file } = v;
+      const target: ReworkOf = {
+        ...file,
+        outputs: ["media"],
+        result,
+        action: true,
+        adds: true,
+        subtitles: true,
+      };
+      if (reworkNeeds(w.plan, w.offer, target).lacks.length === 0) return yield* over({});
+      // Another remake of the same file hasn't ended, which may be paused: made
+      // from the file as it was, only one of the two could take its place.
+      const others = yield* sql`SELECT 1 FROM tasks_tasks
+        WHERE ended IS NULL AND id <> ${t.id} AND json_extract(rework, '$.result') = ${result}`;
+      if (others.length > 0) return yield* over({ reason: { code: "file_busy" } });
+      const shows = yield* showsNow(result, v.record);
+      // Its work goes beside the file, on the file's own drive.
+      yield* dropWorkFolder(t.id);
+      yield* sql`UPDATE tasks_tasks SET rework = ${JSON.stringify({
+        ...target,
+        ...(shows === undefined ? {} : { shows }),
+      } satisfies ReworkOf)} WHERE id = ${t.id}`;
+      yield* insideMoved(result, t.id);
+      yield* dispatcher().withdraw(step);
+      yield* advanceU(t.id);
+      return { _tag: "ended" } as const;
+    });
+  // Whether a player shows a file's subtitles by itself: as it does now, where it
+  // has some, else as the download that made it was told; undefined for neither.
+  const showsNow = (result: string, record: ResultRecord) =>
+    Effect.gen(function* () {
+      if ((record.embedded?.subtitles.length ?? 0) > 0) return record.embedded?.showsSubtitles;
+      const maker = yield* library.madeBy(result);
+      const t = maker === undefined ? undefined : yield* taskRow(maker);
+      const a = t === undefined ? undefined : yield* addRow(t.add_key);
+      if (t === undefined || a === undefined) return undefined;
+      const said = (yield* ownLayerOf(t, a)).layer.values?.["embed.showSubtitles"];
+      return typeof said === "boolean" ? said : undefined;
+    });
+  // The result's remake actions wait for this one, or no longer do.
+  const insideMoved = (result: string, task: string) =>
+    Effect.andThen(
+      remakeHeldChanged(result, task),
+      hub.publishAll([
+        { type: "result", key: result },
+        { type: "task", key: task },
+      ]),
+    );
+  // It is over with the file: the tracks are in it, or `failure` or their own
+  // step says why not.  What else was asked goes on as if the file had never
+  // been touched, through its gate again.
+  const insideEnded = (t: TaskFacts, failure?: Obj): Effect.Effect<void, unknown> =>
+    Effect.gen(function* () {
+      const w = yield* workOf(t);
+      const fetched = w?.extraOf("subtitles");
+      const unsent =
+        fetched?.state === "not_made" ? (fetched.data?.["reason"] as Obj | undefined) : undefined;
+      const { embedded } = (w?.passEnd ?? {}) as ResultRecord;
+      const put =
+        failure === undefined && embedded?.subtitles.some((s) => s.site === true) === true;
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          yield* sql`UPDATE tasks_tasks SET rework = NULL WHERE id = ${t.id}`;
+          yield* sql`DELETE FROM tasks_files WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = 'pass'`;
+          yield* sql`DELETE FROM tasks_steps WHERE task = ${t.id} AND epoch = ${t.epoch}
+            AND step IN ('pass', 'pass:shown')`;
+          yield* setStepEnd(t.id, t.epoch, INSIDE, "done", {
+            ...(put ? { put } : {}),
+            ...(failure === undefined ? {} : { reason: failure }),
+            ...(w === undefined || fetched === undefined || unsent === undefined
+              ? {}
+              : { unsent, notSent: missingTracks(w, fetched.left).map((x) => x.language) }),
+          });
+        }),
+      );
+      yield* insideMoved(t.of_result!, t.id);
+      yield* advanceU(t.id);
+    });
   // `to`: the folder its files go to, judged in place of the one they are in.
   const gate = (t: TaskFacts, w: Work, step: StepRef, need: number, to?: string) =>
     Effect.gen(function* () {
@@ -11274,6 +11455,8 @@ export const makeTasks = (
       // A list's entry decision records what its task passed `begin` for.
       yield* lists.noteParts(t.id, kind, w.plan.parts ?? []);
       if (begun._tag === "had") {
+        const inside = yield* startInside(t, w, step, begun.result);
+        if (inside !== undefined) return inside;
         const at = yield* now;
         // The extras the result lacks, made beside its files while they
         // are present; otherwise none, each a notice of an extra not made.
@@ -11301,10 +11484,11 @@ export const makeTasks = (
           x.state !== "not_made";
         // Kept text has no file among them.  The result has it when it keeps
         // that of each track asked for; text nobody asked for comes with the
-        // subtitles that are fetched, never for its own sake.
+        // subtitles that are fetched, as those just put inside the file were,
+        // never for its own sake.
         const keptText =
           !transcriptFileAsked(w) &&
-          (textAsked(w)
+          (textAsked(w) || (w.extraOf("subtitles")?.files.length ?? 0) > 0
             ? yield* library.hasTranscripts(begun.result, w.plan.texts ?? [])
             : !w.outputs.some((x) => x.o.output === "subtitles" && lacks(x)));
         const hadOutput = (x: Work["outputs"][number]) =>
@@ -11395,7 +11579,10 @@ export const makeTasks = (
           // A result's own work that makes no file takes Arroxy's folder,
           // whatever became of the result's.
           const dir =
-            t.of_result !== null && lacking.every((x) => x.o.output === "transcript")
+            t.of_result !== null &&
+            lacking.every((x) => x.o.output === "transcript") &&
+            // What was fetched for the inside of its file lies beside that.
+            (w.extraOf("subtitles")?.files.length ?? 0) === 0
               ? env.ownWork
               : media === undefined || !begun.present
                 ? yield* env.follow(fixed)
@@ -12777,6 +12964,11 @@ export const makeTasks = (
           from?.kind === "album" ? from.numbers.place : undefined,
         );
         if (input === undefined) return { _tag: "ended" } as const;
+        // None of the tracks it was to put in came: the file stays as it is.
+        if (w.rework?.adds === true && input.embed?.subtitles?.length === 0) {
+          yield* insideEnded(t);
+          return { _tag: "ended" } as const;
+        }
         // An action's SponsorBlock that cuts or marks nothing, on a file whose
         // remake changes nothing else: its pass would only write the file
         // again, and trash the original for it.
@@ -13250,9 +13442,10 @@ export const makeTasks = (
       // this pass cut, where the offer says them.  An action's offer says
       // none: its SponsorBlock, listed only for a file no cut has touched,
       // moves the record's, which are then the item's, when this pass cut
-      // or marked segments; any other leaves them.
+      // or marked segments; any other leaves them, as Get subtitles does, which
+      // cuts nothing.
       const held =
-        w.offer.chapters !== undefined
+        w.offer.chapters !== undefined && r.adds !== true
           ? chaptersHeld(w.offer, { cut })
           : r.record.chapters === undefined || !sponsored
             ? undefined
@@ -13278,7 +13471,14 @@ export const makeTasks = (
               ...(measuredNone ? { loudness: false } : {}),
               ...(notTagged ? { loudnessNotTagged: true as const } : {}),
               subtitles: stillKnown(
-                now_.embedded.subtitles,
+                // Asked for by themselves, they are no edit's to take out again
+                // for languages the download's own choices don't name.
+                r.adds === true
+                  ? now_.embedded.subtitles.map(({ language, automatic }) => ({
+                      language,
+                      automatic,
+                    }))
+                  : now_.embedded.subtitles,
                 r.record.embedded?.subtitles ?? [],
                 takenOut(w),
               ),
@@ -13380,8 +13580,15 @@ export const makeTasks = (
     Effect.gen(function* () {
       switch (r._tag) {
         case "replaced": {
-          if (r.kept !== undefined) yield* notice(t.id, t.epoch, "old_file_kept", { path: r.kept });
           const target = parse<ReworkOf>(t.rework);
+          if (r.kept !== undefined) {
+            // Get subtitles' own task goes as it ends: the download tells.
+            const maker = target?.adds === true ? yield* library.madeBy(target.result) : undefined;
+            const teller = maker === undefined ? t : ((yield* taskRow(maker)) ?? t);
+            yield* notice(teller.id, teller.epoch, "old_file_kept", { path: r.kept });
+            if (teller !== t) yield* hub.publish({ type: "task", key: teller.id });
+          }
+          if (target?.adds === true) return yield* insideEnded(t);
           yield* sql`
             INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
             VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${target?.result ?? null},
@@ -17334,13 +17541,16 @@ export const makeTasks = (
   const subtitlesOf = (plan: Plan): Obj => {
     const said = (k: string) => (plan.choices[k] ?? plan.inactive?.[k]?.choice)?.value;
     const where = plan.choices["subtitles.languages"]?.subtitles?.where?.value;
+    const inside = where === "inside" || where === "both";
+    const plays = inside ? said("embed.showSubtitles") : undefined;
     return {
       ...Object.fromEntries(
         subtitleAsks.flatMap((k) => (said(k) === undefined ? [] : [[k, said(k)]])),
       ),
-      "extras.subtitles": where !== "transcripts",
+      "extras.subtitles": where !== "transcripts" && where !== "inside",
       "extras.subtitleText": where === "transcripts",
-      "embed.subtitles": false,
+      "embed.subtitles": inside,
+      ...(plays === undefined ? {} : { "embed.showSubtitles": plays }),
     };
   };
   // `choices`: about subtitles alone, all that is asked for.
@@ -17532,14 +17742,15 @@ export const makeTasks = (
       }),
     );
   // The batch's outcome, once none of it goes on: how many of those asked for
-  // lack some of their subtitles; undefined with none, or none that lacks any.
+  // lack some of their subtitles, and whether some were asked for inside
+  // their files; undefined with none, or none that lacks any.
   const batchEnded = Effect.gen(function* () {
     if (batched.size > 0) return undefined;
     const [last] = yield* sql<{ asked: number; at: number }>`
       SELECT asked, at FROM tasks_text_batch`;
     if (last === undefined) return undefined;
-    const count = yield* library.textMissingCount;
-    return count === 0 ? undefined : { ...last, count };
+    const missing = yield* library.textMissingCount;
+    return missing.count === 0 ? undefined : { ...last, ...missing };
   });
   const dropBatch = Effect.andThen(library.forgetTextMissing, sql`DELETE FROM tasks_text_batch`);
   const forgetBatch = Effect.andThen(
@@ -17583,18 +17794,48 @@ export const makeTasks = (
           | { readonly languages: ReadonlyArray<string> }
           | undefined
       )?.languages;
-      const beside = lacks === undefined ? {} : { languages: lacks };
-      // Text asked for by itself: its step said why there is none, better than
-      // the notice of the extra not made does.
-      if (w !== undefined && textAsked(w) && told.missing !== undefined)
-        return { ...told.missing, ...beside };
+      const [unsent] = yield* noticed("subtitle_tracks_missing");
+      const [unmade] = yield* noticed("extra_not_made");
+      const [over] = yield* sql<{ data: string }>`
+        SELECT data FROM tasks_steps
+        WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = ${INSIDE}`;
+      const inside = parse<Inside>(over?.data ?? null);
+      // Said beside whatever else went wrong, or nobody would hear of them.
+      const notSent = [
+        ...new Set([
+          ...((unsent?.["tracks"] ?? []) as ReadonlyArray<TrackNamed>).map((x) => x.language),
+          ...(inside?.notSent ?? []),
+          ...(unmade?.["output"] === "subtitles" && typeof unmade["language"] === "string"
+            ? [unmade["language"]]
+            : []),
+        ]),
+      ];
+      const beside = {
+        ...(lacks === undefined ? {} : { languages: lacks }),
+        ...(notSent.length === 0 ? {} : { notSent }),
+      };
       const failed = (failure: Obj) =>
         ({ _tag: "missing", reason: "failed", failure, ...beside }) as const;
-      const [unmade] = yield* noticed("extra_not_made");
+      // Text asked for by itself: its step said why there is none, better than
+      // the notice of the extra not made does, but that captions which weren't
+      // sent aren't there.
+      if (w !== undefined && textAsked(w) && told.missing !== undefined)
+        return unsent !== undefined && told.missing.reason === "no_captions"
+          ? failed(unsent["reason"] as Obj)
+          : { ...told.missing, ...beside };
       if (unmade !== undefined) return failed(unmade["reason"] as Obj);
-      const [leftOut] = yield* noticed("subtitle_left_out");
+      const [dropped] = yield* noticed("track_dropped");
+      const [leftOut = dropped && { language: dropped["language"], why: "not_held" }] =
+        yield* noticed("subtitle_left_out");
       if (leftOut !== undefined) return failed({ code: "subtitles_left_out", params: leftOut });
+      if (inside?.reason !== undefined)
+        return { _tag: "missing", reason: "not_inside", failure: inside.reason, ...beside };
+      if (unsent !== undefined) return failed(unsent["reason"] as Obj);
+      if (inside?.unsent !== undefined) return failed(inside.unsent);
       if (lacks !== undefined) return { _tag: "missing", reason: "no_language", languages: lacks };
+      // What couldn't go beside it is told above: only the text of a track with
+      // no words is still not made.
+      if (inside?.put === true) return "all";
       const outputs = yield* sql<{ state: string }>`
         SELECT state FROM tasks_outputs WHERE task = ${t.id} AND epoch = ${t.epoch}
           AND output IN ('subtitles', 'transcript')`;
@@ -24328,7 +24569,8 @@ export const makeTasks = (
         typeof (yield* settings.read(`tools.${ranTool}` as SettingKey)).value === "string";
       // Another remake of its result hasn't ended: its Retry and each fix
       // that runs it again wait (`remake_underway`).
-      const heldRemake = remakes(t) && (yield* remakingOf(resultOf(t)!, t.id)) !== undefined;
+      const heldRemake =
+        t.of_result === null && remakes(t) && (yield* remakingOf(resultOf(t)!, t.id)) !== undefined;
       const holdRestart = <A extends Obj>(a: A): A =>
         heldRemake && a["call"] !== undefined && restartsTask(a["call"] as Obj)
           ? { ...a, unavailable: "being_made" as const }
