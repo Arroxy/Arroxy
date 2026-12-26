@@ -16959,7 +16959,12 @@ export const makeTasks = (
   // Since when a result's transcript is being got, and what it waits for.
   const transcriptGoing = (result: string) =>
     Effect.gen(function* () {
-      const task = goingFor(result);
+      // One that ended since the read around this began still goes on in what
+      // that read sees, where its result doesn't say yet how it ended.
+      const task =
+        goingFor(result) ??
+        (yield* sql<{ id: string }>`
+          SELECT id FROM tasks_tasks WHERE of_result = ${result} AND ended IS NULL`)[0]?.id;
       const r = task === undefined ? undefined : yield* taskRecord(task, false);
       const row = task === undefined ? undefined : yield* taskRow(task);
       if (r === undefined || row === undefined) return undefined;

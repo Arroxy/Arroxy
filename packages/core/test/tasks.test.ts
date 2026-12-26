@@ -1495,6 +1495,8 @@ const setup = Effect.gen(function* () {
   };
   let tasks: Tasks;
   let front: ReturnType<typeof makeFront>;
+  // Runs inside a read of a result, its view of the database fixed, before the result is read.
+  const holds: { beforeResult?: Effect.Effect<void> } = {};
   // Told what an answer left out, as in the daemon; a test that sets none
   // meets such an answer as a failure.
   let unfit: Unfit | undefined;
@@ -1714,7 +1716,14 @@ const setup = Effect.gen(function* () {
       newestUpload: () => Effect.succeed(undefined),
       thumbnail: (item) =>
         Effect.succeed(thumbnails.get(`${item.site}/${item.id}`) ?? { _tag: "absent" }),
-      results: library,
+      results: {
+        ...library,
+        resultRecord: (id) =>
+          Effect.andThen(
+            Effect.suspend(() => holds.beforeResult ?? Effect.void),
+            library.resultRecord(id),
+          ),
+      },
       // Counted: a watch's reads are what a client reading slowly costs.
       snapshot: (read) =>
         Effect.andThen(
@@ -2181,6 +2190,7 @@ const setup = Effect.gen(function* () {
     record,
     until,
     untilResult,
+    holds,
     add,
     write,
     probe,
@@ -26192,6 +26202,42 @@ it.effect(
       const stopped = yield* settledTranscript(h, ref);
       expect(stopped["transcriptChecked"]).toEqual(last["transcriptChecked"]);
       expect(codesOf(stopped)).toContain("get_transcript");
+    }),
+);
+
+// Bug: a read under way as the getting ended said it was over, with how the one before it ended.
+it.effect(
+  "a result read as the getting of its transcript ends says it goes on or how it ended, never that it is over and how the one before ended",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const ref = yield* withoutTranscript(h, { folder: path.join(h.dir, "out") }, separate);
+      yield* transcriptAct(h, ref, "get");
+      yield* h.probe(separate);
+      yield* settledTranscript(h, ref);
+
+      yield* transcriptAct(h, ref, "get");
+      const probe = yield* Queue.take(h.probes);
+      const reading = yield* Deferred.make<void>();
+      const goOn = yield* Deferred.make<void>();
+      h.holds.beforeResult = Effect.gen(function* () {
+        delete h.holds.beforeResult;
+        yield* Deferred.succeed(reading, undefined);
+        yield* Deferred.await(goOn);
+      });
+      const under = yield* Effect.forkChild(h.call("get", { ref }));
+      yield* Deferred.await(reading);
+      yield* probe.end({
+        _tag: "failed",
+        failure: { code: "gone", params: { site: "fake.test" } },
+      } as never);
+      yield* settledTranscript(h, ref);
+      yield* Deferred.succeed(goOn, undefined);
+      const read = yield* Fiber.join(under);
+      expect(read["transcriptGetting"] ?? read["transcriptChecked"]["failure"]).toBeDefined();
+      expect((yield* h.call("get", { ref }))["transcriptChecked"]).toMatchObject({
+        failure: { code: "gone" },
+      });
     }),
 );
 
