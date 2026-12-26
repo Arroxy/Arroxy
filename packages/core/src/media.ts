@@ -75,7 +75,8 @@ import {
   subtitleAs,
   subtitleFit,
 } from "./containers.ts";
-import { isFull, isOffline, mountingOf, Offline } from "./files.ts";
+import { isFull, isOffline, Offline } from "./files.ts";
+import { mountingOf } from "./mounting.ts";
 import {
   folderFailure,
   folderFull,

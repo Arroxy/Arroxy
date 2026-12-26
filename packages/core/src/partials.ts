@@ -87,10 +87,9 @@ import {
   type Flushed,
   isOffline,
   LostBytes,
-  type Mounting,
-  mountingOf,
   refusedByOs,
 } from "./files.ts";
+import { type Mounting, mountingOf } from "./mounting.ts";
 
 // How often a running fetch's files are flushed and noted.  A failed write, a
 // crash or a power cut costs a whole file up to the last three saves that saw

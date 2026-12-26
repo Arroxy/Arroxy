@@ -4,7 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it, vi } from "@effect/vitest";
 import { Effect, Fiber } from "effect";
-import { fileOps, type FileStat, LostBytes, makeFiles, mountingOf, Offline } from "../src/files.ts";
+import { fileOps, type FileStat, LostBytes, makeFiles, Offline } from "../src/files.ts";
+import { mountingOf } from "../src/mounting.ts";
 
 // What Windows answers a rename of a file another program holds open, as
 // antivirus and the search indexer do for a moment.  Hand-written, modeled

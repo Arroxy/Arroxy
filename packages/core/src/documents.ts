@@ -19,6 +19,11 @@ import type { Mount } from "./host.ts";
 const PORTAL = "fuse.portal"; // the portal's own mount
 const PICKED = "document"; // a picked folder's
 
+// Where the sandbox has the portal's mount.
+const PORTAL_PATH = /^\/run\/(?:user\/\d+|flatpak)\/doc\//;
+/** Whether a path goes through the portal, so in a picked folder, by its text alone. */
+export const underPortal = (at: string) => PORTAL_PATH.test(at);
+
 /** Whether `m` is a picked folder's own mount. */
 export const isDocument = (m: Mount) => m.type === PICKED;
 /** Whether what is on `m` was picked in the system's dialog, though it doesn't open now. */
