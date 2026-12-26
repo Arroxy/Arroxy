@@ -1,4 +1,4 @@
-// A removal's question: files their drive's trash wouldn't take, which go for
+// A removal's question: files the trash wouldn't take, which go for
 // good only once the person says yes.  The core leaves their results as they
 // are and its report offers the removal that deletes them (`delete_for_good`),
 // one for each item of the call; a client asks once for all of them.

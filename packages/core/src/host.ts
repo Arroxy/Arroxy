@@ -122,7 +122,7 @@ import {
   shippedNotes,
   unreadNotes,
 } from "./release-notes.ts";
-import { isDocument, pickedId, pickedLook, unopened } from "./documents.ts";
+import { isDocument, isPicked, pickedId, pickedLook, unopened } from "./documents.ts";
 import { randomId } from "./ids.ts";
 import { releaseNotesPage, type UpdateCheck } from "./update.ts";
 import {
@@ -1030,7 +1030,7 @@ export const binLimit = async (root: string, volume?: string): Promise<number | 
   return Number(out);
 };
 
-/** Whether the OS's trash takes a file, and why not: its drive has none, or it is over what the bin holds. */
+/** Whether the OS's trash takes a file, and why not: it takes none from the file's folder, or the file is over what the bin holds. */
 export type TrashTakes = "takes" | "no_trash" | "too_large";
 
 // Moves a file to the OS's trash, where a user can take it back: the
@@ -2114,6 +2114,15 @@ export const makeHost = (
       };
     });
 
+  // The mount of the folder picked in the Flatpak that a file is in
+  // (documents.ts), whose files the desktop's trash portal never takes, since
+  // GLib counts the portal's own mount among the system's; undefined in none.
+  // By the file's folder, since a link there goes itself, not what it leads to.
+  const pickedMount = (file: string) =>
+    options.sandboxed === true
+      ? Effect.map(locate(path.dirname(file)), ({ here }) => (isPicked(here) ? here : undefined))
+      : Effect.succeed(undefined);
+
   // The volume Host last answered at each mount point, to a caller that
   // asked where a volume is, which one a path is on or a folder's state
   // (`mountOf`, `at`, `volumeOf`, `look`): what lets a file call tell
@@ -2974,12 +2983,18 @@ export const makeHost = (
       Effect.promise(() => openFile(file, dryRun ? inertOpener : (options.opener ?? systemOpener))),
 
     // Moves a file to the OS's trash (`trashFile`, or in the Flatpak
-    // `trashFromSandbox`); fails when it refuses.
+    // `trashFromSandbox`); fails when it refuses.  The desktop's trash takes
+    // no file in a folder the Flatpak was given through the system's folder
+    // picker (`pickedMount`), so there it answers `no_trash`, but for a file that is
+    // gone from one that opens.
     // On Windows, only a volume mounted at a drive letter, not a network
     // one, has a Recycle Bin: anywhere else sending a file there deletes it
     // for good, so it answers `no_trash`.
     trash: (file: string): Effect.Effect<"trashed" | "no_trash", unknown> =>
       Effect.gen(function* () {
+        const picked = yield* pickedMount(file);
+        if (picked !== undefined)
+          return isDocument(picked) && !(yield* files.exists(file)) ? "trashed" : "no_trash";
         if (options.sandboxed === true)
           return yield* trashFromSandbox(file, files, options.desktopTrash ?? desktopTrash);
         const bin = options.recycle ?? recycleBin;
@@ -3009,7 +3024,7 @@ export const makeHost = (
       const limits = new Map<string, Promise<number | undefined>>();
       return (file, size) =>
         platform !== "win32"
-          ? Effect.succeed("takes")
+          ? Effect.map(pickedMount(file), (m) => (m === undefined ? "takes" : "no_trash"))
           : Effect.gen(function* () {
               const drive = binDrive(file, yield* mountTable());
               if (drive === undefined) return "no_trash" as const;

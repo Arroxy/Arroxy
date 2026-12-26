@@ -913,7 +913,7 @@ const run = (
   o: {
     readonly yes: boolean;
     readonly at?: { readonly from: string; readonly all: ReadonlyArray<Placed> } | undefined;
-    // A result's Remove: the person's yes to files their drive's trash
+    // A result's Remove: the person's yes to files the trash
     // won't take, which `--yes` never is.
     readonly forGood?: boolean;
     // An action that is an add, followed as `arroxy add` follows one.
@@ -2205,7 +2205,7 @@ const actionCommand = (
         : {
             forGood: Flag.Boolean("for-good").pipe(
               Flag.withDescription(
-                "Delete a file for good where its drive has no trash, without asking",
+                "Delete a file for good where the trash won't take it, without asking",
               ),
               Flag.withDefault(false),
             ),

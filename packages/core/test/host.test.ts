@@ -1515,6 +1515,57 @@ describe("trash", () => {
     expect(left().sort()).toEqual(["Three.mp4", "Two.mp4"]);
   });
 
+  // The desktop's trash takes no file from the folder picker's mount
+  // (xdg-desktop-portal 1.18 to 1.21, seen on Ubuntu 26.04).
+  it.skipIf(process.platform === "win32")(
+    "in the Flatpak, a file in a folder given through the system's folder picker has no trash, by either name of the folder, and one in a shared folder goes to the desktop's",
+    async () => {
+      const root = fs.realpathSync(tmp());
+      const under = (...at: ReadonlyArray<string>) => path.join(root, ...at);
+      const put = (...at: ReadonlyArray<string>) => {
+        fs.mkdirSync(path.dirname(under(...at)), { recursive: true });
+        fs.writeFileSync(under(...at), "one");
+        return under(...at);
+      };
+      const sent: Array<string> = [];
+      const host = makeHost(() => Effect.void, undefined, {
+        sandboxed: true,
+        home: root,
+        mounts: Effect.succeed([
+          { point: "/", type: "tmpfs", source: "tmpfs" },
+          { point: under("run", "flatpak", "doc"), type: "fuse.portal", source: "portal" },
+          { point: under("Downloads"), type: "ext4", source: "/dev/sda2" },
+        ]),
+        desktopTrash: async (f) => {
+          sent.push(f);
+          fs.rmSync(f);
+        },
+      });
+      const asked = (file: string) =>
+        Effect.runPromise(Effect.all([host.trashLook()(file, 3), host.trash(file)]));
+      const picked = put("run", "flatpak", "doc", "4c0ddb03", "Talks", "One.mp4");
+      fs.mkdirSync(under("run", "user", "1000"), { recursive: true });
+      fs.symlinkSync("../../flatpak/doc", under("run", "user", "1000", "doc"));
+      for (const file of [
+        picked,
+        under("run", "user", "1000", "doc", "4c0ddb03", "Talks", "One.mp4"),
+      ])
+        expect(await asked(file)).toEqual(["no_trash", "no_trash"]);
+      expect(fs.existsSync(picked)).toBe(true);
+      const shared = put("Downloads", "One.mp4");
+      expect(await asked(shared)).toEqual(["takes", "trashed"]);
+      expect(sent).toEqual([shared]);
+      // Gone from a folder that opens, and in one that doesn't, as while its
+      // stick is away.
+      const trashed = (file: string) => Effect.runPromise(host.trash(file));
+      fs.rmSync(picked);
+      expect(await trashed(picked)).toBe("trashed");
+      expect(await trashed(under("run", "flatpak", "doc", "5d1eec14", "Talks", "Two.mp4"))).toBe(
+        "no_trash",
+      );
+    },
+  );
+
   // On Windows only a volume at a drive letter, not a network one,
   // has a Recycle Bin, and the bin's own settings are read from its volume.
   it.skipIf(process.platform !== "win32")(

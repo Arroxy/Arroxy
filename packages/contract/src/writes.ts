@@ -1366,7 +1366,7 @@ export const EditPayload = struct(editPayload);
 export const removePayload = {
   batch: reqDescribed(
     // `forGood`: on a result, or a `where` of them, the paths of the files the
-    // person agreed to have deleted for good, since their drive's trash won't
+    // person agreed to have deleted for good, since the trash won't
     // take them, as a `goes_for_good` skip named each.  A yes is to those
     // files alone: a result with any other such file stays, and is skipped.
     // Every other file goes to the trash all the same.  Any other record's

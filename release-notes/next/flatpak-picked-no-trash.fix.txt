@@ -1,0 +1,1 @@
+In the Flatpak, Move to trash on a file in a folder you picked in the desktop's dialog now offers to delete it for good, since the desktop's trash takes none from there.

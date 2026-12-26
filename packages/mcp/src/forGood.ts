@@ -1,4 +1,4 @@
-// Files a removal would delete for good, since their drive's trash won't
+// Files a removal would delete for good, since the trash won't
 // take them.  The core leaves their results as they are and offers the
 // removal that deletes them, and that yes is the person's, never the
 // agent's: where the host shows forms, the adapter asks them itself and

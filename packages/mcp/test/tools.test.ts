@@ -1247,7 +1247,8 @@ describe("a removal of files their drive's trash won't take", () => {
               skipped: [
                 {
                   code: "goes_for_good",
-                  message: "/usb/Two.mp4 would be deleted for good: Its drive has no trash",
+                  message:
+                    "/usb/Two.mp4 would be deleted for good: The trash takes no files from its folder",
                   params: { path: "/usb/Two.mp4", why: "no_trash" },
                   of: i.ref,
                 },

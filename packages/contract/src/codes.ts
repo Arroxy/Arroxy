@@ -3098,14 +3098,14 @@ export const skips = {
       changed: "changed since Arroxy made it",
     }).strict,
   }),
-  // A result's file that the trash of its drive wouldn't take, so removing the
+  // A result's file that the trash wouldn't take, so removing the
   // result would delete it for good: it stays until a person says yes, which
   // the report's `delete_for_good` sends, and so do the result's other files,
   // but for those already in the trash when a drive's was turned off midway.
   goes_for_good: e("{path} would be deleted for good: {why}", {
     path: SitePathText,
     why: phrasesOf("NoTrash", {
-      no_trash: "its drive has no trash",
+      no_trash: "the trash takes no files from its folder",
       too_large: "it is too large for its drive's trash",
     }).strict,
   }), // action delete_for_good

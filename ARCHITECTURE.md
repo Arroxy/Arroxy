@@ -877,7 +877,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **`where.list` finds the results of the items the named lists hold, nested lists included,** one rule that Entries resolves (`entries.ts`, `heldBy`) and the daemon hands Library, which sits below the walks that know which lists a list holds.
 - **A remake makes the new file from the file itself, asks no site, and sends the old file to the OS trash once the new one is delivered:**
   it fails `source_not_found` when the file isn't found or its result was removed, `result_split` for a result split into chapters, and `source_changed` for a file the user changed since Arroxy delivered it, or a rework that ended first, which Arroxy never rewrites.
-  Where the trash refuses the old file or its volume has none, or the drive fails as the new file gets its name, the old file stays beside the new one under a free name, with a notice, and is never deleted for good.
+  Where the trash refuses the old file or takes none from its folder, or the drive fails as the new file gets its name, the old file stays beside the new one under a free name, with a notice, and is never deleted for good.
   It is a task of its own: it fails or is cancelled like any, leaves the old file in place, and a Retry remakes it again.
   Its sort is fixed when its add is made: until it is done, every choice outside packaging, and the folder, is `fixed: outcome`, and an edit of the task or of its add that would change one, or set loudness to rewrite the sound, has its choices refused whole as `outcome_fixed`, so a remake never becomes a cut of the file; another action makes that.
   What needs a fetch from the site (subtitles, a thumbnail, segments) isn't made by a remake.
@@ -906,7 +906,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   On a site where a private item can look missing, the task's own probe tries once signed in before it ends `gone` (`sites.ts`, "A private item reads anonymously").
   Why: a subscription decides each entry once, so a private video isn't retried at every check, while a restored channel is one Retry away, and its own code keeps any client from offering it as a fix that should work.
 - Removing a result keeps its record as deleted (`library.ts`, "Removes a result"); an extra that arrives for a removed result isn't made.
-  Its files go to the OS's trash, and one the trash won't take, since its drive has none or it is too large for it, is deleted only on a person's yes to that very file.
+  Its files go to the OS's trash, and one the trash won't take, since it takes none from its folder or the file is too large for it, is deleted only on a person's yes to that very file.
   The removal leaves that result whole and offers `delete_for_good`, the same removal with those files' paths as `forGood`, which each client asks about first; the CLI's `--yes` isn't that yes, and an MCP host that shows forms asks the person itself.
   Why: a removal is asked for as a move to the trash, which a person can undo, and only once it is tried is it known where it can't be; a drive's bin is too slow to ask for every record.
   A file at its path that is, or may be, another result's by now stays, as when a file deleted outside Arroxy was downloaded again to its name (`library.ts`, `othersFiles`).

@@ -163,7 +163,7 @@ export interface LibraryHost {
   // The volume's name limit becomes at most `bytes`.
   readonly lowerNameLimit: (volume: string, bytes: number) => Effect.Effect<void>;
   // Moves a file to the OS's trash: `no_trash`, the file left in place,
-  // when its volume has none; fails when the trash refuses it.
+  // when the trash takes none from its folder; fails when it refuses the file.
   readonly trash: (file: string) => Effect.Effect<"trashed" | "no_trash", unknown>;
   // Whether `trash` would take a file of that size, for one removal's files.
   readonly trashLook: () => (file: string, size: number) => Effect.Effect<TrashTakes>;
@@ -3094,7 +3094,7 @@ export const makeLibrary = (
         yield* writeDue(lists);
         // The records follow the remade file first, so a drive going now can't
         // leave them on the old one; then the old file goes to the trash; one
-        // the trash refuses, or whose volume has none, stays beside the new
+        // the trash refuses, or takes none like it, stays beside the new
         // one: Library never deletes a file of the user's for good.
         const old2 = aside ?? (dest !== old ? old : undefined);
         if (old2 !== undefined && (yield* disk.exists(old2))) {
