@@ -6869,25 +6869,6 @@
                                               "properties": {
                                                 "code": {
                                                   "type": "string",
-                                                  "enum": ["no_speech"],
-                                                  "x-values": {
-                                                    "no_speech": "The captions have no words said"
-                                                  }
-                                                },
-                                                "params": {
-                                                  "not": {
-                                                    "type": "null"
-                                                  }
-                                                }
-                                              },
-                                              "required": ["code"],
-                                              "additionalProperties": false
-                                            },
-                                            {
-                                              "type": "object",
-                                              "properties": {
-                                                "code": {
-                                                  "type": "string",
                                                   "enum": ["section_past_end"],
                                                   "x-values": {
                                                     "section_past_end": "The section starts after the item ends"
@@ -10416,25 +10397,6 @@
                                               "properties": {
                                                 "code": {
                                                   "type": "string",
-                                                  "enum": ["no_speech"],
-                                                  "x-values": {
-                                                    "no_speech": "The captions have no words said"
-                                                  }
-                                                },
-                                                "params": {
-                                                  "not": {
-                                                    "type": "null"
-                                                  }
-                                                }
-                                              },
-                                              "required": ["code"],
-                                              "additionalProperties": false
-                                            },
-                                            {
-                                              "type": "object",
-                                              "properties": {
-                                                "code": {
-                                                  "type": "string",
                                                   "enum": ["section_past_end"],
                                                   "x-values": {
                                                     "section_past_end": "The section starts after the item ends"
@@ -10615,44 +10577,6 @@
                                                   "enum": ["deleted"],
                                                   "x-values": {
                                                     "deleted": "The result it would join was deleted"
-                                                  }
-                                                },
-                                                "params": {
-                                                  "not": {
-                                                    "type": "null"
-                                                  }
-                                                }
-                                              },
-                                              "required": ["code"],
-                                              "additionalProperties": false
-                                            },
-                                            {
-                                              "type": "object",
-                                              "properties": {
-                                                "code": {
-                                                  "type": "string",
-                                                  "enum": ["no_captions"],
-                                                  "x-values": {
-                                                    "no_captions": "The site has no captions for this item"
-                                                  }
-                                                },
-                                                "params": {
-                                                  "not": {
-                                                    "type": "null"
-                                                  }
-                                                }
-                                              },
-                                              "required": ["code"],
-                                              "additionalProperties": false
-                                            },
-                                            {
-                                              "type": "object",
-                                              "properties": {
-                                                "code": {
-                                                  "type": "string",
-                                                  "enum": ["no_spoken_captions"],
-                                                  "x-values": {
-                                                    "no_spoken_captions": "No captions in the language it's spoken in"
                                                   }
                                                 },
                                                 "params": {
@@ -12501,25 +12425,6 @@
                                               "properties": {
                                                 "code": {
                                                   "type": "string",
-                                                  "enum": ["no_speech"],
-                                                  "x-values": {
-                                                    "no_speech": "The captions have no words said"
-                                                  }
-                                                },
-                                                "params": {
-                                                  "not": {
-                                                    "type": "null"
-                                                  }
-                                                }
-                                              },
-                                              "required": ["code"],
-                                              "additionalProperties": false
-                                            },
-                                            {
-                                              "type": "object",
-                                              "properties": {
-                                                "code": {
-                                                  "type": "string",
                                                   "enum": ["section_past_end"],
                                                   "x-values": {
                                                     "section_past_end": "The section starts after the item ends"
@@ -13264,39 +13169,6 @@
                                         }
                                       },
                                       "required": ["container", "language"],
-                                      "additionalProperties": false
-                                    },
-                                    "message": {
-                                      "type": "string",
-                                      "x-site-text": true
-                                    },
-                                    "count": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    }
-                                  },
-                                  "required": ["code", "params", "message", "count"],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "code": {
-                                      "type": "string",
-                                      "enum": ["subtitle_too_large"],
-                                      "x-values": {
-                                        "subtitle_too_large": "The captions are too large to make a transcript from"
-                                      }
-                                    },
-                                    "params": {
-                                      "type": "object",
-                                      "properties": {
-                                        "language": {
-                                          "type": "string",
-                                          "x-site-text": true
-                                        }
-                                      },
                                       "additionalProperties": false
                                     },
                                     "message": {
@@ -18638,25 +18510,6 @@
                                               "properties": {
                                                 "code": {
                                                   "type": "string",
-                                                  "enum": ["no_speech"],
-                                                  "x-values": {
-                                                    "no_speech": "The captions have no words said"
-                                                  }
-                                                },
-                                                "params": {
-                                                  "not": {
-                                                    "type": "null"
-                                                  }
-                                                }
-                                              },
-                                              "required": ["code"],
-                                              "additionalProperties": false
-                                            },
-                                            {
-                                              "type": "object",
-                                              "properties": {
-                                                "code": {
-                                                  "type": "string",
                                                   "enum": ["section_past_end"],
                                                   "x-values": {
                                                     "section_past_end": "The section starts after the item ends"
@@ -19479,8 +19332,7 @@
           "images",
           "documents",
           "files",
-          "subtitles",
-          "transcript"
+          "subtitles"
         ],
         "x-values": {
           "as_served": "Everything: video, sound, images or a file, as the link has them",
@@ -19490,8 +19342,7 @@
           "images": "Images: a post's images",
           "documents": "Documents: a book's or a post's files",
           "files": "Files: a disk image, an app, an archive or any other file, as it is",
-          "subtitles": "Subtitles only: the subtitles, no video",
-          "transcript": "A transcript: text of what's said, from the site's captions"
+          "subtitles": "Subtitles only: the subtitles, no video"
         }
       },
       "OutputCode": {
@@ -19503,7 +19354,6 @@
           "description",
           "metadata",
           "lyrics",
-          "transcript",
           "list_files",
           "playlist"
         ],
@@ -19514,7 +19364,6 @@
           "description": "The description",
           "metadata": "An NFO file for media servers",
           "lyrics": "The song's lyrics, as LRC when they are timed",
-          "transcript": "A transcript",
           "list_files": "A list's own files, such as tvshow.nfo or an album's cover",
           "playlist": "A list's .m3u"
         }
@@ -19800,19 +19649,16 @@
       },
       "ImagesContainer": {
         "type": "string",
-        "enum": ["auto", "cbz"],
+        "enum": ["auto"],
         "x-values": {
-          "auto": "As served",
-          "cbz": "A comic book archive"
+          "auto": "As served"
         }
       },
       "DocumentsContainer": {
         "type": "string",
-        "enum": ["auto", "pdf", "epub"],
+        "enum": ["auto"],
         "x-values": {
-          "auto": "As served",
-          "pdf": "PDF",
-          "epub": "EPUB"
+          "auto": "As served"
         }
       },
       "AudioBitrate": {
@@ -20787,48 +20633,6 @@
             "allOf": [
               {
                 "description": "A song's lyrics, in a file beside it and in its tags: sends its title, artist and length to lrclib.net, so ask the person before turning it on"
-              }
-            ]
-          },
-          "extras.transcript": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Accepted"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "A transcript: text of what's said, from the site's captions"
-              }
-            ]
-          },
-          "transcript.keep": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Accepted"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for"
               }
             ]
           },
@@ -21922,8 +21726,6 @@
           "extras.description",
           "extras.nfo",
           "extras.lyrics",
-          "extras.transcript",
-          "transcript.keep",
           "extras.listFiles",
           "extras.playlist",
           "subtitles.tracks",
@@ -21999,8 +21801,6 @@
           "extras.description": "The description, as text",
           "extras.nfo": "An NFO file for media servers",
           "extras.lyrics": "A song's lyrics, in a file beside it and in its tags: sends its title, artist and length to lrclib.net, so ask the person before turning it on",
-          "extras.transcript": "A transcript: text of what's said, from the site's captions",
-          "transcript.keep": "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for",
           "extras.listFiles": "A list's own files, such as tvshow.nfo or an album's cover",
           "extras.playlist": "A list's .m3u",
           "subtitles.tracks": "Exactly these subtitle tracks of one item, in place of the languages and sources; turns subtitles on as subtitles.languages does",
@@ -22779,42 +22579,6 @@
             "allOf": [
               {
                 "description": "A song's lyrics, in a file beside it and in its tags: sends its title, artist and length to lrclib.net, so ask the person before turning it on"
-              }
-            ]
-          },
-          "extras.transcript": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Accepted"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "A transcript: text of what's said, from the site's captions"
-              }
-            ]
-          },
-          "transcript.keep": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Accepted"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for"
               }
             ]
           },
@@ -24672,48 +24436,6 @@
               }
             ]
           },
-          "extras.transcript": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Accepted"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "A transcript: text of what's said, from the site's captions"
-              }
-            ]
-          },
-          "transcript.keep": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Accepted"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for"
-              }
-            ]
-          },
           "extras.listFiles": {
             "anyOf": [
               {
@@ -25921,7 +25643,6 @@
           "track_dropped",
           "subtitle_left_out",
           "styles_dropped",
-          "subtitle_too_large",
           "rename_suggested",
           "live_gap",
           "live_gap_ahead",
@@ -26048,7 +25769,6 @@
           "track_dropped": "A {kind} subtitle track was left out: {container} can't hold it",
           "subtitle_left_out": "The {language} subtitles were left out: {why}",
           "styles_dropped": "The {language} subtitles lost their styles in {container}",
-          "subtitle_too_large": "The captions are too large to make a transcript from",
           "rename_suggested": "The name no longer says what {profile} sets",
           "live_gap": "The recording missed {from} to {to}",
           "live_gap_ahead": "Pausing leaves a gap in {count, plural, one {# live recording} other {# live recordings}}",
@@ -26184,7 +25904,6 @@
           "path_too_long",
           "subtitles_missing",
           "subtitle_tracks_gone",
-          "no_speech",
           "section_past_end",
           "section_no_part",
           "engine_error",
@@ -26247,7 +25966,6 @@
           "path_too_long": "The file names can't fit in {path}",
           "subtitles_missing": "No subtitles in the languages asked",
           "subtitle_tracks_gone": "The subtitle tracks picked are gone at the site",
-          "no_speech": "The captions have no words said",
           "section_past_end": "The section starts after the item ends",
           "section_no_part": "This section can't be downloaded alone: {reason}",
           "engine_error": "{engine} failed",
@@ -27840,48 +27558,6 @@
             "allOf": [
               {
                 "description": "A song's lyrics, in a file beside it and in its tags: sends its title, artist and length to lrclib.net, so ask the person before turning it on"
-              }
-            ]
-          },
-          "extras.transcript": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Inherit"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "A transcript: text of what's said, from the site's captions"
-              }
-            ]
-          },
-          "transcript.keep": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Inherit"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for"
               }
             ]
           },
@@ -29579,42 +29255,6 @@
               }
             ]
           },
-          "extras.transcript": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "A transcript: text of what's said, from the site's captions"
-              }
-            ]
-          },
-          "transcript.keep": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for"
-              }
-            ]
-          },
           "extras.listFiles": {
             "anyOf": [
               {
@@ -31073,42 +30713,6 @@
             "allOf": [
               {
                 "description": "A song's lyrics, in a file beside it and in its tags: sends its title, artist and length to lrclib.net, so ask the person before turning it on"
-              }
-            ]
-          },
-          "extras.transcript": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "A transcript: text of what's said, from the site's captions"
-              }
-            ]
-          },
-          "transcript.keep": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for"
               }
             ]
           },
@@ -38703,103 +38307,6 @@
                   },
                   "key": {
                     "type": "string",
-                    "enum": ["related_videos"],
-                    "x-values": {
-                      "related_videos": "List the videos a site relates to a video on its page: a watch page's rows"
-                    }
-                  }
-                },
-                "required": ["_tag", "key"],
-                "additionalProperties": false
-              },
-              "patch": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "anyOf": [
-                      {
-                        "type": "boolean"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "allOf": [
-                      {
-                        "description": "List the videos a site relates to a video on its page: a watch page's rows"
-                      }
-                    ]
-                  },
-                  "adopt": {
-                    "type": "boolean",
-                    "enum": [true],
-                    "x-values": {
-                      "true": "Yes"
-                    }
-                  },
-                  "dismiss": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "additionalProperties": false
-              },
-              "revision": {
-                "type": "string"
-              },
-              "review": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "choice": {
-                      "$ref": "#/$defs/ChoiceKey"
-                    },
-                    "before": {
-                      "x-site-text": true
-                    },
-                    "after": {
-                      "x-site-text": true
-                    },
-                    "saved": {
-                      "type": "object",
-                      "properties": {
-                        "layer": {
-                          "type": "string"
-                        },
-                        "version": {
-                          "$ref": "#/$defs/Pin"
-                        }
-                      },
-                      "required": ["layer", "version"],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": ["choice", "after"],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": ["ref", "patch"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["setting"],
-                    "x-values": {
-                      "setting": "A setting"
-                    }
-                  },
-                  "key": {
-                    "type": "string",
                     "enum": ["incoming_port"],
                     "x-values": {
                       "incoming_port": "The port torrents listen on"
@@ -39552,106 +39059,6 @@
                     "allOf": [
                       {
                         "description": "What each Conversion quality and speed word means on this computer's encoders"
-                      }
-                    ]
-                  },
-                  "adopt": {
-                    "type": "boolean",
-                    "enum": [true],
-                    "x-values": {
-                      "true": "Yes"
-                    }
-                  },
-                  "dismiss": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "additionalProperties": false
-              },
-              "revision": {
-                "type": "string"
-              },
-              "review": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "choice": {
-                      "$ref": "#/$defs/ChoiceKey"
-                    },
-                    "before": {
-                      "x-site-text": true
-                    },
-                    "after": {
-                      "x-site-text": true
-                    },
-                    "saved": {
-                      "type": "object",
-                      "properties": {
-                        "layer": {
-                          "type": "string"
-                        },
-                        "version": {
-                          "$ref": "#/$defs/Pin"
-                        }
-                      },
-                      "required": ["layer", "version"],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": ["choice", "after"],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": ["ref", "patch"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["setting"],
-                    "x-values": {
-                      "setting": "A setting"
-                    }
-                  },
-                  "key": {
-                    "type": "string",
-                    "enum": ["library.look_in"],
-                    "x-values": {
-                      "library.look_in": "Folders Arroxy looks in for moved files"
-                    }
-                  }
-                },
-                "required": ["_tag", "key"],
-                "additionalProperties": false
-              },
-              "patch": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "anyOf": [
-                      {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "allOf": [
-                      {
-                        "description": "Folders Arroxy looks in for moved files"
                       }
                     ]
                   },
@@ -41583,28 +40990,7 @@
               },
               "patch": {
                 "type": "object",
-                "properties": {
-                  "follow": {
-                    "type": "object",
-                    "properties": {
-                      "link": {
-                        "type": "string"
-                      },
-                      "title": {
-                        "type": "string"
-                      }
-                    },
-                    "required": ["link"],
-                    "additionalProperties": false
-                  },
-                  "unfollow": {
-                    "type": "boolean",
-                    "enum": [true],
-                    "x-values": {
-                      "true": "Yes"
-                    }
-                  }
-                },
+                "properties": {},
                 "additionalProperties": false
               },
               "revision": {
@@ -43666,14 +43052,6 @@
               }
             ]
           },
-          "following": {
-            "type": "boolean",
-            "allOf": [
-              {
-                "description": "Followed by the person, or not"
-              }
-            ]
-          },
           "result": {
             "type": "array",
             "items": {
@@ -43709,52 +43087,6 @@
         },
         "additionalProperties": false
       },
-      "PassageWhere": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "allOf": [
-              {
-                "description": "Of these results' transcripts"
-              }
-            ]
-          },
-          "from": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/Offset"
-              },
-              {
-                "description": "Ending after this time, in milliseconds from the start"
-              }
-            ]
-          },
-          "to": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/Offset"
-              },
-              {
-                "description": "Starting before this time, in milliseconds from the start"
-              }
-            ]
-          },
-          "text": {
-            "type": "string",
-            "allOf": [
-              {
-                "description": "Saying these words"
-              }
-            ]
-          }
-        },
-        "required": ["result"],
-        "additionalProperties": false
-      },
       "SettingKey": {
         "type": "string",
         "enum": [
@@ -43775,7 +43107,6 @@
           "connections",
           "start_at_login",
           "remove_done",
-          "related_videos",
           "incoming_port",
           "usage_reports",
           "tools.yt-dlp",
@@ -43784,7 +43115,6 @@
           "site_key.tumblr",
           "encoder",
           "encoders",
-          "library.look_in",
           "pinned_choices",
           "app_menu_entry",
           "music_profile",
@@ -43810,7 +43140,6 @@
           "connections": "Download connections: pieces of one file fetched at once",
           "start_at_login": "Start Arroxy at login",
           "remove_done": "Remove finished downloads from Downloads 5 seconds after they finish; their files stay",
-          "related_videos": "List the videos a site relates to a video on its page: a watch page's rows",
           "incoming_port": "The port torrents listen on",
           "usage_reports": "Send anonymous usage reports. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
           "tools.yt-dlp": "Your own yt-dlp, run instead of Arroxy's",
@@ -43819,7 +43148,6 @@
           "site_key.tumblr": "Your own Tumblr key, used instead of the one gallery-dl shares",
           "encoder": "Whether pictures convert on the graphics card",
           "encoders": "What each Conversion quality and speed word means on this computer's encoders",
-          "library.look_in": "Folders Arroxy looks in for moved files",
           "pinned_choices": "The choices pinned to the top of every choice editor, and the starting ones unpinned",
           "app_menu_entry": "Show Arroxy in the app menu",
           "music_profile": "The profile links to music get, unless their site has one",
@@ -43899,14 +43227,6 @@
           }
         },
         "additionalProperties": false
-      },
-      "CommentOrder": {
-        "type": "string",
-        "enum": ["top", "newest"],
-        "x-values": {
-          "top": "Top comments",
-          "newest": "Newest first"
-        }
       },
       "Ref": {
         "anyOf": [
@@ -44007,23 +43327,6 @@
               },
               "where": {
                 "$ref": "#/$defs/ResultWhere"
-              }
-            },
-            "required": ["_tag", "where"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
-                "enum": ["passage"],
-                "x-values": {
-                  "passage": "A paragraph of a result's transcript"
-                }
-              },
-              "where": {
-                "$ref": "#/$defs/PassageWhere"
               }
             },
             "required": ["_tag", "where"],
@@ -44143,97 +43446,6 @@
               },
               "where": {
                 "$ref": "#/$defs/DeviceWhere"
-              }
-            },
-            "required": ["_tag", "where"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
-                "enum": ["site_page_row"],
-                "x-values": {
-                  "site_page_row": "A row of a site page: a link with what the site shows of it"
-                }
-              },
-              "where": {
-                "type": "object",
-                "properties": {
-                  "page": {
-                    "type": "string",
-                    "allOf": [
-                      {
-                        "description": "The site page, as any link to it may be written"
-                      }
-                    ]
-                  },
-                  "following": {
-                    "type": "boolean",
-                    "enum": [true],
-                    "x-values": {
-                      "true": "Yes"
-                    },
-                    "allOf": [
-                      {
-                        "description": "The followed channels' newest videos"
-                      }
-                    ]
-                  },
-                  "refresh": {
-                    "type": "boolean",
-                    "enum": [true],
-                    "x-values": {
-                      "true": "Yes"
-                    },
-                    "allOf": [
-                      {
-                        "description": "Check the followed channels now"
-                      }
-                    ]
-                  }
-                },
-                "additionalProperties": false
-              }
-            },
-            "required": ["_tag", "where"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
-                "enum": ["site_comment"],
-                "x-values": {
-                  "site_comment": "A comment on a video's page, as the site shows it"
-                }
-              },
-              "where": {
-                "type": "object",
-                "properties": {
-                  "page": {
-                    "type": "string",
-                    "allOf": [
-                      {
-                        "description": "The video's page, as any link to it may be written"
-                      }
-                    ]
-                  },
-                  "order": {
-                    "allOf": [
-                      {
-                        "$ref": "#/$defs/CommentOrder"
-                      },
-                      {
-                        "description": "Top comments first, or the newest"
-                      }
-                    ]
-                  }
-                },
-                "required": ["page"],
-                "additionalProperties": false
               }
             },
             "required": ["_tag", "where"],
@@ -44405,26 +43617,6 @@
             "properties": {
               "_tag": {
                 "type": "string",
-                "enum": ["passage"],
-                "x-values": {
-                  "passage": "A paragraph of a result's transcript"
-                }
-              },
-              "result": {
-                "type": "string"
-              },
-              "at": {
-                "$ref": "#/$defs/Offset"
-              }
-            },
-            "required": ["_tag", "result", "at"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
                 "enum": ["profile"],
                 "x-values": {
                   "profile": "A profile"
@@ -44537,50 +43729,6 @@
               }
             },
             "required": ["_tag", "id"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
-                "enum": ["site_page"],
-                "x-values": {
-                  "site_page": "A page a site shows at an address, read as it is"
-                }
-              },
-              "address": {
-                "type": "string"
-              },
-              "recognize": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              }
-            },
-            "required": ["_tag", "address"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
-                "enum": ["search_suggestions"],
-                "x-values": {
-                  "search_suggestions": "What a site's search box suggests for the words typed"
-                }
-              },
-              "site": {
-                "type": "string"
-              },
-              "words": {
-                "type": "string"
-              }
-            },
-            "required": ["_tag", "site", "words"],
             "additionalProperties": false
           },
           {
@@ -44778,11 +43926,10 @@
       },
       "ActionSort": {
         "type": "string",
-        "enum": ["copy", "in_place", "adds"],
+        "enum": ["copy", "in_place"],
         "x-values": {
           "copy": "A copy made beside the file",
-          "in_place": "The file remade in place, the old one sent to the trash",
-          "adds": "More of what the link has, made beside the file"
+          "in_place": "The file remade in place, the old one sent to the trash"
         }
       },
       "PickRefused": {
@@ -47960,144 +47107,6 @@
             "properties": {
               "code": {
                 "type": "string",
-                "enum": ["follow_channel"],
-                "x-values": {
-                  "follow_channel": "Follow channel"
-                }
-              },
-              "params": {
-                "not": {
-                  "type": "null"
-                }
-              },
-              "message": {
-                "type": "string"
-              },
-              "call": {
-                "$ref": "#/$defs/Call"
-              },
-              "slots": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Slot"
-                }
-              },
-              "reach": {
-                "$ref": "#/$defs/Tally"
-              },
-              "leftOut": {
-                "$ref": "#/$defs/Tally"
-              },
-              "size": {
-                "$ref": "#/$defs/Size"
-              },
-              "confirm": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "deletes": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "changes": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/ChoiceChange"
-                }
-              },
-              "outcome": {
-                "$ref": "#/$defs/ActionSort"
-              },
-              "unavailable": {
-                "$ref": "#/$defs/ResultState"
-              },
-              "refused": {
-                "$ref": "#/$defs/Refused"
-              }
-            },
-            "required": ["code", "message"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "enum": ["unfollow_channel"],
-                "x-values": {
-                  "unfollow_channel": "Unfollow channel"
-                }
-              },
-              "params": {
-                "not": {
-                  "type": "null"
-                }
-              },
-              "message": {
-                "type": "string"
-              },
-              "call": {
-                "$ref": "#/$defs/Call"
-              },
-              "slots": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Slot"
-                }
-              },
-              "reach": {
-                "$ref": "#/$defs/Tally"
-              },
-              "leftOut": {
-                "$ref": "#/$defs/Tally"
-              },
-              "size": {
-                "$ref": "#/$defs/Size"
-              },
-              "confirm": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "deletes": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "changes": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/ChoiceChange"
-                }
-              },
-              "outcome": {
-                "$ref": "#/$defs/ActionSort"
-              },
-              "unavailable": {
-                "$ref": "#/$defs/ResultState"
-              },
-              "refused": {
-                "$ref": "#/$defs/Refused"
-              }
-            },
-            "required": ["code", "message"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
                 "enum": ["pause_downloads"],
                 "x-values": {
                   "pause_downloads": "Pause downloads"
@@ -48850,87 +47859,6 @@
               }
             },
             "required": ["code", "message"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "enum": ["drop_extra"],
-                "x-values": {
-                  "drop_extra": "Don't make {output}"
-                }
-              },
-              "params": {
-                "type": "object",
-                "properties": {
-                  "output": {
-                    "allOf": [
-                      {
-                        "$ref": "#/$defs/OutputCode"
-                      },
-                      {
-                        "description": "The extra not to make"
-                      }
-                    ]
-                  }
-                },
-                "required": ["output"],
-                "additionalProperties": false
-              },
-              "message": {
-                "type": "string"
-              },
-              "call": {
-                "$ref": "#/$defs/Call"
-              },
-              "slots": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Slot"
-                }
-              },
-              "reach": {
-                "$ref": "#/$defs/Tally"
-              },
-              "leftOut": {
-                "$ref": "#/$defs/Tally"
-              },
-              "size": {
-                "$ref": "#/$defs/Size"
-              },
-              "confirm": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "deletes": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "changes": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/ChoiceChange"
-                }
-              },
-              "outcome": {
-                "$ref": "#/$defs/ActionSort"
-              },
-              "unavailable": {
-                "$ref": "#/$defs/ResultState"
-              },
-              "refused": {
-                "$ref": "#/$defs/Refused"
-              }
-            },
-            "required": ["code", "params", "message"],
             "additionalProperties": false
           },
           {
@@ -51051,75 +49979,6 @@
                 "enum": ["find_it"],
                 "x-values": {
                   "find_it": "Find it"
-                }
-              },
-              "params": {
-                "not": {
-                  "type": "null"
-                }
-              },
-              "message": {
-                "type": "string"
-              },
-              "call": {
-                "$ref": "#/$defs/Call"
-              },
-              "slots": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Slot"
-                }
-              },
-              "reach": {
-                "$ref": "#/$defs/Tally"
-              },
-              "leftOut": {
-                "$ref": "#/$defs/Tally"
-              },
-              "size": {
-                "$ref": "#/$defs/Size"
-              },
-              "confirm": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "deletes": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "changes": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/ChoiceChange"
-                }
-              },
-              "outcome": {
-                "$ref": "#/$defs/ActionSort"
-              },
-              "unavailable": {
-                "$ref": "#/$defs/ResultState"
-              },
-              "refused": {
-                "$ref": "#/$defs/Refused"
-              }
-            },
-            "required": ["code", "message"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "enum": ["make_transcript"],
-                "x-values": {
-                  "make_transcript": "Make a transcript"
                 }
               },
               "params": {
@@ -59480,11 +58339,10 @@
       },
       "ActionOutcome": {
         "type": "string",
-        "enum": ["copy", "in_place", "adds", "nothing", "not_built"],
+        "enum": ["copy", "in_place", "nothing", "not_built"],
         "x-values": {
           "copy": "A copy made beside the file",
           "in_place": "The file remade in place, the old one sent to the trash",
-          "adds": "More of what the link has, made beside the file",
           "nothing": "The choices change nothing of the file",
           "not_built": "A remake in place this core can't make yet"
         }
@@ -60297,50 +59155,6 @@
                 "enum": ["no_sound_bitrate"],
                 "x-values": {
                   "no_sound_bitrate": "Used only where the sound is converted to MP3, M4A or Opus"
-                }
-              },
-              "params": {
-                "not": {
-                  "type": "null"
-                }
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": ["code", "message"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "enum": ["no_captions"],
-                "x-values": {
-                  "no_captions": "The site has no captions for this item"
-                }
-              },
-              "params": {
-                "not": {
-                  "type": "null"
-                }
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": ["code", "message"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "enum": ["no_spoken_captions"],
-                "x-values": {
-                  "no_spoken_captions": "No captions in the language it's spoken in"
                 }
               },
               "params": {
@@ -66150,188 +64964,6 @@
             "additionalProperties": false
           },
           "extras.lyrics": {
-            "type": "object",
-            "properties": {
-              "value": {
-                "type": "boolean"
-              },
-              "asked": {
-                "type": "object",
-                "properties": {
-                  "layer": {
-                    "$ref": "#/$defs/LayerCode"
-                  },
-                  "listTask": {
-                    "type": "string"
-                  }
-                },
-                "required": ["layer"],
-                "additionalProperties": false
-              },
-              "layer": {
-                "$ref": "#/$defs/LayerCode"
-              },
-              "listTask": {
-                "type": "string"
-              },
-              "source": {
-                "$ref": "#/$defs/ChoiceSource"
-              },
-              "reason": {
-                "$ref": "#/$defs/Reason"
-              },
-              "setBy": {
-                "$ref": "#/$defs/Stamp"
-              },
-              "step": {
-                "type": "string"
-              },
-              "beneath": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "type": "boolean"
-                  },
-                  "layer": {
-                    "$ref": "#/$defs/LayerCode"
-                  },
-                  "listTask": {
-                    "type": "string"
-                  },
-                  "source": {
-                    "$ref": "#/$defs/ChoiceSource"
-                  }
-                },
-                "required": ["layer", "source"],
-                "additionalProperties": false
-              },
-              "pending": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "subtitles": {
-                "$ref": "#/$defs/Subtitles"
-              },
-              "own": {
-                "type": "object",
-                "properties": {
-                  "later": {
-                    "type": "boolean"
-                  }
-                },
-                "additionalProperties": false
-              },
-              "editable": {
-                "$ref": "#/$defs/Editable"
-              },
-              "inactive": {
-                "$ref": "#/$defs/Inactive"
-              },
-              "refused": {
-                "$ref": "#/$defs/Refused"
-              },
-              "invalid": {
-                "$ref": "#/$defs/InvalidChoice"
-              }
-            },
-            "required": ["layer", "source", "reason"],
-            "additionalProperties": false
-          },
-          "extras.transcript": {
-            "type": "object",
-            "properties": {
-              "value": {
-                "type": "boolean"
-              },
-              "asked": {
-                "type": "object",
-                "properties": {
-                  "layer": {
-                    "$ref": "#/$defs/LayerCode"
-                  },
-                  "listTask": {
-                    "type": "string"
-                  }
-                },
-                "required": ["layer"],
-                "additionalProperties": false
-              },
-              "layer": {
-                "$ref": "#/$defs/LayerCode"
-              },
-              "listTask": {
-                "type": "string"
-              },
-              "source": {
-                "$ref": "#/$defs/ChoiceSource"
-              },
-              "reason": {
-                "$ref": "#/$defs/Reason"
-              },
-              "setBy": {
-                "$ref": "#/$defs/Stamp"
-              },
-              "step": {
-                "type": "string"
-              },
-              "beneath": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "type": "boolean"
-                  },
-                  "layer": {
-                    "$ref": "#/$defs/LayerCode"
-                  },
-                  "listTask": {
-                    "type": "string"
-                  },
-                  "source": {
-                    "$ref": "#/$defs/ChoiceSource"
-                  }
-                },
-                "required": ["layer", "source"],
-                "additionalProperties": false
-              },
-              "pending": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "subtitles": {
-                "$ref": "#/$defs/Subtitles"
-              },
-              "own": {
-                "type": "object",
-                "properties": {
-                  "later": {
-                    "type": "boolean"
-                  }
-                },
-                "additionalProperties": false
-              },
-              "editable": {
-                "$ref": "#/$defs/Editable"
-              },
-              "inactive": {
-                "$ref": "#/$defs/Inactive"
-              },
-              "refused": {
-                "$ref": "#/$defs/Refused"
-              },
-              "invalid": {
-                "$ref": "#/$defs/InvalidChoice"
-              }
-            },
-            "required": ["layer", "source", "reason"],
-            "additionalProperties": false
-          },
-          "transcript.keep": {
             "type": "object",
             "properties": {
               "value": {
@@ -73438,25 +72070,6 @@
                         "properties": {
                           "code": {
                             "type": "string",
-                            "enum": ["no_speech"],
-                            "x-values": {
-                              "no_speech": "The captions have no words said"
-                            }
-                          },
-                          "params": {
-                            "not": {
-                              "type": "null"
-                            }
-                          }
-                        },
-                        "required": ["code"],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
                             "enum": ["section_past_end"],
                             "x-values": {
                               "section_past_end": "The section starts after the item ends"
@@ -77379,25 +75992,6 @@
                         "properties": {
                           "code": {
                             "type": "string",
-                            "enum": ["no_speech"],
-                            "x-values": {
-                              "no_speech": "The captions have no words said"
-                            }
-                          },
-                          "params": {
-                            "not": {
-                              "type": "null"
-                            }
-                          }
-                        },
-                        "required": ["code"],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
                             "enum": ["section_past_end"],
                             "x-values": {
                               "section_past_end": "The section starts after the item ends"
@@ -77578,44 +76172,6 @@
                             "enum": ["deleted"],
                             "x-values": {
                               "deleted": "The result it would join was deleted"
-                            }
-                          },
-                          "params": {
-                            "not": {
-                              "type": "null"
-                            }
-                          }
-                        },
-                        "required": ["code"],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
-                            "enum": ["no_captions"],
-                            "x-values": {
-                              "no_captions": "The site has no captions for this item"
-                            }
-                          },
-                          "params": {
-                            "not": {
-                              "type": "null"
-                            }
-                          }
-                        },
-                        "required": ["code"],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
-                            "enum": ["no_spoken_captions"],
-                            "x-values": {
-                              "no_spoken_captions": "No captions in the language it's spoken in"
                             }
                           },
                           "params": {
@@ -79629,25 +78185,6 @@
                         "properties": {
                           "code": {
                             "type": "string",
-                            "enum": ["no_speech"],
-                            "x-values": {
-                              "no_speech": "The captions have no words said"
-                            }
-                          },
-                          "params": {
-                            "not": {
-                              "type": "null"
-                            }
-                          }
-                        },
-                        "required": ["code"],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
                             "enum": ["section_past_end"],
                             "x-values": {
                               "section_past_end": "The section starts after the item ends"
@@ -80834,66 +79371,6 @@
                 "enum": ["choice"],
                 "x-values": {
                   "choice": "What the user's choices ask for"
-                }
-              },
-              "at": {
-                "$ref": "#/$defs/Instant"
-              },
-              "actions": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Action"
-                }
-              },
-              "needsPerson": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "tool": {
-                "type": "string"
-              },
-              "noInstall": {
-                "$ref": "#/$defs/NoInstall"
-              }
-            },
-            "required": ["code", "params", "message", "id", "cause", "at", "actions"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "enum": ["subtitle_too_large"],
-                "x-values": {
-                  "subtitle_too_large": "The captions are too large to make a transcript from"
-                }
-              },
-              "params": {
-                "type": "object",
-                "properties": {
-                  "language": {
-                    "type": "string",
-                    "x-site-text": true
-                  }
-                },
-                "additionalProperties": false
-              },
-              "message": {
-                "type": "string",
-                "x-site-text": true
-              },
-              "id": {
-                "type": "string"
-              },
-              "cause": {
-                "type": "string",
-                "enum": ["site"],
-                "x-values": {
-                  "site": "What the site serves or allows"
                 }
               },
               "at": {
@@ -87959,25 +86436,6 @@
                         "properties": {
                           "code": {
                             "type": "string",
-                            "enum": ["no_speech"],
-                            "x-values": {
-                              "no_speech": "The captions have no words said"
-                            }
-                          },
-                          "params": {
-                            "not": {
-                              "type": "null"
-                            }
-                          }
-                        },
-                        "required": ["code"],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
                             "enum": ["section_past_end"],
                             "x-values": {
                               "section_past_end": "The section starts after the item ends"
@@ -91061,8 +89519,6 @@
           "cancel",
           "retry",
           "check_again",
-          "follow_channel",
-          "unfollow_channel",
           "pause_downloads",
           "resume_downloads",
           "resume_all",
@@ -91074,7 +89530,6 @@
           "seed_again",
           "stop_seeding",
           "end_recording",
-          "drop_extra",
           "discard",
           "accept",
           "answer",
@@ -91105,7 +89560,6 @@
           "show_folder",
           "open_file",
           "find_it",
-          "make_transcript",
           "pick_result_file",
           "use_this_file",
           "convert_it",
@@ -91227,8 +89681,6 @@
           "cancel": "Cancel",
           "retry": "Retry",
           "check_again": "Check again",
-          "follow_channel": "Follow channel",
-          "unfollow_channel": "Unfollow channel",
           "pause_downloads": "Pause downloads",
           "resume_downloads": "Resume downloads",
           "resume_all": "Resume all",
@@ -91240,7 +89692,6 @@
           "seed_again": "Seed again",
           "stop_seeding": "Stop seeding",
           "end_recording": "End the recording now",
-          "drop_extra": "Don't make {output}",
           "discard": "Discard",
           "accept": "Accept",
           "answer": "Answer",
@@ -91271,7 +89722,6 @@
           "show_folder": "Show {path}",
           "open_file": "Open it",
           "find_it": "Find it",
-          "make_transcript": "Make a transcript",
           "pick_result_file": "Point at the file",
           "use_this_file": "Use {path}",
           "convert_it": "Convert it",
@@ -98754,54 +97204,6 @@
             "properties": {
               "code": {
                 "type": "string",
-                "enum": ["no_speech"],
-                "x-values": {
-                  "no_speech": "The captions have no words said"
-                }
-              },
-              "params": {
-                "not": {
-                  "type": "null"
-                }
-              },
-              "message": {
-                "type": "string"
-              },
-              "cause": {
-                "type": "string",
-                "enum": ["site"],
-                "x-values": {
-                  "site": "What the site serves or allows"
-                }
-              },
-              "movedBy": {
-                "type": "string",
-                "enum": ["person"],
-                "x-values": {
-                  "person": "Waits for a person"
-                }
-              },
-              "at": {
-                "$ref": "#/$defs/Instant"
-              },
-              "step": {
-                "type": "string"
-              },
-              "actions": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Action"
-                }
-              }
-            },
-            "required": ["code", "message", "cause", "movedBy", "at", "actions"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
                 "enum": ["section_past_end"],
                 "x-values": {
                   "section_past_end": "The section starts after the item ends"
@@ -104581,7 +102983,6 @@
           "epoch",
           "steps",
           "outputs",
-          "transcript",
           "result",
           "picked",
           "size",
@@ -104629,7 +103030,6 @@
           "epoch": "Its epoch field",
           "steps": "Its steps field",
           "outputs": "Its outputs field",
-          "transcript": "Its transcript field",
           "result": "Its result field",
           "picked": "Its picked field",
           "size": "Its size field",
@@ -104873,10 +103273,7 @@
           "leftOut",
           "made",
           "task",
-          "from",
-          "transcripts",
-          "transcriptChecked",
-          "hits"
+          "from"
         ],
         "x-values": {
           "message": "Its message field",
@@ -104898,24 +103295,7 @@
           "leftOut": "Its leftOut field",
           "made": "Its made field",
           "task": "Its task field",
-          "from": "Its from field",
-          "transcripts": "Its transcripts field",
-          "transcriptChecked": "Its transcriptChecked field",
-          "hits": "Its hits field"
-        }
-      },
-      "PassageField": {
-        "type": "string",
-        "enum": ["message", "notices", "actions", "result", "at", "end", "text", "matches"],
-        "x-values": {
-          "message": "Its message field",
-          "notices": "Its notices field",
-          "actions": "Its actions field",
-          "result": "Its result field",
-          "at": "Its at field",
-          "end": "Its end field",
-          "text": "Its text field",
-          "matches": "Its matches field"
+          "from": "Its from field"
         }
       },
       "ProfileField": {
@@ -105089,52 +103469,6 @@
           "paired": "Its paired field",
           "lastSeen": "Its lastSeen field",
           "lacking": "Its lacking field"
-        }
-      },
-      "SitePageField": {
-        "type": "string",
-        "enum": [
-          "message",
-          "notices",
-          "actions",
-          "viewable",
-          "reason",
-          "kind",
-          "canonical",
-          "header",
-          "item",
-          "followingSince",
-          "rows",
-          "next",
-          "unread",
-          "problem"
-        ],
-        "x-values": {
-          "message": "Its message field",
-          "notices": "Its notices field",
-          "actions": "Its actions field",
-          "viewable": "Its viewable field",
-          "reason": "Its reason field",
-          "kind": "Its kind field",
-          "canonical": "Its canonical field",
-          "header": "Its header field",
-          "item": "Its item field",
-          "followingSince": "Its followingSince field",
-          "rows": "Its rows field",
-          "next": "Its next field",
-          "unread": "Its unread field",
-          "problem": "Its problem field"
-        }
-      },
-      "SearchSuggestionsField": {
-        "type": "string",
-        "enum": ["message", "notices", "actions", "suggestions", "problem"],
-        "x-values": {
-          "message": "Its message field",
-          "notices": "Its notices field",
-          "actions": "Its actions field",
-          "suggestions": "Its suggestions field",
-          "problem": "Its problem field"
         }
       },
       "SchemaField": {
@@ -105723,56 +104057,6 @@
                 "properties": {
                   "_tag": {
                     "type": "string",
-                    "enum": ["passage"],
-                    "x-values": {
-                      "passage": "A paragraph of a result's transcript"
-                    }
-                  },
-                  "result": {
-                    "type": "string"
-                  },
-                  "at": {
-                    "$ref": "#/$defs/Offset"
-                  }
-                },
-                "required": ["_tag", "result", "at"],
-                "additionalProperties": false,
-                "allOf": [
-                  {
-                    "description": "The record to read: its ref, as an answer or describe gives it"
-                  }
-                ]
-              },
-              "fields": {
-                "type": "array",
-                "items": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/PassageField"
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                },
-                "allOf": [
-                  {
-                    "description": "Only these fields of the record, or parts of them by a dotted path such as state.question.prompts"
-                  }
-                ]
-              }
-            },
-            "required": ["ref"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
                     "enum": ["profile"],
                     "x-values": {
                       "profile": "A profile"
@@ -106078,110 +104362,6 @@
                   "anyOf": [
                     {
                       "$ref": "#/$defs/DeviceField"
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                },
-                "allOf": [
-                  {
-                    "description": "Only these fields of the record, or parts of them by a dotted path such as state.question.prompts"
-                  }
-                ]
-              }
-            },
-            "required": ["ref"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["site_page"],
-                    "x-values": {
-                      "site_page": "A page a site shows at an address, read as it is"
-                    }
-                  },
-                  "address": {
-                    "type": "string"
-                  },
-                  "recognize": {
-                    "type": "boolean",
-                    "enum": [true],
-                    "x-values": {
-                      "true": "Yes"
-                    }
-                  }
-                },
-                "required": ["_tag", "address"],
-                "additionalProperties": false,
-                "allOf": [
-                  {
-                    "description": "The record to read: its ref, as an answer or describe gives it"
-                  }
-                ]
-              },
-              "fields": {
-                "type": "array",
-                "items": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/SitePageField"
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                },
-                "allOf": [
-                  {
-                    "description": "Only these fields of the record, or parts of them by a dotted path such as state.question.prompts"
-                  }
-                ]
-              }
-            },
-            "required": ["ref"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["search_suggestions"],
-                    "x-values": {
-                      "search_suggestions": "What a site's search box suggests for the words typed"
-                    }
-                  },
-                  "site": {
-                    "type": "string"
-                  },
-                  "words": {
-                    "type": "string"
-                  }
-                },
-                "required": ["_tag", "site", "words"],
-                "additionalProperties": false,
-                "allOf": [
-                  {
-                    "description": "The record to read: its ref, as an answer or describe gives it"
-                  }
-                ]
-              },
-              "fields": {
-                "type": "array",
-                "items": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/SearchSuggestionsField"
                     },
                     {
                       "type": "string"
@@ -106667,7 +104847,6 @@
           "listed",
           "item",
           "result",
-          "passage",
           "profile",
           "profile_group",
           "defaults",
@@ -106676,10 +104855,6 @@
           "site",
           "device",
           "schema",
-          "site_page",
-          "site_page_row",
-          "site_comment",
-          "search_suggestions",
           "thumbnail",
           "lyrics",
           "diagnostics",
@@ -106698,7 +104873,6 @@
           "listed": "An entry a question lists",
           "item": "An item",
           "result": "A result",
-          "passage": "A passage of a transcript",
           "profile": "A profile",
           "profile_group": "A group of profiles",
           "defaults": "The user's defaults",
@@ -106707,10 +104881,6 @@
           "site": "A site's own settings",
           "device": "A device",
           "schema": "The served contract",
-          "site_page": "A page a site shows at an address",
-          "site_page_row": "A row of a site page",
-          "site_comment": "A comment on a video's page",
-          "search_suggestions": "What a site's search box suggests",
           "thumbnail": "An item's thumbnail",
           "lyrics": "A song's lyrics",
           "diagnostics": "What a person sends to get help",
@@ -109338,25 +107508,6 @@
                                   "properties": {
                                     "code": {
                                       "type": "string",
-                                      "enum": ["no_speech"],
-                                      "x-values": {
-                                        "no_speech": "The captions have no words said"
-                                      }
-                                    },
-                                    "params": {
-                                      "not": {
-                                        "type": "null"
-                                      }
-                                    }
-                                  },
-                                  "required": ["code"],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "code": {
-                                      "type": "string",
                                       "enum": ["section_past_end"],
                                       "x-values": {
                                         "section_past_end": "The section starts after the item ends"
@@ -111994,25 +110145,6 @@
                                   "properties": {
                                     "code": {
                                       "type": "string",
-                                      "enum": ["no_speech"],
-                                      "x-values": {
-                                        "no_speech": "The captions have no words said"
-                                      }
-                                    },
-                                    "params": {
-                                      "not": {
-                                        "type": "null"
-                                      }
-                                    }
-                                  },
-                                  "required": ["code"],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "code": {
-                                      "type": "string",
                                       "enum": ["section_past_end"],
                                       "x-values": {
                                         "section_past_end": "The section starts after the item ends"
@@ -112992,14 +111124,13 @@
       },
       "ActionDid": {
         "type": "string",
-        "enum": ["trim", "extract_audio", "convert", "loudness", "split", "make_transcript"],
+        "enum": ["trim", "extract_audio", "convert", "loudness", "split"],
         "x-values": {
           "trim": "Cuts a stretch of the media",
           "extract_audio": "Keeps the sound alone",
           "convert": "Converts the picture to another codec",
           "loudness": "Evens the loudness by adjusting the sound",
-          "split": "Splits it into a file for each chapter",
-          "make_transcript": "Adds the transcript of what is said, changing no file"
+          "split": "Splits it into a file for each chapter"
         }
       },
       "TaskSummary": {
@@ -114143,42 +112274,6 @@
               }
             ]
           },
-          "extras.transcript": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Accepted"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "A transcript: text of what's said, from the site's captions"
-              }
-            ]
-          },
-          "transcript.keep": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Accepted"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for"
-              }
-            ]
-          },
           "extras.listFiles": {
             "anyOf": [
               {
@@ -115106,23 +113201,6 @@
         },
         "additionalProperties": false
       },
-      "TranscriptSource": {
-        "type": "string",
-        "enum": ["uploaded", "automatic"],
-        "x-values": {
-          "uploaded": "The uploader's captions",
-          "automatic": "The site's automatic captions"
-        }
-      },
-      "TranscriptMissing": {
-        "type": "string",
-        "enum": ["no_captions", "no_spoken_captions", "captions_not_sent"],
-        "x-values": {
-          "no_captions": "The site has no captions for this item",
-          "no_spoken_captions": "No captions in the language it's spoken in",
-          "captions_not_sent": "The site didn't send its captions; try again later"
-        }
-      },
       "ProfileLayer": {
         "type": "object",
         "properties": {
@@ -115776,42 +113854,6 @@
             "allOf": [
               {
                 "description": "A song's lyrics, in a file beside it and in its tags: sends its title, artist and length to lrclib.net, so ask the person before turning it on"
-              }
-            ]
-          },
-          "extras.transcript": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Inherit"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "A transcript: text of what's said, from the site's captions"
-              }
-            ]
-          },
-          "transcript.keep": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              },
-              {
-                "$ref": "#/$defs/Inherit"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for"
               }
             ]
           },
@@ -116651,7 +114693,6 @@
           "share",
           "audio",
           "subtitles",
-          "transcript",
           "everything",
           "images",
           "documents",
@@ -116673,7 +114714,6 @@
           "share": "For sharing",
           "audio": "Audio only",
           "subtitles": "Subtitles only",
-          "transcript": "Transcript",
           "everything": "Everything",
           "images": "Images",
           "documents": "Documents",
@@ -117469,52 +115509,6 @@
             "additionalProperties": false
           },
           "extras.lyrics": {
-            "type": "object",
-            "properties": {
-              "value": {
-                "anyOf": [
-                  {
-                    "type": "boolean"
-                  },
-                  {
-                    "$ref": "#/$defs/AskValue"
-                  },
-                  {
-                    "$ref": "#/$defs/Inherit"
-                  }
-                ]
-              },
-              "source": {
-                "$ref": "#/$defs/ChoiceSource"
-              }
-            },
-            "required": ["value", "source"],
-            "additionalProperties": false
-          },
-          "extras.transcript": {
-            "type": "object",
-            "properties": {
-              "value": {
-                "anyOf": [
-                  {
-                    "type": "boolean"
-                  },
-                  {
-                    "$ref": "#/$defs/AskValue"
-                  },
-                  {
-                    "$ref": "#/$defs/Inherit"
-                  }
-                ]
-              },
-              "source": {
-                "$ref": "#/$defs/ChoiceSource"
-              }
-            },
-            "required": ["value", "source"],
-            "additionalProperties": false
-          },
-          "transcript.keep": {
             "type": "object",
             "properties": {
               "value": {
@@ -119100,36 +117094,6 @@
               }
             ]
           },
-          "extras.transcript": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "A transcript: text of what's said, from the site's captions"
-              }
-            ]
-          },
-          "transcript.keep": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for"
-              }
-            ]
-          },
           "extras.listFiles": {
             "anyOf": [
               {
@@ -120405,36 +118369,6 @@
               }
             ]
           },
-          "extras.transcript": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "A transcript: text of what's said, from the site's captions"
-              }
-            ]
-          },
-          "transcript.keep": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "$ref": "#/$defs/AskValue"
-              }
-            ],
-            "allOf": [
-              {
-                "description": "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for"
-              }
-            ]
-          },
           "extras.listFiles": {
             "anyOf": [
               {
@@ -121299,95 +119233,6 @@
           "image/avif": "An AVIF image"
         }
       },
-      "NoPageReason": {
-        "type": "string",
-        "enum": ["no_page", "music", "short"],
-        "x-values": {
-          "no_page": "The address names no page Arroxy reads",
-          "music": "A YouTube Music page",
-          "short": "A Short's own page"
-        }
-      },
-      "SitePageKind": {
-        "type": "string",
-        "enum": ["search", "channel", "playlist", "watch"],
-        "x-values": {
-          "search": "Search results",
-          "channel": "A channel's tab",
-          "playlist": "A playlist",
-          "watch": "A video's page"
-        }
-      },
-      "SearchType": {
-        "type": "string",
-        "enum": ["video", "channel", "playlist"],
-        "x-values": {
-          "video": "Videos",
-          "channel": "Channels",
-          "playlist": "Playlists"
-        }
-      },
-      "SearchUploaded": {
-        "type": "string",
-        "enum": ["today", "week", "month", "year"],
-        "x-values": {
-          "today": "Today",
-          "week": "This week",
-          "month": "This month",
-          "year": "This year"
-        }
-      },
-      "SearchDuration": {
-        "type": "string",
-        "enum": ["under_3", "3_to_20", "over_20"],
-        "x-values": {
-          "under_3": "Under 3 minutes",
-          "3_to_20": "3 to 20 minutes",
-          "over_20": "Over 20 minutes"
-        }
-      },
-      "SearchFeature": {
-        "type": "string",
-        "enum": ["live", "4k", "hd", "subtitles", "creative_commons", "hdr"],
-        "x-values": {
-          "live": "Live",
-          "4k": "4K",
-          "hd": "HD",
-          "subtitles": "Subtitles",
-          "creative_commons": "Creative Commons",
-          "hdr": "HDR"
-        }
-      },
-      "SearchOrder": {
-        "type": "string",
-        "enum": ["relevance", "popularity"],
-        "x-values": {
-          "relevance": "By relevance",
-          "popularity": "By popularity"
-        }
-      },
-      "SitePageRowKind": {
-        "type": "string",
-        "enum": ["video", "live", "upcoming", "channel", "playlist"],
-        "x-values": {
-          "video": "A video",
-          "live": "A live stream",
-          "upcoming": "A premiere or stream that hasn't started",
-          "channel": "A channel",
-          "playlist": "A playlist"
-        }
-      },
-      "RowHave": {
-        "type": "string",
-        "enum": ["downloaded", "downloading", "queued", "paused", "none"],
-        "x-values": {
-          "downloaded": "The library has a result of it",
-          "downloading": "A task of it is downloading",
-          "queued": "A task of it waits its turn",
-          "paused": "A task of it is paused",
-          "none": "Neither"
-        }
-      },
       "SetupKind": {
         "type": "string",
         "enum": ["first", "update"],
@@ -121908,16 +119753,6 @@
                   "required": ["output", "required", "state", "files"],
                   "additionalProperties": false
                 }
-              },
-              "transcript": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "$ref": "#/$defs/RecordedState"
-                  }
-                },
-                "required": ["state"],
-                "additionalProperties": false
               },
               "result": {
                 "type": "object",
@@ -124030,100 +121865,6 @@
                 },
                 "required": ["results", "set"],
                 "additionalProperties": false
-              },
-              "transcripts": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "source": {
-                      "$ref": "#/$defs/TranscriptSource"
-                    },
-                    "language": {
-                      "type": "string",
-                      "x-site-text": true
-                    },
-                    "inSpokenLanguage": {
-                      "type": "boolean"
-                    },
-                    "made": {
-                      "$ref": "#/$defs/Instant"
-                    },
-                    "current": {
-                      "type": "boolean"
-                    },
-                    "duration": {
-                      "$ref": "#/$defs/Offset"
-                    }
-                  },
-                  "required": ["source", "inSpokenLanguage", "made", "current", "duration"],
-                  "additionalProperties": false
-                }
-              },
-              "transcriptChecked": {
-                "type": "object",
-                "properties": {
-                  "reason": {
-                    "$ref": "#/$defs/TranscriptMissing"
-                  },
-                  "at": {
-                    "$ref": "#/$defs/Instant"
-                  }
-                },
-                "required": ["reason", "at"],
-                "additionalProperties": false
-              },
-              "hits": {
-                "type": "object",
-                "properties": {
-                  "count": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "top": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "at": {
-                          "$ref": "#/$defs/Offset"
-                        },
-                        "end": {
-                          "$ref": "#/$defs/Offset"
-                        },
-                        "text": {
-                          "type": "string",
-                          "x-site-text": true
-                        },
-                        "matches": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "from": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              },
-                              "to": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              }
-                            },
-                            "required": ["from", "to"],
-                            "additionalProperties": false
-                          }
-                        }
-                      },
-                      "required": ["at", "end", "text", "matches"],
-                      "additionalProperties": false
-                    }
-                  }
-                },
-                "required": ["count", "top"],
-                "additionalProperties": false
               }
             },
             "required": [
@@ -124142,119 +121883,7 @@
               "files",
               "formats",
               "leftOut",
-              "made",
-              "transcripts"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
-                "enum": ["passage"],
-                "x-values": {
-                  "passage": "A paragraph of a result's transcript"
-                }
-              },
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["passage"],
-                    "x-values": {
-                      "passage": "A paragraph of a result's transcript"
-                    }
-                  },
-                  "result": {
-                    "type": "string"
-                  },
-                  "at": {
-                    "$ref": "#/$defs/Offset"
-                  }
-                },
-                "required": ["_tag", "result", "at"],
-                "additionalProperties": false
-              },
-              "revision": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string",
-                "x-site-text": true
-              },
-              "notices": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Notice"
-                }
-              },
-              "actions": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Action"
-                }
-              },
-              "result": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["result"],
-                    "x-values": {
-                      "result": "A result in the library"
-                    }
-                  },
-                  "id": {
-                    "type": "string"
-                  }
-                },
-                "required": ["_tag", "id"],
-                "additionalProperties": false
-              },
-              "at": {
-                "$ref": "#/$defs/Offset"
-              },
-              "end": {
-                "$ref": "#/$defs/Offset"
-              },
-              "text": {
-                "type": "string",
-                "x-site-text": true
-              },
-              "matches": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "from": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "to": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": ["from", "to"],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": [
-              "_tag",
-              "ref",
-              "revision",
-              "message",
-              "notices",
-              "actions",
-              "result",
-              "at",
-              "end",
-              "text"
+              "made"
             ],
             "additionalProperties": false
           },
@@ -127747,166 +125376,6 @@
                   },
                   "key": {
                     "type": "string",
-                    "enum": ["related_videos"],
-                    "x-values": {
-                      "related_videos": "List the videos a site relates to a video on its page: a watch page's rows"
-                    }
-                  }
-                },
-                "required": ["_tag", "key"],
-                "additionalProperties": false
-              },
-              "revision": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "notices": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Notice"
-                }
-              },
-              "actions": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Action"
-                }
-              },
-              "spec": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "type": "boolean",
-                    "allOf": [
-                      {
-                        "description": "List the videos a site relates to a video on its page: a watch page's rows"
-                      }
-                    ]
-                  }
-                },
-                "additionalProperties": false
-              },
-              "managedBy": {
-                "type": "string"
-              },
-              "shipped": {
-                "type": "boolean"
-              },
-              "unset": {
-                "$ref": "#/$defs/UnsetMeaning"
-              },
-              "userSet": {
-                "type": "boolean"
-              },
-              "notBuilt": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "unsupported": {
-                "$ref": "#/$defs/SettingUnsupported"
-              },
-              "computer": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["direct"],
-                        "x-values": {
-                          "direct": "Go out directly"
-                        }
-                      }
-                    },
-                    "required": ["_tag"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["proxy"],
-                        "x-values": {
-                          "proxy": "Go out through a proxy"
-                        }
-                      },
-                      "url": {
-                        "type": "string"
-                      }
-                    },
-                    "required": ["_tag", "url"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["script"],
-                        "x-values": {
-                          "script": "A proxy set by a script, which Arroxy can't follow, so it goes out directly"
-                        }
-                      }
-                    },
-                    "required": ["_tag"],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "pending": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "values": {
-                "type": "array",
-                "items": {
-                  "type": "boolean"
-                }
-              }
-            },
-            "required": [
-              "_tag",
-              "ref",
-              "revision",
-              "message",
-              "notices",
-              "actions",
-              "spec",
-              "userSet"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
-                "enum": ["setting"],
-                "x-values": {
-                  "setting": "A setting"
-                }
-              },
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["setting"],
-                    "x-values": {
-                      "setting": "A setting"
-                    }
-                  },
-                  "key": {
-                    "type": "string",
                     "enum": ["incoming_port"],
                     "x-values": {
                       "incoming_port": "The port torrents listen on"
@@ -129277,175 +126746,6 @@
                     },
                     "required": ["encoder"],
                     "additionalProperties": false
-                  }
-                }
-              }
-            },
-            "required": [
-              "_tag",
-              "ref",
-              "revision",
-              "message",
-              "notices",
-              "actions",
-              "spec",
-              "userSet"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
-                "enum": ["setting"],
-                "x-values": {
-                  "setting": "A setting"
-                }
-              },
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["setting"],
-                    "x-values": {
-                      "setting": "A setting"
-                    }
-                  },
-                  "key": {
-                    "type": "string",
-                    "enum": ["library.look_in"],
-                    "x-values": {
-                      "library.look_in": "Folders Arroxy looks in for moved files"
-                    }
-                  }
-                },
-                "required": ["_tag", "key"],
-                "additionalProperties": false
-              },
-              "revision": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "notices": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Notice"
-                }
-              },
-              "actions": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Action"
-                }
-              },
-              "spec": {
-                "type": "object",
-                "properties": {
-                  "value": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "allOf": [
-                      {
-                        "description": "Folders Arroxy looks in for moved files"
-                      }
-                    ]
-                  }
-                },
-                "additionalProperties": false
-              },
-              "managedBy": {
-                "type": "string"
-              },
-              "shipped": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "unset": {
-                "$ref": "#/$defs/UnsetMeaning"
-              },
-              "userSet": {
-                "type": "boolean"
-              },
-              "notBuilt": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "unsupported": {
-                "$ref": "#/$defs/SettingUnsupported"
-              },
-              "computer": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["direct"],
-                        "x-values": {
-                          "direct": "Go out directly"
-                        }
-                      }
-                    },
-                    "required": ["_tag"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["proxy"],
-                        "x-values": {
-                          "proxy": "Go out through a proxy"
-                        }
-                      },
-                      "url": {
-                        "type": "string"
-                      }
-                    },
-                    "required": ["_tag", "url"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["script"],
-                        "x-values": {
-                          "script": "A proxy set by a script, which Arroxy can't follow, so it goes out directly"
-                        }
-                      }
-                    },
-                    "required": ["_tag"],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "pending": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "values": {
-                "type": "array",
-                "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
                   }
                 }
               }
@@ -131567,860 +128867,6 @@
             "properties": {
               "_tag": {
                 "type": "string",
-                "enum": ["site_page"],
-                "x-values": {
-                  "site_page": "A page a site shows at an address, read as it is"
-                }
-              },
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["site_page"],
-                    "x-values": {
-                      "site_page": "A page a site shows at an address, read as it is"
-                    }
-                  },
-                  "address": {
-                    "type": "string"
-                  },
-                  "recognize": {
-                    "type": "boolean",
-                    "enum": [true],
-                    "x-values": {
-                      "true": "Yes"
-                    }
-                  }
-                },
-                "required": ["_tag", "address"],
-                "additionalProperties": false
-              },
-              "revision": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "notices": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Notice"
-                }
-              },
-              "actions": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Action"
-                }
-              },
-              "viewable": {
-                "type": "boolean"
-              },
-              "reason": {
-                "$ref": "#/$defs/NoPageReason"
-              },
-              "kind": {
-                "$ref": "#/$defs/SitePageKind"
-              },
-              "canonical": {
-                "type": "string"
-              },
-              "header": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["search"],
-                        "x-values": {
-                          "search": "Search results"
-                        }
-                      },
-                      "words": {
-                        "type": "string"
-                      },
-                      "filters": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "$ref": "#/$defs/SearchType"
-                          },
-                          "uploaded": {
-                            "$ref": "#/$defs/SearchUploaded"
-                          },
-                          "duration": {
-                            "$ref": "#/$defs/SearchDuration"
-                          },
-                          "features": {
-                            "type": "array",
-                            "items": {
-                              "$ref": "#/$defs/SearchFeature"
-                            }
-                          },
-                          "order": {
-                            "$ref": "#/$defs/SearchOrder"
-                          }
-                        },
-                        "additionalProperties": false
-                      },
-                      "estimated": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    "required": ["_tag", "words", "filters"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["channel"],
-                        "x-values": {
-                          "channel": "A channel's page"
-                        }
-                      },
-                      "title": {
-                        "type": "string",
-                        "x-site-text": true
-                      },
-                      "link": {
-                        "type": "string",
-                        "x-site-text": true
-                      },
-                      "handle": {
-                        "type": "string",
-                        "x-site-text": true
-                      },
-                      "subscribers": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      },
-                      "description": {
-                        "type": "string",
-                        "x-site-text": true
-                      },
-                      "tab": {
-                        "type": "string"
-                      },
-                      "tabs": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      }
-                    },
-                    "required": ["_tag", "title", "link", "tab", "tabs"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["playlist"],
-                        "x-values": {
-                          "playlist": "A playlist's page"
-                        }
-                      },
-                      "title": {
-                        "type": "string",
-                        "x-site-text": true
-                      },
-                      "owner": {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "x-site-text": true
-                          },
-                          "link": {
-                            "type": "string",
-                            "x-site-text": true
-                          }
-                        },
-                        "required": ["name"],
-                        "additionalProperties": false
-                      },
-                      "count": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      },
-                      "updated": {
-                        "type": "string",
-                        "x-site-text": true
-                      },
-                      "description": {
-                        "type": "string",
-                        "x-site-text": true
-                      }
-                    },
-                    "required": ["_tag", "title"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["watch"],
-                        "x-values": {
-                          "watch": "A video's page"
-                        }
-                      },
-                      "title": {
-                        "type": "string",
-                        "x-site-text": true
-                      },
-                      "channel": {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "x-site-text": true
-                          },
-                          "link": {
-                            "type": "string",
-                            "x-site-text": true
-                          }
-                        },
-                        "required": ["name"],
-                        "additionalProperties": false
-                      },
-                      "published": {
-                        "type": "string",
-                        "x-site-text": true
-                      },
-                      "views": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      },
-                      "description": {
-                        "type": "string",
-                        "x-site-text": true
-                      },
-                      "chapters": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "title": {
-                              "type": "string",
-                              "x-site-text": true
-                            },
-                            "start": {
-                              "type": "number"
-                            }
-                          },
-                          "required": ["title", "start"],
-                          "additionalProperties": false
-                        }
-                      },
-                      "live": {
-                        "type": "boolean"
-                      },
-                      "starts": {
-                        "type": "string",
-                        "x-site-text": true
-                      }
-                    },
-                    "required": ["_tag", "title", "chapters", "live"],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "item": {
-                "$ref": "#/$defs/ItemKey"
-              },
-              "followingSince": {
-                "$ref": "#/$defs/Instant"
-              },
-              "rows": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "$ref": "#/$defs/SitePageRowKind"
-                    },
-                    "link": {
-                      "type": "string",
-                      "x-site-text": true
-                    },
-                    "item": {
-                      "$ref": "#/$defs/ItemKey"
-                    },
-                    "title": {
-                      "type": "string",
-                      "x-site-text": true
-                    },
-                    "channel": {
-                      "type": "object",
-                      "properties": {
-                        "name": {
-                          "type": "string",
-                          "x-site-text": true
-                        },
-                        "link": {
-                          "type": "string",
-                          "x-site-text": true
-                        }
-                      },
-                      "required": ["name"],
-                      "additionalProperties": false
-                    },
-                    "length": {
-                      "type": "number"
-                    },
-                    "published": {
-                      "type": "string",
-                      "x-site-text": true
-                    },
-                    "views": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "count": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "description": {
-                      "type": "string",
-                      "x-site-text": true
-                    },
-                    "have": {
-                      "$ref": "#/$defs/RowHave"
-                    }
-                  },
-                  "required": ["kind", "link", "title"],
-                  "additionalProperties": false
-                }
-              },
-              "next": {
-                "type": "string"
-              },
-              "unread": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "problem": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["comments_off"],
-                        "x-values": {
-                          "comments_off": "A video whose channel turned its comments off"
-                        }
-                      }
-                    },
-                    "required": ["_tag"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["unreadable"],
-                        "x-values": {
-                          "unreadable": "A page the site changed, which the reader can't read"
-                        }
-                      },
-                      "version": {
-                        "type": "string"
-                      }
-                    },
-                    "required": ["_tag", "version"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["gone"],
-                        "x-values": {
-                          "gone": "A page the site says is removed, or private"
-                        }
-                      },
-                      "text": {
-                        "type": "string",
-                        "x-site-text": true
-                      },
-                      "private": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": ["_tag", "text", "private"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["held"],
-                        "x-values": {
-                          "held": "Held by its step's hold"
-                        }
-                      },
-                      "hold": {
-                        "$ref": "#/$defs/Hold"
-                      }
-                    },
-                    "required": ["_tag", "hold"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["empty"],
-                        "x-values": {
-                          "empty": "An answer that held nothing"
-                        }
-                      }
-                    },
-                    "required": ["_tag"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["route"],
-                        "x-values": {
-                          "route": "The route is down"
-                        }
-                      }
-                    },
-                    "required": ["_tag"],
-                    "additionalProperties": false
-                  }
-                ]
-              }
-            },
-            "required": [
-              "_tag",
-              "ref",
-              "revision",
-              "message",
-              "notices",
-              "actions",
-              "viewable",
-              "rows",
-              "unread"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
-                "enum": ["site_page_row"],
-                "x-values": {
-                  "site_page_row": "A row of a site page: a link with what the site shows of it"
-                }
-              },
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["site_page_row"],
-                    "x-values": {
-                      "site_page_row": "A row of a site page: a link with what the site shows of it"
-                    }
-                  },
-                  "page": {
-                    "type": "string"
-                  },
-                  "link": {
-                    "type": "string"
-                  }
-                },
-                "required": ["_tag", "page", "link"],
-                "additionalProperties": false
-              },
-              "revision": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "notices": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Notice"
-                }
-              },
-              "actions": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Action"
-                }
-              },
-              "kind": {
-                "$ref": "#/$defs/SitePageRowKind"
-              },
-              "link": {
-                "type": "string",
-                "x-site-text": true
-              },
-              "item": {
-                "$ref": "#/$defs/ItemKey"
-              },
-              "title": {
-                "type": "string",
-                "x-site-text": true
-              },
-              "channel": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "x-site-text": true
-                  },
-                  "link": {
-                    "type": "string",
-                    "x-site-text": true
-                  }
-                },
-                "required": ["name"],
-                "additionalProperties": false
-              },
-              "length": {
-                "type": "number"
-              },
-              "published": {
-                "type": "string",
-                "x-site-text": true
-              },
-              "views": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "count": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "description": {
-                "type": "string",
-                "x-site-text": true
-              },
-              "have": {
-                "$ref": "#/$defs/RowHave"
-              }
-            },
-            "required": [
-              "_tag",
-              "ref",
-              "revision",
-              "message",
-              "notices",
-              "actions",
-              "kind",
-              "link",
-              "title"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
-                "enum": ["site_comment"],
-                "x-values": {
-                  "site_comment": "A comment on a video's page, as the site shows it"
-                }
-              },
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["site_comment"],
-                    "x-values": {
-                      "site_comment": "A comment on a video's page, as the site shows it"
-                    }
-                  },
-                  "page": {
-                    "type": "string"
-                  },
-                  "id": {
-                    "type": "string"
-                  }
-                },
-                "required": ["_tag", "page", "id"],
-                "additionalProperties": false
-              },
-              "revision": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "notices": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Notice"
-                }
-              },
-              "actions": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Action"
-                }
-              },
-              "link": {
-                "type": "string",
-                "x-site-text": true
-              },
-              "author": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "x-site-text": true
-                  },
-                  "link": {
-                    "type": "string",
-                    "x-site-text": true
-                  }
-                },
-                "required": ["name"],
-                "additionalProperties": false
-              },
-              "text": {
-                "type": "string",
-                "x-site-text": true
-              },
-              "published": {
-                "type": "string",
-                "x-site-text": true
-              },
-              "likes": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "replies": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "pinned": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              },
-              "hearted": {
-                "type": "boolean",
-                "enum": [true],
-                "x-values": {
-                  "true": "Yes"
-                }
-              }
-            },
-            "required": [
-              "_tag",
-              "ref",
-              "revision",
-              "message",
-              "notices",
-              "actions",
-              "link",
-              "author",
-              "text"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
-                "enum": ["search_suggestions"],
-                "x-values": {
-                  "search_suggestions": "What a site's search box suggests for the words typed"
-                }
-              },
-              "ref": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["search_suggestions"],
-                    "x-values": {
-                      "search_suggestions": "What a site's search box suggests for the words typed"
-                    }
-                  },
-                  "site": {
-                    "type": "string"
-                  },
-                  "words": {
-                    "type": "string"
-                  }
-                },
-                "required": ["_tag", "site", "words"],
-                "additionalProperties": false
-              },
-              "revision": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "notices": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Notice"
-                }
-              },
-              "actions": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Action"
-                }
-              },
-              "suggestions": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "x-site-text": true
-                }
-              },
-              "problem": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["comments_off"],
-                        "x-values": {
-                          "comments_off": "A video whose channel turned its comments off"
-                        }
-                      }
-                    },
-                    "required": ["_tag"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["unreadable"],
-                        "x-values": {
-                          "unreadable": "A page the site changed, which the reader can't read"
-                        }
-                      },
-                      "version": {
-                        "type": "string"
-                      }
-                    },
-                    "required": ["_tag", "version"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["gone"],
-                        "x-values": {
-                          "gone": "A page the site says is removed, or private"
-                        }
-                      },
-                      "text": {
-                        "type": "string",
-                        "x-site-text": true
-                      },
-                      "private": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": ["_tag", "text", "private"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["held"],
-                        "x-values": {
-                          "held": "Held by its step's hold"
-                        }
-                      },
-                      "hold": {
-                        "$ref": "#/$defs/Hold"
-                      }
-                    },
-                    "required": ["_tag", "hold"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["empty"],
-                        "x-values": {
-                          "empty": "An answer that held nothing"
-                        }
-                      }
-                    },
-                    "required": ["_tag"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["route"],
-                        "x-values": {
-                          "route": "The route is down"
-                        }
-                      }
-                    },
-                    "required": ["_tag"],
-                    "additionalProperties": false
-                  }
-                ]
-              }
-            },
-            "required": ["_tag", "ref", "revision", "message", "notices", "actions", "suggestions"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "_tag": {
-                "type": "string",
                 "enum": ["diagnostics"],
                 "x-values": {
                   "diagnostics": "What a person sends to get help"
@@ -134416,7 +130862,6 @@
           "result",
           "gone",
           "kind",
-          "levels",
           "catalog.title",
           "catalog.artist",
           "catalog.album",
@@ -134445,7 +130890,6 @@
           "result": "Group by result state",
           "gone": "Group by whether its item is gone",
           "kind": "Group by kind",
-          "levels": "Group by the library type's own next level, such as artist, then album",
           "catalog.title": "Group by the catalog field title",
           "catalog.artist": "Group by the catalog field artist",
           "catalog.album": "Group by the catalog field album",
@@ -134471,7 +130915,6 @@
           "gone",
           "result",
           "kind",
-          "levels",
           "catalog.title",
           "catalog.artist",
           "catalog.album",
@@ -134494,7 +130937,6 @@
           "gone": "Group by whether it is gone",
           "result": "Group by result state",
           "kind": "Group by kind",
-          "levels": "Group by the library type's own next level, such as artist, then album",
           "catalog.title": "Group by the catalog field title",
           "catalog.artist": "Group by the catalog field artist",
           "catalog.album": "Group by the catalog field album",
@@ -134520,7 +130962,6 @@
           "libraryType",
           "site",
           "gone",
-          "levels",
           "catalog.title",
           "catalog.artist",
           "catalog.album",
@@ -134543,7 +130984,6 @@
           "libraryType": "Group by library type",
           "site": "Group by site",
           "gone": "Group by whether its item is gone",
-          "levels": "Group by the library type's own next level, such as artist, then album",
           "catalog.title": "Group by the catalog field title",
           "catalog.artist": "Group by the catalog field artist",
           "catalog.album": "Group by the catalog field album",
@@ -135515,45 +131955,7 @@
             "type": "object",
             "properties": {
               "of": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["passage"],
-                        "x-values": {
-                          "passage": "A paragraph of a result's transcript"
-                        }
-                      },
-                      "where": {
-                        "$ref": "#/$defs/PassageWhere"
-                      }
-                    },
-                    "required": ["_tag", "where"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["passage"],
-                        "x-values": {
-                          "passage": "A paragraph of a result's transcript"
-                        }
-                      },
-                      "result": {
-                        "type": "string"
-                      },
-                      "at": {
-                        "$ref": "#/$defs/Offset"
-                      }
-                    },
-                    "required": ["_tag", "result", "at"],
-                    "additionalProperties": false
-                  }
-                ],
+                "anyOf": [],
                 "allOf": [
                   {
                     "description": "Which records: a type with a where of its filters, or one record's ref"
@@ -136645,159 +133047,6 @@
             },
             "required": ["of"],
             "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "of": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["site_page_row"],
-                    "x-values": {
-                      "site_page_row": "A row of a site page: a link with what the site shows of it"
-                    }
-                  },
-                  "where": {
-                    "type": "object",
-                    "properties": {
-                      "page": {
-                        "type": "string",
-                        "allOf": [
-                          {
-                            "description": "The site page, as any link to it may be written"
-                          }
-                        ]
-                      },
-                      "following": {
-                        "type": "boolean",
-                        "enum": [true],
-                        "x-values": {
-                          "true": "Yes"
-                        },
-                        "allOf": [
-                          {
-                            "description": "The followed channels' newest videos"
-                          }
-                        ]
-                      },
-                      "refresh": {
-                        "type": "boolean",
-                        "enum": [true],
-                        "x-values": {
-                          "true": "Yes"
-                        },
-                        "allOf": [
-                          {
-                            "description": "Check the followed channels now"
-                          }
-                        ]
-                      }
-                    },
-                    "additionalProperties": false
-                  }
-                },
-                "required": ["_tag", "where"],
-                "additionalProperties": false,
-                "allOf": [
-                  {
-                    "description": "Which records: a type with a where of its filters, or one record's ref"
-                  }
-                ]
-              },
-              "page": {
-                "type": "object",
-                "properties": {
-                  "after": {
-                    "type": "string"
-                  },
-                  "limit": {
-                    "type": "integer",
-                    "maximum": 9007199254740991,
-                    "exclusiveMinimum": 0
-                  }
-                },
-                "additionalProperties": false,
-                "allOf": [
-                  {
-                    "description": "after: the cursor the last page gave, for the next; limit: at most how many records a page holds. Large records make a page hold fewer, so another page follows only where the answer has a next"
-                  }
-                ]
-              }
-            },
-            "required": ["of"],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "of": {
-                "type": "object",
-                "properties": {
-                  "_tag": {
-                    "type": "string",
-                    "enum": ["site_comment"],
-                    "x-values": {
-                      "site_comment": "A comment on a video's page, as the site shows it"
-                    }
-                  },
-                  "where": {
-                    "type": "object",
-                    "properties": {
-                      "page": {
-                        "type": "string",
-                        "allOf": [
-                          {
-                            "description": "The video's page, as any link to it may be written"
-                          }
-                        ]
-                      },
-                      "order": {
-                        "allOf": [
-                          {
-                            "$ref": "#/$defs/CommentOrder"
-                          },
-                          {
-                            "description": "Top comments first, or the newest"
-                          }
-                        ]
-                      }
-                    },
-                    "required": ["page"],
-                    "additionalProperties": false
-                  }
-                },
-                "required": ["_tag", "where"],
-                "additionalProperties": false,
-                "allOf": [
-                  {
-                    "description": "Which records: a type with a where of its filters, or one record's ref"
-                  }
-                ]
-              },
-              "page": {
-                "type": "object",
-                "properties": {
-                  "after": {
-                    "type": "string"
-                  },
-                  "limit": {
-                    "type": "integer",
-                    "maximum": 9007199254740991,
-                    "exclusiveMinimum": 0
-                  }
-                },
-                "additionalProperties": false,
-                "allOf": [
-                  {
-                    "description": "after: the cursor the last page gave, for the next; limit: at most how many records a page holds. Large records make a page hold fewer, so another page follows only where the answer has a next"
-                  }
-                ]
-              }
-            },
-            "required": ["of"],
-            "additionalProperties": false
           }
         ]
       },
@@ -137362,45 +133611,7 @@
             "type": "object",
             "properties": {
               "of": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["passage"],
-                        "x-values": {
-                          "passage": "A paragraph of a result's transcript"
-                        }
-                      },
-                      "where": {
-                        "$ref": "#/$defs/PassageWhere"
-                      }
-                    },
-                    "required": ["_tag", "where"],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "_tag": {
-                        "type": "string",
-                        "enum": ["passage"],
-                        "x-values": {
-                          "passage": "A paragraph of a result's transcript"
-                        }
-                      },
-                      "result": {
-                        "type": "string"
-                      },
-                      "at": {
-                        "$ref": "#/$defs/Offset"
-                      }
-                    },
-                    "required": ["_tag", "result", "at"],
-                    "additionalProperties": false
-                  }
-                ],
+                "anyOf": [],
                 "allOf": [
                   {
                     "description": "Which records: a type with a where of its filters, or one record's ref"

@@ -2,6 +2,10 @@
 // Contract and handshake).  It holds the served contract to the one
 // saved when the last release was cut: a breaking change needs a higher
 // contract version, and a field added to what the core sends is optional.
+// Both are the contract as a release serves it, without the areas it turns
+// off (`offInRelease`): a release refuses what those own, so no client relies
+// on it and it may change until it ships, while turning off an area a release
+// served takes it from the clients that use it.
 //
 //   node scripts/contract-check.ts           compare with the saved contract
 //   node scripts/contract-check.ts --save    save it, when a release is cut
@@ -35,7 +39,8 @@ import * as path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { format } from "oxfmt";
 import { CONTRACT_VERSION } from "../packages/contract/src/calls.ts";
-import { contractJsonSchema } from "../packages/contract/src/served.ts";
+import { offInRelease } from "../packages/contract/src/areas.ts";
+import { served } from "../packages/contract/src/served.ts";
 
 type Json = { readonly [k: string]: unknown };
 type Way = "accepts" | "sends";
@@ -384,8 +389,11 @@ export const unreleased = (
   return undefined;
 };
 
+/** The contract a release of this checkout serves. */
+export const releases = (): Json => served(offInRelease).jsonSchema;
+
 if (import.meta.main) {
-  const contract = contractJsonSchema();
+  const contract = releases();
   if (process.argv.includes("--released")) {
     const why = unreleased(load(savedPath), contract, CONTRACT_VERSION);
     console.log(why ?? `released.json saves this commit's contract, version ${CONTRACT_VERSION}.`);

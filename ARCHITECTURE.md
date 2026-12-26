@@ -1452,7 +1452,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Before its proof a client may send only a few unknown frames and 64 KB in all, past which the daemon closes the connection (`handshake.ts` in the core).
   Why: `docs/adr/0003-frozen-handshake-one-contract-number.md`; the same instability of `effect/rpc` is why the workspace pins Effect's minor and treats each minor bump as a migration.
 - **One integer contract version, matched exactly:**
-  separate from the app version and bumped only by a breaking change, which the contract-change check (`scripts/contract-check.ts`, in the gate) enforces from release 1 on, against the contract saved when the last release was cut;
+  separate from the app version and bumped only by a breaking change, which the contract-change check (`scripts/contract-check.ts`, in the gate) enforces from release 1 on, against the contract the last release served, saved when it was cut, so what it turned off (areas, below) may still change;
   until then the contract changes freely and release 1 ships version 1;
   on a mismatch no session opens and the client says which side is older.
   It covers `effect/rpc`'s own packing of calls and replies too, whose bytes a test pins as it pins the handshake's, so an Effect upgrade that changes them fails until the version is bumped.

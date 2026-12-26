@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { expect, it } from "vitest";
-import { contractJsonSchema } from "../packages/contract/src/served.ts";
+import { contractJsonSchema, served } from "../packages/contract/src/served.ts";
 import { pnpmSync } from "./launch.ts";
 import { breaks, load, save, unreleased, verdict } from "./contract-check.ts";
 
@@ -212,6 +212,14 @@ it("names a break inside the served contract by the definitions it sits in", () 
   expect(breaks(before, after as unknown as Json)).toEqual([
     "methods.get.answer > GetAnswer | tag task.state > TaskStateForm | tag done: no longer sends ended",
   ]);
+});
+
+it("lets what a release turned off change or go, and breaks when one turns off what the last one served", () => {
+  const parts = (off: Parameters<typeof served>[0]) => served(off).jsonSchema;
+  const gone = parts(["library", "transcripts"]);
+  expect(breaks(gone, gone)).toEqual([]);
+  expect(breaks(gone, parts(["library"]))).toEqual([]);
+  expect(breaks(parts(["library"]), gone).join()).toContain("extras.transcript");
 });
 
 it("holds nothing until a release is saved, then refuses a breaking change unless the version is bumped, and refuses a version below the release's", () => {
