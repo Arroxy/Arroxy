@@ -2483,6 +2483,9 @@ export interface SiteRules {
   // (`orders.ts`); nothing for a link Sites can't read.
   readonly shapeOf: (link: string) => Shape | undefined;
   readonly listKeyOf: (link: string, byName?: boolean, account?: string) => ItemKey | undefined;
+  // The item an offer's link names, by its `siteId` too where the site lets
+  // the link's name for it change.
+  readonly itemKeyOf: (link: string, siteId?: string) => ItemKey | undefined;
   readonly hostsOf: (site: string) => ReadonlyArray<string>;
   // Whether a site key is one a rule names, not a host no rule knows.
   readonly ruled: (site: string) => boolean;
@@ -2576,6 +2579,7 @@ export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
     linkForReport: r.linkForReport,
     shapeOf: r.shapeOf,
     listKeyOf: r.listKeyOf,
+    itemKeyOf: r.itemKeyOf,
     hostsOf: r.hostsOf,
     ruled: r.ruled,
     entryWordOf: r.entryWordOf,

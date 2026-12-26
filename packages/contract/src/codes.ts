@@ -619,6 +619,10 @@ export const failures = {
     filters: Schema.Array(ChoiceKey.strict),
   }),
   gone: fl("site", "Removed at its site", site),
+  // The link leads to another item than the one this download has files of, as
+  // a page's that always shows its latest episode.  They are kept:
+  // Start over deletes them and takes what the link leads to now.
+  leads_elsewhere: fl("site", "The link leads to something else now", {}),
   unsupported_link: fl("site", "No downloader found anything at this link", triedMaybe),
   // Every downloader with a turn at the link answered, none read it, and
   // no sign-in can help: the site's sign-in is taken by none, or an

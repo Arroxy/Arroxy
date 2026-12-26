@@ -952,6 +952,10 @@
       "text": "Removed at {site}",
       "note": "Error: the item was deleted from the website. {site} is the website's name."
     },
+    "leads_elsewhere": {
+      "text": "The link leads to something else now",
+      "note": "Error: the person's link led to one video (or post) when it was downloaded, and leads to another one now, as the link of a page that always shows its latest episode does."
+    },
     "unsupported_link": {
       "text": "No downloader found anything at this link",
       "note": "Error: none of the available downloaders found any downloadable content at the link."
@@ -3582,6 +3586,10 @@
     }
   },
   "failure_help": {
+    "leads_elsewhere": {
+      "text": "What you downloaded before is kept. Start over deletes it and downloads what the link leads to now. To have both, add the link again as a new download.",
+      "note": "Help sentence under a download that failed because its link leads to something else now (\"The link leads to something else now\"). Start over is the button beside it (action.start_over)."
+    },
     "preview_only": {
       "text": "{signedIn, select, true {The account you're signed in with gets only the preview. Sign in with another account, then press Retry.} other {The full version is for paying members. If you have a membership, sign in with that account, then press Retry.}}",
       "note": "Help sentence under a failed download of which the site gave only a preview (\"{site} gave only a preview of this\"). true: an account was tried and got only the preview too. Retry is the button beside it (action.retry)."

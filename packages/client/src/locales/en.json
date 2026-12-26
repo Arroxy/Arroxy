@@ -259,6 +259,7 @@
     "wrong_kind": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
     "filtered_out": "The filters left none of its parts",
     "gone": "Removed at {site}",
+    "leads_elsewhere": "The link leads to something else now",
     "unsupported_link": "No downloader found anything at this link",
     "not_read": "No downloader could read this page at {site}",
     "site_answered": "{site} didn't give this download",
@@ -1012,6 +1013,7 @@
     "server_error": "Try now didn't get through: {site} answered with an error"
   },
   "failure_help": {
+    "leads_elsewhere": "What you downloaded before is kept. Start over deletes it and downloads what the link leads to now. To have both, add the link again as a new download.",
     "preview_only": "{signedIn, select, true {The account you're signed in with gets only the preview. Sign in with another account, then press Retry.} other {The full version is for paying members. If you have a membership, sign in with that account, then press Retry.}}",
     "not_read": "The page may have changed. Arroxy gets newer downloaders as they come out.",
     "embedded_only": "Paste that page's link instead.",

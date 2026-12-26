@@ -8203,6 +8203,27 @@ export const makeTasks = (
         : undefined;
     });
 
+  // Whether the task holds files of another item than `item`, which its link
+  // was just found to lead to: they are never delivered as that one's, nor
+  // deleted unasked.  A rework's file is the finished one.  At a site with no
+  // rule, an item is known by its link alone, which a redirect may write anew
+  // each time, so none is another there.
+  const filesOfAnother = (t: TaskFacts, item: ItemKey, offer: Offer) =>
+    Effect.gen(function* () {
+      const same = (k: ItemKey | undefined) => k?.site === item.site && k.id === item.id;
+      if (t.item_site === null || t.item_id === null || offer.list !== undefined) return false;
+      if (same({ site: t.item_site, id: t.item_id })) return false;
+      const { ruled, itemKeyOf } = sites().rules;
+      if (!ruled(t.item_site) || !ruled(item.site)) return false;
+      const [had] = yield* sql<{ offer: string }>`
+        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND list = 0`;
+      if (had === undefined) return false;
+      // The key it was given then may be one today's rules write anew.
+      const { link, siteId } = JSON.parse(had.offer) as Offer;
+      if (same(itemKeyOf(link, siteId))) return false;
+      return t.rework !== null || (yield* keepsDownload(t.id));
+    });
+
   // `asked`: the link that had taken its own one's place as it was asked: an
   // answer that a new link overtook says nothing.
   const onProbeEnd = (step: StepRef, asked: string | undefined) =>
@@ -8228,6 +8249,11 @@ export const makeTasks = (
           // a list it finds by its probe's key.
           const entry = served.list === undefined ? decision : undefined;
           const item = entry?.leadsTo ?? e.value.item;
+          if (yield* filesOfAnother(t, item, served)) {
+            const why = { code: "leads_elsewhere", params: {} } as const;
+            if (!(yield* goesOnWithout(t, why))) yield* end(t.id, "failed", why);
+            return;
+          }
           const kept = yield* keepingWhole(t, a, item, served, e.value.fetchData.identity);
           const offer = kept?.offer ?? served;
           // Files that are here keep the line they came by.
@@ -8314,7 +8340,8 @@ export const makeTasks = (
     );
 
   // A task whose own probe the site refused, or that waits for a sign-in,
-  // the item gone or private since, goes on from the offer an earlier probe
+  // the item gone or private since, or whose link leads to another item now
+  // (`filesOfAnother`), goes on from the offer an earlier probe
   // found (`tasks_offers` keeps it until a probe finds another) when that
   // still answers what the task asks for and its main output's files were
   // all fetched: the rest is this computer's work, and an extra still to
@@ -18283,8 +18310,8 @@ export const makeTasks = (
   });
 
   // Start over from the link last refused, a new one whose site can't continue
-  // the file or its own (`RefusedLink.link`): what is kept goes, by the person's
-  // own press.
+  // the file or its own (`RefusedLink.link`), or from one that leads to another
+  // item now: what is kept goes, by the person's own press.
   const startOverLink = (t: TaskRow) => {
     const call = taskCall(t, { startOver: true });
     return {
@@ -18693,7 +18720,9 @@ export const makeTasks = (
           key === undefined ||
           reason === "deleted" ||
           reason === "no_captions" ||
-          reason === "no_spoken_captions"
+          reason === "no_spoken_captions" ||
+          // Its Retry would ask for the other item's.
+          reason === "leads_elsewhere"
         )
           return [];
         // The song itself offers to look its lyrics up again.
@@ -19086,6 +19115,7 @@ export const makeTasks = (
     wrong_kind: none, // take_kind: not built
     filtered_out: (p, t) => [unsetFilters(t, (p["filters"] ?? []) as ReadonlyArray<string>)],
     gone: none, // check_again: the task's own verb (verbs.ts)
+    leads_elsewhere: (_p, t) => [startOverLink(t)],
     not_read: none, // retry is the task's verb
     host_not_found: none, // retry is the task's verb
     unsupported_link: none,

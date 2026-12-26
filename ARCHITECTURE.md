@@ -40,6 +40,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **A restart is a fresh attempt epoch that makes only what is missing by Library's state.**
   It starts from its own probe, answered from a fresh offer when Sites has one, so a Retry sees what the site offers now.
   But a Retry whose main output's files all came whole delivers them, whatever the site offers now, while its choices still take them (`tasks.ts`, `keepingWhole`); Start over takes what the site has.
+  Files belong to the item they were made from: where the link leads to another one by then, the Retry goes on with the first as when the site refuses the probe (below), and fails with `leads_elsewhere` where its files don't answer its choices, keeping them (`filesOfAnother`).
   When the site refuses that probe, or it waits for a sign-in, a task that has its main output's files goes on from the offer its last probe found, each extra still to fetch ending as a notice (`tasks.ts`, `goesOnWithout`); any other fails or waits as its probe did.
   An output whose file isn't found is missing and is made again with a notice; one on an offline folder is present, and a step that reads it meets the folder's hold.
   Start over, the `start_over` intent on any task holding files, stops the task and discards its files before that restart.

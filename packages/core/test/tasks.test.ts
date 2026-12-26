@@ -9027,6 +9027,84 @@ it.effect.each([
     }),
 );
 
+// Bug: the first video's file was delivered under the title of the second.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["is delivered under its own title, with nothing downloaded", {}],
+  ["stays, and the Retry fails saying so, once its choices want another file", { kind: "audio" }],
+] as const)(
+  "a video that came whole whose link leads to another video by its Retry %s",
+  ([, choices]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+      const one = (title: string) =>
+        video(
+          [
+            { id: "18", carries: ["picture", "sound"], height: 360, size: 10 },
+            { id: "140", carries: ["sound"], audioCodec: "aac", size: 10 },
+          ],
+          { link: url, catalog: { title } },
+        );
+      const { id } = yield* h.add({ inputs: [{ _tag: "link", url }] });
+      yield* h.probe(one("First"), "youtube", "dQw4w9WgXcQ");
+      h.gates.failDelivery = true;
+      const fetch = yield* Queue.take(h.fetches);
+      yield* h.fetched(fetch);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      yield* h.write(id, { retry: true, choices });
+      yield* h.probe(one("Second"), "youtube", "aB3dE-fGh_1");
+      const ended = yield* h.until(
+        id,
+        (r) => r["epoch"] === 2 && ["done", "failed"].includes(r["state"]["_tag"]),
+      );
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      expect(ended["item"]).toMatchObject({ id: "dQw4w9WgXcQ" });
+      if (!("kind" in choices)) {
+        expect(path.basename(ended["outputs"][0]["files"][0])).toMatch(/^First/);
+        return;
+      }
+      const { failure } = ended["state"];
+      expect(failure).toMatchObject({ code: "leads_elsewhere" });
+      expect(fs.existsSync(path.join(fetch.work, "18.part-file"))).toBe(true);
+      const over = (failure["actions"] as ReadonlyArray<Rec>).find(
+        (x) => x["code"] === "start_over",
+      );
+      const { _tag: _edit, ...call } = over!["call"] as Rec;
+      yield* h.call("edit", call);
+      yield* h.probe(one("Second"), "youtube", "aB3dE-fGh_1");
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(id);
+      expect(fs.existsSync(path.join(fetch.work, "18.part-file"))).toBe(false);
+    }),
+);
+
+it.effect(
+  "a finished video remade for its cover stays the video it is when its link leads to another one by then",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+      const one = (title: string) => rich({ link: url, catalog: { title } });
+      const { id } = yield* h.add({
+        inputs: [{ _tag: "link", url }],
+        choices: { "embed.cover": false },
+      });
+      yield* h.probe(one("First"), "youtube", "dQw4w9WgXcQ");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      yield* h.write(id, { choices: { "embed.cover": true }, retry: true, rework: ["media"] });
+      yield* (yield* takeFetches(h, ["thumbnail"]))["thumbnail"]!.end({ _tag: "reprobe" });
+      yield* h.probe(one("Second"), "youtube", "aB3dE-fGh_1");
+      const ended = yield* h.until(
+        id,
+        (r) => r["epoch"] === 2 && ["done", "failed"].includes(r["state"]["_tag"]),
+      );
+      expect(ended["item"]).toMatchObject({ id: "dQw4w9WgXcQ" });
+      expect(ended["summary"]["title"]).toBe("First");
+      expect(noticeCodes(ended)).toEqual(["rework_not_made"]);
+    }),
+);
+
 it.effect(
   "a whole video its Retry leaves for a sound of its own stays until that has come, and is delivered once a video is wanted again",
   () =>
