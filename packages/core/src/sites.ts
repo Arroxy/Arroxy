@@ -10484,6 +10484,64 @@ export const makeSites = Effect.fn(function* (deps: {
                   ),
                 );
               });
+            // An item inside the post its link names, as one of its videos,
+            // which the downloader answers alone.
+            const own =
+              within === undefined
+                ? undefined
+                : ownWithin(within, known._tag === "link" ? known.item : undefined);
+            // The ladder: the next downloader's attempt is offered once the
+            // one before had its turn and didn't read the link.
+            // A downloader whose own allowance at the site stands is skipped
+            // without starting its tool, its turn recorded as spent; with none
+            // left the ladder ends held on the allowance.
+            const climb = (
+              list: ReadonlyArray<Downloader>,
+              i: number,
+              as: Who,
+              inFiber_: boolean,
+            ): Effect.Effect<Next<Probed>> =>
+              Effect.gen(function* () {
+                const d = list[i]!;
+                const at = yield* now;
+                yield* rebaseLimits(at);
+                const spent = standingAllowance(site, routeKey(route), d.id, at);
+                if (spent === undefined)
+                  return yield* attempt(
+                    d,
+                    link,
+                    item,
+                    within,
+                    own,
+                    own === undefined ? walk : undefined,
+                    as,
+                    inFiber_,
+                    i + 1 < list.length ? Effect.succeed(climb(list, i + 1, as, true)) : undefined,
+                    restart,
+                  );
+                const turns = turned(id, {
+                  engine: d.id,
+                  identity: as.identity,
+                  answer: "allowance",
+                  until: new Date(spent.until / 1000).toISOString(),
+                });
+                if (i + 1 < list.length) return yield* climb(list, i + 1, as, inFiber_);
+                trailEnded(id);
+                return {
+                  _tag: "hold",
+                  hold: yield* allowanceHold(site, d.id, at, spent.until, turns),
+                } as const;
+              });
+            // The ladder started over at the top of `as`'s order, once the
+            // step switched identity.
+            const restart = (as: Who) =>
+              Effect.sync(() => {
+                const trail = trailOf(id);
+                trail.turns = trail.turns.filter((t) => t.identity !== as.identity);
+                delete trail.named[as.identity];
+                trail.refused = trail.refused.filter((r) => r.identity !== as.identity);
+                return climb(rungsAs(as), 0, as, true);
+              });
             // `from`'s offer handed to `to`, as who the step's switches of the
             // item say now, which a fresh offer of `to`'s answers.
             const handOff = <F extends boolean = false>(
@@ -10530,9 +10588,11 @@ export const makeSites = Effect.fn(function* (deps: {
               (d: Downloader, as: Who) =>
               (value: Probed | LeadsOn): GoesOn<Probed> | { readonly answer: Probed } => {
                 if ("_tag" in value) return leadOn(value.link, as);
-                if (as.identity === "signed_in") betterKept.delete(id);
                 const to = handsOff(value, d.id);
-                if (to === undefined) return upgradeOf(value, as) ?? { answer: value };
+                if (to === undefined) {
+                  if (as.identity === "signed_in") betterKept.delete(id);
+                  return upgradeOf(value, as) ?? { answer: value };
+                }
                 return {
                   prepare: Effect.gen(function* () {
                     handing.set(id, value);
@@ -10662,64 +10722,6 @@ export const makeSites = Effect.fn(function* (deps: {
               yield* end(e);
               return { _tag: "ended" } as const;
             }
-            // An item inside the post its link names, as one of its videos,
-            // which the downloader answers alone.
-            const own =
-              within === undefined
-                ? undefined
-                : ownWithin(within, known._tag === "link" ? known.item : undefined);
-            // The ladder: the next downloader's attempt is offered once the
-            // one before had its turn and didn't read the link.
-            // A downloader whose own allowance at the site stands is skipped
-            // without starting its tool, its turn recorded as spent; with none
-            // left the ladder ends held on the allowance.
-            const climb = (
-              list: ReadonlyArray<Downloader>,
-              i: number,
-              as: Who,
-              inFiber_: boolean,
-            ): Effect.Effect<Next<Probed>> =>
-              Effect.gen(function* () {
-                const d = list[i]!;
-                const at = yield* now;
-                yield* rebaseLimits(at);
-                const spent = standingAllowance(site, routeKey(route), d.id, at);
-                if (spent === undefined)
-                  return yield* attempt(
-                    d,
-                    link,
-                    item,
-                    within,
-                    own,
-                    own === undefined ? walk : undefined,
-                    as,
-                    inFiber_,
-                    i + 1 < list.length ? Effect.succeed(climb(list, i + 1, as, true)) : undefined,
-                    restart,
-                  );
-                const turns = turned(id, {
-                  engine: d.id,
-                  identity: as.identity,
-                  answer: "allowance",
-                  until: new Date(spent.until / 1000).toISOString(),
-                });
-                if (i + 1 < list.length) return yield* climb(list, i + 1, as, inFiber_);
-                trailEnded(id);
-                return {
-                  _tag: "hold",
-                  hold: yield* allowanceHold(site, d.id, at, spent.until, turns),
-                } as const;
-              });
-            // The ladder started over at the top of `as`'s order, once the
-            // step switched identity.
-            const restart = (as: Who) =>
-              Effect.sync(() => {
-                const trail = trailOf(id);
-                trail.turns = trail.turns.filter((t) => t.identity !== as.identity);
-                delete trail.named[as.identity];
-                trail.refused = trail.refused.filter((r) => r.identity !== as.identity);
-                return climb(rungsAs(as), 0, as, true);
-              });
             return yield* climb(rungs, 0, who, inFiber);
           });
         // A share link is followed first, in an attempt of its own on its
