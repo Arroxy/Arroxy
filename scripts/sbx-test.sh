@@ -11,6 +11,10 @@
 # use.  To delete one by hand, delete its `~/work/.<name>.lock` too: a lock
 # without its copy makes the next run skip `pnpm install` and fail.
 #
+# A run ends with this script, however that ends, as when `pnpm red` stops it:
+# the command, and every process it started, goes within five seconds.  What a
+# finished command left running goes too.
+#
 # A run refuses to start, with exit code 75, while the sandbox has under 2 GB
 # free: a full disk fails every worktree's tests there, in ways that don't
 # name it.  It reserves nothing, so runs that start together can still fill it.
@@ -34,9 +38,8 @@ name=$(basename "$wt")-$(printf %s "$wt" | shasum | cut -c1-8)
 cd "$wt"
 
 # Held by this shell, which becomes `sbx` at the end, so the slot is free once
-# `sbx` ends.  Killing it leaves what it started running in the sandbox, with no
-# slot.  Taken before the copy, so the run tests the files as they are when it
-# starts.
+# `sbx` ends, and so is the sandbox (`ends_with_client`, below).  Taken before
+# the copy, so the run tests the files as they are when it starts.
 files=0 last= name_next=
 for a in "$@"; do
   if [ -n "$name_next" ]; then name_next=; continue; fi
@@ -114,7 +117,32 @@ git ls-files -co --exclude-standard -z |
   ' _ "$name" "$wt" "$sbx" >&2
 
 if [ "${1:-}" = "--" ]; then shift; else set -- npx vitest run "$@"; fi
-exec sbx exec "$sbx" bash -lc '
+
+# A pipe only this shell holds, which passes it to `sbx`, so nothing ever
+# comes from it, and it ends when `sbx` does.
+pipe=$(mktemp -d)
+mkfifo "$pipe/held"
+exec 3<>"$pipe/held"
+rm "$pipe/held"
+rmdir "$pipe"
+
+# Runs in the sandbox as the first process of a process namespace of its own, so
+# the kernel ends every process in it when this one ends.  Its input is the pipe:
+# once that ends, `sbx` has, and everything but this one is asked to end, then
+# made to.
+ends_with_client='
+  exec 3<&0
+  { cat <&3; kill -TERM -1; sleep 5; kill -KILL -1; } >/dev/null &
+  "$@" </dev/null 3<&-
+  exit "$?"
+'
+# The namespace takes root to make; the command runs as the user it would without.
+as_before='
+  exec sudo -n -E unshare --pid --fork --kill-child --mount-proc \
+    setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
+    env HOME="$HOME" PATH="$PATH" USER="$(id -un)" LOGNAME="$(id -un)" "$@"
+'
+exec sbx exec -i "$sbx" bash -c "$as_before" _ bash -c "$ends_with_client" _ bash -lc '
   set -eu
   name=$1; shift
   cd ~/work/"$name"
@@ -156,4 +184,4 @@ exec sbx exec "$sbx" bash -lc '
   fi
   export ARROXY_DEV_TOOLS="$cache"
   exec "$@"
-' _ "$name" "$@"
+' _ "$name" "$@" <&3
