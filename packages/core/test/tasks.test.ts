@@ -928,6 +928,7 @@ const setup = Effect.gen(function* () {
             subtitles: (embed?.subtitles ?? []).map((x) => ({
               language: x.language,
               automatic: x.automatic,
+              site: true as const,
             })),
             chapters:
               embed?.chapters === "own" ||
@@ -14233,32 +14234,51 @@ it.effect(
         Effect.map(h.write(id, { choices: { "subtitles.languages": languages } }), (w) =>
           w.actions?.find((x) => x["code"] === "rework"),
         );
-      expect(yield* offered(["en"])).toBeUndefined();
+      expect(yield* offered(["en", "de", "it"])).toBeUndefined();
+      // One of them taken out goes from the file, the other staying in it,
+      // though the first try fails.
+      h.fail.next = true;
+      yield* send(h, (yield* offered(["en"]))!);
+      const failed = yield* remade(8, []);
+      yield* send(h, actionOfNotice(failed.done, "rework_not_made", "rework"));
+      const one = yield* remade(9, []);
+      expect(one.embed).toMatchObject({ subtitles: [], without: ["de"] });
+      yield* send(h, (yield* offered(["en", "de"]))!);
+      yield* remade(10, ["subtitle:en", "subtitle:de"]);
       yield* send(h, (yield* offered([]))!);
-      const out = yield* remade(8, []);
+      const out = yield* remade(11, []);
       expect(out.embed).toBeDefined();
       expect(out.embed).not.toHaveProperty("subtitles");
       yield* send(h, (yield* offered(["en"]))!);
-      const back = yield* remade(9, ["subtitle:en"]);
+      const back = yield* remade(12, ["subtitle:en"]);
       expect(back.embed?.subtitles?.map((x) => x.language)).toEqual(["en"]);
+      expect(back.embed).not.toHaveProperty("without");
       // Set to none without that remake, as a list's edit would, they stay
       // through a later one for something else.
       yield* offered([]);
       yield* h.write(id, { choices: { "container.video": "mkv" }, ...rework });
-      const kept = yield* remade(10, []);
+      const kept = yield* remade(13, []);
       expect(kept.embed?.subtitles).toEqual([]);
       yield* send(h, (yield* offered(["en"]))!);
-      yield* remade(11, ["subtitle:en"]);
+      yield* remade(14, ["subtitle:en"]);
       // On, in a language the site has none in, the file keeps its own.
       yield* h.write(id, {
         choices: { "subtitles.languages": ["it"], "container.video": "mp4" },
         ...rework,
       });
-      const none = yield* remade(12, []);
+      const none = yield* remade(15, []);
       expect(none.embed?.subtitles).toEqual([]);
       expect((yield* h.write(id, rework)).skipped).toEqual([
         { code: "rework_refused", ids: [id], params: { why: "nothing" } },
       ]);
+      // A remake for a language, cancelled, leaves the next one for something
+      // else not waiting for it.
+      yield* send(h, (yield* offered(["de"]))!);
+      yield* Queue.take(h.fetches);
+      yield* h.write(id, { want: "cancelled" });
+      yield* remade(16, []);
+      yield* h.write(id, { choices: { "embed.tags": false }, ...rework });
+      yield* remade(17, []);
     }),
 );
 

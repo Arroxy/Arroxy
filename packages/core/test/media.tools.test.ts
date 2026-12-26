@@ -731,6 +731,8 @@ describe("Media with the real FFmpeg", () => {
           subtitles: [
             { path: s("subtitle.en.vtt"), language: "en", automatic: true },
             { path: s("subtitle.de.srt"), language: "de", automatic: false },
+            // MP4 takes three-letter codes alone: any other is lost, and the track can't be told.
+            { path: s("subtitle.de.srt"), language: "bs", automatic: false },
           ],
           chapters: [
             { start: 0, title: "Intro" },
@@ -743,8 +745,9 @@ describe("Media with the real FFmpeg", () => {
       expect(out.container).toBe("mp4");
       expect(out.embedded).toEqual({
         subtitles: [
-          { language: "en", automatic: true },
-          { language: "de", automatic: false },
+          { language: "en", automatic: true, site: true },
+          { language: "de", automatic: false, site: true },
+          { language: "bs", automatic: false, site: true },
         ],
         chapters: true,
         tags: true,
@@ -757,6 +760,7 @@ describe("Media with the real FFmpeg", () => {
         { type: "audio", codec: "aac", language: "eng" },
         { type: "subtitle", codec: "mov_text", language: "eng" },
         { type: "subtitle", codec: "mov_text", language: "deu" },
+        { type: "subtitle", codec: "mov_text", language: "bos" },
         { type: "video", codec: "mjpeg", cover: true },
       ]);
       expect(chapterTitles(p)).toEqual(["Intro", "Main"]);
@@ -812,7 +816,7 @@ describe("Media with the real FFmpeg", () => {
             cover: { path: s("thumbnail.webp") },
           },
         });
-        expect(out.embedded.subtitles).toEqual([{ language: "de", automatic: false }]);
+        expect(out.embedded.subtitles).toEqual([{ language: "de", automatic: false, site: true }]);
         expect(out.notices).toEqual([
           { code: "subtitle_left_out", params: { language: "en", why: "no_words" } },
         ]);

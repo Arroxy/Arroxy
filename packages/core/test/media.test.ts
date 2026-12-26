@@ -1234,7 +1234,7 @@ describe("embedding subtitles", () => {
         params: { kind: "bitmap", container: "mp4", language: "fr" },
       },
     ]);
-    expect(d.embedded.subtitles).toEqual([{ language: "ja", automatic: false }]);
+    expect(d.embedded.subtitles).toEqual([{ language: "ja", automatic: false, site: true }]);
   });
 
   it("leaves out a track with no words, or one it can't read, and says so, embedding the rest", () => {
@@ -1276,7 +1276,7 @@ describe("embedding subtitles", () => {
       { code: "subtitle_left_out", params: { language: "fr", why: "unreadable" } },
       { code: "subtitle_left_out", params: { language: "ja", why: "unreadable" } },
     ]);
-    expect(d.embedded.subtitles).toEqual([{ language: "de", automatic: false }]);
+    expect(d.embedded.subtitles).toEqual([{ language: "de", automatic: false, site: true }]);
   });
 
   // Bug: subtitles embedded after a cut kept the times of the whole video.
@@ -1352,6 +1352,28 @@ describe("embedding subtitles", () => {
     const codes = d.notices.map((n) => n.code);
     expect(codes).toContain("subtitle_left_out");
     expect(codes).not.toContain("styles_dropped");
+  });
+
+  // Bug: a language taken out of a finished video stayed in its file.
+  it("leaves out the video's own tracks in the languages a pass is told to, every region of each, and no others", () => {
+    const own = (index: number, language: string) => ({
+      index,
+      kind: "subtitle" as const,
+      codec: "srt" as const,
+      language,
+    });
+    const d = made(
+      decide(
+        one({
+          files: [{ path: "/w/clip.mkv", parts: ["picture", "sound"] }],
+          embed: { subtitles: [], without: ["pt-BR", "pt-PT"] },
+        }),
+        [{ streams: [...muxed()[0]!.streams, own(2, "en"), own(3, "pt"), own(4, "pt")] }],
+      ),
+    );
+    expect(
+      d.make.inputs[0]?.streams.filter((x) => x.kind === "subtitle").map((x) => x.index),
+    ).toEqual([2]);
   });
 
   // Matroska can't hold MP4's own text format, so a delivered MP4 made

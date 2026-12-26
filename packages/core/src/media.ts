@@ -34,7 +34,7 @@ import {
   Scope,
   Semaphore,
 } from "effect";
-import { languageKey } from "@arroxy/engine/media";
+import { languageKey, takesLanguage } from "@arroxy/engine/media";
 import type {
   Chapter,
   Container,
@@ -216,6 +216,9 @@ export interface PassInput {
   // input's own tracks, cover, chapters and tags are left out.
   readonly embed?: {
     readonly subtitles?: ReadonlyArray<SubtitleFile>;
+    // The languages of the input's own tracks that are left out all the same,
+    // each with every region of it, which a file doesn't tell apart.
+    readonly without?: ReadonlyArray<string>;
     // The stretches of the item an input cut before holds, which `subtitles`
     // are cut to where the pass cuts nothing itself; absent for one never cut.
     readonly held?: ReadonlyArray<Kept>;
@@ -343,9 +346,18 @@ export type MediaNotice =
       };
     };
 
+/**
+ * A subtitle track in a made file.  `site`: put in from the site's file; a
+ * track the pass kept of its input has none, whoever's it was.
+ */
+export interface EmbeddedSubtitle {
+  readonly language: string;
+  readonly automatic: boolean;
+  readonly site?: true;
+}
 // What a pass embedded and cut, for Library to record.
 export interface Embedded {
-  readonly subtitles: ReadonlyArray<{ readonly language: string; readonly automatic: boolean }>;
+  readonly subtitles: ReadonlyArray<EmbeddedSubtitle>;
   readonly chapters: boolean; // the site's, SponsorBlock's marks, or both, or the input's own
   readonly tags: boolean;
   readonly cover: boolean;
@@ -1205,7 +1217,7 @@ export const decide = (
   const served = supplied.map((f, i) => facts.served?.[i] ?? servedOf(f.path));
   // The inputs' own subtitle tracks, kept while subtitles are embedded and
   // no file of their language replaces them.
-  const ownTracks =
+  const heldTracks =
     visual && embed.subtitles !== undefined
       ? input.files.flatMap((_, file) =>
           (inspected[file]?.streams ?? [])
@@ -1213,6 +1225,10 @@ export const decide = (
             .map((stream) => ({ file, stream })),
         )
       : [];
+  // A file keeps a language without its region, so its tag may be the shorter.
+  const ownTracks = heldTracks.filter(
+    (o) => embed.without?.some((l) => takesLanguage(o.stream.language ?? "und", l)) !== true,
+  );
   const keptBeside = (files: ReadonlyArray<SubtitleFile>) => {
     const languages = new Set(files.map((f) => languageKey(f.language)));
     return ownTracks.filter((o) => !languages.has(languageKey(o.stream.language ?? "und")));
@@ -1502,7 +1518,7 @@ export const decide = (
   // ---- subtitles: each file written in the format its container takes
   const writes: Array<SubtitleWrite> = [];
   const subInputs: Array<Make["inputs"][number]> = [];
-  const embeddedSubs: Array<{ language: string; automatic: boolean }> = [];
+  const embeddedSubs: Array<EmbeddedSubtitle> = [];
   const leftOut: Array<MediaNotice> = [];
   // What of the item the made file holds, by this pass's cut or an earlier one.
   const holds = cut.kept ?? embed.held;
@@ -1567,7 +1583,7 @@ export const decide = (
         },
       ],
     });
-    embeddedSubs.push({ language: f.language, automatic: f.automatic });
+    embeddedSubs.push({ language: f.language, automatic: f.automatic, site: true });
   });
   // A file left out replaces no track: the pass is decided again as though it
   // weren't here, so the container suits the track that stays.

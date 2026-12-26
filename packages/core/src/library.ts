@@ -378,7 +378,13 @@ export interface ResultRecord {
   readonly container?: string;
   readonly sort?: string; // what sort of file its link led straight to (contract `FileSort`)
   readonly embedded?: {
-    readonly subtitles: ReadonlyArray<{ readonly language: string; readonly automatic: boolean }>;
+    // `site`: from the site's file; a record from before that was kept has
+    // none, nor has a track the video came with.
+    readonly subtitles: ReadonlyArray<{
+      readonly language: string;
+      readonly automatic: boolean;
+      readonly site?: true;
+    }>;
     readonly chapters: boolean;
     readonly tags: boolean;
     readonly cover: boolean;
@@ -9917,7 +9923,13 @@ const StoredRecord = Schema.Struct({
   sort: optional(Str),
   embedded: optional(
     Schema.Struct({
-      subtitles: Schema.Array(Schema.Struct({ language: Str, automatic: Bool })),
+      subtitles: Schema.Array(
+        Schema.Struct({
+          language: Str,
+          automatic: Bool,
+          site: optional(Schema.Literal(true)),
+        }),
+      ),
       chapters: Bool,
       tags: Bool,
       cover: Bool,

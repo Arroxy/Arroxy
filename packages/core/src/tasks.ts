@@ -100,7 +100,7 @@ import { compareNames } from "@arroxy/contract/order";
 import type { remakeNotBuilt } from "@arroxy/contract/plan";
 import { MADE_FILES, MADE_LISTED, MADE_NOTICES } from "@arroxy/contract/calls";
 import { asEntry } from "@arroxy/engine/files";
-import { takesLanguage } from "@arroxy/engine/media";
+import { languageKey, takesLanguage } from "@arroxy/engine/media";
 import type { Chapter, Container, Kept as KeptStretch } from "@arroxy/engine/processor";
 import {
   bytesOf,
@@ -214,6 +214,7 @@ import {
   albumArtistOf,
   type Made as MadeFiles,
   madeByPass,
+  type EmbeddedSubtitle,
   type Media,
   type PassEnded,
   type PassInput,
@@ -2558,6 +2559,21 @@ const COUNT_TURNS = 32;
 // (`newWorkFolder`).
 const workPathOf = (folder: string, task: string) => path.join(folder, `.arroxy-${task}`);
 
+// A made file's tracks, each one its pass kept as the record before said it
+// was, but for those the pass left out (`without`).
+const stillKnown = (
+  made: ReadonlyArray<EmbeddedSubtitle>,
+  before: ReadonlyArray<EmbeddedSubtitle>,
+  without: ReadonlyArray<string>,
+): ReadonlyArray<EmbeddedSubtitle> => {
+  const left = before.filter((h) => !without.includes(h.language));
+  return made.map((s) => {
+    if (s.site === true) return s;
+    const i = left.findIndex((h) => takesLanguage(s.language, h.language));
+    return i < 0 ? s : left.splice(i, 1)[0]!;
+  });
+};
+
 export const makeTasks = (
   sql: SqlClient.SqlClient,
   // The core's stamp clock (clock.ts).
@@ -4395,6 +4411,11 @@ export const makeTasks = (
     sql`INSERT OR REPLACE INTO tasks_steps (task, epoch, step, state, data)
       VALUES (${id}, ${epoch}, ${step}, ${state}, ${data === undefined ? null : JSON.stringify(data)})`;
 
+  // The subtitle languages and tracks a plan's choices give, null for none.
+  interface ChosenSubtitles {
+    readonly languages: unknown;
+    readonly tracks: unknown;
+  }
   // A rework epoch's target: the result and what it records, as the
   // `rework` write found them (ARCHITECTURE.md, Library, "Rework remakes").
   interface ReworkOf {
@@ -4416,6 +4437,9 @@ export const makeTasks = (
     readonly subtitles?: boolean;
     // That edit set the subtitle languages to none.
     readonly noSubtitles?: boolean;
+    // The subtitle languages and tracks as that edit left them; absent for
+    // one that chose neither.
+    readonly choseSubtitles?: ChosenSubtitles;
     // The hash Library recorded for the media file when the target was
     // read: at an action's probe, or at the edit that sends a rework.  A
     // replace refuses the remade file once another replace has changed it
@@ -4462,7 +4486,31 @@ export const makeTasks = (
       sb !== undefined && !cutDone && (sb.mode === "cut" || rec.cut?.marked === undefined);
     const set = made === "audio" ? plan.container.audio : plan.container.video;
     const container = set !== undefined && set !== "auto" && set !== rec.container;
-    const dropped = takesSubtitlesOut(plan, r.noSubtitles) && (had?.subtitles.length ?? 0) > 0;
+    // The site's tracks in the file whose languages the edit no longer
+    // chooses.  One the video came with, or whose record doesn't say, stays:
+    // the site may not serve it apart, so it couldn't be put back.
+    const chosen =
+      r.choseSubtitles === undefined || emb?.subtitles !== true
+        ? undefined
+        : [
+            ...(plan.subtitles?.tracks ?? []).map((x) => x.language),
+            ...[plan.choices["subtitles.languages"]?.value]
+              .flat()
+              .filter((l): l is string => typeof l === "string" && l !== "auto"),
+          ];
+    const stays = (h: EmbeddedSubtitle) =>
+      h.site !== true ||
+      chosen?.some((l) => takesLanguage(l, h.language) || takesLanguage(h.language, l)) !== false;
+    // Nor does one go of a language another region of which stays: the
+    // file's tags don't tell the two apart.
+    const base = (h: EmbeddedSubtitle) => languageKey(h.language).split("-")[0];
+    const staying = new Set((had?.subtitles ?? []).filter(stays).map(base));
+    const without = (had?.subtitles ?? [])
+      .filter((h) => !staying.has(base(h)))
+      .map((h) => h.language);
+    const dropped =
+      without.length > 0 ||
+      (takesSubtitlesOut(plan, r.noSubtitles) && (had?.subtitles.length ?? 0) > 0);
     const toggles =
       emb !== undefined &&
       ((emb.chapters && rec.cut?.marked === undefined && chaptersHeld(offer, rec).length > 0) !==
@@ -4477,7 +4525,8 @@ export const makeTasks = (
     const convert = convertsPicture(plan.choices, plan.made, r);
     const others = thumbnail || segments || container || toggles || unmark || convert;
     // A change of something else never waits for the site's subtitles.
-    const subtitles = lacks.length > 0 && (r.subtitles === true || !others);
+    // One that takes a language out puts in the one chosen in its place.
+    const subtitles = lacks.length > 0 && (r.subtitles === true || without.length > 0 || !others);
     const steps = (plan.steps ?? []).flatMap((s): ReadonlyArray<PlannedStep> =>
       s.step === "subtitles"
         ? subtitles
@@ -4501,6 +4550,8 @@ export const makeTasks = (
       lacks: lacks.map((x) => x.language),
       // Whether the file's subtitles are what changes, or some of it.
       ofSubtitles: subtitles || dropped,
+      // The languages of the file's tracks that go, of those it keeps else.
+      without,
       // A cut asked of a result already cut, and nothing else.
       cutAgain: sb?.mode === "cut" && cutDone,
     };
@@ -9502,6 +9553,7 @@ export const makeTasks = (
                   !takesSubtitlesOut(w.plan, w.rework?.noSubtitles))
                   ? { subtitles: emb.subtitles ? tracks : [] }
                   : {}),
+                ...((w.needs?.without.length ?? 0) === 0 ? {} : { without: w.needs!.without }),
                 ...(held === undefined ? {} : { held }),
                 ...(chapters === undefined ? {} : { chapters }),
                 ...(emb.tags
@@ -11184,6 +11236,11 @@ export const makeTasks = (
               ...now_.embedded,
               ...(measuredNone ? { loudness: false } : {}),
               ...(notTagged ? { loudnessNotTagged: true as const } : {}),
+              subtitles: stillKnown(
+                now_.embedded.subtitles,
+                r.record.embedded?.subtitles ?? [],
+                w.needs?.without ?? [],
+              ),
             };
       const record = withShape(
         {
@@ -15621,19 +15678,6 @@ export const makeTasks = (
       if (r._tag === "refused") return refused(r.why);
       // Subtitles alone, images and documents have no pass to make them again.
       if (!passes(r.kind)) return refused("nothing");
-      const target: ReworkOf = {
-        outputs: p.rework ?? ["media"],
-        result,
-        parts: r.parts,
-        record: r.record,
-        kind: r.kind,
-        ...(r.codec === undefined ? {} : { codec: r.codec }),
-        ...(r.frameRate === undefined ? {} : { frameRate: r.frameRate }),
-        subtitles: Object.keys(p.choices ?? {}).some(aboutSubtitles),
-        noSubtitles:
-          same(p.choices?.["subtitles.languages"], []) && p.choices?.["subtitles.tracks"] == null,
-        hash: r.hash,
-      };
       const c =
         p.choices === undefined
           ? undefined
@@ -15645,7 +15689,41 @@ export const makeTasks = (
         startedSources: _sources,
         ...layers
       } = yield* layersOf(t, a, c === undefined ? {} : { own: c.own });
-      const needs = reworkNeeds(resolve(layers, offer, knownOf(t, a)), offer, target);
+      const plan = resolve(layers, offer, knownOf(t, a));
+      const picks = ["subtitles.languages", "subtitles.tracks"].some((k) => k in (p.choices ?? {}));
+      const given = (key: string) =>
+        (plan.choices[key] ?? plan.inactive?.[key]?.choice)?.value ?? null;
+      const chose: ChosenSubtitles = {
+        languages: given("subtitles.languages"),
+        tracks: given("subtitles.tracks"),
+      };
+      // A remake asked again after one that left the file as it was, by a
+      // failure or a cancel, still makes what the first one's edit chose,
+      // unless other subtitles were chosen since.
+      const last = parse<ReworkOf>(t.rework);
+      const unmade =
+        !picks &&
+        last?.hash !== undefined &&
+        last.hash === r.hash &&
+        same(last.choseSubtitles, chose)
+          ? last
+          : undefined;
+      const target: ReworkOf = {
+        outputs: p.rework ?? ["media"],
+        result,
+        parts: r.parts,
+        record: r.record,
+        kind: r.kind,
+        ...(r.codec === undefined ? {} : { codec: r.codec }),
+        ...(r.frameRate === undefined ? {} : { frameRate: r.frameRate }),
+        subtitles: Object.keys(p.choices ?? {}).some(aboutSubtitles),
+        noSubtitles: picks
+          ? same(p.choices?.["subtitles.languages"], []) && p.choices?.["subtitles.tracks"] == null
+          : unmade?.noSubtitles === true && p.choices?.["embed.subtitles"] !== true,
+        ...(picks || unmade !== undefined ? { choseSubtitles: chose } : {}),
+        hash: r.hash,
+      };
+      const needs = reworkNeeds(plan, offer, target);
       if (!needs.changes) return refused(needs.cutAgain ? "cut" : "nothing");
       const { ofSubtitles } = needs;
       return { verdict: "apply" as const, target, ofSubtitles } satisfies Check as Check;
