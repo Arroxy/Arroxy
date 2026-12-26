@@ -30,7 +30,6 @@ import {
   lettersLook,
   makeHost,
   type Mount,
-  pacer,
   pathOps,
   parseMountOutput,
   parseWholeMounts,
@@ -60,30 +59,6 @@ const recorder = () => {
   const keys: Array<string> = [];
   return { keys, onKey: (k: string) => Effect.sync(() => void keys.push(k)) };
 };
-
-describe("the speed limit", () => {
-  it.effect("paces Host's own downloads to the share, read as each chunk comes", () =>
-    Effect.gen(function* () {
-      const rate = { now: 1000 as number | undefined };
-      yield* TestClock.setTime(3_600_000);
-      const pace = pacer(() => rate.now);
-      yield* pace(1000);
-      const second = yield* Effect.forkChild(pace(500));
-      yield* TestClock.adjust("999 millis");
-      expect(second.pollUnsafe()).toBeUndefined();
-      yield* TestClock.adjust("1 millis");
-      yield* Fiber.join(second);
-      // A clock set back an hour takes the wait with it.
-      yield* TestClock.setTime(0);
-      const third = yield* Effect.forkChild(pace(1));
-      yield* TestClock.adjust("2 seconds");
-      yield* Fiber.join(third);
-      // With no limit, the next chunk goes at once.
-      rate.now = undefined;
-      yield* pace(1_000_000);
-    }),
-  );
-});
 
 describe("a resource's slots", () => {
   // ARCHITECTURE.md, Waits, "Start now jumps the queue": Start now runs up

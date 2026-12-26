@@ -6222,8 +6222,8 @@
       "note": "Label of the setting capping download speed. A number box with MB/s follows."
     },
     "speed_limitHint": {
-      "text": "Each download gets the limit divided by Downloads at once.",
-      "note": "Explanation under the speed limit: each running download is capped at the limit divided by the 'Downloads at once' setting (keep that setting's name as translated there), so one download alone doesn't get the whole limit."
+      "text": "Each download gets the limit divided by Downloads at once. Updates of Arroxy and its tools aren't limited.",
+      "note": "Explanation under the speed limit: each running download is capped at the limit divided by the 'Downloads at once' setting (keep that setting's name as translated there), so one download alone doesn't get the whole limit. Its tools are the programs Arroxy fetches and updates by itself, such as yt-dlp and FFmpeg."
     },
     "route": {
       "text": "Connect",

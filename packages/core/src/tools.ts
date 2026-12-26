@@ -151,9 +151,6 @@ export interface ToolsDeps {
   // A newer manifest changed the places where usage reports ask first
   // (`consentRegions`), which may change what the setting ships as.
   readonly onConsentPlaces?: Effect.Effect<void>;
-  // Called with each chunk's size before it is written: the speed limit's
-  // place, which may delay the download.
-  readonly limit?: (bytes: number) => Effect.Effect<void>;
   // Each setup that downloads, as it starts and as it ends (usage
   // reports, reports.ts): in a fiber of its own, so no setup waits for
   // it, except as the core stops (`quit`), when it is awaited.
@@ -748,7 +745,6 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
                   s.asked = false;
                   if (have + chunk.length > build.size)
                     return yield* Effect.fail<Failure>({ _tag: "check", reason: "too long" });
-                  if (deps.limit !== undefined) yield* deps.limit(chunk.length);
                   // A write can't be called back: one under way ends before
                   // the file is closed.
                   yield* Effect.uninterruptible(io(out.write(chunk)));

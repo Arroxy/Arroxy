@@ -239,8 +239,7 @@ const sizeOf = (res: Answer): number | undefined => {
  * fetch left there, and checks its size and hash; on success `partial`
  * holds the whole file, which the caller renames.  A file that doesn't
  * match is deleted, so the next try starts over.  `get` asks for a URL with
- * headers on the route; `progress` hears the bytes held, `limit` waits out
- * the speed limit for a chunk.
+ * headers on the route; `progress` hears the bytes held.
  */
 export const fetchFile = (
   get: (url: string, headers: Record<string, string>) => Effect.Effect<Answer, string>,
@@ -248,7 +247,6 @@ export const fetchFile = (
   partial: string,
   on: {
     readonly progress: (have: number) => Effect.Effect<void>;
-    readonly limit?: ((bytes: number) => Effect.Effect<void>) | undefined;
   },
 ): Effect.Effect<void, FetchFailure> =>
   Effect.gen(function* () {
@@ -298,7 +296,6 @@ export const fetchFile = (
               Effect.gen(function* () {
                 if (have + chunk.length > wanted.size)
                   return yield* Effect.fail<FetchFailure>({ _tag: "check", reason: "too long" });
-                if (on.limit !== undefined) yield* on.limit(chunk.length);
                 // A write can't be called back: one under way ends before
                 // the file is closed.
                 yield* Effect.uninterruptible(disk(out.write(chunk)));

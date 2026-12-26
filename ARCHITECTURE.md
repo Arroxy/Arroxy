@@ -569,6 +569,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a gallery's listing is spaced like its downloads, adapters never read the site rules, and no setting or total can hammer one site or risk an account.
 - **A download speed limit is a setting the downloads share:** each one's share is fixed per attempt and passed to its downloader, which caps its tool's rate (`host.ts`, "A download's share of the speed limit").
   Why: a settings change applies from each step's next attempt and never restarts a running fetch.
+  Host's own downloads, a tool's first setup, tool updates, models and Arroxy's own update, are outside it, as the setting's text says; Pause downloads is what holds them (see While the queue is paused).
+  Why: a person limits what they download, and a low limit would bring a tool's security fix late and hold up a first download for minutes.
 - **A download follows a speed limit of its own beside that share, and goes at the lower of the two** (`host.ts`, `Lease.rate`): its task's, else the nearest list task's above it that has one, else its add's (`tasks.ts`, `speedLimitOf`).
   It is a field of the task and the add, no choice: a profile describes the result, and a speed limit isn't part of it.
   Changed while its download runs, it holds at once: the downloader's call is made again at the new rate and goes on from what is there, inside the same attempt, so the download keeps its slot, its place in the site's cap and its sign-in (`sites.ts`, `anotherRate`).

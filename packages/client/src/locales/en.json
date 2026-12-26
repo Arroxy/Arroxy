@@ -1862,7 +1862,7 @@
     "load_limit": "List items looked up at a time",
     "load_limitHint": "How many of a playlist's videos a question shows, or a list's walk takes, at a time.",
     "speed_limit": "Speed limit",
-    "speed_limitHint": "Each download gets the limit divided by Downloads at once.",
+    "speed_limitHint": "Each download gets the limit divided by Downloads at once. Updates of Arroxy and its tools aren't limited.",
     "route": "Connect",
     "gentle": "Go easy on sites",
     "gentleHint": "Longer waits between requests make a site less likely to block you.",

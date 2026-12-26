@@ -1338,13 +1338,12 @@ export const makeHost = (
   // A download's share of the speed limit: the limit divided by the
   // network's slots, which its lease carries (`Lease`).  Probes take none,
   // and Start now's extra downloads take the same share, so while they run
-  // the total can pass the limit by up to 3 shares.
+  // the total can pass the limit by up to 3 shares.  Host's own downloads,
+  // of tools and Arroxy's updates, are outside it.
   const share = () =>
     settings.speedLimit === undefined
       ? undefined
       : Math.max(1, Math.floor(settings.speedLimit / slots("network")));
-  // Host's own tool downloads together take one share.
-  const limit = pacer(share);
 
   // Whether each route answers, for Sites' attempts and Host's own
   // downloads alike.
@@ -1441,7 +1440,6 @@ export const makeHost = (
           wanted: machine.wanted,
           stamp: machine.stamp,
           onKey,
-          limit,
           ...(machine.onChange === undefined ? {} : { onChange: machine.onChange }),
           ...(machine.onRefused === undefined ? {} : { onRefused: machine.onRefused }),
           ...(machine.onReportsDefault === undefined
@@ -3734,8 +3732,6 @@ export const makeHost = (
             route,
             agents,
             onChange: machine.onChange ?? Effect.void,
-            // Its download shares the tools' share of the speed limit.
-            limit,
           }),
         );
       return reaped;
@@ -3743,27 +3739,6 @@ export const makeHost = (
   };
 };
 export type Host = ReturnType<typeof makeHost>;
-
-// Paces bytes to `rate()` bytes per second, read as each chunk comes, or
-// lets them through while it answers none: called with each chunk's size
-// before it is written, it waits until the chunks before it would have
-// been sent at that rate.
-export const pacer = (rate: () => number | undefined) => {
-  let paced: Micros = 0;
-  let seen: Micros = 0;
-  return (bytes: number): Effect.Effect<void> =>
-    Effect.gen(function* () {
-      const r = rate();
-      if (r === undefined) return;
-      const t = yield* now;
-      // A clock set back takes the chunks' times back with it.
-      if (t < seen) paced -= seen - t;
-      seen = t;
-      const start = Math.max(t, paced);
-      paced = start + Math.ceil((bytes * 1_000_000) / r);
-      if (start > t) yield* Effect.sleep(Duration.millis((start - t) / 1000));
-    });
-};
 
 const noSpawner = Layer.succeed(Spawner, {
   spawn: (c) =>

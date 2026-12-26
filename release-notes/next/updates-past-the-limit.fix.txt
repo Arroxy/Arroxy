@@ -1,0 +1,1 @@
+A speed limit no longer slows down the updates of Arroxy and of the tools it uses, only your downloads.

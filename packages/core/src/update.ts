@@ -354,8 +354,6 @@ export interface WatchDeps {
   readonly agents: Agents;
   // `current()`, `checked()` or `state()` changed.
   readonly onChange: Effect.Effect<void>;
-  // Waits out the speed limit for a chunk of a download.
-  readonly limit?: ((bytes: number) => Effect.Effect<void>) | undefined;
 }
 
 // Tries of one download before Install ends in a failure: those in a row that
@@ -628,7 +626,6 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
                   shown = pct;
                   return set(version, { phase: "downloading", done, total });
                 },
-                limit: d.limit,
               },
             ).pipe(Effect.as(undefined)),
           ).pipe(Effect.orElseSucceed(() => undefined));
