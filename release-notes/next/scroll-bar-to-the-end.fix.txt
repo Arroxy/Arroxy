@@ -1,0 +1,1 @@
+In a long Downloads list, pulling the scroll bar to the bottom takes you to the end at once, where on Linux it could stop halfway.

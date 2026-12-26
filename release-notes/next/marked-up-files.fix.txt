@@ -1,0 +1,1 @@
+Direct links to files such as .webloc, .gpx and .kml now download, where Arroxy said it found nothing at them.
