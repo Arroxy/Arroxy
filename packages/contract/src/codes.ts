@@ -1631,7 +1631,7 @@ export const notices = {
   subtitles_not_embedded: c("choice", "Subtitles weren't embedded"), // action rework (Embed now)
   // The subtitle tracks the download went on without, where others came or
   // several were asked for: all in one.  Actions rework (Embed now) and
-  // make_extra (Retry), as they were to go into the file or beside it;
+  // make_extra (Retry), each while the file, or those beside it, lack one;
   // take_languages for a subtitles-only download.
   subtitle_tracks_missing: c("of_reason", "Some subtitles are missing", {
     ...goneTracks,

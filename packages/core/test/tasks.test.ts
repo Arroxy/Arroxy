@@ -15397,6 +15397,7 @@ it.effect(
       yield* again.end(refusedAgain(4, true));
       const still = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
       expect(noticeCodes(still)).toContain("subtitles_not_embedded");
+      expect(noticeCodes(still)).toContain("extra_not_made");
       expect(tree(folder)).toEqual(["One [one].mp4"]);
     }),
 );
@@ -15448,7 +15449,63 @@ it.effect(
       yield* h.fetched(again);
       const all = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 3);
       expect(h.passes.at(-1)?.embed?.subtitles?.map((x) => x.language)).toContain("de");
-      expect(missingIn(all)).toEqual([]);
+      expect(actionOfNotice(all, "subtitle_tracks_missing", "rework")).toBeUndefined();
+    }),
+);
+
+// Bug: getting the subtitles into the video or beside it dropped the notice for
+// both, so nothing said that the other half was missing or led to it.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["make_extra", "rework"],
+  ["rework", "make_extra"],
+] as const)(
+  "a subtitle track missing both inside the video and beside it stays named once %s brought the one, with %s alone, which brings the other",
+  ([first, second]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: {
+          folder,
+          "embed.subtitles": true,
+          "extras.subtitles": true,
+          "embed.cover": false,
+          "subtitles.languages": ["en", "de"],
+        },
+      });
+      const press = (r: Rec, button: string) =>
+        Effect.gen(function* () {
+          yield* send(h, actionOfNotice(r, "subtitle_tracks_missing", button));
+          // A Retry looks the video up again.
+          if (button === "make_extra") yield* h.probe(rich());
+          const f = yield* Queue.take(h.fetches);
+          expect(f.picks.flatMap((x) => x.parts)).toEqual(["subtitle:de"]);
+          yield* h.fetched(f);
+          return yield* h.until(
+            id,
+            (x) => x["state"]["_tag"] === "done" && x["epoch"] === r["epoch"] + 1,
+          );
+        });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const both = yield* Queue.take(h.fetches);
+      yield* both.end({ ...refusedAgain(4, true), got: cameOf(both, "en.vtt") });
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      // Refused once more, it is named as before, and only it.
+      yield* send(h, actionOfNotice(done, "subtitle_tracks_missing", "make_extra"));
+      yield* h.probe(rich());
+      yield* (yield* Queue.take(h.fetches)).end(refusedAgain(4, true));
+      const again = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      expect(missingIn(again)).toEqual([["subtitle:de"]]);
+      expect(noticeCodes(again)).not.toContain("extra_not_made");
+      const half = yield* press(again, first);
+      expect(missingIn(half)).toEqual([["subtitle:de"]]);
+      expect(actionOfNotice(half, "subtitle_tracks_missing", first)).toBeUndefined();
+      const whole = yield* press(half, second);
+      expect(missingIn(whole)).toEqual([]);
+      expect(tree(folder)).toEqual(["One [one].de.srt", "One [one].en.srt", "One [one].mp4"]);
+      expect(h.passes.at(-1)?.embed?.subtitles?.map((x) => x.language)).toContain("de");
     }),
 );
 
