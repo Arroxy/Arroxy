@@ -58,6 +58,7 @@ import type { Files } from "./files.ts";
 import {
   type Imported,
   type ImportAnswered,
+  type ImportBy,
   type ImportQuestion,
   type OldArroxyQuestion,
   seedUpgrade,
@@ -1227,8 +1228,9 @@ export const translate = (input: {
 // ---- Writing it.
 
 // Why Settings refused a write, or undefined when it landed: its code,
-// or for a file Arroxy can't run or one not there, why and the path.
-const refusal = (w: Written): Pick<Left, "reason" | "path"> | undefined => {
+// or for a file Arroxy can't run or one not there, why and the path; with
+// the command a person runs instead, where it is theirs alone to set.
+const refusal = (w: Written): Pick<Left, "reason" | "path" | "command"> | undefined => {
   if (w._tag === "invalid") return { reason: "invalid" };
   if (w._tag === "stale") return { reason: "changed_since" };
   if (w.results[0]?.outcome !== "refused") return undefined;
@@ -1245,7 +1247,10 @@ const refusal = (w: Written): Pick<Left, "reason" | "path"> | undefined => {
         reason: params["why"],
         ...(typeof params["path"] === "string" ? { path: params["path"] } : {}),
       }
-    : { reason: String(skip?.["code"] ?? "refused") };
+    : {
+        reason: String(skip?.["code"] ?? "refused"),
+        ...(typeof params?.["command"] === "string" ? { command: params["command"] } : {}),
+      };
 };
 
 // What a write leaves of itself once what the user already set here is
@@ -1316,16 +1321,16 @@ const yours = (
 // one, each named `kept_yours`.  A write that needs a profile whose
 // creation was refused is skipped, a place goes after the last profile
 // placed, and the active profile is the first of the translation's choices
-// that was made, none when none was.  An answer from an AI agent over MCP
-// (`by`) writes as that agent, so Settings leaves behind what only the person
-// sets, such as their own tools.  It runs no savepoint: its caller
-// does.  `browser`: the browser whose sign-ins came over, which no site
+// that was made, none when none was.  What an answer from an AI agent over
+// MCP or from a paired device (`by`) may not set, such as the person's own
+// tools, Settings refuses and it stays behind.  It runs no savepoint: its
+// caller does.  `browser`: the browser whose sign-ins came over, which no site
 // reads until the user chooses the sites.
 export const apply = (
   settings: Settings,
   t: Translated,
   at: Micros,
-  by = "core",
+  by: ImportBy = { client: "core", own: true },
 ): Effect.Effect<{ readonly report: Imported; readonly browser?: string }, unknown> =>
   Effect.gen(function* () {
     const came: { settings: number; profiles: number; signInSource: boolean; folder?: string } = {
@@ -1336,8 +1341,12 @@ export const apply = (
     if (t.failed !== undefined) return { report: { came, left: [], failed: t.failed } };
     let browser: string | undefined;
     const device = yield* settings.thisDevice;
-    const client = by === "mcp" ? by : "core";
-    const o = { dryRun: false, who: { device, client }, at, keepProxy: true } as const;
+    // A paired device's name isn't known here, only that it isn't this one.
+    const who = {
+      device: by.own ? device : "",
+      client: by.client === "mcp" ? by.client : "core",
+    };
+    const o = { dryRun: false, who, at, keepProxy: true } as const;
     const left: Array<Left> = [...t.left];
     const notMade = new Set<string>();
     let placed: string | undefined; // the last profile placed

@@ -623,6 +623,12 @@ export type ImportOutcome =
   | "unchanged"
   | "done"
   | { readonly failed: NonNullable<Imported["failed"]> };
+// Who answered it: the kind of client, and whether from the core's own
+// computer, which alone may bring a program to run or a source of sign-ins.
+export interface ImportBy {
+  readonly client: string;
+  readonly own: boolean;
+}
 export interface OldArroxyQuestion {
   readonly preview: (place: string) => Effect.Effect<ImportQuestion>;
   /** `more`: the person also brings what isn't its to bring, downloads or Explore's sign-ins. */
@@ -631,7 +637,7 @@ export interface OldArroxyQuestion {
     ticked: ImportTicked,
     at: Micros,
     more: boolean,
-    by?: string,
+    by: ImportBy,
   ) => Effect.Effect<Effect.Effect<ImportAnswered, unknown>>;
 }
 
@@ -3522,7 +3528,8 @@ export const makeHost = (
     // so two clients answering at once write it once.  `beside`: the groups
     // named beside everything, which Explore's sign-ins need (old-data.ts),
     // and `own`: it came from the core's own computer, without which they
-    // stay undecided.  `by`: the kind of client that answered.
+    // stay undecided, and what only that computer sets stays behind, said in
+    // the report.  `by`: the kind of client that answered.
     // Old downloads and sign-ins are only decided here and come over after.
     // `not_asked` with no question ever, `answered` when none is open, and
     // `unchanged` for one that leaves the second question as it was: all it
@@ -3575,7 +3582,10 @@ export const makeHost = (
               };
         const more =
           ticked === "everything" || ticked.groups.some((g) => g === DOWNLOADS || g === SIGN_INS);
-        const write = yield* options.oldArroxy.answer(place, settingsOnly, yield* now, more, by);
+        const write = yield* options.oldArroxy.answer(place, settingsOnly, yield* now, more, {
+          client: by ?? "core",
+          own,
+        });
         let failed: Imported["failed"];
         const wrote = yield* changeUpgrade(
           (stored) =>

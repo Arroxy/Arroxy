@@ -1061,6 +1061,9 @@ export const ImportLeftLine = struct({
   path: opt(OwnText),
   setting: opt(OwnText),
   reason: opt(OwnText),
+  // With reason `this_device_only`: the `arroxy` command that sets it, for
+  // the person to run on the core's computer.
+  command: opt(OwnText),
 });
 // The two groups of the import that hold what the person made rather than
 // what they set: old downloads and Explore's sign-ins.  Each is offered

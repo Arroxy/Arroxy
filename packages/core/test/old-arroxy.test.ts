@@ -2058,33 +2058,45 @@ it.effect.each([
   }),
 );
 
-it.effect(
-  "an AI agent's answer over MCP brings what was ticked but the person's own tools, which it says were refused and never looks at, and the person's own proxy, which the question names without its password",
-  () =>
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["an AI agent's answer over MCP", true, "mcp", "browser"],
+  ["a paired device's answer", false, "phone", "browser"],
+  ["a paired device's answer with a cookies file", false, "phone", "file"],
+] as const)(
+  "%s brings what was ticked and the person's own proxy, which the question names without its password, but says it was refused their own tools, never looked at, and their sign-in source, with the command that sets each",
+  ([, own, client, source]) =>
     Effect.gen(function* () {
       const looked: Array<string> = [];
       const proxy = "http://me:secret@127.0.0.1:8080";
       const old = yield* oldFolder(
         edited("settings-0.7.4-changed.json", (f) => {
-          f.common.proxyUrl = proxy;
+          Object.assign(f.common, { proxyUrl: proxy, cookiesMode: source });
         }),
       );
+      const key = source === "file" ? "cookies_file" : "browser";
       const seen = yield* onCore(
         yield* tempDir("arroxy-data-"),
         old,
         (c) =>
           Effect.gen(function* () {
             const asked = (yield* c.host.importQuestion)?.groups.flatMap((g) => g.changes);
-            yield* c.host.answerImport("everything", [], true, "mcp");
+            yield* c.host.answerImport("everything", [], own, client);
             const { imported } = (yield* c.updated)!["params"] as {
-              imported: { left: ReadonlyArray<{ setting?: string }> };
+              imported: {
+                left: ReadonlyArray<{ setting?: string; reason?: string; command?: string }>;
+              };
             };
             return {
               asked: asked?.find((a) => a.key === "route")?.value,
               route: yield* c.value("route"),
-              tool: yield* c.value("tools.ffmpeg"),
               speedLimit: yield* c.value("speed_limit"),
-              left: imported.left.filter((l) => l.setting === "tools.ffmpeg"),
+              theirs: [yield* c.value("tools.ffmpeg"), yield* c.value(key)],
+              refused: imported.left.flatMap((l) =>
+                l.reason === "this_device_only"
+                  ? [l.command?.split(" ").slice(0, 4).join(" ")]
+                  : [],
+              ),
             };
           }),
         { ownToolCheck: (_tool, file) => Effect.sync(() => void looked.push(file)) },
@@ -2092,9 +2104,11 @@ it.effect(
       expect(seen).toMatchObject({
         asked: { _tag: "proxy", url: "http://127.0.0.1:8080" },
         route: { _tag: "proxy", url: proxy },
-        tool: undefined,
         speedLimit: 2 * 1024 * 1024,
-        left: [{ code: "refused", reason: "this_device_only" }],
+        theirs: [undefined, undefined],
+        refused: expect.arrayContaining(
+          ["tools.ffmpeg", key].map((k) => `arroxy setting set ${k}`),
+        ),
       });
       expect(looked).toEqual([]);
     }),

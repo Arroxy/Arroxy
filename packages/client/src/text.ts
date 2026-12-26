@@ -678,6 +678,7 @@ export const importLeftText = (
     readonly template?: string;
     readonly setting?: string;
     readonly reason?: string;
+    readonly command?: string;
   },
   { homeShort }: Pick<Namer, "homeShort"> = namer(t, noNames),
 ): string => {
@@ -708,7 +709,13 @@ export const importLeftText = (
   const refused =
     l.code === "refused" && l.setting !== undefined ? knownSettingName(t, l.setting) : undefined;
   if (refused !== undefined) {
-    const why = l.reason ?? "";
+    const why =
+      l.reason === "this_device_only" && l.command !== undefined
+        ? t(codeKey("skip", l.reason), {
+            command: l.command,
+            defaultValue: `Set only on the computer Arroxy runs on: there, run ${l.command}`,
+          })
+        : (l.reason ?? "");
     return about === ""
       ? say("refused", `${refused}: ${why}`, { name: refused, why })
       : say("refused_about", `${refused} (${about}): ${why}`, { name: refused, about, why });
