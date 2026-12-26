@@ -2051,8 +2051,12 @@ const ownEditability = (state: TaskState, key: string, ctx: Ctx): Editable | und
     };
   }
   if (ends?.code === "changes_now" || switches(key)) return { code: "changes_now" };
+  // The folder and the library type are its work folder's while that holds
+  // files, as after a Retry that keeps them, before its own `begin`.  Not a
+  // list's, whose edit is for the downloads under it.
+  const kept = ctx.files && ctx.list === undefined && (key === "folder" || key === "libraryType");
   const step = readerStep(key);
-  if (step === undefined || !(step in ctx.steps)) return { code: "changes_now" };
+  if (step === undefined || !(step in ctx.steps || kept)) return { code: "changes_now" };
   // Its media delivered, what it holds are its extras', which starting over
   // would drop for nothing.
   return ctx.files && byFiles && ctx.delivered !== true
@@ -4102,8 +4106,12 @@ export const makeTasks = (
   // them now, so an edit of its folder takes them along (`moveGate`).  A task
   // with no offer of its own epoch's, as one whose Retry failed as it looked
   // its link up, is judged by the last one it had.  Never a rework, whose file
-  // is beside the finished one, nor a list's own files.  `work`: a caller's
-  // that has it, since every record asks this.
+  // is beside the finished one, nor a list's own files.  Nor while the drive
+  // they are on is away or gives no answer, which may be for good: then only
+  // starting over in the other folder gets the download, so that is what an
+  // edit of the folder takes (`folderRestart`), and a move already recorded
+  // goes on if the drive comes back.  `work`: a caller's that has it, since
+  // every record asks this.
   const movable = (t: TaskFacts, a: AddRow | undefined, work?: Work) =>
     Effect.gen(function* () {
       const open = t.ended === null || t.end_state === "failed";
@@ -4117,6 +4125,10 @@ export const makeTasks = (
       // One of an epoch before may still land.
       if (t.epoch > 1 || "deliver" in startedSteps(t))
         if ((yield* library.moving(t.id)) || (yield* library.delivering(t.id))) return false;
+      if (t.wf === null || t.wf_volume === null) return false;
+      const at = yield* workAt({ volume: t.wf_volume, path: t.wf }, false);
+      if (at._tag === "offline") return false;
+      if (env.driveIs !== undefined && (yield* env.driveIs(at.path)) === "silent") return false;
       if (w !== undefined) return true;
       const whole = yield* sql<{ step: string; format: string | null }>`
         SELECT step, format FROM tasks_files WHERE task = ${t.id} AND complete = 1`;
@@ -19516,8 +19528,13 @@ export const makeTasks = (
     readonly folder?: { readonly value: string; readonly restart: Obj };
     readonly add: AddRow;
   }
-  const pickHeld = (t: TaskRow, c: HoldCtx) =>
-    c.folder === undefined ? [] : [pickFolder(t, c.folder.value, c.folder.restart)];
+  // Beside a Start over it says Retry, which takes the files along instead
+  // where they can go by the time it is pressed, as once their drive is back.
+  const pickHeld = (t: TaskRow, c: HoldCtx) => {
+    if (c.folder === undefined) return [];
+    const { value, restart } = c.folder;
+    return [pickFolder(t, value, restart["startOver"] === true ? { retry: true, ...restart } : {})];
+  };
   // The sign-in a wait offers where one may get past it too.
   const signInToo = (p: Obj, t: TaskRow, c: HoldCtx) =>
     p["signIn"] !== true

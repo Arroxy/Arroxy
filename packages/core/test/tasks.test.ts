@@ -1314,7 +1314,7 @@ const setup = Effect.gen(function* () {
   const beforeExists: Array<(file: string) => void> = [];
   const at: typeof host.at = (key, within, since, fresh) =>
     Effect.flatMap(host.at(key, within, since, fresh), (r) => {
-      if (r._tag === "mounted" && (under(offline, r.path) || under(quiet, r.path)))
+      if (r._tag === "mounted" && under(offline, r.path))
         return Effect.succeed({
           _tag: "offline",
           path: r.path,
@@ -1519,7 +1519,8 @@ const setup = Effect.gen(function* () {
         itemDone: () => Effect.sync(() => void finishedCount.n++),
         itemFailed: (code) => Effect.sync(() => void failedCodes.push(code)),
         holdProgress: (hold) => holdProgress.get(hold.code),
-        driveIs: (p) => Effect.sync(() => (writing.has(p) ? "writing" : "answers")),
+        driveIs: (p) =>
+          Effect.sync(() => (writing.has(p) ? "writing" : under(quiet, p) ? "silent" : "answers")),
         found: () => foundTools,
         snapshot: db.snapshot,
       },
@@ -7492,6 +7493,77 @@ it.effect.each([
       expect(fs.readdirSync(A)).toEqual([]);
       expect(fs.readdirSync(B)).toHaveLength(1);
       expect(yield* h.sql`SELECT * FROM tasks_work_folders`).toEqual([]);
+    }),
+);
+
+// Bug: with its drive gone for good, a download whose files had all come was
+// told to take them along to every folder picked, so it waited for ever; so
+// was one tried again after it failed.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["was unplugged", {}],
+  ["gives no answer", { silent: true }],
+  ["was unplugged after another folder was picked", { picked: true }],
+  ["was unplugged after it failed, and which was tried again", { failed: true }],
+  ["was unplugged, and is back by the time a folder is picked,", { back: true }],
+] as ReadonlyArray<readonly [string, { [k in "silent" | "picked" | "failed" | "back"]?: true }]>)(
+  "Pick a folder of a download whose files all came, on a drive that %s gets it into that folder, starting over only while the drive is away",
+  ([, when]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const A = h.drive.point;
+      const [B, C] = [path.join(h.dir, "B"), path.join(h.dir, "C")];
+      for (const d of [B, C]) fs.mkdirSync(d);
+      const { id } = yield* h.add({ choices: { folder: A } });
+      yield* h.probe(separate);
+      const step = { task: id, epoch: 1, kind: "pass" } as const;
+      if (when.failed) h.gates.failDelivery = true;
+      else h.passRooms.set(stepId(step), { step, room: 2 ** 50 });
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const heldBy = (code: string) => (r: Rec) => r["state"]["wait"]?.["hold"]?.["code"] === code;
+      yield* h.until(
+        id,
+        when.failed ? (r) => r["state"]["_tag"] === "failed" : heldBy("folder_full"),
+      );
+      if (when.picked) {
+        yield* h.write(id, { want: "paused" });
+        expect((yield* h.write(id, { choices: { folder: C } })).skipped).toEqual([]);
+        yield* h.write(id, { want: "go" });
+      }
+      if (when.silent) h.quiet.add(A);
+      else h.drive.unplug();
+      if (when.failed) {
+        yield* h.write(id, { retry: true });
+        yield* h.probe(separate);
+      }
+      // Its room is asked before its work folder's drive is.
+      if (!when.back) h.passRooms.clear();
+      yield* TestClock.adjust("31 seconds");
+      const away = yield* h.until(id, heldBy("folder_offline"));
+      const pick = (away["state"]["wait"]["hold"]["actions"] as ReadonlyArray<Rec>).find(
+        (x) => x["code"] === "pick_folder",
+      )!;
+      expect(pick["deletes"]).toBe(true);
+      if (when.back) {
+        h.drive.plug();
+        yield* TestClock.adjust("31 seconds");
+        yield* h.until(id, heldBy("folder_full"));
+        h.passRooms.clear();
+      }
+      const { _tag, ...call } = structuredClone(pick["call"]) as Rec;
+      call["batch"][0]["patch"]["choices"]["folder"] = B;
+      yield* h.call(_tag, call);
+      if (!when.back) {
+        yield* h.probe(separate);
+        const again = yield* Queue.take(h.fetches);
+        expect(path.dirname(again.work)).toBe(B);
+        yield* h.fetched(again);
+      }
+      const done = yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
+      expect(done["state"]).toMatchObject({ _tag: "done" });
+      expect(path.dirname(done["outputs"][0]["files"][0])).toBe(B);
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      expect(fs.readdirSync(C)).toEqual([]);
     }),
 );
 
