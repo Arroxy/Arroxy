@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="build/banners/en-c66ae84cdf.jpg" alt="Arroxy. Paste a link, or just browse. A pasted link to a video in a playlist, offering the video or the whole playlist, beside Explore on a channel's page" width="1200">
+<img src="build/banners/en-f6c800798b.jpg" alt="Arroxy. Paste a link, or just browse. A pasted link to a video in a playlist, offering the video or the whole playlist, beside Explore on a channel's page" width="1200">
 
 # Arroxy
 
@@ -74,17 +74,17 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </picture>
   </p>
 
-- **Browse inside the app.** Explore is a built-in browser: go to a page and download it with one click.
+- **Browse inside the app.** Explore is a built-in browser: go to a page and download it with one click. Your downloads show in a panel beside the page.
 
   <p>
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/explore-light.webp">
-    <img src="docs/readme/explore-dark.webp" alt="Explore on a channel's Videos page, with the Download button beside the address">
+    <img src="docs/readme/explore-dark.webp" alt="Explore on a channel's Videos page, with the Download button beside the address and Downloads in a panel beside the page">
   </picture>
   </p>
 
 - **Sign in once** to download what your account can see, such as private videos. Arroxy can take the sign-in from a browser you use, from a cookies file or from Explore. A site can limit or ban an account that downloads a lot, so a spare account is the safer one to sign in with.
-- **Save how you like it as a profile**: video or sound only, quality, format, folder. Pick a profile per download, or set your defaults.
+- **Save how you like it as a profile**: video or sound only, quality, format, folder. Pick a profile per download, or set your defaults. **Just this once**, beside the profile, changes a choice for what you're adding now and leaves the profile as it is.
 
   <p>
   <picture>
@@ -211,12 +211,12 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </picture>
   </p>
 
-  **In Settings › Downloads:** for every download, unless its profile says otherwise.
+  **In Settings › Video and sound:** for every download, unless its profile says otherwise.
 
   <p>
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/encoding-light.webp">
-    <img src="docs/readme/encoding-dark.webp" alt="Settings, Downloads, the picture choices for every download: H.265 picked as the video codec, Convert when the site doesn't have it turned on, and the conversion's quality and speed">
+    <img src="docs/readme/encoding-dark.webp" alt="Settings, Video and sound, the picture choices for every download: H.265 picked as the video codec, Convert when the site doesn't have it turned on, and the conversion's quality and speed">
   </picture>
   </p>
 
@@ -224,16 +224,16 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 - **Several sound languages in one file**, each its own track; by default, your language, else the original. AI-dubbed and audio-description tracks are passed over unless you ask for them.
 - **A video that's in a list** asks whether you want just that video or the whole list.
-- **List filters**: keep only what's in a date range, a length, a size or a language, leave live streams out or keep only them, or take just the first ones you don't have yet.
+- **List filters**: keep only what's in a date range, a length or a language, leave live streams out or keep only them, or take just the first ones you don't have yet.
 
   <p>
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/filters-light.webp">
-    <img src="docs/readme/filters-dark.webp" alt="A playlist's question with its list choices open: length, date, views, which of the channel's tabs, the parts to keep, and size">
+    <img src="docs/readme/filters-dark.webp" alt="A playlist's question with its list choices open: length, date, views, which of the channel's tabs, and the parts to keep">
   </picture>
   </p>
 
-- **A profile remembered for each site**, such as Audio only for a music site.
+- **The right profile for each link**: music and podcasts come as sound, pictures as images, a site gets the profile you give it, and every other link your usual one. **Settings › Profiles for links** lists which link gets what, for you to change. If you used Arroxy before 1.3, turn this choice by link on there first.
 - **Sign-ins chosen per site**: where each site's sign-in comes from (a browser profile, a cookies file or Explore), and when it's used: only when required, also for a better file, or for every download.
 
   <p>
@@ -286,7 +286,9 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 - Browse YouTube or any site inside Arroxy, and download the video, list or channel you're on with your profile; the arrow beside **Download** picks another.
 - Right-click a link on the page to download it.
+- Your downloads in a panel beside the page, on the right or the left, or over it.
 - The address bar opens a web address or searches, with the search engine you pick.
+- Zoom a page from 25 to 500%, right in the toolbar.
 - See and remove Explore's cookies by site.
 - **Block ads** on its pages with one click (off at first).
 - A page's own downloads go through Arroxy, into your folders, and Explore follows Arroxy's connection setting.
@@ -300,6 +302,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - Up to 8K, with the highest frame rate, and HDR when you prefer it.
 - **Choose the quality**: every size a video offers, by resolution and codec, SDR and HDR, with your profile's pick marked, and **Why this pick?** to see what decided it.
 - MP4, MKV or WebM, without converting when the site serves the codec.
+- **The highest frame rate you want**: where a site has only a higher one, Arroxy can bring it down to yours, in a new download or a finished one.
 - Conversion quality and speed in plain words, on the processor or the graphics card (NVIDIA, Intel, AMD, Apple).
 - Formats are marked for what they really are: AI-upscaled, enhanced bitrate, damaged or watermarked. AI-upscaled ones are passed over while another serves.
 - A notice when signing in would give a better quality or the original file.
@@ -320,11 +323,12 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <summary><strong>📝 Subtitles and extras</strong></summary>
 
 - Subtitles as SRT, WebVTT, ASS or LRC, made by people or automatic, in any language the video has, or exact tracks you tick.
-- Inside the video, beside it, or in a subtitles folder; **Subtitles only** downloads just them.
+- **Where subtitles go**: inside the video, as separate files (beside it or in a subtitles folder), or both. **Subtitles only** downloads just them.
+- **Play with subtitles on**: most players then show the first language inside the video by themselves.
 - **SponsorBlock**: leave sponsor segments, intros and other parts in, mark them as chapters, or cut them out.
 - Part of a video: pick chapters on a timeline or type the times; cut at the nearest keyframe, or exactly.
 - Tags, chapters and the cover written into the file; the thumbnail and description as files if you want them.
-- **Lyrics** for songs, if you turn it on: from the song's own site where it has them, else looked up at [lrclib.net](https://lrclib.net); in the song's tags and as an `.lrc` file beside it.
+- **Lyrics** for songs, if you turn it on: from the song's own site where it has them, else looked up at [lrclib.net](https://lrclib.net); in the song's tags and as an `.lrc` file beside it. **Get lyrics from lrclib.net** adds them to a song you already have.
 - A playlist file (`.m3u`) beside a list's downloads.
 
 </details>
@@ -369,14 +373,15 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - Pause, resume, start now, put back in line, retry and cancel; or pause all downloads at once.
 - Search your downloads, and show them all or only those that need you, are in progress, finished or were cancelled; filter by site, by kind, or by when they ended.
 - Cards, or a table in a wide window: pick its columns, move and resize them, and sort by name, size, quality, channel, site or date.
-- Select several downloads and act on them together.
+- Select several downloads and act on them together, such as changing the folder of those that haven't started.
 - Add without starting.
 - Start downloads at a time you pick, such as at night, and let the computer sleep when they're done.
 - Give one download, or a whole playlist, a speed limit of its own.
 - Each download's details: its files, its choices (change them while it waits) and its steps.
+- The exact size before a download starts, in the table, wherever its site gives it.
 - How long is left, for each download and for all of them together.
 - Every wait says why: a free download slot, the connection, a full or offline drive, a site asking to slow down, a sign-in.
-- Retries by itself, waiting longer each time.
+- Retries by itself, waiting longer each time, and stops after a day of failing the same way, or sooner if the site's other downloads work; you choose how long it tries.
 - Downloads stuck for the same reason share one row, with one button for all of them; retry what failed with one click.
 - **Report this** on a failed download opens the feedback form, already about that download; no account needed.
 - **Downloads at once**, **Links looked up at once** and **Conversions at once**, a **Speed limit** for all downloads together, and **Go easy on sites** to space a site's requests.
@@ -407,6 +412,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <summary><strong>🌐 Sites</strong></summary>
 
 - Thousands of sites, as [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) and [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) list them, with their own handling for YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo and X.
+- **The pictures of a Facebook post**, all of them, or one photo by its link. Whole albums and profiles don't work yet.
 - A video embedded in a web page: paste the page, get the video.
 - Tracking parts are taken out of links.
 - When a site says no, Arroxy says why in plain words: a country block, copy protection, an age check, members only, removed.
@@ -419,7 +425,8 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - Connect like this computer, directly, or through a proxy (HTTP, HTTPS or SOCKS5).
 - 16 languages, following your system's unless you pick one; light, dark or like the system; text and controls at the size you like.
 - Settings search, and a way to put back Arroxy's own settings on this device.
-- What's new after an update, including releases you missed; the tools update without a new Arroxy, checked against Arroxy's signature.
+- **A page of logs**: what failed, what Arroxy waited on and which tools it set up, so you can post a line of it as it is. It names sites, but no titles or links.
+- What's new before you update and after it, including releases you missed; the tools update without a new Arroxy, checked against Arroxy's signature.
 
 </details>
 
@@ -586,7 +593,7 @@ Your agent can use Arroxy on Windows, macOS and Linux.
 <p>
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/agents-light.webp">
-  <img src="docs/readme/agents-dark.webp" alt="Agents: a button each for Claude Desktop, Grok Build, VS Code, LM Studio and Kiro, and Copy prompt for coding agents such as Claude Code and Codex">
+  <img src="docs/readme/agents-dark.webp" alt="Agents: a button each for Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio and Kiro, and Copy prompt for coding agents such as Claude Code and Codex">
 </picture>
 </p>
 
@@ -730,7 +737,7 @@ No dates yet. The last six aren't decided yet: a vote in the app helps.
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere they are on. You can turn them off at any time. They say its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. They also say how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. They never hold your links, files, sign-ins or a setting's value. Our server also counts your country. Feedback is sent only when you press Send, and the form shows exactly what it carries, the last lines of Arroxy's log among it unless you turn diagnostics off. It asks before it adds any link. If you turn on Lyrics or get them for a song, lrclib.net receives that song's title, artist and length, and your IP address.
+Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere they are on. You can turn them off at any time. They say its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. They also say how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. They never hold your links, files, sign-ins or a setting's value. Our server also counts your country. Feedback is sent only when you press Send, and the form shows exactly what it carries, the last lines of Arroxy's log among it unless you turn diagnostics off. It asks before it adds any link. If you turn on SponsorBlock, or use it on a video you have, SponsorBlock's server gets each YouTube video's ID and your IP address. If you turn on Lyrics or get them for a song, lrclib.net receives that song's title, artist and length, and your IP address.
 
 ## <a id="help"></a>💬 Help and feedback
 

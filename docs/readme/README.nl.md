@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
+<!-- Translated from README.md at b98f1530c4459d39c567eb7cf01824238b42a817. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy. Plak een link of kijk gewoon rond. Een geplakte link naar een video uit een afspeellijst, met de keuze tussen de video en de hele afspeellijst, naast Verkennen op de pagina van een kanaal" width="1200">
+<img src="../../build/banners/en-f6c800798b.jpg" alt="Arroxy. Plak een link of kijk gewoon rond. Een geplakte link naar een video uit een afspeellijst, met de keuze tussen de video en de hele afspeellijst, naast Verkennen op de pagina van een kanaal" width="1200">
 
 # Arroxy
 
@@ -73,17 +73,17 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
   <img src="nl/several-dark.webp" alt="Vier links in één keer geplakt: vier video's van een kanaal, opgezocht en aangevinkt, één profiel voor allemaal en de knop “4 downloaden”">
   </p>
 
-- **Surf in de app.** Verkennen is een ingebouwde browser: ga naar een pagina en download die met één klik.
+- **Surf in de app.** Verkennen is een ingebouwde browser: ga naar een pagina en download die met één klik. Je downloads zie je in een paneel naast de pagina.
 
   <p>
   <img src="nl/explore-dark.webp" alt="Verkennen op de pagina Video's van een kanaal, met de knop Downloaden naast het adres">
   </p>
 
 - **Meld je één keer aan** om te downloaden wat je account mag zien, zoals privévideo's. Arroxy kan de aanmelding overnemen uit een browser die je gebruikt, uit een cookiebestand of uit Verkennen. Een site kan een account dat veel downloadt beperken of blokkeren, dus je kunt je beter aanmelden met een reserveaccount.
-- **Bewaar je voorkeuren als profiel**: video of alleen audio, kwaliteit, formaat, map. Kies per download een profiel of stel je standaardinstellingen in.
+- **Bewaar je voorkeuren als profiel**: video of alleen audio, kwaliteit, formaat, map. Kies per download een profiel of stel je standaardinstellingen in. Met **Voor deze keer**, naast het profiel, wijzig je een keuze alleen voor wat je nu toevoegt; het profiel blijft zoals het is.
 
   <p>
-  <img src="nl/profiles-dark.webp" alt="De profielkiezer bij het toevoegen: de videoprofielen, waarvan enkele voor tv's, en eenmalige wijzigingen voor alleen deze download">
+  <img src="nl/profiles-dark.webp" alt="De profielkiezer bij het toevoegen: de profielen in kolommen, voor video, voor tv's en voor alleen audio, ondertiteling of afbeeldingen">
   </p>
 
   <p>
@@ -168,23 +168,23 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
   <img src="nl/codec-dark.webp" alt="De beeldkeuzes van het profiel 1080p-video: H.265 gekozen als videocodec, “Converteren als de site het niet heeft” ingeschakeld, en de kwaliteit en snelheid van de conversie">
   </p>
 
-  **In Instellingen › Downloads:** voor elke download, tenzij het profiel iets anders bepaalt.
+  **In Instellingen › Video en audio:** voor elke download, tenzij het profiel iets anders bepaalt.
 
   <p>
-  <img src="nl/encoding-dark.webp" alt="Downloads in Instellingen, met de beeldkeuzes voor elke download: H.265 gekozen als videocodec, “Converteren als de site het niet heeft” ingeschakeld, en de kwaliteit en snelheid van de conversie">
+  <img src="nl/encoding-dark.webp" alt="Video en audio in Instellingen, met de beeldkeuzes voor elke download: H.265 gekozen als videocodec, “Converteren als de site het niet heeft” ingeschakeld, en de kwaliteit en snelheid van de conversie">
   </p>
 
   </details>
 
 - **Meerdere audiotalen in één bestand**, elk als eigen spoor; standaard jouw taal en anders het origineel. AI-nagesynchroniseerde sporen en audiodescriptie worden overgeslagen, tenzij je erom vraagt.
 - **Een video die in een lijst staat**: Arroxy vraagt of je alleen die video wilt of de hele lijst.
-- **Lijstfilters**: houd alleen over wat past bij een periode, een lengte, een grootte of een taal, laat livestreams weg of neem juist alleen die, of download alleen de eerste paar die je nog niet hebt.
+- **Lijstfilters**: houd alleen over wat past bij een periode, een lengte of een taal, laat livestreams weg of neem juist alleen die, of download alleen de eerste paar die je nog niet hebt.
 
   <p>
-  <img src="nl/filters-dark.webp" alt="De vraag bij een afspeellijst met de lijstkeuzes open: lengte, datum, weergaven, kanaaltabbladen, te bewaren onderdelen en grootte">
+  <img src="nl/filters-dark.webp" alt="De vraag bij een afspeellijst met de lijstkeuzes open: lengte, datum, weergaven, kanaaltabbladen en te bewaren onderdelen">
   </p>
 
-- **Een profiel dat per site wordt onthouden**, zoals Alleen audio voor een muzieksite.
+- **Het juiste profiel voor elke link**: muziek en podcasts worden als audio gedownload, afbeeldingen als afbeeldingsbestanden, een site krijgt het profiel dat jij ervoor kiest, en elke andere link je gebruikelijke profiel. In **Instellingen › Profielen voor links** staat welke link welk profiel krijgt, en daar kun je dat wijzigen; heb je Arroxy al vóór versie 1.3 gebruikt, zet dit daar dan aan.
 - **Aanmeldingen per site**: kies waar de aanmelding van elke site vandaan komt (een browserprofiel, een cookiebestand of Verkennen) en wanneer die wordt gebruikt: alleen als het vereist is, ook voor een beter bestand of voor elke download.
 
   <p>
@@ -231,7 +231,9 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 
 - Bekijk YouTube of een andere site in Arroxy en download de video, de lijst of het kanaal waar je bent, met je eigen profiel; met de pijl naast **Downloaden** kies je een ander.
 - Klik met de rechtermuisknop op een link op de pagina om die te downloaden.
+- Je downloads in een paneel naast de pagina, rechts of links, of eroverheen.
 - De adresbalk opent een webadres of zoekt, met de zoekmachine die jij kiest.
+- Zoom in of uit op een pagina, van 25 tot 500%, direct in de werkbalk.
 - Bekijk en verwijder de cookies van Verkennen per site.
 - **Advertenties blokkeren** op de pagina's in Verkennen, met één klik (staat eerst uit).
 - Downloads die een pagina zelf aanbiedt, lopen via Arroxy en komen in jouw mappen, en Verkennen volgt de verbindingsinstelling van Arroxy.
@@ -245,6 +247,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 - Tot 8K, met de hoogste framerate, en HDR als je dat liever hebt.
 - **Kies de kwaliteit**: elk formaat dat een video biedt, geordend op resolutie en codec, in SDR en HDR, met de keuze van je profiel gemarkeerd, en **Waarom deze keuze?** om te zien wat de doorslag gaf.
 - MP4, MKV of WebM, zonder conversie als de site de codec levert.
+- **De hoogste framerate die je wilt**: heeft een site alleen een hogere, dan kan Arroxy die verlagen naar de jouwe, bij een nieuwe download of een voltooide.
 - Conversiekwaliteit en -snelheid in gewone woorden, op de processor of de videokaart (NVIDIA, Intel, AMD, Apple).
 - Bij formaten staat wat ze echt zijn: AI-opgeschaald, met verhoogde bitrate, beschadigd of met watermerk. AI-opgeschaalde formaten worden overgeslagen zolang er een ander is dat voldoet.
 - Een melding als je met een aanmelding een betere kwaliteit of het originele bestand zou krijgen.
@@ -265,10 +268,12 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 <summary><strong>📝 Ondertiteling en extra's</strong></summary>
 
 - Ondertiteling als SRT, WebVTT, ASS of LRC, door mensen gemaakt of automatisch, in elke taal die de video heeft, of precies de sporen die je aanvinkt.
-- In de video, ernaast of in een ondertitelingsmap; **Alleen ondertiteling** downloadt niets anders.
+- **Waar ondertiteling komt**: in de video, als aparte bestanden (ernaast of in een ondertitelingsmap) of allebei. **Alleen ondertiteling** downloadt niets anders.
+- **Afspelen met ondertiteling aan**: de meeste spelers tonen dan vanzelf de eerste taal in de video.
 - **SponsorBlock**: laat sponsorsegmenten, intro's en andere delen staan, markeer ze als hoofdstukken of knip ze weg.
 - Deel van een video: kies hoofdstukken op een tijdlijn of typ de tijden; geknipt bij het dichtstbijzijnde keyframe, of precies.
 - Tags, hoofdstukken en de hoes worden in het bestand gezet; de miniatuur en beschrijving krijg je desgewenst als losse bestanden.
+- **Songtekst** bij nummers, als je dat aanzet: van de site van het nummer zelf als die de tekst heeft, en anders opgezocht bij [lrclib.net](https://lrclib.net); in de tags van het nummer en als `.lrc`-bestand ernaast. Met **Songtekst ophalen van lrclib.net** voeg je die toe aan een nummer dat je al hebt.
 - Een afspeellijstbestand (`.m3u`) bij de downloads van een lijst.
 
 </details>
@@ -312,15 +317,16 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 
 - Pauzeren, hervatten, nu starten, terug in de rij zetten, opnieuw proberen en annuleren, of alle downloads in één keer pauzeren.
 - Zoek in je downloads en toon ze allemaal, of alleen de downloads die op jou wachten, die bezig zijn of die voltooid of geannuleerd zijn; filter op site, soort of einddatum.
-- Kaarten, of een tabel in een breed venster: kies de kolommen, verplaats ze, pas de breedte aan en sorteer op grootte, naam of datum.
-- Selecteer meerdere downloads en doe er in één keer iets mee.
+- Kaarten, of een tabel in een breed venster: kies de kolommen, verplaats ze, pas de breedte aan en sorteer op naam, grootte, kwaliteit, kanaal, site of datum.
+- Selecteer meerdere downloads en doe er in één keer iets mee, zoals de map wijzigen van downloads die nog niet zijn gestart.
 - Toevoegen zonder te starten.
 - Start downloads op een tijdstip dat je kiest, bijvoorbeeld 's nachts, en laat de computer in de slaapstand gaan als ze klaar zijn.
 - Stel voor één download of een hele afspeellijst een eigen snelheidslimiet in.
 - De details van elke download: de bestanden, de keuzes (te wijzigen zolang de download wacht) en de stappen.
+- De exacte grootte voordat een download start, in de tabel, als de site die doorgeeft.
 - Hoelang het nog duurt, voor elke download apart en voor alles samen.
 - Bij elke wachttijd staat de reden: geen vrije plek voor downloads, de verbinding, een schijf die vol of offline is, een site die vraagt om het rustiger aan te doen, een aanmelding.
-- Probeert het vanzelf opnieuw en wacht daar elke keer langer mee.
+- Probeert het vanzelf opnieuw, wacht daar elke keer langer mee en stopt als een download een dag lang op dezelfde manier mislukt, of eerder als andere downloads van de site wel lukken; jij kiest hoelang Arroxy het blijft proberen.
 - Downloads die om dezelfde reden vastzitten, delen één rij, met één knop voor allemaal; wat mislukt is, probeer je met één klik opnieuw.
 - **Dit probleem melden** bij een mislukte download opent het feedbackformulier, waarin die download al vermeld staat; je hebt geen account nodig.
 - **Downloads tegelijk**, **Links tegelijk opzoeken** en **Conversies tegelijk**, een **Snelheidslimiet** voor alle downloads samen, en **Sites ontzien** om de verzoeken aan een site te spreiden.
@@ -350,7 +356,8 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 <details>
 <summary><strong>🌐 Sites</strong></summary>
 
-- Duizenden sites uit de lijsten van [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) en [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), met een eigen aanpak voor YouTube, Bandcamp, Bluesky, DeviantArt, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo en X.
+- Duizenden sites uit de lijsten van [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) en [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), met een eigen aanpak voor YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo en X.
+- **De afbeeldingen van een Facebook-post**, allemaal, of één foto via de link ervan. Hele albums en profielen werken nog niet.
 - Een video die in een webpagina is ingesloten: plak de pagina en je krijgt de video.
 - Trackinggegevens worden uit links gehaald.
 - Als een site weigert, zegt Arroxy in gewone taal waarom: geblokkeerd in jouw land, kopieerbeveiliging, een leeftijdscontrole, alleen voor leden, verwijderd.
@@ -363,7 +370,8 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 - Verbinden zoals deze computer, rechtstreeks of via een proxy (HTTP, HTTPS of SOCKS5).
 - 16 talen, met die van je systeem als je er zelf geen kiest; licht, donker of zoals het systeem; tekst en bedieningselementen zo groot als jij prettig vindt.
 - Zoeken in de instellingen, en een manier om op dit apparaat de oorspronkelijke instellingen van Arroxy terug te zetten.
-- Wat er nieuw is na een update, ook uit versies die je hebt overgeslagen; de hulpprogramma's worden bijgewerkt zonder nieuwe versie van Arroxy en gecontroleerd aan de hand van de handtekening van Arroxy.
+- **Een pagina met het logboek**: wat er is mislukt, waar Arroxy op heeft gewacht en welke hulpprogramma's het heeft klaargezet, zodat je een regel eruit ongewijzigd kunt posten. Het logboek noemt sites, maar geen titels of links.
+- Wat er nieuw is, voor en na een update, ook uit versies die je hebt overgeslagen; de hulpprogramma's worden bijgewerkt zonder nieuwe versie van Arroxy en gecontroleerd aan de hand van de handtekening van Arroxy.
 
 </details>
 
@@ -516,7 +524,7 @@ Je agent kan Arroxy gebruiken op Windows, macOS en Linux.
   ```
 
   De Flatpak en zelf gedownloade AppImages voegen de opdracht `arroxy` niet toe. Klik in die gevallen in **Agents** van Arroxy op **Prompt kopiëren** en plak die prompt.
-- **Claude Desktop** (Windows en macOS), **VS Code**, **LM Studio**, **Grok Build** of **Kiro**: open **Agents** in Arroxy en klik op de knop van die app. De app gaat open en vraagt je eerst of Arroxy mag worden toegevoegd.
+- **Claude Desktop** (Windows en macOS), **VS Code**, **VSCodium**, **LM Studio**, **Grok Build** of **Kiro**: open **Agents** in Arroxy en klik op de knop van die app. De app gaat open en vraagt je eerst of Arroxy mag worden toegevoegd.
 
 <p>
 <img src="nl/agents-dark.webp" alt="Agents: aparte knoppen voor Claude Desktop, Grok Build, VS Code, LM Studio en Kiro, en Prompt kopiëren voor codeeragents zoals Claude Code en Codex">
@@ -641,7 +649,7 @@ Wat er voor Arroxy gepland staat, in de volgorde waarin het er waarschijnlijk ko
 
 ### Later
 
-Er zijn nog geen datums bekend. Over de laatste drie is nog niets besloten: stemmen in de app helpt.
+Er zijn nog geen datums bekend. Over de laatste zes is nog niets besloten: stemmen in de app helpt.
 
 - **Studio**: Gifs maken, beeld bijsnijden en ondertiteling inbranden
 - **Automatiseringen**: Iets doen na een download
@@ -653,13 +661,16 @@ Er zijn nog geen datums bekend. Over de laatste drie is nog niets besloten: stem
 - **Je eigen thema's**: Maak zelf een thema of voeg er een toe vanuit een bestand
 - **Torrents**: Download via magnetlinks en torrentbestanden
 - **Cloudopslag**: Download uit je eigen cloudopslag
+- **Ondertiteleditor**: Verbeter de ondertiteling van een download of vertaal die
+- **Info over een video**: Bewaar de beschrijving en reacties van een video zonder de video
+- **Bewerken met woorden**: Zeg in je eigen woorden wat er met een video moet gebeuren
 - **Telegram**: Bedien Arroxy vanuit Telegram
 - **Filehosters**: Download van sites waar mensen bestanden delen via een link
 - **Usenet**: Download van Usenet met je eigen account
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy werkt zonder account en bewaart je downloads, profielen en aanmeldingen op je computer. Het verstuurt anonieme gebruiksrapporten: waar de wet dat vereist, vraagt het eerst toestemming; elders staan ze aan. Je kunt ze altijd uitzetten. Ze vermelden de versie van Arroxy, hoe en wanneer het is geïnstalleerd, je systeem en taal, hoe vaak downloads per site zijn gelukt en of je er was aangemeld, en hoe het klaarzetten van zijn hulpprogramma's verliep. Ze geven ook aan hoe je het gebruikt en vermelden daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), de instellingen die je hebt gewijzigd en of je verzoeken van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Ze bevatten nooit je links, bestanden, aanmeldgegevens of de waarde van een instelling. Onze server telt ook je land mee. Feedback wordt alleen verstuurd als je op Versturen klikt, en het formulier laat precies zien wat erin staat. Het vraagt toestemming voordat het een link toevoegt.
+Arroxy werkt zonder account en bewaart je downloads, profielen en aanmeldingen op je computer. Het verstuurt anonieme gebruiksrapporten: waar de wet dat vereist, vraagt het eerst toestemming; elders staan ze aan. Je kunt ze altijd uitzetten. Ze vermelden de versie van Arroxy, hoe en wanneer het is geïnstalleerd, je systeem en taal, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt en of je er was aangemeld, en hoe het klaarzetten van zijn hulpprogramma's verliep. Ze geven ook aan hoe je het gebruikt en vermelden daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload, de instellingen die je hebt gewijzigd en of je verzoeken van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Ze bevatten nooit je links, bestanden, aanmeldgegevens of de waarde van een instelling. Onze server telt ook je land mee. Feedback wordt alleen verstuurd als je op Versturen klikt, en het formulier laat precies zien wat erin staat, waaronder de laatste regels van het logboek van Arroxy, tenzij je de diagnostische gegevens uitzet. Het vraagt toestemming voordat het een link toevoegt. Als je SponsorBlock aanzet of gebruikt voor een video die je al hebt, krijgt de server van SponsorBlock de ID van elke YouTube-video en je IP-adres. Als je Songtekst aanzet of de songtekst van één nummer ophaalt, ontvangt lrclib.net de titel, de artiest en de duur van het betreffende nummer, en je IP-adres.
 
 ## <a id="help"></a>💬 Hulp en feedback
 
