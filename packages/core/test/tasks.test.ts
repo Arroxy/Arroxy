@@ -804,7 +804,8 @@ const setup = Effect.gen(function* () {
     versionOf: (engine: string) => Effect.succeed(toolVersions.get(engine)),
     goSignedIn: (task: string, epoch: number, item: { site: string; id: string }) =>
       Effect.sync(() => void signedIn.push({ task, epoch, item })),
-    madeBy: (d: FetchData) => ({ engine: d.downloader, identity: d.identity }),
+    madeBy: (_step: StepRef, _site: string, d: FetchData) =>
+      Effect.succeed({ engine: d.downloader, identity: d.identity }),
     // The manifest's refusal, by host: a test refuses a site by adding it.
     refuses: (link: string) => refusing.has(new URL(link).host),
     rules,

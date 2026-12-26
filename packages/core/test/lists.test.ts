@@ -462,7 +462,8 @@ const setup = Effect.gen(function* () {
     itemMoves: () => Effect.void,
     taskRemoved: () => Effect.void,
     versionOf: () => Effect.succeed(toolVersion.now),
-    madeBy: (d: FetchData) => ({ engine: d.downloader, identity: d.identity }),
+    madeBy: (_step: StepRef, _site: string, d: FetchData) =>
+      Effect.succeed({ engine: d.downloader, identity: d.identity }),
     // The manifest's refusal, by host: a test refuses a site by adding it.
     refuses: (link: string) => refusing.has(new URL(link).host),
     rules,

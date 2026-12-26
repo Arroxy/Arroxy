@@ -5626,6 +5626,15 @@ export const makeSites = Effect.fn(function* (deps: {
           ),
           (rows): Who => ({ key: d.who, identity: d.identity, switched: rows.length > 0 }),
         );
+  // Who each task's last fetch of its main output went out as, while the core runs.
+  const fetchedAs = new Map<string, Who["identity"]>();
+  // The site a fetch of an item of `itemSite` asks.  Data its look-up got with
+  // an account at its own link's site goes out there: an entry's item is its
+  // list's, whichever site shows it.
+  const fetchSite = (itemSite: string, d: FetchData): string => {
+    const read = readLink(d.link);
+    return "_tag" in read || read.site !== d.signedInAt ? itemSite : d.signedInAt;
+  };
   // Switches the task's steps for an item to the other identity, once,
   // with why, where it is to the sign-in (`keepWho`); away from it, only an
   // account the site refused (`refusedSignIn`), so a wait the anonymous
@@ -11080,11 +11089,7 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly speedLimit?: OwnLimit;
       } = {},
     ) => {
-      // Data its look-up got with an account at its own link's site goes out
-      // there: an entry's item is its list's, whichever site shows it.
-      const read = readLink(fetchData.link);
-      const site =
-        "_tag" in read || read.site !== fetchData.signedInAt ? itemSite : fetchData.signedInAt;
+      const site = fetchSite(itemSite, fetchData);
       type Got = ReadonlyArray<Fetched>;
       const { own } = more;
       // Stale data is probed again before any request goes out with it;
@@ -11192,7 +11197,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 runnerOf(
                   downloader,
                   "fetch",
-                  (inst, run, r, _route, _identity, _credential, offSite) => {
+                  (inst, run, r, _route, identity, _credential, offSite) => {
                     let through = false;
                     return Effect.ensuring(
                       Effect.sync(() => (through = true)).pipe(Effect.andThen(drive.over)),
@@ -11234,6 +11239,10 @@ export const makeSites = Effect.fn(function* (deps: {
                                     ? yield* askedFirst(inst, run, r)
                                     : { data: fetchData.data, fresh };
                                 begunAgain = now_.fresh;
+                                // Only as the site is asked: a run may end on a file that an
+                                // earlier one's save left whole, which came as that run asked.
+                                if (more.role !== "extra" && step.playing !== true)
+                                  fetchedAs.set(step.task, identity._tag);
                                 return yield* inst.fetch({
                                   data: now_.data,
                                   picks,
@@ -11469,7 +11478,11 @@ export const makeSites = Effect.fn(function* (deps: {
     againOf: (step: StepRef) => driveWaits.get(stepId(step)) ?? trying.get(stepId(step))?.hold,
     // Forgets what sites' accounts answered, and what they did for `task`.
     forgetAccounts: accountTries.forget,
-    taskRemoved: accountTries.removed,
+    taskRemoved: (task: string) =>
+      Effect.andThen(
+        Effect.sync(() => void fetchedAs.delete(task)),
+        accountTries.removed(task),
+      ),
     // Whether other downloads wait for how this step's try ends: one that
     // leaves its line stops, so the next has its turn.
     othersWaitOn: (step: StepRef) => trying.has(stepId(step)) || accountTries.tries(stepId(step)),
@@ -11624,12 +11637,17 @@ export const makeSites = Effect.fn(function* (deps: {
     // The tasks with a step running.
     runningTasks: (): ReadonlyArray<string> =>
       [...fibers].flatMap(([id, f]) => (reported.has(f) ? [] : [taskOfStepId(id)])),
-    // What a result fetched from `fetchData` was made by: its downloader,
-    // and the identity its look-up went out as.
-    madeBy: (fetchData: FetchData) => ({
-      engine: fetchData.downloader,
-      identity: fetchData.identity,
-    }),
+    // What a result of an item of `itemSite` that `step`'s task fetched from
+    // `fetchData` was made by: its downloader, and the identity the fetch
+    // went out as, which its look-up's may differ from (`fetchWho`), or
+    // would by now for a fetch an earlier run of the core made.
+    madeBy: (step: StepRef, itemSite: string, fetchData: FetchData) =>
+      Effect.gen(function* () {
+        const identity =
+          fetchedAs.get(step.task) ??
+          (yield* fetchWho(step, fetchSite(itemSite, fetchData), fetchData)).identity;
+        return { engine: fetchData.downloader, identity };
+      }),
     // Those of `names`, the files in a work folder, that hold what a fetch of
     // these picks from `fetchData` would go on from.
     goesOnFrom: (

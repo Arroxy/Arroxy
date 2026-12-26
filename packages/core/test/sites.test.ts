@@ -9758,7 +9758,17 @@ it.effect(
           yield* TestClock.adjust("10 minutes");
           expect(yield* h.fetch(task, p.item.site, p.fetchData)).toEqual({ _tag: "started" });
           const c = yield* h.call;
-          return [accountOf(c), (yield* h.finish(c, outcome)).e._tag];
+          const as = accountOf(c);
+          const ends = (yield* h.finish(c, outcome)).e._tag;
+          // What the library says of the file is who it was fetched as.
+          if (ends === "done")
+            expect(
+              yield* h.sites.madeBy(h.step(task, "deliver"), p.item.site, p.fetchData),
+            ).toEqual({
+              engine: "fake",
+              identity: as === undefined ? "anonymous" : "signed_in",
+            });
+          return [as, ends];
         });
       const done = { ok: [] };
       const a = yield* lookedUp("a", media);
@@ -9796,6 +9806,11 @@ it.effect(
       ]);
       yield* h.signIns.write("youtube", { use: "always" }, undefined, false, () => ({}), true);
       expect(yield* fetched("d", chosen, done)).toEqual(["video's", "done"]);
+      // Whatever the site's use has become by the delivery.
+      yield* h.signIns.write("youtube", { use: "needed" }, undefined, false, () => ({}), true);
+      expect(
+        yield* h.sites.madeBy(h.step("d", "deliver"), "youtube", chosen.fetchData),
+      ).toMatchObject({ identity: "signed_in" });
     }),
 );
 

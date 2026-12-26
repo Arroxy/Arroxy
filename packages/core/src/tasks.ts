@@ -11932,7 +11932,7 @@ export const makeTasks = (
       return yield* startDelivery(t, {
         to: "result",
         files: [...mediaFiles, ...extras],
-        fetched: { ...sites().madeBy(fetchData), formats },
+        fetched: { ...(yield* sites().madeBy(step, t.item_site ?? "", fetchData)), formats },
         at: yield* now,
         name: w.plan.name,
         ...(w.plan.label === undefined ? {} : { label: w.plan.label }),
