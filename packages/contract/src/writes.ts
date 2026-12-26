@@ -1175,6 +1175,9 @@ export const ComingFeature = enumOf("ComingFeature", {
   telegram: "Telegram",
   fileHosts: "File hosting sites",
   usenet: "Usenet",
+  subtitleEditor: "Subtitle editor",
+  videoDetails: "Video details",
+  editByAsking: "Edit by asking",
 });
 
 // A vote to Arroxy's maintainers: for a coming feature, by its id, or for a

@@ -709,7 +709,7 @@ What Arroxy plans, in the order it is likely to arrive, and a few ideas you can 
 
 ### Later
 
-No dates yet. The last three aren't decided yet: a vote in the app helps.
+No dates yet. The last six aren't decided yet: a vote in the app helps.
 
 - **Studio**: Make GIFs, crop and burn in subtitles
 - **Automations**: Do something after a download
@@ -721,6 +721,9 @@ No dates yet. The last three aren't decided yet: a vote in the app helps.
 - **Your own themes**: Make your own, or add one from a file
 - **Torrents**: Download from magnet links and torrent files
 - **Cloud drives**: Download from your own cloud drives
+- **Subtitle editor**: Fix a download's subtitles, or translate them
+- **Video details**: Save a video's description and comments without the video
+- **Edit by asking**: Say in your own words what to do with a video
 - **Telegram**: Control Arroxy from Telegram
 - **File hosting sites**: Download from sites where people share files by link
 - **Usenet**: Download from Usenet with your own account

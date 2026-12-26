@@ -6,7 +6,9 @@
 import {
   AudioLines,
   Blocks,
+  Captions,
   Cloud,
+  FileText,
   HardDriveDownload,
   Library,
   ListMusic,
@@ -23,6 +25,7 @@ import {
   Server,
   Smartphone,
   Sparkles,
+  TextCursorInput,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -61,6 +64,9 @@ export const COMING = [
   { id: "themes", stage: "later", icon: Palette },
   { id: "torrents", stage: "later", icon: Magnet },
   { id: "cloudDrives", stage: "later", icon: Cloud },
+  { id: "subtitleEditor", stage: "later", icon: Captions },
+  { id: "videoDetails", stage: "later", icon: FileText },
+  { id: "editByAsking", stage: "later", icon: TextCursorInput },
   { id: "telegram", stage: "later", icon: Send },
   { id: "fileHosts", stage: "later", icon: HardDriveDownload },
   { id: "usenet", stage: "later", icon: Newspaper },

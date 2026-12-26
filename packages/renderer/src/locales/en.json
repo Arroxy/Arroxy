@@ -2565,6 +2565,27 @@
       "point1": "Themes are one small file, easy to share",
       "point2": "A theme can't load anything from the internet, and one click turns it off"
     },
+    "subtitleEditor": {
+      "name": "Subtitle editor",
+      "heading": "Fix a download's subtitles, or translate them",
+      "body": "Correct wrong words, move lines that show too early or too late, and get the subtitles in another language. It isn't decided yet: your vote helps.",
+      "point1": "The subtitles you downloaded would be kept, so you could go back to them",
+      "point2": "Translating would use an AI model on your computer, or your own key for an online one"
+    },
+    "videoDetails": {
+      "name": "Video details",
+      "heading": "Save a video's description and comments without the video",
+      "body": "Arroxy would save what a site shows about a video: its description, its comments, and facts such as its title, channel and date. It isn't decided yet: your vote helps.",
+      "point1": "The video itself wouldn't be downloaded, so it would take little space",
+      "point2": "Reading the comments of a popular video could take a while"
+    },
+    "editByAsking": {
+      "name": "Edit by asking",
+      "heading": "Say in your own words what to do with a video",
+      "body": "Write something like “make it an MP3, twice as fast”, and Arroxy would do it, even if you have no AI agent. It isn't decided yet: your vote helps.",
+      "point1": "Arroxy would show what it's going to do before it does it",
+      "point2": "It would use an AI model on your computer, or your own key for an online one"
+    },
     "telegram": {
       "name": "Telegram",
       "heading": "Control Arroxy from Telegram",

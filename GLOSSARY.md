@@ -61,7 +61,7 @@ The desktop UI, a web client of the core, run in the shell's webview or in a bro
 The phone's UI, an installable web app with its own layout, built on the same `client` package as the renderer.
 
 **Coming**:
-The sidebar's group of features Arroxy plans but has not built, each opening a preview page, in stages that say how near it is: Soon (the release after this one), Planned (a later release) and Later (decided, no date).
+The sidebar's group of features Arroxy plans but has not built, each opening a preview page, in stages that say how near it is: Soon (the release after this one), Planned (a later release) and Later (no date; some not decided yet, which their pages say).
 
 **vote**:
 A user's thumb or "I want this" on a coming feature, or "Ask for {language}" for a language Arroxy has no words for: one report to the maintainers that the core sends as feedback, naming the feature or the language alone, once, only after the user's yes, which they may give once for all votes on a device; in the CLI and MCP, running the command is the yes.

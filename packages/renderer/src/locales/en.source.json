@@ -9063,6 +9063,75 @@
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: your own themes: making a colour theme for Arroxy's own window, or adding one from a file. Ready-made themes are a separate thing that comes earlier. A fact the person can rely on, not a sentence of promotion."
       }
     },
+    "subtitleEditor": {
+      "name": {
+        "text": "Subtitle editor",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: a subtitle editor: a person corrects the words of a download's subtitles and when each line shows, and has them translated into another language. Whether it gets built isn't decided, so nothing may read as a promise. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Fix a download's subtitles, or translate them",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: a subtitle editor: a person corrects the words of a download's subtitles and when each line shows, and has them translated into another language. Whether it gets built isn't decided, so nothing may read as a promise. Says what it would do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Correct wrong words, move lines that show too early or too late, and get the subtitles in another language. It isn't decided yet: your vote helps.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: a subtitle editor: a person corrects the words of a download's subtitles and when each line shows, and has them translated into another language. Whether it gets built isn't decided, so nothing may read as a promise. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide."
+      },
+      "point1": {
+        "text": "The subtitles you downloaded would be kept, so you could go back to them",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: a subtitle editor: a person corrects the words of a download's subtitles and when each line shows, and has them translated into another language. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Translating would use an AI model on your computer, or your own key for an online one",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: a subtitle editor: a person corrects the words of a download's subtitles and when each line shows, and has them translated into another language. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion. The key is the person's own access key for an online AI service."
+      }
+    },
+    "videoDetails": {
+      "name": {
+        "text": "Video details",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: video details: saving what a site shows about a video, which is its description, its comments and facts such as its title, channel and date, without downloading the video. Whether it gets built isn't decided, so nothing may read as a promise. Shown in the Coming group; a short name, not a sentence. Not the panel of a download's details, which Arroxy has already.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Save a video's description and comments without the video",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: video details: saving what a site shows about a video, which is its description, its comments and facts such as its title, channel and date, without downloading the video. Whether it gets built isn't decided, so nothing may read as a promise. Says what it would do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Arroxy would save what a site shows about a video: its description, its comments, and facts such as its title, channel and date. It isn't decided yet: your vote helps.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: video details: saving what a site shows about a video, which is its description, its comments and facts such as its title, channel and date, without downloading the video. Whether it gets built isn't decided, so nothing may read as a promise. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide."
+      },
+      "point1": {
+        "text": "The video itself wouldn't be downloaded, so it would take little space",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: video details: saving what a site shows about a video, which is its description, its comments and facts such as its title, channel and date, without downloading the video. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "Reading the comments of a popular video could take a while",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: video details: saving what a site shows about a video, which is its description, its comments and facts such as its title, channel and date, without downloading the video. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion."
+      }
+    },
+    "editByAsking": {
+      "name": {
+        "text": "Edit by asking",
+        "note": "Sidebar item and page name of a feature Arroxy does not have yet: editing by asking: a person writes in their own words what to do with a video, and Arroxy does it after showing what it will do. For people who have no AI agent of their own, since an agent can already use Arroxy. Whether it gets built isn't decided, so nothing may read as a promise. Shown in the Coming group; a short name, not a sentence.",
+        "limit": 20
+      },
+      "heading": {
+        "text": "Say in your own words what to do with a video",
+        "note": "Heading of the preview page for a feature Arroxy does not have yet: editing by asking: a person writes in their own words what to do with a video, and Arroxy does it after showing what it will do. For people who have no AI agent of their own, since an agent can already use Arroxy. Whether it gets built isn't decided, so nothing may read as a promise. Says what it would do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
+      },
+      "body": {
+        "text": "Write something like “make it an MP3, twice as fast”, and Arroxy would do it, even if you have no AI agent. It isn't decided yet: your vote helps.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: editing by asking: a person writes in their own words what to do with a video, and Arroxy does it after showing what it will do. For people who have no AI agent of their own, since an agent can already use Arroxy. Whether it gets built isn't decided, so nothing may read as a promise. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide. The words in quotation marks are what a person might write; use the language's own quotation marks."
+      },
+      "point1": {
+        "text": "Arroxy would show what it's going to do before it does it",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: editing by asking: a person writes in their own words what to do with a video, and Arroxy does it after showing what it will do. For people who have no AI agent of their own, since an agent can already use Arroxy. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion."
+      },
+      "point2": {
+        "text": "It would use an AI model on your computer, or your own key for an online one",
+        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: editing by asking: a person writes in their own words what to do with a video, and Arroxy does it after showing what it will do. For people who have no AI agent of their own, since an agent can already use Arroxy. Whether it gets built isn't decided, so nothing may read as a promise. A plain fact, not a sentence of promotion. The key is the person's own access key for an online AI service."
+      }
+    },
     "telegram": {
       "name": {
         "text": "Telegram",
