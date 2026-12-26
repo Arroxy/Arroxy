@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import type { Task } from "../src/store.ts";
 import {
   allAmong,
+  countedOf,
   type DownloadRow,
   openedByFind,
   pickAmong,
@@ -92,7 +93,7 @@ it("the number beside a site is the rows it leaves: a playlist once, found by a 
   expect(by(["needsYou"])).toEqual({ a: 1 });
 });
 
-it("a finished playlist picked is all its videos shown, and one unpicked leaves the playlist unpicked, so Remove takes no video that doesn't look picked", () => {
+it("a finished playlist picked is all its videos shown, and one unpicked leaves the playlist unpicked, so Remove takes no video that doesn't look picked; open it counts as its videos, closed as one row, a video of its own picked beside it or not", () => {
   const rowsWith = (...under: ReadonlyArray<string>) =>
     [
       { key: "x", ids: ["x"] },
@@ -117,6 +118,14 @@ it("a finished playlist picked is all its videos shown, and one unpicked leaves 
   expect(looks(list)).toEqual(["a", "b", "l"]);
   expect(looks(pick(list, "list:l", "toggle"))).toEqual([]);
   expect(looks(pick(list, "list:l", "toggle", rowsWith()))).toEqual([]);
+  const counts = (s: typeof none, among = rows) =>
+    [...countedOf(withUnder(s, among), among)].sort();
+  expect(counts(list)).toEqual(["a", "b"]);
+  expect(counts(list, rowsWith())).toEqual(["l"]);
+  expect(counts({ ...list, picked: new Set(["l", "failed"]) }, rowsWith())).toEqual([
+    "failed",
+    "l",
+  ]);
   // A range that ends inside it takes the videos it covers, one that ends on its row them all.
   const from = pick(none, "x", "plain");
   expect(looks(pick(from, "a", "range"))).toEqual(["a", "x"]);

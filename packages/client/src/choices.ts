@@ -35,8 +35,10 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
       "subtitles",
       [
         "subtitles.languages",
-        "embed.subtitles",
+        // The two that say where subtitles go, which a client may show as one.
         "extras.subtitles",
+        "embed.subtitles",
+        "embed.showSubtitles",
         "subtitles.sources",
         "subtitles.format",
         "subtitles.place",
@@ -85,18 +87,22 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
         "embed.tags",
         "embed.cover",
         "cover.shape",
+        "extras.lyrics",
         "loudness",
-        "split.chapters",
-        "split.keepWhole",
         "extras.thumbnail",
         "extras.description",
         "extras.nfo",
         "extras.listFiles",
         "extras.playlist",
         "extras.transcript",
+        "transcript.keep",
       ],
     ],
-    ["sponsorBlock", ["sponsorBlock.mode", "sponsorBlock.categories", "cut"]],
+    // What cuts the video, How to cut last, as it decides each of them.
+    [
+      "sponsorBlock",
+      ["sponsorBlock.mode", "sponsorBlock.categories", "split.chapters", "split.keepWhole", "cut"],
+    ],
     ["library", ["libraryType"]],
     ["torrents", ["seedLimit"]],
   ] as const

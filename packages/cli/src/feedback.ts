@@ -88,7 +88,7 @@ const linksToSend = (
     return yield* new Exit({ code: exitCodes.failed });
   });
 
-// The sites the diagnostics name, as a line; none when they tell of no download.
+// The sites the diagnostics name, as a line; none when they name none.
 const sitesLine = (r: Obj, w: Wording) => {
   const sites = r["sites"] as
     | { readonly named: ReadonlyArray<string>; readonly others?: true }

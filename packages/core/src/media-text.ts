@@ -42,6 +42,19 @@ export const artistLine = (line: string | undefined): string | undefined => {
   return names === "" ? undefined : names;
 };
 
+// `c` with no email address for a name (`artistLine`): what a file's tags, its
+// name and its folders, and an NFO read.
+export const named = (c: Catalog): Catalog => {
+  const { artist, uploader, albumArtist, artists, ...rest } = c;
+  const lines = {
+    artist: artistLine(artist),
+    uploader: artistLine(uploader),
+    albumArtist: artistLine(albumArtist),
+    artists: artists?.flatMap((a) => artistLine(a) ?? []),
+  };
+  return { ...rest, ...Object.fromEntries(Object.entries(lines).filter(([, v]) => v)) };
+};
+
 // The year a file's date tag names, however it writes the rest: apart, or
 // with the month and the day after it.
 export const yearIn = (date: string): string | undefined =>
@@ -101,7 +114,7 @@ const xml = (s: string): string =>
 
 export const nfo = (n: NfoInput): string => {
   const root = nfoRoot(n.libraryType);
-  const c = { ...n.catalog, ...n.own };
+  const c = { ...named(n.catalog), ...n.own };
   const episodic = root === "episodedetails";
   // The date the file's tags have (`tagsOf`), which may be a year alone: the
   // day the site got it then stands beside it only where it is in that year.
@@ -132,7 +145,7 @@ export const nfo = (n: NfoInput): string => {
       : []),
     ...(root === "musicvideo"
       ? [
-          ...el("artist", artistLine(c.artist) ?? artistLine(c.uploader)),
+          ...el("artist", artistLine(c.artist) ?? c.uploader),
           ...el("album", c.album),
           ...el("track", c.track),
         ]
@@ -165,7 +178,7 @@ export interface ShowNfoInput {
 // local show metadata (Kodi's wiki, "NFO files/TV shows"): its title, plot,
 // year, genre, studio and the site's id as its default unique id.
 export const showNfo = (n: ShowNfoInput): string => {
-  const c = n.catalog;
+  const c = named(n.catalog);
   const year = c.year ?? (c.date === undefined ? undefined : Number(c.date.slice(0, 4)));
   const el = (name: string, v: string | number | undefined): ReadonlyArray<string> =>
     v === undefined || v === "" ? [] : [`  <${name}>${xml(String(v))}</${name}>`];

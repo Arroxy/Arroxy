@@ -172,10 +172,9 @@ export type Outcome =
    * Taken out of the queue, before it was in any stack or while the queue
    * was stopped: `by` "request" is `land --withdraw`,
    * "broken" its own caller, whose moves of the queue kept failing, and
-   * "check" an older `land.ts`'s caller, whose check on Windows failed
-   * before any stack took the entry (`checking`); nothing withdraws for that
-   * now.  A version 1 state's withdrawn outcome reads as "request" (`upgraded`).
-   * `why`, for "broken", is the error the moves kept hitting.
+   * "check" its own caller, whose real-tool check failed (decide.ts,
+   * `toolsVerdict`).  A version 1 state's withdrawn outcome reads as "request" (`upgraded`).
+   * `why`, for "broken", is the error the moves kept hitting; for "check", the run that failed.
    */
   | {
       readonly kind: "withdrawn";
@@ -252,13 +251,21 @@ export interface Entry {
   /**
    * Written by an older `land.ts` while its caller's real-tool check on
    * Windows ran, which kept the entry out of stacks until `until` (ms).
-   * Nothing writes it now and nothing reads it: the check runs beside the
-   * queue and only reports, so the entry is stacked at once.  Needs no
+   * Nothing writes it now and nothing reads it.  Needs no
    * `VERSION` bump either way: a state that carries it reads as one without
    * it, and an older `land.ts` reading a state without it stacks the entry
    * as it did any entry whose check had ended.
    */
   readonly checking?: { readonly until: number };
+  /**
+   * What the real-tool check of `vetted`, which its `land` runs beside the
+   * queue, ended with: `passed`, or `none`, a check that gave no verdict or
+   * failed only where `next` does.  A red is no value of it: it takes the
+   * entry out (decide.ts, `toolsVerdict`).  Absent while the check runs, when
+   * its `land` died, or when none ran, and in an older `land.ts`'s entry: it
+   * holds the entry back from no stack, so nothing waits for it.
+   */
+  readonly tools?: "passed" | "none";
   /**
    * The tracker items it finishes (`land --closes`), as given: the state's
    * log line for its landing names them (decide.ts, `outcomeLine`), which is

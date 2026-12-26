@@ -5,7 +5,7 @@
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey } from "./journey.ts";
-import { placedLast, toastOver } from "./shell.ts";
+import { placedLast } from "./shell.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -26,7 +26,9 @@ test("on a core that turns off what a release does, Explore shows a video's own 
   await placedLast(p, "show");
   await expect(p.getByRole("group", { name: "View" })).toHaveCount(0);
   await bar.getByRole("button", { name: "Download", exact: true }).click();
-  await toastOver(p, "Added 1 download");
+  // The first one brings out Downloads beside the page, whose row says it.
+  const panel = p.getByRole("complementary", { name: "Downloads" });
+  await expect(panel.locator("[role=row][data-key]")).toHaveCount(1);
   await bar.getByRole("button", { name: "Home" }).click();
   const menu = p.getByRole("menu");
   await expect(menu.getByRole("menuitem").first()).toBeVisible();

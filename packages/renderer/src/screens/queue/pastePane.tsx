@@ -6,6 +6,7 @@
 // place.
 import { createContext, useContext, useEffect } from "react";
 import { PaneForm, type PaneShown } from "@/components/pane";
+import type { Refused } from "@/view/layer";
 import { useTopCorners } from "@/view/topRow";
 
 /** What the paste bar shows in the side pane. */
@@ -28,7 +29,9 @@ export type PastePane = {
    * what the core has already moved past and be refused.
    */
   writing: boolean;
-  setWriting: (writing: boolean) => void;
+  /** A value of the paste's options the core refuses, which holds that Download too until it is mended. */
+  refused: Refused | undefined;
+  setWriting: (writing: boolean, refused?: Refused) => void;
 };
 
 export const PastePaneContext = createContext<PastePane>({
@@ -38,6 +41,7 @@ export const PastePaneContext = createContext<PastePane>({
   slot: null,
   form: { page: false, back: "", top: undefined },
   writing: false,
+  refused: undefined,
   setWriting: () => {},
 });
 

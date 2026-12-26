@@ -7,7 +7,7 @@ import { connect } from "@arroxy/client/node/connect";
 import { afterAll, beforeAll, test } from "vitest";
 import {
   journey,
-  openPicker,
+  openJustThisOnce,
   pasteRow,
   routeCore,
   settingsLine,
@@ -36,7 +36,7 @@ test("a pasted link that names a video and its list shows the video on its card,
   const card = pasteRow(page, "Fixture p002");
   await expect(card).toContainText("In the playlist Fixture playlist · 5 videos");
   // The playlist is taken whole, so no line says what of it.
-  await expect(page.getByText(/just this one/)).toHaveCount(0);
+  await expect(page.getByText(/^The playlist: /)).toHaveCount(0);
   await a11y("a pasted link naming a video and its list");
   await more(page, "This video").click();
   await expect(page.getByRole("dialog").getByRole("button")).toHaveText([/^Add without starting/]);
@@ -70,10 +70,7 @@ test("a pasted link that names a video and its list shows the video on its card,
 
   await pasteLinks(page, "http://fixture.test/item/p002?list=big-list");
   await expect(
-    page.getByText(
-      "This video: just this one · The playlist: the first 100 of 300 (All 300 in its ▾)",
-      { exact: true },
-    ),
+    page.getByText("The playlist: the first 100 of 300 (All 300 in its ▾)", { exact: true }),
   ).toBeVisible();
 });
 
@@ -99,15 +96,15 @@ test("a pasted list's pane keeps only the list's own, its profile and choices th
   const taskAt = (revision: string) =>
     core.holdRecord((r: any) => r._tag === "task" && r.revision === revision);
   const [first, second] = [taskAt("1"), taskAt("2")];
-  const picker = await openPicker(page);
-  await picker.getByRole("button", { name: /^Highest quality(?!:)/ }).click();
-  await picker.getByRole("radio", { name: "720p", exact: true }).click();
+  const once = await openJustThisOnce(page);
+  await once.getByRole("button", { name: /^Highest quality(?!:)/ }).click();
+  await once.getByRole("radio", { name: "720p", exact: true }).click();
   await expect.poll(() => first.asked).toBeGreaterThan(0);
-  await picker
+  await once
     .locator("button[aria-expanded]")
     .filter({ hasText: /^Subtitles/ })
     .click();
-  await picker.getByRole("checkbox", { name: "German", exact: true }).click();
+  await once.getByRole("checkbox", { name: "German", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(
     settingsLine(page).getByRole("button", {

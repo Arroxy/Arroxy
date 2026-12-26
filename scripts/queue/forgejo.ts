@@ -185,15 +185,19 @@ export const probeBranch = (sha: string, at: number): string =>
 export const isProbeBranch = (branch: string): boolean =>
   /^probe\/[0-9a-f]{12}-[0-9a-z]+$/.test(branch);
 
-/** What the newest `PROBE_WORKFLOW` run of `sha`'s probe branch says: its verdict, or none while no run shows. */
+/** The newest `PROBE_WORKFLOW` run of `sha`'s probe branch started at `at`, of `runs`. */
+export const probeRun = (runs: ReadonlyArray<Run>, sha: string, at: number): Run | undefined =>
+  runs
+    .filter((r) => r.workflow_id === PROBE_WORKFLOW && r.prettyref === probeBranch(sha, at))
+    .reduce<Run | undefined>((n, r) => (n === undefined || r.id > n.id ? r : n), undefined);
+
+/** What `probeRun` says: its verdict, or none while no run shows. */
 export const probeVerdict = (
   runs: ReadonlyArray<Run>,
   sha: string,
   at: number,
 ): Verdict | "none" => {
-  const run = runs
-    .filter((r) => r.workflow_id === PROBE_WORKFLOW && r.prettyref === probeBranch(sha, at))
-    .reduce<Run | undefined>((n, r) => (n === undefined || r.id > n.id ? r : n), undefined);
+  const run = probeRun(runs, sha, at);
   return run === undefined ? "none" : verdict(run.status);
 };
 
@@ -204,10 +208,11 @@ export const queueRun = (runs: ReadonlyArray<Run>): Run | undefined =>
     .reduce<Run | undefined>((n, r) => (n === undefined || r.id > n.id ? r : n), undefined);
 
 /**
- * A stack's verdict from its `queue` run: none yet, still going, passed, red
- * (failed, timeouts included, or cancelled after a job recorded a failure),
- * or ended with nothing tested and no failure (cancelled, or skipped as a
- * whole), which is no verdict.
+ * A stack's verdict from its `queue` run and the commit's `statuses`: none
+ * yet, still going, passed, red (failed, timeouts included, or cancelled or
+ * even reported a success after a job recorded a failure: Forgejo has shown
+ * a run green whose screens job had failed), or ended with nothing tested and
+ * no failure (cancelled, or skipped as a whole), which is no verdict.
  */
 export const stackVerdict = (
   run: Run | undefined,
@@ -216,7 +221,7 @@ export const stackVerdict = (
   if (run === undefined) return "none";
   switch (run.status) {
     case "success":
-      return "passed";
+      return failuresOf(run, statuses).length > 0 ? "red" : "passed";
     case "failure":
       return "red";
     case "cancelled":

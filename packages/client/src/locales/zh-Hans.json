@@ -94,6 +94,7 @@
     "browser_not_shared": "Arroxy 的 Flatpak 版无法读取 {browser} 的登录信息。请在 Flatseal 中将 {files} 添加到 Arroxy 的“其他文件”并重启 Arroxy，或运行以下命令后重启 Arroxy：{command}",
     "browser_keyring_not_shared": "Arroxy 的 Flatpak 版无法读取 {browser} 的登录信息。共享密钥环会让 Arroxy 能访问其中保存的所有机密，而不仅是 {browser} 的。请在 Flatseal 中将 {files} 添加到 Arroxy 的“其他文件”，将 org.freedesktop.secrets 添加到其 Session Bus 的“调用”，然后重启 Arroxy；或运行以下命令后重启 Arroxy：{command}",
     "duplicate": "已有此文件：是重复项，任务已结束",
+    "copy_had": "已有此文件（{file}）：是重复项，任务已结束",
     "paste_downloading": "{known, select, true {正在下载 {count, number} 个} other {正在下载}}{leftOut, plural, =0 {} other { · 已略过 # 个链接}}",
     "kept_first": "{count, plural, other {已保存 # 个{entryWord, select, videos {视频} tracks {曲目} posts {帖子} items {项目} other {项目}}}}",
     "list_not_walked": "其中嵌套的一个列表未被展开",
@@ -105,19 +106,21 @@
     "site_proof_missing": "已在没有 {site} 站点验证令牌的情况下继续下载；部分格式或字幕可能缺失",
     "formats_streamed_only": "{site} 以下载器暂时无法读取的形式发送了部分格式，因此其中一些格式可能缺失；请稍后重试",
     "files_skipped": "{count, plural, =1 {此帖子有 1 个文件被略过，因为 Arroxy 无法下载它：{names}} other {此帖子有 # 个文件被略过，因为 Arroxy 无法下载，包括 {names}}}",
+    "files_uncounted": "无法确认这些是否就是此帖子的全部文件",
     "took_item": "该链接也指向一个列表；只下载了该项目",
     "not_honored": "没有下载器能为此项目应用“{choice}”",
     "container_forced": "已采用 {container} 格式生成，以便嵌入{kind, select, text {文本字幕} styled {带样式的字幕} bitmap {图像字幕} other {{kind} 字幕}}",
     "taken_as_served": "该项目没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}部分，因此 Arroxy 下载了它现有的内容",
     "wrong_kind": "该列表自身的项目没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}部分",
-    "extra_not_made": "{output, select, media {未能生成下载文件} subtitles {未能生成字幕} thumbnail {未能生成缩略图} description {未能生成简介} metadata {未能生成信息文件} transcript {未能生成转写文稿} list_files {未能生成列表本身的文件} playlist {未能生成播放列表文件} other {{output}}}",
+    "extra_not_made": "{output, select, media {未能生成下载文件} subtitles {未能生成字幕} thumbnail {未能生成缩略图} description {未能生成简介} metadata {未能生成信息文件} transcript {未能生成转写文稿} lyrics {未添加歌词} list_files {未能生成列表本身的文件} playlist {未能生成播放列表文件} other {{output}}}",
     "name_taken": "已保存为 {name}：原名称已被占用",
-    "output_missing": "{output, select, media {未找到下载的文件，已重新生成} subtitles {未找到字幕，已重新生成} thumbnail {未找到缩略图，已重新生成} description {未找到简介，已重新生成} metadata {未找到信息文件，已重新生成} transcript {未找到转写文稿，已重新生成} list_files {未找到列表本身的文件，已重新生成} playlist {未找到播放列表文件，已重新生成} other {{output}}}",
+    "program_renamed": "已保存为 {name}：你的电脑会运行此文件夹中的程序。如果你信任该文件，请从文件名中去掉 .download",
+    "output_missing": "{output, select, media {未找到下载的文件，已重新生成} subtitles {未找到字幕，已重新生成} thumbnail {未找到缩略图，已重新生成} description {未找到简介，已重新生成} metadata {未找到信息文件，已重新生成} transcript {未找到转写文稿，已重新生成} lyrics {未找到歌词，已重新生成} list_files {未找到列表自身的文件，已重新生成} playlist {未找到播放列表文件，已重新生成} other {{output}}}",
     "file_relocated": "在 {path} 找到：{by, select, id {同一文件，在原驱动器上被移动过} hash {内容相同} key {文件中有 Arroxy 为此项目留下的标记} pick {由你选定} other {{by}}}",
     "file_differs": "此文件与 Arroxy 生成的文件不同",
     "look_in_added": "Arroxy 现在会在 {folder} 中查找被移动的文件",
-    "rework_not_made": "{output, select, media {下载的文件未能重新生成} subtitles {字幕未能重新生成} thumbnail {缩略图未能重新生成} description {简介未能重新生成} metadata {信息文件未能重新生成} transcript {转写文稿未能重新生成} list_files {列表本身的文件未能重新生成} playlist {播放列表文件未能重新生成} other {{output}}}",
-    "old_file_kept": "旧文件仍在 {path}：无法移至回收站",
+    "rework_not_made": "{output, select, media {下载的文件未能重新生成} subtitles {字幕未能重新生成} thumbnail {缩略图未能重新生成} description {简介未能重新生成} metadata {信息文件未能重新生成} transcript {转写文稿未能重新生成} lyrics {歌词未能重新生成} list_files {列表自身的文件未能重新生成} playlist {播放列表文件未能重新生成} other {{output}}}",
+    "old_file_kept": "Arroxy 将旧文件保留在 {path}。请先确认新文件能正常使用，再删除旧文件。",
     "result_not_found": "未找到先前下载的文件，正在重新下载",
     "older_versions": "已读取旧版本的预设或默认设置",
     "path_too_long": "{count, plural, other {# 个任务保留了原名称，原名称长度未超限}}",
@@ -134,7 +137,9 @@
     "live_gap_ahead": "{count, plural, other {暂停后，# 场直播的录制将缺失暂停期间的内容}}",
     "part_gone": "其中一部分已在网站上被删除",
     "quality_below": "实际质量为 {arrived}，低于所选的 {picked}",
+    "stereo_taken": "环绕声无法下载，因此此文件使用立体声",
     "picture_converted": "已将画面转换为 {to, select, h264 {H.264，以便随处播放} hevc {H.265} av1 {AV1} other {{to}}}：该网站仅以 {from} 提供此视频",
+    "frame_rate_converted": "已将画面转换为 {to} 帧/秒：{why, select, site {网站仅以 {from} 帧/秒提供 {height}p} download {下载的文件为 {from} 帧/秒} other {}}{motion, select, uneven {。{from} 不是 {to} 的整数倍，因此动态画面可能会有卡顿感} even {} other {}}",
     "encoder_fallback": "显卡无法转换此视频，因此改由处理器完成，耗时更长",
     "picture_made_playable": "已将画面转换为恒定帧率和 8 位色彩，以便所有应用都能播放",
     "made_sdr": "已将 HDR 转为 SDR：H.264 播放器不显示 HDR。色彩相近但不完全相同",
@@ -147,11 +152,13 @@
     "container_may_not_play": "已生成为 {container}，并非所有应用都能播放；MP4 可随处播放",
     "loudness_not_tagged": "无法为此 {container} 文件添加响度标签；它将以原始响度播放",
     "not_split": "未按章节拆分：保留的部分少于两个章节",
+    "not_split_on_keyframes": "未按章节拆分：此视频不重新编码就无法在章节起点处剪切。如仍要拆分，请将“{choice}”设为“{value}”，然后重新下载",
     "container_replaced": "已生成为 {used}：画面不重新编码就无法放入 {asked}",
     "manifest_stale": "Arroxy 无法检查工具是否有新版本",
     "database_held": "另一个程序正在占用 Arroxy 的数据库；该程序释放数据库后，下载会继续",
+    "disk_full": "存放 Arroxy 数据{downloads, select, true {和下载} other {}}的驱动器已满，无法保存新内容。请腾出一些空间，之后下载会自动继续。",
     "reset_finished": "Arroxy 在重置中途停止运行，现已完成重置：{parts}",
-    "reset_not_finished": "Arroxy 在重置中途停止，以下内容未重置：{parts}。你仍可以在“设置 › 关于”中重置",
+    "reset_not_finished": "Arroxy 在重置中途停止，以下内容未重置：{parts}。你仍可以在“设置 › 关于和隐私”中重置",
     "tool_blocked": "此电脑上的某个程序会将 {tool} 从 {path} 中删除",
     "tool_changed": "此电脑上的某个程序不断修改 {path} 中的 {tool}",
     "tool_check_failed": "下载的 {tool} 反复出现损坏",
@@ -159,24 +166,25 @@
     "manifest_rejected": "Arroxy 拒绝了一次工具更新：{why, select, signature {其签名不匹配} older {它比当前使用的版本旧} expired {它已过期} other {{why}}}",
     "seeding": "做种：{problem, select, port_closed {正在下载的人无法连接到此电脑} tracker_error {Tracker 服务器返回了错误} no_peers {尚无人请求任何内容} disk_error {无法读取文件} other {{problem}}}",
     "seeding_stopped": "删除其结果后已停止做种",
-    "change_not_made": "“{choice}”的更改未应用于已交付的{output, select, media {下载文件} subtitles {字幕} thumbnail {缩略图} description {简介} metadata {信息文件} transcript {转写文稿} list_files {列表本身的文件} playlist {播放列表文件} other {{output}}}",
+    "change_not_made": "“{choice}”的更改未应用于已生成的{output, select, media {下载文件} subtitles {字幕} thumbnail {缩略图} description {简介} metadata {信息文件} transcript {转写文稿} lyrics {歌词} list_files {列表自身的文件} playlist {播放列表文件} other {{output}}}",
     "unmanaged": "属于 {owner}，但已不在其批次中",
     "subscription_exists": "已订阅此列表的同类内容",
     "start_at_login_on": "Arroxy 现在会在登录时启动，以便运行检查",
     "start_at_login_left_on": "已没有订阅；Arroxy 仍会在登录时启动",
-    "usage_reports_unanswered": "允许发送匿名使用情况报告吗？Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率和你当时是否已登录该网站，以及其工具的配置结果。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用）、更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值。在你回答之前不会发送任何内容",
-    "usage_reports_uses_unanswered": "使用情况报告现在包含更多内容。仍然允许发送吗？Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率和你当时是否已登录该网站，以及其工具的配置结果。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用）、更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值",
+    "usage_reports_unanswered": "允许发送匿名使用情况报告吗？Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率、部分下载失败的原因和你当时是否已登录该网站，以及其工具的配置结果。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用），你是否下载过视频、音频、图片或其他文件，你更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值。在你回答之前不会发送任何内容",
+    "usage_reports_uses_unanswered": "使用情况报告现在包含更多内容。仍然允许发送吗？Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率、部分下载失败的原因和你当时是否已登录该网站，以及其工具的配置结果。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用），你是否下载过视频、音频、图片或其他文件，你更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值",
     "feedback_ask": "喜欢 Arroxy 吗？你已完成 {milestone} 次下载。告诉我们哪些好用、哪些不好用。",
     "star_ask": "喜欢 Arroxy 吗？在 GitHub 上点个星标，能帮助更多人发现它。",
-    "usage_reports_on": "匿名使用情况报告已开启。Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率和你当时是否已登录该网站，以及其工具的配置结果。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用）、更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值",
+    "usage_reports_on": "匿名使用情况报告已开启。Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率、部分下载失败的原因和你当时是否已登录该网站，以及其工具的配置结果。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用），你是否下载过视频、音频、图片或其他文件，你更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值",
     "download_folder_unanswered": "下载内容要保存到哪里？在你回答之前，每项下载都会按类型保存到你的常用文件夹，例如视频或音乐文件夹",
-    "start_at_login_unanswered": "登录时打开 Arroxy 吗？这样即使不手动打开 Arroxy，它也会继续下载并检查订阅。在你回答之前，它不会在登录时启动",
+    "start_at_login_unanswered": "登录时打开 Arroxy 吗？这样即使不手动打开 Arroxy，你的下载也会继续。在你回答之前，它不会在登录时启动",
     "profile_removed_active": "{count, plural, other {# 台设备曾使用此预设，现改用 {profile}}}",
-    "profile_removed_sites": "{count, plural, other {# 个网站曾记住此预设，这些记录已清除}}",
+    "profile_removed_sites": "{count, plural, other {# 个网站曾使用此预设，对应的行现已关闭}}",
     "device_profile_removed": "其预设 {profile} 已被删除，因此改用 {now}",
     "language_offer": "想要{language}版 Arroxy 吗？",
     "earlier_entries": "此修改从今天起生效；更早的项目可添加一次",
     "filter_edited": "对项目已做的决定保持不变；可以再次添加该列表",
+    "list_removed_alone": "仅移除了列表。{count, plural, other {其中的 # 个下载仍保留在“下载”中}}",
     "choice_retired": "“{choice}”已不再生效",
     "entry_removed": "其任务已被删除，未产生结果",
     "left_out_of_export": "未包含在便携导出中：它离不开 {path}",
@@ -192,13 +200,20 @@
     "feedback_sent_without_images": "报告已发送，但缺少其中 {count} 张截图：反馈服务未能保存它们",
     "update_available": "Arroxy {version} 已推出；你当前的版本是 {current}",
     "update_not_downloaded": "Arroxy {version} 未能下载：{why, select, fetch_failed {无法获取} corrupt {文件与发布版本不符} not_saved {无法保存到此电脑} other {{why}}}",
-    "own_tool": "Arroxy 使用的是你自己的 {tool}，它未经 Arroxy 测试，也不会由 Arroxy 更新：网站一旦变动，下载可能会失败，直到你更新它",
+    "own_tool": "Arroxy 不会更新或测试你自己的 {tool}。它的更新和安全由你负责：旧版本可能会导致下载失败。",
     "own_tool_missing": "你自己的 {tool} 不在 {path}",
+    "route_through": "{by, select, app {Arroxy 现在通过 {address} 连接所有网站} computer {Arroxy 现在跟随这台电脑，通过 {address} 连接} other {Arroxy 现在通过 {address} 连接}}",
     "tool_unreachable": "无法安装 {tool}：Arroxy 无法下载它，正在持续重试。如已联网，可能需要使用 VPN 或代理：请开启 VPN 的系统代理或 TUN 模式，或在 Arroxy 的“设置”中设置代理。",
+    "tool_no_room": "无法安装或更新 {tool}：{path} 所在的驱动器已满。请腾出约 {missing} 的空间，Arroxy 会自动完成。",
     "subtitle_tracks_gone": "你选择的部分字幕轨道已从网站上消失：{tracks}",
     "only_dubbed_sound": "每条音轨都是 AI 配音或画面描述，因此 Arroxy 选用了第一条",
+    "subtitle_too_large": "字幕太大，无法用来生成转写文稿",
     "one_sound_track": "{container} 只能容纳一条音轨，因此未加入以下语言的音轨：{languages}",
-    "started_over": "{why, select, cannot_continue {已从头重新开始：该网站不支持从中断处继续下载文件} file_changed {已从头重新开始：网站上的文件已更改} other {已从头重新开始}}"
+    "sound_tracks_left_out": "{count, plural, other {此文件有 # 条音轨未保留}}{named, select, all {：{languages}} some {，其中包括 {languages}} none {} other {}}。{why, select, type {{container} 只能容纳一条音轨：要保留这些音轨，请选择可容纳多条音轨的类型，例如 M4A} choice {要保留这些音轨，请将“音轨”设为“全部音轨”，然后重新下载} both {要保留这些音轨，请将“音轨”设为“全部音轨”，再选择可容纳多条音轨的类型，例如 M4A（{container} 只能容纳一条），然后重新下载} empty {{count, plural, other {网站发来的这些音轨是空的}}} other {}}",
+    "started_over": "{why, select, cannot_continue {已从头重新开始：该网站不支持从中断处继续下载文件} file_changed {已从头重新开始：网站上的文件已更改} other {已从头重新开始}}",
+    "profile_removed_lines": "{count, plural, other {“链接的预设”中有 # 行曾使用此预设，现已关闭}}",
+    "link_profiles": "新功能：Arroxy 可以自动选择预设",
+    "started_over_drive": "已从头重新开始：保存文件时，驱动器丢失了文件的一部分"
   },
   "hold": {
     "slot": "正在等待可用的{resource, select, network {下载} probe {查询} cpu { CPU } gpu { GPU } upload {上传} other { {resource} }}名额",
@@ -207,16 +222,19 @@
     "no_connection": "正在等待网络连接",
     "folder_offline": "文件夹处于离线状态",
     "folder_full": "空间不足：{path}",
+    "drive_error": "{path} 所在的驱动器报告了错误。即将重试。",
+    "drive_writing": "正在等待 {path} 所在的驱动器完成写入。请勿断开该驱动器。",
     "same_parts": "另一个任务正在生成相同的结果",
     "earlier_delivery": "等待先前任务的文件移动完成",
     "replace_unfinished": "正在等待此文件的另一项更改完成",
     "day_open": "等待列出 {day} 发布的全部项目",
-    "route_down": "线路不可用",
+    "route_down": "{known, select, true {代理 {address} 没有响应} other {你的代理没有响应}}",
+    "proxy_refused": "{account, select, true {代理 {address} 不接受此用户名和密码} other {代理 {address} 需要用户名和密码}}",
     "proxy_unusable": "{why, select, socks4 {Arroxy 不支持 SOCKS4 代理} kind {Arroxy 不支持此类型的代理} unreadable {Arroxy 无法识别你的代理地址} other {Arroxy 无法使用你的代理}}",
     "system_proxy_down": "这台电脑的代理没有响应",
-    "sign_in": "{why, select, sign_in {正在等待登录 {site}} age {年龄限制：请登录 {site}} members {会员专享：请登录 {site}} premium {Premium 专享：请登录 {site}} private {私密内容：请登录 {site}} unknown {正在等待登录 {site}} connection {正在等待登录 {site}} expired {正在等待重新登录 {site}} chosen {正在等待登录 {site}} own_list {正在等待登录 {site}} refused {正在等待再次登录 {site}} no_access {正在等待 {site} 的其他账号} account_age {正在等待 {site} 的其他账号} account_members {正在等待 {site} 的其他账号} user_agent {正在等待从 {site} 认可的浏览器登录} other {正在等待登录 {site}}}",
+    "sign_in": "{why, select, sign_in {正在等待登录 {site}} age {年龄限制：请登录 {site}} members {会员专享：请登录 {site}} premium {Premium 专享：请登录 {site}} private {私密内容：请登录 {site}} unknown {正在等待登录 {site}} link_refused {{site} 拒绝了此链接} link_refused_signed_in {{site} 拒绝了此链接} connection {正在等待登录 {site}} expired {正在等待重新登录 {site}} chosen {正在等待登录 {site}} own_list {正在等待登录 {site}} refused {正在等待再次登录 {site}} no_access {正在等待 {site} 的其他账号} account_age {正在等待 {site} 的其他账号} account_members {正在等待 {site} 的其他账号} user_agent {正在等待通过“探索”登录 {site}} other {正在等待登录 {site}}}",
     "page_unread": "暂时无法读取 {site} 页面",
-    "turned_away": "{site} 没让我们进门",
+    "turned_away": "{limit, select, true {{site} 限制了此网络在未登录账号时可打开的页面数量} other {{site} 没让我们进门}}",
     "account_check": "{site} 需要你确认身份",
     "not_yet": "要到 {at} 才可用",
     "starts_at": "将于 {at} 开始",
@@ -229,6 +247,7 @@
     "after_trial": "正在等待一个下载试探 {site}；若其成功，此下载将随后进行",
     "looking_up": "正在等待 {site} 上同一项目的另一次查询完成",
     "failing": "已连续失败 {times, plural, other {# 次}}，正在重试 {site}",
+    "site_failing": "来自 {site} 的下载接连失败；只要有一个成功，就会继续下载",
     "backoff": "即将再次尝试 {site}",
     "no_answer": "{site} 无响应",
     "link_stopped": "此链接已失效",
@@ -238,12 +257,14 @@
   "trouble": {
     "failing": "{count, plural, =1 {已连续失败 {times, plural, other {# 次}}，正在重试 {site}} other {{site} 的下载持续失败，正在重试}}",
     "after_trial": "{count, plural, =1 {一个下载正在测试 {site}；若其成功，另一个随后进行} other {一个下载正在测试 {site}；若其成功，其余 # 个随后进行}}",
+    "link_refused": "{count, plural, =1 {{site} 拒绝了此链接} other {{site} 拒绝了这些链接}}",
     "link_stopped": "{count, plural, other {# 个链接已失效}}"
   },
   "failure": {
     "wrong_kind": "该项目没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}部分",
     "filtered_out": "筛选条件排除了它的所有部分",
     "gone": "已从 {site} 移除",
+    "leads_elsewhere": "此链接现在指向其他内容",
     "unsupported_link": "没有下载器在此链接中找到任何内容",
     "not_read": "没有下载器能读取 {site} 上的此页面",
     "site_answered": "{site} 没有提供此内容的下载",
@@ -252,6 +273,10 @@
     "pick_folder": "这台电脑无法使用该文件夹",
     "folder_not_shared": "Arroxy 的 Flatpak 版无法访问此文件夹。请选择其他文件夹，或共享此文件夹：在 Flatseal 中将 {share} 添加到 Arroxy 的“其他文件”并重启 Arroxy，或运行以下命令后重启 Arroxy：{command}",
     "folder_never_shared": "Arroxy 的 Flatpak 版无法访问此文件夹，Flatpak 也无法共享它。请选择其他文件夹",
+    "folder_starts_things": "你的电脑会自动打开此文件夹中的文件，因此 Arroxy 不会在其中保存任何内容。请选择其他文件夹",
+    "folder_arroxys_own": "这是 Arroxy 自己使用的文件夹，因此不能用来保存下载。请选择其他文件夹",
+    "drive_failed": "Arroxy 无法保存到 {path}。请检查驱动器后重试，或选择其他文件夹。",
+    "file_too_big": "此文件太大，{path} 所在的驱动器无法存放。请选择其他驱动器上的文件夹。",
     "no_downloader_on_route": "没有下载器能通过 {route} 连接",
     "age_restricted": "{site} 仅向达到年龄要求的账号显示此内容",
     "members_only": "{site} 仅向该频道的会员显示此内容",
@@ -270,8 +295,10 @@
     "gone_or_closed": "{site} 拒绝显示此内容：内容可能已被移除，或不对当前网络开放",
     "preview_only": "{site} 仅提供了此内容的预览片段",
     "password_needed": "所有者为此内容设置了密码保护，而 Arroxy 还无法输入密码",
+    "embedded_only": "{site} 只允许在嵌入此视频的页面上播放它",
     "token_sign_in_not_supported_yet": "此版本不支持 {site} 登录：它不接受 Arroxy 用于登录的 Cookie",
     "reddit_list_refused": "Reddit 不显示此列表，即使已登录也不行。其 Top 和 Best 列表可用",
+    "whole_page_not_yet": "Arroxy 尚不支持下载 {site} 的整个相册或主页",
     "share_not_followed": "此分享链接未指向帖子或个人主页",
     "no_files": "此链接没有可下载的内容",
     "nothing_signed_out": "此链接没有可下载的内容",
@@ -290,14 +317,19 @@
     "section_no_part": "此区间无法单独下载：{reason, select, no_index {网站以单个文件提供它，下载时无法截取} unsupported {网站的提供方式不支持只下载其中一部分} other {{reason}}}",
     "link_not_recognized": "Arroxy 无法识别此链接指向的内容。问题出在 Arroxy，而不是链接或网站",
     "engine_error": "{engine} 失败",
+    "kept_failing": "{others, select, true {已连续失败 {times, plural, other {# 次}}，但来自 {site} 的其他下载成功了} other {已连续失败 {times, plural, other {# 次}}}}",
     "own_tool_missing": "你自己的 {tool} 不在 {path}",
     "subtitle_tracks_gone": "你选择的字幕轨道已不在网站上：{tracks}",
-    "started_over_often": "{why, select, cannot_continue {下载中断，而 {site} 不支持从中断处继续下载文件} file_changed {{site} 上的文件不断变化} other {下载中断次数过多}}"
+    "started_over_often": "{why, select, cannot_continue {下载中断，而 {site} 不支持从中断处继续下载文件} file_changed {{site} 上的文件不断变化} other {下载中断次数过多}}",
+    "no_speech": "字幕中没有任何说话内容"
   },
   "extra_end": {
+    "none_found": "未找到这首歌的歌词",
     "dropped": "在完成之前你已将其关闭",
     "had": "主文件此前已下载过",
-    "deleted": "主文件已被删除"
+    "deleted": "主文件已被删除",
+    "no_captions": "网站没有此项目的字幕",
+    "no_spoken_captions": "没有与原声语言相同的字幕"
   },
   "turned_away": {
     "filter": "已被“{filter}”筛除",
@@ -330,6 +362,7 @@
     "try_now": "立即重试",
     "change_start_time": "更改开始时间…",
     "limit_speed": "限制速度…",
+    "change_folder": "更改文件夹…",
     "new_link": "新链接…",
     "cancel": "取消",
     "retry": "重试",
@@ -347,7 +380,7 @@
     "seed_again": "重新做种",
     "stop_seeding": "停止做种",
     "end_recording": "立即结束录制",
-    "drop_extra": "不生成{output, select, media {下载内容} subtitles {字幕} thumbnail {缩略图} description {简介} metadata {信息文件} transcript {转写文稿} list_files {列表自身的文件} playlist {播放列表文件} other {{output}}}",
+    "drop_extra": "不生成{output, select, media {下载内容} subtitles {字幕} thumbnail {缩略图} description {简介} metadata {信息文件} transcript {转写文稿} lyrics {歌词} list_files {列表自身的文件} playlist {播放列表文件} other {{output}}}",
     "discard": "移除",
     "accept": "使用建议的选项",
     "answer": "选择",
@@ -376,24 +409,31 @@
     "show_folder": "显示 {path}",
     "open_file": "打开",
     "find_it": "查找文件",
+    "make_transcript": "生成转写文稿",
     "pick_result_file": "指定文件位置",
     "use_this_file": "使用 {path}",
     "convert_it": "转换",
+    "extract_all_tracks": "将所有语言提取为 M4A",
     "trim": "截取",
     "extract_audio": "提取音频",
     "convert": "转换",
     "loudness": "响度",
     "change_container": "更改封装格式",
     "embed": "嵌入",
+    "get_lyrics": "从 lrclib.net 获取歌词",
+    "look_again": "重新查询歌词",
+    "remove_lyrics": "移除歌词",
+    "use_proxy": "使用此代理",
+    "go_back_route": "{to, select, system {跟随这台电脑连接} direct {直接连接} proxy {改回 {earlier}} other {恢复之前的连接方式}}",
     "show_setting": "设置",
     "set_up_again": "重新设置 {tool} 并重试",
     "use_container": "改用 {container} 格式",
-    "make_extra": "生成{output, select, media {下载内容} subtitles {字幕} thumbnail {缩略图} description {简介} metadata {信息文件} transcript {转写文稿} list_files {列表自身的文件} playlist {播放列表文件} other {{output}}}",
+    "make_extra": "{output, select, media {生成下载内容} subtitles {生成字幕} thumbnail {生成缩略图} description {生成简介} metadata {生成信息文件} transcript {生成转写文稿} lyrics {获取歌词} list_files {生成列表自身的文件} playlist {生成播放列表文件} other {生成{output}}}",
     "current_versions": "使用当前版本",
     "inherit_profile": "沿用其列表、网站或所属批次的预设",
     "follow_profile": "跟随 {profile}",
     "start_over": "从头开始",
-    "rework": "重新生成{output, select, media {下载内容} subtitles {字幕} thumbnail {缩略图} description {简介} metadata {信息文件} transcript {转写文稿} list_files {列表自身的文件} playlist {播放列表文件} other {{output}}}",
+    "rework": "{output, select, media {重新生成下载内容} subtitles {重新生成字幕} thumbnail {重新生成缩略图} description {重新生成简介} metadata {重新生成信息文件} transcript {重新生成转写文稿} lyrics {重新获取歌词} list_files {重新生成列表自身的文件} playlist {重新生成播放列表文件} other {重新生成{output}}}",
     "undo": "撤销",
     "apply_choices": "应用新选项",
     "save_as_profile": "另存为新预设",
@@ -475,7 +515,8 @@
     "use_found_tool_and_retry": "使用已安装在 {path} 的 {tool} 并重试",
     "pick_tracks_again": "重新选择字幕",
     "use_track_languages": "改用 {languages} 字幕",
-    "use_own_key": "使用你自己的 {site} 密钥"
+    "use_own_key": "使用你自己的 {site} 密钥",
+    "turn_on_link_profiles": "试一试"
   },
   "action_on": {
     "add": {
@@ -522,8 +563,8 @@
     "repeat": "与前面某个链接指向同一个下载",
     "start_fixed": "订阅的起点永不改变",
     "inputs_fixed": "批次的链接添加后无法更改",
-    "outcome_fixed": "在添加重新生成任务时，就已确定要对文件做哪些改动",
-    "remake_underway": "此文件还有一个重新生成任务未完成",
+    "outcome_fixed": "此下载要对文件做哪些改动，在添加时就已确定",
+    "remake_underway": "此文件已安排重新生成",
     "ended": "已结束",
     "not_ended": "尚未结束",
     "question_pending": "仍在查询该提问所需的信息",
@@ -543,21 +584,24 @@
     "import_failed": "未从旧版 Arroxy 导入任何内容：{why}。请重试，或选择要导入的其他内容",
     "feedback_not_sent": "反馈未发送，也没有保存任何内容。{minutes, plural, =0 {请检查连接后重试} other {请等待约 # 分钟后再试}}",
     "language_shipped": "Arroxy 已有{language}版",
-    "not_trashed": "{path} 无法移到回收站：{why, select, offline {它所在的驱动器未连接} refused {系统拒绝将其移入回收站} changed {它在 Arroxy 创建后已被更改，且所在驱动器的回收站无法存放它} other {{why}}}",
+    "not_trashed": "{path} 无法移到回收站：{why, select, offline {它所在的驱动器未连接} refused {系统拒绝将其移入回收站} changed {它在 Arroxy 创建后已被更改，回收站无法存放它} other {{why}}}",
     "not_deleted": "无法删除 {path}",
-    "goes_for_good": "如果继续，{path} 将被永久删除：{why, select, no_trash {它所在的驱动器没有回收站} too_large {文件太大，所在驱动器的回收站放不下} other {{why}}}",
+    "goes_for_good": "如果继续，{path} 将被永久删除：{why, select, no_trash {回收站不接收它所在文件夹中的文件} too_large {文件太大，所在驱动器的回收站放不下} other {{why}}}",
     "no_longer_applies": "不再适用",
     "expired": "请刷新：Arroxy 已重新启动，不再保留那组数据",
     "started": "其步骤已开始",
     "pick_refused": "回答无法指定这些项目：{why, select, past_listing {某个范围超出了已列出的内容，请先列出更多} range_reversed {某个范围是倒序的（如 3-1），请写成 1-3} positions_change {此列表的位置在每次列出时都会变化，请按 id 指定项目} again_not_kept {“再次下载”指定了回答未保留的项目} again_list {“再次下载”指定的是列表，请指定其中的项目} other {{why}}}",
     "pick_both": "回答中有项目被同时指定为排除项和额外保留项：请只指定一次",
     "links_unconfirmed": "{count, plural, other {这会发送 # 个下载的链接}}：请先询问用户",
+    "route_unconfirmed": "这会更改 Arroxy 连接所有网站的方式，只有用户本人才能做此选择：用户可以运行 {command}",
+    "reports_unconfirmed": "这可能会允许发送使用情况报告，只有用户本人才能允许：用户可以运行 {command}",
     "reset_unconfirmed": "这会重置超出用户同意范围的内容：请先询问用户",
     "reset_part_failed": "未能完全重置：{part}。请重试",
     "reset_running": "Arroxy 已在重置中",
     "size_unconfirmed": "{paused, select, true {{known, select, true {这将添加 {count, number} 项已暂停的下载} other {这将添加大量已暂停的下载，或数量未知的下载}}} other {{known, select, true {这将启动 {count, number} 次下载} other {这将启动大量下载，或数量未知的下载}}}}：请先确认",
-    "rework_refused": "无法根据已交付的文件重新生成：{why, select, not_found {文件不在 Arroxy 放置的位置} deleted {其结果已被移除} changed {文件此后已被更改} cut {文件已按时间段截取过} nothing {没有可重新生成的内容} other_task {该文件由另一个下载任务生成} split {它已按章节拆分} other {{why}}}",
+    "rework_refused": "无法根据其文件重新生成：{why, select, not_found {文件不在 Arroxy 放置的位置} deleted {其结果已被移除} changed {文件此后已被更改} unread {文件中有 Arroxy 不了解的内容，重新生成会丢失这些内容} cut {文件已经剪切过} nothing {没有可重新生成的内容} other_task {该文件由另一个下载任务生成} split {它已按章节拆分} one_track {所选的文件类型只能容纳一条音轨，而此文件有多条，请选择能容纳全部音轨的类型，例如 M4A} other {{why}}}",
     "not_settable": "此处无法设置",
+    "no_answer_through": "通过 {address} 连接，{site} 同样无响应。未作任何更改",
     "want_in_batch": "managedBy 批次从不写入下载意愿记录",
     "with_add_only": "只能随创建它的那次添加一并移除",
     "cleared_here": "已在 Arroxy 中退出 {site} 的登录：“探索”已清除该网站的 Cookie",
@@ -568,6 +612,7 @@
     "not_sleeping": "未让电脑进入睡眠：{why, select, off {“完成后睡眠”已关闭} not_done {下载尚未完成} too_soon {倒计时尚未结束} too_late {倒计时早已结束} other {{why}}}",
     "app_only": "只有运行 Arroxy 的电脑上的 Arroxy 应用才能发送此请求",
     "this_device_only": "只能在运行 Arroxy 的电脑上设置：请在那台电脑上运行 {command}",
+    "person_sets_tool": "{first, select, reset {如果出问题的是用户自己的 {tool}，请先尝试“使用 Arroxy 自带的 {tool}”。} again {请先尝试“重新设置 {tool}”。} none {} other {}}只有用户本人才能选择自己的 {tool}：请让用户在运行 Arroxy 的电脑上，在 Arroxy 中打开“设置 › 更新和工具”并点击{offered, select, true {“使用已安装在 {path} 的 {tool}”} other {“使用你自己的文件…”}}，或运行 {command}",
     "no_file_at": "Arroxy 无法从 {path} 读取 Cookie：{why, select, missing {该位置什么都没有} not_a_file {它不是文件} other {{why}}}",
     "not_a_tool_file": "{path} 不是 Arroxy 可以运行的文件：{why, select, missing {该位置什么都没有} not_a_file {它不是文件} not_executable {它无法运行} relative {它不是完整路径} no_ffprobe {它旁边没有 ffprobe} other {{why}}}",
     "part_past_end": "该部分超出了总时长",
@@ -580,7 +625,7 @@
     "missing": "必填",
     "conflict": "不能同时指定",
     "not_built": "此核心已识别但尚未实现",
-    "file_not_built": "Arroxy 暂不支持从本地读取文件，请提供链接",
+    "file_not_built": "Arroxy 暂不支持使用电脑上的文件，请提供链接",
     "hotkey_os_keys": "这台电脑的快捷键不能使用这些按键：{why, select, typing {打字需要用到带 Shift 或不带修饰键的按键} primaryAlone {其他应用将 Cmd 或 Ctrl 加单个按键用于自己的命令} altAlone {不带 Cmd 或 Ctrl 的 Alt 或 Option 会输入字符或打开菜单} redo {其他应用用 Cmd 或 Ctrl、Shift 和 Z 重做} screenshot {macOS 用 Cmd、Shift 和 3、4 或 5 截图} reopenTab {浏览器用 Cmd 或 Ctrl、Shift 和 T 重新打开已关闭的标签页} plainPaste {其他应用用 Cmd 或 Ctrl、Shift 和 V 粘贴为纯文本} altGr {在 Windows 上，同时按 Ctrl 和 Alt 会像 AltGr 一样输入字符} other {{why}}}",
     "route_address": "不是 Arroxy 能使用的代理地址（{why, select, socks4 {不支持 SOCKS4} kind {不是 Arroxy 使用的代理类型} unreadable {不是地址} other {{why}}}）；请填写如 http://host:8080、socks5://host:1080 或 host:8080 的地址",
     "not_a_still_webp": "不是无动画、无额外数据块且长边不超过 {side} 像素的静态 WebP",
@@ -620,6 +665,7 @@
     "local_unreachable": "核心无法访问此文件",
     "site_refused": "Arroxy 不从 {site} 下载",
     "not_taken": "Arroxy 的所有下载器都不接受此链接",
+    "names_list": "该链接指向一个列表。请粘贴单个文件或视频的链接。",
     "nothing_to_change": "这些选项会让文件保持原样；请选择其他选项来更改它"
   },
   "reset": {
@@ -627,7 +673,7 @@
     "row_hint": "由你选择重置哪些内容。已下载的文件会保留。",
     "row_button": "重置…",
     "title": "重置 Arroxy？",
-    "about": "选择要重置的内容。已下载的文件会保留，Arroxy 也仍然知道你有哪些文件。",
+    "about": "选择要重置的内容。已下载的文件会保留，Arroxy 仍然知道你已有哪些文件。",
     "part": {
       "settings": "设置和默认值",
       "profiles": "我自己的预设（{count, number}）",
@@ -653,7 +699,8 @@
     "grown": "期间有内容发生了变化。请核对数字，然后再确认一次。",
     "going": "正在重置。你可以继续使用 Arroxy。",
     "done": "已重置：{what}。",
-    "stayed": "这期间有变化，因此未重置：{what}。"
+    "stayed": "这期间有变化，因此未重置：{what}。",
+    "cut": "Arroxy 在重置期间停止了运行。如果重置已经开始，Arroxy 再次运行后会自动继续重置，并通过提示告诉你重置了哪些内容。"
   },
   "rollback": {
     "kept": "{folder} 中旧版 Arroxy 的设置、预设、队列、历史记录和登录信息与使用新版之前完全一致：新版只读取过它们。此后在新版中用过的网站，可能会要求你在旧版中重新登录",
@@ -669,13 +716,13 @@
     "brew_uninstall": "先运行 {command}，否则 Homebrew 的升级会把此版本装回来",
     "replace_app": "下载 {file}，打开后将 Arroxy 拖入“应用程序”，替换此版本",
     "replace_appimage": "下载 {file}，用它代替此版本的文件",
-    "unpack_tarball": "下载 {file}，删除当前版本 Arroxy 的文件夹，然后把该文件解压到原文件夹所在的位置",
+    "unpack_tarball": "下载 {file}，解压到一个新文件夹，然后改为从该文件夹运行旧版 Arroxy，不再运行当前版本",
     "flatpak_uninstall": "运行 {command}：它会移除当前版本 Arroxy 的 Flatpak 包，并保留 Arroxy 保存的所有内容",
     "flatpak_install": "将 {file} 下载到你的“下载”文件夹，然后运行 {command}",
     "flatpak_mask": "然后运行 {command}，否则 flatpak update 会把此版本装回来",
     "download": "从 {link} 下载你之前使用的 Arroxy 版本，选择适合这台电脑的那一个",
     "banner": "你之前的 Arroxy 每次启动都会提示新版本：请关闭其横幅，不要按“安装”，否则会把此版本装回来",
-    "remove_this": "旧版 Arroxy 能正常运行后，你可以删除 {folder}，那是当前版本 Arroxy 存放自身设置的位置；你的下载内容会保留"
+    "remove_this": "旧版 Arroxy 能正常运行后，请先将你自己保存在 {folder} 中的所有内容移到别处。然后你可以删除该文件夹：新版 Arroxy 自己的设置就存放在其中"
   },
   "reason": {
     "layer": "来自 {layer}",
@@ -700,18 +747,20 @@
     "no_chapters": "此视频没有章节",
     "not_covered": "SponsorBlock 不覆盖此网站",
     "on_a_part": "只下载视频的一部分时不使用",
-    "no_cut": "仅在按时间范围剪出某个部分，或剪去 SponsorBlock 片段时使用",
-    "no_convert_codec": "仅在视频编码为 AV1、H.264 或 H.265 时使用",
+    "no_cut": "仅在按时间范围剪出某个部分、剪去 SponsorBlock 片段，或按章节拆分时使用",
+    "no_convert_codec": "仅在视频编码为 AV1、H.264 或 H.265，或设置了帧率上限时使用",
+    "no_captions": "网站没有此项目的字幕",
+    "no_spoken_captions": "没有与原声语言相同的字幕",
     "list_has_files": "不适用于列表，因为其中每个文件都需要有自己的名称",
     "named_beside": "此处不适用：文件会沿用所搭配文件的名称"
   },
   "editable": {
     "changes_now": "立即生效",
-    "stops_step": "立即生效，并中止其{step, select, probe {查询} entry_probe {项目查询} screen {筛查} fetch {下载} segments {赞助片段查询} pass {处理} deliver {交付} seed {做种} other {{step}}}步骤",
+    "stops_step": "立即生效，并中止其{step, select, probe {查询} entry_probe {项目查询} screen {筛查} fetch {下载} segments {赞助片段查询} lyrics {歌词查询} pass {处理} deliver {交付} seed {做种} other {{step}}}步骤",
     "at_retry": "重试时生效",
     "at_retry_discarding": "重试时生效，并丢弃已下载的部分",
-    "rework": "重新生成已交付的文件",
-    "fixed": "不可再改：{why, select, started {已开始} downloaded_part {已下载一部分} delivered {已交付} outcome {添加时已确定要对文件做哪些改动} other {{why}}}"
+    "rework": "重新生成文件时生效",
+    "fixed": "不可再改：{why, select, started {已开始} downloaded_part {已下载一部分} delivered {已生成} outcome {添加时已确定要对文件做哪些改动} other {{why}}}"
   },
   "kind": {
     "as_served": {
@@ -748,7 +797,7 @@
     },
     "transcript": {
       "name": "转写文稿",
-      "makes": "由音频生成的文字"
+      "makes": "说话内容的文字版，来自网站的字幕"
     }
   },
   "need": {
@@ -764,7 +813,10 @@
     "full": "空间不足",
     "never_seen": "此核心从未检测到该卷已挂载",
     "invalid": "这台电脑的操作系统上不可能存在的路径",
-    "not_shared": "Arroxy 的 Flatpak 版无法访问此文件夹"
+    "not_shared": "Arroxy 的 Flatpak 版无法访问此文件夹",
+    "starts_things": "你的电脑会自动打开此处的文件",
+    "arroxys_own": "Arroxy 自己使用的文件夹",
+    "too_big": "文件太大，此文件夹所在的驱动器无法存放"
   },
   "if_stopped": {
     "checks_stop": "{count, plural, other {在 Arroxy 再次运行之前，将暂停检查 # 个订阅}}",
@@ -822,6 +874,7 @@
     "database_newer": "数据库来自更新版本的 Arroxy（数据库版本 {schema}）",
     "migration_failed": "数据库更新到版本 {schema} 时失败",
     "no_room": "驱动器空间不足，无法更新 Arroxy 的数据库。请腾出约 {missing} 的空间，然后重试。你的下载和设置保持原样",
+    "disk_full": "存放 Arroxy 数据的驱动器已满。请腾出一些空间，然后重试。你的下载和设置都还在",
     "network_filesystem": "数据文件夹位于网络驱动器上",
     "data_folder_unwritable": "无法写入数据文件夹",
     "database_corrupt": "数据库已损坏",
@@ -936,14 +989,16 @@
       "premium": "{site} 仅允许 Music Premium 会员播放此内容。",
       "private": "{site} 只向内容所有者允许的账号显示此内容。用这样的账号登录 {site}，下载就会自动继续。",
       "unknown": "未登录时，Arroxy 无法从 {site} 获取此内容。{site} 可能只向已登录的用户显示该内容。登录 {site} 后，下载会自动继续。",
+      "link_refused": "链接可能已过期：请从其来源网页获取新链接。如果 {site} 仅向已登录的用户显示此文件，请改为登录 {site}，下载会自动继续。",
+      "link_refused_signed_in": "链接可能已过期：请从其来源网页获取新链接。如果此文件需要使用其他账号，请改用该账号登录。",
       "connection": "{site} 正在拒绝这台电脑在未登录状态下的连接。登录 {site} 后，下载会自动继续。",
       "expired": "你在 {site} 的登录已过期。重新登录后，下载会自动继续。",
       "chosen": "你设置了从 {site} 下载时要登录，但 Arroxy 尚未登录 {site}。请登录，或让这次下载尝试在不登录的情况下进行。",
       "own_list": "这是你在 {site} 上的个人列表，{site} 只向你本人显示。登录 {site} 后，下载会自动继续。",
-      "refused": "{site} 没有向当前账号显示此内容。该账号可能没有访问权限，或者登录可能已失效。请重新登录，或改用其他账号登录，下载会自动继续。",
-      "no_access": "你登录 {site} 所用的账号无法查看此内容。请使用其他账号登录，下载会自动继续。",
-      "account_age": "{site} 仅向达到年龄要求的账号显示此内容，而你的账号未达到。请使用符合要求的账号登录，下载会自动继续。",
-      "account_members": "{site} 仅向频道会员显示此内容，而你的账号不是会员。请使用会员账号登录，下载会自动继续。",
+      "refused": "{site} 没有向当前账号显示此内容。该账号可能没有访问权限，或者登录可能已失效。请重新登录，或改用其他账号登录，下载会自动继续。如果你的账号现在已有访问权限，请重试。",
+      "no_access": "你登录 {site} 所用的账号无法查看此内容。如果该账号现在可以查看了，请重试。你也可以使用其他账号登录，下载会自动继续。",
+      "account_age": "{site} 仅向达到年龄要求的账号显示此内容，而你的账号未达到。请在 {site} 上确认你的年龄，然后重试。你也可以使用其他账号登录，下载会自动继续。",
+      "account_members": "{site} 仅向频道会员显示此内容，而你的账号不是会员。请加入该频道，然后重试。你也可以使用会员账号登录，下载会自动继续。",
       "user_agent": "{site} 要求从其认可的浏览器登录。请通过“探索”登录，下载会自动继续。"
     },
     "page_unread": {
@@ -958,8 +1013,28 @@
     },
     "no_connection": "{tool} 的下载服务器无响应。如已联网，可能需要使用 VPN 或代理：请开启 VPN 的系统代理或 TUN 模式，或在 Arroxy 的“设置”中设置代理。",
     "failing": "Arroxy 会继续自动重试。",
+    "proxy_refused": {
+      "wrong": "请在 Arroxy 的“设置”中更正代理地址里的用户名和密码，下载就会继续。",
+      "missing": "请在 Arroxy 的“设置”中修改代理地址，紧接在 {address} 之前加上“用户名:密码@”。",
+      "computer_wrong": "该用户名和密码来自这台电脑自身的代理设置。请在 Arroxy 的“设置”中选择“通过代理”，并输入包含正确用户名和密码的地址，例如 {route, select, socks_proxy {socks5://} other {http://}}用户名:密码@{address}。",
+      "computer_missing": "Arroxy 无法读取这台电脑使用的用户名和密码。请在 Arroxy 的“设置”中选择“通过代理”，并输入包含用户名和密码的地址，例如 {route, select, socks_proxy {socks5://} other {http://}}用户名:密码@{address}。"
+    },
+    "proxy_found": {
+      "site": "{by, select, computer {这台电脑正在使用代理（{address}）。} other {这台电脑上正在运行代理应用（{address}）。}}访问 {site} 可能需要用到它。",
+      "tool": "{by, select, computer {这台电脑正在使用代理（{address}）。} other {这台电脑上正在运行代理应用（{address}）。}}连接 {tool} 的下载服务器可能需要用到它。",
+      "other": "{by, select, computer {这台电脑正在使用代理（{address}）。} other {这台电脑上正在运行代理应用（{address}）。}}"
+    },
+    "site_failing": "Arroxy 会不时自动尝试其中一个。",
     "blocked_signed_out": "Arroxy 会自动重试。如果你已登录 {site}，而该网站仅向已登录的用户显示此内容，请选择“始终使用你的 {site} 登录状态”，下次重试就会使用。如果网站拒绝此网络，请尝试其他网络、关闭 VPN 或切换 VPN 节点。",
     "blocked": "{proof, select, true {{site} 可能会拒绝来自 VPN、代理、数据中心或某些国家/地区的访问，以及无法验证是否来自真实观众的请求。Arroxy 会自动重试；如果一直被拒绝，请尝试其他网络，或关闭 VPN 或更换其位置。} other {{site} 可能会拒绝来自 VPN、代理、数据中心或某些国家/地区的访问。请尝试其他网络，或关闭 VPN 或更换其位置；Arroxy 会自动重试。}}",
+    "cooldown": "Arroxy 会等待一段时间，然后自动继续。过早重试会让等待时间变得更长。",
+    "folder_starts_over": "如果换用其他文件夹，此下载会从头开始。",
+    "quota": "{site} 限制了一定时间内可查询或下载的数量。网站再次允许后，Arroxy 会自动继续。",
+    "not_yet": "此内容尚未发布。发布后，Arroxy 会自动下载。",
+    "not_yet_untimed": "Arroxy 会自动重新检查，并在内容发布后下载。",
+    "route_down": "你的代理没有响应。代理恢复响应，或你在 Arroxy 的“设置”中改用其他代理后，Arroxy 会自动继续。",
+    "system_proxy_down": "代理恢复响应，或这台电脑的代理设置更改后，Arroxy 会自动继续。",
+    "live_processing": "直播已结束，网站可能需要几个小时才能生成录制内容。Arroxy 会自动重新检查，并在录制内容可用后下载。",
     "no_answer": "如已联网，访问 {site} 可能需要使用 VPN 或代理：请开启 VPN 的系统代理或 TUN 模式，或在 Arroxy 的“设置”中设置代理。",
     "link_stopped": {
       "kept": "已下载的 {kept} 会保留。获取同一文件的新链接后，Arroxy 会从中断处继续。",
@@ -973,8 +1048,11 @@
     "server_error": "“立即重试”未能成功：{site} 返回了错误"
   },
   "failure_help": {
+    "leads_elsewhere": "之前下载的内容仍保留。“从头开始”会将其删除，并下载此链接现在指向的内容。如果两者都要，请将此链接作为新下载再添加一次。",
     "preview_only": "{signedIn, select, true {你登录的账号只能获取预览片段。请使用其他账号登录，然后点击“重试”。} other {完整版仅面向付费会员。如果你是会员，请登录相应账号，然后点击“重试”。}}",
     "not_read": "页面可能已更改。新版下载器推出后，Arroxy 会获取它们。",
+    "embedded_only": "请改为粘贴该页面的链接。",
+    "kept_failing": "{tool} 更新后，Arroxy 会自动重试此下载。",
     "started_over_often": "{count, plural, other {Arroxy 已从头重新开始 # 次。点击“重试”会再次从头开始。}}"
   },
   "tried": {
@@ -1005,6 +1083,7 @@
   "tried_said": "{turn}{engine} 称：“{said}”",
   "fix_after": {
     "hold": "Arroxy 会自动重新检查",
+    "access": "然后重试此下载",
     "failure": "然后重试下载"
   },
   "place": {
@@ -1063,6 +1142,7 @@
       "share": "用于分享",
       "audio": "仅音频",
       "subtitles": "仅字幕",
+      "transcript": "转写文稿",
       "everything": "全部内容",
       "images": "图片",
       "documents": "文档",
@@ -1090,6 +1170,11 @@
       "entries": "此列表及其添加的每个下载",
       "unknown": "此下载；若其链接实为列表，还包括该列表添加的每个下载"
     },
+    "SubtitlesWhere": {
+      "files": "另存为单独文件",
+      "inside": "嵌入视频",
+      "both": "两者都要"
+    },
     "ChoiceKey": {
       "kind": "下载内容",
       "quality": {
@@ -1112,11 +1197,12 @@
         "languages": "字幕",
         "sources": "字幕来源",
         "format": "字幕格式",
-        "place": "字幕文件位置",
+        "place": "字幕文件的文件夹",
         "tracks": "字幕轨道"
       },
       "embed": {
         "subtitles": "将字幕嵌入视频文件",
+        "showSubtitles": "播放时显示字幕",
         "chapters": "将章节写入文件",
         "tags": "将标签写入文件",
         "cover": "将封面写入文件"
@@ -1134,8 +1220,9 @@
         "thumbnail": "缩略图另存为文件",
         "description": "简介另存为文件",
         "nfo": "供媒体服务器读取的信息文件（.nfo）",
+        "lyrics": "歌词",
         "playlist": "播放列表文件 (.m3u)",
-        "transcript": "根据音频生成转写文稿",
+        "transcript": "根据字幕生成转写文稿",
         "listFiles": "列表自身的文件"
       },
       "folder": "文件夹",
@@ -1185,7 +1272,10 @@
       },
       "cut": "剪切方式",
       "liveEnd": "直播录制何时结束",
-      "seedLimit": "持续分享多久"
+      "seedLimit": "持续分享多久",
+      "transcript": {
+        "keep": "保留转写文稿供搜索"
+      }
     },
     "ChoiceAlso": {
       "quality": {
@@ -1208,6 +1298,7 @@
       },
       "embed": {
         "subtitles": "内嵌字幕 内封字幕 软字幕 cc 嵌入",
+        "showSubtitles": "自动显示字幕 默认字幕 默认轨道 cc",
         "cover": "专辑封面 封面图 缩略图 图片 插图",
         "tags": "元数据 歌手 艺术家 专辑 歌名 id3",
         "chapters": "分段 时间戳 时间点 目录"
@@ -1216,6 +1307,7 @@
         "subtitles": "外挂字幕 字幕文件 srt vtt cc 歌词 歌词文件 lrc",
         "thumbnail": "封面 封面图 图片 预览图",
         "description": "文字 信息 描述 视频介绍 文案",
+        "lyrics": "歌词文件 滚动歌词 同步歌词 逐字歌词 卡拉ok ktv 唱词 lrc",
         "transcript": "文字 语音转文字 文字稿 逐字稿 听写 语音识别"
       },
       "folder": "位置 路径 目录 保存到 存哪 下载位置",
@@ -1253,6 +1345,15 @@
     "UpdateCheck": {
       "current": "已是最新版本",
       "unanswered": "无法检查更新：没有更新服务器响应。如果你已联网，可能需要使用 VPN 或代理；Arroxy 会自动重试。"
+    },
+    "LyricsState": {
+      "timed": "带时间轴",
+      "plain": "无时间轴",
+      "instrumental": "纯音乐",
+      "none": "lrclib.net 没有这首歌的歌词",
+      "unreachable": "无法获取歌词",
+      "refused": "Arroxy 目前不从 lrclib.net 获取歌词",
+      "unasked": "未查询：缺少标题、艺术家或时长信息，或时长超过一小时"
     },
     "ToolState": {
       "ready": "就绪",
@@ -1398,11 +1499,22 @@
       "zoom": "缩放",
       "language": "语言",
       "searchEngine": "搜索引擎",
+      "downloadsSide": "“下载”面板的位置",
+      "downloadsPosition": "“下载”面板的显示方式",
       "notifications": "在 Arroxy 需要我时通知我",
       "clipboardWatch": "自动填入我复制的链接",
       "hotkeyOn": "下载快捷键",
       "closeToTray": "关闭窗口后继续下载",
       "activeProfile": "新下载使用的预设"
+    },
+    "TranscriptSource": {
+      "uploaded": "上传者提供的字幕",
+      "automatic": "网站自动生成的字幕"
+    },
+    "TranscriptMissing": {
+      "no_captions": "网站没有此项目的字幕",
+      "no_spoken_captions": "没有与原声语言相同的字幕",
+      "captions_not_sent": "网站没有发送其字幕；请稍后重试"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "移除其中的响度标签",
@@ -1437,6 +1549,7 @@
       "seeded": "持续 {hours, plural, other {# 小时}}",
       "days": "持续 {days, plural, other {# 天}}"
     },
+    "each": "{kind, select, audio {仅音频} picture {每个视频（无音频）：{cap, select, none {最佳质量} other {最高 {height}p}}} other {每个视频：{cap, select, none {最佳质量} other {最高 {height}p}}}}",
     "ask": "每次询问",
     "on": "开",
     "off": "关",
@@ -1601,6 +1714,12 @@
       "balanced": "温和",
       "careful": "非常温和"
     },
+    "give_up_after": {
+      "hour": "一小时后停止",
+      "day": "一天后停止",
+      "week": "一周后停止",
+      "never": "一直尝试"
+    },
     "inherit": "沿用下层设置",
     "place": {
       "downloads": "下载文件夹",
@@ -1697,12 +1816,16 @@
       "other": "正在处理文件"
     },
     "convertingTo": "正在将画面转换为 {to}",
+    "convertingAgain": "正在重新转换以减小文件体积",
+    "secondRun": "第二次尝试，以减小文件体积",
     "passingLeft": "{what} · {percent} · 约剩 {left}",
     "timeLeft": "约剩 {left}",
     "delivering": "正在移至目标文件夹",
     "seeding": "正在与他人分享",
     "segments": "正在查找赞助片段",
+    "lyrics": "正在查询歌词",
     "lookingUp": "正在查询链接",
+    "readingPost": "正在读取帖子：{done} / {total}",
     "checkingLink": "正在检查链接",
     "kept": "{sized, select, yes {已保留 {done}，共 {size}} other {已保留 {done}}}",
     "lookedUp": "已查询，可以下载",
@@ -1734,10 +1857,12 @@
     "load_limit": "每次查询的列表项目数",
     "load_limitHint": "每次提问显示多少个播放列表视频，或遍历列表时每一步处理多少个。",
     "speed_limit": "速度限制",
-    "speed_limitHint": "每个下载的限制为总限制除以“同时下载数”。",
+    "speed_limitHint": "每个下载的限制为总限制除以“同时下载数”。Arroxy 及其工具的更新不受此限制。",
     "route": "连接方式",
     "gentle": "减轻对网站的压力",
     "gentleHint": "延长请求间隔，可降低被网站屏蔽的可能。",
+    "give_up_after": "下载一直失败时",
+    "give_up_afterHint": "如果该网站的其他下载能成功，会更早停止。离线、驱动器已满或网站要求放慢速度，都不计入失败。",
     "sign_in_mode": "登录信息来源",
     "sign_in_use": "使用你的登录状态",
     "cookies_file": "cookies.txt 文件",
@@ -1760,10 +1885,10 @@
     "related_videos": "显示相关视频",
     "related_videosHint": "关闭后，视频旁边将不再显示其他内容。",
     "usage_reports": "发送匿名使用情况报告",
-    "usage_reportsHint": "Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率和你当时是否已登录该网站，以及其工具的配置结果。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用）、更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值。",
-    "usage_reportsUnanswered": "尚未回答，因此不会发送任何内容。Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率和你当时是否已登录该网站，以及其工具的配置结果。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用）、更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值。",
+    "usage_reportsHint": "Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率、部分下载失败的原因和你当时是否已登录该网站，以及其工具的配置结果。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用），你是否下载过视频、音频、图片或其他文件，你更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值。",
+    "usage_reportsUnanswered": "尚未回答，因此不会发送任何内容。Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率、部分下载失败的原因和你当时是否已登录该网站，以及其工具的配置结果。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用），你是否下载过视频、音频、图片或其他文件，你更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值。",
     "incoming_port": "传入端口",
-    "cookies_fileHint": "从浏览器导出的文件，供你指定的网站使用。",
+    "cookies_fileHint": "从浏览器导出的文件。用于设置为使用此文件的网站；对于设为“任一可用来源”的网站，会在“探索”之后使用。",
     "browserHint": "一个你平时不用的浏览器配置文件，供你指定的网站使用。",
     "encoder": "在显卡上转换视频",
     "encoderHint": "“自动”会在显卡通过 Arroxy 的测试后使用显卡。",
@@ -1780,7 +1905,11 @@
     },
     "library": {
       "look_in": "Arroxy 查找被移动文件的文件夹"
-    }
+    },
+    "music_profile": "音乐",
+    "podcasts_profile": "播客",
+    "pictures_profile": "仅图片",
+    "sound_profile": "仅音频"
   },
   "cli": {
     "tree": {
@@ -1790,6 +1919,7 @@
       "embeddedFrom": "嵌入自：{host}；它沿用页面所在网站 {page} 的设置",
       "entryFlagsNeedList": "{flags} 指定的是列表中的条目：请先指定列表",
       "entryOneOf": "请用 --at、--id 或 --item 中的一个指定条目",
+      "refAlone": "--ref 已指明对象：请去掉 {given}",
       "refJson": "--ref 需要以 JSON 形式提供合约的 ref",
       "nameFromList": "请指定 {words}，名称以 arroxy {noun} list 显示的为准",
       "listedNeedsTask": "请指定列出这些条目的提问所属的任务：arroxy listed list '<task>'",
@@ -1805,14 +1935,14 @@
       "addsAsk": "{label} 将添加 {size}，但不开始。要添加吗？",
       "addsYes": "{label} 将添加 {size}，但不开始：请加上 --yes",
       "startsAsk": "{label} 将开始 {size}。要开始吗？",
-      "remakeAsk": "{label} 会直接重新生成此文件，并将旧文件移到回收站。要继续吗？",
+      "remakeAsk": "{label} 会重新生成此文件，并将旧文件移到回收站。要继续吗？",
       "forGoodAsk": "要永久删除{count, plural, =1 {这个文件} other {这 # 个文件}}吗？删除后无法恢复。",
       "remakeNotBuilt": "{label} 暂时无法直接更改此文件：{why}",
       "startsYes": "{label} 将开始 {size}：请加上 --yes",
       "howManyBad": "--how-many 需要条目数量（1 或以上）或 all，而不是 {given}",
       "needsFlag": "{label} 需要 --{flag}",
       "choiceTaken": "{action}：{flags} 在此处{count, plural, other {是选项}}，这些选项需用 --set 指定：--set {first}='<'JSON value'>'",
-      "startAtExpected": "此电脑的本地时间，例如 02:00 或 2026-12-08 02:00；或用 none 表示立即开始",
+      "startAtExpected": "此电脑上尚未到来的时间，例如 02:00 或 {day} 02:00；或用 none 表示立即开始",
       "speedLimitExpected": "大于 0 的速度，例如 5M 或 500K；或用 none 表示不限",
       "cantSupply": "{label} 需要一个此 CLI 无法提供的值（{missing}）：请更新 CLI",
       "nothingToSet": "没有要设置的内容",
@@ -1829,13 +1959,15 @@
       "figureUnknown": "正在查询大小…",
       "setupLine": "{at} {tool} {version}（{kind}）：{outcome}，{tries, plural, other {# 次下载}}，{seconds} 秒{error, select, none {} other {；最后的错误：{error}}}",
       "held": "（暂不可用：{why}）",
-      "leftOut": "（{count, plural, other {跳过 # 个下载：相应文件还有重新生成任务未完成}}）",
+      "leftOut": "（{count, plural, other {跳过 # 个下载：相应文件已安排重新生成}}）",
       "reachesNone": "目前没有可执行 {verb} 的下载任务。",
       "passOutput": {
         "subtitles": "写入字幕文件",
         "thumbnail": "生成缩略图",
+        "transcript": "写入转写文稿",
         "description": "写入简介",
         "metadata": "写入供媒体服务器读取的信息文件",
+        "lyrics": "保存歌词",
         "list_files": "生成列表自身的文件",
         "list_nfo": "写入列表的信息文件",
         "list_image": "生成列表的图片"
@@ -1864,7 +1996,11 @@
       "keyFromStdin": "从 stdin 读取密钥，而不是提示输入",
       "keyNone": "未提供密钥：请在提示处输入，或用 --stdin 通过管道传入",
       "keyOnCommandLine": "密钥绝不能写在命令行中，因为 shell 历史和进程列表会保留它：请通过管道传入，或在提示处输入：{command}",
+      "firstFix": "先试试：{fix}",
       "ownKey": "或使用你自己的密钥：{command}",
+      "hitsMore": "还有 {count} 处：{command}",
+      "transcript": "转写文稿：{from}，生成于 {made}{current, select, yes {} other {（搜索时不使用此文稿）}}",
+      "noTranscript": "没有转写文稿：{why}（检查于 {at}）",
       "settingValue": "值：{value}",
       "shipped": "Arroxy 自带的值",
       "setHidden": "已设置（由你设置，不显示）",
@@ -1961,7 +2097,7 @@
     "feedback": {
       "showHeading": "feedback：报告中除了你的文字之外还包含的内容",
       "showPlatform": "Arroxy {app}，{os} {release} {arch}，语言 {language}",
-      "sites": "你最近的下载：{sites}",
+      "sites": "诊断信息中提到的网站：{sites}",
       "anotherSite": "其他网站",
       "showDiagnostics": "诊断信息（除非使用 arroxy feedback send --no-diagnostics，否则会发送）：",
       "noAddress": "此 Arroxy 无法自行发送反馈。请改在 GitHub 上报告（需要账号）：{link}",
@@ -2039,7 +2175,8 @@
       "title": "{version} 新内容",
       "otherLanguage": "Arroxy 没有 {asked} 的说明，因此以 {shown} 显示。",
       "none": "此 Arroxy 未附带 {version} 的说明。",
-      "page": "完整的发布页面：{page}"
+      "page": "完整的发布页面：{page}",
+      "offered": "更新到 {version} 后的新内容："
     },
     "vote": {
       "showHeading": "投票：此 Arroxy 实例已向其开发者提出的请求",
@@ -2118,7 +2255,7 @@
       "setOther": "所有匹配的 {noun}",
       "skipped": "已跳过：{why}",
       "inDownloads": "“下载”中的副本：{show}",
-      "remakeUnderway": "仍在进行的重新生成任务：{show}",
+      "remakeUnderway": "正在重新生成它的下载：{show}",
       "readAgain": "请重新读取：{command}",
       "addAnyway": "若仍要添加这些下载（不开始），请加上 --yes 再次运行",
       "startAnyway": "若仍要开始这些下载，请加上 --yes 再次运行",
@@ -2150,7 +2287,9 @@
       "stillGoing": "仍在进行：等待超时",
       "doneTask": "{had, select, true {{title}：已有此文件，因此未重新下载} other {{title}}}",
       "moreFiles": "{count, plural, other {另有 # 个文件}}",
-      "allDone": "{listed, select, yes {{count, plural, other {共完成 # 项：{command}}}} other {{count, plural, other {共完成 # 项}}}}",
+      "inFolder": "{known, select, yes {{count, plural, =1 {{size}，位于 {folder}} other {{size}，位于 {folder} 下的 # 个文件夹中}}} other {{count, plural, other {{size}，位于 # 个文件夹中}}}}",
+      "hadOfThem": "{count, plural, other {其中 # 个你已拥有，因此没有重新下载}}",
+      "noticeCount": "{count, plural, other {其中 # 个：{words}}}",
       "taskRef": "任务 {id}",
       "continuesTask": "{sized, select, yes {继续任务 {id}：同一文件，已保留 {done}，共 {size}} other {{known, select, yes {继续任务 {id}：同一文件，已保留 {done}} other {继续任务 {id}：同一文件}}}}",
       "anotherFile": "{sized, select, yes {这是另一个文件：它的大小为 {size}，任务 {id} 的文件大小为 {yours}。未做任何更改。} other {这是另一个文件。未做任何更改。}}",
@@ -2158,6 +2297,8 @@
       "linkNotWorking": "未能使用这个链接。未做任何更改。",
       "linkCannotContinue": "这个链接所在的网站无法从中断处继续下载。未做任何更改。",
       "startOverWith": "删除已下载的部分，并通过这个链接下载整个文件：{command}",
+      "lastLink": "{why, select, another_file {{sized, select, yes {上次尝试的链接指向另一个文件：它的大小为 {size}，你的文件大小为 {yours}} other {上次尝试的链接指向另一个文件}}} cannot_continue {上次尝试的链接所在的网站无法从中断处继续下载} other {未能使用上次尝试的链接}}",
+      "startOverTells": "{known, select, yes {删除已下载的部分（{kept}）} other {删除已下载的部分}}，并通过上次尝试的链接下载整个文件",
       "sameItemAs": "{why}，与条目 {entry} 相同",
       "notSet": "未设置",
       "isSet": "{name} 已设置",
@@ -2189,12 +2330,14 @@
       "listingMore": "（正在列出更多条目）",
       "listingStopped": "（列表读取已停止：{why}）",
       "haveIt": "（已有）",
+      "haveItAt": "（已有：{path}）",
       "preselectedMark": "（预选）",
       "restPreselected": "{how, select, upTo {{known, select, true {尚未列出的其余 {count, plural, other {# {entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} other {个项目}}}}中，最多 {kept, number} {entryWord, select, videos {个} tracks {首} posts {篇} other {个}}已预选} other {列表中尚未列出的其余部分，最多 {kept, number} 个已预选}}} all {{known, select, true {尚未列出的其余 {count, plural, other {# {entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} other {个项目}}}}均已预选} other {列表中尚未列出的其余部分已全部预选}}} other {{known, select, true {尚未列出的其余 {count, plural, other {# {entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} other {个项目}}}}均未预选} other {列表中尚未列出的其余部分未预选}}}}",
       "answeringAdds": "按当前回答将添加 {size}，但不开始{ask, select, true {：请加上 --yes} other {}}",
       "answeringStarts": "按当前回答将开始 {size}{ask, select, true {：请加上 --yes} other {}}",
       "asks": "任务 {id} 提问：",
       "asksNothing": "任务 {id} 没有提问",
+      "waitsToAsk": "任务 {id} 暂时无法提问：{why}",
       "lookingUp": "任务 {id}：正在查询链接，之后才能提问",
       "whichEntries": "要下载哪些{entryWord, select, videos {视频} tracks {曲目} posts {帖子} other {项目}}",
       "howManyEntries": "要下载多少个",
@@ -2233,7 +2376,7 @@
       "pipeLinks": "--from - 读取通过管道传入的链接，例如：cat links.txt | arroxy add --from -",
       "cantReadFile": "无法读取 {from}：请指定一个链接文件，或用 - 读取管道传入的链接",
       "hostsMore": "{hosts}，{count, plural, other {另有 # 个网站}}",
-      "startAtExpected": "此电脑的本地时间，例如 02:00 或 2026-12-08 02:00",
+      "startAtExpected": "此电脑上尚未到来的时间，例如 02:00 或 {day} 02:00",
       "speedExpected": "以每秒字节数表示的速度，例如 5M、500K 或 1.5G",
       "timeoutExpected": "时长，例如 30s、10m 或 1h30m",
       "allSitesNeedsFrom": "--all-sites 需与 --from 一起使用，--from 指定链接文件",
@@ -2246,7 +2389,7 @@
       "hadLinks": "你已拥有其中 {count, plural, other {# 个链接所指向的内容}}",
       "inDownloadsLinks": "{count, plural, =1 {其中 # 个链接已在“下载”中：{command}，或用 --again 重新添加} other {其中 # 个链接已在“下载”中，第一个：{command}，或用 --again 重新添加}}",
       "addedOutcome": "{outcome, select, partial {{count, plural, other {已添加 # 个下载任务；其余已略过}}} existing {已是订阅：其选项已更新} refused {未添加任何内容} other {{count, plural, other {已添加 # 个下载任务}}}}",
-      "profile": "预设：{profile}（{from, select, download {为此下载选定} site {{site} 的预设} other {你的预设}}）",
+      "profile": "预设：{why}",
       "output": "{output, select, media {下载} metadata {信息文件} list_files {列表自身的文件} playlist {播放列表文件} other {{fallback}}}：{path}",
       "unreadUnknown": "{fields}：Arroxy 查询链接后才能得知",
       "unsaid": "链接：无法判断是{images, select, yes {一个项目还是图集} other {一个视频还是列表}}，Arroxy 查询后即可知道",
@@ -2269,18 +2412,35 @@
       "none": "没有网站设置了单独的登录或预设",
       "every": "查看 Arroxy 可登录的所有网站：{command}",
       "signedIn": "{when}登录，来源：{source}",
+      "maybeVisit": "来自 {source} 的 Cookie",
       "expired": "{site} 已将 Arroxy 退出登录。请重新登录。",
       "notSignedIn": "未登录",
       "ownSource": "登录来源：{source}",
       "ownUse": "{use, select, needed {仅在必需时使用} better {能获取更好的文件时也使用} always {每次下载都使用} other {{use}}}",
       "profile": "预设 {profile}"
+    },
+    "links": {
+      "heading": "链接使用哪个预设：由第一个符合的行决定",
+      "oneProfile": "所有链接使用同一个预设；其他行会保留",
+      "sites": "网站",
+      "kinds": "链接类型",
+      "rest": "其他所有链接",
+      "only": "如果该预设找不到可下载的内容",
+      "value": "{state, select, off {{profile}，已关闭} asks {已关闭：Arroxy 会询问你，而不会使用“{profile}”} other {{profile}}}",
+      "how": "要更改某一行：{set}，或 {off}",
+      "howBack": "要恢复按行选择：{all}",
+      "restStays": "该行始终开启。要为它换一个预设：{command}",
+      "staysOff": "只有网站的行可以移除；要关闭这一行：{command}",
+      "noLine": "{line} 没有自己的行。要为它添加一行：{command}"
     }
   },
   "refusal": {
     "unsupported": "此核心不认识某些名称：核心版本较旧，或某个名称拼写有误",
     "invalid": "有些值此核心不接受",
     "not_built": "此核心尚不提供此功能",
-    "stale": "自你上次查看后已有更改；请重新查看"
+    "stale": "自你上次查看后已有更改；请重新查看",
+    "server_unconfirmed": "这会使用此 Arroxy 从未用过的服务器，只有用户本人才能允许：用户可以运行随附的命令。如果没有随附命令，则说明此调用太长，无法写成命令：用户可以从 Arroxy 窗口将一个下载保存到该服务器，之后你就可以再次发送此调用",
+    "disk_full": "存放 Arroxy 数据的驱动器已满，因此无法保存此操作。请腾出一些空间，然后重试。"
   },
   "takes": {
     "number": "数字",
@@ -2327,5 +2487,15 @@
     "at_most_one_of": "{names} 中最多一个",
     "field_or_part": "{fields} 之一，或用点分隔的路径指定其中一项的一部分，例如 {example}",
     "exactly_one_of": "{names} 中恰好一个"
+  },
+  "profileFrom": {
+    "download": "{profile}，为此下载选定",
+    "site": "{profile}，你为 {site} 设置的预设",
+    "music": "{profile}，因为这是音乐",
+    "podcasts": "{profile}，因为这是播客",
+    "yours": "{profile}，你为其他所有链接设置的预设",
+    "pictures": "{profile}，因为只有图片",
+    "sound": "{profile}，因为只有音频",
+    "every": "{profile}，你为所有链接设置的预设"
   }
 }

@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { callFailureText } from "@arroxy/client/live";
 import { failureLineText } from "@arroxy/client/session";
-import { homeShortIn, namer } from "@arroxy/client/names";
+import { homeShortIn, namer, ownPathIn } from "@arroxy/client/names";
 import {
   type Coded,
   type CodeKind,
@@ -43,10 +43,19 @@ export { dirOf } from "./lib/direction";
 
 export type { Coded, CodeKind };
 
-/** How a path is shown (`Namer.homeShort`), alone, for a part drawn many times over. */
-export const useHomeShort = () => {
-  const { home } = useNames();
-  return useMemo(() => homeShortIn(home), [home]);
+/** How a path is shown and how its hint says it whole (`Namer`'s `homeShort` and `ownPath`), alone, for a part drawn many times over. */
+export const usePathWords = () => {
+  const { home, picked } = useNames();
+  return useMemo(
+    () => ({
+      homeShort: homeShortIn({
+        ...(home === undefined ? {} : { home }),
+        ...(picked === undefined ? {} : { picked }),
+      }),
+      ownPath: ownPathIn(picked),
+    }),
+    [home, picked],
+  );
 };
 
 /** The window's translator and `Intl` formatters, in its language, on its clock. */
@@ -128,6 +137,20 @@ export function useText() {
     dateTime: (iso: string) => formatDateTime(lang, iso),
     /** The day alone, such as "Nov 14", where the day with the time has no room. */
     day: (iso: string) => formatDay(lang, iso, now),
+    /** A day over the rows of what happened on it: "Today", "Yesterday", else such as "Tue, Dec 22". */
+    dayHeading: (at: Date): string => {
+      const today = new Date();
+      const yesterday = new Date(today);
+      yesterday.setDate(today.getDate() - 1);
+      if (at.toDateString() === today.toDateString()) return t("done.today");
+      if (at.toDateString() === yesterday.toDateString()) return t("done.yesterday");
+      return new Intl.DateTimeFormat(lang, {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        ...(at.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }),
+      }).format(at);
+    },
     /** The day with the time as short as a table's cell has room for, such as "Nov 14, 3:14 PM". */
     dayTime: (iso: string) => formatDayTime(lang, iso, now),
     percent: (r: number) => formatPercent(lang, r),

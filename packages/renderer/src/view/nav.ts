@@ -1,6 +1,7 @@
 // The window's screens, and how a screen shows another one.
 import { createContext, useContext } from "react";
 import type { Action, Result } from "@/store";
+import type { LineId } from "./siteProfile";
 
 export type Screen =
   | "queue"
@@ -14,7 +15,7 @@ export type Screen =
   // A checkout's app's contact sheet (dev/Scenarios.tsx), never in a package's.
   | "scenarios";
 /** Where on a screen to land, such as the profile a pencil edits. */
-/** `settings`: `defaults` opens the user's defaults; `route`, the proxy's row; `about`, About; `encoders`, Converting video; `updates`, Updates and tools; `site_key.<site>`, that site's own key's row. */
+/** `settings`: `about` and `updates`, the pages that hold them; `route`, the proxy's row; `encoders`, the row that converts on the graphics card; `asks.vote`, the switch of a vote's question; `links`, Profiles for links; `site_key.<site>`, that site's own key's row. */
 /** `coming`: the id of the coming entry (view/coming.ts) whose page shows. */
 export type At = {
   readonly profile?: string;
@@ -22,6 +23,10 @@ export type At = {
   /** With `coming`: the page opens with its vote's question showing. */
   readonly ask?: boolean;
   readonly settings?: SettingsAt;
+  /** With `settings: "links"`: the lines of Profiles for links it marks. */
+  readonly lines?: ReadonlyArray<LineId>;
+  /** With `settings: "links"`: the profile whose page led there, which the page leads back to. */
+  readonly from?: string;
   /** With `queue`: the download whose details open, such as the copy Watch's Already in Downloads shows. */
   readonly task?: string;
   /** With `task`: its details open on the field for a new link. */
@@ -35,11 +40,11 @@ export type At = {
 };
 /** Where Settings opens: see `At.settings`. */
 export type SettingsAt =
-  | "defaults"
   | "route"
   | "about"
   | "asks.vote"
   | "encoders"
+  | "links"
   | "updates"
   | `site_key.${string}`;
 /** The rows of a download's choices that an action asking for a value leads to. */

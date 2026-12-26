@@ -87,7 +87,7 @@
     "contact": "連絡先",
     "contactPlaceholder": "メールアドレスまたはユーザー名（任意）",
     "diagnostics": "診断情報を含める",
-    "sites": "最近のダウンロード：{sites}",
+    "sites": "診断情報に名前が含まれるサイト：{sites}",
     "anotherSite": "別のサイト",
     "contains": "レポートに含まれる内容",
     "hideContains": "レポートに含まれる内容を非表示",
@@ -262,7 +262,7 @@
     "allowed": "許可しました",
     "newLead": "以前の Arroxy になかった機能が 2 つあります：",
     "newLeadOne": "以前の Arroxy になかった機能が 1 つあります：",
-    "reportsWhat": "Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度とログインの有無、ツールのセットアップの結果を送信します。使い方についても、名前だけを送信します。対象は、使用した機能とボタン（コマンドラインや AI エージェントアプリを含む）、変更した設定、Arroxy からのお願い（GitHub でスターを付ける、フィードバックを送るなど）が表示されたかどうかと、それに同意したかどうかです。Arroxy のサーバーでは、ご利用の国も国別の集計に含めます。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません。レポートからどのサイトが動作しなくなったかがわかるため、より早く修正されます。回答するまで何も送信されません。回答は後で「ダウンロード」からもできます。",
+    "reportsWhat": "Arroxy は、自身のバージョン、インストールの方法と時期、お使いのシステムと言語、各サイトでのダウンロードの成功頻度、失敗した場合の理由、ログインの有無、ツールのセットアップの結果を送信します。使い方については、機能や設定などの名称だけを送信します。対象は、使用した機能とボタン（コマンドラインや AI エージェントアプリを含む）、ダウンロードしたものの種類（動画、音声、画像、その他のファイル）、変更した設定、Arroxy からのお願い（GitHub でスターを付ける、フィードバックを送るなど）が表示されたかどうかと、それに応じたかどうかです。Arroxy のサーバーでは、ご利用の国も国別の集計に含めます。使用状況レポートに、リンク、ファイル、ログイン情報、設定の値が含まれることは一切ありません。レポートからどのサイトが動作しなくなったかがわかるため、より早く修正されます。回答するまで何も送信されません。回答は後で「ダウンロード」からもできます。",
     "fromEarlier": "以前の Arroxy から",
     "reportsWait": "使用状況レポートに関する質問は「ダウンロード」に表示されたままです。",
     "inSettings": "選んだ設定項目はすべて「設定」にあります。",
@@ -271,7 +271,13 @@
       "by": "ハニカム・スタジオ"
     },
     "hotkeyWay": "または、どのアプリでも {keys} を押す",
-    "hotkeyWayHint": "コピーしたリンクを、ウィンドウを開かずに Arroxy がダウンロードします。"
+    "hotkeyWayHint": "コピーしたリンクを、ウィンドウを開かずに Arroxy がダウンロードします。",
+    "terminalWay": "Arroxy はターミナルでも使えます",
+    "terminalWayHint": "{arroxy} コマンドが PATH に追加されました。新しいターミナルで {help} を試してみてください。「設定 › このコンピューター」で削除できます。",
+    "soundByItself": "音楽とポッドキャストは音声で保存されます。",
+    "useOne": "常に 1 つのプロファイルを使用",
+    "oneProfile": "音楽やポッドキャストも含め、すべてのリンクにこのプロファイルが使用されます。",
+    "byLink": "音楽とポッドキャストは音声で保存"
   },
   "goBack": {
     "title": "以前の Arroxy に戻す",
@@ -310,6 +316,7 @@
     "resizeHint": "ドラッグまたは矢印キーで調整、ダブルクリックでリセット"
   },
   "common": {
+    "close": "閉じる",
     "asksFirst": "{label}…",
     "clear": "クリア",
     "loading": "読み込み中",
@@ -324,6 +331,8 @@
   "update": {
     "label": "アップデート",
     "how": "アップデート方法",
+    "brings": "{version} の更新情報",
+    "changelog": "変更履歴の全文",
     "item": {
       "offered": "{version} にアップデート",
       "downloading": "アップデート中 · {percent}",
@@ -339,9 +348,12 @@
   },
   "queue": {
     "label": "ダウンロード",
+    "transcript": "文字起こし",
     "speed": "{speed}/秒",
     "pausedBanner": "ダウンロードは一時停止中です。再開するまで何も開始されません。",
     "pausedBannerStay": "{count, plural, other {# 件は個別に一時停止されているため、一時停止したままになります。}}",
+    "profileRemoved": "使用していたプロファイル {profile} が削除されたため、現在は {now} を使用しています",
+    "profileHidden": "使用していたプロファイル {profile} が非表示になったため、現在は {now} を使用しています",
     "find": "検索",
     "findLabel": "ダウンロードを検索",
     "show": "表示",
@@ -360,6 +372,7 @@
     },
     "empty": {
       "all": "上にリンクを貼り付けるとダウンロードできます。",
+      "explore": "ページで動画を開いて「ダウンロード」を押すか、動画のリンクを右クリックしてください。",
       "pasted": "貼り付けたリンクのダウンロードを開始するには「ダウンロード」を押してください。",
       "find": "一致するダウンロードはありません。",
       "needsYou": "対応が必要なダウンロードはありません。",
@@ -373,8 +386,9 @@
     "deselect": "選択解除",
     "deselectHint": "選択を解除（Escape）",
     "moreActions": "その他",
+    "dropExtras": "作成をスキップ",
     "reachMore": "{names}、ほか {count, plural, other {# 件}}",
-    "leftOut": "{count, plural, other {# 件は対象外：そのファイルを作り直す別の処理がまだ終わっていません}}",
+    "leftOut": "{count, plural, other {# 件は対象外：ファイルの再作成がすでに予定されています}}",
     "showEntries": "ダウンロードを表示",
     "hideEntries": "ダウンロードを非表示",
     "selectOne": "{title} を選択",
@@ -446,7 +460,14 @@
     "folder": "フォルダー",
     "is": {
       "finished": "完了",
-      "cancelled": "キャンセル済み"
+      "cancelled": "キャンセル済み",
+      "linkStopped": "リンク切れ"
+    },
+    "told": {
+      "better_signed_in": "{what, select, quality {ログインでより高品質} original {ログインでより高品質} other {ログインでさらに入手}}",
+      "taken_as_served": "{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}なし",
+      "nothing_kept": "フィルターで全件除外",
+      "entries_wrong_kind": "{count, number}件は対象外"
     }
   },
   "done": {
@@ -470,7 +491,13 @@
       "name": "名前順",
       "name_back": "名前の降順",
       "added": "追加日時の新しい順",
-      "added_oldest": "追加日時の古い順"
+      "added_oldest": "追加日時の古い順",
+      "site": "サイト名順",
+      "site_back": "サイト名の降順",
+      "channel": "チャンネル名順",
+      "channel_back": "チャンネル名の降順",
+      "best": "品質の高い順",
+      "worst": "品質の低い順"
     },
     "today": "今日",
     "yesterday": "昨日",
@@ -538,9 +565,8 @@
     "choicesLabel": "貼り付けたリンクの設定項目",
     "download": "{count, plural, =0 {ダウンロード} =1 {ダウンロード} other {# 件をダウンロード}}{changes, plural, =0 {} other { + # 件の変更}}",
     "clearBox": "入力欄をクリア",
-    "lookingUp": "リンクを読み込んでいます…",
+    "lookingUp": "{count, plural, =1 {リンクを読み込んでいます…} other {# 件のリンクを読み込んでいます…}}",
     "repeat": "リンク {n} と同じ",
-    "alsoAs": "{link} としても貼り付けられています",
     "notTaken": "Arroxy ではこのリンクをダウンロードできません",
     "listKind": "{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {後で見る} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} other {リスト}}",
     "haveIt": "ダウンロード済み",
@@ -583,8 +609,6 @@
     },
     "moreWays": "その他の追加方法",
     "pasteLabel": "貼り付けたリンク",
-    "removeLink": "{link} を削除",
-    "removeHint": "{link} を削除：{status}",
     "differs": "{links} で異なります：{value}。",
     "offersDiffer": "これらのリンクは保存される変更がそれぞれ異なるため、保存の選択肢は表示されません。{groups}",
     "offersGroup": "{links, plural, other {# 件のリンク}}：{changes}。",
@@ -604,31 +628,21 @@
       "chipDownload": "このダウンロード",
       "chipSites": "{count, plural, other {# サイト}}",
       "title": "{of, select, list {これらのダウンロードのプロファイル} other {{count, plural, =1 {このダウンロードのプロファイル} other {これら # 件のダウンロードのプロファイル}}}}",
-      "scopeNoSite": "{of, select, list {これらのダウンロードにのみ適用されます。} other {{count, plural, =1 {このダウンロードにのみ適用されます。} other {これら # 件のダウンロードにのみ適用されます。}}}}",
-      "scopeOne": "{of, select, list {これらのダウンロードにのみ適用されます。} other {{count, plural, =1 {このダウンロードにのみ適用されます。} other {これら # 件のダウンロードにのみ適用されます。}}}}「{site} 用に記憶」をオンにすると、今後すべての {site} のリンクで使用されます。",
-      "remember": "{site} 用に記憶",
-      "remembered": "{site} 用に記憶済み",
-      "rememberedShort": "記憶済み",
-      "forget": "関連付け解除",
-      "perSite": "サイトごと",
-      "keptCount": "{count, plural, other {# 件を記憶済み}}",
-      "perSiteTitle": "サイトごとのプロファイル",
-      "perSiteScope": "各リンクには、そのサイトのプロファイルが使用されます。下でプロファイルを 1 つ選ぶと、この貼り付けに限り{of, select, list {これらすべてのダウンロード} other {{count, plural, =1 {このダウンロード} other {# 件すべてのダウンロード}}}}に使用されます。",
+      "forget": "削除",
+      "perSite": "リンクごと",
+      "perSiteTitle": "貼り付けたリンクのプロファイル",
+      "perSiteScope": "各リンクには、それぞれのプロファイルが使用されます。下でプロファイルを 1 つ選ぶと、今回貼り付けた分に限り、{of, select, list {これらすべてのダウンロード} other {{count, plural, =1 {このダウンロード} other {# 件のダウンロードすべて}}}}に使用されます。",
       "siteMenu": "{site} のプロファイル：{profile}",
       "oneForAll": "{of, select, list {すべてに同じプロファイルを使用} other {{count, plural, =1 {このダウンロードに 1 つのプロファイルを使用} other {# 件すべてに同じプロファイルを使用}}}}",
-      "whySite": "{site} が記憶しているため {profile} を使用します。チェックを外すと、{site} はこのプロファイルを記憶しなくなります。",
-      "whySiteMany": "{profile}：{count, plural, other {# 件のサイト}}がそれぞれこれを記憶します。チェックを外すと、どのサイトも記憶しなくなります。",
-      "whyPerSite": "各リンクに、そのサイトのプロファイルを使用します（{sites}）。",
-      "siteGets": "{site}：{profile}",
-      "siteGetsYours": "{site}：{profile}（あなたのプロファイル）",
-      "whyOnce": "あなたのプロファイルは {yours} のままです。",
-      "whyOnceSite": "{site} のプロファイルは {kept} のままです。{profile} を記憶させるには、チェックボックスをオンにしてください。",
-      "whyOnceSiteKept": "{site} のプロファイルは {kept} のままです。",
-      "embedSameProfile": "このページは {page} にあるため、{host} から埋め込まれた{word, select, videos {動画} tracks {トラック} posts {投稿} other {アイテム}}にもページと同じプロファイルが使用されます。"
+      "embedSameProfile": "このページは {page} にあるため、{host} から埋め込まれた{word, select, videos {動画} tracks {トラック} posts {投稿} other {アイテム}}にもページと同じプロファイルが使用されます。",
+      "scopeOnly": "{of, select, list {これらのダウンロードのみに適用されます。} other {{count, plural, =1 {このダウンロードのみに適用されます。} other {これら # 件のダウンロードのみに適用されます。}}}}",
+      "scope": "{of, select, list {これらのダウンロードのみに適用されます。} other {{count, plural, =1 {このダウンロードのみに適用されます。} other {これら # 件のダウンロードのみに適用されます。}}}}選んだ後で、適用範囲を広げることもできます。",
+      "itsLine": "専用の行"
     },
     "once": {
-      "title": "一時的な変更",
-      "scope": "· このダウンロードのみ",
+      "title": "今回だけ",
+      "scope": "{of, select, each {各プロファイルは変更されません。} other {プロファイルは変更されません。}}",
+      "pin": "「すべての設定項目…」で項目をピン留めすると、ここにも表示されます。",
       "back": "{name}：{back}",
       "reset": "すべてリセット",
       "all": "すべての設定項目…"
@@ -656,6 +670,7 @@
       "anyNumber": "任意の件数",
       "howManyLabel": "ダウンロードする{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}の件数",
       "chooseFirst": "先に選択…",
+      "openListHint": "このリンクの元のリストに戻り、その中から選びます。まだ何も開始されません。",
       "chooseFirstHint": "開始する前に、ダウンロードする内容とそのフォーマットやファイルを選びます。入力欄で Enter キーを押しても開きます。",
       "itsFormats": "この{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}のフォーマット",
       "itsFormatsHint": "品質、音声、ファイル",
@@ -668,12 +683,13 @@
       "fileNoProfile": "ファイルは {folder} にそのまま保存されます。プロファイル「{profile}」は使用されません。",
       "fileRestarts": "このサイトでは停止したダウンロードを途中から再開できないため、一時停止すると最初からやり直しになります。",
       "inDownloads": "すでに「ダウンロード」にあります。「もう一度ダウンロード」で別のコピーを追加します",
+      "allHad": "このリストの項目はすべて入手済みです。もう一度ダウンロードしたいものがある場合は、「先に選択…」を開いてください。",
       "list": "ダウンロード：{does}",
       "listFirstOf": "{total, number}件中、最初の{kept, number}件（全{total, number}件は ▾ から）",
       "listFirst": "最初の{kept, number}件",
       "listFirstSome": "先頭からの{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}",
       "listUpTo": "先頭から最大{limit, number}件",
-      "both": "この{word, select, tracks {トラック} posts {投稿} items {アイテム} other {動画}}：これだけ · {list}：{does}",
+      "both": "{list}：{does}",
       "unsaid": "リストかどうかはまだわかりません：{images, select, yes {「アイテム1件」は1件（ギャラリーなら最初の1件）· 「ギャラリー」は} other {「動画1本」は1本（リストなら最初の1本）· 「再生リスト」は}}{all, select, yes {すべて} no {先頭から最大{limit, number}件} other {先頭から（件数は未定）}}",
       "unsaidList": "リストです：1つ目は1件 · 2つ目は{does}",
       "missing": "「ダウンロード」を押すと、どう処理するかを選ぶまで「要対応」に残ります。",
@@ -737,6 +753,8 @@
     "tick": "チェック",
     "onlyItems": "動画のみ",
     "onlyLists": "再生リストのみ",
+    "nothingNew": "すべて入手済みか、すでに「ダウンロード」にあります。もう一度ダウンロードするには、チェックを入れてください。",
+    "nothingNewChoose": "すべて入手済みか、すでに「ダウンロード」にあります。もう一度ダウンロードするには、「選択…」でチェックを入れてください。",
     "allButHad": "ダウンロード済みのもの以外すべて",
     "onlySite": "{site}のみ",
     "replaced": "{count, plural, other {貼り付けたリンク#件を選択内容ごと置き換えました}}",
@@ -795,12 +813,16 @@
     "failed": "選択ダイアログを開けませんでした：{reason}"
   },
   "toast": {
-    "inDownloads": "変更なし：この動画はすでに「ダウンロード」にあります",
+    "inDownloads": "変更なし：すでに「ダウンロード」にあります",
     "added": "{count, plural, other {#件のダウンロードを追加しました}}",
+    "lookUpFailed": "{count, plural, =1 {リンクを解析できませんでした} other {# 件のリンクを解析できませんでした}}",
+    "makingTranscript": "{count, plural, =1 {文字起こしを作成中} other {# 件の文字起こしを作成中}}",
     "copiedAdded": "クリップボードのリンクを追加しました",
     "answered": "回答を保存しました",
     "entriesAdded": "{count, plural, other {#件のアイテムを追加しました}}",
     "retrying": "{count, plural, other {# 件のダウンロードを再試行しています}}",
+    "folderChanged": "{count, plural, other {# 件のダウンロードの保存先が {folder} になりました}}",
+    "listFolderChanged": "このリストの保存先は {folder} になりました。開始済みのダウンロードと、個別にフォルダーを設定したダウンロードの保存先は変わりません。",
     "stayed": "{count, plural, other {# 件のダウンロードは、その間に変更があったためリストに残っています}}",
     "signedIn": "{site} にログインしました",
     "profileSaved": "プロファイルを保存しました",
@@ -813,9 +835,13 @@
     "notSavedMany": "{count, plural, other {#件のダウンロードで保存できませんでした}}",
     "notOpened": "開けませんでした",
     "notTrashed": "一部のファイルは元の場所に残っています",
+    "someNotFound": "一部のファイルが見つかりませんでした",
     "noFiles": "ここにはゴミ箱に移動できるファイルがありません",
     "addUnknown": "Arroxy は、これらのリンクが追加されたかどうかを確認できませんでした。もう一度追加する前に、ダウンロードを確認してください。",
-    "profileGone": "選択したプロファイルは削除されました。別のプロファイルを選択してください。"
+    "profileGone": "選択したプロファイルは削除されました。別のプロファイルを選択してください。",
+    "remakeOffered": "保存しました。再作成するまで、ファイルは今のまま変わりません。",
+    "remakeRefused": "保存しましたが、ファイルは変更できません",
+    "usesFile": "{renamed, select, yes {「{was}」の代わりに} other {}}「{file}」を使用するようになりました"
   },
   "problem": {
     "takes": "{problem}（指定できる値：{expected}）"
@@ -830,6 +856,7 @@
       "sound": "音声",
       "fileTypes": "ファイルの種類",
       "extras": "追加オプション",
+      "sponsorBlock": "SponsorBlock とカット",
       "library": "ライブラリ",
       "torrents": "トレント"
     },
@@ -851,9 +878,16 @@
       "cover": {
         "shape": "プレーヤーでは、音楽やポッドキャストのカバーは正方形で表示されます。動画のサムネイルは横長なので、帯が付いて表示されます。"
       },
+      "embed": {
+        "showSubtitles": "オンにすると、ほとんどのプレーヤーで最初の言語の字幕が自動的に表示されます。オフの場合は、プレーヤーで字幕をオンにします。"
+      },
+      "extras": {
+        "lyrics": "無料の歌詞サイト lrclib.net で 1 曲ずつ歌詞を検索します。このサイトには、曲のタイトル、アーティスト名、長さと、お使いの IP アドレスが伝わります。"
+      },
       "convert": {
         "quality": "Arroxy はこの値を各エンコーダー固有の設定に換算するため、グラフィックカードでもプロセッサーでも同じ意味になります。",
-        "speed": "遅くするほど、プロセッサーでファイルを小さくできます。グラフィックカードはどちらでも高速です。"
+        "speed": "遅くするほど、プロセッサーでファイルを小さくできます。グラフィックカードはどちらでも高速です。",
+        "missing": "選んだコーデックのフォーマットがサイトにない場合や、許可した上限より高いフレームレートしかない場合は、ダウンロード後に Arroxy が映像を変換します。グラフィックカードなら高速ですが、プロセッサーでは動画の長さより時間がかかることがあります。"
       }
     },
     "mixed": "リンクごとに異なる",
@@ -954,7 +988,7 @@
     "keptHide": "非表示",
     "appliesTo": "ダウンロードが {kinds} のときに適用されます",
     "alsoMore": "ほか {count} 件",
-    "asks": "{by, select, profile {プロファイルによる質問} defaults {既定値による質問} other {このダウンロードの質問}}",
+    "asks": "{by, select, profile {プロファイルによる質問} defaults {既定値による質問} both {プロファイルと既定値による質問} other {このダウンロードの質問}}",
     "pinned": "ピン留め",
     "pinsBack": "最初のピン留めに戻す",
     "pin": {
@@ -968,6 +1002,7 @@
     "backToSuggestion": "推奨値に戻す",
     "exactTracks": "選択した字幕トラック",
     "videosOnly": "動画（Shorts を除く）",
+    "whereSubtitlesGo": "字幕の保存方法",
     "bySwitches": "「字幕」セクションの設定項目から",
     "tickInstead": "現在：{value}。ここで選ぶにはチェックを入れてください。",
     "pickLanguages": "または言語にチェック：",
@@ -1014,21 +1049,54 @@
       "unchanged": "何も変更していません。",
       "cannotContinue": "そのリンクのサイトではダウンロードを途中から再開できません",
       "orStartOver": "何も変更していません。別のサイトのリンクを貼り付けるか、そのリンクで最初からやり直してください。最初からやり直すと、ダウンロード済みの部分は削除され、ファイル全体がもう一度ダウンロードされます。",
+      "changed": "このリンクのファイルは変更されています",
+      "orStartOverChanged": "変更前のファイルへのリンクを貼り付けるか、最初からやり直してください。最初からやり直すと、ダウンロード済みの部分は削除され、新しいファイル全体がダウンロードされます。",
       "separately": "個別にダウンロード",
       "from": "リンク元：{page}"
     },
     "startedOver": {
       "title": "最初からやり直しました",
-      "why": "{why, select, cannot_continue {このサイトではファイルを途中から再開できません。} file_changed {サイト上のファイルが変更されました。} other {}}操作は必要ありません。"
+      "why": "{why, select, cannot_continue {このサイトではファイルを途中から再開できません。} file_changed {サイト上のファイルが変更されました。} other {}}操作は必要ありません。",
+      "drive": "保存中に、ドライブ側でファイルの一部が失われました。操作は必要ありません。"
     },
     "tab": {
       "files": "ファイル",
       "choices": "設定項目",
-      "steps": "ステップ"
+      "steps": "ステップ",
+      "transcript": "文字起こし"
+    },
+    "transcript": {
+      "source": {
+        "uploaded": "アップロード者の字幕から",
+        "automatic": "サイトの自動生成字幕から"
+      },
+      "made": "{when}に作成",
+      "find": "文字起こし内を検索",
+      "copy": "テキストをコピー",
+      "copied": "文字起こしをコピーしました",
+      "notCopied": "文字起こしをコピーできませんでした",
+      "show": "文字起こしファイルをフォルダーで表示",
+      "noMatch": "その言葉に一致する発言はありません。",
+      "unchecked": "このダウンロードには文字起こしがありません。",
+      "why": {
+        "no_captions": "サイトにこのアイテムの字幕がありません。",
+        "no_spoken_captions": "話されている言語の字幕がサイトにありません。",
+        "captions_not_sent": "サイトから字幕が送られてきませんでした。後でもう一度お試しください。"
+      },
+      "sourceOther": "その他の取得元から",
+      "unread": "文字起こしを読み込めませんでした。",
+      "empty": "この文字起こしにはテキストがありません。"
     },
     "listFiles": "リストの中で残すことにした動画は、それぞれ個別のダウンロードになります。",
     "noFiles": "リンクを解析するまで表示する内容はありません。",
     "rightFile": "ファイルが違いますか？",
+    "lyrics": {
+      "title": "歌詞",
+      "from": "{state} · 取得元：{source}",
+      "showAll": "{count, plural, =1 {1 行全体を表示} other {全 # 行を表示}}",
+      "showLess": "折りたたむ",
+      "gone": "歌詞ファイルが元の場所にありません"
+    },
     "extra": "（追加）",
     "output": {
       "pending": "まだ作成されていません",
@@ -1040,7 +1108,6 @@
     "changeTitle": "このダウンロードの設定項目",
     "profileStays": "プロファイルは変更されません。",
     "profile": "プロファイル",
-    "profileOwn": "追加時とは別のプロファイル",
     "own": "{reach, select, entries {このリストに設定} other {このダウンロードに設定}}",
     "speedLimit": "速度の上限",
     "startTime": "開始時刻",
@@ -1054,7 +1121,7 @@
     "now": "現在",
     "bytesOf": "{total} 中 {done}",
     "attempt": "{n}回目の試行（{engine}を使用）・{signedIn, select, yes {ログイン済み} other {未ログイン}}・{route, select, proxy {プロキシ経由} other {直接接続}}",
-    "convertItFoot": "変換では、手元にあるファイルから作り直すため、再ダウンロードは行いません。",
+    "convertItFoot": "「変換」を押すと、手元にあるファイルをもとに再作成します。ダウンロードは行いません。",
     "took": {
       "seconds": "{s}秒",
       "minutesSeconds": "{m}分{s}秒",
@@ -1080,7 +1147,9 @@
       "triesIn": "{time}後に再試行します"
     },
     "triedHeading": "Arroxy が試したこと",
-    "tryWithoutSignIn": "ログインなしで再試行"
+    "tryWithoutSignIn": "ログインなしで再試行",
+    "trySameAccount": "再試行",
+    "remakeWaits": "最新の設定内容は、まだファイルに反映されていません。"
   },
   "source": {
     "set": "自分で選択",
@@ -1090,9 +1159,11 @@
   "output": {
     "media": "ダウンロードしたファイル",
     "subtitles": "字幕（{language}）",
+    "allSubtitles": "字幕",
     "thumbnail": "サムネイル",
     "description": "説明",
     "metadata": "メディアサーバー用の情報ファイル",
+    "lyrics": "歌詞",
     "transcript": "文字起こし",
     "list_files": "リスト自体のファイル",
     "playlist": "再生リストファイル",
@@ -1104,6 +1175,7 @@
     "screen": "リストのアイテムを選択",
     "fetch": "ダウンロード",
     "segments": "SponsorBlock のセグメントを取得",
+    "lyrics": "歌詞を検索",
     "deliver": "フォルダーへ移動",
     "seed": "ダウンロード中の他のユーザーと共有",
     "pass": {
@@ -1120,8 +1192,10 @@
     "output": {
       "subtitles": "字幕ファイルの書き出し",
       "thumbnail": "サムネイルの作成",
+      "transcript": "文字起こしの書き出し",
       "description": "説明の書き出し",
       "metadata": "メディアサーバー用の情報ファイルの書き出し",
+      "lyrics": "歌詞の保存",
       "list_files": "リスト全体のファイルの作成",
       "list_nfo": "リストの情報ファイルの書き出し",
       "list_image": "リストの画像の作成"
@@ -1262,8 +1336,10 @@
     "retry": "{count, plural, other {# 件を再試行}}",
     "try_now": "{count, plural, other {# 件を今すぐ試行}}",
     "limit_speed": "{count, plural, other {# 件のダウンロードの速度を制限…}}",
+    "change_folder": "{count, plural, other {# 件の保存先を変更…}}",
     "cancel": "{count, plural, other {# 件をキャンセル}}",
-    "remove": "{count, plural, other {# 件をリストから削除}}"
+    "remove": "{count, plural, other {# 件をリストから削除}}",
+    "rework": "{count, plural, other {# 件のダウンロードのファイルを再作成}}"
   },
   "size": {
     "known": "{count, plural, other {# 件のダウンロードを開始しますか？}}",
@@ -1318,7 +1394,11 @@
       "more": "{count, plural, other {ほか # 個}}"
     },
     "never": "今後は確認しない",
-    "neverHint": "この質問は「設定 › このコンピューター」で再びオンにできます。"
+    "neverHint": "この質問は「設定 › このコンピューター」で再びオンにできます。",
+    "rework": {
+      "title": "{count, plural, other {# 件のダウンロードのファイルを再作成しますか？}}",
+      "body": "最新の設定内容がファイルに反映されます。古いファイルはゴミ箱に移動します。"
+    }
   },
   "profiles": {
     "title": "プロファイル",
@@ -1326,7 +1406,6 @@
     "newName": "新しいプロファイル",
     "none": "プロファイルはまだありません。",
     "active": "新しいダウンロードに使用中",
-    "isActive": "新しいダウンロードに使用中",
     "makeActive": "新しいダウンロードに使用",
     "modified": "あなたが変更した Arroxy 標準のプロファイル",
     "hidden": "非表示",
@@ -1364,6 +1443,7 @@
       "share": "MP4 形式の H.264 と AAC、720p まで。どのチャットアプリでも再生できます。",
       "audio": "サイトが提供する最高品質の音声。映像はありません。",
       "subtitles": "字幕のみ。映像と音声はありません。",
+      "transcript": "サイトの字幕をもとに、話されている内容のテキストだけを保存します。各行に時刻が付きます。",
       "everything": "リンクに含まれるすべてのパート（動画、音声、画像、ファイル）。",
       "images": "画像のみ。サイトが提供する最大サイズで保存します。",
       "documents": "ファイルのみ（書籍や投稿のファイルなど）。",
@@ -1386,11 +1466,9 @@
       "moveDown": "グループを下へ移動",
       "ungrouped": "{name} のグループを解除しました"
     },
-    "sites": "{count, plural, other {#件のサイト用に保存済み：{sites}}}",
     "removeSitesTitleDelete": "{name} を削除しますか？",
     "removeSitesTitleHide": "{name} を非表示にしますか？",
-    "removeSites": "{count, plural, =1 {このプロファイルが設定されているサイト：{sites}。このサイトは設定が解除され、あなたのプロファイル（{yours}）を使用するようになります。} other {このプロファイルが設定されているサイト（#件）：{sites}。これらのサイトは設定が解除され、あなたのプロファイル（{yours}）を使用するようになります。}}追加済みのダウンロードは引き続き {name} を使用します。「元に戻す」で元の設定に戻せます。",
-    "yourProfileNext": "代わりに使われるプロファイル",
+    "removeSites": "「リンクごとのプロファイル」で {sites} に使われているため、{count, plural, other {該当する行はオフになります}}。追加済みのダウンロードは引き続き {name} を使用します。「元に戻す」で行も元に戻ります。",
     "devices": "{count, plural, other {# 台のデバイスが新しいダウンロードに使用しています}}",
     "versions": "追加済みのダウンロードは、それぞれの設定項目を維持します。",
     "action": {
@@ -1406,18 +1484,27 @@
     "title": "設定",
     "sections": "「設定」のセクション",
     "search": "検索",
-    "findLabel": "名前またはヒントで設定を検索",
+    "findLabel": "名前、値、別の呼び方で設定を検索",
     "findNone": "「{find}」に一致する設定はありません。",
     "found": "見つかった設定",
     "section": {
       "appearance": "外観",
       "computer": "このコンピューター",
-      "downloads": "ダウンロード",
       "library": "ライブラリ",
-      "network": "ネットワーク",
       "explore": "探索",
+      "downloads": "ダウンロード",
+      "speed": "速度",
+      "converting": "変換",
+      "network": "ネットワーク",
+      "pinned": "ピン留め",
+      "video": "動画と音声",
+      "subtitles": "字幕",
+      "lists": "再生リストとチャンネル",
+      "extras": "ファイルの種類と追加オプション",
       "updates": "アップデートとツール",
-      "about": "バージョン情報"
+      "logs": "ログ",
+      "about": "バージョン情報とプライバシー",
+      "links": "リンクごとのプロファイル"
     },
     "themes": {
       "system": "システムに合わせる",
@@ -1542,18 +1629,13 @@
     "cliAgentsUse": "「エージェント」画面から追加したエージェントアプリは、このコマンドでArroxyを起動します。削除すると、コマンドを再びインストールするまで、それらのアプリは動作しなくなります。",
     "cliInstall": "インストール",
     "cliInstallName": "コマンドラインをインストール",
-    "newDownloads": "新しいダウンロード",
     "downloadList": "ダウンロードリスト",
-    "profile": "プロファイル",
-    "profileHint": "このコンピューターで新しいダウンロードに使うプロファイルです。",
     "defaults": "あなたの既定値",
     "fileFolder": "ファイルの保存先フォルダー",
     "fileFolderHint": "ディスクイメージ、アプリ、アーカイブ、ドキュメントなどのファイルの保存先です。動画用や音楽用のプロファイルを使っても変わりません。",
     "defaultsHint": "各プロファイルで未設定の設定項目に使われます。",
     "profileFolder": "{profile} は専用のフォルダーに保存します：{folder}",
     "speed": "速度",
-    "more": "設定をさらに表示",
-    "fewer": "主な設定のみ表示",
     "advanced": "詳細設定",
     "connection": "接続",
     "connectionHint": "ダウンロード、ログイン、アップデートに使用します。",
@@ -1592,7 +1674,11 @@
     "toolChooseTitle": "ご自身の {tool} を選択",
     "toolTrial": "ご自身の {tool} を使用する前に",
     "toolUse": "ご自身の {tool} を使用",
-    "diagnosticsHint": "バージョン、このコンピューターの情報、ツールとその最近のエラー、最近のダウンロードの結果を含みます。タイトル、リンク、ログイン情報は含みません。",
+    "diagnosticsHint": "バージョン、このコンピューターの情報、ツールとその最近のエラー、最近のダウンロードの結果、Arroxy のログの末尾部分を含みます。タイトル、リンク、ログイン情報は含みません。",
+    "logs": {
+      "hint": "ログにはサイト名が記録されますが、タイトルやリンクは記録されません。診断情報をオフにしない限り、フィードバックのレポートにはログの末尾部分が含まれます。",
+      "problems": "問題のみ"
+    },
     "other": "その他",
     "movedFiles": "移動されたファイル",
     "lookInHint": "Arroxy が作成したファイルを移動したり名前を変更したりした場合、Arroxy はこれらのフォルダーとダウンロード先のフォルダーでそのファイルを探します。移動したファイルで「ファイルを指定」を使うと、そのファイルのフォルダーがここに追加されます。",
@@ -1613,6 +1699,15 @@
     },
     "aboutOpen": "開く",
     "runsOn": "Electron {electron}、Chromium {chrome}、Node {node} で動作",
+    "downloadsPanel": {
+      "title": "「ダウンロード」パネル",
+      "side": "位置",
+      "right": "右",
+      "left": "左",
+      "position": "表示方法",
+      "beside": "サイトの横に並べる",
+      "over": "サイトの上に重ねる"
+    },
     "gentleCustom": "カスタム：通常の {factor} 倍の間隔",
     "desktopOnlyComputer": "ログイン時の起動、通知領域、通知、ダウンロード用ショートカット、コピーしたリンク、コマンドラインはデスクトップアプリの機能です。",
     "desktopOnlyExplore": "「探索」はデスクトップアプリの機能です。",
@@ -1653,23 +1748,94 @@
       "all": "すべての質問をオンに戻す",
       "always": "ファイルの削除やリンクの送信に関する質問は、オフにできません。",
       "allButton": "すべてオンに戻す"
-    }
+    },
+    "heading": {
+      "app": "アプリ",
+      "downloading": "ダウンロードの動作",
+      "defaults": "あなたの既定値"
+    },
+    "part": {
+      "again": "もう一度追加したリンク",
+      "seeding": "トレントの既定値",
+      "filters": "条件に合う項目のみ",
+      "inside": "ファイル内",
+      "beside": "別ファイル"
+    },
+    "about": "バージョン情報",
+    "otherFiles": "メディア以外のファイル",
+    "elsewhere": "品質の設定はこちら：",
+    "also": {
+      "theme": "ダークモード ライトモード ナイトモード 夜間 昼 暗い 明るい 黒 白 dark",
+      "lightTheme": "スキン デザイン 見た目 配色 背景 着せ替え カラーテーマ",
+      "accent": "色 カラー 強調色 アクセント ハイライト ボタンの色",
+      "contrast": "アクセシビリティ 見やすさ 見やすく 見にくい 読みにくい 薄い くっきり 濃さ",
+      "glass": "透明 透明度 半透明 透過 透ける ぼかし エフェクト 効果",
+      "font": "書体 字体 文字 ゴシック 明朝 inter font",
+      "textSize": "フォントサイズ 文字サイズ 大きく 小さく 大きい 小さい 拡大 縮小",
+      "zoom": "拡大 縮小 倍率 スケール 表示サイズ 大きく 小さく",
+      "language": "翻訳 日本語 英語 表示言語 language",
+      "closeToTray": "バックグラウンド 常駐 最小化 終了 閉じる トレイ タスクトレイ",
+      "notifications": "アラート メッセージ 通知音 サウンド ポップアップ バナー",
+      "clipboardWatch": "クリップボード コピー 貼り付け ペースト コピペ 自動 監視",
+      "hotkeyOn": "ホットキー キーボード キー キー割り当て グローバル",
+      "cli": "ターミナル コンソール シェル コマンドプロンプト 端末 cmd powershell path パス",
+      "asks": "確認 確認画面 質問 警告 ダイアログ 聞かれる",
+      "searchEngine": "検索 ウェブ検索 ネット検索 google web",
+      "downloadsSide": "キュー 一覧 リスト サイドバー サイドパネル 横 右側 左側 場所 配置",
+      "downloadsPosition": "オーバーレイ 重ねる 重なる かぶる 隠れる 並べる 幅 配置 レイアウト",
+      "profile": "テンプレート プリセット ひな形",
+      "fileFolder": "保存先 場所 パス ディレクトリ フォルダ どこ",
+      "version": "更新 アップデート アップグレード リリース 更新履歴 変更履歴 最新版",
+      "logs": "エラー 問題 不具合 履歴 記録 デバッグ",
+      "tools": "更新 アップデート バージョン パス 実行ファイル バイナリ",
+      "goBack": "ダウングレード 旧バージョン 前のバージョン 以前 古い 戻す アンインストール",
+      "reset": "初期化 工場出荷 消去 削除 クリア 最初から やり直す",
+      "encoders": "crf cq ビットレート エンコード エンコーダ",
+      "load_limit": "プレイリスト 読み込み 件数 まとめて 一括",
+      "speed_limit": "帯域 帯域制限 通信量 速度制限 遅くする mbps",
+      "route": "vpn プロキシ proxy socks http tor インターネット ネット",
+      "gentle": "レート制限 アクセス制限 ban 規制 ブロック captcha 間隔 待ち時間",
+      "sign_in_mode": "ログイン サインイン アカウント cookie クッキー",
+      "sign_in_use": "ログイン サインイン アカウント cookie クッキー",
+      "cookies_file": "ログイン サインイン アカウント クッキー netscape",
+      "browser": "chrome firefox edge brave safari cookie クッキー ログイン",
+      "connections": "スレッド 分割 セグメント 並列 高速化 速く",
+      "start_at_login": "スタートアップ 自動起動 起動時 立ち上げ ブート",
+      "app_menu_entry": "ランチャー アイコン デスクトップ メニュー",
+      "remove_done": "消去 クリア 掃除 整理 自動 履歴 完了",
+      "related_videos": "おすすめ オススメ レコメンド 提案",
+      "usage_reports": "テレメトリ 分析 解析 追跡 トラッキング 統計 プライバシー データ 個人情報",
+      "incoming_port": "bittorrent トレント ポート開放 ポート転送 ルーター ファイアウォール",
+      "encoder": "gpu グラボ nvidia amd intel nvenc quicksync ハードウェア アクセラレーション エンコード 高速化",
+      "slots": {
+        "network": "並列 並行 同時 複数 一度に",
+        "probe": "並列 並行 同時 複数 一度に",
+        "cpu": "cpu プロセッサ 並列 並行 同時 エンコード",
+        "gpu": "gpu グラボ 並列 並行 同時 エンコード",
+        "upload": "bittorrent シード シーディング アップロード 共有"
+      },
+      "library": {
+        "look_in": "見つからない 行方不明 消えた 移動 名前変更 リネーム"
+      },
+      "site_key": {
+        "tumblr": "api apiキー"
+      }
+    },
+    "pinnedHint": "設定項目の横にあるピンを押すと、その項目がこのページと「今回だけ」に表示され、各プロファイルと各ダウンロードでは一番上に表示されます。",
+    "pinnedNone": "ピン留めされた設定項目はありません。"
   },
   "sites": {
-    "profileFor": "{site} のプロファイル",
-    "forgetFor": "{site}のプロファイルを解除",
-    "forgetAll": "{count, plural, other {全#件のサイトのプロファイルを解除}}",
-    "forgetAllTitle": "{count, plural, other {全#件のサイトのプロファイルを解除しますか？}}",
-    "forgetAllText": "{count, plural, other {{sites}のプロファイルを解除し、そのリンクにはあなたのプロファイル（{yours}）を使います。}}追加済みのダウンロードは現在のプロファイルのままです。「元に戻す」で復元できます。",
-    "forgotToast": "{count, plural, =1 {{sites}のプロファイルを解除しました} other {#件のサイトのプロファイルを解除しました}}",
+    "forgetAll": "{count, plural, =1 {サイト # 件の行を削除} other {サイト # 件の行をすべて削除}}",
+    "forgetAllTitle": "{count, plural, =1 {サイト # 件の行を削除しますか？} other {サイト # 件の行をすべて削除しますか？}}",
+    "forgetAllText": "{count, plural, other {{sites} の行が削除され、そのリンクにはリストでそれより下にある行が適用されます。}}追加済みのダウンロードのプロファイルは変わりません。「元に戻す」で行を復元できます。",
+    "forgotToast": "{count, plural, =1 {{sites} の行を削除しました} other {サイト # 件の行を削除しました}}",
     "setFor": "サイトにプロファイルを設定…",
     "setTitle": "サイトにプロファイルを設定",
     "setHint": "サイトのリンク、またはinstagram.comなどのサイト名を入力してください。",
     "setPlaceholder": "リンクまたはサイト名",
     "setProfile": "プロファイル",
     "set": "設定",
-    "notASite": "Arroxyが認識できるサイトの名前またはリンクではありません。",
-    "default": "既定（{value}）"
+    "notASite": "Arroxyが認識できるサイトの名前またはリンクではありません。"
   },
   "signIns": {
     "title": "サイト",
@@ -1701,10 +1867,13 @@
     "another": "ほかのサイトにログイン…",
     "desktopOnly": "サイトへのログインは、デスクトップアプリの「探索」で行います。",
     "signedIn": "{when}に{source}からログイン",
+    "maybeVisit": "Cookieの取得元：{source}",
     "expired": "{site}によってArroxyはログアウトされました。もう一度ログインしてください。",
     "notSignedIn": "未ログイン",
     "clearing": "{sources}から{site}のCookieを削除しています…",
     "signedOut": "{site}からログアウトしました",
+    "cookiesRemoved": "{site}のCookieを削除しました",
+    "removeCookies": "Cookieを削除",
     "useTitle": "ログインを使用",
     "use": {
       "needed": "サイトで必要な場合のみ",
@@ -1757,6 +1926,14 @@
     "ownSource": "{source}からのログイン"
   },
   "explore": {
+    "downloads": {
+      "show": "「ダウンロード」を表示",
+      "showWith": "「ダウンロード」を表示：{what}",
+      "running": "{count, plural, other {# 件をダウンロード中}}",
+      "needYou": "{count, plural, other {# 件が対応待ち}}",
+      "hide": "「ダウンロード」を非表示",
+      "resize": "「ダウンロード」パネルのサイズを変更"
+    },
     "desktopOnly": "「探索」は、サイトにログインしたり、ダウンロードするものを探したりするためのブラウザーです。デスクトップアプリでのみ利用できます。",
     "back": "戻る",
     "forward": "進む",
@@ -1767,13 +1944,18 @@
     "siteDownloads": "{count, plural, other {#件のダウンロード}}",
     "popular": "人気のサイト",
     "address": "アドレスまたは検索語句",
+    "addressEmpty": "{engine} で検索するか、Web アドレスを入力",
     "adBlock": "広告をブロック",
     "adBlockOn": "ページの広告をブロックしています",
     "adBlockOff": "広告をブロックしていません",
+    "adBlockStarts": "ブロックする広告のリストを取得しています",
+    "adBlockFails": "現在、広告をブロックできません",
     "pageZoom": "ページのズーム：{zoom}",
     "zoomIn": "拡大",
     "zoomOut": "縮小",
     "zoomReset": "リセット",
+    "zoomPercent": "ズーム率（%）",
+    "linkMenu": "ヒント：ページ上の動画のリンクを右クリックすると、動画を開かずにダウンロードできます。",
     "notTaken": "Arroxyはこのページからダウンロードできません",
     "openOne": "検索結果のいずれかを開いてダウンロードするか、「選択…」を押して一覧から選んでください",
     "listHint": "この動画ではなく「{action}」（{profile}を使用）",
@@ -1783,6 +1965,7 @@
     "signingIn": "このページで{site}にログインしてください。Arroxyはログインを自動で検出します。",
     "confirming": "このページで{site}の本人確認を行ってください。Arroxy は変更を自動で検出します。",
     "gettingAccess": "このページで、{site}にログイン中のアカウントを使ってアクセス権を取得してください。",
+    "tryAgain": "ダウンロードを再試行",
     "backToSignIns": "「サイト」に戻る",
     "spare": "ここでのログイン状態を Arroxy が保持し、ダウンロードに使用します。メインのアカウントではなく、予備のアカウントを使用してください。",
     "gotIt": "了解",
@@ -1972,23 +2155,18 @@
     "label": "プロファイル：{profile}。プロファイルを切り替え",
     "labelNone": "プロファイルを切り替え",
     "labelFrom": "プロファイル：{profile}（{from}）。プロファイルを切り替え",
-    "labelSaves": "プロファイル：{profile}、保存先：{folder}。プロファイルを切り替え",
-    "labelSavesMany": "プロファイル：{profile}、保存先：{count}個のフォルダー。プロファイルを切り替え",
-    "savesMany": "{count}個のフォルダーに保存",
-    "savesTo": "保存先",
     "modified": "変更済み",
-    "savesToMany": "{count} 個のフォルダーに保存",
     "edit": "{profile} を編集",
     "restDefaults": "その他すべて：既定の設定",
     "setsNothing": "設定なし：既定の設定のみ",
     "editDefaults": "既定の設定を編集",
     "title": "プロファイルの切り替え",
-    "scope": "このデバイスで追加する新しいダウンロードに使われます（ここ、「探索」、ショートカットのいずれからでも）。",
     "scopeOne": "{count, plural, =1 {このダウンロードのみに適用されます。} other {これら # 件のダウンロードのみに適用されます。}}",
     "scopeSome": "これらのダウンロードのみに適用されます。",
     "manage": "プロファイルの管理",
     "openInProfiles": "「プロファイル」で開く",
-    "new": "新しいプロファイル"
+    "new": "新しいプロファイル",
+    "savesMany": "{count} 個のフォルダーに保存"
   },
   "template": {
     "fields": "名前に入れられるフィールド",
@@ -2144,10 +2322,11 @@
       "atLeast": "{size} 以上"
     },
     "convert": {
-      "box": "サイトにない場合は {codec} に変換",
+      "box": "サイトにない場合は {makes, select, rate {{fps} fps} both {{codec}（{fps} fps）} other {{codec}}} に変換",
       "best": "変換は行われません。",
-      "off": "サイトに {codec} がない場合は別のコーデックを使用し、変換は行いません。",
-      "on": "すべてのファイルが {codec} になります。サイトにない場合はカードにその旨が表示され、Arroxy がダウンロード後に変換します。変換には時間がかかり、品質がわずかに低下します。"
+      "off": "{makes, select, rate {サイトに上限より高いフレームレートしかない場合は、そのまま保存し、変換は行いません。} other {サイトに {codec} がない場合は別のコーデックを使用し、変換は行いません。}}",
+      "on": "{makes, select, rate {すべてのファイルが {fps} fps 以下になります。サイトにそれより高いフレームレートしかない場合はカードにその旨が表示され、Arroxy がダウンロード後に変換します。変換には時間がかかり、品質がわずかに低下します。} both {すべてのファイルが {fps} fps 以下の {codec} になります。サイトにない場合はカードにその旨が表示され、Arroxy がダウンロード後に変換します。変換には時間がかかり、品質がわずかに低下します。} other {すべてのファイルが {codec} になります。サイトにない場合はカードにその旨が表示され、Arroxy がダウンロード後に変換します。変換には時間がかかり、品質がわずかに低下します。}}",
+      "slow": "この変換はプロセッサーで行うため、動画の長さより時間がかかることがあります。"
     }
   },
   "codec": {
@@ -2168,7 +2347,7 @@
   },
   "chooser": {
     "paneOfList": "{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {後で見る動画のリスト} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} other {再生リスト}}から選択",
-    "paneOfVideo": "この動画をダウンロード",
+    "paneOfVideo": "これをダウンロード",
     "lookingUpList": "{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {後で見る動画のリスト} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} other {再生リスト}}を解析中…",
     "countingList": "{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}の数を確認中",
     "facts": "{kind, select, playlist {再生リスト} album {アルバム} mix {ミックスリスト} uploads {チャンネル} liked {高く評価した動画} watch_later {後で見る} channel {チャンネル} tab {チャンネル} search {検索結果} show {番組} feed {フィード} gallery {ギャラリー} post {投稿} other {再生リスト}}{tab, select, videos {、「動画」タブ} shorts {、「Shorts」タブ} streams {、過去のライブ配信} podcasts {、「ポッドキャスト」タブ} releases {、「リリース」タブ} playlists {、「再生リスト」タブ} other {}}{hasBy, select, yes {{tab, select, videos {（{by}）} shorts {（{by}）} streams {（{by}）} podcasts {（{by}）} releases {（{by}）} playlists {（{by}）} other {（{by}）}}} other {}}{hasTotal, select, yes { · {total, plural, other {# {entryWord, select, videos {本の動画} tracks {トラック} posts {件の投稿} items {個のアイテム} other {個のアイテム}}}}} other {}}",
@@ -2253,7 +2432,8 @@
     "readsProfile": "これらのダウンロードは{profile}を使用します。ただし、ここで変更した設定項目や、このダウンロードで設定した設定項目は除きます。",
     "readsGone": "これらのダウンロードは削除済みのプロファイルを使用しています。別のプロファイルを設定してください。",
     "pastedBy": "リンク{n, number}でダウンロードされます",
-    "untickedByYou": "自分でチェックを外しました"
+    "untickedByYou": "自分でチェックを外しました",
+    "haveItIn": "{folder} にあります"
   },
   "coming": {
     "stage": {
@@ -2291,7 +2471,7 @@
       "name": "ライブラリ",
       "heading": "ダウンロードしたすべてを1か所に",
       "body": "キューから消えた後もずっと、音楽、番組、映画、ポッドキャストなど、種類ごとにダウンロードを閲覧できます。",
-      "point1": "Arroxyの外でファイルを移動または削除すると、それを検知します",
+      "point1": "「ダウンロード」と同じように、Arroxyの外でファイルを移動または削除すると、それを検知します",
       "point2": "アプリ、CLI、AIエージェントのどれでも同じように使えます"
     },
     "subscriptions": {
@@ -2305,7 +2485,7 @@
       "name": "ライブ",
       "heading": "ライブ配信を録画",
       "body": "配信を今から、または最初から録画します。録画は配信が終わるまで、または指定した時刻まで続きます。",
-      "point1": "まだ始まっていない配信では、Arroxyが開始を待ち、何を待っているかを知らせます",
+      "point1": "まだ始まっていない配信は開始を待ち、配信が始まると同時に録画も始まります",
       "point2": "完成したファイルはライブ配信の録画としてマークされます"
     },
     "remoteAccess": {
@@ -2388,9 +2568,30 @@
     "themes": {
       "name": "自作テーマ",
       "heading": "自分だけのテーマを作成、またはファイルから追加",
-      "body": "自作テーマの色は、ライトとダークのそれぞれに選べます。テーマをファイルから追加することもできます。",
+      "body": "アクセントカラーだけでなく、テーマのすべての色をライトとダークのそれぞれに選べます。テーマをファイルから追加することもできます。",
       "point1": "テーマは小さなファイル1つなので、簡単に共有できます",
       "point2": "テーマがインターネットから何かを読み込むことはできず、ワンクリックでオフにできます"
+    },
+    "subtitleEditor": {
+      "name": "字幕エディター",
+      "heading": "ダウンロードの字幕の修正や翻訳",
+      "body": "間違った言葉を直したり、表示が早すぎる行や遅すぎる行をずらしたり、字幕を別の言語に翻訳したりできるようにする案です。実現するかどうかはまだ決まっていません。投票していただけると参考になります。",
+      "point1": "ダウンロードした字幕は残し、元に戻せるようにする想定です",
+      "point2": "翻訳には、コンピューター上の AI モデルか、自分の API キーで使うオンラインのモデルを使う想定です"
+    },
+    "videoDetails": {
+      "name": "動画の情報",
+      "heading": "動画を保存せずに、説明とコメントだけを保存",
+      "body": "動画の説明や、タイトルと日付が入った情報ファイルは、今でもダウンロードと一緒に保存できます。これは、動画をダウンロードせずにそれらだけを保存でき、動画のコメントも保存できるようにする案です。実現するかどうかはまだ決まっていません。投票していただけると参考になります。",
+      "point1": "動画そのものはダウンロードしないため、容量はあまり使わない想定です",
+      "point2": "人気のある動画では、コメントの読み込みに時間がかかる可能性があります"
+    },
+    "editByAsking": {
+      "name": "言葉で編集",
+      "heading": "動画をどうしたいか、自分の言葉で伝える",
+      "body": "「2 倍速の MP3 にして」のように書くと、AI エージェントがなくても Arroxy がそのとおりに処理する案です。実現するかどうかはまだ決まっていません。投票していただけると参考になります。",
+      "point1": "何をするのかを、Arroxy が実行前に表示する想定です",
+      "point2": "コンピューター上の AI モデルか、自分の API キーで使うオンラインのモデルを使う想定です"
     },
     "telegram": {
       "heading": "TelegramからArroxyを操作",
@@ -2401,7 +2602,7 @@
     "fileHosts": {
       "name": "ファイル共有サイト",
       "heading": "リンクでファイルを共有するサイトからダウンロード",
-      "body": "こうしたサイトで共有されているファイルを、有料アカウントがあってもなくても、Arroxyでダウンロードできるようにする案です。実現するかどうかはまだ決まっていません。投票していただけると参考になります。",
+      "body": "リンクが直接つながっているファイルや、こうしたサイトの一部にある画像と動画は、今でも Arroxy で保存できます。これは、有料アカウントがあってもなくても、こうしたサイトのページからどんなファイルでも保存できるようにする案です。実現するかどうかはまだ決まっていません。投票していただけると参考になります。",
       "point1": "実現しても、有料アカウントがなければ、サイトが設ける待ち時間や制限はそのままです",
       "point2": "こうしたサイトは頻繁に変わるため、ときどき使えなくなるサイトも出てきそうです"
     },
@@ -2489,5 +2690,78 @@
   "askLanguage": {
     "ask": "{language}版を希望していることをArroxyの開発者に伝えますか？送信されるのはその言語のコード、Arroxyのバージョン、システム、使用中の表示言語だけです。",
     "asked": "リクエスト済み"
+  },
+  "links": {
+    "open": "リンクごとのプロファイル…",
+    "line": {
+      "music": "音楽",
+      "podcasts": "ポッドキャスト",
+      "yours": "その他すべて",
+      "pictures": "画像のみ",
+      "sound": "音声のみ"
+    },
+    "reach": {
+      "music": "すべての音楽",
+      "podcasts": "すべてのポッドキャスト",
+      "yours": "ほかのすべてのリンク",
+      "pictures": "画像のみのリンク",
+      "sound": "音声のみのリンク"
+    },
+    "siteLinks": "{site} のリンク",
+    "hint": {
+      "music": "YouTube Music、SoundCloud、Bandcamp など",
+      "podcasts": "Apple Podcasts や YouTube Music のポッドキャストなど、ポッドキャストだとわかるリンク",
+      "pictures": "例：動画用のプロファイルなのに、リンクが写真の場合",
+      "sound": "例：動画用のプロファイルなのに、リンクが MP3 の場合"
+    },
+    "intro": "リンクには、ここで最初に該当した行のプロファイルが使用されます。ダウンロードに対して自分で選んだプロファイルは、どの行よりも優先されます。",
+    "introOne": "取得できるものがない場合を除き、すべてのリンクに同じプロファイルが使用されます。行は残してあるので、いつでも元に戻せます。",
+    "how": "リンクのプロファイルの決め方",
+    "byLink": "リンクに応じて",
+    "oneProfile": "常に 1 つのプロファイル",
+    "offTitle": "自動の行はオフになっています",
+    "offText": "{sites, select, yes {設定済みのサイトにはそれぞれのプロファイルが、ほかのすべてのリンクには {profile} が使用されます。} other {すべてのリンクに {profile} が使用されます。}}画像だけのリンクでは、どのプロファイルを使うかを Arroxy がお尋ねします。自動の行をオンにすると、音楽、ポッドキャスト、画像のプロファイルを Arroxy が自動で選びます。",
+    "turnOn": "オンにする",
+    "sites": "サイト",
+    "noSites": "まだありません。サイト専用のプロファイルは、ここで、またはそのサイトからダウンロードするときに設定できます。",
+    "kinds": "リンクの種類",
+    "rest": "ほかのすべてのリンク",
+    "restHint": "上の行に該当しない、このデバイスで追加したすべてのリンク",
+    "restHintUsual": "上の行に該当しない、このデバイスで追加したすべてのリンク。普段は {profile} をよく選んでいます。",
+    "only": "そのプロファイルで取得できるものがない場合",
+    "onlyHint": "その場合、Arroxy はリンクにあるものを取得します。",
+    "onlyAsks": "その場合、どのプロファイルを使うか Arroxy が確認します。",
+    "files": "アプリや PDF などのファイルは、そのまま保存されます。",
+    "everyLink": "すべてのリンク",
+    "askMe": "毎回確認する",
+    "profileFor": "{line} のプロファイル",
+    "use": "{line} の行を使用",
+    "remove": "{line} の行を削除",
+    "lineOff": "オフ：該当するリンクには下の行が適用されます",
+    "gone": "{profile} は非表示になっているか、削除されています。別のプロファイルを選んでください。",
+    "backTo": "{profile} に戻る",
+    "change": "変更",
+    "changeFor": "{line} のプロファイルを変更",
+    "profileOff": "{profile}（オフ）",
+    "useFor": "{profile} の使用対象：",
+    "thisDownload": "このダウンロード",
+    "onlyHere": "{profile}（これらのダウンロードのみ）",
+    "backToEach": "リンクごとのプロファイルに戻す",
+    "whyEach": "プロファイルはリンクごとに異なります：{sites}",
+    "linkGets": "{site}：{profile}",
+    "profileCount": "{profile}：{count, number} 件",
+    "kept": "{line}：今後は {profile} を使用します",
+    "keptRest": "その他すべて：今後は {profile} を使用します。専用の行があるリンクのプロファイルは変わりません。",
+    "keptEvery": "すべてのリンク：今後は {profile} を使用します",
+    "useForEvery": "すべてのリンクに使用",
+    "usedFor": "使用対象：{lines}",
+    "usedForRest": "{others, plural, =0 {すべてのリンクに使用} other {{lines} 以外のすべてに使用}}",
+    "offerText": "新機能：Arroxy がプロファイルを自動で選べるようになりました。たとえば、曲には {profile} を選びます。",
+    "offerSame": "それ以外はこれまでどおりです。",
+    "offerUsual": "普段は {profile} をよく選んでいるため、これが「その他すべて」のプロファイルになります。{sites, plural, =0 {} =1 {{site} のプロファイルは変わりません。} other {各サイトのプロファイルは変わりません。}}",
+    "offerSee": "リストを見る",
+    "offerNo": "利用しない",
+    "offerDone": "Arroxy がリンクに応じてプロファイルを選ぶようになりました。",
+    "offerDoneUsual": "「その他すべて」のプロファイルが {was} から {profile} に変わりました。専用の行があるリンクには、その行のプロファイルが使われます。"
   }
 }

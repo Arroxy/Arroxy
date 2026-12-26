@@ -94,7 +94,7 @@ test("opening Downloads with over 150 downloads waiting asks for the pictures of
 
 // Bug: every row read the whole store, or a context new at each message, so
 // each message of a running download drew every row in view.
-test("in a long Downloads list, a change to one download draws that row again and no other row; scrolling down hundreds of finished ones, each next page is there while the end is still two screens away, and in the table a jump to the end brings one and leaves the view where it is", async () => {
+test("in a long Downloads list, a change to one download draws that row again and no other row, and once one of many paused together is cancelled the others' rows say one fewer; scrolling down hundreds of finished ones, each next page is there while the end is still two screens away, and in the table a jump to the end brings one and leaves the view where it is", async () => {
   // Every download is paused, so the core says nothing by itself.
   const { page, scenario } = await journey(browser, "paused-add");
   await withCore(scenario.data, (c) =>
@@ -131,6 +131,15 @@ test("in a long Downloads list, a change to one download draws that row again an
   const others = Object.entries(await count.drawn()).filter(([key]) => !changed.includes(key));
   expect(others).toEqual([]);
 
+  await withCore(scenario.data, (c) =>
+    c.call("edit", {
+      batch: [{ ref: { _tag: "task", id: keys[30]! }, patch: { want: "cancelled" } }],
+    }),
+  );
+  await expect(
+    rows.filter({ hasText: "Paused with the 58 other downloads added with it" }),
+  ).toHaveCount(59);
+
   // Bug: the next page was asked for only once the end showed, so each scroll met the end and
   // halted there, and a wheel that kept turning could stay stuck at it.
   // Those finished here ended as `done-many`'s do: added paused and cancelled together.
@@ -140,7 +149,7 @@ test("in a long Downloads list, a change to one download draws that row again an
       Effect.gen(function* () {
         const added = yield* c.call("add", {
           profile: "builtin.everything",
-          inputs: Array.from({ length: 350 }, (_, i) => ({
+          inputs: Array.from({ length: 250 }, (_, i) => ({
             _tag: "link",
             url: `http://fixture.test/item/ended-${i}`,
           })),
@@ -165,7 +174,7 @@ test("in a long Downloads list, a change to one download draws that row again an
   await page.mouse.move(x + width / 2, y + height / 2);
   const below = () => grid.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
   const top = () => grid.evaluate((el) => el.scrollTop);
-  for (let read = await listed(); read < 380; read = await listed()) {
+  for (let read = await listed(); read < 310; read = await listed()) {
     // A screen at a time, as a hand turns it, until the end is two screens away.
     while ((await listed()) === read && (await below()) > 2 * height) {
       const was = await top();

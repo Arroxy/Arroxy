@@ -109,14 +109,16 @@ export function PickProvider({ children }: { children: ReactNode }) {
 function Typed({ asking, close }: { asking: Asking; close: (a: Asking) => void }) {
   const x = useText();
   const unsavedText = useUnsavedText();
-  const [text, setText] = useState(asking.at);
+  // Shown as the person knows it; left as it is, it is the path the core gave.
+  const [at] = useState(() => x.name.ownPath(asking.at));
+  const [text, setText] = useState(at);
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState<Unsaved>();
   const field = useId();
   const problem = useId();
   // Focus goes back where it was when the ask opened, such as the action's button.
   const opener = useRef(document.activeElement as HTMLElement | null);
-  const path = text.trim();
+  const path = text === at ? asking.at : text.trim();
   const cancel = () => {
     if (busy) return;
     asking.done(undefined);

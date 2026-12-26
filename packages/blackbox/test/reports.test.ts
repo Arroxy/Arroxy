@@ -40,9 +40,9 @@ afterAll(async () => {
   await new Promise((resolve) => collector.close(resolve));
 });
 
-const callIn = (data: string, method: string, payload: unknown) =>
+const callIn = (data: string, method: string, payload: unknown, client = "cli") =>
   Effect.runPromise(
-    Effect.scoped(Effect.flatMap(connect(data, "cli"), (s) => s.call(method, payload))),
+    Effect.scoped(Effect.flatMap(connect(data, client), (s) => s.call(method, payload))),
   ) as Promise<Obj>;
 // The queue's usage reports notices; a new core's record carries its
 // first-start questions beside them.
@@ -56,7 +56,7 @@ const stopped = async (data: string, daemon: ReturnType<typeof startDaemon>) => 
 };
 
 describe("a daemon told where to report", () => {
-  it("in a place that asks, waits for the question's answer, which sends the report by it", async () => {
+  it("in a place that asks, waits for the person's answer to the question, never an AI agent's yes, and sends the report by it", async () => {
     hits.length = 0;
     const data = tempFolder("data");
     const daemon = startDaemon(data, ["--reports-url", url, "--os-region", "DE"]);
@@ -73,8 +73,15 @@ describe("a daemon told where to report", () => {
     expect(
       await callIn(data, "get", { ref: { _tag: "setting", key: "usage_reports" } }),
     ).toMatchObject({ shipped: false, userSet: false });
-    const reported = nextHit();
     const { _tag, ...payload } = (question!["actions"] as ReadonlyArray<Obj>)[0]!["call"];
+    // An AI agent's yes is not the person's: they are still asked.
+    expect((await callIn(data, _tag, payload, "mcp"))["results"][0]).toMatchObject({
+      outcome: "refused",
+      skipped: [{ code: "reports_unconfirmed" }],
+    });
+    expect(await noticesIn(data)).toMatchObject([{ code: "usage_reports_unanswered" }]);
+    expect(hits).toEqual([]);
+    const reported = nextHit();
     expect((await callIn(data, _tag, payload))["results"][0]).toMatchObject({
       outcome: "changed",
     });

@@ -7,7 +7,6 @@
 // `omit` slot, and Save as new's name its `name` slot. As a menu, it is
 // one Save ▾ holding the offers, and, unless the menu has a way back of its
 // own beside it, Back to ‹profile› last.
-import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { useId, useRef, useState } from "react";
 import { ArrowRight, BookmarkPlus, ChevronDown, CopyPlus, RotateCcw, Save } from "lucide-react";
@@ -39,6 +38,8 @@ import { useAct, useActionText, useSuggestionText } from "@/view/action";
 import { savedToast } from "@/view/makeDefault";
 import { changedChoices, leftOutOf, saveFills, slotOf } from "@/view/slots";
 import { Label } from "@/components/ui/label";
+import { insideSwitch, whereOf, whereRow, whereSwitches } from "@/view/subtitlesWhere";
+import { choiceName, choiceNames } from "@/view/value";
 
 const isUpdate = (a: Action) => a.code === "update_profile";
 const isSave = (a: Action) => a.code === "save_as_profile";
@@ -151,9 +152,7 @@ export function SaveOffer({
         {dialog}
       </>
     );
-  const names = changedChoices(actions).map((c) =>
-    x.t(codeKey("value", `ChoiceKey.${c}`), { defaultValue: c }),
-  );
+  const names = choiceNames(x, changedChoices(actions));
   return (
     <div
       role="status"
@@ -200,6 +199,37 @@ export function SaveOffer({
     </div>
   );
 }
+
+type Change = NonNullable<Action["changes"]>[number];
+/**
+ * A review's lines: a change each, but where subtitles go, whose two choices
+ * are one line that ticks both, `off` where they went or go nowhere.
+ */
+const linesOf = (
+  rows: ReadonlyArray<Change>,
+): ReadonlyArray<Change & { readonly writes: ReadonlyArray<string> }> => {
+  const files = rows.find((c) => c.choice === whereRow);
+  const inside = rows.find((c) => c.choice === insideSwitch);
+  return rows.flatMap((c) => {
+    if (files === undefined || inside === undefined || (c !== files && c !== inside))
+      return [{ ...c, writes: [c.choice] }];
+    if (c === inside) return [];
+    const place = (a: unknown, b: unknown) => whereOf(a === true, b === true) ?? "off";
+    const known = [files, inside].find((q) => q.before?.value !== undefined)?.before;
+    return [
+      {
+        ...files,
+        before: known && {
+          ...known,
+          value: place(files.before?.value, inside.before?.value),
+        },
+        after: place(files.after, inside.after),
+        stays: files.stays ?? inside.stays,
+        writes: whereSwitches,
+      } as Change & { readonly writes: ReadonlyArray<string> },
+    ];
+  });
+};
 
 /** The review an offer opens: every change as before → after, each one tickable. */
 function SaveReview({
@@ -258,7 +288,7 @@ function SaveReview({
       ) : null}
       {rows.length ? (
         <ul className="min-w-0 divide-y rounded-lg border">
-          {rows.map((c) => {
+          {linesOf(rows).map((c) => {
             const key = c.choice as Key;
             const on = !omit.has(c.choice);
             return (
@@ -274,13 +304,14 @@ function SaveReview({
                     checked={on}
                     onCheckedChange={() => {
                       const n = new Set(omit);
-                      if (on) n.add(c.choice);
-                      else n.delete(c.choice);
+                      for (const k of c.writes)
+                        if (on) n.add(k);
+                        else n.delete(k);
                       setOmit(n);
                     }}
                   />
                   <span id={`${ids}-${key}`} className="font-medium">
-                    {x.t(codeKey("value", `ChoiceKey.${c.choice}`), { defaultValue: c.choice })}
+                    {c.writes.length > 1 ? choiceNames(x, c.writes)[0] : choiceName(x, c.choice)}
                   </span>
                 </Label>
                 <span

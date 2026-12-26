@@ -1,10 +1,15 @@
 // The two waits Arroxy moves by itself, again and again, until a site lets it
-// in or can be read (`triesFirst`), as the details' picture shows them.
+// in or can be read, as the details' picture shows them; and which waits a
+// download's row offers a way past.
 import type { Mood } from "../components/wait-picture/script.ts";
 import type { Task } from "../store.ts";
-import { triesFirst, waitOf } from "./task.ts";
+import { waitOf } from "./task.ts";
 
 type Hold = Extract<ReturnType<typeof waitOf>, { readonly _tag: "held" }>["hold"];
+
+/** Whether a hold is one of the two. */
+export const forItsSite = (hold: { readonly code: string } | undefined): boolean =>
+  hold?.code === "page_unread" || hold?.code === "turned_away";
 
 /** Such a wait: its hold, and whether Arroxy tries to get past it now. */
 export type SiteWait = { readonly hold: Hold; readonly trying: boolean };
@@ -15,7 +20,7 @@ export type SiteWait = { readonly hold: Hold; readonly trying: boolean };
  * where it is an hourly budget or waits for another download to end, and has
  * words and fixes of its own.
  */
-const momentary = (hold: Hold): boolean =>
+export const momentary = (hold: Hold): boolean =>
   hold.code === "looking_up" ||
   hold.code === "tool_setup" ||
   (hold.code === "pacing" &&
@@ -30,17 +35,38 @@ const momentary = (hold: Hold): boolean =>
  */
 export const siteWaitOf = (t: Task): SiteWait | undefined => {
   const w = waitOf(t);
-  if (w?._tag === "held" && triesFirst(w.hold))
+  if (w?._tag === "held" && forItsSite(w.hold))
     return { hold: w.hold, trying: w.hold.check?.now === true };
   const stops =
     w?._tag === "held"
       ? !momentary(w.hold)
       : w !== undefined && w._tag !== "turn" && w._tag !== "quiet";
-  if (stops || t.steps.some((s) => s.state === "running" && !triesFirst(s.again))) return undefined;
+  if (stops || t.steps.some((s) => s.state === "running" && !forItsSite(s.again))) return undefined;
   const again = t.steps.find(
-    (s) => triesFirst(s.again) && (s.hold === undefined || momentary(s.hold)),
+    (s) => forItsSite(s.again) && (s.hold === undefined || momentary(s.hold)),
   )?.again;
   return again && { hold: again, trying: true };
+};
+
+// Waits with nothing wrong: a turn in line, a site's spacing, the time a person set.
+const inOrder: ReadonlySet<string> = new Set(["slot", "pacing", "starts_at"]);
+
+/**
+ * The wait a download's row offers a way past and an explanation of: one that
+ * keeps its link from being looked up, however it was added, or one of its own
+ * only a person ends, through each try too (`trying`). None for a wait that is
+ * over in a moment or where nothing is wrong, and for a stopped link, whose row
+ * leads to its new link.
+ */
+export const stuckOf = (t: Task): SiteWait | undefined => {
+  const w = waitOf(t);
+  const wait =
+    siteWaitOf(t) ??
+    (w?._tag === "held" && !momentary(w.hold) ? { hold: w.hold, trying: false } : undefined);
+  if (wait === undefined || inOrder.has(wait.hold.code) || wait.hold.code === "link_stopped")
+    return undefined;
+  const looking = t.steps.some((s) => s.kind === "probe" && s.state !== "done");
+  return looking || t.needsPerson ? wait : undefined;
 };
 
 /**

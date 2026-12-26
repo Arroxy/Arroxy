@@ -1,7 +1,8 @@
-// A data folder's lock: an exclusive transaction on a SQLite database of
-// its own, which a daemon holds for its process's life (ARCHITECTURE.md,
-// Daemon, "The daemon owns its uniqueness").  Why: the OS releases it when
-// the process dies, so a crash never leaves it stale.
+// A data folder's lock, and a turn between processes (`inTurn`).  Each is an
+// exclusive transaction on a SQLite database of its own; the lock's, a daemon
+// holds for its process's life (ARCHITECTURE.md, Daemon, "The daemon owns its
+// uniqueness").  Why: the OS releases it when the process dies, so a crash
+// never leaves it stale.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -112,6 +113,27 @@ export const lockHeldSettled = (
     const now = read(dataFolder);
     if (now !== undefined || i >= looks) return now;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  }
+};
+
+/**
+ * Runs `f` while no other process runs one in the turn `file` keeps.  A
+ * process that ends lets its turn go.  Blocks the thread until its turn comes;
+ * where that takes over `waitMs`, or `file` can't be opened, `f` runs without
+ * it.
+ */
+export const inTurn = <A>(file: string, waitMs: number, f: () => A): A => {
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(file, { timeout: waitMs });
+    db.exec("BEGIN EXCLUSIVE");
+  } catch {
+    // Without it.
+  }
+  try {
+    return f();
+  } finally {
+    db?.close();
   }
 };
 

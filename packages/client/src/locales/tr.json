@@ -94,6 +94,7 @@
     "browser_not_shared": "Arroxy'nin Flatpak sürümü {browser} tarayıcısının oturum açma bilgilerini okuyamıyor. Flatseal'de {files} konumlarını Arroxy'nin “Diğer dosyalar” listesine ekleyip Arroxy'yi yeniden başlatın veya şunu çalıştırıp Arroxy'yi yeniden başlatın: {command}",
     "browser_keyring_not_shared": "Arroxy'nin Flatpak sürümü {browser} tarayıcısının oturum açma bilgilerini okuyamıyor. Anahtarlığı paylaşmak, Arroxy'nin yalnızca {browser} tarayıcısına ait olanlara değil, anahtarlıkta kayıtlı tüm gizli bilgilere erişmesini sağlar. Flatseal'de {files} konumlarını Arroxy'nin “Diğer dosyalar” listesine, org.freedesktop.secrets adını da Session Bus bölümündeki “Bahsetmeler” listesine ekleyip Arroxy'yi yeniden başlatın veya şunu çalıştırıp Arroxy'yi yeniden başlatın: {command}",
     "duplicate": "Zaten vardı: yinelenen öğe olduğu için sonlandı",
+    "copy_had": "Zaten {file} olarak vardı: yinelenen öğe olduğu için sonlandı",
     "paste_downloading": "{known, select, true {{count, number} öğe indiriliyor} other {İndiriliyor}}{leftOut, plural, =0 {} one { · # bağlantı dışarıda bırakıldı} other { · # bağlantı dışarıda bırakıldı}}",
     "kept_first": "{count, plural, one {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} tutuldu} other {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}} tutuldu}}",
     "list_not_walked": "İçindeki bir liste taranmadı",
@@ -105,19 +106,21 @@
     "site_proof_missing": "{site} için site kanıtı olmadan devam edildi; bazı biçimler veya altyazılar eksik olabilir",
     "formats_streamed_only": "{site} bazı biçimleri indiricinin henüz okuyamadığı bir şekilde gönderdi, bu yüzden eksik olabilirler; daha sonra yeniden deneyin",
     "files_skipped": "{count, plural, one {Bu gönderinin # dosyası, Arroxy indiremediği için dışarıda bırakıldı: {names}} other {Bu gönderinin # dosyası, Arroxy indiremediği için dışarıda bırakıldı; örneğin {names}}}",
+    "files_uncounted": "Bunların bu gönderinin tüm dosyaları olup olmadığı kontrol edilemedi",
     "took_item": "Bağlantı bir listeyi de gösteriyor; yalnızca öğe indirildi",
     "not_honored": "Hiçbir indirici bu öğe için “{choice}” seçeneğini uygulamıyor",
     "container_forced": "{kind, select, text {Metin altyazılarını} styled {Biçimlendirilmiş altyazıları} bitmap {Görüntü tabanlı altyazıları} other {{kind} altyazılarını}} gömmek için {container} biçiminde oluşturuldu",
     "taken_as_served": "Öğenin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok, bu yüzden Arroxy ne varsa onu aldı",
     "wrong_kind": "Listenin kendi öğesinin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok",
-    "extra_not_made": "{output, select, media {İndirme dosyası oluşturulamadı} subtitles {Altyazılar oluşturulamadı} thumbnail {Küçük resim oluşturulamadı} description {Açıklama oluşturulamadı} metadata {Bilgi dosyası oluşturulamadı} transcript {Transkript oluşturulamadı} list_files {Listenin kendi dosyaları oluşturulamadı} playlist {Oynatma listesi dosyası oluşturulamadı} other {{output}}}",
+    "extra_not_made": "{output, select, media {İndirme dosyası oluşturulamadı} subtitles {Altyazılar oluşturulamadı} thumbnail {Küçük resim oluşturulamadı} description {Açıklama oluşturulamadı} metadata {Bilgi dosyası oluşturulamadı} transcript {Transkript oluşturulamadı} lyrics {Şarkı sözleri eklenmedi} list_files {Listenin kendi dosyaları oluşturulamadı} playlist {Oynatma listesi dosyası oluşturulamadı} other {{output}}}",
     "name_taken": "{name} olarak kaydedildi: ad zaten kullanılıyordu",
-    "output_missing": "{output, select, media {İndirme dosyası bulunamadı, yeniden oluşturuldu} subtitles {Altyazılar bulunamadı, yeniden oluşturuldu} thumbnail {Küçük resim bulunamadı, yeniden oluşturuldu} description {Açıklama bulunamadı, yeniden oluşturuldu} metadata {Bilgi dosyası bulunamadı, yeniden oluşturuldu} transcript {Transkript bulunamadı, yeniden oluşturuldu} list_files {Listenin kendi dosyaları bulunamadı, yeniden oluşturuldu} playlist {Oynatma listesi dosyası bulunamadı, yeniden oluşturuldu} other {{output}}}",
+    "program_renamed": "{name} olarak kaydedildi: bilgisayarınız bu klasördeki programları çalıştırıyor. Dosyaya güveniyorsanız adından .download kısmını kaldırın",
+    "output_missing": "{output, select, media {İndirme dosyası bulunamadı, yeniden oluşturuldu} subtitles {Altyazılar bulunamadı, yeniden oluşturuldu} thumbnail {Küçük resim bulunamadı, yeniden oluşturuldu} description {Açıklama bulunamadı, yeniden oluşturuldu} metadata {Bilgi dosyası bulunamadı, yeniden oluşturuldu} transcript {Transkript bulunamadı, yeniden oluşturuldu} lyrics {Şarkı sözleri bulunamadı, yeniden eklendi} list_files {Listenin kendi dosyaları bulunamadı, yeniden oluşturuldu} playlist {Oynatma listesi dosyası bulunamadı, yeniden oluşturuldu} other {{output}}}",
     "file_relocated": "{path} konumunda bulundu: {by, select, id {aynı dosya, aynı sürücüde taşınmış} hash {içeriği aynı} key {içinde Arroxy'nin bu öğe için koyduğu işaret var} pick {siz seçtiniz} other {{by}}}",
     "file_differs": "Bu dosya, Arroxy'nin oluşturduğu dosyadan farklı",
     "look_in_added": "Arroxy artık {folder} klasöründe taşınmış dosyaları arıyor",
-    "rework_not_made": "{output, select, media {İndirme dosyası yeniden oluşturulamadı} subtitles {Altyazılar yeniden oluşturulamadı} thumbnail {Küçük resim yeniden oluşturulamadı} description {Açıklama yeniden oluşturulamadı} metadata {Bilgi dosyası yeniden oluşturulamadı} transcript {Transkript yeniden oluşturulamadı} list_files {Listenin kendi dosyaları yeniden oluşturulamadı} playlist {Oynatma listesi dosyası yeniden oluşturulamadı} other {{output}}}",
-    "old_file_kept": "Eski dosya {path} konumunda duruyor: çöp kutusuna taşınamadı",
+    "rework_not_made": "{output, select, media {İndirme dosyası yeniden oluşturulamadı} subtitles {Altyazılar yeniden oluşturulamadı} thumbnail {Küçük resim yeniden oluşturulamadı} description {Açıklama yeniden oluşturulamadı} metadata {Bilgi dosyası yeniden oluşturulamadı} transcript {Transkript yeniden oluşturulamadı} lyrics {Şarkı sözleri yeniden eklenemedi} list_files {Listenin kendi dosyaları yeniden oluşturulamadı} playlist {Oynatma listesi dosyası yeniden oluşturulamadı} other {{output}}}",
+    "old_file_kept": "Arroxy eski dosyayı silmedi; dosya şu konumda: {path}. Eskisini silmeden önce yenisinin çalıştığını kontrol edin.",
     "result_not_found": "Önceki sonucun dosyaları bulunamadı; yeniden indiriliyor",
     "older_versions": "Bir profil veya varsayılan ayarlar eski bir sürümün biçiminde okundu",
     "path_too_long": "{count, plural, one {# görev, eski adı sığdığı için onu korudu} other {# görev, eski adları sığdığı için onları korudu}}",
@@ -134,7 +137,9 @@
     "live_gap_ahead": "{count, plural, one {Duraklatmak # canlı yayın kaydında boşluk bırakır} other {Duraklatmak # canlı yayın kaydında boşluk bırakır}}",
     "part_gone": "Parçalardan biri sitesinden kaldırıldı",
     "quality_below": "{arrived} kalitesinde indirildi; bu, seçilen {picked} kalitesinin altında",
+    "stereo_taken": "Surround ses indirilemedi, bu yüzden bu dosyada stereo ses var",
     "picture_converted": "Görüntü {to, select, h264 {her yerde oynatılabilmesi için H.264 biçimine} hevc {H.265 biçimine} av1 {AV1 biçimine} other {{to} biçimine}} dönüştürüldü: site bu videoyu yalnızca {from} olarak sunuyor",
+    "frame_rate_converted": "Görüntü {to} fps'ye dönüştürüldü: {why, select, site {site {height}p kalitesini yalnızca {from} fps ile sunuyor} download {indirilen dosya {from} fps idi} other {}}{motion, select, uneven {. Saniyedeki {from} kare {to} kareye eşit olarak dağıtılamadığından hareketler takılabilir} even {} other {}}",
     "encoder_fallback": "Ekran kartı bu videoyu dönüştüremedi, bu yüzden işlemci dönüştürdü; daha uzun sürdü",
     "picture_made_playable": "Görüntü sabit kare hızına ve 8 bit renge dönüştürüldü, böylece her uygulama oynatabilir",
     "made_sdr": "HDR, SDR'ye dönüştürüldü: H.264 oynatıcılar HDR göstermez. Renkler yakın ama aynı değil",
@@ -147,11 +152,13 @@
     "container_may_not_play": "{container} olarak oluşturuldu ve her uygulama bunu oynatmıyor; MP4 her yerde oynatılır",
     "loudness_not_tagged": "Bu {container} dosyasına ses yüksekliği etiketleri eklenemedi; kendi ses yüksekliğinde oynatılır",
     "not_split": "Bölümlere ayrılmadı: tutulan parçada ikiden az bölüm var",
+    "not_split_on_keyframes": "Bölümlere ayrılmadı: bu video, yeniden kodlanmadan bölüm başlarından kesilemiyor. Yine de ayırmak için “{choice}” seçeneğini “{value}” olarak ayarlayıp videoyu yeniden indirin",
     "container_replaced": "{used} olarak oluşturuldu: görüntü yeniden kodlanmadan {asked} içine yerleştirilemez",
     "manifest_stale": "Arroxy araçların daha yeni sürümlerini denetleyemedi",
     "database_held": "Başka bir program Arroxy'nin veritabanını kilitliyor; kilit kalkınca indirmeler devam eder",
+    "disk_full": "Arroxy'nin verilerinin {downloads, select, true {ve indirmelerinizin } other {}}bulunduğu sürücü dolu; bu yüzden yeni bir şey kaydedilemiyor. Biraz yer açın: ardından indirmeler kendiliğinden devam eder.",
     "reset_finished": "Arroxy sıfırlama sırasında durdu ve işlemi şimdi tamamladı: {parts}",
-    "reset_not_finished": "Arroxy bir sıfırlamanın ortasında durdu ve şunlar sıfırlanmadı: {parts}. Bunları yine de Ayarlar › Hakkında bölümünden sıfırlayabilirsiniz",
+    "reset_not_finished": "Arroxy bir sıfırlamanın ortasında durdu ve şunlar sıfırlanmadı: {parts}. Bunları yine de Ayarlar › Hakkında ve gizlilik bölümünden sıfırlayabilirsiniz",
     "tool_blocked": "Bu bilgisayardaki bir şey {tool} aracını {path} konumundan kaldırıyor",
     "tool_changed": "Bu bilgisayardaki bir şey {path} konumundaki {tool} aracını sürekli değiştiriyor",
     "tool_check_failed": "{tool} aracı sürekli hasarlı geliyor",
@@ -159,24 +166,25 @@
     "manifest_rejected": "Arroxy araçlarının bir güncellemesini reddetti: {why, select, signature {imzası eşleşmiyor} older {kullanılandan daha eski} expired {süresi dolmuş} other {{why}}}",
     "seeding": "Paylaşılıyor: {problem, select, port_closed {indirenler bu bilgisayara ulaşamıyor} tracker_error {izleyici bir hatayla yanıt verdi} no_peers {henüz kimse herhangi bir kısmını istemedi} disk_error {dosyalar okunamıyor} other {{problem}}}",
     "seeding_stopped": "Sonucunun kaldırılması paylaşımı durdurdu",
-    "change_not_made": "“{choice}”, zaten teslim edilmiş {output, select, media {indirme dosyası} subtitles {altyazılar} thumbnail {küçük resim} description {açıklama} metadata {bilgi dosyası} transcript {transkript} list_files {listenin kendi dosyaları} playlist {oynatma listesi dosyası} other {{output}}} için değiştirilmedi",
+    "change_not_made": "“{choice}”, zaten teslim edilmiş {output, select, media {indirme dosyası} subtitles {altyazılar} thumbnail {küçük resim} description {açıklama} metadata {bilgi dosyası} transcript {transkript} lyrics {şarkı sözleri} list_files {listenin kendi dosyaları} playlist {oynatma listesi dosyası} other {{output}}} için değiştirilmedi",
     "unmanaged": "Sahibi {owner}, ancak artık onun toplu işinde değil",
     "subscription_exists": "Bu listeye bu içerik türü için zaten abonesiniz",
     "start_at_login_on": "Arroxy artık oturum açıldığında başlıyor; böylece abonelik denetimleri çalışabilir",
     "start_at_login_left_on": "Hiç abonelik kalmadı; Arroxy yine de oturum açıldığında başlıyor",
-    "usage_reports_unanswered": "Anonim kullanım raporlarına izin verilsin mi? Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Siz yanıt verene kadar hiçbir şey gönderilmez",
-    "usage_reports_uses_unanswered": "Kullanım raporları artık daha fazla bilgi içeriyor. Bunlara izin vermeye devam edilsin mi? Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez",
+    "usage_reports_unanswered": "Anonim kullanım raporlarına izin verilsin mi? Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Siz yanıt verene kadar hiçbir şey gönderilmez",
+    "usage_reports_uses_unanswered": "Kullanım raporları artık daha fazla bilgi içeriyor. Bunlara izin vermeye devam edilsin mi? Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez",
     "feedback_ask": "Arroxy'yi beğendiniz mi? {milestone} indirme tamamladınız. Neyin işe yarayıp neyin yaramadığını bize söyleyin.",
     "star_ask": "Arroxy'yi beğendiniz mi? GitHub'da vereceğiniz bir yıldız, başkalarının onu bulmasına yardımcı olur.",
-    "usage_reports_on": "Anonim kullanım raporları açık. Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez",
+    "usage_reports_on": "Anonim kullanım raporları açık. Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez",
     "download_folder_unanswered": "İndirmeler nereye kaydedilsin? Siz yanıt verene kadar her indirme, o tür dosyalar için genellikle kullandığınız klasöre gider; örneğin Videolar veya Müzik klasörüne",
-    "start_at_login_unanswered": "Oturum açtığınızda Arroxy açılsın mı? Böylece siz açmadan indirmelere devam eder ve abonelikleri denetler. Siz yanıt verene kadar oturum açıldığında başlamaz",
+    "start_at_login_unanswered": "Oturum açtığınızda Arroxy açılsın mı? Böylece indirmeleriniz siz Arroxy'yi açmadan devam eder. Siz yanıt verene kadar Arroxy, oturum açtığınızda başlamaz",
     "profile_removed_active": "{count, plural, one {# cihaz bu profili kullanıyordu ve artık {profile} profilini kullanıyor} other {# cihaz bu profili kullanıyordu ve artık {profile} profilini kullanıyor}}",
-    "profile_removed_sites": "{count, plural, one {# site bu profili hatırlıyordu, artık hatırlamıyor} other {# site bu profili hatırlıyordu, artık hatırlamıyor}}",
+    "profile_removed_sites": "{count, plural, one {# site bu profili kullanıyordu; satırı artık kapalı} other {# site bu profili kullanıyordu; satırları artık kapalı}}",
     "device_profile_removed": "Bu cihazın {profile} profili kaldırıldı; artık {now} profilini kullanıyor",
     "language_offer": "Arroxy'yi {language} dilinde ister misiniz?",
     "earlier_entries": "Düzenleme bugünden itibaren geçerli; önceki öğeler bir kez eklenebilir",
     "filter_edited": "Daha önce kabul veya reddedilen öğeler öyle kalır; liste yeniden eklenebilir",
+    "list_removed_alone": "Yalnızca liste kaldırıldı. {count, plural, one {Listedeki # indirme} other {Listedeki # indirme}} hâlâ İndirmeler ekranında",
     "choice_retired": "“{choice}” artık desteklenmiyor",
     "entry_removed": "Görevi bir sonuç vermeden kaldırıldı",
     "left_out_of_export": "Taşınabilir dışa aktarmaya dahil edilmedi: {path} olmadan var olamaz",
@@ -192,13 +200,20 @@
     "feedback_sent_without_images": "Rapor, ekran görüntülerinden {count} tanesi olmadan gönderildi: geri bildirim hizmeti bunları depolamadı",
     "update_available": "Arroxy {version} kullanılabilir; sizdeki sürüm {current}",
     "update_not_downloaded": "Arroxy {version} indirilemedi: {why, select, fetch_failed {alınamadı} corrupt {dosya sürümle eşleşmedi} not_saved {bu bilgisayara kaydedilemedi} other {{why}}}",
-    "own_tool": "Arroxy, test etmediği ve güncellemediği kendi {tool} aracınızı çalıştırıyor: bir sitedeki değişiklik, siz güncelleyene kadar indirmeleri bozabilir",
+    "own_tool": "Arroxy, kendi {tool} aracınızı güncellemez ve test etmez. Aracı güncel ve güvenli tutmak size kalmıştır: eski bir sürüm indirmeleri bozabilir.",
     "own_tool_missing": "Kendi {tool} aracınız {path} konumunda değil",
+    "route_through": "{by, select, app {Arroxy artık tüm sitelere {address} üzerinden bağlanıyor} computer {Arroxy artık bu bilgisayar gibi, {address} üzerinden bağlanıyor} other {Arroxy artık {address} üzerinden bağlanıyor}}",
     "tool_unreachable": "{tool} kurulamıyor: Arroxy bunu indiremiyor ve denemeye devam ediyor. Çevrimiçiyseniz bir VPN veya proxy gerekebilir: VPN'in sistem proxy'sini ya da TUN modunu açın veya Arroxy'de Ayarlar ekranından bir proxy ayarlayın.",
+    "tool_no_room": "{tool} kurulamıyor veya güncellenemiyor: {path} klasörünün bulunduğu sürücü dolu. Yaklaşık {missing} yer açın; ardından Arroxy bunu kendiliğinden yapar.",
     "subtitle_tracks_gone": "Seçtiğiniz bazı altyazı parçaları artık sitede yok: {tracks}",
     "only_dubbed_sound": "Tüm ses parçaları yapay zekâ ile seslendirilmiş ya da görüntüyü betimliyor, bu yüzden Arroxy ilkini aldı",
+    "subtitle_too_large": "Altyazılar transkript oluşturmak için fazla büyük",
     "one_sound_track": "{container} yalnızca bir ses parçası içerebilir, bu yüzden şu diller dışarıda bırakıldı: {languages}",
-    "started_over": "{why, select, cannot_continue {Baştan başlatıldı: site yarım kalan bir indirmeyi devam ettiremiyor} file_changed {Baştan başlatıldı: sitedeki dosya değişti} other {Baştan başlatıldı}}"
+    "sound_tracks_left_out": "{count, plural, one {Bu dosyanın # ses parçası dışarıda bırakıldı} other {Bu dosyanın # ses parçası dışarıda bırakıldı}}{named, select, all {: {languages}} some {, örneğin {languages}} none {} other {}}. {why, select, type {{container} yalnızca bir ses parçası içerebilir: hepsini korumak için M4A gibi birden fazlasını içerebilen bir dosya türü seçin} choice {Hepsini korumak için “Ses parçaları” seçeneğini “Tümü” olarak ayarlayın ve dosyayı yeniden indirin} both {Hepsini korumak için “Ses parçaları” seçeneğini “Tümü” olarak ayarlayın, {container} yalnızca bir ses parçası içerebildiğinden M4A gibi birden fazlasını içerebilen bir dosya türü seçin ve dosyayı yeniden indirin} empty {{count, plural, one {Site bu parçayı boş gönderdi} other {Site bu parçaları boş gönderdi}}} other {}}",
+    "started_over": "{why, select, cannot_continue {Baştan başlatıldı: site yarım kalan bir indirmeyi devam ettiremiyor} file_changed {Baştan başlatıldı: sitedeki dosya değişti} other {Baştan başlatıldı}}",
+    "profile_removed_lines": "{count, plural, one {“Bağlantılar için profiller” listesinin # satırı bu profili kullanıyordu; artık kapalı} other {“Bağlantılar için profiller” listesinin # satırı bu profili kullanıyordu; artık kapalılar}}",
+    "link_profiles": "Yeni: Arroxy profili kendisi seçebilir",
+    "started_over_drive": "Baştan başlatıldı: kaydedilirken dosyanın bir kısmı sürücüde kayboldu"
   },
   "hold": {
     "slot": "{resource, select, network {İndirme} probe {Sorgulama} cpu {CPU} gpu {GPU} upload {Yükleme} other {{resource}}} kapasitesinin boşalması bekleniyor",
@@ -207,16 +222,19 @@
     "no_connection": "İnternet bağlantısı bekleniyor",
     "folder_offline": "Klasör çevrimdışı",
     "folder_full": "Yer yok: {path}",
+    "drive_error": "{path} klasörünün bulunduğu sürücü bir hata bildirdi. Birazdan yeniden denenecek.",
+    "drive_writing": "{path} klasörünün bulunduğu sürücünün yazmayı bitirmesi bekleniyor. Sürücünün bağlantısını kesmeyin.",
     "same_parts": "Başka bir görev aynı sonucu oluşturuyor",
     "earlier_delivery": "Önceki dosyaları taşınana kadar bekliyor",
     "replace_unfinished": "Bu dosyadaki başka bir değişikliğin bitmesi bekleniyor",
     "day_open": "{day} tarihindeki tüm öğelerin listelenmesi bekleniyor",
-    "route_down": "Seçilen ağ rotası çalışmıyor",
+    "route_down": "{known, select, true {{address} adresindeki proxy yanıt vermiyor} other {Proxy'niz yanıt vermiyor}}",
+    "proxy_refused": "{account, select, true {{address} adresindeki proxy, kullanıcı adını ve parolayı kabul etmedi} other {{address} adresindeki proxy, kullanıcı adı ve parola istiyor}}",
     "proxy_unusable": "{why, select, socks4 {Arroxy SOCKS4 proxy'lerini desteklemiyor} kind {Arroxy bu proxy türünü desteklemiyor} unreadable {Arroxy proxy'nizin adresini okuyamıyor} other {Arroxy proxy'nizi kullanamıyor}}",
     "system_proxy_down": "Bu bilgisayarın proxy'si yanıt vermiyor",
-    "sign_in": "{why, select, sign_in {{site} için oturum açılması bekleniyor} age {Yaş kısıtlamalı: {site} sitesinde oturum açın} members {Üyelere özel: {site} sitesinde oturum açın} premium {Premium'a özel: {site} sitesinde oturum açın} private {Gizli: {site} sitesinde oturum açın} unknown {{site} için oturum açılması bekleniyor} connection {{site} için oturum açılması bekleniyor} expired {{site} için yeni bir oturum açılması bekleniyor} chosen {{site} için oturum açılması bekleniyor} own_list {{site} için oturum açılması bekleniyor} refused {{site} için tekrar oturum açılması bekleniyor} no_access {{site} için başka bir hesap bekleniyor} account_age {{site} için başka bir hesap bekleniyor} account_members {{site} için başka bir hesap bekleniyor} user_agent {{site} için tanıdığı bir tarayıcıdan oturum açılması bekleniyor} other {{site} için oturum açılması bekleniyor}}",
+    "sign_in": "{why, select, sign_in {{site} için oturum açılması bekleniyor} age {Yaş kısıtlamalı: {site} sitesinde oturum açın} members {Üyelere özel: {site} sitesinde oturum açın} premium {Premium'a özel: {site} sitesinde oturum açın} private {Gizli: {site} sitesinde oturum açın} unknown {{site} için oturum açılması bekleniyor} link_refused {{site} bu bağlantıyı reddetti} link_refused_signed_in {{site} bu bağlantıyı reddetti} connection {{site} için oturum açılması bekleniyor} expired {{site} için yeni bir oturum açılması bekleniyor} chosen {{site} için oturum açılması bekleniyor} own_list {{site} için oturum açılması bekleniyor} refused {{site} için tekrar oturum açılması bekleniyor} no_access {{site} için başka bir hesap bekleniyor} account_age {{site} için başka bir hesap bekleniyor} account_members {{site} için başka bir hesap bekleniyor} user_agent {{site} için Keşfet üzerinden oturum açılması bekleniyor} other {{site} için oturum açılması bekleniyor}}",
     "page_unread": "{site} sayfası henüz okunamıyor",
-    "turned_away": "{site} bizi içeri almadı",
+    "turned_away": "{limit, select, true {{site}, bu ağın hesap olmadan açabileceği sayfa sayısını sınırlıyor} other {{site} bizi içeri almadı}}",
     "account_check": "{site}, kimliğinizi doğrulamanızı istiyor",
     "not_yet": "{at} tarihine kadar kullanılamıyor",
     "starts_at": "Başlangıç: {at}",
@@ -229,6 +247,7 @@
     "after_trial": "Bir indirme {site} sitesini denerken bekleniyor; o geçerse bu da ardından gelir",
     "looking_up": "{site} sitesinde aynı öğe için süren başka bir sorgulama bekleniyor",
     "failing": "Art arda {times, plural, one {# kez} other {# kez}} başarısız oldu; {site} yeniden deneniyor",
+    "site_failing": "{site} indirmeleri sürekli başarısız oluyor; biri başarılı olunca devam edecekler",
     "backoff": "{site} kısa süre sonra yeniden denenecek",
     "no_answer": "{site} yanıt vermiyor",
     "link_stopped": "Bu bağlantı artık çalışmıyor",
@@ -238,12 +257,14 @@
   "trouble": {
     "failing": "{count, plural, =1 {Art arda {times, plural, one {# kez} other {# kez}} başarısız oldu; {site} yeniden deneniyor} one {{site} indirmeleri sürekli başarısız oluyor; yeniden deneniyor} other {{site} indirmeleri sürekli başarısız oluyor; yeniden deneniyor}}",
     "after_trial": "{count, plural, one {Bir indirme {site} sitesini deniyor; o geçerse diğeri de ardından gelir} other {Bir indirme {site} sitesini deniyor; o geçerse diğer # indirme de ardından gelir}}",
+    "link_refused": "{count, plural, one {{site} bu bağlantıyı reddetti} other {{site} bu bağlantıları reddetti}}",
     "link_stopped": "{count, plural, one {Bir bağlantı artık çalışmıyor} other {# bağlantı artık çalışmıyor}}"
   },
   "failure": {
     "wrong_kind": "Öğenin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok",
     "filtered_out": "Filtreler öğenin tüm parçalarını dışarıda bıraktı",
     "gone": "{site} sitesinden kaldırıldı",
+    "leads_elsewhere": "Bağlantı artık başka bir içeriğe gidiyor",
     "unsupported_link": "Hiçbir indirici bu bağlantıda bir şey bulamadı",
     "not_read": "Hiçbir indirici {site} sitesindeki bu sayfayı okuyamadı",
     "site_answered": "{site} bu indirmeyi sağlamadı",
@@ -252,6 +273,10 @@
     "pick_folder": "Bu bilgisayar bu klasörü kullanamıyor",
     "folder_not_shared": "Arroxy'nin Flatpak sürümü bu klasöre erişemiyor. Başka bir klasör seçin veya bunu paylaşın: Flatseal'de {share} konumunu Arroxy'nin “Diğer dosyalar” listesine ekleyip Arroxy'yi yeniden başlatın veya şunu çalıştırıp Arroxy'yi yeniden başlatın: {command}",
     "folder_never_shared": "Arroxy'nin Flatpak sürümü bu klasöre erişemiyor ve Flatpak bu klasörü paylaşamıyor. Başka bir klasör seçin",
+    "folder_starts_things": "Bilgisayarınız bu klasördeki dosyaları kendiliğinden açıyor, bu yüzden Arroxy oraya hiçbir şey kaydetmez. Başka bir klasör seçin",
+    "folder_arroxys_own": "Bu klasör Arroxy'nin kendisine ait, bu yüzden oraya indirme kaydedilmez. Başka bir klasör seçin",
+    "drive_failed": "Arroxy {path} konumuna kaydedemedi. Sürücüyü kontrol edip yeniden deneyin veya başka bir klasör seçin.",
+    "file_too_big": "Bu dosya, {path} klasörünün bulunduğu sürücü için çok büyük. Başka bir sürücüde bir klasör seçin.",
     "no_downloader_on_route": "Hiçbir indirici {route} üzerinden bağlanamıyor",
     "age_restricted": "{site} bunu yalnızca yaşı yeterli hesaplara gösteriyor",
     "members_only": "{site} bunu yalnızca kanalın üyelerine gösteriyor",
@@ -270,8 +295,10 @@
     "gone_or_closed": "{site} bunu göstermiyor: kaldırılmış veya bu ağdan erişime kapalı olabilir",
     "preview_only": "{site} bunun yalnızca önizlemesini verdi",
     "password_needed": "Sahibi bunu parolayla korumuş; Arroxy bu parolayı henüz giremiyor",
+    "embedded_only": "{site} bu videoyu yalnızca gömülü olduğu sayfada oynatıyor",
     "token_sign_in_not_supported_yet": "{site} sitesinde oturum açma bu sürümde desteklenmiyor: site, Arroxy'nin oturum açarken kullandığı çerezleri kabul etmiyor",
     "reddit_list_refused": "Reddit bu listeyi oturum açıkken bile göstermiyor. Top ve Best listeleri çalışıyor",
+    "whole_page_not_yet": "Arroxy henüz {site} sitesinden albümlerin veya profillerin tamamını indiremiyor",
     "share_not_followed": "Bu paylaşım bağlantısı bir gönderiye veya profile yönlendirmiyor",
     "no_files": "Bu bağlantıda indirilecek bir şey yok",
     "nothing_signed_out": "Bu bağlantıda indirilecek bir şey yok",
@@ -290,14 +317,19 @@
     "section_no_part": "Bu aralık tek başına indirilemiyor: {reason, select, no_index {site onu indirme sırasında kesilemeyen tek bir dosya olarak sunuyor} unsupported {sitenin sunma biçimi yalnızca bir kısmın indirilmesine izin vermiyor} other {{reason}}}",
     "link_not_recognized": "Arroxy bu bağlantının nereye götürdüğünü belirleyemedi. Sorun bağlantıda veya sitede değil, Arroxy'de",
     "engine_error": "{engine} başarısız oldu",
+    "kept_failing": "{others, select, true {{site} sitesinden diğer indirmeler başarılı olduğu hâlde art arda {times, plural, one {# kez} other {# kez}} başarısız oldu} other {Art arda {times, plural, one {# kez} other {# kez}} başarısız oldu}}",
     "own_tool_missing": "Kendi {tool} aracınız {path} konumunda değil",
     "subtitle_tracks_gone": "Seçtiğiniz altyazı parçaları artık sitede yok: {tracks}",
-    "started_over_often": "{why, select, cannot_continue {İndirme yarıda kesildi ve {site} yarım kalan bir indirmeyi devam ettiremiyor} file_changed {{site} sitesindeki dosya sürekli değişiyor} other {İndirme çok sık yarıda kesildi}}"
+    "started_over_often": "{why, select, cannot_continue {İndirme yarıda kesildi ve {site} yarım kalan bir indirmeyi devam ettiremiyor} file_changed {{site} sitesindeki dosya sürekli değişiyor} other {İndirme çok sık yarıda kesildi}}",
+    "no_speech": "Altyazılarda konuşma metni yok"
   },
   "extra_end": {
+    "none_found": "Bu şarkının sözleri bulunamadı",
     "dropped": "Tamamlanmadan kapattınız",
     "had": "Ana dosya zaten indirilmişti",
-    "deleted": "Ana dosya silindi"
+    "deleted": "Ana dosya silindi",
+    "no_captions": "Sitede bu öğe için altyazı yok",
+    "no_spoken_captions": "Konuşulan dilde altyazı yok"
   },
   "turned_away": {
     "filter": "“{filter}” filtresiyle elendi",
@@ -330,6 +362,7 @@
     "try_now": "Şimdi dene",
     "change_start_time": "Başlangıç saatini değiştir…",
     "limit_speed": "Hızı sınırla…",
+    "change_folder": "Klasörü değiştir…",
     "new_link": "Yeni bağlantı…",
     "cancel": "İptal",
     "retry": "Yeniden dene",
@@ -347,7 +380,7 @@
     "seed_again": "Yeniden paylaşmaya başla",
     "stop_seeding": "Paylaşmayı durdur",
     "end_recording": "Kaydı şimdi bitir",
-    "drop_extra": "{output, select, media {İndirmeyi atla} subtitles {Altyazıyı atla} thumbnail {Küçük resmi atla} description {Açıklamayı atla} metadata {Bilgi dosyasını atla} transcript {Transkripti atla} list_files {Listenin kendi dosyalarını atla} playlist {Oynatma listesi dosyasını atla} other {{output} öğesini atla}}",
+    "drop_extra": "{output, select, media {İndirme dosyasını atla} subtitles {Altyazıyı atla} thumbnail {Küçük resmi atla} description {Açıklamayı atla} metadata {Bilgi dosyasını atla} transcript {Transkripti atla} lyrics {Şarkı sözlerini atla} list_files {Listenin kendi dosyalarını atla} playlist {Oynatma listesi dosyasını atla} other {{output} öğesini atla}}",
     "discard": "Kaldır",
     "accept": "Önerilen seçeneği kullan",
     "answer": "Seç",
@@ -376,24 +409,31 @@
     "show_folder": "{path} klasörünü göster",
     "open_file": "Aç",
     "find_it": "Bul",
+    "make_transcript": "Transkript oluştur",
     "pick_result_file": "Dosyanın yerini göster",
     "use_this_file": "{path} dosyasını kullan",
     "convert_it": "Dönüştür",
+    "extract_all_tracks": "Tüm dilleri M4A olarak ayıkla",
     "trim": "Kırp",
     "extract_audio": "Sesi ayıkla",
     "convert": "Dönüştür",
     "loudness": "Ses yüksekliği",
     "change_container": "Dosya türünü değiştir",
     "embed": "Göm",
+    "get_lyrics": "Şarkı sözlerini lrclib.net'ten al",
+    "look_again": "Şarkı sözlerini yeniden ara",
+    "remove_lyrics": "Şarkı sözlerini kaldır",
+    "use_proxy": "Bu proxy'yi kullan",
+    "go_back_route": "{to, select, system {Bu bilgisayar gibi bağlan} direct {Doğrudan bağlan} proxy {{earlier} proxy'sine geri dön} other {Önceki gibi bağlan}}",
     "show_setting": "Ayarlar",
     "set_up_again": "{tool} aracını yeniden kur ve yeniden dene",
     "use_container": "{container} olarak oluştur",
-    "make_extra": "{output, select, media {İndirme dosyasını} subtitles {Altyazıları} thumbnail {Küçük resmi} description {Açıklamayı} metadata {Bilgi dosyasını} transcript {Transkripti} list_files {Listenin kendi dosyalarını} playlist {Oynatma listesi dosyasını} other {{output}}} oluştur",
+    "make_extra": "{output, select, media {İndirme dosyasını oluştur} subtitles {Altyazıları oluştur} thumbnail {Küçük resmi oluştur} description {Açıklamayı oluştur} metadata {Bilgi dosyasını oluştur} transcript {Transkripti oluştur} lyrics {Şarkı sözlerini al} list_files {Listenin kendi dosyalarını oluştur} playlist {Oynatma listesi dosyasını oluştur} other {{output} oluştur}}",
     "current_versions": "Güncel sürümleri kullan",
     "inherit_profile": "Listesinin, sitesinin veya onu ekleyen işlemin profilini kullan",
     "follow_profile": "{profile} profilini kullan",
     "start_over": "Baştan başla",
-    "rework": "{output, select, media {İndirme dosyasını} subtitles {Altyazıları} thumbnail {Küçük resmi} description {Açıklamayı} metadata {Bilgi dosyasını} transcript {Transkripti} list_files {Listenin kendi dosyalarını} playlist {Oynatma listesi dosyasını} other {{output}}} yeniden oluştur",
+    "rework": "{output, select, media {İndirme dosyasını yeniden oluştur} subtitles {Altyazıları yeniden oluştur} thumbnail {Küçük resmi yeniden oluştur} description {Açıklamayı yeniden oluştur} metadata {Bilgi dosyasını yeniden oluştur} transcript {Transkripti yeniden oluştur} lyrics {Şarkı sözlerini yeniden al} list_files {Listenin kendi dosyalarını yeniden oluştur} playlist {Oynatma listesi dosyasını yeniden oluştur} other {{output} yeniden oluştur}}",
     "undo": "Geri al",
     "apply_choices": "Yeni seçenekleri uygula",
     "save_as_profile": "Yeni profil olarak kaydet",
@@ -475,7 +515,8 @@
     "use_found_tool_and_retry": "{path} konumundaki {tool} aracınızı kullan ve yeniden dene",
     "pick_tracks_again": "Altyazıları yeniden seç",
     "use_track_languages": "Bunun yerine şu dillerdeki altyazıları kullan: {languages}",
-    "use_own_key": "Kendi {site} anahtarınızı kullan"
+    "use_own_key": "Kendi {site} anahtarınızı kullan",
+    "turn_on_link_profiles": "Dene"
   },
   "action_on": {
     "add": {
@@ -522,8 +563,8 @@
     "repeat": "Önceki bir bağlantıyla aynı indirmeye götürüyor",
     "start_fixed": "Bir aboneliğin başlangıcı asla değişmez",
     "inputs_fixed": "Bir eklemenin girdileri asla değişmez",
-    "outcome_fixed": "Yeniden oluşturma işleminin dosyaya ne yapacağı, işlem eklendiğinde belirlendi",
-    "remake_underway": "Bu dosya için başka bir yeniden oluşturma işlemi henüz bitmedi",
+    "outcome_fixed": "Bu indirmenin dosyaya ne yapacağı, eklendiğinde belirlendi",
+    "remake_underway": "Bu dosyanın yeniden oluşturulması zaten planlandı",
     "ended": "Zaten sona erdi",
     "not_ended": "Henüz sona ermedi",
     "question_pending": "Sorunun ayrıntıları hâlâ sorgulanıyor",
@@ -543,21 +584,24 @@
     "import_failed": "Önceki Arroxy'nizden hiçbir şey aktarılmadı: {why}. Yeniden deneyin veya geri kalanlardan aktarılacakları seçin",
     "feedback_not_sent": "Geri bildirim gönderilmedi ve hiçbir şey saklanmadı. {minutes, plural, =0 {Ağ bağlantısını kontrol edip yeniden deneyin} one {Yeniden denemeden önce yaklaşık # dakika bekleyin} other {Yeniden denemeden önce yaklaşık # dakika bekleyin}}",
     "language_shipped": "Arroxy zaten {language} dilinde",
-    "not_trashed": "{path} çöp kutusuna taşınamadı: {why, select, offline {bağlı olmayan bir sürücüde} refused {çöp kutusu reddetti} changed {Arroxy oluşturduktan sonra değişti ve sürücüsünün çöp kutusu onu almıyor} other {{why}}}",
+    "not_trashed": "{path} çöp kutusuna taşınamadı: {why, select, offline {bağlı olmayan bir sürücüde} refused {çöp kutusu reddetti} changed {Arroxy oluşturduktan sonra değişti ve çöp kutusu onu almıyor} other {{why}}}",
     "not_deleted": "{path} silinemedi",
-    "goes_for_good": "Devam ederseniz {path} kalıcı olarak silinir: {why, select, no_trash {sürücüsünde çöp kutusu yok} too_large {sürücüsünün çöp kutusu için çok büyük} other {{why}}}",
+    "goes_for_good": "Devam ederseniz {path} kalıcı olarak silinir: {why, select, no_trash {çöp kutusu bu klasördeki dosyaları almıyor} too_large {sürücüsünün çöp kutusu için çok büyük} other {{why}}}",
     "no_longer_applies": "Artık geçerli değil",
     "expired": "Görünümü yenileyin: Arroxy yeniden başlatıldığından o küme artık yok",
     "started": "Adımı başladı",
     "pick_refused": "Yanıt bu öğeleri belirtemez: {why, select, past_listing {bir aralık listelenenlerin ötesine uzanıyor, önce daha fazla listeleyin} range_reversed {aralık ters sırada yazılmış (örneğin 3-1), 1-3 olarak yazın} positions_change {bu listedeki konumlar her listelemede değişiyor, öğeleri kimlikleriyle belirtin} again_not_kept {“Yeniden indir”, yanıtın tutmadığı bir öğeyi belirtiyor} again_list {“Yeniden indir” bir listeyi belirtiyor, listenin öğelerini belirtin} other {{why}}}",
     "pick_both": "Yanıt bir öğeyi hem dışarıda bırakılacaklar hem de ayrıca tutulacaklar arasında gösteriyor: öğeyi bir kez belirtin",
     "links_unconfirmed": "{count, plural, one {Bu işlem # indirmenin bağlantısını gönderir} other {Bu işlem # indirmenin bağlantılarını gönderir}}: önce kullanıcıya sorun",
+    "route_unconfirmed": "Bu işlem Arroxy'nin tüm sitelere nasıl bağlandığını değiştirir ve bunu yalnızca kullanıcı seçebilir: kullanıcı {command} komutunu çalıştırabilir",
+    "reports_unconfirmed": "Bu işlem kullanım raporlarının gönderilmesine yol açabilir ve buna yalnızca kullanıcı izin verebilir: kullanıcı {command} komutunu çalıştırabilir",
     "reset_unconfirmed": "Bu işlem onaylanandan fazlasını sıfırlar: önce kullanıcıya sorun",
     "reset_part_failed": "Tamamen sıfırlanamadı: {part}. Yeniden deneyin",
     "reset_running": "Arroxy zaten sıfırlanıyor",
     "size_unconfirmed": "{paused, select, true {{known, select, true {Bu işlem {count, number} indirmeyi duraklatılmış olarak ekler} other {Bu işlem çok sayıda ya da bilinmeyen sayıda indirmeyi duraklatılmış olarak ekler}}} other {{known, select, true {Bu işlem {count, number} indirme başlatır} other {Bu işlem çok sayıda ya da bilinmeyen sayıda indirme başlatır}}}}: önce onaylayın",
-    "rework_refused": "Teslim edilen dosyadan yeniden oluşturulamaz: {why, select, not_found {dosya Arroxy'nin koyduğu yerde değil} deleted {sonucu kaldırıldı} changed {dosya o zamandan beri değişti} cut {dosya zaten kesilmiş} nothing {yeniden oluşturulacak bir şey yok} other_task {o dosyayı başka bir indirme oluşturdu} split {bölümlere ayrıldı} other {{why}}}",
+    "rework_refused": "Kendi dosyasından yeniden oluşturulamaz: {why, select, not_found {dosya Arroxy'nin koyduğu yerde değil} deleted {sonucu kaldırıldı} changed {dosya o zamandan beri değişti} unread {Arroxy dosyanın içindekilerin tamamını bilmiyor ve bilmediği kısım kaybolur} cut {dosya zaten kesilmiş} nothing {yeniden oluşturulacak bir şey yok} other_task {o dosyayı başka bir indirme oluşturdu} split {bölümlere ayrıldı} one_track {seçilen dosya türü yalnızca bir ses parçası içerebilir, bu dosyada ise birden fazla var; M4A gibi hepsini içerebilen bir tür seçin} other {{why}}}",
     "not_settable": "Buradan ayarlanamaz",
+    "no_answer_through": "{site}, {address} üzerinden de yanıt vermedi. Hiçbir şey değiştirilmedi",
     "want_in_batch": "Bir managedBy toplu işi asla istek yazmaz",
     "with_add_only": "Yalnızca onu ekleyen işlemle birlikte kaldırılır",
     "cleared_here": "Arroxy'de {site} oturumu kapatıldı: Keşfet, sitenin çerezlerini temizler",
@@ -568,6 +612,7 @@
     "not_sleeping": "Bilgisayar uyku moduna geçirilmedi: {why, select, off {“Bitince uyku moduna geç” kapalı} not_done {indirmeler tamamlanmadı} too_soon {geri sayım bitmedi} too_late {geri sayım biteli çok oldu} other {{why}}}",
     "app_only": "Bunu yalnızca Arroxy'nin çalıştığı bilgisayardaki Arroxy uygulaması gönderebilir",
     "this_device_only": "Yalnızca Arroxy'nin çalıştığı bilgisayarda ayarlanır: orada {command} komutunu çalıştırın",
+    "person_sets_tool": "{first, select, reset {Sorun kullanıcının kendi {tool} aracındaysa önce “Arroxy'nin kendi {tool} aracını kullan” seçeneğini deneyin. } again {Önce “{tool} aracını yeniden kur” seçeneğini deneyin. } none {} other {}}Kendi {tool} aracını yalnızca kullanıcı seçebilir: ondan, Arroxy'nin çalıştığı bilgisayarda Arroxy'de Ayarlar › Güncellemeler ve araçlar bölümünü açıp {offered, select, true {“{path} konumundaki {tool} aracınızı kullan”} other {“Kendi dosyamı kullan…”}} düğmesine basmasını veya {command} komutunu çalıştırmasını isteyin",
     "no_file_at": "Arroxy, {path} konumundan çerezleri okuyamıyor: {why, select, missing {orada hiçbir şey yok} not_a_file {bir dosya değil} other {{why}}}",
     "not_a_tool_file": "{path}, Arroxy'nin çalıştırabileceği bir dosya değil: {why, select, missing {orada hiçbir şey yok} not_a_file {bir dosya değil} not_executable {çalıştırılamıyor} relative {tam bir yol değil} no_ffprobe {yanında ffprobe yok} other {{why}}}",
     "part_past_end": "Parça toplam süreyi aşıyor",
@@ -580,7 +625,7 @@
     "missing": "Gerekli",
     "conflict": "Birlikte verilemez",
     "not_built": "Bu çekirdek tarafından tanınıyor, ancak henüz uygulanmadı",
-    "file_not_built": "Arroxy henüz diskten dosya alamıyor; bunun yerine bir bağlantı verin",
+    "file_not_built": "Arroxy henüz bilgisayarınızdan dosya alamıyor; bunun yerine bir bağlantı verin",
     "hotkey_os_keys": "Bu bilgisayarın kısayolu bu tuşları kullanamaz: {why, select, typing {yazı yazmak, tek başına veya Shift ile basılan tuşları kullanır} primaryAlone {diğer uygulamalar kendi komutları için Cmd veya Ctrl ile tek bir tuş kullanır} altAlone {Cmd veya Ctrl olmadan Alt veya Option karakter yazar ya da menü açar} redo {diğer uygulamalar Cmd veya Ctrl, Shift ve Z ile yineler} screenshot {macOS, Cmd, Shift ve 3, 4 veya 5 ile ekran görüntüsü alır} reopenTab {tarayıcılar kapatılan sekmeyi Cmd veya Ctrl, Shift ve T ile yeniden açar} plainPaste {diğer uygulamalar Cmd veya Ctrl, Shift ve V ile düz metin olarak yapıştırır} altGr {Windows'ta Ctrl ve Alt birlikte, AltGr gibi, karakter yazar} other {{why}}}",
     "route_address": "Arroxy'nin kullanabileceği bir proxy adresi değil ({why, select, socks4 {SOCKS4 desteklenmiyor} kind {Arroxy'nin kullandığı bir proxy türü değil} unreadable {bir adres değil} other {{why}}}); http://host:8080, socks5://host:1080 veya host:8080 gibi bir adres girin",
     "not_a_still_webp": "Animasyonsuz ve ek veri parçası olmayan, uzun kenarı en fazla {side} piksel olan durağan bir WebP değil",
@@ -620,6 +665,7 @@
     "local_unreachable": "Çekirdek bu dosyaya erişemiyor",
     "site_refused": "Arroxy {site} sitesinden indirme yapmaz",
     "not_taken": "Arroxy'nin hiçbir indiricisi bu bağlantıyı kabul etmiyor",
+    "names_list": "Bu bağlantı bir listeye gidiyor. Tek bir dosyanın veya videonun bağlantısını yapıştırın.",
     "nothing_to_change": "Bu seçenekler dosyayı olduğu gibi bırakır; değiştirmek için başka seçenekler belirleyin"
   },
   "reset": {
@@ -653,7 +699,8 @@
     "grown": "Bu arada bir şeyler değişti. Sayıları kontrol edip bir kez daha onaylayın.",
     "going": "Sıfırlanıyor. Arroxy'yi kullanmaya devam edebilirsiniz.",
     "done": "Sıfırlandı: {what}.",
-    "stayed": "Bu arada bir şeyler değiştiği için sıfırlanmadı: {what}."
+    "stayed": "Bu arada bir şeyler değiştiği için sıfırlanmadı: {what}.",
+    "cut": "Arroxy sıfırlama sırasında durdu. Sıfırlama başlamışsa Arroxy yeniden çalıştığında kendiliğinden devam eder ve bir uyarı nelerin sıfırlandığını bildirir."
   },
   "rollback": {
     "kept": "Önceki Arroxy'nizin {folder} klasöründeki ayarları, profilleri, kuyruğu, geçmişi ve oturumları bu sürümden önceki hâliyle duruyor: bu Arroxy onları yalnızca okudu. O zamandan beri burada kullandığınız bir site, orada yeniden oturum açmanızı isteyebilir",
@@ -669,13 +716,13 @@
     "brew_uninstall": "Önce {command} komutunu çalıştırın; yoksa Homebrew güncellemeleri bu sürümü geri getirir",
     "replace_app": "{file} dosyasını indirip açın ve Arroxy'yi Uygulamalar klasörüne sürükleyerek bunun yerine koyun",
     "replace_appimage": "{file} dosyasını indirin ve bu sürümün dosyası yerine onu kullanın",
-    "unpack_tarball": "{file} dosyasını indirin, bu Arroxy'nin klasörünü silin ve dosyayı o klasörün bulunduğu yere açın",
+    "unpack_tarball": "{file} dosyasını indirip yeni bir klasöre açın ve bu Arroxy yerine oradaki önceki Arroxy'nizi çalıştırın",
     "flatpak_uninstall": "{command} komutunu çalıştırın: bu Arroxy'nin Flatpak'ini kaldırır ve kaydettiği her şeyi korur",
     "flatpak_install": "{file} dosyasını İndirilenler klasörünüze indirin, ardından {command} komutunu çalıştırın",
     "flatpak_mask": "Ardından {command} komutunu çalıştırın; yoksa flatpak update bu sürümü geri getirir",
     "download": "Bu bilgisayar için önceki Arroxy'nizi {link} adresinden indirin",
     "banner": "Önceki Arroxy'niz her açılışta yeni sürümü önerir: güncelleme bandını kapatın ve “Yükle” düğmesine basmayın, yoksa bu sürüm geri gelir",
-    "remove_this": "Önceki Arroxy'niz çalışınca, bu Arroxy'nin kendi ayarlarını tuttuğu {folder} klasörünü silebilirsiniz; indirmeleriniz kalır"
+    "remove_this": "Önceki Arroxy'niz çalışınca, {folder} klasörüne sizin kaydettiğiniz her şeyi başka bir yere taşıyın. Ardından klasörü silebilirsiniz: bu Arroxy kendi ayarlarını orada tutuyordu"
   },
   "reason": {
     "layer": "{layer} kaynaklı",
@@ -700,17 +747,19 @@
     "no_chapters": "Videoda bölüm yok",
     "not_covered": "SponsorBlock bu siteyi kapsamıyor",
     "on_a_part": "Videonun bir parçası için kullanılmaz",
-    "no_cut": "Yalnızca bir parçayı veya SponsorBlock'un segmentlerini kesmek için kullanılır",
-    "no_convert_codec": "Yalnızca video kodeki AV1, H.264 veya H.265 olduğunda kullanılır",
+    "no_cut": "Yalnızca parça veya SponsorBlock segmenti keserken ya da bölümlere ayırırken kullanılır",
+    "no_convert_codec": "Yalnızca video kodeki AV1, H.264 veya H.265 olduğunda ya da bir kare hızı sınırı ayarlandığında kullanılır",
+    "no_captions": "Sitede bu öğe için altyazı yok",
+    "no_spoken_captions": "Konuşulan dilde altyazı yok",
     "list_has_files": "Listeler için kullanılmaz: her dosyanın kendi adı olmalıdır",
     "named_beside": "Burada kullanılmaz: dosya, yanına kaydedildiği dosyanın adını alır"
   },
   "editable": {
     "changes_now": "Hemen değişir",
-    "stops_step": "Hemen değişir, {step, select, probe {sorgulama} entry_probe {öğe sorgulama} screen {eleme} fetch {indirme} segments {sponsor segmenti sorgulama} pass {işleme} deliver {teslim} seed {paylaşım} other {{step}}} adımını durdurur",
+    "stops_step": "Hemen değişir ve {step, select, probe {sorgulama} entry_probe {öğe sorgulama} screen {eleme} fetch {indirme} segments {sponsor segmenti sorgulama} lyrics {şarkı sözü sorgulama} pass {işleme} deliver {teslim} seed {paylaşım} other {{step}}} adımını durdurur",
     "at_retry": "“Yeniden dene” ile uygulanır",
     "at_retry_discarding": "“Yeniden dene” ile uygulanır, indirilen kısım atılır",
-    "rework": "Teslim edilen dosyayı yeniden oluşturur",
+    "rework": "Yeniden oluşturduğunuzda dosyayı değiştirir",
     "fixed": "Değiştirilemez: {why, select, started {başladı} downloaded_part {bir kısmı indirildi} delivered {teslim edildi} outcome {dosyaya ne yapacağı eklendiğinde belirlendi} other {{why}}}"
   },
   "kind": {
@@ -748,7 +797,7 @@
     },
     "transcript": {
       "name": "Transkript",
-      "makes": "Sesten oluşturulan metin"
+      "makes": "Sitenin altyazılarından alınan konuşma metni"
     }
   },
   "need": {
@@ -764,7 +813,10 @@
     "full": "Yeterli alan yok",
     "never_seen": "Bu çekirdeğin hiç bağlı görmediği bir birimde",
     "invalid": "Bu bilgisayarın işletim sisteminin desteklemediği bir yol",
-    "not_shared": "Arroxy'nin Flatpak sürümü buna erişemiyor"
+    "not_shared": "Arroxy'nin Flatpak sürümü buna erişemiyor",
+    "starts_things": "Bilgisayarınız buradaki dosyaları kendiliğinden açıyor",
+    "arroxys_own": "Arroxy'nin kendi klasörlerinden biri",
+    "too_big": "Dosya, klasörün bulunduğu sürücü için çok büyük"
   },
   "if_stopped": {
     "checks_stop": "{count, plural, one {# abonelik, Arroxy yeniden çalışana kadar yeni videolar için kontrol edilmez} other {# abonelik, Arroxy yeniden çalışana kadar yeni videolar için kontrol edilmez}}",
@@ -821,7 +873,8 @@
   "boot_failure": {
     "database_newer": "Veritabanı daha yeni bir Arroxy sürümünden (veritabanı sürümü {schema})",
     "migration_failed": "Veritabanı güncellemesi {schema} sürümünde başarısız oldu",
-    "no_room": "Diskte Arroxy'nin veritabanını güncellemek için yeterli yer yok. Yaklaşık {missing} yer açıp yeniden deneyin. İndirmeleriniz ve ayarlarınız olduğu gibi duruyor",
+    "no_room": "Sürücüde Arroxy'nin veritabanını güncellemek için yeterli yer yok. Yaklaşık {missing} yer açıp yeniden deneyin. İndirmeleriniz ve ayarlarınız olduğu gibi duruyor",
+    "disk_full": "Arroxy'nin verilerinin bulunduğu sürücü dolu. Biraz yer açıp yeniden deneyin. İndirmeleriniz ve ayarlarınız hâlâ yerinde duruyor",
     "network_filesystem": "Veri klasörü bir ağ sürücüsünde",
     "data_folder_unwritable": "Veri klasörüne yazılamıyor",
     "database_corrupt": "Veritabanı hasarlı",
@@ -936,14 +989,16 @@
       "premium": "{site} bunu yalnızca Music Premium üyeleri için oynatıyor.",
       "private": "{site} bunu yalnızca sahibinin izin verdiği hesaplara gösteriyor. {site} sitesinde böyle bir hesapla oturum açın, indirme kendiliğinden devam eder.",
       "unknown": "Arroxy bunu oturum açmadan {site} sitesinden alamadı. {site} bunu yalnızca oturum açmış kişilere gösteriyor olabilir. {site} sitesinde oturum açın, indirme kendiliğinden devam eder.",
+      "link_refused": "Bağlantının süresi dolmuş olabilir: onu aldığınız sayfadan yenisini alın. {site} bu dosyayı yalnızca oturum açmış kişilere gösteriyorsa bunun yerine orada oturum açın, indirme kendiliğinden devam eder.",
+      "link_refused_signed_in": "Bağlantının süresi dolmuş olabilir: onu aldığınız sayfadan yenisini alın. Bu dosya için başka bir hesap gerekiyorsa bunun yerine o hesapla oturum açın.",
       "connection": "{site}, oturum açılmamışken bu bilgisayarın ağ bağlantısını geri çeviriyor. {site} sitesinde oturum açın, indirme kendiliğinden devam eder.",
       "expired": "{site} sitesindeki oturumunuzun süresi doldu. Yeniden oturum açın, indirme kendiliğinden devam eder.",
       "chosen": "{site} sitesinden oturum açarak indirmeyi seçtiniz, ancak Arroxy'de {site} için açık bir oturum yok. Oturum açın ya da bu indirmenin oturum olmadan denenmesine izin verin.",
       "own_list": "Bu, {site} sitesindeki kendi listeniz ve {site} bunu yalnızca size gösteriyor. {site} sitesinde oturum açın, indirme kendiliğinden devam eder.",
-      "refused": "{site} bunu hesabınıza göstermedi. Hesabınızın erişimi olmayabilir veya oturumunuz sona ermiş olabilir. Yeniden ya da başka bir hesapla oturum açın; indirme kendiliğinden devam eder.",
-      "no_access": "{site} sitesinde oturum açtığınız hesap bunu göremiyor. Başka bir hesapla oturum açın, indirme kendiliğinden devam eder.",
-      "account_age": "{site} bunu yalnızca yaşı yeterli hesaplara gösteriyor ve sizinki bunlardan biri değil. Yaşı yeterli bir hesapla oturum açın, indirme kendiliğinden devam eder.",
-      "account_members": "{site} bunu yalnızca kanalın üyelerine gösteriyor ve hesabınız üye değil. Üye olan bir hesapla oturum açın, indirme kendiliğinden devam eder.",
+      "refused": "{site} bunu hesabınıza göstermedi. Hesabınızın erişimi olmayabilir veya oturumunuz sona ermiş olabilir. Yeniden ya da başka bir hesapla oturum açın; indirme kendiliğinden devam eder. Hesabınızın artık erişimi varsa yeniden deneyin.",
+      "no_access": "{site} sitesinde oturum açtığınız hesap bunu göremiyor. Artık görebiliyorsa yeniden deneyin. Ya da başka bir hesapla oturum açın, indirme kendiliğinden devam eder.",
+      "account_age": "{site} bunu yalnızca yaşı yeterli hesaplara gösteriyor ve sizinki bunlardan biri değil. {site} sitesinde yaşınızı doğrulayıp yeniden deneyin. Ya da başka bir hesapla oturum açın, indirme kendiliğinden devam eder.",
+      "account_members": "{site} bunu yalnızca kanalın üyelerine gösteriyor ve hesabınız üye değil. Kanala katılıp yeniden deneyin. Ya da üye olan bir hesapla oturum açın, indirme kendiliğinden devam eder.",
       "user_agent": "{site}, tanıdığı bir tarayıcıdan oturum açılmasını istiyor. Keşfet üzerinden oturum açın, indirme kendiliğinden devam eder."
     },
     "page_unread": {
@@ -958,8 +1013,28 @@
     },
     "no_connection": "{tool} aracının indirme sunucusundan yanıt yok. Çevrimiçiyseniz bir VPN veya proxy gerekebilir: VPN'in sistem proxy'sini ya da TUN modunu açın veya Arroxy'de Ayarlar ekranından bir proxy ayarlayın.",
     "failing": "Arroxy otomatik olarak denemeye devam eder.",
+    "proxy_refused": {
+      "wrong": "Arroxy'de Ayarlar ekranındaki proxy adresinde kullanıcı adını ve parolayı düzeltin; ardından indirmeler devam eder.",
+      "missing": "Arroxy'de Ayarlar ekranındaki proxy adresinde, {address} kısmının hemen önüne kullanıcıadı:parola@ yazın.",
+      "computer_wrong": "Kullanıcı adı ve parola bu bilgisayarın kendi proxy ayarlarından geliyor. Arroxy'de Ayarlar ekranında “Proxy üzerinden” seçeneğini belirleyin ve adresi doğru kullanıcı adı ve parolayla yazın, örneğin {route, select, socks_proxy {socks5://} other {http://}}kullanıcıadı:parola@{address}.",
+      "computer_missing": "Arroxy bu bilgisayarın kullandığı kullanıcı adını ve parolayı okuyamıyor. Arroxy'de Ayarlar ekranında “Proxy üzerinden” seçeneğini belirleyin ve adresi bunlarla birlikte yazın, örneğin {route, select, socks_proxy {socks5://} other {http://}}kullanıcıadı:parola@{address}."
+    },
+    "proxy_found": {
+      "site": "{by, select, computer {Bu bilgisayar bir proxy kullanıyor ({address}).} other {Bu bilgisayarda bir proxy uygulaması çalışıyor ({address}).}} {site} sitesine ulaşmak için gerekli olabilir.",
+      "tool": "{by, select, computer {Bu bilgisayar bir proxy kullanıyor ({address}).} other {Bu bilgisayarda bir proxy uygulaması çalışıyor ({address}).}} {tool} aracının indirme sunucusuna ulaşmak için gerekli olabilir.",
+      "other": "{by, select, computer {Bu bilgisayar bir proxy kullanıyor ({address}).} other {Bu bilgisayarda bir proxy uygulaması çalışıyor ({address}).}}"
+    },
+    "site_failing": "Arroxy zaman zaman bunlardan birini kendiliğinden dener.",
     "blocked_signed_out": "Arroxy otomatik olarak yeniden dener. {site} sitesinde oturum açtıysanız ve site bunu yalnızca oturum açmış kişilere gösteriyorsa “Her zaman {site} oturumunu kullan” seçeneğini belirleyin; sonraki deneme bu oturumla yapılır. Site bu ağı reddediyorsa başka bir ağ deneyin ya da VPN'inizi kapatın veya konumunu değiştirin.",
     "blocked": "{proof, select, true {{site}, VPN'leri, proxy'leri, veri merkezlerini veya bazı ülkeleri ve gerçek bir izleyiciden geldiğini doğrulayamadığı istekleri reddedebilir. Arroxy kendiliğinden yeniden dener; site reddetmeye devam ederse başka bir ağ deneyin ya da VPN'inizi kapatın veya konumunu değiştirin.} other {{site}, VPN'leri, proxy'leri, veri merkezlerini veya bazı ülkeleri reddedebilir. Başka bir ağ deneyin ya da VPN'inizi kapatın veya konumunu değiştirin; Arroxy kendiliğinden yeniden dener.}}",
+    "cooldown": "Arroxy bekler ve kendiliğinden devam eder. Çok erken yapılan bir deneme bekleme süresini uzatır.",
+    "folder_starts_over": "Başka bir klasör seçerseniz bu indirme baştan başlar.",
+    "quota": "{site}, belirli bir sürede ne kadar sorgulama veya indirme yapabileceğinizi sınırlıyor. Site yeniden izin verdiğinde Arroxy kendiliğinden devam eder.",
+    "not_yet": "Bu henüz yayınlanmadı. Yayınlandığında Arroxy kendiliğinden indirir.",
+    "not_yet_untimed": "Arroxy kendiliğinden yeniden kontrol eder ve yayınlandığında indirir.",
+    "route_down": "Proxy'niz yanıt vermiyor. Proxy yanıt verdiğinde veya Arroxy'de Ayarlar ekranından başka bir proxy ayarladığınızda Arroxy kendiliğinden devam eder.",
+    "system_proxy_down": "Proxy yanıt verdiğinde veya bu bilgisayarın proxy ayarları değiştiğinde Arroxy kendiliğinden devam eder.",
+    "live_processing": "Yayın sona erdi; sitenin kaydı hazırlaması saatler sürebilir. Arroxy kendiliğinden yeniden kontrol eder ve kayıt hazır olduğunda indirir.",
     "no_answer": "Çevrimiçiyseniz {site} sitesine erişmek için bir VPN veya proxy gerekebilir: VPN'in sistem proxy'sini ya da TUN modunu açın veya Arroxy'de Ayarlar ekranından bir proxy ayarlayın.",
     "link_stopped": {
       "kept": "İndirilen {kept} korunuyor. Aynı dosya için yeni bir bağlantı alın; Arroxy kaldığı yerden devam eder.",
@@ -973,8 +1048,11 @@
     "server_error": "“Şimdi dene” sonuç vermedi: {site} bir hatayla yanıt verdi"
   },
   "failure_help": {
+    "leads_elsewhere": "Daha önce indirdiğiniz içerik korunur. “Baştan başla” onu siler ve bağlantının şimdi gittiği içeriği indirir. İkisine de sahip olmak için bağlantıyı yeni bir indirme olarak bir kez daha ekleyin.",
     "preview_only": "{signedIn, select, true {Oturum açtığınız hesapla yalnızca önizlemeye erişebilirsiniz. Başka bir hesapla oturum açın, ardından “Yeniden dene” düğmesine basın.} other {Tam sürüm, ücretli üyeler içindir. Üyeliğiniz varsa o hesapla oturum açın, ardından “Yeniden dene” düğmesine basın.}}",
     "not_read": "Sayfa değişmiş olabilir. Arroxy, yeni indiriciler çıktıkça bunları alır.",
+    "embedded_only": "Bunun yerine o sayfanın bağlantısını yapıştırın.",
+    "kept_failing": "{tool} güncellendiğinde Arroxy kendiliğinden yeniden dener.",
     "started_over_often": "{count, plural, one {Arroxy indirmeyi bir kez baştan başlattı. “Yeniden dene” düğmesi indirmeyi yine baştan başlatır.} other {Arroxy indirmeyi # kez baştan başlattı. “Yeniden dene” düğmesi indirmeyi yine baştan başlatır.}}"
   },
   "tried": {
@@ -1005,6 +1083,7 @@
   "tried_said": "{turn} {engine} şunu söyledi: “{said}”",
   "fix_after": {
     "hold": "Arroxy kendiliğinden yeniden kontrol eder",
+    "access": "Ardından indirmeyi yeniden deneyin",
     "failure": "Ardından indirmeyi yeniden deneyin"
   },
   "place": {
@@ -1063,6 +1142,7 @@
       "share": "Paylaşım için",
       "audio": "Yalnızca ses",
       "subtitles": "Yalnızca altyazı",
+      "transcript": "Transkript",
       "everything": "Her şey",
       "images": "Görseller",
       "documents": "Belgeler",
@@ -1090,6 +1170,11 @@
       "entries": "Bu liste ve eklediği her indirme",
       "unknown": "Bu indirme ve, bağlantısının bir liste olduğu anlaşılırsa, listenin eklediği her indirme"
     },
+    "SubtitlesWhere": {
+      "files": "Ayrı dosyalara",
+      "inside": "Videonun içine",
+      "both": "Her ikisine"
+    },
     "ChoiceKey": {
       "kind": "Ne indirilecek",
       "quality": {
@@ -1112,11 +1197,12 @@
         "languages": "Altyazı",
         "sources": "Altyazıları kim hazırladı",
         "format": "Altyazı biçimi",
-        "place": "Altyazı dosyalarının konumu",
+        "place": "Altyazı dosyalarının klasörü",
         "tracks": "Altyazı parçaları"
       },
       "embed": {
         "subtitles": "Video dosyasına gömülü altyazılar",
+        "showSubtitles": "Altyazılar açık olarak oynat",
         "chapters": "Bölümleri dosyaya ekle",
         "tags": "Etiketleri dosyaya ekle",
         "cover": "Kapağı dosyaya ekle"
@@ -1134,8 +1220,9 @@
         "thumbnail": "Küçük resmi dosya olarak kaydet",
         "description": "Açıklamayı dosya olarak kaydet",
         "nfo": "Medya sunucuları için bilgi dosyası (.nfo)",
+        "lyrics": "Şarkı sözleri",
         "playlist": "Oynatma listesi dosyası (.m3u)",
-        "transcript": "Sesten oluşturulan transkript",
+        "transcript": "Altyazılardan oluşturulan transkript",
         "listFiles": "Listenin kendi dosyaları"
       },
       "folder": "Klasör",
@@ -1185,7 +1272,10 @@
       },
       "cut": "Kesme yöntemi",
       "liveEnd": "Canlı kaydın bitiş zamanı",
-      "seedLimit": "Paylaşım süresi"
+      "seedLimit": "Paylaşım süresi",
+      "transcript": {
+        "keep": "Arama için transkripti sakla"
+      }
     },
     "ChoiceAlso": {
       "quality": {
@@ -1208,6 +1298,7 @@
       },
       "embed": {
         "subtitles": "alt yazı cc göm ekle",
+        "showSubtitles": "alt yazı cc otomatik göster varsayılan parça",
         "cover": "küçük resim fotoğraf albüm kapağı",
         "tags": "metadata meta veri sanatçı albüm",
         "chapters": "kısımlar zaman damgası"
@@ -1216,6 +1307,7 @@
         "subtitles": "alt yazı srt şarkı sözleri sözü lyrics lrc",
         "thumbnail": "kapak fotoğrafı görsel thumbnail",
         "description": "metin yazı bilgi",
+        "lyrics": "şarkı sözü söz sözler lyrics karaoke lrc",
         "transcript": "metin konuşma yazıya dök deşifre"
       },
       "folder": "konum yol dizin nereye kaydet",
@@ -1253,6 +1345,15 @@
     "UpdateCheck": {
       "current": "Güncel",
       "unanswered": "Güncellemeler denetlenemedi: hiçbir güncelleme sunucusu yanıt vermedi. Çevrimiçiyseniz VPN veya proxy gerekebilir; Arroxy kendiliğinden yeniden dener."
+    },
+    "LyricsState": {
+      "timed": "Zaman bilgisi var",
+      "plain": "Zaman bilgisi yok",
+      "instrumental": "Enstrümantal",
+      "none": "lrclib.net'te bu şarkının sözleri yok",
+      "unreachable": "Şarkı sözleri alınamadı",
+      "refused": "Arroxy şu anda lrclib.net'ten şarkı sözü almıyor",
+      "unasked": "Sorgulanmadı: şarkının adı, sanatçısı veya süresi eksik ya da şarkı bir saatten uzun"
     },
     "ToolState": {
       "ready": "Hazır",
@@ -1398,11 +1499,22 @@
       "zoom": "Yakınlaştırma",
       "language": "Dil",
       "searchEngine": "Arama motoru",
+      "downloadsSide": "İndirmeler panelinin bulunduğu taraf",
+      "downloadsPosition": "İndirmeler panelinin konumu",
       "notifications": "Arroxy'nin bana ihtiyacı olduğunda bildir",
       "clipboardWatch": "Kopyaladığım bağlantıları otomatik yapıştır",
       "hotkeyOn": "İndirme kısayolu",
       "closeToTray": "Pencere kapatıldıktan sonra indirmeye devam et",
       "activeProfile": "Yeni indirmeler için profil"
+    },
+    "TranscriptSource": {
+      "uploaded": "yükleyenin altyazıları",
+      "automatic": "sitenin otomatik altyazıları"
+    },
+    "TranscriptMissing": {
+      "no_captions": "sitede bu öğe için altyazı yok",
+      "no_spoken_captions": "konuşulan dilde altyazı yok",
+      "captions_not_sent": "site altyazılarını göndermedi; daha sonra yeniden deneyin"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "ses yüksekliği etiketlerini çıkarmak",
@@ -1437,6 +1549,7 @@
       "seeded": "{hours, plural, one {# saat boyunca} other {# saat boyunca}}",
       "days": "{days, plural, one {# gün boyunca} other {# gün boyunca}}"
     },
+    "each": "{kind, select, audio {Yalnızca ses} picture {Her video, sessiz: {cap, select, none {en iyi kalite} other {en fazla {height}p}}} other {Her video: {cap, select, none {en iyi kalite} other {en fazla {height}p}}}}",
     "ask": "Her seferinde sor",
     "on": "Açık",
     "off": "Kapalı",
@@ -1601,6 +1714,12 @@
       "balanced": "Nazikçe",
       "careful": "Çok temkinli"
     },
+    "give_up_after": {
+      "hour": "Bir saat sonra bırak",
+      "day": "Bir gün sonra bırak",
+      "week": "Bir hafta sonra bırak",
+      "never": "Denemeye devam et"
+    },
     "inherit": "Alttaki katmanların belirlediği gibi",
     "place": {
       "downloads": "İndirilenler klasörü",
@@ -1644,7 +1763,7 @@
       "always": "Her indirme için"
     },
     "route": {
-      "system": "Bu bilgisayardaki gibi",
+      "system": "Bu bilgisayar gibi",
       "direct": "Doğrudan",
       "proxy": "{url} proxy'si üzerinden"
     },
@@ -1697,12 +1816,16 @@
       "other": "Dosyalar üzerinde çalışılıyor"
     },
     "convertingTo": "Görüntü {to} kodeğine dönüştürülüyor",
+    "convertingAgain": "Daha küçük bir dosya için yeniden dönüştürülüyor",
+    "secondRun": "daha küçük bir dosya için ikinci deneme",
     "passingLeft": "{what} · {percent} · yaklaşık {left} kaldı",
     "timeLeft": "yaklaşık {left} kaldı",
     "delivering": "Klasörüne taşınıyor",
     "seeding": "Başkalarıyla paylaşılıyor",
     "segments": "Sponsor segmentleri aranıyor",
+    "lyrics": "Şarkı sözleri sorgulanıyor",
     "lookingUp": "Bağlantı sorgulanıyor",
+    "readingPost": "Gönderi okunuyor: {done} / {total}",
     "checkingLink": "Bağlantı denetleniyor",
     "kept": "{sized, select, yes {{done} / {size} korunuyor} other {{done} korunuyor}}",
     "lookedUp": "Sorgulandı, indirmeye hazır",
@@ -1734,10 +1857,12 @@
     "load_limit": "Tek seferde sorgulanan liste öğesi sayısı",
     "load_limitHint": "Bir oynatma listesinden bir kerede kaç video alınacağı: bir soru bu kadarını gösterir, bir liste taraması da bu kadarını alır.",
     "speed_limit": "Hız sınırı",
-    "speed_limitHint": "Her indirme, sınırın “Aynı anda indirme sayısı” değerine bölümü kadar hız alır.",
+    "speed_limitHint": "Her indirme, sınırın “Aynı anda indirme sayısı” değerine bölümü kadar hız alır. Arroxy'nin ve araçlarının güncellemeleri sınırlanmaz.",
     "route": "Bağlan",
     "gentle": "Siteleri yormadan indir",
     "gentleHint": "İstekler arasında daha uzun beklemek, bir sitenin sizi engelleme olasılığını azaltır.",
+    "give_up_after": "Bir indirme sürekli başarısız olursa",
+    "give_up_afterHint": "Sitenin diğer indirmeleri başarılı oluyorsa Arroxy daha erken bırakır. Çevrimdışı olmak, sürücünün dolması veya bir sitenin Arroxy'den yavaşlamasını istemesi hiçbir zaman hesaba katılmaz.",
     "sign_in_mode": "Oturum açma bilgilerinin kaynağı",
     "sign_in_use": "Oturumunuzun kullanımı",
     "cookies_file": "cookies.txt dosyası",
@@ -1760,10 +1885,10 @@
     "related_videos": "İlgili videoları göster",
     "related_videosHint": "Bir videoyu yanında başka hiçbir şey olmadan görmek için kapatın.",
     "usage_reports": "Anonim kullanım raporları gönder",
-    "usage_reportsHint": "Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez.",
-    "usage_reportsUnanswered": "Henüz yanıt vermediniz, bu yüzden hiçbir şey gönderilmiyor. Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez.",
+    "usage_reportsHint": "Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez.",
+    "usage_reportsUnanswered": "Henüz yanıt vermediniz, bu yüzden hiçbir şey gönderilmiyor. Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez.",
     "incoming_port": "Gelen bağlantı noktası",
-    "cookies_fileHint": "Bu dosyayı kullanacak şekilde ayarlanan siteler için bir tarayıcıdan dışa aktarılır.",
+    "cookies_fileHint": "Bir tarayıcıdan dışa aktarılır. Bu dosyanın seçildiği sitelerde, Keşfet'ten sonra da “Hangisi çalışırsa” seçili sitelerde kullanılır.",
     "browserHint": "Gündelik kullandığınızdan farklı bir tarayıcı profili, bu profili kullanacak şekilde ayarladığınız siteler için.",
     "encoder": "Videoyu ekran kartında dönüştür",
     "encoderHint": "Otomatik, ekran kartı Arroxy'nin testini geçtiyse onu kullanır.",
@@ -1780,7 +1905,11 @@
     },
     "library": {
       "look_in": "Arroxy'nin taşınmış dosyalar için baktığı klasörler"
-    }
+    },
+    "music_profile": "Müzik",
+    "podcasts_profile": "Podcast'ler",
+    "pictures_profile": "Yalnızca resimler",
+    "sound_profile": "Yalnızca ses"
   },
   "cli": {
     "tree": {
@@ -1790,6 +1919,7 @@
       "embeddedFrom": "gömülü videonun kaynağı: {host}; sayfanın sitesi esas alınır: {page}",
       "entryFlagsNeedList": "{flags}, listesindeki bir girdiyi belirtir: önce listeyi belirtin",
       "entryOneOf": "Girdiyi --at, --id veya --item seçeneklerinden biriyle belirtin",
+      "refAlone": "--ref bunu zaten belirtiyor: {given} yazmayın",
       "refJson": "--ref, sözleşmenin ref değerini JSON olarak alır",
       "nameFromList": "{words} adını arroxy {noun} list komutunun gösterdiği gibi belirtin",
       "listedNeedsTask": "Girdileri listeleyen sorunun ait olduğu görevi belirtin: arroxy listed list '<task>'",
@@ -1805,14 +1935,14 @@
       "addsAsk": "{label}, {size} duraklatılmış olarak ekler. Eklensin mi?",
       "addsYes": "{label}, {size} duraklatılmış olarak ekler: --yes ekleyin",
       "startsAsk": "{label}, {size} başlatır. Başlatılsın mı?",
-      "remakeAsk": "{label} dosyayı yerinde yeniden oluşturur ve eskisini çöp kutusuna taşır. Devam etmek istiyor musunuz?",
+      "remakeAsk": "{label} bu dosyayı yeniden oluşturur ve eskisini çöp kutusuna taşır. Devam etmek istiyor musunuz?",
       "forGoodAsk": "{count, plural, one {Bu dosya} other {Bu # dosya}} kalıcı olarak silinsin mi? {count, plural, one {Dosya geri getirilemez.} other {Dosyalar geri getirilemez.}}",
       "remakeNotBuilt": "{label} dosyanın kendisini henüz değiştiremiyor: {why}",
       "startsYes": "{label}, {size} başlatır: --yes ekleyin",
       "howManyBad": "--how-many girdi sayısı olarak 1 veya daha fazlasını ya da all değerini alır; {given} olmaz",
       "needsFlag": "{label} için --{flag} gerekli",
       "choiceTaken": "{action}: {flags} burada {count, plural, one {bir seçenektir ve yalnızca --set ile yazılır} other {seçeneklerdir ve yalnızca --set ile yazılır}}: --set {first}='<'JSON value'>'",
-      "startAtExpected": "02:00 veya 2026-12-08 02:00 gibi, bu bilgisayarın saatine göre bir zaman; hemen başlatmak için none",
+      "startAtExpected": "02:00 veya {day} 02:00 gibi, bu bilgisayarın saatine göre henüz gelmemiş bir zaman; hemen başlatmak için none",
       "speedLimitExpected": "5M veya 500K gibi 0'dan büyük bir hız; sınır olmaması için none",
       "cantSupply": "{label}, bu CLI'ın sağlayamadığı bir değer gerektiriyor ({missing}): CLI'ı güncelleyin",
       "nothingToSet": "Ayarlanacak bir şey yok",
@@ -1829,13 +1959,15 @@
       "figureUnknown": "Boyutlar belirleniyor…",
       "setupLine": "{at} {tool} {version} ({kind}): {outcome}, {tries, plural, one {# indirme} other {# indirme}}, {seconds} sn{error, select, none {} other {; son hata: {error}}}",
       "held": "(şimdi değil: {why})",
-      "leftOut": "({count, plural, one {# indirme dışarıda kalır: dosyası için başka bir yeniden oluşturma işlemi henüz bitmedi} other {# indirme dışarıda kalır: dosyaları için başka yeniden oluşturma işlemleri henüz bitmedi}})",
+      "leftOut": "({count, plural, one {# indirme dahil edilmez: dosyasının yeniden oluşturulması zaten planlandı} other {# indirme dahil edilmez: dosyalarının yeniden oluşturulması zaten planlandı}})",
       "reachesNone": "{verb} şu anda hiçbir indirmeyi kapsamaz.",
       "passOutput": {
         "subtitles": "Altyazı dosyalarını yaz",
         "thumbnail": "Küçük resmi oluştur",
+        "transcript": "Transkripti yaz",
         "description": "Açıklamayı yaz",
         "metadata": "Medya sunucuları için bilgi dosyasını yaz",
+        "lyrics": "Şarkı sözlerini kaydet",
         "list_files": "Listenin kendi dosyalarını oluştur",
         "list_nfo": "Listenin bilgi dosyasını yaz",
         "list_image": "Listenin görselini oluştur"
@@ -1864,7 +1996,11 @@
       "keyFromStdin": "Anahtarı istemek yerine stdin'den okur",
       "keyNone": "Anahtar verilmedi: istemde yazın ya da --stdin ile aktarın",
       "keyOnCommandLine": "Anahtar hiçbir zaman komut satırına yazılmaz, çünkü kabuk geçmişi ve işlem listeleri onu saklar: anahtarı | ile standart girdiye aktarın veya istemde yazın: {command}",
+      "firstFix": "önce: {fix}",
       "ownKey": "ya da kendi anahtarınızı kullanın: {command}",
+      "hitsMore": "+{count} tane daha: {command}",
+      "transcript": "transkript: {from}, oluşturulma: {made}{current, select, yes {} other { (aramada kullanılan değil)}}",
+      "noTranscript": "transkript yok: {why} (denetlenme: {at})",
       "settingValue": "değer: {value}",
       "shipped": "Arroxy'nin varsayılan değeri",
       "setHidden": "ayarlı (sizin değeriniz, gösterilmiyor)",
@@ -1961,7 +2097,7 @@
     "feedback": {
       "showHeading": "feedback: bir rapor, yazdıklarınızın yanında şunları içerir",
       "showPlatform": "Arroxy {app}, {os} {release} {arch}, dil {language}",
-      "sites": "Son indirmeleriniz: {sites}",
+      "sites": "Tanılama bilgilerinde adı geçen siteler: {sites}",
       "anotherSite": "başka bir site",
       "showDiagnostics": "tanılama bilgileri, arroxy feedback send --no-diagnostics kullanılmadıkça gönderilir:",
       "noAddress": "Bu Arroxy geri bildirimi kendisi gönderemez. Bunun yerine GitHub'da bildirin (hesap gerekir): {link}",
@@ -2039,7 +2175,8 @@
       "title": "{version} sürümündeki yenilikler",
       "otherLanguage": "Arroxy'nin {asked} dilinde notu yok, bu yüzden notlar {shown} dilinde gösteriliyor.",
       "none": "Bu Arroxy, {version} için kendi notlarını içermiyor.",
-      "page": "Sürümün tamamını anlatan sayfa: {page}"
+      "page": "Sürümün tamamını anlatan sayfa: {page}",
+      "offered": "Güncellediğinizde {version} sürümüyle gelecek yenilikler:"
     },
     "vote": {
       "showHeading": "oylar: bu Arroxy örneğinin geliştiricilerinden istedikleri",
@@ -2118,7 +2255,7 @@
       "setOther": "eşleşen her {noun}",
       "skipped": "atlandı: {why}",
       "inDownloads": "İndirmeler ekranındaki kopya: {show}",
-      "remakeUnderway": "hâlâ süren yeniden oluşturma işlemi: {show}",
+      "remakeUnderway": "onu yeniden oluşturan indirme: {show}",
       "readAgain": "yeniden okuyun: {command}",
       "addAnyway": "yine de duraklatılmış olarak eklemek için --yes ile yeniden çalıştırın",
       "startAnyway": "yine de başlatmak için --yes ile yeniden çalıştırın",
@@ -2150,7 +2287,9 @@
       "stillGoing": "Hâlâ sürüyor: bekleme zaman aşımına uğradı",
       "doneTask": "{had, select, true {{title}: zaten vardı, bu yüzden hiçbir şey yeniden indirilmedi} other {{title}}}",
       "moreFiles": "{count, plural, one {ve # dosya daha} other {ve # dosya daha}}",
-      "allDone": "{listed, select, yes {{count, plural, one {Toplam # tamamlandı: {command}} other {Toplam # tamamlandı: {command}}}} other {{count, plural, one {Toplam # tamamlandı} other {Toplam # tamamlandı}}}}",
+      "inFolder": "{known, select, yes {{count, plural, one {{folder} içinde {size}} other {{folder} içindeki # klasörde {size}}}} other {{count, plural, one {Tek klasörde {size}} other {# klasörde {size}}}}}",
+      "hadOfThem": "{count, plural, one {Bunlardan # tanesi zaten sizde vardı, bu yüzden yeniden indirilmedi} other {Bunlardan # tanesi zaten sizde vardı, bu yüzden yeniden indirilmedi}}",
+      "noticeCount": "{count, plural, one {Bunlardan # tanesi: {words}} other {Bunlardan # tanesi: {words}}}",
       "taskRef": "görev {id}",
       "continuesTask": "{sized, select, yes {Görev {id} devam ediyor: aynı dosya, {done} / {size} korunuyor} other {{known, select, yes {Görev {id} devam ediyor: aynı dosya, {done} korunuyor} other {Görev {id} devam ediyor: aynı dosya}}}}",
       "anotherFile": "{sized, select, yes {Bu başka bir dosya: bunun boyutu {size}, {id} numaralı görevin dosya boyutu {yours}. Hiçbir şey değiştirilmedi.} other {Bu başka bir dosya. Hiçbir şey değiştirilmedi.}}",
@@ -2158,6 +2297,8 @@
       "linkNotWorking": "Bu bağlantı çalışmadı. Hiçbir şey değiştirilmedi.",
       "linkCannotContinue": "Bu bağlantının yönlendirdiği site yarım kalan bir indirmeyi sürdüremiyor. Hiçbir şey değiştirilmedi.",
       "startOverWith": "indirilen kısmı silip dosyanın tamamını bu bağlantıdan indirin: {command}",
+      "lastLink": "{why, select, another_file {{sized, select, yes {Son denenen bağlantı başka bir dosyaya ait: onun boyutu {size}, sizinkinin boyutu {yours}} other {Son denenen bağlantı başka bir dosyaya ait}}} cannot_continue {Son denenen bağlantı, yarım kalan bir indirmeyi sürdüremeyen bir siteden} other {Son denenen bağlantı çalışmadı}}",
+      "startOverTells": "{known, select, yes {indirilen {kept} silinir} other {indirilen kısım silinir}} ve dosyanın tamamı son denenen bağlantıdan indirilir",
       "sameItemAs": "{why}, tıpkı {entry} numaralı girdi gibi",
       "notSet": "ayarlanmamış",
       "isSet": "{name} ayarlı",
@@ -2189,12 +2330,14 @@
       "listingMore": "(listenin devamı alınıyor)",
       "listingStopped": "(listeleme durdu: {why})",
       "haveIt": "(sizde var)",
+      "haveItAt": "(sizde var: {path})",
       "preselectedMark": "(önceden seçili)",
       "restPreselected": "{how, select, upTo {{known, select, true {Henüz listelenmemiş {count, plural, one {diğer {entryWord, select, videos {videodan} tracks {şarkıdan} posts {gönderiden} other {öğeden}}} other {diğer # {entryWord, select, videos {videodan} tracks {şarkıdan} posts {gönderiden} other {öğeden}}}} en fazla {kept, number} tanesi önceden seçili} other {Listenin henüz listelenmemiş geri kalanından en fazla {kept, number} tanesi önceden seçili}}} all {{known, select, true {Henüz listelenmemiş {count, plural, one {diğer {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} other {öğe}}} other {diğer # {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} other {öğe}}}} önceden seçili} other {Listenin henüz listelenmemiş geri kalanı önceden seçili}}} other {{known, select, true {Henüz listelenmemiş {count, plural, one {diğer {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} other {öğe}}} other {diğer # {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} other {öğe}}}} önceden seçili değil} other {Listenin henüz listelenmemiş geri kalanı önceden seçili değil}}}}",
       "answeringAdds": "Yanıtı şu hâliyle vermek {size} duraklatılmış olarak ekler{ask, select, true {: --yes ekleyin} other {}}",
       "answeringStarts": "Yanıtı şu hâliyle vermek {size} başlatır{ask, select, true {: --yes ekleyin} other {}}",
       "asks": "görev {id} soruyor:",
       "asksNothing": "görev {id} bir şey sormuyor",
+      "waitsToAsk": "görev {id} sorusunu henüz soramıyor: {why}",
       "lookingUp": "görev {id}: soru sorabilmek için önce bağlantıyı sorguluyor",
       "whichEntries": "Hangi {entryWord, select, videos {videolar} tracks {şarkılar} posts {gönderiler} other {öğeler}} indirilsin",
       "howManyEntries": "Kaç tane indirilsin",
@@ -2233,7 +2376,7 @@
       "pipeLinks": "--from - yönlendirilen bağlantıları okur, örneğin: cat links.txt | arroxy add --from -",
       "cantReadFile": "{from} okunamıyor: bağlantı içeren bir dosya ya da yönlendirilen bağlantılar için - belirtin",
       "hostsMore": "{hosts}, {count, plural, one {# site daha} other {# site daha}}",
-      "startAtExpected": "02:00 veya 2026-12-08 02:00 gibi, bu bilgisayarın saatine göre bir zaman",
+      "startAtExpected": "02:00 veya {day} 02:00 gibi, bu bilgisayarın saatine göre henüz gelmemiş bir zaman",
       "speedExpected": "5M, 500K veya 1.5G gibi, saniyedeki bayt cinsinden bir hız",
       "timeoutExpected": "30s, 10m veya 1h30m gibi bir süre",
       "allSitesNeedsFrom": "--all-sites, bağlantı listesi içeren bir dosyayı belirten --from ile birlikte kullanılır",
@@ -2246,7 +2389,7 @@
       "hadLinks": "Bu bağlantılardan {count, plural, one {# tanesinin} other {# tanesinin}} yönlendirdiği içerik zaten sizde",
       "inDownloadsLinks": "{count, plural, one {Bu bağlantılardan # tanesi zaten İndirmeler ekranında: {command} veya --again ile yeniden ekleyin} other {Bu bağlantılardan # tanesi zaten İndirmeler ekranında, ilki: {command} veya --again ile yeniden ekleyin}}",
       "addedOutcome": "{outcome, select, partial {{count, plural, one {# indirme eklendi; geri kalanı dışarıda bırakıldı} other {# indirme eklendi; geri kalanı dışarıda bırakıldı}}} existing {Zaten bir abonelik: seçenekleri güncellendi} refused {Hiçbir şey eklenmedi} other {{count, plural, one {# indirme eklendi} other {# indirme eklendi}}}}",
-      "profile": "profil: {profile} ({from, select, download {bu indirme için seçildi} site {{site} sitesinin profili} other {profiliniz}})",
+      "profile": "profil: {why}",
       "output": "{output, select, media {indirme} metadata {bilgi dosyası} list_files {listenin kendi dosyaları} playlist {oynatma listesi dosyası} other {{fallback}}}: {path}",
       "unreadUnknown": "{fields}: Arroxy bağlantıyı sorguladığında belli olur",
       "unsaid": "bağlantı: {images, select, yes {tek öğe mi yoksa galeri mi} other {tek video mu yoksa liste mi}} olduğu belli değil. Arroxy sorguladığında anlaşılacak",
@@ -2269,18 +2412,35 @@
       "none": "Hiçbir sitenin kendine ait oturumu veya profili yok",
       "every": "Arroxy'nin oturum açabileceği tüm siteleri görmek için: {command}",
       "signedIn": "{when} {source} üzerinden oturum açıldı",
+      "maybeVisit": "Çerezlerin kaynağı: {source}",
       "expired": "{site}, Arroxy'nin oturumunu kapattı. Yeniden oturum açın.",
       "notSignedIn": "Oturum açık değil",
       "ownSource": "{source} üzerinden oturum",
       "ownUse": "{use, select, needed {yalnızca gerektiğinde} better {daha iyi bir dosya için de} always {her indirmede} other {{use}}}",
       "profile": "profil {profile}"
+    },
+    "links": {
+      "heading": "Bir bağlantının alacağı profil: ona uyan ilk satırın profili",
+      "oneProfile": "Her bağlantı aynı profili alır; diğer satırlar saklanır",
+      "sites": "Siteler",
+      "kinds": "Bağlantı türleri",
+      "rest": "Diğer tüm bağlantılar",
+      "only": "Bu profil indirecek bir şey bulamazsa",
+      "value": "{state, select, off {{profile}, kapalı} asks {Kapalı: Arroxy, {profile} profilini kullanmak yerine size sorar} other {{profile}}}",
+      "how": "Bir satırı değiştirmek için: {set} veya {off}",
+      "howBack": "Satırları yeniden kullanmak için: {all}",
+      "restStays": "Bu satır her zaman açıktır. Başka bir profil atamak için: {command}",
+      "staysOff": "Yalnızca sitelere ait satırlar kaldırılabilir; bu satırı kapatmak için: {command}",
+      "noLine": "{line} için ayrı bir satır yok. Eklemek için: {command}"
     }
   },
   "refusal": {
     "unsupported": "Bu çekirdek bazı adları tanımıyor: çekirdek daha eski ya da bir ad yanlış yazılmış",
     "invalid": "Bazı değerleri bu çekirdek kabul etmiyor",
     "not_built": "Bu çekirdek bunu henüz sunmuyor",
-    "stale": "Son gördüğünüzden beri değişti; yeniden bakın"
+    "stale": "Son gördüğünüzden beri değişti; yeniden bakın",
+    "server_unconfirmed": "Bu işlem, bu Arroxy'nin daha önce hiç kullanmadığı bir sunucuyu kullanır ve buna yalnızca kullanıcı izin verebilir: kullanıcı, bunun için verilen komutu çalıştırabilir. Komut verilmemişse çağrı bir komuta sığmayacak kadar uzundur: kullanıcı Arroxy penceresinden o sunucuya bir indirme kaydedebilir, ardından çağrıyı yeniden gönderebilirsiniz",
+    "disk_full": "Arroxy'nin verilerinin bulunduğu sürücü dolu; bu yüzden bu kaydedilemedi. Biraz yer açıp yeniden deneyin."
   },
   "takes": {
     "number": "bir sayı",
@@ -2327,5 +2487,15 @@
     "at_most_one_of": "{names} arasından en fazla biri",
     "field_or_part": "{fields} alanlarından biri ya da noktalı bir yolla bunlardan birinin bir parçası, örneğin {example}",
     "exactly_one_of": "şunlardan tam olarak biri: {names}"
+  },
+  "profileFrom": {
+    "download": "{profile}, bu indirme için seçildi",
+    "site": "{profile}, {site} için profiliniz",
+    "music": "{profile}, çünkü bu bir müzik bağlantısı",
+    "podcasts": "{profile}, çünkü bu bir podcast",
+    "yours": "{profile}, diğer her şey için profiliniz",
+    "pictures": "{profile}, çünkü yalnızca resimler var",
+    "sound": "{profile}, çünkü yalnızca ses var",
+    "every": "{profile}, tüm bağlantılar için profiliniz"
   }
 }

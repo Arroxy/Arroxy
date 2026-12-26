@@ -107,14 +107,21 @@ export const markOverlay = () => {
   subscribe(mark);
 };
 
-/** Room for the window's buttons over what has no row of its own at the top, such as first start: it moves the window, and is nothing in a browser. */
-export const TopStrip = () => (
+/**
+ * Room for the window's buttons over what has no row of its own at the top,
+ * such as the startup screen: it moves the window, and is nothing in a
+ * browser.  `children` stand in its middle, between the buttons at either end,
+ * so they must be narrow; it is as tall as they are where that is more.
+ */
+export const TopStrip = ({ children }: { children?: ReactNode }) => (
   <div
     className={cn(
-      "top-row top-strip h-(--buttons-height) shrink-0 [--top-row-height:0px]",
+      "top-row top-strip flex shrink-0 justify-center [--top-row-height:var(--buttons-height)]",
       useContext(Top)?.start && "top-row-start",
     )}
-  />
+  >
+    {children}
+  </div>
 );
 
 /** Gives a row that can wrap taller than the rest a ref: while it does, every row at the main area's top is as tall, and what lies under them starts there. */

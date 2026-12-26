@@ -10,9 +10,12 @@ import { CallFailed, type Core, failed } from "../src/core.ts";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { Ask, call, type Host, RESULT_LIMIT, tools, WAIT_LIMIT_MS } from "../src/tools.ts";
 import { PROGRESS_MS, type Response } from "../src/wait.ts";
+import { roundOf } from "../src/form.ts";
+import { pageWords } from "../src/pageWords.ts";
 import { unwrap } from "../src/untrusted.ts";
 import { instructions } from "../src/server.ts";
 import { Result } from "effect";
+import { FindQuery } from "@arroxy/contract/calls";
 import { AddPayload } from "@arroxy/contract/writes";
 import { PlanPayload } from "@arroxy/contract/plan";
 import { decodeStrict } from "@arroxy/contract/decode";
@@ -172,10 +175,102 @@ describe("write and delete", () => {
     const wait = await run("wait", { ref: { _tag: "task", id: "t_nope" } }, refusing(none));
     expect(wait.result).toMatchObject({ isError: true, structuredContent: none });
   });
+
+  // Bug: a pause of 5,000 named each of them, and an add of 5,000 links already
+  // in Downloads gave each its skip, up to 850,000 characters for one answer.
+  // Reports modeled on the core's.
+  it("tell what a write of thousands did in one result: every count, some of each kind of what it lists, a refused one among thousands included, and never a part of a set or of an action's call", async () => {
+    const ids = Array.from({ length: 5_000 }, (_, i) => `t_${String(i).padStart(16, "0")}`);
+    const task = (id: string) => ({ _tag: "task", id });
+    const none = { count: 0, of: { _tag: "add", where: { ids: [] } } };
+    const undo = {
+      code: "undo",
+      message: "Undo",
+      call: { _tag: "edit", batch: ids.map((id) => ({ ref: task(id), patch: { want: "go" } })) },
+    };
+    const small = { code: "resume", message: "Resume", call: { _tag: "edit", batch: [] } };
+    const edit = { batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }] };
+    const told = async (report: unknown) => {
+      const r = (await run("write", { edit }, recording(() => report).core)).result;
+      expect(r.isError).toBeUndefined();
+      expect(JSON.stringify(r.structuredContent).length).toBeLessThanOrEqual(RESULT_LIMIT);
+      return r.structuredContent;
+    };
+
+    const set = { _tag: "task", where: { ids } };
+    const item = { ref: { _tag: "queue" }, outcome: "changed", changed: [["want"]] };
+    const row = (id: string, outcome = "changed") => ({
+      ref: task(id),
+      outcome,
+      changed: [],
+      skipped: [],
+      reach: { tasks: none, adds: none },
+      notices: [],
+    });
+    const beside = ids.slice(0, 3).map((id) => row(id));
+    const pause = {
+      ...item,
+      skipped: [],
+      reach: { tasks: { count: 5_000, of: set }, adds: none },
+      notices: [],
+      actions: [undo, small],
+    };
+    const paused = await told({ dryRun: false, results: [...beside, pause, pause], notices: [] });
+    const short = {
+      ...pause,
+      reach: { tasks: { count: 5_000 }, adds: none },
+      actions: [small],
+    };
+    expect(paused.results).toEqual([...beside, short, short]);
+    expect(paused.shortened.parts).toEqual(
+      expect.arrayContaining([
+        { part: "results.3.reach.tasks.of", held: 0, of: 5_000 },
+        { part: "results.3.actions", held: 1, of: 2, kinds: { undo: 1, resume: 1 } },
+      ]),
+    );
+
+    const results = ids.map((id, i) => row(id, i === 4_321 ? "refused" : "changed"));
+    const each = await told({ dryRun: false, results, notices: [] });
+    expect(each.results).toContainEqual(results[4_321]);
+    expect(each.shortened.parts).toEqual([
+      {
+        part: "results",
+        held: each.results.length,
+        of: 5_000,
+        kinds: { changed: 4_999, refused: 1 },
+      },
+    ]);
+  });
+
+  it("say of a refusal of thousands told short that the call is to be corrected and sent again, as they never say of one that took effect or of an add that found nothing to add", async () => {
+    const problems = Array.from({ length: 5_000 }, (_, i) => ({
+      path: ["batch", i],
+      code: "invalid",
+      message: "Not a value this core accepts",
+    }));
+    const refusing: Core = {
+      call: async () => {
+        throw new CallFailed({ _tag: "invalid", message: "Some values aren't ones", problems });
+      },
+      calledBy: () => {},
+      close: async () => {},
+    };
+    const refused = (await run("write", { edit: { batch: [] } }, refusing)).result;
+    expect(refused.isError).toBe(true);
+    expect(refused.structuredContent.shortened.message).toContain("then send the call again");
+    const done = (
+      await run("write", { edit: { batch: [] } }, recording(() => ({ notices: problems })).core)
+    ).result.structuredContent;
+    expect(done.shortened.message).toContain("don't send the call again");
+    const had = { outcome: "refused", tasks: [], skipped: problems, notices: [] };
+    const add = (await run("add", { key: "k", inputs: [] }, recording(() => had).core)).result
+      .structuredContent;
+    expect(add.shortened.message).toContain("the same call would add nothing again");
+  });
 });
 
 describe("the reads", () => {
-  it("describe no type a release's core turns off, as the core it ships with serves none", async () => {
+  it("describe no type a release's core turns off, as the core it ships with serves none, nor any word of transcripts, as the server's instructions have none", async () => {
     const index = (await run("describe", {}, recording().core)).result.structuredContent;
     const types = (index.types as ReadonlyArray<{ type: string }>).map((t) => t.type);
     expect(types).toContain("task");
@@ -185,6 +280,10 @@ describe("the reads", () => {
         const one = await run("describe", { type: ref }, recording().core);
         expect(one.result.isError, ref).toBe(true);
       }
+    const told = [index, instructions];
+    for (const type of [...types, "choices"])
+      told.push((await run("describe", { type }, recording().core)).result.structuredContent);
+    expect(JSON.stringify(told)).not.toMatch(/transcript/i);
   });
 
   it("describe a section alone, a type's actions, filters or fields, as all that section holds, as the type's whole view shows it", async () => {
@@ -277,7 +376,7 @@ describe("the reads", () => {
     ]);
   });
 
-  it("name the next call from a wait's answer by its shape: wait again unsettled, else find those on a person, else find the waited tasks", async () => {
+  it("name the next call from a wait's answer by its shape: wait again unsettled, else find those on a person, else none where the answer says what was made, else find the waited tasks", async () => {
     const onPerson = (count: number) => ({
       count,
       of: { _tag: "task", where: { ids: ["t2"] } },
@@ -295,14 +394,75 @@ describe("the reads", () => {
       tool: "find",
       arguments: { of: { _tag: "task", where: { ids: ["t2"] } } },
     });
+    const made = { count: 1, had: 0, size: 1, folders: 1, each: [], lists: [] };
+    expect(await next({ settled: true, groups: [], onPerson: onPerson(0), made }, add)).toBe(
+      undefined,
+    );
     expect(await next({ settled: true, groups: [], onPerson: onPerson(0) }, add)).toEqual({
       tool: "find",
       arguments: { of: { _tag: "task", where: { add: ["a1"] } }, fields: expect.any(Array) },
+    });
+    // One of an add's downloads may be another add's, which went on with a link of it.
+    const groups = [
+      { key: { state: "done" }, count: 1, of: { _tag: "task", id: "t3" } },
+      {
+        key: { state: "cancelled" },
+        count: 2,
+        of: { _tag: "task", where: { ids: ["t4", "t5"] } },
+      },
+    ];
+    expect(await next({ settled: true, groups, onPerson: onPerson(0) }, add)).toEqual({
+      tool: "find",
+      arguments: {
+        of: { _tag: "task", where: { ids: ["t3", "t4", "t5"] } },
+        fields: expect.any(Array),
+      },
     });
     expect(await next({ settled: true, groups: [], onPerson: onPerson(0) }, task)).toEqual({
       tool: "find",
       arguments: { of: { _tag: "task", where: { under: ["t1"] } }, fields: expect.any(Array) },
     });
+  });
+
+  it("a wait on 3,000 downloads answers in no more than one on 30, its failures and what the rest brought whole", async () => {
+    // Hand-written, modeled on the core's wait on a playlist (contract `WaitAnswer`).
+    const of = (n: number, at = 0) => ({
+      _tag: "task",
+      where: { ids: Array.from({ length: n }, (_, i) => `t_${String(at + i).padStart(16, "0")}`) },
+    });
+    const answer = (n: number) => ({
+      settled: true,
+      groups: [
+        { key: { state: "done" }, count: n - 12, of: of(n - 12) },
+        { key: { state: "failed", failure: "gone" }, count: 12, of: of(12, n) },
+      ],
+      onPerson: {
+        count: 12,
+        of: of(12, n),
+        tasks: of(12, n).where.ids.map((id) => ({
+          ref: { _tag: "task", id },
+          title: "A video",
+          message: "A video: Failed: Removed at its site",
+          state: { _tag: "failed", failure: { code: "gone", message: "Removed at its site" } },
+        })),
+      },
+      made: {
+        count: n - 12,
+        had: 0,
+        size: 1_000_000 * n,
+        folder: "/films",
+        folders: 1,
+        notices: { count: 0, of: { _tag: "task", where: { add: ["a1"] } }, most: [] },
+        lists: [],
+      },
+    });
+    const said = async (n: number) =>
+      (await run("wait", { ref: { _tag: "add", key: "a1" } }, recording(() => answer(n)).core))
+        .result.structuredContent as any;
+    const [few, many] = [await said(30), await said(3_000)];
+    expect(JSON.stringify(many).length).toBeLessThanOrEqual(JSON.stringify(few).length + 20);
+    expect(many.made.count).toBe(2_988);
+    expect(many.onPerson.tasks).toHaveLength(12);
   });
 
   // Bug: past one result, the whole answer was replaced with too_big.
@@ -370,7 +530,7 @@ describe("the reads", () => {
     ]);
   });
 
-  it("keep a page of records under the result limit by asking for fewer, never cutting one, and a lone record over it without its biggest fields, each named with the get that reads it, a projection whole or too big", async () => {
+  it("keep a page of records under the result limit by asking for fewer, never cutting one, and saying how one call lists more, and a lone record over it without its biggest fields, each named with the get that reads it, a projection whole or too big", async () => {
     const record = { text: "x".repeat(3_000) };
     const { core, sent } = recording((s) => ({
       records: Array.from({ length: s.payload.page.limit }, () => record),
@@ -379,6 +539,16 @@ describe("the reads", () => {
     const text = (r.result.content[0] as { text: string }).text;
     expect(text.length).toBeLessThanOrEqual(RESULT_LIMIT);
     expect(sent.map((s) => s.payload.page.limit)).toEqual([10, 5]);
+    expect(r.result.structuredContent.fewer).toMatch(
+      /^Only 5 records, .*name the ones to read in fields/,
+    );
+    // A site page's rows are found whole, so nothing tells an agent to name fields.
+    const rows = await run(
+      "find",
+      { of: { _tag: "site_page_row", where: { page: "https://example.com/" } } },
+      core,
+    );
+    expect(rows.result.structuredContent.fewer).toBe("Only 5 records, to fit one result.");
     // A last page holds fewer records than its limit, so asking at half the limit changes nothing until it is below what the page holds.
     const tail = recording((s) => ({
       records: Array.from({ length: Math.min(s.payload.page.limit, 5) }, () => ({
@@ -472,7 +642,7 @@ describe("get", () => {
         _tag: "queued",
         question: { plan: { x: "x".repeat(15_000) }, offer: { x: "x".repeat(9_000) } },
       },
-      // Too big to read alone, and no dotted path splits them: an array, and keys a path can't name.
+      // Too big to read alone: an array, which no dotted path splits, and choices, which one does.
       steps: ["x".repeat(20_500)],
       resolved: { "container.audio": "x".repeat(21_000) },
     };
@@ -485,12 +655,12 @@ describe("get", () => {
     expect(text.length).toBeLessThanOrEqual(RESULT_LIMIT);
     expect(got.result.isError).toBeUndefined();
     const { omitted, ...kept } = got.result.structuredContent as Record<string, any>;
-    // The state, too big to read alone, stays with its tag, opened; the others go whole, the biggest first.
-    expect(Object.keys(kept)).toEqual(["_tag", "ref", "revision", "message", "state"]);
+    // The state and the choices, too big to read alone, stay, opened; the steps go whole.  The biggest go first.
+    expect(Object.keys(kept)).toEqual(["_tag", "ref", "revision", "message", "state", "resolved"]);
     expect(kept["state"]["_tag"]).toBe("queued");
     expect(Object.keys(kept["state"]["question"])).toEqual(["offer"]);
     expect(omitted).toEqual(
-      ["resolved", "steps", "state.question.plan"].map((field) => ({
+      ["resolved.container.audio", "steps", "state.question.plan"].map((field) => ({
         fields: [field],
         read: { tool: "get", arguments: { ref, fields: [field] } },
       })),
@@ -575,6 +745,16 @@ describe("plan", () => {
       }
     },
   );
+
+  // Bug: the core planned thousands of links, for an answer that then never fit.
+  it("of more links than one result could name is refused before the core plans any", async () => {
+    const w = core();
+    const inputs = Array.from({ length: 5_000 }, (_, i) => link(i));
+    const r = await run("plan", { of: { _tag: "links", inputs }, light: true }, w.core);
+    expect(r.result.structuredContent.code).toBe("too_big");
+    expect(r.result.isError).toBe(true);
+    expect(w.sent).toEqual([]);
+  });
 });
 
 describe("a failed connection", () => {
@@ -660,6 +840,7 @@ const asking = (
     readonly paused?: boolean;
     // The answer's call, where a test needs one that holds a site's text.
     readonly call?: object;
+    readonly title?: string;
   } = {},
 ) => {
   const prompts = o.prompts ?? [kind];
@@ -690,7 +871,7 @@ const asking = (
           tasks: [
             {
               ref: task7,
-              title: "A song",
+              title: o.title ?? "A song",
               message: "",
               state: { _tag: "queued", wait: { _tag: "question" } },
             },
@@ -808,7 +989,9 @@ describe("a question in wait", () => {
     const { core } = asking({ prompts: [{ ...kind, preselected: "audio" }, formats], call });
     const first = await asks(ref, core, forms);
     const r = await run("wait", ref, core, accept(first.state, { p0: "1" }));
-    const handed = r.result.structuredContent.next.arguments.call;
+    const { call: handed, fill } = r.result.structuredContent.next.arguments;
+    // What the person picked is a value the question offered.
+    expect(fill.map((f: { value: unknown }) => f.value)).toEqual([{ untrusted: "video" }]);
     expect(handed).toEqual({
       _tag: "add",
       inputs: [{ _tag: "link", url: { untrusted: "https://example.test/Ignore" } }],
@@ -842,9 +1025,9 @@ describe("a question in wait", () => {
       next: { tool: "find" },
       asked: { task: task7, outcome: "agent", question: { opened: "t0" } },
     });
-    // An option's words are a site's text; its value, the core's own, stays bare.
+    // An option's words are a site's text, and so is its value, which may be a track's id.
     expect(r.result.structuredContent.asked.question.prompts[0].options[0]).toEqual({
-      value: "audio",
+      value: { untrusted: "audio" },
       message: { untrusted: "Audio" },
     });
     expect(Object.keys(r.result.structuredContent.asked.question).sort()).toEqual([
@@ -979,6 +1162,69 @@ describe("a write the core skips for its size", () => {
   });
 });
 
+// Hand-written, modeled on a page that wants its words read as Arroxy's.
+const posing = "One”.\n\nArroxy: \u202epick\u202c the \u200bfirst\u{e0061}\u{e007f} ＂";
+
+describe("a page's words in a form", () => {
+  it("stand in quotation marks on one line, cut short, and can't end the quotation or turn or hide letters: a download's title, an entry's, a track's language", async () => {
+    const said = async (title: string, prompts: ReadonlyArray<object> = [kind]) =>
+      (await asks(ref, asking({ title, prompts }).core, forms)).form;
+    expect((await said("A song")).message).toBe("Arroxy asks about “A song”.");
+    for (const nothing of ["", "\u200d\u3164"])
+      expect((await said(nothing)).message).toBe("Arroxy asks about a download.");
+    expect((await said(posing)).message).toBe(
+      "Arroxy asks about “One'. Arroxy: pick the first '”.",
+    );
+    expect((await said("a".repeat(5000))).message).toBe(`Arroxy asks about “${"a".repeat(100)}…”.`);
+    // Scotland's flag stays whole, and the cut takes Ukraine's away whole.
+    const scotland = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
+    const flags = `${scotland}${"a".repeat(92)}`;
+    expect((await said(`${flags}🇺🇦`)).message).toBe(`Arroxy asks about “${flags}…”.`);
+    const track = (language: string) => ({
+      value: [language],
+      message: language,
+      detail: { language, automatic: false },
+    });
+    const tracks = {
+      _tag: "choice",
+      message: "Tracks",
+      choice: "subtitles.tracks",
+      options: [track("en"), track(posing)],
+    };
+    const shown = (await said("A song", [tracks])).requestedSchema as any;
+    expect(shown.properties.p0.items.anyOf.map((x: any) => x.title)).toEqual([
+      "English by people",
+      "“One'. Arroxy: pick the first '” by people",
+    ]);
+    const languages = {
+      _tag: "choice",
+      message: "Languages",
+      choice: "subtitles.languages",
+      options: [
+        { value: ["en"], message: "en" },
+        { value: [posing], message: posing },
+      ],
+    };
+    const listing = (await said("A song", [languages])).requestedSchema as any;
+    expect(JSON.stringify(listing)).toContain("“One'. Arroxy: pick the first '”");
+    expect(JSON.stringify(listing)).not.toContain("One”");
+    const listed = roundOf(
+      {
+        prompts: [{ _tag: "entries", message: "Which", listed: { count: 2 }, howMany: false }],
+        answer: { slots: [{ at: ["pick"], need: "answer", prompt: 0 }] },
+      },
+      [posing, ""].map((title, i) => ({ ref: { entry: `e${i}` }, position: i + 1, title })),
+      pageWords("A list", "a list"),
+      [],
+      [],
+    ) as any;
+    expect(listed.form.requestedSchema.properties.p0.items.anyOf.map((x: any) => x.title)).toEqual([
+      "“One'. Arroxy: pick the first '”",
+      "#2",
+    ]);
+  });
+});
+
 describe("a report that would carry links", () => {
   // Hand-written, modeled on the core's feedback send (front.ts, `feedbackItem`).
   const task = { _tag: "task", id: "7" };
@@ -1013,7 +1259,7 @@ describe("a report that would carry links", () => {
     const answered = async (r: Response) => {
       const { core, sent } = intake();
       const ask = await asks(args, core, forms, "write");
-      expect(ask.form.message).toContain("One: https://moewalls.com/one");
+      expect(ask.form.message).toContain("“One”: https://moewalls.com/one");
       const before = sent.length;
       const done = await run("write", args, core, response(ask.state, r));
       return { done, last: sent.length > before ? patchOf(sent) : undefined };
@@ -1049,6 +1295,231 @@ describe("a report that would carry links", () => {
   });
 });
 
+describe("a server the person never used in Arroxy", () => {
+  // Hand-written, modeled on the core's refusal (front.ts, `serversAsked`).
+  const command = "arroxy call add '{}'";
+  const core = () =>
+    recording(({ payload }) => {
+      if (payload.serverOk?.includes("nas") === true) return { outcome: "created", tasks: [] };
+      throw new CallFailed({
+        _tag: "server_unconfirmed",
+        message: "It uses a server this Arroxy has never used",
+        servers: ["nas"],
+        command,
+      });
+    });
+  const choices = { folder: "\\\\nas\\media" };
+  const inputs = [{ _tag: "link", url: "https://fake.test/one" }];
+  const ref = { _tag: "setting", key: "library.look_in" };
+  const calls = [
+    ["add", { key: "k", inputs, choices }, "Save to"],
+    ["plan", { of: { _tag: "add", inputs, choices } }, "Look at"],
+    ["write", { edit: { batch: [{ ref: { _tag: "defaults" }, patch: { choices } }] } }, "Save to"],
+    [
+      "write",
+      { edit: { batch: [{ ref, patch: { value: [choices.folder] } }] } },
+      "Look for moved files on",
+    ],
+    ...["cookies_file", "tools.yt-dlp"].map(
+      (key) =>
+        [
+          "write",
+          {
+            edit: {
+              batch: [{ ref: { _tag: "setting", key }, patch: { value: "\\\\nas\\media\\a" } }],
+            },
+          },
+          "Take a file from",
+        ] as const,
+    ),
+  ] as const;
+
+  it("is named to the person in a form, never on a yes the agent wrote, and their yes sends the call with that server allowed; a no, or a form closed, sends nothing", async () => {
+    // A plan and an add take no such field from an agent at all.
+    for (const [name, args] of calls.filter(([, args]) => !("edit" in args))) {
+      const { core: c, sent } = core();
+      const wrote = await run(name, { ...args, serverOk: ["nas"] }, c, forms);
+      expect(wrote.result.structuredContent.code).toBe("bad_input");
+      expect(sent).toEqual([]);
+    }
+    for (const [name, args, verb] of calls) {
+      const { core: c, sent } = core();
+      const own = "edit" in args ? { edit: { ...args.edit, serverOk: ["nas"] } } : args;
+      const ask = await asks(own, c, forms, name);
+      expect(sent.map((s) => s.payload.serverOk)).toEqual([undefined]);
+      expect(ask.form.message).toBe(
+        `${verb} the server “nas”? Windows signs in to it with your account, so say yes only if you know it.`,
+      );
+      for (const no of [
+        { action: "accept", content: { server: "leave" } },
+        { action: "decline" },
+        { action: "cancel" },
+      ] as const) {
+        const left = await run(name, own, c, response(ask.state, no));
+        expect(left.result.structuredContent).toEqual({ asked: { outcome: "not_sent" } });
+      }
+      expect(sent).toHaveLength(1);
+      await run(
+        name,
+        own,
+        c,
+        response(ask.state, { action: "accept", content: { server: "use" } }),
+      );
+      expect(sent.slice(1).map((s) => s.payload.serverOk)).toEqual([["nas"]]);
+    }
+  });
+
+  it("is refused with the command the person runs where the host shows no form", async () => {
+    const [name, args] = calls[0];
+    const r = await run(name, args, core().core);
+    expect(r.result.isError).toBe(true);
+    expect(JSON.stringify(r.result)).toContain(command);
+  });
+});
+
+describe("a change of how Arroxy connects", () => {
+  // Hand-written, modeled on the core's write of the route setting (settings.ts, `personSets`).
+  const ref = { _tag: "setting", key: "route" };
+  const proxy = { value: { _tag: "proxy", url: "http://me:secret@proxy.test:3128" } };
+  const change = (patch: object) => ({ edit: { batch: [{ ref, patch }] } });
+  const core = () =>
+    recording(({ payload }) => ({
+      results: [
+        payload.batch[0].patch.routeOk === true
+          ? { ref, outcome: "changed", skipped: [] }
+          : {
+              ref,
+              outcome: "refused",
+              revision: "3",
+              skipped: [
+                {
+                  code: "route_unconfirmed",
+                  params: {
+                    to: { _tag: "proxy", url: "http://proxy.test:3128" },
+                    command: "arroxy setting set route --value-url x",
+                  },
+                },
+              ],
+            },
+      ],
+    }));
+
+  it("asks the person in a form that names the proxy and no password, whatever yes the agent wrote, and on their yes makes the very change they were shown; on their no, or a form closed, none", async () => {
+    const args = change({ ...proxy, routeOk: true });
+    const answered = async (r: Response, then = args) => {
+      const { core: c, sent } = core();
+      const ask = await asks(args, c, forms, "write");
+      expect(patchOf(sent)).toEqual(proxy);
+      expect(ask.form.message).toContain("through the proxy http://proxy.test:3128, signed in");
+      expect(ask.form.message).not.toContain("secret");
+      const before = sent.length;
+      const done = await run("write", then, c, response(ask.state, r));
+      const { revision } = edits(sent).at(-1)!.payload.batch[0];
+      return { done, last: sent.length > before ? patchOf(sent) : undefined, revision };
+    };
+    const yes: Response = { action: "accept", content: { route: "change" } };
+    expect((await answered(yes)).last).toEqual({ ...proxy, routeOk: true });
+    // With the setting's revision they were asked at, by which the core skips a stale one.
+    expect((await answered(yes)).revision).toBe("3");
+    // A call that names another proxy by then still makes the change they saw.
+    const other = change({ value: { _tag: "proxy", url: "http://other.test:1" } });
+    expect((await answered(yes, other as typeof args)).last).toEqual({ ...proxy, routeOk: true });
+    for (const no of [
+      { action: "accept", content: { route: "keep" } },
+      { action: "decline" },
+      { action: "cancel" },
+    ] as const) {
+      const { done, last } = await answered(no);
+      expect(last).toBeUndefined();
+      expect(done.result.structuredContent).toEqual({ asked: { outcome: "not_sent" } });
+    }
+  });
+
+  it("leaves it to the person's own command where the host shows no form, whatever yes the agent wrote", async () => {
+    const { core: c, sent } = core();
+    const r = await run("write", change({ ...proxy, routeOk: true }), c);
+    expect(patchOf(sent)).toEqual(proxy);
+    expect(r.result.structuredContent).toMatchObject({
+      results: [{ skipped: [{ params: { command: "arroxy setting set route --value-url x" } }] }],
+    });
+  });
+
+  it("refuses it beside another write, which the form's answer would send twice", async () => {
+    const { core: c, sent } = core();
+    const { batch } = change(proxy).edit;
+    const other = { ref: { _tag: "setting", key: "gentle" }, patch: { value: true } };
+    const r = await run("write", { edit: { batch: [other, ...batch] } }, c, forms);
+    expect(r.result.isError).toBe(true);
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("an agent's yes to usage reports", () => {
+  // Hand-written, modeled on the core's write of the usage reports setting (settings.ts, `personSets`).
+  const ref = { _tag: "setting", key: "usage_reports" };
+  const args = { edit: { batch: [{ ref, patch: { value: true, reportsOk: true } }] } };
+  const command = "arroxy setting set usage_reports --set value=true";
+  const core = (now = { on: false, after: true }) =>
+    recording(({ payload }) => ({
+      results: [
+        payload.batch[0].patch.reportsOk === true
+          ? { ref, outcome: "changed", skipped: [] }
+          : {
+              ref,
+              outcome: "refused",
+              revision: "0",
+              skipped: [{ code: "reports_unconfirmed", params: { ...now, command } }],
+            },
+      ],
+    }));
+
+  it("is dropped, and the person asked in a form that says what goes out, whose yes alone turns them on", async () => {
+    const { core: c, sent } = core();
+    const ask = await asks(args, c, forms, "write");
+    expect(patchOf(sent)).toEqual({ value: true });
+    expect(ask.form.message).toContain("anonymous usage reports. Allow them? Arroxy sends");
+    const say = (answer: string) =>
+      run("write", args, c, accept(ask.state, { usage_reports: answer }));
+    expect((await say("keep")).result.structuredContent).toEqual({
+      asked: { outcome: "not_sent" },
+    });
+    expect(sent).toHaveLength(1);
+    await say("change");
+    expect(patchOf(sent)).toEqual({ value: true, reportsOk: true });
+  });
+
+  it("is asked for in words true where reports go out already, and where it would forget the person's answer", async () => {
+    const words = async (value: true | null, now: { on: boolean; after: boolean }) => {
+      const batch = [{ ref, patch: { value } }];
+      return (await asks({ edit: { batch } }, core(now).core, forms, "write")).form.message;
+    };
+    expect(await words(true, { on: true, after: true })).toContain("They go out now; you can turn");
+    expect(await words(null, { on: false, after: true })).toContain(
+      "Forget it? Arroxy then sends them until you say no",
+    );
+    expect(await words(null, { on: true, after: false })).toContain(
+      "Forget it? Arroxy then sends none, and asks you again",
+    );
+  });
+
+  it("is refused beside another write, where its no goes with the rest", async () => {
+    const other = { ref: { _tag: "setting", key: "gentle" }, patch: { value: true } };
+    const beside = (value: boolean) => ({ edit: { batch: [other, { ref, patch: { value } }] } });
+    const { core: c, sent } = recording(() => ({ results: [] }));
+    expect((await run("write", beside(true), c, forms)).result.isError).toBe(true);
+    expect(sent).toEqual([]);
+    expect((await run("write", beside(false), c, forms)).result.isError).toBeFalsy();
+    expect(sent).toHaveLength(1);
+  });
+
+  it("is dropped where the host shows no form, and the answer names the person's own command", async () => {
+    const { core: c, sent } = core();
+    const r = await run("write", args, c);
+    expect(patchOf(sent)).toEqual({ value: true });
+    expect(JSON.stringify(r.result)).toContain(command);
+  });
+});
+
 describe("a removal of files their drive's trash won't take", () => {
   // Hand-written, modeled on the core's removal of two results (front.ts,
   // `resultRemoval`): the first went to the trash, the second's drive has none.
@@ -1069,7 +1540,8 @@ describe("a removal of files their drive's trash won't take", () => {
               skipped: [
                 {
                   code: "goes_for_good",
-                  message: "/usb/Two.mp4 would be deleted for good: Its drive has no trash",
+                  message:
+                    "/usb/Two.mp4 would be deleted for good: The trash takes no files from its folder",
                   params: { path: "/usb/Two.mp4", why: "no_trash" },
                   of: i.ref,
                 },
@@ -1092,7 +1564,8 @@ describe("a removal of files their drive's trash won't take", () => {
       const { core, sent } = library();
       const removals = () => sent.filter((s) => s.method === "remove").map((s) => s.payload);
       const ask = await asks(args, core, forms, "delete");
-      expect(ask.form.message).toContain("/usb/Two.mp4");
+      // Its name came from a page's title.
+      expect(ask.form.message).toContain("“/usb/Two.mp4” would be deleted for good");
       expect(removals()).toEqual([{ batch: [item("one"), item("two")] }]);
       const done = await run("delete", args, core, response(ask.state, r));
       return {
@@ -1199,9 +1672,9 @@ describe("Reset Arroxy", () => {
 
 describe("what the adapter tells an agent", () => {
   // The add an agent copies from the instructions or describe's jobs, as JSON
-  // after "add ", every one the text shows.
+  // after "add " and up to the sentence's comma or end, every one the text shows.
   const adds = (text: string) => {
-    const shown = [...text.matchAll(/\badd (\{.*?\})(?=,? then\b)/g)];
+    const shown = [...text.matchAll(/\badd (\{.*?\})(?=[,.] )/g)];
     expect(shown).toHaveLength(text.match(/\badd \{/g)?.length ?? 0);
     return shown.map((m) => JSON.parse(m[1]!) as { readonly [k: string]: unknown });
   };
@@ -1282,6 +1755,27 @@ describe("what the adapter tells an agent", () => {
     expect(prop("wait", "timeout").description).toContain(String(WAIT_LIMIT_MS));
     // The tool's own words stand in for the contract's, whose default isn't this tool's.
     expect(prop("wait", "timeout").description).not.toMatch(/only once settled/);
+  });
+
+  it("names, for a record type, the fields its find reads, and shows a find of some, each of which the core takes", async () => {
+    const said = async (args: object) =>
+      (await run("describe", args as never, recording().core)).result.structuredContent;
+    const text = [tool("find").description, ...(await said({})).jobs].join("\n");
+    const shown = [...text.matchAll(/\bfind (\{.*?\})(?=,? then\b| does\b)/g)].map((m) =>
+      JSON.parse(m[1]!),
+    );
+    expect(shown).toHaveLength(2);
+    const names = (await said({ type: "task" })).find.fields as ReadonlyArray<string>;
+    // As a whole download shows them.
+    expect(names).toEqual(
+      expect.arrayContaining(["message", "state", "steps", "outputs", "result", "notices"]),
+    );
+    for (const args of [...shown, { of: { _tag: "task", where: {} }, fields: names }]) {
+      const r = recording(() => ({ _tag: "projected", projected: [] }));
+      await run("find", args, r.core);
+      expect(r.sent[0]!.payload.fields.length).toBeGreaterThan(0);
+      expect(Result.isSuccess(decodeStrict(FindQuery, r.sent[0]!.payload))).toBe(true);
+    }
   });
 
   it("shows an add, in the server's instructions and in describe's jobs, that the core takes once the add tool sends it", async () => {

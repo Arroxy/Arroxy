@@ -1,0 +1,202 @@
+// The settings an agent changes only with the person's yes: how Arroxy
+// connects (`route`), and whether usage reports go out (`usage_reports`).
+// The core skips an agent's change of one without that yes, under a code and
+// a patch key of the setting's own (settings.ts, `personSets`), and the yes is
+// the person's, never the agent's: the adapter drops one the agent wrote,
+// always.  Where the host shows forms it asks them itself; elsewhere the skip
+// names the command the person runs.
+
+import { usageReportsSend } from "@arroxy/contract/values";
+import type { Ask, Response } from "./wait.ts";
+import { unwrap } from "./untrusted.ts";
+
+type Obj = { readonly [k: string]: unknown };
+interface Route {
+  readonly _tag: string;
+  readonly url?: string;
+}
+interface PersonSetting {
+  /** The patch key that is the person's yes, and the code of the skip without it. */
+  readonly yes: string;
+  readonly skip: string;
+  /** The value an agent sets without that yes, if there is one. */
+  readonly free?: unknown;
+  /** What a call of its own is for. */
+  readonly doing: string;
+  /** The form's question, of the change `patch` makes and what the skip says of it. */
+  readonly asks: (patch: Obj, params: Obj) => string;
+  readonly title: string;
+  readonly answers: (patch: Obj) => readonly [change: string, keep: string];
+}
+
+const askedRoute = (to: Route | undefined, account: boolean) =>
+  to === undefined
+    ? "Go back to how it connected before?"
+    : to._tag === "proxy"
+      ? `Send everything through the proxy ${to.url}${account ? ", signed in to it with the account the agent gave" : ""}? Whoever runs it sees which sites Arroxy goes to.`
+      : to._tag === "direct"
+        ? "Connect directly, through no proxy? Sites then see your own address."
+        : "Connect the way this computer does? Where it has no proxy set, sites see your own address.";
+
+// It says what goes out in the words the core asks a person with.  Where
+// reports go out already, leaving things as they are doesn't stop them, so it
+// says what does.
+const askedReports = (patch: Obj, params: Obj): string => {
+  const asks =
+    patch["value"] !== true
+      ? `forget your answer about anonymous usage reports. Forget it? Arroxy then ${params["after"] === true ? "sends them until you say no" : "sends none, and asks you again"}.`
+      : params["on"] === true
+        ? "say yes for you to anonymous usage reports. Allow them? They go out now; you can turn them off in Arroxy's settings."
+        : "turn on anonymous usage reports. Allow them?";
+  return `An AI agent asks to ${asks} ${usageReportsSend}.`;
+};
+
+const settings: { readonly [key: string]: PersonSetting } = {
+  route: {
+    yes: "routeOk",
+    skip: "route_unconfirmed",
+    doing: "change how Arroxy connects",
+    asks: (patch, params) =>
+      `An AI agent asks to change how Arroxy connects to every site. ${askedRoute(
+        params["to"] as Route | undefined,
+        String((patch["value"] as Partial<Route> | null | undefined)?.url).includes("@"),
+      )}`,
+    title: "How Arroxy connects",
+    answers: () => ["Change it", "Keep it as it is"],
+  },
+  usage_reports: {
+    yes: "reportsOk",
+    skip: "reports_unconfirmed",
+    free: false,
+    doing: "allow usage reports",
+    asks: askedReports,
+    title: "Usage reports",
+    answers: (patch) =>
+      patch["value"] === true
+        ? ["Allow", "Don't change it"]
+        : ["Forget my answer", "Keep my answer"],
+  },
+};
+
+const keyOf = (item: Obj | undefined): string | undefined => {
+  const ref = item?.["ref"] as Obj | undefined;
+  const key = ref?.["_tag"] === "setting" ? ref["key"] : undefined;
+  return typeof key === "string" && Object.hasOwn(settings, key) ? key : undefined;
+};
+const batchOf = (payload: Obj): ReadonlyArray<Obj> =>
+  Array.isArray(payload["batch"]) ? (payload["batch"] as ReadonlyArray<Obj>) : [];
+
+/** `payload` without a yes to a change of such a setting that the agent wrote itself. */
+export const noOwnSettingYes = (payload: Obj): Obj =>
+  !batchOf(payload).some(keyOf)
+    ? payload
+    : {
+        ...payload,
+        batch: batchOf(payload).map((item) => {
+          const key = keyOf(item);
+          const patch = item["patch"];
+          if (key === undefined || typeof patch !== "object" || patch === null) return item;
+          const { yes } = settings[key]!;
+          return {
+            ...item,
+            patch: Object.fromEntries(Object.entries(patch).filter(([k]) => k !== yes)),
+          };
+        }),
+      };
+
+/**
+ * What `payload` does to such a setting beside another write, for the words that
+ * refuse it; none where that needs no yes.  A form for it comes back as the
+ * whole call again, which would make the other write twice.
+ */
+export const settingAmongOthers = (payload: Obj): string | undefined => {
+  const batch = batchOf(payload);
+  if (batch.length < 2) return undefined;
+  for (const item of batch) {
+    const s = settings[keyOf(item) ?? ""];
+    const value = (item["patch"] as Obj | undefined)?.["value"];
+    if (s !== undefined && (s.free === undefined || value !== s.free)) return s.doing;
+  }
+  return undefined;
+};
+
+interface Skipped {
+  readonly key: string;
+  readonly params: Obj;
+  readonly revision?: unknown;
+}
+
+/**
+ * The change of such a setting the core skipped: which, what the skip says of
+ * it, and the setting's revision then; none for any other report.
+ */
+export const settingSkip = (report: Obj): Skipped | undefined => {
+  for (const r of (report["results"] as ReadonlyArray<Obj> | undefined) ?? [])
+    for (const s of (r["skipped"] as ReadonlyArray<Obj> | undefined) ?? []) {
+      const key = Object.keys(settings).find((k) => settings[k]!.skip === s["code"]);
+      if (key !== undefined)
+        return { key, params: unwrap(s["params"] ?? {}) as Obj, revision: r["revision"] };
+    }
+  return undefined;
+};
+
+/**
+ * The form that puts the change `payload` makes to the person, and what comes
+ * back with their answer: the very change they were shown, and the setting's
+ * revision then.
+ */
+export const settingForm = (
+  { key, params, revision }: Skipped,
+  payload: Obj,
+): readonly [form: Ask["form"], state: Obj] => {
+  const patch = (batchOf(payload)[0]!["patch"] ?? {}) as Obj;
+  const { asks, title, answers } = settings[key]!;
+  const [change, keep] = answers(patch);
+  return [
+    {
+      message: asks(patch, params),
+      requestedSchema: {
+        type: "object",
+        properties: {
+          [key]: {
+            type: "string",
+            title,
+            oneOf: [
+              { const: "change", title: change },
+              { const: "keep", title: keep },
+            ],
+          },
+        },
+        required: [key],
+      },
+    },
+    { setting: key, patch, revision },
+  ];
+};
+
+/** Whether that form was the one asked. */
+export const askedSetting = (state: unknown): boolean => {
+  const key = (state as { readonly setting?: unknown } | undefined)?.setting;
+  return typeof key === "string" && Object.hasOwn(settings, key);
+};
+
+/**
+ * `payload` with the change the person was shown and their yes to it,
+ * whatever the call holds by now, and skipped as `changed_since` where the
+ * setting has changed since they were asked; none when they kept it as it is or
+ * closed the form, which sends nothing.
+ */
+export const answeredSetting = (payload: Obj, state: unknown, r: Response): Obj | undefined => {
+  const { setting, patch, revision } = state as {
+    readonly setting: string;
+    readonly patch: Obj;
+    readonly revision?: unknown;
+  };
+  if (r.action !== "accept" || r.content?.[setting] !== "change") return undefined;
+  const change = {
+    ref: { _tag: "setting", key: setting },
+    ...(revision === undefined ? {} : { revision }),
+    patch: { ...patch, [settings[setting]!.yes]: true },
+  };
+  return { ...payload, batch: [change] };
+};

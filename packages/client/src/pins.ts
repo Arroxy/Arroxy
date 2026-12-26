@@ -23,19 +23,24 @@ export const pinnedFor = (kind: unknown, pins: Pins): ReadonlyArray<Key> => {
   return [...starting, ...(added as ReadonlyArray<Key>)];
 };
 
+const whereSubtitlesGo: ReadonlyArray<string> = ["extras.subtitles", "embed.subtitles"];
+
 /**
  * The setting's value once `choice` is pinned or unpinned in the editor of
  * downloads that make `kind`.  It holds everywhere: one pinned while editing
  * a video is pinned for audio too.  Unpinning one the person had pinned only
- * takes that back, so another kind that starts with it keeps it.
+ * takes that back, so another kind that starts with it keeps it.  The two
+ * choices that say where subtitles go are one pin, as they are one row.
  */
 export const withPin = (
   pins: Pins,
   { choice, on, kind }: { readonly choice: Key; readonly on: boolean; readonly kind: unknown },
 ): NonNullable<Pins> => {
   const starts = everydayChoices(kind).includes(choice);
-  const pinned = (pins?.pinned ?? []).filter((k) => k !== choice);
-  const unpinned = (pins?.unpinned ?? []).filter((k) => k !== choice);
+  const same = (k: string) =>
+    k === choice || (whereSubtitlesGo.includes(k) && whereSubtitlesGo.includes(choice));
+  const pinned = (pins?.pinned ?? []).filter((k) => !same(k));
+  const unpinned = (pins?.unpinned ?? []).filter((k) => !same(k));
   return on
     ? { pinned: starts ? pinned : [...pinned, choice], unpinned }
     : { pinned, unpinned: starts ? [...unpinned, choice] : unpinned };

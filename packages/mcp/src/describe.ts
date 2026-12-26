@@ -93,11 +93,17 @@ export const index = (view: SchemaView): Obj => ({
   ],
 });
 
-/** A type's view: its `find` filters and sorts, its record's fields and its actions. */
+/**
+ * A type's view: its `find` filters, sorts and the names its `fields` takes,
+ * the fields an edit of its record writes, and its actions.
+ */
 const typeView = (t: TypeInfo): Obj => ({
   type: t.type,
   ...(t.description === undefined ? {} : { description: t.description }),
-  find: t.filters === undefined ? false : { filters: t.filters.map(brief), sorts: t.sorts },
+  find:
+    t.filters === undefined
+      ? false
+      : { filters: t.filters.map(brief), sorts: t.sorts, fields: t.reads },
   creates: t.creates,
   variants: t.variants.map((v) => ({
     ref: v.ref.map(brief),
@@ -182,6 +188,13 @@ export const describeType = (
   }
   const fields = section === "filters" ? (t.filters ?? []) : t.variants.flatMap((v) => v.spec);
   const f = fields.find((x) => x.key === key);
+  // A name a find reads is listed as its `fields` too, and is no field an
+  // edit writes, which is all this path narrows.
+  if (f === undefined && section === "fields" && t.reads.includes(key))
+    return {
+      error: `${key} is a name find takes in its fields, not a field an edit writes; describe tells more of those alone`,
+      allowed: fields.map((x) => x.key),
+    };
   if (f === undefined)
     return nothing(
       section === "filters" ? "filter" : "field",

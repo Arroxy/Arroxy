@@ -32,6 +32,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   device: "A device",
   schema: "The contract this core serves",
   thumbnail: "An item's thumbnail",
+  lyrics: "A song's lyrics, from its file",
   search: "Search results",
   channel: "A channel's page",
   playlist: "A playlist's page",
@@ -51,7 +52,8 @@ export const tagMessages: { readonly [tag: string]: string } = {
   import: "What old Arroxy's settings and profiles would become here",
   rollback: "How to go back to old Arroxy from this install",
   reset_arroxy: "What Reset Arroxy would put back",
-  notes: "What changed in the running version and in each release since the one last seen",
+  notes:
+    "What changed in the running version and in each release since the one last seen, and what an offered update brings",
   absent: "No record has this key",
   // values
   link: "A link",
@@ -91,7 +93,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   links: "Links a client picked out of a text",
   sample: "A sample offer for a library type",
   input: "The offer of one input",
-  had: "The library has a result of the item, its file on disk or on a drive that is away",
+  had: "The library has a result of the item, its file in place or on a drive that is away",
   in_downloads: "Another task in Downloads makes the item",
   continues: "A task in Downloads holds part of the file and goes on with this link",
   // calls
@@ -101,7 +103,10 @@ export const tagMessages: { readonly [tag: string]: string } = {
   unsupported: "A field or method this core doesn't know",
   invalid: "A value this core doesn't accept",
   stale: "A record changed since it was read",
+  disk_full: "The disk with the core's data had no room for it",
   not_built: "Known to this core but not built yet",
+  server_unconfirmed:
+    "A server an AI agent named that this core never used, without the person's yes",
   // find's answers and watch's events
   records: "Whole records",
   projected: "Records cut to the fields named",

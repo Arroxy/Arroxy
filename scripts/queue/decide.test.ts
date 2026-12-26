@@ -36,6 +36,7 @@ import {
   probeRound,
   suspectsOf,
   takes,
+  toolsVerdict,
   ungrouped,
 } from "./decide.ts";
 import type { Replayed } from "./replay.ts";
@@ -192,6 +193,18 @@ describe("decide", () => {
         { culprit: () => ({ id: 3, files: ["x.test.ts"], through: true, aloneFirst: true }) },
       ),
       { kind: "eject", count: 4, id: 3, blame: ["x.test.ts"], through: true },
+    ],
+    [
+      "an entry whose failing tests run alone first isn't blamed when those runs can't tell whose break it is: the stack is halved",
+      view(
+        four,
+        { "a+b+c+d": "red" },
+        {
+          culprit: () => ({ id: 3, files: ["x.test.ts"], through: true, aloneFirst: true }),
+          probe: () => ({ kind: "unclear" }),
+        },
+      ),
+      { kind: "push", count: 2 },
     ],
     [
       "tests that fail on next itself stop the queue before any blame",
@@ -882,6 +895,63 @@ describe("stackOf with an entry whose parent left the queue", () => {
       ]);
     },
   );
+});
+
+describe("toolsVerdict", () => {
+  const replayed = (onto: string, e: Entry): Replayed => ({
+    kind: "tip",
+    sha: `${onto}+${e.branch}`,
+  });
+  const caller = { pid: 7, start: null };
+  const red = { failed: "https://run/4" };
+  const waiting = state([entry(1, "p", { vetted: "p-1", caller }), entry(2, "c", { after: "p" })]);
+  const inStack = state(waiting.entries, [{ sha: "n+p", ids: [1], tips: ["n+p"] }]);
+
+  it("takes a waiting branch whose tests failed out of the queue, naming the run, and holds the branches behind it until it joins again", () => {
+    const r = toolsVerdict(waiting, "p", "p-1", caller, NOW, red);
+
+    expect(r.at).toBe("refused");
+    expect(r.state.entries[0]?.outcome).toEqual({
+      kind: "withdrawn",
+      at: NOW,
+      by: "check",
+      why: "https://run/4",
+    });
+    expect(r.lines.join("\n")).toContain("https://run/4");
+    expect(stackOf("n", r.state.entries, replayed, none)).toEqual([]);
+    const again = join(r.state, { branch: "p", base: "base", vetted: "p-2", caller, now: NOW });
+    expect(stackOf("n", again.state.entries, replayed, none).map((x) => x.ids)).toEqual([
+      [3],
+      [3, 2],
+    ]);
+  });
+
+  it.each<[string, State, string, number, string]>([
+    ["a stack that may land the branch holds it", inStack, "p-1", 7, "stacked"],
+    ["a newer commit has taken its place", waiting, "p-0", 7, "gone"],
+    ["another landing has taken its entry over", waiting, "p-1", 8, "gone"],
+  ])("changes nothing for a red once %s", (_n, s, vetted, pid, at) => {
+    const r = toolsVerdict(s, "p", vetted, { pid, start: null }, NOW, red);
+    expect(r).toMatchObject({ at, lines: [] });
+    expect(r.state).toBe(s);
+  });
+
+  it("gives up a red newer commit that waits to take a stacked one's place, and leaves the stacked one", () => {
+    const newer = join(inStack, {
+      branch: "p",
+      base: "base",
+      vetted: "p-2",
+      caller,
+      now: NOW,
+    }).state;
+
+    const r = toolsVerdict(newer, "p", "p-2", caller, NOW, red);
+
+    expect(r.at).toBe("refused");
+    expect(r.state.entries[0]).toMatchObject({ vetted: "p-1" });
+    expect(r.state.entries[0]?.outcome).toBeUndefined();
+    expect(r.state.entries[0]?.newer).toBeUndefined();
+  });
 });
 
 describe("stackOf while a red stack is searched", () => {
@@ -1732,6 +1802,36 @@ describe("a red stack's failing test run alone, in rounds", () => {
         expect(rounds.length).toBeLessThanOrEqual(2);
         expect(Math.max(...rounds)).toBeLessThanOrEqual(5);
       }
+  });
+});
+
+describe("a red stack's failing test run alone, beside other tests of its file", () => {
+  // Three entries, the stack failing T; each run's failing tests by tip, none when it passed.
+  const search = (failed: Readonly<Record<string, ReadonlyArray<string>>>) =>
+    probed(
+      { file: "x.test.ts", at: NOW, tips: ["t1", "t2", "t3"], base: "next" },
+      (tip) => (failed[tip] === undefined ? "passed" : "failed"),
+      NOW + MINUTE,
+      [T],
+      (tip) => failed[tip],
+    );
+  const T = "x.test.ts > group > T";
+  const U = "x.test.ts > U";
+
+  it("blames the first entry to fail the stack's test, whatever else fails on next's tip and on every other", () => {
+    expect(search({ next: [U], t1: [U], t2: [U, T], t3: [T] })).toEqual({
+      kind: "found",
+      count: 2,
+    });
+  });
+  it("blames no one when the tip before failed in a test next passes, which may be the same break under another name", () => {
+    expect(search({ t2: [U], t3: [T] })).toEqual({ kind: "unclear" });
+  });
+  it("blames next, not an entry, when a hook of the test's own group fails on next's tip", () => {
+    expect(search({ next: ["x.test.ts > group"], t2: [T], t3: [T] })).toEqual({ kind: "next" });
+  });
+  it("says a flake when the whole stack's tip fails only in another test", () => {
+    expect(search({ t3: [U] })).toEqual({ kind: "green" });
   });
 });
 

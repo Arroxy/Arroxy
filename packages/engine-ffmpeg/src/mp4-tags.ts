@@ -139,6 +139,40 @@ export const freeformTags = (
   });
 };
 
+// The kinds of track a player reads as subtitles (`hdlr`).
+const subtitleTracks: ReadonlySet<string> = new Set(["sbtl", "subt", "subp"]);
+/**
+ * The bytes to write over the same places of `moov` (the bytes of a `moov`
+ * box), its size unchanged, so that a player shows none of its subtitle
+ * tracks by itself: FFmpeg marks the first of them enabled (`tkhd`) whatever
+ * it is told, since QuickTime once listed none otherwise. macOS 27 lists them
+ * all without that mark. Undefined where a box doesn't fit.
+ */
+export const hidingEdits = (
+  moov: Uint8Array,
+): ReadonlyArray<{ readonly at: number; readonly byte: number }> | undefined => {
+  const root = kids(moov, 0, moov.length)?.find((c) => c.type === "moov");
+  const tracks = root && kids(moov, root.start + root.head, root.end);
+  if (tracks === undefined) return undefined;
+  const out: Array<{ at: number; byte: number }> = [];
+  for (const trak of tracks) {
+    if (trak.type !== "trak") continue;
+    const inner = kids(moov, trak.start + trak.head, trak.end);
+    const head = inner?.find((c) => c.type === "tkhd");
+    const mdia = inner?.find((c) => c.type === "mdia");
+    const hdlr =
+      mdia && kids(moov, mdia.start + mdia.head, mdia.end)?.find((c) => c.type === "hdlr");
+    if (head === undefined || hdlr === undefined) return undefined;
+    // Both full boxes: a version, three bytes of flags, then the fields.
+    const kind = hdlr.start + hdlr.head + 8;
+    const at = head.start + head.head + 3;
+    if (kind + 4 > hdlr.end || at >= head.end) return undefined;
+    if (!subtitleTracks.has(decoder.decode(moov.subarray(kind, kind + 4)))) continue;
+    if ((moov[at]! & 1) === 1) out.push({ at, byte: moov[at]! & ~1 });
+  }
+  return out;
+};
+
 // The boxes between `start` and `end` of `buf`; undefined when one doesn't fit.
 const kids = (buf: Uint8Array, start: number, end: number): Sub[] | undefined => {
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);

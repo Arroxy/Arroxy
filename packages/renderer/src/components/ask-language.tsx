@@ -1,5 +1,5 @@
 // "Ask for {language}": a vote for a language Arroxy has no words for, beside
-// the line that says so (Settings › Language, first start, the import's
+// the line that says so (Settings › Appearance, first start, the import's
 // preview). The core says which language that is and keeps the votes sent;
 // asking first is this device's (view/asking.ts), as for a coming feature's
 // vote: the first asks in a popover what the vote carries, with "Don't ask

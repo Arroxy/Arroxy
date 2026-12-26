@@ -2,14 +2,15 @@
 // config, with `@arroxy/contract` read from this folder's copy.  Stryker
 // mutates that copy in its sandbox, but the core's link to the package
 // still points at the unmutated original, so without this the core's tests
-// never judged a contract mutant.
+// never judged a contract mutant.  Stryker runs the tests in worker threads,
+// which refuse the config's limit on a worker's heap, so it is left out.
 
 import * as path from "node:path";
 import { defineConfig, mergeConfig } from "vitest/config";
 import base from "./vitest.config.ts";
 
 export default mergeConfig(
-  base,
+  { ...base, test: { ...base.test, execArgv: [] } },
   defineConfig({
     resolve: {
       alias: [

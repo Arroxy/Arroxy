@@ -28,7 +28,6 @@ const runOf = (base: string, more: Partial<Run> = {}): Run => ({
   sleep: async (ms) => void slept.push(ms),
   say: (l) => void said.push(l),
   retryFailed: false,
-  ids: { translate: "writer-1", review: "judge-1" },
   ...more,
 });
 /** What a catalog file ships. */

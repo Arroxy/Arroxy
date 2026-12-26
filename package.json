@@ -7,7 +7,7 @@
     "arroxy": "node packages/cli/src/main.ts",
     "dev": "node scripts/dev.ts",
     "typecheck": "node scripts/heavy.ts run --label typecheck -- pnpm typecheck:all",
-    "typecheck:all": "pnpm -r typecheck && tsc -p .",
+    "typecheck:all": "pnpm -r typecheck && node scripts/typecheck.ts",
     "test": "vitest run",
     "lint": "oxlint --deny-warnings",
     "format": "oxfmt packages scripts",

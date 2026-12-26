@@ -12,9 +12,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useText } from "@/i18n";
-import type { Action, Fill, Task, WriteReport } from "@/store";
+import { CodedText } from "@/components/coded";
+import { type Action, type Fill, type Task, useStoreNow, type WriteReport } from "@/store";
 import { useAct, useActionText } from "./action";
 import { asks, mayStop, type Question, setAsks, useAsks } from "./asking";
+import { type Unsaved, unsavedBy, unsavedIn, unsavedToast } from "./refused";
+import { reportNotices } from "./report";
+import { takesAway } from "./remake";
 
 /** What a confirming dialog says of the downloads its action reaches. */
 export type Reached = {
@@ -26,6 +30,8 @@ export type Reached = {
    * Remove always asks (asking.ts, `mayStop`).
    */
   readonly tasks?: ReadonlyArray<Task>;
+  /** The action as the core offers it by then, for one sent only once the person has picked a folder. */
+  readonly latest?: () => Action | undefined;
 };
 
 /**
@@ -65,7 +71,8 @@ export function useAsked(): (a: Action, reached: Reached) => Action {
  * A screen's way to run actions: `run`, and the `dialog` to render, which
  * asks before an action marked `confirm` (`useAsked` takes the mark off where
  * the person turned the question off) and calls `after` with it once the user
- * goes ahead. `runAsking` asks before any action, for a key, which one stray
+ * goes ahead. One marked so that deletes nothing asks with the notices its
+ * dry run reports, and says in a toast why it can't go ahead. `runAsking` asks before any action, for a key, which one stray
  * press runs: Enter then goes ahead; with its question turned off it goes ahead
  * at once, `after` included. Either runs the action as it was when the dialog
  * opened, so it reaches only what the dialog named.
@@ -84,7 +91,10 @@ export function useRunner(after: (a: Action) => void): {
     readonly reached: Reached | undefined;
     readonly byKey: boolean;
     readonly stops: ReadonlyArray<Question>;
+    /** What it costs, as its dry run told, where it deletes nothing. */
+    readonly told?: ReturnType<typeof reportNotices>;
   }>();
+  const now = useStoreNow();
   const [never, setNever] = useState(false);
   const goAhead = useRef<HTMLButtonElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
@@ -98,9 +108,28 @@ export function useRunner(after: (a: Action) => void): {
     setNever(false);
     setConfirming({ a, fills, reached, byKey, stops: mayStop(a, reached?.tasks ?? [], byKey) });
   };
+  const tell = async (a: Action, fills: ReadonlyArray<Fill> | undefined) => {
+    const no = (why: Unsaved) => now().toast(unsavedToast(why));
+    try {
+      const report = await now().send(a, fills ?? [], { dryRun: true });
+      const why = unsavedIn(report);
+      if (why) return no(why);
+      setConfirming({
+        a,
+        fills,
+        reached: undefined,
+        byKey: false,
+        stops: [],
+        told: reportNotices(report),
+      });
+    } catch (e) {
+      no(unsavedBy(e));
+    }
+  };
   const run: Run = (a, fills, reached) => {
-    if (!a.confirm) return act(a, fills);
-    ask(a, fills, reached, false);
+    if (!a.confirm) return act(a, fills, undefined, undefined, reached?.latest);
+    if (a.deletes) ask(a, fills, reached, false);
+    else void tell(a, fills);
     return undefined;
   };
   const runAsking = (a: Action, reached?: Reached) => {
@@ -109,6 +138,14 @@ export function useRunner(after: (a: Action) => void): {
     after(a);
   };
   const count = asking?.reach?.count ?? 1;
+  const told = confirming?.told;
+  // The person's own file the action would run, named by its tool and where it is.
+  const { tool, path } = (told && asking?.params ? asking.params : {}) as {
+    readonly tool?: unknown;
+    readonly path?: unknown;
+  };
+  const ownTool =
+    typeof tool === "string" ? x.t("settings.toolUse", { tool: x.name.tool(tool) }) : undefined;
   const dropsFiles =
     asking?.code === "remove" &&
     confirming?.reached?.tasks?.some((t) => t.state._tag === "failed") === true;
@@ -119,10 +156,11 @@ export function useRunner(after: (a: Action) => void): {
         <DialogHeader>
           <DialogTitle>
             {asking
-              ? x.t(`confirm.${asking.code}.title`, {
+              ? (ownTool ??
+                x.t(`confirm.${asking.code}.title`, {
                   count,
-                  defaultValue: label(asking),
-                })
+                  defaultValue: label(sure(asking)),
+                }))
               : null}
           </DialogTitle>
           <DialogDescription>
@@ -132,7 +170,17 @@ export function useRunner(after: (a: Action) => void): {
             {dropsFiles && count > 1 ? (
               <span className="block">{x.t("confirm.remove.failed", { count: failed })}</span>
             ) : null}
-            {asking === undefined
+            {typeof path === "string" ? (
+              <span className="mb-2 block text-xs wrap-anywhere" dir="auto" title={path}>
+                {x.name.homeShort(path)}
+              </span>
+            ) : null}
+            {told?.map((n) => (
+              <span key={n.id} className="block">
+                <CodedText kind="notice" c={n} />
+              </span>
+            ))}
+            {asking === undefined || told !== undefined
               ? null
               : dropsFiles
                 ? x.t("confirm.remove.bodyFailed", { count })
@@ -144,11 +192,11 @@ export function useRunner(after: (a: Action) => void): {
         ) : null}
         <DialogFooter>
           <Button ref={keep} variant="outline" onClick={() => setConfirming(undefined)}>
-            {x.t("confirm.keep", { count })}
+            {told ? x.t("common.cancel") : x.t("confirm.keep", { count })}
           </Button>
           <Button
             ref={goAhead}
-            variant="destructive"
+            variant={asking && !takesAway(asking) ? "default" : "destructive"}
             onClick={() => {
               setConfirming(undefined);
               if (!confirming) return;
@@ -157,7 +205,7 @@ export function useRunner(after: (a: Action) => void): {
               after(confirming.a);
             }}
           >
-            {asking ? label(sure(asking)) : null}
+            {asking ? (ownTool ?? label(sure(asking))) : null}
           </Button>
         </DialogFooter>
       </DialogContent>

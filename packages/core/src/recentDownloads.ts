@@ -25,7 +25,8 @@ export type RecentDownload = NonNullable<(typeof DiagnosticsRecord.strict.Type)[
 type Obj = { readonly [k: string]: any };
 
 const MOST = 10;
-const WEEK: Micros = 7 * 86_400_000_000;
+/** How far back a report tells of the downloads, and of the log. */
+export const WEEK: Micros = 7 * 86_400_000_000;
 
 const languages = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
 const isLanguage = (tag: unknown): boolean => {
@@ -58,6 +59,7 @@ export const SAID: { readonly [choice: string]: (value: any) => boolean } = {
   soundTracks: (v) => v?._tag !== "selected" || v.languages.every(isLanguage),
   audioBitrate: always,
   "embed.subtitles": always,
+  "embed.showSubtitles": always,
   "embed.chapters": always,
   "embed.tags": always,
   "embed.cover": always,
@@ -69,7 +71,9 @@ export const SAID: { readonly [choice: string]: (value: any) => boolean } = {
   "extras.thumbnail": always,
   "extras.description": always,
   "extras.nfo": always,
+  "extras.lyrics": always,
   "extras.transcript": always,
+  "transcript.keep": always,
   "extras.listFiles": always,
   "extras.playlist": always,
   "subtitles.languages": (v) => v === "auto" || (Array.isArray(v) && v.every(isLanguage)),

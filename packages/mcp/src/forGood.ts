@@ -1,4 +1,4 @@
-// Files a removal would delete for good, since their drive's trash won't
+// Files a removal would delete for good, since the trash won't
 // take them.  The core leaves their results as they are and offers the
 // removal that deletes them, and that yes is the person's, never the
 // agent's: where the host shows forms, the adapter asks them itself and
@@ -9,6 +9,7 @@ import { afterForGood, type ForGood } from "@arroxy/client/forGood";
 import { namer, type Names } from "@arroxy/client/names";
 import { skipText } from "@arroxy/client/text";
 import { CallFailed, english } from "./core.ts";
+import { inQuotes } from "./pageWords.ts";
 import type { Ask, Response } from "./wait.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -38,7 +39,8 @@ export const forGoodForm = (
   names: Names,
 ): readonly [form: Ask["form"], state: State & Obj] => {
   const n = asked.files.length;
-  const name = namer(english, names);
+  const own = namer(english, names);
+  const name = { ...own, homeShort: (path: string) => inQuotes(own.homeShort(path)) };
   return [
     {
       message: [

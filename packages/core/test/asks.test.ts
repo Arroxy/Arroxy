@@ -4,9 +4,10 @@
 
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { TestClock } from "effect/testing";
 import { tempFolder } from "@arroxy/dev/temp";
 import { type Asks, makeAsks, STAR_PAGE } from "../src/asks.ts";
-import { openDatabase } from "../src/db.ts";
+import { openFresh } from "./fresh.ts";
 
 const folder = () => tempFolder("asks");
 
@@ -14,7 +15,7 @@ const folder = () => tempFolder("asks");
 // opening it again over the same `dir` is a restart.
 const open = (dir: string, enabled = true) =>
   Effect.gen(function* () {
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const changes = { n: 0 };
     const marks: Array<string> = [];
@@ -79,6 +80,23 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
+// A person who wrote by themselves isn't asked to a moment later.
+it.effect(
+  "feedback sent in the 30 days before a milestone answers its ask, and sent earlier it doesn't",
+  () =>
+    Effect.gen(function* () {
+      const { asks, finish, ids } = yield* open(folder());
+      yield* finish(9);
+      yield* asks.feedbackSent();
+      yield* TestClock.adjust("29 days");
+      yield* finish(1);
+      expect(yield* ids()).toEqual([]);
+      yield* TestClock.adjust("1 day");
+      yield* finish(90);
+      expect(yield* ids()).toEqual(["feedback_ask:100"]);
+    }).pipe(Effect.scoped),
+);
+
 // What usage reports say of the asks: a person's own answers alone, since an
 // agent answers the same ask and says nothing of the person.
 it.effect(
@@ -91,6 +109,7 @@ it.effect(
       yield* asks.feedbackSent("person");
       expect(yield* asks.upNow).toEqual([]);
       expect(taken()).toEqual([]);
+      yield* TestClock.adjust("30 days");
       yield* finish(1);
       expect(yield* asks.upNow).toEqual(["feedback_ask"]);
       yield* asks.feedbackSent("person");
@@ -103,6 +122,7 @@ it.effect(
       expect(taken()).toEqual(["star_ask"]);
       yield* finish(75);
       yield* asks.feedbackSent("agent");
+      yield* TestClock.adjust("30 days");
       yield* finish(150);
       yield* asks.dismiss(["feedback_ask:200"], false, "person");
       expect(taken()).toEqual(["feedback_ask"]);

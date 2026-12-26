@@ -95,7 +95,7 @@ type Ops<T> = {
 type Members = {
   readonly "arroxy:command": ShellBridge["command"];
   readonly "arroxy:app": Omit<ShellBridge["app"], "on">;
-  readonly "arroxy:explore": Omit<ExploreBridge, "on" | "onToast">;
+  readonly "arroxy:explore": Omit<ExploreBridge, "on" | "onToast" | "onAdd">;
 };
 
 // The channels `answerRenderer` answers: each as the one member it serves.
@@ -106,6 +106,7 @@ type Single = {
   readonly "arroxy:update": ShellBridge["update"]["install"];
   readonly "arroxy:pick": ShellBridge["pick"];
   readonly "arroxy:reveal": ShellBridge["reveal"];
+  readonly "arroxy:show-logs": ShellBridge["showLogs"];
   readonly "arroxy:install-tool": ShellBridge["installTool"];
   readonly "arroxy:tray": ShellBridge["tray"];
   readonly "arroxy:hotkey": ShellBridge["hotkey"]["state"];
@@ -198,6 +199,8 @@ export type Told = {
   readonly "arroxy:hotkey-caught": undefined;
   readonly "arroxy:explore-state": Heard<ExploreBridge>;
   readonly "arroxy:explore-toast": ExploreToastEvent;
+  // An `add` call for the window to send.
+  readonly "arroxy:explore-add": unknown;
   readonly "arroxy:clipboard": Heard<ShellBridge["clipboard"]>;
   readonly "arroxy:menu": Heard<ShellBridge["menu"]>;
 };

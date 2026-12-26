@@ -78,7 +78,6 @@ const GREEN: ReadonlyArray<Row> = [
   row(`8/${EXE}`, "ended", "green"),
   row(`uninstall/${EXE}`, "ended", "green"),
   row("5/none-older", "ended", "none_older"),
-  row("7/mutants", "ended", "read"),
 ];
 
 describe("the record", () => {
@@ -86,9 +85,18 @@ describe("the record", () => {
     ["a verdict the runner never writes", (t: string) => t.replace("| none_older |", "| passed |")],
     ["a line that isn't a row", (t: string) => `${t}a note added by hand\n`],
     ["an edited header", (t: string) => t.replace("dry_run: false", "dry_run: true\nextra: 1")],
-    ["a pipe inside a cell", (t: string) => t.replace("| 7/mutants |", "| 7/mut|ants |")],
+    ["a pipe inside a cell", (t: string) => t.replace("| build/parent |", "| build/par|ent |")],
   ])("stops on text the runner didn't write: %s", (_, edit) => {
     expect(() => parseRecord(edit(textOf(GREEN)))).toThrow(/the record/);
+  });
+
+  it("keeps what a release ships behind, and the reason given for it", () => {
+    const behind = {
+      said: "Electron is 45.8.10, and 46.0.0 has been out for 9 days, a new major version",
+      despite: "46.0.0 breaks sign-ins: next release",
+    };
+    expect(recordOf([], { ...HEADER, behind }).header.behind).toEqual(behind);
+    expect(recordOf([]).header.behind).toBeUndefined();
   });
 
   it("has a journey end only after it started, and no started row for anything else", () => {
@@ -98,8 +106,8 @@ describe("the record", () => {
 
   it("appends nothing after the final verdict", () => {
     const closed = [row("final", "final", "red")];
-    expect(refusal(closed, row("7/mutants", "ended", "read"))).toMatch(/final verdict/);
-    expect(refusal([], row("7/mutants", "final", "read"))).toMatch(/only the key final/);
+    expect(refusal(closed, row("build/parent", "ended", "green"))).toMatch(/final verdict/);
+    expect(refusal([], row("build/parent", "final", "green"))).toMatch(/only the key final/);
   });
 });
 
@@ -191,7 +199,7 @@ describe("the Intel Mac's package", () => {
     const red = (file: string) => [
       row(`4/${file}`, "started", "-"),
       row(`4/${file}`, "ended", "red"),
-      row("7/mutants", "ended", "read"),
+      row("build/parent", "ended", "green"),
     ];
     const intel = of(red("Arroxy-mac-x64.dmg"));
     expect([intel.verdict, [...intel.information]]).toEqual(["pending", []]);

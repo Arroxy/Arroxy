@@ -29,7 +29,7 @@
 import * as path from "node:path";
 import { isDeviceName, isIllegalNameChar } from "@arroxy/contract/base";
 import type { NameFieldName } from "@arroxy/contract/values";
-import { savedEnding, withoutTurns } from "@arroxy/engine/files";
+import { endingAmongTools, savedEnding, withoutTurns } from "@arroxy/engine/files";
 
 // One piece of a rendered name: literal text, where `/` separates levels,
 // or a field's text.  A field is present, missing (its text empty) or
@@ -136,7 +136,9 @@ interface Tok {
   keep: number; // how many of its graphemes the rendering takes
 }
 
-const oneSpaced = (text: string) => text.replace(/\s+/g, " ").trim();
+// The marks `clean` takes out may stand between two spaces, so they go first.
+const oneSpaced = (text: string) =>
+  withoutTurns(text.replace(/\s+/g, " ")).replace(/ +/g, " ").trim();
 
 const levelsOf = (segments: ReadonlyArray<Segment>): Array<Array<Tok>> => {
   const levels: Array<Array<Tok>> = [[]];
@@ -395,12 +397,13 @@ export const typedName = (
   text: string,
   own?: string,
 ): { readonly text: string; readonly cleaned: boolean } | undefined => {
-  const typed = text.slice(0, TYPED_MAX).normalize("NFC").trim();
+  const given = text.slice(0, TYPED_MAX).normalize("NFC").trim();
+  const typed = withoutTurns(given).trim();
   const dot = typed.lastIndexOf(".");
   const lower = typed.toLowerCase();
-  const written = [savedEnding(own ?? ""), own ?? ""].find(
-    (e) => e !== "" && lower.endsWith(`.${e.toLowerCase()}`),
-  );
+  const written = (
+    own === undefined || own === "" ? [] : [savedEnding(own), endingAmongTools(own), own]
+  ).find((e) => lower.endsWith(`.${e.toLowerCase()}`));
   const name =
     written !== undefined
       ? typed.slice(0, -written.length - 1).trimEnd()
@@ -408,7 +411,7 @@ export const typedName = (
         ? typed.slice(0, dot).trimEnd()
         : typed;
   const safe = cut(clean(name), Infinity, Infinity);
-  return safe === "" ? undefined : { text: name, cleaned: safe !== name };
+  return safe === "" ? undefined : { text: name, cleaned: safe !== name || typed !== given };
 };
 
 // `name` with what follows its last `/` replaced by `stem`: the folders the

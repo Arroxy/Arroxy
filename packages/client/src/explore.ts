@@ -28,24 +28,47 @@ export type ExploreProblem =
   // shell tries again by itself.
   | { readonly code: "ad_lists_failed" };
 
+/** The sizes Explore's Larger and Smaller step through, in percent: Chrome's own, so they feel as in a browser. */
+const zoomSteps = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500];
+/** The smallest and the largest size Explore shows a page at, in percent. */
+export const zoomEnds = { least: zoomSteps[0]!, most: zoomSteps.at(-1)! };
+/** `percent` as a size Explore can show: whole, and between its ends. */
+export const zoomOf = (percent: number) =>
+  Math.min(zoomEnds.most, Math.max(zoomEnds.least, Math.round(percent)));
+/** The next step up or down from `zoom`, which may lie between two; at an end, that end. */
+export const zoomStep = (zoom: number, by: -1 | 1) =>
+  (by > 0 ? zoomSteps.find((z) => z > zoom) : zoomSteps.findLast((z) => z < zoom)) ?? zoomOf(zoom);
+
 /** An action done at a site where the person is signed in already. */
 export type AccessAction = typeof AccessAction.Type;
 const AccessAction = Schema.Literals(["get_access", "confirm_at_site"]);
 
 /** Explore's page, as the toolbar shows it. */
 export type ExploreState = {
-  /** "" until the page has opened somewhere. */
+  /**
+   * The page's address, and what Download takes; "" until it has opened
+   * somewhere.  One the person asked the window for, such as an address typed
+   * or Back, counts from the moment they ask, while the page before it still
+   * shows; a link on the page counts once it opens.
+   */
   readonly url: string;
   readonly canBack: boolean;
   readonly canForward: boolean;
   readonly loading: boolean;
-  readonly adBlock: boolean;
+  /**
+   * Whether ads are blocked: `starting` until the lists of them are here, and
+   * `failed` while they can't be fetched, when nothing is blocked. The shell
+   * tries again by itself.
+   */
+  readonly adBlock: "off" | "starting" | "on" | "failed";
   /** Page zoom, in percent. */
   readonly pageZoom: number;
   /** The site a sign-in action opened Explore for, until it signs in. */
   readonly signingIn?: string | undefined;
   /** What the person came to that site to do, where it isn't signing in. */
   readonly signInAction?: AccessAction | undefined;
+  /** The download they came from, by its ref's id, where one sent them. */
+  readonly signInTask?: string | undefined;
   readonly problem?: ExploreProblem | undefined;
   /**
    * A download the page began with no click or key of the person's in it just
@@ -55,7 +78,10 @@ export type ExploreState = {
   readonly asks?: ExploreAsk | undefined;
 };
 
-/** A download a page asks for: the page's site, and the name its file would have. */
+/**
+ * A download a page asks for: the page's site, or the file's where the page is
+ * gone, and the name its file would have.
+ */
 export type ExploreAsk = { readonly id: number; readonly site: string; readonly name: string };
 
 /** A cookie by what names it in a jar. */
@@ -85,20 +111,22 @@ export const ExploreVerb = Schema.Union([
   /** The person is done signing in, or gave up; the page stays. */
   Schema.TaggedStruct("endSignIn", {}),
   Schema.TaggedStruct("adBlock", { on: Schema.Boolean }),
-  /** In percent. */
+  /** In percent, taken as `zoomOf` gives it. */
   Schema.TaggedStruct("pageZoom", { pageZoom: Schema.Finite }),
   /**
    * A sign-in action's page (`sign_in`, `sign_in_other_account`,
    * `get_access`, `confirm_at_site`): its `params.page`, for its
    * `params.site`.  `clear`: the action's `params.clear`, the hosts whose
    * cookies Explore removes first, so it can sign in as another account.
-   * `action`: which of them it is, where it isn't a sign-in.
+   * `action`: which of them it is, where it isn't a sign-in; `task`, the
+   * download whose fix it is.
    */
   Schema.TaggedStruct("signIn", {
     page: Schema.String,
     site: Schema.String,
     clear: Schema.optionalKey(Schema.Array(Schema.String)),
     action: Schema.optionalKey(AccessAction),
+    task: Schema.optionalKey(Schema.String),
   }),
   /** The person's word on what a page asks to download (`asks`), by its id. */
   Schema.TaggedStruct("answerDownload", { id: Schema.Finite, take: Schema.Boolean }),
@@ -130,14 +158,20 @@ export type Bounds = typeof Bounds.Type;
 /**
  * Where Explore's page is.
  * - `show`: over `bounds`, playing. The first time, the page opens where
- *   it was asked to go, else where it last was, else at `home`.
+ *   it was asked to go, else where it last was, else at `home`. `whole`:
+ *   the page is laid out this wide, and what of it goes past `bounds` isn't
+ *   seen, as while Downloads stands over it.
  * - `cover`: something the window draws is over the page, which a native
  *   page would hide: the page hides, its sound playing on, while the
  *   window shows `shot`'s picture of it in its place.
  * - `leave`: the Explore screen isn't shown: the page hides and is muted.
  */
 export const ExplorePlace = Schema.Union([
-  Schema.TaggedStruct("show", { bounds: Bounds, home: Schema.String }),
+  Schema.TaggedStruct("show", {
+    bounds: Bounds,
+    home: Schema.String,
+    whole: Schema.optionalKey(Schema.Finite),
+  }),
   Schema.TaggedStruct("cover", {}),
   Schema.TaggedStruct("leave", {}),
 ]);
@@ -155,7 +189,11 @@ export const ExploreToast = Schema.Struct({
   id: Schema.Finite,
   text: Schema.String,
   lines: Schema.Array(
-    Schema.Struct({ text: Schema.String, about: Schema.optionalKey(Schema.String) }),
+    Schema.Struct({
+      text: Schema.String,
+      names: Schema.optionalKey(Schema.String),
+      about: Schema.optionalKey(Schema.String),
+    }),
   ),
   buttons: Schema.Array(Schema.Struct({ id: Schema.String, label: Schema.String })),
   until: Schema.Finite,
@@ -237,4 +275,11 @@ export type ExploreBridge = {
   readonly toasts: (t: ExploreToasts) => Promise<void>;
   /** Calls `f` with what becomes of each toast `toasts` showed; answers a function that stops it. */
   readonly onToast: (f: (e: ExploreToastEvent) => void) => () => void;
+  /**
+   * Calls `f` with each `add` call the person began on the page itself while it
+   * shows in the window, such as its link's own menu, for the window to send
+   * and show; answers a function that stops it.  One begun elsewhere, as in a
+   * site's own window, the shell sends and tells in a notification.
+   */
+  readonly onAdd: (f: (call: unknown) => void) => () => void;
 };

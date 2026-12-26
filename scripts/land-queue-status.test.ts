@@ -22,6 +22,7 @@ import {
   repos,
   RUN_MS,
   sharing,
+  writeStateNow,
 } from "./land.fake.ts";
 import { STATE_REF, transact } from "./queue/store.ts";
 repos();
@@ -86,6 +87,42 @@ describe("pnpm land --status", () => {
     expect(later).toMatch(/^ .* landed a as [0-9a-f]{10} on next/m);
     expect(later).toMatch(/ ejected b \(8\): stack [0-9a-f]{10} failed/);
     expect(later).not.toContain("started a driver");
+  });
+
+  it("shows no stack in flight once the stack queue holds is not the red one an entry still waits in", async () => {
+    const f = fake();
+    for (const [n, pid] of [
+      ["a", 10],
+      ["b", 11],
+    ] as const) {
+      f.kill = (k, point) => k === pid && point === "wrote the state: joined";
+      await expect(
+        land(n, { hold: true, keep: true }, branchWith(n), f.caller(pid).deps),
+      ).rejects.toThrow();
+    }
+    f.kill = undefined;
+    const red = remoteRef("refs/heads/b") ?? "";
+    writeStateNow(
+      (s) => ({
+        ...s,
+        stacks: [
+          {
+            sha: red,
+            ids: s.entries.map((e) => e.id),
+            tips: [red],
+            pushed: 0,
+            failed: { link: "red", failures: [] },
+          },
+        ],
+      }),
+      "a red stack; queue moved on to a stack that landed",
+    );
+    // Queue holds next's tip, as after a stack the search pushed landed.
+    git(["push", "-q", "forgejo", `${remoteRef("refs/heads/next") ?? ""}:refs/heads/queue`], main);
+    f.drives = false;
+    const look = f.caller(3);
+    expect(await status(main, look.deps)).toBe(0);
+    expect(look.lines.join("\n")).not.toContain("in flight:");
   });
 
   it("names each test next's runs flagged past 40% of its budget, by its slowest job's time, the closest to its budget first, with the branch that last changed its file, each job whose logs it couldn't read, and each job whose status was cut short of its whole list", async () => {

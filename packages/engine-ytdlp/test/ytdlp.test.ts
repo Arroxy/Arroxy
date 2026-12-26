@@ -16,6 +16,7 @@ import {
 } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import type { DownloaderReport, ProbeReport, Progress } from "@arroxy/engine/downloader";
+import { writeLinks } from "@arroxy/engine/privateFile";
 import {
   type Command,
   type DownloaderClass,
@@ -42,11 +43,13 @@ import {
 import {
   broadcaster,
   channelRoot,
+  directMp4,
   playlist,
   xPostVideo,
   xPostVideos,
   youtubeVideo,
 } from "./handwritten.ts";
+import { givenLinks } from "@arroxy/dev/givenLinks";
 import { tempFolder as temp } from "@arroxy/dev/temp";
 
 // ---- A spawner that plays back scripted output, never a process.
@@ -63,7 +66,9 @@ interface Script {
 }
 // Each run plays the next script, the last one again once they run out.
 const playback = (scripts: Script | ReadonlyArray<Script>) => {
+  // Each with the links it was given at its end; `raw`, its arguments as they stood.
   const commands: Array<Command> = [];
+  const raw: Array<ReadonlyArray<string>> = [];
   const stdin: Array<string> = [];
   const all = Array.isArray(scripts) ? scripts : [scripts as Script];
   const layer = Layer.merge(
@@ -72,7 +77,8 @@ const playback = (scripts: Script | ReadonlyArray<Script>) => {
       spawn: (c) =>
         Effect.sync(() => {
           const script = all[Math.min(commands.length, all.length - 1)]!;
-          commands.push(c);
+          raw.push(c.args);
+          commands.push({ ...c, args: givenLinks(c.args, "--batch-file") });
           script.started?.();
           for (const file of script.writes ?? []) nodeFs.writeFileSync(file, "");
           for (const [file, bytes] of script.sized ?? [])
@@ -90,7 +96,7 @@ const playback = (scripts: Script | ReadonlyArray<Script>) => {
         }),
     }),
   );
-  return { commands, stdin, layer };
+  return { commands, raw, stdin, layer };
 };
 
 const ytdlpRef: ToolRef = {
@@ -116,25 +122,27 @@ const ffmpegRef: ToolRef = {
 
 const fixed = <A>(a: A) => ({ get: Effect.succeed(a), changes: Stream.empty });
 // A site that answers each of the adapter's own requests, by the range and
-// the address asked, and how many it had before.
+// the address asked, to infinity where all the rest was, and how many it had
+// before.
 const siteAnswering = (
   answer: (from: number, to: number, url: string, before: number) => Response,
 ) => {
   let asked = 0;
   return HttpClient.make((request) =>
     Effect.sync(() => {
-      const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(request.headers["range"] ?? "")!;
+      const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(request.headers["range"] ?? "bytes=0-")!;
       return HttpClientResponse.fromWeb(
         request,
-        answer(Number(from), Number(to), request.url, asked++),
+        answer(Number(from), to === "" ? Infinity : Number(to), request.url, asked++),
       );
     }),
   );
 };
+const scratch = temp("ytdlp-scratch");
 const runOf = (rate?: number, connections?: number): Run => ({
   tools: { "yt-dlp": ytdlpRef, "js-runtime": jsRef, ffmpeg: ffmpegRef },
   cacheDir: "/data/cache/yt-dlp",
-  scratch: "/data/scratch/call-1",
+  scratch,
   http: siteAnswering(() => new Response(null, { status: 403 })),
   spacing: fixed<number | undefined>(undefined),
   rate: fixed<number | undefined>(rate),
@@ -174,12 +182,13 @@ const probeWith = (
     ytdlp?: ToolRef;
     ffmpeg?: ToolRef;
     watching?: true;
+    given?: true;
     walk?: Walk;
     http?: HttpClient.HttpClient;
     scratch?: string;
   } = {},
 ) => {
-  const { commands, stdin, layer } = playback(script);
+  const { commands, raw, stdin, layer } = playback(script);
   const base = runOf();
   const run: Run = {
     ...base,
@@ -209,10 +218,11 @@ const probeWith = (
         report: rec.report,
         ...(opts.own === undefined ? {} : { own: opts.own }),
         ...(opts.watching === undefined ? {} : { watching: opts.watching }),
+        ...(opts.given === undefined ? {} : { given: opts.given }),
         ...(opts.walk === undefined ? {} : { walk: opts.walk }),
       }),
     );
-    return { result, commands, stdin, requests: rec.requests };
+    return { result, commands, raw, stdin, requests: rec.requests };
   }).pipe(Effect.provide(layer));
 };
 const probed = (info: object, link?: string, http?: HttpClient.HttpClient) =>
@@ -493,6 +503,48 @@ describe("probe", () => {
           if (process.platform !== "win32")
             expect(nodeFs.statSync(flag(args, "--config-locations")[0]!).mode & 0o077).toBe(0);
         }
+      }),
+  );
+
+  it.effect(
+    "a search's words are one target for yt-dlp, whatever line break or # they hold, and a target it would take for an option or a comment is never written",
+    () =>
+      Effect.gen(function* () {
+        const words = ["scsearchall:two\r\nhttps://other.test/x", "scsearchall:song #1"];
+        const file = yield* writeLinks(yield* tempFolder, words);
+        expect(nodeFs.readFileSync(file, "utf8")).toBe(
+          "scsearchall:two https://other.test/x\nscsearchall:song#1\n",
+        );
+        const scratch = yield* tempFolder;
+        for (const odd of ["--exec=x", "\n -o", "# x", " "])
+          expect((yield* Effect.exit(writeLinks(scratch, [ytLink, odd])))._tag).toBe("Failure");
+        expect(nodeFs.readdirSync(scratch)).toEqual([]);
+      }),
+  );
+
+  // Other users of a computer can read a command line, and a link says what
+  // the person downloads and may carry a key its site gave them.
+  it.effect(
+    "a link reaches yt-dlp in a file of the run's that only its user may read, never on its command line, whole though it holds a space before a #; a file yt-dlp can't read, or finds empty, is tried again",
+    () =>
+      Effect.gen(function* () {
+        const { raw } = yield* probeWith(
+          { stdout: [JSON.stringify(youtubeVideo)] },
+          { link: `${ytLink}&key=s3cr et #part` },
+        );
+        expect(raw[0]!.join(" ")).not.toContain("youtube.com");
+        const file = flag(raw[0], "--batch-file")[0]!;
+        expect(nodeFs.readFileSync(file, "utf8")).toBe(`${ytLink}&key=s3cr%20et%20#part\n`);
+        if (process.platform !== "win32") expect(nodeFs.statSync(file).mode & 0o077).toBe(0);
+        // Captured: yt-dlp 2026.12.12, given a missing file and an empty one, 2026-12-26.
+        for (const line of [
+          "ERROR: batch file links-1.txt could not be read",
+          "yt-dlp_linux_aarch64: error: You must provide at least one URL.",
+        ])
+          expect(yield* probeError({ stderr: [line], exit: 1 })).toMatchObject({
+            code: "write",
+            class: { _tag: "backoff" },
+          });
       }),
   );
 
@@ -965,8 +1017,9 @@ describe("probe", () => {
   // `language`), for the watermark on its TikTok extractor, and for the AI
   // dub on yt-dlp 2026.10.10's -J of an auto-dubbed YouTube video
   // (2026-10-20).  A person's dub carries `acont=dubbed` where an AI dub's
-  // link carries `acont=dubbed-auto` (captured/youtube-ai-dubs.json), as
-  // other YouTube clients read it.
+  // link carries `acont=dubbed-auto` (captured/youtube-ai-dubs.json), and a
+  // described track's `acont=descriptive`, as other YouTube clients read it;
+  // yt-dlp calls such a streamed copy the original (its issue 16414).
   it.effect(
     "labels premium, damaged, watermarked, spatial, AI-dubbed, described and 360° formats as the site notes them, demoting the flawed",
     () =>
@@ -1006,6 +1059,15 @@ describe("probe", () => {
               language: "fr-FR",
               url: "https://rr1---sn-ab.googlevideo.com/videoplayback?xtags=acont%3Ddubbed%3Alang%3Dfr-FR",
             }),
+            sound("140-2", { format_note: "Japanese original (default), medium", language: "ja" }),
+            row("96-1", {
+              format_note: "(original)",
+              acodec: "mp4a.40.2",
+              language: "ja",
+              language_preference: 10,
+              protocol: "m3u8_native",
+              url: "https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/96/sgoap/gir%3Dyes%3Bitag%3D140%3Bxtags%3Dacont%3Ddescriptive:lang%3Dja/playlist/index.m3u8",
+            }),
           ],
         });
         const byId = new Map(offer.formats.map((f) => [f.id, f]));
@@ -1027,6 +1089,12 @@ describe("probe", () => {
           language: "en",
           audioDescription: true,
         });
+        const described = offer.parts.find((p) => p.id === "sound:ja-desc");
+        expect(described).toMatchObject({ language: "ja", audioDescription: true });
+        expect(described).not.toHaveProperty("original");
+        const spoken = offer.parts.find((p) => p.id === "sound:ja");
+        expect(spoken).toMatchObject({ original: true });
+        expect(spoken).not.toHaveProperty("audioDescription");
         expect(offer.parts.find((p) => p.id === "sound:en")).not.toHaveProperty("aiDubbed");
         // A person's dub is no AI dub.
         expect(offer.parts.find((p) => p.id === "sound:fr-fr")).not.toHaveProperty("aiDubbed");
@@ -1071,6 +1139,119 @@ describe("probe", () => {
         expect(format).toMatchObject({ id: "3", width: 1920, height: 1080 });
         expect(format).not.toHaveProperty("bitrate");
         expect(format).not.toHaveProperty("sizeApprox");
+      }),
+  );
+
+  it.effect(
+    "offers uploaded subtitles and the spoken language's automatic captions, never a machine translation, marking those in the spoken language",
+    () =>
+      Effect.gen(function* () {
+        const { offer } = yield* probed({
+          ...youtubeVideo,
+          // A live replay's chat, which yt-dlp lists as a subtitle.
+          subtitles: {
+            ...youtubeVideo.subtitles,
+            live_chat: [
+              {
+                url: "https://www.youtube.com/watch?v=aBcDeFgHiJk",
+                ext: "json",
+                video_id: "aBcDeFgHiJk",
+                protocol: "youtube_live_chat_replay",
+              },
+            ],
+          },
+        });
+        expect(offer.parts.filter((p) => p.kind === "subtitle")).toEqual([
+          {
+            id: "subtitle:en",
+            kind: "subtitle",
+            language: "en",
+            automatic: false,
+            inSpokenLanguage: true,
+            title: "English",
+          },
+          {
+            id: "subtitle:en-x-np7-2puul7o",
+            kind: "subtitle",
+            language: "en",
+            automatic: false,
+            inSpokenLanguage: true,
+            title: "English - SDH",
+          },
+          {
+            id: "subtitle:de",
+            kind: "subtitle",
+            language: "de",
+            automatic: false,
+            title: "German",
+          },
+          // `en-orig` and its alias `en` are one track.
+          {
+            id: "subtitle:en-x-auto",
+            kind: "subtitle",
+            language: "en",
+            automatic: true,
+            inSpokenLanguage: true,
+            title: "English (Original)",
+          },
+        ]);
+        expect(
+          offer.formats
+            .filter((f) => f.carries[0]?.startsWith("subtitle"))
+            .map((f) => [f.id, f.carries, f.container]),
+        ).toEqual([
+          ["sub:en:srv3", ["subtitle:en"], "srv3"],
+          ["sub:en:vtt", ["subtitle:en"], "vtt"],
+          ["sub:en-nP7-2PuUl7o:srv3", ["subtitle:en-x-np7-2puul7o"], "srv3"],
+          ["sub:en-nP7-2PuUl7o:vtt", ["subtitle:en-x-np7-2puul7o"], "vtt"],
+          ["sub:de:srv3", ["subtitle:de"], "srv3"],
+          ["sub:de:vtt", ["subtitle:de"], "vtt"],
+          ["auto:en-orig:srv3", ["subtitle:en-x-auto"], "srv3"],
+          ["auto:en-orig:vtt", ["subtitle:en-x-auto"], "vtt"],
+        ]);
+        // A site whose captions name regions and scripts, with no `-orig`,
+        // that says the item is spoken in Portuguese.
+        const other = yield* probed({
+          ...directMp4,
+          language: "pt",
+          subtitles: {
+            "pt-BR": [{ ext: "vtt", url: "https://media.example.org/pt.vtt" }],
+            // An underscore for the hyphen, as some extractors key them.
+            en_US: [{ ext: "vtt", url: "https://media.example.org/en.vtt" }],
+          },
+          automatic_captions: {
+            "zh-Hans": [{ ext: "vtt", url: "https://media.example.org/zh.vtt" }],
+          },
+        });
+        expect(other.offer.parts.filter((p) => p.kind === "subtitle")).toEqual([
+          {
+            id: "subtitle:pt-br",
+            kind: "subtitle",
+            language: "pt-br",
+            automatic: false,
+            inSpokenLanguage: true,
+          },
+          { id: "subtitle:en-us", kind: "subtitle", language: "en-us", automatic: false },
+          { id: "subtitle:zh-hans-x-auto", kind: "subtitle", language: "zh-hans", automatic: true },
+        ]);
+        expect(other.offer.formats.map((f) => f.id)).toContain("sub:en_US:vtt");
+        expect(other.offer.outputs).toEqual(["media", "subtitles"]);
+        // A language an extractor fills in whatever the item says marks none.
+        for (const said of [
+          { language: "und" },
+          { language: "en", extractor_key: "PeerTube" },
+          { language: "en", extractor_key: "Reddit" },
+        ]) {
+          const { offer: o } = yield* probed({
+            ...directMp4,
+            ...said,
+            subtitles: { en: [{ ext: "vtt", url: "https://media.example.org/en.vtt" }] },
+          });
+          expect(
+            o.parts.filter((p) => p.inSpokenLanguage === true),
+            JSON.stringify(said),
+          ).toEqual([]);
+        }
       }),
   );
 
@@ -1456,6 +1637,7 @@ const fetchWith = (
     readonly ffmpeg?: ToolRef;
     readonly http?: HttpClient.HttpClient;
     readonly fresh?: true;
+    readonly cookies?: string; // the sign-in's cookies.txt
     readonly fs?: (fs: FileSystem.FileSystem) => Partial<FileSystem.FileSystem>;
   } = {},
 ) => {
@@ -1466,6 +1648,7 @@ const fetchWith = (
     ...base,
     scratch: temp("ytdlp-scratch"),
     ...(opts.http === undefined ? {} : { http: opts.http }),
+    ...(opts.cookies === undefined ? {} : { cookies: { file: opts.cookies } }),
     tools: { ...base.tools, "yt-dlp": opts.ytdlp ?? ytdlpRef, ffmpeg: opts.ffmpeg ?? ffmpegRef },
   };
   return Effect.gen(function* () {
@@ -1497,6 +1680,63 @@ const fetchWith = (
 };
 
 describe("fetch", () => {
+  // X serves its recorded Spaces from another domain, some for FFmpeg alone.
+  it.effect(
+    "yt-dlp reads a stream marked for FFmpeg itself only on a host the sign-in has cookies for, and never one FFmpeg must cut or whose playlist yt-dlp can't take",
+    () =>
+      Effect.gen(function* () {
+        const cookies = path.join(yield* tempFolder, "cookies.txt");
+        nodeFs.writeFileSync(
+          cookies,
+          "# Netscape HTTP Cookie File\n#HttpOnly_.site.test\tTRUE\t/\tTRUE\t0\tsid\t1\n",
+        );
+        const stream = (id: string, host: string, more: object = {}) => ({
+          format_id: id,
+          url: `https://${host}/${id}.m3u8`,
+          ext: "mp4",
+          protocol: "m3u8",
+          ...more,
+        });
+        const info = {
+          id: "x",
+          title: "X",
+          formats: [
+            stream("theirs", "video.site.test"),
+            stream("lookalike", "notsite.test"),
+            stream("elsewhere", "cdn.test"),
+            stream("cut", "site.test", { downloader_options: { ffmpeg_args_out: ["-vf", "x"] } }),
+            stream("of-playlists", "site.test"),
+            stream("late-init", "site.test"),
+            stream("encrypted", "site.test"),
+            stream("refused", "site.test"),
+          ],
+        };
+        const segment = "#EXTINF:2,\ns.ts\n";
+        const playlists: Readonly<Record<string, string>> = {
+          "of-playlists": "#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n",
+          "late-init": `${segment}#EXT-X-MAP:URI="i.mp4"\n${segment}`,
+          encrypted: `#EXT-X-KEY:METHOD=SAMPLE-AES,URI="k"\n${segment}`,
+        };
+        const http = siteAnswering((_from, _to, url) => {
+          const id = /([\w-]+)\.m3u8/.exec(url)![1]!;
+          return id === "refused"
+            ? new Response(null, { status: 403 })
+            : new Response(`#EXTM3U\n${playlists[id] ?? segment}#EXT-X-ENDLIST\n`);
+        });
+        const picks = info.formats.map((f) => ({ format: f.format_id, parts: ["picture"] }));
+        const told = (signIn: object) =>
+          Effect.gen(function* () {
+            const folder = yield* tempFolder;
+            yield* fetchWith(folder, {}, picks, { info, http, ...signIn });
+            const { formats } = JSON.parse(nodeFs.readFileSync(`${folder}/info.json`, "utf8"));
+            return formats.map((f: { protocol: string }) => f.protocol);
+          });
+        const toFfmpeg = info.formats.slice(1).map(() => "m3u8");
+        expect(yield* told({ cookies })).toEqual(["m3u8_native", ...toFfmpeg]);
+        expect(yield* told({})).toEqual(["m3u8", ...toFfmpeg]);
+      }),
+  );
+
   // yt-dlp raises a stream's number for each whole piece, joined or not, and
   // deletes a piece's file last (yt-dlp 2026.12.12, downloader/fragment.py);
   // a file's name gets a full-width letter for one it can't hold.
@@ -1733,11 +1973,13 @@ describe("fetch", () => {
   const kept = whole.subarray(0, 400_000);
   const says =
     (headers: { readonly [h: string]: string }, size = "1000000", changedTo = 0) =>
-    (from: number, to: number) =>
-      new Response(
+    (from: number, upTo: number) => {
+      const to = Math.min(upTo, whole.length - 1);
+      return new Response(
         whole.slice(from, to + 1).map((b, i) => (from + i < changedTo ? b ^ 1 : b)),
         { status: 206, headers: { "content-range": `bytes ${from}-${to}/${size}`, ...headers } },
       );
+    };
   const status = (code: number) => () => new Response(null, { status: code });
   const page = (code: number) => () =>
     new Response("<!doctype html><title>Sign in</title>", {
@@ -2375,6 +2617,38 @@ describe("fetch", () => {
       }),
   );
 
+  // Bug: a video's link that expired partway gave its page twice in a row, and
+  // yt-dlp, which wrote it over what had come, took it for the whole video.
+  it.effect("pages that come in place of a site's video and its sound are never kept as them", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const url = "https://files.example.org/harbor";
+      const formats = [
+        { format_id: "v", ext: "mp4", url, protocol: "https", vcodec: "avc1", acodec: "none" },
+        { format_id: "a", ext: "m4a", url, protocol: "https", vcodec: "none", acodec: "mp4a" },
+      ];
+      const files = formats.map((f) => `${folder}/${f.format_id}.${f.ext}`);
+      const expired = new TextEncoder().encode("<!doctype html><title>Expired</title>");
+      const { result } = yield* fetchWith(
+        folder,
+        {
+          stdout: formats.map((f, i) => `ARXFILE "${f.format_id}" ${JSON.stringify(files[i])}`),
+          contents: files.map((f) => [f, expired]),
+        },
+        [
+          { format: "v", parts: ["picture"] },
+          { format: "a", parts: ["sound:en"] },
+        ],
+        { http: siteAnswering(page(200)), info: { extractor_key: "Example", formats } },
+      );
+      expect(errorOf(result)).toMatchObject({
+        code: "media_url_refused",
+        class: { _tag: "reprobe" },
+      });
+      expect(files.filter((f) => nodeFs.existsSync(f))).toEqual([]);
+    }),
+  );
+
   // A drop ends the run of such a link, and a file of gigabytes meets many.
   // Bug: at a site that can't continue a file, each began it again a second later.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
@@ -2453,12 +2727,14 @@ describe("fetch", () => {
     [undefined, "is the same at a new link", "yes", says({ etag: '"a"' })],
     ["another_file", "changed", "another", says({ etag: '"b"' })],
     ["cannot_continue", "can't start in the middle", "cannot", status(200)],
+    ["not_noted", "has lost its notes", "unnoted", says({ etag: '"a"' })],
   ] as const)(
     "fails %s, keeping what it has, for a person's own file that %s, and says of its link: %s",
     ([code, , is, answer]) =>
       Effect.gen(function* () {
         const folder = yield* tempFolder;
         const { part } = held(folder);
+        if (is === "unnoted") nodeFs.rmSync(`${folder}/sizes.json`);
         const http = siteAnswering(answer);
         const picks = [{ format: "0", parts: ["file:1"] }];
         const link = "https://files.example.org/harbor.iso?key=2";
@@ -2481,6 +2757,43 @@ describe("fetch", () => {
             }),
         ).pipe(Effect.scoped, Effect.provide(playback({}).layer));
         expect(says_).toBe(is);
+      }),
+  );
+
+  // A mirror dates and tags the same file its own way: told another's, it would
+  // send the whole file over the part that is here.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["its tag", { at: link, tag: '"a"', date: day(2) }, '"a"'],
+    ["its date, where its tag is a weak one", { at: link, tag: 'W/"a"', date: day(2) }, day(2)],
+    ["the date yt-dlp's look-up had, where it gave Arroxy none", {}, day(1)],
+  ] as const)(
+    "where its site refuses Arroxy's check, a stopped file goes on only as the version the site knew by %s, said to no other address",
+    ([, said, condition]) =>
+      Effect.gen(function* () {
+        for (const [url, sent] of [
+          [`${link}?key=2`, condition],
+          ["https://mirror.example.org/harbor.iso", undefined],
+        ] as const) {
+          const folder = yield* tempFolder;
+          held(folder);
+          const looked = { at: link, date: day(1) };
+          nodeFs.writeFileSync(
+            `${folder}/sizes.json`,
+            JSON.stringify({ "0": { size: 1_000_000, spent: true, looked, ...said } }),
+          );
+          const { commands } = yield* fetchWith(folder, {}, [{ format: "0", parts: ["file:1"] }], {
+            info: { ...ownFile, formats: [{ ...ownFile.formats[0]!, url }] },
+          });
+          expect(commands).toHaveLength(1);
+          const told = JSON.parse(
+            nodeFs.readFileSync(`${folder}/info.json`, "utf8"),
+          ) as typeof ownFile;
+          expect(told.formats[0]).toMatchObject({ url });
+          expect((told.formats[0] as { http_headers?: object }).http_headers).toEqual(
+            sent === undefined ? undefined : { "If-Range": sent },
+          );
+        }
       }),
   );
 
@@ -2715,6 +3028,18 @@ describe("fetch", () => {
         expect(yield* Effect.flip(asked(ownFile, siteAnswering(status(503))))).toMatchObject({
           class: { _tag: "backoff" },
         });
+        // Bug: one whose site serves a part, but the whole file to who asks for
+        // all the rest, as yt-dlp does, was taken, and lost what was here.
+        const late = siteAnswering((from, to) =>
+          to === Infinity ? status(200)() : says({ etag: '"a"' })(from, to),
+        );
+        const url = "https://mirror.example.org/harbor.iso";
+        const mirror = {
+          ...ownFile,
+          original_url: url,
+          formats: [{ ...ownFile.formats[0]!, url }],
+        };
+        expect(yield* asked(mirror, late)).toBe("cannot");
         // Bug: the download's own link, which still worked, was said to have
         // stopped working where its site serves the tool alone.
         const before = nodeFs.readFileSync(`${folder}/sizes.json`, "utf8");
@@ -2725,8 +3050,8 @@ describe("fetch", () => {
         const notes = `${folder}/sizes.json`;
         const noted = nodeFs.readFileSync(notes, "utf8");
         nodeFs.writeFileSync(notes, JSON.stringify({ "0": { size: 1_000_000, mixed: true } }));
-        expect(yield* asked(ownFile)).toBe("cannot");
-        expect(yield* asked(ownFile, same, false)).toBe("another");
+        expect(yield* asked(ownFile)).toBe("mixed");
+        expect(yield* asked(ownFile, same, false)).toBe("mixed");
         nodeFs.writeFileSync(notes, noted);
         let met = false;
         yield* fetchWith(folder, { started: () => (met = nodeFs.existsSync(part)) }, picks, {
@@ -2896,7 +3221,7 @@ describe("fetch", () => {
   );
 
   it.effect(
-    "fails a run that exits 0 without every picked file, and a failed run by its ERROR line",
+    "fails a run that exits 0 without every picked file, and a failed run by its ERROR line, each naming the format that didn't come",
     () =>
       Effect.gen(function* () {
         const folder = yield* tempFolder;
@@ -2912,18 +3237,24 @@ describe("fetch", () => {
           code: "files_missing",
           class: { _tag: "downloader", why: "unreadable" },
           params: { formats: ["140"] },
+          format: "140",
         });
         const refused = yield* fetchWith(
           folder,
           {
+            stdout: [`ARXFILE "137" ${JSON.stringify(`${folder}/137.mp4`)}`],
             stderr: ["ERROR: unable to download video data: HTTP Error 403: Forbidden"],
             exit: 1,
           },
-          [{ format: "137", parts: ["picture"] }],
+          [
+            { format: "137", parts: ["picture"] },
+            { format: "140", parts: ["sound:en"] },
+          ],
         );
         expect(errorOf(refused.result)).toMatchObject({
           code: "media_url_refused",
           class: { _tag: "reprobe" },
+          format: "140",
         });
       }),
   );
@@ -3224,6 +3555,7 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
                 error: {
                   code: "section_no_index",
                   params: { format: "flv-1", reason: "no_index" },
+                  format: "flv-1",
                 },
               },
             ],
@@ -3407,6 +3739,57 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
           code: "subtitle_url_refused",
           class: { _tag: "reprobe" },
         });
+      }),
+  );
+
+  // Hand-written, modeled on yt-dlp 2026.10.26's extractors: NetEase Cloud
+  // Music gives the words in its answer, beside a translation, and QQ Music,
+  // ZingMP3 and Bilibili's audio give `origin`, some as a link.
+  it.effect(
+    "a song's words are offered as their site serves them, never as a subtitle or in a translation, and fetched alone",
+    () =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const lrc = (more: object) => [{ ext: "lrc", ...more }];
+        const linked = lrc({ url: "https://media.example.org/words.lrc" });
+        for (const [subtitles, words] of [
+          [
+            {
+              lyrics_merged: lrc({ data: "[00:01.00]A line / Une ligne" }),
+              lyrics: lrc({ data: "[00:01.00]A line" }),
+              lyrics_translated: lrc({ data: "[00:01.00]Une ligne" }),
+            },
+            { data: "[00:01.00]A line" },
+          ],
+          [{ origin: linked }, linked[0]],
+        ] as const) {
+          const info = { ...youtubeVideo, automatic_captions: {}, subtitles };
+          const { offer } = yield* probed(info);
+          expect(offer.lyrics).toBeDefined();
+          expect(offer.parts.filter((p) => p.kind === "subtitle")).toEqual([]);
+          const file = `${folder}/subtitle.lyrics.lrc`;
+          const got = yield* fetchWith(
+            folder,
+            { writes: [file] },
+            [{ format: offer.lyrics!, parts: [] }],
+            { info },
+          );
+          expect(got.result).toMatchObject({ value: [{ parts: [], path: file }] });
+          const loaded = JSON.parse(
+            yield* Effect.promise(() => fsp.readFile(`${folder}/info.lyrics.json`, "utf8")),
+          );
+          expect(loaded.subtitles).toEqual({ lyrics: [expect.objectContaining(words)] });
+          // One a power cut left half written is found, so it is fetched whole.
+          const picks = [{ format: offer.lyrics!, parts: [] }];
+          expect(
+            ytdlp.leaves({ data: info, picks, connections: 1 })(["subtitle.lyrics.lrc.part"]),
+          ).toHaveLength(1);
+        }
+        const { offer } = yield* probed({
+          ...youtubeVideo,
+          subtitles: { lyrics_translated: lrc({ data: "[00:01.00]Une ligne" }) },
+        });
+        expect(offer.lyrics).toBeUndefined();
       }),
   );
 
@@ -3932,6 +4315,11 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
   // Hand-written from `vimeo.py` and `pornhub.py` (2026.12.12), the last
   // as issue 16450 quotes it.
   [
+    "ERROR: [vimeo] 1: Cannot download embed-only video without embedding URL. Please call yt-dlp with the URL of the page that embeds this video.",
+    "embedded_only",
+    "final",
+  ],
+  [
     "ERROR: [vimeo] 1: This video is protected by a password, use the --video-password option",
     "password_needed",
     "final",
@@ -4235,7 +4623,22 @@ describe("error table", () => {
       ["https://share.mov/watch?file=clip.mp4", "generic"],
       ["https://rumble.com/clip.mp4", "Rumble"],
     ] as const)
-      expect(classOf(link, extractor)).toEqual(blocked);
+      expect(classOf(link, extractor)).toEqual({ ...blocked, host: new URL(link).host });
+  });
+
+  // Hand-written from yt-dlp's source (2026.12.12, `youtube/_video.py`,
+  // `vimeo.py`).
+  it("a break asked for at a page's video names the video's host, YouTube's own for its player on other sites, and one packed with its page too", () => {
+    for (const [extractor, link, host] of [
+      ["youtube", "https://www.youtube-nocookie.com/embed/aBcDeFgHiJk", "www.youtube.com"],
+      ["vimeo", "https://player.vimeo.com/video/1#__youtubedl_smuggle=%7B%7D", "player.vimeo.com"],
+    ] as const)
+      expect(
+        probeFailed({
+          stderr: [`ERROR: [${extractor}] 1: HTTP Error 429: Too Many Requests`],
+          reading: { extractor, link },
+        }),
+      ).toMatchObject({ class: { _tag: "cooldown", host } });
   });
 
   // Hand-written from yt-dlp's source (2026.12.12, `common.py`, `vimeo.py`).
@@ -4299,7 +4702,7 @@ describe("error table", () => {
       "ERROR: \rUnable to download video: [Errno 27] File too large",
     ])
       expect(classify([line])).toMatchObject({
-        code: "write_refused",
+        code: line.includes("Errno 27") ? "file_too_big" : "write_refused",
         class: { _tag: "final" },
         raw: line.replace("\r", ""),
       });
@@ -4907,9 +5310,60 @@ describe("browser read", () => {
   );
 });
 
+// The line and the page's text are captured (2026-12-26, yt-dlp 2026.12.12 and a
+// plain request, for one public video); the page of a network Vimeo refuses is
+// hand-written.
+it.effect(
+  "a pasted Vimeo video refused because its owner lets it play only on their page says so, asked once, and stops no other download at Vimeo; a list's entry isn't asked about, and a refused network stays one",
+  () =>
+    Effect.gen(function* () {
+      const refusal = {
+        exit: 1,
+        stderr: [
+          'ERROR: [vimeo] 505682113: Got HTTP Error 403 when using impersonate target "chrome-152:windows-10". If you are using a data center IP or VPN/proxy, your IP may be blocked',
+        ],
+      };
+      const seen: Array<string> = [];
+      const looked = (link: string, page: string, given?: true) =>
+        Effect.map(
+          probeWith(refusal, {
+            link,
+            ...(given === undefined ? {} : { given }),
+            http: HttpClient.make((request) =>
+              Effect.sync(() => {
+                seen.push(request.url);
+                return HttpClientResponse.fromWeb(request, new Response(page, { status: 403 }));
+              }),
+            ),
+          }),
+          (r) => errorOf(r.result),
+        );
+      const tied =
+        "<h1>Sorry</h1><p>Because of its privacy settings, this video cannot be played here.</p>";
+      const player = "https://player.vimeo.com/video/505682113";
+      const own = { code: "embedded_only", class: { _tag: "final" } };
+      const network = { code: "page_refused", class: { _tag: "cooldown", blocked: true } };
+      for (const [link, asked] of [
+        [player, player],
+        ["https://vimeo.com/505682113/0123abcdef", `${player}?h=0123abcdef`],
+        ["https://vimeo.com/channels/films/505682113", player],
+      ] as const) {
+        expect(yield* looked(link, tied, true)).toMatchObject(own);
+        expect(seen.splice(0)).toEqual([asked]);
+      }
+      expect(yield* looked(player, "<h1>Access denied</h1>", true)).toMatchObject(network);
+      expect(seen.splice(0)).toEqual([player]);
+      expect(yield* looked(player, tied)).toMatchObject(network);
+      // Refused with its page named, it is refused for something else.
+      const withPage = `${player}?referrer=https%3A%2F%2Ffilms.example.org%2F`;
+      expect(yield* looked(withPage, tied, true)).toMatchObject(network);
+      expect(seen).toEqual([]);
+    }),
+);
+
 // Captured: what yt-dlp 2026.12.12 gave for a public Go+ track, signed out
-// (`-J`, 2026-12-24), its links left out, which yt-dlp then downloaded with no
-// warning.  The whole format and Bilibili's lines are hand-written from
+// (`-J`, 2026-12-24), its links left out but its page's, which yt-dlp then
+// downloaded with no warning.  The whole format and Bilibili's lines are hand-written from
 // soundcloud.py and bilibili.py.
 it.effect(
   "an item the site gives only a preview of is refused as one, by SoundCloud's formats or Bilibili's warnings, as a list's item and as a pasted link, one with whole formats beside a preview offers those alone, and a preview picked before is looked up again",
@@ -4936,6 +5390,7 @@ it.effect(
         duration: 30,
         extractor: "soundcloud",
         extractor_key: "Soundcloud",
+        webpage_url: "https://soundcloud.com/kendrick-lamar-music/humble",
         formats: previews,
       };
       const ways = [{ own: "315137496" }, { walk: { filters: [] } }];
@@ -4948,7 +5403,10 @@ it.effect(
       const whole = { ...track, formats: [...previews, format("http_mp3_1_0", "http")] };
       const bilibili = { ...whole, extractor: "BiliBili", formats: [format("30280", "https")] };
       for (const way of ways) {
-        expect(errorOf(yield* probed(track, way))).toMatchObject(refused);
+        expect(errorOf(yield* probed(track, way))).toMatchObject({
+          ...refused,
+          stoppedAt: track.webpage_url,
+        });
         const offered = yield* probed(whole, way);
         expect(
           offered._tag === "Success" && offered.value._tag === "probed"

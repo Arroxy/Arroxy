@@ -67,10 +67,9 @@ import {
   struct,
   tagged,
   OwnText,
-  OwnJson,
   SiteText,
 } from "./codec.ts";
-import { FailureCode, HoldCode, NoticeCode, TurnedAwayCode, WaitCode } from "./codes.ts";
+import { FailureCode, HoldCode, NoticeCode, SignInWhy, TurnedAwayCode, WaitCode } from "./codes.ts";
 import {
   CatalogIs,
   CatalogWhere,
@@ -461,6 +460,9 @@ export const SchemaOne = tagged("schema", {});
 // fetches on the user's route and keeps (see docs/adr/0011-every-request-on-the-users-route.md).  Only `get` takes it: it is
 // never found, watched or written.
 export const ThumbnailOne = tagged("thumbnail", { item: ItemKey });
+// A song's words, as its lyrics file holds them now.  Only `get` takes it,
+// and it asks no site: a result's `lyrics` says how they were looked up.
+export const LyricsOne = tagged("lyrics", { result: ResultId });
 // What a person sends to get help with the core: versions, this
 // machine, the tools, recent tool setups and clients' recent crashes,
 // redacted.  `get` shows it; `edit` only records a client's crash
@@ -497,7 +499,7 @@ export const GoBackOne = tagged("rollback", {});
 // found, watched or removed.
 export const ResetOne = tagged("reset_arroxy", {});
 // The release notes of the running version and of those a person has not
-// been told: only `get` takes it.  Never found, watched or written.
+// been told, and of an update on offer: only `get` takes it.  Never found, watched or written.
 // `language`: the language the client shows, as a BCP 47 tag; the notes come
 // in the best of the languages the build has them in, else English.
 export const NotesOne = tagged("notes", { language: opt(OwnText) });
@@ -561,6 +563,7 @@ export const OneRef = annotate(
     SearchSuggestionsOne,
     SchemaOne,
     ThumbnailOne,
+    LyricsOne,
     DiagnosticsOne,
     FeedbackOne,
     VoteOne,
@@ -761,10 +764,11 @@ export const Tally = annotate(struct({ count: Tallied, of: CoreRef }), { identif
 // soonest of the group's holds lifts by time, absent when none says.
 // `newest`, for results: the group's result made last, whose item's
 // thumbnail a client shows for the group.
+// A level's value, such as an artist, is the site's text.
 export const LevelsKey = annotate(
   struct({
     libraryType: LibraryType,
-    levels: arr(struct({ level: OwnText, value: OwnJson })),
+    levels: arr(struct({ level: OwnText, value: SiteJson })),
   }),
   { identifier: "LevelsKey" },
 );
@@ -786,6 +790,10 @@ export const Group = annotate(
     of: CoreRef,
     latest: opt(struct({ task: TaskId, ended: Instant })),
     until: opt(Instant),
+    // Of tasks that wait for one sign-in: why, where all of them say the same,
+    // so a client can word them all by it; `link_refused` for refused links
+    // with a sign-in at their site and without alike.
+    why: opt(SignInWhy),
     newest: opt(struct({ result: ResultId, item: ItemKey, made: Instant })),
   }),
   { identifier: "Group" },

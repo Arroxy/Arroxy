@@ -10,21 +10,34 @@
 // list and save offers, and which choices don't act. Rows the question
 // doesn't ask edit the download at once, as everywhere. In the side pane,
 // the answer's buttons sit in the pane's pinned footer.
+import { useAway } from "@/view/away";
+import { useAddFlow } from "@/screens/queue/addFlow";
 import { usePastePane } from "@/screens/queue/pastePane";
+import { eachWords } from "@arroxy/client/formats";
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { listLevel } from "@arroxy/contract/choices";
-import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { refKey } from "@arroxy/client/live";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { type More, PaneCommand, type PaneFoot, PaneFooter, SplitButton } from "@/components/pane";
 import { keysOf } from "@/commands/dispatch";
 import { useEdit } from "@/view/edit";
-import { clearKept, useKept } from "@/view/kept";
+import { clearKept, keptNow, useKept } from "@/view/kept";
 import { ChevronLeft, ChevronRight, Download, Hand, ListPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PathEnd } from "@/components/coded";
+import { Hinted, isCut } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { fromAnswer } from "@/view/ticks";
-import { inDownloadsOf } from "@/view/again";
+import { inDownloadsOf, inDownloadsToast } from "@/view/again";
 import { useActionText } from "@/view/action";
 import { useGo } from "@/view/nav";
 import { wholeOver } from "@arroxy/client/question";
@@ -32,7 +45,7 @@ import { partIn } from "@/view/part";
 import { VerdictNote } from "@/screens/queue/PasteRow";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { type Action, type Task, usePaste, useStore } from "@/store";
+import { type Action, type Task, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { Asked } from "@/view/choiceEditor";
@@ -90,9 +103,18 @@ import {
   savedChoices,
   suggestedOf,
 } from "@/view/question";
-import { holdAsks, type questionOf, statusOf, waitOf } from "@/view/task";
+import { type questionOf, statusOf, waitOf } from "@/view/task";
 import { ToneIcon, useStatusText } from "@/components/task-bits";
 import { Label } from "@/components/ui/label";
+import {
+  insideSwitch,
+  named,
+  switchesFor,
+  whereOf,
+  whereRow,
+  wheres,
+  whereSwitches,
+} from "@/view/subtitlesWhere";
 
 // What a file's question leaves out: all but its folder, its name being asked above.
 const allButPlace: ReadonlySet<Key> = new Set(
@@ -175,10 +197,36 @@ const pickerChoices = [
   "subtitles.format",
 ] as const;
 
+/** What each of a list's downloads is made as, on one line, whole in its hint where it is cut. */
+function EachLine({ text }: { text: string }) {
+  const line = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  return (
+    <Hinted
+      hint={text}
+      open={cut}
+      render={
+        <span
+          ref={line}
+          className="block truncate text-foreground"
+          aria-live="polite"
+          onPointerEnter={() => setCut(isCut(line.current))}
+          onPointerLeave={() => setCut(false)}
+        />
+      }
+    >
+      {text}
+    </Hinted>
+  );
+}
+
 export function QuestionView({
   q,
   keep,
+  revision,
+  waits,
   onDone,
+  onSending,
   onBack = onDone,
   frame,
   others = [],
@@ -189,7 +237,13 @@ export function QuestionView({
    * under it for the window's life, so closing the details loses none.
    */
   keep: string;
+  /** The task's revision that `q` was read at. */
+  revision: string;
+  /** Whether its look-up waits on something the frame says, so nothing is being looked up now. */
+  waits: boolean;
   onDone: () => void;
+  /** An answer that ends the question goes out, and later lands or is refused. */
+  onSending: (on: boolean) => void;
   /** Leaves the question without answering, as a paste's link's Back to the paste does; else `onDone`. */
   onBack?: () => void;
   /**
@@ -216,9 +270,11 @@ export function QuestionView({
   const isFile = own?.summary?.sort !== undefined;
   const statusText = useStatusText();
   const pasteSide = usePastePane();
+  const heldId = useId();
+  const { stands, away } = useAway({ task: keep });
   // A link of a paste of several, chosen in the paste's pane: its picks are saved as they are
   // made and wait for the paste's Download, which sends them; it has no Download of its own.
-  const paste = usePaste();
+  const { paste } = useAddFlow();
   const inPaste = paste.find((a) => a.ref.key === own?.add);
   const holds =
     quiet && inPaste !== undefined && (paste.length > 1 || inPaste.spec.inputs.length > 1);
@@ -399,6 +455,7 @@ export function QuestionView({
     return {
       value: valueOf("quality.codec"),
       convert: valueOf("convert.missing"),
+      frameRate: valueOf("quality.frameRate"),
       convertActs:
         j >= 0
           ? actsUnder(q.prompts[j]!, q.prompts, picks)
@@ -493,19 +550,39 @@ export function QuestionView({
   // Held for the paste: each change is saved as it is made, never what it started from.
   const saving = JSON.stringify(save ? fillsOf(save) : null);
   const savedFrom = useRef(saving);
+  // Puts back the picks as last saved, which the paste's Download sends.
+  const lastSaved = useRef<() => void>(undefined);
+  // The saves sent so far, and whether the last of them was refused.
+  const savesSent = useRef(0);
+  const refused = useRef(false);
   useEffect(() => {
+    lastSaved.current ??= keptNow(kept);
     if (!save || saving === savedFrom.current) return;
     // At once, not after a pause: Back may close the view the next moment.
     savedFrom.current = saving;
+    const picked = keptNow(kept);
+    const nth = ++savesSent.current;
+    refused.current = false;
+    const told = (why: Unsaved | undefined) => {
+      if (why === undefined) lastSaved.current = picked;
+      // A later change carries this one's picks too, so its own answer tells.
+      if (nth !== savesSent.current) return;
+      refused.current = why !== undefined;
+      if (refused.current) lastSaved.current?.();
+      if (why === undefined || stands()) return setProblem(why && unsavedText(why));
+      away(why);
+    };
     void s.send(save, fillsOf(save)).then(
-      (r) => {
-        const why = unsavedIn(r);
-        setProblem(why ? unsavedText(why) : undefined);
-      },
-      (e) => setProblem(unsavedText(unsavedBy(e))),
+      (r) => told(unsavedIn(r)),
+      (e) => told(unsavedBy(e)),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- what is saved is `saving`
   }, [saving]);
+  // Picks not saved stay on screen with why, but aren't what the view opens with next, though the
+  // list keeps them again as it draws more of its entries.
+  useEffect(() => {
+    if (refused.current) lastSaved.current?.();
+  });
   // What the composed answer holds at a prompt's slot: an asked how many's preselection, a number or all.
   const composed = (i: number) => {
     const v = slotValue(
@@ -543,7 +620,7 @@ export function QuestionView({
     // A late failure ends only its own wait, never a later one's, and says why.
     const failed = (why: Unsaved) => {
       setSentAt((t) => (t === looking ? undefined : t));
-      setProblem(unsavedText(why));
+      notSent(why);
     };
     setSentAt(looking);
     setProblem(undefined);
@@ -556,8 +633,14 @@ export function QuestionView({
     );
   };
   const profile = s.profiles.find((r) => r.ref.key === key);
+  // The answer's call, its keys in one order: a list's copy of the task and the pane's own whole
+  // one hold the same call in two, and are the same question.
+  const call = useMemo(
+    () => (answer?.call ? (JSON.parse(refKey(answer.call)) as unknown) : undefined),
+    [answer?.call],
+  );
   // The answer as Accept would send it, as `plan`'s draft; asked again when the profile changes.
-  const sent = answer?.call ? forward(answer.call as never, fills as never) : undefined;
+  const sent = call ? forward(call as never, fills as never) : undefined;
   const forAllProfile =
     forAll === undefined ? undefined : s.profiles.find((r) => r.ref.key === forAll.key);
   const draftWait = usePlanWait(
@@ -596,8 +679,20 @@ export function QuestionView({
         "section.range"
       ]?.refused
     : undefined;
-  // A pasted link's Download waits while the paste bar's change to it is on its way.
-  const barWrites = quiet && pasteSide.writing;
+  // A pasted link's Download waits while the paste bar's change to it is on its way. The bar goes
+  // by the lists' copy of the task and `q` is of the pane's own, whole one, so it waits for that
+  // one to come too: the core refuses an answer to a task it has moved past.
+  const barWrites = quiet && (pasteSide.writing || own.revision !== revision);
+  // Or while the bar shows a value the core refuses, which the foot and the button then say.
+  const barRefused = quiet ? pasteSide.refused : undefined;
+  const whyHeld =
+    barRefused &&
+    x.t("add.line.other", {
+      name: x.t(codeKey("value", `ChoiceKey.${barRefused.choice}`), {
+        defaultValue: barRefused.choice,
+      }),
+      value: unsavedText(barRefused.why),
+    });
   const held =
     added === 0 || picks.some((p) => p?.blocked) || partRefused !== undefined || barWrites;
   const offers = drafted?.actions ?? [];
@@ -609,9 +704,7 @@ export function QuestionView({
   // The formats the quality rule picks under the answer as it stands, ticks
   // aside: the grid starts over at them when a choice changes them.
   const ruledCall =
-    answer?.call && formatsAt >= 0
-      ? forward(answer.call as never, fillsOf(answer, formatsAt) as never)
-      : sent;
+    call && formatsAt >= 0 ? forward(call as never, fillsOf(answer, formatsAt) as never) : sent;
   const ruled = usePlan(
     {
       of: ruledCall
@@ -627,6 +720,9 @@ export function QuestionView({
     ? saves.find((a) => a.code === "accept")?.size
     : undefined;
   const counted = added ?? (draftSize?.known ? draftSize.count : undefined);
+  // Whom a change of the choices reaches. With nothing ticked it names no count: the choices stay
+  // open and keep their changes, since another kind may be what brings the entries back.
+  const reaches = prompt ? counted || "list" : undefined;
   // What to make of a link that lacks the profile's kind, asked while its
   // choices are still being picked: the answer is sent at once, a paste's
   // too, starts nothing, and the question goes on with what the pick offers.
@@ -646,7 +742,7 @@ export function QuestionView({
       : undefined;
   // The ask holds only for the picks and the question it was asked of: a
   // pick, Undo or the question listing more drops it.
-  const askedOf = JSON.stringify([fills, answer?.size, answer?.call]);
+  const askedOf = JSON.stringify([fills, answer?.size, call]);
   const asking = sized?.fills === askedOf ? sized.size : undefined;
   // A changed pick or question drops the ask for good, and what the last
   // send said, so neither comes back when the picks come back.
@@ -666,18 +762,30 @@ export function QuestionView({
     refocus.current = false;
     downloadAt.current?.querySelector("button")?.focus();
   }, [asking]);
+  const notSent = (why: Unsaved) => (stands() ? setProblem(unsavedText(why)) : away(why));
+  const sends = (on: boolean) => {
+    setSending(on);
+    if (!goesOn) onSending(on);
+  };
   // Sends the answer as picked, with the yes to its size when `yes`. The
   // question closes only once the answer lands; a big or uncounted list's
   // asks the yes first, and one refused or cut off says why in place, under
   // the ask when it was the yes.
   const download = async (yes: boolean, how: typeof answer = answer) => {
     if (!how) return done();
-    setSending(true);
+    sends(true);
     setProblem(undefined);
     setCopy(undefined);
     try {
       const f = fillsOf(how);
       const r = await s.send(how, yes && asking ? [...f, ...sizeYes(how, asking)] : f);
+      const no = unsavedIn(r);
+      // The question is still open, so what this would ask here, Download asks again there.
+      if (no && !stands())
+        return away(
+          no,
+          inDownloadsToast(r, (task) => go("queue", { task })),
+        );
       const size = sizeSkipped(r);
       if (size) {
         // A refusal beside the size to confirm says why now, under the ask.
@@ -694,37 +802,37 @@ export function QuestionView({
             .flatMap((k) => k.actions ?? [])
             .find((a) => a.code === "download_again" || a.code === "download_again_paused"),
         });
-      const why = unsavedIn(r);
-      if (why) return setProblem(unsavedText(why));
+      if (no) return setProblem(unsavedText(no));
       if (!goesOn) return done();
       // Answered: only its own pick goes.
       const { missing: _, ...rest } = byName;
       setByName(rest);
     } catch (e) {
-      setProblem(unsavedText(unsavedBy(e)));
+      notSent(unsavedBy(e));
     } finally {
-      setSending(false);
+      sends(false);
     }
   };
   const downloadAgain = async (again: Action) => {
-    setSending(true);
+    sends(true);
     setCopy(undefined);
     try {
       const why = unsavedIn(await s.send(again));
-      if (why) return setProblem(unsavedText(why));
+      if (why) return notSent(why);
       done();
     } catch (e) {
-      setProblem(unsavedText(unsavedBy(e)));
+      notSent(unsavedBy(e));
     } finally {
-      setSending(false);
+      sends(false);
     }
   };
   const ask = useSizeAsk({
     list: prompt?.list.entryWord,
     size: asking ?? { known: false },
-    busy: sending,
-    problem,
-    onYes: () => void download(true, sized?.how),
+    busy: sending || (barWrites && whyHeld === undefined),
+    // While the bar shows a value the core refuses, the yes starts nothing, and says why.
+    problem: problem ?? whyHeld,
+    onYes: () => (barWrites ? undefined : void download(true, sized?.how)),
     onBack: () => {
       refocus.current = true;
       setSized(undefined);
@@ -737,11 +845,8 @@ export function QuestionView({
   };
   if (q.pending)
     return frame(
-      // A look-up held for the person, such as a sign-in, isn't running: the hold's own card above
-      // says what it waits for. One paused says so, as its row does. Arroxy's own holds keep the
-      // spinner, as it is still working on it.
-      own !== undefined && holdAsks(own) ? null : own !== undefined &&
-        waitOf(own)?._tag === "paused" ? (
+      // One paused says so, as its row does.
+      waits ? null : own !== undefined && waitOf(own)?._tag === "paused" ? (
         <p
           role="status"
           className="flex items-center gap-2 border-t p-3 text-sm [:empty+&]:border-t-0"
@@ -856,6 +961,31 @@ export function QuestionView({
         set: (v) => answerRow(i, p.choice as Key, v),
       };
     });
+  // Both subtitle switches asked are one row, which answers both; none while subtitles are off,
+  // which the languages' row says.
+  const files = asked[whereRow];
+  const inside = asked[insideSwitch];
+  const noneAnswered = !tracksSet && same(asked["subtitles.languages"]?.value, []);
+  if (files !== undefined && inside !== undefined) {
+    const place = (a: Asked, b: Asked, of: "value" | "suggested") =>
+      whereOf(a[of] === true, b[of] === true);
+    delete asked[insideSwitch];
+    delete asked[whereRow];
+    if (!noneAnswered && place(files, inside, "value") !== undefined)
+      asked[whereRow] = {
+        value: place(files, inside, "value"),
+        suggested: place(files, inside, "suggested"),
+        changed: files.changed || inside.changed,
+        options: wheres,
+        own: files.own || inside.own,
+        set: (v) => {
+          const next = [...picks];
+          for (const [k, w] of Object.entries(switchesFor(v)))
+            next[choiceAt(k)] = w === undefined ? undefined : { value: w };
+          setPicks(tidy(next));
+        },
+      };
+  }
   // A quiet look-up draws no asked rows: its editor's rows are the layer's, as they were.  Which
   // entries or how many is asked above the editor, and the layer holds only that it is to be asked.
   const unasked = new Set(
@@ -868,9 +998,19 @@ export function QuestionView({
   const answerRow = (i: number, key: Key, v: unknown) => {
     const next = [...picks];
     next[i] = v === undefined ? undefined : { value: v };
-    // Languages picked are the later word over a switch turned off before them.
-    if (key === "subtitles.languages" && v !== undefined && !same(v, []))
-      for (const k of ["embed.subtitles", "extras.subtitles"]) {
+    // Languages picked are the later word over switches turned off before them, but where one is
+    // on: it says where they go.
+    if (
+      key === "subtitles.languages" &&
+      v !== undefined &&
+      !same(v, []) &&
+      !whereSwitches.some((k) => {
+        const p = q.prompts[choiceAt(k)];
+        const preselected = p?._tag === "choice" ? p.preselected : undefined;
+        return (next[choiceAt(k)] ? next[choiceAt(k)]!.value : preselected) === true;
+      })
+    )
+      for (const k of whereSwitches) {
         const j = choiceAt(k);
         if (j >= 0 && next[j]?.value === false) next[j] = undefined;
       }
@@ -908,6 +1048,7 @@ export function QuestionView({
           codec: codecOf(),
         }
       : undefined;
+  const picked = picker && pickedLine(x, picker);
   // With a profile for all of them, the choices about items asked are still offered, and say
   // that only what is changed here holds over that profile: see `forAll`.
   const readsProfile =
@@ -925,6 +1066,10 @@ export function QuestionView({
         note: problem ? (
           <span role="alert" className="text-destructive">
             {problem}
+          </span>
+        ) : goesOn && whyHeld !== undefined ? (
+          <span role="status" className="text-destructive">
+            {whyHeld}
           </span>
         ) : goesOn ? undefined : (
           x.t("question.heldForPaste")
@@ -953,17 +1098,22 @@ export function QuestionView({
       ? { note: ask.words, actions: ask.buttons }
       : {
           // What Download makes while the formats show, with what else the pane has to say
-          // under it, else that, else when the question was asked.
+          // under it, else that, else what a list's downloads are made as, else when the
+          // question was asked.
           note:
             stacked(
-              picker ? (
+              picked !== undefined ? (
                 <span className="text-foreground" aria-live="polite">
-                  {pickedLine(x, picker)}
+                  {picked}
                 </span>
               ) : undefined,
               problem ? (
                 <span role="alert" className="text-destructive">
                   {problem}
+                </span>
+              ) : whyHeld !== undefined ? (
+                <span id={heldId} role="status" className="text-destructive">
+                  {whyHeld}
                 </span>
               ) : copy ? (
                 <span role="status">
@@ -1012,6 +1162,8 @@ export function QuestionView({
                 />
               ) : added === 0 ? (
                 x.t("question.nothingYet")
+              ) : drafted?.each && !planFailed ? (
+                <EachLine text={x.joined(eachWords(x.t, drafted.each), ", ")} />
               ) : undefined,
             ) ?? (quiet ? undefined : x.t("question.asked", { when: x.relative(q.opened) })),
           actions: (
@@ -1038,6 +1190,8 @@ export function QuestionView({
                   </>
                 }
                 disabled={held}
+                why={whyHeld}
+                describedBy={whyHeld !== undefined && !problem ? heldId : undefined}
                 busy={sending}
                 onClick={() => void download(false)}
                 hint={{
@@ -1120,7 +1274,13 @@ export function QuestionView({
       ) : null}
       {q.prompts.map((p, i) =>
         // A file's name is the field above, never a pattern too.
-        !layout.open.includes(i) || (isFile && i === nameAt) ? null : (
+        !layout.open.includes(i) ||
+        (isFile && i === nameAt) ||
+        // Nor what to do with a list's entries of no such kind, once another kind is picked.
+        (p._tag === "missing" &&
+          p.entries !== undefined &&
+          picks[i] === undefined &&
+          (answerSlot("kind") ?? p.kind) !== p.kind) ? null : (
           <div key={i} className="contents">
             {p._tag === "unknown" ? (
               <p key={i} className="text-sm">
@@ -1146,10 +1306,7 @@ export function QuestionView({
                 base={base}
                 onBase={setBase}
                 onBar={pastedList}
-                screened={screened}
-                missingPicked={
-                  typeof picks[q.prompts.findIndex((p) => p._tag === "missing")]?.value === "string"
-                }
+                screened={planFailed ? undefined : screened}
               />
             ) : p._tag === "entries" ? (
               <HowMany
@@ -1297,11 +1454,11 @@ export function QuestionView({
                   named,
                   offers: saves,
                   onBack: undo,
-                  downloads: prompt ? (counted ?? "list") : undefined,
+                  downloads: reaches,
                 }
               : undefined
           }
-          downloads={prompt ? (counted ?? "list") : undefined}
+          downloads={reaches}
           repicked={repicked}
           onRepick={repick}
           overlay={fromPicks}
@@ -1456,7 +1613,9 @@ function TaskChoicesOf({
       ) : (
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span className="size-1.5 rounded-full bg-primary" aria-hidden />
-          {answer.named.size ? x.t("question.changed", { count: answer.named.size }) : null}
+          {answer.named.size
+            ? x.t("question.changed", { count: named([...answer.named]).length })
+            : null}
           <Button variant="outline" size="xs" onClick={back}>
             {x.t("question.undoChanges")}
           </Button>
@@ -1502,6 +1661,8 @@ function TaskChoicesOf({
           layerName,
           undefined,
           t.handed,
+          // One switch asked alone is no pair: each stands for itself.
+          asked?.[insideSwitch] !== undefined || typeof asked?.[whereRow]?.value === "boolean",
         )}
         profileKey={t.readsProfile}
         notes={notes}

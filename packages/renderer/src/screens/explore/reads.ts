@@ -309,3 +309,33 @@ export function usePageKind(
   }, [address]);
   return got !== undefined && got.address === address ? got.page : undefined;
 }
+
+/**
+ * Calls `reread` as each task given to the answer is looked up: the core
+ * matches a row to a task by its item, which a task has only from its
+ * look-up, so a read before it would show the row as before. A task that
+ * ends unlooked-up changes no row.
+ */
+export function useRereadOnLookUp(reread: () => void) {
+  const s = useStore();
+  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (waiting.size === 0) return;
+    const byId = new Map<string, (typeof s.tasks)[number]>(s.tasks.map((t) => [t.ref.id, t]));
+    const looked: Array<string> = [];
+    const settled: Array<string> = [];
+    for (const id of waiting) {
+      const t = byId.get(id);
+      if (t?.item !== undefined) looked.push(id);
+      else if (t && ["done", "failed", "cancelled"].includes(t.state._tag)) settled.push(id);
+    }
+    if (looked.length + settled.length === 0) return;
+    setWaiting(
+      (w) => new Set([...w].filter((id) => !looked.includes(id) && !settled.includes(id))),
+    );
+    if (looked.length) reread();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `reread` reads the rows shown whichever render made it
+  }, [s.tasks, waiting]);
+  return (tasks: ReadonlyArray<string>) =>
+    tasks.length && setWaiting((w) => new Set([...w, ...tasks]));
+}

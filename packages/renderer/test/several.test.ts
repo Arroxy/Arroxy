@@ -1,6 +1,6 @@
 // Several links before Look up: the links a draft holds, grouped by the
 // site the core's light plan says claims each, and which of them Look up
-// sends. The links no known site claims start unticked.
+// sends. The links no known site claims start unticked, and so do those you have.
 import { describe, expect, it } from "vitest";
 import type { Plan } from "../src/store.ts";
 import {
@@ -9,6 +9,7 @@ import {
   groupsOf,
   otherSites,
   type SitePlans,
+  tickedAgain,
   tickedLinks,
   turn,
   unsorted,
@@ -63,6 +64,28 @@ describe("Several links", () => {
       [otherSites, 1],
     ]);
     expect(unsorted(links, plans)).toBe(1);
+  });
+
+  it("leaves the links you have or have in Downloads unticked, a site's own tick turning on only the rest; one you tick is sent, and its task is the one to tick again after the look-up, whatever links it skipped", () => {
+    const had = (url: string, _tag: string): InputPlan =>
+      ({ ...known(url, "youtube"), names: "item", verdict: { _tag } }) as unknown as InputPlan;
+    const links = [yt(1), yt(2), yt(3), yt(4)];
+    const inputs = [
+      known(yt(1), "youtube"),
+      had(yt(2), "had"),
+      had(yt(3), "in_downloads"),
+      // It goes on with a download that stopped.
+      had(yt(4), "continues"),
+    ];
+    const plans = plansOf(...inputs);
+    expect(tickedLinks(emptyDraft, links, plans)).toEqual([yt(1), yt(4)]);
+    const [site] = groupsOf(emptyDraft, links, plans);
+    expect(site).toMatchObject({ ticked: 2, reach: [yt(1), yt(4)], all: true });
+    const sent = tickedLinks(turn(emptyDraft, [yt(3)], true), links, plans);
+    expect(sent).toEqual([yt(1), yt(3), yt(4)]);
+    // The look-up made no task of the first.
+    const of = [inputs[0]!, inputs[2]!, inputs[3]!];
+    expect(tickedAgain(of, new Set(sent), new Set([0]), ["t3", "t4"])).toEqual(["t3"]);
   });
 
   it("sends a paste to Several links only when it holds several links and some of them, not ticked there, no known site claims", () => {

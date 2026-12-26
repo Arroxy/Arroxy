@@ -7,7 +7,6 @@
 // record. A user's own profile is deleted by the same `remove` that hides a
 // built-in: either way it is kept out of sight, never erased (see docs/adr/0009-choices-in-layers-kept-in-the-core.md), so the
 // downloads that follow it keep working and it can come back.
-import { codeKey } from "@arroxy/client/text";
 import { OneLine } from "@/components/coded";
 import { useMainFoot } from "@/components/main-foot";
 import { byOrder } from "@arroxy/client/profiles";
@@ -61,6 +60,7 @@ import { makeAllDefaults, makeRows, savedToast, takenIn } from "@/view/makeDefau
 import { useEdit } from "@/view/edit";
 import { byCore, type Unsaved, unsaved, unsavedIn, unsavedToast } from "@/view/refused";
 import { useAct, useActionText } from "@/view/action";
+import { useLinks, useShowLinks } from "@/view/links";
 import {
   activeProfileOf,
   arroxyName,
@@ -76,6 +76,7 @@ import { IconPicker } from "./IconPicker";
 import { Label } from "@/components/ui/label";
 import { ListGrid, ListSection, selectedRowOf, useListRow } from "@/components/list-grid";
 import { ListPage } from "@/components/list-page";
+import { choiceNames } from "@/view/value";
 
 // A header button's long words wrap inside it rather than run past a narrow page.
 const wraps = "h-auto min-h-6 max-w-full min-w-0 shrink py-1 text-start whitespace-normal";
@@ -101,14 +102,16 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
   const x = useText();
   const label = useActionText();
   const act = useAct();
+  const links = useLinks();
+  const showLinks = useShowLinks();
   const ordered = [...s.profiles].sort(byOrder);
   // Deleted and hidden profiles show from the start: a profile a user can't find is worse than a longer list.
   const [hidden, setHidden] = useState(true);
   // The profile new downloads use.
   const using = activeProfileOf(s.profiles, s.prefs.activeProfile);
   const [picked, setPicked] = useState(at ?? using?.ref.key);
-  // The removal the dialog asks about, with the sites that remember its
-  // profile; kept once answered, so the dialog closes on the words it asked.
+  // The removal the dialog asks about, with the lines of the list that
+  // give its profile; kept once answered, so the dialog closes on the words it asked.
   const [asked, setAsked] = useState<Removal & { readonly sites: ReadonlyArray<string> }>();
   const [asking, setAsking] = useState(false);
   // In less room, whether the picked profile's page covers the list.
@@ -224,15 +227,19 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
         </div>
       </Page>
     );
-  // The sites that remember a profile, by the hosts a person knows them by.
-  const sitesOf = (q: Profile) =>
-    s.sites.filter((t) => t.spec.profile === q.ref.key).map((t) => t.hosts[0] ?? t.ref.site);
+  // The lines of the list that give a profile, by name, but Everything else's.
+  const lines = [...links.sites, ...links.kinds, ...links.only].filter((l) => l.on);
+  const linesOf = (q: Profile) => lines.filter((l) => l.profile === q.ref.key);
+  const sitesOf = (q: Profile) => linesOf(q).map((l) => l.name);
+  const used = links.one ? [] : linesOf(p);
+  // What gives other links another profile than Everything else's.
+  const others = links.one
+    ? []
+    : [...links.sites, ...links.kinds].filter((l) => l.on && l.profile !== p.ref.key);
   const listed = (names: ReadonlyArray<string>) => x.lists().format(names);
-  const sites = sitesOf(p);
-  const sitesText = listed(sites);
   // Hide and Delete report what the core offers next, its Undo first, in a
-  // toast, with what the removal moved: the devices and the sites that
-  // used it. Removing one that sites remember asks first, naming them. While
+  // toast, with what the removal moved: the devices and the lines that
+  // used it. Removing one that lines give asks first, naming them. While
   // hidden profiles are listed, the eye that hid one is the way back, so its
   // toast comes only to tell what else moved: one for each hidden row would
   // cover the list being tidied.
@@ -300,10 +307,9 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
   const remove = p.actions.find((a) => a.code === "remove");
   const canUse = !restore && !active;
   const makeAll = makeAllDefaults(p.actions);
-  const choiceNames = (keys: ReadonlyArray<string>) =>
-    x.lists().format(keys.map((k) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k })));
+  const namesOf = (keys: ReadonlyArray<string>) => x.lists().format(choiceNames(x, keys));
   const makeHint =
-    makeAll && x.t("choices.makeTheseDefaultsHint", { choices: choiceNames(makeRows(makeAll)) });
+    makeAll && x.t("choices.makeTheseDefaultsHint", { choices: namesOf(makeRows(makeAll)) });
   // Each of the header's buttons goes once pressed, so focus moves to its menu.
   const useForNew = () => {
     s.setPrefs({ activeProfile: p.ref.key });
@@ -313,7 +319,7 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
     void act(a).then((r) => {
       // `act` has said why where it was refused.
       if (!r || unsavedIn(r)) return;
-      const choices = choiceNames(takenIn(r));
+      const choices = namesOf(takenIn(r));
       s.toast(savedToast(r, { key: "choices.madeTheseDefaults", values: { choices } }));
       // Never from where the person went meanwhile.
       if ([button, document.body].includes(document.activeElement as HTMLElement))
@@ -410,22 +416,35 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
               <IconPicker key={p.ref.key} p={p} />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <ProfileName key={p.ref.key} p={p} />
-                {/* What it is, then whether new downloads use it. The overflow clip and
-                    the items' negative start margin hide the dot of an item that
-                    starts a line, which the dot would otherwise lead. */}
-                <p className="overflow-hidden px-1.5 text-sm text-muted-foreground">
-                  <span className="-ms-4 flex flex-wrap">
-                    <span className="ps-4">
-                      {p.builtIn ? builtInLine(x.t, p) : x.t("profiles.yours")}
-                    </span>
-                    {active && !restore ? (
-                      <span className="relative inline-flex items-center gap-1 ps-4 before:absolute before:start-1.5 before:content-['·']">
-                        <Star className="size-3.5 fill-current text-primary" aria-hidden />
-                        {x.t("profiles.isActive")}
-                      </span>
-                    ) : null}
-                  </span>
+                <p className="px-1.5 text-sm text-muted-foreground">
+                  {p.builtIn ? builtInLine(x.t, p) : x.t("profiles.yours")}
                 </p>
+                {active || used.length ? (
+                  <p className="px-1.5 text-xs text-muted-foreground">
+                    {/* The star its row in the list has. */}
+                    {active ? (
+                      <Star
+                        aria-hidden
+                        className="me-1 inline size-3.5 fill-current align-text-bottom text-primary"
+                      />
+                    ) : null}
+                    {active
+                      ? x.t("links.usedForRest", {
+                          others: others.length,
+                          lines: listed(others.map((l) => l.name)),
+                        })
+                      : x.t("links.usedFor", { lines: listed(used.map((l) => l.name)) })}{" "}
+                    <Button
+                      variant="link"
+                      className="h-auto min-h-0 p-0 text-xs underline decoration-primary/50"
+                      onClick={() =>
+                        showLinks(active ? ["yours"] : used.map((l) => l.id), p.ref.key)
+                      }
+                    >
+                      {x.t("links.change")}
+                    </Button>
+                  </p>
+                ) : null}
               </div>
               <div className="flex shrink-0 items-center gap-1 pt-1.5">
                 {restore ? (
@@ -557,11 +576,6 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
                 {x.t("profiles.devices", { count: p.followers.devices.count })}
               </p>
             ) : null}
-            {sites.length ? (
-              <p className="text-xs text-muted-foreground">
-                {x.t("profiles.sites", { count: sites.length, sites: sitesText })}
-              </p>
-            ) : null}
             {/* The page's padding, for the row that stays at its very top. */}
             <div className="contents [--page-pad:1.5rem]">
               <ProfileEditor key={p.ref.key} p={p} />
@@ -586,10 +600,6 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
                 count: asked?.sites.length ?? 0,
                 sites: listed(asked?.sites ?? []),
                 name: profileName(x.t, askedOf),
-                yours:
-                  using && using.ref.key !== askedOf.ref.key
-                    ? profileName(x.t, using)
-                    : x.t("profiles.yourProfileNext"),
               })}
             </DialogDescription>
           </DialogHeader>

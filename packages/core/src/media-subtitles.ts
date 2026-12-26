@@ -4,6 +4,10 @@
 // media, and written as SRT, WebVTT, ASS or LRC.  An ASS track written as
 // ASS keeps its own styles; any other conversion keeps only italic, bold
 // and underline, and LRC none of them.  Pure.
+//
+// The file is an uploader's, read on the core's one thread, so every reader
+// takes time that grows with its length alone: no pattern here may scan the
+// same text again from each place it could start.
 
 import type { Kept } from "@arroxy/engine/processor";
 import { mapSpan } from "./media-cuts.ts";
@@ -51,7 +55,7 @@ export const servedOf = (path: string, text?: string): Served => {
   if (head.startsWith("{")) return "json3";
   if (/<timedtext\b/.test(head.slice(0, 500))) return "srv3";
   if (/<tt\b/.test(head.slice(0, 2000))) return "ttml";
-  if (/^\d+\s*\r?\n\s*\d/.test(head)) return "srt";
+  if (/^\d+(\s+)\d/.exec(head)?.[1]?.includes("\n") === true) return "srt";
   if (ext === "vtt" || ext === "ass" || ext === "ssa" || ext === "srt")
     return ext === "ssa" ? "ass" : ext;
   if (ext === "json3" || ext === "srv3" || ext === "ttml") return ext;
@@ -80,21 +84,35 @@ const entities: { readonly [name: string]: string } = {
   rlm: "‏",
 };
 const decode = (s: string): string =>
-  s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e: string) =>
-    e[0] === "#"
-      ? String.fromCodePoint(
-          e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10),
-        )
-      : (entities[e.toLowerCase()] ?? all),
-  );
+  s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e: string) => {
+    if (e[0] !== "#") return entities[e.toLowerCase()] ?? all;
+    const code = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : all;
+  });
+
+// `text` up to its last `end`, and what follows.  A pattern that runs from an
+// opening mark to `end` finds one from every place it starts in the first
+// part, so it never scans to the text's end in vain, once from each mark.
+const upToLast = (text: string, end: string): readonly [string, string] => {
+  const at = text.lastIndexOf(end) + 1;
+  return [text.slice(0, at), text.slice(at)];
+};
 
 // Markup down to `<i>`, `<b>` and `<u>`: WebVTT's classes, voices,
 // karaoke timestamps and the rest go, their text kept.
-const keepBasic = (s: string): string =>
-  s.replace(/<\/?([a-z0-9.]+)[^>]*>|<\d[\d:.]*>/gi, (tag, name: string | undefined) => {
-    const n = (name ?? "").split(".")[0]?.toLowerCase();
-    return n === "i" || n === "b" || n === "u" ? (tag.startsWith("</") ? `</${n}>` : `<${n}>`) : "";
-  });
+const keepBasic = (s: string): string => {
+  const [tagged, rest] = upToLast(s, ">");
+  return (
+    tagged.replace(/<\/?([a-z0-9.]+)[^>]*>/gi, (tag, name: string) => {
+      const n = name.split(".", 1)[0]?.toLowerCase();
+      return n === "i" || n === "b" || n === "u"
+        ? tag.startsWith("</")
+          ? `</${n}>`
+          : `<${n}>`
+        : "";
+    }) + rest
+  );
+};
 
 const lines = (text: string): string => text.replace(/\r\n?/g, "\n");
 
@@ -156,16 +174,18 @@ const assClock = (t: string): number | undefined => {
 };
 // An ASS event's text as a cue's: override blocks go but italic, bold and
 // underline; `\N` breaks the line.
-const assText = (t: string): string =>
-  t
-    .replace(/\{([^}]*)\}/g, (_, codes: string) =>
-      [...codes.matchAll(/\\([ibu])([01])/g)]
-        .map(([, k, on]) => (on === "1" ? `<${k}>` : `</${k}>`))
-        .join(""),
-    )
+const assText = (t: string): string => {
+  const [blocks, rest] = upToLast(t, "}");
+  const kept = blocks.replace(/\{([^}]*)\}/g, (_, codes: string) =>
+    [...codes.matchAll(/\\([ibu])([01])/g)]
+      .map(([, k, on]) => (on === "1" ? `<${k}>` : `</${k}>`))
+      .join(""),
+  );
+  return (kept + rest)
     .replace(/\\[Nn]/g, "\n")
     .replace(/\\h/g, " ")
     .trim();
+};
 
 const readAss = (text: string): Parsed => {
   const all = lines(text).replace(/^﻿/, "");
@@ -183,18 +203,22 @@ const readAss = (text: string): Parsed => {
     "Effect",
     "Text",
   ];
+  let startAt = format.indexOf("Start");
+  let endAt = format.indexOf("End");
   const events: Array<Ass["events"][number]> = [];
   for (const line of (at < 0 ? "" : all.slice(at)).split("\n")) {
     const m = /^(Format|Dialogue|Comment):\s?(.*)$/.exec(line);
     if (m === null) continue;
     if (m[1] === "Format") {
       format = m[2]!.split(",").map((f) => f.trim());
+      startAt = format.indexOf("Start");
+      endAt = format.indexOf("End");
       continue;
     }
     const parts = m[2]!.split(",");
     const fields = [...parts.slice(0, format.length - 1), parts.slice(format.length - 1).join(",")];
-    const start = assClock(fields[format.indexOf("Start")] ?? "");
-    const end = assClock(fields[format.indexOf("End")] ?? "");
+    const start = assClock(fields[startAt] ?? "");
+    const end = assClock(fields[endAt] ?? "");
     if (start === undefined || end === undefined) continue;
     events.push({ kind: m[1]!, start, end, fields });
   }
@@ -207,52 +231,62 @@ const readAss = (text: string): Parsed => {
   return { cues, ass: { head: head.trimEnd(), format, events } };
 };
 
-interface Json3 {
-  readonly events?: ReadonlyArray<{
-    readonly tStartMs?: number;
-    readonly dDurationMs?: number;
-    readonly aAppend?: number;
-    readonly segs?: ReadonlyArray<{ readonly utf8?: string }>;
-  }>;
+interface Json3Event {
+  readonly tStartMs?: number;
+  readonly dDurationMs?: number;
+  readonly aAppend?: number;
+  readonly segs?: ReadonlyArray<{ readonly utf8?: string } | null>;
 }
-// Undefined for text that isn't JSON.
+// Undefined for text that isn't JSON; an event not in its form is left out.
 const readJson3 = (text: string): ReadonlyArray<Cue> | undefined => {
-  let j: Json3;
+  let events: unknown;
   try {
-    j = JSON.parse(text) as Json3;
+    events = (JSON.parse(text) as { readonly events?: unknown } | null)?.events;
   } catch {
     return undefined;
   }
-  return (j.events ?? []).flatMap((e) => {
-    if (e.aAppend === 1 || e.segs === undefined || typeof e.tStartMs !== "number") return [];
-    const body = e.segs
-      .map((s) => s.utf8 ?? "")
+  if (!Array.isArray(events)) return [];
+  return (events as ReadonlyArray<Json3Event | null>).flatMap((e) => {
+    if (e === null || e.aAppend === 1 || !Array.isArray(e.segs) || !Number.isFinite(e.tStartMs))
+      return [];
+    const start = e.tStartMs!;
+    const body = (e.segs as NonNullable<Json3Event["segs"]>)
+      .map((s) => (typeof s?.utf8 === "string" ? s.utf8 : ""))
       .join("")
       .trim();
     return body === ""
       ? []
-      : [{ start: e.tStartMs, end: e.tStartMs + (e.dDurationMs ?? 0), text: body }];
+      : [{ start, end: start + (Number.isFinite(e.dDurationMs) ? e.dDurationMs! : 0), text: body }];
   });
 };
 
 const attr = (tag: string, name: string): string | undefined =>
   new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`).exec(tag)?.[1];
 
-const xmlText = (inner: string): string =>
-  decode(
-    keepBasic(
-      inner
-        .replace(/<br\s*\/?>/gi, "\n")
-        .replace(/<span[^>]*tts:fontStyle="italic"[^>]*>/gi, "<i>"),
-    ),
-  )
+const xmlText = (inner: string): string => {
+  const [tagged, rest] = upToLast(inner.replace(/<br\s*\/?>/gi, "\n"), ">");
+  const styled = tagged.replace(/<span[^>]*>/gi, (tag) =>
+    /tts:fontStyle="italic"/i.test(tag) ? "<i>" : tag,
+  );
+  return decode(keepBasic(styled + rest))
     .split("\n")
     .map((l) => l.trim())
     .join("\n")
     .trim();
+};
+
+// Each `<p …>…</p>` of an XML track: its attributes and what it holds.
+const paragraphs = (text: string): ReadonlyArray<{ readonly a: string; readonly inner: string }> =>
+  text
+    .split("</p>")
+    .slice(0, -1)
+    .flatMap((part) => {
+      const open = /<p\b([^>]*)>/.exec(upToLast(part, ">")[0]);
+      return open === null ? [] : [{ a: open[1]!, inner: part.slice(open.index + open[0].length) }];
+    });
 
 const readSrv3 = (text: string): ReadonlyArray<Cue> =>
-  [...text.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/g)].flatMap(([, a = "", inner = ""]) => {
+  paragraphs(text).flatMap(({ a, inner }) => {
     const t = Number(attr(a, "t"));
     const d = Number(attr(a, "d") ?? 0);
     const body = xmlText(inner);
@@ -286,8 +320,10 @@ const ttmlTime = (t: string | undefined, tickRate: number): number | undefined =
   return clock(t);
 };
 const readTtml = (text: string): ReadonlyArray<Cue> => {
-  const tickRate = Number(attr(/<tt\b[^>]*>/.exec(text)?.[0] ?? "", "ttp:tickRate") ?? 10_000_000);
-  return [...text.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/g)].flatMap(([, a = "", inner = ""]) => {
+  const tickRate = Number(
+    attr(/<tt\b[^>]*>/.exec(upToLast(text, ">")[0])?.[0] ?? "", "ttp:tickRate") ?? 10_000_000,
+  );
+  return paragraphs(text).flatMap(({ a, inner }) => {
     const start = ttmlTime(attr(a, "begin"), tickRate);
     const dur = ttmlTime(attr(a, "dur"), tickRate);
     const end =
@@ -332,6 +368,8 @@ const shows = (text: string): boolean =>
     .replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "")
     .trim() !== "";
 
+// The most lines of a cue looked for in the next one, far past what captions show.
+const ROLLED = 20;
 // Rolling automatic captions, as YouTube's are, show each line again in
 // the next cue below the one that follows it, with a few milliseconds'
 // cue repeating the last: each line is kept once, in the cue where it
@@ -344,7 +382,7 @@ export const dedupeRolling = (cues: ReadonlyArray<Cue>): ReadonlyArray<Cue> => {
     const own = c.text.split("\n").filter((l) => plain(l) !== "");
     // The longest run of this cue's first lines the last cue ended with.
     let shown = 0;
-    for (let n = Math.min(own.length, previous.length); n > 0; n--) {
+    for (let n = Math.min(own.length, previous.length, ROLLED); n > 0; n--) {
       const tail = previous.slice(previous.length - n).map(plain);
       if (own.slice(0, n).every((l, i) => plain(l) === tail[i])) {
         shown = n;
@@ -425,7 +463,13 @@ const LRC_PAUSE_MS = 2000;
 const writeLrc = (cues: ReadonlyArray<Cue>): string => {
   const out: Array<{ at: number; end: number; words: string }> = [];
   for (const c of [...cues].sort((a, b) => a.start - b.start)) {
-    const words = plain(c.text.replace(/\s*\n\s*/g, " "))
+    const words = plain(
+      c.text
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l !== "")
+        .join(" "),
+    )
       .replace(/\[/g, "(")
       .replace(/\]/g, ")");
     if (!shows(words)) continue;
@@ -488,6 +532,7 @@ const writeAss = (
 ): { readonly text: string; readonly words: boolean } => {
   const s = ass.format.indexOf("Start");
   const e = ass.format.indexOf("End");
+  const said = ass.format.indexOf("Text");
   const events = ass.events.flatMap((ev) => {
     const span = mapSpan(kept, ev.start, ev.end);
     if (span === undefined) return [];
@@ -498,8 +543,7 @@ const writeAss = (
       {
         kind: ev.kind,
         line: `${ev.kind}: ${fields.join(",")}`,
-        shows:
-          ev.kind === "Dialogue" && shows(assText(ev.fields[ass.format.indexOf("Text")] ?? "")),
+        shows: ev.kind === "Dialogue" && shows(assText(ev.fields[said] ?? "")),
       },
     ];
   });

@@ -1,11 +1,18 @@
 // Start at login: how a login starts the app on each OS, and the Linux
 // autostart entry, in a config folder of the test's own.
 
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
-import { launchedByLoginWindow, linuxAutostart, loginItem } from "../src/loginItem.ts";
+import {
+  applyLoginItem,
+  launchedByLoginWindow,
+  linuxAutostart,
+  loginItem,
+} from "../src/loginItem.ts";
 
 const dirs: Array<string> = [];
 afterEach(() => {
@@ -101,9 +108,9 @@ it.each([
     is: { _tag: "item", path: '"D:\\Arroxy.exe"', args: ["--hidden"] },
   },
   {
-    name: "the installed Mac app",
+    name: "the installed Mac app, by its launch agent",
     h: { platform: "darwin", execPath: "/Applications/Arroxy.app/Contents/MacOS/Arroxy" },
-    is: { _tag: "item", args: [] },
+    is: { _tag: "item", args: [], agent: "com.arroxy.app.login.plist" },
   },
   {
     name: "nothing from a Mac's disk image",
@@ -181,4 +188,119 @@ it("tells a macOS launch by loginwindow, as a login's, from one a person made, a
   expect(await asked()).toBe(false);
   // No answer: the window shows.
   expect(await asked("ASN:0x0-0x3003:", false)).toBe(false);
+});
+
+// macOS runs the agent as it is registered too, with Arroxy already running,
+// and at a login may be reopening Arroxy itself: opening it again would show
+// its window or start a second one.
+it.skipIf(process.platform === "win32")(
+  "the Mac's launch agent runs the bundle's own program as Node, which opens that bundle hidden as an app again, also where it can't tell what runs, and nothing while that Arroxy runs or starts",
+  () => {
+    const pkg = (f: string) =>
+      fs.readFileSync(fileURLToPath(new URL(`../package/${f}`, import.meta.url)), "utf8");
+    const plist = pkg("login-agent.plist");
+    const valueOf = (key: string) =>
+      new RegExp(`<key>${key}</key>\\s*<string>([^<]*)<`).exec(plist)?.[1];
+    const words = [...plist.matchAll(/<string>([^<]*)</g)].map((m) => m[1]!);
+    const at = words.indexOf("-e");
+    // Run on Node as on the bundle's program in Node mode, whose `execPath` is
+    // its own.  `lsappinfo` names the app at `running`, as macOS 27 does, and `open`
+    // writes down what it was asked.
+    const opened = (running?: (bundle: string) => string) => {
+      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "login-agent-")));
+      dirs.push(dir);
+      const bundle = path.join(dir, "Arroxy.app");
+      const program = path.join(bundle, valueOf("BundleProgram")!);
+      fs.mkdirSync(path.join(bundle, "Contents/Resources"), { recursive: true });
+      const tool = (name: string, text: string) => {
+        fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
+        return JSON.stringify(path.join(dir, name));
+      };
+      const list = running === undefined ? "exit 1" : `echo '    bundle path="${running(bundle)}"'`;
+      fs.writeFileSync(
+        path.join(bundle, "Contents/Resources/login.cjs"),
+        pkg("login.cjs")
+          .replace('"/usr/bin/lsappinfo"', tool("lsappinfo", list))
+          .replace(
+            '"/usr/bin/open"',
+            tool("open", `printf '%s\\n' "Node: $ELECTRON_RUN_AS_NODE" "$@" > '${dir}/asked'`),
+          ),
+      );
+      execFileSync(
+        process.execPath,
+        ["-e", `process.execPath = ${JSON.stringify(program)}; ${words[at + 1]}`],
+        {
+          env: { ...process.env, ELECTRON_RUN_AS_NODE: valueOf("ELECTRON_RUN_AS_NODE") },
+        },
+      );
+      const asked = path.join(dir, "asked");
+      return fs.existsSync(asked)
+        ? fs.readFileSync(asked, "utf8").replaceAll(bundle, "<bundle>").trim().split("\n")
+        : [];
+    };
+    const asked = ["Node: ", "-g", "-j", "-a", "<bundle>", "--args", "--hidden"];
+    expect({
+      program: words[at - 1],
+      asNode: valueOf("ELECTRON_RUN_AS_NODE"),
+      running: opened((bundle) => bundle),
+      another: opened(() => "/Users/a/Downloads/Arroxy.app"),
+      untold: opened(),
+    }).toEqual({
+      program: valueOf("BundleProgram"),
+      asNode: "1",
+      running: [],
+      another: asked,
+      untold: asked,
+    });
+  },
+);
+
+// What an earlier Arroxy registered as the login item, the app itself,
+// would start it a second time, and with its window.
+it("a Mac's start at login goes through its launch agent alone, in place of the app's own login item an earlier Arroxy added once macOS has the agent on, and neither is turned on again at a start where System Settings has it switched off", () => {
+  const item = loginItem({
+    ...installed,
+    platform: "darwin",
+    execPath: "/Applications/Arroxy.app/Contents/MacOS/Arroxy",
+  });
+  if (item._tag !== "item") throw new Error("no login item");
+  // What macOS holds after, from what it held before; `adds` is what it says
+  // of an agent added to none.
+  const after = (
+    before: { app?: string; agent?: string },
+    how: { on?: boolean; turnedOn?: boolean; adds?: string } = {},
+  ) => {
+    const now: Record<string, string | undefined> = { ...before };
+    const of = (x: { readonly serviceName?: string }) => {
+      if (x.serviceName === undefined) return "app";
+      expect(x).toMatchObject({ type: "agentService", serviceName: "com.arroxy.app.login.plist" });
+      return "agent";
+    };
+    applyLoginItem(item, how.on ?? true, how.turnedOn ?? false, {
+      get: (x) => ({ openAtLogin: now[of(x)] === "enabled", status: now[of(x)] ?? "not-found" }),
+      set: ({ openAtLogin, ...x }) => {
+        if (openAtLogin) now[of(x)] ??= how.adds ?? "enabled";
+        else delete now[of(x)];
+      },
+    });
+    return now;
+  };
+  const off = "requires-approval";
+  expect({
+    first: after({}),
+    upgraded: after({ app: "enabled" }),
+    refused: after({ app: "enabled" }, { adds: off }),
+    appOff: after({ app: off }),
+    agentOff: after({ agent: off }),
+    turnedOn: after({ app: off }, { turnedOn: true }),
+    off: after({ app: "enabled", agent: "enabled" }, { on: false }),
+  }).toEqual({
+    first: { agent: "enabled" },
+    upgraded: { agent: "enabled" },
+    refused: { app: "enabled", agent: off },
+    appOff: { app: off },
+    agentOff: { agent: off },
+    turnedOn: { agent: "enabled" },
+    off: {},
+  });
 });

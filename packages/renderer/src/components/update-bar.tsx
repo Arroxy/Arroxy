@@ -7,6 +7,7 @@ import { useState } from "react";
 import { CodedText } from "@/components/coded";
 import { DownloadProgress } from "@/components/download-progress";
 import { Hinted } from "@/components/hint";
+import { WithOffered } from "@/components/offered-notes";
 import { TopBar } from "@/components/top-bar";
 import { Button } from "@/components/ui/button";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
@@ -35,6 +36,7 @@ function Bar({ u, notice }: { u: Update; notice: NonNullable<Update["notice"]> }
     void act(a).finally(() => setBusy(false));
   };
   const dismiss = notice.actions.find((a) => a.code === "dismiss");
+  const { next } = u;
   const failed = u.state === "failed";
   const Icon = failed ? CircleAlert : CircleArrowUp;
   return (
@@ -68,18 +70,30 @@ function Bar({ u, notice }: { u: Update; notice: NonNullable<Update["notice"]> }
       ) : null}
       <span className="ms-auto flex shrink-0 items-center gap-1">
         {u.byHand ? (
-          <Button size="sm" onClick={() => go("settings", { settings: "updates" })}>
-            {x.t("update.how")}
-          </Button>
-        ) : u.next ? (
-          <Button
-            size="sm"
-            variant={u.state === "downloading" ? "outline" : "default"}
-            disabled={busy}
-            onClick={() => u.next && press(u.next)}
-          >
-            {label(u.next)}
-          </Button>
+          <WithOffered
+            off={!u.toTake}
+            align="end"
+            render={() => (
+              <Button size="sm" onClick={() => go("settings", { settings: "updates" })}>
+                {x.t("update.how")}
+              </Button>
+            )}
+          />
+        ) : next ? (
+          <WithOffered
+            off={!u.toTake}
+            align="end"
+            render={() => (
+              <Button
+                size="sm"
+                variant={u.state === "downloading" ? "outline" : "default"}
+                disabled={busy}
+                onClick={() => press(next)}
+              >
+                {label(next)}
+              </Button>
+            )}
+          />
         ) : null}
         {dismiss ? (
           <Hinted
@@ -115,21 +129,31 @@ export function UpdateItem() {
   });
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton
-        data-update-item=""
-        tooltip={words}
-        // Its words, longer in some languages, take a second line rather than be cut.
-        className={cn(
-          "h-auto min-h-8 font-medium [&>span:last-child]:whitespace-normal",
-          failed
-            ? "text-destructive hover:text-destructive"
-            : "text-sidebar-primary hover:text-sidebar-primary",
+      <WithOffered
+        // While it downloads or has failed, its words say where it stands.
+        off={!u.toTake}
+        side="inline-end"
+        align="end"
+        sideOffset={10}
+        render={(card) => (
+          <SidebarMenuButton
+            data-update-item=""
+            tooltip={words}
+            tooltipOff={card}
+            // Its words, longer in some languages, take a second line rather than be cut.
+            className={cn(
+              "h-auto min-h-8 font-medium [&>span:last-child]:whitespace-normal",
+              failed
+                ? "text-destructive hover:text-destructive"
+                : "text-sidebar-primary hover:text-sidebar-primary",
+            )}
+            onClick={() => go("settings", { settings: "updates" })}
+          >
+            <Icon aria-hidden />
+            <span className="tabular-nums">{words}</span>
+          </SidebarMenuButton>
         )}
-        onClick={() => go("settings", { settings: "updates" })}
-      >
-        <Icon aria-hidden />
-        <span className="tabular-nums">{words}</span>
-      </SidebarMenuButton>
+      />
       {/* Among the icons alone, a dot says there is news. */}
       <span
         aria-hidden

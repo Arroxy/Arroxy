@@ -27,8 +27,8 @@ export interface Opener {
    * one an app only shows or plays, since a download's text can be written by
    * its site and typed as a script.  An opener without it types by name.
    * It rejects where it can't say the type its opener will act on, as on a
-   * Linux desktop whose `xdg-open` types files its own way: the file is
-   * revealed instead.
+   * Linux desktop whose `xdg-open` types files its own way (`xdgType`): the
+   * file is revealed instead.
    */
   readonly typeOf?: (target: string) => Promise<string>;
 }
@@ -212,31 +212,101 @@ export const xdgTypesAsOpener = (
   !Object.keys(env).some((k) => /^XDG_UTILS_(?:[A-Z]+_)?OVERRIDE_DE$/.test(k) && env[k]) &&
   sameTyping.has(xdgDesktop(env, exists));
 
-// `xdg-mime query filetype`, the typing `xdg-open` itself asks in its generic
-// mode and its own libraries on the desktops `xdgTypesAsOpener` names; on any
-// other it rejects, as the type isn't the one the opener will act on.
-export const xdgType = (target: string): Promise<string> =>
+// What a tool that names a file's type prints, lowercased; rejects where it
+// fails, says nothing or takes too long.
+const typeSaid = (command: string, args: ReadonlyArray<string>): Promise<string> =>
   new Promise<string>((resolve, reject) => {
-    if (!xdgTypesAsOpener(process.env))
-      return reject(new Error("this desktop's xdg-open types files its own way"));
     const { BROWSER: _ignored, ...env } = process.env;
-    const child = spawn("xdg-mime", ["query", "filetype", target], {
-      stdio: ["ignore", "pipe", "ignore"],
-      env,
-    });
+    const child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"], env });
     let out = "";
     child.stdout.on("data", (d: Buffer) => (out += d.toString()));
     const timer = setTimeout(
-      () => (child.kill(), reject(new Error("xdg-mime took too long"))),
+      () => (child.kill(), reject(new Error(`${command} took too long`))),
       2000,
     );
     child.once("error", (e) => (clearTimeout(timer), reject(e)));
     child.once("close", (code) => {
       clearTimeout(timer);
       if (code === 0 && out.trim() !== "") resolve(out.trim().toLowerCase());
-      else reject(new Error(`xdg-mime exited ${code}`));
+      else reject(new Error(`${command} exited ${code}`));
     });
   });
+
+// The kinds the Flatpak may open, by extension.  There `xdg-open` hands the
+// file to the desktop's portal, which types it on the host with GLib
+// (xdg-desktop-portal, open-uri.c), whatever the desktop, and the sandbox
+// can't ask the host.  GLib goes by the name alone where exactly one type
+// claims it (gcontenttype-fdo.c, `g_content_type_guess_impl`), and else by
+// the contents, which a site wrote.  So these are the names one type alone
+// claims, one that is only shown, in shared-mime-info 1.9 (2017), 1.15, 2.1,
+// 2.2, 2.4 and 2.5.1: a host as old as any that runs a Flatpak knows them.
+// Left out for being newer or in none: `avif heic heif jxl azw3 lrc`, `mks
+// weba caf ttml sbv`; and `ts` and `ass`, which other types claim too and
+// whose contents have no sure start.
+const portalNames = new Set(
+  [
+    "mp4 m4v mkv webm mov avi flv wmv mpg mpeg m2ts 3gp ogv",
+    "mp3 m4a m4b aac flac wav aif aiff wma mka ape wv",
+    "jpg jpeg gif webp bmp tif tiff",
+    "pdf epub mobi cbz cbr cb7 txt",
+    "srt vtt ssa",
+  ]
+    .join(" ")
+    .split(" "),
+);
+// And those several types claim, each with what a real one starts with, so
+// that whichever GLib settles on, it isn't one of a page or a QML file.
+const portalStarts: { readonly [ext: string]: string } = {
+  ogg: "OggS",
+  oga: "OggS",
+  opus: "OggS",
+  djvu: "AT&TFORM",
+  png: "\x89PNG\r\n\x1a\n",
+};
+// Names the type databases claim whatever the extension, so that a second type claims the file.
+const anyExtension = /^(?:readme|makefile\.|sconscript\.|dockerfile\.)|\.so\.[0-9]/i;
+const startsWith = async (file: string, start: string): Promise<boolean> => {
+  const f = await fs.promises.open(file);
+  try {
+    const { buffer, bytesRead } = await f.read(Buffer.alloc(start.length), 0, start.length, 0);
+    return buffer.toString("latin1", 0, bytesRead) === start;
+  } finally {
+    await f.close();
+  }
+};
+// The type the portal will act on: what GLib says in the sandbox, whose
+// runtime carries its `gio` and a type database of its own, for a file the
+// host's types alike.
+const portalType = async (target: string): Promise<string> => {
+  const ext = path.extname(target).slice(1).toLowerCase();
+  const start = portalStarts[ext];
+  if (
+    anyExtension.test(path.basename(target)) ||
+    !(start === undefined ? portalNames.has(ext) : await startsWith(target, start))
+  )
+    throw new Error("the desktop may type this file by its contents");
+  const said = await typeSaid("gio", ["info", "-a", "standard::content-type", target]);
+  const type = /^\s*standard::content-type:\s*(\S+)$/m.exec(said)?.[1];
+  if (type === undefined) throw new Error("gio named no type");
+  return type;
+};
+
+/**
+ * The type `xdg-open` will act on for `target`: in the Flatpak the desktop
+ * portal's (`portalType`); elsewhere `xdg-mime query filetype`'s, the typing
+ * `xdg-open` itself asks in its generic mode and its own libraries on the
+ * desktops `xdgTypesAsOpener` names.  Rejects where neither can say it, on
+ * any other desktop and for a kind the portal may type by its contents.
+ */
+export const xdgType = async (
+  target: string,
+  exists: (file: string) => boolean = fs.existsSync,
+): Promise<string> => {
+  if (xdgDesktop(process.env, exists) === "flatpak") return portalType(target);
+  if (!xdgTypesAsOpener(process.env, exists))
+    throw new Error("this desktop's xdg-open types files its own way");
+  return typeSaid("xdg-mime", ["query", "filetype", target]);
+};
 
 /**
  * The computer's own opener.  Success is the launcher's own exit: a file no
@@ -246,7 +316,7 @@ export const xdgType = (target: string): Promise<string> =>
 export const systemOpener: Opener = {
   start: (target) => runLaunch(launchFor(process.platform, "start", target, process.env)),
   reveal: (target) => runLaunch(launchFor(process.platform, "reveal", target, process.env)),
-  ...(process.platform === "linux" ? { typeOf: xdgType } : {}),
+  ...(process.platform === "linux" ? { typeOf: (target) => xdgType(target) } : {}),
 };
 
 /** An opener that starts nothing and takes everything: a dry run's. */

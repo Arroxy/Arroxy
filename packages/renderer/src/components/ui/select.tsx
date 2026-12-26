@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
+import { usePopupRoom } from "@/components/portal-container";
 import { cn } from "@/lib/utils";
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react";
 
@@ -99,9 +100,11 @@ function SelectContent({
   >) {
   // As wide as its longest item, and at least its trigger: a popup held to
   // the trigger's width ran a long name under the item's check.
+  const room = usePopupRoom();
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
+        {...room}
         side={side}
         sideOffset={sideOffset}
         align={align}
@@ -113,6 +116,8 @@ function SelectContent({
           data-slot="select-content"
           data-align-trigger={alignItemWithTrigger}
           className={cn(
+            // Kept in a room, it narrows to it too: a boundary alone only moves it.
+            "collisionBoundary" in room && "max-w-(--available-width)",
             "relative isolate z-50 max-h-(--available-height) w-max min-w-[max(var(--anchor-width),9rem)] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/5 duration-100 data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-start-2 data-[side=inline-start]:slide-in-from-end-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 dark:ring-foreground/20 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
             className,
           )}

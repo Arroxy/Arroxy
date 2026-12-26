@@ -7,6 +7,7 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { beforeAll, describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Layer } from "effect";
@@ -14,7 +15,6 @@ import { type Catalog, type Command, Spawner, type ToolRef } from "@arroxy/engin
 import { loudnessArgs, loudnessOf } from "@arroxy/engine-ffmpeg/ffmpeg";
 import { tempFolder } from "@arroxy/dev/temp";
 import { unpackDevTool } from "@arroxy/dev/tools";
-import { openDatabase } from "../src/db.ts";
 import { makeHost } from "../src/host.ts";
 import {
   type Made,
@@ -29,6 +29,7 @@ import type { OutputInput } from "../src/media-outputs.ts";
 import type { Ended } from "../src/model.ts";
 import { makeSpawner, SpawnScope } from "../src/spawner.ts";
 import { now } from "../src/time.ts";
+import { openFresh } from "./fresh.ts";
 import { fixedMounts } from "./mounts.ts";
 
 type Obj = { readonly [k: string]: any };
@@ -565,7 +566,7 @@ const mediaWith = (trial: (c: Command) => Command) =>
       Effect.sync(() => tempFolder("media-db")),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const host = {
       ...makeHost(() => Effect.void, undefined, { mounts: fixedMounts }),
@@ -730,6 +731,8 @@ describe("Media with the real FFmpeg", () => {
           subtitles: [
             { path: s("subtitle.en.vtt"), language: "en", automatic: true },
             { path: s("subtitle.de.srt"), language: "de", automatic: false },
+            // MP4 takes three-letter codes alone: any other is lost, and the track can't be told.
+            { path: s("subtitle.de.srt"), language: "bs", automatic: false },
           ],
           chapters: [
             { start: 0, title: "Intro" },
@@ -742,9 +745,11 @@ describe("Media with the real FFmpeg", () => {
       expect(out.container).toBe("mp4");
       expect(out.embedded).toEqual({
         subtitles: [
-          { language: "en", automatic: true },
-          { language: "de", automatic: false },
+          { language: "en", automatic: true, site: true },
+          { language: "de", automatic: false, site: true },
+          { language: "bs", automatic: false, site: true },
         ],
+        showsSubtitles: true,
         chapters: true,
         tags: true,
         cover: true,
@@ -756,6 +761,7 @@ describe("Media with the real FFmpeg", () => {
         { type: "audio", codec: "aac", language: "eng" },
         { type: "subtitle", codec: "mov_text", language: "eng" },
         { type: "subtitle", codec: "mov_text", language: "deu" },
+        { type: "subtitle", codec: "mov_text", language: "bos" },
         { type: "video", codec: "mjpeg", cover: true },
       ]);
       expect(chapterTitles(p)).toEqual(["Intro", "Main"]);
@@ -811,7 +817,7 @@ describe("Media with the real FFmpeg", () => {
             cover: { path: s("thumbnail.webp") },
           },
         });
-        expect(out.embedded.subtitles).toEqual([{ language: "de", automatic: false }]);
+        expect(out.embedded.subtitles).toEqual([{ language: "de", automatic: false, site: true }]);
         expect(out.notices).toEqual([
           { code: "subtitle_left_out", params: { language: "en", why: "no_words" } },
         ]);
@@ -1369,6 +1375,55 @@ describe("Media with the real FFmpeg", () => {
             fs.readFileSync(f.path).includes("ARTISTS"),
           ]),
         ).toEqual(chapters.map(() => ["Ana, Björk\uff0c Jr.", false]));
+      }).pipe(Effect.scoped, Effect.runPromise),
+  );
+
+  // FFmpeg reads an MP3's lyrics frame and writes none: words it carries go to
+  // a frame no player shows, in either version of the tag, which a cover picks.
+  it.each([
+    ["flac", true, "timed"],
+    ["opus", true, "timed"],
+    ["ogg", false, "timed"],
+    ["m4a", true, "plain"],
+    ["mp3", true, "plain"],
+    ["mp3", false, "plain"],
+  ] as const)(
+    "a song's words are its lyrics in %s (with a cover: %s), %s, through a remake too, and gone once taken out",
+    (audio, cover, form) =>
+      Effect.gen(function* () {
+        // Made up; the second line is no Latin-1, and the whole is long
+        // enough to go through a file of FFmpeg's.
+        const lines = Array.from({ length: 300 }, (_, i) => [`Line ${i}`, `Рядок ü ${i}`]).flat();
+        const lrc = lines
+          .map(
+            (l, i) => `[00:0${Math.floor(i / 100) % 10}.${String(i % 100).padStart(2, "0")}]${l}`,
+          )
+          .join("\n");
+        const wanted = form === "timed" ? lrc : lines.join("\n");
+        const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "words-")), "words.lrc");
+        fs.writeFileSync(file, `${lrc}\n`);
+        const read = (at: string) =>
+          Object.entries(tags(probe(at))).filter(([k]) => /lyrics|xxx/i.test(k));
+        const isWords = (at: string) => {
+          const [first, ...more] = read(at);
+          expect(more).toEqual([]);
+          expect(first?.[0]).toMatch(/^lyrics/i);
+          expect(String(first?.[1]).trim()).toBe(wanted);
+          expect(fs.readFileSync(at).includes("USLT")).toBe(audio === "mp3");
+          expect(tags(probe(at))["title"]).toBe("Clip");
+          expect(decodeErrors(at)).toBe("");
+        };
+        const out = yield* pass({ ...song(audio, cover), lyrics: { path: file } });
+        isWords(out.path);
+        const kept = path.join(path.dirname(file), `kept.${audio}`);
+        fs.copyFileSync(out.path, kept);
+        const again = {
+          ...song(audio, cover),
+          files: [{ path: kept, parts: ["sound:en"] }],
+          own: {},
+        };
+        isWords((yield* pass(again)).path);
+        expect(read((yield* pass({ ...again, lyrics: "left_out" })).path)).toEqual([]);
       }).pipe(Effect.scoped, Effect.runPromise),
   );
 
@@ -2122,6 +2177,48 @@ describe("Media with the real FFmpeg", () => {
     }),
   );
 
+  // Bug: every sound track but the first of a film from a direct link, whose
+  // site tells of one, was lost and nothing said so.
+  it.live(
+    "a film whose site told of one sound track keeps them all, the one it plays first in front, and Automatic takes that one, never its commentary",
+    () =>
+      Effect.gen(function* () {
+        const film = path.join(tempFolder("film"), "film.mkv");
+        const languages = ["ita", "eng", "fre"].flatMap((l, i) => [
+          `-metadata:s:a:${i}`,
+          `language=${l}`,
+        ]);
+        const marks = ["default+comment", "0", "default"].flatMap((d, i) => [
+          `-disposition:a:${i}`,
+          d,
+        ]);
+        const from = ["-i", s("picture.mp4"), "-i", s("sound.m4a")];
+        const maps = ["0:v", "1:a", "1:a", "1:a"].flatMap((m) => ["-map", m]);
+        run([...from, ...maps, "-c", "copy", ...languages, ...marks, film]);
+        const heard = (_tag: "all" | "auto") =>
+          Effect.map(
+            pass({
+              files: [{ path: film, parts: ["picture", "sound:und"] }],
+              parts: ["picture", "sound:und"],
+              languages: {},
+              container: { video: "mp4" },
+              soundTracks: { choice: { _tag }, language: "de" },
+            }),
+            (out) => ({
+              tracks: (probe(out.path)["streams"] as ReadonlyArray<Obj>)
+                .filter((x) => x["codec_type"] === "audio")
+                .map((x) => (x["tags"] as Obj)["language"]),
+              said: out.notices.map((n) => n.code),
+            }),
+          );
+        expect(yield* heard("all")).toEqual({ tracks: ["fre", "ita", "eng"], said: [] });
+        expect(yield* heard("auto")).toEqual({
+          tracks: ["fre"],
+          said: ["sound_tracks_left_out"],
+        });
+      }),
+  );
+
   // Bug: a copied end ran on past the section by the frames B-frames
   // reorder, and skipped one before them.  Bug: out of Matroska,
   // FFmpeg's seek landed on the keyframe 2 s early, and the copy kept it.
@@ -2236,20 +2333,23 @@ describe("Media with the real FFmpeg", () => {
     const key = packets.find((p) => p.flags.startsWith("K"))!;
     return Math.ceil((4 - Number(key.pts_time)) * 1000 - 1e-6);
   };
-  // On keyframes, its end moves onto the nearest, at 8 s.
+  // On keyframes, its end is the file's own, at 9 s: nearer than the last
+  // keyframe, at 8 s, which would lose the last second asked for.
   it.live("cuts a section yt-dlp fetched alone, on keyframes, its subtitles by the section", () =>
     Effect.gen(function* () {
       const out = yield* sectionAlone("keyframes");
       expect(Math.abs(out.cut!.section!.from - 4_000)).toBeLessThanOrEqual(2);
-      expect(out.cut?.section?.to).toBeCloseTo(8_000, -1);
+      expect(out.cut!.section!.to).toBeGreaterThan(8_950);
       expect(out.cut?.kept?.[0]?.from).toBe(out.cut!.section!.from);
       // The cue at 7 s, 3 s into a file that starts at 4 s, to a millisecond.
       expect(subtitlesOf(out.path)).toMatch(
         /^1\n00:00:0(2,999|3,00[01]) --> 00:00:0(3,999|4,00[01])\nWelt\n\n$/,
       );
-      // The pictures shown from the keyframe at 4 s, at 30 a second, the
-      // sound with them.
-      expect(Math.abs(frameTimes(out.path, "v:0").length - 120)).toBeLessThanOrEqual(1);
+      // Every picture the file has from the keyframe at 4 s, the sound with
+      // them.
+      const fetched = frameTimes(s("ranged.mp4"), "v:0").length;
+      expect(fetched).toBeGreaterThanOrEqual(150);
+      expect(Math.abs(frameTimes(out.path, "v:0").length - fetched)).toBeLessThanOrEqual(1);
       inStep(out.path);
       expect(decodeErrors(out.path)).toBe("");
     }),
@@ -2374,6 +2474,90 @@ describe("Media with the real FFmpeg", () => {
     }),
   );
 
+  // Bug: players kept the subtitles inside a Matroska or WebM file hidden.
+  const shown = (file: string) =>
+    (probe(file)["streams"] as ReadonlyArray<Obj>)
+      .filter((x) => x["codec_type"] === "subtitle")
+      .map((x) => [x["tags"]?.["language"], x["disposition"]["default"] === 1]);
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
+  it.live.each([
+    ["mkv", "picture.mp4", "sound.m4a"],
+    ["webm", "vp9.webm", "sound.webm"],
+    ["mp4", "picture.mp4", "sound.m4a"],
+  ] as const)(
+    "a %s's first subtitles show as the video starts, one track or several, and the others wait to be picked, as all do where none is to show",
+    ([video, picture, sound]) =>
+      Effect.gen(function* () {
+        const files = [
+          { path: s(picture), parts: ["picture"] },
+          { path: s(sound), parts: ["sound:en"] },
+        ];
+        const en = { path: s("subtitle.en.vtt"), language: "en", automatic: false };
+        const de = { path: s("subtitle.de.srt"), language: "de", automatic: false };
+        const one = yield* pass({ files, container: { video }, embed: { subtitles: [en] } });
+        expect(shown(one.path)).toEqual([["eng", true]]);
+        const two = yield* pass({
+          files,
+          container: { video },
+          embed: { subtitles: [en, de], cover: { path: s("thumbnail.webp") } },
+        });
+        expect(shown(two.path).map(([, on]) => on)).toEqual([true, false]);
+        // German put into the finished file: English, first in it, still shows.
+        const added = yield* pass({
+          own: "unrecorded",
+          files: [{ path: one.path, parts: ["picture", "sound:en"] }],
+          container: { video },
+          embed: { subtitles: [de] },
+        });
+        expect(shown(added.path).map(([, on]) => on)).toEqual([true, false]);
+        // Told to show none: also an MP4, whose first FFmpeg marks whatever it is told.
+        const none = yield* pass({
+          files,
+          container: { video },
+          embed: { subtitles: [en, de], shows: { none: true } },
+        });
+        expect(shown(none.path).map(([, on]) => on)).toEqual([false, false]);
+        expect(decodeErrors(none.path)).toBe("");
+        const remade = (shows?: { readonly anew: true }) =>
+          pass({
+            own: "unrecorded",
+            files: [{ path: none.path, parts: ["picture", "sound:en"] }],
+            container: { video },
+            embed: { subtitles: [], tags: { catalog }, ...(shows === undefined ? {} : { shows }) },
+          });
+        expect(shown((yield* remade()).path).map(([, on]) => on)).toEqual([false, false]);
+        expect(shown((yield* remade({ anew: true })).path).map(([, on]) => on)).toEqual([
+          true,
+          false,
+        ]);
+      }),
+  );
+
+  it.live("a finished file remade for another reason shows the subtitles it showed, or none", () =>
+    Effect.gen(function* () {
+      const own = path.join(tempFolder("own"), "own.mkv");
+      const from = ["-i", s("clip.mp4"), "-i", s("subtitle.en.vtt"), "-i", s("subtitle.de.srt")];
+      for (const marks of [
+        [false, false],
+        [false, true],
+      ]) {
+        run([
+          ...from,
+          ..."-map 0 -map 1 -map 2 -c copy -c:s srt".split(" "),
+          ...marks.flatMap((on, n) => [`-disposition:s:${n}`, on ? "default" : "0"]),
+          own,
+        ]);
+        const out = yield* pass({
+          own: "unrecorded",
+          files: [{ path: own, parts: ["picture", "sound:en"] }],
+          container: { video: "mkv" },
+          embed: { subtitles: [], tags: { catalog } },
+        });
+        expect(shown(out.path).map(([, on]) => on)).toEqual(marks);
+      }
+    }),
+  );
+
   it.live("cuts a VP9 section exactly, re-encoding the whole stretch", () =>
     Effect.gen(function* () {
       const out = yield* pass({
@@ -2446,6 +2630,37 @@ describe("Media with the real FFmpeg", () => {
         expect(made.notices).toContainEqual({
           code: "picture_converted",
           params: { from: "vp9", to: "h264" },
+        });
+      }),
+  );
+
+  it.live(
+    "brings a 60 fps picture down to a cap of 30, every second picture kept, sound copied",
+    () =>
+      Effect.gen(function* () {
+        const fast = s("fast.mp4");
+        run([
+          ..."-f lavfi -i testsrc2=size=320x240:rate=60:duration=4 -f lavfi -i sine=duration=4".split(
+            " ",
+          ),
+          ..."-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac".split(" "),
+          fast,
+        ]);
+        const made = yield* pass({
+          files: [{ path: fast, parts: ["picture", "sound:en"] }],
+          convert: { frameRate: 30, served: 240, quality: "auto", speed: "faster" },
+        });
+        const [video, sound] = probe(made.path)["streams"];
+        expect([video["codec_name"], video["avg_frame_rate"]]).toEqual(["h264", "30/1"]);
+        expect(sound["bit_rate"]).toBe(probe(fast)["streams"][1]["bit_rate"]);
+        const shown = frameTimes(made.path, "v:0");
+        const before = frameTimes(fast, "v:0").filter((_, i) => i % 2 === 0);
+        expect(shown).toHaveLength(before.length);
+        shown.forEach((t, i) => expect(Math.abs(t - before[i]!)).toBeLessThan(0.002));
+        expect(decodeErrors(made.path)).toBe("");
+        expect(made.notices).toContainEqual({
+          code: "frame_rate_converted",
+          params: { to: 30, from: 60, why: "site", height: 240, motion: "even" },
         });
       }),
   );
@@ -2880,6 +3095,33 @@ describe("Media with the real FFmpeg", () => {
       const out = yield* splitInto({ chapters: [{ start: 0, title: "Only" }] });
       expect(out).toEqual({ files: [], notices: [{ code: "not_split", params: {} }] });
     }),
+  );
+
+  // Bug: its notice said that it held fewer than two chapters.
+  it.live(
+    "leaves a video whose one keyframe is its first whole, saying why, and splits it where the cut is exact",
+    () =>
+      Effect.gen(function* () {
+        const one = path.join(tempFolder("one-keyframe"), "one.mp4");
+        run([
+          "-i",
+          s("clip.mp4"),
+          "-c:v",
+          "libx264",
+          "-g",
+          "9999",
+          "-sc_threshold",
+          "0",
+          "-c:a",
+          "copy",
+          one,
+        ]);
+        expect(yield* splitInto({ path: one })).toEqual({
+          files: [],
+          notices: [{ code: "not_split_on_keyframes", params: { choice: "cut", value: "exact" } }],
+        });
+        expect((yield* splitInto({ path: one, cut: "exact" })).files).toHaveLength(3);
+      }),
   );
 
   // CI's machines have no graphics card, so each card's trial fails there,

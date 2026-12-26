@@ -10,12 +10,13 @@ import type { ComponentProps } from "react";
 import { Copy } from "lucide-react";
 import { Hinted } from "@/components/hint";
 import { Button } from "@/components/ui/button";
+import { rtlLetter } from "@/lib/direction";
 import { cn } from "@/lib/utils";
-import { type Task, useStore } from "@/store";
+import { type Task, useStoreNow } from "@/store";
 import { type Status, statusText, titleOf } from "@/view/task";
 import { bareWords, valueText } from "@/view/value";
 import { pathsIn } from "@arroxy/client/text";
-import { type Coded, type CodeKind, useHomeShort, useText } from "@/i18n";
+import { type Coded, type CodeKind, usePathWords, useText } from "@/i18n";
 
 // Marks where a path goes in the catalog's words: U+E000, a private-use
 // character no catalog holds.
@@ -54,8 +55,8 @@ export function StatusWords({ s }: { s: Status }) {
 export function PlaceText({ place }: { place: string }) {
   const x = useText();
   const short = valueText(bareWords(x), "folder", place);
-  const { placeFolder } = x.name;
-  const full = valueText({ ...x, name: { placeFolder } }, "folder", place);
+  const { placeFolder, ownPath } = x.name;
+  const full = valueText({ ...x, name: { placeFolder, homeShort: ownPath } }, "folder", place);
   return (
     <Hinted
       hint={full}
@@ -153,22 +154,63 @@ export const pathCut = (path: string) => {
   return { folders: path.slice(0, at), name: path.slice(at) };
 };
 
+// What says which drive, share or home a path is on, which a shorter path never drops.
+const driveOf = (path: string) =>
+  /^(?:\\\\[^\\]+\\[^\\]+\\|[a-z]:\\|~[\\/]|\/(?:Volumes|mnt)\/[^/]+\/|\/(?:run\/)?media\/[^/]+\/[^/]+\/|\/)/i.exec(
+    path,
+  )?.[0] ?? "";
+/**
+ * A path as a message says it, about two lines at most: where it is longer, its
+ * drive, "…", as many of its last folders as fit and its name, the middle of a
+ * very long name left out too.
+ */
+export const pathInBrief = (path: string, most = 88) => {
+  if (path.length <= most) return path;
+  const drive = driveOf(path);
+  const { folders, name } = pathCut(path.slice(drive.length));
+  // The name's own room, "…" and a separator left for the folders before it.
+  const letters = [...name];
+  const room = most - drive.length - (folders ? 2 : 0);
+  const last =
+    letters.length > room
+      ? `${letters.slice(0, room - 13).join("")}…${letters.slice(-12).join("")}`
+      : name;
+  let near = "";
+  for (const folder of (folders.match(/[^\\/]*[\\/]/g) ?? []).toReversed()) {
+    if (folder.length + near.length + last.length > room) break;
+    near = folder + near;
+  }
+  return drive + (near === folders ? "" : `…${folders.at(-1)}`) + near + last;
+};
+
+/**
+ * The folder a file's path is in, as `PathText` cuts a path: its folders,
+ * without their last separator unless they are a root (`/`, `C:\`); none
+ * for a bare name.
+ */
+export const folderOf = (path: string): string | undefined => {
+  const { folders } = pathCut(path);
+  if (folders === "") return undefined;
+  return /^([\\/]+|[A-Za-z]:[\\/])$/.test(folders) ? folders : folders.replace(/[\\/]+$/, "");
+};
+
 /** One path, as `CodedText` shows it; `copy: false` where the screen offers no copy of it. */
 export function PathText({ path, copy: copyable = true }: { path: string; copy?: boolean }) {
   const x = useText();
   const { folders, name } = pathCut(x.name.homeShort(path));
-  const s = useStore();
+  const whole = x.name.ownPath(path);
+  const now = useStoreNow();
   const copy = () =>
-    void (navigator.clipboard?.writeText(path) ?? Promise.reject(new Error("No clipboard")))
+    void (navigator.clipboard?.writeText(whole) ?? Promise.reject(new Error("No clipboard")))
       .then(
         () => true,
         () => false,
       )
-      .then((copied) => s.toast({ key: copied ? "task.pathCopied" : "task.pathNotCopied" }));
+      .then((copied) => now().toast({ key: copied ? "task.pathCopied" : "task.pathNotCopied" }));
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-0.5 align-bottom">
       <Hinted
-        hint={path}
+        hint={whole}
         render={
           <code
             tabIndex={0}
@@ -208,14 +250,14 @@ export function PathText({ path, copy: copyable = true }: { path: string; copy?:
  * screen shows on a line it can't wrap (DESIGN.md, Typography).
  */
 export function PathEnd({ path, className }: { path: string; className?: string }) {
-  const homeShort = useHomeShort();
+  const { homeShort, ownPath } = usePathWords();
   return (
     // The outer span lays out in the page's direction, so `ms-auto` means
     // what it says, and names the page's start side; the inner one cuts the
     // start, right to left, and aligns a path that fits to that side, which
     // Chromium's `match-parent` would put at the inner span's own start.
     <span
-      title={path}
+      title={ownPath(path)}
       className={cn("min-w-0 font-mono [--path-start:left] rtl:[--path-start:right]", className)}
     >
       <span dir="rtl" className="block truncate [text-align:var(--path-start)]">
@@ -234,7 +276,7 @@ export function PathEnd({ path, className }: { path: string; className?: string 
  */
 export function OneLine({ children, ...props }: { children: string } & ComponentProps<"bdi">) {
   const x = useText();
-  const own = x.dir === "rtl" && /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(children);
+  const own = x.dir === "rtl" && rtlLetter.test(children);
   return (
     <bdi
       dir={own ? "rtl" : "auto"}
@@ -247,23 +289,32 @@ export function OneLine({ children, ...props }: { children: string } & Component
 }
 
 /**
- * A file's name split where `FileName` cuts it: what gives way, and its end,
- * the last word before its extension with it ("ubuntu-26.04-desktop" and
- * "-amd64.iso"), since that is what tells two files of one maker apart.
+ * A file's name in the parts `FileName` draws: what gives way, the last word
+ * before its extension, and the extension ("ubuntu-26.04-desktop", "-amd64"
+ * and ".iso"), since that word is what tells two files of one maker apart. A
+ * name with right-to-left letters keeps its last word with the rest: drawn
+ * apart, its numbers and Latin words would change places with it.
  */
 export const nameCut = (name: string) => {
-  const at = name.search(/([-_. ][^-_. ]{1,12})?(\.tar)?\.[^.\s]{1,8}$/);
-  return at < 0 ? { start: name, end: "" } : { start: name.slice(0, at), end: name.slice(at) };
+  const [, start = name, word = "", ending = ""] =
+    /^(.*?)((?!\.tar\.)[-_. ][^-_. ]{1,12})?((?:\.tar)?\.[^.\s]{1,16})$/s.exec(name) ?? [];
+  return rtlLetter.test(name) ? { start: start + word, word: "", ending } : { start, word, ending };
 };
 
 /** A file's name on one line, cut in its middle so its end stays in view; whole in its hint. */
 function FileName({ name }: { name: string }) {
-  const { start, end } = nameCut(name);
+  const { start, word, ending } = nameCut(name);
   return (
-    // Laid out in the name's own direction, at the start of the page's.
-    <span dir="auto" title={name} className="inline-flex max-w-full align-bottom">
-      <span className="truncate whitespace-pre">{start}</span>
-      <span className="shrink-0 whitespace-pre">{end}</span>
+    // The extension always comes last, at the right, whatever letters the name
+    // has, so none of them moves it among the words; those read in their own
+    // direction.
+    <span dir="ltr" title={name} className="inline-flex max-w-full align-bottom">
+      <span dir="auto" className="inline-flex min-w-0">
+        {/* The start gives way first, the last word only where it doesn't fit alone. */}
+        <span className="truncate whitespace-pre">{start}</span>
+        <span className="max-w-full shrink-0 truncate whitespace-pre">{word}</span>
+      </span>
+      <span className="shrink-0">{ending}</span>
     </span>
   );
 }
@@ -272,7 +323,8 @@ function FileName({ name }: { name: string }) {
  * A task's title on one line, as `titleOf` gives it unless `title` says
  * otherwise. What ends in an extension keeps its end, whole in its hint: the
  * path of a file whose title the probe hasn't found yet (`PathEnd`), and the
- * name of a link's own file, cut in its middle. `whole` where the line wraps.
+ * name of a link's own file, cut in its middle. `whole` where the line wraps;
+ * a file's name or path stays on one line there too.
  */
 export function TaskTitle({
   t,
@@ -285,6 +337,6 @@ export function TaskTitle({
 }) {
   if (t.input._tag === "file" && title === t.input.path)
     return <PathEnd path={title} className="block" />;
-  if (whole) return <bdi>{title}</bdi>;
-  return t.summary?.sort === undefined ? <OneLine>{title}</OneLine> : <FileName name={title} />;
+  if (t.summary?.sort !== undefined) return <FileName name={title} />;
+  return whole ? <bdi>{title}</bdi> : <OneLine>{title}</OneLine>;
 }

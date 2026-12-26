@@ -1,0 +1,125 @@
+# Runs what the published tools list gives the newest Arroxy on an Intel Mac,
+# once a day, with that release's own real-tool tests: the hourly run that
+# publishes the list (tools.yml) doesn't, as GitHub's Intel Mac is too slow to
+# decide who gets a version.
+#
+# It only tells: nothing waits for it and it changes nothing.  Its end is the
+# answer:
+#   red        a tool failed its tests; one that fails here alone is taken back
+#              by hand (tools.yml, `withdraw`).  Only a Mac lost midway is red
+#              too, with no failed step `a tool failed`
+#   green      every tool passed
+#   cancelled  it says nothing of the tools, and its summary says why: no Intel
+#              Mac came, the tests couldn't be made ready to run, or they didn't
+#              end within the hour
+#
+# To run it again, start a new run or run all its jobs again: the failed one
+# alone would have nothing to end its wait.
+#
+# It holds no key and no secret.  No outside actions and no cache.
+name: tools on an Intel Mac
+on:
+  schedule:
+    # Off the hour, when GitHub delays and drops runs.
+    - cron: "52 4 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    concurrency:
+      group: tools-intel-${{ github.run_id }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: test
+        id: test
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WHAT: served
+          # For a slow Mac: more time for each test, a second try for one that
+          # fails, and an end once three did, so that a tool that hangs is red
+          # within the hour.  The file left out is FFmpeg's longest, whose
+          # videos take this Mac too long to make even before its tests; the
+          # hourly run changes no FFmpeg.
+          VITEST_ARGS: --testTimeout=300000 --retry=1 --bail=3 --exclude=packages/core/test/media.tools.test.ts
+        run: |
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+          GITHUB_PATH=$PWD/path bash src/scripts/ci-node.sh
+          PATH=$(cat path):$PATH
+          GITHUB_OUTPUT=$PWD/served node src/scripts/tools/update.ts served --folder built
+          of() { sed -n "s/^$1=//p" served; }
+          release=$(of release)
+          # What the tests run is others' code: it gets no token.
+          env -u GITHUB_TOKEN LIST_SHA256="$(of sha256)" \
+            bash src/scripts/tools/test-release.sh "$release" "refs/tags/v$release" intel
+          read -r verdict _ <"verdict/${release}_intel"
+          echo "verdict=$verdict" >>"$GITHUB_OUTPUT"
+      - name: a tool failed
+        if: steps.test.outputs.verdict == 'failure'
+        run: exit 1
+      # `watch` sees this step, and `end` then ends the job.  If neither does, its
+      # time limit does, which is no pass either.
+      - name: no answer
+        if: steps.test.outputs.verdict == ''
+        run: sleep 3600
+  # Sees that the run will say nothing of the tools.  GitHub calls a run failed
+  # when it gave a job no machine for 15 minutes, so this comes before.  Neither
+  # this job nor `end` can make the run red.
+  watch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 90
+    permissions:
+      actions: read
+    outputs:
+      why: ${{ steps.watch.outputs.why }}
+    steps:
+      - name: watch
+        id: watch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"
+          now=
+          # An answer that doesn't come is asked for again.
+          until [ -n "$now" ]; do
+            sleep 10
+            now=$(curl -fsS -m 30 -H "Authorization: Bearer $GITHUB_TOKEN" "$url" | jq -r '
+              .jobs[] | select(.name == "test")
+              | if .conclusion == "cancelled" then "the tests did not end within the hour"
+                elif .status == "completed" then "over"
+                elif any(.steps[]?; .name == "no answer" and .status == "in_progress")
+                then "the tests could not be made ready to run, see the log of the job test"
+                elif .status == "queued" and now - (.created_at | fromdateiso8601) > 720
+                then "no Intel Mac came within 12 minutes"
+                else empty end') || now=
+          done
+          [ "$now" = over ] || echo "why=$now" >>"$GITHUB_OUTPUT"
+  # Joining the other job's concurrency group ends it, also while it waits for a
+  # machine, and GitHub then calls the run cancelled.
+  end:
+    needs: watch
+    if: needs.watch.outputs.why != ''
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 5
+    concurrency:
+      group: tools-intel-${{ github.run_id }}
+      cancel-in-progress: true
+    steps:
+      - env:
+          WHY: ${{ needs.watch.outputs.why }}
+        run: |
+          echo "This says nothing of the tools: $WHY." | tee -a "$GITHUB_STEP_SUMMARY"

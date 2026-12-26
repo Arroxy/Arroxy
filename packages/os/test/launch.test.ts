@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { daemonEnvironment } from "../src/environment.ts";
-import { launchFor, runLaunch, xdgType, xdgTypesAsOpener } from "../src/opening.ts";
+import { launchFor, openFile, runLaunch, xdgType, xdgTypesAsOpener } from "../src/opening.ts";
 
 it("a launcher is read by its own exit: a file no app takes rejects, a launcher that can't start rejects", async () => {
   const node = process.execPath;
@@ -112,6 +112,46 @@ it.skipIf(process.platform === "win32")(
       process.env["PATH"] = was;
       if (desktop === undefined) delete process.env["XDG_CURRENT_DESKTOP"];
       else process.env["XDG_CURRENT_DESKTOP"] = desktop;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+// Bug: in the Flatpak, Open only ever showed a download's folder.  The `gio`
+// is hand-written, modeled on GLib 2.84's `gio info`.
+it.skipIf(process.platform === "win32")(
+  "in the Flatpak, a video, song, picture or document opens, and a file the computer may type by what a site wrote in it, or that its app could run, is shown in its folder",
+  async () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-gio-")));
+    const was = process.env["PATH"];
+    process.env["PATH"] = `${dir}${path.delimiter}${was}`;
+    try {
+      const open = async (name: string, type: string, holds = "") => {
+        fs.writeFileSync(
+          path.join(dir, "gio"),
+          `#!/bin/sh\nprintf 'uri: file://%s\\nattributes:\\n  standard::content-type: ${type}\\n' "$4"\n`,
+          { mode: 0o755 },
+        );
+        const file = path.join(dir, name);
+        fs.writeFileSync(file, holds);
+        return openFile(file, {
+          typeOf: (target) => xdgType(target, (f) => f === "/.flatpak-info"),
+          start: () => Promise.resolve(),
+          reveal: () => Promise.resolve(),
+        });
+      };
+      expect(await open("Title [id].mp4", "video/mp4")).toBe("opened");
+      expect(await open("song.opus", "audio/x-opus+ogg", "OggS\0")).toBe("opened");
+      expect(await open("cover.jpg", "image/jpeg")).toBe("opened");
+      expect(await open("talk.en.srt", "application/x-subrip")).toBe("opened");
+      expect(await open("cover.jxl", "image/jxl")).toBe("shown");
+      expect(await open("lyrics.lrc", "text/plain")).toBe("shown");
+      // Several types claim these names, so an older computer goes by the contents.
+      expect(await open("song.ogg", "audio/ogg", "import QtQuick 2.0\nItem {}")).toBe("shown");
+      expect(await open("README first.mp4", "video/mp4")).toBe("shown");
+      expect(await open("notes.txt", "application/x-shellscript")).toBe("shown");
+    } finally {
+      process.env["PATH"] = was;
       fs.rmSync(dir, { recursive: true, force: true });
     }
   },

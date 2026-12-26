@@ -5,12 +5,12 @@ import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { onTestFinished } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import { Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { decodeList, encodeList } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
-import type { ReportsAnswer } from "../src/consent.ts";
+import { type ReportsAnswer, WORDS } from "../src/consent.ts";
 import { openDatabase } from "../src/db.ts";
 import {
   fileOps,
@@ -30,7 +30,6 @@ import {
   lettersLook,
   makeHost,
   type Mount,
-  pacer,
   pathOps,
   parseMountOutput,
   parseWholeMounts,
@@ -51,38 +50,18 @@ import {
   type Upgrade,
 } from "../src/host.ts";
 import { plainNotes } from "../src/release-notes.ts";
+import { serversOf } from "../src/servers.ts";
+import { ownFolders } from "../src/start-places.ts";
 import { toolKey } from "../src/tools.ts";
 import type { UpdateCheck } from "../src/update.ts";
+import { openFresh } from "./fresh.ts";
 import { tempFolder } from "@arroxy/dev/temp";
+import { appFolder } from "@arroxy/os/installKind";
 
 const recorder = () => {
   const keys: Array<string> = [];
   return { keys, onKey: (k: string) => Effect.sync(() => void keys.push(k)) };
 };
-
-describe("the speed limit", () => {
-  it.effect("paces Host's own downloads to the share, read as each chunk comes", () =>
-    Effect.gen(function* () {
-      const rate = { now: 1000 as number | undefined };
-      yield* TestClock.setTime(3_600_000);
-      const pace = pacer(() => rate.now);
-      yield* pace(1000);
-      const second = yield* Effect.forkChild(pace(500));
-      yield* TestClock.adjust("999 millis");
-      expect(second.pollUnsafe()).toBeUndefined();
-      yield* TestClock.adjust("1 millis");
-      yield* Fiber.join(second);
-      // A clock set back an hour takes the wait with it.
-      yield* TestClock.setTime(0);
-      const third = yield* Effect.forkChild(pace(1));
-      yield* TestClock.adjust("2 seconds");
-      yield* Fiber.join(third);
-      // With no limit, the next chunk goes at once.
-      rate.now = undefined;
-      yield* pace(1_000_000);
-    }),
-  );
-});
 
 describe("a resource's slots", () => {
   // ARCHITECTURE.md, Waits, "Start now jumps the queue": Start now runs up
@@ -145,6 +124,10 @@ describe("a resource's slots", () => {
 });
 
 const tmp = () => fs.realpathSync(tempFolder("host"));
+
+// A desktop too old to tell where picked folders are.  Without one a test on
+// Linux would ask the computer's own.
+const askPortal = () => Effect.fail(new Error("GDBus.Error: UnknownMethod"));
 
 describe.skipIf(process.platform === "win32")("volumes", () => {
   // A mount table the test changes, as plugging disks in and out would:
@@ -376,6 +359,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
             fsId: () => Effect.succeed(undefined),
             home,
             sandboxed,
+            askPortal,
           });
           return Effect.map(host.ensureFolder(folder, 0), (s) =>
             s._tag === "failed" ? folderFailure(s) : s._tag,
@@ -411,6 +395,247 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
         for (const folder of [...shared, ...lost])
           expect([folder, yield* state(false, folder)]).toEqual([folder, "ready"]);
       }),
+  );
+
+  // Bug: a file of 4 GB or more was fetched up to the most a FAT32 stick takes
+  // before the download said that it can't go there.
+  it.effect(
+    "a file larger than a FAT32 drive takes is refused there before anything is written, however much room is free, and one that fits, or on another drive, isn't",
+    () =>
+      Effect.gen(function* () {
+        const home = tmp();
+        const at = (name: string, type: string): Mount => {
+          const point = path.join(home, name);
+          fs.mkdirSync(point);
+          return { point, type, source: `/dev/${name}` };
+        };
+        const mounts = Effect.succeed([at("linux", "vfat"), at("mac", "msdos"), at("ex", "exfat")]);
+        const host = makeHost(() => Effect.void, undefined, {
+          mounts,
+          fsId: () => Effect.succeed(undefined),
+        });
+        const took = (name: string, largest: number) => {
+          const folder = path.join(home, name, "New");
+          return Effect.map(host.ensureFolder(folder, 0, 0, largest), (s) => [
+            s._tag === "failed" ? folderFailure(s).code : s._tag,
+            fs.existsSync(folder),
+          ]);
+        };
+        const most = 4 * 1024 ** 3 - 1;
+        for (const name of ["linux", "mac"]) {
+          expect(yield* took(name, most + 1)).toEqual(["file_too_big", false]);
+          expect(yield* took(name, most)).toEqual(["ready", true]);
+        }
+        expect(yield* took("ex", most + 1)).toEqual(["ready", true]);
+      }),
+  );
+
+  // Bug: a removal whose folder was closed to the person took the file the trash
+  // had refused for gone, and recorded its result as deleted.
+  it.effect("a file in a folder closed to the person is never taken for one that is gone", () =>
+    Effect.gen(function* () {
+      const host = makeHost(() => Effect.void, undefined, { mounts: Effect.succeed([]) });
+      const file = path.join(tmp(), "One.mp4");
+      expect(yield* host.present(file)).toBe("absent");
+      // As the OS answers there, whoever runs the tests.
+      const closed = Object.assign(new Error("closed"), { code: "EACCES" });
+      const calls = [
+        vi.spyOn(fs.promises, "stat").mockRejectedValue(closed),
+        vi.spyOn(fs.promises, "access").mockRejectedValue(closed),
+      ];
+      onTestFinished(() => calls.forEach((c) => c.mockRestore()));
+      expect(yield* host.present(file)).toBe("present");
+    }),
+  );
+
+  // Bug: once its stick had been away, a finished file in a folder picked in
+  // the Flatpak said "Files missing", though it lay whole on the stick.
+  // The documents as a real portal shows them (xdg-desktop-portal 1.21.1,
+  // 2026-12-25): empty while the drive is away and after it is back as another
+  // device, and a new one when the folder is picked again.
+  it.effect(
+    "in the Flatpak, a folder picked in the system's dialog is offline while it doesn't open, and is the same drive, with its files and the settings that name it, once it opens or is picked again",
+    () =>
+      Effect.gen(function* () {
+        const portal = path.join(tmp(), "doc");
+        const pick = (document: string) => {
+          const folder = path.join(portal, document, "Stick");
+          fs.mkdirSync(folder, { recursive: true });
+          fs.writeFileSync(path.join(folder, "song.mp3"), "song");
+          return folder;
+        };
+        let size = 64;
+        const drive = () =>
+          makeHost(() => Effect.void, undefined, {
+            mounts: Effect.succeed([
+              { point: "/", type: "tmpfs", source: "tmpfs" },
+              { point: portal, type: "fuse.portal", source: "portal" },
+            ]),
+            fsId: (m) =>
+              Effect.succeed(m.type === "document" ? `picked:${size}:/media/me/Stick` : undefined),
+            sandboxed: true,
+            askPortal,
+          });
+        const first = pick("a1");
+        const host = drive();
+        const key = readyKey(yield* host.folderState(first, 0));
+
+        // Its drive holds more now, as a pool's total does by itself.
+        fs.renameSync(path.dirname(first), `${path.dirname(first)}-away`);
+        yield* later;
+        yield* host.folderState(first, 0);
+        size = 90;
+        fs.renameSync(`${path.dirname(first)}-away`, path.dirname(first));
+        yield* later;
+        expect(readyKey(yield* host.folderState(first, 0))).toBe(key);
+
+        fs.rmSync(first, { recursive: true });
+        yield* later;
+        const older = drive();
+        for (const h of [host, older]) {
+          expect(yield* h.present(path.join(first, "song.mp3"))).toBe("offline");
+          expect(yield* h.folderState(first, 0)).toMatchObject({
+            _tag: "hold",
+            hold: { code: "folder_offline" },
+          });
+        }
+        expect(yield* host.mounted(key)).toBe(false);
+
+        // Picked again, and used before the table is due to be read again.
+        const again = pick("b2");
+        expect(readyKey(yield* host.folderState(again, 0))).toBe(key);
+        expect(yield* host.at(key, "song.mp3", 0)).toEqual({
+          _tag: "mounted",
+          path: path.join(again, "song.mp3"),
+        });
+        expect(yield* host.follow(path.join(first, "Music"))).toBe(path.join(again, "Music"));
+      }),
+  );
+
+  // Bug: a folder picked in the Flatpak read as the portal's path everywhere,
+  // and its own path, typed or pasted, was refused.
+  it.effect(
+    "in the Flatpak, a picked folder is served with its own path on the computer, once the portal tells it, though it started again meanwhile, and that path, typed, leads to it alone: offline while the portal no longer opens it or doesn't answer, never to what stands there now or to a picked folder around it",
+    () =>
+      Effect.gen(function* () {
+        const root = fs.realpathSync(tmp());
+        const portal = path.join(root, "doc");
+        // The portal's folder for a picked folder is one nobody writes in; one
+        // for a single file is the person's.
+        const document = (id: string, name: string, file = false) => {
+          const at = path.join(portal, id, name);
+          fs.mkdirSync(file ? path.dirname(at) : at, { recursive: true });
+          if (file) fs.writeFileSync(at, "one");
+          else fs.chmodSync(path.dirname(at), 0o500);
+          return at;
+        };
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            for (const id of fs.readdirSync(portal)) fs.chmodSync(path.join(portal, id), 0o700);
+          }),
+        );
+        const stick = document("a1", "Stick");
+        const around = document("c3", "ann");
+        document("f0", "list.torrent", true);
+        const own = path.join(root, "media", "ann", "Stick");
+        const asked: Array<string> = [];
+        let answers = false;
+        let up = true;
+        const host = makeHost(() => Effect.void, undefined, {
+          mounts: Effect.sync(() => [
+            { point: "/", type: "tmpfs", source: "tmpfs" },
+            ...(up ? [{ point: portal, type: "fuse.portal", source: "portal" }] : []),
+          ]),
+          sandboxed: true,
+          askPortal: (args) =>
+            Effect.suspend(() => {
+              asked.push(args.at(-1)!);
+              return answers
+                ? Effect.succeed(`({'a1': b'${own}', 'c3': b'${path.dirname(own)}'},)`)
+                : Effect.fail(new Error("Timeout was reached"));
+            }),
+        });
+        // The portal gives no answer yet, as while the person signs in.
+        expect(yield* host.folderState(yield* host.follow(own), 0)).toMatchObject({ _tag: "hold" });
+        // It starts again, its mount gone as it is asked once more.
+        up = false;
+        yield* later;
+        yield* host.follow(own);
+        yield* later;
+        up = true;
+        answers = true;
+        expect(yield* host.follow(path.join(own, "Music"))).toBe(path.join(stick, "Music"));
+        expect(yield* host.follow(`${own}2`)).toBe(path.join(around, "Stick2"));
+        expect(yield* host.follow(`${path.dirname(own)}2`)).toBe(`${path.dirname(own)}2`);
+        // So does a folder to look in, or a file pointed at.
+        expect(yield* host.folderAt(path.join(own, "One.mp4"))).toBe(path.join(stick, "One.mp4"));
+        expect(host.picked()).toContainEqual({ at: stick, own });
+        expect(new Set(asked)).toEqual(new Set(["['a1', 'c3']"]));
+
+        // Another folder at its path now, which the portal doesn't open.
+        fs.mkdirSync(own, { recursive: true });
+        fs.chmodSync(path.dirname(stick), 0o700);
+        fs.rmSync(stick, { recursive: true });
+        fs.chmodSync(path.dirname(stick), 0o500);
+        yield* later;
+        const at = yield* host.follow(own);
+        expect(at).toBe(stick);
+        expect(yield* host.folderState(at, 0)).toMatchObject({ _tag: "hold" });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "in the Flatpak, a picked folder takes no download where by its own path the computer starts things from it, or it is Arroxy's own, and waits until the portal has told that path",
+    () =>
+      Effect.gen(function* () {
+        const root = fs.realpathSync(tmp());
+        const portal = path.join(root, "doc");
+        const data = path.join(root, "data");
+        const own = {
+          a1: "/home/ann/.config/autostart",
+          b2: path.join(data, "tools"),
+          c3: "/home/ann/Films",
+        };
+        const picked = Object.entries(own).map(([id, at]) => {
+          const dir = path.join(portal, id, path.basename(at));
+          fs.mkdirSync(dir, { recursive: true });
+          fs.chmodSync(path.dirname(dir), 0o500);
+          return dir;
+        });
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            for (const id of fs.readdirSync(portal)) fs.chmodSync(path.join(portal, id), 0o700);
+          }),
+        );
+        let answers = false;
+        const host = makeHost(() => Effect.void, undefined, {
+          mounts: Effect.succeed([
+            { point: "/", type: "tmpfs", source: "tmpfs" },
+            { point: portal, type: "fuse.portal", source: "portal" },
+          ]),
+          sandboxed: true,
+          own: [{ at: data }],
+          askPortal: () =>
+            Effect.suspend(() =>
+              answers
+                ? Effect.succeed(
+                    `({${Object.entries(own)
+                      .map(([id, at]) => `'${id}': b'${at}'`)
+                      .join(", ")}},)`,
+                  )
+                : Effect.fail(new Error("Timeout was reached")),
+            ),
+        });
+        expect(yield* host.folderState(picked[0]!, 0)).toMatchObject({ _tag: "hold" });
+        answers = true;
+        yield* later;
+        const states: Array<string> = [];
+        for (const dir of picked) {
+          const s = yield* host.folderState(dir, 0);
+          states.push(s._tag === "failed" ? s.state : s._tag);
+        }
+        expect(states).toEqual(["starts_things", "arroxys_own", "ready"]);
+      }).pipe(Effect.scoped),
   );
 
   // Bug: a folder on a network share or under an automounter was read with
@@ -491,7 +716,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
   // longer than 5 s to flush (18 s for 1 GB at 40 MB/s), and its drive was
   // offline until it was done, for every download on it.
   it.effect(
-    "a flush that takes a minute leaves its drive answering and so do the calls beside it; one that gives no answer for minutes, or whose drive leaves meanwhile, is offline",
+    "a flush that takes a minute leaves its drive answering and so do the calls beside it; one that gives no answer for minutes, or whose drive leaves meanwhile, is offline, and reads as still writing until then: for some hours at most to other files' steps, and to its own until the OS lists it no more",
     () =>
       Effect.gen(function* () {
         const t = machine();
@@ -523,12 +748,27 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
           timers.pass(10 * 60_000);
           expect(yield* Fiber.join(never)).toMatchObject({ failure: { _tag: "Offline" } });
           expect(yield* host.present(file)).toBe("offline");
+          const beside = path.join(drive, "other");
+          expect(yield* host.driveIs(beside)).toBe("writing");
+          // It may be dead by then.
+          yield* TestClock.adjust("3 hours");
+          expect(yield* host.driveIs(beside)).toBe("silent");
           flush.resolve("flushed");
           yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
           expect(yield* host.present(file)).toBe("present");
+          expect(yield* host.driveIs(file)).toBe("answers");
 
           const left = yield* flushing;
+          const told: Array<string | undefined> = [];
+          const wait = host.driveWait(drive, drive, (h) =>
+            Effect.sync(() => void told.push(h?.code)),
+          );
+          yield* wait.begin;
+          yield* TestClock.adjust("10 seconds");
           t.unplug(drive);
+          yield* TestClock.adjust("5 seconds");
+          expect(told).toEqual(["drive_writing", "folder_offline"]);
+          yield* wait.over;
           flush.reject(Object.assign(new Error("EIO: i/o error, fsync"), { code: "EIO" }));
           expect(yield* Fiber.join(left)).toMatchObject({ failure: { _tag: "Offline" } });
         } finally {
@@ -574,7 +814,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
   it.effect("keeps the volumes it saw, and the name limits it learned, in the database", () =>
     Effect.gen(function* () {
       const dir = tmp();
-      const db = yield* openDatabase(dir, 1, () => Effect.void);
+      const db = yield* openFresh(dir);
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       const t = machine();
       const [drive, elsewhere] = [t.at("drive"), t.at("drive 1")];
@@ -616,7 +856,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
     "a file recorded on %s Host never saw, not mounted now, is on that drive once it is mounted, after a restart too, and never on the system disk",
     ([, mount]) =>
       Effect.gen(function* () {
-        const db = yield* openDatabase(tmp(), 1, () => Effect.void);
+        const db = yield* openFresh(tmp());
         if (db._tag !== "open") return yield* Effect.die(db.failure);
         const t = machine();
         const more = { sql: db.sql, mountParents: [t.at("")] };
@@ -1410,6 +1650,58 @@ describe("trash", () => {
     expect(left().sort()).toEqual(["Three.mp4", "Two.mp4"]);
   });
 
+  // The desktop's trash takes no file from the folder picker's mount
+  // (xdg-desktop-portal 1.18 to 1.21, seen on Ubuntu 26.04).
+  it.skipIf(process.platform === "win32")(
+    "in the Flatpak, a file in a folder given through the system's folder picker has no trash, by either name of the folder, and one in a shared folder goes to the desktop's",
+    async () => {
+      const root = fs.realpathSync(tmp());
+      const under = (...at: ReadonlyArray<string>) => path.join(root, ...at);
+      const put = (...at: ReadonlyArray<string>) => {
+        fs.mkdirSync(path.dirname(under(...at)), { recursive: true });
+        fs.writeFileSync(under(...at), "one");
+        return under(...at);
+      };
+      const sent: Array<string> = [];
+      const host = makeHost(() => Effect.void, undefined, {
+        sandboxed: true,
+        askPortal,
+        home: root,
+        mounts: Effect.succeed([
+          { point: "/", type: "tmpfs", source: "tmpfs" },
+          { point: under("run", "flatpak", "doc"), type: "fuse.portal", source: "portal" },
+          { point: under("Downloads"), type: "ext4", source: "/dev/sda2" },
+        ]),
+        desktopTrash: async (f) => {
+          sent.push(f);
+          fs.rmSync(f);
+        },
+      });
+      const asked = (file: string) =>
+        Effect.runPromise(Effect.all([host.trashLook()(file, 3), host.trash(file)]));
+      const picked = put("run", "flatpak", "doc", "4c0ddb03", "Talks", "One.mp4");
+      fs.mkdirSync(under("run", "user", "1000"), { recursive: true });
+      fs.symlinkSync("../../flatpak/doc", under("run", "user", "1000", "doc"));
+      for (const file of [
+        picked,
+        under("run", "user", "1000", "doc", "4c0ddb03", "Talks", "One.mp4"),
+      ])
+        expect(await asked(file)).toEqual(["no_trash", "no_trash"]);
+      expect(fs.existsSync(picked)).toBe(true);
+      const shared = put("Downloads", "One.mp4");
+      expect(await asked(shared)).toEqual(["takes", "trashed"]);
+      expect(sent).toEqual([shared]);
+      // Gone from a folder that opens, and in one that doesn't, as while its
+      // stick is away.
+      const trashed = (file: string) => Effect.runPromise(host.trash(file));
+      fs.rmSync(picked);
+      expect(await trashed(picked)).toBe("trashed");
+      expect(await trashed(under("run", "flatpak", "doc", "5d1eec14", "Talks", "Two.mp4"))).toBe(
+        "no_trash",
+      );
+    },
+  );
+
   // On Windows only a volume at a drive letter, not a network one,
   // has a Recycle Bin, and the bin's own settings are read from its volume.
   it.skipIf(process.platform !== "win32")(
@@ -1534,7 +1826,7 @@ describe("usage reports", () => {
   const machine = (url: string, published?: Map<string, Uint8Array>) =>
     Effect.gen(function* () {
       const dir = tmp();
-      const db = yield* openDatabase(dir, 1, () => Effect.void);
+      const db = yield* openFresh(dir);
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       const keys = generateKeys();
       const list = encodeList({
@@ -1669,7 +1961,7 @@ describe("usage reports", () => {
             // The answer, as the setting's value, takes the question off,
             // and tells the clients watching the record.
             const before = changes.n;
-            yield* asking.useSettings({ usageReports: { allow: true } });
+            yield* asking.useSettings({ usageReports: { allow: true, words: WORDS } });
             expect(changes.n).toBeGreaterThan(before);
             expect(yield* asking.notices("none")).toEqual([]);
             expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy", by: "answer" });
@@ -1686,7 +1978,7 @@ describe("usage reports", () => {
     () =>
       Effect.gen(function* () {
         const srv = yield* collector;
-        const older = { allow: true, older: "uses" } as const;
+        const older = { allow: true, words: 1 } as const;
         for (const [place, notice] of [
           ["DE", { code: "usage_reports_uses_unanswered", usageReports: "ask_uses" }],
           ["GB", { code: "usage_reports_on", usageReports: "notice" }],
@@ -1712,7 +2004,7 @@ describe("usage reports", () => {
               expect(yield* noted, place).toBe(place === "DE" ? 0 : 1);
               // The same yes again is the new answer, which ends it for every client.
               const before = changes.n;
-              yield* core.useSettings({ usageReports: { allow: true } });
+              yield* core.useSettings({ usageReports: { allow: true, words: WORDS } });
               expect(changes.n).toBeGreaterThan(before);
               expect(yield* core.notices("none"), place).toEqual([]);
               expect(yield* noted, place).toBe(1);
@@ -1725,7 +2017,7 @@ describe("usage reports", () => {
   // The share who say yes is what these marks are for, so a yes to the words
   // before them lets out neither half where the place asks.
   it.effect(
-    "what came of an ask is noted from the person's own window, never an agent's, and in a place that asks only from a yes to the words that name it",
+    "what came of an ask is noted from the person's own window, never an agent's, and with the first start's end in a place that asks only from a yes to the words that name it",
     () =>
       Effect.gen(function* () {
         const srv = yield* collector;
@@ -1735,24 +2027,27 @@ describe("usage reports", () => {
           answer: { results: [{ outcome: "changed" }] },
           client,
         });
-        const before = { allow: true, older: "asks" } as const;
+        const before = { allow: true, words: 2 } as const;
         for (const [place, answer, asked] of [
           ["DE", before, []],
-          ["DE", { allow: true }, ["star_ask"]],
+          ["DE", { allow: true, words: WORDS }, ["star_ask"]],
           ["US", before, ["star_ask"]],
-          ["US", { allow: false }, undefined],
+          ["US", { allow: false, words: WORDS }, undefined],
         ] as const) {
           const { host, db } = yield* machine(srv.url);
           const core = host(answer, [place]);
           const noted = Effect.map(
             db.sql<{ mark: string }>`SELECT mark FROM host_uses
-              WHERE mark = 'window' OR mark LIKE '%_ask%' ORDER BY mark`,
+              WHERE mark = 'window' OR mark LIKE '%_ask%' OR mark LIKE 'first%' ORDER BY mark`,
             (rows) => rows.map((r) => r.mark),
           );
           const said = `${place}, ${JSON.stringify(answer)}`;
           yield* Effect.scoped(
             Effect.gen(function* () {
               yield* core.start;
+              yield* core.firstStartDone;
+              expect(yield* noted, said).toEqual(asked?.length === 1 ? ["first_start_done"] : []);
+              yield* db.sql`DELETE FROM host_uses WHERE mark = 'first_start_done'`;
               yield* db.sql`UPDATE asks SET finished = 25, feedback_answered = 10`;
               yield* core.called(did("mcp"));
               expect(yield* noted, said).toEqual([]);
@@ -1834,7 +2129,7 @@ describe("usage reports", () => {
               ]);
               expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy", by: "default" });
               // Turning it off, which is an answer, drops the notice.
-              yield* uk.useSettings({ usageReports: { allow: false } });
+              yield* uk.useSettings({ usageReports: { allow: false, words: WORDS } });
               expect(yield* uk.notices("none")).toEqual([]);
             }),
           );
@@ -1958,12 +2253,17 @@ describe("What's new", () => {
             yield* h.start;
             yield* tenth(h);
             expect(yield* askIds(h)).toEqual(["feedback_ask:10"]);
-            const sent = yield* h.feedback!.send({
-              message: "Works",
-              app: "1.0.0",
-              platform: { os: "linux", release: "6", arch: "x64" },
-              language: "en-US",
-            });
+            const sent = yield* h.feedback!.send(
+              {
+                message: "Works",
+                app: "1.0.0",
+                platform: { os: "linux", release: "6", arch: "x64" },
+                language: "en-US",
+              },
+              [],
+              undefined,
+              "person",
+            );
             expect(sent._tag).toBe("sent");
             expect(yield* askIds(h)).toEqual([]);
           }),
@@ -2321,7 +2621,7 @@ it.effect(
         under("Documents/WindowsPowerShell"),
         ...(process.platform === "win32" ? [] : ["/etc/cron.d"]),
       ]) {
-        const refused = { _tag: "failed", path: folder };
+        const refused = { _tag: "failed", path: folder, state: "starts_things" };
         expect(yield* host.folderState(folder, 0), folder).toMatchObject(refused);
         expect(yield* host.ensureFolder(folder, 0), folder).toMatchObject(refused);
       }
@@ -2331,6 +2631,86 @@ it.effect(
         expect(yield* host.ensureFolder(under(folder), 0), folder).toMatchObject({ _tag: "ready" });
     }),
 );
+
+it.effect(
+  "a folder of Arroxy's own, or one inside it, takes no download, by a link to it too, and is left as it was; the folder that holds it does, and so does one the user made in an unpacked app's folder",
+  () =>
+    Effect.gen(function* () {
+      const dir = tmp();
+      const own = path.join(dir, "Arroxy Core");
+      fs.mkdirSync(path.join(own, "tools"), { recursive: true });
+      fs.symlinkSync(own, path.join(dir, "link"), "junction");
+      const app = path.join(dir, "Arroxy-linux-x64");
+      fs.mkdirSync(app);
+      const host = makeHost(() => Effect.void, undefined, {
+        own: [{ at: own }, { at: app, alone: true }],
+      });
+      for (const folder of [
+        own,
+        path.join(own, "tools", "ffmpeg"),
+        path.join(dir, "link", "tools"),
+        app,
+        // One the disk opens as the same folder.
+        ...(process.platform === "linux" ? [] : [path.join(dir, "ARROXY CORE")]),
+      ]) {
+        const refused = { _tag: "failed", path: folder, state: "arroxys_own" };
+        expect(yield* host.folderState(folder, 0), folder).toMatchObject(refused);
+        expect(yield* host.ensureFolder(folder, 0), folder).toMatchObject(refused);
+      }
+      expect(fs.readdirSync(path.join(own, "tools"))).toEqual([]);
+      for (const folder of [dir, path.join(dir, "Arroxy Core 2"), path.join(app, "My videos")])
+        expect(yield* host.ensureFolder(folder, 0), folder).toMatchObject({ _tag: "ready" });
+    }),
+);
+
+// What an AI agent may name without asking, on Windows (front.ts, `serversAsked`).
+it.effect(
+  "the server a drive letter is mapped to counts as one the person uses, and no drive of this computer does",
+  () =>
+    Effect.gen(function* () {
+      const host = makeHost(() => Effect.void, undefined, {
+        mounts: Effect.succeed([
+          { point: "C:\\", type: "local", source: "\\\\?\\Volume{c}\\" },
+          { point: "Z:\\", type: "smb", source: "\\\\NAS\\media" },
+        ]),
+      });
+      expect(serversOf(yield* host.sharesUsed)).toEqual(new Set(["nas"]));
+    }),
+);
+
+// An app unpacked right into Downloads, as a tar.gz's or a zip's may be, and
+// a server's data folder that holds its downloads.
+it("the app's folder is not Arroxy's own where a folder downloads usually go to lies in it, and of a data folder someone named only its tools are", () => {
+  const at = (...p: ReadonlyArray<string>) => path.join(path.resolve("/home/ann"), ...p);
+  const own = (o: {
+    readonly app?: { readonly at: string; readonly code?: string };
+    readonly usersData?: boolean;
+  }) =>
+    ownFolders({
+      data: at("data"),
+      usersData: o.usersData ?? true,
+      tools: at("data", "tools"),
+      app: o.app,
+      usual: [at("Downloads"), at("Videos")],
+    });
+  const data = { at: at("data") };
+  const unpacked = (dir: string) => {
+    const file = path.join(dir, "arroxy");
+    return appFolder({ kind: "tarball", file }, process.platform, `${file}.bin`)!;
+  };
+  expect(own({ app: { at: at("Arroxy.app") } })).toEqual([data, { at: at("Arroxy.app") }]);
+  expect(own({ app: unpacked(at("Downloads", "arroxy")) })).toEqual([
+    data,
+    { at: at("Downloads", "arroxy", "resources") },
+    { at: at("Downloads", "arroxy"), alone: true },
+  ]);
+  expect(own({ app: unpacked(at("Downloads")) })).toEqual([
+    data,
+    { at: at("Downloads", "resources") },
+  ]);
+  expect(own({ app: { at: at() } })).toEqual([data]);
+  expect(own({ usersData: false })).toEqual([{ at: at("data", "tools") }]);
+});
 
 describe("mount looks", () => {
   // One turn of the event loop, so every answer already given lands.

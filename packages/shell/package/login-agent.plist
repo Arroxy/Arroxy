@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.arroxy.app.login</string>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>com.arroxy.app</string>
+	</array>
+	<key>BundleProgram</key>
+	<string>Contents/MacOS/Arroxy</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>Contents/MacOS/Arroxy</string>
+		<string>-e</string>
+		<string>require(require("node:path").resolve(process.execPath, "../../Resources/login.cjs"))</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>ELECTRON_RUN_AS_NODE</key>
+		<string>1</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+</dict>
+</plist>

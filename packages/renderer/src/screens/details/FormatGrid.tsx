@@ -17,6 +17,7 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { columnOf, fileTypeWords, type Picks, pickFormat } from "@/view/formats";
 import { marksWords, offeredWords } from "@/view/value";
+import { sizeKnown } from "@/view/picker";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupCard } from "@/components/ui/radio-group";
 
@@ -247,9 +248,12 @@ export function PictureFormats({
 /** The core's cards under Convert (`Planned.converted`). */
 export type ConvertedCards = {
   readonly codec: string;
+  readonly slow?: true;
   readonly cards: ReadonlyArray<{
     readonly height?: number;
     readonly hdr?: true;
+    readonly codec?: string;
+    readonly frameRate?: number;
     readonly source: string;
     readonly parts: ReadonlyArray<string>;
     readonly converts?: true;
@@ -258,9 +262,9 @@ export type ConvertedCards = {
 };
 
 // Under Convert, the file the user gets: a row per height, a column for SDR
-// and one for HDR where a card is HDR, each card the target codec and the
-// size the core plans, "~" where it converts, saying the stream it is made
-// from.  A pick takes the card's source for the parts it names.
+// and one for HDR where a card is HDR, each card its codec and the size the
+// core plans, "~" where it converts, saying the stream it is made from: its
+// frame rate where that comes down, else its codec.  A pick takes the card's source for the parts it names.
 function ConvertedGrid({
   converted,
   formats,
@@ -279,7 +283,6 @@ function ConvertedGrid({
   onPick: (v: Picks) => void;
 }) {
   const x = useText();
-  const target = columnOf(x.t, "video", converted.codec as never, undefined).name;
   const ranges = converted.cards.some((c) => c.hdr) ? [false, true] : [false];
   const heights = [...new Set(converted.cards.map((c) => c.height ?? 0))].sort((a, b) => b - a);
   const takes = (c: ConvertedCards["cards"][number], p: Picks) =>
@@ -288,16 +291,33 @@ function ConvertedGrid({
     const f = formats.find((g) => g.id === c.source);
     if (f === undefined) return null;
     const size = x.bytes(c.size.bytes);
+    const codec = c.codec ?? converted.codec;
+    const target = columnOf(x.t, "video", codec as never, undefined).name;
+    const sized = c.converts ? x.t("formats.convertedSize", { size }) : size;
     const from = columnOf(x.t, "video", f.videoCodec, f.container).name;
     return (
       <FormatCard
         key={c.source}
         f={f}
-        main={x.joined([target, c.converts ? x.t("formats.convertedSize", { size }) : size])}
-        sub={x.joined([
-          f.frameRate && f.frameRate > 30 ? x.t("code.choice.fps", { n: f.frameRate }) : undefined,
-          c.converts ? x.t("formats.convertedFrom", { codec: from }) : undefined,
-        ])}
+        main={x.joined([target, sizeKnown(c.size) ? sized : x.t("formats.sizeUnknown")])}
+        sub={x.joined(
+          c.frameRate !== undefined && f.frameRate
+            ? [
+                x.t("code.choice.fps", { n: c.frameRate }),
+                x.t("formats.convertedFrom", {
+                  codec: x.joined([
+                    f.videoCodec === codec ? undefined : from,
+                    x.t("code.choice.fps", { n: Math.round(f.frameRate) }),
+                  ]),
+                }),
+              ]
+            : [
+                f.frameRate && f.frameRate > 30
+                  ? x.t("code.choice.fps", { n: f.frameRate })
+                  : undefined,
+                c.converts ? x.t("formats.convertedFrom", { codec: from }) : undefined,
+              ],
+        )}
         picked={takes(c, value)}
         suggested={takes(c, preselected)}
       />

@@ -443,6 +443,7 @@ A progress bar is blue while its task runs and grey in every other state.
 
 A finished list's notice that it kept nothing (`nothing_kept`, `entries_wrong_kind`), and a finished download's that its link lacked what was asked and Arroxy took what it had (`taken_as_served`), since a plain Finished would hide either,
 shows on its row on a line under the state, as its words with the Info mark in the same grey as the state line, cut at the row's width; it changes neither the state's colour nor its icon.
+In the table it stands in the status's cell in place of Finished, after the state's icon, in two to four words, or its own sentence where it has no such words, since a cell cuts a long one; the hint and a screen reader have the whole of it.
 A fix it has is in the details.
 
 A cancelled download's row reads dimmed: its title in `muted-foreground` at the normal weight and its picture faded to grey, so among the finished ones what finished stands out from what the user ended, which is most of a busy morning's rows; its state keeps its icon and words.
@@ -469,14 +470,16 @@ It leads with the choices pinned to its top, under the heading Pinned, one line 
 It starts with the three or four most people change, by what the download makes, so an audio download leads with its file type; a person adds and takes away their own, and the same pins hold in every editor, on every device.
 A pin at a row's end, blue and filled while it holds, moves the row to the top, a starting one to its place there and any other after them, or back to its section; the focus goes with the row.
 Once any pin is changed, a small button beside the heading goes back to the starting ones.
-Under them stands every other choice in its section, such as Picture or Library, with nothing to open before the sections themselves.
-A section folds, and stays open or closed as the person left it, in every editor of that window and over a restart; one never touched is closed.
+Under them stands every other choice in its section, such as Picture or Library (Settings has pages for these, below), with nothing to open before the sections themselves.
+A section folds, and stays open or closed as the person left it, in every editor of that window (Settings remembers its own, below) and over a restart; one never touched is closed.
 Why: all open, some forty rows take too long to scroll past; behind one door, no one saw what lay there; and which few matter differs from person to person.
 Closed, its heading says what is set inside: the word of its layer in that layer's colour, then the names.
 A choice that can't matter here has no row, pinned or not: a video's download has no choices about lists, unless one of those is set on it, which then reads dimmed with its reason.
 The filters on kind of media, size and language judge a video's own parts too, so one that is set shows undimmed.
 The line of the layers, lowest first, is the key to the rows' colours: it stands under the search, over the rows it explains, and stays there while they scroll or the search narrows them.
 A search stands on top, but where the screen has one of its own, such as Settings: it finds a choice by its name, a value or another word people use for it, one that does nothing now too, and shows the live row.
+A question with one answer is one row, however many choices the core keeps for it: where subtitles go (as separate files, inside the video, or both) stands under Subtitles, which alone says that none come, and is gone while they are off.
+Ruled out: a switch for each place, which read as able to contradict each other, and with both off left a language that downloads nothing.
 A value that takes more than a menu (a range, a name pattern, languages) opens from the value, so every row stays one line high, and every control has one width, so their edges make one column.
 Why: a person who came to change the quality met sixty rows, each with a sentence and links of its own, and couldn't tell which mattered.
 
@@ -491,10 +494,10 @@ The whole sentence ("Replaces Built in: 1080p", "Built into 1080p video") and wh
 Each layer colour reaches 4.5:1 as text on the page in both themes, so the same token colours the source words and the 1 px stripe at a row's start.
 
 **A site's profile is violet.**
-Where the profile shown is a site's, the add bar's picker, its chip naming the site, the Per site button and the Sites screen's picker of a site that remembers one wear `site`, a violet ring and words.
+Where the profile shown is a site's, the add bar's picker, its chip naming the site, the Per link button and the profile the Sites screen names for a site wear `site`, a violet ring and words.
 Violet is the hue of your changes to a profile: both are a profile you chose to keep, while the primary blue marks this download and the actions, and a pick for this download only stays grey.
 It is a token of its own holding `layer-profile`'s values, so the two can part without a search through every violet.
-The words always come with it: the chip names the site, and the box beside says Remembered.
+The words always come with it: the chip names the site, and so does the line under the add bar.
 
 **What a profile asks stands on top, in amber.**
 The choices a profile or Your defaults ask themselves, such as a profile set to ask for the HDR, are why a download waits: their rows stand together above the search, under one amber heading that says who asks ("Your profile asks"), with an amber stripe, and aren't repeated below.
@@ -587,7 +590,7 @@ A heading never repeats the item already highlighted in the sidebar or the list 
 
 **The field a bar exists for gets the width.**
 In a toolbar, the address or the search field grows; the rest shrinks to icons with hints or moves into a menu.
-The address keeps at least 350 px, the least that reads an address whole.
+The address takes all the room there is, and gives way down to 96 px, 64 while the zoom is open, before anything wraps: a second line that comes and goes with a count or a longer word moves the page under it.
 Where the rest still doesn't fit beside it, the rest wraps to a second line, in the order it is read, so Tab follows the eye.
 
 **A list of cards keeps to one column, however wide the window.**
@@ -608,11 +611,16 @@ Why: a finished download that moved to another screen left the person looking fo
 **Cards or a table, as the person picks on each device.**
 Cards come first for everyone; where there is room for every column, one line offers the table until it is tried or closed.
 The table is the same rows, picks, keys and menus, one line each across the screen's width: a name, then the columns the person keeps, whose order and widths are theirs; a row's main action sits in its status, its button beside ⋯ shows under the pointer or with the keyboard's focus, and the rest is under ⋯.
+A running row's status says the percent (how much so far, of a size nobody says), the speed and the time left, each whole or not at all: where the room is short the time left goes first, then the speed, and one that has a column of its own isn't said twice. The numbers keep the room they usually need, so little beside them moves as they change.
 Under 45 rem, an open pane counted and larger text needing more, cards show and the pick is kept; a phone has cards alone.
 On glass too the table takes the whole width, past the column that cards keep to.
 A heading sorts only by what the core can order, and looks like one that sorts only then; speed and time left never do, as rows would move under the pointer. A sort orders each section by itself: what needs the person and what runs stay on top whatever is sorted by.
 Each column's edge is at its start, since the name takes what the others leave: the edge then follows the pointer.
 Why: cards read best for a few downloads, and with thousands a person compares sizes, channels and dates.
+
+**Rows in view keep their place** when a download joins, ends or goes above them.
+At the very top nothing is held, so a new download shows at once; nor while the person scrolls, nor as another sort or filter starts from the top.
+Why: among thousands a person loses the row they were reading, and the pointer comes to rest on another download.
 
 **A filter never hides trouble.**
 While a filter hides a download or a notice that needs the person, one line says how many, with Show all, which takes every filter off.
@@ -635,7 +643,7 @@ A thumbs-up beside each entry of the menu votes for it: a voted entry keeps a sm
 A first vote asks, on the entry's page, and says what a vote carries; it sends only on the user's yes, and "Don't ask again" in it makes later votes one click.
 A vote sent says "Noted" for a few seconds in a chip in the entry's row of the menu, which stays open for it, never a toast and with no count; a vote that fails does say so in a toast. A vote is sent once: while it is on its way its thumb is disabled wherever the entry shows. The page says where asking is turned back on: Settings, This computer, "Before sending a vote".
 Where the core can send no feedback there are no thumbs and no button.
-A language Arroxy has no words for gets the same vote as a small outline button, "Ask for {language}", at the end of the line that says so (Settings, Language; the import's preview).
+A language Arroxy has no words for gets the same vote as a small outline button, "Ask for {language}", at the end of the line that says so (Settings, Appearance; the import's preview).
 First start offers it once, as a line of its own, "Want Arroxy in {language}?", with Dismiss, while its Language row says the rest.
 Either way: the same first question and "Don't ask again", "Noted" for a few seconds in its place, then "Asked", with no count.
 Why: products that promise nothing look dead, and the entry is shown to excite users, so it stays below what works and never competes with it.
@@ -643,7 +651,8 @@ Why: products that promise nothing look dead, and the entry is shown to excite u
 **Sleep when done sits under More, with a moon on the line while it is on, and its last minute is a bar on every screen.**
 Under More it is an item with a check, and where the core doesn't offer it, dimmed with why under its name.
 The moon's hint says what it still waits for, and pressing it turns Sleep when done off.
-The bar counts the last minute down where the update's bar stands, in its place, with Cancel, on every client; the app says it in a notification too while none of its windows has the keyboard.
+The bar counts the last minute down where the update's bar stands, in its place, with Cancel, on every client; the app says it in a notification too while none of its windows has the keyboard, and opens its window on a Mac where notifications are off for Arroxy, or macOS still asks whether it may send any.
+Cancel takes the keyboard where nothing in the window has it, so Enter keeps the computer awake.
 Why: it is set now and then, not all day, so it takes no room while off; but a computer that sleeps under someone is worse than one that stays awake, so its last minute is where nobody at Arroxy can miss it.
 
 **An update shows twice: a bar to act on, an item that stays.**
@@ -652,6 +661,10 @@ A newer Arroxy shows as a bar under the top row on every screen, over the whole 
 An item in the sidebar's foot, above Settings, stays while there is an update and says where it stands ("Update to 1.2.0", "Updating · 54%", "1.2.0 is ready", in red "Update failed"); it opens Settings, Updates and tools, where the update can always be taken.
 An install that updates by hand, such as by a package manager's command, has How to update in the bar, which opens Settings too, where the steps are.
 Downloads doesn't say it again.
+Under the pointer or with the keyboard's focus, the item and the bar's button show what the update brings in a card beside them, never over them, scrolled within a height, with Full changelog, a link to the release's page, always in sight at its foot; a press shuts it.
+The card holds nothing of its own: Settings, Updates and tools has the same text as a row, for a finger, the keyboard and a screen reader.
+While the update downloads or has failed, they show no card, since then the item says where it stands.
+There is none either where the release's page wasn't read: a button that says it can't tell would only be in the way of the update.
 A window that stays at Starting Arroxy… shows no bar, so after 5 seconds that screen offers the update itself, closed bar or not, and the tray has Download the update and then Restart to update: the newer version may be what mends the start.
 Why: as a grey line on Downloads nobody on another screen saw it, and once dismissed nothing outside Settings said there was an update.
 
@@ -677,7 +690,10 @@ Every pane is built the same, so it is learned once:
 
 - a header that names what it is about: its title, one line of context, and close at its end, at the height of the screen's own bar, so the two borders meet in one line;
 - one body that scrolls;
-- a footer pinned to the bottom: the main action at its end, the pane's other actions on that button's arrow, and at its start only what the pane says nowhere else, such as what a question's Download makes ("1080p VP9, 1 sound track (Opus) · 57 kB"), with a problem or a verdict on a line under it, or, where the question picks no formats, when it was asked.
+- a footer pinned to the bottom: the main action at its end, the pane's other actions on that button's arrow, and at its start only what the pane says nowhere else.
+  For a question that is what its Download makes ("1080p VP9, 1 sound track (Opus) · 57 kB"), with a problem or a verdict on a line under it.
+  For a list it is what each of its videos comes to ("Each video: up to 1080p, MP4"), on one line that gives way to the buttons.
+  With neither, it is when the question was asked.
 
 **The import's question and its result say what matters and keep the rest one click away.**
 The question is one list: a box, an icon, a name and at most one short line for each thing that can come over, with what a group's settings and each profile become behind the row's arrow, closed at first, and everything that stays behind in one place under the list.
@@ -711,17 +727,28 @@ Why: a title bar over a row that names the same screen spent two rows on one, an
   The icon rail is narrower than the buttons, so with it the mascot goes and the top row runs over the rail to the window's edge, one bar under all the buttons.
   Where that row wraps, as Explore's in a narrow window, its second line stays beside the rail, so the rail's icons don't move from under the pointer that just pressed one.
 - In full screen on macOS the buttons go, and the row takes their room back.
-- What has no row of its own at the top, such as first start, keeps an empty one.
+- What has no row of its own at the top, such as the startup screen, keeps an empty one. In first start's the mascot stands, in the middle, so the window's buttons never meet him at either end.
 
 **A toast shows at the bottom of the main area's start**, beside the sidebar, over the list, and it rises above a footer at the main area's foot, such as a page's or the Profiles list's.
 Why: a pane's footer and a settings row put their action at the end, so a toast in the window's end corner covered Apply, Retry, More and Install until it went.
+A path in it longer than about two lines gives up the folders between its drive and the last ones, since it lies over the list's last rows and takes their clicks; the download's details show the path whole, and so does the toast's hint.
 
 **Settings take T3 Code's settings layout**, a layout people already know:
-the sections, each with its icon, in groups down a column with Settings' search at its top and its key shown;
-over the page, a header saying where it is (`Settings / Appearance`, the section's name alone in a narrow header) with Restore this device's settings at its end;
+the pages, each with its icon, under a few headings down a column with Settings' search at its top and its key shown;
+over the page, a header saying where it is (`Settings / Appearance`, the page's name alone in a narrow header) with Restore this device's settings at its end;
 the page a centred column of titled groups, each a rounded card of rows divided by lines, a row its name, what it does under it and its control at the end.
 A row the user set, where Arroxy ships a value, has a reset mark beside its name.
-The header repeats the picked section on purpose: it is the page's place, and in less room the only one shown.
+The header repeats the picked page on purpose: it is where the person is, and in less room the only one shown.
+
+**Settings has many short pages, each for one question a person comes with**, such as where files go, why it is slow or which subtitles, and none is much longer than a screen and a half, but Logs, which is a list.
+The user's defaults have a heading of their own over their pages, each of which says first what defaults are; the folder and names stand on Downloads all the same, where people look for them.
+The first of them is Pinned: the pinned choices of every choices editor, the one set they all share, with the same pin and the same way back to the starting ones.
+A pinned choice stands on its own page too, its pin lit, since Pinned is another page here and not the top of the same one: without it Video and sound would lack the quality people come there for.
+The sections of these pages fold as every choices editor's do, but one never touched is open: a short page of closed headings would show no choice at all.
+So Settings remembers them apart: a section opened for a look in a profile and closed again stays open here.
+One named as its page, as Subtitles is, has no heading of its own and doesn't fold.
+Downloads names the pages of what 1.2.0 had there.
+Why: one page of every default was six screens long, so a setting was hard to find beside pages of one row.
 
 **A profile stands right beside the list it was picked from**, one column of at most 768 px at every width, the room past it left empty.
 Why: centred, it drifted away from its list as the window grew.
@@ -753,6 +780,8 @@ Why: when fields, selects and toggles took the buttons' pill too (the `base-rhea
 - Icons come from one set, Lucide's outlines: 16 px in rows and buttons, 12 px in extra-small buttons.
 - Each section of the choices has its icon, the same wherever it shows: a choice group's heading in a profile, a list or a download's own choices, and the same section's heading in a download's question (part to download, subtitles, picture, sound, picture and sound together).
 - Every item of a ⋯ menu starts with its verb's icon, the one that verb has wherever it shows, an action's button and a row's own button included (`components/action-icon.tsx`, by the action's code): a column of marks lets the eye find a verb without reading the list, and one icon per verb is learned once.
+- A row's ⋯ menu begins with what it acts on, small and on one line: the download's or the list's name, or how many downloads.
+  Why: the menu covers part of its row, and in the table the name is at the other end of a wide line, while Remove and Move to trash are in it.
 - Making a value your default, or several, is a bookmark, wherever it stands: the pin is a pinned choice's alone, so each means one thing.
 - The one exception is a service's or app's own mark, where a row or a button is about that service or app (About's GitHub and Discord, the browser tab of first start's demonstration, drawn as a browser draws one, and Agents' Add to an app buttons and its list of coding agents):
   Lucide has no glyph for a brand, so it is the single-colour mark, 16 px, in the text's colour: muted in a row, the label's on a button.
@@ -777,10 +806,12 @@ Why: a list of 19 is tidied many at a time, and a menu for each is three clicks.
 A status never looks like a button, and an editable field never looks disabled.
 
 **A file has a quiet tile in the picture's place**, on the add bar's card and in every row: the muted fill with the icon of its sort (a document, a disk image, an app, an archive, or any file), never the tint a video wears while its picture loads.
+So has the row of a transcript made for a finished download, with the scroll icon Make a transcript has, and the word Transcript after its state: with the video's picture and title alone it read as the video a second time.
 Why: a file has no picture to wait for, and the icon says what it is before its name is read.
 
 **The add bar's tiles are the one place a button grows.**
-Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width with the profile card, which is as tall: its picker and its Remember box are 24 px each.
+Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width with the profile card, which is as tall: its picker and Just this once are 24 px each, side by side where they fit, else one under the other.
+Where the pointer is a finger each is 36 px, and the card grows with them.
 Choose first… and Several links are 32 px outlined tiles with a chevron, sharing the row beneath them whatever the box holds, so no link moves them.
 A tile holds its icon, its title and, when it has a menu, its ▾.
 A line at the bar's foot, under every button of it, says what pressing Download does only where neither the tiles nor the card do, never only in a hint:
@@ -788,6 +819,14 @@ which part of a list it takes, that it makes another copy of what you have, or l
 For one plain video, or a list taken whole, there is none.
 Every other button keeps the 32 px and the full rounding of Layout and Shapes.
 Why: adding a link is the app's one everyday job and the bar its front door, so its first press gets the biggest target, in the shape old Arroxy's users know; two tiles of one size side by side read as two ways to take the link, a video or its list, not an action and an extra; and a tile keeps its place and size while late facts change only its label (No button waits).
+
+**The profile comes first, and Just this once stands beside it**, on the add bar, on Watch and, as its icon alone, on Explore's toolbar.
+The profile's picker lists the profiles and nothing else, by group, in three columns, or two where it is narrow, each read down, so all of them show at once.
+Just this once opens the pinned choices, the very rows the choices editor leads with, for these downloads alone, and after them any other choice these downloads change: a changed one is blue with its way back, and Reset all, Save and All choices… stay in sight under them.
+What it changes shows beside it as links, each with its way back, so nothing changed is hidden behind the button, whose words turn blue too.
+Until the person changes a pin, a line in it says how a choice comes to be there.
+Why: a profile is for every day and a one-time change for now and then, so each has a place of its own; and which few choices matter differs from person to person, which their pins already say.
+Ruled out: both in the profile's picker, where the changes took more room than the profiles; and an icon alone on the add bar, which looks like Choose first…'s and says nothing until pointed at.
 
 **The add bar takes no more height than it needs**, since the downloads under it are what people came to watch: 8 px between its rows and around it, and a row's empty end is used before a new row is added.
 Its box holds one link, a long one wrapped to three lines at most.
@@ -856,8 +895,8 @@ Nothing is reachable only by hover or drag: a row's actions take focus, a border
   On a touch screen none show until a long-press on a row picks it and starts a selection; while it is on, a tap adds or removes a row, and every row shows its box until the last is deselected or ✕ ends it, as a phone's own lists do: a box on every picture all the time read as clutter.
   A row's checkbox sits over the start of its picture, and a trouble's row, which has none, keeps that place free before its state's icon: a column of its own stayed empty wherever the checkbox hid, and on a phone it pushed every row's title a checkbox's width in.
   While several are selected, except while a list's row is picked alone, which shows its list's details, the bulk bar takes the filters' place on their one line, and the rows hide their own buttons: ✕ (Deselect, with Escape in its hint) and the count, the two actions that apply to the most rows, the rest under More, and those that delete last, after a gap.
-  An action that asks for a value in the side pane first, such as Limit speed…, is always under More.
-  In less room the two go under More one by one, and then those that delete, last in it after a separator, so no action is ever cut off.
+  An action that asks for a value first, as Limit speed… does in the side pane and Change folder… in the system's folder picker, is always under More.
+  In less room Copy links goes under More first, then the two one by one, and then those that delete, last in it after a separator, so no action is ever cut off.
   An action that applies to fewer rows than are selected says how many ("Pause 8"), and its hint names them.
 - _Long lists_ select their rows not drawn yet, in ranges and select-all alike.
 - _A list beside what it shows_ (Profiles, Settings' sections) picks one row at a time, and the pick follows focus: the arrow keys show each row's page as they move, and there are no ranges or Cmd/Ctrl picks.
@@ -871,7 +910,9 @@ Keys are matched behind one module over TanStack Hotkeys' pure functions, so let
 Keys a widget handles inside itself, such as a grid's arrows, stay the widget's.
 
 **A screen with more rows than fit has a search.**
-Settings' search matches every row's label and hint in the user's language, and your defaults by their values and other words for them.
+Settings' search looks inside every page: it finds a row by its name, what it says, a value it offers or another word for it ("vpn" finds Connect), in the user's language; a new row brings its words.
+One letter alone is looked for in names, there and in every choices editor, and past them only where no name has it: it starts half of all values and other words. A digit, or a Chinese, Japanese or Korean character, is looked for everywhere.
+A page that is named by what is typed comes first, then the others by their best row, and Enter goes to the best one.
 A search over rows forgives a typing slip, but shows a guess only where nothing fits as typed, and says so ("Closest to …"); a word with a digit is never guessed, since H.264 is not H.265.
 
 **Menus, popovers and tooltips render outside their container** (a portal), so a scrolling list never clips them.
@@ -879,7 +920,27 @@ A search over rows forgives a typing slip, but shows a guess only where nothing 
 **Explore's toolbar never freezes the page for a hint.**
 The page is a native view, drawn over everything of the window's, so whatever opens over it first turns it into a still picture.
 A menu may; a hint may not, since the pointer passes over the toolbar all the time while a video plays.
-So there the pointer gets the computer's own hint (`title`), and the keyboard gets the usual one beside its button, over the toolbar, on one line that is cut where the toolbar ends.
+The card on the update's buttons (An update shows twice) may too, since it opens only once the pointer rests on one, and those lie outside the toolbar.
+In the toolbar the pointer gets the computer's own hint (`title`), and the keyboard gets the usual one beside its button, over the toolbar, on one line that is cut where the toolbar ends.
+
+For the same reason the page's zoom opens in the toolbar and not in a popup, which would cover the very page it changes.
+It takes its room from the address and, on a narrow toolbar, from Download's word, whose button shows its icon alone meanwhile, so the page stays where it was; it stays open until it is closed.
+
+**The shield says what happens to ads, not what was asked for**: on, off, getting its lists, or unable to block, in amber; the line under the toolbar says why, unless the page itself has a problem to tell.
+Before, it said it blocked ads while it had no lists and blocked none.
+
+**The links' own menu is told of once**, on the second Download pressed over a site's page: only then has someone done the long way what the menu does without opening each page.
+
+**The Downloads panel stands beside Explore's page**, under the toolbar, so the address keeps its width and the button that shows and hides it stays where it was pressed.
+It holds the filters and the list alone, since the address bar is Explore's way to add, and what a row opens shows in it, with Back, so the site stays in sight.
+It is hidden until the first download is added there, which brings it out, and from then on it stays as the person left it; hidden, its button counts the downloads that run and those that need them.
+While its list is in sight no toast says "Added": the new row does.
+Its hints and menus stay inside it, and the target of its line lies on its side, since the page takes the pointer over itself.
+In less room it narrows, then the sidebar folds to its icons, then the list covers the page, which goes on playing unseen; the one asked for last shows.
+Over the site, which the person can ask for in Settings, the site keeps its width and its layout, and what doesn't fit isn't seen: its end under a panel on the right, and past the window's edge with the panel on the left, where the site starts beside it.
+Then a strip of the site is enough to stay in sight. Arroxy's own view of a site is never cut: the panel stands beside it.
+Beside is Arroxy's own choice, since nothing of the site is out of reach then.
+Why: adding from a site meant going to another screen to see what became of it.
 
 **A tooltip is dark in both themes**: the foreground colour as its fill in the light theme, the popover colour with a thin border in the dark one, and the arrow matches.
 
@@ -890,11 +951,25 @@ He is the brand's character in a mood: a pose fits the words it stands beside, w
 - His eyes read only with his face: he looks at the user or shuts them, or turns to a thing beside him, his face and body with him.
   Pupils this large, moved alone, look like eyes that disagree.
   Turned, both pupils go to the same place in their whites, so each eye points at the thing with the other covered: one left near its middle looks at the user.
+- He greets as first start opens, on a screen that is still empty and beside what is coming, his open hand on an arm that comes out of his lower side, where his mittens sit, never from the point at his shoulder.
+  "Hi!" stands beside him in the window's language, as text.
 - In a download's wait for its site he fills the details' card: asleep until a newer downloader comes, at the site's closed door, or ticking a box that won't stay ticked where the site asks whether Arroxy is a bot.
   The door bears the site's mark where Arroxy has it, else the first letter of its name, never an icon asked of the site, which has just turned Arroxy away.
   Around him a ring fills until the next try, blue since that try is Arroxy's own next move, with the time left on it, so the card needs no line for it; with no next try the ring is empty and says nothing.
   Under it come the wait's title, one sentence, Try now and Sign in: a wait that asks for nothing takes few words.
-  The queue's row stays as every row is.
+
+**A download that can't start says why and what to do on its row.**
+While a wait keeps its link from being looked up, or waits for the person, the row has two buttons at its end: the wait's own fix, filled (Sign in, Try now), and See why, outlined, which opens the details.
+The core names the fix, so a row, the details, the add bar's card and the command line lead with the same one; a wait with none has See why alone.
+Where a site asked Arroxy to slow down or refused this network, a try too soon makes the wait longer, so no button is filled: See why comes first and Try now stands beside it, outlined.
+Choose shows only once there is something to choose.
+These rows are the one place a list has filled buttons: the fix is what the person came for, and rows that wait for the same thing fold into one, whose buttons stay outlined and whose downloads show See why alone, as do a list's entries that Arroxy goes on with by itself.
+A fix that would delete what is downloaded is never on the row nor in its menu, only in the details, outlined, beside a sentence that says it.
+In a narrow window and in the table only the first of the two shows, so the status keeps its room: a click on the row opens the details, and a long fix is cut before the status is.
+The add bar's card and a paste's links have room for one button too: the fix, or See why.
+Where the fix is a proxy found, or the way back from one that is down, it leads and Try now is in the row's menu and the details' footer; a proxy found is named only by the wait's help, so the card and a paste's links show See why in its place.
+The details show the wait and its fix in a card and never a spinner beside it, which would say that Arroxy is still looking the link up.
+Why: a pasted age-restricted video's row said Choose, which named neither what was wrong nor the way out, so people added it again and again without signing in.
 
 **A dialog is the last resort**: only for something that must stop everything else or destroys data.
 Everything else keeps the rule: inline, a popover or a panel comes first.
@@ -925,18 +1000,21 @@ What is itself a colour, such as an accent to pick, keeps its own.
 **Scrollbars and other native parts stay native**, in the theme's `color-scheme`: their shape and size are the system's.
 Only a scrollbar's colours are ours, and not on macOS, whose scrollbars float over the page: a `field` thumb, which is 3:1 on every theme's page, on no track of its own.
 Linux drew the track as a grey strip beside a dark page, and it would stand out more beside a coloured one.
+On glass, a scrollbar that lies on the light or the sky itself has a panel's ground for its track: over Aurora's dark water the thumb was as dark as the sea. One inside a pane has that pane's ground already.
 
 ## Motion
 
 Motion says what is happening: that something changed (a popover opening, a row arriving, a bar filling), or that something goes on by itself where the screen would otherwise stand still.
 What says neither stays still: a control, a list or a pane doesn't move as it loads and doesn't bounce.
-So two things play by themselves, each because a still picture says it worse:
+So three things play by themselves, each because a still picture says it worse:
 
 - First start's demonstration of the everyday job shows how a link becomes a download, in a 10 s loop of opacity, transform, size, colour and filter.
 - The mascot in a download's wait for its site (Components, The mascot) shows that Arroxy hasn't given up, over a wait that can last for hours: he naps, waits at the door or ticks a box, and acts out each new try.
+- The mascot waves once, for 2.5 s, where Arroxy meets the person: as first start opens, on its welcome or on the question of what comes over from an earlier Arroxy, and on the empty Downloads the first time it shows after Arroxy opens.
+  Everywhere else he stands still, since people read, choose or work beside him.
 
-Both play only while they can be seen, and under the system's reduced motion stand still in a pose that says the same.
-What can stay open for hours also rests: the mascot plays for about half a minute, then once every half minute, since motion costs processor time for as long as it lasts.
+All three play only while they can be seen, and under the system's reduced motion stand still in a pose that says the same.
+What can stay open for hours also rests: the mascot in a wait plays for about half a minute, then once every half minute, since motion costs processor time for as long as it lasts.
 
 - State changes take 150 to 200 ms, easing out.
   Screen code lists the properties it animates (`transition-colors`, `transition-opacity`), never `transition-all`, which also animates the first paint and a theme switch; `src/components/ui` keeps shadcn's own.

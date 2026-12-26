@@ -151,11 +151,12 @@ function ToolLine({ tool }: { tool: string }) {
   return (
     <Row
       label={name}
+      also={`${x.name.about(tool) ?? ""} ${x.t("settings.also.tools")}`}
       hint={
         <>
           {about ? <span className="block">{about}</span> : null}
           {row?.path ? (
-            <span className="block" dir="auto" title={row.path}>
+            <span className="block" dir="auto" title={x.name.ownPath(row.path)}>
               {row.version
                 ? x.t("settings.toolOwnVersion", {
                     version: row.version,
@@ -170,7 +171,8 @@ function ToolLine({ tool }: { tool: string }) {
             <span className="block">
               {x.t("settings.toolDownloading", { version: row.newest })}
             </span>
-          ) : row?.newest ? (
+          ) : row?.newest && row.newest !== row.version ? (
+            // A newer build of the same release reads as the one that runs, so it isn't named.
             <span className="block">
               {x.t(row.version ? "settings.toolNewest" : "settings.toolToSetUp", {
                 version: row.newest,

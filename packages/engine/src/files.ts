@@ -21,7 +21,7 @@ const endings: Readonly<Record<FileSort, string>> = {
   app: "exe msi msix appx msixbundle appxbundle pkg mpkg apk xapk apks aab ipa deb rpm appimage flatpak flatpakref snap jar bat cmd ps1 sh run",
   archive: "zip 7z rar tar gz tgz bz2 tbz2 xz txz zst lz lz4 lzma cab",
   other:
-    "bin rom hex uf2 ttf otf woff woff2 sqlite db sql gguf safetensors onnx parquet stl obj step blend",
+    "bin rom hex uf2 ttf otf woff woff2 sqlite db sql gpx kml webloc gguf safetensors onnx parquet stl obj step blend",
 };
 const sorts: ReadonlyMap<string, FileSort> = new Map(
   (Object.keys(endings) as ReadonlyArray<FileSort>).flatMap((sort) =>
@@ -38,11 +38,11 @@ export interface NamedFile {
 
 /**
  * A name without control characters and those that turn the direction text is
- * shown in (Unicode's embeddings, overrides and isolates), which can show
- * `gpj.exe` as `exe.jpg`.
+ * shown in (Unicode's bidirectional controls), which can show `gpj.exe` as
+ * `exe.jpg`.
  */
 export const withoutTurns = (name: string): string =>
-  name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, "");
+  name.replace(/[\p{Cc}\p{Bidi_Control}]/gu, "");
 
 /**
  * The file a name says it is; undefined where its ending says nothing.  A
@@ -71,20 +71,51 @@ const shortcuts =
 export const savedEnding = (ending: string): string =>
   shortcuts.test(ending) ? `${ending}.download` : ending;
 
+// The endings of files that only show, play or hold something: what Arroxy
+// makes, and the media, pictures, subtitles, documents and archives a site
+// serves.  Any other counts as a program's, one nobody listed included.
+const harmless: ReadonlySet<string> = new Set(
+  (
+    `${endings.document} ${endings.archive} ` +
+    "mp4 m4v mov mkv webm ogv ogm avi divx flv f4v ts mts m2ts mpg mpeg m2v vob 3gp 3g2 wmv asf mxf rm rmvb " +
+    "m4a m4b mka weba aac mp2 mp3 opus ogg oga flac wav aif aiff wma ac3 eac3 " +
+    "jpg jpeg jpe png gif webp avif heic heif bmp tif tiff jxl " +
+    "srt vtt ttml ass ssa sbv sub idx sup pgs json3 srv1 srv2 srv3 lrc nfo m3u m3u8"
+  ).split(" "),
+);
+/**
+ * Whether a file with `ending` only shows, plays or holds something: its last
+ * part says so, as Windows reads it, which leaves out the dots and spaces after
+ * it.  One with a colon isn't, since Windows takes the name to end there.
+ */
+export const isHarmless = (ending: string): boolean => {
+  const read = ending.replace(/[. ]+$/, "").toLowerCase();
+  return !read.includes(":") && harmless.has(read.slice(read.lastIndexOf(".") + 1));
+};
+/**
+ * The ending a file is saved with in a folder whose programs run by their
+ * name: its own where it is harmless, and any other with `.download` after it,
+ * so nothing runs it unless a person renames it.
+ */
+export const endingAmongTools = (ending: string): string =>
+  isHarmless(ending) || /(?:^|\.)download$/i.test(ending)
+    ? ending
+    : `${ending}${ending === "" ? "" : "."}download`;
+
 /** A file's name without its ending. */
 export const stemOfFile = (file: NamedFile): string =>
   file.name.slice(0, -(file.ending.length + 1));
 
-// The last part of a link's path alone, since a query or a fragment may name
-// another file; undefined where there is none.
+// The last part of a link's path alone, `withoutTurns`, since a query or a
+// fragment may name another file; undefined where there is none.
 const lastOf = (link: string): string | undefined => {
   const last = /^https?:\/\/[^/?#]*([^?#]*)/i.exec(link)?.[1]?.split("/").at(-1);
   if (last === undefined || last === "") return undefined;
   try {
-    return decodeURIComponent(last);
+    return withoutTurns(decodeURIComponent(last)) || undefined;
   } catch {
     // An escape that is no text (`%E0%A4%A`): the name as the link has it.
-    return last;
+    return withoutTurns(last) || undefined;
   }
 };
 
@@ -162,7 +193,7 @@ const textOf = (raw: string): string => {
 
 /**
  * The file name a `Content-Disposition` header gives (RFC 6266), without any
- * folder it names; undefined where it gives none.
+ * folder it names and `withoutTurns`; undefined where it gives none.
  */
 export const nameInHeader = (header: string): string | undefined => {
   const [, charset, coded] = /filename\*\s*=\s*([\w-]*)'[^']*'([^;\s]+)/i.exec(header) ?? [];
@@ -176,8 +207,8 @@ export const nameInHeader = (header: string): string | undefined => {
     } catch {
       // Not what it says: the plain name stands.
     }
-  const last = name?.split(/[/\\]/).at(-1)?.trim();
-  return last === undefined || /^\.*$/.test(last) ? undefined : last;
+  const last = withoutTurns(name?.split(/[/\\]/).at(-1) ?? "").trim();
+  return /^\.*$/.test(last) ? undefined : last;
 };
 
 /**
@@ -295,7 +326,7 @@ export const fileServed = (o: {
   readonly links: ReadonlyArray<string>;
   readonly media: (ending: string) => boolean;
 }): NamedFile | undefined => {
-  const given = o.name === undefined ? undefined : withoutTurns(o.name);
+  const given = withoutTurns(o.name ?? "") || undefined;
   const last = given === undefined ? undefined : /[^.]\.([a-z0-9]{1,16})$/i.exec(given)?.[1];
   if (last !== undefined && o.media(last.toLowerCase())) return undefined;
   const known =

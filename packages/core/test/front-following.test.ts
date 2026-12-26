@@ -8,7 +8,6 @@ import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
-import { openDatabase } from "../src/db.ts";
 import type { Channel, Feed, Refresh } from "../src/feed.ts";
 import { dataFolderFiles as files } from "../src/files.ts";
 import { makeFront } from "../src/front.ts";
@@ -22,6 +21,7 @@ import type { Tasks } from "../src/tasks.ts";
 import { rules } from "./rules.ts";
 import { followAction, unfollowAction } from "../src/entries.ts";
 import { type Micros, rfc3339 } from "../src/time.ts";
+import { openFresh } from "./fresh.ts";
 import { siteKeys } from "./rules.ts";
 
 type Obj = { readonly [k: string]: any };
@@ -49,26 +49,29 @@ const harness = (opts: {
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-front-following-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const library = makeLibrary(
       db.sql,
       {
         ensureFolder: unused,
         folderState: unused,
-        startsThings: unused,
+        barred: unused,
+        holdsTools: unused,
         follow: unused,
         mountsSeen: () => 0,
         untilMountsChange: unused,
         volumeOf: unused,
         volumeNamed: unused,
         mountOf: unused,
+        forgotten: Effect.succeed([]),
         at: unused,
         present: unused,
         lowerNameLimit: unused,
         trash: unused,
         trashLook: () => unused,
         markDownloaded: unused,
+        onShare: unused,
         watchFolders: unused,
         folderAt: unused,
         files,
@@ -79,6 +82,7 @@ const harness = (opts: {
     );
     const feeds: Array<readonly [ReadonlyArray<Channel>, Refresh]> = [];
     const front = makeFront({
+      log: { tell: () => Effect.void, recent: () => Effect.succeed([]) },
       unfit: undefined,
       tasks: {
         entries: {
@@ -121,6 +125,7 @@ const harness = (opts: {
         profileKeys: () => Effect.succeed([]),
         // Every setting as shipped.
         read: () => Effect.succeed({}),
+        askRoutes: () => Effect.succeed(new Map()),
       } as unknown as Settings,
       signIns: {} as SignIns,
       hub: yield* makeHub,

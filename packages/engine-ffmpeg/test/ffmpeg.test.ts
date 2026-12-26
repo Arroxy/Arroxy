@@ -766,6 +766,12 @@ describe("the error table", () => {
       { code: "no_space" },
     ],
     [
+      "a file past the largest a FAT32 drive takes",
+      // Hand-written: the full disk's lines with the system's words for EFBIG.
+      ["[out#0/mp4 @ 0x600003a10000] Error writing trailer: File too large"],
+      { code: "file_too_big" },
+    ],
+    [
       "WebM refusing a codec",
       [
         "[webm @ 0x12f004080] Only VP8 or VP9 or AV1 video and Vorbis or Opus audio and WebVTT subtitles are supported for WebM.",
@@ -942,14 +948,49 @@ describe("make embeds", () => {
 
   it.effect("writes Arroxy's key for the item as a tag of its own, beside the others", () =>
     Effect.gen(function* () {
-      const { args } = yield* makeWith({
-        ...merge,
-        container: "mkv",
-        output: "/w/out.mkv",
-        tags: { title: "T", item: "youtube/abc" },
-      });
-      expect(flag(args, "-metadata")).toEqual(["title=T", "ARROXY_ITEM=youtube/abc"]);
+      const output = path.join(tempFolder("ffmpeg"), "out.mkv");
+      let written = "";
+      yield* makeWith(
+        { ...merge, container: "mkv", output, tags: { title: "T", item: "youtube/abc" } },
+        (c) => {
+          if (c.file === "ffmpeg") written = fs.readFileSync(`${output}.meta.txt`, "utf8");
+          return {};
+        },
+      );
+      expect(written).toBe(";FFMETADATA1\ntitle=T\nARROXY_ITEM=youtube/abc\n");
     }),
+  );
+
+  // Other users of a computer can read a command line, and a crash may have
+  // left a file there that they can read too.
+  it.effect(
+    "a file's tags, the link it came from among them, reach FFmpeg in a file only its user may read, gone after the pass, never on its command line; an empty artist still takes the old one out",
+    () =>
+      Effect.gen(function* () {
+        const output = path.join(tempFolder("ffmpeg"), "out.mp4");
+        const meta = `${output}.meta.txt`;
+        fs.writeFileSync(meta, "left", { mode: 0o644 });
+        let mode = 0;
+        let written = "";
+        const { args } = yield* makeWith(
+          {
+            ...merge,
+            output,
+            tags: { title: "Holiday", artist: "", link: "https://fake.test/watch?key=s3cret" },
+          },
+          (c) => {
+            if (c.file !== "ffmpeg") return {};
+            mode = fs.statSync(meta).mode;
+            written = fs.readFileSync(meta, "utf8");
+            return {};
+          },
+        );
+        expect(args!.join(" ")).not.toMatch(/Holiday|fake\.test/);
+        expect(flag(args, "-metadata")).toContain("artist=");
+        expect(written).toContain("\ncomment=https://fake.test/watch?key\\=s3cret\n");
+        if (process.platform !== "win32") expect(mode & 0o077).toBe(0);
+        expect(fs.existsSync(meta)).toBe(false);
+      }),
   );
 
   // Bug: a file `make` couldn't write kept the person's folder in its failure.
@@ -1088,10 +1129,9 @@ describe("make embeds", () => {
           },
         );
         expect(args!.join(" ").length).toBeLessThan(2_000);
-        expect(flag(args, "-metadata")).toContain("title=Short");
         expect(flag(args, "-map_metadata:g")).toEqual(["1", "0"]);
         const text = `${"a\\=b\\\r\\\n".repeat(5_000)}\\\\ `;
-        expect(written).toBe(`;FFMETADATA1\ndescription=${text}\nsynopsis=${text}\n`);
+        expect(written).toBe(`;FFMETADATA1\ntitle=Short\ndescription=${text}\nsynopsis=${text}\n`);
         fs.rmSync(dir, { recursive: true, force: true });
       }),
   );
@@ -1590,6 +1630,12 @@ describe("even loudness", () => {
     expect(flag(converted, "-metadata").some((m) => m?.startsWith("REPLAYGAIN"))).toBe(false);
     expect(flag(converted, "-filter:a:0")).toEqual([
       "loudnorm=I=-18:TP=-1:LRA=11:measured_I=-14.2:measured_TP=-1.2:measured_LRA=6.4:measured_thresh=-24.31:offset=0.02:linear=true:print_format=none,aresample=48000",
+    ]);
+    // To Opus, which takes its own layouts alone, in the same filter: of two
+    // given for a track, FFmpeg keeps the last.
+    const opus = makeArgs({ ...base, container: "opus", sound: { codec: "opus" } }, run);
+    expect(flag(opus, "-filter:a:0")).toEqual([
+      expect.stringMatching(/^loudnorm=.*,aresample=48000,aformat=channel_layouts=/),
     ]);
     // Tags only: tagged, even where it is converted.
     const tagsOnly = makeArgs(

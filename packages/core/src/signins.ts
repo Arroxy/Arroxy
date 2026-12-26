@@ -80,6 +80,7 @@ import { Cause, Deferred, Duration, Effect, Exit, Scope, Semaphore } from "effec
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { SqlClient } from "effect/sql";
 import { commandLine } from "@arroxy/os/commandLine";
+import type { Erasing } from "./erase.ts";
 import {
   dataFolderFiles,
   type Files,
@@ -421,8 +422,10 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // sign-ins holds as sites the user set (`select`).
   readonly profiled: Effect.Effect<ReadonlyArray<string>>;
   readonly onKey: (key: string) => Effect.Effect<void>;
-  // A site's sign-in mode, or when it is used, may have changed: a site's
-  // own, or, with none, the setting every site without its own follows.
+  readonly erasing: Erasing;
+  // A site's sign-in mode, when it is used, or whether it works may have
+  // changed: a site's own, or, with none, the setting every site without its
+  // own follows.
   readonly onMode: (site?: string) => Effect.Effect<void>;
   readonly readBrowser: (b: BrowserSetting) => Effect.Effect<BrowserRead>;
   readonly browsers: Effect.Effect<ReadonlyArray<BrowserProfile>>;
@@ -765,9 +768,6 @@ export const makeSignIns = Effect.fn(function* (deps: {
         const had = seen.get(site);
         const was = shown.get(site);
         const wasFailing = failed.get(site);
-        seen.set(site, hash);
-        shown.set(site, tag);
-        failed.set(site, failing);
         const expiry =
           state._tag === "signed_in"
             ? Math.min(
@@ -781,20 +781,24 @@ export const makeSignIns = Effect.fn(function* (deps: {
         else expiries.set(site, expiry);
         if (expiry < nextTick) wakeTick();
         if (hash !== undefined && hash !== had) yield* deps.onKey(keyOf(site));
-        // A browser failure beginning or ending changes only the notice.
-        if (was === tag) {
-          if (wasFailing === failing) return false;
-          yield* hub.publish({ type: "signin", key: site });
-          return true;
-        }
-        if (was !== undefined) {
+        if (was !== undefined && was !== tag) {
           const at = yield* now;
           yield* sql`INSERT INTO signins_sites (site, changed) VALUES (${site}, ${at})
           ON CONFLICT (site) DO UPDATE SET changed = excluded.changed`.pipe(Effect.orDie);
         }
-        if (was === undefined && state._tag === "none" && failing === undefined) return false;
-        yield* hub.publish({ type: "signin", key: site });
-        return true;
+        // A browser failure beginning or ending changes only the notice.
+        const changed =
+          was === tag
+            ? wasFailing !== failing
+            : was !== undefined || state._tag !== "none" || failing !== undefined;
+        if (changed) yield* hub.publish({ type: "signin", key: site });
+        const works = (t: string | undefined) => t?.startsWith("signed_in:") === true;
+        if (works(was) !== works(tag)) yield* deps.onMode(site);
+        // Last, so what a failed write left untold the next look tells.
+        seen.set(site, hash);
+        shown.set(site, tag);
+        failed.set(site, failing);
+        return changed;
       }),
     );
 
@@ -1038,7 +1042,17 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // read at the start shows it; the browser, which a tool reads, waits for
   // the tick.
   yield* look(undefined, false);
-  yield* Effect.forkScoped(Effect.forever(tick));
+  // A look that fails, as when a full disk refuses its write, ends alone:
+  // the next comes a TICK later.
+  const ticking = Effect.catchCause(tick, (c) =>
+    Cause.hasInterruptsOnly(c)
+      ? Effect.interrupt
+      : Effect.andThen(
+          Effect.logWarning("looking at the sign-ins", c),
+          Effect.sleep(Duration.micros(BigInt(TICK))),
+        ),
+  );
+  yield* Effect.forkScoped(Effect.forever(ticking));
 
   // ---- The browser profiles on this computer, which the `browser`
   // setting's record offers as picks (ARCHITECTURE.md, Sign-ins, "The
@@ -1223,6 +1237,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
       const clearing = yield* clearingOf(site);
       const ref = { _tag: "signin", site };
       const pushed = source === "explore";
+      const maybeVisit = state._tag === "signed_in" && deps.sessionOf(site).length === 0;
       const waysIn = yield* waysInOf(site);
       // The way in, which follows where the site's sign-in comes from:
       // only an Explore one opens Explore, at the page the site's
@@ -1306,7 +1321,9 @@ export const makeSignIns = Effect.fn(function* (deps: {
           {
             message:
               state._tag === "signed_in"
-                ? "Signed in to {site}"
+                ? maybeVisit
+                  ? "Cookies for {site}, from a sign-in or only a visit"
+                  : "Signed in to {site}"
                 : state._tag === "expired"
                   ? "{site} signed Arroxy out"
                   : "Not signed in to {site}",
@@ -1319,7 +1336,10 @@ export const makeSignIns = Effect.fn(function* (deps: {
         actions: !deps.takesSignIn(site)
           ? []
           : [
-              signIn(state._tag === "signed_in" ? "sign_in_other_account" : "sign_in"),
+              // Cookies that may be a visit's alone name no account to leave.
+              signIn(
+                state._tag === "signed_in" && !maybeVisit ? "sign_in_other_account" : "sign_in",
+              ),
               ...(waysIn === undefined ? [] : [waysIn.cookiesFile, waysIn.inWindow]),
               ...(pushed
                 ? [
@@ -1339,6 +1359,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
         hosts: [...hostsOf(site)],
         state: state._tag,
         ...(source === undefined ? {} : { source }),
+        ...(maybeVisit ? { maybeVisit: true } : {}),
         modes: deps.takesSignIn(site) ? MODES : [],
         ...(row?.changed == null ? {} : { changed: rfc3339(row.changed) }),
         ...(clearing.length === 0 ? {} : { clearing }),
@@ -1395,13 +1416,24 @@ export const makeSignIns = Effect.fn(function* (deps: {
         );
       const jar = yield* jarOf(push.source);
       const userAgent = push.userAgent ?? jar.userAgent;
-      yield* storeJar(push.source, {
+      const store = storeJar(push.source, {
         cookies: [
           ...(hosts === undefined ? [] : jar.cookies.filter((c) => !forHosts(c, hosts))),
           ...incoming,
         ],
         ...(userAgent === undefined ? {} : { userAgent }),
       });
+      // One gone was signed out of, cleared in Explore or ran out, and a
+      // session's with a new value is another sign-in's.
+      const session = new Set(deps.sites.flatMap(deps.sessionOf));
+      const named = (c: Cookie) =>
+        JSON.stringify([c.domain, c.path, c.name, ...(session.has(c.name) ? [c.value] : [])]);
+      const kept = new Set(incoming.map(named));
+      yield* jar.cookies.some(
+        (c) => !kept.has(named(c)) && (hosts === undefined || forHosts(c, hosts)),
+      )
+        ? deps.erasing(store)
+        : store;
       return { refused, ended };
     }).pipe(jars.withPermits(1));
   // Drops `sources`' cookies for a site's hosts.  Where Explore held some,
@@ -1428,7 +1460,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
           const at = yield* now;
           yield* sql`INSERT INTO signins_cleared (site, source, at) VALUES (${site}, ${source}, ${at})
             ON CONFLICT (site, source) DO UPDATE SET at = excluded.at`.pipe(Effect.orDie);
-        }).pipe(sql.withTransaction, Effect.orDie);
+        }).pipe(sql.withTransaction, Effect.orDie, deps.erasing);
       }
       return { held, marked };
     }).pipe(jars.withPermits(1));
@@ -1466,9 +1498,9 @@ export const makeSignIns = Effect.fn(function* (deps: {
     revision: string | undefined,
     dryRun: boolean,
     skip: SkipOf,
-    // From a session of the core's own computer, rather than a paired
-    // device.
-    fromOwnComputer: boolean,
+    // From the core's own computer and a client a person uses there: neither
+    // a paired device nor an AI agent over MCP.
+    byPersonHere: boolean,
   ) =>
     // A changed record is logged after the look below; until then it reads
     // as changing.
@@ -1503,10 +1535,10 @@ export const makeSignIns = Effect.fn(function* (deps: {
             dismissed !== unreadableId(failing);
           if (hides) changed.push(["dismiss"]);
           let mode = patch["mode"] === undefined ? undefined : (patch["mode"] as string | null);
-          // Only a session of the core's own computer points a site at the
+          // Only a person at the core's own computer points a site at the
           // browser; turning it off is anyone's (ARCHITECTURE.md, Sign-ins,
-          // "Only a session of the core's own computer").
-          if (mode === "browser" && row?.mode !== "browser" && !fromOwnComputer) {
+          // "Only a person at the core's own computer").
+          if (mode === "browser" && row?.mode !== "browser" && !byPersonHere) {
             skipped.push(
               skip(["patch", "mode"], "this_device_only", {
                 command: commandLine(["arroxy", "signin", "set", site, "--mode", "browser"]),
@@ -1874,6 +1906,13 @@ export const makeSignIns = Effect.fn(function* (deps: {
     // Whether a site has a working sign-in, as its record would show it,
     // which may start a look at the browser in the background (`shownOf`).
     signedIn: (site: string) => Effect.map(shownOf(site), (s) => s.state._tag === "signed_in"),
+    // Whether a site has a working sign-in that names an account, which
+    // cookies of a visit alone may not.  Pure, as `fixSourceOf` is.
+    withAccount: (site: string) =>
+      Effect.map(
+        stateOf(site),
+        (s) => s.state._tag === "signed_in" && deps.sessionOf(site).length > 0,
+      ),
     // Whether a site has a working sign-in, as of the last look, that its
     // downloads don't all go out with.  Starts no look, so it reads no browser.
     unused: (site: string) =>

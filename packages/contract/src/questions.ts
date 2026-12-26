@@ -11,7 +11,6 @@ import { ChoiceKey, EntryWord, Kind, ListKind, ListTab } from "./values.ts";
 import {
   arr,
   enumOf,
-  OwnJson,
   OwnJsonObject,
   oneOf,
   opt,
@@ -20,6 +19,7 @@ import {
   Yes,
   OwnText,
   SiteText,
+  SiteJson,
   SiteJsonObject,
 } from "./codec.ts";
 import { Action } from "./outcomes.ts";
@@ -29,7 +29,7 @@ import { Tally } from "./refs.ts";
 
 // When a choice acts: while the answer's draft meets any one of these terms,
 // each met when all its conditions are.
-const ActsWhile = arr(arr(struct({ choice: ChoiceKey, values: opt(arr(OwnJson)) })));
+const ActsWhile = arr(arr(struct({ choice: ChoiceKey, values: opt(arr(SiteJson)) })));
 
 // One thing a question asks.
 export const Prompt = oneOf([
@@ -41,8 +41,9 @@ export const Prompt = oneOf([
     message: OwnText,
     choice: ChoiceKey,
     // Absent when any value of the choice's schema will do, such as a folder.
-    options: opt(arr(struct({ value: OwnJson, message: SiteText, detail: opt(SiteJsonObject) }))),
-    preselected: opt(OwnJson),
+    // A value may name the site's own tracks and formats, so it is a site's text.
+    options: opt(arr(struct({ value: SiteJson, message: SiteText, detail: opt(SiteJsonObject) }))),
+    preselected: opt(SiteJson),
     why: Reason,
     // When the prompt acts: while the answer's draft meets any one of these
     // terms, each met when all its conditions are; absent: under every answer.
@@ -160,6 +161,8 @@ export const Prompt = oneOf([
 // pending, with no offer, prompts or answer, in the moment between the write
 // that made it and the opening of its round, when the task has no `wait`
 // yet: `opened`, which a client keys a person's picks on, changes only then.
+// And one the add's Download has answered already stays pending until that
+// answer is written or refused, so no client asks it.
 export const Question = struct({
   step: StepId, // the one step that waits for the answer (the earliest of its readers)
   opened: Instant, // kept across a restart of the daemon; stable once the question is not pending
@@ -193,7 +196,7 @@ export const Question = struct({
   // pick set, which `answer`'s slots and the Accept already hold, so the
   // add's Download sends it.  A client reopening the question starts from
   // it.  Absent when none was saved in this round.
-  savedAnswer: opt(struct({ choices: opt(OwnJsonObject), pick: opt(Pick) })),
+  savedAnswer: opt(struct({ choices: opt(SiteJsonObject), pick: opt(Pick) })),
   // `discard`, the question's Discard (ARCHITECTURE.md, Questions, "A
   // question's Discard"), and `accept`, which is `answer` as it stands,
   // once not pending; on a quiet look-up's task, `save_answer` too, the

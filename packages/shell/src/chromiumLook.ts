@@ -1,6 +1,6 @@
 // What Explore shows sites of itself.  **Explore shows sites exactly what
 // the stock Chromium this Electron is built on shows;** nothing it sends or
-// a page reads names Electron or Arroxy.  Why: Google refuses a sign-in
+// a page reads names Electron or Arroxy, and it lacks FedCM alone.  Why: Google refuses a sign-in
 // from a browser that claims Chrome but lacks Chromium's `window.chrome`,
 // and passes one that names Electron; any token only some apps send marks
 // their users as a group, which every site could single out, while the
@@ -18,6 +18,10 @@
 // - window.chrome, permission answers and `navigator.share`: the `look/`
 //   extension fills them in every frame.
 // - Blink features stock Chromium lacks are switched off.
+// - FedCM, the browser's own sign-in dialog, is switched off though stock
+//   Chromium has it: Electron has its interface and no dialog, so a site's
+//   Google button that found it (Pinterest's) opened nothing.  Where it finds
+//   none, it opens Google's window.
 // Each Electron update needs a manual Google sign-in in Explore and a
 // comparison of what a page reads against Chrome for Testing of the same
 // version.
@@ -34,7 +38,7 @@ import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
 import { workersSpeak } from "./workerLanguage.ts";
 import { type AskedFrame, frameAnswers } from "./frameAnswers.ts";
-import { loadedAhead, localGuard } from "./localGuard.ts";
+import { isPage, loadedAhead, localGuard } from "./localGuard.ts";
 import {
   type Connection,
   type Container,
@@ -125,6 +129,32 @@ export const withHints = (
   return nav && !has && secure(d.url) ? { ...hints, ...d.requestHeaders } : d.requestHeaders;
 };
 
+type Headers = Record<string, string | Array<string>>;
+
+// Whether an answer may show a page: any but a redirect and a download, as
+// Chromium tells them.  Those keep their headers as they came, since Electron
+// writes changed ones anew and a name in an old encoding wouldn't survive it.
+const shows = (d: { readonly statusCode: number; readonly responseHeaders?: Headers }): boolean => {
+  const all = (name: string) =>
+    Object.entries(d.responseHeaders ?? {}).flatMap(([k, v]) =>
+      k.toLowerCase() === name ? v : [],
+    );
+  const [kind, ...more] = all("content-disposition");
+  return !(
+    ([301, 302, 303, 307, 308].includes(d.statusCode) && all("location").length > 0) ||
+    (kind !== undefined && more.length === 0 && /^\s*attachment\s*(;|$)/i.test(kind))
+  );
+};
+
+// A page's headers, with the one that has Chromium count the page as one from
+// the internet, whatever address it came from.
+const ofSite = (headers: Headers = {}): Headers => {
+  const name =
+    Object.keys(headers).find((k) => k.toLowerCase() === "content-security-policy") ??
+    "Content-Security-Policy";
+  return { ...headers, [name]: [headers[name] ?? [], "treat-as-public-address"].flat() };
+};
+
 const extension = fileURLToPath(new URL("./look", import.meta.url));
 
 /** What the session's hooks need from Explore's side. */
@@ -141,6 +171,8 @@ export interface Surroundings {
     readonly was: unknown;
     readonly changed: (now: Record<string, ReadonlyArray<string>>) => void;
   };
+  /** The session's windows, a popup's included. */
+  readonly pages: () => ReadonlyArray<WebContents>;
   /** A web contents of the session that shows no page, to ask `navigator` of. */
   readonly probe: () => WebContents;
 }
@@ -158,6 +190,8 @@ export interface Look {
   readonly watch: (page: WebContents) => void;
   /** Drops what sites asked for: all, or the ones of `hosts` and their subdomains. */
   readonly forgetHints: (hosts?: ReadonlyArray<string>) => void;
+  /** Forgets which names led to a local address and which to a public one. */
+  readonly forgetSides: () => void;
 }
 
 // What the probe's `navigator` says once: the user agent's values and the
@@ -188,10 +222,16 @@ const localNameWaitMs = 2_000;
  * returns what sets a browsing session up.
  */
 export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) => Look) => {
-  app.commandLine.appendSwitch("disable-blink-features", "XSLT");
+  app.commandLine.appendSwitch("disable-blink-features", "XSLT,FedCm");
   // Chromium reads a repeated switch's last value only: every feature the
-  // app turns off goes in this one.
+  // app turns off goes in this one or the one above.
   app.commandLine.appendSwitch("disable-features", "Fledge,AdInterestGroupAPI");
+  // A site's page opens no WebRTC connection to a local address written as a
+  // number: Chromium asks for a permission first, which Explore gives no page.
+  // It doesn't look at where a name leads, nor at `0.0.0.0`, nor at a device's
+  // public address.  Electron switches Chromium's check of requests off for
+  // good, so those are `localGuard.ts`'s; this part has a switch of its own.
+  app.commandLine.appendSwitch("enable-blink-features", "LocalNetworkAccessWebRTC");
   const major = Number(process.versions.chrome.split(".")[0]);
   const userAgent = stockUserAgent(major, process.platform);
   app.userAgentFallback = userAgent;
@@ -205,6 +245,22 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
     ses.setUserAgent(userAgent, acceptLanguage);
     const hints = clientHints(around.kept);
     let ads: Ads | undefined;
+    // The origins of the pages and frames on their way in each window until it
+    // rests: by its frame from a navigation's start or redirect to its request,
+    // which the guard then holds, and by that request from its answer on, since
+    // a page may be shown much later, when its process is busy.  One a service
+    // worker answers makes no request.  A window that never rests keeps them all,
+    // which only refuses more.
+    const coming = new Map<number, Map<string, string>>();
+    const comes = (page: WebContents | undefined, by: string, url: string) => {
+      const origin = URL.parse(url)?.origin;
+      if (page === undefined || page.isDestroyed() || origin === undefined) return;
+      const here = coming.get(page.id) ?? new Map<string, string>();
+      coming.set(page.id, here.set(by, origin));
+    };
+    const byFrame = (frame: WebFrameMain | null | undefined) => `frame ${frame?.frameTreeNodeId}`;
+    const byRequest = (d: { readonly id: number }) => `request ${d.id}`;
+    const alive = () => around.pages().filter((wc) => !wc.isDestroyed() && !wc.isCrashed());
     const guard = localGuard(
       {
         addresses: async (host) =>
@@ -214,6 +270,25 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
           Object.values(networkInterfaces()).flatMap((all) =>
             (all ?? []).map(({ address }) => address),
           ),
+        // A shared worker may outlive its page (`extendedLifetime`); any window
+        // lists them all.
+        open: (origin) =>
+          [...coming.values()].some((here) => [...here.values()].includes(origin)) ||
+          alive().some(
+            (wc, i) =>
+              wc.mainFrame.framesInSubtree.some((f) => f.origin === origin) ||
+              (i === 0 &&
+                wc.getAllSharedWorkers().some((w) => URL.parse(w.url)?.origin === origin)),
+          ),
+        loading: (besides) => alive().some((wc) => wc.id !== besides && wc.isLoading()),
+        drop: (origin) =>
+          ses.clearData({
+            origins: [origin],
+            dataTypes: ["cache", "serviceWorkers"],
+            avoidClosingConnections: true,
+            // This origin's in another site's page too, and no other's in its own.
+            originMatchingMode: "origin-in-all-contexts",
+          }),
       },
       localNameWaitMs,
     );
@@ -428,6 +503,11 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
       answer({ cancel: true });
     };
     ses.webRequest.onBeforeRequest((d, answer) => {
+      if (isPage(d) && d.webContentsId !== undefined) {
+        const here = coming.get(d.webContentsId);
+        here?.delete(byFrame(d.frame));
+        here?.delete(byRequest(d));
+      }
       guard
         .refusesRequest(d)
         .then((refused) => {
@@ -439,7 +519,15 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
     });
 
     ses.webRequest.onHeadersReceived((d, answer) => {
-      const received = () => {
+      // Answered with a redirect to the same address, which Electron follows as
+      // a new request.
+      const askAgain = () =>
+        answer({
+          statusLine: "HTTP/1.1 307 Internal Redirect",
+          responseHeaders: { Location: [d.url] },
+        });
+      const received = (asSite: boolean) => {
+        if (isPage(d)) comes(d.webContents, byRequest(d), d.url);
         const { again } = hints.heard({
           id: d.id,
           url: d.url,
@@ -447,32 +535,46 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
           resourceType: d.resourceType,
           headers: d.responseHeaders ?? {},
         });
-        const pass = () => (ads !== undefined ? ads.onHeadersReceived(d, answer) : answer({}));
+        const passed: typeof answer = (r) =>
+          answer(
+            asSite && shows(d)
+              ? { ...r, responseHeaders: ofSite(r.responseHeaders ?? d.responseHeaders) }
+              : r,
+          );
+        const pass = () => (ads !== undefined ? ads.onHeadersReceived(d, passed) : passed({}));
         if (!again) return pass();
-        // A response that lacked what its page needs is answered with a
-        // redirect to the same address, which Electron follows as a new request
-        // that now carries the hints; the page never sees the first response,
-        // but its navigation timing counts the redirect, which Chromium's own
-        // repeat doesn't.
-        return ask().then((n) =>
-          n === undefined
-            ? pass()
-            : answer({
-                statusLine: "HTTP/1.1 307 Internal Redirect",
-                responseHeaders: { Location: [d.url] },
-              }),
-        );
+        // A response that lacked what its page needs is asked for again, now
+        // with the hints; the page never sees the first response, but its
+        // navigation timing counts the redirect, which Chromium's own repeat
+        // doesn't.
+        return ask().then((n) => (n === undefined ? pass() : askAgain()));
       };
       guard
-        .refusesAnswer(d)
-        .then((refused) => (refused ? answer({ cancel: true }) : received()))
+        .checkAnswer(d)
+        .then((verdict) =>
+          verdict === "refused"
+            ? answer({ cancel: true })
+            : verdict === "again"
+              ? askAgain()
+              : received(verdict === "as a site's"),
+        )
         .catch(unchecked(answer));
     });
 
     return {
       ready: ses.extensions.loadExtension(extension).then(() => {}),
-      watch: (page) => workersSpeak(page.debugger, { userAgent, acceptLanguage: bareLanguage }),
+      watch: (page) => {
+        const { id } = page;
+        page.on("did-start-navigation", (d) => {
+          if (!d.isSameDocument) comes(page, byFrame(d.frame), d.url);
+        });
+        page.on("did-redirect-navigation", (d) => comes(page, byFrame(d.frame), d.url));
+        page.on("did-stop-loading", () => coming.delete(id));
+        page.once("destroyed", () => coming.delete(id));
+        workersSpeak(page.debugger, { userAgent, acceptLanguage: bareLanguage });
+      },
       forgetHints: hints.forget,
+      forgetSides: guard.forget,
       ads: (blocker) => {
         ads = blocker;
       },

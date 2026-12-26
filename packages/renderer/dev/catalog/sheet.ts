@@ -262,7 +262,7 @@ const openPane = async (page: Page, row: number): Promise<void> => {
   await page.keyboard.press("Enter");
   await page
     .getByRole("complementary", {
-      name: /^(Download details|Choose from the |Download this video)/,
+      name: /^(Download details|Choose from the |Download this)/,
     })
     .waitFor();
 };

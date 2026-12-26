@@ -1,7 +1,7 @@
 // A site's text reaches an agent marked as data (ARCHITECTURE.md, Agents):
 // every value the served schema marks `x-site-text` is sent as
 // `{"untrusted": …}` in place of the bare value, and Arroxy's own words
-// (codes, the catalog's messages, actions, refs) stay bare, so an agent can
+// (codes, the catalog's messages, an action's name) stay bare, so an agent can
 // tell the two apart where it reads them.  The marks are the core's
 // knowledge, read from the schema this adapter ships with; the adapter
 // keeps no list of fields.  A coded message made from site text is
@@ -87,17 +87,22 @@ const keyOf = (node: Node, key: string): Node | undefined => {
 };
 
 // The schema of a projected record's `path`: a field of its type, or a part
-// of one named by a dotted path (`state.question.offer`).
+// of one named by a dotted path (`state.question.offer`), whose keys may hold
+// dots themselves (`resolved.quality.height.value`).  None where the path fits
+// two ways: the core picks by what the record holds, which no schema tells.
 const partOf = (type: string, path: string): Node | undefined => {
   const [head, ...rest] = path.split(".");
-  let at = head === undefined ? undefined : fieldOf(type, head);
-  for (const key of rest) {
-    if (at === undefined) return undefined;
+  const reach = (at: Node, names: ReadonlyArray<string>): ReadonlyArray<Node> => {
     // A part under a site's text stays wrapped whole.
-    if (marked(resolve(at))) return at;
-    at = keyOf(at, key);
-  }
-  return at;
+    if (names.length === 0 || marked(resolve(at))) return [at];
+    return names.flatMap((_, i) => {
+      const next = keyOf(at, names.slice(0, i + 1).join("."));
+      return next === undefined ? [] : reach(next, names.slice(i + 1));
+    });
+  };
+  const field = head === undefined ? undefined : fieldOf(type, head);
+  const found = field === undefined ? [] : reach(field, rest);
+  return found.length === 1 ? found[0] : undefined;
 };
 
 // A projected record (`find` with `fields`): the contract types its `fields`
@@ -128,6 +133,8 @@ export const wrap = (value: unknown, node: Node): unknown => {
   }
   // A string or a free value a site wrote, wrapped whole.
   if (marked(n)) return { untrusted: value };
+  // A code's param that is a ref, whose ids may be a site's.
+  if (n["x-ref"] === true) return wrap(value, { $ref: "#/$defs/Ref" });
   if (Array.isArray(value)) {
     const prefix = (n["prefixItems"] as ReadonlyArray<Node> | undefined) ?? [];
     const items = n["items"] as Node | undefined;

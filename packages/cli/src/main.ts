@@ -42,6 +42,7 @@ import { readSchema, type SchemaView, SchemaUnreadable } from "@arroxy/client/sc
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { Core, daemon, raw, refused } from "./fixed.ts";
 import { addCommand, planCommand } from "./follow.ts";
+import { linksCommand } from "./links.ts";
 import { answerCommand } from "./questions.ts";
 import { changedLines, fromSchema, headline, offeredCommand } from "./tree.ts";
 import {
@@ -62,7 +63,7 @@ import { hostCommand, hostConfig, hostLine, hostPrompt } from "@arroxy/os/hostCo
 import { thisInstall } from "@arroxy/os/installKind";
 import { checkout } from "@arroxy/os/dataFolder";
 import type * as Adapter from "@arroxy/mcp/main";
-import { everyProfileName, noNames } from "@arroxy/client/names";
+import { everyProfileName, noNames, pickedIn, pickedQuery } from "@arroxy/client/names";
 import { ChangedLines, Headline, Offered, plainWording, Wording, wordingOf } from "./words.ts";
 
 const about = "Download and manage downloads through the Arroxy core";
@@ -97,12 +98,31 @@ const everyday = [
     description: "See what it holds, without downloading",
   },
   { command: "arroxy task list", description: "Your downloads" },
-  { command: "arroxy task pause <id>", description: "Pause one; resume, cancel and retry alike" },
+  {
+    command: "arroxy task pause <id>",
+    description: "Pause it, or several by their ids; resume, cancel and retry alike",
+  },
   {
     command: "arroxy task list --count-by trouble",
     description: "What holds or failed many downloads at once, each with the command that fixes it",
   },
   { command: "arroxy answer <id>", description: "Answer a download's question" },
+];
+// Those of a core that keeps what videos say, which `view` says it does.
+const everydayOf = (view: SchemaView) => [
+  ...everyday,
+  ...(view.types.some((t) => t.type === "passage")
+    ? [
+        {
+          command: "arroxy result list --text <words>",
+          description: "Find what's said in your downloads, and when it's said",
+        },
+        {
+          command: "arroxy passage list --result <result>",
+          description: "Read one result's transcript, with times; result list shows each result",
+        },
+      ]
+    : []),
 ];
 
 // A mistyped command gets its errors first, one line each, then the
@@ -293,15 +313,14 @@ const asksJson = (argv: ReadonlyArray<string>) =>
     return json;
   });
 
-// Runs `argv` against one core's commands, which its schema serves, worded
-// as that core names its sites and tools, reading the core's text as
-// printable unless the run prints JSON.
-export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
-  const root = make(
+// One core's commands, which its schema serves.
+export const commandsOf = (view: SchemaView) =>
+  make(
     [
       addCommand(view),
       planCommand(view),
       answerCommand(view),
+      linksCommand,
       daemon,
       agents(),
       mcpListed(),
@@ -309,8 +328,13 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
       ...fromSchema(view),
     ],
     about,
-    everyday,
+    everydayOf(view),
   );
+
+// Runs `argv` against one core's commands, worded as that core names its
+// sites and tools, reading the core's text as printable unless the run
+// prints JSON.  `root`: those commands, where the caller has built them.
+export const online = (view: SchemaView, argv: ReadonlyArray<string>, root = commandsOf(view)) => {
   return Command.runWith(root, { version: APP_VERSION })(argv).pipe(
     // A command that refused what it was given ends with the command that
     // shows everything it takes, as a mistyped one does (`presenterFor`).
@@ -325,11 +349,11 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
           )
         : Effect.void,
     ),
-    Effect.provideService(Wording, wordingOf(view.names, view.choices)),
+    Effect.provideService(Wording, wordingOf(view.names, view.choices, view.types)),
     Effect.provideService(Offered, (record, action) => offeredCommand(view, record, action)),
     Effect.provideService(Headline, headline),
     Effect.provideService(ChangedLines, (r, changed, w) => changedLines(view, r, changed, w)),
-    Effect.updateService(Core, forText),
+    Effect.updateService(Core, (c) => forText(c, view.names.picked)),
     // A size typed anywhere in a call goes as bytes, a raw call's and an
     // action's slot included.
     Effect.updateService(Core, (c) => ({
@@ -497,8 +521,9 @@ export const program = (
         ),
       );
       if (session === undefined) return;
-      // A core that refuses or fails the profiles leaves them named by key, which is no error.
-      const [record, profiles] = yield* Effect.all(
+      // A core that refuses or fails the profiles leaves them named by key, and one that does the
+      // picked folders leaves their paths as it gives them, which `--json` prints anyway: no error.
+      const [record, profiles, picked] = yield* Effect.all(
         [
           session.call("get", { ref: { _tag: "schema" } }).pipe(
             Effect.catchTag("Refused", (r) => refused(r).pipe(Effect.provideService(Json, json))),
@@ -509,8 +534,14 @@ export const program = (
           everyProfileName((q) => session.call("find", q)).pipe(
             Effect.catch(() => Effect.succeed(noNames.profiles)),
           ),
+          json
+            ? Effect.succeed(undefined)
+            : session.call("get", pickedQuery).pipe(
+                Effect.map(pickedIn),
+                Effect.catch(() => Effect.succeed(undefined)),
+              ),
         ],
-        { concurrency: 2 },
+        { concurrency: 3 },
       );
       const view = yield* Effect.try({
         try: () => readSchema(record as never),
@@ -528,7 +559,8 @@ export const program = (
         ),
       );
       // A core that went away mid-command is no core, whichever command ran.
-      return yield* online({ ...view, names: { ...view.names, profiles } }, argv).pipe(
+      const named = { ...view.names, profiles, ...(picked === undefined ? {} : { picked }) };
+      return yield* online({ ...view, names: named }, argv).pipe(
         Effect.catchTag("ConnectError", (e) =>
           noCore(e, folder).pipe(Effect.provideService(Json, json)),
         ),

@@ -9,7 +9,6 @@ import { Schema } from "effect";
 import type { TaskSection } from "@arroxy/contract/base";
 import { type Names, namer, noNames } from "@arroxy/client/names";
 import { type Coded, skipText, text, waitText } from "@arroxy/client/text";
-import { isFinishing } from "@arroxy/client/status";
 import type { actions } from "@arroxy/contract/codes";
 import type { Read } from "@arroxy/contract/codec";
 import type { DeviceRecord } from "@arroxy/contract/records";
@@ -34,12 +33,13 @@ export interface QueueSeen {
   readonly waiting?: string;
   // Absent while idle; `done` and `total` absent while unknown; `estimate`
   // while the total is one; `share`, how far the work is, where that isn't
-  // `done` over `total`.
+  // `done` over `total`; `finishing` once nothing is left to download.
   readonly progress?: {
     readonly done?: number;
     readonly total?: number;
     readonly estimate?: true;
     readonly share?: number;
+    readonly finishing?: true;
   };
   readonly actions?: ReadonlyArray<Action>;
   // Sleep when done (sleepWhenDone.ts).
@@ -140,7 +140,7 @@ export const trayStatus = (q: QueueSeen): TrayStatus => {
   const sleep = q.actions?.find((a) => a.code === sleepOn || a.code === sleepOff);
   return {
     line:
-      !paused && downloading > 0 && isFinishing(p)
+      !paused && downloading > 0 && p?.finishing
         ? say("tray.lineFinishing", { count: downloading, need })
         : say("tray.line", {
             mode: paused ? "paused" : downloading === 0 ? "idle" : "busy",
@@ -334,6 +334,10 @@ export interface NeedsSeen {
   };
 }
 
+// How long after a press a person has likely gone on to something else.
+const GONE_ON = 60_000;
+const idOf = (ref: unknown): unknown => (ref as { readonly id?: unknown }).id;
+
 /**
  * Tells the user, through `notify`, of tasks that came to need a person
  * (the core's `needsPerson`), as the watch of them sends each: a task once
@@ -341,38 +345,67 @@ export interface NeedsSeen {
  * and code), so a pause and Resume, which take it out of the
  * set and back, tell nothing new, while a Retry that fails again, or a
  * failure after a question, does; and so does each time a file's link stops
- * working, but not a new link refused, whose giver sees the answer.  Records that come within one `later`
- * are one notification.  The core record's notices that need a person,
+ * working after more of the file came.  A new link refused since the app
+ * started tells nothing, as its giver sees the answer, nor does a Try now that
+ * ends there again, unless the answer took so long that they have likely gone
+ * on to something else (`GONE_ON`).  That time counts from when the task left
+ * the set, so a new link given to one paused since before then, and refused at
+ * once, tells too: nothing says when it was given.  Records that come within one
+ * `later` are one notification.  The core record's notices that need a person,
  * such as a tool that can't be set up, are told each once, as they come.
  * With notifications off, tasks and notices are still marked told, so
- * turning them on tells none of the old ones.  Remembers for the app's run,
+ * turning them on tells none of the old ones; until `notifications` first
+ * says which they are, all wait.  Remembers for the app's run,
  * so a start tells once what already needs the user.
  */
 export const needsYou = (
   notify: (title: string, body: string) => void,
   later: (f: () => void) => void = (f) => void setTimeout(f, 500),
+  now: () => number = Date.now,
 ) => {
+  const started = now();
   const told = new Set<string>();
-  const waiting: Array<NeedsSeen> = [];
-  let on = true;
+  // Each task whose link stopped, as last said: when, and how much of its file
+  // it had.
+  const stopped = new Map<string, { readonly since?: string; readonly kept?: number }>();
+  // When each task last left the set, as by a press, until it is back.
+  const away = new Map<unknown, number>();
+  const waiting: Array<{ readonly t: NeedsSeen; readonly late: boolean }> = [];
+  let on: boolean | undefined;
+  let early: ReadonlyArray<NoticeSeen> = [];
   let pending = false;
+  // Whether `t` says anything new; `late`: it came back long after it had left.
+  const isNew = (t: NeedsSeen, late: boolean): boolean => {
+    const w = t.state?.wait;
+    const { hold } = w ?? {};
+    const attempt = `${JSON.stringify(t.ref)}#${t.epoch}`;
+    if (hold?.code === "link_stopped") {
+      // Told apart by what of the file is here, which only a link that works
+      // adds to; nobody can say while its drive is away, and then none comes.
+      const { kept, refused } = (hold.params ?? {}) as { kept?: number; refused?: unknown };
+      const { since } = hold;
+      const before = stopped.get(attempt);
+      const had = before?.kept;
+      stopped.set(attempt, {
+        ...(since === undefined ? {} : { since }),
+        ...((kept ?? had) === undefined ? {} : { kept: (kept ?? had)! }),
+      });
+      // A pause and Resume bring back the same stop, however late.
+      if (late && since !== before?.since) return true;
+      if (before !== undefined && (kept === undefined || had === undefined || kept === had))
+        return false;
+      return refused === undefined || Date.parse(since ?? "") < started;
+    }
+    const why = t.state?.failure === undefined ? `${w?._tag}:${w?.step}:${hold?.code}` : "failed";
+    const key = `${attempt}#${why}`;
+    if (told.has(key)) return false;
+    told.add(key);
+    return true;
+  };
   const tell = () => {
     pending = false;
-    const fresh = waiting.splice(0).filter((t) => {
-      const w = t.state?.wait;
-      const { hold } = w ?? {};
-      const stopped = hold?.code === "link_stopped";
-      if (stopped && (hold.params as { refused?: unknown } | undefined)?.refused !== undefined)
-        return false;
-      const why =
-        t.state?.failure === undefined
-          ? `${w?._tag}:${w?.step}:${hold?.code}${stopped ? `:${hold.since}` : ""}`
-          : "failed";
-      const key = `${JSON.stringify(t.ref)}#${t.epoch}#${why}`;
-      if (told.has(key)) return false;
-      told.add(key);
-      return true;
-    });
+    if (on === undefined) return;
+    const fresh = waiting.splice(0).flatMap(({ t, late }) => (isNew(t, late) ? [t] : []));
     const [t, ...more] = fresh;
     if (t === undefined || !on) return;
     if (more.length > 0)
@@ -392,20 +425,31 @@ export const needsYou = (
       (t.input?.path === undefined ? undefined : name().homeShort(t.input.path));
     notify(say("notice.oneNeedsYou"), [why, what].filter((l) => l !== undefined).join("\n"));
   };
+  const notices = (ns: ReadonlyArray<NoticeSeen>) => {
+    if (on === undefined) return void (early = ns);
+    const fresh = ns.filter((n) => {
+      const key = `notice#${n.id}#${n.at}`;
+      if (n.needsPerson !== true || told.has(key)) return false;
+      told.add(key);
+      return true;
+    });
+    if (fresh.length > 0 && on) notify(say("notice.appNeedsYou"), fresh.map(noticeText).join("\n"));
+  };
   return {
-    notifications: (value: boolean) => void (on = value),
-    notices: (ns: ReadonlyArray<NoticeSeen>) => {
-      const fresh = ns.filter((n) => {
-        const key = `notice#${n.id}#${n.at}`;
-        if (n.needsPerson !== true || told.has(key)) return false;
-        told.add(key);
-        return true;
-      });
-      if (fresh.length > 0 && on)
-        notify(say("notice.appNeedsYou"), fresh.map(noticeText).join("\n"));
+    notifications: (value: boolean) => {
+      const first = on === undefined;
+      on = value;
+      if (!first) return;
+      notices(early);
+      if (!pending) tell();
     },
+    notices,
+    /** It is in the set no more: a person acted, or it goes on. */
+    left: (ref: unknown): void => void away.set(idOf(ref), now()),
     task: (t: NeedsSeen) => {
-      waiting.push(t);
+      const id = idOf(t.ref);
+      waiting.push({ t, late: now() - (away.get(id) ?? Infinity) > GONE_ON });
+      away.delete(id);
       if (pending) return;
       pending = true;
       later(tell);

@@ -78,6 +78,10 @@ describe("pnpm land: the queue", () => {
     ["fails alone on that branch's tip and passes on next's", "breaks"],
     ["passes alone on every tip, as a flake does", "flakes"],
     ["fails alone on next's tip too", "next"],
+    [
+      "fails alone on that branch's tip, though another test of its file fails alone on every tip and on next's, as a flake hitting the runs alone does",
+      "others",
+    ],
   ] as const)(
     "a red stack whose failing test only Windows failed, which no branch changed but imports code only one branch changed, runs that test alone on each tip and on next's on Windows before ejecting anyone: it %s",
     async (_, how) => {
@@ -90,7 +94,14 @@ describe("pnpm land: the queue", () => {
       if (how === "flakes") f.flake = { test: "x.test.ts", when: ["c.txt"], times: 1 };
       else
         f.breaks = [
-          { files: how === "breaks" ? ["c.txt"] : [], test: "x.test.ts", job: "windows suite" },
+          {
+            files: how === "next" ? [] : ["c.txt"],
+            test: "x.test.ts",
+            job: "windows suite",
+          },
+          ...(how === "others"
+            ? [{ files: [], test: "x.test.ts > other", aloneOnly: true as const }]
+            : []),
         ];
       const { results, callers } = await whileRunGoes(f, ["d", "c"], false, (n) =>
         n === "c"
@@ -104,14 +115,14 @@ describe("pnpm land: the queue", () => {
       );
       expect(f.violations()).toEqual([]);
       const said = git(["log", "--format=%B", STATE_REF], main);
-      if (how === "breaks") {
+      if (how === "breaks" || how === "others") {
         expect(results).toEqual([LANDED, EJECTED]);
         expect(said).toMatch(
-          /^ejected c \(8\): stack [0-9a-f]{10} failed in x\.test\.ts, which fails alone on c's tip and passes alone on the tip before it/m,
+          /^ejected c \(8\): stack [0-9a-f]{10} failed in x\.test\.ts, whose failing test fails alone on c's tip and passes alone on the tip before it/m,
         );
         const c = callers.find((x) => x.n === "c")?.c.errors.join("\n") ?? "";
         expect(c).toMatch(
-          /failed in x\.test\.ts, which fails alone on c's tip and passes alone on the tip before it/,
+          /failed in x\.test\.ts, whose failing test fails alone on c's tip and passes alone on the tip before it/,
         );
         expect(c).not.toContain("with no search");
       } else if (how === "flakes") {
@@ -183,7 +194,7 @@ describe("pnpm land: the queue", () => {
     );
     expect(f.violations()).toEqual([]);
     expect(git(["log", "--format=%B", STATE_REF], main)).toMatch(
-      /^ejected c \(8\): stack [0-9a-f]{10} failed in x\.test\.ts, which fails alone on c's tip and passes alone on the tip before it/m,
+      /^ejected c \(8\): stack [0-9a-f]{10} failed in x\.test\.ts, whose failing test fails alone on c's tip and passes alone on the tip before it/m,
     );
   });
 
@@ -266,7 +277,7 @@ describe("pnpm land: the queue", () => {
     expect(results).toEqual([LANDED, EJECTED, LANDED]);
     expect(f.violations()).toEqual([]);
     expect(git(["log", "--format=%B", STATE_REF], main)).toMatch(
-      /^ejected b \(\d+\): stack [0-9a-f]{10} failed in scripts\/x\.test\.ts, which fails alone on b's tip/m,
+      /^ejected b \(\d+\): stack [0-9a-f]{10} failed in scripts\/x\.test\.ts, whose failing test fails alone on b's tip/m,
     );
   });
 
@@ -460,6 +471,27 @@ describe("pnpm land: the queue", () => {
       );
       expect(results).toEqual([LANDED, LANDED]);
       expect(nextLog().slice(0, 2)).toEqual(["c.txt: c", "p.txt: p"]);
+    });
+
+    // What judges a stack before GitHub may see it (public-twin.ts) reads the
+    // range an entry joined with: with the parent's commits in it, the
+    // parent's review passed for an unreviewed child's.
+    it("joins with its own commits alone when its parent landed while it was checked", async () => {
+      const f = await started();
+      const { parent, child } = chain();
+      const [pc, cc] = [f.caller(10), f.caller(11)];
+      // It looks again only once the parent has landed.
+      const deps = { ...cc.deps, pollMs: 20 * RUN_MS };
+      const results = fulfilled(
+        await f.together([
+          () => land("c", { hold: true, keep: true, after: "p" }, child, deps),
+          () => after(pc, POLL_MS, () => land("p", { hold: true, keep: true }, parent, pc.deps)),
+        ]),
+      );
+      expect(results).toEqual([LANDED, LANDED]);
+      expect(cc.lines.join("\n")).toContain("p landed while c was checked");
+      const c = readState(main).state.entries.find((e) => e.branch === "c");
+      expect(git(["log", "--format=%s", `${c?.base}..${c?.vetted}`], main).trim()).toBe("c.txt: c");
     });
 
     it("is refused with 3 when its parent joins at a rewritten commit that doesn't hold the one it was checked from", async () => {

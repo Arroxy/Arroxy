@@ -2,6 +2,8 @@
 // (a download's size, the queue's figure): the one formatter, so the
 // renderer and the CLI say the same size the same way.
 
+import { numberFormat } from "./format.ts";
+
 const units = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"] as const;
 
 /** A size such as "640 MB", in decimal units as file managers show them. */
@@ -14,7 +16,7 @@ export const formatBytes = (lang: string, n: number) => {
     v /= 1000;
     i++;
   }
-  return new Intl.NumberFormat(lang, {
+  return numberFormat(lang, {
     style: "unit",
     unit: units[i],
     unitDisplay: i === 0 ? "long" : "short",
@@ -24,7 +26,7 @@ export const formatBytes = (lang: string, n: number) => {
 
 /** A speed such as "1.5 MB/s", in megabytes per second as Settings types one. */
 export const formatSpeed = (lang: string, n: number) =>
-  new Intl.NumberFormat(lang, {
+  numberFormat(lang, {
     style: "unit",
     unit: "megabyte-per-second",
     maximumFractionDigits: 3,

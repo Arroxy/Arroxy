@@ -5,11 +5,16 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Duration, Effect, Fiber, Logger, Scheduler } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { keepLastCopies, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
+import { onTestFinished, vi } from "vitest";
+import { migrations, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
+import { fileOps } from "../src/files.ts";
+import { linkProfiles } from "../src/migrations/link-profiles.ts";
+import { offersWords, wordsOfOffers } from "../src/migrations/offers-words.ts";
+import { pickedFolders } from "../src/migrations/picked-folders.ts";
 
 const folder = Effect.acquireRelease(
   Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-db-"))),
@@ -64,27 +69,38 @@ const read = (dir: string, query: string, file = "arroxy.db") => {
 
 // A migration's copy is the way back from its mistakes, and copies of
 // older schemas grow the data folder: the last three are kept.
-it.effect("keeps the database copies from the last three migrations, newest by schema", () =>
-  Effect.gen(function* () {
-    const dir = yield* folder;
-    const backups = path.join(dir, "backups");
-    fs.mkdirSync(backups);
-    for (const name of [
-      "arroxy-schema-2.db",
-      "arroxy-schema-9.db",
-      "arroxy-schema-10.db",
-      "arroxy-schema-11.db",
-      "notes.txt",
-    ])
-      fs.writeFileSync(path.join(backups, name), "");
-    yield* keepLastCopies(backups);
-    expect(fs.readdirSync(backups).toSorted()).toEqual([
-      "arroxy-schema-10.db",
-      "arroxy-schema-11.db",
-      "arroxy-schema-9.db",
-      "notes.txt",
-    ]);
-  }),
+// Bug: the older ones went before the upgrade, so one that failed cost a copy.
+it.effect(
+  "an upgrade that fails, but for want of room, costs no database copy, and one that is done keeps its own, with no journal of an earlier one beside it, and the two newest others",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* folder;
+      // Fails part way: a table the first migration makes is already there.
+      older(dir, "CREATE TABLE tasks_queue (x)");
+      const backups = path.join(dir, "backups");
+      const copy = (n: number) => `arroxy-schema-${n}.db`;
+      fs.mkdirSync(backups);
+      for (const name of [2, 9, 10, 11].map(copy).concat("notes.txt"))
+        fs.writeFileSync(path.join(backups, name), "");
+      const upgrade = logging([], Effect.scoped(openDatabase(dir, 1, () => Effect.void)));
+      // As a copy cut short leaves it.
+      fs.writeFileSync(path.join(backups, `${copy(0)}-journal`), "");
+      expect((yield* upgrade)._tag).toBe("failed");
+      const all = [0, 10, 11, 2, 9].map(copy).concat("notes.txt");
+      expect(fs.readdirSync(backups).toSorted()).toEqual(all);
+      // The next start can't finish its copy: the one there stays, whole.
+      const { rename } = fileOps;
+      const kept = fs.readFileSync(path.join(backups, copy(0)));
+      fileOps.rename = () => Promise.reject(Object.assign(new Error("EIO"), { code: "EIO" }));
+      const cut = yield* Effect.exit(upgrade).pipe(
+        Effect.ensuring(Effect.sync(() => (fileOps.rename = rename))),
+      );
+      expect(cut._tag).toBe("Failure");
+      expect(fs.readFileSync(path.join(backups, copy(0)))).toEqual(kept);
+      older(dir, "DROP TABLE tasks_queue");
+      expect((yield* upgrade)._tag).toBe("open");
+      expect(fs.readdirSync(backups).toSorted()).toEqual([0, 10, 11].map(copy).concat("notes.txt"));
+    }),
 );
 
 it.effect(
@@ -112,6 +128,82 @@ it.effect(
       ]);
     }),
 );
+
+// Bug: one such text stopped the upgrade at every start.  From the databases
+// saved from two releases, the older with its offers still on the downloads' rows.
+describe.each(["1.0.0", "1.2.2"])("the database saved from %s", (version) => {
+  it.effect(
+    "upgrades past texts of a download and its add that a drive damaged, taking each as never set and pausing what may then go another way, names their rows in the log, keeps the damaged texts in its copy and changes no other download; where it fails for another cause too, nothing is changed",
+    () =>
+      Effect.gen(function* () {
+        const dir = yield* folder;
+        fs.copyFileSync(
+          path.join(import.meta.dirname, `captured/databases/${version}.db`),
+          path.join(dir, "arroxy.db"),
+        );
+        const { user_version } = read(dir, "PRAGMA user_version")[0] as { user_version: number };
+        const tasks =
+          "SELECT id, add_key, input, choices, failure_code, want FROM tasks_tasks ORDER BY id";
+        const adds =
+          "SELECT key, inputs, choices, facts, repeats, want FROM tasks_adds ORDER BY key";
+        const rows = (query: string) => read(dir, query) as Array<Record<string, string | null>>;
+        const [tasksWere, addsWere] = [rows(tasks), rows(adds)];
+        const failed = tasksWere.find((t) => t["failure_code"] !== null)!;
+        const linkLost = tasksWere.find((t) => t["id"] !== failed["id"])!;
+        const offer =
+          version === "1.0.0" ? "offer = 'x', fetch_data = 'x'," : "unused_offer = 'x',";
+        older(
+          dir,
+          `PRAGMA ignore_check_constraints = ON;
+        UPDATE tasks_tasks SET input = '{"_tag' WHERE id = '${linkLost["id"]}';
+        UPDATE tasks_tasks SET ${offer} input = 'x', choices = 'x', choices_at = 1, saved = 'x',
+          rework = 'x', started_values = 'x', failure_params = 'x', covered = 'x'
+          WHERE id = '${failed["id"]}';
+        UPDATE tasks_adds SET inputs = 'x', choices = 'x', choices_at = 1, saved = 'x', facts = 'x',
+          repeats = 'x' WHERE key = '${failed["add_key"]}';
+        CREATE TABLE picked_folders (x)`,
+        );
+        const damaged = [rows(tasks), rows(adds)];
+        const logs: Array<string> = [];
+        const upgrade = logging(logs, Effect.scoped(openDatabase(dir, 1, () => Effect.void)));
+        // A table the last migration makes is already there.
+        expect((yield* upgrade)._tag).toBe("failed");
+        expect(logs.join("\n")).toMatch(/migration_failed.*picked_folders/s);
+        expect([rows(tasks), rows(adds)]).toEqual(damaged);
+        expect(read(dir, "PRAGMA user_version")).toEqual([{ user_version }]);
+        older(dir, "DROP TABLE picked_folders");
+        const opened = yield* upgrade;
+        expect(opened._tag).toBe("open");
+        expect(rows(tasks)).toEqual(
+          tasksWere.map((t) =>
+            t === failed
+              ? {
+                  ...t,
+                  input: '{"_tag":"link","url":""}',
+                  choices: "{}",
+                  failure_code: "engine_error",
+                  want: "paused",
+                }
+              : t,
+          ),
+        );
+        expect(rows(adds)).toEqual(
+          addsWere.map((a) =>
+            a["key"] === failed["add_key"]
+              ? { ...a, inputs: "[]", choices: "{}", facts: "{}", repeats: "[]", want: "paused" }
+              : a,
+          ),
+        );
+        const copy = (query: string) =>
+          read(dir, query, `backups/arroxy-schema-${user_version}.db`);
+        expect([copy(tasks), copy(adds)]).toEqual(damaged);
+        const told = logs.filter((l) => l.startsWith("damaged_texts_replaced"));
+        expect(told).toHaveLength(1);
+        for (const named of [failed["id"], failed["add_key"], `${linkLost["id"]}: input`])
+          expect(told[0]).toContain(named);
+      }),
+  );
+});
 
 // Bug: a full disk read as "Updating the database failed", which no room freed
 // seemed to help.  The refusal is hand-written as a full tmpfs gave it for the
@@ -160,6 +252,21 @@ it.effect(
       expect(roomy.opened).toMatchObject({ failure: { code: "migration_failed" } });
       expect(roomy.copies).toEqual(["arroxy-schema-0.db"]);
     }),
+);
+
+// Bug: such a drive read as full, so no start there could upgrade.  Hand-written
+// as libfuse answers for a file system that tells no sizes.
+it.effect("an upgrade goes ahead on a drive that reports no sizes at all", () =>
+  Effect.gen(function* () {
+    const dir = yield* folder;
+    older(dir, "CREATE TABLE kept (x)");
+    const none = { blocks: 0, bavail: 0, bsize: 512 };
+    const asked = vi.spyOn(fs.promises, "statfs").mockResolvedValue(none as never);
+    onTestFinished(() => asked.mockRestore());
+    const opened = yield* logging([], Effect.scoped(openDatabase(dir, 1, () => Effect.void)));
+    expect(opened._tag).toBe("open");
+    expect(asked).toHaveBeenCalled();
+  }),
 );
 
 // A database with a table of numbers, and its count as a read.
@@ -255,3 +362,164 @@ it.effect(
       expect(read(dir, "SELECT count(*) AS n FROM t WHERE n = 1")).toEqual([{ n: 1 }]);
     }),
 );
+
+// Someone who updates keeps the profile each of their links got: a wrong step
+// here would turn their songs from video to sound, or back, without a word.
+it.each([
+  ["used before, with or without a window", true],
+  ["new", false],
+] as const)(
+  "the lines that pick a link's profile come to a database %s: offered and off to one, on from the start to the other, and YouTube Music keeps the profile YouTube's links had",
+  (_, used) => {
+    const at = migrations.indexOf(linkProfiles);
+    const db = new DatabaseSync(":memory:");
+    for (const s of migrations.slice(0, at).flat()) db.exec(s);
+    if (used)
+      db.exec(`INSERT INTO core_clock (one, last_stamp) VALUES (1, 42);
+        INSERT INTO settings_devices (id, name, active_profile)
+          VALUES ('d', 'This computer', 'builtin.1080p');
+        INSERT INTO settings_sites (site, profile, revision)
+          VALUES ('youtube', 'mine', 3), ('tiktok', 'other', 1)`);
+    for (const s of migrations[at]!) db.exec(s);
+    expect(
+      db.prepare("SELECT lines_offered_at AS at, lines_declined AS no FROM host_heartbeat").all(),
+    ).toEqual([{ at: used ? 42 : null, no: 0 }]);
+    expect(db.prepare("SELECT site, profile, off FROM settings_sites ORDER BY site").all()).toEqual(
+      used
+        ? [
+            { site: "music.youtube.com", profile: "mine", off: 0 },
+            { site: "tiktok", profile: "other", off: 0 },
+            { site: "youtube", profile: "mine", off: 0 },
+          ]
+        : [],
+    );
+    db.close();
+  },
+);
+
+it("an offer damaged on its drive, or one that says no more than it must, neither stops the upgrade that reads every offer's words nor a later write", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-offers-words-"));
+  onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "arroxy.db");
+  const at = migrations.indexOf(offersWords);
+  let db = new DatabaseSync(file);
+  for (const s of migrations.slice(0, at).flat()) db.exec(s);
+  db.exec("PRAGMA foreign_keys = OFF");
+  const put = (task: string, offer: string) =>
+    db.prepare("INSERT INTO tasks_offers (task, epoch, offer) VALUES (?, 1, ?)").run(task, offer);
+  const said = {
+    link: "https://site.test/1",
+    catalog: { title: "One", artist: "A", uploader: "U" },
+    file: { sort: "other" },
+  };
+  put("whole", JSON.stringify(said));
+  put("bare", "{}");
+  put("odd", '{"link":null,"catalog":"text"}');
+  put("rotten", '{"link":"https://rotten.test/"}');
+  db.close();
+  // One byte of its text gone, as a drive may lose it: no JSON any more.
+  const bytes = fs.readFileSync(file);
+  bytes[bytes.indexOf('"https://rotten.test/')] = 0x78;
+  fs.writeFileSync(file, bytes);
+
+  db = new DatabaseSync(file);
+  onTestFinished(() => db.close());
+  db.exec("PRAGMA foreign_keys = OFF");
+  for (const s of migrations[at]!) db.exec(s);
+  put("later", "{}");
+  db.exec("UPDATE tasks_offers SET epoch = 2 WHERE task <> 'rotten'");
+  const none = { link: null, title: null, artist: null, uploader: null, file: 0 };
+  expect(db.prepare(wordsOfOffers).all('["bare","later","odd","rotten","whole"]')).toEqual([
+    { task: "bare", ...none },
+    { task: "later", ...none },
+    { task: "odd", ...none },
+    { task: "rotten", ...none, file: null },
+    { task: "whole", link: said.link, ...said.catalog, file: 1 },
+  ]);
+});
+
+// A folder on two volumes let a removal send another result's file of the same
+// name to the trash: each looked for the file's other owners on its own volume.
+it("an upgrade gives each folder picked in the Flatpak a volume of its own and takes every place in it along, and leaves a file picked alone and other drives as they were", () => {
+  const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
+  const run = (statements: ReadonlyArray<string>) => statements.forEach((s) => db.exec(s));
+  run(migrations.slice(0, migrations.indexOf(pickedFolders)).flat());
+  run([
+    `INSERT INTO host_volumes (key, mount, seen_at) VALUES ('v_1', '/', 5), ('v_4', '/run/flatpak/doc', 7)`,
+    `INSERT INTO library_results (id, item_site, item_id, kind, part_copy, library_type, made, volume, stem, root, root_volume)
+     VALUES ('r_1', 's', '1', 'video', 0, 'video', 1, 'v_4', 'a1/My Stick/Shows/One', 'a1/My Stick', 'v_4'),
+       ('r_2', 's', '2', 'video', 0, 'video', 1, 'v_4', 'b2/song', NULL, NULL),
+       ('r_3', 's', '3', 'video', 0, 'video', 1, 'v_1', 'a1/My Stick/One', NULL, NULL)`,
+    `INSERT INTO library_files (result, output, path, volume, size, hash, mtime)
+     VALUES ('r_1', 'media', 'a1/My Stick/Shows/One.mp4', 'v_4', 1, 'h', 1), ('r_1', 'thumbnail', 'c3/Else/One.jpg', 'v_4', 1, 'h', 1),
+       ('r_2', 'media', 'b2/song.mp3', 'v_4', 1, 'h', 1), ('r_3', 'media', 'a1/My Stick/One.mp4', 'v_1', 1, 'h', 1)`,
+    `INSERT INTO library_making_files (task, source, volume, dest, hash, size, placeholder, was)
+     VALUES ('t', 'a1/My Stick/.arroxy-t/x', 'v_4', 'a1/My Stick/Two.mp4', 'h', 1, 0, NULL)`,
+    `INSERT INTO library_files (result, output, path, volume, size, hash, mtime)
+     VALUES ('r_1', 'subtitles', '../../../flatpak/doc/a1/My Stick/One.srt', 'v_4', 1, 'h', 1)`,
+    `INSERT INTO library_delivering (task, epoch, request)
+     VALUES ('t', 1, '{"to":"result","work":{"volume":"v_4","within":"a1/My Stick/.arroxy-t"},"files":[]}'), ('u', 1, 'no JSON')`,
+    `INSERT INTO library_nearby (from_volume, from_within, to_volume, to_within, except_within)
+     VALUES ('v_4', 'a1/My Stick', 'v_4', 'c3/Else/Shows', 'a1/My Stick/One.mp4')`,
+    `INSERT INTO tasks_work_folders (volume, path, made_by, moving) VALUES ('v_4', 'a1/My Stick/.arroxy-t', 'x', NULL),
+       ('v_4', 'a1/My Stick/.arroxy-u', 'x', '{"folder":"/f","to":"a1/My Stick/Shows/.arroxy-u"}'),
+       ('v_4', 'a1/My Stick/.arroxy-w', 'x', '{"folder":"/f","to":"c3/Else/.arroxy-w"}'),
+       ('v_4', 'a1/My Stick/.arroxy-x', 'x', '{"folder":"/f"}')`,
+  ]);
+  run(pickedFolders);
+  const all = (q: string) =>
+    db
+      .prepare(q)
+      .all()
+      .map((r) => Object.values(r));
+  const on = new Map(all("SELECT key, mount FROM host_volumes") as Array<[string, string]>);
+  expect(on.size).toBe(4);
+  const place = ([key, at]: ReadonlyArray<unknown>) =>
+    at === null ? null : [on.get(key as string), at];
+  const stick = "/run/flatpak/doc/a1/My Stick";
+  expect(all("SELECT volume, path FROM library_files ORDER BY rowid").map(place)).toEqual([
+    [stick, "Shows/One.mp4"],
+    ["/run/flatpak/doc/c3/Else", "One.jpg"],
+    ["/run/flatpak/doc", "b2/song.mp3"],
+    ["/", "a1/My Stick/One.mp4"],
+    ["/run/flatpak/doc", "../../../flatpak/doc/a1/My Stick/One.srt"],
+  ]);
+  const work = "request ->> '$.work.volume', request ->> '$.work.within'";
+  expect(all(`SELECT ${work} FROM library_delivering WHERE task = 't'`).map(place)).toEqual([
+    [stick, ".arroxy-t"],
+  ]);
+  expect(
+    all(
+      "SELECT from_volume, except_within, to_volume, to_within, from_within FROM library_nearby",
+    ).flatMap((r) => [place(r), place(r.slice(2)), r[4]]),
+  ).toEqual([[stick, "One.mp4"], ["/run/flatpak/doc/c3/Else", "Shows"], ""]);
+  expect(all("SELECT volume, stem FROM library_results ORDER BY id").map(place)).toEqual([
+    [stick, "Shows/One"],
+    ["/run/flatpak/doc", "b2/song"],
+    ["/", "a1/My Stick/One"],
+  ]);
+  expect(all("SELECT root_volume, root FROM library_results ORDER BY id").map(place)).toEqual([
+    [stick, ""],
+    null,
+    null,
+  ]);
+  expect(all("SELECT volume, dest FROM library_making_files").map(place)).toEqual([
+    [stick, "Two.mp4"],
+  ]);
+  expect(all("SELECT source, was FROM library_making_files")).toEqual([[".arroxy-t/x", null]]);
+  const works = all("SELECT volume, path, moving FROM tasks_work_folders ORDER BY path");
+  expect(works.map(place)).toEqual(
+    [".arroxy-t", ".arroxy-u", ".arroxy-w", ".arroxy-x"].map((at) => [stick, at]),
+  );
+  // Of those a rename was under way for: within the folder it may be done,
+  // from one folder to another it never is.
+  expect(works.map((w) => JSON.parse((w[2] as string | null) ?? "null"))).toEqual([
+    null,
+    { folder: "/f", to: "Shows/.arroxy-u" },
+    { folder: "/f" },
+    { folder: "/f" },
+  ]);
+  expect(
+    all("SELECT volume, point FROM host_mount_points").map(([k, p]) => on.get(k as string) === p),
+  ).toEqual([true, true]);
+});

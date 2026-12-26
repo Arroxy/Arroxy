@@ -16,6 +16,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { osProgram } from "@arroxy/os/processes";
 import { spawn } from "@arroxy/os/spawn";
 
 /**
@@ -129,7 +130,16 @@ const launches = (host: TerminalHost, command: string, script: string): Readonly
     return [
       {
         file: host.env["ComSpec"] ?? "cmd.exe",
-        args: ["/d", "/c", "start", "", "powershell.exe", "-NoExit", "-EncodedCommand", encoded],
+        args: [
+          "/d",
+          "/c",
+          "start",
+          "",
+          osProgram("powershell"),
+          "-NoExit",
+          "-EncodedCommand",
+          encoded,
+        ],
       },
     ];
   }

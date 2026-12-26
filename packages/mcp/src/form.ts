@@ -15,6 +15,7 @@ import { answerSlot, type Fill, type SlotAt } from "@arroxy/client/slots";
 import { namer, noNames } from "@arroxy/client/names";
 import { choiceValueText, codeKey, type Coded, skipText, text } from "@arroxy/client/text";
 import { english } from "./core.ts";
+import { type PageWords, pageWords } from "./pageWords.ts";
 
 type Obj = { readonly [k: string]: unknown };
 
@@ -114,6 +115,25 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const titled = (values: ReadonlyArray<{ readonly title: string }>) =>
   values.map((v, i) => ({ const: String(i), title: v.title }));
 
+// A site's language that is no language's tag is its own words.
+const tagShown = (tag: string): string => {
+  try {
+    Intl.getCanonicalLocales(tag);
+    return tag;
+  } catch {
+    return pageWords(tag, "a language");
+  }
+};
+// A value that picks tracks names them by their languages: a list of them, or
+// one in a value of its own.
+const tagsShown = (choice: string, value: unknown): unknown => {
+  if (choice === "subtitles.languages" || choice === "filter.language")
+    return Array.isArray(value) ? value.map((l) => tagShown(String(l))) : value;
+  const languages = (value as { readonly languages?: unknown } | null | undefined)?.languages;
+  return Array.isArray(languages)
+    ? { ...(value as Obj), languages: languages.map((l) => tagShown(String(l))) }
+    : value;
+};
 // One option of a prompt in the words every client shares: a subtitle track
 // by its language and whether it is automatic, any other value of a choice
 // by its value; the core's message for a prompt of no choice.
@@ -123,10 +143,12 @@ const optionTitle = (choice: string | undefined, o: Obj): string => {
   if (choice === undefined) return message;
   return choice === "subtitles.tracks" && detail !== undefined
     ? namer(english, noNames).track({
-        ...(typeof detail["language"] === "string" ? { language: detail["language"] } : {}),
+        ...(typeof detail["language"] === "string"
+          ? { language: tagShown(detail["language"]) }
+          : {}),
         automatic: detail["automatic"] === true,
       })
-    : choiceValueText(english, choice, o["value"], message, "en");
+    : choiceValueText(english, choice, tagsShown(choice, o["value"]), message, "en");
 };
 
 /**
@@ -180,10 +202,7 @@ const fieldsOf = (
         items: {
           anyOf: entries.map((e, i) => ({
             const: ids[i],
-            title:
-              typeof e["title"] === "string" && e["title"] !== ""
-                ? e["title"]
-                : `#${String(e["position"])}`,
+            title: pageWords(e["title"], `#${String(e["position"])}`),
           })),
         },
         default: preselected,
@@ -332,7 +351,7 @@ export type Round =
 export const roundOf = (
   question: Obj,
   entries: ReadonlyArray<Obj>,
-  title: string,
+  title: PageWords,
   asked: ReadonlyArray<number>,
   picks: Picks,
 ): Round => {
@@ -365,6 +384,12 @@ export const roundOf = (
 };
 
 /**
+ * A slot's fill from a form.  `offered`: its value is one the question
+ * offered, so a site's text, where any other is what the person typed.
+ */
+export type FormFill = Fill & { readonly offered?: true };
+
+/**
  * The form's accepted `content` read back: a fill for each field the person
  * set, the picks of the choices it set, and `sizeOk`, the person's answer
  * to the size, when the form asked it.  `bad` names the fields whose text
@@ -375,12 +400,12 @@ export const readForm = (
   fields: ReadonlyArray<Field>,
   content: Obj,
 ): {
-  readonly fills: ReadonlyArray<Fill>;
+  readonly fills: ReadonlyArray<FormFill>;
   readonly picks: Picks;
   readonly sizeOk?: boolean;
   readonly bad: ReadonlyArray<string>;
 } => {
-  const fills: Array<Fill> = [];
+  const fills: Array<FormFill> = [];
   const picks: Array<readonly [string, unknown]> = [];
   const bad: Array<string> = [];
   let sizeOk: boolean | undefined;
@@ -465,13 +490,13 @@ export const readForm = (
             f.preselected.map((x) => JSON.stringify(x)).sort(),
           )
         : same(value, f.preselected);
-    if (!kept) fills.push({ at: f.at, value });
+    if (!kept) fills.push({ at: f.at, value, offered: true });
   }
   return { fills, picks, ...(sizeOk === undefined ? {} : { sizeOk }), bad };
 };
 
 /** A form asking only the person's yes to `size`, which the core said the answer needs. */
-export const sizeForm = (size: Obj, at: SlotAt, title: string): Form => ({
+export const sizeForm = (size: Obj, at: SlotAt, title: PageWords): Form => ({
   message: `Arroxy asks about ${title}.`,
   requestedSchema: {
     type: "object",
@@ -491,7 +516,7 @@ export const askAgain = (
   form: Form,
   bad: ReadonlyArray<string>,
   fills: ReadonlyArray<Fill>,
-  title: string,
+  title: PageWords,
 ): Form => {
   const owns = (f: Field, key: string) => key === f.name || key.startsWith(`${f.name}_`);
   const fields = form.fields

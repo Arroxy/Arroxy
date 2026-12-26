@@ -10,6 +10,8 @@ import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Layer, Sink, Stream } from "effect";
+import { givenLinks } from "@arroxy/dev/givenLinks";
+import { tempFolder } from "@arroxy/dev/temp";
 import type { HttpClient } from "effect/http";
 import type { ProbeReport } from "@arroxy/engine/downloader";
 import {
@@ -49,7 +51,7 @@ const playback = (scripts: ReadonlyArray<Script>) => {
       spawn: (c) =>
         Effect.sync(() => {
           const script = scripts[Math.min(commands.length, scripts.length - 1)]!;
-          commands.push(c);
+          commands.push({ ...c, args: givenLinks(c.args, "--batch-file") });
           return {
             stdin: Sink.drain,
             stdout: Stream.fromIterable(script.stdout ?? []),
@@ -81,7 +83,7 @@ const fixed = <A>(a: A) => ({ get: Effect.succeed(a), changes: Stream.empty });
 const run: Run = {
   tools: { "yt-dlp": tool("yt-dlp"), "js-runtime": tool("js-runtime") },
   cacheDir: path.join(data, "cache"),
-  scratch: path.join(data, "scratch"),
+  scratch: tempFolder("ytdlp-scratch"),
   http: {} as HttpClient.HttpClient,
   spacing: fixed<number | undefined>(undefined),
   rate: fixed<number | undefined>(undefined),
@@ -611,6 +613,44 @@ it.effect(
           duration: 1_800_000,
         },
       ]);
+    }),
+);
+
+// The rows are captured: yt-dlp 2026.12.12, 2026-12-26, `--flat-playlist -J` of a
+// page made for it with two of Vimeo's embeds, its address since changed.
+it.effect(
+  "each of a page's several Vimeo videos is asked for with the site it plays on, all its link keeps of the page",
+  () =>
+    Effect.gen(function* () {
+      const page = "https://films.example.org/post?key=1";
+      const site = "https://films.example.org/";
+      const packed = (link: string, referer: string) =>
+        `${link}#${new URLSearchParams({ __youtubedl_smuggle: JSON.stringify({ referer }) })}`;
+      const videos = [
+        "https://player.vimeo.com/video/505682113?h=0123456789&title=0",
+        "https://player.vimeo.com/video/505682114",
+      ];
+      const rows = videos.map((v, i) => ({
+        ie_key: "Vimeo",
+        _type: "url",
+        // An embed's own fragment comes before what is packed in.
+        url: packed(i === 0 ? v : `${v}#t=30s`, page),
+        extractor: "vimeo",
+        extractor_key: "Vimeo",
+        playlist_webpage_url: page,
+        playlist_index: i + 1,
+      }));
+      const listed = yield* list(page, [{ stdout: lines(rows) }]);
+      const links = listed.rows.map((r) => r.link);
+      const named = encodeURIComponent(site);
+      expect(links).toEqual([
+        `${videos[0]}&referrer=${named}`,
+        `${videos[1]}?referrer=${named}#t=30s`,
+      ]);
+      for (const [i, link] of links.entries()) {
+        const { commands } = yield* list(link, [{ stdout: lines([rows[i]!]) }]);
+        expect(commands[0]?.args.at(-1)).toBe(packed(videos[i]!, site));
+      }
     }),
 );
 

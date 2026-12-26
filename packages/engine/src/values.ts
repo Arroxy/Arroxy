@@ -111,8 +111,15 @@ export type DownloaderClass =
       readonly _tag: "downloader";
       readonly why: Exclude<DownloaderWhy, "allowance" | "turned_away">;
     }
-  // `bot`: the site asked to confirm the visitor isn't a bot.
-  | { readonly _tag: "downloader"; readonly why: "turned_away"; readonly bot?: true }
+  // `bot`: the site asked to confirm the visitor isn't a bot.  `limit`: it
+  // shows a network only so much without an account, as Facebook does, which
+  // then answers with its sign-in page for a while.
+  | {
+      readonly _tag: "downloader";
+      readonly why: "turned_away";
+      readonly bot?: true;
+      readonly limit?: true;
+    }
   // Its own key's allowance, shared by everyone who uses the tool, is
   // spent until `until` (RFC 3339), never the site's limit on the user.
   | { readonly _tag: "downloader"; readonly why: "allowance"; readonly until?: string }
@@ -123,7 +130,7 @@ export type DownloaderClass =
   | { readonly _tag: "final" }
   | { readonly _tag: "reprobe" } // the offer's data went stale
   // The folder holds bytes the fetch may not go on from, which it keeps:
-  // the error's code says why, `another_file` or `cannot_continue`.
+  // the error's code says why, `another_file`, `cannot_continue` or `not_noted`.
   | { readonly _tag: "start_over" }
   // Try again later, after `after` ms when given.  `noAnswer`: the request
   // got no answer at all (the name didn't resolve, nothing listened, the
@@ -144,6 +151,8 @@ export type DownloaderClass =
       // The limit's grain: the site on the route, the account, or one kind
       // of request the adapter knows the site limits apart.
       readonly on: "site" | "account" | { readonly request: string };
+      // The host that gave it, where the adapter knows: a page's look-up may
+      // go on to another site's video.  Sites says whose limit it is.
       readonly host?: string;
       // The site refused this network rather than asking it to slow down,
       // as a 403 or 412 to its own page, or the tool's own "your IP may be
@@ -228,10 +237,15 @@ export interface Gone {
 }
 // `stoppedAt`: the link a probe's tool was reading when the site answered so,
 // where the tool goes from the link asked to others by itself, as from a page
-// to the video it shows, whose site is then the one that answered.  Absent
-// where the tool didn't say, or the link can't be asked for without its page.
+// to the video it shows, whose site is then the one that answered; for a
+// preview, the item's own page.  Absent where the tool didn't say, or the
+// link can't be asked for without its page.  `format`: of a fetch of several
+// formats, the one whose download ended so, where the tool takes them in turn.
 export type DownloaderError =
-  | ((EngineError<DownloaderClass> | Gone) & { readonly stoppedAt?: string })
+  | ((EngineError<DownloaderClass> | Gone) & {
+      readonly stoppedAt?: string;
+      readonly format?: string;
+    })
   | SpawnError;
 export type ProcessorError = EngineError<ProcessorClass> | SpawnError;
 
@@ -304,6 +318,9 @@ export interface Part {
   // A subtitle track the site machine-translated from another one, which
   // Arroxy never takes; an adapter may leave such tracks out of the offer.
   readonly translated?: boolean;
+  // A subtitle track its downloader knows is in the language the item is
+  // spoken in, as only a downloader can say: what a transcript is made from.
+  readonly inSpokenLanguage?: true;
   // A sound track the site dubbed by AI, or one describing the picture for
   // blind and low-vision listeners: labels clients show.
   readonly aiDubbed?: true;
@@ -460,6 +477,9 @@ export interface Offer {
   // their kind, each by its file name, in the post's order; absent when it
   // left none out.  Core says so on the task (`files_skipped`).
   readonly skipped?: ReadonlyArray<string>;
+  // The downloader couldn't tell how many files the post has, so there may be
+  // more than these.  Core says so on the task (`files_uncounted`).
+  readonly uncounted?: true;
   // What a signed-in account would get beyond this offer, where the
   // downloader knows: it said so for this item (a higher quality, the
   // original file, more of a post's files, more formats).  Absent when it
@@ -483,6 +503,10 @@ export interface Offer {
   readonly section?: Range;
   readonly chapters?: ReadonlyArray<Chapter>; // in order, in whole ms
   readonly thumbnails?: ReadonlyArray<Thumbnail>; // the best last
+  // The file the site itself serves a song's words in, by the format a pick
+  // of no parts fetches it as; absent where the site gives none.  Never a
+  // translation of them.
+  readonly lyrics?: string;
   // Set when the link is a list: its header as the listing reported it.  A
   // list's item may have parts of its own too, such as a post with images
   // and an embedded video, and then `parts` and `formats` hold them.

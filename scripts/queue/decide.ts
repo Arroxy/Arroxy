@@ -242,9 +242,11 @@ export interface View {
    * or of one entry in tests none changed: its failing test files to run alone
    * on its tips and on next's, once (`start`); the runs going; the entry
    * whose tip is the first to fail them alone (`found`); or that they fail
-   * alone on next's tip too (`next`).  Undefined when there are no files to
-   * run or the runs name no entry: the search then halves, and the one
-   * entry is judged as before.
+   * alone on next's tip too (`next`), pass on the whole stack's (`green`),
+   * or failed otherwise on a tip before (`unclear`).  Undefined when there
+   * are no files to run or the runs gave no verdict: an entry the files
+   * blame (`aloneFirst`) is then ejected, else the search halves, and the
+   * one entry is judged as before.
    */
   readonly probe: (sha: string) => Probe | undefined;
   /**
@@ -298,6 +300,8 @@ export type Probe =
   | { readonly kind: "next"; readonly file: string; readonly who: string }
   /** The failing test passed alone on the whole stack's tip: no entry breaks it, so a flake or the full run's own. */
   | { readonly kind: "green" }
+  /** A tip before the first to fail failed in other tests: no one is blamed, and the stack is halved. */
+  | { readonly kind: "unclear" }
   | { readonly kind: "found"; readonly id: number; readonly file: string };
 
 /** How long the runs of a stack's failing test alone are waited for. */
@@ -355,18 +359,37 @@ export const probeRound = (
  * stack for a file that failed alone on every tip, next's too); and no tip is
  * the first to fail unless the control passed, so a control that ended with
  * no verdict or never showed leaves the failure unnamed.
+ * What each failed run failed in (`failedIn`, as `failingTests` names it)
+ * counts too, beside the stack's own failing tests (`wanted`): the control,
+ * and the whole stack's tip, that failed only in other tests of the file
+ * passed for this; so did another tip whose failures the control has as
+ * well, as they come of next.  One that failed in others still, before the
+ * first to fail, is `unclear`: they may be the same break under another
+ * name, or a record cut short, and calling that tip clean would blame the
+ * entry after it.
  */
 export const probed = (
   probe: NonNullable<Stack["probe"]>,
-  runs: (tip: string) => Verdict | "none",
+  ran: (tip: string) => Verdict | "none",
   now: number,
+  wanted: ReadonlyArray<string> = [],
+  failedIn: (tip: string) => ReadonlyArray<string> | undefined = () => undefined,
 ):
   | { readonly kind: "going" }
   | { readonly kind: "green" }
   | { readonly kind: "next" }
+  | { readonly kind: "unclear" }
   | { readonly kind: "more"; readonly counts: ReadonlyArray<number> }
   | { readonly kind: "found"; readonly count: number }
   | undefined => {
+  const ofNext = new Set(probe.base === undefined ? [] : (failedIn(probe.base) ?? []));
+  const runs = (tip: string): Verdict | "none" | "unclear" => {
+    const v = ran(tip);
+    const named = failedIn(tip);
+    if (v !== "failed" || failsIn(named, wanted)) return v;
+    if (tip === probe.base || tip === probe.tips.at(-1)) return "passed";
+    return named?.every((n) => ofNext.has(n)) === true ? "passed" : "unclear";
+  };
   const control = probe.base === undefined ? undefined : runs(probe.base);
   if (control === "failed") return { kind: "next" };
   // An older land.ts ran every tip at once and says none of `asked`.
@@ -399,12 +422,28 @@ export const probed = (
   if (whole !== "failed") return undefined;
   const ordered = [...states].toSorted(([a], [b]) => a - b);
   const at = ordered.findIndex(([, st]) => st === "failed");
-  if (!ordered.slice(0, at).every(([, st]) => st === "passed")) return undefined;
+  const before = ordered.slice(0, at).map(([, st]) => st);
+  if (before.includes("unclear")) return { kind: "unclear" };
+  if (!before.every((st) => st === "passed")) return undefined;
   const failed = ordered[at]?.[0] ?? 0;
   const passed = ordered[at - 1]?.[0] ?? 0;
   return failed - passed === 1
     ? { kind: "found", count: failed }
     : { kind: "more", counts: probeRound(passed, failed, false) };
+};
+
+/**
+ * Whether a run whose record names `named` (`failingTests`) failed in any of
+ * `wanted`: yes when either names no test, and when one names the file or a
+ * group of tests, as a failed hook does, which stands for every test in it.
+ */
+const failsIn = (
+  named: ReadonlyArray<string> | undefined,
+  wanted: ReadonlyArray<string>,
+): boolean => {
+  if (named === undefined || named.length === 0 || wanted.length === 0) return true;
+  const holds = (outer: string, n: string) => n === outer || n.startsWith(`${outer} > `);
+  return named.some((n) => wanted.some((w) => holds(n, w) || holds(w, n)));
 };
 
 const since = (st: Stack | undefined): number | undefined => st?.dispatched ?? st?.pushed;
@@ -901,8 +940,8 @@ const canLand = (s: State, st: Stack): boolean => {
  * Whether entry `id` is pinned: in a stack whose run can still land it
  * (`canLand`).  It then lands or is ejected with that stack, whoever waits
  * on it, so it can't be moved to go first or withdrawn (unless the queue is
- * stopped, `withdraw`), and a red check on Windows doesn't withdraw it; an
- * entry only red stacks hold can be.
+ * stopped, `withdraw`), and a red real-tool check doesn't withdraw it
+ * (`toolsVerdict`); an entry only red stacks hold can be.
  */
 export const pinned = (s: State, id: number): boolean =>
   s.stacks.some((st) => canLand(s, st) && st.ids.includes(id));
@@ -1070,11 +1109,97 @@ export const withdrawUnstaked = (
   return withdrawn(s, e, now, by, why);
 };
 
+/** Whether two records name one process. */
+const sameCaller = (a: Caller, b: Caller): boolean =>
+  a.host === b.host && a.pid === b.pid && a.start === b.start;
+
+/** What a real-tool check found: a verdict its entry notes, or a red, by its run's link. */
+export type ToolsFound =
+  | { readonly tools: NonNullable<Entry["tools"]> }
+  | { readonly failed: string };
+
+/** Where a commit whose real-tool check runs is (`checkedAt`). */
+export type CheckedAt =
+  /** It waits, and no stack that can still land it holds it: the check judges it. */
+  | { readonly at: "waits"; readonly entry: Entry }
+  /** A stack that can still land it holds it: that stack's run judges it. */
+  | { readonly at: "stacked"; readonly entry: Entry }
+  /** Out of the queue, for a red of its own check. */
+  | { readonly at: "refused" }
+  /** Landed, withdrawn, ejected, replaced by a newer commit, or another landing's now, which checks it as it was told to. */
+  | { readonly at: "gone" };
+
+/**
+ * Where `branch`'s commit `vetted`, whose check the landing `caller` runs, is.
+ * A commit that waits to take the place of one in a stack (`Entry.newer`)
+ * waits, whatever holds the older one.
+ */
+export const checkedAt = (s: State, branch: string, vetted: string, caller: Caller): CheckedAt => {
+  const e = s.entries.find(
+    (x) =>
+      x.branch === branch &&
+      x.outcome === undefined &&
+      (x.vetted === vetted || x.newer?.vetted === vetted),
+  );
+  if (e !== undefined)
+    return !sameCaller(e.caller, caller)
+      ? { at: "gone" }
+      : e.vetted === vetted && pinned(s, e.id)
+        ? { at: "stacked", entry: e }
+        : { at: "waits", entry: e };
+  const left = newest(s.entries, (x) => x.branch === branch);
+  return left?.vetted === vetted &&
+    left.outcome?.kind === "withdrawn" &&
+    left.outcome.by === "check"
+    ? { at: "refused" }
+    : { at: "gone" };
+};
+
+/**
+ * What the real-tool check of `branch`'s commit `vetted`, which its landing
+ * `caller` ran beside the queue, does to its entry.  A verdict that isn't a red
+ * is noted on it (`Entry.tools`).  A red (`failed`, its run's link) withdraws
+ * an entry that waits, as its stack's run would fail in the same tests, so the
+ * entries behind it (`leftParent`) go once the branch joins again; of a commit
+ * that waits to take a stacked one's place, only that commit is given up.
+ * Anywhere else a red changes nothing.  `at` says where the commit was, or
+ * `refused` when a red took it out, now or before.
+ */
+export const toolsVerdict = (
+  s: State,
+  branch: string,
+  vetted: string,
+  caller: Caller,
+  now: number,
+  v: ToolsFound,
+): Changed & { readonly at: CheckedAt["at"] } => {
+  const place = checkedAt(s, branch, vetted, caller);
+  const same = { state: s, lines: [], at: place.at };
+  if (place.at === "refused" || place.at === "gone") return same;
+  const e = place.entry;
+  const put = (to: Entry): State => ({
+    ...s,
+    entries: s.entries.map((x) => (x === e ? to : x)),
+  });
+  if ("tools" in v)
+    return e.vetted === vetted ? { ...same, state: put({ ...e, tools: v.tools }) } : same;
+  if (place.at === "stacked") return same;
+  if (e.vetted === vetted) return { ...withdrawn(s, e, now, "check", v.failed), at: "refused" };
+  const { newer: _newer, ...rest } = e;
+  return {
+    state: put(rest),
+    lines: [
+      `${branch}'s ${short(vetted)} takes no one's place: its real-tool tests failed: ${v.failed}`,
+    ],
+    at: "refused",
+  };
+};
+
 const withdrawn = (
   s: State,
   e: Entry,
   now: number,
-  by: "request" | "broken",
+  by: "request" | "broken" | "check",
   why?: string,
 ): Changed => {
   const outcome: Outcome = {
@@ -1163,7 +1288,7 @@ export const outcomeLine = (e: Entry, o: Outcome): string => {
       if (o.rewritten !== undefined)
         return `ejected ${e.branch} (8): ${rebaseOn(e.branch, o.rewritten)}`;
       if (o.alone === true && o.blame !== undefined)
-        return `ejected ${e.branch} (8): stack ${short(o.sha)} failed in ${o.blame.join(", ")}, which fails alone on ${e.branch}'s tip and passes alone on the tip before it, so ${e.branch} is ejected on blame without a search: ${o.link}`;
+        return `ejected ${e.branch} (8): stack ${short(o.sha)} failed in ${o.blame.join(", ")}, whose failing test fails alone on ${e.branch}'s tip and passes alone on the tip before it, so ${e.branch} is ejected on blame without a search: ${o.link}`;
       return o.blame === undefined
         ? `ejected ${e.branch} (8): stack ${short(o.sha)} failed${o.flake ? ", maybe a flake" : ""}: ${o.link}`
         : `ejected ${e.branch} (8): stack ${short(o.sha)} ${redIn(o.failures, o.blame)}, which ${o.through === true ? `only ${e.branch}'s changes reach, through what they import, of its entries` : `only ${e.branch} changed of its entries`}, so ${e.branch} is ejected on blame without a search: ${o.link}`;
@@ -1171,7 +1296,7 @@ export const outcomeLine = (e: Entry, o: Outcome): string => {
       return o.by === "broken"
         ? `withdrawn ${e.branch}: its moves kept breaking${o.why === undefined ? "" : `: ${o.why}`}`
         : o.by === "check"
-          ? `withdrawn ${e.branch}: its real-tool tests on Windows refused it before any stack took it`
+          ? `withdrawn ${e.branch}: its real-tool tests failed${o.why === undefined ? "" : `: ${o.why}`}`
           : `withdrawn ${e.branch} by land --withdraw`;
   }
 };
@@ -1300,6 +1425,10 @@ export const failureHeadlines = (failures: ReadonlyArray<string>): ReadonlyArray
   }
   return [...found.values()].map((e) => (e.error === undefined ? e.head : `${e.head}: ${e.error}`));
 };
+
+/** Whether a red run's record was cut to its status's size, so it may lack a failing test. */
+export const truncated = (failures: ReadonlyArray<string>): boolean =>
+  failures.some((l) => l.trimEnd().endsWith("…"));
 
 /**
  * Each failing test a failed job's record names, as `<file> > <test>` (a line
@@ -1442,7 +1571,6 @@ export const probeRunner = (failures: ReadonlyArray<string>, file: string): Runn
 const REFUSED_WHERE = [
   "in process",
   "real tools on Linux",
-  "real tools on Windows",
   "quarantine lift on Linux",
   "quarantine lift on Windows",
   "rejoin repeats on Linux",
@@ -1452,39 +1580,36 @@ const REFUSED_WHERE = [
 /** Where a refused join's failing tests ran. */
 export type RefusedWhere = (typeof REFUSED_WHERE)[number];
 
-// A line `refusedLines` writes, of any `RefusedWhere`; `on Windows` is an
-// older land.ts's, whose related tests ran there too.
+// A line `refusedLines` writes, of any `RefusedWhere`.
 const REFUSED_LINE = new RegExp(
-  `^join (?:refused|reported) (\\S+) at \\w+: (?:${[...REFUSED_WHERE, "on Windows"]
-    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .join("|")}): (.+)$`,
+  `^join refused (\\S+) at \\w+: (?:${REFUSED_WHERE.map((w) =>
+    w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  ).join("|")}): (.+)$`,
 );
 
 const NO_TEST = "no failing test named";
 
 /**
- * The lines the queue's log keeps of a join `pnpm land` refused because
- * `failures` (the failing tests' record) failed where it checked, or, with
- * `reported`, of a join whose check only reports them (the one on Windows,
- * which runs once the branch is in the queue): one for each failing test,
- * which the flow collector counts, or one saying none was named (a crash, a
- * log cut short).
+ * The lines the queue's log keeps of a join `pnpm land` refused, or a branch
+ * its check took out of the queue, because
+ * `failures` (the failing tests' record) failed where it checked: one for
+ * each failing test, which the flow collector counts, or one saying none was
+ * named (a crash, a log cut short).
  */
 export const refusedLines = (
   branch: string,
   sha: string,
   where: RefusedWhere,
   failures: ReadonlyArray<string>,
-  reported = false,
 ): ReadonlyArray<string> => {
   const tests = failingTests(failures);
   return (tests.length === 0 ? [NO_TEST] : tests).map(
-    (t) => `join ${reported ? "reported" : "refused"} ${branch} at ${short(sha)}: ${where}: ${t}`,
+    (t) => `join refused ${branch} at ${short(sha)}: ${where}: ${t}`,
   );
 };
 
 /**
- * What the log's lines say of joins' failed checks, refused or reported: for
+ * What the log's lines say of joins refused for a failed check: for
  * each failing test, the branches whose join's check it failed, those with
  * two or more first (`--status` says to triage them), then by name.  A line
  * that named no test counts for none.
@@ -2140,7 +2265,7 @@ export const record = (
         `run check.yml on queue again for ${short(pr.sha)} (${names(s, pr.ids)}): ${
           action.unnamed === true
             ? "its red run named no failing test (cut short, or its runners lost), so it says nothing of any branch"
-            : `${fileList(probe.file)} passed alone on its stack's own tip, so no entry breaks it and its red run may have been a flake`
+            : `the failing test of ${fileList(probe.file)} passed alone on its stack's own tip, so no entry breaks it and its red run may have been a flake`
         }`,
       );
       return {
@@ -2457,7 +2582,7 @@ export const renew = (s: State, prefixes: ReadonlyArray<Prefix>): Changed => {
       return st !== undefined && canLand(s, st);
     });
     if (live) return e;
-    const { newer, ...rest } = e;
+    const { newer, tools: _tools, ...rest } = e;
     lines.push(
       `renew ${e.branch}: ${short(newer.vetted)} takes the place of ${short(e.vetted)}, whose stacks failed`,
     );
@@ -2546,13 +2671,12 @@ export const join = (
   const waiting = s.entries.find((e) => e.branch === j.branch && e.outcome === undefined);
   const closes = [...new Set([...(waiting?.closes ?? []), ...(j.closes ?? [])])];
   const closing = closes.length === 0 ? {} : { closes };
-  const same = (a: Caller, b: Caller) => a.pid === b.pid && a.start === b.start;
   const first = (rest: string): string =>
     j.front === undefined ? rest : `${rest} to go first, asked by ${j.front}`;
   if (waiting !== undefined && (waiting.vetted === j.vetted || staked(s, waiting.id))) {
     const followed = waiting.vetted !== j.vetted;
     const front = j.front !== undefined && waiting.front !== true && !pinned(s, waiting.id);
-    const caller = !same(waiting.caller, j.caller);
+    const caller = !sameCaller(waiting.caller, j.caller);
     const newer = followed && waiting.newer?.vetted !== j.vetted;
     const keeps =
       (j.keep === true) !== (waiting.keep === true) ||

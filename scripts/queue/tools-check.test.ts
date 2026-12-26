@@ -134,29 +134,36 @@ describe("toolsCheck", () => {
     ).toBe("infra: fetch failed");
   });
 
-  it("past 25 minutes waits on to its caller's time only while the caller's condition holds, and gives up without a verdict once it doesn't", async () => {
+  it("waits past 25 minutes only while its caller says a verdict is worth it, and not at all once it is worth nothing", async () => {
     const until = 60 * MIN;
     const held = setup((minute) => (minute < 40 ? "running" : "success"));
-    expect((await held.check(undefined, "docker", { until, holds: () => true })).kind).toBe(
+    expect((await held.check(undefined, "docker", { until, worth: () => "longer" })).kind).toBe(
       "passed",
     );
     expect(held.minutes()).toBe(40);
 
-    // The condition stops holding 30 minutes in.
+    // Worth no more than the usual wait from 30 minutes in.
     const dropped = setup(() => "running");
     const r = await dropped.check(undefined, "docker", {
       until,
-      holds: () => dropped.minutes() < 30,
+      worth: () => (dropped.minutes() < 30 ? "longer" : "usual"),
     });
     expect(r.kind === "skipped" ? r.reason : r.kind).toBe(`no verdict in 30 min (${link})`);
 
-    // A condition that stops holding before 25 minutes changes nothing until then.
+    // From before 25 minutes: nothing changes until then.
     const early = setup(() => "running");
     const e = await early.check(undefined, "docker", {
       until,
-      holds: () => early.minutes() < 10,
+      worth: () => (early.minutes() < 10 ? "longer" : "usual"),
     });
     expect(e.kind === "skipped" ? e.reason : e.kind).toBe(`no verdict in 25 min (${link})`);
+
+    const gone = setup(() => "running");
+    await gone.check(undefined, "docker", {
+      until,
+      worth: () => (gone.minutes() < 10 ? "longer" : "none"),
+    });
+    expect(gone.minutes()).toBe(10);
   });
 
   it("runs on the Windows runner the queue's journeys use, the daemon on Electron, on a branch of its own, and fails a test that timed out there, which a Linux runner's check lets pass", async () => {

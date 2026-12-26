@@ -84,7 +84,8 @@ const add = (url: string, choices: Obj = {}) =>
     }),
     (a) => a["tasks"][0].ref as Obj,
   );
-// The add's tasks by state, once `wait` on the ref says they settled.
+// The downloads by state, once `wait` on the ref says they settled; a done
+// list's own task is none of them (calls.ts, WaitAnswer).
 const settled = (ref: Obj) =>
   Effect.map(call("wait", { ref }), (w) => {
     expect(w["settled"]).toBe(true);
@@ -241,7 +242,7 @@ describe("a list", () => {
       Effect.gen(function* () {
         const folder = tempFolder("pl");
         const task = yield* add(fixture.listLink("pl"), { folder });
-        expect(yield* settled(task)).toEqual({ done: 4 });
+        expect(yield* settled(task)).toEqual({ done: 3 });
         const rec = yield* get(task);
         const kept = (rec["notices"] as ReadonlyArray<Obj>).find(
           (n) => n["code"] === "kept_first",
@@ -253,7 +254,7 @@ describe("a list", () => {
         yield* send(
           (kept["actions"] as ReadonlyArray<Obj>).find((a) => a["code"] === "take_rest")!,
         );
-        expect(yield* settled(task)).toEqual({ done: 6 });
+        expect(yield* settled(task)).toEqual({ done: 5 });
         expect(media().length).toBe(5);
         // Found by their entries' numbers: the two Download the rest added.
         const found = yield* call("find", {
@@ -270,10 +271,10 @@ describe("a list", () => {
     Effect.gen(function* () {
       const task = yield* add(fixture.listLink("ch"));
       // One call, made before any entry's task exists.
-      expect(yield* settled(task)).toEqual({ done: 1 + videos.length });
+      expect(yield* settled(task)).toEqual({ done: videos.length });
       // A set waits the same way.
       expect(yield* settled({ _tag: "task", where: { under: [task["id"]] } })).toEqual({
-        done: 1 + videos.length,
+        done: videos.length,
       });
     }),
   );
@@ -281,7 +282,7 @@ describe("a list", () => {
   it.live("an item in two of its lists has two entries, the second ending as a duplicate", () =>
     Effect.gen(function* () {
       const task = yield* add(fixture.listLink("two"));
-      expect(yield* settled(task)).toEqual({ done: 3 });
+      expect(yield* settled(task)).toEqual({ done: 2 });
       const page = yield* call("find", { of: { _tag: "task", where: { origin: [task["id"]] } } });
       const notices = (page["records"] as ReadonlyArray<Obj>).map((r) =>
         (r["notices"] as ReadonlyArray<Obj>).map((n) => n["code"]),
@@ -297,7 +298,7 @@ describe("a list", () => {
       Effect.gen(function* () {
         const folder = tempFolder("nm");
         const first = yield* add(fixture.listLink("nm"), { folder });
-        expect(yield* settled(first)).toEqual({ done: 1 + named.length });
+        expect(yield* settled(first)).toEqual({ done: named.length });
         // General's list level: a folder named after the list.
         expect(files(folder)).toEqual(["Named"]);
         const media = (made: ReadonlyArray<string>, id: string) =>
@@ -323,7 +324,7 @@ describe("a list", () => {
         fs.rmSync(playlist);
         site.editList("nm", { _tag: "rename", title: "Renamed" });
         const again = yield* add(fixture.listLink("nm"), { folder, duplicates: "again" });
-        expect(yield* settled(again)).toEqual({ done: 1 + named.length });
+        expect(yield* settled(again)).toEqual({ done: named.length });
         // The same folder, under the name it was first placed at.
         expect(files(folder)).toEqual(["Named"]);
         const twice_ = files(path.join(folder, "Named"));
@@ -338,7 +339,7 @@ describe("a list", () => {
           folder: elsewhere,
           duplicates: "again",
         });
-        expect(yield* settled(third)).toEqual({ done: 1 + named.length });
+        expect(yield* settled(third)).toEqual({ done: named.length });
         expect(files(elsewhere)).toEqual(["Renamed"]);
       }),
   );
@@ -350,7 +351,7 @@ describe("a list", () => {
     Effect.gen(function* () {
       const folder = tempFolder("sh");
       const task = yield* add(fixture.listLink("sh"), { folder, libraryType: "shows" });
-      expect(yield* settled(task)).toEqual({ done: 2 });
+      expect(yield* settled(task)).toEqual({ done: 1 });
       expect(files(folder)).toEqual(["The Show"]);
       const show = path.join(folder, "The Show");
       expect(files(show)).toEqual(expect.arrayContaining(["poster.jpg", "tvshow.nfo"]));
@@ -376,7 +377,7 @@ describe("a list", () => {
             "names.item": "{place:03} - {title} [{id}]",
             howMany: 2,
           });
-          expect(yield* settled(task)).toEqual({ done: 3 });
+          expect(yield* settled(task)).toEqual({ done: 2 });
         }
         // The tabs' own titles are "Lectures - Videos" and "Lectures - Shorts".
         expect(fs.readdirSync(folder, { recursive: true }).toSorted()).toEqual([
@@ -402,7 +403,7 @@ describe("a list", () => {
           "names.item": "{place:03} - {title} [{id}]",
           howMany: 2,
         });
-        expect(yield* settled(task)).toEqual({ done: 3 });
+        expect(yield* settled(task)).toEqual({ done: 2 });
         expect(fs.readdirSync(folder, { recursive: true }).toSorted()).toEqual([
           "Creator",
           path.join("Creator", "20260302 - Fixture u2 [u2].mp4"),
@@ -429,7 +430,7 @@ describe("a list", () => {
       site.release("r1");
       daemon = startDaemon(data);
       yield* Effect.promise(() => daemon.next("ready"));
-      expect(yield* settled(task)).toEqual({ done: 1 + restarted.length });
+      expect(yield* settled(task)).toEqual({ done: restarted.length });
       // Its listing ended before the restart: the walk went on from there.
       expect(site.requests.filter((r) => r.startsWith("GET /list/rs")).length).toBe(1);
     }),
@@ -456,7 +457,7 @@ describe("a list", () => {
         expect(f3?.["decisions"] ?? []).toEqual([]);
         expect(before["completeness"]["complete"]).toBe(false);
         site.release("f3");
-        expect(yield* settled(task)).toEqual({ done: 3 });
+        expect(yield* settled(task)).toEqual({ done: 2 });
         const entries = (where: Obj) =>
           Effect.map(
             call("find", { of: { _tag: "entry", where: { add: [key], ...where } } }),
@@ -543,7 +544,7 @@ describe("a list's question", () => {
           "cli",
         );
         expect(r1["results"][0]["outcome"]).toBe("changed");
-        expect(yield* settled(task)).toEqual({ done: 4 });
+        expect(yield* settled(task)).toEqual({ done: 3 });
         // Kept: the range's two, and the listed fifth, in the list's folder.
         const kept = files(path.join(folder, "qp")).filter((f) => !f.endsWith(".m3u"));
         expect(kept.map((f) => /\[(\w+)\]/.exec(f)?.[1])).toEqual(["q1", "q2", "q5"]);
@@ -569,7 +570,7 @@ describe("a list's question", () => {
       expect(after["opened"]).toBe(before["opened"]);
       expect(listings()).toBe(listed);
       yield* answer(after, { keep: [{ from: 1, to: 3 }] }, "cli");
-      expect(yield* settled(task)).toEqual({ done: 4 });
+      expect(yield* settled(task)).toEqual({ done: 3 });
     }),
   );
 });

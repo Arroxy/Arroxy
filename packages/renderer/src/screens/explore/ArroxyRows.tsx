@@ -1,6 +1,6 @@
 // The rows of the Arroxy view's lists: a thumbnail, what the site shows of
 // a link, and a menu of what to do with it.
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { ListVideo, MoreHorizontal, Radio, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,10 +10,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ToneIcon } from "@/components/task-bits";
-import { type PageRow, useStore } from "@/store";
+import { ToneIcon, usePicture } from "@/components/task-bits";
+import { type PageRow, useStoreNow } from "@/store";
 import { useText } from "@/i18n";
 import { downloadCodes, opensHere } from "@/view/arroxy";
+import { addBeside } from "@/view/downloadsPanel";
+import { sameRow } from "@/view/sameRow";
+import { useRereadOnLookUp } from "./reads";
 
 /** What a row's menu and title do with its link. */
 export type RowDoes = {
@@ -42,21 +45,9 @@ function useSeen<T extends Element>() {
 // The picture the core serves for the row's item, over a tint from its link
 // while there is none, with the length in its corner.
 function Thumb({ row }: { row: PageRow }) {
-  const s = useStore();
   const x = useText();
   const [at, seen] = useSeen<HTMLDivElement>();
-  const [url, setUrl] = useState<string>();
-  const item = row.item;
-  const key = item ? `${item.site} ${item.id}` : "";
-  useEffect(() => {
-    if (!item || !seen) return;
-    let live = true;
-    void s.thumbnail(item).then((u) => live && u && setUrl(u));
-    return () => {
-      live = false;
-    };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`
-  }, [key, seen, s.thumbnail]);
+  const url = usePicture(seen ? row.item : undefined);
   const hue = [...row.link].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const Icon = row.kind === "channel" ? Users : row.kind === "playlist" ? ListVideo : null;
   return (
@@ -89,8 +80,9 @@ function Thumb({ row }: { row: PageRow }) {
  * `added` gets the tasks the core made of it.
  */
 function useDownload(added: (tasks: ReadonlyArray<string>) => void) {
-  const s = useStore();
+  const now = useStoreNow();
   return async (link: string) => {
+    const s = now();
     try {
       // A sign-in just made on a page reaches the core first, as Explore's own Download does.
       await s.explore?.do({ _tag: "push" }).catch(() => {});
@@ -98,7 +90,7 @@ function useDownload(added: (tasks: ReadonlyArray<string>) => void) {
       const offered = plan.planned[0]?.input?.actions ?? [];
       const a = downloadCodes.flatMap((c) => offered.filter((o) => o.code === c))[0];
       if (a === undefined) return void s.toast({ key: "explore.view.notDownloadable" });
-      const sent = await s.send(a);
+      const sent = await addBeside((told) => s.send(a, [], told));
       added(sent?.added ?? []);
     } catch {
       s.toast({ key: "toast.addUnknown" });
@@ -115,7 +107,7 @@ function RowMenu({
   does: RowDoes;
   added: (tasks: ReadonlyArray<string>) => void;
 }) {
-  const s = useStore();
+  const now = useStoreNow();
   const x = useText();
   const download = useDownload(added);
   const copy = () =>
@@ -124,7 +116,7 @@ function RowMenu({
         () => true,
         () => false,
       )
-      .then((copied) => s.toast({ key: copied ? "task.linkCopied" : "task.linkNotCopied" }));
+      .then((copied) => now().toast({ key: copied ? "task.linkCopied" : "task.linkNotCopied" }));
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -269,35 +261,7 @@ function Row({
   );
 }
 
-/**
- * Calls `reread` as each task given to the answer is looked up: the core
- * matches a row to a task by its item, which a task has only from its
- * look-up, so a read before it would show the row as before. A task that
- * ends unlooked-up changes no row.
- */
-function useRereadOnLookUp(reread: () => void) {
-  const s = useStore();
-  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => {
-    if (waiting.size === 0) return;
-    const byId = new Map<string, (typeof s.tasks)[number]>(s.tasks.map((t) => [t.ref.id, t]));
-    const looked: Array<string> = [];
-    const settled: Array<string> = [];
-    for (const id of waiting) {
-      const t = byId.get(id);
-      if (t?.item !== undefined) looked.push(id);
-      else if (t && ["done", "failed", "cancelled"].includes(t.state._tag)) settled.push(id);
-    }
-    if (looked.length + settled.length === 0) return;
-    setWaiting(
-      (w) => new Set([...w].filter((id) => !looked.includes(id) && !settled.includes(id))),
-    );
-    if (looked.length) reread();
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `reread` reads the rows shown whichever render made it
-  }, [s.tasks, waiting]);
-  return (tasks: ReadonlyArray<string>) =>
-    tasks.length && setWaiting((w) => new Set([...w, ...tasks]));
-}
+const DrawnRow = memo(Row, sameRow);
 
 /**
  * A list of rows; `name` says what it lists. `reread` reads the rows again
@@ -315,11 +279,22 @@ export function Rows({
   name: string;
   reread: () => void;
 }) {
-  const added = useRereadOnLookUp(reread);
+  const waits = useRereadOnLookUp(reread);
+  // The rows keep the functions they were first given, and each calls the latest.
+  const at = useRef({ does, waits });
+  at.current = { does, waits };
+  const [calls] = useState(() => ({
+    does: {
+      open: (link) => at.current.does.open(link),
+      watch: (link) => at.current.does.watch(link),
+      original: (link) => at.current.does.original(link),
+    } satisfies RowDoes,
+    added: (tasks: ReadonlyArray<string>) => void at.current.waits(tasks),
+  }));
   return (
     <ul aria-label={name} className="divide-y">
       {rows.map((r, i) => (
-        <Row key={`${r.link} ${i}`} row={r} does={does} added={added} />
+        <DrawnRow key={`${r.link} ${i}`} row={r} {...calls} />
       ))}
     </ul>
   );

@@ -38,6 +38,7 @@ import {
   enumOf,
   nullOr,
   OwnJsonObject,
+  OwnText,
   oneOf,
   opt,
   optDescribed,
@@ -78,7 +79,7 @@ import {
   AudioCodec,
   VideoCodec,
 } from "./values.ts";
-import { AddDraft, EditDraft } from "./writes.ts";
+import { AddDraft, EditDraft, serverOk } from "./writes.ts";
 
 // ---- An offer, in Arroxy's terms.
 
@@ -252,6 +253,16 @@ export const FolderState = struct({
   need: opt(Bytes),
 });
 
+/**
+ * The profile a link gets with no pick for it, and the line that gives it,
+ * which a client offers to change where a person picked another.  `site`: the
+ * key whose record holds its site's line, which may be a part of the site it
+ * is signed in at, as YouTube Music is of YouTube.
+ */
+export const LinkLine = annotate(
+  struct({ site: SiteKey, profile: ProfileKey, from: ProfileFrom }),
+  { identifier: "LinkLine" },
+);
 // The profile an add or a draft resolved, at the version its pin reads; a
 // removed one included, which an add naming it still uses.
 export const ProfileUsed = annotate(
@@ -338,7 +349,9 @@ export const PartPick = annotate(
 // entry the question shows that the draft gives a profile, by a row or
 // `profile`, kept or not, with its verdict under that profile (`out`
 // absent: that profile keeps it) and whether its result is one the add's
-// duplicates choice skips there (`had`).  An entry the draft keeps that
+// duplicates choice skips there (`had`); and each other the question shows
+// that the draft's choices judge otherwise than its listed record says,
+// with that verdict.  An entry the draft keeps that
 // the question doesn't show counts one in its profile's group, whose count
 // is then not known, since the walk may never list it and its filters
 // judge it only then.
@@ -385,6 +398,32 @@ export const remakeNotBuilt = {
   repack: "A container that would re-encode or drop one of the file's streams",
 } as const;
 
+// What a list's choices make each of its downloads, said before any is looked
+// up: a video's picture size at most (`height`, absent for the best the site
+// has), and the codec and file format it is sure to have.  A preference the
+// site may not meet is left out, such as a codec without Convert.  `message`
+// says it all in English.
+export const Each = annotate(
+  struct({
+    kind: Kind, // video, picture or audio
+    height: opt(Schema.Int),
+    codec: opt(ConvertTarget),
+    container: opt(
+      enumOf("EachContainer", {
+        mp4: "MP4",
+        mkv: "MKV",
+        m4a: "M4A",
+        mp3: "MP3",
+        opus: "Opus",
+        flac: "FLAC",
+        wav: "WAV",
+      }),
+    ),
+    message: OwnText,
+  }),
+  { identifier: "Each" },
+);
+
 export const Planned = annotate(
   struct({
     input: opt(InputPlan),
@@ -407,6 +446,7 @@ export const Planned = annotate(
       enumOf("ActionOutcome", {
         copy: "A copy made beside the file",
         in_place: "The file remade in place, the old one sent to the trash",
+        adds: "More of what the link has, made beside the file",
         nothing: "The choices change nothing of the file",
         not_built: "A remake in place this core can't make yet",
       }),
@@ -443,6 +483,8 @@ export const Planned = annotate(
     profile: nullOr(ProfileUsed), // null: a draft of your defaults, which no profile reads
     // For a link of an add's draft: where its profile came from.
     profileFrom: opt(ProfileFrom),
+    // For a link of an add's draft: what its line gives it.
+    line: opt(LinkLine),
     // The versions it read every layer at, which `add` takes as `pin`.
     pin: Pin,
     choices: ResolvedChoices,
@@ -488,14 +530,23 @@ export const Planned = annotate(
     // for H.264, whose file is SDR.  `source`, the format the card's pick
     // takes, the target's own where the site serves it there, and `parts`,
     // what that pick takes, as `quality.formats` names it; `converts`,
-    // it isn't; `size`, what the picks come to with it, counted as `size`.
+    // it isn't, or it is above the frame-rate cap; `size`, what the picks come
+    // to with it, counted as `size`.  A card's `codec` is its file's where
+    // that isn't the cards' own, and its `frameRate` the cap it is brought
+    // down to.  Under a cap alone the cards show only where some picture is
+    // above it (`frameRate`), and `codec` is what those are made in.  `slow`:
+    // no graphics card on this computer makes it, so the processor does.
     converted: opt(
       struct({
         codec: ConvertTarget,
+        frameRate: opt(Schema.Int),
+        slow: opt(Yes),
         cards: arr(
           struct({
             height: opt(Schema.Int),
             hdr: opt(Yes),
+            codec: opt(VideoCodec),
+            frameRate: opt(Schema.Int),
             source: FormatId,
             parts: arr(PartId),
             converts: opt(Yes),
@@ -518,6 +569,12 @@ export const Planned = annotate(
     // the answer refuses for any reason but naming entries the question
     // doesn't show or a removed profile.
     screened: opt(Screened),
+    // For a list's download: what each of the list's downloads is made as,
+    // under the profile the draft's answer gives them all, else the list's.
+    // Absent where that isn't one thing: the kind takes everything a link
+    // has, the answer gives some entries other profiles, or the kind has no
+    // quality, such as images.
+    each: opt(Each),
   }),
   { identifier: "Planned" },
 );
@@ -563,4 +620,5 @@ export const PlanPayload = struct({
     PlanOffer,
     "What to plan against: a library type's sample, or one input; absent, what is known, else the sample",
   ),
+  serverOk,
 });

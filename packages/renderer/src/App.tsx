@@ -1,5 +1,6 @@
 // The window: the sidebar's screens and its Coming group, the screen shown, and the toasts.
 // Theme, zoom and direction follow the device's preferences and language.
+import { pathInBrief } from "@/components/coded";
 import { CrashGuard } from "@/components/crash-guard";
 import {
   lazy,
@@ -30,12 +31,12 @@ import { Mark } from "@/components/hint";
 import { Spinner } from "@/components/ui/spinner";
 import { Toaster } from "@/components/ui/sonner";
 import type { PaneShown } from "@/components/pane";
-import { Split } from "@/components/split";
+import { paneMin, Split } from "@/components/split";
 import { Bar } from "@/components/task-bits";
 import { EditPane } from "@/screens/profiles/EditPane";
 import { useEditHost } from "@/screens/profiles/useEditHost";
 import { EditLayerCtx } from "@/view/editLayer";
-import { MOBILE_BREAKPOINT, useIsMobile } from "@/hooks/use-mobile";
+import { MOBILE_BREAKPOINT, useIsMobile, useNarrower } from "@/hooks/use-mobile";
 import { type Action, StoreProvider, type Toast, useAdds, useNamedTasks, useStore } from "@/store";
 import { dirOf, useText } from "@/i18n";
 import { useTranslation } from "react-i18next";
@@ -44,6 +45,7 @@ import { QueueScreen } from "@/screens/queue/QueueScreen";
 import { ProfilesScreen } from "@/screens/profiles/ProfilesScreen";
 import { SettingsScreen } from "@/screens/settings/SettingsScreen";
 import { SignInsScreen } from "@/screens/signins/SignInsScreen";
+import { pageMin } from "@/screens/explore/DownloadsPanel";
 import { ExploreScreen } from "@/screens/explore/ExploreScreen";
 import { ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
 import { AgentsScreen } from "@/screens/agents/AgentsScreen";
@@ -68,11 +70,11 @@ import { useAct, useActionText } from "@/view/action";
 import { PickProvider } from "@/view/pick";
 import { PinsProvider } from "@/view/pins";
 import { bytesText } from "@/view/task";
-import { isFinishing } from "@arroxy/client/status";
 import { SaidLines, ToastPlace, toastDuration } from "@/view/said";
 import { LAYER_PAD, ToastButtonRow } from "@/components/toast-parts";
 import { useLineText } from "@/view/refused";
 import type { ExploreToasts } from "@arroxy/client/explore";
+import type { Refused } from "@/view/layer";
 import {
   type At,
   FeedbackCtx,
@@ -85,9 +87,10 @@ import {
   shownKey,
   type Screen,
 } from "@/view/nav";
-import { MainFeet, useMainFootHeight } from "@/components/main-foot";
+import { MainFeet, useMainEdgeWidth, useMainFootHeight } from "@/components/main-foot";
 import { useMenu } from "@/useMenu";
 import { useZoomKeys } from "@/zoomKeys";
+import { addBeside, putPanel, useDownloadsPanel } from "@/view/downloadsPanel";
 import { paintText, sidebarWidth } from "@/view/text";
 import { paintColours, rememberShown, useGlass } from "@/view/theme";
 import { paintZoom } from "@/view/zoom";
@@ -192,7 +195,6 @@ function FirstStartWindow({ children }: { children: ReactNode }) {
   const where = { "--toast-start": "1rem" } as CSSProperties;
   return (
     <div className="flex h-screen flex-col" style={where}>
-      <TopStrip />
       {/* The window's main landmark, as the frame's is for every other screen; the toasts
           stay outside it, as they do there. */}
       <main className="min-h-0 flex-1">{children}</main>
@@ -206,9 +208,8 @@ function FirstStartWindow({ children }: { children: ReactNode }) {
  * runs.  Its words say what the queue does, as the core says it (`waiting`):
  * Paused while the queue is paused or all that is left is, by Pause
  * downloads or by its own button, the sizes alone while all that is left
- * waits and some of it on you, Finishing with their size alone once the
- * bytes it counts are all in and only the rest is left
- * (`isFinishing`), and Downloading otherwise; then the downloads' sizes,
+ * waits and some of it on you, Finishing with their size alone once
+ * nothing is left to download, and Downloading otherwise; then the downloads' sizes,
  * and how many it leaves out for theirs.  How long is left has a line of
  * its own, as the sidebar is too narrow for both.  Its bar says
  * how far the work is (`share`), which follows them.
@@ -223,7 +224,7 @@ function QueueFigure() {
       ? "paused"
       : s.queue.waiting === "you"
         ? undefined
-        : isFinishing(p)
+        : p.finishing
           ? "finishing"
           : "downloading";
   const known = p.done !== undefined && p.total !== undefined && p.total > 0;
@@ -380,7 +381,14 @@ function Frame({
   // the paste bar; opening a download's details takes the pane's place, and
   // the pane closes.
   const [pasteShows, setPasteShows] = useState<PasteShows>();
-  const [pasteWriting, setPasteWriting] = useState(false);
+  const [pasteWriting, setPasteWriting] = useState<{ writing: boolean; refused?: Refused }>({
+    writing: false,
+  });
+  const setWriting = useCallback(
+    (writing: boolean, refused?: Refused) =>
+      setPasteWriting({ writing, ...(refused && { refused }) }),
+    [],
+  );
   const [thisSlot, setThisSlot] = useState<HTMLElement | null>(null);
   const [thisForm, setThisForm] = useState<PaneShown>({ page: false, back: "", top: undefined });
   // The feedback form in the side pane, beside any screen and kept open
@@ -502,6 +510,23 @@ function Frame({
     }),
     [goBackOpen],
   );
+  // On Explore, what a download's row opens shows in its Downloads panel, which the opening brings
+  // out; hidden again, the panel keeps it. Anything else opens beside the screen, as everywhere.
+  const onExplore = screen === "explore" && s.explore !== undefined;
+  // An add begun on Explore's page itself, such as its link's own menu, or a download the page
+  // asked for.  Heard on every screen: it comes once the sign-ins reached the core, and the person
+  // may have left Explore by then.
+  const { explore } = s;
+  const sends = useRef(s.send);
+  sends.current = s.send;
+  useEffect(
+    () =>
+      explore?.onAdd((call) => {
+        const a = { code: "download", call } as Action;
+        void addBeside((told) => sends.current(a, [], told));
+      }),
+    [explore],
+  );
   const actionPane = useMemo(
     () => ({
       shown: actionShown,
@@ -514,9 +539,10 @@ function Frame({
         setGoBackOpen(false);
         setNotesOpen(false);
         setActionShown(a);
+        if (onExplore) putPanel({ open: true });
       },
     }),
-    [actionShown],
+    [actionShown, onExplore],
   );
   // The editor of a profile or your defaults covers the side pane, whatever it shows, which
   // stays as it is under it; anything that takes the side pane after the editor opened ends it.
@@ -524,6 +550,9 @@ function Frame({
   const paneAtOpen = useRef(paneNow);
   const edit = useEditHost(() => {
     paneAtOpen.current = paneNow;
+    // Over a download's details, it shows where they are.
+    if (onExplore && (selected !== undefined || actionShown !== undefined))
+      putPanel({ open: true });
   });
   const dismissEdit = edit.dismiss;
   useEffect(() => {
@@ -563,6 +592,7 @@ function Frame({
       setNotesOpen(false);
       setActionShown(undefined);
     }
+    if (id !== undefined && onExplore) putPanel({ open: true });
     setSelected(id);
     setOwner(screen);
     setSteps(
@@ -667,6 +697,126 @@ function Frame({
   useEffect(() => {
     sideOpen.current = sideShows;
   });
+  const sideLabel = edit.shown
+    ? x.t("profiles.editLabel")
+    : feedbackOpen
+      ? x.t("feedback.title")
+      : importOpen
+        ? x.t("upgradeImport.title")
+        : goBackOpen
+          ? x.t("goBack.title")
+          : notesOpen
+            ? x.t("whatsNew.title")
+            : actionShown
+              ? x.t(actionShown.result ? "actionPane.label" : "speedPane.label")
+              : !picked && pasteShows
+                ? x.t(
+                    pasteShows === "several"
+                      ? "several.title"
+                      : pasteShows === "paste"
+                        ? "pastePane.label"
+                        : "add.choicesLabel",
+                  )
+                : picked && paneName(picked)
+                  ? x.t(paneName(picked)!.key, paneName(picked)!.values)
+                  : x.t("details.label");
+  const closeSide = () => {
+    setFeedbackOpen(false);
+    setImportOpen(false);
+    setGoBackOpen(false);
+    setNotesOpen(false);
+    setActionShown(undefined);
+    setPasteShows(undefined);
+    select(undefined);
+  };
+  const side = !sideShows ? null : (
+    <>
+      {/* Under the editor, the pane it covers stays as it is, out of reach. */}
+      <div className={edit.shown ? "hidden" : "contents"} inert={edit.shown !== undefined}>
+        {/* A pane's own close is in what failed, so its message closes it. */}
+        <CrashGuard
+          part={
+            feedbackOpen
+              ? "pane:feedback"
+              : importOpen
+                ? "pane:import"
+                : goBackOpen
+                  ? "pane:goBack"
+                  : notesOpen
+                    ? "pane:notes"
+                    : actionShown
+                      ? "pane:action"
+                      : picked || reading
+                        ? "pane:details"
+                        : "pane:paste"
+          }
+          {...(picked ? { at: picked.ref.id } : {})}
+          feedback={!feedbackOpen}
+          close={closeSide}
+        >
+          {feedbackOpen ? (
+            <Feedback form={form} onClose={() => setFeedbackOpen(false)} />
+          ) : importOpen ? (
+            <UpgradeImport onClose={() => setImportOpen(false)} />
+          ) : goBackOpen ? (
+            <GoBack onClose={() => setGoBackOpen(false)} />
+          ) : notesOpen ? (
+            <WhatsNew onClose={() => setNotesOpen(false)} />
+          ) : actionShown?.result ? (
+            <ActionPane
+              key={shownKey(actionShown)}
+              action={actionShown.action}
+              result={actionShown.result}
+              onClose={() => setActionShown(undefined)}
+            />
+          ) : actionShown ? (
+            <SpeedPane
+              key={shownKey(actionShown)}
+              action={actionShown.action}
+              // Its field can take focus once the pane shows.
+              shown={edit.shown === undefined}
+              onClose={() => setActionShown(undefined)}
+            />
+          ) : picked ? (
+            <TaskDetails
+              key={picked.ref.id}
+              t={picked}
+              onClose={() => select(undefined)}
+              step={step}
+              onAnswered={answered}
+              came={steps?.came}
+              newLink={
+                // Its field can take focus once the pane shows.
+                ledTo?.newLink && edit.shown === undefined ? ledTo : undefined
+              }
+              atRow={ledTo?.row && ledTo}
+            />
+          ) : reading ? (
+            <DetailsReading onClose={() => select(undefined)} />
+          ) : pasteShows && screen === "queue" ? (
+            <PastePaneSlot setSlot={setThisSlot} setForm={setThisForm} />
+          ) : null}
+        </CrashGuard>
+      </div>
+      {edit.shown ? (
+        <CrashGuard part="pane:edit" close={edit.dismiss}>
+          <EditPane
+            target={edit.shown.target}
+            at={edit.shown.at}
+            onClose={edit.close}
+            onLeave={edit.dismiss}
+          />
+        </CrashGuard>
+      ) : null}
+    </>
+  );
+  const ofDownload = picked !== undefined || reading || actionShown !== undefined;
+  const inPanel = onExplore && ofDownload;
+  // Where the sidebar, the page and the panel don't all fit, the sidebar folds to its icons while
+  // the panel shows.
+  const panelShows = useDownloadsPanel().open === true && onExplore;
+  const crowded = useNarrower(parseFloat(sidebarWidth(s.prefs.textSize)) + pageMin + paneMin);
+  const folded = panelShows && crowded;
 
   return (
     <EditLayerCtx.Provider value={edit.open}>
@@ -678,8 +828,10 @@ function Frame({
                 <SidebarProvider
                   noSheet
                   className="h-svh"
-                  open={open}
+                  open={open && !folded}
                   onOpenChange={(o) => {
+                    // The one asked for last shows.
+                    if (o && folded) putPanel({ open: false });
                     setOpen(o);
                     keepSidebar(o);
                   }}
@@ -753,40 +905,13 @@ function Frame({
                             hide: hidePaste,
                             slot: thisSlot,
                             form: thisForm,
-                            writing: pasteWriting,
-                            setWriting: setPasteWriting,
+                            writing: pasteWriting.writing,
+                            refused: pasteWriting.refused,
+                            setWriting,
                           }}
                         >
                           <Split
-                            label={
-                              edit.shown
-                                ? x.t("profiles.editLabel")
-                                : feedbackOpen
-                                  ? x.t("feedback.title")
-                                  : importOpen
-                                    ? x.t("upgradeImport.title")
-                                    : goBackOpen
-                                      ? x.t("goBack.title")
-                                      : notesOpen
-                                        ? x.t("whatsNew.title")
-                                        : actionShown
-                                          ? x.t(
-                                              actionShown.result
-                                                ? "actionPane.label"
-                                                : "speedPane.label",
-                                            )
-                                          : !picked && pasteShows
-                                            ? x.t(
-                                                pasteShows === "several"
-                                                  ? "several.title"
-                                                  : pasteShows === "paste"
-                                                    ? "pastePane.label"
-                                                    : "add.choicesLabel",
-                                              )
-                                            : picked && paneName(picked)
-                                              ? x.t(paneName(picked)!.key, paneName(picked)!.values)
-                                              : x.t("details.label")
-                            }
+                            label={sideLabel}
                             back={x.t("pane.backTo", {
                               screen: x.t(`nav.${screen === "scenarios" ? "queue" : screen}`),
                             })}
@@ -808,7 +933,19 @@ function Frame({
                                     search={at.search === true}
                                   />
                                 ) : screen === "explore" ? (
-                                  <ExploreScreen />
+                                  <ExploreScreen
+                                    downloads={{
+                                      selected,
+                                      onSelect: select,
+                                      side: inPanel ? side : null,
+                                      yields: sideShows && !inPanel,
+                                      closeOther: () => {
+                                        if (edit.shown) edit.close();
+                                        closeSide();
+                                      },
+                                      label: sideLabel,
+                                    }}
+                                  />
                                 ) : screen === "agents" ? (
                                   <AgentsScreen />
                                 ) : screen === "coming" ? (
@@ -827,110 +964,13 @@ function Frame({
                                     // Asked for a place in it again, it opens there again.
                                     key={at.settings && `${at.settings} ${visit}`}
                                     at={at.settings}
+                                    lines={at.lines}
+                                    from={at.from}
                                   />
                                 )}
                               </CrashGuard>
                             }
-                            side={
-                              !sideShows ? null : (
-                                <>
-                                  {/* Under the editor, the pane it covers stays as it is, out of reach. */}
-                                  <div
-                                    className={edit.shown ? "hidden" : "contents"}
-                                    inert={edit.shown !== undefined}
-                                  >
-                                    {/* A pane's own close is in what failed, so its message closes it. */}
-                                    <CrashGuard
-                                      part={
-                                        feedbackOpen
-                                          ? "pane:feedback"
-                                          : importOpen
-                                            ? "pane:import"
-                                            : goBackOpen
-                                              ? "pane:goBack"
-                                              : notesOpen
-                                                ? "pane:notes"
-                                                : actionShown
-                                                  ? "pane:action"
-                                                  : picked || reading
-                                                    ? "pane:details"
-                                                    : "pane:paste"
-                                      }
-                                      {...(picked ? { at: picked.ref.id } : {})}
-                                      feedback={!feedbackOpen}
-                                      close={() => {
-                                        setFeedbackOpen(false);
-                                        setImportOpen(false);
-                                        setGoBackOpen(false);
-                                        setNotesOpen(false);
-                                        setActionShown(undefined);
-                                        setPasteShows(undefined);
-                                        select(undefined);
-                                      }}
-                                    >
-                                      {feedbackOpen ? (
-                                        <Feedback
-                                          form={form}
-                                          onClose={() => setFeedbackOpen(false)}
-                                        />
-                                      ) : importOpen ? (
-                                        <UpgradeImport onClose={() => setImportOpen(false)} />
-                                      ) : goBackOpen ? (
-                                        <GoBack onClose={() => setGoBackOpen(false)} />
-                                      ) : notesOpen ? (
-                                        <WhatsNew onClose={() => setNotesOpen(false)} />
-                                      ) : actionShown?.result ? (
-                                        <ActionPane
-                                          key={shownKey(actionShown)}
-                                          action={actionShown.action}
-                                          result={actionShown.result}
-                                          onClose={() => setActionShown(undefined)}
-                                        />
-                                      ) : actionShown ? (
-                                        <SpeedPane
-                                          key={shownKey(actionShown)}
-                                          action={actionShown.action}
-                                          onClose={() => setActionShown(undefined)}
-                                        />
-                                      ) : picked ? (
-                                        <TaskDetails
-                                          key={picked.ref.id}
-                                          t={picked}
-                                          onClose={() => select(undefined)}
-                                          step={step}
-                                          onAnswered={answered}
-                                          came={steps?.came}
-                                          newLink={
-                                            // Its field can take focus once the pane shows.
-                                            ledTo?.newLink && edit.shown === undefined
-                                              ? ledTo
-                                              : undefined
-                                          }
-                                          atRow={ledTo?.row && ledTo}
-                                        />
-                                      ) : reading ? (
-                                        <DetailsReading onClose={() => select(undefined)} />
-                                      ) : pasteShows && screen === "queue" ? (
-                                        <PastePaneSlot
-                                          setSlot={setThisSlot}
-                                          setForm={setThisForm}
-                                        />
-                                      ) : null}
-                                    </CrashGuard>
-                                  </div>
-                                  {edit.shown ? (
-                                    <CrashGuard part="pane:edit" close={edit.dismiss}>
-                                      <EditPane
-                                        target={edit.shown.target}
-                                        at={edit.shown.at}
-                                        onClose={edit.close}
-                                        onLeave={edit.dismiss}
-                                      />
-                                    </CrashGuard>
-                                  ) : null}
-                                </>
-                              )
-                            }
+                            side={inPanel ? null : side}
                           />
                         </PastePaneContext.Provider>
                       )}
@@ -973,6 +1013,7 @@ function useToastButtons(t: Toast): ReadonlyArray<ToastButton> {
         );
   return [
     ...(t.show ? [{ id: "show", label: x.t("common.show"), run: () => t.show?.() }] : []),
+    ...(t.also ? [{ id: "also", label: x.t(t.also.key), run: () => t.also?.run() }] : []),
     ...(t.undo ? [{ id: "undo", label: x.t("common.undo"), run: () => t.undo?.() }] : []),
     ...(actions ?? []).map((a, i) => ({
       id: `${a.code}${i}`,
@@ -1036,15 +1077,21 @@ const toastText = (
   x: ReturnType<typeof useText>,
   t: Toast,
   line: ReturnType<typeof useLineText>,
+  /** With a long path whole, for the message's hint; else as `pathInBrief` says it. */
+  whole = false,
 ): string => {
-  if (t.heading) return line(t.heading);
-  const path = t.values?.["path"];
-  return String(
-    x.t(t.key, {
-      ...t.values,
-      ...(typeof path === "string" ? { path: x.name.homeShort(path) } : {}),
-    }),
-  );
+  const inWords = (params: unknown) => {
+    const path = (params as { readonly path?: unknown } | undefined)?.path;
+    if (typeof path !== "string") return {};
+    const short = x.name.homeShort(path);
+    const brief = pathInBrief(short);
+    return { path: whole && brief !== short ? path : brief };
+  };
+  if (t.heading) {
+    const { params } = t.heading;
+    return line(params ? { ...t.heading, params: { ...params, ...inWords(params) } } : t.heading);
+  }
+  return String(x.t(t.key, { ...t.values, ...inWords(t.values) }));
 };
 
 /**
@@ -1089,12 +1136,14 @@ function Toasts({ over }: { over: boolean }) {
       const gone = () => {
         if (onWindow.current.delete(t.id)) now.current.dismiss(t.id);
       };
-      showToast(toastText(x, t, line), {
+      const [words, whole] = [toastText(x, t, line), toastText(x, t, line, true)];
+      showToast(words === whole ? words : <span title={whole}>{words}</span>, {
         id: t.id,
         description: t.lines?.length ? <SaidLines lines={t.lines} /> : undefined,
         duration: Math.max(1000, endOf(t) - Date.now()),
         closeButton: true,
-        action: t.actions?.length || t.undo || t.show ? <ToastButtons toast={t} /> : undefined,
+        action:
+          t.actions?.length || t.undo || t.show || t.also ? <ToastButtons toast={t} /> : undefined,
         onDismiss: gone,
         onAutoClose: gone,
       });
@@ -1106,7 +1155,11 @@ function Toasts({ over }: { over: boolean }) {
   // Above whatever sits at the main area's foot, by its height; the layer over Explore's page
   // takes its place from the stack's box, so it rises the same.
   const foot = useMainFootHeight();
-  const place = { [start]: "var(--toast-start)", bottom: `calc(${foot}px + 1rem)` };
+  const edge = useMainEdgeWidth();
+  const place = {
+    [start]: `calc(var(--toast-start) + ${edge}px)`,
+    bottom: `calc(${foot}px + 1rem)`,
+  };
   const stack = useRef<HTMLDivElement>(null);
   return (
     <>
@@ -1209,6 +1262,7 @@ function LayerToasts({
       text: toastText(x, t, line),
       lines: (t.lines ?? []).map((l) => ({
         text: line(l),
+        ...(l.names === undefined ? {} : { names: l.names }),
         ...(l.about === undefined ? {} : { about: x.name.homeShort(l.about) }),
       })),
       buttons: b.map(({ id, label }) => ({ id, label })),

@@ -41,7 +41,9 @@
 //   5/<file>/from-<version>      an older release's saved database opened by
 //                                the candidate's package; 5/none-older when
 //                                the candidate's commit holds none
-//   6/<label>, 6/<label>/call, 7/mutants
+//   6/<label>, 6/<label>/call
+//   7/mutants                    in older records only: the report of the full
+//                                mutation run, which no step asks for now
 //   round/<system>               the round with the real app there
 //                                (`round.ts`), when the header asks for it
 //   repeat/<n>/<cause>           a red result set aside, so its check runs
@@ -93,8 +95,8 @@ export type Phase = "started" | "ended" | "final";
 
 /**
  * A row's verdict: `green` or `red`; `passed_over` for a run that
- * gives no verdict (`judge.ts`, `github.ts`), and for a `repeat/`, `unsteady/` or `race/` row; `read` for Stryker's report,
- * never gated; `none_older` where nothing older exists to test;
+ * gives no verdict (`judge.ts`, `github.ts`), and for a `repeat/`, `unsteady/` or `race/` row; `read` for what is
+ * only noted, such as an unsteady failure that needn't hold the release; `none_older` where nothing older exists to test;
  * `known_issue` for a real-site failure, or a file Defender flags, the
  * maintainer ships with;
  * `not_provable` for what a dry run can't test and release day does (the
@@ -152,6 +154,8 @@ export interface Header {
   readonly branch?: string;
   /** The tree of a release's parent cut, proved the cut's way against the candidate's parent. */
   readonly parentTree?: string;
+  /** What a release ships behind (`behind.ts`), and the reason `gate open` was given for it. */
+  readonly behind?: { readonly said: string; readonly despite: string };
   readonly number: number;
   readonly dryRun: boolean;
   /**
@@ -256,6 +260,7 @@ export const newRecord = (h: Header): string =>
     `dry_run: ${h.dryRun}`,
     ...(h.asks === undefined ? [] : [`asks: ${h.asks.join(", ")}`]),
     ...(h.branch === undefined ? [] : [`branch: ${h.branch}`]),
+    ...(h.behind === undefined ? [] : [`behind: ${h.behind.said}`, `despite: ${h.behind.despite}`]),
     `runner: ${h.runner}`,
     `opened: ${h.opened}`,
     "---",
@@ -307,6 +312,9 @@ export const parseRecord = (text: string): Record => {
       : {}),
     ...(fields.has("parent_tree") ? { parentTree: field("parent_tree") } : {}),
     ...(fields.has("branch") ? { branch: field("branch") } : {}),
+    ...(fields.has("behind")
+      ? { behind: { said: field("behind"), despite: field("despite") } }
+      : {}),
     number: Number(field("number")),
     dryRun: field("dry_run") === "true",
     ...(fields.has("asks") ? { asks: field("asks").split(", ") } : {}),
@@ -1036,7 +1044,6 @@ export const standing = (
             ),
     },
     { step: "6", items: [real("signed-in"), real("anonymous")] },
-    { step: "7", items: [item("7/mutants")] },
     { step: "8", items: perPackage("8", (p) => [item(`8/${p.file}`)]) },
     ...(asked.length === 0 ? [] : [{ step: "asked", items: asked }]),
   ];

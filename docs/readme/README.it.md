@@ -1,8 +1,8 @@
-<!-- Translated from README.md at 9197323828a535cb287cbe2ce53d75b0b4ca755d. -->
+<!-- Translated from README.md at b98f1530c4459d39c567eb7cf01824238b42a817. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-c66ae84cdf.jpg" alt="Arroxy. Incolla un link, o semplicemente naviga. Un link incollato a un video di una playlist, con la scelta tra il video e tutta la playlist, accanto a Esplora aperto sulla pagina di un canale" width="1200">
+<img src="../../build/banners/en-f6c800798b.jpg" alt="Arroxy. Incolla un link, o semplicemente naviga. Un link incollato a un video di una playlist, con la scelta tra il video e tutta la playlist, accanto a Esplora aperto sulla pagina di un canale" width="1200">
 
 # Arroxy
 
@@ -73,17 +73,17 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
   <img src="it/several-dark.webp" alt="Quattro link incollati insieme: quattro video di un canale analizzati e selezionati, un solo profilo per tutti e il pulsante Scarica 4">
   </p>
 
-- **Naviga dentro l'app.** Esplora è un browser integrato: apri una pagina e scaricala con un clic.
+- **Naviga dentro l'app.** Esplora è un browser integrato: apri una pagina e scaricala con un clic. I tuoi download compaiono in un pannello accanto alla pagina.
 
   <p>
   <img src="it/explore-dark.webp" alt="Esplora sulla pagina Video di un canale, con il pulsante Scarica accanto all'indirizzo">
   </p>
 
 - **Accedi una volta sola** per scaricare ciò che il tuo account può vedere, come i video privati. Arroxy può prendere l'accesso da un browser che usi, da un file di cookie o da Esplora. Un sito può limitare o bannare un account che scarica molto, quindi è più prudente accedere con un account secondario.
-- **Salva le tue preferenze in un profilo**: video o solo audio, qualità, formato, cartella. Scegli un profilo per ogni download o imposta le tue opzioni predefinite.
+- **Salva le tue preferenze in un profilo**: video o solo audio, qualità, formato, cartella. Scegli un profilo per ogni download o imposta le tue opzioni predefinite. **Solo stavolta**, accanto al profilo, cambia un'opzione per ciò che stai aggiungendo adesso e lascia il profilo com'è.
 
   <p>
-  <img src="it/profiles-dark.webp" alt="La scelta del profilo nella barra di aggiunta: i profili video, alcuni per TV, e le modifiche valide solo per questo download">
+  <img src="it/profiles-dark.webp" alt="La scelta del profilo nella barra di aggiunta: i profili in colonne, per i video, per le TV e per solo audio, solo sottotitoli o solo immagini">
   </p>
 
   <p>
@@ -168,23 +168,23 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
   <img src="it/codec-dark.webp" alt="Le opzioni dell'immagine del profilo Video 1080p: H.265 scelto come codec video, l'opzione «Converti se il sito non lo offre» attivata, e qualità e velocità di conversione">
   </p>
 
-  **In Impostazioni › Download:** per ogni download, a meno che il suo profilo non preveda altro.
+  **In Impostazioni › Video e audio:** per ogni download, a meno che il suo profilo non preveda altro.
 
   <p>
-  <img src="it/encoding-dark.webp" alt="La sezione Download delle impostazioni, con le opzioni dell'immagine per tutti i download: H.265 scelto come codec video, l'opzione «Converti se il sito non lo offre» attivata, e qualità e velocità di conversione">
+  <img src="it/encoding-dark.webp" alt="La sezione Video e audio delle impostazioni, con le opzioni dell'immagine per tutti i download: H.265 scelto come codec video, l'opzione «Converti se il sito non lo offre» attivata, e qualità e velocità di conversione">
   </p>
 
   </details>
 
 - **Più lingue audio in un solo file**, ognuna nella sua traccia; se non cambi nulla, la tua lingua, altrimenti l'originale. Le tracce doppiate con IA e le audiodescrizioni vengono scartate, a meno che tu non le chieda.
 - **Video che fa parte di un elenco**: Arroxy ti chiede se vuoi solo quel video o tutto l'elenco.
-- **Filtri per gli elenchi**: tieni solo i contenuti di un certo periodo, di una certa durata, dimensione o lingua, escludi le dirette o tieni solo quelle, oppure prendi solo i primi contenuti che non hai ancora.
+- **Filtri per gli elenchi**: tieni solo i contenuti di un certo periodo, di una certa durata o lingua, escludi le dirette o tieni solo quelle, oppure prendi solo i primi contenuti che non hai ancora.
 
   <p>
-  <img src="it/filters-dark.webp" alt="La domanda di una playlist con le opzioni dell'elenco aperte: durata, data, visualizzazioni, quali schede del canale, le parti da conservare e la dimensione">
+  <img src="it/filters-dark.webp" alt="La domanda di una playlist con le opzioni dell'elenco aperte: durata, data, visualizzazioni, quali schede del canale e le parti da conservare">
   </p>
 
-- **Un profilo ricordato per ogni sito**, come Solo audio per un sito di musica.
+- **Il profilo giusto per ogni link**: musica e podcast vengono scaricati come audio, le immagini come file di immagine, un sito riceve il profilo che gli assegni e tutti gli altri link quello che usi di solito. **Impostazioni › Profili per i link** mostra quale profilo riceve ogni link, e lì puoi cambiarlo; se hai usato Arroxy prima della versione 1.3, attiva lì questa funzione.
 - **Accessi scelti sito per sito**: da dove viene l'accesso (un profilo del browser, un file di cookie o Esplora) e quando si usa: solo quando richiesto, anche per un file migliore o per ogni download.
 
   <p>
@@ -231,7 +231,9 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 
 - Naviga su YouTube o su qualsiasi sito dentro Arroxy e scarica con il tuo profilo il video, l'elenco o il canale in cui ti trovi; con la freccia accanto a **Scarica** scegli un altro profilo.
 - Fai clic destro su un link della pagina per scaricarlo.
+- I tuoi download in un pannello accanto alla pagina, a destra o a sinistra, oppure sovrapposto alla pagina.
 - La barra degli indirizzi apre un indirizzo web o fa una ricerca, con il motore di ricerca che preferisci.
+- Regola lo zoom di una pagina dal 25 al 500%, direttamente nella barra degli strumenti.
 - Vedi e rimuovi i cookie di Esplora sito per sito.
 - Con **Blocca pubblicità** togli gli annunci dalle sue pagine con un clic (all'inizio è disattivato).
 - I download avviati dalle pagine stesse passano da Arroxy e arrivano nelle tue cartelle, ed Esplora segue le impostazioni di connessione di Arroxy.
@@ -245,6 +247,7 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 - Fino a 8K, con la frequenza dei fotogrammi più alta, e in HDR se lo preferisci.
 - **Scegli la qualità**: tutte le dimensioni offerte per un video, per risoluzione e codec, SDR e HDR, con la scelta del tuo profilo evidenziata, e **Perché questa scelta?** per vedere che cosa l'ha determinata.
 - MP4, MKV o WebM, senza conversione quando il sito offre il codec.
+- **La frequenza fotogrammi massima che vuoi**: se un sito ne ha solo una più alta, Arroxy può abbassarla alla tua, in un nuovo download o in uno già completato.
 - Qualità e velocità di conversione espresse in parole semplici, con il processore o la scheda grafica (NVIDIA, Intel, AMD, Apple).
 - I formati sono segnalati per quello che sono davvero: risoluzione aumentata con IA, bitrate migliorato, danneggiato o con filigrana. I formati con risoluzione aumentata con IA vengono scartati finché ce n'è un altro adatto.
 - Un avviso quando, accedendo, avresti una qualità migliore o il file originale.
@@ -265,10 +268,12 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 <summary><strong>📝 Sottotitoli ed extra</strong></summary>
 
 - Sottotitoli in SRT, WebVTT, ASS o LRC, scritti da persone o automatici, in tutte le lingue disponibili per il video, oppure le tracce precise che selezioni.
-- Dentro il video, accanto al video o in una cartella sottotitoli; **Solo sottotitoli** scarica soltanto quelli.
+- **Dove vanno i sottotitoli**: dentro il video, in file separati (accanto al video o in una cartella sottotitoli) o in entrambi i modi. **Solo sottotitoli** scarica soltanto quelli.
+- **Riproduci con i sottotitoli attivi**: così la maggior parte dei lettori mostra automaticamente la prima lingua presente nel video.
 - **SponsorBlock**: lascia nel video sponsor, introduzioni e altre parti, contrassegnale come capitoli o tagliale.
 - Una parte di un video: scegli i capitoli su una timeline o digita inizio e fine; taglia al fotogramma chiave più vicino, oppure nei punti esatti.
 - Tag, capitoli e copertina scritti nel file; miniatura e descrizione come file a parte, se le vuoi.
+- **Testo del brano**, se lo attivi: dal sito stesso del brano, se ce l'ha, altrimenti viene cercato su [lrclib.net](https://lrclib.net); finisce nei tag del brano e in un file `.lrc` accanto al brano. **Ottieni il testo del brano da lrclib.net** lo aggiunge a un brano che hai già.
 - Un file playlist (`.m3u`) accanto ai download di un elenco.
 
 </details>
@@ -312,15 +317,16 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 
 - Metti in pausa, riprendi, avvia ora, rimetti in coda, riprova e annulla; oppure metti in pausa tutti i download insieme.
 - Cerca tra i tuoi download e mostrali tutti, oppure solo quelli da gestire, quelli in corso, quelli completati o quelli annullati; filtrali per sito, per tipo o per data di fine.
-- Riquadri o, in una finestra larga, una tabella: scegli le colonne, spostale, ridimensionale e ordina per dimensione, nome o data.
-- Seleziona più download e gestiscili insieme.
+- Riquadri o, in una finestra larga, una tabella: scegli le colonne, spostale, ridimensionale e ordina per nome, dimensione, qualità, canale, sito o data.
+- Seleziona più download e gestiscili insieme, ad esempio per cambiare la cartella di quelli non ancora iniziati.
 - Aggiungi senza avviare.
 - Avvia i download all'ora che preferisci, ad esempio di notte, e lascia che il computer vada in sospensione quando sono completati.
 - Imposta un limite di velocità specifico per un singolo download o per un'intera playlist.
 - I dettagli di ogni download: i file, le opzioni (che puoi cambiare finché è in attesa) e i passaggi.
+- La dimensione esatta prima che un download inizi, nella tabella, ogni volta che il sito la indica.
 - Quanto tempo manca, per ogni download e per tutti insieme.
 - Per ogni attesa è indicato il motivo: uno slot di download libero, la connessione, un'unità piena o non connessa, un sito che chiede di rallentare, un accesso.
-- Riprova da solo, aspettando ogni volta un po' di più.
+- Riprova da solo, aspettando ogni volta un po' di più, e smette dopo un giorno di tentativi falliti allo stesso modo, o prima se gli altri download del sito funzionano; scegli tu per quanto tempo riprova.
 - I download bloccati per lo stesso motivo condividono una riga, con un solo pulsante per tutti; quelli non riusciti si riprovano con un clic.
 - **Segnala questo problema**, su un download non riuscito, apre il modulo di feedback, dove quel download è già indicato; non serve un account.
 - **Download contemporanei**, **Link analizzati contemporaneamente** e **Conversioni contemporanee**, un **Limite di velocità** per tutti i download insieme e **Riduci il carico sui siti** per distanziare le richieste a un sito.
@@ -350,7 +356,8 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 <details>
 <summary><strong>🌐 Siti</strong></summary>
 
-- Migliaia di siti, quelli elencati da [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) e [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), con una gestione dedicata per YouTube, Bandcamp, Bluesky, DeviantArt, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo e X.
+- Migliaia di siti, quelli elencati da [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) e [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), con una gestione dedicata per YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo e X.
+- **Le immagini di un post di Facebook**, tutte, oppure una sola foto dal suo link. Gli album e i profili interi non funzionano ancora.
 - Un video incorporato in una pagina web: incolla la pagina, ottieni il video.
 - Gli elementi di tracciamento vengono tolti dai link.
 - Quando un sito dice di no, Arroxy spiega il perché in parole semplici: blocco nel tuo paese, protezione dalla copia, verifica dell'età, contenuto riservato ai membri o rimosso.
@@ -363,7 +370,8 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 - Connessione come questo computer, diretta o tramite proxy (HTTP, HTTPS o SOCKS5).
 - 16 lingue, quella del tuo sistema se non ne scegli un'altra; tema chiaro, scuro o come il sistema; testo e controlli della dimensione che preferisci.
 - Ricerca nelle impostazioni e un modo per ripristinare quelle originali di Arroxy su questo dispositivo.
-- Le novità dopo un aggiornamento, comprese quelle delle versioni che hai saltato; gli strumenti si aggiornano senza una nuova versione di Arroxy, dopo un controllo della firma di Arroxy.
+- **Una pagina di log**: che cosa non è riuscito, che cosa ha aspettato Arroxy e quali strumenti ha installato, quindi puoi pubblicarne una riga così com'è. Cita i siti, ma nessun titolo o link.
+- Le novità prima e dopo un aggiornamento, comprese quelle delle versioni che hai saltato; gli strumenti si aggiornano senza una nuova versione di Arroxy, dopo un controllo della firma di Arroxy.
 
 </details>
 
@@ -516,7 +524,7 @@ Il tuo agente può usare Arroxy su Windows, macOS e Linux.
   ```
 
   Con il Flatpak o un'AppImage che hai scaricato da te, che non aggiungono il comando `arroxy`, fai invece clic su **Copia prompt** nella schermata **Agenti** di Arroxy e incolla quel prompt.
-- **Claude Desktop** (Windows e macOS), **VS Code**, **LM Studio**, **Grok Build** o **Kiro**: apri **Agenti** in Arroxy e fai clic sul pulsante corrispondente. L'app si apre e ti chiede conferma prima di aggiungere Arroxy.
+- **Claude Desktop** (Windows e macOS), **VS Code**, **VSCodium**, **LM Studio**, **Grok Build** o **Kiro**: apri **Agenti** in Arroxy e fai clic sul pulsante corrispondente. L'app si apre e ti chiede conferma prima di aggiungere Arroxy.
 
 <p>
 <img src="it/agents-dark.webp" alt="Agenti: un pulsante ciascuno per Claude Desktop, Grok Build, VS Code, LM Studio e Kiro, e Copia prompt per gli agenti di programmazione come Claude Code e Codex">
@@ -641,7 +649,7 @@ Che cosa è previsto per Arroxy, nell'ordine in cui è probabile che arrivi, e a
 
 ### Più avanti
 
-Ancora nessuna data. Le ultime tre funzioni dell'elenco non sono ancora decise: un voto nell'app aiuta.
+Ancora nessuna data. Le ultime sei funzioni dell'elenco non sono ancora decise: un voto nell'app aiuta.
 
 - **Studio**: Crea GIF, ritaglia l'immagine e imprimi i sottotitoli nel video
 - **Automazioni**: Fai qualcosa dopo un download
@@ -653,13 +661,16 @@ Ancora nessuna data. Le ultime tre funzioni dell'elenco non sono ancora decise: 
 - **I tuoi temi**: Crea il tuo tema o aggiungine uno da un file
 - **Torrent**: Scarica da link magnet e file torrent
 - **Archiviazione cloud**: Scarica dal tuo spazio cloud
+- **Editor sottotitoli**: Correggi i sottotitoli di un download o traducili
+- **Dettagli del video**: Salva la descrizione e i commenti di un video senza il video
+- **Modifica a parole**: Di' con parole tue cosa fare con un video
 - **Telegram**: Gestisci Arroxy da Telegram
 - **Siti di file hosting**: Scarica dai siti in cui si condividono file tramite link
 - **Usenet**: Scarica da Usenet con il tuo account
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy non richiede un account e tiene download, profili e accessi sul tuo computer. Invia report di utilizzo anonimi: dove la legge lo prevede, prima ti chiede il permesso; altrove sono attivi. Puoi disattivarli in qualsiasi momento. Indicano la versione di Arroxy, come e quando è stato installato, il tuo sistema e la tua lingua, con quale frequenza i download hanno funzionato su ogni sito e se vi avevi effettuato l'accesso, e com'è andata la configurazione dei suoi strumenti. Indicano anche come lo usi, riportando solo i nomi: le funzioni e i pulsanti che hai usato (comprese la riga di comando e le app di agenti IA), le impostazioni che hai modificato e se sono comparse le sue richieste, ad esempio di dare una stella su GitHub o di lasciare un feedback, e se hai risposto di sì. Non contengono mai i tuoi link, file, dati di accesso o il valore di un'impostazione. Il nostro server conteggia anche il tuo Paese. Il feedback parte solo quando premi Invia, e il modulo mostra esattamente che cosa viene inviato. Ti chiede il permesso prima di aggiungere qualsiasi link.
+Arroxy non richiede un account e tiene download, profili e accessi sul tuo computer. Invia report di utilizzo anonimi: dove la legge lo prevede, prima ti chiede il permesso; altrove sono attivi. Puoi disattivarli in qualsiasi momento. Indicano la versione di Arroxy, come e quando è stato installato, il tuo sistema e la tua lingua, con quale frequenza i download hanno funzionato su ogni sito, perché alcuni non sono riusciti e se avevi effettuato l'accesso al sito, e com'è andata la configurazione dei suoi strumenti. Indicano anche come lo usi, riportando solo i nomi: le funzioni e i pulsanti che hai usato (comprese la riga di comando e le app di agenti IA), se hai scaricato video, audio, immagini o altri file, le impostazioni che hai modificato e se sono comparse le sue richieste, ad esempio di dare una stella su GitHub o di lasciare un feedback, e se hai risposto di sì. Non contengono mai i tuoi link, file, dati di accesso o il valore di un'impostazione. Il nostro server conteggia anche il tuo Paese. Il feedback parte solo quando premi Invia, e il modulo mostra esattamente che cosa viene inviato, comprese le ultime righe del log di Arroxy, a meno che tu non disattivi i dati diagnostici. Ti chiede il permesso prima di aggiungere qualsiasi link. Se attivi SponsorBlock, o lo usi su un video che hai già, il server di SponsorBlock riceve l'ID di ogni video di YouTube e il tuo indirizzo IP. Se attivi Testo del brano o ottieni il testo di un brano, lrclib.net riceve il titolo, l'artista e la durata di quel brano, oltre al tuo indirizzo IP.
 
 ## <a id="help"></a>💬 Aiuto e feedback
 

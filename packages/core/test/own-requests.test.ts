@@ -2,11 +2,15 @@
 // against servers of the test's own on loopback.
 
 import * as http from "node:http";
-import type { AddressInfo } from "node:net";
+import * as https from "node:https";
+import type { AddressInfo, LookupFunction } from "node:net";
+import * as tls from "node:tls";
+import { selfSigned } from "@arroxy/dev/selfSigned";
+import Undici from "@effect/platform-node/Undici";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { makeAgents, readBody } from "../src/http.ts";
-import { currentRoute, makeRoutes } from "../src/routes.ts";
+import { currentRoute, dispatcherFor, makeRoutes } from "../src/routes.ts";
 import type { Route } from "../src/settings.ts";
 import type { Micros } from "../src/time.ts";
 
@@ -18,15 +22,17 @@ const serving = (
   answer: (
     url: string,
   ) => { readonly to: string; readonly status?: number } | { readonly body: string },
+  secure = false,
 ) =>
   Effect.gen(function* () {
     const seen: Array<readonly [string, string | undefined]> = [];
-    const server = http.createServer((req, res) => {
+    const answers: http.RequestListener = (req, res) => {
       seen.push([req.url ?? "", req.headers.range]);
       const a = answer(req.url ?? "");
       if ("to" in a) res.writeHead(a.status ?? 302, { location: a.to }).end("moved");
       else res.writeHead(200).end(a.body);
-    });
+    };
+    const server = secure ? https.createServer(selfSigned, answers) : http.createServer(answers);
     yield* Effect.acquireRelease(
       Effect.promise(() => new Promise<void>((r) => server.listen(0, "127.0.0.1", r))),
       () =>
@@ -35,7 +41,10 @@ const serving = (
           server.close();
         }),
     );
-    return { seen, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+    return {
+      seen,
+      url: `http${secure ? "s" : ""}://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    };
   });
 const agents = (routeTo: (url: string) => Effect.Effect<Route, unknown>) =>
   Effect.acquireRelease(
@@ -109,6 +118,30 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
+it.effect("a redirect from https to plain http fails, sending nothing there", () =>
+  Effect.gen(function* () {
+    // Trusts the test's own certificate, as the system's store would.
+    const trusted = tls.getCACertificates("default");
+    yield* Effect.acquireRelease(
+      Effect.sync(() => tls.setDefaultCACertificates([...trusted, selfSigned.cert])),
+      () => Effect.sync(() => tls.setDefaultCACertificates(trusted)),
+    );
+    const plain = yield* serving(() => ({ body: "over http" }));
+    const secure = yield* serving(
+      (url) =>
+        url === "/here" ? { body: "over https" } : { to: url === "/off" ? plain.url : "/here" },
+      true,
+    );
+    const { request } = yield* nearby;
+    expect(yield* Effect.flip(request(`${secure.url}/off`))).toMatchObject({
+      reason: expect.stringContaining("a redirect off https"),
+      answered: true,
+    });
+    expect(plain.seen).toEqual([]);
+    expect(text(yield* readBody(yield* request(`${secure.url}/on`), 100))).toBe("over https");
+  }).pipe(Effect.scoped),
+);
+
 it.effect(
   "a request fails as one nothing answered when nothing listens, and when the route can't be read or is a proxy Arroxy can't use, sending nothing",
   () =>
@@ -127,6 +160,32 @@ it.effect(
       );
       expect(yield* Effect.flip(socks4.request(host.url))).toMatchObject({ answered: false });
       expect(host.seen).toEqual([]);
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "a host with an IPv4 and an IPv6 address answers over the one this computer reaches, though the core is busy for a moment as it connects",
+  () =>
+    Effect.gen(function* () {
+      const host = yield* serving(() => ({ body: "here" }));
+      // The server listens on the first address alone, as on a computer without IPv6.
+      const lookup = ((_name, _options, found) => {
+        found(null, [
+          { address: "127.0.0.1", family: 4 },
+          { address: "::1", family: 6 },
+        ]);
+        // The connection has begun: the thread stays busy past Node's own limit for an address.
+        for (const until = performance.now() + 400; performance.now() < until;);
+      }) as LookupFunction;
+      const agent = yield* Effect.acquireRelease(
+        Effect.sync(() => dispatcherFor(direct, { connect: { lookup } })),
+        (a) => Effect.promise(() => a.destroy()),
+      );
+      const url = host.url.replace("127.0.0.1", "two.example");
+      const got = yield* Effect.promise(() =>
+        Undici.request(url, { dispatcher: agent }).then((r) => r.body.text()),
+      );
+      expect(got).toBe("here");
     }).pipe(Effect.scoped),
 );
 

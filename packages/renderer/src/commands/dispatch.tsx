@@ -116,6 +116,14 @@ export function dispatch(e: KeyboardEvent): boolean {
   return false;
 }
 
+/** Runs a command of the whole window, as its keys would, if a mounted component has bound it. */
+export function runCommand(id: CommandId) {
+  bound
+    .get(id)
+    ?.findLast((b) => b.area === undefined && b.enabled.current())
+    ?.run.current();
+}
+
 /** Listens for the window's keys, for `dispatch`; the app calls it once. */
 export function useCommandKeys() {
   useEffect(() => {

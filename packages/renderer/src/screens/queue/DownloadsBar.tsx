@@ -45,8 +45,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { sleepWaitsText } from "@arroxy/client/status";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { type Action, type Queue, type Task, useCountsOnce, useWhole } from "@/store";
-import { opensPane, useAct, useActionText } from "@/view/action";
+import { type Action, type Queue, type Task, useCountsOnce, useMatches } from "@/store";
+import { asksValue, useAct, useActionText } from "@/view/action";
 import { type DoneSort, menuSorts } from "@/view/doneSort";
 import { rowsBy, type WholeList } from "@/view/downloadRows";
 import {
@@ -60,6 +60,7 @@ import {
   withSpan,
 } from "@/view/downloads";
 import { showEverything } from "@/view/picked";
+import { takesAway } from "@/view/remake";
 import { type Span, spans } from "@/view/span";
 import type { View } from "@/view/tableColumns";
 import { bareWords, valueText } from "@/view/value";
@@ -88,6 +89,7 @@ export function DownloadsBar({
   bulk,
   actions,
   found,
+  foundWaits,
   run,
   onClear,
   queue,
@@ -96,7 +98,8 @@ export function DownloadsBar({
   onPick: (to: Picked) => void;
   /** Find's words as typed; `picked.text` follows a moment later. */
   find: string;
-  onFind: (text: string) => void;
+  /** As `FindBox` tells it. */
+  onFind: (text: string, composing: boolean) => void;
   /** How many rows each chip shows, once the core has said. */
   counts: Readonly<Record<Chip, number | undefined>>;
   /** What is still to come, whatever is picked, which the menu counts by site and kind. */
@@ -117,6 +120,8 @@ export function DownloadsBar({
   actions: ReadonlyArray<Action>;
   /** While Find, a site or a kind narrows the list, what the core offers of what is left, in place of `actions`. */
   found?: ReadonlyArray<Action> | undefined;
+  /** `found` is still for the words or picks before, so none of it can be pressed. */
+  foundWaits?: boolean;
   /** Runs one, settled once the window shows it done, or it failed. */
   run: (a: Action) => Promise<unknown> | undefined;
   /** Clears the finished part shown; none while there is nothing to clear. */
@@ -149,7 +154,7 @@ export function DownloadsBar({
       ref={ref}
       className={cn(
         bulk === undefined ? "min-h-9" : "min-h-(--tall)",
-        "@container/bar relative flex flex-wrap content-end items-center gap-2 pt-2 pb-3 @max-lg/bar:has-data-open:[&>:not(:has([data-slot=find-box]))]:invisible",
+        "@container/bar relative flex shrink-0 flex-wrap content-end items-center gap-2 pt-2 pb-3 @max-lg/bar:has-data-open:[&>:not(:has([data-slot=find-box]))]:invisible",
         shows === "table" ? "px-4" : column,
       )}
     >
@@ -248,10 +253,9 @@ export function DownloadsBar({
             </ToggleGroup>
           ) : null}
           {found?.map((a) => {
-            // Those that take downloads away are a selection's; a Retry that remakes a file is no such one.
+            // Those that take downloads away are a selection's.
             // One that asks for a value first is a menu's.
-            if ((a.deletes && a.code !== "retry") || (a.reach?.count ?? 0) === 0 || opensPane(a))
-              return null;
+            if (takesAway(a) || (a.reach?.count ?? 0) === 0 || asksValue(a)) return null;
             const Icon = actionIcons[a.code];
             return (
               <Hinted
@@ -267,6 +271,7 @@ export function DownloadsBar({
                         "@max-3xl/bar:size-8 @max-3xl/bar:px-0 @3xl/bar:not-aria-busy:[&>svg]:hidden",
                     )}
                     aria-label={label(a)}
+                    disabled={foundWaits}
                     press={() => run(a)}
                     icon={Icon ? <Icon aria-hidden /> : null}
                   />
@@ -420,9 +425,8 @@ function useRowCounts(
     by,
   );
   const words = liveMatches({ ...picked, sites: [], kinds: [] });
-  const found = useWhole<Task>(words, "added");
-  if (!ended || !done || (words && (!found || found.more))) return last.current;
-  const has = found && new Set(found.records.map((t) => t.ref.id));
+  const found = useMatches(words);
+  if (!ended || !done || (words && !found)) return last.current;
   const among = (picks: ReadonlyArray<string>, value: string | undefined) =>
     picks.length === 0 || (value !== undefined && picks.includes(value));
   const counts = new Map(
@@ -430,7 +434,7 @@ function useRowCounts(
       by,
       tasks.filter(
         (t) =>
-          has?.has(t.ref.id) !== false &&
+          found?.ids.has(t.ref.id) !== false &&
           among(others.sites, t.site) &&
           among(others.kinds, t.kind),
       ),

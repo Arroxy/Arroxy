@@ -134,7 +134,7 @@ export const makeFeedback = (
   config: FeedbackConfig,
   deps: {
     readonly route: CurrentRoute;
-    // Called once a report went out, and never for one that didn't.
+    // Called once feedback went out, never for a report that didn't, nor for a vote.
     readonly onSent?: (by: Audience) => Effect.Effect<void>;
     readonly sql?: SqlClient.SqlClient;
   },
@@ -154,16 +154,18 @@ export const makeFeedback = (
   };
   // One request to the address, on the route the user set for Host's own
   // requests.  A redirect is a refusal: a report goes to the address named,
-  // no other.  Answers the status and `Retry-After`; fails when nothing
+  // no other.  `pressed`: when the person sent it, a Try now for a route that
+  // is down.  Answers the status and `Retry-After`; fails when nothing
   // answered.
   const request = (
     url: string,
     headers: Record<string, string>,
     body: string | Uint8Array,
     ms: number,
+    pressed: Micros,
   ) =>
     Effect.gen(function* () {
-      if ((yield* deps.route.gate([url], yield* now)) !== undefined)
+      if ((yield* deps.route.gate([url], yield* now, pressed)) !== undefined)
         return yield* Effect.fail("held");
       const route = yield* deps.route.to(url);
       if (route === undefined) return yield* Effect.fail("held");
@@ -190,7 +192,7 @@ export const makeFeedback = (
   // one the address refuses or fails ends the run, since the rest would meet
   // the same limit and a retry would only repeat the wait.  Answers how many were posted (the one that failed
   // included) and how many were stored.
-  const postImages = (report: string, images: ReadonlyArray<Uint8Array>) =>
+  const postImages = (report: string, images: ReadonlyArray<Uint8Array>, pressed: Micros) =>
     Effect.gen(function* () {
       let posted = 0;
       let stored = 0;
@@ -205,6 +207,7 @@ export const makeFeedback = (
           },
           image,
           IMAGE_MS,
+          pressed,
         ).pipe(Effect.orElseSucceed(() => undefined));
         if (res === undefined || !ok(res.status)) break;
         stored++;
@@ -218,12 +221,14 @@ export const makeFeedback = (
     images: ReadonlyArray<Uint8Array>,
   ): Effect.Effect<Sent> =>
     Effect.gen(function* () {
-      const { posted, stored } = yield* postImages(report, images);
+      const pressed = yield* now;
+      const { posted, stored } = yield* postImages(report, images, pressed);
       const res = yield* request(
         config.url,
         { "content-type": "application/json" },
         JSON.stringify({ report_id: report, ...body, ...(posted > 0 ? { images: posted } : {}) }),
         REPORT_MS,
+        pressed,
       );
       if (ok(res.status))
         return { _tag: "sent", report, unstored: images.length - stored } as const;
@@ -276,21 +281,22 @@ export const makeFeedback = (
      * that got no answer, after its screenshots (stripped WebP files, at most
      * three; the report says how many were posted).  `about`: the download it
      * is about, which tells two reports of the same words apart and isn't
-     * sent.  `by`: whose client sends it.  Never fails, and keeps nothing: the
+     * sent.  `by`: whose client sends it; left out for a vote, which goes the
+     * same way and says nothing of Arroxy.  Never fails, and keeps nothing: the
      * caller keeps the contact (`remember`).
      */
     send: (
       body: FeedbackBody,
       images: ReadonlyArray<Uint8Array> = [],
       about?: string,
-      by: Audience = "none",
+      by?: Audience,
     ): Effect.Effect<Sent> =>
       Effect.flatMap(now, (at) => {
         const key = sameReport(body, images, about);
         return Effect.tap(post(idOf(key, at), body, images), (sent) => {
           if (sent._tag !== "sent") return Effect.void;
           unanswered.delete(key);
-          return deps.onSent?.(by) ?? Effect.void;
+          return (by === undefined ? undefined : deps.onSent?.(by)) ?? Effect.void;
         });
       }),
   };

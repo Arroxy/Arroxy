@@ -48,12 +48,16 @@ const milestoneOf = (finished: number) =>
 // The star ask's milestone: the 25th finished download, then the 250th.
 const starMilestoneOf = (finished: number) => (finished >= 250 ? 250 : finished >= 25 ? 25 : 0);
 
+/** How long feedback sent on one's own answers a feedback ask still to come. */
+const LATELY: Micros = 30 * 24 * 60 * 60 * 1_000_000;
+
 interface Row {
   readonly finished: number;
   readonly feedback_answered: number;
   readonly star_answered: number;
   readonly starred: number;
   readonly answered_finished: number;
+  readonly feedback_sent: number | null;
 }
 
 // The feedback milestone asked now, and the star one: never both, and the
@@ -92,8 +96,8 @@ export const makeAsks = (deps: {
   const at = new Map<string, Micros>();
   const read = (sql_: SqlClient.SqlClient) =>
     Effect.map(
-      sql_<Row>`SELECT finished, feedback_answered, star_answered, starred, answered_finished
-        FROM asks`,
+      sql_<Row>`SELECT finished, feedback_answered, star_answered, starred, answered_finished,
+        feedback_sent FROM asks`,
       ([row]) =>
         row ?? {
           finished: 0,
@@ -101,6 +105,7 @@ export const makeAsks = (deps: {
           star_answered: 0,
           starred: 0,
           answered_finished: 0,
+          feedback_sent: null,
         },
     );
   const idOf = (s: { fb: number; star: number }) =>
@@ -131,7 +136,9 @@ export const makeAsks = (deps: {
 
     /**
      * One more finished download.  Tasks calls it inside the transaction that
-     * ends the task, so the count and the task's end commit together.
+     * ends the task, so the count and the task's end commit together.  A
+     * feedback ask it would bring is answered already where feedback went in
+     * the 30 days before.
      */
     itemDone: (): Effect.Effect<void> =>
       sql === undefined
@@ -139,7 +146,13 @@ export const makeAsks = (deps: {
         : Effect.gen(function* () {
             const before = standing(yield* read(sql));
             yield* sql`UPDATE asks SET finished = finished + 1`;
-            const after = standing(yield* read(sql));
+            const row = yield* read(sql);
+            let after = standing(row);
+            const sent = row.feedback_sent;
+            if (before.fb === 0 && after.fb > 0 && sent !== null && (yield* now) - sent < LATELY) {
+              yield* sql`UPDATE asks SET feedback_answered = ${after.fb}`;
+              after = standing({ ...row, feedback_answered: after.fb });
+            }
             yield* stood(after);
             if (deps.enabled && (after.fb !== before.fb || after.star !== before.star))
               yield* changed;
@@ -221,11 +234,15 @@ export const makeAsks = (deps: {
             return true;
           }).pipe(Effect.orDie),
 
-    /** A report went out, from `by`'s client, which answers the standing feedback ask. */
+    /**
+     * Feedback went out, from `by`'s client, which answers the standing
+     * feedback ask or, with none standing, one that comes within 30 days.
+     */
     feedbackSent: (by: Audience = "none"): Effect.Effect<void> =>
       sql === undefined || !deps.enabled
         ? Effect.void
         : Effect.gen(function* () {
+            yield* sql`UPDATE asks SET feedback_sent = ${yield* now}`;
             const { fb } = standing(yield* read(sql));
             if (fb === 0) return;
             yield* sql`UPDATE asks SET feedback_answered = ${fb},

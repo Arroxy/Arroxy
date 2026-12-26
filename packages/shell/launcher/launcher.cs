@@ -1,7 +1,7 @@
 // The `arroxy` command on Windows: a generic launcher that runs what
-// the side file beside it names, so one build, made once and signed once,
-// serves every install wherever the app lives.  Each start of the app
-// rewrites only the side file.  C# 5, so the compiler every Windows has
+// the side file beside it names, so a release's one build, signed once,
+// serves every install wherever the app lives, and a moved app needs only
+// its side file rewritten.  C# 5, so the compiler every Windows has
 // with .NET Framework 4 builds it (build.ts).
 //
 // The side file is `<this file's name>.shim`, UTF-8, one entry a line,

@@ -35,7 +35,7 @@ async function addSubtitled(p: Page) {
   const row = p.locator("[role=row][data-key]").filter({ hasText: "subtitled" });
   await row.click();
   const details = p.getByRole("complementary", {
-    name: /^(Download details|Choose from the |Download this video)/,
+    name: /^(Download details|Choose from the |Download this)/,
   });
   await details.getByRole("tab", { name: "Choices" }).click();
   return { row, details };
@@ -91,13 +91,24 @@ test("Apply returns to Change with the new value under the old one, waiting on R
   await expect(change).toBeFocused();
 });
 
-test("a download held for a sign-in says in its details what to do and what follows, with the hold's Sign in beside those words and its own Pause, Start now and Cancel in the footer", async () => {
-  const { page } = await journey(browser, "sign-in-wall");
-  const details = await openDetails(page);
+// Bug: its row said Choose, with nothing to choose, and its details "Looking it up…"
+// under the wait; a person added one video eight times and never signed in.
+test("a pasted link held for a sign-in offers Sign in and See why on its row, its menu leading with Sign in too, and See why opens details that say what to do and what follows, with Sign in beside those words, and never that it is being looked up", async () => {
+  const { page } = await journey(browser, "fresh");
+  await pasteLinks(page, "http://fixture.test/item/members");
+  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
+  const row = page.locator("[role=row][data-key]").filter({ hasText: "Waiting for a sign-in" });
+  await expect(row.getByRole("button")).toHaveText(["Sign in", "See why", ""]);
+  // Its menu leads with the same way past.
+  await row.click({ button: "right" });
+  await expect(page.getByRole("menuitem").first()).toHaveText("Sign in");
+  await page.keyboard.press("Escape");
+  await row.getByRole("button", { name: "See why" }).click();
+  const details = page.getByRole("complementary", { name: "Download details" });
   await expect(details).toContainText(
     /Sign in to Fixture site, and the download goes on by itself/,
   );
-  await expect(details).toContainText("the download goes on by itself");
+  await expect(details).not.toContainText("Looking");
   // What each downloader answered stays open under the reason; the site's own word
   // needs no Try without a sign-in.
   await expect(details).toContainText("What Arroxy tried");
@@ -109,7 +120,8 @@ test("a download held for a sign-in says in its details what to do and what foll
   await expect(foot.getByRole("button", { name: "Sign in" })).toHaveCount(0);
   await expect(foot.getByRole("button").first()).toHaveText("Pause");
   await foot.getByRole("button", { name: "More actions" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Start now", "Cancel"]);
+  // Limit speed… is here while the question is open: its row is in the Choices, not shown yet.
+  await expect(page.getByRole("menuitem")).toHaveText(["Start now", "Limit speed…", "Cancel"]);
 });
 
 /** The edits the window sends the core from now on, after the reload that routes them. */
@@ -178,8 +190,9 @@ const taskRecord = (data: string) =>
     ),
   );
 
-test("a download's quality grid starts at the formats the quality rule picks; formats picked in it are its answer, each with what the grid showed of it, and read in its Choices as the grid words them, in one row of their own", async () => {
+test("a download's quality grid starts at the formats the quality rule picks; formats picked in it are its answer, each with what the grid showed of it, and read in its Choices as the grid words them, in one row of their own; its Download closes the details as its question goes, not when the core's answer comes, so they stay once opened again", async () => {
   const { page, scenario } = await journey(browser, "item-question");
+  const core = await routeCore(page);
   const details = await openDetails(page);
   // The grid starts at the core's preselection under the shipped rule
   // (Highest quality: 1080p; Best sound): the fixture video's 1080p
@@ -210,12 +223,16 @@ test("a download's quality grid starts at the formats the quality rule picks; fo
   )![1];
   const height = `${offered.find((f) => f.id === pictureId)!.height}p`;
   const bitrate = /^\d+ kbit\/s/.exec(await checked("Sound").innerText())![0];
+  const answer = core.hold((sent) => sent.startsWith('{"method":"edit"'));
   await details.getByRole("button", { name: "Download", exact: true }).click();
   await expect(page.locator("[role=row][data-key]").first()).not.toContainText(
     "Waiting for your choices",
   );
+  await expect(details).toHaveCount(0);
   const again = await openDetails(page);
   await again.getByRole("tab", { name: "Choices" }).click();
+  answer.release();
+  await core.answered();
   const rows = again.locator("dl > div").filter({ hasText: bitrate });
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText(height);
@@ -240,10 +257,10 @@ test("a download's quality grid starts at the formats the quality rule picks; fo
 
 // Bug: a list's downloads stood in a row for each section, so none of them
 // paused or cancelled the whole list.
-test("a list's row pauses the whole list by its button, moving to Paused still picked, and resumes it; Cancel in its details cancels what is left of it and keeps what is done", async () => {
+test("a list's row pauses the whole list by its button, moving to Paused still picked, and resumes it; Cancel in its details cancels what is left of it and keeps what is done, which its row, opened and ticked, counts and Copy links copies without the list itself", async () => {
   const { page, scenario } = await journey(browser, "list-downloading");
   const details = page.getByRole("complementary", {
-    name: /^(Download details|Choose from the |Download this video)/,
+    name: /^(Download details|Choose from the |Download this)/,
   });
   const inSection = (name: string) =>
     page.getByRole("rowgroup", { name: new RegExp(`^${name}`) }).locator("[data-key^='list:']");
@@ -265,4 +282,18 @@ test("a list's row pauses the whole list by its button, moving to Paused still p
   await expect(row).toContainText("4 videos · Finished");
   await expect(inSection("Paused")).toHaveCount(0);
   await expect(inSection("Downloading")).toHaveCount(0);
+  // Under it are the four done and the one cancelled.
+  // Bug: ticked while open, it counted 6 for the 5, and copied its own link beside theirs.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await details.getByRole("button", { name: "Close" }).click();
+  await expect(row).toHaveAttribute("aria-selected", "false");
+  await row.getByRole("button", { name: "Show its downloads" }).click();
+  await row.getByRole("checkbox").click();
+  const bar = page.getByRole("toolbar", { name: "Selected downloads" });
+  await expect(bar).toContainText("5 selected");
+  await bar.getByRole("button", { name: "Copy links" }).click();
+  await expect(page.getByText("Copied 5 links.")).toBeVisible();
+  const links = (await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/);
+  expect(links.filter((l) => l.includes("/list/"))).toEqual([]);
+  expect(new Set(links).size).toBe(5);
 });

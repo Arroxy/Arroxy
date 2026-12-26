@@ -22,6 +22,7 @@ import {
   Palette,
   Sparkles,
   Sun,
+  Terminal,
 } from "lucide-react";
 import type { Read } from "@arroxy/contract/codec";
 import type { FirstStartStep } from "@arroxy/contract/codes";
@@ -42,6 +43,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type Keys, ofHotkey } from "@/commands/keys";
 import { cn } from "@/lib/utils";
+import { TopStrip } from "@/view/topRow";
 import { useText } from "@/i18n";
 import { useLanguageHint } from "@/components/language-hint";
 import { AskLanguage } from "@/components/ask-language";
@@ -52,6 +54,7 @@ import { useDark } from "@/view/theme";
 import { usePick } from "@/view/pick";
 import { usePress } from "@/view/press";
 import { unsaved, unsavedToast } from "@/view/refused";
+import { servesLinks, useLinks } from "@/view/links";
 import { builtInLine, profileName, shownProfilesOf } from "@/view/profile";
 import { bareWords, valueText } from "@/view/value";
 import type { Key } from "@/view/choices";
@@ -119,6 +122,7 @@ export function FirstStart({
   const sawImport = useRef(welcome.steps[0] === "import");
   const [leaving, setLeaving] = useState(false);
   const imp = useImportQuestion(key === "import");
+  const command = useCommandAdded(s.shell);
   const listed = welcome.steps;
   // The step the user is on stays in the list while it is open.
   const steps = canon.filter((k) => listed.includes(k) || k === key);
@@ -195,7 +199,11 @@ export function FirstStart({
       className="flex h-full flex-col bg-background"
       data-testid="first-start"
     >
-      <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-6 pt-12 pb-6 [@media(max-height:700px)]:pt-4">
+      <TopStrip>
+        <StepMascot step={key} />
+      </TopStrip>
+      {/* The scrollbar's room at both sides, so the step's middle stays under the mascot. */}
+      <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-6 pt-2 pb-4 [scrollbar-gutter:stable_both-edges]">
         <div
           // Done's column is as wide as its demonstration needs for the add bar's buttons to carry their words.
           className={cn("flex w-full flex-col gap-5", done ? "max-w-[37rem]" : "max-w-lg")}
@@ -216,7 +224,7 @@ export function FirstStart({
             ) : key === "privacy" ? (
               <Privacy />
             ) : (
-              <Done upgraded={upgraded} />
+              <Done upgraded={upgraded} command={command} />
             )}
           </div>
         </div>
@@ -306,6 +314,27 @@ function LanguageLine() {
   );
 }
 
+/**
+ * The mascot over `step`, in the window's top row, which would else stand
+ * empty: the middle is clear of the window's buttons on every system.  He
+ * stands as far down on every step, further in a taller window, and stays as
+ * the step scrolls; a low window has him no taller than the row, and zooming
+ * in never gives him more than a share of the window's height.
+ */
+function StepMascot({ step }: { step: Step | "done" }) {
+  const big = step === "welcome" || step === "import";
+  return (
+    <Mascot
+      pose={step === "done" ? "finished" : big ? "hi" : "choosing"}
+      waves="first start"
+      className={cn(
+        "mt-[clamp(0.75rem,15vh_-_6.4rem,4rem)] [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:h-10",
+        big ? "h-[min(6rem,13vh)]" : "h-[min(3.5rem,13vh)]",
+      )}
+    />
+  );
+}
+
 function Heading({
   step,
   asks,
@@ -317,9 +346,6 @@ function Heading({
   id: string;
 }) {
   const x = useText();
-  const pose =
-    step === "done" ? "finished" : step === "welcome" || step === "import" ? "hi" : "choosing";
-  const big = step === "welcome" || step === "import";
   const title = x.t(`firstStart.title.${step}`);
   const about = step === "downloads" && !asks.includes("folder") ? "quality" : step;
   const lead =
@@ -328,11 +354,12 @@ function Heading({
       : x.t(`firstStart.lead.${about}`, { defaultValue: "" });
   return (
     <div className="flex flex-col items-center gap-2 text-center">
-      <Mascot pose={pose} className={big ? "h-24" : "h-14"} />
       <h1 id={id} tabIndex={-1} className="text-lg font-semibold outline-none">
         {title}
       </h1>
-      {lead === "" ? null : <p className="max-w-md text-sm text-muted-foreground">{lead}</p>}
+      {lead === "" ? null : (
+        <p className={cn("text-sm text-muted-foreground", step !== "done" && "max-w-md")}>{lead}</p>
+      )}
     </div>
   );
 }
@@ -392,11 +419,17 @@ function LanguageAndLook() {
           onValueChange={(v) => v[0] && s.setPrefs({ theme: v[0] as typeof s.prefs.theme })}
           size="sm"
           variant="outline"
+          className="items-stretch"
         >
           {(["system", "light", "dark"] as const).map((t) => {
             const Icon = themeIcon[t];
             return (
-              <ToggleGroupItem key={t} value={t}>
+              // On a small phone each word goes under its icon.
+              <ToggleGroupItem
+                key={t}
+                value={t}
+                className="h-auto min-h-7 shrink flex-wrap content-center py-0.5 whitespace-normal"
+              >
                 <Icon aria-hidden /> {x.t(`settings.themes.${t}`)}
               </ToggleGroupItem>
             );
@@ -494,6 +527,7 @@ function Downloads({ welcome }: { welcome: Welcome }) {
           defaultValue: valueText(bareWords(x), "folder" as Key, place),
         });
   };
+  const links = useLinks();
   const sortedHint = x.t("firstStart.sortedHint", {
     general: placeOf("general"),
     music: placeOf("music"),
@@ -571,6 +605,16 @@ function Downloads({ welcome }: { welcome: Welcome }) {
             </Label>
           ))}
         </RadioGroup>
+        {servesLinks(s) && (links.one || links.kinds.some((l) => l.on)) ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+            <p className="min-w-0 flex-1 basis-56 text-xs text-muted-foreground" role="status">
+              {x.t(links.one ? "firstStart.oneProfile" : "firstStart.soundByItself")}
+            </p>
+            <Button size="sm" variant="outline" onClick={() => void links.setOne(!links.one)}>
+              {x.t(links.one ? "firstStart.byLink" : "firstStart.useOne")}
+            </Button>
+          </div>
+        ) : null}
       </Card>
       <p className="px-1 text-xs text-muted-foreground">{x.t("firstStart.qualityNote")}</p>
     </div>
@@ -686,37 +730,88 @@ function Privacy() {
   );
 }
 
-/** Done's second way to download, shown only while the OS gives Arroxy the keys. */
-function HotkeyWay({ shell, keys }: { shell: Shell; keys: Keys }) {
+// Whether a new terminal runs the command Arroxy itself put on the PATH: not
+// another program's, a link its package made or one the user removed.  False
+// until the shell answers, once the app's start has added the command and the
+// PATH was read, which can take seconds, so it is asked when first start
+// opens, for its last step.
+function useCommandAdded(shell: Shell | undefined) {
+  const [added, setAdded] = useState(false);
+  useEffect(() => {
+    let shown = true;
+    shell?.command.state().then(
+      (c) => shown && setAdded(c._tag === "installed"),
+      // What stands is unknown, so it is not promised; Settings says why.
+      () => undefined,
+    );
+    return () => void (shown = false);
+  }, [shell]);
+  return added;
+}
+
+/**
+ * Done's other ways to use Arroxy, each shown only where it works: the
+ * download shortcut while the OS gives Arroxy the keys, and the terminal
+ * where Arroxy added its command.
+ */
+function OtherWays({
+  shell,
+  keys,
+  command,
+}: {
+  shell: Shell;
+  keys: Keys | undefined;
+  command: boolean;
+}) {
   const x = useText();
   const held = useHotkeyState(shell);
   // Until the shell answers, and while the OS holds the keys or does not offer them, no promise.
-  if (held?._tag !== "registered") return null;
+  const hotkey = held?._tag === "registered" ? keys : undefined;
+  if (hotkey === undefined && !command) return null;
   return (
     <div className="w-full">
       <Card>
-        <Item
-          icon={<Keyboard aria-hidden />}
-          label={x.t("firstStart.hotkeyWay", { keys: keysText(keys) })}
-          hint={x.t("firstStart.hotkeyWayHint")}
-        />
+        {hotkey === undefined ? null : (
+          <Item
+            icon={<Keyboard aria-hidden />}
+            label={x.t("firstStart.hotkeyWay", { keys: keysText(hotkey) })}
+            hint={x.t("firstStart.hotkeyWayHint")}
+          />
+        )}
+        {command ? (
+          <Item
+            icon={<Terminal aria-hidden />}
+            label={x.t("firstStart.terminalWay")}
+            hint={x
+              .t("firstStart.terminalWayHint", { arroxy: "\uE000", help: "\uE001" })
+              .split(/([\uE000\uE001])/)
+              .map((part, i) =>
+                part === "\uE000" || part === "\uE001" ? (
+                  <code key={i} className="font-mono whitespace-nowrap" dir="ltr">
+                    {part === "\uE000" ? "arroxy" : "arroxy --help"}
+                  </code>
+                ) : (
+                  part
+                ),
+              )}
+          />
+        ) : null}
       </Card>
     </div>
   );
 }
 
-function Done({ upgraded }: { upgraded: boolean }) {
+function Done({ upgraded, command }: { upgraded: boolean; command: boolean }) {
   const s = useStore();
   const x = useText();
   const imported = useImported();
   const waits = s.queue.notices.some((n) => n.code === "usage_reports_unanswered");
-  const keys = s.prefs.hotkey === undefined ? undefined : ofHotkey(s.prefs.hotkey);
+  const keys =
+    s.prefs.hotkeyOn && s.prefs.hotkey !== undefined ? ofHotkey(s.prefs.hotkey) : undefined;
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className="flex flex-col items-center gap-5">
       <DoneDemo />
-      {s.shell !== undefined && s.prefs.hotkeyOn && keys !== undefined ? (
-        <HotkeyWay shell={s.shell} keys={keys} />
-      ) : null}
+      {s.shell !== undefined ? <OtherWays shell={s.shell} keys={keys} command={command} /> : null}
       {upgraded && imported !== undefined && toldShort(x, imported).sentences.length > 0 ? (
         <div className="w-full">
           <Card title={x.t("firstStart.fromEarlier")}>

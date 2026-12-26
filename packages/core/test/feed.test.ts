@@ -7,10 +7,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { openDatabase } from "../src/db.ts";
 import { type Channel, makeFeed, REFRESH_AFTER, REFRESH_AT_ONCE } from "../src/feed.ts";
 import type { PageAnswer, PageRow } from "../src/sites.ts";
 import type { Micros } from "../src/time.ts";
+import { openFresh } from "./fresh.ts";
 
 const SECOND = 1_000_000;
 const MINUTE = 60 * SECOND;
@@ -50,7 +50,7 @@ const setup = (site: (address: string, n: number) => PageAnswer) =>
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-feed-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const clock = { at: 10_000 * MINUTE };
     const asked: Array<string> = [];

@@ -1,5 +1,138 @@
 [
   {
+    "version": "1.3.0",
+    "notes": [
+      {
+        "slug": "profiles-for-links",
+        "kind": "highlight"
+      },
+      {
+        "slug": "lyrics",
+        "kind": "highlight"
+      },
+      {
+        "slug": "proxy-offer",
+        "kind": "highlight"
+      },
+      {
+        "slug": "explore-downloads",
+        "kind": "highlight"
+      },
+      {
+        "slug": "settings-pages",
+        "kind": "highlight"
+      },
+      {
+        "slug": "long-lists",
+        "kind": "highlight"
+      },
+      {
+        "slug": "frame-rate-cap",
+        "kind": "highlight"
+      },
+      {
+        "slug": "facebook-pictures",
+        "kind": "highlight"
+      },
+      {
+        "slug": "whole-file-to-another-folder",
+        "kind": "fix"
+      },
+      {
+        "slug": "drive-error",
+        "kind": "fix"
+      },
+      {
+        "slug": "moved-file-found-again",
+        "kind": "fix"
+      },
+      {
+        "slug": "old-files-are-had",
+        "kind": "fix"
+      },
+      {
+        "slug": "subtitles-show-at-start",
+        "kind": "fix"
+      },
+      {
+        "slug": "surround-gives-way",
+        "kind": "fix"
+      },
+      {
+        "slug": "fat-stick-whole",
+        "kind": "fix"
+      },
+      {
+        "slug": "file-too-big-for-drive",
+        "kind": "fix"
+      },
+      {
+        "slug": "login-agent",
+        "kind": "fix"
+      },
+      {
+        "slug": "flatpak-opens-files",
+        "kind": "fix"
+      },
+      {
+        "slug": "just-this-once",
+        "kind": "note"
+      },
+      {
+        "slug": "subtitles-where",
+        "kind": "note"
+      },
+      {
+        "slug": "waiting-links",
+        "kind": "note"
+      },
+      {
+        "slug": "update-says-what-it-brings",
+        "kind": "note"
+      },
+      {
+        "slug": "table-more-orders",
+        "kind": "note"
+      },
+      {
+        "slug": "agents-ask-before-proxy",
+        "kind": "note"
+      },
+      {
+        "slug": "logs",
+        "kind": "note"
+      },
+      {
+        "slug": "change-folder-of-several",
+        "kind": "note"
+      },
+      {
+        "slug": "list-quality",
+        "kind": "note"
+      },
+      {
+        "slug": "give-up",
+        "kind": "note"
+      },
+      {
+        "slug": "explore-zoom-in-place",
+        "kind": "note"
+      },
+      {
+        "slug": "own-tool-warning",
+        "kind": "note"
+      },
+      {
+        "slug": "usage-reports-say-more",
+        "kind": "note"
+      },
+      {
+        "slug": "wait-counts-downloads",
+        "kind": "note"
+      }
+    ]
+  },
+  {
     "version": "1.2.2",
     "notes": [
       {

@@ -11,6 +11,7 @@ import { isNamesKey, parseTemplate } from "@arroxy/contract/values";
 import { lists } from "../lib/direction";
 import type { Key } from "./choices";
 import { type RangeUnit, ranges } from "./range";
+import { isWhere, whereRow, whereSwitches } from "./subtitlesWhere";
 import {
   type Exact,
   fileTypeWords,
@@ -52,7 +53,30 @@ export const folderName = (x: ValueWords, folder: string): string => {
     : (x.name?.homeShort?.(folder) ?? folder);
 };
 
+/** A choice's name, as its row and every sentence about it has it. */
+export const choiceName = (x: Pick<ValueWords, "t">, key: string): string =>
+  x.t(codeKey("value", `ChoiceKey.${key}`), { defaultValue: key });
+
+/**
+ * The names of the choices a list says were set or changed: the two that say
+ * where subtitles go once, by the name of their one row.
+ */
+export const choiceNames = (
+  x: Pick<ValueWords, "t">,
+  keys: ReadonlyArray<string>,
+): ReadonlyArray<string> => [
+  ...new Set(
+    keys.map((k) =>
+      (whereSwitches as ReadonlyArray<string>).includes(k)
+        ? x.t("choices.whereSubtitlesGo")
+        : choiceName(x, k),
+    ),
+  ),
+];
+
 export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
+  if (key === whereRow && v === "off") return x.t("code.choice.off");
+  if (key === whereRow && isWhere(v)) return x.t(codeKey("value", `SubtitlesWhere.${v}`));
   // As every client words it; a value the catalog lacks reads as the
   // contract's message, else as its code, or a tagged value's tag.
   const shared = () =>

@@ -55,10 +55,16 @@ it.each([
   },
   // Bug: while the last download converted, the tray said it downloaded at 99%.
   {
-    name: "finishing, not downloading, once the bytes are all in and only merges and conversions are left",
+    name: "finishing, not downloading, once the core says only merges and conversions are left",
     q: {
       sections: [{ key: { section: "downloading" }, count: 1 }],
-      progress: { done: 20, total: 20, share: 0.99 },
+      progress: {
+        done: 20,
+        total: 20,
+        share: 0.99,
+        estimate: true as const,
+        finishing: true as const,
+      },
       needsYou: 1,
     },
     is: { progress: 0.99, line: "1 finishing · 1 needs you", paused: false },
@@ -67,7 +73,7 @@ it.each([
     name: "still finishing while the merged file moves into its folder, which no share says",
     q: {
       sections: [{ key: { section: "downloading" }, count: 1 }],
-      progress: { done: 20, total: 20 },
+      progress: { done: 20, total: 20, finishing: true as const },
     },
     is: { progress: 1, line: "1 finishing", paused: false },
   },
@@ -93,7 +99,7 @@ it.each([
       sections: [{ key: { section: "downloading" }, count: 1 }],
       progress: { done: 120, total: 100 },
     },
-    is: { progress: 1, line: "1 finishing", paused: false },
+    is: { progress: 1, line: "1 downloading · 100%", paused: false },
   },
   {
     name: "the core's Downloading section, not every started task",
@@ -315,13 +321,15 @@ it.each([
 
 // The notifications `needsYou` sends, each burst told when the test says
 // the moment has come.
-const teller = () => {
+const teller = (notifications: boolean | "unknown" = true, now?: () => number) => {
   const sent: Array<{ title: string; body: string }> = [];
   const due: Array<() => void> = [];
   const n = needsYou(
     (title, body) => sent.push({ title, body }),
     (f) => void due.push(f),
+    now,
   );
+  if (notifications !== "unknown") n.notifications(notifications);
   const burst = (...tasks: ReadonlyArray<NeedsSeen>) => {
     for (const t of tasks) n.task(t);
     for (const f of due.splice(0)) f();
@@ -391,15 +399,31 @@ it("a download that comes to need you is told once per attempt and reason, with 
   useNames(undefined);
 });
 
-// Bug: the second link of one download that stopped, hours after the first, told nobody.
-it("a file's download tells each time its link stops working, by the file's name, and not again for a new link that was refused", () => {
-  const { burst } = teller();
-  const stopped = (since: string, refused?: string): NeedsSeen => {
+// Bugs: the second link of one download that stopped, hours after the first,
+// told nobody, nor did one refused before a restart; Try now on a dead link
+// told the person who had just pressed it, and then one whose answer took
+// minutes told nobody.
+it("a file's download tells each time its link stops working after more of the file came, by the file's name, and again for a new link refused or a Try now only where the answer took over a minute, but once at a start", () => {
+  const at = (minute: number) => `2026-12-26T10:${String(minute).padStart(2, "0")}:00Z`;
+  let minute = 0;
+  const now = () => Date.parse(at(minute));
+  const { n, burst } = teller(true, now);
+  // It leaves the set as the person acts, and is back so many minutes later.
+  const after = (minutes: number, t: (minute: number) => NeedsSeen) => {
+    n.left(t(0).ref);
+    minute += minutes;
+    return burst(t(minute));
+  };
+  const stopped = (minute: number, kept: number | undefined, refused?: string): NeedsSeen => {
     const t = held("link_stopped", "the core's words");
     const hold = {
       ...t.state!.wait!.hold!,
-      since,
-      params: { site: "example", ...(refused === undefined ? {} : { refused: { why: refused } }) },
+      since: at(minute),
+      params: {
+        site: "example",
+        ...(kept === undefined ? {} : { kept }),
+        ...(refused === undefined ? {} : { refused: { why: refused } }),
+      },
     };
     return {
       ...t,
@@ -411,11 +435,32 @@ it("a file's download tells each time its link stops working, by the file's name
     { title: "A download needs you", body: "This link stopped working\nharbor-os.iso" },
   ];
   expect({
-    first: burst(stopped("1")),
-    pausedAndResumed: burst(stopped("1")),
-    refused: burst(stopped("2", "another_file")),
-    again: burst(stopped("3")),
-  }).toEqual({ first: told, pausedAndResumed: [], refused: [], again: told });
+    first: burst(stopped(1, 100)),
+    pausedAndResumed: after(5, () => stopped(1, 100)),
+    triedNow: after(0, () => stopped(5, 100)),
+    refused: after(1, (m) => stopped(m, 100, "another_file")),
+    driveAway: burst(stopped(6, undefined)),
+    driveBack: burst(stopped(6, 100)),
+    triedNowAndGone: after(4, (m) => stopped(m, 100)),
+    refusedAndGone: after(4, (m) => stopped(m, 100, "not_working")),
+    startedOverAndGone: after(4, (m) => ({ ...stopped(m, 100, "not_working"), epoch: 7 })),
+    again: after(0, () => stopped(19, 250)),
+    firstRefused: teller(true, () => Date.parse(at(0))).burst(stopped(3, 100, "another_file")),
+    atAStart: teller(true, () => Date.parse(at(5))).burst(stopped(3, 100, "another_file")),
+  }).toEqual({
+    first: told,
+    pausedAndResumed: [],
+    triedNow: [],
+    refused: [],
+    driveAway: [],
+    driveBack: [],
+    triedNowAndGone: told,
+    refusedAndGone: told,
+    startedOverAndGone: told,
+    again: told,
+    firstRefused: [],
+    atAStart: told,
+  });
 });
 
 it("downloads that come to need you at once are one notification, counting only the new ones", () => {
@@ -431,6 +476,37 @@ it("downloads that come to need you at once are one notification, counting only 
     several: [{ title: "2 downloads need you", body: "Open Arroxy to see them." }],
   });
 });
+
+// Bug: at a start the queue's notices were told before the device's record
+// had said that notifications are off.
+it.each([
+  { on: false, told: [] },
+  {
+    on: true,
+    told: [
+      { title: "Arroxy needs you", body: "yt-dlp keeps arriving damaged" },
+      ...one("Removed at example"),
+    ],
+  },
+])(
+  "what needs you before the switch for notifications is known waits for it: on $on",
+  ({ on, told }) => {
+    const { n, burst } = teller("unknown");
+    n.notices([
+      {
+        id: "tool_check_failed:yt-dlp",
+        at: "2026-11-12T10:00:00.000000Z",
+        code: "tool_check_failed",
+        params: { tool: "yt-dlp" },
+        message: "the core's words",
+        needsPerson: true,
+      },
+    ]);
+    expect(burst(failed("t1"))).toEqual([]);
+    n.notifications(on);
+    expect(burst()).toEqual(told);
+  },
+);
 
 // A tool that can't be set up is told at once, even with nothing queued.
 it("core notices that need you are told once as they come, together in one notification, and never one that doesn't or while notifications are off", () => {

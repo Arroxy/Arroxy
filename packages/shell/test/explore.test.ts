@@ -153,6 +153,8 @@ describe("sign-in records Explore follows", () => {
     // Another source signed it in, not the page the user is on.
     expect(signedInHere(record({ ...signed, source: "browser" }), since)).toBe(false);
     expect(signedInHere(record({ ...signed, state: "expired" }), since)).toBe(false);
+    // Cookies the site's page left before the person signed in.
+    expect(signedInHere(record({ ...signed, maybeVisit: true }), since)).toBe(false);
   });
 });
 
@@ -654,13 +656,13 @@ describe("old Arroxy's Explore cookies, taken into this Explore's jar", () => {
 describe("how old Arroxy's Explore was set up, taken here", () => {
   const old = { adBlock: true, zoom: 1.2, lastPage: "https://www.youtube.com/" } as const;
 
-  it("comes over with the nearest size Explore has", () => {
+  it("comes over with the size its pages had", () => {
     expect(settingsToTake(old, {})).toEqual({
       adBlock: true,
-      pageZoom: 125,
+      pageZoom: 120,
       url: "https://www.youtube.com/",
     });
-    expect(settingsToTake({ zoom: 5 }, {})).toEqual({ pageZoom: 200 });
+    expect(settingsToTake({ zoom: 5 }, {})).toEqual({ pageZoom: 500 });
   });
 
   it("never replaces what was set here, an ad blocker turned off included", () => {

@@ -87,7 +87,7 @@
     "contact": "Size nasıl ulaşabiliriz?",
     "contactPlaceholder": "E-posta/rumuz (isteğe bağlı)",
     "diagnostics": "Tanılama bilgilerini ekle",
-    "sites": "Son indirmeleriniz: {sites}",
+    "sites": "Tanılama bilgilerinde adı geçen siteler: {sites}",
     "anotherSite": "başka bir site",
     "contains": "Bir raporda neler bulunur?",
     "hideContains": "Raporun içeriğini gizle",
@@ -262,7 +262,7 @@
     "allowed": "İzin verdim",
     "newLead": "Önceki Arroxy'nizde olmayan iki özellik:",
     "newLeadOne": "Önceki Arroxy'nizde olmayan bir özellik:",
-    "reportsWhat": "Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araç hazırlığının nasıl sonuçlandığını gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
+    "reportsWhat": "Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
     "fromEarlier": "Önceki Arroxy'nizden",
     "reportsWait": "Kullanım raporları sorusu “İndirmeler” ekranında bekliyor.",
     "inSettings": "Tüm seçimleriniz Ayarlar ekranında.",
@@ -271,7 +271,13 @@
       "by": "Petek Stüdyo"
     },
     "hotkeyWay": "Ya da herhangi bir uygulamada {keys} tuşlarına basın",
-    "hotkeyWayHint": "Arroxy, kopyaladığınız bağlantıyı penceresini açmadan indirir."
+    "hotkeyWayHint": "Arroxy, kopyaladığınız bağlantıyı penceresini açmadan indirir.",
+    "terminalWay": "Arroxy terminalde de çalışır",
+    "terminalWayHint": "{arroxy} komutu PATH'inize eklendi: Yeni bir terminalde {help} komutunu deneyin. Komutu Ayarlar › Bu bilgisayar bölümünden kaldırabilirsiniz.",
+    "soundByItself": "Müzik ve podcast'ler ses olarak indirilir.",
+    "useOne": "Her zaman tek profil kullan",
+    "oneProfile": "Müzik ve podcast'ler dahil tüm bağlantılar bu profili alır.",
+    "byLink": "Müzik ve podcast'ler ses olarak"
   },
   "goBack": {
     "title": "Önceki Arroxy'nize geri dönün",
@@ -310,6 +316,7 @@
     "resizeHint": "Sürükleyin veya ok tuşlarını kullanın; sıfırlamak için çift tıklayın"
   },
   "common": {
+    "close": "Kapat",
     "asksFirst": "{label}…",
     "clear": "Temizle",
     "loading": "Yükleniyor",
@@ -324,6 +331,8 @@
   "update": {
     "label": "Güncelleme",
     "how": "Nasıl güncellenir",
+    "brings": "{version} sürümündeki yenilikler",
+    "changelog": "Tüm değişiklikler",
     "item": {
       "offered": "Güncelle: {version}",
       "downloading": "Güncelleniyor · {percent}",
@@ -339,9 +348,12 @@
   },
   "queue": {
     "label": "İndirmeler",
+    "transcript": "Transkript",
     "speed": "{speed}/sn",
     "pausedBanner": "İndirmeler duraklatıldı. Siz devam ettirene kadar hiçbir şey başlamaz.",
     "pausedBannerStay": "{count, plural, one {# indirme ayrıca duraklatıldı ve öyle kalacak.} other {# indirme ayrı ayrı duraklatıldı ve öyle kalacak.}}",
+    "profileRemoved": "{profile} profiliniz kaldırıldı; profiliniz artık {now}",
+    "profileHidden": "{profile} profiliniz gizlendi; profiliniz artık {now}",
     "find": "Bul",
     "findLabel": "İndirme bul",
     "show": "Göster",
@@ -360,6 +372,7 @@
     },
     "empty": {
       "all": "İndirmek için yukarıya bir bağlantı yapıştırın.",
+      "explore": "Sayfada bir video açıp “İndir” düğmesine basın veya videonun bağlantısına sağ tıklayın.",
       "pasted": "Yapıştırdıklarınızı başlatmak için İndir'e basın.",
       "find": "Eşleşen indirme yok.",
       "needsYou": "Sizi bekleyen indirme yok.",
@@ -373,8 +386,9 @@
     "deselect": "Seçimi kaldır",
     "deselectHint": "Seçimi temizle (Esc)",
     "moreActions": "Diğer",
+    "dropExtras": "Ek dosyaları atla",
     "reachMore": "{names} ve {count, plural, one {# tane daha} other {# tane daha}}",
-    "leftOut": "{count, plural, one {# tanesi dışarıda kalır: dosyası için başka bir yeniden oluşturma işlemi henüz bitmedi} other {# tanesi dışarıda kalır: dosyaları için başka yeniden oluşturma işlemleri henüz bitmedi}}",
+    "leftOut": "{count, plural, one {# tanesi dahil edilmez: dosyasının yeniden oluşturulması zaten planlandı} other {# tanesi dahil edilmez: dosyalarının yeniden oluşturulması zaten planlandı}}",
     "showEntries": "İndirmelerini göster",
     "hideEntries": "İndirmelerini gizle",
     "selectOne": "{title} öğesini seç",
@@ -446,7 +460,14 @@
     "folder": "Klasör",
     "is": {
       "finished": "Tamamlandı",
-      "cancelled": "İptal edildi"
+      "cancelled": "İptal edildi",
+      "linkStopped": "Bağlantı çalışmıyor"
+    },
+    "told": {
+      "better_signed_in": "{what, select, quality {Oturum açınca daha iyi} original {Oturum açınca daha iyi} other {Oturum açınca daha çok}}",
+      "taken_as_served": "İçinde {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} yok",
+      "nothing_kept": "Hiçbiri indirilmedi",
+      "entries_wrong_kind": "{count, number} öğe atlandı"
     }
   },
   "done": {
@@ -470,7 +491,13 @@
       "name": "Ad",
       "name_back": "Ad, Z'den A'ya",
       "added": "Eklenme tarihi (yeniden eskiye)",
-      "added_oldest": "Eklenme tarihi (eskiden yeniye)"
+      "added_oldest": "Eklenme tarihi (eskiden yeniye)",
+      "site": "Site",
+      "site_back": "Site, Z'den A'ya",
+      "channel": "Kanal",
+      "channel_back": "Kanal, Z'den A'ya",
+      "best": "Önce en iyi kalite",
+      "worst": "Önce en düşük kalite"
     },
     "today": "Bugün",
     "yesterday": "Dün",
@@ -538,9 +565,8 @@
     "choicesLabel": "Yapıştırılan bağlantılar için seçenekler",
     "download": "{count, plural, =0 {İndir} one {İndir} other {İndir (#)}}{changes, plural, =0 {} one { + # değişiklik} other { + # değişiklik}}",
     "clearBox": "Kutuyu temizle",
-    "lookingUp": "Bağlantılar okunuyor…",
+    "lookingUp": "{count, plural, one {Bağlantı okunuyor…} other {# bağlantı okunuyor…}}",
     "repeat": "{n}. bağlantıyla aynı",
-    "alsoAs": "{link} olarak da yapıştırıldı",
     "notTaken": "Arroxy bu bağlantıyı indiremiyor",
     "listKind": "{kind, select, playlist {Oynatma listesi} album {Albüm} mix {Mix} uploads {Kanal} liked {Beğenilen videolar} watch_later {Daha sonra izle} channel {Kanal} tab {Kanal} search {Arama sonuçları} show {Program} feed {Akış} gallery {Galeri} post {Gönderi} other {Liste}}",
     "haveIt": "Sizde var",
@@ -583,8 +609,6 @@
     },
     "moreWays": "Diğer ekleme yolları",
     "pasteLabel": "Yapıştırılan bağlantılar",
-    "removeLink": "{link} bağlantısını kaldır",
-    "removeHint": "{link} bağlantısını kaldır: {status}",
     "differs": "{links} için farklı: {value}.",
     "offersDiffer": "Bu bağlantılar farklı değişiklikler kaydedeceğinden kaydetme seçeneği sunulmuyor. {groups}",
     "offersGroup": "{links, plural, one {# bağlantı} other {# bağlantı}}: {changes}.",
@@ -604,31 +628,21 @@
       "chipDownload": "bu indirme",
       "chipSites": "{count, plural, one {# site} other {# site}}",
       "title": "{of, select, list {Bu indirmeler için profil} other {{count, plural, one {Bu indirme için profil} other {Bu # indirme için profil}}}}",
-      "scopeNoSite": "{of, select, list {Yalnızca bu indirmeler.} other {{count, plural, one {Yalnızca bu indirme.} other {Yalnızca bu # indirme.}}}}",
-      "scopeOne": "{of, select, list {Yalnızca bu indirmeler.} other {{count, plural, one {Yalnızca bu indirme.} other {Yalnızca bu # indirme.}}}} Bundan sonraki her {site} bağlantısında kullanılması için “{site} için hatırla” kutusunu işaretleyin.",
-      "remember": "{site} için hatırla",
-      "remembered": "{site} için kayıtlı",
-      "rememberedShort": "kayıtlı",
-      "forget": "Unut",
-      "perSite": "Siteye göre",
-      "keptCount": "{count, plural, one {# site için kayıtlı} other {# site için kayıtlı}}",
-      "perSiteTitle": "Siteye göre profiller",
-      "perSiteScope": "Her bağlantıda kendi sitesinin profili kullanılır. {of, select, list {Tüm bu indirmeler} other {{count, plural, one {Bu indirme} other {# indirmenin tümü}}}} için kullanmak üzere aşağıdan bir profil seçin; yalnızca bu sefer geçerlidir.",
+      "forget": "Kaldır",
+      "perSite": "Bağlantıya göre",
+      "perSiteTitle": "Bağlantıya göre profiller",
+      "perSiteScope": "Her bağlantı kendi profilini alır. {of, select, list {Tüm bu indirmeler} other {{count, plural, one {Bu indirme} other {# indirmenin tümü}}}} için kullanmak üzere aşağıdan bir profil seçin; yalnızca bu sefer geçerlidir.",
       "siteMenu": "{site} için profil: {profile}",
       "oneForAll": "{of, select, list {Hepsi için tek profil kullan} other {{count, plural, one {Bunun için tek profil kullan} other {# indirmenin tümü için tek profil kullan}}}}",
-      "whySite": "{profile}, çünkü {site} bunu hatırlıyor. Unutması için işareti kaldırın.",
-      "whySiteMany": "{profile}: {count, plural, one {# site bunu hatırlıyor. Unutması için işareti kaldırın.} other {# sitenin her biri bunu hatırlıyor. Hepsinin unutması için işareti kaldırın.}}",
-      "whyPerSite": "Her bağlantı kendi sitesinin profilini alır: {sites}.",
-      "siteGets": "{site}: {profile}",
-      "siteGetsYours": "{site}: {profile} (profiliniz)",
-      "whyOnce": "Profiliniz {yours} olarak kalır.",
-      "whyOnceSite": "{kept} profili {site} için geçerli kalır; bunun yerine {profile} profilini atamak için kutuyu işaretleyin.",
-      "whyOnceSiteKept": "{kept} profili {site} için geçerli kalır.",
-      "embedSameProfile": "Sayfa {page} sitesinde; bu yüzden {host} sitesinden gömdüğü {word, select, videos {video} tracks {şarkı} posts {gönderi} other {öğe}} sayfayla aynı profili alır."
+      "embedSameProfile": "Sayfa {page} sitesinde; bu yüzden {host} sitesinden gömdüğü {word, select, videos {video} tracks {şarkı} posts {gönderi} other {öğe}} sayfayla aynı profili alır.",
+      "scopeOnly": "{of, select, list {Yalnızca bu indirmeler.} other {{count, plural, one {Yalnızca bu indirme.} other {Yalnızca bu # indirme.}}}}",
+      "scope": "{of, select, list {Yalnızca bu indirmeler.} other {{count, plural, one {Yalnızca bu indirme.} other {Yalnızca bu # indirme.}}}} Seçtikten sonra profili başka bağlantılar için de kullanabilirsiniz.",
+      "itsLine": "kendi satırı"
     },
     "once": {
-      "title": "Tek seferlik değişiklikler",
-      "scope": "· yalnızca bu indirme",
+      "title": "Bu seferlik",
+      "scope": "{of, select, each {Her profil olduğu gibi kalır.} other {Profil olduğu gibi kalır.}}",
+      "pin": "Bir seçeneğin burada da görünmesi için onu “Tüm seçenekler…” bölümünde sabitleyin.",
       "back": "{name}: {back}",
       "reset": "Tümünü sıfırla",
       "all": "Tüm seçenekler…"
@@ -656,6 +670,7 @@
       "anyNumber": "Herhangi bir sayı",
       "howManyLabel": "Kaç {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}",
       "chooseFirst": "Önce seç…",
+      "openListHint": "Bu videonun bulunduğu listeye dönün ve oradan seçin. Henüz hiçbir şey başlamaz.",
       "chooseFirstHint": "Hiçbir şey başlamadan önce neyin indirileceğini, biçimlerini ve dosyalarını seçin. Kutuda Enter'a basmak da seçenekleri açar.",
       "itsFormats": "Bu {word, select, tracks {şarkının} posts {gönderinin} items {öğenin} other {videonun}} biçimleri",
       "itsFormatsHint": "Kalitesi, sesi ve dosyaları",
@@ -668,12 +683,13 @@
       "fileNoProfile": "Dosya, olduğu gibi {folder} klasörüne kaydedilir. “{profile}” profili bu dosya için kullanılmaz.",
       "fileRestarts": "Bu site durdurulan bir indirmeyi devam ettiremiyor, bu yüzden duraklatılan indirme baştan başlar.",
       "inDownloads": "Zaten İndirmeler ekranında: “Yeniden indir” bir kopya daha ekler",
+      "allHad": "Bu listenin tamamı zaten sizde var. İçinden bir şeyi yeniden indirmek için “Önce seç…” seçeneğini açın.",
       "list": "İndir: {does}",
       "listFirstOf": "{total, number} içinden ilk {kept, number} (▾ içinde tümü: {total, number})",
       "listFirst": "ilk {kept, number}",
       "listFirstSome": "ilk {word, select, tracks {şarkıları} posts {gönderileri} items {öğeleri} other {videoları}}",
       "listUpTo": "en fazla ilk {limit, number}",
-      "both": "Bu {word, select, tracks {şarkı} posts {gönderi} items {öğe} other {video}}: yalnızca bu · {list}: {does}",
+      "both": "{list}: {does}",
       "unsaid": "Liste olup olmadığı henüz bilinmiyor: {images, select, yes {“Tek öğe” bir tane alır (galerinin ilkini) · “Galeri”} other {“Tek video” bir tane alır (listenin ilkini) · “Oynatma listesi”}} {all, select, yes {tümünü alır} no {en fazla ilk {limit, number} tanesini alır} other {ilk olanları alır}}",
       "unsaidList": "Bu bir liste: ilk kutucuk bir tane alır · ikincisi: {does}",
       "missing": "“İndir”, ne yapılacağını siz seçene kadar bunu “Sizi bekleyenler” içinde bırakır",
@@ -737,6 +753,8 @@
     "tick": "İşaretle",
     "onlyItems": "Yalnızca videolar",
     "onlyLists": "Yalnızca oynatma listeleri",
+    "nothingNew": "Bunlar zaten sizde var veya İndirmeler ekranında. Birini yeniden indirmek için işaretleyin.",
+    "nothingNewChoose": "Bunlar zaten sizde var veya İndirmeler ekranında. Birini yeniden indirmek için “Seç…” altında işaretleyin",
     "allButHad": "Sizde olanlar hariç tümü",
     "onlySite": "Yalnızca {site}",
     "replaced": "{count, plural, one {Yapıştırdığınız bağlantı, seçimlerinizle birlikte değiştirildi} other {Yapıştırdığınız # bağlantı, seçimlerinizle birlikte değiştirildi}}",
@@ -795,12 +813,16 @@
     "failed": "Seçim penceresi açılmadı: {reason}"
   },
   "toast": {
-    "inDownloads": "Değiştirilmedi: Bu video zaten İndirmeler ekranında",
+    "inDownloads": "Değiştirilmedi: Bu zaten İndirmeler ekranında",
     "added": "{count, plural, one {# indirme eklendi} other {# indirme eklendi}}",
+    "lookUpFailed": "{count, plural, one {Bağlantı sorgulanamadı} other {# bağlantı sorgulanamadı}}",
+    "makingTranscript": "{count, plural, one {Transkript oluşturuluyor} other {# transkript oluşturuluyor}}",
     "copiedAdded": "Bağlantı panodan eklendi",
     "answered": "Seçenek kaydedildi",
     "entriesAdded": "{count, plural, one {# öğe eklendi} other {# öğe eklendi}}",
     "retrying": "{count, plural, one {# indirme yeniden deneniyor} other {# indirme yeniden deneniyor}}",
+    "folderChanged": "{count, plural, one {# indirme {folder} klasörüne kaydedilecek} other {# indirme {folder} klasörüne kaydedilecek}}",
+    "listFolderChanged": "Bu liste artık {folder} klasörüne kaydediliyor. Başlamış olan veya kendi klasörü bulunan indirmeler klasörlerini korur.",
     "stayed": "{count, plural, one {# indirme bu arada değiştiği için listede kaldı} other {# indirme bu arada değiştiği için listede kaldı}}",
     "signedIn": "{site} sitesinde oturum açıldı",
     "profileSaved": "Profil kaydedildi",
@@ -813,9 +835,13 @@
     "notSavedMany": "{count, plural, one {# indirme için kaydedilemedi} other {# indirme için kaydedilemedi}}",
     "notOpened": "Açılmadı",
     "notTrashed": "Bazı dosyalar hâlâ yerinde duruyor",
+    "someNotFound": "Bazı dosyalar bulunamadı",
     "noFiles": "Burada çöp kutusuna taşınacak dosya yok",
     "addUnknown": "Arroxy bu bağlantıların eklenip eklenmediğini anlayamadı. Yeniden eklemeden önce indirmelerinizi kontrol edin.",
-    "profileGone": "Seçtiğiniz profil kaldırıldı. Başka bir profil seçin."
+    "profileGone": "Seçtiğiniz profil kaldırıldı. Başka bir profil seçin.",
+    "remakeOffered": "Kaydedildi. Dosya, siz yeniden oluşturana kadar olduğu gibi kalır.",
+    "remakeRefused": "Kaydedildi, ancak dosya değiştirilemiyor",
+    "usesFile": "Artık {renamed, select, yes {“{was}” yerine } other {}}“{file}” kullanılıyor"
   },
   "problem": {
     "takes": "{problem} (beklenen: {expected})"
@@ -830,6 +856,7 @@
       "sound": "Ses",
       "fileTypes": "Dosya türleri",
       "extras": "Ekstralar",
+      "sponsorBlock": "SponsorBlock ve kesme",
       "library": "Kitaplık",
       "torrents": "Torrentler"
     },
@@ -851,9 +878,16 @@
       "cover": {
         "shape": "Oynatıcılar müzik veya podcast kapağını kare gösterir; video küçük resmi geniş olduğundan kenar bantlarıyla görünür."
       },
+      "embed": {
+        "showSubtitles": "Açıkken çoğu oynatıcı ilk altyazı dilini kendiliğinden gösterir. Kapalıyken altyazıları oynatıcıda siz açarsınız."
+      },
+      "extras": {
+        "lyrics": "Her şarkıyı ücretsiz bir şarkı sözü sitesi olan lrclib.net'te sorgular. Bu site şarkının adını, sanatçısını ve süresini, ayrıca IP adresinizi alır."
+      },
       "convert": {
         "quality": "Arroxy bunu her kodlayıcının kendi ayarına çevirir; böylece ekran kartında da işlemcide de aynı anlama gelir.",
-        "speed": "Daha yavaş seçenek işlemciden daha fazlasını çıkarır; ekran kartı her durumda hızlıdır."
+        "speed": "Daha yavaş seçenek işlemciden daha fazlasını çıkarır; ekran kartı her durumda hızlıdır.",
+        "missing": "Bir sitede seçtiğiniz kodekte biçim yoksa veya yalnızca izin verdiğinizden yüksek bir kare hızı varsa Arroxy, indirme tamamlandıktan sonra görüntüyü dönüştürür. Ekran kartı hızlıdır; işlemcide dönüştürme videonun kendisinden uzun sürebilir."
       }
     },
     "mixed": "Bağlantıya göre değişir",
@@ -954,7 +988,7 @@
     "keptHide": "Gizle",
     "appliesTo": "İndirme {kinds} olduğunda etkili olur",
     "alsoMore": "ve {count} tane daha",
-    "asks": "{by, select, profile {Profiliniz soruyor} defaults {Varsayılanlarınız soruyor} other {Bu indirme için soruluyor}}",
+    "asks": "{by, select, profile {Profiliniz soruyor} defaults {Varsayılanlarınız soruyor} both {Profiliniz ve varsayılanlarınız soruyor} other {Bu indirme için soruluyor}}",
     "pinned": "Sabitlenenler",
     "pinsBack": "Başlangıçta sabitlenenlere dön",
     "pin": {
@@ -968,6 +1002,7 @@
     "backToSuggestion": "Önerilen değere dön",
     "exactTracks": "Seçilen altyazı parçaları",
     "videosOnly": "Videolar, Shorts hariç",
+    "whereSubtitlesGo": "Altyazılar nereye kaydedilsin",
     "bySwitches": "“Altyazı” bölümündeki seçeneklerden",
     "tickInstead": "Şu an: {value}. Bunun yerine burada seçmek için işaretleyin.",
     "pickLanguages": "Veya dilleri işaretleyin:",
@@ -1014,21 +1049,54 @@
       "unchanged": "Hiçbir şey değiştirilmedi.",
       "cannotContinue": "Bu bağlantının yönlendirdiği site yarım kalan bir indirmeyi sürdüremiyor",
       "orStartOver": "Hiçbir şey değiştirilmedi. Başka bir siteden alınan bir bağlantı yapıştırın veya bu bağlantıyla baştan başlayın. Baştan başlarsanız indirilen kısım silinir ve dosyanın tamamı yeniden indirilir.",
+      "changed": "Bu bağlantıdaki dosya değişti",
+      "orStartOverChanged": "Önceki dosyanın bağlantısını yapıştırın veya baştan başlayın. Baştan başlarsanız indirilen kısım silinir ve yeni dosyanın tamamı indirilir.",
       "separately": "Ayrı olarak indir",
       "from": "Kaynak: {page}"
     },
     "startedOver": {
       "title": "Baştan başlatıldı",
-      "why": "{why, select, cannot_continue {Bu site yarım kalan bir indirmeyi devam ettiremiyor.} file_changed {Sitedeki dosya değişti.} other {}} Bir şey yapmanız gerekmiyor."
+      "why": "{why, select, cannot_continue {Bu site yarım kalan bir indirmeyi devam ettiremiyor.} file_changed {Sitedeki dosya değişti.} other {}} Bir şey yapmanız gerekmiyor.",
+      "drive": "Kaydedilirken dosyanın bir kısmı sürücüde kayboldu. Bir şey yapmanız gerekmiyor."
     },
     "tab": {
       "files": "Dosyalar",
       "choices": "Seçenekler",
-      "steps": "Adımlar"
+      "steps": "Adımlar",
+      "transcript": "Transkript"
+    },
+    "transcript": {
+      "source": {
+        "uploaded": "Yükleyenin altyazılarından",
+        "automatic": "Sitenin otomatik altyazılarından"
+      },
+      "made": "oluşturulma: {when}",
+      "find": "Transkriptte bul",
+      "copy": "Metni kopyala",
+      "copied": "Transkript kopyalandı",
+      "notCopied": "Transkript kopyalanamadı",
+      "show": "Transkript dosyasını göster",
+      "noMatch": "Söylenenler arasında bu sözcükler geçmiyor.",
+      "unchecked": "Bu indirmenin transkripti yok.",
+      "why": {
+        "no_captions": "Sitede bu öğe için altyazı yok.",
+        "no_spoken_captions": "Sitede konuşulan dilde altyazı yok.",
+        "captions_not_sent": "Site altyazılarını göndermedi. Daha sonra yeniden deneyin."
+      },
+      "sourceOther": "Başka bir kaynaktan",
+      "unread": "Transkript okunamadı.",
+      "empty": "Bu transkriptte hiç metin yok."
     },
     "listFiles": "Listede bıraktığınız her video ayrı bir indirme olarak eklenir.",
     "noFiles": "Bağlantı sorgulanana kadar gösterilecek bir şey yok.",
     "rightFile": "Yanlış dosya mı?",
+    "lyrics": {
+      "title": "Şarkı sözleri",
+      "from": "{state} · kaynak: {source}",
+      "showAll": "{count, plural, one {Satırın tamamını göster} other {# satırın tümünü göster}}",
+      "showLess": "Daha az göster",
+      "gone": "Şarkı sözü dosyası şu anda yerinde değil"
+    },
     "extra": "(ek)",
     "output": {
       "pending": "Henüz oluşturulmadı",
@@ -1040,7 +1108,6 @@
     "changeTitle": "Bu indirmenin seçenekleri",
     "profileStays": "Profili olduğu gibi kalır.",
     "profile": "Profil",
-    "profileOwn": "Eklendiği profil değil",
     "own": "{reach, select, entries {Bu liste için ayarlandı} other {Bu indirme için ayarlandı}}",
     "speedLimit": "Hız sınırı",
     "startTime": "Başlangıç saati",
@@ -1054,7 +1121,7 @@
     "now": "Şimdi",
     "bytesOf": "{done} / {total}",
     "attempt": "Deneme {n}, {engine} ile · {signedIn, select, yes {oturum açık} other {oturum kapalı}} · {route, select, proxy {proxyniz üzerinden} other {doğrudan ağ bağlantısı}}",
-    "convertItFoot": "“Dönüştür”, dosyayı elinizdeki dosyadan yeniden oluşturur; hiçbir şey yeniden indirilmez.",
+    "convertItFoot": "“Dönüştür”, dosyayı elinizdeki dosyadan yeniden oluşturur; hiçbir şey indirilmez.",
     "took": {
       "seconds": "{s} sn",
       "minutesSeconds": "{m} dk {s} sn",
@@ -1080,7 +1147,9 @@
       "triesIn": "{time} sonra yeniden deneyecek"
     },
     "triedHeading": "Arroxy'nin denedikleri",
-    "tryWithoutSignIn": "Oturum açmadan dene"
+    "tryWithoutSignIn": "Oturum açmadan dene",
+    "trySameAccount": "Yeniden dene",
+    "remakeWaits": "Son seçtiğiniz seçenekler henüz dosyaya uygulanmadı."
   },
   "source": {
     "set": "Sizin seçtiğiniz",
@@ -1090,9 +1159,11 @@
   "output": {
     "media": "İndirme",
     "subtitles": "Altyazı, {language}",
+    "allSubtitles": "Altyazılar",
     "thumbnail": "Küçük resim",
     "description": "Açıklama",
     "metadata": "Medya sunucuları için bilgi dosyası",
+    "lyrics": "Şarkı sözleri",
     "transcript": "Transkript",
     "list_files": "Listenin kendi dosyaları",
     "playlist": "Oynatma listesi dosyası",
@@ -1104,6 +1175,7 @@
     "screen": "Listenin öğelerini seç",
     "fetch": "İndir",
     "segments": "SponsorBlock'un segmentlerini al",
+    "lyrics": "Şarkı sözlerini sorgula",
     "deliver": "Klasörüne taşı",
     "seed": "İndiren diğer kişilerle paylaş",
     "pass": {
@@ -1120,8 +1192,10 @@
     "output": {
       "subtitles": "Altyazı dosyalarını yaz",
       "thumbnail": "Küçük resmi oluştur",
+      "transcript": "Transkripti yaz",
       "description": "Açıklamayı yaz",
       "metadata": "Medya sunucuları için bilgi dosyasını yaz",
+      "lyrics": "Şarkı sözlerini kaydet",
       "list_files": "Listenin kendi dosyalarını oluştur",
       "list_nfo": "Listenin bilgi dosyasını yaz",
       "list_image": "Listenin görselini oluştur"
@@ -1262,8 +1336,10 @@
     "retry": "{count, plural, one {# tanesini yeniden dene} other {# tanesini yeniden dene}}",
     "try_now": "{count, plural, one {# tanesini şimdi dene} other {# tanesini şimdi dene}}",
     "limit_speed": "{count, plural, one {# indirmenin hızını sınırla…} other {# indirmenin hızını sınırla…}}",
+    "change_folder": "{count, plural, one {# indirmenin klasörünü değiştir…} other {# indirmenin klasörünü değiştir…}}",
     "cancel": "{count, plural, one {# tanesini iptal et} other {# tanesini iptal et}}",
-    "remove": "{count, plural, one {# tanesini listeden kaldır} other {# tanesini listeden kaldır}}"
+    "remove": "{count, plural, one {# tanesini listeden kaldır} other {# tanesini listeden kaldır}}",
+    "rework": "{count, plural, one {# indirmenin dosyasını yeniden oluştur} other {# indirmenin dosyalarını yeniden oluştur}}"
   },
   "size": {
     "known": "{count, plural, one {# indirme başlatılsın mı?} other {# indirme başlatılsın mı?}}",
@@ -1318,7 +1394,11 @@
       "more": "{count, plural, one {ve # dosya daha} other {ve # dosya daha}}"
     },
     "never": "Bir daha sorma",
-    "neverHint": "Bu soruyu Ayarlar › Bu bilgisayar bölümünden yeniden açabilirsiniz."
+    "neverHint": "Bu soruyu Ayarlar › Bu bilgisayar bölümünden yeniden açabilirsiniz.",
+    "rework": {
+      "title": "{count, plural, one {# indirmenin dosyası yeniden oluşturulsun mu?} other {# indirmenin dosyaları yeniden oluşturulsun mu?}}",
+      "body": "Dosyalar son seçtiğiniz seçeneklere göre değişir; eski dosyalar çöp kutusuna taşınır."
+    }
   },
   "profiles": {
     "title": "Profiller",
@@ -1326,7 +1406,6 @@
     "newName": "Yeni profil",
     "none": "Henüz profil yok.",
     "active": "Yeni indirmeler için kullanılıyor",
-    "isActive": "Yeni indirmeler için kullanılıyor",
     "makeActive": "Yeni indirmeler için kullan",
     "modified": "Arroxy'nin kendi profilinde yaptığınız değişiklikler var",
     "hidden": "Gizli",
@@ -1364,6 +1443,7 @@
       "share": "MP4 içinde H.264 ve AAC, en fazla 720p; her sohbet uygulamasında oynatılır.",
       "audio": "Sitenin sunduğu en iyi ses, görüntü olmadan.",
       "subtitles": "Yalnızca altyazılar; görüntü ya da ses yok.",
+      "transcript": "Yalnızca sitenin altyazılarından alınan konuşma metni, her satırın zamanıyla birlikte.",
       "everything": "Bağlantıdaki her parça: video, ses, görseller ve dosyalar.",
       "images": "Yalnızca görseller, sitenin sunduğu en büyük boyutta.",
       "documents": "Yalnızca dosyalar; örneğin bir kitabın ya da bir gönderinin dosyaları.",
@@ -1386,11 +1466,9 @@
       "moveDown": "Grubu aşağı taşı",
       "ungrouped": "{name} grubundaki profiller gruptan çıkarıldı"
     },
-    "sites": "{count, plural, one {# site için hatırlanıyor: {sites}} other {# site için hatırlanıyor: {sites}}}",
     "removeSitesTitleDelete": "{name} silinsin mi?",
     "removeSitesTitleHide": "{name} gizlensin mi?",
-    "removeSites": "{count, plural, one {Bir site bunu hatırlıyor: {sites}. Site bunu unutur ve sizin profilinizi ({yours}) kullanır.} other {# site bunu hatırlıyor: {sites}. Bu siteler bunu unutur ve sizin profilinizi ({yours}) kullanır.}} Önceden eklenmiş indirmeler {name} profilini korur. “Geri al” ile siteler bunu yeniden hatırlar.",
-    "yourProfileNext": "yerine geçecek profil",
+    "removeSites": "“Bağlantılar için profiller” bunu {sites} için kullanıyor ve {count, plural, one {bu satır kapatılacak} other {bu satırlar kapatılacak}}. Önceden eklenen indirmeler {name} profilini korur. “Geri al” {count, plural, one {satırı} other {satırları}} geri getirir.",
     "devices": "{count, plural, one {# cihaz bunu yeni indirmeler için kullanıyor} other {# cihaz bunu yeni indirmeler için kullanıyor}}",
     "versions": "Önceden eklenen indirmeler kendi seçeneklerini korur.",
     "action": {
@@ -1406,18 +1484,27 @@
     "title": "Ayarlar",
     "sections": "Ayarlar ekranındaki bölümler",
     "search": "Ara",
-    "findLabel": "Bir ayarı adına veya ipucuna göre bulun",
+    "findLabel": "Bir ayarı adına, bir değerine veya onu anlatan başka bir sözcüğe göre bulun",
     "findNone": "“{find}” ile eşleşen ayar yok.",
     "found": "Bulunan ayarlar",
     "section": {
       "appearance": "Görünüm",
       "computer": "Bu bilgisayar",
-      "downloads": "İndirmeler",
       "library": "Kitaplık",
-      "network": "Ağ",
       "explore": "Keşfet",
+      "downloads": "İndirmeler",
+      "speed": "Hız",
+      "converting": "Dönüştürme",
+      "network": "Ağ",
+      "pinned": "Sabitlenenler",
+      "video": "Video ve ses",
+      "subtitles": "Altyazılar",
+      "lists": "Oynatma listeleri ve kanallar",
+      "extras": "Dosya türleri ve ekstralar",
       "updates": "Güncellemeler ve araçlar",
-      "about": "Hakkında"
+      "logs": "Günlükler",
+      "about": "Hakkında ve gizlilik",
+      "links": "Bağlantılar için profiller"
     },
     "themes": {
       "system": "Sistemle aynı",
@@ -1542,22 +1629,17 @@
     "cliAgentsUse": "\"Ajanlar\" ekranından eklenen ajan uygulamaları Arroxy'yi bu komutla başlatır; komutu kaldırmak, yeniden yüklenene kadar bu uygulamaların çalışmasını durdurur.",
     "cliInstall": "Yükle",
     "cliInstallName": "Komut satırını yükle",
-    "newDownloads": "Yeni indirmeler",
     "downloadList": "İndirme listesi",
-    "profile": "Profil",
-    "profileHint": "Bu bilgisayardaki yeni indirmelerin kullandığı profil.",
     "defaults": "Varsayılanlarınız",
     "fileFolder": "Dosyalar için klasör",
     "fileFolderHint": "Disk görüntüleri, uygulamalar, arşivler, belgeler ve diğer dosyalar buraya kaydedilir. Video veya müzik için hazırlanmış bir profil bu klasörü değiştirmez.",
     "defaultsHint": "Her profilin ayarlamadığı seçenekler için kullandığı değerler.",
     "profileFolder": "{profile} kendi klasörüne kaydeder: {folder}",
     "speed": "Hız",
-    "more": "Diğer ayarlar",
-    "fewer": "Daha az ayar",
     "advanced": "Gelişmiş",
     "connection": "Ağ bağlantısı",
     "connectionHint": "İndirmeler, oturumlar ve güncellemeler için.",
-    "system": "Bu bilgisayardaki gibi",
+    "system": "Bu bilgisayar gibi",
     "computerProxy": "Bu bilgisayar {address} proxy'sini kullanıyor.",
     "computerDirect": "Bu bilgisayar proxy kullanmıyor, bu yüzden Arroxy doğrudan bağlanıyor.",
     "computerScript": "Bu bilgisayar proxy'sini Arroxy'nin izleyemediği bir betikle ayarlıyor, bu yüzden Arroxy doğrudan bağlanıyor. İndirmeler başarısız olursa \"Proxy üzerinden\" seçeneğini belirleyin ve proxy'nin adresini yazın.",
@@ -1592,7 +1674,11 @@
     "toolChooseTitle": "Kendi {tool} dosyanızı seçin",
     "toolTrial": "Kendi {tool} dosyanızı kullanmadan önce",
     "toolUse": "Kendi {tool} aracımı kullan",
-    "diagnosticsHint": "Sürümler, bu bilgisayar, araçlar ve son hataları ile son indirmelerinizin nasıl sonuçlandığı. Başlıklar, bağlantılar ve oturum açma bilgileri dahil değildir.",
+    "diagnosticsHint": "Sürümler, bu bilgisayar, araçlar ve son hataları, son indirmelerinizin nasıl sonuçlandığı ve Arroxy günlüğünün son satırları. Başlıklar, bağlantılar ve oturum açma bilgileri dahil değildir.",
+    "logs": {
+      "hint": "Günlükte sitelerin adları yer alır, başlıklar ve bağlantılar yer almaz. Tanılama bilgilerini kapatmadığınız sürece geri bildirim raporları günlüğün son satırlarını içerir.",
+      "problems": "Yalnızca sorunlar"
+    },
     "other": "Diğer",
     "movedFiles": "Taşınmış dosyalar",
     "lookInHint": "Arroxy'nin oluşturduğu bir dosya taşındığında veya yeniden adlandırıldığında Arroxy onu bu klasörlerde ve indirme yaptığı klasörlerde arar. Taşınmış bir dosyada \"Dosyanın yerini göster\" seçeneğini kullandığınızda dosyanın klasörü buraya eklenir.",
@@ -1613,6 +1699,15 @@
     },
     "aboutOpen": "Aç",
     "runsOn": "Electron {electron}, Chromium {chrome} ve Node {node} üzerinde çalışır",
+    "downloadsPanel": {
+      "title": "İndirmeler paneli",
+      "side": "Taraf",
+      "right": "Sağ",
+      "left": "Sol",
+      "position": "Konum",
+      "beside": "Sitenin yanında",
+      "over": "Sitenin üzerinde"
+    },
     "gentleCustom": "Özel: {factor} kat daha yavaş",
     "desktopOnlyComputer": "Oturum açıldığında başlatma, bildirim alanı, bildirimler, indirme kısayolu, kopyalanan bağlantılar ve komut satırı masaüstü uygulamasına aittir.",
     "desktopOnlyExplore": "Keşfet yalnızca masaüstü uygulamasında kullanılabilir.",
@@ -1653,23 +1748,94 @@
       "all": "Tüm soruları yeniden aç",
       "always": "Dosyaların silinmesi veya bağlantılarınızın gönderilmesiyle ilgili sorular kapatılamaz.",
       "allButton": "Hepsini yeniden sor"
-    }
+    },
+    "heading": {
+      "app": "Uygulama",
+      "downloading": "İndirme",
+      "defaults": "Varsayılanlarınız"
+    },
+    "part": {
+      "again": "Yeniden eklediğiniz bağlantılar",
+      "seeding": "Torrentler için varsayılanınız",
+      "filters": "Yalnızca ölçütlere uyan girdiler",
+      "inside": "Dosyanın içinde",
+      "beside": "Dosyanın yanında"
+    },
+    "about": "Hakkında",
+    "otherFiles": "Medya olmayan dosyalar",
+    "elsewhere": "Kalite seçeneklerini mi arıyorsunuz? Şu sayfalara bakın:",
+    "also": {
+      "theme": "karanlık mod koyu açık gece gündüz dark mode",
+      "lightTheme": "tema stil görünüm arka plan",
+      "accent": "renk vurgu rengi",
+      "contrast": "erişilebilirlik okunabilir okunaklı soluk",
+      "glass": "saydam saydamlık şeffaf şeffaflık bulanık blur efekt",
+      "font": "font yazı tipi harf inter",
+      "textSize": "yazı boyutu punto font büyük küçük harf",
+      "zoom": "ölçek yakınlaştır büyüt küçült büyük küçük",
+      "language": "çeviri türkçe ingilizce language",
+      "closeToTray": "arka plan simge durumuna küçült çıkış kapat tray sistem tepsisi",
+      "notifications": "bildirimler mesaj uyarı ses açılır pencere",
+      "clipboardWatch": "pano yapıştır kopyala otomatik clipboard",
+      "hotkeyOn": "klavye tuş tuşlar kısayol tuşu hotkey genel",
+      "cli": "terminal konsol shell powershell komut istemi path",
+      "asks": "onay onayla sor uyarı emin misiniz",
+      "searchEngine": "arama ara web google",
+      "downloadsSide": "kuyruk liste kenar çubuğu yan panel sağ sol yer sabitle",
+      "downloadsPosition": "overlay üstünde kaplama örtme yüzen genişlik daralt düzen",
+      "profile": "şablon ön ayar preset",
+      "fileFolder": "yol dizin konum nereye kaydet",
+      "version": "güncelleme güncelle yükseltme sürüm yenilikler",
+      "logs": "hata hatalar sorun geçmiş log kayıt debug",
+      "tools": "güncelleme güncelle sürüm yol binary",
+      "goBack": "eski sürüm önceki sürüme dön downgrade kaldır",
+      "reset": "fabrika ayarları temizle sil baştan başla",
+      "encoders": "crf cq bitrate encoder kodlayıcı",
+      "load_limit": "oynatma listesi playlist toplu adet",
+      "speed_limit": "bant genişliği limit yavaşlat kısıtla mbps",
+      "route": "vpn proxy vekil sunucu socks http tor internet",
+      "gentle": "rate limit ban yasak engel engellendi captcha yavaşlat bekleme",
+      "sign_in_mode": "giriş login hesap çerez cookies",
+      "sign_in_use": "giriş login hesap çerez cookies",
+      "cookies_file": "giriş login hesap çerez netscape",
+      "browser": "chrome firefox edge brave safari çerez cookies giriş login",
+      "connections": "threads segment paralel hızlandır daha hızlı",
+      "start_at_login": "başlangıç açılış otomatik başlat autostart",
+      "app_menu_entry": "başlat menüsü simge ikon masaüstü launcher",
+      "remove_done": "temizle otomatik geçmiş biten tamamlanan",
+      "related_videos": "öneriler önerilen benzer",
+      "usage_reports": "telemetri analiz izleme takip istatistik gizlilik veri",
+      "incoming_port": "bittorrent port yönlendirme açma modem router güvenlik duvarı",
+      "encoder": "gpu nvidia amd intel nvenc quicksync donanım hızlandırma daha hızlı",
+      "slots": {
+        "network": "paralel eş zamanlı aynı anda",
+        "probe": "paralel eş zamanlı aynı anda",
+        "cpu": "cpu işlemci paralel eş zamanlı kodlama encode",
+        "gpu": "gpu paralel eş zamanlı kodlama encode",
+        "upload": "bittorrent seed yükleme upload gönderme"
+      },
+      "library": {
+        "look_in": "kayıp eksik taşınan taşı yeniden adlandır"
+      },
+      "site_key": {
+        "tumblr": "api anahtarı key"
+      }
+    },
+    "pinnedHint": "Bir seçeneğin yanındaki raptiye, onu bu sayfada, “Bu seferlik” bölümünde ve her profilin ve her indirmenin en üstünde tutar.",
+    "pinnedNone": "Sabitlenmiş bir şey yok."
   },
   "sites": {
-    "profileFor": "{site} için profil",
-    "forgetFor": "{site} için profili unut",
-    "forgetAll": "{count, plural, one {# sitenin profilini unut} other {# sitenin de profilini unut}}",
-    "forgetAllTitle": "{count, plural, one {# sitenin profili unutulsun mu?} other {# sitenin de profili unutulsun mu?}}",
-    "forgetAllText": "{count, plural, one {{sites} profilini unutur ve bu sitenin bağlantıları sizin profilinizi ({yours}) kullanır.} other {{sites} profillerini unutur ve bu sitelerin bağlantıları sizin profilinizi ({yours}) kullanır.}} Önceden eklenmiş indirmeler kendi profillerini korur. “Geri al” ile site profilleri geri gelir.",
-    "forgotToast": "{count, plural, one {{sites} profilini unuttu} other {# site profillerini unuttu}}",
+    "forgetAll": "{count, plural, one {# sitenin satırını kaldır} other {# satırın tümünü kaldır}}",
+    "forgetAllTitle": "{count, plural, one {# sitenin satırı kaldırılsın mı?} other {# sitenin tüm satırları kaldırılsın mı?}}",
+    "forgetAllText": "{count, plural, one {{sites} satırı kaldırılacak ve bu sitenin bağlantılarına aşağıdaki satırlar uygulanacak.} other {{sites} satırları kaldırılacak ve bu sitelerin bağlantılarına aşağıdaki satırlar uygulanacak.}} Önceden eklenen indirmeler profillerini korur. “Geri al” satırları geri getirir.",
+    "forgotToast": "{count, plural, one {{sites} satırı kaldırıldı} other {# sitenin satırları kaldırıldı}}",
     "setFor": "Siteye profil ata…",
     "setTitle": "Siteye profil ata",
     "setHint": "Siteden bir bağlantı veya sitenin adı; örneğin instagram.com.",
     "setPlaceholder": "Bir bağlantı veya site adı",
     "setProfile": "Profil",
     "set": "Ayarla",
-    "notASite": "Bu ad ya da bağlantı, Arroxy'nin bildiği bir siteye ait değil.",
-    "default": "Varsayılan ({value})"
+    "notASite": "Bu ad ya da bağlantı, Arroxy'nin bildiği bir siteye ait değil."
   },
   "signIns": {
     "title": "Siteler",
@@ -1701,10 +1867,13 @@
     "another": "Başka bir sitede oturum aç…",
     "desktopOnly": "Bir sitede oturum açma, masaüstü uygulamasının Keşfet ekranında yapılır.",
     "signedIn": "{when} oturum açıldı, kaynak: {source}",
+    "maybeVisit": "Çerezlerin kaynağı: {source}",
     "expired": "{site}, Arroxy'nin oturumunu kapattı. Yeniden oturum açın.",
     "notSignedIn": "Oturum açılmadı",
     "clearing": "{site} sitesinin çerezleri şuralardan kaldırılıyor: {sources}…",
     "signedOut": "{site} sitesinde oturum kapatıldı",
+    "cookiesRemoved": "{site} sitesinin çerezleri kaldırıldı",
+    "removeCookies": "Çerezleri kaldır",
     "useTitle": "Oturumunuz ne zaman kullanılsın?",
     "use": {
       "needed": "Yalnızca site gerektirdiğinde",
@@ -1757,6 +1926,14 @@
     "ownSource": "oturum kaynağı: {source}"
   },
   "explore": {
+    "downloads": {
+      "show": "İndirmeler panelini göster",
+      "showWith": "İndirmeler panelini göster: {what}",
+      "running": "{count, plural, one {# indiriliyor} other {# indiriliyor}}",
+      "needYou": "{count, plural, one {# sizi bekliyor} other {# sizi bekliyor}}",
+      "hide": "İndirmeler panelini gizle",
+      "resize": "İndirmeler panelini yeniden boyutlandır"
+    },
     "desktopOnly": "Oturum açmak ve indirilecek şeyler bulmak için kullanılan tarayıcı Keşfet, masaüstü uygulamasının bir parçasıdır.",
     "back": "Geri",
     "forward": "İleri",
@@ -1767,13 +1944,18 @@
     "siteDownloads": "{count, plural, one {# indirme} other {# indirme}}",
     "popular": "Popüler",
     "address": "Adres veya aranacak sözcükler",
+    "addressEmpty": "{engine} ile arayın veya web adresi girin",
     "adBlock": "Reklamları engelle",
     "adBlockOn": "Sayfalardaki reklamlar engelleniyor",
     "adBlockOff": "Reklamlar engellenmiyor",
+    "adBlockStarts": "Engellenecek reklamların listesi alınıyor",
+    "adBlockFails": "Reklamlar şu anda engellenemiyor",
     "pageZoom": "Sayfa yakınlaştırma düzeyi: {zoom}",
     "zoomIn": "Büyüt",
     "zoomOut": "Küçült",
     "zoomReset": "Sıfırla",
+    "zoomPercent": "Yakınlaştırma yüzdesi",
+    "linkMenu": "İpucu: Bir videoyu açmadan indirmek için sayfadaki bağlantısına sağ tıklayın.",
     "notTaken": "Arroxy bu sayfadan indiremiyor",
     "openOne": "İndirmek için bu sonuçlardan birini açın veya aralarından seçim yapmak için “Seç…” düğmesine basın",
     "listHint": "{action}: Bu video yerine listeyi {profile} profiliyle indirir",
@@ -1783,6 +1965,7 @@
     "signingIn": "{site} hesabınızla bu sayfada oturum açın. Arroxy oturumu kendiliğinden algılar.",
     "confirming": "{site} için kimliğinizi bu sayfada doğrulayın. Arroxy değişikliği kendiliğinden algılar.",
     "gettingAccess": "{site} sitesinde oturum açtığınız hesapla bu sayfada erişim elde edin.",
+    "tryAgain": "İndirmeyi yeniden dene",
     "backToSignIns": "Siteler ekranına dön",
     "spare": "Arroxy burada oturum açtığınız hesapları saklar ve indirirken bunları kullanır. Ana hesabınızı değil, yedek bir hesap kullanın.",
     "gotIt": "Anladım",
@@ -1972,23 +2155,18 @@
     "label": "Profil: {profile}. Profili değiştir",
     "labelNone": "Profil değiştir",
     "labelFrom": "Profil: {profile}, {from}. Profili değiştir",
-    "labelSaves": "Profil: {profile}, {folder} klasörüne kaydeder. Profili değiştir",
-    "labelSavesMany": "Profil: {profile}, {count} klasöre kaydeder. Profili değiştir",
-    "savesMany": "{count} klasöre kaydeder",
-    "savesTo": "Şuraya kaydeder",
     "modified": "Değiştirildi",
-    "savesToMany": "{count} klasöre kaydeder",
     "edit": "{profile} profilini düzenle",
     "restDefaults": "Diğer her şey: varsayılanlarınız",
     "setsNothing": "Hiçbir şey ayarlamaz: yalnızca varsayılanlarınız",
     "editDefaults": "Varsayılanlarınızı düzenle",
     "title": "Profil değiştir",
-    "scope": "Burada, Keşfet ekranında ya da kısayolla başlatılan yeni indirmeler bu cihazda bunu kullanır.",
     "scopeOne": "{count, plural, one {Yalnızca bu indirme için.} other {Yalnızca bu # indirme için.}}",
     "scopeSome": "Yalnızca bu indirmeler için.",
     "manage": "Profilleri yönet",
     "openInProfiles": "\"Profiller\" ekranında aç",
-    "new": "Yeni profil"
+    "new": "Yeni profil",
+    "savesMany": "{count} klasöre kaydeder"
   },
   "template": {
     "fields": "Ada ekleyebileceğiniz alanlar",
@@ -2144,10 +2322,11 @@
       "atLeast": "en az {size}"
     },
     "convert": {
-      "box": "Sitede yoksa {codec} kodeğine dönüştür",
+      "box": "Sitede yoksa {makes, select, rate {{fps} fps'ye} both {{fps} fps hızında {codec} kodeğine} other {{codec} kodeğine}} dönüştür",
       "best": "Hiçbir şey dönüştürülmez.",
-      "off": "Sitede {codec} olmadığında başka bir kodek alınır; hiçbir şey dönüştürülmez.",
-      "on": "Tüm dosyalar {codec} kodeğiyle kaydedilir: sitede bulunmadığında kart bunu belirtir ve Arroxy indirmeden sonra dönüştürür. Bu işlem zaman alır ve kaliteyi biraz düşürür."
+      "off": "{makes, select, rate {Sitede yalnızca daha yüksek bir kare hızı olduğunda dosya bu hızda kalır; hiçbir şey dönüştürülmez.} other {Sitede {codec} olmadığında başka bir kodek alınır; hiçbir şey dönüştürülmez.}}",
+      "on": "{makes, select, rate {Tüm dosyalar en fazla {fps} fps ile kaydedilir: sitede yalnızca daha yüksek bir kare hızı olduğunda kart bunu belirtir ve Arroxy indirmeden sonra dönüştürür. Bu işlem zaman alır ve kaliteyi biraz düşürür.} both {Tüm dosyalar {codec} kodeğiyle ve en fazla {fps} fps ile kaydedilir: sitede bulunmadığında kart bunu belirtir ve Arroxy indirmeden sonra dönüştürür. Bu işlem zaman alır ve kaliteyi biraz düşürür.} other {Tüm dosyalar {codec} kodeğiyle kaydedilir: sitede bulunmadığında kart bunu belirtir ve Arroxy indirmeden sonra dönüştürür. Bu işlem zaman alır ve kaliteyi biraz düşürür.}}",
+      "slow": "Bunu işlemci dönüştürür; dönüştürme videonun kendisinden uzun sürebilir."
     }
   },
   "codec": {
@@ -2168,7 +2347,7 @@
   },
   "chooser": {
     "paneOfList": "{kind, select, playlist {Oynatma listesinden} album {Albümden} mix {Mix'ten} uploads {Kanaldan} liked {Beğenilen videolardan} watch_later {Daha sonra izlenecek videolardan} channel {Kanaldan} tab {Kanaldan} search {Arama sonuçlarından} show {Programdan} feed {Akıştan} gallery {Galeriden} post {Gönderiden} other {Oynatma listesinden}} seçin",
-    "paneOfVideo": "Bu videoyu indirin",
+    "paneOfVideo": "Bunu indirin",
     "lookingUpList": "{kind, select, playlist {Oynatma listesi} album {Albüm} mix {Mix} uploads {Kanal} liked {Beğenilen videolar} watch_later {Daha sonra izlenecek videolar} channel {Kanal} tab {Kanal} search {Arama sonuçları} show {Program} feed {Akış} gallery {Galeri} post {Gönderi} other {Oynatma listesi}} sorgulanıyor…",
     "countingList": "{entryWord, select, videos {Videoları} tracks {Şarkıları} posts {Gönderileri} items {Öğeleri} other {Öğeleri}} sayılıyor",
     "facts": "{kind, select, playlist {Oynatma listesi} album {Albüm} mix {Mix} uploads {Kanal} liked {Beğenilen videolar} watch_later {Daha sonra izle} channel {Kanal} tab {Kanal} search {Arama sonuçları} show {Program} feed {Akış} gallery {Galeri} post {Gönderi} other {Oynatma listesi}}{tab, select, videos {, Videolar sekmesi} shorts {, Shorts sekmesi} streams {, geçmiş canlı yayınlar} podcasts {, Podcast'ler sekmesi} releases {, Yayınlar sekmesi} playlists {, Oynatma listeleri sekmesi} other {}}{hasBy, select, yes {{tab, select, videos {, {by} tarafından} shorts {, {by} tarafından} streams {, {by} tarafından} podcasts {, {by} tarafından} releases {, {by} tarafından} playlists {, {by} tarafından} other {, {by} tarafından}}} other {}}{hasTotal, select, yes { · {total, plural, one {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}}} other {# {entryWord, select, videos {video} tracks {şarkı} posts {gönderi} items {öğe} other {öğe}}}}} other {}}",
@@ -2253,7 +2432,8 @@
     "readsProfile": "Bu indirmeler, burada değiştirdiğiniz veya bu indirmede ayarladığınız seçenekler dışında {profile} profilini kullanır.",
     "readsGone": "Bu indirmeler sonradan kaldırılmış bir profili kullanıyor: onlara başka bir profil verin.",
     "pastedBy": "Bunu {n, number}. bağlantı indirir",
-    "untickedByYou": "İşaretini siz kaldırdınız"
+    "untickedByYou": "İşaretini siz kaldırdınız",
+    "haveItIn": "Sizde var: {folder}"
   },
   "coming": {
     "stage": {
@@ -2291,7 +2471,7 @@
       "name": "Kitaplık",
       "heading": "İndirdiğiniz her şey tek bir yerde",
       "body": "İndirdiklerinize, kuyruktan çıktıktan çok sonra bile müzik, dizi, film ve podcast gibi türlerine göre göz atın.",
-      "point1": "Arroxy dışında bir dosyayı taşıdığınızda veya sildiğinizde bunu fark eder",
+      "point1": "“İndirmeler” gibi, bir dosyayı Arroxy dışında taşıdığınızda veya sildiğinizde bunu fark eder",
       "point2": "Uygulamada, CLI'da ve yapay zekâ ajanınızda aynı şekilde çalışır"
     },
     "subscriptions": {
@@ -2305,7 +2485,7 @@
       "name": "Canlı",
       "heading": "Canlı yayın kaydedin",
       "body": "Bir yayını şu andan veya başından itibaren, bitene ya da seçtiğiniz zamana kadar kaydedin.",
-      "point1": "Arroxy, henüz başlamamış yayınları bekler ve neyi beklediğini size söyler",
+      "point1": "Arroxy, henüz başlamamış yayınları bekler; yayın başlayınca kayıt da başlar",
       "point2": "Bitmiş dosya canlı yayın kaydı olarak işaretlenir"
     },
     "remoteAccess": {
@@ -2375,7 +2555,7 @@
       "name": "Özetler",
       "heading": "Bir videonun ne anlattığını izlemeden önce öğrenin",
       "body": "Arroxy, seçtiğiniz yapay zekâ sağlayıcısını kullanarak videonun transkriptinden kısa bir özet çıkarır.",
-      "point1": "Bilgisayarınızdaki bir modeli veya kendi anahtarınızla çevrimiçi bir modeli kullanın",
+      "point1": "Bilgisayarınızdaki bir modeli veya kendi API anahtarınızla çevrimiçi bir modeli kullanın",
       "point2": "Özet, indirmeyle birlikte saklanır"
     },
     "musicServices": {
@@ -2388,26 +2568,47 @@
     "themes": {
       "name": "Kendi temalarınız",
       "heading": "Kendi temanızı oluşturun veya dosyadan bir tema ekleyin",
-      "body": "Temanızın renklerini açık ve koyu görünüm için ayrı ayrı seçin veya bir dosyadan tema ekleyin.",
+      "body": "Bir temanın yalnızca vurgu rengini değil, tüm renklerini açık ve koyu görünüm için seçin veya bir dosyadan tema ekleyin.",
       "point1": "Her tema tek bir küçük dosyadır ve kolayca paylaşılır",
       "point2": "Temalar internetten hiçbir şey yükleyemez ve tek tıklamayla kapatılır"
     },
+    "subtitleEditor": {
+      "name": "Altyazı düzenleyici",
+      "heading": "Bir indirmenin altyazılarını düzeltin veya çevirin",
+      "body": "Bu özellik eklenirse yanlış sözcükleri düzeltebilir, çok erken veya çok geç görünen satırları kaydırabilir ve altyazıları başka bir dile çevirebilirsiniz. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
+      "point1": "Eklenirse indirdiğiniz altyazılar korunur; böylece onlara geri dönebilirsiniz",
+      "point2": "Eklenirse çeviri için bilgisayarınızdaki bir yapay zeka modeli veya kendi API anahtarınızla çevrimiçi bir model kullanılır"
+    },
+    "videoDetails": {
+      "name": "Video bilgileri",
+      "heading": "Bir videonun açıklamasını ve yorumlarını video olmadan kaydedin",
+      "body": "Bir videonun açıklamasını ya da başlık ve tarihin yer aldığı bir bilgi dosyasını şimdiden indirilen dosyanın yanına kaydedebilirsiniz. Bu özellik eklenirse bunları video olmadan, tek başına kaydedebilir, videonun yorumlarını da alabilirsiniz. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
+      "point1": "Eklenirse videonun kendisi indirilmez; bu yüzden az yer kaplar",
+      "point2": "Eklenirse popüler bir videonun yorumlarının toplanması biraz zaman alabilir"
+    },
+    "editByAsking": {
+      "name": "Yazarak düzenleme",
+      "heading": "Bir videoyla ne yapılacağını kendi sözlerinizle söyleyin",
+      "body": "Bu özellik eklenirse “bunu MP3'e dönüştür, iki kat hızlandır” gibi bir şey yazarsınız; yapay zeka ajanınız olmasa bile Arroxy bunu yapar. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
+      "point1": "Eklenirse Arroxy ne yapacağını, yapmadan önce gösterir",
+      "point2": "Eklenirse bilgisayarınızdaki bir yapay zeka modeli veya kendi API anahtarınızla çevrimiçi bir model kullanılır"
+    },
     "telegram": {
       "heading": "Arroxy'yi Telegram'dan yönetin",
-      "body": "Bu özellik eklenirse Telegram'dan Arroxy'ye bağlantı gönderebilir, indirmelerinizin durumunu görebilir ve biri bitince mesaj alabilirsiniz. Henüz karar verilmedi: oyunuz yardımcı olur.",
+      "body": "Bu özellik eklenirse Telegram'dan Arroxy'ye bağlantı gönderebilir, indirmelerinizin durumunu görebilir ve biri bitince mesaj alabilirsiniz. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
       "point1": "Eklenirse kendi Telegram botunuzla çalışır",
       "point2": "Eklenirse bu bot üzerinden Arroxy'nize yalnızca siz erişebilirsiniz"
     },
     "fileHosts": {
       "name": "Dosya siteleri",
       "heading": "İnsanların bağlantıyla dosya paylaştığı sitelerden indirin",
-      "body": "Bu özellik eklenirse Arroxy, bu tür sitelerde paylaşılan dosyaları ücretli hesabınız olsa da olmasa da indirir. Henüz karar verilmedi: oyunuz yardımcı olur.",
+      "body": "Arroxy, doğrudan bağlantısı olan dosyaları ve bu sitelerin bazılarından resimleri ve videoları şimdiden kaydedebilir. Bu özellik eklenirse Arroxy, ücretli hesabınız olsa da olmasa da bu sitelerin sayfalarındaki herhangi bir dosyayı kaydedebilir. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
       "point1": "Eklense bile ücretli hesabınız yoksa sitenin bekleme süreleri ve sınırları geçerli kalır",
       "point2": "Bu siteler sık sık değişir; bu yüzden eklense bile bazıları zaman zaman çalışmaz"
     },
     "usenet": {
       "heading": "Kendi hesabınızla Usenet'ten indirin",
-      "body": "Bu özellik eklenirse Arroxy'ye bir NZB dosyası (Usenet arama sitelerinin sunduğu küçük liste) verirsiniz; Arroxy de listedekileri zaten ödeme yaptığınız sağlayıcı üzerinden indirir. Henüz karar verilmedi: oyunuz yardımcı olur.",
+      "body": "Bu özellik eklenirse Arroxy'ye bir NZB dosyası (Usenet arama sitelerinin sunduğu küçük liste) verirsiniz; Arroxy de listedekileri zaten ödeme yaptığınız sağlayıcı üzerinden indirir. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
       "point1": "Eklenirse bir Usenet sağlayıcısında hesabınız olması gerekir; Arroxy ile birlikte hesap gelmez",
       "point2": "Eklense bile Arroxy sizin yerinize Usenet'te arama yapmaz"
     },
@@ -2489,5 +2690,78 @@
   "askLanguage": {
     "ask": "Uygulamayı {language} dilinde istediğinizi Arroxy'nin geliştiricilerine bildirelim mi? Bu, o dilin kodunu, Arroxy sürümünüzü, sisteminizi ve Arroxy'yi kullandığınız dili gönderir; başka hiçbir şey göndermez.",
     "asked": "İstendi"
+  },
+  "links": {
+    "open": "Bağlantılar için profiller…",
+    "line": {
+      "music": "Müzik",
+      "podcasts": "Podcast'ler",
+      "yours": "Diğer her şey",
+      "pictures": "Yalnızca resimler",
+      "sound": "Yalnızca ses"
+    },
+    "reach": {
+      "music": "Tüm müzikler",
+      "podcasts": "Tüm podcast'ler",
+      "yours": "Diğer tüm bağlantılar",
+      "pictures": "Yalnızca resim içeren bağlantılar",
+      "sound": "Yalnızca ses içeren bağlantılar"
+    },
+    "siteLinks": "{site} bağlantıları",
+    "hint": {
+      "music": "YouTube Music, SoundCloud ve Bandcamp gibi",
+      "podcasts": "Podcast olduğu belli olan bağlantılar; örneğin Apple Podcasts ve YouTube Music'teki podcast'ler",
+      "pictures": "Örneğin profil video içinken bağlantıda yalnızca bir fotoğraf varsa",
+      "sound": "Örneğin profil video içinken bağlantıda yalnızca bir MP3 varsa"
+    },
+    "intro": "Bir bağlantının alacağı profil: buradaki satırlardan ona uyan ilkinin profili. Bir indirme için seçtiğiniz profil tüm satırlardan önce gelir.",
+    "introOne": "Profilin indirecek bir şey bulamadığı durumlar dışında tüm bağlantılar aynı profili alır. Satırlarınız, yeniden kullanmak istediğinizde hazır olmaları için saklanır.",
+    "how": "Bir bağlantının profilini nasıl aldığı",
+    "byLink": "Bağlantıya göre",
+    "oneProfile": "Her zaman tek profil",
+    "offTitle": "Otomatik satırlar kapalı",
+    "offText": "{sites, select, yes {Siteleriniz kendi profillerini, diğer tüm bağlantılar {profile} profilini alır.} other {Tüm bağlantılar {profile} profilini alır.}} Yalnızca resim içeren bir bağlantı için Arroxy size profil sorar. Satırları açarsanız Arroxy müzik, podcast ve resimler için profili kendisi seçer.",
+    "turnOn": "Aç",
+    "sites": "Siteler",
+    "noSites": "Henüz yok. Bir siteye buradan veya o siteden indirme yaparken kendi profilini atayabilirsiniz.",
+    "kinds": "Bağlantı türleri",
+    "rest": "Diğer tüm bağlantılar",
+    "restHint": "Yukarıdaki satırlardan hiçbirine uymayan, bu cihazda eklenen tüm bağlantılar",
+    "restHintUsual": "Yukarıdaki satırlardan hiçbirine uymayan, bu cihazda eklenen tüm bağlantılar. Çoğunlukla {profile} profilini seçiyorsunuz.",
+    "only": "Bu profil indirecek bir şey bulamazsa",
+    "onlyHint": "Bu durumda Arroxy, bağlantıda ne varsa onu indirir.",
+    "onlyAsks": "Bu durumda Arroxy hangi profilin kullanılacağını size sorar.",
+    "files": "Uygulama ve PDF gibi dosyalar olduğu gibi kaydedilir.",
+    "everyLink": "Tüm bağlantılar",
+    "askMe": "Bana sor",
+    "profileFor": "{line} için profil",
+    "use": "{line} satırını kullan",
+    "remove": "{line} satırını kaldır",
+    "lineOff": "Kapalı: bu bağlantılara aşağıdaki satırlar uygulanır",
+    "gone": "{profile} gizlendi veya silindi. Başka bir profil seçin.",
+    "backTo": "{profile} profiline dön",
+    "change": "Değiştir",
+    "changeFor": "{line} için profili değiştir",
+    "profileOff": "{profile}, kapalı",
+    "useFor": "{profile} profilini şunun için kullan:",
+    "thisDownload": "Bu indirme",
+    "onlyHere": "{profile}, yalnızca bu indirmeler için",
+    "backToEach": "Her bağlantının kendi profiline dön",
+    "whyEach": "Her bağlantı kendi profilini alır: {sites}",
+    "linkGets": "{site}: {profile}",
+    "profileCount": "{count, number} bağlantı için {profile}",
+    "kept": "{line} için yeni profil: {profile}",
+    "keptRest": "Diğer her şey için yeni profil: {profile}. Kendi satırı olan bağlantılar profillerini korur.",
+    "keptEvery": "Tüm bağlantılar için yeni profil: {profile}",
+    "useForEvery": "Tüm bağlantılar için kullan",
+    "usedFor": "Şunlar için kullanılıyor: {lines}",
+    "usedForRest": "{others, plural, =0 {Tüm bağlantılar için kullanılıyor} one {{lines} dışında her şey için kullanılıyor} other {{lines} dışında her şey için kullanılıyor}}",
+    "offerText": "Yeni: Arroxy profili kendisi seçebilir; örneğin bir şarkı için {profile}.",
+    "offerSame": "Diğer her şey olduğu gibi kalır.",
+    "offerUsual": "Çoğunlukla {profile} profilini seçtiğiniz için bu, diğer her şey için profiliniz olur.{sites, plural, =0 {} one { {site} kendi profilini korur.} other { Siteleriniz kendi profillerini korur.}}",
+    "offerSee": "Listeyi gör",
+    "offerNo": "Hayır, teşekkürler",
+    "offerDone": "Arroxy artık profili bağlantıya göre seçiyor.",
+    "offerDoneUsual": "Diğer her şey artık {was} yerine {profile} profilini alıyor. Kendi satırı olan bağlantılar o satırın profilini alıyor."
   }
 }

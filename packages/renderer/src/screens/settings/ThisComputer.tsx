@@ -8,8 +8,8 @@
 // as the shell says it stands, with Install or Remove where they change it.
 //
 // **Users learn the CLI exists from the app and the website, never from an
-// installer line:** this row says it exists, with `arroxy --help`, and the
-// website has a page for it.  Why: an installer line is easy to miss, and
+// installer line:** first start's last screen and this row say it exists,
+// with `arroxy --help`, and the website has a page for it.  Why: an installer line is easy to miss, and
 // not every installer can show one.
 import {
   type KeyboardEvent,
@@ -99,6 +99,7 @@ export function ThisComputer({ shell, children }: { shell: Shell; children: Reac
             label={x.pref("closeToTray")}
             hint={x.t("settings.closeToTrayHint")}
             reset={closeReset}
+            also={x.t("settings.also.closeToTray")}
           >
             <Switch
               checked={s.prefs.closeToTray}
@@ -121,6 +122,7 @@ export function ThisComputer({ shell, children }: { shell: Shell; children: Reac
             )
           }
           reset={notifyReset}
+          also={`${x.t("settings.notificationsHint")} ${x.t("settings.also.notifications")}`}
         >
           <Switch
             checked={s.prefs.notifications}
@@ -135,6 +137,7 @@ export function ThisComputer({ shell, children }: { shell: Shell; children: Reac
           label={x.pref("clipboardWatch")}
           hint={x.t("settings.clipboardWatchHint")}
           reset={clipboardReset}
+          also={x.t("settings.also.clipboardWatch")}
         >
           <Switch
             checked={s.prefs.clipboardWatch}
@@ -350,6 +353,7 @@ function HotkeyRow({ shell }: { shell: Shell }) {
   return (
     <Row
       label={x.pref("hotkeyOn")}
+      also={`${x.t("settings.hotkeyHint")} ${x.t("settings.also.hotkeyOn")}`}
       hint={
         // One live region throughout, so the first words of recording are read out too.
         // The hint shown before recording holds the row's height under it, so
@@ -481,13 +485,13 @@ export function CommandRow({ shell }: { shell: Shell }) {
   const x = useText();
   const [state, setState] = useState<CommandState>();
   // Why the shell couldn't say how the command stands.
-  const [unread, setUnread] = useState<string>();
+  const [unread, setUnread] = useState<{ readonly by: unknown }>();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let shown = true;
     shell.command.state().then(
       (c) => shown && setState(c),
-      (e: unknown) => shown && setUnread(x.failure(e)),
+      (e: unknown) => shown && setUnread({ by: e }),
     );
     return () => void (shown = false);
   }, [shell]);
@@ -555,7 +559,7 @@ export function CommandRow({ shell }: { shell: Shell }) {
   const hint =
     state === undefined ? (
       unread === undefined ? undefined : (
-        x.t("settings.cliNotRead", { reason: unread })
+        x.t("settings.cliNotRead", { reason: x.failure(unread.by) })
       )
     ) : state._tag === "installed" ? (
       <>
@@ -585,7 +589,7 @@ export function CommandRow({ shell }: { shell: Shell }) {
       hint
     );
   return (
-    <Row label={x.t("settings.cli")} hint={hintWithAgents}>
+    <Row label={x.t("settings.cli")} hint={hintWithAgents} also={x.t("settings.also.cli")}>
       {state ? (
         <span ref={buttons} className="flex flex-wrap gap-2">
           {offers(state).map((op) => (

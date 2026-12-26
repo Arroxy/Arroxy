@@ -6,8 +6,8 @@
 //
 // Everything here is local: hosted-check.ts pushes.
 
-import { diffNames, git, gitOk } from "../git.ts";
-import { docsOrTest, reviewTrailers } from "../land.ts";
+import { git, gitOk } from "../git.ts";
+import { commitsOf, lacksReview } from "../land.ts";
 import { PRIVATE_PATTERN_FILE, publicScan } from "./public-scan.ts";
 import type { Entry, Stack as Recorded } from "./store.ts";
 
@@ -24,7 +24,7 @@ export interface Stack {
   readonly record: {
     readonly stacks: ReadonlyArray<Pick<Recorded, "sha" | "ids">>;
     readonly entries: ReadonlyArray<
-      Pick<Entry, "id" | "branch" | "base" | "vetted" | "after" | "on" | "outcome">
+      Pick<Entry, "id" | "branch" | "base" | "vetted" | "after" | "on" | "newer" | "outcome">
     >;
   };
   /** What the landing queue tests now. */
@@ -53,29 +53,93 @@ const people = (cwd: string, revs: string): ReadonlySet<string> =>
  * Why the branches `stack` was built of keep it off GitHub, if they do.  Each
  * is judged by its commits as it joined, as `pnpm land` judged it: replayed
  * into the stack, a commit may be left out, and its `Reviewed:` line with it,
- * or a parent's reviewed one be made again among a child's.
+ * or a parent's reviewed one be made again among a child's.  `base`: the
+ * commit of `next` the stack is built on.
  */
-const unfit = (cwd: string, stack: string, record: Stack["record"]): string | undefined => {
+const unfit = (
+  cwd: string,
+  { stack, record }: Pick<Stack, "stack" | "record">,
+  base: string,
+): string | undefined => {
+  const within = (a: string, b: string) => gitOk(["merge-base", "--is-ancestor", a, b], cwd);
   const unknown = `the queue's record doesn't say which branches ${short(stack)} holds`;
   const ids = record.stacks.find((s) => s.sha === stack)?.ids ?? [];
   if (ids.length === 0) return unknown;
+  /** Whether `p` is in the stack, where it is judged itself, or on `next` already. */
+  const judged = (p: (typeof record.entries)[number]) =>
+    ids.includes(p.id) || p.outcome?.kind === "landed" || p.outcome?.kind === "on-next";
+  // Every branch on record at each of its commits, to tell whose a branch
+  // holds.  One that isn't here to read could be anyone's.
+  const tips = record.entries.flatMap((e) =>
+    [e, ...(e.newer === undefined ? [] : [e.newer])].map((at) => ({
+      branch: e.branch,
+      tip: at.vetted,
+      // Behind a parent, its own commits start at the one it joined on.
+      from: e.on !== undefined && within(e.on, at.vetted) ? e.on : at.base,
+      after: e.after,
+      on: e.on,
+      judged: at === e && judged(e),
+    })),
+  );
+  const here = tips.filter(({ tip }) => gitOk(["cat-file", "-e", `${tip}^{commit}`], cwd));
+  const missing = here.length < tips.length;
+  const recorded = here.map((t) => ({ ...t, commits: commitsOf(cwd, t.tip, `^${base}`) }));
+  type At = Pick<(typeof tips)[number], "branch" | "tip" | "from" | "after" | "on">;
+  /** The branches on record that `b` isn't in: those it may hold commits of. */
+  const others = (b: At) =>
+    recorded.filter((o) => o.branch !== b.branch && !o.commits.some((c) => c.sha === b.tip));
+  const unreviewed = (b: At): boolean => {
+    const foreign = new Set(others(b).flatMap((o) => o.commits.map((c) => c.work)));
+    // Behind a parent, no commit of it on record: built beside it, or on one
+    // made anew since.
+    const mixed = missing || (b.after !== undefined && b.from !== b.on);
+    return lacksReview(cwd, { base: b.from, tip: b.tip, next: base }, { foreign, mixed });
+  };
+  /**
+   * An unreviewed branch out of the stack whose commits `b` holds, if any:
+   * `b`'s own review may have read its last commit alone.  A commit passes
+   * when that branch also has an entry that holds it and is reviewed or
+   * `judged`.  The record can't tell whose a commit two branches share is, so
+   * `b` is also refused for an unreviewed branch built on the same parent, or
+   * on `b` before it was made anew.
+   */
+  const unreviewedParent = (b: At): string | undefined => {
+    const held = new Set(commitsOf(cwd, `${b.from}..${b.tip}`).map((c) => c.work));
+    const holding = others(b).flatMap((o) => {
+      const works = commitsOf(cwd, `${o.from}..${o.tip}`).flatMap((c) =>
+        held.has(c.work) ? [c.work] : [],
+      );
+      return works.length === 0 ? [] : [{ ...o, works, fit: o.judged || !unreviewed(o) }];
+    });
+    return holding.find(
+      (o) =>
+        !o.fit &&
+        o.works.some(
+          (w) => !holding.some((x) => x.fit && x.branch === o.branch && x.works.includes(w)),
+        ),
+    )?.branch;
+  };
   for (const id of ids) {
     const e = record.entries.find((x) => x.id === id);
-    // Behind a parent, its own commits start at the one it joined on.
-    const from = e?.after === undefined ? e?.base : e.on;
-    if (e === undefined || from === undefined) return unknown;
+    if (e === undefined) return unknown;
+    const from = e.on ?? e.base;
     if (e.outcome !== undefined && e.outcome.kind !== "landed")
       return `${e.branch} left the queue without landing`;
     // Joined again on a rewritten parent, it keeps the old commit until this
     // stack is through, whose range from the new one takes in the old parent's.
-    if (!gitOk(["merge-base", "--is-ancestor", from, e.vetted], cwd))
-      return `${e.branch} has joined again since, on another commit`;
-    const paths = diffNames([from, e.vetted], cwd).flatMap((n) => [
-      n.path,
-      ...(n.from === undefined ? [] : [n.from]),
-    ]);
-    if (reviewTrailers(cwd, from, e.vetted).length === 0 && !paths.every(docsOrTest))
-      return `${e.branch} changes code unreviewed`;
+    if (!within(from, e.vetted)) return `${e.branch} has joined again since, on another commit`;
+    // The parent's commit it was built on is judged with the parent's entry,
+    // unless the parent landed at an older one: then no entry holds it.
+    if (
+      e.on !== undefined &&
+      !record.entries.some((p) => p.branch === e.after && judged(p) && within(from, p.vetted))
+    )
+      return `${e.branch} holds commits of ${e.after} that no entry of ${e.after} does`;
+    const own = { branch: e.branch, tip: e.vetted, from, after: e.after, on: e.on };
+    if (unreviewed(own)) return `${e.branch} changes code unreviewed`;
+    const parent = unreviewedParent(own);
+    if (parent !== undefined)
+      return `${e.branch} holds commits of ${parent}, which changes code unreviewed`;
   }
   return undefined;
 };
@@ -88,7 +152,9 @@ const unfit = (cwd: string, stack: string, record: Stack["record"]): string | un
  * - one of its branches has left the queue without landing, as after a red
  *   run, or joined it again on a parent made anew;
  * - one of its branches changes more than docs and tests with no
- *   `Reviewed:` line, as `pnpm land --unreviewed` lets it join;
+ *   `Reviewed:` line of its own, as `pnpm land --unreviewed` lets it join, or
+ *   holds a parent's commit that no entry is judged by, or an unreviewed
+ *   branch's, such as a parent's that was thrown out;
  * - `main` has no commit with the tree the stack was built on (it is behind);
  * - the stack has more than `MOST` commits, or holds a merge;
  * - it changes `.github/`: a branch's own workflows run with the rights they
@@ -116,7 +182,7 @@ export const publicTwin = (
   if (commits.length === 0) return { refused: `next already holds ${short(stack)}` };
   if (commits.length > MOST)
     return { refused: `${short(stack)} is ${commits.length} commits, over ${MOST}` };
-  const why = unfit(cwd, stack, record);
+  const why = unfit(cwd, { stack, record }, base);
   if (why !== undefined) return { refused: why };
   if (git(["rev-list", "--merges", range], cwd) !== "")
     return { refused: `${short(stack)} holds a merge` };

@@ -17,9 +17,9 @@ import { Spawner, type ToolRef } from "@arroxy/engine/values";
 import * as fixture from "@arroxy/fixture-site/site";
 import { tempFolder } from "@arroxy/dev/temp";
 import { unpackDevTool } from "@arroxy/dev/tools";
-import { openDatabase } from "../src/db.ts";
 import { makeMinters } from "../src/minter.ts";
 import { makeSpawner } from "../src/spawner.ts";
+import { openFresh } from "./fresh.ts";
 
 let site: fixture.Site;
 let bgutils: ToolRef;
@@ -41,7 +41,7 @@ it.effect(
   "the real minter runs the site's BotGuard through the route and mints a proof for the binding asked",
   () =>
     Effect.gen(function* () {
-      const db = yield* openDatabase(tempFolder("minter-db"), 1, () => Effect.void);
+      const db = yield* openFresh(tempFolder("minter-db"));
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       const spawner = Layer.succeed(Spawner, makeSpawner(db.sql));
       // The route, as Sites makes its client: through the deny proxy.
@@ -56,6 +56,7 @@ it.effect(
       );
       const minters = yield* makeMinters({
         spawner,
+        inUse: () => Effect.void,
         refused: () => false,
         userAgent: "ArroxyTest/1.0",
       });

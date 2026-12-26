@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { usePopupRoom } from "@/components/portal-container";
 import { cn } from "@/lib/utils";
 import { useCoverable } from "@/components/cover";
 import { OverPage } from "@/components/ui/tooltip";
@@ -36,9 +37,11 @@ function PopoverContent({
     capped?: boolean;
   }) {
   const focus = useCoverable(undefined, finalFocus).finalFocus;
+  const room = usePopupRoom();
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
+        {...room}
         align={align}
         alignOffset={alignOffset}
         side={side}
@@ -51,6 +54,8 @@ function PopoverContent({
           finalFocus={focus}
           className={cn(
             capped && "max-h-(--available-height)",
+            // Kept in a room, it narrows to it too: a boundary alone only moves it.
+            "collisionBoundary" in room && "max-w-(--available-width)",
             "z-50 flex w-72 origin-(--transform-origin) flex-col gap-4 rounded-lg bg-popover p-4 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/5 outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-start-2 data-[side=inline-start]:slide-in-from-end-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 dark:ring-foreground/20 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
             className,
           )}

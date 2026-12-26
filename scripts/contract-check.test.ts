@@ -151,6 +151,23 @@ it("lets an edit take a new setting, wherever it is listed, and still breaks whe
   ]);
 });
 
+it("lets the core send a new setting's record, wherever it is listed, and still breaks when another setting's value widens", () => {
+  const record = (key: string, value: Json) =>
+    obj({
+      _tag: values("setting"),
+      ref: obj({ _tag: values("setting"), key: values(key) }),
+      spec: obj({ value }),
+    });
+  const before = { anyOf: [record("limit", { type: "integer" }), record("theme", str)] };
+  const added = record("pins", { type: "array", items: str });
+  expect(sends(before, { anyOf: [added, ...before.anyOf] })).toEqual([]);
+  expect(
+    sends(before, {
+      anyOf: [before.anyOf[0], added, record("theme", { type: ["string", "null"] })],
+    }),
+  ).toEqual(["methods.get.answer | tag setting theme.spec.value: may now send null"]);
+});
+
 it("breaks when a method goes or its stream flag changes, and on any change to a keyword it doesn't read", () => {
   const before = doc(obj({}), obj({})) as { properties: { methods: { properties: Json } } };
   const none = structuredClone(before);
@@ -166,6 +183,19 @@ it("breaks when a method goes or its stream flag changes, and on any change to a
   ).toEqual(["methods.get: its stream flag changed"]);
   expect(accepts(obj({ s: str }), obj({ s: { type: "string", minLength: 1 } }))).toEqual([
     "methods.get.payload.s: minLength changed",
+  ]);
+});
+
+it("lets a text become a site's and a free value a ref, and breaks when either is no longer marked so", () => {
+  const ref = { type: "object", "x-ref": true };
+  expect(sends(obj({ of: { type: "object" } }), obj({ of: ref }))).toEqual([]);
+  expect(sends(obj({ of: ref }), obj({ of: { type: "object" } }))).toEqual([
+    "methods.get.answer.of: x-ref changed",
+  ]);
+  const site = { ...str, "x-site-text": true };
+  expect(sends(obj({ id: str }), obj({ id: site }))).toEqual([]);
+  expect(sends(obj({ id: site }), obj({ id: str }))).toEqual([
+    "methods.get.answer.id: x-site-text changed",
   ]);
 });
 

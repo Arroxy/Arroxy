@@ -27,7 +27,5 @@ export function OnSight({ onSight }: { onSight: () => void }) {
     seen.observe(el);
     return () => seen.disconnect();
   }, [onSight]);
-  // The browser keeps in place what is in view as rows come above it: kept so, the end would take
-  // the view along with each page, and be near again.
-  return <div ref={at} aria-hidden className="h-px [overflow-anchor:none]" />;
+  return <div ref={at} aria-hidden className="h-px" />;
 }

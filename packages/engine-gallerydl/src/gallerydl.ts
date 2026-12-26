@@ -17,10 +17,10 @@
 // - `-j -o output.jsonl=true` prints each message on stdout as one JSON
 //   line: `[2, kwdict]` a post's metadata, `[3, url, kwdict]` one file,
 //   `[6, url, kwdict]` a link for another extractor.  An extraction error
-//   stops it and is never printed: `DataJob.run` keeps it for the array
-//   dump this mode skips, and logs nothing (1.32.19 and 1.32.20, job.py).
-//   Plain `-j` prints the run's messages as one JSON array, indented, at
-//   the run's end, the error last as `[-1, {error, message}]`.  Both exit 0.
+//   stops it and is printed last, `[-1, {error, message}]` (1.32.23, job.py);
+//   earlier versions, which a person's own may be, print none here and log
+//   nothing.  Plain `-j` prints the run's messages as one JSON array, indented,
+//   at the run's end, the error last in every version.  Both exit 0.
 // - A profile's extractor (subcategory `user`) prints only `[6, <listing>,
 //   {category, subcategory}]`, one for each listing its `include` option
 //   names; `-o extractor.<category>.include=<listing>` sets it for one
@@ -60,9 +60,10 @@
 //   `wait` and `sleep`).  With `--retries 0` its own requests never wait
 //   out a 429.
 
-import { writeFile } from "node:fs/promises";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
 import { Duration, Effect, FileSystem, type Scope, Stream } from "effect";
-import { HttpClient } from "effect/http";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import {
   type Downloader,
   type Left,
@@ -73,6 +74,7 @@ import {
 } from "@arroxy/engine/downloader";
 import { staleAtOfUrls } from "@arroxy/engine/expiry";
 import { continues } from "@arroxy/engine/sameFile";
+import { writeLinks, writePrivate } from "@arroxy/engine/privateFile";
 import { unresolvedIn } from "@arroxy/engine/unresolved";
 import { partId } from "@arroxy/engine/media";
 import {
@@ -98,6 +100,14 @@ import {
   type ThumbnailPick,
   type ToolRef,
 } from "@arroxy/engine/values";
+import {
+  facebookLink,
+  type FacebookLink,
+  facebookPage,
+  type FacebookPage,
+  type FacebookPost,
+  facebookVideoAt,
+} from "./facebook.ts";
 
 type Obj = { readonly [k: string]: Json };
 const isObj = (j: unknown): j is Obj => typeof j === "object" && j !== null && !Array.isArray(j);
@@ -220,8 +230,11 @@ const fileKind = (ext: string | undefined): FileKind | undefined =>
 // file's index among the files gallery-dl yields for it (`--range`), with
 // the name it had, which the fetch checks it still has: a post edited
 // since the probe would otherwise put another file in a part's place.
+// `direct`: the files are fetched by their own addresses instead, so the
+// post's pages aren't asked for again (`probeFacebook`).
 interface Data {
   readonly link: string;
+  readonly direct?: true;
   readonly files: ReadonlyArray<{
     readonly index: number;
     readonly ext: string;
@@ -254,6 +267,34 @@ const uploaderOf = (k: Obj): string | undefined => {
     }
   }
   return str(k, "username") ?? str(k, "uploader") ?? str(k, "blog_name");
+};
+// The tabs of an X account that list other posts than its page does, by the
+// name X shows for each.
+const X_TABS: { readonly [subcategory: string]: string } = {
+  "with-replies": "Replies",
+  reposts: "Reposts",
+  highlights: "Highlights",
+  articles: "Articles",
+  likes: "Likes",
+};
+// The title of a list of such a tab, as "jo - Replies": by the tab's owner,
+// never by who wrote its first post, and with its tab, so a person sees which
+// of the account's posts it holds.  Nothing for any other list, Media among
+// them, which is what its page stands for.  By what 1.32.23 lists: `/tweets`
+// and `/all` are one list and `/posts` another, all three one extractor's; an
+// older version left the replies out of `/tweets`, and the posts in
+// `/with_replies`.
+const xTabTitle = (k: Obj, link: string): string | undefined => {
+  if (str(k, "category") !== "twitter") return undefined;
+  const subcategory = str(k, "subcategory") ?? "";
+  const tab =
+    subcategory === "tweets"
+      ? /^https?:\/\/[^/]+\/[^/?#]+\/posts(?!\w)/.test(link)
+        ? "Posts"
+        : "Posts and replies"
+      : X_TABS[subcategory];
+  const owner = isObj(k["user"]) ? str(k["user"], "name") : undefined;
+  return tab === undefined || owner === undefined ? undefined : `${owner} - ${tab}`;
 };
 const textOf = (k: Obj) =>
   str(k, "content") ?? str(k, "description") ?? str(k, "caption") ?? str(k, "text");
@@ -295,7 +336,9 @@ const extOfFile = (m: Message) => {
 //   the pin's `/pin/<id>/` link by the pin's id, as yt-dlp ids it; a story
 //   pin's videos by their `media_id`, with no hand-off.
 // - TikTok: a video post's id, yt-dlp's id for its one video, handed off at
-//   the post's link.  Elsewhere: the file's name, else its number in the
+//   the post's link.
+// - Facebook: a post's one video by its number, handed off at its own page
+//   (`probeFacebook`).  Elsewhere: the file's name, else its number in the
 //   post.
 // X's, Bluesky's and Instagram's ids and links here are the ones yt-dlp
 // gives the same videos (captured 2026-11-16, test/captured).
@@ -372,6 +415,15 @@ const videoOf = (m: Message, index: number): Video => {
     case "imgur":
       return { id: idOf(k, "id") ?? fallback, sound: k["has_sound"] !== false };
     case "tiktok": {
+      const id = idOf(k, "id");
+      const link = postLinkOf(k);
+      return {
+        id: id ?? fallback,
+        sound: true,
+        ...(id === undefined || link === undefined ? {} : { handOff: { link, id } }),
+      };
+    }
+    case "facebook": {
       const id = idOf(k, "id");
       const link = postLinkOf(k);
       return {
@@ -609,6 +661,16 @@ const engineError = (
   ...(said === undefined || said === "" ? {} : { said }),
 });
 
+// Facebook showing this network no more without an account for a while.
+const networkLimit = (raw: string, said?: string) =>
+  engineError(
+    "sign_in",
+    { _tag: "downloader", why: "turned_away", limit: true },
+    raw,
+    undefined,
+    said,
+  );
+
 // What an HTTP status the site answered means: removed, a refusal with no
 // reason given, the site's rate limit, or trouble that may pass.
 const byStatus = (status: number, raw: string): DownloaderError =>
@@ -645,7 +707,9 @@ const BROKE =
 // extractors put around a site's words, and the link TikTok's starts with;
 // nothing for Python's `None`, a reply that gave no words.
 const wordsOf = (message: string) =>
-  message === "None" ? "" : message.replace(/^https?:\/\/\S+: /, "").replace(/^'(.*)'$/s, "$1");
+  message === "None"
+    ? ""
+    : message.replace(/^https?:\/\/\S+: /, "").replace(/^(['"])(.*)\1$/s, "$2");
 
 // The class of an error text of a request that got no answer: a name that
 // didn't resolve, as of a host that doesn't exist or with no network, no
@@ -690,6 +754,11 @@ export const classify = (
     /^Protected Tweet$|'s Tweets are protected$| blocked your account$/.test(message)
   )
     return engineError("private", { _tag: "wall", reason: "private" }, raw);
+  // Facebook sending a visitor from a page anyone may see to its sign-in page
+  // (facebook.py): it shows a network only so many without an account.  What
+  // it keeps from the visitor alone it answers otherwise (`facebookPage`).
+  if (error === "AuthRequired" && message.startsWith("You must be logged in to continue viewing"))
+    return networkLimit(message);
   // gallery-dl's own "log in", which its extractors raise on a status or a
   // redirect as often as on the site's word.
   if (/^(?:AuthRequired|AuthorizationError|AuthenticationError)$/.test(error))
@@ -717,13 +786,7 @@ export const classify = (
   // Facebook refusing the network or the account for a while (facebook.py),
   // whose words go on with gallery-dl's own advice.
   if (error === "AbortExtraction" && /^You've been temporarily blocked\b/.test(message))
-    return engineError(
-      "sign_in",
-      { _tag: "downloader", why: "turned_away" },
-      raw,
-      undefined,
-      message.split("\n")[0],
-    );
+    return networkLimit(raw, message.split("\n")[0]);
   // Any site's limit, and its check that the visitor is a person, as
   // extractors word them.
   if (
@@ -844,6 +907,22 @@ const extractorError = /^\[(?!download\]|gallery-dl\])[^\]]+\]\[error\] /;
 // Whether `e` is the error gallery-dl's words gave Arroxy no reading of.
 const isGeneric = (e: DownloaderError) => e._tag === "engine_error" && e.code === "gallery_dl";
 
+// What a system's error on a file of the run's own means, by its number: any
+// other may pass (`write`).  A name the drive can't hold comes from the site.
+const driveErrors: Readonly<Record<string, readonly [code: string, class_: DownloaderClass]>> = {
+  "Errno 28": ["no_space", backoff],
+  "WinError 112": ["no_space", backoff],
+  "Errno 27": ["file_too_big", final],
+  "Errno 1": ["write_refused", final],
+  "Errno 13": ["write_refused", final],
+  "Errno 30": ["write_refused", final],
+  "WinError 5": ["write_refused", final],
+  "WinError 19": ["write_refused", final],
+  "Errno 36": ["gallery_dl", unreadable],
+  "Errno 63": ["gallery_dl", unreadable],
+  "WinError 123": ["gallery_dl", unreadable],
+  "WinError 206": ["gallery_dl", unreadable],
+};
 // A failed run's error from what it logged: the last error line's class
 // and message, or the last HTTP status a download met or request of one that
 // got no answer.
@@ -852,15 +931,17 @@ export const classifyLog = (
   exit: number,
   now: Date = new Date(),
 ): DownloaderError => {
+  // A run that couldn't read its link's file (`linkArgs`), as one held for a moment.
+  const unread = stderr.find((l) => l.startsWith("[inputfile][error] "));
+  if (unread !== undefined) return engineError("write", backoff, unread);
   for (const line of stderr.toReversed()) {
     // An error of a file's own, which ends the run (job.py, `run`): it says
     // nothing of the site, whatever an earlier file met there.
-    if (
-      /\]\[error\] Unable to download data:\s+(?!Connection|gaierror)\w+: \[(?:Errno|WinError) \d+\]/.test(
+    const own =
+      /\]\[error\] Unable to download data:\s+(?!Connection|gaierror)\w+: \[((?:Errno|WinError) \d+)\]/.exec(
         line,
-      )
-    )
-      return engineError("gallery_dl", unreadable, line);
+      );
+    if (own !== null) return engineError(...(driveErrors[own[1]!] ?? ["write", backoff]), line);
     const e = /^\[[^\]]+\]\[error\] (\w+): (.*)$/.exec(line);
     if (e !== null) return classify(e[1]!, e[2]!, now);
     // An extraction that aborts is logged by its message alone, with no class
@@ -878,9 +959,11 @@ export const classifyLog = (
     // What an extractor only warned of before it gave up (common.py,
     // `request`): the site asking to slow down, in trouble or silent, which
     // its last words, as Pinterest's "API request failed", leave out.
-    const passing =
-      /^\[(?!gallery-dl\])[^\]]+\]\[warning\] (.*'(?:429|5\d\d) .*|.*timed out.*)$/.exec(line);
-    if (passing !== null) return classify("HttpError", passing[1]!, now);
+    const warned = /^\[(?!gallery-dl\])[^\]]+\]\[warning\] (.*)$/.exec(line)?.[1];
+    if (warned !== undefined && /'(?:429|5\d\d) /.test(warned))
+      return classify("HttpError", warned, now);
+    const unreached = warned === undefined ? undefined : noAnswerIn(warned);
+    if (unreached !== undefined) return unreached;
     if (line.startsWith("[gallery-dl][error] Unsupported URL"))
       return engineError("unsupported", noReader, line);
   }
@@ -965,11 +1048,20 @@ const ownConfig = (run: Run, route: Route) => {
       .reduce<object>((inner, name, i) => ({ [name]: i === 0 ? key?.key : inner }), {}),
     ...(route._tag === "proxy" ? { proxy: route.url } : {}),
   };
-  return Effect.tryPromise({
-    try: () => writeFile(file, JSON.stringify(config), { mode: 0o600 }),
-    catch: (e) => engineError("write", backoff, String(e)),
-  }).pipe(Effect.uninterruptible, Effect.as(file));
+  return writePrivate(file, JSON.stringify(config)).pipe(
+    Effect.mapError((e) => engineError("write", backoff, String(e))),
+    Effect.as(file),
+  );
 };
+// The arguments that give a run its `link`, in a file of the run's own: a link
+// says what the person downloads, and may carry a key its site gave them.
+// gallery-dl ends a run whose file it can't read, but a run whose file it
+// finds empty as if the link held nothing (`unlinked`).
+const linkArgs = (run: Run, ...links: ReadonlyArray<string>) =>
+  writeLinks(run.scratch, links).pipe(
+    Effect.map((file) => ["--input-file", file]),
+    Effect.mapError((e) => engineError("write", backoff, String(e))),
+  );
 
 // gallery-dl's TikTok reader answers TikTok's JavaScript challenge with a
 // cookie that lives 5 s (its own `expires`, tiktok.py at the pin) and asks
@@ -1099,6 +1191,23 @@ const AT_A_WALL = /"GET \/(?:accounts\/login\/|users\/login|challenge(?:\/|\.htm
 // Whether a status refuses the request, where a page past a list's last one
 // may well be not found.
 const refuses = (status: number) => status >= 400 && status !== 404 && status !== 410;
+// A 403 of Pinterest's or Tumblr's API, as `-v` logs it, and its host.  Their
+// readers (pinterest.py, tumblr.py) end with words that don't name it, or break
+// on the page that came with it.
+const REFUSED_BY_API =
+  /^\[urllib3\.connectionpool\]\[debug\] https:\/\/(api\.tumblr\.com|(?:[\w-]+\.)?pinterest\.[a-z.]+):\d+ ".*" 403\b/;
+// What such a 403 means, `answer` being the first line of what Pinterest sent
+// with it: the reason it words, as an error's `message`; a request it no longer
+// takes, which a newer gallery-dl may word anew; else a connection turned away,
+// which another downloader may still get past.
+const refusedByApi = (host: string, answer = ""): DownloaderError => {
+  const raw = `'403 Forbidden' for 'https://${host}/'`;
+  const words = /"message":\s*"([^"\\]+)/.exec(answer)?.[1];
+  if (words !== undefined) return classify("AbortExtraction", words);
+  if (answer.startsWith("Invalid Resource Request"))
+    return engineError("gallery_dl", unreadable, `${raw}: Invalid Resource Request`);
+  return engineError("sign_in", { _tag: "downloader", why: "turned_away" }, raw);
+};
 // Whether a line is what `-v` adds that is no one's error: a debug line, or
 // a traceback's, the last of which names the exception again.  Kept out of
 // a run's stderr, so its error reads as without `-v` and no request's URL,
@@ -1120,7 +1229,8 @@ const verboseOnly = () => {
 // lines once the process ends.  `requests`: a probe's, raised by each
 // response its verbose log shows, and told each wait it announces; with it,
 // `refused` says whether the last request of the run was refused or got no
-// answer.
+// answer, and `byApi`, set only where that was a 403 of Pinterest's or Tumblr's
+// API, what it means (`refusedByApi`).
 const runOnce = <E>(
   spawner: Spawner["Service"],
   command: Command,
@@ -1136,6 +1246,9 @@ const runOnce = <E>(
     const out: Array<string> = [];
     let printed = false;
     let refused = false;
+    let apiHost: string | undefined;
+    let byApi: DownloaderError | undefined;
+    let started = false;
     const take = (l: string) =>
       Effect.suspend(() => {
         if (isChallenge(l)) return Effect.sync(() => void held.push(l));
@@ -1149,9 +1262,14 @@ const runOnce = <E>(
           const response = requests === undefined ? null : RESPONSE.exec(l);
           if (response !== null) {
             refused = refuses(Number(response[1])) || AT_A_WALL.test(l);
+            apiHost = REFUSED_BY_API.exec(l)?.[1];
+            byApi = apiHost === undefined ? undefined : refusedByApi(apiHost);
             return requests!.one;
           }
+          const answer = /^\[pinterest\]\[debug\] Server response: (.*)$/.exec(l)?.[1];
+          if (apiHost !== undefined && answer !== undefined) byApi = refusedByApi(apiHost, answer);
           if (UNANSWERED.test(l)) refused = true;
+          started ||= STARTED.test(l);
           const wait = waitOf(l);
           return Effect.andThen(
             requests === undefined || wait === undefined ? Effect.void : requests.wait(wait),
@@ -1163,8 +1281,18 @@ const runOnce = <E>(
       { concurrency: "unbounded" },
     );
     for (const l of arrayLines(out)) yield* take(l);
-    return { exit, stderr, held, printed, refused };
+    return {
+      exit,
+      stderr,
+      held,
+      printed,
+      refused,
+      started,
+      ...(byApi === undefined ? {} : { byApi }),
+    };
   });
+// What `-v` logs as gallery-dl starts on a link it read (`main`, at the pinned commit).
+const STARTED = /^\[gallery-dl\]\[debug\] Starting \w+ for '/;
 // How gallery-dl goes out as a browser: Firefox's headers and TLS ciphers.
 const AS_BROWSER = ["-o", "browser=firefox"];
 
@@ -1174,7 +1302,17 @@ type Ran = {
   readonly held: ReadonlyArray<string>;
   readonly printed: boolean;
   readonly refused: boolean;
+  readonly byApi?: DownloaderError;
+  readonly started: boolean; // on a link, as a verbose run's log says
 };
+// The failure of a verbose run that found its link's file empty, which ends as
+// over a link that holds nothing.
+const unlinked = (ran: Ran) =>
+  ran.exit === 0 && !ran.started && !ran.printed && ran.held.length === 0
+    ? Effect.fail(
+        engineError("write", backoff, "gallery-dl found no link in the file it was given"),
+      )
+    : Effect.void;
 const pause = (run: Run) =>
   Effect.gen(function* () {
     const spacing = yield* run.spacing.get;
@@ -1211,6 +1349,7 @@ const runGalleryDl = <E = never>(
 ) =>
   Effect.gen(function* () {
     const ran = yield* withBrowserRetry(run, (extra) => runOnce(spawner, command(extra), onLine));
+    yield* unlinked(ran);
     for (const l of ran.held) yield* onLine(l);
     return { exit: ran.exit, stderr: ran.stderr };
   });
@@ -1237,8 +1376,8 @@ const rangesAfter = (p: Passed, one = false): ReadonlyArray<string> => {
 // One `-j` run of `target` (its own options, then its link), past what
 // `from` says, handing each message to `onMessage` as gallery-dl prints
 // it, with how much of the listing came by then, itself included, an Imgur album's as one post (`albumHeaders`); it fails with
-// gallery-dl's error.  Its JSON lines never print an
-// extraction error (the header's facts), so a run that printed nothing runs
+// gallery-dl's error.  Before 1.32.23 its JSON lines never
+// print an extraction error (the header's facts), so a run that printed nothing runs
 // once more as one array, after the run's spacing and for one post only,
 // to say why: its error, if it has one, or else the error its extractor
 // logged and went on from, when Arroxy knows its words or gallery-dl says
@@ -1248,8 +1387,14 @@ const rangesAfter = (p: Passed, one = false): ReadonlyArray<string> => {
 // the empty answer trouble that may pass; else the answer was empty.  A
 // run of a list (`listing`) that ended on a refused request is asked the
 // same for the post after its last, since the refusal may have cut the list
-// short.  An error after the run printed something, with every request
-// answered, still goes unseen: the walk then ends there.
+// short.  From 1.32.23 on the JSON lines end with the error, so it is never
+// asked for again: a run that lost an answer after its first posts fails with
+// why, and never passes for one that listed all.  What was gone then is that
+// answer, not the list or the post, whose first messages came; a run that goes
+// on past earlier ones and finds a page gone says as little of the list, but
+// for the extractor's own word that the account or list is (`NotFoundError`).
+// A run that never says it started on the link found its file empty, and
+// exits 0 as over a link that holds nothing, so it fails.
 const runJsonRaw = <E>(
   spawner: Spawner["Service"],
   run: Run,
@@ -1264,15 +1409,17 @@ const runJsonRaw = <E>(
     const tool = yield* toolOf(run);
     const spacing = yield* run.spacing.get;
     const config = yield* ownConfig(run, route);
+    const source = yield* linkArgs(run, target.at(-1)!);
     const command = (more: ReadonlyArray<string>): Command =>
       commandOf(
         tool,
         run,
         // Verbose, so each request shows in its log (the header's facts).
-        [...baseArgs(run, spacing, config), "-v", "-j", ...more, ...target],
+        [...baseArgs(run, spacing, config), "-v", "-j", ...more, ...target.slice(0, -1), ...source],
         run.scratch,
       );
     let failed: Message | undefined;
+    let gave = false;
     let found = false;
     let emptied = false;
     const once = (extra: ReadonlyArray<string>) =>
@@ -1289,6 +1436,7 @@ const runJsonRaw = <E>(
             const m = messageOf(line);
             if (m === undefined) return Effect.void;
             if (m.type !== -1) {
+              gave = true;
               if (m.type === 2) at = { ...at, posts: at.posts + 1 };
               else if (m.type === 6 && at.posts === 0) at = { ...at, links: at.links + 1 };
               const kept = album(m);
@@ -1300,7 +1448,8 @@ const runJsonRaw = <E>(
           false,
           requests,
         );
-        if (ran.held.length > 0 || ran.exit !== 0) return ran;
+        if (failed !== undefined || ran.held.length > 0 || ran.exit !== 0) return ran;
+        yield* unlinked(ran);
         if (ran.printed && !(ran.refused && listing())) return ran;
         // Past posts it printed, the log tells of each of them again.
         emptied = !ran.printed;
@@ -1327,14 +1476,22 @@ const runJsonRaw = <E>(
     // What the extractor logged, where Arroxy knows its words: read as if
     // the run exited 0, so no exit bits stand in for words.
     const known = classifyLog(ran.stderr, 0);
+    // An error gallery-dl's words say nothing of, as TikTok's profile
+    // reader's "could not extract rehydration data" after it logged the
+    // site's status, is the logged error's, else the refusal's it left out.
+    const told = (e: DownloaderError) =>
+      !isGeneric(e) ? e : !isGeneric(known) ? known : (ran.byApi ?? e);
     if (failed !== undefined) {
-      // An error gallery-dl's words say nothing of, as TikTok's profile
-      // reader's "could not extract rehydration data" after it logged the
-      // site's status, is the logged error's.
-      const e = classify(str(failed.kwdict, "error") ?? "", str(failed.kwdict, "message") ?? "");
-      return yield* Effect.fail(isGeneric(e) && !isGeneric(known) ? known : e);
+      const error = str(failed.kwdict, "error") ?? "";
+      const message = str(failed.kwdict, "message") ?? "";
+      const e = told(classify(error, message));
+      return yield* Effect.fail(
+        e._tag === "gone" && (gave || (error === "HttpError" && from.posts + from.links > 0))
+          ? engineError("gallery_dl", unreadable, `${error}: ${message}`)
+          : e,
+      );
     }
-    if (ran.exit !== 0) return yield* Effect.fail(classifyLog(ran.stderr, ran.exit));
+    if (ran.exit !== 0) return yield* Effect.fail(told(classifyLog(ran.stderr, ran.exit)));
     const logged = emptied ? ran.stderr.findLast((l) => extractorError.test(l)) : undefined;
     if (logged !== undefined && !found) {
       if (!isGeneric(known)) return yield* Effect.fail(known);
@@ -1414,6 +1571,312 @@ const probeItem = (
     );
     return yield* itemOf(link, messages, own);
   });
+// ---- Facebook.  A post's page, read here (`facebook.ts`), says what the post
+// holds and how many; gallery-dl then reads each picture's page for its file.
+// So a post costs a page each for itself, its set and every picture, and its
+// fetch none, since it takes the files by the addresses found.
+
+// The least time between two of its pages: it sends a network that asks for
+// many to its sign-in page for a while, its videos' pages included.  Some 60
+// pages 5 s apart passed from a home line, and four from a VPN's address did
+// not (2026-12-26).  A starting value.
+const FACEBOOK_SPACING = 3000;
+// The most files taken of a post whose page doesn't say how many it has.
+const UNCOUNTED_MOST = 200;
+const FACEBOOK = "https://www.facebook.com";
+const REDIRECTS = 5;
+// What Firefox asks a page with; Facebook answers a client it doesn't take
+// for a browser with an error.
+const pageHeaders = (run: Run) => ({
+  "user-agent":
+    run.cookies?.userAgent ??
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:159.0) Gecko/20100101 Firefox/159.0",
+  accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "accept-language": "en-US,en;q=0.5",
+  "accept-encoding": "gzip",
+  "sec-fetch-dest": "document",
+  "sec-fetch-mode": "navigate",
+  "sec-fetch-site": "none",
+});
+const unzip = promisify(gunzip);
+
+// A post's page, or the video's its link is sent on to.
+const facebookPost = (
+  run: Run,
+  link: string,
+  requests: RequestCount,
+): Effect.Effect<FacebookPage | { readonly _tag: "video"; readonly id: string }, DownloaderError> =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const http = HttpClient.withScope(run.http);
+      const lost = (e: unknown) =>
+        engineError("connection", { _tag: "backoff", noAnswer: true }, String(e));
+      const { pathname, search } = new URL(link);
+      let at = `${FACEBOOK}${pathname}${search}`;
+      for (let hops = 0; hops <= REDIRECTS; hops++) {
+        yield* requests.one;
+        const res = yield* http
+          .execute(HttpClientRequest.get(at).pipe(HttpClientRequest.setHeaders(pageHeaders(run))))
+          .pipe(Effect.mapError(lost));
+        const to = res.headers["location"];
+        if (res.status >= 300 && res.status < 400 && to !== undefined && URL.canParse(to, at)) {
+          at = new URL(to, at).href;
+          if (/^\/(?:login|checkpoint)\b/.test(new URL(at).pathname)) return { _tag: "sign_in" };
+          const video = facebookVideoAt(at);
+          if (video !== undefined) return { _tag: "video", id: video };
+          continue;
+        }
+        if (res.status === 404 || res.status === 410) return { _tag: "closed" };
+        if (res.status !== 200)
+          return yield* Effect.fail(byStatus(res.status, `'${res.status}' for '${at}'`));
+        const body = yield* res.arrayBuffer.pipe(Effect.mapError(lost));
+        const bytes = /gzip/i.test(res.headers["content-encoding"] ?? "")
+          ? yield* Effect.tryPromise({ try: () => unzip(new Uint8Array(body)), catch: lost })
+          : new Uint8Array(body);
+        return facebookPage(new TextDecoder().decode(bytes));
+      }
+      return { _tag: "unread" };
+    }),
+  );
+
+// A picture's address as its page wrote it, in the one form a request sends, or
+// undefined for what is no web address.  The download hands it to gallery-dl as
+// a line of a file, where one with a line break would be two lines, a space
+// before a `#` would end it, and a line that begins with `-` is an option.
+const webAddress = (said: string | undefined) => {
+  const url = URL.parse(said ?? "");
+  return url !== null && /^https?:$/.test(url.protocol) ? url.href : undefined;
+};
+
+// Looks up what a Facebook link names.
+const probeFacebook = (
+  spawner: Spawner["Service"],
+  route: Route,
+  link: string,
+  at: FacebookLink,
+  run: Run,
+  report: ProbeReport,
+) =>
+  Effect.gen(function* () {
+    if (at._tag === "other") return yield* Effect.fail(engineError("unsupported", noReader, link));
+    if (at._tag === "whole")
+      return yield* Effect.fail(engineError("whole_page_not_yet", final, link));
+    const requests = requestCount(report);
+    const spacing = Math.max((yield* run.spacing.get) ?? 0, FACEBOOK_SPACING);
+    // The files of the pages gallery-dl reads from `from` on, `most` at most,
+    // each at its number there.
+    const read = <E = never>(
+      from: string,
+      most: number,
+      onFile: (n: number, m: Message) => Effect.Effect<void, E>,
+    ): Effect.Effect<void, E | DownloaderError, Scope.Scope> =>
+      runJson(
+        spawner,
+        run,
+        route,
+        // Its own spacing is no wait of the site's, as one Sites sets isn't.
+        {
+          ...requests,
+          wait: (ms) => (ms <= spacing + 1 ? requests.again : requests.wait(ms)),
+        },
+        [
+          "-o",
+          `extractor.facebook.sleep-request=${spacing / 1000}`,
+          // Whether it waits a minute, each time, to ask again for a picture
+          // whose page came without its file.
+          "-o",
+          "extractor.facebook.fallback-retries=0",
+          "--range",
+          `1-${most}`,
+          `${FACEBOOK}/${from}`,
+        ],
+        (m) => {
+          const url = m.type === 3 ? webAddress(m.url) : undefined;
+          return url === undefined ? Effect.void : onFile(num(m.kwdict, "num") ?? 1, { ...m, url });
+        },
+      ).pipe(
+        // Facebook has one answer for what was removed and what it keeps from
+        // this visitor.
+        Effect.mapError((e) => {
+          const error = e as DownloaderError;
+          return error._tag === "gone"
+            ? engineError("sign_in", refused, "HTTP 404")
+            : run.cookies === undefined
+              ? e
+              : asAccount(error);
+        }),
+      );
+    // The offer of `files`, as a post's or a picture's own.
+    const offered = (own: Obj, files: ReadonlyArray<Message>, uncounted = false) =>
+      Effect.map(
+        itemOf(link, [{ type: 2, kwdict: { category: "facebook", ...own } }, ...files]),
+        (made) => ({
+          ...made,
+          probed: {
+            ...made.probed,
+            offer: { ...made.probed.offer, ...(uncounted ? { uncounted: true as const } : {}) },
+            data: { ...(made.probed.data as Obj), direct: true },
+          },
+        }),
+      );
+    const said = (post: FacebookPost): Obj => ({
+      ...(post.owner === undefined ? {} : { user_id: post.owner }),
+      ...(post.author === undefined ? {} : { username: post.author }),
+      ...(post.text === undefined ? {} : { description: post.text }),
+      ...(post.at === undefined ? {} : { date: new Date(post.at * 1000).toISOString() }),
+    });
+    // One picture, by its number; `post`, what the post that holds it says.
+    const photo = (id: string, post?: FacebookPost) =>
+      Effect.gen(function* () {
+        let file: Message | undefined;
+        yield* read(`photo/?fbid=${id}`, 1, (_, m) => Effect.sync(() => void (file ??= m)));
+        if (file === undefined)
+          return yield* Effect.fail(engineError("gallery_dl", unreadable, "a photo with no file"));
+        // Its album's name, which gallery-dl titles it by, only where it says
+        // nothing itself.
+        const { title, caption, ...k } = file.kwdict;
+        const own = post === undefined ? {} : said(post);
+        const words = str(own, "description") ?? str({ caption: caption ?? null }, "caption");
+        return yield* offered(
+          {
+            ...(words === undefined ? { title: title ?? null } : { description: words }),
+            ...own,
+            subcategory: "photo",
+            id,
+          },
+          [{ ...file, kwdict: k }],
+        );
+      });
+    const video = (id: string, post?: FacebookPost) => {
+      const kwdict = { category: "facebook", subcategory: "video", id };
+      return offered({ ...(post === undefined ? {} : said(post)), ...kwdict }, [
+        {
+          type: 3,
+          url: `ytdl:${postLinkOf(kwdict)!}`,
+          kwdict: { ...kwdict, filename: id, extension: "mp4" },
+        },
+      ]);
+    };
+    if (at._tag === "photo") return yield* photo(at.id);
+
+    const page = yield* facebookPost(run, link, requests);
+    if (page._tag === "sign_in") {
+      const limited = networkLimit("the sign-in page");
+      return yield* Effect.fail(run.cookies === undefined ? limited : asAccount(limited));
+    }
+    if (page._tag === "closed")
+      return yield* Effect.fail(
+        engineError("sign_in", refused, "This content isn't available right now"),
+      );
+    if (page._tag === "video") return yield* video(page.id);
+    const post = page._tag === "post" ? page.post : undefined;
+    if (post?.holds._tag === "unknown")
+      return yield* Effect.fail(
+        engineError("gallery_dl", unreadable, "a post that shares another"),
+      );
+    // Read by Arroxy itself, so no other downloader finds more there.
+    if (post?.holds._tag === "nothing") return yield* Effect.fail(engineError("no_files", final));
+    if (post?.holds._tag === "video") return yield* video(post.holds.id, post);
+    yield* Effect.sleep(Duration.millis(spacing));
+    if (post?.holds._tag === "photo") return yield* photo(post.holds.id, post);
+
+    // A set, from its first picture on.  A page that says nothing Arroxy knows
+    // leaves the link's own word for the post, whose set goes by it, and no
+    // number to check what comes against.
+    //
+    // gallery-dl goes from picture to picture by what each page names next in
+    // the set and, where it names none, as at a video or the set's end, by
+    // the next one of its owner's, which may be one it had or another post's.
+    // A set's pictures share its post's time, to the second, on every page
+    // looked at; so the first one's time tells the rest, and the walk ends at
+    // one of another time or one it had.  What it missed is told by its place.
+    const holds = post?.holds._tag === "set" ? post.holds : undefined;
+    const set = holds?.set ?? `pcb.${at.id}`;
+    const count = holds?.count;
+    const files = new Map<number, Message>();
+    const had = new Set<string>();
+    let time: string | undefined;
+    const onwards = (id: string) => `photo/?fbid=${id}&set=${set}&setextract`;
+    let from = holds?.first === undefined ? `media/set/?set=${set}` : onwards(holds.first);
+    for (let before = 0; ;) {
+      let next: string | undefined;
+      const size = files.size;
+      yield* read(from, (count ?? UNCOUNTED_MOST) - before, (n, m) =>
+        Effect.suspend(() => {
+          const id = str(m.kwdict, "id") ?? "";
+          const date = str(m.kwdict, "date") ?? "";
+          time ??= date;
+          if (had.has(id) || date !== time) {
+            next = undefined;
+            return Effect.fail({ _tag: "strayed" as const });
+          }
+          had.add(id);
+          files.set(before + n, m);
+          requests.reach(files.size);
+          next = str(m.kwdict, "next_photo_id");
+          return report.progress({
+            done: files.size,
+            ...(count === undefined ? {} : { total: count }),
+            unit: "entries",
+          });
+        }),
+      ).pipe(
+        Effect.catch((e) =>
+          // Trouble that may pass, after some came: asked again from there.
+          e._tag === "strayed" ||
+          (files.size > size && e._tag === "engine_error" && e.class._tag === "backoff")
+            ? Effect.void
+            : Effect.fail(
+                post === undefined && isRefused(e)
+                  ? engineError("gallery_dl", unreadable, "the post's page wasn't understood")
+                  : e,
+              ),
+        ),
+      );
+      before = Math.max(0, ...files.keys());
+      // One that ended early is asked for again from where it stopped: it goes
+      // on, or says why, which an earlier gallery-dl doesn't once it printed a
+      // file (the header's facts).
+      const all = before >= (count ?? UNCOUNTED_MOST);
+      if (all || files.size === size || next === undefined || had.has(next)) break;
+      from = onwards(next);
+      yield* Effect.sleep(Duration.millis(spacing));
+    }
+    if (files.size === 0)
+      return yield* Effect.fail(engineError("gallery_dl", unreadable, "a set with no file"));
+    const places = Array.from({ length: Math.max(count ?? 0, ...files.keys()) }, (_, i) => i + 1);
+    const first = files.get(Math.min(...files.keys()))!.kwdict;
+    return yield* offered(
+      {
+        ...(post === undefined
+          ? { username: first["username"] ?? null, date: first["date"] ?? null }
+          : { ...said(post), id: post.id }),
+        ...(post?.group === undefined ? {} : { group_id: post.group }),
+        // "Photos from <author>'s post".
+        ...(post?.text === undefined ? { title: first["title"] ?? null } : {}),
+        subcategory: "post",
+      },
+      // One that didn't come, or a video among the pictures, by its place.
+      places.map((n): Message => {
+        const m = files.get(n);
+        if (m === undefined) return { type: 3, url: "", kwdict: { filename: `#${n}` } };
+        const { title: _, id: __, user_id: ___, caption: ____, ...k } = m.kwdict;
+        return { ...m, kwdict: k };
+      }),
+      count === undefined,
+    );
+  });
+const isRefused = (e: DownloaderError) =>
+  e._tag === "engine_error" && e.class._tag === "downloader" && e.class.why === "refused";
+// Facebook's limit on a network without an account (`networkLimit`), met with
+// one: its sign-in page then means that it no longer knows the account.
+const asAccount = (e: DownloaderError): DownloaderError =>
+  e._tag !== "engine_error" || e.class._tag !== "downloader" || e.class.why !== "turned_away"
+    ? e
+    : e.said === undefined
+      ? engineError("sign_in", refused, e.raw)
+      : { ...e, class: { _tag: "downloader", why: "turned_away" } };
+
 // Whether a message is kept, given those kept so far, for a post whose header
 // is printed again alike (Wikimedia Commons prints a file page's header once
 // for each older version of the file): one post, whose first files are its
@@ -1614,6 +2077,19 @@ export const postLinkOf = (k: Obj): string | undefined => {
       const id = at("id");
       return id === undefined ? undefined : `https://www.reddit.com/comments/${id}/`;
     }
+    // A post by its number: its `pfbid…` differs from link to link.  A post
+    // of one picture or video is that one, so its links lead to one item.
+    case "facebook": {
+      const id = at("id");
+      if (id === undefined) return undefined;
+      const of = str(k, "subcategory");
+      if (of === "video") return `https://www.facebook.com/watch/?v=${id}`;
+      if (of === "photo") return `https://www.facebook.com/photo/?fbid=${id}`;
+      const group = at("group_id");
+      if (group !== undefined) return `https://www.facebook.com/groups/${group}/posts/${id}`;
+      const user = at("user_id");
+      return user === undefined ? undefined : `https://www.facebook.com/${user}/posts/${id}`;
+    }
     // By its author's DID, which a handle change keeps (see docs/adr/0010-items-keyed-by-site-id.md).
     case "bluesky": {
       const author = k["author"];
@@ -1753,6 +2229,8 @@ const LIST_SUBCATEGORIES = new Set([
   "photos",
   "reels",
   "reposts",
+  "with-replies",
+  "articles",
   "saved",
   "stories",
   "highlights",
@@ -1952,6 +2430,7 @@ const probeList = (
           (BY_TERM.has(str(k, "subcategory") ?? "") || redditListing(k)
             ? termOf(link)
             : undefined) ??
+          xTabTitle(k, link) ??
           uploaderOf(k) ??
           str(k, "manga") ??
           str(k, "title");
@@ -2299,10 +2778,13 @@ const instance = (
   fs: FileSystem.FileSystem,
   route: Route,
 ): Instance => ({
-  probe: ({ link, walk, own, run, report }) =>
-    walk === undefined
+  probe: ({ link, walk, own, run, report }) => {
+    const facebook = facebookLink(link);
+    if (facebook !== undefined) return probeFacebook(spawner, route, link, facebook, run, report);
+    return walk === undefined
       ? probeItem(spawner, route, link, run, report, own)
-      : probeList(spawner, route, link, run, report, walk.cursor, walk.account === true),
+      : probeList(spawner, route, link, run, report, walk.cursor, walk.account === true);
+  },
 
   // The picked files, in one run, each landing in the folder under its
   // number in the post and its own name.  Each starts with a marker line
@@ -2375,6 +2857,13 @@ const instance = (
       yield* notes.write;
       const spacing = yield* run.spacing.get;
       const config = yield* ownConfig(run, route);
+      // The picked files' own addresses for a direct one, in their order.
+      const source = yield* linkArgs(
+        run,
+        ...(d.direct === true
+          ? indexes.map((i) => d.files.find((x) => x.index === i)!.url!)
+          : [d.link]),
+      );
       const rate = yield* run.rate.get;
       const paths: Array<string> = [];
       let started = 0;
@@ -2387,6 +2876,8 @@ const instance = (
             [
               ...extra,
               ...baseArgs(run, spacing, config),
+              // Its log alone says that it read its link (`unlinked`).
+              "-v",
               ...(rate === undefined
                 ? []
                 : ["--limit-rate", String(Math.max(1, Math.floor(rate)))]),
@@ -2394,11 +2885,13 @@ const instance = (
               folder,
               "-f",
               "{num:?/_/}{filename}.{extension}",
-              "--range",
-              indexes.join(","),
               "--Print",
               `prepare:${FILE_MARK}{filename}`,
-              d.link,
+              // Given several, it names each on stderr, among its errors, unless told not to.
+              ...(d.direct === true
+                ? ["-o", "output.progress=false"]
+                : ["--range", indexes.join(",")]),
+              ...source,
             ],
             folder,
           ),
@@ -2429,6 +2922,9 @@ const instance = (
         const refused =
           error._tag === "gone" ||
           (error._tag === "engine_error" && ["sign_in", "http_status"].includes(error.code));
+        // An address of its own that is no longer good says nothing of the post.
+        if (d.direct === true && refused)
+          return yield* Effect.fail(engineError("files_changed", reprobe, String(error._tag)));
         let once = false;
         for (const n of refused ? answered : [])
           if ((yield* sizeOf(`${folder}/${n}`)) === had.get(n)) {

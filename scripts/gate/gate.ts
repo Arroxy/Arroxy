@@ -10,7 +10,7 @@
 //
 //   pnpm gate open <commit> --version x.y.z --dry-run [--parent <sha>]
 //   pnpm gate open <commit> --version x.y.z --cut <sha> --parent <sha>
-//       [--without-forgejo] [--branch release-<n>]
+//       [--without-forgejo] [--branch release-<n>] [--despite <why>]
 //       opens the record of a commit `next` held, which has its own run on
 //       `queue`, or of the queue's tip while that run may still pass: its
 //       checks then run beside its landing, which `status` shows as open and
@@ -24,6 +24,15 @@
 //       `release.yml` builds: the record names both and proves their trees
 //       equal, or equal less `.forgejo/` with `--without-forgejo`.  Its
 //       parent, built as the update's source, must be a commit GitHub has.
+//       A release that would ship an Electron or a package that is behind
+//       (`behind.ts`) is refused, unless `--despite` gives a reason that
+//       names each such thing; the record then holds both.  A dry run
+//       says what is behind and goes on.
+//   pnpm gate behind [<commit>]
+//                         says what a release of the commit (`next`'s tip,
+//                         unless named) would be refused for as behind, and
+//                         exits 1 when anything is; asked before the cut,
+//                         and each week.  Reads and writes no record
 //   pnpm gate status      judges the candidate's runs, prints each step
 //   pnpm gate step1 [--repeat]
 //                         starts check.yml at the commit on macOS, and
@@ -53,8 +62,8 @@
 //                         build GitHub found no runner for, with no other
 //                         job failed, doesn't count: the next `build`
 //                         starts a new run in its place.
-//                         Neither it nor step7 starts a run while one of
-//                         that workflow that no record names is going.
+//                         It starts no run while one of that workflow that
+//                         no record names is going.
 //                         `--without-mac`, on a dry run only and before its
 //                         first build, builds no Mac packages while the
 //                         Mac's runner is down, and records the Mac
@@ -271,13 +280,6 @@
 //   pnpm gate call defender/<file> known-issue|fix <why>
 //                         the same for a package Defender flags, for that
 //                         candidate alone
-//   pnpm gate step7 --cite <run> --at <commit>
-//                         records step 7 from Stryker's run `<run>` of the full
-//                         commit `<commit>` instead of starting one: the run
-//                         must be a green mutants.yml run, `<commit>` an
-//                         ancestor of the record's, and the run's report in
-//                         another record's store or in the run's draft; starts nothing, so the
-//                         queue may be busy
 //   pnpm gate repeat <key> --cause github|network|machine|test|gate
 //                         --evidence <what shows it> --fixed <what was done>
 //                         sets a red result aside, so that check runs again
@@ -306,12 +308,6 @@
 //                         or one that blocks this candidate, such as lost
 //                         files, a crash or an everyday job that fails.  close
 //                         waits for it
-//   pnpm gate step7       starts Stryker's whole scope at the commit, only
-//                         while the landing queue has nothing waiting or
-//                         running: the run holds a Linux runner the queue
-//                         needs for hours.  Once it ends, fetches and
-//                         records its report, read, not gated; a run that
-//                         made no report may be started again.
 //   pnpm gate round linux|windows|mac <sheet>
 //                         records the round with the real app on that
 //                         system (`round.ts`) from its sheet, whose package
@@ -345,9 +341,7 @@ import { FLATPAK_ID } from "../../packages/os/src/installKind.ts";
 import { git, gitOk } from "../git.ts";
 import { reportContext } from "../ci-gate.ts";
 import { failuresOf } from "../ci-wait.ts";
-import { idleQueue } from "../queue/decide.ts";
 import { PROBE_WORKFLOW, queueRun, stackVerdict } from "../queue/forgejo.ts";
-import { readState, type State } from "../queue/store.ts";
 import {
   DRAFT,
   draftTag,
@@ -356,7 +350,6 @@ import {
   GATE_SUMS,
   JOURNEY,
   mergedSums,
-  MUTANTS_DRAFT,
   parseSums,
   scriptFile,
   stageGate,
@@ -368,6 +361,7 @@ import { repoUrl } from "../../packages/shell/package/flatpak.ts";
 import type { Scripts } from "../../packages/shell/package/install.ts";
 import type { ColdReport } from "../../packages/journey/src/cold.ts";
 import type { Report } from "../../packages/journey/src/journey.ts";
+import { type Behind, behind, openBehind } from "./behind.ts";
 import { carriedProblems } from "./carried.ts";
 import { macosProblems } from "./macos.ts";
 import { SIGNED_IN } from "../../packages/journey/src/oldFolder.ts";
@@ -451,7 +445,6 @@ const CHECK_MACOS = "check-macos";
 /** Every label `step1` starts a run under that may be at a fixed test's commit. */
 const STEP1_RUNS = [CHECK_MACOS, ...[...SCREENS_SYSTEMS, "both" as const].map(screensLabel)];
 const SCREENS = SCREENS_WORKFLOW;
-const MUTANTS = "mutants.yml";
 /**
  * The environment variable that names another script to run the real-site
  * suite with, run by bash with the checkout as its first word and the suite's
@@ -562,8 +555,8 @@ export const runCommand = async (
 ): Promise<void> => {
   const command = commands[name];
   if (command === undefined) throw new Error(`no command ${name}`);
-  // `open` has judged nothing yet, and `published` reads a closed record.
-  if (name !== "open" && name !== "published") goOn(c, reach);
+  // `open` has judged nothing yet, `published` reads a closed record and `behind` none.
+  if (name !== "open" && name !== "published" && name !== "behind") goOn(c, reach);
   const r = openRecord(c);
   const key = args[0] === undefined ? undefined : JUDGES[name]?.(args[0], args[1]);
   if (r === undefined || key === undefined || runningNow(c, r).has(key))
@@ -627,6 +620,8 @@ export interface Reach {
     commit: string,
     folder: string,
   ) => { readonly ok: boolean; readonly said: string };
+  /** What a release of `commit` would ship behind now (`behind.ts`). */
+  readonly behind: (commit: string) => ReadonlyArray<Behind>;
   /** What keeps a release's packages from holding both addresses (`carried.ts`). */
   readonly carriedProblems: typeof carriedProblems;
   /** What keeps the Mac's packages from running on the oldest macOS promised (`macos.ts`). */
@@ -645,8 +640,6 @@ export interface Reach {
   readonly changed: (from: string, to: string) => ReadonlyArray<string>;
   /** Puts in `folder` the journey for `version` and the packages' scripts, as this gate's commit has them. */
   readonly tests: (folder: string, version: string) => Promise<void>;
-  /** Whether the landing queue has work waiting or running. */
-  readonly queueBusy: () => boolean;
   /** The workflow file of the full suite on GitHub's machines, as `commit` has it. */
   readonly hostedCheck: (commit: string) => string;
   /**
@@ -705,6 +698,7 @@ const reach = (): Reach => {
       );
       return { ok: out.status === 0, said: `${out.stdout ?? ""}${out.stderr ?? ""}`.trim() };
     },
+    behind: (commit) => behind(ROOT, commit, Date.now()),
     carriedProblems,
     macosProblems,
     isAncestor: (commit, of) => gitOk(["merge-base", "--is-ancestor", commit, of], ROOT),
@@ -752,7 +746,6 @@ const reach = (): Reach => {
         throw new Error(`the journey's build failed: ${tail(`${built.stdout}${built.stderr}`)}`);
       await stageGate(folder, path.join(out, JOURNEY));
     },
-    queueBusy: () => queueBusyIn(readState(ROOT).state),
     hostedCheck: (commit) => git(["show", `${commit}:.github/workflows/check.yml`], ROOT),
     saved: (commit) => savedAt(commit, ROOT),
     writeSaved: (commit, version, to) => writeSavedAt(commit, version, to, ROOT),
@@ -775,7 +768,11 @@ const reach = (): Reach => {
           args,
           process.env[REAL_SITE_SCRIPT],
         );
-        const ran = spawnSync(program, words, { cwd: tree, stdio: ["ignore", out, out] });
+        const ran = spawnSync(program, words, {
+          cwd: tree,
+          stdio: ["ignore", out, out],
+          env: { ...process.env, ARROXY_HEAVY_FIRST: "1" },
+        });
         if (ran.error !== undefined) throw ran.error;
         return ran.status ?? -1;
       } finally {
@@ -785,14 +782,6 @@ const reach = (): Reach => {
     },
   };
 };
-
-/**
- * Whether the landing queue's `state` has an entry waiting or joining, or is
- * stopped: the queue's own idleness (`idleQueue`), not its stacks, since the
- * state keeps the last stack pushed, with the run it saw, after that stack
- * has landed.
- */
-export const queueBusyIn = (state: State): boolean => !idleQueue(state);
 
 /** The version the parent is built as: below the candidate's, a plain x.y.z. */
 export const parentVersion = (version: string): string => {
@@ -823,7 +812,7 @@ const triesOf = (r: Record, label: string): ReadonlyArray<number> => {
 };
 
 /** Workflows the gate starts and no one else should; `check.yml` is anyone's. */
-const GATE_ONLY: ReadonlySet<string> = new Set([RELEASE_WORKFLOW, MUTANTS]);
+const GATE_ONLY: ReadonlySet<string> = new Set([RELEASE_WORKFLOW]);
 
 /** Where the gate starts a run of one workflow with its inputs: Forgejo's CI or GitHub's. */
 interface Starter {
@@ -1011,16 +1000,16 @@ export const checkSums = (
   return [...bad, ...expected.filter((name) => !listed.has(name))];
 };
 
-/** Draft `<prefix><run>`, if Forgejo still has it. */
-const draftOf = async (f: GateForgejo, prefix: string, run: number) =>
-  (await f.drafts()).find((d) => d.tag_name === `${prefix}${run}`);
+/** The draft of release build `run`, if Forgejo still has it. */
+const draftOf = async (f: GateForgejo, run: number) =>
+  (await f.drafts()).find((d) => d.tag_name === `${DRAFT}${run}`);
 
-/** Downloads draft `<prefix><run>` into `folder`, unless a download already put it there. */
-const download = async (f: GateForgejo, prefix: string, run: number, folder: string) => {
-  const draft = await draftOf(f, prefix, run);
+/** Downloads the draft of release build `run` into `folder`, unless a download already put it there. */
+const download = async (f: GateForgejo, run: number, folder: string) => {
+  const draft = await draftOf(f, run);
   if (draft === undefined) {
     if (fs.existsSync(folder)) return;
-    throw new Error(`run ${run} left no draft ${prefix}${run}, and nothing of it was downloaded`);
+    throw new Error(`run ${run} left no draft ${DRAFT}${run}, and nothing of it was downloaded`);
   }
   fs.mkdirSync(folder, { recursive: true });
   for (const a of draft.assets) await f.download(a, path.join(folder, a.name));
@@ -1045,9 +1034,9 @@ const mergeParts = async (folder: string) => {
   }
 };
 
-/** Deletes draft `<prefix><run>` once its files are recorded. */
-const dropDraft = async (f: GateForgejo, prefix: string, run: number) => {
-  const draft = await draftOf(f, prefix, run);
+/** Deletes the draft of release build `run` once its files are recorded. */
+const dropDraft = async (f: GateForgejo, run: number) => {
+  const draft = await draftOf(f, run);
   if (draft !== undefined) await f.deleteDraft(draft.id);
 };
 
@@ -1202,8 +1191,8 @@ const passAlone = async (
  * older ones: those of its own builds, and those of runs before its first,
  * which no open record can name since one record is open at a time.  A
  * dry run's drafts are its builds' packages, gigabytes each, so the ones a
- * killed or abandoned run left would fill the host's disk.  Newer drafts
- * and the mutants' are kept.  A build still going when its record is
+ * killed or abandoned run left would fill the host's disk.  Newer drafts,
+ * and any that isn't a build's, are kept.  A build still going when its record is
  * abandoned leaves its draft after the sweep, for the next dry run's close
  * to delete as an older one.
  */
@@ -1280,10 +1269,10 @@ const buildHost = (reach: Reach, header: Header): BuildHost => {
       },
       draft: async (run) => ({
         download: async (folder) => {
-          await download(f, DRAFT, run, folder);
+          await download(f, run, folder);
           await mergeParts(folder);
         },
-        drop: () => dropDraft(f, DRAFT, run),
+        drop: () => dropDraft(f, run),
       }),
       release: undefined,
       discard: async () => {},
@@ -1349,20 +1338,6 @@ const buildHost = (reach: Reach, header: Header): BuildHost => {
       if (draft !== undefined) await reach.github().releases.drop(draft.id);
     },
   };
-};
-
-/** A Stryker JSON report's count of mutants by status. */
-const mutantCounts = (file: string): string => {
-  const report = JSON.parse(fs.readFileSync(file, "utf8")) as {
-    readonly files: globalThis.Record<
-      string,
-      { readonly mutants: ReadonlyArray<{ readonly status: string }> }
-    >;
-  };
-  const counts = new Map<string, number>();
-  for (const f of Object.values(report.files))
-    for (const m of f.mutants) counts.set(m.status, (counts.get(m.status) ?? 0) + 1);
-  return [...counts].map(([status, n]) => `${n} ${status}`).join(", ");
 };
 
 /**
@@ -2098,7 +2073,7 @@ export const commands: globalThis.Record<
   string,
   (c: Config, reach: Reach, args: ReadonlyArray<string>) => Promise<void>
 > = {
-  open: async (c, { forgejo: f, github, saved }, args) => {
+  open: async (c, { forgejo: f, github, saved, behind }, args) => {
     const given = openOptions(args);
     if ("usage" in given) throw new Usage(given.usage);
     const { dryRun: dry, version } = given;
@@ -2142,6 +2117,9 @@ export const commands: globalThis.Record<
     }
     const ok = admit(commit, version, dry, records(c), saved(commit));
     if ("refused" in ok) throw new Error(ok.refused);
+    const late = openBehind(behind(commit), given.despite, dry);
+    if (late.refused !== undefined) throw new Error(late.refused);
+    for (const line of late.say) console.log(line);
     const runner = git(["rev-parse", "HEAD"], ROOT).trim();
     const clean = git(["status", "--porcelain"], ROOT) === "";
     const io = {
@@ -2165,6 +2143,7 @@ export const commands: globalThis.Record<
       ...(cut === undefined ? {} : { cut }),
       ...(given.branch === undefined ? {} : { branch: given.branch }),
       ...(parentTree === undefined ? {} : { parentTree }),
+      ...(late.record === undefined ? {} : { behind: late.record }),
       number: ok.number,
       dryRun: dry,
       asks: [...ASKS, ...(dry ? [] : Object.keys(ROUNDS).filter(isRoundSystem).map(roundKey))],
@@ -2172,6 +2151,14 @@ export const commands: globalThis.Record<
       opened: now(),
     });
     console.log(`opened ${file}`);
+  },
+
+  behind: async (_c, { behind }, [named]) => {
+    git(["fetch", "-q", "forgejo"], ROOT);
+    const commit = git(["rev-parse", "--verify", `${named ?? "forgejo/next"}^{commit}`], ROOT);
+    const late = behind(commit.trim());
+    if (late.length > 0) throw new Error(late.map((b) => b.said).join("\n"));
+    console.log(`a release of ${commit.trim()} ships nothing behind`);
   },
 
   status: async (c, reach) => {
@@ -3763,104 +3750,6 @@ export const commands: globalThis.Record<
       verdict: call === "known-issue" ? "known_issue" : "red",
       note: `the maintainer's call: ${call === "known-issue" ? "ship it as a known issue" : "fix it first"}; ${why.join(" ")}`,
     });
-  },
-
-  step7: async (c, { forgejo: f, queueBusy, isAncestor }, args) => {
-    const { values } = parseArgs({
-      args: [...args],
-      options: { cite: { type: "string" }, at: { type: "string" } },
-    });
-    const r = current(c);
-    if (r.rows.some((row) => row.key === "7/mutants")) throw new Error("step 7 is recorded");
-    if (values.cite !== undefined || values.at !== undefined) {
-      const cited = Number(values.cite);
-      const at = values.at ?? "";
-      if (!Number.isInteger(cited) || !/^[0-9a-f]{40}$/.test(at))
-        throw new Usage("step7 --cite <run> --at <full commit sha>");
-      const run = (await f.runs(at)).find((x) => x.index_in_repo === cited);
-      if (run === undefined) throw new Error(`run ${cited} isn't among the runs of ${at}`);
-      if (run.workflow_id !== MUTANTS)
-        throw new Error(`run ${cited} is a run of ${run.workflow_id}, not of ${MUTANTS}`);
-      if (run.status !== "success")
-        throw new Error(`run ${cited} is ${run.status}: only a green run can be cited`);
-      if (!isAncestor(at, r.header.commit))
-        throw new Error(`${at} isn't an ancestor of the candidate ${r.header.commit}`);
-      const folder = path.join(storeOf(c, r), "mutants");
-      const from = records(c)
-        .filter((o) => o.file !== r.file)
-        .flatMap((o) => o.rows)
-        .find(
-          (row) =>
-            row.key === "7/mutants" &&
-            row.run === String(cited) &&
-            fs.existsSync(path.join(row.where, "mutants.json")),
-        )?.where;
-      if (from !== undefined) fs.cpSync(from, folder, { recursive: true });
-      else await download(f, MUTANTS_DRAFT, cited, folder);
-      if (!fs.existsSync(path.join(folder, "mutants.json")))
-        throw new Error(
-          `run ${cited} left no mutants.json: no record keeps it and its draft lacks it`,
-        );
-      appendRow(c, r.file, {
-        key: "7/mutants",
-        phase: "ended",
-        where: folder,
-        run: String(cited),
-        start: run.created,
-        end: now(),
-        verdict: "read",
-        note: `cited: run ${cited} at ${at}; ${mutantCounts(path.join(folder, "mutants.json"))}; new survivors in changed modules become open items`,
-      });
-      if (from === undefined) await dropDraft(f, MUTANTS_DRAFT, cited);
-      console.log(`Stryker's report of run ${cited} is in ${folder}`);
-      return;
-    }
-    const tries = r.rows.filter((row) => row.key.startsWith(dispatchKey("mutants-"))).length;
-    const last = dispatchedRun(r, `mutants-${tries}`);
-    const run =
-      last === undefined
-        ? undefined
-        : (await f.runs(r.header.commit)).find((x) => x.index_in_repo === last);
-    if (last !== undefined && run === undefined)
-      throw new Error(
-        `Stryker's run ${last} isn't among the commit's runs: check it in Forgejo before starting another`,
-      );
-    if (run !== undefined && isGoing(run.status)) {
-      console.log(`Stryker's run ${last} is ${run.status}`);
-      return;
-    }
-    if (run?.status === "success") {
-      const folder = path.join(storeOf(c, r), "mutants");
-      await download(f, MUTANTS_DRAFT, run.index_in_repo, folder);
-      appendRow(c, r.file, {
-        key: "7/mutants",
-        phase: "ended",
-        where: folder,
-        run: String(run.index_in_repo),
-        start: run.created,
-        end: now(),
-        verdict: "read",
-        note: `${mutantCounts(path.join(folder, "mutants.json"))}; new survivors in changed modules become open items`,
-      });
-      await dropDraft(f, MUTANTS_DRAFT, run.index_in_repo);
-      console.log(`Stryker's report is in ${folder}`);
-      return;
-    }
-    if (queueBusy())
-      throw new Error(
-        "the landing queue has work waiting or running, and Stryker's run would hold a Linux runner it needs for hours: try again once pnpm land --status shows none",
-      );
-    if (run !== undefined) console.log(`Stryker's run ${last} ended ${run.status}, with no report`);
-    const started = await ensureRun(
-      c,
-      r,
-      `mutants-${tries + 1}`,
-      MUTANTS,
-      r.header.commit,
-      {},
-      onForgejoCI(f, MUTANTS, r.header.commit, {}),
-    );
-    console.log(`Stryker's run ${started.number} started; run pnpm gate step7 again once it ends`);
   },
 
   round: async (c, _reach, args) => {

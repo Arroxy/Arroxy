@@ -8,6 +8,14 @@ const lasts = 5_000;
 // Keys that press nothing by themselves.
 const none = new Set(["Escape", "Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock"]);
 
+// An address as Chromium asks a site for it.
+const plain = (url: string) => {
+  const u = URL.parse(url);
+  if (u === null) return url;
+  u.hash = "";
+  return u.href;
+};
+
 /** The presses in `page`, heard from the moment this is made, so before it loads. */
 export const pressesIn = (page: WebContents) => {
   // When each press was made that nothing came of yet, in the page that shows.
@@ -17,8 +25,9 @@ export const pressesIn = (page: WebContents) => {
   // Whether Arroxy has loaded something in the page since its last press:
   // Chromium then counts the page as pressed too, so its word says nothing.
   let loaded = false;
-  // The address a press opened in a tab of its own, which Arroxy loads in the page.
-  let tab: string | undefined;
+  // The address the person asked for that Arroxy loads in the page: one they
+  // typed, or one a press opened in a tab of its own.
+  let wanted: string | undefined;
   // Whether a press was heard in the page that shows.  Where none was, as with
   // a screen reader's or a tap in a frame, Chromium's word is enough by itself,
   // once in the time a press counts: when it last was.
@@ -37,12 +46,12 @@ export const pressesIn = (page: WebContents) => {
   page.on("input-event", (_e, i) => void (i.type === "gestureTap" && press()));
   // A press is for the page it was made in.
   page.on("did-navigate", () => {
-    // Nor is Chromium's word, where Arroxy's own load brought the page.
+    // After a load of Arroxy's own, Chromium's word may still be about the page before.
     if (loaded) unheard = Date.now();
     presses = [];
     last = 0;
     loaded = false;
-    tab = undefined;
+    wanted = undefined;
     heard = false;
   });
   const recent = () => presses.filter((at) => Date.now() - at <= lasts);
@@ -71,23 +80,28 @@ export const pressesIn = (page: WebContents) => {
     else event.preventDefault();
   });
   return {
-    /** Told before Arroxy loads `url` in the page; `asked`: the page itself opened it as a tab. */
-    loads: (url: string, asked: boolean) => {
+    /**
+     * Told before Arroxy loads `url` in the page; `by`: whose wish it is, the
+     * person's own, as an address they typed, or a page's, which opened it as
+     * a tab.
+     */
+    loads: (url: string, by?: "person" | "page" | undefined) => {
       loaded = true;
-      tab = asked && recent().length > 0 ? url : undefined;
-      if (tab !== undefined) presses = presses.slice(0, -1);
+      const press = by === "page" && recent().length > 0;
+      wanted = press || by === "person" ? plain(url) : undefined;
+      if (press) presses = presses.slice(0, -1);
     },
     /** Whether the page may ask for a window now; the last word, once it is made, is `opens`. */
     mayOpen: () => recent().length > 0 || deaf(),
     /** Whether the window the page is opening now comes from a press. */
     opens: () => opens,
     /**
-     * Whether a download the page begins now, first asked for at `url`, comes
-     * from a press, one for each; `byPerson` is Chromium's word for it, which
-     * outlasts a slow answer.
+     * Whether a download the page begins now, first asked for at `url`, is the
+     * person's: at the address they asked for, or from a press, one for each.
+     * `byPerson` is Chromium's word for a press, which outlasts a slow answer.
      */
     takes: (url: string, byPerson: boolean) => {
-      if (tab === url) return ((tab = undefined), true);
+      if (wanted === plain(url)) return ((wanted = undefined), true);
       // An older press counts on Chromium's word alone.
       const used = recent()[0] ?? (byPerson && !loaded ? presses[0] : undefined);
       if (used !== undefined) {

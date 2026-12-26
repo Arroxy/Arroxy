@@ -173,6 +173,7 @@ const explain = async (r: Running) => {
       `the journey's edits of it: ${JSON.stringify(deviceEdits.get(r.scenario.data) ?? [])}`,
       `the app's own core's log (${ownLog}):`,
       tail(ownLog, "(none: the app adopted the scenario's core, or started none)"),
+      tail(path.join(r.scenario.data, "core.log"), "(it logged no lines of its own)"),
       `the scenario's core's log (${scenarioLog}):`,
       tail(scenarioLog, "(none)"),
     ].join("\n"),
@@ -472,7 +473,7 @@ it("Explore refuses a verb or a place from the page in a shape the bridge doesn'
 
 // A route through an HTTP proxy that asks for an account (407), as a
 // company's does: the account the route's address carries answers it.
-it("behind a proxy that asks for an account, Explore's ad blocker asks for its lists with the route's account, as its pages do", async () => {
+it("behind a proxy that asks for an account, Explore's ad blocker asks for its lists with the route's account, as its pages do, and says it can't block ads when none comes", async () => {
   const { scenario, page } = await open("held-step");
   // Asks every request without an account for one; records the one it then gets.
   const proxy = http.createServer((_req, res) => res.writeHead(502).end());
@@ -516,6 +517,7 @@ it("behind a proxy that asks for an account, Explore's ad blocker asks for its l
   );
   await explore(page, "do", { _tag: "adBlock", on: true });
   expect(await answered).toBe(`Basic ${Buffer.from("ann:s:cret").toString("base64")}`);
+  expect(((await explore(page, "state")) as { readonly adBlock: unknown }).adBlock).toBe("failed");
 });
 
 // Runs `ask` in a page or a frame: what each address gave, "read" or "refused".
@@ -534,14 +536,25 @@ const listening = async (server: http.Server) => {
 };
 const anyOrigin = { "access-control-allow-origin": "*" };
 
+// In a page: a WebRTC call through a relay at `port` here, and `then` once it
+// was tried.
+const calls = (port: number, then: string) => `
+  const call = new RTCPeerConnection({
+    iceServers: [{ urls: "turn:127.0.0.1:${port}?transport=tcp", username: "u", credential: "c" }],
+  });
+  call.createDataChannel("x");
+  call.onicegatheringstatechange = () => { if (call.iceGatheringState === "complete") ${then}; };
+  call.setLocalDescription();`;
+
 // Every answer the site gets comes from the proxy's address, this computer's.
-it("a site open in Explore through a proxy on this computer, as a VPN app's, loads its own files, and its request to a server on this computer never arrives", async () => {
+it("a site open in Explore through a proxy on this computer, as a VPN app's, loads its own files, and neither its request nor its WebRTC call to a server on this computer arrives", async () => {
   const { scenario, page } = await open("held-step");
   const arrived: Array<string | undefined> = [];
   const own = http.createServer((req, res) => {
     arrived.push(req.url);
     res.writeHead(200, anyOrigin).end("this computer's");
   });
+  own.on("connection", () => arrived.push("a connection"));
   const ownPort = await listening(own);
   let told: (v: unknown) => void = () => {};
   const said = new Promise<unknown>((r) => (told = r));
@@ -554,7 +567,7 @@ it("a site open in Explore through a proxy on this computer, as a VPN app's, loa
       .writeHead(200, { "content-type": "text/html" })
       .end(
         url.pathname === "/"
-          ? `<!doctype html><script type="module">${asks({ site: "/file", here: `http://127.0.0.1:${ownPort}/` })} fetch("/said?v=" + encodeURIComponent(JSON.stringify(said)));</script>`
+          ? `<!doctype html><script type="module">${asks({ site: "/file", here: `http://127.0.0.1:${ownPort}/` })} await new Promise((tried) => { ${calls(ownPort, "tried()")} }); fetch("/said?v=" + encodeURIComponent(JSON.stringify(said)));</script>`
           : "the site's",
       );
   });
@@ -633,6 +646,61 @@ it("what answers from this computer under a name of its own is kept from a frame
   expect(await said).toEqual({ page: { player: "read" }, frame: { player: "refused" } });
 });
 
+// The kept copy came through a proxy, as on another network, and asks for
+// nothing itself.  The player answers "not changed" to whoever has a copy, as a
+// small server does that compares dates, which Electron tells no hook of.
+it("a page kept under a name that leads to this computer now is not shown as this computer's: its own page is", async () => {
+  const { app, page } = await open("held-step", {
+    env: {
+      JOURNEY_SWITCHES: JSON.stringify({ "host-resolver-rules": "MAP player.test 127.0.0.1" }),
+    },
+  });
+  const serves = (title: string) =>
+    http.createServer((req, res) =>
+      req.headers["if-modified-since"] === undefined
+        ? res
+            .writeHead(200, {
+              "content-type": "text/html",
+              "cache-control": "no-cache",
+              "last-modified": "Fri, 01 Jan 2038 00:00:00 GMT",
+            })
+            .end(`<!doctype html><title>${title}</title>`)
+        : res.writeHead(304).end(),
+    );
+  const [player, proxy, other] = [serves("the player"), serves("kept"), serves("other")];
+  closing(player, proxy, other);
+  const named = `http://player.test:${await listening(player)}/`;
+  const elsewhere = `http://localhost:${await listening(other)}/`;
+  const route = (proxyRules: string) =>
+    app.evaluate(
+      ({ session }, rules) =>
+        session.fromPartition("persist:explore").setProxy({ proxyRules: rules }),
+      proxyRules,
+    );
+  const shows = async (title: string) => {
+    await expect
+      .poll(
+        () =>
+          app.evaluate(({ webContents }) =>
+            webContents.getAllWebContents().map((w) => w.getTitle()),
+          ),
+        slow,
+      )
+      .toContain(title);
+  };
+  // The scenario's own route is in place once Explore shows its first page.
+  await explore(page, "place", { _tag: "show", bounds, home: elsewhere });
+  await shows("other");
+  await route(`127.0.0.1:${await listening(proxy)}`);
+  await explore(page, "do", { _tag: "go", url: named });
+  await shows("kept");
+  await explore(page, "do", { _tag: "go", url: elsewhere });
+  await shows("other");
+  await route("direct://");
+  await explore(page, "do", { _tag: "go", url: named });
+  await shows("the player");
+});
+
 // A site of one's own in Explore: `answers` by path, else a 404.  Explore goes
 // out on the core's route, here straight to this computer.
 const siteOf = async (scenario: OpenScenario, answers: Record<string, http.RequestListener>) => {
@@ -674,7 +742,7 @@ const slow = { timeout: 30_000 };
 
 // A site's own Download button, modeled on a page whose script starts the
 // download of a file its server sends as an attachment.
-it("a download a page in Explore starts on a click becomes Arroxy's download of its link, never a file Electron saves, and one it starts by itself waits for Download", async () => {
+it("a download a page in Explore starts on a click becomes Arroxy's download of its link, never a file Electron saves, one at an address the person typed too, and one it starts by itself waits for Download", async () => {
   const { scenario, app, page } = await open("held-step");
   const attached =
     (name: string): http.RequestListener =>
@@ -703,6 +771,7 @@ it("a download a page in Explore starts on a click becomes Arroxy's download of 
     "/own.zip": attached("own.zip"),
     "/here.zip": attached("here.zip"),
     "/tab.zip": attached("tab.zip"),
+    "/typed.zip": attached("typed.zip"),
   });
   const adds = async () =>
     JSON.stringify(
@@ -722,18 +791,166 @@ it("a download a page in Explore starts on a click becomes Arroxy's download of 
     await clickIn(app, `${site}/`);
     await expect.poll(adds, slow).toContain(file);
   }
+  await explore(page, "do", { _tag: "go", url: `${site}/typed.zip#top` });
+  await expect.poll(adds, slow).toContain("/typed.zip");
   expect(await adds()).not.toContain("/own.zip");
   await ask.getByRole("button", { name: "Download" }).click();
   await expect.poll(adds, slow).toContain("/own.zip");
 });
 
+// What Download takes. A page's own link doesn't count before it opens, since
+// the address would then name a page that isn't there over one that is.
+it("the address of Explore is the one the person asked for while the page before it still shows, and the page's again when that opens none; a link on the page counts once it opens", async () => {
+  const { scenario, app, page } = await open("held-step");
+  const held: Array<() => void> = [];
+  const later =
+    (answer: http.RequestListener): http.RequestListener =>
+    (req, res) =>
+      void held.push(() => answer(req, res));
+  const site = await siteOf(scenario, {
+    "/": html("one"),
+    "/slow": later(html("two")),
+    "/none": later((_req, res) => void res.writeHead(204).end()),
+  });
+  const url = async () => ((await explore(page, "state")) as { readonly url: string }).url;
+  // What the page's own address is, whatever the shell says.
+  const shown = async (at: string) => {
+    await expect
+      .poll(
+        () =>
+          app.evaluate(
+            ({ webContents }, u) =>
+              webContents
+                .getAllWebContents()
+                .filter((w) => w.getURL() === u)
+                .map((w) => w.executeJavaScript("location.href"))[0],
+            at,
+          ),
+        slow,
+      )
+      .toBe(at);
+  };
+  const answer = async () => {
+    await expect.poll(() => held.length, slow).toBe(1);
+    held.shift()!();
+  };
+  const go = (path: string) => explore(page, "do", { _tag: "go", url: `${site}${path}` });
+  await explore(page, "place", { _tag: "show", bounds, home: `${site}/` });
+  await shown(`${site}/`);
+
+  await go("/slow");
+  expect(await url()).toBe(`${site}/slow`);
+  await answer();
+  await shown(`${site}/slow`);
+
+  await go("/none");
+  expect(await url()).toBe(`${site}/none`);
+  await answer();
+  await expect.poll(url, slow).toBe(`${site}/slow`);
+
+  await app.evaluate(
+    ({ webContents }, u) =>
+      void webContents
+        .getAllWebContents()
+        .find((w) => w.getURL() === u)!
+        .executeJavaScript("location.href = '/slow?link'"),
+    `${site}/slow`,
+  );
+  await expect.poll(() => held.length, slow).toBe(1);
+  expect(await url()).toBe(`${site}/slow`);
+  await answer();
+  await shown(`${site}/slow?link`);
+  expect(await url()).toBe(`${site}/slow?link`);
+});
+
+// With Downloads over the site.  Electron ends the whole app when it is told how
+// to lay out a page that has no frame: before its first document, or crashed.
+it("a site laid out wider than its part of the window is as wide from its first page to the next, its window where it is, and after its page crashed in full screen Arroxy goes on and Reload opens it as wide again", async () => {
+  const { scenario, app, page } = await open("held-step");
+  const site = await siteOf(scenario, { "/": html("one"), "/next": html("two") });
+  const said = (url: string) => () =>
+    app.evaluate(
+      ({ webContents }, at) =>
+        webContents
+          .getAllWebContents()
+          .find((w) => w.getURL() === at)
+          ?.executeJavaScript("[innerWidth, screenX, screenY]"),
+      url,
+    );
+  // Where a page reads its window is, as Arroxy's own does: on Windows that may
+  // count the unseen border, which `getPosition` leaves out.
+  const [x, y] = await page.evaluate(() => [screenX, screenY]);
+  const show = (height: number, whole?: number) =>
+    explore(page, "place", {
+      _tag: "show",
+      bounds: { ...bounds, height },
+      home: `${site}/`,
+      ...(whole === undefined ? {} : { whole }),
+    });
+  await show(300, 900);
+  await expect.poll(said(`${site}/`), slow).toEqual([900, x, y]);
+  // Another site to Chromium, so its page has a process of its own.
+  const other = `${site.replace("127.0.0.1", "localhost")}/next`;
+  await explore(page, "do", { _tag: "go", url: other });
+  await expect.poll(said(other), slow).toEqual([900, x, y]);
+  // In full screen, which a crash ends before Electron says the page is gone.
+  await app.evaluate(async ({ webContents }, at) => {
+    const w = webContents.getAllWebContents().find((q) => q.getURL() === at)!;
+    const full = new Promise<void>((ok) => w.once("enter-html-full-screen", () => ok()));
+    await w.executeJavaScript("document.documentElement.requestFullscreen()", true);
+    await full;
+    w.forcefullyCrashRenderer();
+  }, other);
+  await expect
+    .poll(() => explore(page, "state"), slow)
+    .toMatchObject({ problem: { code: "crashed" } });
+  await show(280, 900);
+  await show(280);
+  await show(300, 900);
+  await explore(page, "do", { _tag: "reload" });
+  await expect.poll(said(other), slow).toEqual([900, x, y]);
+  await show(300);
+  await expect.poll(said(other), slow).toEqual([400, x, y]);
+});
+
+// Chromium's own check, which Electron leaves switched off and Arroxy switches
+// on: a new Electron without the switch fails this.  The header marks a page
+// served from here as one from the internet.
+it("a site's page open in Explore gets no WebRTC connection to this computer's address; a page of this computer's own does", async () => {
+  const { scenario, page } = await open("held-step");
+  const arrived: Array<string> = [];
+  let asker = "";
+  const relay = http.createServer();
+  relay.on("connection", () => arrived.push(asker));
+  closing(relay);
+  const relayPort = await listening(relay);
+  let told = () => {};
+  const caller = html(`<script>${calls(relayPort, 'fetch("/tried")')}</script>`);
+  const site = await siteOf(scenario, {
+    "/site": (req, res) => {
+      res.setHeader("content-security-policy", "treat-as-public-address");
+      caller(req, res);
+    },
+    "/own": caller,
+    "/tried": (_req, res) => (told(), void res.writeHead(204).end()),
+  });
+  for (const path of ["/site", "/own"]) {
+    asker = path;
+    const tried = new Promise<void>((ok) => (told = ok));
+    if (path === "/site") await explore(page, "place", { _tag: "show", bounds, home: site + path });
+    else await explore(page, "do", { _tag: "go", url: site + path });
+    await tried;
+  }
+  expect(new Set(arrived)).toEqual(new Set(["/own"]));
+});
+
 // Modeled on "Sign in with …": the site opens its window a moment after the
 // click, and the window answers the page that opened it.
-it("a site's sign-in window opens in Explore after a click alone, answers its page, and is a window of Arroxy's own with the site in its title", async () => {
+it("a site's sign-in window opens in Explore after a click alone, one opened empty and sent to its page later too, answers its page, and is a window of Arroxy's own with the site in its title", async () => {
   const { scenario, app, page } = await open("held-step");
   const told = new Map<string, () => void>();
   const tells = (what: string) => new Promise<void>((ok) => told.set(what, ok));
-  const [tried, answered] = [tells("?tried"), tells("?signed-in")];
+  const [tried, ...answered] = [tells("?tried"), tells("?signed-in"), tells("?signed-in?later")];
   const site = await siteOf(scenario, {
     "/": html(
       `Welcome<script>
@@ -742,12 +959,17 @@ it("a site's sign-in window opens in Explore after a click alone, answers its pa
         signIn();
         window.open("/never");
         ${painted('signIn(); tell("tried");')}
-        onclick = () => setTimeout(signIn, 1000);
+        const empty = () => {
+          const w = window.open("", "", "popup");
+          setTimeout(() => (w.location = "/sign-in?later"), 500);
+        };
+        const next = [signIn, empty];
+        onclick = () => setTimeout(next.shift(), 1000);
         onmessage = (e) => tell(e.data);
       </script>`,
     ),
     "/sign-in": html(
-      `<title>Another name</title><script>opener.postMessage("signed-in", "*")</script>`,
+      `<title>Another name</title><script>opener.postMessage("signed-in" + location.search, "*")</script>`,
     ),
     // A tab, which Explore opens in the page itself: it stays while no answer comes.
     "/never": () => {},
@@ -758,8 +980,10 @@ it("a site's sign-in window opens in Explore after a click alone, answers its pa
   });
   await explore(page, "place", { _tag: "show", bounds, home: `${site}/` });
   await tried;
-  await clickIn(app, `${site}/`);
-  await answered;
+  for (const answer of answered) {
+    await clickIn(app, `${site}/`);
+    await answer;
+  }
   // Those a page opened: Arroxy has windows of its own, on Windows a hidden one too.
   const windows = await app.evaluate(({ BrowserWindow, screen }) =>
     BrowserWindow.getAllWindows()
@@ -777,14 +1001,15 @@ it("a site's sign-in window opens in Explore after a click alone, answers its pa
         };
       }),
   );
-  // One: what the page tried before the click opened none.
-  expect(windows).toEqual([
-    { title: site, shown: true, over: false, onScreen: true, readable: true },
-  ]);
+  // One for each click: what the page tried before the first opened none.
+  const own = { title: site, shown: true, over: false, onScreen: true, readable: true };
+  expect(windows).toEqual([own, own]);
 });
 
-// Modeled on a sign-in button in a frame of the sign-in's own site, which tells
-// the page of a click through a port of its own.
+// Modeled on Google's sign-in button: a frame of the sign-in's own site, which
+// tells the page of a click through a port of its own.  The page then asks for
+// the browser's own dialog where there is one, which Electron can't show, else
+// opens a window.
 it("a press in a frame of another site opens the one window its page asks for then, and none more", async () => {
   const { scenario, app, page } = await open("held-step");
   const told = new Map<string, () => void>();
@@ -793,7 +1018,8 @@ it("a press in a frame of another site opens the one window its page asks for th
   const site = await siteOf(scenario, {
     "/": html(
       `<iframe id="frame" style="position:fixed;inset:0;width:100%;height:100%"></iframe><script>
-        const signIn = (time) => window.open("/sign-in?" + time, "", "popup");
+        const signIn = (time) =>
+          "IdentityCredential" in window || window.open("/sign-in?" + time, "", "popup");
         const tell = (what) => fetch("/told?" + what);
         const { port1, port2 } = new MessageChannel();
         port1.onmessage = ({ data }) => {

@@ -4,7 +4,7 @@
 import { duplexPair } from "node:stream";
 import { Effect, Fiber, Stream } from "effect";
 import { expect, it, vi } from "vitest";
-import { replies, requests } from "../../contract/test/rpc-lines.ts";
+import { interrupt, replies, requests } from "../../contract/test/rpc-lines.ts";
 import { makeWatches, type RpcFront, serveRpc } from "../src/daemon.ts";
 
 it("ends a watch whose failure is no refusal with its reason, leaving the session's calls answered", async () => {
@@ -41,6 +41,41 @@ it("ends a watch whose failure is no refusal with its reason, leaving the sessio
   } finally {
     logged.mockRestore();
   }
+});
+
+// A window that no longer needs the plan of thousands of links cancels it.
+it("a call its client cancels stops being worked on, leaving the session's others answered", async () => {
+  const [conn, client] = duplexPair();
+  let began = () => {};
+  const working = new Promise<void>((done) => (began = done));
+  let ended = () => {};
+  const stopped = new Promise<void>((done) => (ended = done));
+  const front: RpcFront = {
+    call: (method) =>
+      method === "get"
+        ? Effect.succeed({ ok: 1 })
+        : Effect.andThen(Effect.sync(began), Effect.never).pipe(
+            Effect.onInterrupt(() => Effect.sync(ended)),
+          ),
+    watch: () => Stream.empty,
+  };
+  const fiber = Effect.runFork(
+    serveRpc(conn, front, { device: "d", client: "window" }, makeWatches()) as Effect.Effect<never>,
+  );
+  const answers: Array<Record<string, any>> = [];
+  let heard = () => {};
+  client.on("data", (d: Buffer) => {
+    for (const l of d.toString("utf8").split("\n").filter(Boolean)) answers.push(JSON.parse(l));
+    heard();
+  });
+  client.write(`${requests[1]}\n`);
+  await working;
+  client.write(`${interrupt.replace('"requestId":2', '"requestId":1')}\n`);
+  await stopped;
+  client.write(`${requests[0]}\n`);
+  while (!answers.some((a) => a["requestId"] === 0)) await new Promise<void>((r) => (heard = r));
+  await Effect.runPromise(Fiber.interrupt(fiber));
+  expect(answers.find((a) => a["requestId"] === 0)).toEqual(JSON.parse(replies[0]!));
 });
 
 // A window started over from a cursor may be sent hundreds of records at once.

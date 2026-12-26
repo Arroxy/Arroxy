@@ -93,13 +93,13 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
   released: ["on a core that turns off what a release does, Explore shows"],
   settings: [
     "Settings, picking a language whose words can't be fetched",
-    "the speed limit takes a number with its unit, on Enter",
+    "Settings' search finds a setting on any page by a value it",
     "in the app, a newer Arroxy downloads on Update and installs",
     "where the law only asks that the user is told, Downloads",
   ],
   signins: ["in the app, Choose… sets the cookies.txt file to the file"],
   siteProfile: [
-    "Remember for the site keeps the bar's profile for the",
+    "a profile picked for a link is that download's alone until",
     "a profile picked while a link is being looked up is the one",
   ],
   updateBar: ["an update shows in a bar on every screen and not as a line"],

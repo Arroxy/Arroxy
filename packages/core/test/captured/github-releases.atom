@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="en-US">
+  <id>tag:github.com,2008:https://github.com/Arroxy/Arroxy/releases</id>
+  <link type="text/html" rel="alternate" href="https://github.com/Arroxy/Arroxy/releases"/>
+  <link type="application/atom+xml" rel="self" href="https://github.com/Arroxy/Arroxy/releases.atom"/>
+  <title>Release notes from Arroxy</title>
+  <updated>2026-12-25T22:26:07Z</updated>
+  <entry>
+    <id>tag:github.com,2008:Repository/1220066642/v1.2.1</id>
+    <updated>2026-12-26T08:48:47Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/Arroxy/Arroxy/releases/tag/v1.2.1"/>
+    <title>Arroxy 1.2.1</title>
+    <content type="html">&lt;h2&gt;Download&lt;/h2&gt;
+&lt;p&gt;&lt;a href=&quot;https://github.com/Arroxy/Arroxy/releases/download/v1.2.1/Arroxy-win-x64-Setup.exe&quot;&gt;&lt;img src=&quot;https://camo.githubusercontent.com/bb655666b155d851076050384c313b0ea862dfa5e0b179066b968cb80017d438/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f57696e646f77732d496e7374616c6c65722d3030373844343f7374796c653d666f722d7468652d6261646765266c6f676f3d646174613a696d6167652f737667253262786d6c3b6261736536342c50484e325a79423462577875637a30696148523063446f764c336433647935334d793576636d63764d6a41774d43397a646d636949485a705a58644362336739496a41674d4341794e4341794e4349675a6d6c73624430696432687064475569506a78775958526f49475139496b30774944426f4d5445754e4859784d53343053444236545445794c6a59674d4567794e4859784d533430534445794c6a5a36545441674d5449754e6d67784d533430566a493053444236545445794c6a59674d5449754e6b67794e4659794e4567784d69343265694976506a777663335a6e5067253344253344266c6f676f436f6c6f723d7768697465&quot; alt=&quot;Windows installer&quot; data-canonical-src=&quot;https://img.shields.io/badge/Windows-Installer-0078D4?style=for-the-badge&amp;amp;logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0wIDBoMTEuNHYxMS40SDB6TTEyLjYgMEgyNHYxMS40SDEyLjZ6TTAgMTIuNmgxMS40VjI0SDB6TTEyLjYgMTIuNkgyNFYyNEgxMi42eiIvPjwvc3ZnPg%3D%3D&amp;amp;logoColor=white&quot; style=&quot;max-width: 100%;&quot;&gt;&lt;/a&gt; &lt;a href=&quot;https://github.com/Arroxy/Arroxy/releases/download/v1.2.1/Arroxy-win-x64-Portable.exe&quot;&gt;&lt;img src=&quot;https://camo.githubusercontent.com/4ec57af011a5ae91ea5eaf4640c82740eb2ab317cf15dd717f3024c5f5fab3ef/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f57696e646f77732d4e6f253230696e7374616c6c2d3030373844343f7374796c653d666f722d7468652d6261646765266c6f676f3d646174613a696d6167652f737667253262786d6c3b6261736536342c50484e325a79423462577875637a30696148523063446f764c336433647935334d793576636d63764d6a41774d43397a646d636949485a705a58644362336739496a41674d4341794e4341794e4349675a6d6c73624430696432687064475569506a78775958526f49475139496b30774944426f4d5445754e4859784d53343053444236545445794c6a59674d4567794e4859784d533430534445794c6a5a36545441674d5449754e6d67784d533430566a493053444236545445794c6a59674d5449754e6b67794e4659794e4567784d69343265694976506a777663335a6e5067253344253344266c6f676f436f6c6f723d7768697465&quot; alt=&quot;Windows, no install&quot; data-canonical-src=&quot;https://img.shields.io/badge/Windows-No%20install-0078D4?style=for-the-badge&amp;amp;logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0wIDBoMTEuNHYxMS40SDB6TTEyLjYgMEgyNHYxMS40SDEyLjZ6TTAgMTIuNmgxMS40VjI0SDB6TTEyLjYgMTIuNkgyNFYyNEgxMi42eiIvPjwvc3ZnPg%3D%3D&amp;amp;logoColor=white&quot; style=&quot;max-width: 100%;&quot;&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://github.com/Arroxy/Arroxy/releases/download/v1.2.1/Arroxy-mac-arm64.dmg&quot;&gt;&lt;img src=&quot;https://camo.githubusercontent.com/fd988505e2263167c21579400aada2e752060e8fb32efc8a8d85f812bce60354/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f6d61634f532d4170706c6525323073696c69636f6e2d3030303030303f7374796c653d666f722d7468652d6261646765266c6f676f3d6170706c65266c6f676f436f6c6f723d7768697465&quot; alt=&quot;macOS, Apple silicon&quot; data-canonical-src=&quot;https://img.shields.io/badge/macOS-Apple%20silicon-000000?style=for-the-badge&amp;amp;logo=apple&amp;amp;logoColor=white&quot; style=&quot;max-width: 100%;&quot;&gt;&lt;/a&gt; &lt;a href=&quot;https://github.com/Arroxy/Arroxy/releases/download/v1.2.1/Arroxy-mac-x64.dmg&quot;&gt;&lt;img src=&quot;https://camo.githubusercontent.com/3f99ef3fb478a8b640a35502124d8912ccd4e556b0bdc78e8681e5d66e68d6b0/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f6d61634f532d496e74656c2d3030303030303f7374796c653d666f722d7468652d6261646765266c6f676f3d6170706c65266c6f676f436f6c6f723d7768697465&quot; alt=&quot;macOS, Intel&quot; data-canonical-src=&quot;https://img.shields.io/badge/macOS-Intel-000000?style=for-the-badge&amp;amp;logo=apple&amp;amp;logoColor=white&quot; style=&quot;max-width: 100%;&quot;&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://github.com/Arroxy/Arroxy/releases/download/v1.2.1/Arroxy-linux-x64.AppImage&quot;&gt;&lt;img src=&quot;https://camo.githubusercontent.com/1ee0bc31825134042271f22082c6c5f87ff6e9c9cb6d5da4043cb9f0b212c4a4/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f4c696e75782d417070496d6167652d4643433632343f7374796c653d666f722d7468652d6261646765266c6f676f3d6c696e7578266c6f676f436f6c6f723d626c61636b&quot; alt=&quot;Linux AppImage&quot; data-canonical-src=&quot;https://img.shields.io/badge/Linux-AppImage-FCC624?style=for-the-badge&amp;amp;logo=linux&amp;amp;logoColor=black&quot; style=&quot;max-width: 100%;&quot;&gt;&lt;/a&gt; &lt;a href=&quot;https://github.com/Arroxy/Arroxy/releases/download/v1.2.1/Arroxy-linux-x64.flatpak&quot;&gt;&lt;img src=&quot;https://camo.githubusercontent.com/cea6b512093c254388aa6e3555fd73767ec045a86a85b4995c7c479826433c75/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f4c696e75782d466c617470616b2d3441393044393f7374796c653d666f722d7468652d6261646765266c6f676f3d666c6174687562266c6f676f436f6c6f723d7768697465&quot; alt=&quot;Linux Flatpak&quot; data-canonical-src=&quot;https://img.shields.io/badge/Linux-Flatpak-4A90D9?style=for-the-badge&amp;amp;logo=flathub&amp;amp;logoColor=white&quot; style=&quot;max-width: 100%;&quot;&gt;&lt;/a&gt; &lt;a href=&quot;https://github.com/Arroxy/Arroxy/releases/download/v1.2.1/Arroxy-linux-x64.tar.gz&quot;&gt;&lt;img src=&quot;https://camo.githubusercontent.com/2a25e5c9ebb4eda762da430ac73d19e114e84351ec19aa98b31620b6ffc04c69/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f4c696e75782d7461722e677a2d3642373238303f7374796c653d666f722d7468652d6261646765266c6f676f3d6c696e7578266c6f676f436f6c6f723d7768697465&quot; alt=&quot;Linux tar.gz&quot; data-canonical-src=&quot;https://img.shields.io/badge/Linux-tar.gz-6B7280?style=for-the-badge&amp;amp;logo=linux&amp;amp;logoColor=white&quot; style=&quot;max-width: 100%;&quot;&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://github.com/Arroxy/Arroxy/releases/download/v1.2.1/SHA256SUMS&quot;&gt;SHA256 checksums&lt;/a&gt; · &lt;a href=&quot;https://github.com/Arroxy/Arroxy#install&quot;&gt;How to install&lt;/a&gt;&lt;/p&gt;
+&lt;h2&gt;What&#39;s new&lt;/h2&gt;
+&lt;p&gt;A small update to 1.2.0 with security fixes. We recommend it to everyone.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;A safer Explore:&lt;/strong&gt; it runs on a newer browser engine, with security fixes from November and December. A window a site opens always shows that site&#39;s address, and a download a page starts by itself asks you first&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;More care with files:&lt;/strong&gt; Arroxy is stricter about which files it opens and converts, and a file that could start something on your computer gets &lt;code&gt;.download&lt;/code&gt; at the end of its name&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Agents ask you:&lt;/strong&gt; an AI agent connected to Arroxy can&#39;t choose which programs Arroxy uses. It shows you the command instead, and you decide&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;Download folder:&lt;/strong&gt; a folder your computer starts things from by itself, such as Startup on Windows, can&#39;t be the download folder. If yours is one, Arroxy asks you to pick another.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Explore:&lt;/strong&gt; signing in to a site with a certificate from your computer no longer works in Explore. Use your browser for it.&lt;/p&gt;
+&lt;p&gt;New to 1.2? &lt;a href=&quot;https://github.com/Arroxy/Arroxy/releases/tag/v1.2.0&quot;&gt;What 1.2.0 brought&lt;/a&gt;&lt;/p&gt;
+&lt;h2&gt;Fixed&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;On Windows, commands Arroxy shows you to copy now work in Command Prompt too&lt;/li&gt;
+&lt;li&gt;On Linux, Open shows a few more kinds of file in their folder instead of opening them&lt;/li&gt;
+&lt;li&gt;Your proxy&#39;s sign-in is handled with more care&lt;/li&gt;
+&lt;li&gt;Behind a SOCKS5 proxy, image galleries now go through it in every step&lt;/li&gt;
+&lt;/ul&gt;
+&lt;details&gt;
+&lt;summary&gt;Full changelog&lt;/summary&gt;
+&lt;ul&gt;
+&lt;li&gt;fix(os): Open shows a few more kinds of file in their folder&lt;/li&gt;
+&lt;li&gt;fix(engines): each tool reads its proxy from a file of its own run&lt;/li&gt;
+&lt;li&gt;fix(cli): on Windows a command Arroxy prints works in Command Prompt too, not only in PowerShell&lt;/li&gt;
+&lt;li&gt;chore(shell): Electron 45.8.2, with Chromium&#39;s security fixes since early November&lt;/li&gt;
+&lt;li&gt;fix(ffmpeg): a download is read only as one of the kinds of file Arroxy takes&lt;/li&gt;
+&lt;li&gt;fix(core): a downloaded shortcut file is saved with .download after its name&lt;/li&gt;
+&lt;li&gt;fix(core): the tools Arroxy runs, and a cookies file on a server, are the person&#39;s to set, not an AI agent&#39;s over MCP&lt;/li&gt;
+&lt;li&gt;fix(core): downloads go to folders for files, never to one the computer starts things from by itself&lt;/li&gt;
+&lt;li&gt;fix(core): gallery-dl leaves site names to a SOCKS5 proxy, as yt-dlp does&lt;/li&gt;
+&lt;li&gt;fix(shell): a window a site opens in Explore is Arroxy&#39;s own, with the site in its title&lt;/li&gt;
+&lt;li&gt;fix: a download a page in Explore starts by itself waits for Download&lt;/li&gt;
+&lt;li&gt;fix(shell): Explore gives a site no certificate of the computer&#39;s&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/details&gt;</content>
+    <author>
+      <name>github-actions[bot]</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/in/15368?s=60&amp;v=4"/>
+  </entry>
+</feed>

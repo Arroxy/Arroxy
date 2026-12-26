@@ -7,6 +7,7 @@
 //
 // `--hidden` starts in the tray, as a client that opens the app asks.
 
+import { mkdir } from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -42,7 +43,7 @@ import { checkout, defaultDataFolder, isUserDataFolder } from "@arroxy/os/dataFo
 import { withDevTools } from "@arroxy/os/devTools";
 import { appMenuUnsupported, thisInstall } from "@arroxy/os/installKind";
 import { appImageFile } from "@arroxy/os/appImage";
-import { lockHeld } from "@arroxy/os/lock";
+import { inTurn, lockHeld } from "@arroxy/os/lock";
 import { runsTranslated } from "@arroxy/os/translated";
 import { APP_ID, PRODUCT_NAME } from "./identity.ts";
 import { appFolder, serveCommand } from "./command.ts";
@@ -50,7 +51,7 @@ import { holdQuitDuringStart } from "./startQuit.ts";
 import { windowButtons } from "./buttons.ts";
 import { captureWindow } from "./capture.ts";
 import { chromiumLook } from "./chromiumLook.ts";
-import { daemonLog, startDaemon } from "./daemon.ts";
+import { coreLog, daemonLog, startDaemon } from "./daemon.ts";
 import { installOnceDrained, stopHeld } from "./drain.ts";
 import { askedMemory, ozoneOf } from "./hotkey.ts";
 import { openNotificationSettings } from "./notifications.ts";
@@ -59,7 +60,13 @@ import { live, servesAgain, type Started } from "./life.ts";
 import { answerDialogs } from "./dialogs.ts";
 import { displayThere } from "./display.ts";
 import { installCommandOf, openInstallTerminal, thisComputer } from "./installTerminal.ts";
-import { configHome, launchedByLoginWindow, linuxAutostart, loginItem } from "./loginItem.ts";
+import {
+  applyLoginItem,
+  configHome,
+  launchedByLoginWindow,
+  linuxAutostart,
+  loginItem,
+} from "./loginItem.ts";
 import { applyMenuEntry, dataDirs, dataHome } from "./menuEntry.ts";
 import { oldArroxyArgs } from "./oldArroxy.ts";
 import { builtReporting, reportingArgs } from "./reporting.ts";
@@ -73,7 +80,7 @@ import { say, speak } from "./say.ts";
 import { webPage } from "./opening.ts";
 import { graphicsOf } from "./graphics.ts";
 import { type DeviceSeen, devicePrefs, type NeedsSeen, useNames } from "./status.ts";
-import { names, namesQuery } from "@arroxy/client/names";
+import { names, namesQuery, noNames, pickedIn } from "@arroxy/client/names";
 import type { AgentApp } from "@arroxy/client/bridge";
 import { hostApps } from "@arroxy/os/hostCommand";
 import { addTo, type AppsHost } from "./agentApps.ts";
@@ -138,8 +145,10 @@ const inDock = (shows: boolean) => {
   if (shows) void app.dock.show();
   else app.dock.hide();
 };
-// Whether this start is hidden: asked so, or on macOS, whose login items
-// take no arguments, opened by the OS at login.
+// Whether this start is hidden: asked so, as a login asks (loginItem.ts),
+// or on macOS opened by the OS at login otherwise: reopened by it, or by the
+// main-app login item an earlier Arroxy registered, until this one's start
+// replaces that.
 const startsHidden = (async () =>
   process.argv.includes(HIDDEN) ||
   (process.platform === "darwin" &&
@@ -156,6 +165,8 @@ const dataFolder = path.resolve(flag("--data") ?? defaultDataFolder(checkout));
 const start = startDaemon({
   runtime: process.execPath,
   translated: runsTranslated(),
+  // A login's own start, never the Restart a person asked for since.
+  unattended: async () => restarting === undefined && (await startsHidden),
   entry: entryOf("core", "@arroxy/core/main"),
   // Run from a checkout, the daemon's Automatic folders stay beside its
   // data folder, as the dev daemon's do (scripts/dev.ts).  Whether this is
@@ -254,7 +265,39 @@ const watch = clipboardWatch({
   offer: (links) => tellRenderer(window, "arroxy:clipboard", links),
 });
 
+const hideWindow = () => {
+  window?.hide();
+  inDock(false);
+  // Not under Quit's question, whose answer may end the app.
+  if (!asking) shown?.closed();
+};
+// Whether the window is on its way out of full screen, and hides once it is out.
+let leaving = false;
+let hidesNext = false;
+// Hides the window to the tray, out of full screen first: a full-screen window
+// hidden on macOS leaves its own Space behind, black.
+const putAway = () => {
+  if (process.platform !== "darwin") return hideWindow();
+  if (!leaving && window?.isFullScreen() !== true) return hideWindow();
+  hidesNext = true;
+  if (leaving) return;
+  leaving = true;
+  const left = () => {
+    if (!leaving) return;
+    leaving = false;
+    clearTimeout(late);
+    window?.off("leave-full-screen", left);
+    if (hidesNext && !quitting) hideWindow();
+    hidesNext = false;
+  };
+  // macOS can refuse to leave, and Electron then says nothing.
+  const late = setTimeout(left, 3000);
+  window?.once("leave-full-screen", left);
+  window?.setFullScreen(false);
+};
+
 const show = () => {
+  hidesNext = false;
   // Closed for good while a Quit still runs, which an update's install can
   // hold for minutes.
   if (window?.isDestroyed() === true) return;
@@ -297,10 +340,7 @@ const show = () => {
         // A Quit begun while the desktop was asked ends the window itself.
         if (quitting) return;
         if (!tray || !closeToTray) return void quit();
-        window?.hide();
-        inDock(false);
-        // Not under Quit's question, whose answer may end the app.
-        if (!asking) shown?.closed();
+        putAway();
       });
     });
   }
@@ -458,9 +498,7 @@ const assets = fileURLToPath(new URL("../assets/", import.meta.url));
 const appIcon = path.join(assets, "icon.png");
 
 // Start at login as the core's setting says, wherever a login can start
-// this app again (loginItem.ts).  Unless the setting was just turned on, an
-// item the user switched off in the system stays off: on Windows one that is
-// already right is left alone, since setting it again clears that.
+// this app again (loginItem.ts).
 let loginOn: boolean | undefined;
 const applyStartAtLogin = (on: boolean) => {
   const turnedOn = on && loginOn === false;
@@ -477,14 +515,11 @@ const applyStartAtLogin = (on: boolean) => {
       turnedOn,
       written: path.join(app.getPath("userData"), "login-entry"),
     });
-  else if (item._tag === "item") {
-    const how = {
-      ...(item.path === undefined ? {} : { path: item.path }),
-      args: [...item.args],
-    };
-    if (on && !turnedOn && app.getLoginItemSettings(how).openAtLogin) return;
-    app.setLoginItemSettings({ openAtLogin: on, ...how });
-  }
+  else if (item._tag === "item")
+    applyLoginItem(item, on, turnedOn, {
+      get: (of) => app.getLoginItemSettings(of),
+      set: (s) => app.setLoginItemSettings(s),
+    });
 };
 
 // The AppImage's own app-menu entry as the core's setting says, wherever
@@ -625,11 +660,19 @@ const answerInstallTool = () =>
 // Takes Electron's single-instance lock.  An older app whose daemon was
 // just stopped, by this app or another client, ends on its own a moment
 // later, so the lock gets that long once this app started a daemon, or
-// after a start that failed midway.
+// after a start that failed midway.  Each start asks in its turn: on macOS and
+// Linux the lock is a file, which an app that didn't quit leaves behind, as at
+// a restart, and a start clears away one that no app seems to answer for.  Two
+// at the same moment could each clear the other's, and both hold it.  Electron
+// waits up to 20 s for an app that holds the lock but doesn't answer, so the
+// next in turn waits longer.
 const singleInstance = async (patient: boolean) => {
+  const profile = app.getPath("userData");
+  await mkdir(profile, { recursive: true, mode: 0o700 }).catch(() => {});
   for (let tries = patient ? 50 : 1; tries > 0; tries--) {
     // A retry tells the app holding the lock it is no new launch to show.
-    if (app.requestSingleInstanceLock(tries === (patient ? 50 : 1) ? {} : { retry: true }))
+    const more = tries === (patient ? 50 : 1) ? {} : { retry: true };
+    if (inTurn(path.join(profile, "start.lock"), 30_000, () => app.requestSingleInstanceLock(more)))
       return true;
     if (tries > 1) await new Promise((r) => setTimeout(r, 200));
   }
@@ -651,7 +694,8 @@ const session = Effect.scoped(
     question.opened();
     // The sites and tools the core names, for the words of what the shell tells.
     const served = yield* Effect.exit(s.call("find", namesQuery));
-    useNames(Exit.isSuccess(served) ? names(served.value) : undefined);
+    const named = Exit.isSuccess(served) ? names(served.value) : noNames;
+    useNames(named);
     shown?.connect(core);
     browser?.connect(core);
     const b = browser;
@@ -660,7 +704,13 @@ const session = Effect.scoped(
         ? undefined
         : oldSignIns({
             call: core.call,
-            explore: { push: b.push, spared: b.spared, spare: b.spare, take: b.takeOld },
+            explore: {
+              copying: b.copying,
+              push: b.push,
+              spared: b.spared,
+              spare: b.spare,
+              take: b.takeOld,
+            },
           });
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
@@ -677,6 +727,8 @@ const session = Effect.scoped(
     yield* Effect.addFinalizer(() => Effect.sync(() => ((queue = undefined), seeQueue(undefined))));
     yield* follow(s, { _tag: "queue" }, (q) => {
       queue = q;
+      const picked = pickedIn(q);
+      useNames(picked === undefined ? named : { ...named, picked });
       takesOld?.queue(q);
       shown?.queue(q);
       seeQueue(q);
@@ -694,8 +746,11 @@ const session = Effect.scoped(
       void watch.use(prefs.clipboardWatch);
       shown?.device(d);
     });
-    yield* follow(s, { _tag: "task", where: { needsPerson: true } }, (t) =>
-      shown?.needs(t as unknown as NeedsSeen),
+    yield* follow(
+      s,
+      { _tag: "task", where: { needsPerson: true } },
+      (t) => shown?.needs(t as unknown as NeedsSeen),
+      (ref) => shown?.needsNoMore(ref),
     );
     for (const w of browser?.watches ?? []) yield* follow(s, w.of, w.f);
     yield* follow(s, { _tag: "setting", key: "start_at_login" }, (r) => {
@@ -943,7 +998,7 @@ const main = async () => {
   answerCommand();
   answerUpdate();
   answerApp();
-  answerDialogs(() => window);
+  answerDialogs(() => window, dataFolder);
   answerInstallTool();
   answerRenderer("arroxy:tray", showsTray);
   answerRenderer("arroxy:capture", () => captureWindow(window));
@@ -983,6 +1038,7 @@ const main = async () => {
     errorBox: (title, text) => dialog.showErrorBox(title, text),
     quitting: () => quitting,
     log: daemonLog(dataFolder),
+    hungLog: () => coreLog(dataFolder),
   });
   if (end === "gave_up") return giveUp();
   // The app stays until its Quit has stopped the core, and one that installs

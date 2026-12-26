@@ -38,6 +38,7 @@ const finder = (
     readonly stuck?: ReadonlySet<string>;
     // The system refuses to run every file.
     readonly refused?: boolean;
+    readonly downloaded?: ReadonlySet<string>;
   } = {},
 ) => {
   const runs: Array<string> = [];
@@ -48,6 +49,7 @@ const finder = (
     platform: process.platform,
     folders: Effect.succeed(dirs),
     ...(o.toolsFolder === undefined ? {} : { toolsFolder: o.toolsFolder }),
+    downloaded: (file) => Effect.sync(() => o.downloaded?.has(file) === true),
     own: () => o.own ?? {},
     ...(o.managers === undefined ? {} : { managers: Effect.succeed(o.managers) }),
     stuck: (t) => o.stuck?.has(t) ?? true,
@@ -158,7 +160,7 @@ it.effect(
 );
 
 it.effect(
-  "offers each tool found and runs none of them, only the file a setting names, once as it is now, for its version; never offers that file, even before the next look, Arroxy's own, an FFmpeg without ffprobe or a file the system refused to run once chosen, and tells a change only when one happens",
+  "offers each tool found and runs none of them, only the file a setting names, once as it is now, for its version; never offers that file, even before the next look, Arroxy's own, a downloaded file, an FFmpeg without ffprobe or with a downloaded one, or a file the system refused to run once chosen, and tells a change only when one happens",
   () =>
     Effect.gen(function* () {
       const dir = yield* tmp;
@@ -208,6 +210,13 @@ it.effect(
       yield* found.look;
       expect(found.found().map((f) => f.tool)).toEqual(["ffmpeg"]);
       expect(told()).toBe(3);
+
+      // Downloaded, as Arroxy or a browser saves one: never offered.
+      const real = fs.realpathSync(tool(other, "yt-dlp"));
+      const probe = fs.realpathSync(path.join(bin, exe("ffprobe")));
+      const fetched = finder([other, bin], { downloaded: new Set([real, probe]) });
+      yield* fetched.found.look;
+      expect(fetched.found.found().map((f) => f.path)).toEqual([own]);
 
       // Chosen, then refused, as by Windows, which shows a message each
       // time: run once, and not offered again when the setting is reset.

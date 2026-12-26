@@ -80,20 +80,22 @@ const banner = (details: Locator) =>
     .locator("span")
     .first();
 
-test("ticking automatic English and German by people takes exactly those two, the first tick putting them in files and never inside the video, both places on recorded with the format, and the side pane says the tracks set the subtitle rows", async () => {
+test("ticking automatic English and German by people takes exactly those two, the first tick putting them in files and never inside the video, both places picked in one press recorded with the format, and the side pane says the tracks set the subtitle rows", async () => {
   const { page, scenario, a11y } = await journey(browser, "dubbed-question");
   const details = await openDetails(page);
   const subtitles = regionOf(details, "Subtitle tracks");
   await subtitles.getByRole("checkbox", { name: "English Automatic" }).click();
-  const put = subtitles.getByRole("group", { name: "Put them" });
-  await expect(put.getByRole("checkbox", { name: "As files" })).toBeChecked();
-  await expect(put.getByRole("checkbox", { name: "Inside the video" })).not.toBeChecked();
-  // The only place on stays on while tracks are ticked.
-  await expect(put.getByRole("checkbox", { name: "As files" })).toBeDisabled();
+  const go = subtitles.getByRole("group", { name: "Where subtitles go" });
+  await expect(go.getByRole("button", { name: "As separate files" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await subtitleBox(details, "German").click();
-  await put.getByRole("checkbox", { name: "Inside the video" }).click();
+  await go.getByRole("button", { name: "Both" }).click();
   await expect(
-    subtitles.getByRole("group", { name: "Where" }).getByRole("button", { name: "Beside it" }),
+    subtitles
+      .getByRole("group", { name: "Where", exact: true })
+      .getByRole("button", { name: "Beside it" }),
   ).toHaveAttribute("aria-pressed", "true");
   await subtitles.getByRole("group", { name: "As" }).getByRole("button", { name: "VTT" }).click();
   await expect(subtitles.getByRole("heading")).toHaveText("Subtitles · 2 picked");
@@ -112,10 +114,9 @@ test("ticking automatic English and German by people takes exactly those two, th
     await expect(rowOf(editor, row)).toContainText(
       "Exactly the subtitle tracks picked in the formats above",
     );
-  for (const row of ["Subtitles inside the video file", "Subtitles as separate files"])
-    await expect(rowOf(editor, row)).toContainText("Picked in the formats above");
+  await expect(rowOf(editor, "Where subtitles go")).toContainText("Picked in the formats above");
   await expect(banner(details)).toHaveText(
-    /^5 changes, only for this download: (?=.*Subtitles inside the video file)(?=.*Subtitles as separate files)(?=.*Subtitle format)(?=.*Subtitles(,| and|$))(?=.*Who made the subtitles)/,
+    /^4 changes, only for this download: (?=.*Where subtitles go)(?=.*Subtitle format)(?=.*Subtitles(,| and|$))(?=.*Who made the subtitles)/,
   );
   await a11y("subtitle tracks ticked in the picker");
   await download(details);

@@ -32,10 +32,13 @@ export interface RequestFailure {
 // of being offline.
 const NO_ANSWER =
   /\b(ENOTFOUND|EAI_AGAIN|ENETUNREACH|ENETDOWN|EHOSTUNREACH|EADDRNOTAVAIL|ECONNREFUSED|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)\b|ConnectTimeoutError/;
-// An error in words, with its code, which one for several addresses tried in
-// turn (`AggregateError`) carries only there.
+// An error in words, with its code.  One for several addresses tried in turn
+// (`AggregateError`) says how each failed: its own words say nothing, and those
+// undici gives it where one ran out of time name a limit that didn't.
 const reasonOf = (e: unknown) => {
-  const code = (e as { readonly code?: unknown } | null)?.code;
+  const { code, cause } = (e ?? {}) as { readonly code?: unknown; readonly cause?: unknown };
+  const each = [e, cause].find((x) => x instanceof AggregateError)?.errors;
+  if (each !== undefined) return each.map((x) => (x as Error).message).join("; ");
   const text = String(e);
   return typeof code === "string" && !text.includes(code) ? `${text} (${code})` : text;
 };
@@ -125,7 +128,9 @@ const REDIRECTED: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
  * A pool of agents, one per route, until `close`.  `request` is a GET whose
  * every hop, a redirect's too, goes out on the route `to` gives its URL, and
  * fails while `to` gives none, or as unanswered when a hop gets no answer
- * within `SILENCE`.  Its headers go to every host a redirect
+ * within `SILENCE`.  A redirect from https to anything else fails it too: an
+ * update feed has no signature, so whoever carries plain http could write
+ * one.  Its headers go to every host a redirect
  * leads to, so they never carry a credential.
  */
 export const makeAgents = (to: CurrentRoute["to"]) => {
@@ -169,7 +174,13 @@ export const makeAgents = (to: CurrentRoute["to"]) => {
               reason: `a redirect to no address: ${next}`,
               answered: true,
             });
-          at = new URL(next, at).href;
+          const there = new URL(next, at);
+          if (at.startsWith("https:") && there.protocol !== "https:")
+            return yield* Effect.fail<RequestFailure>({
+              reason: `a redirect off https: ${there.href}`,
+              answered: true,
+            });
+          at = there.href;
         }
       }),
     close: Effect.promise(async () => {
@@ -236,8 +247,7 @@ const sizeOf = (res: Answer): number | undefined => {
  * fetch left there, and checks its size and hash; on success `partial`
  * holds the whole file, which the caller renames.  A file that doesn't
  * match is deleted, so the next try starts over.  `get` asks for a URL with
- * headers on the route; `progress` hears the bytes held, `limit` waits out
- * the speed limit for a chunk.
+ * headers on the route; `progress` hears the bytes held.
  */
 export const fetchFile = (
   get: (url: string, headers: Record<string, string>) => Effect.Effect<Answer, string>,
@@ -245,7 +255,6 @@ export const fetchFile = (
   partial: string,
   on: {
     readonly progress: (have: number) => Effect.Effect<void>;
-    readonly limit?: ((bytes: number) => Effect.Effect<void>) | undefined;
   },
 ): Effect.Effect<void, FetchFailure> =>
   Effect.gen(function* () {
@@ -295,7 +304,6 @@ export const fetchFile = (
               Effect.gen(function* () {
                 if (have + chunk.length > wanted.size)
                   return yield* Effect.fail<FetchFailure>({ _tag: "check", reason: "too long" });
-                if (on.limit !== undefined) yield* on.limit(chunk.length);
                 // A write can't be called back: one under way ends before
                 // the file is closed.
                 yield* Effect.uninterruptible(disk(out.write(chunk)));

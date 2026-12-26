@@ -491,12 +491,15 @@ function SidebarMenuButton({
   variant = "default",
   size = "default",
   tooltip,
+  tooltipOff = false,
   className,
   ...props
 }: useRender.ComponentProps<"button"> &
   React.ComponentProps<"button"> & {
     isActive?: boolean;
     tooltip?: string | React.ComponentProps<typeof TooltipContent>;
+    /** Whether the hint stays shut now, as while something else of the button's shows on hover; the button itself stays the same one. */
+    tooltipOff?: boolean;
   } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const { isMobile, state } = useSidebar();
   const comp = useRender({
@@ -530,7 +533,7 @@ function SidebarMenuButton({
   // hidden tooltip still opens on focus, an unseen hint a screen reader
   // reads out as the item's description.
   return (
-    <Tooltip disabled={state !== "collapsed" || isMobile}>
+    <Tooltip disabled={state !== "collapsed" || isMobile || tooltipOff}>
       {comp}
       <TooltipContent side="right" align="center" {...tooltip} />
     </Tooltip>

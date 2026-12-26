@@ -16,15 +16,6 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-const downloads = async (p: Page) => {
-  await p.getByRole("button", { name: "Settings" }).first().click();
-  await p
-    .getByRole("listbox", { name: "Settings sections" })
-    .getByRole("option", { name: "Downloads" })
-    .click();
-  return p.getByRole("textbox", { name: "Speed limit" });
-};
-
 // The phone web app on a flaky network, say: the window stays English, and Language says why.
 test("Settings, picking a language whose words can't be fetched, says so under Language and offers to try again, which shows the window in it once they arrive", async () => {
   // A browser that remembers a module it failed to load, as Chromium before
@@ -48,9 +39,28 @@ test("Settings, picking a language whose words can't be fetched, says so under L
   await expect(note).toHaveCount(0);
 });
 
-test("the speed limit takes a number with its unit, on Enter, which keeps the field focused, as on leaving it, and says why it refuses what isn't a number", async () => {
+test("Settings' search finds a setting on any page by a value it offers or another word for it, and Enter goes to it, and by its page's name even in a section left closed; the speed limit found so takes a number with its unit, on Enter, which keeps the field focused, as on leaving it, and says why it refuses what isn't a number", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
-  const limit = await downloads(p);
+  await p.getByRole("button", { name: "Settings" }).first().click();
+  const limit = p.getByRole("textbox", { name: "Speed limit" });
+  for (const [typed, page, row] of [
+    ["720p", "Video and sound", p.getByRole("combobox", { name: "Highest quality" })],
+    ["bandwidth", "Speed", limit],
+  ] as const) {
+    await p.getByRole("searchbox", { name: /^Find a setting/ }).fill(typed);
+    await expect(row).toBeVisible();
+    await p.keyboard.press("Enter");
+    await expect(row).toBeFocused();
+    await expect(p.getByRole("option", { name: page, selected: true })).toBeVisible();
+  }
+  // A closed section has no rows until the search opens it.
+  await p.getByRole("option", { name: "Video and sound" }).click();
+  await p.getByRole("button", { name: "Picture", exact: true }).click();
+  const codec = p.getByRole("combobox", { name: "Video codec" });
+  await expect(codec).toHaveCount(0);
+  await p.getByRole("searchbox", { name: /^Find a setting/ }).fill("video and sound");
+  await expect(codec).toBeVisible();
+  await p.getByRole("option", { name: "Speed", exact: true }).click();
   const refused = p.getByText("Type a number, such as 5");
   for (const [typed, key, kept] of [
     ["5 MB/s", "Tab", "5"],
@@ -64,7 +74,7 @@ test("the speed limit takes a number with its unit, on Enter, which keeps the fi
     if (key === "Enter") await expect(limit).toBeFocused();
     await expect(refused, typed).toHaveCount(typed === "fast" ? 1 : 0);
   }
-  await a11y("Settings' Downloads, refusing a speed limit");
+  await a11y("Settings' Speed, refusing a speed limit");
 });
 
 const updatesAndTools = async (p: Page) => {

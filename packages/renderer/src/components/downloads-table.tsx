@@ -48,6 +48,7 @@ import {
   placedAt,
   readLayout,
   shareOf,
+  startOf,
   untouched,
   visibleIn,
 } from "@/view/tableColumns";
@@ -79,19 +80,24 @@ export function useColumns(room: number) {
   const visible = visibleIn(layout, room);
   // Room past what the columns start with goes to all of them alike, the name too.  A width the
   // person set leaves the share of the others as it is, so an edge follows the pointer that drags it.
-  const share = Math.round(shareOf(visible, room * 16) * 50) / 50;
+  const share = Math.round(shareOf(visible, room) * 50) / 50;
+  const statusStart = startOf("status", visible, room);
   const defs = useMemo(
     (): Array<ColumnDef<typeof features, Record<string, never>>> =>
       columnIds.map((id) => ({
         id,
-        size: Math.round(columnSizes[id].size * scale * (id === "name" ? 1 : share)),
+        size: Math.round(
+          (id === "status" ? statusStart : columnSizes[id].size) *
+            scale *
+            (id === "name" ? 1 : share),
+        ),
         minSize: Math.round(columnSizes[id].min * scale),
         maxSize: Math.round(640 * scale),
         // The name takes what the others leave.
         enableResizing: id !== "name",
         enableHiding: id !== "name",
       })),
-    [scale, share],
+    [scale, share, statusStart],
   );
   const order = orderIn(layout);
   const table = useTable({

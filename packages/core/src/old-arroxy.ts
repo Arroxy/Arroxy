@@ -58,6 +58,7 @@ import type { Files } from "./files.ts";
 import {
   type Imported,
   type ImportAnswered,
+  type ImportBy,
   type ImportQuestion,
   type OldArroxyQuestion,
   seedUpgrade,
@@ -71,6 +72,8 @@ import {
   makeSettings,
   type Obj,
   resolveProfile,
+  routeShown,
+  type RouteSetting,
   type Settings,
   type Written,
 } from "./settings.ts";
@@ -194,7 +197,8 @@ const norm = (p: string, platform: string) => {
 };
 const samePath = (a: string, b: string, platform: string) =>
   norm(a, platform) === norm(b, platform);
-const inside = (p: string, folder: string, platform: string) => {
+/** Whether `p` is `folder` or under it. */
+export const inside = (p: string, folder: string, platform: string) => {
   const a = norm(p, platform);
   const f = norm(folder, platform);
   const sep = api(platform).sep;
@@ -802,7 +806,12 @@ export const translate = (input: {
     writes.push({
       op: "edit",
       part: { group: settingGroup(key) },
-      item: { ref: settingRef(key), patch: { value } as Obj },
+      // The person's own proxy: whoever answers, leaving it behind would send
+      // their downloads out around it.
+      item: {
+        ref: settingRef(key),
+        patch: { value, ...(key === "route" ? { routeOk: true } : {}) } as Obj,
+      },
       brings: { settings: 1 },
       lines: [],
       names: { setting: key },
@@ -1219,8 +1228,9 @@ export const translate = (input: {
 // ---- Writing it.
 
 // Why Settings refused a write, or undefined when it landed: its code,
-// or for a file Arroxy can't run or one not there, why and the path.
-const refusal = (w: Written): Pick<Left, "reason" | "path"> | undefined => {
+// or for a file Arroxy can't run or one not there, why and the path; with
+// the command a person runs instead, where it is theirs alone to set.
+const refusal = (w: Written): Pick<Left, "reason" | "path" | "command"> | undefined => {
   if (w._tag === "invalid") return { reason: "invalid" };
   if (w._tag === "stale") return { reason: "changed_since" };
   if (w.results[0]?.outcome !== "refused") return undefined;
@@ -1237,7 +1247,15 @@ const refusal = (w: Written): Pick<Left, "reason" | "path"> | undefined => {
         reason: params["why"],
         ...(typeof params["path"] === "string" ? { path: params["path"] } : {}),
       }
-    : { reason: String(skip?.["code"] ?? "refused") };
+    : {
+        // What is left says why in its reason and command alone, which a tool's
+        // own file an agent brings shares with whatever else is the person's.
+        reason:
+          skip?.["code"] === "person_sets_tool"
+            ? "this_device_only"
+            : String(skip?.["code"] ?? "refused"),
+        ...(typeof params?.["command"] === "string" ? { command: params["command"] } : {}),
+      };
 };
 
 // What a write leaves of itself once what the user already set here is
@@ -1308,16 +1326,16 @@ const yours = (
 // one, each named `kept_yours`.  A write that needs a profile whose
 // creation was refused is skipped, a place goes after the last profile
 // placed, and the active profile is the first of the translation's choices
-// that was made, none when none was.  An answer from an AI agent over MCP
-// (`by`) writes as that agent, so Settings leaves behind what only the person
-// sets, such as their own tools.  It runs no savepoint: its caller
-// does.  `browser`: the browser whose sign-ins came over, which no site
+// that was made, none when none was.  What an answer from an AI agent over
+// MCP or from a paired device (`by`) may not set, such as the person's own
+// tools, Settings refuses and it stays behind.  It runs no savepoint: its
+// caller does.  `browser`: the browser whose sign-ins came over, which no site
 // reads until the user chooses the sites.
 export const apply = (
   settings: Settings,
   t: Translated,
   at: Micros,
-  by = "core",
+  by: ImportBy = { client: "core", own: true },
 ): Effect.Effect<{ readonly report: Imported; readonly browser?: string }, unknown> =>
   Effect.gen(function* () {
     const came: { settings: number; profiles: number; signInSource: boolean; folder?: string } = {
@@ -1328,8 +1346,12 @@ export const apply = (
     if (t.failed !== undefined) return { report: { came, left: [], failed: t.failed } };
     let browser: string | undefined;
     const device = yield* settings.thisDevice;
-    const client = by === "mcp" ? by : "core";
-    const o = { dryRun: false, who: { device, client }, at, keepProxy: true } as const;
+    // A paired device's name isn't known here, only that it isn't this one.
+    const who = {
+      device: by.own ? device : "",
+      client: by.client === "mcp" ? by.client : "core",
+    };
+    const o = { dryRun: false, who, at, keepProxy: true } as const;
     const left: Array<Left> = [...t.left];
     const notMade = new Set<string>();
     let placed: string | undefined; // the last profile placed
@@ -1443,6 +1465,9 @@ export const apply = (
       if (w.brings.browser !== undefined) browser = w.brings.browser;
       left.push(...w.lines);
     }
+    // Every link had one profile there: none gets another until they say so, as
+    // for one who updates from an Arroxy that had no lines.
+    yield* settings.offerLines;
     return { report: { came, left }, ...(browser === undefined ? {} : { browser }) };
   });
 
@@ -1579,7 +1604,9 @@ export const previewOf = (t: Translated): ImportQuestion => {
       g.changes.push({
         on: "setting",
         key: String(ref["key"]),
-        value: patch["value"] as Change["value"],
+        value: (ref["key"] === "route"
+          ? routeShown(patch["value"] as RouteSetting)
+          : patch["value"]) as Change["value"],
       });
     else if (ref["_tag"] === "defaults")
       for (const [key, value] of Object.entries((patch["choices"] ?? {}) as Obj))
@@ -1809,7 +1836,8 @@ export const readOldArroxy = (o: {
  * off, unless the user answered them here, so a failed import never lets one
  * go out on old Arroxy's behalf; one whose file has them off writes that too,
  * for a first start that couldn't read it.  Start fresh, nothing ticked,
- * reads nothing.
+ * reads nothing here; the files old Arroxy downloaded count all the same
+ * (old-files.ts).
  */
 export const oldArroxyQuestion = (o: {
   readonly sql: SqlClient.SqlClient;
@@ -1836,10 +1864,11 @@ export const oldArroxyQuestion = (o: {
     }).pipe(Effect.catchCause((c) => Effect.logWarning("import_reports_not_off", c)));
   return {
     preview: (place) => Effect.map(read(place), previewOf),
-    answer: (place, given, at, by) =>
+    answer: (place, given, at, more, by) =>
       given !== "everything" && given.groups.length === 0 && given.profiles.length === 0
         ? Effect.succeed(
-            Effect.succeed({
+            // Whoever brings anything over had one profile for every link.
+            Effect.as(more ? o.settings.offerLines : Effect.void, {
               report: { came: nothing, left: [] },
               folders: [],
               brought: false,
@@ -1847,13 +1876,20 @@ export const oldArroxyQuestion = (o: {
             }),
           )
         : Effect.map(read(place), (t): Effect.Effect<ImportAnswered, unknown> => {
-            const failed = (why: Failed): Effect.Effect<ImportAnswered> =>
-              Effect.as(reportsOff(at), {
-                report: { came: nothing, left: [], failed: why },
-                folders: t.folders,
-                brought: false,
-                unticked: groupOrder,
-              });
+            const failed = (why: Failed): Effect.Effect<ImportAnswered, unknown> =>
+              // Gone ends the question, and the rest still comes.
+              Effect.as(
+                Effect.andThen(
+                  reportsOff(at),
+                  more && why === "gone" ? o.settings.offerLines : Effect.void,
+                ),
+                {
+                  report: { came: nothing, left: [], failed: why },
+                  folders: t.folders,
+                  brought: false,
+                  unticked: groupOrder,
+                },
+              );
             if (t.failed !== undefined) return failed(t.failed);
             // Everything: each group and profile of the file this answer read.
             const ticked =

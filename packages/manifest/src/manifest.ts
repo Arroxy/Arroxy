@@ -431,3 +431,16 @@ export const buildsFor = (
     const b = v.platforms[platform];
     return b === undefined ? [] : [{ version: v.version, build: b }];
   });
+
+/**
+ * A listed version of `tool` as a person reads it on `platform`.  The list
+ * names one FFmpeg for every computer, though Macs run another project's
+ * build: "9.1-7-gb19b76de55-jf8.1.3-2" is FFmpeg 9.1 on Windows and Linux and
+ * 8.1.3 on a Mac, whatever else stands between (scripts/tools/pins.json).  Any
+ * other tool's version, and a name of another shape, reads as it is.
+ */
+export const readVersion = (tool: string, version: string, platform: Platform): string => {
+  if (tool !== "ffmpeg") return version;
+  const mac = platform.startsWith("darwin-") ? /-jf(\d+(?:\.\d+)+)/.exec(version)?.[1] : undefined;
+  return mac ?? /^\d+(?:\.\d+)+/.exec(version)?.[0] ?? version;
+};

@@ -16,7 +16,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { NodeHttpClient } from "@effect/platform-node";
 import Undici from "@effect/platform-node/Undici";
 import { Deferred, Effect, Fiber, Layer, Stream } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import type { ProbeReport, Report } from "@arroxy/engine/downloader";
 import type { Range, Run, ToolRef } from "@arroxy/engine/values";
 import * as fixture from "@arroxy/fixture-site/site";
@@ -102,6 +102,10 @@ const keyframesOf = (file: string): Array<number> => {
     .map((p) => Number(p.pts_time) - Number(j.format.start_time))
     .sort((a, b) => a - b);
 };
+
+// The most yt-dlp may say it has while its file is still empty: what Python
+// keeps in memory before it writes.  Stopped any sooner, it may leave nothing.
+const BUFFER = 131_072;
 
 beforeAll(async () => {
   tools = { "yt-dlp": await unpackTool("yt-dlp"), ffmpeg: await unpackTool("ffmpeg") };
@@ -455,7 +459,8 @@ const runOf = (): Run => ({
     },
   },
   cacheDir: tempFolder("cache"),
-  scratch: tempFolder("scratch"),
+  // As under a user name in any script: a tool opens its links' file there.
+  scratch: tempFolder("Олена 写真"),
   // What a site that serves only yt-dlp answers the adapter's own requests.
   http: HttpClient.make((request) =>
     Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 403 }))),
@@ -557,7 +562,6 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
       // As the video of a page, since a run of a link straight to a file ends
       // with its connection.
       const data = { ...(probed.probed.data as object), direct: false } as never;
-      // Enough that yt-dlp, which writes in blocks, has some of it in the file.
       const begun = yield* Deferred.make<void>();
       const fetch = inst.fetch({
         data,
@@ -568,7 +572,7 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
         report: {
           ...quiet,
           progress: (p) =>
-            (p.done ?? 0) > 65_536 ? Deferred.succeed(begun, undefined) : Effect.void,
+            (p.done ?? 0) > BUFFER ? Deferred.succeed(begun, undefined) : Effect.void,
         },
       });
       site.misbehave(file, { _tag: "stall", at: old.length >> 1 });
@@ -589,6 +593,75 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
       }
       expect(fs.readFileSync(fetched[0]!.path).equals(changed)).toBe(true);
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
+);
+
+// Bug: where a site serves yt-dlp and refuses Arroxy's check, the rest of a
+// new version of the same size was joined to what was kept of the old one.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.live.each's Effect.gen
+it.live.each([
+  ["that changed meanwhile, its size the same, comes whole, begun again once", "same size"],
+  ["that changed meanwhile, and is longer now, comes whole, begun again once", "longer"],
+  ["that didn't change goes on from what is kept", undefined],
+] as const)("at a site that refuses Arroxy's check, a stopped file %s", ([, changes]) =>
+  Effect.gen(function* () {
+    const file = "/media/clip.mp4";
+    const old = new Uint8Array(fs.readFileSync(path.join(mediaDir, "clip.mp4")));
+    const next = Uint8Array.from([
+      ...old.map((b) => b ^ 0xff),
+      ...(changes === "longer" ? old : []),
+    ]);
+    const dated = (bytes: Uint8Array, day: number) =>
+      site.misbehave(file, {
+        _tag: "change",
+        bytes,
+        date: `Thu, 0${day} Jan 2026 00:00:00 GMT`,
+      });
+    yield* Effect.addFinalizer(() => Effect.sync(() => site.behave(file)));
+    dated(old, 1);
+    const inst = yield* ytdlp.open({
+      identity: { _tag: "anonymous" },
+      route: { _tag: "proxy", url: site.proxy },
+    });
+    // `runOf`'s own requests are all refused; yt-dlp's go to the site.
+    const run = runOf();
+    const probed = yield* inst.probe({ link: fixture.mediaLink("clip.mp4"), run, report: quiet });
+    if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
+    const { offer, data } = probed.probed;
+    const folder = tempFolder("unchecked");
+    const begun = yield* Deferred.make<void>();
+    const again: Array<string> = [];
+    const fetch = Effect.scoped(
+      inst.fetch({
+        data,
+        picks: offer.formats.map((f) => ({ format: f.id, parts: f.carries })),
+        folder,
+        run,
+        ending: Effect.never,
+        report: {
+          ...quiet,
+          beganAgain: (why) => Effect.sync(() => void again.push(why)),
+          progress: (p) =>
+            (p.done ?? 0) > BUFFER ? Deferred.succeed(begun, undefined) : Effect.void,
+        },
+      }),
+    );
+    site.misbehave(file, { _tag: "stall", at: old.length >> 1 });
+    const first = yield* Effect.forkChild(fetch);
+    yield* Effect.promise(() => site.reached(file));
+    yield* Deferred.await(begun);
+    yield* Fiber.interrupt(first);
+    if (changes !== undefined) dated(next, 2);
+    // Refused once, the check waits for a look-up; refused again, yt-dlp goes on alone.
+    expect((yield* Effect.exit(fetch))._tag).toBe("Failure");
+    const before = site.requests.length;
+    const fetched = yield* fetch;
+    const got = new Uint8Array(fs.readFileSync(fetched[0]!.path));
+    expect(Buffer.compare(got, changes === undefined ? old : next)).toBe(0);
+    expect(again).toEqual(changes === undefined ? [] : ["another"]);
+    expect(site.requests.slice(before)).toEqual([
+      expect.stringMatching(/^GET \/media\/clip\.mp4 bytes=[1-9]\d*-$/),
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
 );
 
 // Bug: asked again after a dropped connection, a link that had expired into a
@@ -619,7 +692,7 @@ it.live("a link that expires into a web page while it is downloaded keeps what c
         report: {
           ...quiet,
           progress: (p) =>
-            (p.done ?? 0) > 65_536 ? Deferred.succeed(begun, undefined) : Effect.void,
+            (p.done ?? 0) > BUFFER ? Deferred.succeed(begun, undefined) : Effect.void,
         },
       }),
     );
@@ -737,6 +810,70 @@ it.live("fetches a part of an HLS playlist as the segments that cover it", () =>
     expect(segments).toEqual(new Set(["clip2", "clip3"]));
     expect(site.denied).toEqual([]);
   }),
+);
+
+// FFmpeg would get the sign-in's cookies on its command line, which other users
+// of the computer can read.
+it.live(
+  "a signed-in stream yt-dlp marks for FFmpeg is read by yt-dlp itself, whole, over what FFmpeg left of it, and one whose playlist yt-dlp can't read still goes to FFmpeg",
+  () =>
+    Effect.gen(function* () {
+      const inst = yield* ytdlp.open({
+        identity: { _tag: "signed_in", site: "fixture" },
+        route: { _tag: "proxy", url: site.proxy },
+      });
+      const signedIn = (): Run => {
+        const run = runOf();
+        const { hostname } = new URL(fixture.mediaLink(""));
+        const file = path.join(run.scratch, "cookies.txt");
+        fs.writeFileSync(
+          file,
+          `# Netscape HTTP Cookie File\n${hostname}\tFALSE\t/\tFALSE\t0\tsid\ts3cret\n`,
+        );
+        return { ...run, http, cookies: { file } };
+      };
+      // The engine's own requests go out signed in, as the core makes them.
+      const http = HttpClient.mapRequest(
+        yield* viaProxy,
+        HttpClientRequest.setHeader("cookie", "sid=s3cret"),
+      );
+      const fetch = (link: string, left?: string) =>
+        Effect.gen(function* () {
+          const probed = yield* inst.probe({ link, run: signedIn(), report: quiet });
+          if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
+          const info = probed.probed.data as { formats: ReadonlyArray<{ format_id: string }> };
+          const data = { ...info, formats: info.formats.map((f) => ({ ...f, protocol: "m3u8" })) };
+          const folder = tempFolder("signed-in");
+          const { id, carries } = probed.probed.offer.formats[0]!;
+          if (left !== undefined) fs.writeFileSync(path.join(folder, `${id}.mp4.part`), left);
+          const before = site.heard.length;
+          const got = yield* Effect.exit(
+            inst.fetch({
+              data: data as never,
+              picks: [{ format: id, parts: carries }],
+              folder,
+              run: signedIn(),
+              ending: Effect.never,
+              report: quiet,
+            }),
+          );
+          const asked = site.heard.slice(before).map((h) => h.join(" "));
+          // yt-dlp hands FFmpeg its own headers, its user agent too; this one is FFmpeg's.
+          const byFfmpeg = asked.filter((h) => h.includes("icy-metadata")).length;
+          return { got, asked, byFfmpeg };
+        });
+      const whole = yield* fetch(fixture.mediaLink("hls/clip.m3u8"), "what FFmpeg left");
+      expect(whole.byFfmpeg).toBe(0);
+      expect(whole.asked.filter((h) => !h.includes("sid=s3cret"))).toEqual([]);
+      if (whole.got._tag !== "Success") return expect.unreachable();
+      expect(lengthOf(whole.got.value[0]!.path)).toBeCloseTo(12, 0);
+      const playlist = fs.readFileSync(path.join(mediaDir, "hls", "clip.m3u8"), "utf8");
+      fs.writeFileSync(
+        path.join(mediaDir, "hls", "sample.m3u8"),
+        playlist.replace("#EXT-X-MAP", '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="key"\n#EXT-X-MAP'),
+      );
+      expect((yield* fetch(fixture.mediaLink("hls/sample.m3u8"))).byFfmpeg).toBeGreaterThan(0);
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
 );
 
 // Every run of FFmpeg's programs on a file of the folder, yt-dlp's own repairs

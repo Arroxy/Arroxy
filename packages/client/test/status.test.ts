@@ -5,6 +5,7 @@ import {
   statusOf,
   statusText,
   type Task,
+  troubleFixes,
   troubleStatus,
   type Words,
 } from "../src/status.ts";
@@ -318,7 +319,7 @@ it("a look-up whose site has stopped answering says so, naming the site, with wh
   expect(statusText(x, s)).toBe("No answer from example.com yet (last heard 45 seconds ago)");
 });
 
-it("when a download tries again reads as now once that time has come or passed, never as past, on its own line and on its trouble's, and the time left of one that runs is said until it passes", () => {
+it("when a download tries again reads as now once that time has come or passed, never as past, on its own line and on its trouble's, and a time left, or a site's spacing, is said until it passes", () => {
   const t = translator("en", { en });
   const now = Date.parse("2026-12-09T18:00:00Z");
   const x: Words = {
@@ -336,23 +337,32 @@ it("when a download tries again reads as now once that time has come or passed, 
   const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
   // Hand-written, modeled on a task its site asked to slow down (records.ts,
   // TaskRecord; codes.ts, `cooldown`) and one downloading with a time it ends.
-  const cooling = (until: string) =>
-    ({
-      state: {
-        _tag: "queued",
-        wait: {
-          _tag: "held",
-          hold: { code: "cooldown", message: "", params: { site: "example.com" }, until },
+  const held =
+    (code: string, params: object = { site: "example.com", cap: false }) =>
+    (until: string) =>
+      ({
+        state: {
+          _tag: "queued",
+          wait: {
+            _tag: "held",
+            hold: { code, message: "", params, until },
+          },
         },
-      },
-      steps: [],
-    }) as unknown as Task;
+        steps: [],
+      }) as unknown as Task;
+  const [cooling, spaced] = [held("cooldown"), held("pacing")];
+  const proxy = { route: "http_proxy", known: true, address: "127.0.0.1:7890" };
+  const cut = held("route_down", proxy);
+  const quiet = held("no_answer");
   const fetching = (eta: string) =>
     ({
       state: { _tag: "active" },
       steps: [{ kind: "fetch", state: "running", progress: { done: 1, total: 4, rate: 2, eta } }],
     }) as unknown as Task;
   const slow = "example.com asked Arroxy to slow down";
+  expect(statusText(x, statusOf(spaced(at(3))))).toBe(
+    "Spacing requests to example.com (tries again in 3 seconds)",
+  );
   expect(statusText(x, statusOf(cooling(at(300))))).toBe(`${slow} (tries again in 5 minutes)`);
   for (const passed of [0, -1, -90]) {
     expect(statusText(x, statusOf(cooling(at(passed))))).toBe(`${slow} (tries again now)`);
@@ -360,6 +370,12 @@ it("when a download tries again reads as now once that time has come or passed, 
       `${slow} (tries again now)`,
     );
     expect(statusText(x, statusOf(fetching(at(passed))))).toBe("1 B of 4 B · 2 B/s");
+    // One ahead of it took that turn, or asked for it.
+    expect(statusText(x, statusOf(spaced(at(passed))))).toBe("Spacing requests to example.com");
+    expect(statusText(x, statusOf(cut(at(passed))))).toBe(
+      "The proxy at 127.0.0.1:7890 isn't answering",
+    );
+    expect(statusText(x, statusOf(quiet(at(passed))))).toBe("No answer from example.com");
   }
   expect(statusText(x, statusOf(fetching(at(600))))).toBe("1 B of 4 B · 2 B/s · about 10 min left");
 });
@@ -431,6 +447,41 @@ it("a row for several downloads that wait for a sign-in names none of their reas
   }
 });
 
+// Bug: forty dead links to files at one site read "Waiting for a sign-in", which
+// gets past none of them.
+it("a row for several downloads whose links a site refused says so and leads with Try now, but where others wait there for a sign-in too, it says that they wait for one", () => {
+  const t = translator("en", { en });
+  const x = {
+    t,
+    has: () => true,
+    code: ((kind, c) => text(t, kind, c)) as Words["code"],
+  } as unknown as Words;
+  // Hand-written, modeled on a held download's record (records.ts, TaskRecord).
+  const refused = {
+    state: {
+      _tag: "queued",
+      wait: {
+        _tag: "held",
+        hold: {
+          code: "sign_in",
+          message: "",
+          params: { site: "example.com", why: "link_refused" },
+          firstFix: "new_link",
+          actions: [{ code: "new_link" }, { code: "sign_in" }],
+        },
+      },
+    },
+    steps: [],
+  } as unknown as Task;
+  const set = [{ code: "sign_in" }, { code: "try_now" }];
+  const row = (why?: string) => [
+    statusText(x, troubleStatus(refused, undefined, 40, why)),
+    troubleFixes(refused, set, why).map((a) => a.code),
+  ];
+  expect(row("link_refused")).toEqual(["example.com refused these links", ["try_now", "sign_in"]]);
+  expect(row()).toEqual(["Waiting for a sign-in to example.com", ["sign_in", "try_now"]]);
+});
+
 // Bug: a download the site's request cap held read "Spacing requests to
 // YouTube", which reads as seconds, though it waits for a download to end.
 it("a download the site's request cap holds says it waits for another of the site's downloads to finish, and one its spacing holds that it spaces requests", () => {
@@ -455,6 +506,17 @@ it("a download a site refused on this network says so, and its help says another
   expect(text(t, "hold", { ...hold, params: { site: "example", proof: false, tried } })).toBe(
     "Try now didn't get through: example refused this network again",
   );
+});
+
+// A text formatted in no language shows the core's English instead, so
+// everyone else would read this common wait in English.
+it("a wait at a site that turned Arroxy away reads in the person's language, whether or not the site limits how much is opened without an account", () => {
+  const words = "{limit, select, true {{site} begrenzt es} other {{site} lässt uns nicht rein}}";
+  const t = translator("de", { en, de: { hold: { turned_away: words } } });
+  const read = (params: object) =>
+    text(t, "hold", { code: "turned_away", message: "in English", params });
+  expect(read({ site: "example" })).toBe("example lässt uns nicht rein");
+  expect(read({ site: "example", limit: true })).toBe("example begrenzt es");
 });
 
 // Bug: YouTube's refusal of a request it can't verify, for want of a site

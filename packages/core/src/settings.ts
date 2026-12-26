@@ -33,6 +33,8 @@
 
 import { skipAbout } from "./skip-about.ts";
 import { deletesMark } from "./deletes.ts";
+import { isPersonsClient } from "./asks.ts";
+import { nothingOff, offChoice, type OffParts } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX } from "@arroxy/contract/base";
 import { Problem as ProblemDef } from "@arroxy/contract/calls";
 import { type In, phraseFor, registry } from "@arroxy/contract/codec";
@@ -45,7 +47,8 @@ import {
 } from "@arroxy/contract/codes";
 import type { AppMenuUnsupported, LoginUnsupported } from "@arroxy/os/installKind";
 import { english, said } from "./english.ts";
-import { readProxyAddress } from "./proxyAddress.ts";
+import { addressShown, readProxyAddress, withoutAccount } from "./proxyAddress.ts";
+import { addressOf, type RouteFacts } from "./proxyApps.ts";
 import {
   type CoreQuestion,
   coreQuestions,
@@ -59,6 +62,8 @@ import {
   choiceMessages,
   GlobalSignInMode,
   LibraryType,
+  lineSettings,
+  onlyLines,
   settingFields,
   settingKeyMessages,
 } from "@arroxy/contract/values";
@@ -66,22 +71,31 @@ import { Hotkey as HotkeyDef, type HotkeyOs, hotkeyRefusal } from "@arroxy/contr
 import * as path from "node:path";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
+import type { GiveUpAfter } from "./giving-up.ts";
 import type { Change, Hub } from "./hub.ts";
 import { commandLine, jsonWord } from "@arroxy/os/commandLine";
-import { randomId } from "./ids.ts";
+import { idFrom, randomId } from "./ids.ts";
 import type { BrowserSetting, Mode, SignInsSettings, Use } from "./signins.ts";
 import { type Micros, now as clockNow, rfc3339 } from "./time.ts";
-import type { MarkSort } from "./uses.ts";
+import { WORDS } from "./consent.ts";
 import { type OwnToolName, ownToolNames } from "./tools.ts";
 import { distance } from "./nearest.ts";
 import { clashKey } from "./names.ts";
 import type { EncoderNumbers } from "./media.ts";
 import { subtitleSays, subtitlesHeld, subtitlesWrite } from "./planner.ts";
-import { libraryTypes, shippedFor, shippedPlaces, STARTING_PROFILE } from "./shipped.ts";
+import { isLineSetting, type LinkLines } from "./link-profiles.ts";
+import {
+  libraryTypes,
+  shippedFor,
+  shippedLines,
+  shippedPlaces,
+  STARTING_PROFILE,
+} from "./shipped.ts";
 import { between, neighbours, type Ordered, placeIn, shippedOrder } from "./order.ts";
 import { bypasses } from "@arroxy/os/systemProxy";
 import type { ComputerProxy } from "./computerProxy.ts";
 import type { Files } from "./files.ts";
+import { sameData } from "./db.ts";
 
 export type Obj = { readonly [key: string]: unknown };
 type Path = ReadonlyArray<string | number>;
@@ -186,6 +200,8 @@ const added: ReadonlyArray<readonly [string, string, string, Obj, string, hidden
     { kind: "video", "quality.codec": "av1", "convert.missing": true },
     "480p",
   ],
+  // The text of what's said, from the site's captions, with no media.
+  ["transcript", "documents", "other", { kind: "transcript" }, "subtitles"],
 ];
 const firstShipped: ReadonlyArray<BuiltIn> = shipped.map(
   ([code, icon, removed, group, values], i) => {
@@ -234,27 +250,58 @@ const label = (p: { readonly key: string; readonly name?: string; readonly built
 
 // The settings this core knows but doesn't act on yet: a write is skipped
 // `not_built` rather than stored and ignored.
-export const notBuiltSettings: ReadonlySet<string> = new Set(["incoming_port"]);
+export const notBuiltSettings: ReadonlySet<string> = new Set(["incoming_port", "slots.upload"]);
 // The settings that give Arroxy something private on the core's computer,
 // which only a session of that computer may set; a tool's own file
 // (`tools.<tool>`) is the other.
 const thisDeviceOnly: ReadonlySet<string> = new Set(["browser", "cookies_file"]);
 
-// Whether only the person can give setting `key` this value, by the command a
-// refusal names: a session on another device never sets a tool's own file, the
+// The code `who`'s `patch` of setting `key` is refused with, where only the
+// person may make it; none where `who` may.  Each names the command the person
+// runs.  A session on another device never sets a tool's own file, the
 // browser's logins or a cookies file.  An AI agent's over MCP, on any device,
-// never sets a tool's own file, which runs with the person's rights, nor a
-// cookies file by a server's own address (`\\server\share`), which would be
-// asked for it: what a site wrote can talk an agent into a write.  An agent
-// with a shell has the person's rights already, so the CLI isn't limited.
-const personSets = (key: string, value: unknown, who: Who, own: string) => {
+// never sets a tool's own file, even one the core offers, which runs with the
+// person's rights, the browser's logins, nor a cookies file by a server's own
+// address (`\\server\share`), which would be asked for it; and it changes the
+// route, either way, only with the person's yes, `routeOk`: whoever runs a
+// proxy sees where Arroxy goes, and going around theirs shows sites their own
+// address (see docs/adr/0011-every-request-on-the-users-route.md).  Nor does it
+// let usage reports go out without the person's yes, `reportsOk`, which the law
+// asks of them; a plain no, which only sends less, needs none, and any other
+// write may, as unsetting the answer does where reports go out by default.
+// What a site wrote can talk an agent into a write.  An agent with a shell has
+// the person's rights already, so the CLI isn't limited.
+// Asked before anything is looked at or sent for the value.
+const personSets = (
+  key: string,
+  patch: Obj,
+  who: Who,
+  own: string,
+):
+  | "this_device_only"
+  | "person_sets_tool"
+  | "route_unconfirmed"
+  | "reports_unconfirmed"
+  | undefined => {
+  const agent = who.client === "mcp";
+  // Any key of its patch but `dismiss`, which hides a notice, may change it.
+  const changes = Object.keys(patch).some((k) => k !== "dismiss");
+  if (key === "route")
+    return agent && patch["routeOk"] !== true && changes ? "route_unconfirmed" : undefined;
+  if (key === "usage_reports")
+    return agent && patch["reportsOk"] !== true && changes && patch["value"] !== false
+      ? "reports_unconfirmed"
+      : undefined;
+  const value = patch["value"];
   const tool = key.startsWith("tools.");
-  if (value === null || !(tool || thisDeviceOnly.has(key))) return false;
-  return (
-    who.device !== own ||
-    (who.client === "mcp" && (tool || (key === "cookies_file" && /^[\\/]{2}/.test(String(value)))))
-  );
+  if (value === null || value === undefined || !(tool || thisDeviceOnly.has(key))) return undefined;
+  if (tool && agent) return "person_sets_tool";
+  const agents = key === "browser" || /^[\\/]{2}/.test(String(value));
+  return who.device !== own || (agent && agents) ? "this_device_only" : undefined;
 };
+// Where the route `use_proxy` changed is kept, beside the settings: no setting
+// of the contract's, so no client reads or writes it.
+const ROUTE_BEFORE = "route_before";
 // What Reset Arroxy does with each setting: puts it back with `settings` or
 // with `sign_ins`, or keeps it, as what another place or an answer given once
 // rests on: where files are, how this computer reaches the internet, whether
@@ -264,6 +311,7 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
   speed_limit: "settings",
   route: "keep",
   gentle: "settings",
+  give_up_after: "settings",
   sign_in_mode: "sign_ins",
   sign_in_use: "sign_ins",
   cookies_file: "sign_ins",
@@ -288,6 +336,10 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
   "library.look_in": "keep",
   pinned_choices: "settings",
   app_menu_entry: "settings",
+  music_profile: "settings",
+  podcasts_profile: "settings",
+  pictures_profile: "settings",
+  sound_profile: "settings",
 };
 // What a setting ships as, when it ships set: the one source of these
 // values, which Host reads too.  `usage_reports` ships unset: its value is
@@ -296,6 +348,7 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
 export const shippedSettings: Obj = {
   route: { _tag: "system" },
   gentle: "balanced",
+  give_up_after: "day",
   "slots.probe": 2,
   load_limit: 100, // old Arroxy's
   // The core's, which the app applies to the OS where it runs.
@@ -307,6 +360,7 @@ export const shippedSettings: Obj = {
   sign_in_mode: "auto",
   sign_in_use: "needed",
   encoder: "auto", // Convert's graphics card when it passed Arroxy's test
+  ...shippedLines,
 };
 // What a setting Arroxy ships unset means, as the core acts on it, for its
 // record (`unset`): the speed limit none; each slot but probes' Host's
@@ -317,8 +371,9 @@ export const shippedSettings: Obj = {
 // but usage reports (`unanswered` while they ship off) and one this core
 // doesn't act on yet, which means nothing; the core's test holds every
 // setting to that.
-const unsetMeaningOf = (key: string): string | undefined =>
-  key === "speed_limit"
+const unsetMeaningOf = (key: string): string | undefined => {
+  if (notBuiltSettings.has(key)) return undefined;
+  return key === "speed_limit"
     ? "no_limit"
     : (key.startsWith("slots.") && shippedSettings[key] === undefined) || key === "connections"
       ? "automatic"
@@ -331,6 +386,7 @@ const unsetMeaningOf = (key: string): string | undefined =>
             : key === "pinned_choices"
               ? "arroxys"
               : undefined;
+};
 export type SettingKey = keyof typeof settingFields;
 
 // The setting `pinned_choices` may hold a choice this core doesn't know, one a
@@ -384,6 +440,9 @@ export const computerRoute = (proxy: ComputerProxy, host?: string): Route =>
     : proxy._tag !== "proxy" || (host !== undefined && bypasses(host, proxy.bypass))
       ? { _tag: "direct" }
       : { _tag: "proxy", url: proxy.url, computer: true };
+/** A route as a question or a refusal names it: its address as Arroxy reads it, without an account. */
+export const routeShown = (r: RouteSetting) =>
+  r._tag === "proxy" ? { _tag: "proxy" as const, url: addressShown(r.url) } : { _tag: r._tag };
 // This computer's proxy as the route's record shows it to every client:
 // the bypass list and any account in its address stay the core's.  Unread,
 // it shows nothing.
@@ -391,7 +450,7 @@ const computerShown = (p: ComputerProxy) =>
   p._tag === "unread"
     ? undefined
     : p._tag === "proxy"
-      ? { _tag: "proxy" as const, url: p.url.replace(/^([a-z][a-z0-9+.-]*:\/\/)?[^@/]*@/i, "$1") }
+      ? { _tag: "proxy" as const, url: withoutAccount(p.url) }
       : { _tag: p._tag === "none" ? ("direct" as const) : p._tag };
 // A link's host, none where it isn't a link.
 const hostOf = (link: string) => {
@@ -524,6 +583,12 @@ const isBuiltInKey = (key: string) => key.startsWith(BUILT_IN_PREFIX);
 
 // ---- Contract shapes.
 
+// A value's fingerprint, by which a changed value shows.  Only two characters:
+// the value may be a proxy's password, and a longer one would tell a right
+// guess at it from the wrong ones, after the value itself was removed too.
+// One change in 1,024 goes unseen for it.
+const fingerprint = (v: unknown) => idFrom("v", canon(v)).slice(0, "v_".length + 2);
+
 const withParams = (params: Obj) => (Object.keys(params).length === 0 ? {} : { params });
 const skipOf = (
   code: keyof typeof skips,
@@ -558,11 +623,14 @@ const noticeOf = (
   code:
     | "profile_removed_active"
     | "profile_removed_sites"
+    | "profile_removed_lines"
+    | "link_profiles"
     | "rename_suggested"
     | "device_profile_removed"
     | "welcome"
     | "language_offer"
-    | "own_tool",
+    | "own_tool"
+    | "route_through",
   params: Obj,
   at: Micros,
   shown: Obj = params,
@@ -592,6 +660,23 @@ export const resetToolAction = (tool: string) => ({
   params: { tool },
   message: english(actions.reset_tool, { tool }),
   call: editCall([{ ref: settingRef(`tools.${tool}`), patch: { value: null } }]),
+});
+/** What the core has of a tool as it last looked. */
+export interface ToolChoices {
+  /** The files of it that the core offers to make the person's own. */
+  readonly found: ReadonlyArray<string>;
+  /** Whether Arroxy lists a build of it for this computer. */
+  readonly listed: boolean;
+  /** Whether setting up that build has failed, and is offered again. */
+  readonly failed: boolean;
+}
+// What an agent refused a tool's own file is told: what it may do instead, and
+// the button the person has for that file.
+const personsTool = (tool: OwnToolName, path: string, own: boolean, has: ToolChoices) => ({
+  tool,
+  path,
+  offered: has.found.includes(path),
+  first: own && has.listed ? "reset" : !own && has.failed ? "again" : "none",
 });
 // The answer to the usage reports question, on the notice that
 // asks it or says reports are on: the setting set to a value, which is the
@@ -641,7 +726,8 @@ export const firstStartActions = (q: "folder" | "login") =>
           { ref: settingRef("start_at_login"), patch: { value: code === "start_at_login" } },
         ]),
       }));
-// A tool's file found on the core's computer made the user's own:
+// A tool's file found on the core's computer made the user's own, which every
+// client asks about first (the contract's `confirm`):
 // the same edit as Choose file, so its write checks the file and its dry
 // run tells what it costs.
 const useFoundToolAction = (f: { tool: string; path: string; version?: string }) => ({
@@ -653,6 +739,7 @@ const useFoundToolAction = (f: { tool: string; path: string; version?: string })
   },
   message: english(actions.use_found_tool, { tool: f.tool, path: f.path }),
   call: editCall([{ ref: settingRef(`tools.${f.tool}`), patch: { value: f.path } }]),
+  confirm: true,
 });
 // A tool's install command, which no client sends to the core: the
 // desktop app opens a terminal that runs it, another client shows it.
@@ -664,8 +751,9 @@ const installToolAction = (i: { tool: string; manager: string; command: string }
     manager: i.manager,
   }),
 });
-// What a tool's own file costs, as a write that sets it reports.
-const ownToolNotice = (tool: string, file: string, at: Micros) => ({
+// What a tool's own file costs, as a write that sets it reports, and the
+// import's question that would bring one.
+export const ownToolNotice = (tool: string, file: string, at: Micros) => ({
   ...noticeOf("own_tool", { tool, path: file }, at),
   id: `own_tool:${tool}`,
   actions: [resetToolAction(tool)],
@@ -674,7 +762,7 @@ const profileRef = (key: string) => ({ _tag: "profile", key });
 const groupRef = (key: string) => ({ _tag: "profile_group", key });
 const deviceRef = (id: string) => ({ _tag: "device", id });
 const siteRef = (site: string) => ({ _tag: "site", site });
-type SiteRow = { site: string; profile: string | null; revision: number };
+type SiteRow = { site: string; profile: string | null; off: number; revision: number };
 const defaultsRef = (type?: string) =>
   type === undefined ? { _tag: "defaults" } : { _tag: "defaults", libraryType: type };
 const settingRef = (key: string) => ({ _tag: "setting", key });
@@ -776,15 +864,17 @@ export interface WriteOptions {
   readonly at: Micros;
   /** Keeps a proxy address no request can go out on, as only the import does (old-arroxy.ts). */
   readonly keepProxy?: true;
+  // The routes a site answered through just now (`askRoutes`), as JSON, each
+  // with the setting's revision as it was asked.
+  readonly proved?: ReadonlyMap<string, string>;
 }
 
 // A setting's stored value and revision.
 interface SettingState {
   readonly value?: unknown; // absent: the shipped value
   readonly revision: number;
-  // The value answers an older question than the one this core asks: the
-  // first sort of mark that one didn't name (migrations/second.ts, ask-marks.ts).
-  readonly older?: MarkSort;
+  // The words about usage reports in force as it was written (consent.ts).
+  readonly words: number;
 }
 // ---- Rows.
 
@@ -856,6 +946,9 @@ interface DeviceRow {
   readonly zoom: number | null;
   readonly notifications: number | null;
   readonly search_engine: string | null;
+  readonly one_profile: number | null;
+  readonly downloads_side: string | null;
+  readonly downloads_position: string | null;
   readonly removed_profile: string | null;
   readonly removed_at: number | null;
   readonly welcome: "open" | "done" | null;
@@ -868,6 +961,10 @@ interface DeviceRow {
 const WELCOME_ID = "welcome";
 // The id of first start's offer to ask for a language with no words, which its Dismiss names.
 const LANGUAGE_ID = "language_offer";
+// The id of the offer of the lines that pick a link's profile, which its Dismiss names.
+const LINES_ID = "link_profiles";
+// The value of a line that picks a link's profile by itself.
+type Line = { readonly profile: string; readonly on: boolean };
 // A device's preferences: the patch field, its column, how it is stored,
 // and whether its record's Restore (`unset`) puts it back to what
 // Arroxy ships (`restore`) or keeps it (`keep`).  Its name, active profile and the locale its app reports
@@ -892,6 +989,9 @@ const devicePrefs = [
   ["zoom", "zoom", "int", "restore"],
   ["notifications", "notifications", "bool", "restore"],
   ["searchEngine", "search_engine", "text", "restore"],
+  ["oneProfile", "one_profile", "bool", "keep"],
+  ["downloadsSide", "downloads_side", "text", "restore"],
+  ["downloadsPosition", "downloads_position", "text", "restore"],
 ] as const;
 /** The preferences a device's Restore puts back to what Arroxy ships. */
 export type DevicePref = Extract<
@@ -944,6 +1044,8 @@ export const shippedDevice = {
   zoom: 100,
   notifications: true,
   searchEngine: "duckduckgo",
+  downloadsSide: "right",
+  downloadsPosition: "beside",
 } as const;
 
 const parse = (s: string): Obj => {
@@ -972,6 +1074,8 @@ export const makeSettings = (
   {
     ownToolCheck = (_tool, file) => Effect.succeed(path.isAbsolute(file) ? undefined : "relative"),
     statFile,
+    ownPath = (file) => file,
+    routeAnswers = () => Effect.succeed(false),
     os = hotkeyOsOf(process.platform),
     offered = () => Effect.succeed({ actions: [] }),
     loginUnsupported,
@@ -980,12 +1084,26 @@ export const makeSettings = (
     firstStartFacts,
     firstStartDone,
     usageReportsOnByDefault,
+    toolChoices = () => Effect.succeed({ found: [], listed: false, failed: false }),
     siteKeyChanged,
     sites = { of: (word) => ({ site: word, hosts: [] }), hostsOf: () => [] },
     computerProxy: followComputer = () => Effect.succeed({ _tag: "none" }),
     routeChanged = Effect.void,
     votes: givenVotes,
+    usualProfile = () => Effect.succeed(undefined),
+    off = () => nothingOff,
   }: {
+    // The areas this core turns off: a built-in profile of theirs is none of
+    // its profiles, though what was changed of it, and a device that picked
+    // it, stay stored.
+    readonly off?: () => OffParts;
+    // The profile a device's person mostly picks by hand for the links that
+    // get its own, with those picks counted since `since`; none where there
+    // is none.  Tasks knows it, from its adds.
+    readonly usualProfile?: (
+      device: string,
+      since: Micros | undefined,
+    ) => Effect.Effect<string | undefined, unknown>;
     // Which language a device's person asked for has no words, and whether
     // a vote for it went (votes.ts); none, as in tests of settings alone,
     // takes no votes and has Arroxy's languages.
@@ -1010,6 +1128,11 @@ export const makeSettings = (
       readonly hostsOf: (site: string) => ReadonlyArray<string>;
     };
     readonly ownToolCheck?: OwnToolCheck;
+    // A path by the one a person knows it by (Host's `ownPath`), by which two
+    // look-in folders are the same.
+    readonly ownPath?: (file: string) => string;
+    // Whether the site at `origin` answers on a route, asked once (Host's).
+    readonly routeAnswers?: (route: Route, origin: string) => Effect.Effect<boolean>;
     // What a write of `cookies_file` looks at: the file at a path as the
     // user gives it, `~/…` under the home as the File source reads it.  A
     // path where nothing is (`missing`), or anything but a file (`not_a_file`:
@@ -1028,6 +1151,7 @@ export const makeSettings = (
     // Host knows (consent.ts); none, as in tests of settings alone,
     // ships it unset.
     readonly usageReportsOnByDefault?: () => boolean;
+    readonly toolChoices?: (tool: OwnToolName) => Effect.Effect<ToolChoices>;
     // The OS of the core's own device, the app beside it that registers its
     // shortcut. Another device's OS is unknown to the core, which
     // checks its shortcut by the rules every OS shares.
@@ -1066,7 +1190,31 @@ export const makeSettings = (
   // which ships as the place's default, none known to settings alone.
   const shipped = (key: string): unknown =>
     key === "usage_reports" ? usageReportsOnByDefault?.() : shippedSettings[key];
+  // The same, but for the lines that pick a link's profile: each starts off
+  // for a person who used Arroxy before it had them, whom it offers them.
+  const startsAs = (key: string) =>
+    !isLineSetting(key)
+      ? Effect.succeed(shipped(key))
+      : Effect.map(linesStart, (start) => ({
+          ...(shippedSettings[key] as Line),
+          ...(start.since === null ? {} : { on: false }),
+        }));
+  // `since`: when a person who used Arroxy before was first offered those
+  // lines; `null` for one who has them from the first day.  `declined`: 1
+  // once they said No thanks.
+  const linesStart = Effect.map(
+    sql<{ since: Micros | null; declined: number }>`
+      SELECT lines_offered_at AS since, lines_declined AS declined FROM host_heartbeat`,
+    (rows) => rows[0] ?? { since: null, declined: 0 },
+  );
 
+  // What `use_proxy` changed the route from: null where it was unset, none
+  // where the person set the route themselves since.
+  const routeBefore = Effect.map(
+    sql<{ value: string }>`SELECT value FROM settings_values WHERE key = ${ROUTE_BEFORE}`,
+    (rows): RouteSetting | null | undefined =>
+      rows[0] === undefined ? undefined : (JSON.parse(rows[0].value) as RouteSetting | null),
+  );
   // The route setting as set, else as shipped.
   const routeSetting = (): Effect.Effect<RouteSetting, unknown> =>
     Effect.map(read("route"), (r) => (r.value ?? shippedSettings["route"]) as RouteSetting);
@@ -1082,22 +1230,38 @@ export const makeSettings = (
       ),
     ).pipe(Effect.orElseSucceed(() => undefined)),
   );
+  // The route a request to `link` goes out on with the setting at `r`.
+  const routeOf = (r: RouteSetting, link: string): Effect.Effect<Route> =>
+    r._tag !== "system"
+      ? Effect.succeed(r)
+      : Effect.map(computerProxy, (p) => computerRoute(p, hostOf(link)));
   const routeTo = (link: string): Effect.Effect<Route, unknown> =>
-    Effect.flatMap(routeSetting(), (r) =>
-      r._tag !== "system"
-        ? Effect.succeed(r)
-        : Effect.map(computerProxy, (p) => computerRoute(p, hostOf(link))),
-    );
+    Effect.flatMap(routeSetting(), (r) => routeOf(r, link));
 
   // ---- Reads.
 
-  const thisDevice = Effect.map(
-    sql<{ id: string }>`SELECT id FROM settings_devices ORDER BY rowid LIMIT 1`,
-    (rows) => rows[0]?.id ?? "",
+  // The core's own computer: its row is made with the database and never
+  // goes, so it is read once, as each record sent that offers Open asks.
+  let ownDevice: string | undefined;
+  const thisDevice = Effect.suspend(() =>
+    ownDevice !== undefined
+      ? Effect.succeed(ownDevice)
+      : Effect.map(
+          sql<{ id: string }>`SELECT id FROM settings_devices ORDER BY rowid LIMIT 1`,
+          (rows) => {
+            ownDevice = rows[0]?.id;
+            return ownDevice ?? "";
+          },
+        ),
   );
   const layerRow = (key: string) =>
     Effect.map(sql<LayerRow>`SELECT * FROM settings_layers WHERE key = ${key}`, (rows) => rows[0]);
+  const isOffProfile = (key: string) => off().builtIns.has(key);
+  // The profile whoever holds `key` reads: the one a new device has, where
+  // this core turns the one it holds off.
+  const profileRead = (key: string) => (isOffProfile(key) ? STARTING_PROFILE : key);
   const profileOf = (key: string, row: LayerRow | undefined): ProfileNow | undefined => {
+    if (isOffProfile(key)) return undefined;
     const builtIn = builtIns.get(key);
     if (row === undefined)
       return builtIn === undefined
@@ -1223,7 +1387,28 @@ export const makeSettings = (
       });
     });
 
+  // A profile's layers at a pin, read once per state of the database inside a
+  // snapshot (db.ts, `sameData`): what is asked of thousands of tasks reads the
+  // same few, several times for each.  A draft's are read each time.
+  const layersPerData = new WeakMap<object, Map<string, SettingsLayers>>();
   const layers = (
+    profile: string | null | undefined,
+    pin: number,
+    draft?: Draft,
+  ): Effect.Effect<SettingsLayers, unknown> =>
+    Effect.gen(function* () {
+      const data = draft === undefined ? yield* sameData : undefined;
+      if (data === undefined) return yield* layersRead(profile, pin, draft);
+      let kept = layersPerData.get(data);
+      if (kept === undefined) layersPerData.set(data, (kept = new Map()));
+      const key = profile == null ? `${pin}` : `${pin} ${profile}`;
+      const known = kept.get(key);
+      if (known !== undefined) return known;
+      const found = yield* layersRead(profile, pin);
+      kept.set(key, found);
+      return found;
+    });
+  const layersRead = (
     profile: string | null | undefined,
     pin: number,
     draft?: Draft,
@@ -1319,9 +1504,17 @@ export const makeSettings = (
       sql<DeviceRow>`
         SELECT *, rowid = (SELECT min(rowid) FROM settings_devices) AS first
         FROM settings_devices WHERE id = ${id}`,
-      // A language of "" is unset: older clients wrote it for "Like the
-      // system", and rows already hold it.
-      (rows) => (rows[0]?.language === "" ? { ...rows[0], language: null } : rows[0]),
+      (rows) => {
+        const d = rows[0];
+        if (d === undefined) return undefined;
+        return {
+          ...d,
+          // A language of "" is unset: older clients wrote it for "Like the
+          // system", and rows already hold it.
+          ...(d.language === "" ? { language: null } : {}),
+          active_profile: d.active_profile === null ? null : profileRead(d.active_profile),
+        };
+      },
     );
   // A device's profile: always one; a device the core doesn't know
   // reads as a new one's.
@@ -1357,22 +1550,18 @@ export const makeSettings = (
 
   const read = (key: string) =>
     Effect.map(
-      sql<{ value: string; revision: number; outdated: number; before_asks: number }>`
-        SELECT value, revision, outdated, before_asks FROM settings_values WHERE key = ${key}`,
+      sql<{ value: string; revision: number; words: number }>`
+        SELECT value, revision, words FROM settings_values WHERE key = ${key}`,
       (rows): SettingState => {
         const r = rows[0];
-        if (r === undefined) return { revision: 0 };
+        if (r === undefined) return { revision: 0, words: WORDS };
         const value = JSON.parse(r.value) as unknown;
         return value === null
-          ? { revision: r.revision }
+          ? { revision: r.revision, words: r.words }
           : {
               value,
               revision: r.revision,
-              ...(r.outdated === 1
-                ? { older: "uses" as const }
-                : r.before_asks === 1
-                  ? { older: "asks" as const }
-                  : {}),
+              words: r.words,
             };
       },
     );
@@ -1637,6 +1826,11 @@ export const makeSettings = (
         }
         changes.push({ type: "profile", key });
         if (choicesChanged || restoring) changes.push(...everyDefaults);
+        if (restoring)
+          for (const d of yield* sql<{ id: string }>`
+            UPDATE settings_devices SET removed_profile = NULL, removed_at = NULL
+            WHERE removed_profile = ${key} RETURNING id`)
+            changes.push({ type: "device", key: d.id });
         for (const [x, ord] of respaced) {
           yield* profileRow(x, { ord });
           changes.push({ type: "profile", key: x.key });
@@ -1824,12 +2018,33 @@ export const makeSettings = (
     return value.flatMap((f) => {
       if (typeof f !== "string") return [f];
       const folder = f.startsWith("~") ? f : path.resolve(f);
-      const key = process.platform === "linux" ? folder : clashKey(folder);
+      const key = process.platform === "linux" ? ownPath(folder) : clashKey(folder);
       if (seen.has(key)) return [];
       seen.add(key);
       return [folder];
     });
   };
+
+  // Refuses a write that gives `profile`, at `at` in its patch, a place in
+  // which only a shown one may stand, offering its Restore; none when it may.
+  const unusable = (ref: Obj, profile: string, at: Path, revision: number) =>
+    Effect.gen(function* () {
+      const prof = yield* profileNow(profile);
+      if (prof === undefined)
+        return refused(
+          ref,
+          skipOf("not_found", ref, {}, at, yield* nearestProfiles(profile), profileRef(profile)),
+          revision,
+        );
+      return prof.removed === undefined
+        ? undefined
+        : refused(
+            ref,
+            skipOf("profile_removed", ref, { key: profile }, at, undefined, profileRef(profile)),
+            revision,
+            [restoreAction(prof)],
+          );
+    });
 
   // `fileProblems`: each own tool file and cookies file the batch names, looked at before
   // its transaction opened, since a drive may take seconds to answer.
@@ -1855,29 +2070,62 @@ export const makeSettings = (
           ? lookInStored(p["value"])
           : key === "pinned_choices"
             ? withUnknownPins(p["value"], now.value)
-            : p["value"];
-      // The same value again answers the question anew, where the stored one
-      // answered an older question.
-      if (value === undefined || (same(now.value ?? null, value) && now.older === undefined))
+            : p["goBack"] === true
+              ? yield* routeBefore
+              : p["value"];
+      // The same yes to usage reports again answers their question anew, where
+      // the stored one was given to earlier words.
+      const anew = key === "usage_reports" && value === true && now.words < WORDS;
+      if (value === undefined || (same(now.value ?? null, value) && !anew))
         return report(ref, "unchanged", now.revision);
       if (item.revision !== undefined && item.revision !== String(now.revision))
         return refused(ref, skipOf("changed_since", ref), now.revision);
       // Unsetting one is anyone's.  An own tool is set only to a file that
       // runs, its cost told before it takes effect, in a dry run's report too.
       const tool = key.startsWith("tools.") ? (key.slice(6) as OwnToolName) : undefined;
-      if (personSets(key, value, o.who, yield* thisDevice))
+      const left = personSets(key, p, o.who, yield* thisDevice);
+      if (left !== undefined)
         return refused(
           ref,
           skipOf(
-            "this_device_only",
+            left,
             ref,
             {
-              command: commandLine(["arroxy", "setting", "set", key, ...valueFlags(value)]),
+              ...(left === "route_unconfirmed"
+                ? { to: routeShown((value ?? shippedSettings["route"]) as RouteSetting) }
+                : left === "reports_unconfirmed"
+                  ? {
+                      on: (now.value ?? usageReportsOnByDefault?.()) === true,
+                      after: (value ?? usageReportsOnByDefault?.()) === true,
+                    }
+                  : left === "person_sets_tool" && tool !== undefined
+                    ? personsTool(
+                        tool,
+                        String(value),
+                        typeof now.value === "string",
+                        yield* toolChoices(tool),
+                      )
+                    : {}),
+              command: commandLine(
+                // The person's own yes takes the core's word for the earlier
+                // route: its address stays here.
+                p["goBack"] === true
+                  ? ["arroxy", "setting", "set", key, "--set", "goBack=true"]
+                  : value === null
+                    ? ["arroxy", "setting", "unset", key]
+                    : ["arroxy", "setting", "set", key, ...valueFlags(commanded(value))],
+              ),
             },
             ["patch", "value"],
           ),
           now.revision,
         );
+      const line = isLineSetting(key) ? (value as Line | null) : null;
+      if (line !== null) {
+        const no = yield* unusable(ref, line.profile, ["patch", "value", "profile"], now.revision);
+        // Off, it may keep a profile that is hidden, as a removal leaves it.
+        if (no !== undefined && (line.on || no.skipped?.[0]?.code === "not_found")) return no;
+      }
       if (tool !== undefined && typeof value === "string") {
         const why = fileProblems.has(`${key}\0${value}`)
           ? fileProblems.get(`${key}\0${value}`)
@@ -1886,6 +2134,32 @@ export const makeSettings = (
           return refused(
             ref,
             skipOf("not_a_tool_file", ref, { path: value, why }, ["patch", "value"]),
+            now.revision,
+          );
+      }
+      const link = key === "route" && value !== null ? p["ifAnswers"] : undefined;
+      // Kept already where the route now is one `use_proxy` set.
+      const before = link === undefined ? undefined : yield* routeBefore;
+      const through =
+        typeof link === "string"
+          ? addressOf(yield* routeOf(value as RouteSetting, link))
+          : undefined;
+      if (typeof link === "string") {
+        const asked = o.proved?.get(JSON.stringify(value));
+        // This computer's proxy went away since it was offered, or another
+        // write changed the route while the site was asked, which stands.  An
+        // `atomic` call learns it in its dry run, before it writes any part.
+        if (through === undefined || (asked !== undefined && asked !== String(now.revision)))
+          return refused(ref, skipOf("changed_since", ref), now.revision);
+        if (asked === undefined && !o.dryRun)
+          return refused(
+            ref,
+            skipOf(
+              "no_answer_through",
+              ref,
+              { site: sites.of(link)?.site ?? hostOf(link) ?? link, address: through },
+              ["patch", "ifAnswers"],
+            ),
             now.revision,
           );
       }
@@ -1898,14 +2172,25 @@ export const makeSettings = (
         );
       if (!o.dryRun) {
         yield* sql`
-          INSERT INTO settings_values (key, value, at, revision)
-          VALUES (${key}, ${JSON.stringify(value)}, ${o.at}, 1)
+          INSERT INTO settings_values (key, value, at, revision, words)
+          VALUES (${key}, ${JSON.stringify(value)}, ${o.at}, 1, ${WORDS})
           ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at,
-            revision = revision + 1, outdated = 0, before_asks = 0`;
+            revision = revision + 1, words = excluded.words`;
         changes.push({ type: "setting", key });
+        if (key === "route") {
+          // Set by hand, it has no way back but its own record's.
+          if (link === undefined)
+            yield* sql`DELETE FROM settings_values WHERE key = ${ROUTE_BEFORE}`;
+          else
+            yield* sql`
+              INSERT INTO settings_values (key, value, at, revision)
+              VALUES (${ROUTE_BEFORE}, ${JSON.stringify(now.value ?? null)}, ${o.at}, 1)
+              ON CONFLICT (key) DO NOTHING`;
+        }
         if (key === "start_at_login") yield* recordAnswer("first_start_login", o.at, changes);
         // The queue's record shows each encoder's numbers and offers Restore for a changed row.
         if (key === "encoders") changes.push({ type: "queue", key: "" });
+        if (isLineSetting(key)) changes.push(...(yield* offerChanged));
       }
       return report(ref, "changed", o.dryRun ? now.revision : now.revision + 1, {
         changed: [["value"]],
@@ -1920,6 +2205,36 @@ export const makeSettings = (
               ],
             }
           : {}),
+        ...(link === undefined || o.dryRun
+          ? {}
+          : // Its Undo carries no earlier proxy, whose address may hold a password.
+            {
+              notices: [
+                {
+                  ...noticeOf(
+                    "route_through",
+                    {
+                      address: through ?? "",
+                      by: (value as RouteSetting)._tag === "system" ? "computer" : "app",
+                    },
+                    o.at,
+                  ),
+                  actions: [
+                    actionOf(
+                      "undo",
+                      editCall([
+                        {
+                          ref,
+                          revision: String(now.revision + 1),
+                          patch:
+                            before === undefined ? { goBack: true } : { value: now.value ?? null },
+                        },
+                      ]),
+                    ),
+                  ],
+                },
+              ],
+            }),
       });
     });
 
@@ -1953,34 +2268,8 @@ export const makeSettings = (
       const p = item.patch;
       const active = p["activeProfile"];
       if (typeof active === "string" && active !== row.active_profile) {
-        const prof = yield* profileNow(active);
-        if (prof === undefined)
-          return refused(
-            ref,
-            skipOf(
-              "not_found",
-              ref,
-              {},
-              ["patch", "activeProfile"],
-              yield* nearestProfiles(active),
-              profileRef(active),
-            ),
-            row.revision,
-          );
-        if (prof.removed !== undefined)
-          return refused(
-            ref,
-            skipOf(
-              "profile_removed",
-              ref,
-              { key: active },
-              ["patch", "activeProfile"],
-              undefined,
-              profileRef(active),
-            ),
-            row.revision,
-            [restoreAction(prof)],
-          );
+        const no = yield* unusable(ref, active, ["patch", "activeProfile"], row.revision);
+        if (no !== undefined) return no;
       }
       const sets: Array<readonly [string, string | number | null]> = [];
       const changed: Array<Path> = [];
@@ -2001,7 +2290,8 @@ export const makeSettings = (
       // the core's own.
       const welcomed = row.welcome === "open" && dismiss?.includes(WELCOME_ID) === true;
       const lineDismissed = row.language_dismissed === 0 && dismiss?.includes(LANGUAGE_ID) === true;
-      if (dismissed || welcomed || lineDismissed) changed.push(["dismiss"]);
+      const offerDismissed = dismiss?.includes(LINES_ID) === true && (yield* offerOpen);
+      if (dismissed || welcomed || lineDismissed || offerDismissed) changed.push(["dismiss"]);
       const ends =
         dismissed || (notice !== undefined && changed.some((c) => c[0] === "activeProfile"));
       if (changed.length === 0) return report(ref, "unchanged", row.revision);
@@ -2016,6 +2306,11 @@ export const makeSettings = (
             WHERE id = ${id}`;
         if (lineDismissed)
           yield* sql`UPDATE settings_devices SET language_dismissed = 1 WHERE id = ${id}`;
+        // One answer ends it on every device.
+        if (offerDismissed) {
+          changes.push(...(yield* offerChanged));
+          yield* sql`UPDATE host_heartbeat SET lines_declined = 1`;
+        }
         if (welcomed) {
           yield* sql`UPDATE settings_devices SET welcome = 'done' WHERE id = ${id}`;
           // The first device to finish ends the core's own first start, with
@@ -2033,7 +2328,13 @@ export const makeSettings = (
         }
         yield* sql`UPDATE settings_devices SET revision = revision + 1 WHERE id = ${id}`;
         changes.push({ type: "device", key: id });
-        if (changed.some((c) => c[0] === "activeProfile")) changes.push(...everyDefaults);
+        const picked = sets.find(([column]) => column === "active_profile");
+        if (picked !== undefined) {
+          changes.push(...everyDefaults);
+          // Each profile's record counts the devices that use it.
+          for (const key of [row.active_profile, picked[1]])
+            if (key !== null) changes.push({ type: "profile", key: String(key) });
+        }
         // The queue's record tells of old Arroxy's look only while no other is picked.
         if (changed.some((c) => lookKeys.includes(String(c[0]))))
           changes.push({ type: "queue", key: "" });
@@ -2045,12 +2346,13 @@ export const makeSettings = (
   // "Removing a profile hides it from pickers") keeps its key taken and
   // moves each device whose profile it was to another in the same write,
   // with a notice on the report, counting them, and on each device's
-  // record (`removedNotices`); its Undo restores the profile and sets each
+  // record (`removedNotices`), until the profile is back, but on the one
+  // whose window removed it; its Undo restores the profile and sets each
   // of those devices again at the revision the removal wrote, so a device
-  // changed since is skipped.  A later Restore sets none.  Each site that
-  // remembered it forgets it in the same write, so its links get the
-  // device's profile, with a notice counting them; the Undo remembers it
-  // for each of them again, as it does each device.
+  // changed since is skipped.  A later Restore sets none.  Each line that
+  // gave it, a site's or a kind of link's, is switched off in the same write
+  // and keeps it by name, so its links go by the next line, with a notice
+  // counting them; the Undo switches each on again, as it does each device.
   const removeProfile = (item: RemoveItem, o: WriteOptions, changes: Array<Change>) =>
     Effect.gen(function* () {
       const key = item.ref["key"] as string;
@@ -2065,7 +2367,8 @@ export const makeSettings = (
       const devices = yield* sql<{ id: string; revision: number }>`
         SELECT id, revision FROM settings_devices WHERE active_profile = ${key} ORDER BY rowid`;
       const remembered = yield* sql<SiteRow>`
-        SELECT * FROM settings_sites WHERE profile = ${key} ORDER BY site`;
+        SELECT * FROM settings_sites WHERE profile = ${key} AND off = 0 ORDER BY site`;
+      const lines = (yield* linesNow).filter(({ line }) => line.on && line.profile === key);
       // What a device whose profile this is moves to, so removing never
       // leaves one without: 1080p video, else the first the user hasn't
       // hidden, else 1080p video shown again.
@@ -2076,23 +2379,33 @@ export const makeSettings = (
         (yield* profileNow(STARTING_PROFILE))!;
       // The last profile shown stays, and is 1080p video when it is that one.
       if (successor.key === key) return refused(ref, skipOf("last_profile", ref), now.revision);
+      // The report tells whoever pressed Remove in a window of that device.
+      const sawIt = (id: string) => id === o.who.device && isPersonsClient(o.who.client);
       if (!o.dryRun) {
-        if (successor.removed !== undefined) {
+        // Its record counts the devices that use it, too.
+        if (successor.removed !== undefined || devices.length > 0)
           changes.push({ type: "profile", key: successor.key });
+        if (successor.removed !== undefined)
           yield* profileRow(successor, { removed: null, revision: successor.revision + 1 });
-        }
         yield* profileRow(now, { removed: o.at, revision });
         for (const d of devices) {
           yield* sql`UPDATE settings_devices SET active_profile = ${successor.key},
-            removed_profile = ${key}, removed_at = ${o.at},
+            removed_profile = ${sawIt(d.id) ? null : key}, removed_at = ${sawIt(d.id) ? null : o.at},
             revision = revision + 1 WHERE id = ${d.id}`;
           yield* stampActive(d.id, o);
           changes.push({ type: "device", key: d.id });
         }
         changes.push(...everyDefaults);
         for (const s of remembered) {
-          yield* setSite(s.site, null);
+          yield* setSite(s.site, key, true);
           changes.push({ type: "site", key: s.site });
+        }
+        for (const l of lines) {
+          yield* sql`INSERT INTO settings_values (key, value, at, revision)
+            VALUES (${l.key}, ${JSON.stringify({ ...l.line, on: false })}, ${o.at}, 1)
+            ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at,
+              revision = revision + 1`;
+          changes.push({ type: "setting", key: l.key });
         }
         changes.push({ type: "profile", key });
       }
@@ -2110,6 +2423,11 @@ export const makeSettings = (
             ref: siteRef(s.site),
             patch: { profile: key },
             revision: String(s.revision + 1),
+          })),
+          ...lines.map((l) => ({
+            ref: settingRef(l.key),
+            patch: { value: l.set ? l.line : null },
+            revision: String(l.revision + 1),
           })),
         ]),
       );
@@ -2135,6 +2453,15 @@ export const makeSettings = (
                   count: remembered.length,
                   of: forgot,
                 }),
+              ]),
+          ...(lines.length === 0
+            ? []
+            : [
+                noticeOf(
+                  "profile_removed_lines",
+                  { count: lines.length, lines: lines.map((l) => l.key) },
+                  o.at,
+                ),
               ]),
         ],
         actions: [undo],
@@ -2509,7 +2836,10 @@ export const makeSettings = (
       // An `ask` is never a row, nor is the library type, which decides which
       // library type's defaults every other choice reads.
       const rows = Object.entries(values)
-        .filter(([k, v]) => v !== "ask" && k !== "libraryType" && !same(defaults[k], v))
+        .filter(
+          ([k, v]) =>
+            v !== "ask" && k !== "libraryType" && !same(defaults[k], v) && !offChoice(off(), k, v),
+        )
         .map(([k, v]) => ({
           choice: k,
           layer: "profile",
@@ -2544,7 +2874,7 @@ export const makeSettings = (
       // row's own action leaves out every other choice.
       const call = (of: typeof rows, own: boolean) => {
         const taken = new Set(of.map((x) => x.choice));
-        const omit = own ? choiceKeys.filter((k) => !taken.has(k)) : [];
+        const omit = own ? choiceKeys.filter((k) => !taken.has(k) && !offChoice(off(), k)) : [];
         return editCall(
           [
             {
@@ -2838,6 +3168,7 @@ export const makeSettings = (
     Effect.gen(function* () {
       const now = yield* read(key);
       const more = yield* offered(key, now.revision);
+      const ships = yield* startsAs(key);
       const computer = key === "route" ? computerShown(yield* computerProxy) : undefined;
       return {
         _tag: "setting",
@@ -2868,10 +3199,10 @@ export const makeSettings = (
           now.value === undefined || key.startsWith("site_key.")
             ? {}
             : { value: key === "pinned_choices" ? knownPins(now.value) : now.value },
-        ...(shipped(key) === undefined ? {} : { shipped: shipped(key) }),
+        ...(ships === undefined ? {} : { shipped: ships }),
         // Usage reports that ship off wait for the user's answer.
         ...(key === "usage_reports"
-          ? now.value === undefined && shipped(key) !== true
+          ? now.value === undefined && ships !== true
             ? { unset: "unanswered" }
             : {}
           : unsetMeaningOf(key) === undefined
@@ -3049,6 +3380,7 @@ export const makeSettings = (
         notices: [
           ...(yield* welcomeNotices(d)),
           ...(yield* languageNotices(d)),
+          ...(yield* linesNotices(d)),
           ...(yield* removedNotices(d)),
         ],
         // Restore: every preference it covers back to what Arroxy ships, at
@@ -3107,20 +3439,147 @@ export const makeSettings = (
   // site as a person does, by its key, a host or a link, which the site
   // rules read (`sites.of`), and its report names the key.  Any site's
   // record answers, with no profile when it has none; `find` lists those
-  // with one.  A removed profile is never a site's: a write naming one is
-  // refused, offering its Restore, and removing a profile forgets it on
-  // every site in the same write ("Removing a profile").
+  // with one.  A removed profile gives no site's links theirs: a write that
+  // would switch one on is refused, offering its Restore, and removing a
+  // profile switches it off on every site in the same write ("Removing a
+  // profile").
+  // One that remembers a profile this core turns off reads as remembering none.
+  const siteShown = (r: SiteRow): SiteRow =>
+    r.profile !== null && isOffProfile(r.profile) ? { ...r, profile: null } : r;
   const siteRow = (site: string) =>
-    Effect.map(sql<SiteRow>`SELECT * FROM settings_sites WHERE site = ${site}`, (rows) => rows[0]);
-  // The profile each of `sites` remembers, by site; a site with none is left out.
-  const siteProfiles = (sites: Iterable<string>) =>
+    Effect.map(
+      sql<SiteRow>`SELECT * FROM settings_sites WHERE site = ${site}`,
+      (rows) => rows[0] && siteShown(rows[0]),
+    );
+  // ---- The lines that pick a link's profile (link-profiles.ts).
+
+  // Each line of a kind of link's or of a link with one thing: its setting's
+  // value, as set or as shipped, with its revision.
+  const linesNow = Effect.forEach(Object.entries(lineSettings), ([name, key]) =>
     Effect.gen(function* () {
-      const out = new Map<string, string>();
-      for (const site of new Set(sites)) {
-        const p = (yield* siteRow(site))?.profile;
-        if (p != null) out.set(site, p);
-      }
-      return out as ReadonlyMap<string, string>;
+      const r = yield* read(key);
+      return {
+        name: name as keyof typeof lineSettings,
+        key,
+        line: (r.value ?? (yield* startsAs(key))) as Line,
+        set: r.value !== undefined,
+        revision: r.revision,
+      };
+    }),
+  );
+  // The lines as they act for a link added on `device`, in one read of each
+  // however many links there are; none is a removed profile's, which a line
+  // set before this rule may still name.
+  const linkLines = (device: string | undefined): Effect.Effect<LinkLines, unknown> =>
+    Effect.gen(function* () {
+      const d = device === undefined ? undefined : yield* deviceRow(device);
+      const shown = new Set(
+        (yield* allProfiles).flatMap((p) => (p.removed === undefined ? [p.key] : [])),
+      );
+      const acts = (yield* linesNow).filter(({ line }) => line.on && shown.has(line.profile));
+      const awake = d?.one_profile !== 1;
+      const sites = awake
+        ? yield* sql<{ site: string; profile: string }>`
+            SELECT site, profile FROM settings_sites WHERE profile IS NOT NULL AND off = 0`
+        : [];
+      return {
+        yours: d?.active_profile ?? STARTING_PROFILE,
+        sites: new Map(sites.flatMap((s) => (shown.has(s.profile) ? [[s.site, s.profile]] : []))),
+        ...Object.fromEntries(
+          acts
+            .filter(({ name }) => awake || onlyLines.some((k) => k === name))
+            .map(({ name, line }) => [name, line.profile]),
+        ),
+      };
+    });
+
+  // The offer of those lines, to a person who used Arroxy before it had them:
+  // on each device's record, until No thanks, or while they have set none of
+  // them and the device doesn't give every link one profile.  An Undo that
+  // unsets the lines so brings it back with them.
+  const offerOpen = Effect.map(linesStart, (s) => s.since !== null && s.declined === 0);
+  // The devices whose record a change of the lines or of the offer may move.
+  const offerChanged = Effect.gen(function* () {
+    if (!(yield* offerOpen)) return [];
+    const rows = yield* sql<{ id: string }>`SELECT id FROM settings_devices`;
+    return rows.map((r): Change => ({ type: "device", key: r.id }));
+  });
+  // What a device's person mostly picks while the device has the profile it
+  // has, kept once read, since reading it goes through its latest adds: an
+  // Undo of the offer, which sets that profile again, so proposes it again.
+  const usual = new Map<string, string | undefined>();
+  const usualOf = (d: DeviceRow) =>
+    Effect.gen(function* () {
+      const of = `${d.id} ${d.active_profile}`;
+      if (!usual.has(of)) usual.set(of, yield* usualProfile(d.id, d.active_at ?? undefined));
+      const profile = usual.get(of);
+      if (profile === undefined) return undefined;
+      return (yield* profileNow(profile))?.removed === undefined ? profile : undefined;
+    });
+  // Starts those lines off and opens their offer, for a person who brings
+  // over what they had in old Arroxy, which gave every link one profile:
+  // while first start is open, since past it they have used the lines, and
+  // where they set none.  Inside the caller's transaction.
+  const offerLines = Effect.gen(function* () {
+    if (!(yield* coreFirstStart) || (yield* linesNow).some((l) => l.set)) return;
+    yield* sql`UPDATE host_heartbeat SET lines_offered_at = ${yield* clockNow}`;
+    yield* hub.publishAll([
+      ...Object.values(lineSettings).map((key) => ({ type: "setting", key }) as const),
+      ...(yield* offerChanged),
+    ]);
+  });
+  const linesNotices = (d: DeviceRow) =>
+    Effect.gen(function* () {
+      // First start comes first.
+      if (d.one_profile === 1 || d.welcome === "open" || !(yield* offerOpen)) return [];
+      const lines = yield* linesNow;
+      // Setting one at all is an answer.
+      if (lines.some((l) => l.set)) return [];
+      // One whose profile is hidden stays off, as a write refuses it.
+      const shown = new Set(yield* profileKeys());
+      const ready = lines.filter(({ line }) => shown.has(line.profile));
+      if (ready.length === 0) return [];
+      const profile = yield* usualOf(d);
+      const sites = [...(yield* linkLines(d.id)).sites.keys()];
+      return [
+        {
+          ...noticeOf(
+            "link_profiles",
+            {
+              ...(profile === undefined ? {} : { profile }),
+              sites: sites.length,
+              ...(sites.length === 1 ? { site: sites[0] } : {}),
+            },
+            (yield* linesStart).since ?? 0,
+          ),
+          id: LINES_ID,
+          actions: [
+            actionOf(
+              "turn_on_link_profiles",
+              editCall([
+                ...ready.map((l) => ({
+                  ref: settingRef(l.key),
+                  patch: { value: { ...l.line, on: true } },
+                  revision: String(l.revision),
+                })),
+                ...(profile === undefined
+                  ? []
+                  : [
+                      {
+                        ref: deviceRef(d.id),
+                        patch: { activeProfile: profile },
+                        revision: String(d.revision),
+                      },
+                    ]),
+              ]),
+            ),
+            actionOf(
+              "dismiss",
+              editCall([{ ref: deviceRef(d.id), patch: { dismiss: [LINES_ID] } }]),
+            ),
+          ],
+        },
+      ];
     });
   // A site's record, the site named as a write names it; none for a word
   // that names no site.
@@ -3139,7 +3598,10 @@ export const makeSettings = (
         message: prof === undefined ? named : `${named}: ${label(prof)}`,
         notices: [],
         actions: [],
-        spec: row?.profile == null ? {} : { profile: row.profile },
+        spec:
+          row?.profile == null
+            ? {}
+            : { profile: row.profile, ...(row.off === 1 ? { off: true } : {}) },
         hosts,
       };
     });
@@ -3156,6 +3618,7 @@ export const makeSettings = (
     Effect.map(sql<SiteRow>`SELECT * FROM settings_sites ORDER BY site`, (rows) => {
       const text = where.text?.toLowerCase();
       return rows
+        .map(siteShown)
         .filter(
           (r) =>
             (where.ids === undefined ? r.profile !== null : where.ids.includes(r.site)) &&
@@ -3169,9 +3632,11 @@ export const makeSettings = (
   // A site's key, the site named as a write names it; the word itself for
   // one that names no site.
   const siteKeyOf = (word: string) => sites.of(word)?.site ?? word;
-  const setSite = (site: string, profile: string | null) =>
-    sql`INSERT INTO settings_sites (site, profile, revision) VALUES (${site}, ${profile}, 1)
-      ON CONFLICT (site) DO UPDATE SET profile = excluded.profile, revision = revision + 1`;
+  const setSite = (site: string, profile: string | null, off = false) =>
+    sql`INSERT INTO settings_sites (site, profile, off, revision)
+      VALUES (${site}, ${profile}, ${off ? 1 : 0}, 1)
+      ON CONFLICT (site) DO UPDATE SET profile = excluded.profile, off = excluded.off,
+        revision = revision + 1`;
   const writeSite = (item: Item, o: WriteOptions, changes: Array<Change>) =>
     Effect.gen(function* () {
       const word = String(item.ref["site"]);
@@ -3180,43 +3645,24 @@ export const makeSettings = (
       const ref = siteRef(named.site);
       const row = yield* siteRow(named.site);
       const revision = row?.revision ?? 0;
-      const to = item.patch["profile"] as string | null | undefined;
-      if (typeof to === "string") {
-        const prof = yield* profileNow(to);
-        if (prof === undefined)
-          return refused(
-            ref,
-            skipOf(
-              "not_found",
-              ref,
-              {},
-              ["patch", "profile"],
-              yield* nearestProfiles(to),
-              profileRef(to),
-            ),
-            revision,
-          );
-        if (prof.removed !== undefined)
-          return refused(
-            ref,
-            skipOf(
-              "profile_removed",
-              ref,
-              { key: to },
-              ["patch", "profile"],
-              undefined,
-              profileRef(to),
-            ),
-            revision,
-            [restoreAction(prof)],
-          );
+      const had = { profile: row?.profile ?? null, off: row?.off === 1 };
+      const given = item.patch["profile"] as string | null | undefined;
+      const off = item.patch["off"] as true | null | undefined;
+      const to = given === undefined ? had.profile : given;
+      // Given a profile, it is on unless the write says otherwise; with none
+      // there is nothing to switch.
+      const sleeps =
+        to !== null && (off === undefined ? given === undefined && had.off : off === true);
+      if (to !== null && (given !== undefined || (had.off && !sleeps))) {
+        const no = yield* unusable(ref, to, ["patch", "profile"], revision);
+        // Off, it may keep a profile that is hidden, as a removal leaves it.
+        if (no !== undefined && (!sleeps || no.skipped?.[0]?.code === "not_found")) return no;
       }
-      if (to === undefined || to === (row?.profile ?? null))
-        return report(ref, "unchanged", revision);
+      if (to === had.profile && sleeps === had.off) return report(ref, "unchanged", revision);
       if (item.revision !== undefined && item.revision !== String(revision))
         return refused(ref, skipOf("changed_since", ref), revision);
       if (!o.dryRun) {
-        yield* setSite(named.site, to);
+        yield* setSite(named.site, to, sleeps);
         changes.push({ type: "site", key: named.site });
       }
       // Forgetting reports its Undo, as removing a profile sites remember
@@ -3228,13 +3674,20 @@ export const makeSettings = (
               actionOf(
                 "undo",
                 editCall([
-                  { ref, patch: { profile: row!.profile }, revision: String(revision + 1) },
+                  {
+                    ref,
+                    patch: { profile: had.profile, ...(had.off ? { off: true } : {}) },
+                    revision: String(revision + 1),
+                  },
                 ]),
               ),
             ]
           : [];
       return report(ref, "changed", o.dryRun ? revision : revision + 1, {
-        changed: [["profile"]],
+        changed: [
+          ...(to === had.profile ? [] : [["profile"] as Path]),
+          ...(sleeps === had.off ? [] : [["off"] as Path]),
+        ],
         ...(undo.length ? { actions: undo } : {}),
       });
     });
@@ -3264,7 +3717,9 @@ export const makeSettings = (
 
   return {
     // What the planner and Tasks read.
-    siteProfiles,
+    linkLines,
+    offerLines,
+    profileRead,
     siteRecord,
     sitePlaces,
     siteKeyOf,
@@ -3280,12 +3735,25 @@ export const makeSettings = (
         if (prof === undefined || prof.removed !== undefined) return "removed" as const;
         const changed: Array<string> = [];
         for (const site of new Set(siteKeys)) {
-          if ((yield* siteRow(site))?.profile === profile) continue;
+          const had = yield* siteRow(site);
+          if (had?.profile === profile && had.off === 0) continue;
           yield* setSite(site, profile);
           changed.push(site);
         }
         return changed as ReadonlyArray<string>;
       }),
+    // Every folder a profile or your defaults name or named, and those Arroxy
+    // looks in for moved files.
+    foldersNamed: Effect.gen(function* () {
+      const rows = yield* sql<{ folder: string }>`
+        SELECT DISTINCT json_extract(choices, '$.folder') AS folder FROM settings_versions
+        WHERE json_type(choices, '$.folder') = 'text'`;
+      const lookIn = (yield* read("library.look_in")).value;
+      return [
+        ...rows.map((r) => r.folder),
+        ...(Array.isArray(lookIn) ? (lookIn as ReadonlyArray<string>) : []),
+      ];
+    }),
     layers,
     currentPin,
     newer,
@@ -3296,6 +3764,40 @@ export const makeSettings = (
     // The three profiles nearest `key` by key, built-in code or name, for
     // an answer that names none.
     nearestProfiles,
+    // What the offers of a route go by (proxyApps.ts).
+    routeFacts: Effect.gen(function* () {
+      const before = yield* routeBefore;
+      return {
+        route: yield* routeSetting(),
+        ...(before === undefined ? {} : { before }),
+        computer: yield* computerProxy,
+      } satisfies RouteFacts;
+    }),
+    // Asks the site of each route item with `ifAnswers` once through its new
+    // route, and gives the routes that were answered, for `write`'s `proved`.
+    // Apart from `write`, which holds every other write meanwhile.  An item
+    // `write` refuses for who asks, or for its revision, is never sent out.
+    askRoutes: (items: ReadonlyArray<Item>, who: Who) =>
+      Effect.gen(function* () {
+        const proved = new Map<string, string>();
+        const own = yield* thisDevice;
+        for (const { ref, patch, revision } of items) {
+          const value = patch["value"];
+          const link = patch["ifAnswers"];
+          if (ref["_tag"] !== "setting" || ref["key"] !== "route") continue;
+          if (value == null || typeof link !== "string" || !URL.canParse(link)) continue;
+          if (personSets("route", patch, who, own) !== undefined) continue;
+          const now = String((yield* read("route")).revision);
+          if (revision !== undefined && revision !== now) continue;
+          const { origin, protocol } = new URL(link);
+          if (protocol !== "http:" && protocol !== "https:") continue;
+          const route = yield* routeOf(value as RouteSetting, link);
+          // One that would reach the site through no proxy is never tried out.
+          if (route._tag === "proxy" && (yield* routeAnswers(route, origin)))
+            proved.set(JSON.stringify(value), now);
+        }
+        return proved;
+      }),
     // Writes: `edit` items for profiles, profile groups, the defaults,
     // settings and devices, and `remove` items for profiles and groups.
     write: (items: ReadonlyArray<Item>, o: WriteOptions): Effect.Effect<Written, unknown> => {
@@ -3311,7 +3813,8 @@ export const makeSettings = (
           const value = item.patch["value"];
           // One that is refused is never looked at: on Windows a look at a
           // server's address signs in to it.
-          if (typeof key === "string" && personSets(key, value, o.who, own)) continue;
+          if (typeof key === "string" && personSets(key, item.patch, o.who, own) !== undefined)
+            continue;
           if (
             item.ref["_tag"] === "setting" &&
             typeof key === "string" &&
@@ -3521,6 +4024,10 @@ export const makeSettings = (
     // computer sends around its proxy goes directly.
     routeTo,
     gentle: Effect.map(read("gentle"), (r) => (r.value ?? shippedSettings["gentle"]) as Gentle),
+    giveUpAfter: Effect.map(
+      read("give_up_after"),
+      (r) => (r.value ?? shippedSettings["give_up_after"]) as GiveUpAfter,
+    ),
     connections: Effect.map(read("connections"), (r) => r.value as number | undefined),
     siteKey: (site: string) =>
       Effect.map(read(`site_key.${site}` as SettingKey), (r) =>
@@ -3558,8 +4065,8 @@ export const makeSettings = (
         numbers: (Array.isArray(numbers) ? numbers : []) as EncoderNumbers,
       };
     }).pipe(Effect.orElseSucceed(() => ({ encoder: "auto" as const, numbers: [] }))),
-    // What stands at a value the user set that isn't what Arroxy ships, by
-    // name alone, for usage reports (uses.ts).
+    // What stands at a value that isn't what Arroxy ships, each by name with
+    // its value's fingerprint, for usage reports (uses.ts), which send names alone.
     changed: Effect.gen(function* () {
       const values = yield* sql<{ key: string; value: string }>`
         SELECT key, value FROM settings_values`;
@@ -3568,31 +4075,38 @@ export const makeSettings = (
         SELECT layer, choices FROM settings_versions v
         WHERE (layer = 'defaults' OR layer LIKE 'defaults:%')
           AND seq = (SELECT max(seq) FROM settings_versions WHERE layer = v.layer)`;
+      const ships = new Map<string, unknown>();
+      for (const { key } of values) ships.set(key, yield* startsAs(key));
       return {
         settings: values.flatMap((r) => {
           const v = JSON.parse(r.value) as unknown;
           return v === null ||
-            same(v, shippedSettings[r.key] ?? null) ||
-            notBuiltSettings.has(r.key)
+            same(v, ships.get(r.key) ?? null) ||
+            notBuiltSettings.has(r.key) ||
+            r.key === ROUTE_BEFORE
             ? []
-            : [r.key];
+            : [{ name: r.key, as: fingerprint(v) }];
         }),
         device: devicePrefs.flatMap(([field, column, how, restore]) => {
           if (restore !== "restore") return [];
           const ships = (shippedDevice as Obj)[field];
           const stored = ships === undefined ? null : storedPref(how, ships);
-          return devices.some((d) => d[column] !== null && d[column] !== stored) ? [field] : [];
+          const set = devices.map((d) => d[column]).filter((v) => v !== null && v !== stored);
+          return set.length === 0 ? [] : [{ name: field, as: fingerprint(set) }];
         }),
         defaults: [
-          ...new Set(
-            layers.flatMap(({ layer, choices }) => {
-              const ships = shippedFor(layer.split(":")[1] ?? "general");
-              return Object.entries(parse(choices)).flatMap(([k, v]) =>
-                same(v, ships[k] ?? null) ? [] : [k],
-              );
-            }),
+          ...Map.groupBy(
+            layers
+              .toSorted((a, b) => (a.layer < b.layer ? -1 : 1))
+              .flatMap(({ layer, choices }) => {
+                const ships = shippedFor(layer.split(":")[1] ?? "general");
+                return Object.entries(parse(choices)).flatMap(([k, v]) =>
+                  same(v, ships[k] ?? null) ? [] : [{ k, at: [layer, v] }],
+                );
+              }),
+            ({ k }) => k,
           ),
-        ],
+        ].map(([name, set]) => ({ name, as: fingerprint(set.map(({ at }) => at)) })),
       };
     }),
     // What Host acts on, as each record shows it: each resource's slots
@@ -3626,12 +4140,7 @@ export const makeSettings = (
         ...(typeof limit === "number" ? { speedLimit: limit } : {}),
         // Unset is no answer: Host reads what the computer's place makes of it.
         ...(typeof reports.value === "boolean"
-          ? {
-              usageReports: {
-                allow: reports.value,
-                ...(reports.older === undefined ? {} : { older: reports.older }),
-              },
-            }
+          ? { usageReports: { allow: reports.value, words: reports.words } }
           : {}),
         ownTools,
         ownToolsSince,
@@ -3652,6 +4161,13 @@ export const makeSettings = (
 };
 export type Settings = ReturnType<typeof makeSettings>;
 
+// `value` as a command that sets it names it: no proxy's password in it.
+const commanded = (value: unknown): unknown => {
+  const route = value as { readonly _tag?: unknown; readonly url?: unknown } | null;
+  return route?._tag === "proxy" && typeof route.url === "string"
+    ? { ...route, url: addressShown(route.url, "<user>:<password>") }
+    : value;
+};
 // A setting's value as `arroxy setting set <key>` takes it: a word by
 // `--value`, an object of words by a flag per part (`--value-name`), and
 // anything else as JSON.  The part flags mirror the CLI's (`flagged` in
@@ -3659,10 +4175,13 @@ export type Settings = ReturnType<typeof makeSettings>;
 // the contract describes, as `browser`'s are.
 const valueFlags = (value: unknown): ReadonlyArray<string> => {
   if (typeof value === "string") return ["--value", value];
-  const parts =
+  const all =
     typeof value === "object" && value !== null && !Array.isArray(value)
       ? Object.entries(value)
       : [];
+  // One of several forms: its name where it holds nothing more, else what it holds.
+  const parts = all.length === 1 ? all : all.filter(([k]) => k !== "_tag");
+  if (parts.length === 1 && parts[0]![0] === "_tag") return ["--value", String(parts[0]![1])];
   return parts.length > 0 && parts.every(([, v]) => typeof v === "string")
     ? parts.flatMap(([k, v]) => [`--value-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, v])
     : ["--set", `value=${jsonWord(value)}`];

@@ -1,20 +1,23 @@
-// A branch's real-tool tests on Linux and on Windows before it joins the
-// queue.  The join's related tests run in process and can't run the real
-// tools (`*.tools.test.ts`, which need the yt-dlp, ffmpeg and gallery-dl of a
-// gate runner), so a branch that changed one of those files, or what one
-// imports, found its failures only in the queue's run, which ejected it and
-// cost every branch in its stack the run.  `pnpm land` runs those files
-// through manual.yml, at the branch's commit merged onto `next` (the tree its
-// related tests ran on), once on a Linux runner and, for a change that
-// touches what Windows does differently (windows-matters.ts), once on the
-// Windows runner of the queue's journeys, after Linux's passed, and refuses
-// with the failures when they fail on Linux; Windows' run goes on while the
-// branch is in the queue, and its failures are reported, as the queue's own
-// run on Windows judges the branch.  The Linux run also takes the screens
-// test files a branch's changes call for (join-tests.ts, `screensTests`),
-// which `manual.yml` runs as any file.  Whatever else goes wrong, a runner that is down, a run that never
-// shows, Forgejo out of reach, the branch goes on without the check, and says
-// so: the gate never depends on it.
+// A branch's real-tool tests while it waits in the queue.  The join's related
+// tests run in process and can't run the real tools (`*.tools.test.ts`, which
+// need the yt-dlp, ffmpeg and gallery-dl of a gate runner), so a branch that
+// changed one of those files, or what one imports, would find its failures only
+// in the queue's run, which ejects it and costs every branch in its stack the
+// run.  `pnpm land` runs those files through manual.yml, at the branch's
+// commit merged onto `next` (the tree its related tests ran on), on a Linux
+// runner, and takes the branch out of the queue when they fail, unless a stack's
+// run judges it already (decide.ts, `toolsVerdict`).  The run also takes
+// the screens test files a branch's changes call for (join-tests.ts,
+// `screensTests`), which `manual.yml` runs as any file.  Whatever else goes
+// wrong, a runner that is down, a run that never shows, Forgejo out of reach,
+// the branch waits on without the check, and its landing says so: the gate
+// never depends on it.
+//
+// Not on Windows, where the queue's run judges a branch: a check there would
+// take a Windows runner those runs wait for, for a verdict that mostly comes
+// once the branch is in a stack and changes nothing.  Only a quarantine's lift
+// and an ejected branch's repeats ask for Windows (quarantine-lift.ts,
+// rejoin.ts).
 
 import {
   failuresOf,
@@ -50,6 +53,9 @@ export const TOOLS_RUN_LIMIT_MIN = 15;
 /** How long its run may take to show after the dispatch. */
 export const TOOLS_NO_RUN_MS = 3 * 60_000;
 
+/** How long a check's verdict is worth waiting for (`toolsCheck`'s `worth`). */
+export type Worth = "longer" | "usual" | "none";
+
 export type ToolsCheck =
   | {
       readonly kind: "passed";
@@ -76,8 +82,8 @@ export type ToolsRunner = "docker" | "windows";
  * The branch a check runs on: its own per check, which `manual.yml` is
  * dispatched at and the landing deletes when the check ends.  `at` (ms) is in
  * the name so a branch a dead caller left is told from one a live check uses,
- * and the runner when it isn't Linux's, so the two checks of one commit
- * started together have branches of their own.
+ * and the runner when it isn't Linux's, so a Linux and a Windows check of one
+ * commit started together have branches of their own.
  */
 export const checkBranch = (sha: string, at: number, runner: ToolsRunner = "docker"): string =>
   `check/${sha.slice(0, 12)}-${at.toString(36)}${runner === "windows" ? ".windows" : ""}`;
@@ -135,13 +141,13 @@ export const toolsCheck = async (
      */
     readonly until?: number;
     /**
-     * Past `TOOLS_WAIT_MS`, it waits on to `until` only while this holds, and
-     * gives up without a verdict once it doesn't: a caller's wait that is
-     * worth it only under some condition, such as a loaded queue
-     * (queue/loaded.ts).  A run that starts after the give-up but before
+     * How long its verdict is worth waiting for, asked at each look: `longer`,
+     * to `until`; `usual`, to `TOOLS_WAIT_MS`; `none`, no more, as when the
+     * branch has landed meanwhile.  To `until` when not given.  A run that
+     * starts after the give-up but before
      * `until` still runs, holding its runner, as Forgejo can't cancel it.
      */
-    readonly holds?: () => boolean;
+    readonly worth?: () => Worth;
   },
 ): Promise<ToolsCheck> => {
   const start = env.now();
@@ -165,6 +171,8 @@ export const toolsCheck = async (
     for (;;) {
       await env.sleep(env.pollMs ?? POLL_MS);
       const now = env.now();
+      const worth = a.worth?.() ?? "longer";
+      if (worth === "none") return skip("no one waits for its verdict any more");
       const run = newest(await api.forgejo.runs(a.sha), branch);
       if (run === undefined) {
         if (now - start >= TOOLS_NO_RUN_MS)
@@ -201,7 +209,7 @@ export const toolsCheck = async (
             `its run was cancelled, by hand or by its ${TOOLS_RUN_LIMIT_MIN} min limit (${run.html_url})`,
           );
         default:
-          if (now >= until || (a.holds !== undefined && now - start >= TOOLS_WAIT_MS && !a.holds()))
+          if (now >= until || (worth === "usual" && now - start >= TOOLS_WAIT_MS))
             return skip(`no verdict in ${minutes(Math.min(now, until) - start)} (${run.html_url})`);
       }
     }

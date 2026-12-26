@@ -48,6 +48,12 @@ export interface DownloaderReport extends Report {
   // this call is fetching, so one stopped now may begin again.  Absent where
   // nobody asks.
   readonly mayBeginAgain?: Effect.Effect<void>;
+  // On a fetch: the site answered the tool's own request for the rest of a
+  // file with the whole of it, so what was kept is gone and the file is begun
+  // again, unasked: `another`, since it changed there, or `cannot`, as
+  // `Continues`.  Said before the first of its new bytes are.  Absent where
+  // nobody asks.
+  readonly beganAgain?: (why: "another" | "cannot") => Effect.Effect<void>;
 }
 export interface ProbeReport extends DownloaderReport {
   // A probe given a walk on a link that is a list reports it here: `list`
@@ -107,9 +113,10 @@ export type Probe =
 /**
  * What `Instance.continues` answers.  `another`: the link serves another file,
  * or another version of it.  `cannot`: the site can't start in the middle or
- * gives nothing to tell by, or what is kept is of two versions itself.
+ * gives nothing to tell by.  `unnoted`: the downloader has no notes of what is
+ * kept, and `mixed`: that is of two versions itself; so no link can go on.
  */
-export type Continues = "yes" | "another" | "cannot";
+export type Continues = "yes" | "another" | "cannot" | "unnoted" | "mixed";
 
 // One warm instance per identity and route, held in a scoped layer while
 // tasks need it (ARCHITECTURE.md, Engines, "Engines own no task's state").
@@ -133,6 +140,9 @@ export interface Instance {
     // `live_not_supported_yet`.  `fetch` of that offer's data fails the
     // same, running nothing, until live recording is built.
     readonly watching?: true;
+    // A link a person gave, not a list's entry: where its site refused it,
+    // the downloader may ask the site once more, for why.
+    readonly given?: true;
     readonly run: Run;
     readonly report: ProbeReport;
   }) => Effect.Effect<Probe, DownloaderError, Scope.Scope>;

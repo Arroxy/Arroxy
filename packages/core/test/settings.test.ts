@@ -8,15 +8,15 @@ import { AnyRecord, strayActions } from "@arroxy/contract/records";
 import type { HotkeyOs } from "@arroxy/contract/writes";
 import { expect, it } from "@effect/vitest";
 import { Effect, Result, Stream } from "effect";
-import { openDatabase } from "../src/db.ts";
 import { makeFiles } from "../src/files.ts";
 import { makeHub } from "../src/hub.ts";
 import { cachedComputerProxy, type ComputerProxy, FRESH } from "../src/computerProxy.ts";
 import type { Micros } from "../src/time.ts";
-import { siteOfWord, siteRules } from "../src/sites.ts";
+import { profileSiteOfWord, siteRules } from "../src/sites.ts";
 import type { Feedback } from "../src/feedback.ts";
 import { makeVotes } from "../src/votes.ts";
 import { type Item, makeSettings, type Obj, type Report, type Written } from "../src/settings.ts";
+import { openFresh } from "./fresh.ts";
 
 // Settings on a real database in a temp data folder, its migration run, the
 // hub's events recorded.  Writes go through `write` and `remove` as the
@@ -30,7 +30,7 @@ const setupOn = (
   computer: { proxy: ComputerProxy } = { proxy: { _tag: "none" } },
   follow?: Pick<
     Parameters<typeof makeSettings>[2] & object,
-    "computerProxy" | "routeChanged" | "statFile" | "ownToolCheck"
+    "computerProxy" | "routeChanged" | "routeAnswers" | "statFile" | "ownToolCheck" | "toolChoices"
   >,
 ) =>
   Effect.gen(function* () {
@@ -38,13 +38,13 @@ const setupOn = (
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-settings-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const hub = yield* makeHub;
     const rules = siteRules({ fixture: false });
     const settings = makeSettings(db.sql, hub, {
       os: hotkeyOs,
-      sites: { of: (w) => siteOfWord(rules, w), hostsOf: rules.hostsOf },
+      sites: { of: (w) => profileSiteOfWord(rules, w), hostsOf: rules.hostsOf },
       ...(reportsOnByDefault === undefined ? {} : { usageReportsOnByDefault: reportsOnByDefault }),
       ...(siteKeyChanged === undefined ? {} : { siteKeyChanged }),
       computerProxy: () => Effect.sync(() => computer.proxy),
@@ -78,11 +78,11 @@ const setupOn = (
           ...(copied === undefined ? {} : { copied: copied as never }),
         },
       ]);
-    const remove = (key: string, revision?: string) =>
+    const remove = (key: string, revision?: string, client = "renderer") =>
       Effect.map(
         settings.remove(
           [{ ref: { _tag: "profile", key }, ...(revision === undefined ? {} : { revision }) }],
-          opts(),
+          { ...opts(), who: { device, client } },
         ),
         (w) => done(w)[0]!,
       );
@@ -220,7 +220,7 @@ it.effect(
 // A program runs with the person's rights, and on Windows a look at a server's
 // address signs in to it; an agent may be talked into a write by a site's text.
 it.effect(
-  "an AI agent over MCP can't set which program Arroxy runs, nor a cookies file by a server's address: neither is looked at, and it is told the command the person runs; it may set a cookies file of this computer and unset both, and the person's own clients set any",
+  "an AI agent over MCP can't set which program Arroxy runs, the browser's sign-ins, nor a cookies file by a server's address: none is looked at, and it is told the command the person runs; it may set a cookies file of this computer and unset each, and the person's own clients set any",
   () =>
     Effect.gen(function* () {
       const looked: Array<string> = [];
@@ -236,9 +236,16 @@ it.effect(
               return Effect.succeed({ dir: false, file: true, size: 1, mtime: 1 } as never);
             }),
           ownToolCheck: (_tool, file) => Effect.sync(() => void looked.push(file)),
+          // Arroxy's own FFmpeg couldn't be set up, and gallery-dl has no build here.
+          toolChoices: (tool) =>
+            Effect.succeed({
+              found: [`/found/${tool}`],
+              listed: tool !== "gallery-dl",
+              failed: tool === "ffmpeg",
+            }),
         },
       );
-      const as = (client: string, key: string, value: string | null, dryRun = false) =>
+      const as = (client: string, key: string, value: unknown, dryRun = false) =>
         Effect.map(
           settings.write([{ ref: { _tag: "setting", key }, patch: { value } as never }], {
             dryRun,
@@ -252,26 +259,143 @@ it.effect(
         ["tools.yt-dlp", "/opt/yt-dlp"],
         ["tools.ffmpeg", "\\\\nas\\files\\ffmpeg.exe"],
         ...shares.map((share) => ["cookies_file", share] as const),
+        ["browser", "firefox"],
       ] as const)
         for (const dryRun of [true, false])
-          expect(yield* as("mcp", key, value, dryRun)).toMatchObject({
+          expect(
+            yield* as("mcp", key, key === "browser" ? { name: value } : value, dryRun),
+          ).toMatchObject({
             outcome: "refused",
             skipped: [
               {
-                code: "this_device_only",
+                code: key.startsWith("tools.") ? "person_sets_tool" : "this_device_only",
                 path: ["patch", "value"],
-                params: { command: expect.stringMatching(`^arroxy setting set ${key} --value `) },
+                params: {
+                  command: expect.stringMatching(`^arroxy setting set ${key} --value(-name)? `),
+                },
               },
             ],
           });
+      // What it may still do comes first, then the person's button, then the command.
+      const refusal = (tool: string, file: string) =>
+        Effect.map(as("mcp", `tools.${tool}`, file), (r) => r.skipped![0]!["message"]);
+      const settingsOf = (tool: string) =>
+        `Only the person can choose their own ${tool}: ask them to open Settings, Updates and tools in Arroxy, on the computer it runs on, and press`;
+      expect(yield* refusal("ffmpeg", "/found/ffmpeg")).toBe(
+        `First try “Set up FFmpeg again”. ${settingsOf("FFmpeg")} “Use your FFmpeg at /found/ffmpeg”, or to run arroxy setting set tools.ffmpeg --value /found/ffmpeg`,
+      );
+      // Nothing it could do helps a tool that works, or one with no build here.
+      for (const tool of ["yt-dlp", "gallery-dl"])
+        expect(yield* refusal(tool, "/other")).toBe(
+          `${settingsOf(tool)} “Use a file of your own…”, or to run arroxy setting set tools.${tool} --value /other`,
+        );
       expect(looked).toEqual([]);
 
       expect((yield* as("mcp", "cookies_file", "/srv/cookies.txt")).outcome).toBe("changed");
       expect((yield* as("cli", "cookies_file", shares[0]!)).outcome).toBe("changed");
       expect((yield* as("cli", "tools.yt-dlp", "/opt/yt-dlp")).outcome).toBe("changed");
       expect((yield* setting("tools.yt-dlp"))["spec"]).toEqual({ value: "/opt/yt-dlp" });
+      expect(yield* refusal("yt-dlp", "/other")).toContain(
+        `If the person's own yt-dlp is what fails, first try “Use Arroxy's own yt-dlp”. ${settingsOf("yt-dlp")}`,
+      );
       expect((yield* as("mcp", "tools.yt-dlp", null)).outcome).toBe("changed");
       expect((yield* as("mcp", "cookies_file", null)).outcome).toBe("changed");
+      expect((yield* as("cli", "browser", { name: "firefox" })).outcome).toBe("changed");
+      expect((yield* as("mcp", "browser", null)).outcome).toBe("changed");
+    }),
+);
+
+// Whoever runs a proxy sees where Arroxy goes, and going around the person's
+// own shows sites their address (docs/adr/0011-every-request-on-the-users-route.md).
+it.effect(
+  "an AI agent over MCP changes how Arroxy connects, whichever way, only with the person's yes: without it nothing changes, and it is told what it would be, no password in it, and the command the person runs; the person's own clients need no yes",
+  () =>
+    Effect.gen(function* () {
+      const { settings, setting, device } = yield* setup;
+      const as = (client: string, patch: Record<string, unknown>, dryRun = false) =>
+        Effect.map(
+          settings.write([{ ref: { _tag: "setting", key: "route" }, patch }], {
+            dryRun,
+            who: { device, client },
+            at: 2_000_000,
+          }),
+          (w) => (w as Extract<Written, { _tag: "done" }>).results[0]!,
+        );
+      const theirs = { _tag: "proxy", url: "http://127.0.0.1:8080" };
+      const proxy = { _tag: "proxy", url: "http://me:p@ss@proxy.test:3128" };
+      expect((yield* as("cli", { value: theirs })).outcome).toBe("changed");
+      for (const [value, to, command] of [
+        [
+          proxy,
+          { _tag: "proxy", url: "http://proxy.test:3128" },
+          "set route --value-url ['\"]http://<user>:<password>@proxy.test:3128['\"]$",
+        ],
+        [
+          { _tag: "proxy", url: "socks5://:p@ss@proxy.test" },
+          { _tag: "proxy", url: "socks5h://proxy.test:1080" },
+          "set route --value-url ['\"]socks5h://<user>:<password>@proxy.test:1080['\"]$",
+        ],
+        // Named as what it leads to, not in the look-alike letters it is typed in.
+        [
+          { _tag: "proxy", url: "http://pr\u043exy.test/" },
+          { _tag: "proxy", url: "http://xn--prxy-65d.test:80" },
+          "set route --value-url ['\"]?http://xn--prxy-65d.test:80['\"]?$",
+        ],
+        [{ _tag: "direct" }, { _tag: "direct" }, "set route --value direct$"],
+        [{ _tag: "system" }, { _tag: "system" }, "set route --value system$"],
+        [null, { _tag: "system" }, "unset route$"],
+      ] as const)
+        for (const dryRun of [true, false])
+          expect(yield* as("mcp", { value }, dryRun)).toMatchObject({
+            outcome: "refused",
+            skipped: [
+              {
+                code: "route_unconfirmed",
+                path: ["patch", "value"],
+                params: {
+                  to,
+                  command: expect.stringMatching(`^arroxy setting ${command}`),
+                },
+              },
+            ],
+          });
+      expect((yield* setting("route"))["spec"]).toEqual({ value: theirs });
+
+      expect((yield* as("mcp", { value: theirs })).outcome).toBe("unchanged");
+      expect((yield* as("mcp", { value: proxy, routeOk: true })).outcome).toBe("changed");
+      expect((yield* as("renderer", { value: { _tag: "direct" } })).outcome).toBe("changed");
+    }),
+);
+
+it.effect(
+  "a route the person sets while a site is asked through a proxy they were offered stays, though the site answers",
+  () =>
+    Effect.gen(function* () {
+      let meanwhile: Effect.Effect<unknown, unknown> = Effect.void;
+      const { settings, setting, one, device } = yield* setupOn(
+        "other",
+        undefined,
+        undefined,
+        undefined,
+        { routeAnswers: () => Effect.as(Effect.orDie(Effect.suspend(() => meanwhile)), true) },
+      );
+      const ref = { _tag: "setting", key: "route" };
+      const value = { _tag: "proxy", url: "socks5://127.0.0.1:7890" };
+      const press = [{ ref, patch: { value, ifAnswers: "https://example.com/a" } as never }];
+      const who = { device, client: "renderer" };
+      const pressed = Effect.gen(function* () {
+        const proved = yield* settings.askRoutes(press, who);
+        const w = yield* settings.write(press, { dryRun: false, who, at: 9_000_000, proved });
+        return (w as Extract<Written, { _tag: "done" }>).results[0]!;
+      });
+      meanwhile = one([{ ref, patch: { value: { _tag: "direct" } } as never }]);
+      expect(yield* pressed).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "changed_since" }],
+      });
+      expect((yield* setting("route"))["spec"]).toEqual({ value: { _tag: "direct" } });
+      meanwhile = Effect.void;
+      expect((yield* pressed).outcome).toBe("changed");
     }),
 );
 
@@ -583,20 +707,52 @@ it.effect(
 );
 
 it.effect(
-  "remove hides a profile, moves the devices using it to 1080p video, makes the sites that remembered it forget it, and Undo puts them all back",
+  "remove hides a profile, moves the devices using it to 1080p video, switches off the lines that gave it to a site's links or to music, and Undo puts them all back, as it does a line removed while its profile is hidden; whoever shows how many devices use a profile hears each that gains or loses one",
   () =>
     Effect.gen(function* () {
-      const { settings, device, profile, remove, setActive, run, record, site } = yield* setup;
+      const {
+        settings,
+        device,
+        profile,
+        remove,
+        setActive,
+        run,
+        record,
+        site,
+        one,
+        siteRecord,
+        hub,
+      } = yield* setup;
       yield* profile("mine", { new: true, name: "Mine" });
       yield* profile("other", { new: true, name: "Other" });
-      yield* setActive("mine");
+      // The profiles `act` tells of; the setting logged after ends the read.
+      const heard = <A, E>(act: Effect.Effect<A, E>) =>
+        Effect.gen(function* () {
+          const from = hub.current();
+          const did = yield* act;
+          yield* hub.publish({ type: "setting", key: "route" });
+          const told = yield* Stream.runCollect(
+            Stream.takeUntil(
+              (yield* hub.since(from))!,
+              (e) => "change" in e && e.change.key === "route",
+            ),
+          );
+          const profiles = [...told].flatMap((e) =>
+            "change" in e && e.change.type === "profile" ? [e.change.key] : [],
+          );
+          return { did, profiles: [...new Set(profiles)].sort() };
+        });
+      expect((yield* heard(setActive("mine"))).profiles).toEqual(["builtin.1080p", "mine"]);
+      const music = { _tag: "setting", key: "music_profile" } as const;
+      yield* one([{ ref: music, patch: { value: { profile: "mine", on: true } } }]);
       yield* site("instagram", "mine");
       yield* site("pinterest", "mine");
       yield* site("tiktok", "other");
       const remembered = () =>
-        Effect.map(settings.siteProfiles(["instagram", "pinterest", "tiktok"]), (m) =>
-          Object.fromEntries(m),
-        );
+        Effect.map(settings.linkLines(device), (l) => ({
+          ...Object.fromEntries(l.sites),
+          ...(l.music === undefined ? {} : { music: l.music }),
+        }));
       expect(yield* settings.activeProfile(device)).toBe("mine");
       const dev = yield* settings.deviceRecord(device, device);
       expect(dev).toMatchObject({
@@ -608,7 +764,8 @@ it.effect(
       expect(Result.isSuccess(decodeStrict(AnyRecord, dev))).toBe(true);
       expect((yield* record("mine")).followers.devices.count).toBe(1);
 
-      const removed = yield* remove("mine");
+      const { did: removed, profiles: moved } = yield* heard(remove("mine"));
+      expect(moved).toContain("builtin.1080p");
       expect(removed.outcome).toBe("hidden");
       expect(removed.notices).toMatchObject([
         {
@@ -624,8 +781,11 @@ it.effect(
           code: "profile_removed_sites",
           params: { count: 2, of: { _tag: "site", where: { ids: ["instagram", "pinterest"] } } },
         },
+        { code: "profile_removed_lines", params: { count: 1, lines: ["music_profile"] } },
       ]);
       expect(yield* remembered()).toEqual({ tiktok: "other" });
+      const asleep = { profile: "mine", off: true };
+      expect((yield* siteRecord("instagram")).spec).toEqual(asleep);
       // The notice's sites still list, so a client can name them.
       expect(
         (yield* settings.sitePlaces({ ids: ["instagram", "pinterest"] })).map((p) => p.key),
@@ -638,16 +798,76 @@ it.effect(
       expect((yield* remove("mine")).outcome).toBe("unchanged");
 
       const undo = (yield* run(removed.actions![0]))!;
-      expect(undo.map((r) => r.outcome)).toEqual(["changed", "changed", "changed", "changed"]);
+      expect(undo.map((r) => r.outcome)).toEqual(Array(5).fill("changed"));
       expect(yield* settings.activeProfile(device)).toBe("mine");
       expect(yield* remembered()).toEqual({
         instagram: "mine",
         pinterest: "mine",
+        music: "mine",
         tiktok: "other",
       });
       expect((yield* record("mine")).state).toBe("active");
       // Bug: Undo put the profile last; it goes back where it stood.
       expect(yield* settings.profileKeys({ builtIn: false })).toEqual(["mine", "other"]);
+
+      yield* remove("mine");
+      const forgot = yield* site("instagram", null);
+      expect((yield* run(forgot.actions![0]))!.map((r) => r.outcome)).toEqual(["changed"]);
+      expect((yield* siteRecord("instagram")).spec).toEqual(asleep);
+    }),
+);
+
+it.effect(
+  "a person who used Arroxy before the lines keeps their links' profiles and is offered the lines: Try it switches them on, its Undo offers them again, and No thanks ends the offer",
+  () =>
+    Effect.gen(function* () {
+      const { settings, device, run, one } = yield* setup;
+      const offer = Effect.map(settings.deviceRecord(device, device), (d) => {
+        expect(Result.isSuccess(decodeStrict(AnyRecord, d))).toBe(true);
+        expect(strayActions(d)).toEqual([]);
+        return (
+          d!.notices as ReadonlyArray<{ code: string; actions: ReadonlyArray<{ code: string }> }>
+        ).find((n) => n.code === "link_profiles");
+      });
+      const on = Effect.map(settings.linkLines(device), (lines) =>
+        Object.keys(lines)
+          .filter((k) => k !== "sites" && k !== "yours")
+          .toSorted(),
+      );
+      // Someone new has them from the start, and is offered nothing.
+      expect(yield* on).toEqual(["music", "pictures", "podcasts", "sound"]);
+      expect(yield* offer).toBeUndefined();
+
+      yield* settings.offerLines;
+      expect(yield* on).toEqual([]);
+      const press = (code: string) =>
+        Effect.flatMap(offer, (n) => run(n!.actions.find((a) => a.code === code)));
+      const was = (yield* settings.settingRecord("music_profile")).spec;
+      expect(yield* press("turn_on_link_profiles")).toMatchObject(
+        Array(4).fill({ outcome: "changed" }),
+      );
+      expect(yield* on).toEqual(["music", "pictures", "podcasts", "sound"]);
+      expect(yield* offer).toBeUndefined();
+      yield* one(
+        ["music_profile", "podcasts_profile", "pictures_profile", "sound_profile"].map((key) => ({
+          ref: { _tag: "setting", key },
+          patch: { value: null },
+        })) as never,
+      );
+      expect((yield* settings.settingRecord("music_profile")).spec).toEqual(was);
+      // Setting one line is an answer too, and leaves the others off.
+      yield* one([
+        {
+          ref: { _tag: "setting", key: "music_profile" },
+          patch: { value: { profile: "builtin.audio", on: true } },
+        },
+      ]);
+      expect(yield* offer).toBeUndefined();
+      expect(yield* on).toEqual(["music"]);
+      yield* one([{ ref: { _tag: "setting", key: "music_profile" }, patch: { value: null } }]);
+      yield* press("dismiss");
+      expect(yield* offer).toBeUndefined();
+      expect(yield* on).toEqual([]);
     }),
 );
 
@@ -715,54 +935,68 @@ it.effect(
 // The removal's report counts the devices; each device's own record says
 // so too, by the profile's name, until it is dismissed or the device picks
 // a profile again, and offers the profile back while it is removed.
-it.effect("a device whose active profile was removed shows it until dismissed or replaced", () =>
-  Effect.gen(function* () {
-    const { settings, device, profile, remove, setActive, run } = yield* setup;
-    yield* profile("mine", { new: true, name: "Mine" });
-    yield* profile("other", { new: true, name: "Other" });
-    const notices = Effect.map(settings.deviceRecord(device, device), (d) => {
-      expect(Result.isSuccess(decodeStrict(AnyRecord, d))).toBe(true);
-      // Each action is one the contract allows on a device's record.
-      expect(strayActions(d)).toEqual([]);
-      return d!.notices as ReadonlyArray<{
-        code: string;
-        params: object;
-        actions: ReadonlyArray<{ code: string }>;
-      }>;
-    });
-    const action = (n: { actions: ReadonlyArray<{ code: string }> }, code: string) =>
-      n.actions.find((a) => a.code === code);
-    yield* setActive("mine");
-    expect(yield* notices).toEqual([]);
-    yield* remove("mine");
-    const told = yield* notices;
-    // Named by key, which every client words in its language.
-    expect(told).toMatchObject([
-      {
-        code: "device_profile_removed",
-        params: { profile: "mine" },
-        message: expect.stringContaining("Mine"),
-      },
-    ]);
-    expect(told[0]!.actions.map((a) => a.code)).toEqual(["dismiss", "restore_profile"]);
-    expect(yield* run(action(told[0]!, "dismiss"))).toMatchObject([{ outcome: "changed" }]);
-    expect(yield* notices).toEqual([]);
+it.effect(
+  "a device whose active profile was removed shows it until dismissed, replaced or brought back, unless its own window removed it",
+  () =>
+    Effect.gen(function* () {
+      const { settings, device, profile, remove: removeBy, setActive, run } = yield* setup;
+      const remove = (key: string) => removeBy(key, undefined, "mcp");
+      yield* profile("mine", { new: true, name: "Mine" });
+      yield* profile("other", { new: true, name: "Other" });
+      const notices = Effect.map(settings.deviceRecord(device, device), (d) => {
+        expect(Result.isSuccess(decodeStrict(AnyRecord, d))).toBe(true);
+        // Each action is one the contract allows on a device's record.
+        expect(strayActions(d)).toEqual([]);
+        return d!.notices as ReadonlyArray<{
+          code: string;
+          params: object;
+          actions: ReadonlyArray<{ code: string }>;
+        }>;
+      });
+      const action = (n: { actions: ReadonlyArray<{ code: string }> }, code: string) =>
+        n.actions.find((a) => a.code === code);
+      yield* setActive("mine");
+      expect(yield* notices).toEqual([]);
+      yield* remove("mine");
+      const told = yield* notices;
+      // Named by key, which every client words in its language.
+      expect(told).toMatchObject([
+        {
+          code: "device_profile_removed",
+          params: { profile: "mine" },
+          message: expect.stringContaining("Mine"),
+        },
+      ]);
+      expect(told[0]!.actions.map((a) => a.code)).toEqual(["dismiss", "restore_profile"]);
+      expect(yield* run(action(told[0]!, "dismiss"))).toMatchObject([{ outcome: "changed" }]);
+      expect(yield* notices).toEqual([]);
 
-    // Restore brings the profile back as this device's own.
-    yield* setActive("other");
-    yield* remove("other");
-    const again = yield* notices;
-    expect(again.map((n) => n.code)).toEqual(["device_profile_removed"]);
-    yield* run(action(again[0]!, "restore_profile"));
-    expect(yield* settings.activeProfile(device)).toBe("other");
-    expect(yield* notices).toEqual([]);
+      // Restore brings the profile back as this device's own.
+      yield* setActive("other");
+      yield* remove("other");
+      const again = yield* notices;
+      expect(again.map((n) => n.code)).toEqual(["device_profile_removed"]);
+      yield* run(action(again[0]!, "restore_profile"));
+      expect(yield* settings.activeProfile(device)).toBe("other");
+      expect(yield* notices).toEqual([]);
 
-    // Picking another profile ends it too.
-    yield* remove("other");
-    yield* profile("third", { new: true, name: "Third" });
-    yield* setActive("third");
-    expect(yield* notices).toEqual([]);
-  }),
+      // Picking another profile ends it too.
+      yield* remove("other");
+      yield* profile("third", { new: true, name: "Third" });
+      yield* setActive("third");
+      expect(yield* notices).toEqual([]);
+
+      // So does bringing it back, which leaves the device where it is.
+      yield* remove("third");
+      yield* profile("third", { restore: true });
+      expect(yield* notices).toEqual([]);
+      expect(yield* settings.activeProfile(device)).not.toBe("third");
+
+      // The window's own press is told by its report.
+      yield* setActive("third");
+      yield* removeBy("third");
+      expect(yield* notices).toEqual([]);
+    }),
 );
 
 it.effect("a removed profile still reads for its tasks, and can't be made active", () =>
@@ -905,14 +1139,23 @@ it.effect(
 );
 
 // As a profile brought over from old Arroxy holds it.
-it.effect("a language picked in a profile whose subtitles are switched off turns them on", () =>
-  Effect.gen(function* () {
-    const { profile, record } = yield* setup;
-    const off = { "extras.subtitles": false, "embed.subtitles": false };
-    yield* profile("mine", { new: true, name: "Mine", choices: off });
-    yield* profile("mine", { choices: { "subtitles.languages": ["de"] } });
-    expect((yield* record("mine")).spec.choices).toEqual({ "subtitles.languages": ["de"] });
-  }),
+it.effect(
+  "a language picked in a profile whose subtitles are switched off turns them on, and one that wants files alone keeps them out of the video",
+  () =>
+    Effect.gen(function* () {
+      const { profile, record } = yield* setup;
+      const files = { "extras.subtitles": true, "embed.subtitles": false };
+      yield* profile("files", { new: true, name: "Files", choices: files });
+      yield* profile("files", { choices: { "subtitles.languages": ["de"] } });
+      expect((yield* record("files")).spec.choices).toEqual({
+        ...files,
+        "subtitles.languages": ["de"],
+      });
+      const off = { "extras.subtitles": false, "embed.subtitles": false };
+      yield* profile("mine", { new: true, name: "Mine", choices: off });
+      yield* profile("mine", { choices: { "subtitles.languages": ["de"] } });
+      expect((yield* record("mine")).spec.choices).toEqual({ "subtitles.languages": ["de"] });
+    }),
 );
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
@@ -993,6 +1236,8 @@ it.effect(
         ["socks5://127.0.0.1:0", "unreadable", "not an address"],
         // Hosts no URL holds, which the core's HTTP client would throw on.
         ["192.168.1.300:8080", "unreadable", "not an address"],
+        // A name longer than any can be.
+        [`http://${"a".repeat(250)}.test:80`, "unreadable", "not an address"],
         ["http://a\\b:pw@10.0.0.2:8080", "unreadable", "not an address"],
       ] as const)
         expect(yield* route(url)).toEqual({
@@ -1115,6 +1360,10 @@ it.effect(
         yield* one([{ ref: { _tag: "setting", key: "incoming_port" }, patch: { value: 6881 } }]),
       ).toMatchObject({ outcome: "refused", skipped: [{ code: "not_built" }] });
       expect(yield* setting("incoming_port")).toMatchObject({ notBuilt: true, spec: {} });
+      // How many torrents seed: no torrent is downloaded yet, so it has no meaning unset either.
+      const seeds = yield* setting("slots.upload");
+      expect(seeds).toMatchObject({ notBuilt: true, spec: {} });
+      expect(seeds).not.toHaveProperty("unset");
       for (const key of ["route", "slots.probe", "gentle", "load_limit", "start_at_login"] as const)
         expect(yield* setting(key), key).not.toHaveProperty("notBuilt");
       // A newer Arroxy that acts on it set it, and this one opened the same
@@ -1145,6 +1394,8 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
           lightTheme: "sand",
           darkTheme: "ocean",
           contrast: "stronger",
+          downloadsSide: "left",
+          downloadsPosition: "over",
           accent: 293,
           font: "Georgia",
           textSize: 16,
@@ -1179,6 +1430,8 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
         lightTheme: "sand",
         darkTheme: "ocean",
         contrast: "stronger",
+        downloadsSide: "left",
+        downloadsPosition: "over",
         accent: 293,
         font: "Georgia",
         textSize: 16,
@@ -1203,7 +1456,7 @@ const languageSetup = (
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-settings-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const asked = o.asked ?? [];
     const hub = yield* makeHub;

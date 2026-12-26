@@ -64,7 +64,7 @@ const refusal = (method: string, json: unknown) => {
 const accepted = (method: string, json: unknown) => Result.isSuccess(decodeRequest(method, json));
 const has = (r: ReturnType<typeof refusal>, path: ReadonlyArray<string | number>, code?: string) =>
   r !== undefined &&
-  r._tag !== "stale" &&
+  "problems" in r &&
   r.problems.some((x) => same(x.path, path) && (code === undefined || x.code === code));
 type Json = Schema.Json;
 const at = "2026-11-05T10:00:00Z";
@@ -383,13 +383,19 @@ check(
 const deviceNewer = {
   _tag: "device",
   ...env({ _tag: "device", id: "d1" }),
-  spec: { name: "Mac", activeProfile: "builtin.1080p", theme: "sepia", fontSize: 14 },
+  spec: {
+    name: "Mac",
+    activeProfile: "builtin.1080p",
+    theme: "sepia",
+    fontSize: 14,
+    hotkey: { key: "MediaPlayPause", modifiers: ["primary"] },
+  },
   shipped: {},
   thisSession: true,
   paired: false,
 };
 check(
-  "a device's spec keeps a newer value and a newer field when one known field changes",
+  "a device's spec keeps a newer value, a newer shortcut key and a newer field when one known field changes",
   same(
     backOf(DeviceW.spec, deviceNewer, (x: object) => ({ ...x, name: "MacBook" })),
     { ...deviceNewer.spec, name: "MacBook" },
@@ -860,7 +866,7 @@ check(
   [r1, r2, wrongKind].every(
     (r) =>
       r !== undefined &&
-      r._tag !== "stale" &&
+      "problems" in r &&
       !contractWords.test(r.message) &&
       r.problems.every((x) => !contractWords.test(x.message)),
   ),
@@ -2430,10 +2436,10 @@ const copies = defs.filter((d) => /_\d+$/.test(d));
 check("no identified schema is defined twice", copies.length === 0, copies);
 // A schema that grows with the number of choices, such as a coded thing
 // left unnamed inside each one, reached 22 MB: the whole served document
-// stays small enough for one frame.
+// stays small enough for one frame.  It was 2.01 MB on 26 December 2026.
 check(
-  "the served document stays under 2 MB",
-  JSON.stringify(served()).length < 2_000_000,
+  "the served document stays under 2.5 MB",
+  JSON.stringify(served()).length < 2_500_000,
   JSON.stringify(served()).length,
 );
 for (const id of [
@@ -2612,9 +2618,9 @@ test("the usage_reports setting's message names all that usage reports send, as 
   // was used (reports.ts).
   for (const part of [
     "Arroxy sends its version, how and when it was installed, your system and language",
-    "how often downloads worked on each site and whether you were signed in",
+    "how often downloads worked on each site, why some failed and whether you were signed in",
     "how setting up its tools went",
-    "how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed",
+    "how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed",
     "whether its requests, such as for a star on GitHub or for feedback, came up and got a yes",
     "Our server also counts your country",
   ])

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { connect } from "@arroxy/client/node/connect";
+import { refusals } from "@arroxy/contract/codes";
 import * as fixture from "@arroxy/fixture-site/site";
 import { makeCore } from "../../mcp/src/core.ts";
 import { type Daemon, runtime, runtimeEnvironment, startDaemon, tempFolder } from "./daemon.ts";
@@ -188,6 +189,50 @@ describe("the adapter with a core", () => {
     expect(await h.close()).toBe(0);
   });
 
+  const refusedAdd = (more: object) =>
+    [
+      "add",
+      { key: "refused", inputs: [{ _tag: "link", url: fixture.link("m00") }], ...more },
+    ] as const;
+  // One call for each kind of refusal: a kind added to the contract needs its own here.
+  const refusedCalls: Record<
+    keyof typeof refusals,
+    readonly [tool: string, args: object] | "from inside alone"
+  > = {
+    unsupported: refusedAdd({ choices: { nope: 1 } }),
+    invalid: refusedAdd({ choices: { folder: 1 } }),
+    not_built: refusedAdd({ inputs: [{ _tag: "file", path: "/a/links.txt" }] }),
+    stale: [
+      "write",
+      {
+        edit: {
+          atomic: true,
+          batch: [{ ref: { _tag: "queue" }, revision: "0", patch: { want: "go" } }],
+        },
+      },
+    ],
+    disk_full: "from inside alone", // core's daemon.test.ts fills the disk
+    server_unconfirmed: refusedAdd({ choices: { folder: "\\\\nas\\media" } }),
+  };
+  for (const [name, refusedCall] of Object.entries(refusedCalls)) {
+    if (refusedCall === "from inside alone") continue;
+    const kind = name as keyof typeof refusals;
+    // Only a core on Windows asks about servers (daemon.ts, `serversUsed`).
+    it.skipIf(kind === "server_unconfirmed" && process.platform !== "win32")(
+      `gives the agent the core's refusal of a call as ${kind} in the core's own words`,
+      async () => {
+        const h = host(data);
+        await h.open();
+        const [tool, args] = refusedCall;
+        expect(await h.tool(tool, args)).toMatchObject({
+          error: true,
+          value: { _tag: kind, message: refusals[kind].message },
+        });
+        expect(await h.close()).toBe(0);
+      },
+    );
+  }
+
   it("adds with a key, finds the tasks a page at a time under the result limit, and sends write only what doesn't delete", async () => {
     const h = host(data);
     await h.open();
@@ -304,15 +349,15 @@ describe("waits and questions through the adapter", () => {
     for (let calls = 1; ; calls++) {
       const w = await h.tool("wait", { ref });
       expect(w.error).toBe(false);
-      if (w.value["next"].tool !== "wait") return { ...w.value, calls } as Record<string, any>;
+      if (w.value["next"]?.tool !== "wait") return { ...w.value, calls } as Record<string, any>;
       expect(w.value["next"].arguments).toEqual({ ref });
     }
   };
 
-  // Bug: the last call named a find of whole task records, about 16 KB
+  // Bug: the last wait named a find of whole task records, about 16 KB
   // each, so its page held one task a result and the list's files took a
   // call each.
-  it("settles a ten-entry list's add in a few waits, each naming the next call, the last the find of its files, a full page of tasks in one result", async () => {
+  it("settles a ten-entry list's add in a few waits, each naming the next call but the last, whose one result says each download's files", async () => {
     const h = host(data);
     await h.open();
     const added = await add(h, "ten", fixture.listLink("ten"), { howMany: "all" });
@@ -321,22 +366,15 @@ describe("waits and questions through the adapter", () => {
     const settled = await follow(h, ref);
     expect(settled["settled"]).toBe(true);
     expect(settled.calls).toBeLessThanOrEqual(5);
-    expect(settled["next"]).toMatchObject({
-      tool: "find",
-      arguments: { of: { _tag: "task", where: { add: ["ten"] } } },
-    });
-    // The list's task and each entry's.
+    expect(settled["next"]).toBeUndefined();
+    // Each entry's; the done list's own is none of them.
     expect(settled["groups"]).toEqual([
-      expect.objectContaining({ key: { state: "done" }, count: 11 }),
+      expect.objectContaining({ key: { state: "done" }, count: 10 }),
     ]);
-    // The find as named: a page of ten of the eleven, each with its state and files.
-    const files = await h.tool("find", settled["next"].arguments);
-    expect(files.error).toBe(false);
-    const rows = ((files.value["projected"] ?? []) as ReadonlyArray<any>).map(projected);
-    expect(rows).toHaveLength(10);
-    expect(rows.filter((r) => r.state?._tag === "done")).toHaveLength(10);
-    const delivered = rows.flatMap((r) => r.outputs.flatMap((o: any) => o.files));
-    expect(delivered.length).toBeGreaterThan(0);
+    const { made } = settled;
+    expect(made).toMatchObject({ count: 10, had: 0, folders: 1, lists: [] });
+    expect(made.each).toHaveLength(10);
+    for (const { files } of made.each) expect(fs.existsSync(unmarked(files)[0])).toBe(true);
     expect(await h.close()).toBe(0);
   });
 
@@ -506,7 +544,20 @@ describe("a site's text through the adapter", () => {
       duration: 60,
       chapters: [{ start: 0, end: 60, title: `${MARK} chapter` }],
     });
-    site = await fixture.start([marked("s1"), marked("s2"), marked("s3")], {
+    const cue = (at: string, text: string) => `${at}:01.000 --> ${at}:04.000\n${MARK} ${text}\n`;
+    const spoken = {
+      ...fixture.item("s4", 16 * 1024),
+      subtitles: [
+        {
+          id: "en",
+          language: "en",
+          name: "English",
+          spoken: true,
+          files: [{ ext: "vtt", text: `WEBVTT\n\n${cue("00:00", "hello workshop")}` }],
+        },
+      ],
+    };
+    site = await fixture.start([marked("s1"), marked("s2"), marked("s3"), spoken], {
       lists: [
         {
           id: "marked",
@@ -595,6 +646,20 @@ describe("a site's text through the adapter", () => {
     reads.push(sent.value);
     const answered = await h.tool("write", { call: list["asked"].question.answer.call });
     expect(answered.error).toBe(false);
+
+    // What a video says, read from its transcript and found in it.
+    await h.tool("add", {
+      key: "said",
+      inputs: [{ _tag: "link", url: fixture.link("s4") }],
+      choices: { folder: tempFolder("said"), kind: "transcript" },
+    });
+    await read("wait", { ref: { _tag: "add", key: "said" } });
+    const found = await read("find", { of: { _tag: "result", where: { text: "hello" } } });
+    expect(found["records"][0].hits.count).toBe(1);
+    const said = await read("find", {
+      of: { _tag: "passage", where: { result: [found["records"][0].ref.id] } },
+    });
+    expect(said["records"]).toHaveLength(1);
 
     const all = JSON.stringify(reads);
     // The marks were read, each inside an untrusted value.

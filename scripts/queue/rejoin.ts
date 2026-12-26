@@ -35,7 +35,8 @@ export interface Rejoin {
 
 /**
  * What `branch`'s join needs, from the queue's entries: nothing unless its
- * newest entry that left the queue (`newest`) was ejected for its own
+ * newest entry that left the queue (`newest`), but for those its own real-tool
+ * check took out, which prove nothing of an earlier ejection, was ejected for its own
  * changes (`ownEjection`), in test files its record names (one that names
  * none, as an older queue's ejection for slow tests alone did, asks for
  * nothing, since repeats judge only failures); then each failing
@@ -45,7 +46,12 @@ export interface Rejoin {
  * after it leaves, so an ejection older than that asks for nothing.
  */
 export const rejoinProofs = (entries: ReadonlyArray<Entry>, branch: string): Rejoin | undefined => {
-  const left = entries.filter((e) => e.branch === branch && e.outcome !== undefined);
+  const left = entries.filter(
+    (e) =>
+      e.branch === branch &&
+      e.outcome !== undefined &&
+      !(e.outcome.kind === "withdrawn" && e.outcome.by === "check"),
+  );
   const lastEntry = newest(left, () => true);
   const last = lastEntry?.outcome;
   if (last?.kind !== "ejected" || !ownEjection(last)) return undefined;

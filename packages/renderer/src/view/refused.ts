@@ -26,7 +26,7 @@ type Skipped = Coded & Pick<Line, "of" | "missing">;
 const byName = (k: Skipped): Skipped => {
   if (k.code !== "not_located") return k;
   const params = k.params as { readonly path: string };
-  return { ...k, params: { ...params, path: params.path.split(/[\\/]/).at(-1)! } };
+  return { ...k, params: { ...params, path: nameIn(params.path) } };
 };
 
 /** A refused write's skips. */
@@ -82,13 +82,29 @@ export const unsaved = (write: Promise<Answered | undefined>): Promise<Unsaved |
 /** The toast that says why, where nothing on screen is about the write. */
 export const unsavedToast = (u: Unsaved): Omit<Toast, "id"> =>
   "lines" in u
-    ? { key: "toast.notSaved", lines: u.lines }
+    ? // Its own words end with that nothing was changed.
+      u.lines.length === 1 && u.lines[0]!.code === "no_answer_through"
+      ? { key: "toast.notSaved", heading: u.lines[0]! }
+      : { key: "toast.notSaved", lines: u.lines }
     : { key: "action.notSaved", values: { reason: u.reason } };
 
+/** What a write that took a proxy found reports, with its Undo; undefined for any other. */
+export const routeThroughToast = (r: WriteReport): Omit<Toast, "id"> | undefined => {
+  const n = r.results.flatMap((k) => k.notices).find((k) => k.code === "route_through");
+  return (
+    n && {
+      key: "code.notice.route_through",
+      heading: { kind: "notice", code: n.code, params: n.params, message: n.message },
+      actions: n.actions,
+    }
+  );
+};
+
 /**
- * Find it's answer that found no file, as a toast: why, and the ways on the
- * core offers, a file of the same name among them; undefined for any other
- * answer.
+ * Find it's answer that left a file not found, as a toast: why, and the ways on
+ * the core offers, a file of the same name among them; undefined for any other
+ * answer.  What it did find is recorded all the same, so beside that it never
+ * says Not saved.
  */
 export const notFoundToast = (r: WriteReport | undefined): Omit<Toast, "id"> | undefined => {
   const [one, ...more] = r?.results ?? [];
@@ -99,9 +115,33 @@ export const notFoundToast = (r: WriteReport | undefined): Omit<Toast, "id"> | u
     (a) => a.code === "use_this_file" || a.code === "pick_result_file",
   );
   return {
-    key: "toast.notSaved",
+    key: one!.outcome === "refused" ? "toast.notSaved" : "toast.someNotFound",
     ...(lines.length === 1 ? { heading: lines[0]! } : { lines }),
     actions,
+  };
+};
+
+const nameIn = (path: string) => path.split(/[\\/]/).at(-1)!;
+
+/**
+ * What to say once a file the person pointed at was taken that isn't as Arroxy
+ * made it, an edited one or simply another: its name, and that of the file it
+ * now stands for, which a download of several may have guessed wrong; undefined
+ * where it is the very file, whose row says enough by showing it.
+ */
+export const otherFileToast = (r: WriteReport | undefined): Omit<Toast, "id"> | undefined => {
+  const said = (r?.results ?? []).flatMap((k) => k.notices ?? []);
+  const differs = said.find((n) => n.code === "file_differs");
+  const taken = said.find(
+    (n) => n.code === "file_relocated" && n.params?.["path"] === differs?.params?.["path"],
+  );
+  if (differs === undefined || taken === undefined) return undefined;
+  const { path, from } = taken.params as { readonly path: string; readonly from: string };
+  const [file, was] = [nameIn(path), nameIn(from)];
+  return {
+    key: "toast.usesFile",
+    values: { file, was, renamed: file === was ? "no" : "yes" },
+    lines: [{ ...differs, kind: "notice" }],
   };
 };
 

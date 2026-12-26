@@ -31,15 +31,18 @@ export const EntryId = OwnText.pipe(Schema.brand("EntryId"));
 export const DeviceId = OwnText.pipe(Schema.brand("DeviceId"));
 export const NoticeId = OwnText.pipe(Schema.brand("NoticeId"));
 export const StepId = OwnText.pipe(Schema.brand("StepId"));
-export const PartId = OwnText.pipe(Schema.brand("PartId"));
-export const FormatId = OwnText.pipe(Schema.brand("FormatId"));
+// Named from the site's own names for its tracks and formats, so a site's
+// text: a playlist can call one anything.
+export const PartId = SiteText.pipe(Schema.brand("PartId"));
+export const FormatId = SiteText.pipe(Schema.brand("FormatId"));
 // A site key: a known site's name, one label with no dot, or the host
 // without `www.` for the generic site, a host of one label written with
 // its trailing dot (`nas.`) so it never spells a known site's.  `fixture`,
 // `local` and `bittorrent` are Arroxy's own.
 export const SiteKey = OwnText.pipe(Schema.brand("SiteKey"));
-// The site's own id for what it serves (a post, not a media file).
-export const ItemId = OwnText.pipe(Schema.brand("ItemId"));
+// The site's own id for what it serves (a post, not a media file), a site's
+// text: a feed's entry can have any words for one.
+export const ItemId = SiteText.pipe(Schema.brand("ItemId"));
 export const ItemKey = Schema.Struct({ site: SiteKey, id: ItemId }).annotate({
   identifier: "ItemKey",
 });
@@ -139,8 +142,17 @@ const absolute = (p: string) =>
   p.startsWith("/") ||
   /^[A-Za-z]:[\\/]/.test(p) ||
   /^\\\\[^\\]/.test(p);
+// Marked, so that a rule about the folders and files a call names finds each
+// by its type (places.ts).  The mark stays out of the served schema.
+const placeMark = { "x-place": true } as never;
+/** Whether a schema is a `Path` or a `Folder`. */
+export const isPathType = (s: { readonly ast: { readonly annotations?: object | undefined } }) =>
+  (s.ast.annotations as { readonly "x-place"?: unknown } | undefined)?.["x-place"] === true;
 const pathOf = (text: typeof OwnText) =>
-  text.check(Schema.makeFilter(absolute, takesNote("path"))).pipe(Schema.brand("Path"));
+  text
+    .annotate(placeMark)
+    .check(Schema.makeFilter(absolute, takesNote("path")))
+    .pipe(Schema.brand("Path"));
 export const Path = pathOf(OwnText);
 // A path with a name made from a site's text, such as a downloaded file's.
 export const SitePath = pathOf(SiteText);
@@ -237,9 +249,9 @@ export const isPlace = (p: string) => {
 // (`videos/Channels`), stored by name; else a path, as a Custom… folder is
 // (ARCHITECTURE.md, Choices, profiles and settings, "A folder choice names
 // a place or a path").
-export const Folder = OwnText.check(
-  Schema.makeFilter((p) => isPlace(p) || absolute(p), takesNote("folder")),
-).pipe(Schema.brand("Folder"));
+export const Folder = OwnText.annotate(placeMark)
+  .check(Schema.makeFilter((p) => isPlace(p) || absolute(p), takesNote("folder")))
+  .pipe(Schema.brand("Folder"));
 
 export const Progress = annotate(
   struct({
@@ -260,6 +272,11 @@ export const Progress = annotate(
     // `total`: the queue's figure while a merge or conversion is still to
     // run.  A bar shows it; absent, `done` over `total`.
     share: opt(Schema.Finite),
+    // The queue's figure alone: every download it counts is in, and what is
+    // left is work on the files, such as a merge, a conversion or the move
+    // into their folder.  A client says Finishing, also of an estimated
+    // `total`.
+    finishing: opt(Yes),
     // `total` is an estimate, such as a bitrate's over a part's length or a
     // download's approximate size, which moves as the work goes on; a client
     // shows it as one ("about 7 MB"), never as exact.
@@ -363,12 +380,19 @@ export const ProfileState = enumOf("ProfileState", {
 });
 // Where a link's profile came from, highest first (ARCHITECTURE.md, Adds
 // and subscriptions, "Which profile a link gets"): the download's own pick,
-// its site's, or the device's.  A pick equal to what the site remembers is
-// the site's, since it is the site's profile that shows.
+// one of the lines a person sees and changes: its site's, its kind of
+// link's, the device's, or, where that one takes nothing of what the link
+// holds, the line for that one thing.  A profile named in an add is a pick,
+// which no line replaces; one equal to what its site's or its kind's line
+// gives is shown as that line's.
 export const ProfileFrom = enumOf("ProfileFrom", {
   download: "Picked for this download",
   site: "The profile its site remembers",
+  music: "The profile for music",
+  podcasts: "The profile for podcasts",
   yours: "Your profile, which new downloads use",
+  pictures: "The profile for a link with only pictures, where the one before it takes none",
+  sound: "The profile for a link with only sound, where the one before it takes none",
 });
 
 export const ClientKind = annotate(
@@ -494,6 +518,7 @@ export const StepKind = enumOf(
     screen: "Screens a list's entries",
     fetch: "Gets files from the site",
     segments: "Gets SponsorBlock's segments",
+    lyrics: "Gets a song's lyrics, from its own site or lrclib.net",
     pass: "Makes or changes files",
     deliver: "Moves the finished files into their folder",
     seed: "Seeds a torrent",
@@ -504,6 +529,7 @@ export const StepKind = enumOf(
     screen: "screening",
     fetch: "download",
     segments: "sponsor segment lookup",
+    lyrics: "lyrics lookup",
     pass: "processing",
     deliver: "delivery",
     seed: "seeding",

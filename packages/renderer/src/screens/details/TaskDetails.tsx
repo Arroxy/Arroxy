@@ -2,10 +2,18 @@
 // pickers, then its files, choices and steps, with what to do about it in the
 // pane's footer. Every button is one of the record's actions, labelled by its code.
 import { fileFacts } from "@arroxy/client/file";
-import { checksLink } from "@arroxy/client/status";
-import { codeKey } from "@arroxy/client/text";
+import { checksLink, makesTranscript, triesSameAccount } from "@arroxy/client/status";
+import { codeKey, profileFromText } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
-import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -24,10 +32,18 @@ import { Hinted } from "@/components/hint";
 import { type More, Pane, type PaneFoot, SplitButton } from "@/components/pane";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bar, StatusBar, ToneIcon, useListLine } from "@/components/task-bits";
-import type { Task } from "@/store";
-import { pasteFigures, pasteLinkOf } from "@/view/paste";
+import { isWhole, type Task, type WholeTask } from "@/store";
+import { linksOf, pasteLinkOf } from "@/view/paste";
+import { useAddFlow } from "@/screens/queue/addFlow";
 import { usePastePane } from "@/screens/queue/pastePane";
-import { type Action, useListName, useNamedTasks, usePaste, useResultNow, useStore } from "@/store";
+import {
+  type Action,
+  useHeldNow,
+  useListName,
+  useNamedTasks,
+  useResultNow,
+  useStore,
+} from "@/store";
 import { useTaskDetail } from "@/view/detail";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -49,6 +65,7 @@ import {
   byOf,
   filesGone,
   holdAsks,
+  inListText,
   overDownloads,
   listStatusOf,
   type Status,
@@ -60,13 +77,16 @@ import {
   stepText,
   titleOf,
   waitOf,
-  triesFirst,
+  firstFixOf,
 } from "@/view/task";
-import { siteWaitOf } from "@/view/siteWait";
+import { remakeOf, takesAway } from "@/view/remake";
+import { forItsSite, momentary, siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
+import { SongLyrics } from "./SongLyrics";
 import { LinkStoppedCard, useNewLink, webPage } from "./LinkStoppedCard";
-import { anotherLinkOf, stoppedCardOf } from "@/view/linkStopped";
+import { anotherLinkOf, refusedLinkOf, stoppedCardOf } from "@/view/linkStopped";
 import {
+  actionKey,
   ofList,
   opensPane,
   startTimeAction,
@@ -82,6 +102,7 @@ import { trashAction, useTrash, withFiles } from "@/view/trash";
 import { fileActions } from "@/view/fileActions";
 import { clearKept, keptAt, useKept } from "@/view/kept";
 import { useDoubleClick } from "@/components/list-grid";
+import { useAway } from "@/view/away";
 import { unsaved, type Unsaved, unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
 import { siteLinkOf } from "@/view/link";
@@ -101,14 +122,23 @@ import {
   TaskTitle,
 } from "@/components/coded";
 import { QuestionView } from "./QuestionView";
-import { entriesOf, listKindOf } from "./paneName";
+import { entriesOf, isOneOfList, listKindOf } from "./paneName";
 import { useFormatsText } from "./FormatGrid";
-import { exactText } from "@/view/value";
+import { exactText, choiceName, choiceNames } from "@/view/value";
 import { profileNameOf } from "@/view/profile";
 import type { Exact } from "@/view/formats";
+import { Transcript, useTranscriptOf } from "./Transcript";
 import { WhyPick } from "./WhyPick";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useMakeDefault } from "@/view/makeDefault";
+import {
+  asOneRow,
+  isWhere,
+  named,
+  whereRow,
+  whereSwitches,
+  subtitlesUnder,
+} from "@/view/subtitlesWhere";
 
 /**
  * Where the pane stands among a paste's questions: the `n`th of
@@ -127,6 +157,7 @@ export type Step = {
  */
 export type Came = "choose" | "before" | "after";
 
+const isStartedOver = (code: string) => code === "started_over" || code === "started_over_drive";
 // The states a download ends in.
 const endStates: ReadonlySet<string> = new Set(["done", "failed", "cancelled"]);
 
@@ -179,9 +210,9 @@ export function TaskDetails({
   /** Each new one opens the choices at its row. */
   atRow?: { readonly row?: ChoicesRow } | undefined;
 }) {
-  const t = useTaskDetail(watched);
+  const t = useHeldNow(useTaskDetail(watched));
   const x = useText();
-  const paste = usePaste();
+  const { paste } = useAddFlow();
   const label = useActionText();
   // A list's own line, as its row in Downloads says it, with its downloads
   // that haven't ended or need the user.
@@ -194,17 +225,19 @@ export function TaskDetails({
   const st = counted ? listStatusOf(t, under) : statusOf(t, "pane");
   const q = questionOf(t);
   const by = byOf(t);
-  const run = useAct();
+  const run = useAct(t.ref.id);
   // What deletes the task leaves nothing here to look at; what deletes its
   // list's downloads leaves the list.
   const ran = (a: Action) => {
-    if (a.deletes && !overDownloads(t, a)) onClose();
+    if (takesAway(a) && !overDownloads(t, a)) onClose();
   };
   const runner = useRunner(ran);
   const offered = useAsked();
   // A finished list's Remove leaves what under it failed or still goes.
   const reached = { tasks: isOver(t) ? [t] : [t, ...under] };
   const files = useTrash();
+  // Its site is asked first whether it answers through the proxy, which can take seconds.
+  const [routing, setRouting] = useState(false);
   const act = (a: Action) => {
     if (a.confirm) return void runner.run(a, undefined, reached);
     // Where the fix sits, which words what follows a sign-in fix done elsewhere.
@@ -214,9 +247,27 @@ export function TaskDetails({
         : (hold ?? held)?.actions.some((f) => f.code === a.code)
           ? "hold"
           : undefined;
-    void run(a, [], on);
+    const sent = run(a, [], on);
+    if (a.code === "use_proxy") {
+      setRouting(true);
+      void sent.finally(() => setRouting(false));
+    }
     ran(a);
   };
+  const { stands } = useAway({ task: t.ref.id });
+  // The core may tell that a question has gone long before it answers the call that answered it.
+  // The pane is done with the question at whichever comes first: closed only by the call's own
+  // answer, it closed under whoever had gone on in the download's details.
+  const answered = onAnswered ?? onClose;
+  const asks = useRef(q?.opened);
+  asks.current = q?.opened;
+  const [answering, setAnswering] = useState<NonNullable<typeof q>["opened"]>();
+  useLayoutEffect(() => {
+    if (answering === undefined || answering === q?.opened) return;
+    setAnswering(undefined);
+    answered();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs as the answered question goes
+  }, [answering, q?.opened]);
   const newLinkField = useNewLink();
   // The task whose choices the pane edits in place of its details.
   // One left half done, as by picking another row, is open again when its task is.
@@ -232,6 +283,7 @@ export function TaskDetails({
     setEditing(undefined);
     setTab("choices");
   }, [atRow]);
+  const transcript = useTranscriptOf(t);
   // Back from the editor, focus returns to the button that opened it.
   const [back, setBack] = useState(false);
   const doneEditing = () => {
@@ -246,8 +298,9 @@ export function TaskDetails({
     .filter(
       (a) =>
         !isFollow(a) &&
-        // Its row below is where it leads.
+        // Its row below is where it leads, as the Folder row of Choices is.
         (q !== undefined || !opensPane(a)) &&
+        a.code !== "change_folder" &&
         (t.state._tag !== "failed" || !t.state.failure.actions.some((f) => f.code === a.code)),
     )
     .map((a) => offered(a, reached));
@@ -255,10 +308,10 @@ export function TaskDetails({
   const from = useNamedTasks({ ids: origin ? [origin.task] : [] });
   const list = from.tasks[0];
   // Its task removed, the list keeps its name, once the read says it is gone.
-  const listName = useListName(list || !from.complete ? undefined : origin?.list);
+  const listName = useListName(list || from.reading ? undefined : origin?.list);
   const link = siteLinkOf(t);
   // The footer's actions lead with what the pane is about: a failure's fixes,
-  // or what gets past a hold (its own actions, then Try now); then the
+  // or what gets past a hold (what the core names first, its own actions, Try now); then the
   // record's others in the core's order, and last, after a gap, what ends or
   // deletes it. Each code once.
   const w = waitOf(t);
@@ -272,14 +325,28 @@ export function TaskDetails({
   const siteWait = siteWaitOf(t);
   // A list that goes on past its own task's wait has no card for one that asks nothing.
   const goesPast = counted && st.coded === undefined;
+  // A look-up that waits has its card whatever the wait: the pane has nothing else to say yet.
+  const waitsToAsk = q?.pending === true && held !== undefined && !momentary(held);
   const hold =
     siteWait?.hold ??
-    (held && (asking || (!goesPast && x.holdHelp(held) !== undefined)) ? held : undefined);
-  const holdActions = hold?.actions ?? [];
+    (held && (asking || waitsToAsk || (!goesPast && x.holdHelp(held) !== undefined))
+      ? held
+      : undefined);
+  // The card has a field for the new link the hold asks for, not a button to it.
+  const refusedLink = refusedLinkOf(t);
+  const holdActions = (hold?.actions ?? []).filter(
+    (a) => refusedLink === undefined || a.code !== "new_link",
+  );
   const stopped = stoppedCardOf(t);
   const another = anotherLinkOf(t);
   // A link the download went on with leaves the field for the next.
-  const wentOn = stopped === undefined && another === undefined && !checksLink(t);
+  // While a first look-up runs, nothing is known of the link yet.
+  const wentOn =
+    stopped === undefined &&
+    another === undefined &&
+    refusedLink === undefined &&
+    t.summary?.sort !== undefined &&
+    !checksLink(t);
   useEffect(() => {
     if (wentOn) newLinkField.setLink("");
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, as it goes on
@@ -303,15 +370,17 @@ export function TaskDetails({
   const past = own.find((a) => a.code === "resume_add" || a.code === "resume_downloads");
   const lead = [
     ...(t.state._tag === "failed" ? t.state.failure.actions : []),
-    ...(held && !hold ? held.actions : []),
-    ...own.filter((a) => a.code === "try_now"),
+    ...(held && !hold ? [firstFixOf(t) ?? [], held.actions].flat() : []).filter((a) => !a.deletes),
+    // Where the core names no fix to press first, a try too soon may make the wait longer.
+    ...own.filter((a) => a.code === "try_now" && (!held || !!hold || firstFixOf(t) !== undefined)),
     // A download its add or the queue pauses: the way past that pause leads, as the row's button
     // does, since its own Pause would change nothing the person sees.
     ...(past ? [past, ...own.filter((a) => a.code === "start_now")] : []),
   ];
   // The reason a wait or a failure gives, with what Arroxy tried, in a card
   // that holds the actions the reason leads to: a wait for a sign-in Arroxy
-  // only guessed at lets Try now pass it (Try without a sign-in).
+  // only guessed at lets Try now pass it (Try without a sign-in), as does one
+  // for another account than the site refused (Try again).
   const failure = t.state._tag === "failed" ? t.state.failure : undefined;
   const reasonOf = hold ?? failure;
   const tried = x.tried(reasonOf);
@@ -330,8 +399,17 @@ export function TaskDetails({
       ? undefined
       : holdActions.find((a) => a.code === "sign_in" || a.code === "turn_on_sign_in");
   const siteFixes = siteWait ? holdActions.filter((a) => a.code === "reset_tool") : [];
-  const [fix, ...otherFixes] = siteWait ? [] : holdActions;
-  const inCard = [fix, ...otherFixes, tryLeads, ...siteFixes, signInToo, tryOwn];
+  const first = siteWait || !hold ? undefined : firstFixOf(t);
+  const leads = refusedLink !== undefined && first?.code === "new_link" ? undefined : first;
+  const [fix, ...otherFixes] = siteWait
+    ? []
+    : [...(leads ? [leads] : []), ...holdActions.filter((a) => a.code !== leads?.code)];
+  // Try now only hurries the wait, so what may end it shows beside it, as a site's wait shows a sign-in.
+  const beside = fix?.code === "try_now" ? otherFixes.shift() : undefined;
+  // One the core names no first fix for has Try now last, outlined: it may make the wait longer.
+  const tryToo =
+    siteWait || !hold || first || tryOwn ? undefined : own.find((a) => a.code === "try_now");
+  const inCard = [fix, beside, tryToo, ...otherFixes, tryLeads, ...siteFixes, signInToo, tryOwn];
   const retryOwn = failureCard ? own.find((a) => a.code === "retry") : undefined;
   // Beside the failure where it may be Arroxy's own; where the fix is the
   // person's, such as a folder or a sign-in, it stays in the menu.
@@ -348,8 +426,10 @@ export function TaskDetails({
     ...holdActions,
     ...own.filter((a) => a.deletes),
   ]
-    .filter((a, i, all) => all.findIndex((b) => b.code === a.code) === i)
-    .filter((a) => ![...inCard, ...cardFixes].some((c) => c?.code === a.code) && a !== report);
+    .filter((a, i, all) => all.findIndex((b) => actionKey(b) === actionKey(a)) === i)
+    .filter((a) => ![...inCard, ...cardFixes].some((c) => c?.code === a.code) && a !== report)
+    // In its own card, which says what it is for.
+    .filter((a) => a.code !== "rework");
   const [cardFix, ...otherCardFixes] = cardFixes;
   const [main, ...rest] = ordered;
   const help = hold ? x.holdHelp(hold) : undefined;
@@ -379,7 +459,7 @@ export function TaskDetails({
   );
   const more = (as: ReadonlyArray<Action>): More[] =>
     as.map((a) => ({
-      key: a.code,
+      key: actionKey(a),
       label: named(a),
       onClick: () => act(a),
       ends: !!a.deletes,
@@ -398,7 +478,9 @@ export function TaskDetails({
             onClick={() => act(main)}
             disabled={isHeld(main)}
             describedBy={describedByHeld(main)}
-            quiet={!!main.deletes || fix !== undefined || siteWait !== undefined}
+            quiet={
+              !!main.deletes || fix !== undefined || tryToo !== undefined || siteWait !== undefined
+            }
             moreLabel={x.t("pane.more")}
             more={[
               ...more(rest),
@@ -488,16 +570,19 @@ export function TaskDetails({
   // The pane is about what its offer is: a video looked up alone out of a list its row reads as
   // the list of is still named for the video.
   const entries = entriesOf(t);
+  const oneOfList = isOneOfList(t);
   const isList =
-    entries !== undefined || t.summary?.list !== undefined || t.choicesReach === "entries";
-  const looking = q?.pending === true && isList;
+    !oneOfList &&
+    (entries !== undefined || t.summary?.list !== undefined || t.choicesReach === "entries");
+  const looking = q?.pending === true && isList && hold === undefined;
   const total = t.summary?.list?.total ?? entries?.total;
   const word = entries?.list.entryWord ?? t.summary?.list?.entryWord ?? "items";
   const heading = looking
     ? x.t("chooser.lookingUpList", { kind: listKindOf(t) })
     : (t.offer?.catalog.title ?? titleOf(t));
-  // One line under it: a list says what it is, who made it and how many it holds; a file,
-  // its sort, size and site; else who made it and how long it runs.
+  // One line under it: a list says what it is, who made it and how many it holds; a video chosen
+  // from a list's link, the list it is in; a file, its sort, size and site; else who made it and
+  // how long it runs.
   const length = t.summary?.duration ? x.length(t.summary.duration) : undefined;
   const facts =
     q === undefined || !isList
@@ -526,8 +611,7 @@ export function TaskDetails({
     q !== undefined && pastedAs !== undefined
       ? {
           label: x.t("pastePane.title", {
-            count:
-              pasteFigures(paste)?.links ?? paste.reduce((n, a) => n + a.spec.inputs.length, 0),
+            count: linksOf(paste),
           }),
           onClick: () => side.show("paste"),
         }
@@ -544,7 +628,10 @@ export function TaskDetails({
         context ? (
           <bdi>{context}</bdi>
         ) : (
-          x.joined([...(fileFacts(x, t) ?? [by]), length]) || undefined
+          x.joined([
+            makesTranscript(t) ? x.t("queue.transcript") : undefined,
+            ...(oneOfList ? [inListText(x.t, t)] : [...(fileFacts(x, t) ?? [by]), length]),
+          ]) || undefined
         )
       }
       extra={
@@ -646,20 +733,41 @@ export function TaskDetails({
           <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
             {stateLine(cardSt)}
             {help ? <p className="text-muted-foreground">{help}</p> : null}
+            {refusedLink ? (
+              <LinkStoppedCard stopped={refusedLink} first field={newLinkField} focus={newLink} />
+            ) : null}
             {triedList}
-            {fix ? (
+            {fix || tryToo ? (
               <div className="flex flex-wrap items-center gap-2">
-                <SplitButton
-                  label={named(fix)}
-                  onClick={() => act(fix)}
-                  disabled={isHeld(fix)}
-                  describedBy={describedByHeld(fix)}
-                  moreLabel={x.t("pane.more")}
-                  more={more(otherFixes)}
-                />
+                {fix ? (
+                  <SplitButton
+                    label={named(fix)}
+                    onClick={() => act(fix)}
+                    busy={routing}
+                    disabled={isHeld(fix)}
+                    describedBy={describedByHeld(fix)}
+                    quiet={!!fix.deletes}
+                    moreLabel={x.t("pane.more")}
+                    more={more(otherFixes)}
+                  />
+                ) : null}
+                {tryToo ? (
+                  <Button variant="outline" onClick={() => act(tryToo)}>
+                    {label(tryToo)}
+                  </Button>
+                ) : null}
+                {beside ? (
+                  <Button variant="outline" onClick={() => act(beside)}>
+                    {label(beside)}
+                  </Button>
+                ) : null}
                 {tryOwn ? (
                   <Button variant="outline" onClick={() => act(tryOwn)}>
-                    {x.t("details.tryWithoutSignIn")}
+                    {x.t(
+                      triesSameAccount(hold)
+                        ? "details.trySameAccount"
+                        : "details.tryWithoutSignIn",
+                    )}
                   </Button>
                 ) : null}
               </div>
@@ -673,8 +781,14 @@ export function TaskDetails({
         {another ? (
           <LinkStoppedCard stopped={another} field={newLinkField} focus={newLink} />
         ) : null}
+        {/* Its place is held, unseen, until the list's name is read. */}
         {origin ? (
-          <p className="text-xs text-muted-foreground">
+          <p
+            className={cn(
+              "text-xs text-muted-foreground",
+              !list && listName === undefined && "invisible",
+            )}
+          >
             {x.t("details.fromList", {
               place: origin.numbers.place,
               list: list ? titleOf(list) : (listName ?? x.t("queue.aList")),
@@ -701,12 +815,13 @@ export function TaskDetails({
             {x.code("skip", heldWhy)}
           </p>
         ) : null}
+        <RemakeCard t={t} act={act} />
         {t.notices.map((n) => (
           <NoticeLine
             key={n.id}
             n={n}
             className="rounded-lg bg-muted p-3"
-            {...(n.code === "started_over"
+            {...(isStartedOver(n.code)
               ? {
                   words: x.t("details.startedOver.title"),
                   icon: <RotateCcw className="size-4 shrink-0 text-muted-foreground" aria-hidden />,
@@ -714,11 +829,13 @@ export function TaskDetails({
               : {})}
           >
             {/* It says that nothing is left to do, which holds while it goes on by itself. */}
-            {n.code === "started_over" && t.state._tag !== "failed" && !stopped ? (
+            {isStartedOver(n.code) && t.state._tag !== "failed" && !stopped ? (
               <span className="text-muted-foreground">
-                {x.t("details.startedOver.why", {
-                  why: (n.params as { readonly why?: string } | undefined)?.why ?? "",
-                })}
+                {n.code === "started_over_drive"
+                  ? x.t("details.startedOver.drive")
+                  : x.t("details.startedOver.why", {
+                      why: (n.params as { readonly why?: string } | undefined)?.why ?? "",
+                    })}
               </span>
             ) : null}
             {n.code === "no_h264" ? (
@@ -731,21 +848,35 @@ export function TaskDetails({
     </Pane>
   );
   // An open question's answer leads the footer, the task's own actions on its arrow.
-  if (q)
+  if (q) {
+    const at = q.opened;
     return (
       <QuestionView
-        key={q.opened}
+        key={at}
         q={q}
         keep={t.ref.id}
-        onDone={onAnswered ?? onClose}
+        waits={hold !== undefined}
+        revision={t.revision}
+        // An answer that lands once another row is picked, or once its question has gone, leaves
+        // the pane open.
+        onDone={() => {
+          if (stands() && asks.current === at) answered();
+        }}
+        onSending={(on) => setAnswering((was) => (on ? at : was === at ? undefined : was))}
         {...(toPaste ? { onBack: toPaste.onClick } : {})}
         frame={frame}
         // Its Download again is the answer's own.
         others={more(ordered.filter((a) => !a.code.startsWith("download_again")))}
       />
     );
+  }
   if (editing === t.ref.id)
-    return <ChoicesEditor t={t} frame={frame} onDone={doneEditing} opened={opened} />;
+    // Nothing to edit until its choices are in: an edit is told from them.
+    return isWhole(t) ? (
+      <ChoicesEditor t={t} frame={frame} onDone={doneEditing} opened={opened} />
+    ) : (
+      frame(null)
+    );
   return frame(
     <Tabs
       value={tab}
@@ -759,25 +890,74 @@ export function TaskDetails({
         <TabsTrigger value="files">{x.t("details.tab.files")}</TabsTrigger>
         <TabsTrigger value="choices">{x.t("details.tab.choices")}</TabsTrigger>
         <TabsTrigger value="steps">{x.t("details.tab.steps")}</TabsTrigger>
+        {transcript ? (
+          <TabsTrigger value="transcript">{x.t("details.tab.transcript")}</TabsTrigger>
+        ) : null}
       </TabsList>
-      <TabsContent value="files" className="pt-2">
+      <TabsContent value="files" className="flex flex-col gap-3 pt-2">
         <Files t={t} />
+        {t.result ? <SongLyrics key={t.result.ref.id} result={t.result.ref.id} /> : null}
       </TabsContent>
       <TabsContent value="choices" className="pt-2">
-        <Choices
-          t={t}
-          onChange={() => {
-            setOpened(true);
-            setEditing(t.ref.id);
-          }}
-          back={back}
-          atRow={atRow}
-        />
+        {isWhole(t) ? (
+          <Choices
+            t={t}
+            onChange={() => {
+              setOpened(true);
+              setEditing(t.ref.id);
+            }}
+            back={back}
+            atRow={atRow}
+          />
+        ) : null}
       </TabsContent>
       <TabsContent value="steps" className="pt-2">
         <Steps t={t} />
       </TabsContent>
+      {transcript ? (
+        <TabsContent value="transcript" className="pt-2">
+          <Transcript t={t} result={transcript} />
+        </TabsContent>
+      ) : null}
     </Tabs>,
+  );
+}
+
+/**
+ * That the download's choices ask for something its file isn't, as long as
+ * they do, with Make the download again; or why its file can't be made
+ * again, with the ways on (`remakeOf`).
+ */
+function RemakeCard({ t, act }: { t: Task; act: (a: Action) => void }) {
+  const x = useText();
+  const label = useActionText();
+  const result = useResultNow(t.result?.ref.id);
+  const remake = remakeOf(t, result?.actions ?? []);
+  if (!remake) return null;
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border p-3 text-sm">
+      <p>{x.t("details.remakeWaits")}</p>
+      <p className="text-xs text-muted-foreground">
+        {remake.refused
+          ? x.code("skip", remake.refused)
+          : isHeld(remake.action)
+            ? x.code("skip", heldWhy)
+            : x.t("actionPane.inPlaceNote")}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {(remake.refused ? remake.ways : [remake.action]).map((a) => (
+          <Button
+            key={a.code}
+            size="sm"
+            variant="outline"
+            disabled={isHeld(a)}
+            onClick={() => act(a)}
+          >
+            {label(a)}
+          </Button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -833,6 +1013,8 @@ function FindFile({ result, lost }: { result: string; lost: boolean }) {
   );
 }
 
+type Output = Task["outputs"][number];
+
 function Files({ t }: { t: Task }) {
   const x = useText();
   const reveal = useReveal();
@@ -841,23 +1023,31 @@ function Files({ t }: { t: Task }) {
   // with its whole path and nothing to show in a folder. The state is the
   // result's, which its main output decides, so extras keep theirs.
   const gone = filesGone(t);
-  const lostOf = (o: Task["outputs"][number]) =>
-    o.state === "delivered" && o.required && gone !== undefined;
+  // A transcript's own task made that alone: the download it stands beside is another's.
+  const adds = makesTranscript(t);
+  const own = adds ? t.outputs.filter((o) => o.output === "transcript") : t.outputs;
+  // A video with no captions has none among its outputs, which says so here too.
+  const outputs: ReadonlyArray<Output> =
+    adds && own.length === 0 && t.state._tag === "done"
+      ? [{ output: "transcript", required: false, state: "not_made", files: [] }]
+      : own;
+  const extra = (o: Output) => !o.required && !adds;
+  const lostOf = (o: Output) => o.state === "delivered" && !extra(o) && gone !== undefined;
   // The row the ways to find the file are under: they are the result's, not a file's.
-  const main = t.outputs.findIndex((o) => o.state === "delivered" && o.required);
+  const main = outputs.findIndex((o) => o.state === "delivered" && o.required);
   // A file's row double-clicked answers as its download's row does: the main
   // file, the one the download's Open and Show in folder are for; an extra,
   // such as subtitles, shows in its folder, its one action, with Cmd/Ctrl or not.
   const double = useDoubleClick((mod, at) => {
-    const o = t.outputs[Number(at.closest<HTMLElement>("[data-output]")?.dataset["output"])];
+    const o = outputs[Number(at.closest<HTMLElement>("[data-output]")?.dataset["output"])];
     const path = o?.files[0];
     if (o === undefined || o.state !== "delivered" || path === undefined) return;
-    if (o.required) file.open(t, mod ? "folder" : "file");
-    else void reveal(path);
+    if (extra(o)) void reveal(path);
+    else file.open(t, mod ? "folder" : "file");
   });
   if (t.summary?.list)
     return <p className="text-xs text-muted-foreground">{x.t("details.listFiles")}</p>;
-  if (!t.outputs.length)
+  if (!outputs.length)
     return <p className="text-xs text-muted-foreground">{x.t("details.noFiles")}</p>;
   return (
     <ul
@@ -867,7 +1057,7 @@ function Files({ t }: { t: Task }) {
       // which a drag or a triple-click still selects.
       onMouseDown={(e) => e.detail === 2 && e.preventDefault()}
     >
-      {t.outputs.map((o, i) => {
+      {outputs.map((o, i) => {
         const lost = lostOf(o);
         return (
           <li
@@ -889,7 +1079,7 @@ function Files({ t }: { t: Task }) {
               <span>
                 {outputText(x.t, o.output, o.language ? x.name.language(o.language) : "")}
               </span>
-              {!o.required ? (
+              {extra(o) ? (
                 <span className="ms-1.5 text-xs text-muted-foreground">{x.t("details.extra")}</span>
               ) : null}
               {lost ? (
@@ -902,7 +1092,7 @@ function Files({ t }: { t: Task }) {
                   lost ? (
                     <bdi
                       key={f}
-                      title={f}
+                      title={x.name.ownPath(f)}
                       className="block break-all font-mono text-xs text-muted-foreground"
                       dir="ltr"
                     >
@@ -947,8 +1137,13 @@ type Resolved = {
   editable?: { code: string; message: string; params?: unknown };
   inactive?: { code: string; message: string; params?: unknown };
 };
-const resolvedOf = (t: Task, k: Key) =>
-  t.resolved[k as keyof Task["resolved"]] as Resolved | undefined;
+const resolvedOf = (t: WholeTask, k: Key) =>
+  t.resolved[k as keyof WholeTask["resolved"]] as Resolved | undefined;
+// Each choice as its row reads it: the two subtitle switches are one row.
+const rowsOf = (t: WholeTask) =>
+  asOneRow(t.resolved as { readonly [k: string]: unknown }) as {
+    readonly [K in Key]?: Resolved;
+  };
 
 // Follow, which names the profile it goes back to following: its list's, else its add's.
 const isFollow = (a: Action) => a.code === "inherit_profile" || a.code === "follow_profile";
@@ -961,7 +1156,7 @@ function Choices({
   back,
   atRow,
 }: {
-  t: Task;
+  t: WholeTask;
   onChange: () => void;
   back: boolean;
   atRow: { readonly row?: ChoicesRow } | undefined;
@@ -1004,6 +1199,7 @@ function Choices({
   // A choice that doesn't act on what the download makes isn't one of its choices. The part to
   // download, which no profile holds, stands just before how it is cut; the exact subtitle
   // tracks, which take the language rule's place, just after it.
+  const resolved = rowsOf(t);
   const rows = editorKeys
     .flatMap((k) =>
       k === "cut"
@@ -1013,16 +1209,34 @@ function Choices({
           : [k],
     )
     .flatMap((k) => {
-      const r = resolvedOf(t, k);
+      const r = resolved[k];
       return r && r.value !== undefined && r.inactive === undefined ? [[k, r] as const] : [];
     });
-  const name = (k: Key) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k });
+  const name = (k: Key) =>
+    k === whereRow && isWhere(resolved[k]?.value) ? choiceNames(x, [k])[0]! : choiceName(x, k);
   // Clear takes its own button away: focus goes on to Change.
   const changeRef = useRef<HTMLButtonElement>(null);
   const tell = useTellReport();
+  // What a row's Clear unsets: where subtitles go is two choices, and subtitles only this
+  // download's switches would keep on take those with them.
+  const clears = (k: Key): ReadonlyArray<Key> =>
+    k === whereRow && isWhere(resolved[k]?.value)
+      ? whereSwitches
+      : (k === "subtitles.languages" || k === "subtitles.tracks") &&
+          subtitlesUnder(resolved) === "off"
+        ? [k, ...whereSwitches]
+        : [k];
   const clear = (k: Key) =>
     void s
-      .edit([{ ref: t.ref, patch: { choices: { [k]: null } }, revision: t.revision } as never])
+      .edit([
+        {
+          ref: t.ref,
+          patch: {
+            choices: Object.fromEntries(clears(k).map((w) => [w, null])),
+          },
+          revision: t.revision,
+        } as never,
+      ])
       .then(
         (r) => {
           const told = tell(r);
@@ -1038,14 +1252,16 @@ function Choices({
         downloads={t.choicesReach === "entries" ? "list" : undefined}
       />
       <dl className="divide-y text-sm">
-        {/* A profile of its own, from a list's answer or an edit, with the way back to its list's, else its add's. */}
-        {t.spec.profile === undefined ? null : (
+        {/* Its profile and why it has it; one picked for it alone has the way back to its list's, else its add's. */}
+        {t.profileFrom === undefined ? null : (
           <div className="flex items-baseline gap-3 py-1.5">
             <dt className="w-36 shrink-0 text-muted-foreground">{x.t("details.profile")}</dt>
             <dd className="min-w-0 flex-1">
-              <span className="flex">{profileNameOf(x.t, s.profiles, t.spec.profile)}</span>
-              <span className="block text-xs text-muted-foreground">
-                {x.t("details.profileOwn")}
+              <span className="block">
+                {profileFromText(x.t, t.profileFrom, {
+                  profile: profileNameOf(x.t, s.profiles, t.readsProfile),
+                  site: x.name.site(t.line?.site ?? t.site ?? ""),
+                })}
               </span>
               {inheritProfile ? (
                 <Button
@@ -1224,21 +1440,28 @@ function SpeedLimit({ t, focus }: { t: Task; focus: object | undefined }) {
   const x = useText();
   const s = useStore();
   const [why, setWhy] = useState<Unsaved>();
+  const { away } = useAway({ task: t.ref.id, row: "speedLimit" });
+  const row = useRef<HTMLDivElement>(null);
   const whyId = useId();
   if (endStates.has(t.state._tag) && t.choicesReach !== "entries") return null;
   const own = t.spec.speedLimit;
   const follows = t.followsSpeedLimit;
   const from = own === undefined ? follows?.from : "own";
   const name = x.t("details.speedLimit");
-  // What wasn't saved stays in the field, saying why under it, until the next change.
+  // What wasn't saved stays in the field, saying why under it, until the next change.  Once the
+  // focus has left the field, a toast says it too: the press that left it may have closed the
+  // pane, or the download have ended, which takes the field away.
   const set = (v: number | undefined) => {
     setWhy(undefined);
     void unsaved(
       s.edit([{ ref: t.ref, patch: { speedLimit: v ?? null }, revision: t.revision }]),
-    ).then(setWhy);
+    ).then((no) => {
+      setWhy(no);
+      if (no && !row.current?.contains(document.activeElement)) away(no);
+    });
   };
   return (
-    <div className="flex items-baseline gap-3 py-1.5">
+    <div ref={row} className="flex items-baseline gap-3 py-1.5">
       <dt className="w-36 shrink-0 text-muted-foreground">{name}</dt>
       <dd className="min-w-0 flex-1">
         <SpeedField
@@ -1280,7 +1503,7 @@ function ChoicesEditor({
   onDone,
   opened,
 }: {
-  t: Task;
+  t: WholeTask;
   frame: (body: ReactNode, foot?: PaneFoot) => ReactNode;
   onDone: () => void;
   /** The person opened it here, rather than came back to its half-made edit. */
@@ -1288,6 +1511,7 @@ function ChoicesEditor({
 }) {
   const x = useText();
   const s = useStore();
+  const { stands, away } = useAway({ task: t.ref.id });
   const tell = useTellReport();
   const unsavedText = useUnsavedText();
   const [problem, setProblem] = useState<ReactNode>();
@@ -1323,7 +1547,7 @@ function ChoicesEditor({
     const now = { ...Object.fromEntries(late), ...layerPatch(base, d) };
     setKept(Object.keys(now).length === 0 ? undefined : (now as Draft));
   };
-  const changeCount = Object.keys(patch).length;
+  const changeCount = named(Object.keys(patch)).length;
   const change = { ref: t.ref, patch: { choices: patch }, revision: t.revision };
   const answer = usePlanWait(
     { of: { _tag: "edit", batch: [change] } } as never,
@@ -1354,10 +1578,10 @@ function ChoicesEditor({
           {x.t("details.changeTitle")}
         </h3>
         <p className="text-xs text-muted-foreground">{x.t("details.profileStays")}</p>
-        {late.map(([k]) => (
+        {named(late.map(([k]) => k)).map((k) => (
           <p key={k} className="text-xs text-muted-foreground">
             {x.joined([
-              x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k }),
+              choiceNames(x, [k])[0]!,
               x.code("editable", resolvedOf(t, k as Key)!.editable!),
             ])}
           </p>
@@ -1402,13 +1626,19 @@ function ChoicesEditor({
             // a toast offers to make it all the same.
             onClick={() => {
               setProblem(undefined);
+              // Another row picked meanwhile took this editor away: a toast says why then, and
+              // its Show comes back to the change, unless Cancel let it go.
+              const refused = (why: Unsaved) => {
+                if (stands()) setProblem(unsavedText(why));
+                else if (keptAt(editKey(t.ref.id)) !== undefined) away(why);
+              };
               void s.edit([change as never]).then(
                 (r) => {
                   const told = tell(r);
                   if (told === "made" || told === "offered") onDone();
-                  else setProblem(unsavedText(told));
+                  else refused(told);
                 },
-                (e: unknown) => setProblem(unsavedText(unsavedBy(e))),
+                (e: unknown) => refused(unsavedBy(e)),
               );
             }}
           >
@@ -1421,7 +1651,7 @@ function ChoicesEditor({
 }
 
 // The formats the core picked for each part, once it looked the link up, and why.
-function Formats({ t }: { t: Task }) {
+function Formats({ t }: { t: WholeTask }) {
   const x = useText();
   const s = useStore();
   const list = useFormatsText();
@@ -1487,7 +1717,7 @@ function Steps({ t }: { t: Task }) {
               })}
             </p>
           ) : null}
-          {triesFirst(s.hold)
+          {forItsSite(s.hold)
             ? x.tried(s.hold).map((line, i) => (
                 <p key={i} className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   <bdi>{line}</bdi>

@@ -43,26 +43,45 @@ import {
 import { Reactivity } from "effect/reactivity";
 import { SqlClient, type SqlError, Statement } from "effect/sql";
 import type { Connection } from "effect/sql/SqlConnection";
-import { isBusy, isFull } from "@arroxy/os/lock";
+import { isBusy, isFull, sqliteCode } from "@arroxy/os/lock";
+import { oweWhole, writeWhole } from "./erase.ts";
+import { accountAnswers } from "./migrations/account-answers.ts";
 import { accountTries } from "./migrations/account-tries.ts";
 import { appearance } from "./migrations/appearance.ts";
 import { askMarks } from "./migrations/ask-marks.ts";
 import { betterTold } from "./migrations/better-told.ts";
 import { colours } from "./migrations/colours.ts";
+import { failing } from "./migrations/failing.ts";
+import { downloadsSide } from "./migrations/downloads-side.ts";
+import { feedbackSent } from "./migrations/feedback-sent.ts";
+import { fewOfMany } from "./migrations/few-of-many.ts";
 import { first } from "./migrations/first.ts";
 import { reset } from "./migrations/front-reset.ts";
+import { driveErrors } from "./migrations/drive-errors.ts";
 import { glass } from "./migrations/glass.ts";
+import { linkItems } from "./migrations/link-items.ts";
+import { linkProfiles } from "./migrations/link-profiles.ts";
 import { links } from "./migrations/links.ts";
+import { lookUps } from "./migrations/look-ups.ts";
+import { movedWork } from "./migrations/moved-work.ts";
 import { offers } from "./migrations/offers.ts";
+import { offersWords } from "./migrations/offers-words.ts";
+import { oldFiles } from "./migrations/old-files.ts";
+import { pickedFolders } from "./migrations/picked-folders.ts";
+import { removedShown } from "./migrations/removed-shown.ts";
+import { reportsWords } from "./migrations/reports-words.ts";
 import { second } from "./migrations/second.ts";
 import { speedLimits } from "./migrations/speed-limits.ts";
+import { startScans } from "./migrations/start-scans.ts";
 import { startTimes } from "./migrations/start-times.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
+import { waitingLinks } from "./migrations/waiting-links.ts";
 import { words } from "./migrations/words.ts";
+import { replaceDamagedTexts } from "./damaged-texts.ts";
 import { randomId } from "./ids.ts";
 import { STARTING_PROFILE } from "./shipped.ts";
 import type { Micros } from "./time.ts";
-import { dataFolderFiles as files } from "./files.ts";
+import { dataFolderFiles as files, isFull as isDriveFull } from "./files.ts";
 
 // Each migration's statements, in order.  A database holds the first
 // `user_version` of them.  **A migration a release shipped never changes:**
@@ -88,21 +107,65 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   speedLimits,
   startTimes,
   askMarks,
+  accountAnswers,
+  driveErrors,
+  oldFiles,
+  reportsWords,
+  failing,
+  lookUps,
+  linkProfiles,
+  fewOfMany,
+  linkItems,
+  startScans,
+  waitingLinks,
+  downloadsSide,
+  feedbackSent,
+  removedShown,
+  movedWork,
+  offersWords,
+  pickedFolders,
 ];
 export const SCHEMA = migrations.length;
+// The last schema of a version that only freed what it deleted
+// (`secure_delete`), 1.2.0's to 1.2.2's.
+const FREED_ONLY = 15;
 const KEEP_BACKUPS = 3;
 
+const drivePuts = Semaphore.makeUnsafe(1);
 /**
- * Keeps the database copies in `backups` from the last three migrations,
- * newest by the schema version each holds, and removes the older ones;
- * any other file there stays.
+ * Runs `write` in a transaction of its own whose commit is on the drive once
+ * this answers, which every other commit may not be for a while (`open`): for
+ * a write that says where the only copy of a file is, before the file it
+ * replaces goes.
  */
-export const keepLastCopies = (backups: string) =>
+export const putOnDrive = <A, E, R>(sql: SqlClient.SqlClient, write: Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    // macOS keeps a plain flush in the drive's own memory.
+    Effect.andThen(
+      sql`PRAGMA synchronous = FULL`.unprepared,
+      sql`PRAGMA fullfsync = ON`.unprepared,
+    ),
+    () => sql.withTransaction(write),
+    () =>
+      Effect.ignore(
+        Effect.andThen(
+          sql`PRAGMA synchronous = NORMAL`.unprepared,
+          sql`PRAGMA fullfsync = OFF`.unprepared,
+        ),
+      ),
+  ).pipe(drivePuts.withPermits(1));
+
+// Removes from `backups` the database copies older than those of the last
+// three migrations, newest by the schema version each holds, `made` the one of
+// the migration just done, whatever its version; any other file there stays.
+// Only once a migration has committed, since one that fails must cost no copy;
+// what it can't remove waits for the next.
+const keepLastCopies = (backups: string, made: string) =>
   Effect.gen(function* () {
-    const copies = (yield* files.readdir(backups))
-      .filter((f) => /^arroxy-schema-\d+\.db$/.test(f))
+    const others = (yield* files.readdir(backups))
+      .filter((f) => /^arroxy-schema-\d+\.db$/.test(f) && f !== made)
       .toSorted((a, b) => Number(/\d+/.exec(b)?.[0]) - Number(/\d+/.exec(a)?.[0]));
-    for (const f of copies.slice(KEEP_BACKUPS)) yield* files.remove(path.join(backups, f));
+    for (const f of others.slice(KEEP_BACKUPS - 1)) yield* files.remove(path.join(backups, f));
   });
 
 export type BootFailure =
@@ -130,6 +193,9 @@ const open = (filename: string) =>
     // back, which the next delivery names around: a duplicate file, never a
     // lost download.
     yield* sql.unsafe("PRAGMA synchronous = NORMAL");
+    // What is deleted, such as an account's cookies, is overwritten in the
+    // file, not only freed there; `erase.ts` does so for what that leaves.
+    yield* sql.unsafe("PRAGMA secure_delete = ON");
     return sql;
   }).pipe(Effect.provide(Reactivity.layer));
 
@@ -212,6 +278,12 @@ const makeWait = (heldChanged: Effect.Effect<void>): Wait => {
   };
 };
 
+// Whether a write failed for its drive rather than for what it wrote: SQLite
+// answered that the database can't be written now, that the drive gave an
+// error, that it is full, or that the file can't be opened.
+export const refusesWrites = (cause: Cause.Cause<unknown>) =>
+  [8, 10, 13, 14].includes(sqliteCode(Cause.squash(cause)) ?? 0);
+
 // The database a module gets: the writer's client with its statements
 // waiting out a busy database, and its backup.
 export type Database = SqlClient.SqlClient & Pick<SqliteClient.SqliteClient, "backup">;
@@ -238,9 +310,25 @@ const BEGIN = "BEGIN IMMEDIATE /* begun by the lease */";
 const waiting = (
   inner: SqliteClient.SqliteClient,
   wait: Wait,
+  // Runs after each statement the drive had no room for.
+  refused: Effect.Effect<void>,
 ): Effect.Effect<Database, SqlError.SqlError, Scope.Scope> =>
   Effect.gen(function* () {
-    const raw = (yield* inner.reserve) as Leased;
+    const reserved = (yield* inner.reserve) as Leased;
+    const telling =
+      <Args extends ReadonlyArray<unknown>>(
+        run: (...args: Args) => Effect.Effect<any, SqlError.SqlError>,
+      ) =>
+      (...args: Args) =>
+        Effect.tapError(run(...args), (e) => (isFull(e) ? refused : Effect.void));
+    const raw: Leased = {
+      ...reserved,
+      execute: telling(reserved.execute),
+      executeRaw: telling(reserved.executeRaw),
+      executeValues: telling(reserved.executeValues),
+      executeValuesUnprepared: telling(reserved.executeValuesUnprepared),
+      executeUnprepared: telling(reserved.executeUnprepared),
+    };
     // Set from just before a lease's `BEGIN` until the machinery's, which
     // that one answers, so a lease interrupted after its `BEGIN` ran rolls
     // back.  One transaction runs at a time.  The machinery's `BEGIN` must
@@ -369,6 +457,35 @@ const migrate = (sql: SqlClient.SqlClient, last: Effect.Effect<void, unknown> = 
     }),
   );
 
+// What SQLite answers for a text that is no JSON, and for other faults of a
+// statement; a full, held or failing drive has codes of its own.
+const SQLITE_ERROR = 1;
+// `migrate`, tried once more where a text a drive damaged can have stopped it
+// and one is found: as if that text had never been set, and with its row named
+// in the log.  The replacing is part of the second try's transaction, so where
+// that fails too the database stays as it was; the copy made before keeps the
+// text.
+const migrateDamaged = (sql: SqlClient.SqlClient, last: Effect.Effect<void, unknown>) =>
+  migrate(sql, last).pipe(
+    Effect.catchCause((cause) => {
+      if (sqliteCode(Cause.squash(cause)) !== SQLITE_ERROR) return Effect.failCause(cause);
+      return sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const replaced = yield* replaceDamagedTexts(sql);
+            if (replaced.length === 0) return yield* Effect.failCause(cause);
+            yield* migrate(sql, last);
+            return replaced;
+          }),
+        )
+        .pipe(
+          Effect.flatMap((replaced) =>
+            Effect.logWarning("damaged_texts_replaced", replaced.join("\n")),
+          ),
+        );
+    }),
+  );
+
 const sizeOf = (file: string) =>
   Effect.map(
     Effect.orElseSucceed(files.stat(file), () => undefined),
@@ -389,7 +506,8 @@ const roomToWriteBack = (sql: SqlClient.SqlClient, file: string) =>
     const after = (yield* one("page_count")) * (yield* one("page_size"));
     const free = yield* files.room(path.dirname(file));
     const needs = after - (yield* sizeOf(file)) + Math.min(after, LAST_OF_LOG);
-    if (free !== undefined && free < needs) return yield* new DriveFull({ missing: needs - free });
+    if (typeof free === "number" && free < needs)
+      return yield* new DriveFull({ missing: needs - free });
   });
 // What an upgrade needs beside the room its copy and its log take, for what
 // the core writes as it starts.
@@ -406,11 +524,12 @@ const noRoom = (cause: Cause.Cause<unknown>, file: string, sql: Database, backup
   Effect.gen(function* () {
     const e = Cause.squash(cause);
     const short = e instanceof DriveFull ? e.missing : 0;
-    if (!isFull(e) && short === 0) return undefined;
+    if (!isFull(e) && !isDriveFull(e) && short === 0) return undefined;
     const size = yield* sizeOf(file);
     const log = yield* sizeOf(`${file}-wal`);
     const folder = path.dirname(file);
-    const free = (yield* Effect.orElseSucceed(files.room(folder), () => undefined)) ?? 0;
+    const room = yield* Effect.orElseSucceed(files.room(folder), () => undefined);
+    const free = typeof room === "number" ? room : 0;
     const missing = Math.max(
       short,
       Math.ceil(size + 1.1 * Math.max(size, log) + SPARE - (free + log + (yield* sizeOf(backup)))),
@@ -487,6 +606,9 @@ export const openDatabase = (
     // Called when another program starts or stops holding the database past
     // `HELD_AFTER`; it must not touch the database.
     readonly heldChanged?: Effect.Effect<void>;
+    // Called after each write the drive had no room for, while the database is
+    // updated too; it must not touch the database.
+    readonly refusedFull?: Effect.Effect<void>;
     // Runs in each snapshot read between its start and the statement that
     // fixes its view, for a test to stop a read there.
     readonly beforeFix?: Effect.Effect<void>;
@@ -520,26 +642,43 @@ export const openDatabase = (
       return { _tag: "failed", failure: { code: "database_newer", params: { schema } } };
     const inner = yield* openWhenFree(file);
     const wait = makeWait(options.heldChanged ?? Effect.void);
-    const sql = yield* waiting(inner, wait);
+    const sql = yield* waiting(inner, wait, options.refusedFull ?? Effect.void);
     if (schema < SCHEMA) {
       const backups = path.join(dataFolder, "backups");
       yield* files.mkdir(backups, 0o700);
-      const backup = path.join(backups, `arroxy-schema-${schema}.db`);
-      yield* files.remove(backup);
+      const name = `arroxy-schema-${schema}.db`;
+      const backup = path.join(backups, name);
+      // Whole before it takes the place of one an upgrade that failed left.
+      const copying = `${backup}.part`;
+      for (const f of [copying, `${copying}-journal`]) yield* files.remove(f);
       // Said before the copy, which can take as long as the rest.
       yield* onMigrating(schema, SCHEMA);
-      const copied = yield* Effect.exit(sql.backup(backup));
+      const copied = yield* Effect.exit(
+        Effect.gen(function* () {
+          yield* sql.backup(copying);
+          // Of a copy cut short there: SQLite would take it for the new one's
+          // own, and roll that back to nothing.
+          yield* files.remove(`${backup}-journal`);
+          yield* files.rename(copying, backup);
+        }),
+      );
       if (Exit.isFailure(copied)) {
-        const failure = yield* noRoom(copied.cause, file, sql, backup);
+        const failure = yield* noRoom(copied.cause, file, sql, copying);
         if (failure === undefined) return yield* Effect.failCause(copied.cause);
         yield* Effect.logError("no_room", Cause.pretty(copied.cause));
         return { _tag: "failed", failure };
       }
-      yield* keepLastCopies(backups);
       yield* sql.unsafe("PRAGMA wal_autocheckpoint = 0");
+      // What the update is to have erased is kept before it: the start after
+      // one sees no update.  A repair from the copy needs none of the cookies
+      // in it: Explore hands its own over again.
+      //
       // The failure's own cause is the one record of which step stopped the
       // update and why: the boot failure carries only the version and the copy.
-      const failure = yield* migrate(sql, roomToWriteBack(sql, file)).pipe(
+      const failure = yield* Effect.andThen(
+        oweWhole(dataFolder, schema <= FREED_ONLY),
+        migrateDamaged(sql, roomToWriteBack(sql, file)),
+      ).pipe(
         Effect.as(undefined),
         Effect.catchCause((cause) =>
           Effect.andThen(
@@ -555,7 +694,12 @@ export const openDatabase = (
       if (failure !== undefined) return { _tag: "failed", failure };
       yield* writeBack(file);
       yield* sql.unsafe("PRAGMA wal_autocheckpoint = 1000");
+      yield* keepLastCopies(backups, name).pipe(
+        Effect.catch((e) => Effect.logWarning("older database copies not removed", e)),
+      );
     }
+    // As part of the update, or of the start after one that was cut short.
+    yield* writeWhole(dataFolder, onMigrating(schema, SCHEMA));
     const reading = SqliteClient.make({ filename: file, readonly: true, busyTimeout: 0 }).pipe(
       Effect.provide(Reactivity.layer),
     );

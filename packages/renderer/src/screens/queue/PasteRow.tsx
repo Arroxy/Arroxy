@@ -1,17 +1,34 @@
 // One link of a paste of several, as the paste's pane shows it, and how its
 // look-up stands.
 import { fileFacts } from "@arroxy/client/file";
-import { type ReactNode, useId } from "react";
-import { ChevronRight, CopyCheck, ListVideo, X } from "lucide-react";
+import { memo } from "react";
+import { ChevronDown, ChevronRight, ListVideo } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
-import { Hinted } from "@/components/hint";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { StatusBar, Thumb, ToneIcon, useStatusText } from "@/components/task-bits";
-import type { Action, Plan, Task } from "@/store";
+import { type Action, type Plan, type Task, useHeldNow } from "@/store";
 import { TaskTitle } from "@/components/coded";
 import { useText } from "@/i18n";
 import { hasTitle, questionOf, statusOf, titleOf } from "@/view/task";
+import { sameRow } from "@/view/sameRow";
+import { lineFixOf } from "@/view/routeFix";
+import { stuckOf } from "@/view/siteWait";
+import { useActionText } from "@/view/action";
+import { listKindOf } from "@/screens/details/paneName";
 import { cn } from "@/lib/utils";
 
 type Planned = Plan["planned"][number];
@@ -80,74 +97,80 @@ export function VerdictNote({
   );
 }
 
-// Whether a link's look-up is on its way: it has found nothing of it yet, or it is a list,
-// which names itself and says its total before its listing ends.
+// Whether a link's look-up is on its way: it has found nothing of it yet (no summary, which
+// the core gives once it found the item, titled or not), or it is a list, which names itself
+// and says its total before its listing ends.
 export const looksUp = (t: Task) => {
   const st = statusOf(t);
   return (
     (st.tone === "lookingUp" || st.key.startsWith("status.inLine")) &&
-    (!hasTitle(t) || isListRow(t))
+    (t.summary === undefined || isListRow(t))
   );
 };
+type NamedKind = NonNullable<NonNullable<Planned["input"]>["list"]>["kind"] | undefined;
+/**
+ * What a link's look-up is of, for its words: the list it names, `named` until the look-up says
+ * its kind, or `link` for anything else, as where only its video is taken.
+ */
+export const lookedUpKind = (t: Task | undefined, named: NamedKind) =>
+  t?.spec.choices?.["itemOrList"] === "item" ? "link" : (t?.summary?.list?.kind ?? named ?? "link");
 // Whether the row's task is a list, which its record says before the core counts it.
 export const isListRow = (t: Task) => t.summary?.list !== undefined || t.choicesReach === "entries";
 
-// One link of the paste: its picture and title once looked up, else its
-// link; how its look-up stands, in the queue's words; the other links
-// pasted that lead to the same download; and Remove, which
-// takes it out of the paste. The one the side pane shows is marked, as the
-// queue marks its open row, and the question it asks opens in the side
-// pane (`choose`).
-export function PasteRow({
+/** What a row's controls do, one object for as long as its list shows, so a row handed it draws no more often for it. */
+export type RowDoes = {
+  /** Opens the row's question, or a list's choosing, in the side pane. */
+  readonly choose: (task: string) => void;
+  /** Opens a task in Downloads, as the verdict's Show does. */
+  readonly show: (task: string) => void;
+  /** Runs an action of the row's task; `at` is where it stands when that isn't among the task's own (`useAct`). */
+  readonly run: (a: Action, at?: "hold") => void;
+  readonly edit: (t: Task, patch: Readonly<Record<string, unknown>>) => void;
+};
+
+/**
+ * One link of the paste: its tick, its number as pasted, its picture and
+ * title once looked up, else its link; how its look-up stands, in the queue's
+ * words; and its own controls.  The one the side pane shows is marked, as the
+ * queue marks its open row, and the question it asks opens in the side pane.
+ * It draws again only when what it is given says something else (`sameRow`).
+ */
+export const PasteRow = memo(LinkRow, sameRow);
+function LinkRow({
   t,
-  repeats,
-  on,
-  remove: send,
-  choose,
-  kind,
   n,
-  tick,
-  door,
-  extra,
+  on,
+  takes,
+  profiles,
   verdict,
-  show,
+  kind,
+  does,
 }: {
   t: Task;
-  /** In a paste's pane: the link's number, as pasted. */
-  n?: number;
-  /** In a paste's pane: whether Download takes it, and its Tick or Untick, when the core offers one. */
-  tick?: { readonly on: boolean; readonly turn: (() => void) | undefined };
-  /** In a paste's pane, on a list's row: what Download takes of it, which opens its choosing. */
-  door?: { readonly label: string; readonly name: string; readonly open: () => void };
-  /** In a paste's pane: more controls of the row, such as its profile or Sign in, before its door. */
-  extra?: ReactNode;
-  /** What the core says a new add of the link would repeat, under its status. */
-  verdict?: Verdict | undefined;
-  /** Opens a task in Downloads, as the verdict's Show does. */
-  show?: ((task: string) => void) | undefined;
-  /** What the link names before its look-up says, which words the look-up. */
-  kind: NonNullable<NonNullable<Planned["input"]>["list"]>["kind"] | undefined;
-  /** The other links pasted that lead to this same download. */
-  repeats: ReadonlyArray<string>;
+  n: number;
   /** The side pane shows it. */
   on: boolean;
-  /** Takes the link out; none where ticks stand for it. */
-  remove: ((a: Action) => void) | undefined;
-  choose: (() => void) | undefined;
+  /** On a list's row: what Download takes of it, which opens its choosing. */
+  takes: string | undefined;
+  /** The profiles it may take, where each link has its own; none while one serves all. */
+  profiles: ReadonlyArray<{ readonly value: string; readonly label: string }> | undefined;
+  /** What the core says a new add of the link would repeat, under its status. */
+  verdict: Verdict | undefined;
+  /** What the link names before its look-up says, which words the look-up. */
+  kind: NamedKind;
+  does: RowDoes;
 }) {
   const x = useText();
   const statusText = useStatusText();
   const says: Verdict | undefined =
     t.continues === undefined ? verdict : { _tag: "continues", task: t.continues };
-  const st = statusOf(t);
+  const st = statusOf(useHeldNow(t));
   const title = titleOf(t);
   const status = statusText(st);
-  const statusId = useId();
   // A link's look-up on its way, in line or running, with nothing of it known yet.
   // A look-up whose site has stopped answering says so, as any wait does.
   const searching = looksUp(t) && st.key !== "status.quiet";
   const lookedUp = st.key === "status.lookedUp";
-  const remove = send ? t.actions.find((a) => a.code === "remove") : undefined;
   const q = questionOf(t);
   // A looked-up list says its kind, who made it and how many it holds, and how many of them
   // the library has already, before anything is asked.
@@ -175,32 +198,26 @@ export function PasteRow({
           all: total !== undefined && total > 0 && had >= total ? "yes" : "no",
         });
   // The question it asks opens in the side pane from here.
-  const asks = choose !== undefined && q !== undefined && !q.pending;
+  const asks = q !== undefined && !q.pending;
+  const ticked = !t.unticked;
+  const turn = t.actions.find((a) => a.code === (ticked ? "untick" : "tick"));
   return (
-    <li
-      aria-current={on || undefined}
-      className={cn(
-        "flex flex-col text-sm",
-        on &&
-          "bg-primary/15 ring-1 ring-primary/40 ring-inset first:rounded-t-[9px] last:rounded-b-[9px]",
-      )}
+    <div
+      data-key={t.ref.id}
+      className={cn("text-sm", on && "bg-primary/15 ring-1 ring-primary/40 ring-inset")}
     >
       {/* Its controls go on a line of their own under the title where both don't fit, as on a
           phone, so the title and its status keep the row's width; there they wrap, at its end. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5">
-        {tick ? (
-          <Checkbox
-            checked={tick.on}
-            disabled={tick.turn === undefined}
-            onCheckedChange={() => tick.turn?.()}
-            aria-label={x.t(tick.on ? "pastePane.untickOne" : "pastePane.tickOne", { link: title })}
-          />
-        ) : null}
-        {n !== undefined ? (
-          <span className="w-5 shrink-0 text-end text-xs text-muted-foreground tabular-nums">
-            {x.number(n)}
-          </span>
-        ) : null}
+        <Checkbox
+          checked={ticked}
+          disabled={turn === undefined}
+          onCheckedChange={() => turn && does.run(turn)}
+          aria-label={x.t(ticked ? "pastePane.untickOne" : "pastePane.tickOne", { link: title })}
+        />
+        <span className="w-5 shrink-0 text-end text-xs text-muted-foreground tabular-nums">
+          {x.number(n)}
+        </span>
         {listed ? (
           <div
             className="relative grid h-10 w-16 shrink-0 place-items-center rounded-md bg-muted"
@@ -231,14 +248,14 @@ export function PasteRow({
           {searching ? (
             <span className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
               <Spinner className="mt-px size-3.5 shrink-0" aria-hidden />
-              <bdi dir={x.dir} id={statusId} className="min-w-0 [overflow-wrap:anywhere]">
-                {x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
+              <bdi dir={x.dir} className="min-w-0 [overflow-wrap:anywhere]">
+                {x.t("add.lookingUpKind", { kind: lookedUpKind(t, kind) })}
               </bdi>
             </span>
           ) : lookedUp ? (
             // A looked-up list says what it holds on its facts line; a video, who made it.
             <span className="block text-xs [overflow-wrap:anywhere] text-muted-foreground">
-              <bdi dir={x.dir} id={statusId} className={facts ? "sr-only" : undefined}>
+              <bdi dir={x.dir} className={facts ? "sr-only" : undefined}>
                 {facts || !t.summary?.by ? status : x.joined([t.summary.by, status])}
                 {/* Its length shows only on its picture, which screen readers skip. */}
                 {!facts && t.summary?.duration ? (
@@ -258,7 +275,7 @@ export function PasteRow({
                   st.tone === "failed" && "text-destructive",
                 )}
               >
-                <bdi id={statusId}>{status}</bdi>
+                <bdi>{status}</bdi>
               </span>
             </span>
           )}
@@ -276,15 +293,24 @@ export function PasteRow({
           ) : null}
           {says ? (
             <span className="mt-0.5 flex text-xs text-muted-foreground">
-              <VerdictNote v={says} show={show} />
+              <VerdictNote v={says} show={does.show} />
             </span>
           ) : null}
         </span>
         <span className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-3 empty:hidden">
-          {extra}
-          {door && !on ? (
-            <Button size="xs" variant="outline" aria-label={door.name} onClick={door.open}>
-              {door.label}
+          <RowControls t={t} title={title} profiles={profiles} does={does} />
+          {takes !== undefined && !on ? (
+            <Button
+              size="xs"
+              variant="outline"
+              aria-label={x.t("pastePane.doorName", {
+                kind: listKindOf(t),
+                title,
+                figure: takes,
+              })}
+              onClick={() => does.choose(t.ref.id)}
+            >
+              {takes}
               <ChevronRight className="rtl:-scale-x-100" aria-hidden />
             </Button>
           ) : asks && !on ? (
@@ -292,43 +318,89 @@ export function PasteRow({
               size="xs"
               variant="outline"
               aria-label={x.t("add.chooseOne", { link: title })}
-              onClick={choose}
+              onClick={() => does.choose(t.ref.id)}
             >
               {x.t("add.choose")}
             </Button>
           ) : null}
-          {remove && send ? (
-            // Its hint and description carry the row's title and status in
-            // full, which a narrow row cuts and nothing else on it takes focus to show.
-            <Hinted
-              hint={x.t("add.removeHint", { link: title, status })}
-              render={
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label={x.t("add.removeLink", { link: title })}
-                  aria-describedby={statusId}
-                  onClick={() => send(remove)}
-                />
-              }
-            >
-              <X aria-hidden />
-            </Hinted>
-          ) : null}
         </span>
       </div>
-      {/* Under the title, in full: nothing on the row takes focus to show a cut link. */}
-      {repeats.map((link, n) => (
-        <p
-          key={n}
-          className="flex items-start gap-1.5 ps-22 pe-3 pb-1.5 text-xs text-muted-foreground"
+    </div>
+  );
+}
+
+// A row's own controls before its door: the way past a held link's wait, its profile where each
+// has its own, and Just this video of a video in a list.
+function RowControls({
+  t,
+  title,
+  profiles,
+  does,
+}: {
+  t: Task;
+  title: string;
+  profiles: ReadonlyArray<{ readonly value: string; readonly label: string }> | undefined;
+  does: RowDoes;
+}) {
+  const x = useText();
+  const actionText = useActionText();
+  // The way past a held look-up's wait, past which the look-up goes on by itself; with none to
+  // press first, See why, which opens its details.
+  const fixIt = lineFixOf(t);
+  const inList = t.summary?.named !== undefined;
+  return (
+    <>
+      {fixIt ? (
+        <Button size="xs" variant="outline" onClick={() => does.run(fixIt, "hold")}>
+          {actionText(fixIt)}
+        </Button>
+      ) : stuckOf(t)?.trying === false ? (
+        <Button size="xs" variant="outline" onClick={() => does.choose(t.ref.id)}>
+          {x.t("queue.seeWhy")}
+        </Button>
+      ) : null}
+      {profiles ? (
+        <Select
+          value={t.readsProfile}
+          onValueChange={(v) => v !== null && v !== t.readsProfile && does.edit(t, { profile: v })}
+          items={profiles}
         >
-          <CopyCheck className="mt-px size-3.5 shrink-0" aria-hidden />
-          <bdi dir={x.dir} className="min-w-0 [overflow-wrap:anywhere]">
-            {x.t("add.alsoAs", { link })}
-          </bdi>
-        </p>
-      ))}
-    </li>
+          <SelectTrigger
+            size="sm"
+            className="w-32 text-xs"
+            aria-label={x.t("pastePane.rowProfile", { title })}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {profiles.map((p) => (
+              <SelectItem key={p.value} value={p.value}>
+                <bdi>{p.label}</bdi>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
+      {inList ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={x.t("pastePane.rowMore", { title })}
+              />
+            }
+          >
+            <ChevronDown aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => does.edit(t, { choices: { itemOrList: "item" } })}>
+              {x.t("pastePane.justThisVideo")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </>
   );
 }

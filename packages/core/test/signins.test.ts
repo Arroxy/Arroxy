@@ -2,10 +2,11 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { backup, DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "@effect/vitest";
-import { Deferred, Effect, Exit, Fiber, Stream } from "effect";
+import { Deferred, Effect, Exit, Fiber, Logger, Stream } from "effect";
 import { TestClock } from "effect/testing";
-import { openDatabase } from "../src/db.ts";
+import { type Erasing, makeErase } from "../src/erase.ts";
 import { type Change, makeHub } from "../src/hub.ts";
 import {
   type BrowserRead,
@@ -17,18 +18,23 @@ import {
   type Mode,
 } from "../src/signins.ts";
 import { makeFiles, Offline } from "../src/files.ts";
+import { openFresh } from "./fresh.ts";
 import type { BrowserProfile } from "@arroxy/engine-ytdlp/ytdlp";
 import { rules } from "./rules.ts";
 
 // Sign-ins over a temp data folder, on settings the test sets, with a
 // browser whose read the test sets.  `make` starts another over the same
 // database, as the next daemon would.
-const setup = Effect.gen(function* () {
+// `from`: puts into the data folder what it holds as the core opens it, and has
+// what is deleted leave the disk, as the daemon does.  That needs a live clock:
+// it holds the database for moments, which a write waits out.
+const setupOn = Effect.fn(function* (from?: (dir: string) => Promise<unknown>) {
   const dir = yield* Effect.acquireRelease(
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-signins-"))),
     (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  if (from !== undefined) yield* Effect.promise(() => from(dir));
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   const set: {
     mode?: Mode;
@@ -104,7 +110,18 @@ const setup = Effect.gen(function* () {
       ? Effect.fail(new Offline({ path: p }))
       : Effect.tryPromise({ try: () => call(() => {}), catch: (e) => e }),
   );
+  // Ends once nothing is owed: the file that says what is goes with the last of it.
+  const erased = Effect.callback<void>((resume) => {
+    const look = () => {
+      if (!fs.existsSync(path.join(dir, "erase-owed"))) resume(Effect.void);
+    };
+    const watcher = fs.watch(dir, look);
+    look();
+    return Effect.sync(() => watcher.close());
+  });
+  const erasing: Erasing = from === undefined ? (deletion) => deletion : yield* makeErase(dir);
   const make = makeSignIns({
+    erasing,
     sql: db.sql,
     hub,
     settings: {
@@ -244,10 +261,12 @@ const setup = Effect.gen(function* () {
     refused,
     signIns,
     make,
+    erased,
     push,
     pushSet,
   };
 });
+const setup = setupOn();
 
 const yt = (name: string, value: string): Omit<Cookie, "expires"> => ({
   name,
@@ -259,6 +278,43 @@ const sourceOf = (s: {
   readonly _tag: string;
   readonly credential?: { readonly source: string };
 }) => (s._tag === "signed_in" ? s.credential?.source : s._tag);
+
+// Bug: one look that failed ended the looks until the next start, and what
+// it couldn't store was never told.
+it.effect(
+  "a new sign-in the database couldn't store at one look, as on a full disk, is told at a look after it",
+  () => {
+    const refused = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
+      const { dir, sql, set, signIns, hub, published } = yield* setup;
+      const file = path.join(dir, "cookies.txt");
+      fs.writeFileSync(file, cookiesTxt([]));
+      set.cookiesFile = file;
+      yield* signIns.settingsChanged;
+      yield* sql`CREATE TRIGGER full BEFORE INSERT ON signins_sites
+        BEGIN SELECT RAISE(ABORT, 'disk full'); END`;
+      fs.writeFileSync(file, cookiesTxt([yt("SID", "from-file")]));
+      yield* TestClock.adjust("1 minute");
+      yield* Deferred.await(refused);
+      yield* sql`DROP TRIGGER full`;
+      const from = hub.current();
+      const told = yield* Effect.forkChild(published(from));
+      yield* TestClock.adjust("1 minute");
+      expect(yield* Fiber.join(told)).toMatchObject({
+        value: { change: { type: "signin", key: "youtube" } },
+      });
+    }).pipe(
+      Effect.provide(
+        Logger.layer([
+          Logger.make((o) => {
+            if (String(o.message).includes("looking at the sign-ins"))
+              Deferred.doneUnsafe(refused, Exit.void);
+          }),
+        ]),
+      ),
+    );
+  },
+);
 
 it.effect("keeps a cookies.txt file's sign-in while its drive doesn't answer", () =>
   Effect.gen(function* () {
@@ -776,6 +832,21 @@ it.effect(
     }),
 );
 
+it.effect(
+  "a site whose session cookies Arroxy doesn't know says its cookies may be a visit's alone, calling no one signed in, and offers Sign in and Remove",
+  () =>
+    Effect.gen(function* () {
+      const { signIns, pushSet } = yield* setup;
+      yield* pushSet({}, "explore", [yt("SID", "v"), cookie("sid", ".example.org")]);
+      expect(yield* signIns.record("youtube")).not.toHaveProperty("maybeVisit");
+      const visited = yield* signIns.record("example.org");
+      expect(visited).toMatchObject({ state: "signed_in", source: "explore", maybeVisit: true });
+      expect(visited.message).not.toMatch(/^Signed in/);
+      const offers = (visited.actions as ReadonlyArray<{ code: string }>).map((a) => a.code);
+      expect([offers[0], offers.at(-1)]).toEqual(["sign_in", "remove"]);
+    }),
+);
+
 it.effect("a sign-in's mode edit refuses a stale revision; a push never does", () =>
   Effect.gen(function* () {
     const { signIns, push } = yield* setup;
@@ -993,6 +1064,49 @@ it.effect(
       // A clear is published where the sign-in's state stays as it was.
       yield* signIns.write("youtube", { mode: "file" }, undefined, false, () => ({}), true);
       expect(yield* publishes(signIns.remove("youtube", false))).toEqual(["signin:youtube"]);
+    }),
+);
+
+// A data folder of 1.2.0, which only freed what it deleted: a site's cookies
+// since, some in pages another table's rows took, and in a copy.
+const from120 = async (dir: string) => {
+  const file = path.join(dir, "arroxy.db");
+  fs.copyFileSync(path.join(import.meta.dirname, "captured/databases/1.2.0.db"), file);
+  fs.mkdirSync(path.join(dir, "backups"));
+  const old = new DatabaseSync(file);
+  const jar = (value: string) => JSON.stringify([yt("SID", value)]);
+  old.exec(`PRAGMA secure_delete = OFF;
+    INSERT INTO signins_pushed VALUES ('explore', '${jar("LEAVES-in-its-page")}', NULL, 1);
+    UPDATE signins_pushed SET cookies = '${jar("LEAVES-in-free-pages".repeat(20_000))}';
+    UPDATE signins_pushed SET cookies = '${jar("LEAVES-as-well")}';
+    CREATE TABLE since (x);
+    INSERT INTO since WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n
+      WHERE i < 60) SELECT hex(zeroblob(1200)) FROM n;`);
+  await backup(old, path.join(dir, "backups", "arroxy-schema-9.db"));
+  old.exec("DELETE FROM signins_pushed");
+  old.close();
+};
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
+it.live.each(["here", "in Explore"])(
+  "signing out %s leaves a site's cookies nowhere in the data folder, those an earlier version left and its copies' included, and keeps every other site's",
+  (where) =>
+    Effect.gen(function* () {
+      const { dir, signIns, pushSet, erased } = yield* setupOn(from120);
+      const insta = { ...cookie("sessionid", ".instagram.com"), value: "STAYS" };
+      const visitor = yt("VISITOR_INFO1_LIVE", "STAYS");
+      yield* pushSet({}, "explore", [yt("SID", "LEAVES-now"), visitor, insta]);
+      const holding = (word: string) =>
+        fs
+          .readdirSync(dir, { recursive: true, encoding: "utf8" })
+          .filter((f) => fs.statSync(path.join(dir, f)).isFile())
+          .filter((f) => fs.readFileSync(path.join(dir, f)).includes(word));
+      yield* where === "here"
+        ? signIns.remove("youtube", false)
+        : pushSet({}, "explore", [visitor, insta]);
+      yield* erased;
+      expect(holding("LEAVES")).toEqual([]);
+      expect(holding("STAYS")).toContain("arroxy.db");
+      expect(sourceOf(yield* signIns.credential("instagram"))).toBe("explore");
     }),
 );
 

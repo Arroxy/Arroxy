@@ -11,6 +11,7 @@ import { actsUnder, unaskedActsUnder } from "@arroxy/client/question";
 import { arroxys, isAccepted, perInput } from "./choices";
 import type { Task } from "../store";
 import { questionOf } from "./task";
+import { insideSwitch, whereOf, whereRow } from "./subtitlesWhere.ts";
 
 type Question = NonNullable<ReturnType<typeof questionOf>>;
 export type Prompt = Question["prompts"][number];
@@ -34,7 +35,8 @@ const placeOf = (prompts: ReadonlyArray<Prompt>, choice: string) =>
 
 /**
  * What the draft gives a choice: its pick, and subtitles as files where
- * languages are picked and neither switch is, as the core reads such an answer.
+ * languages are picked and neither switch is, or is on as the core
+ * preselected it, as the core reads such an answer.
  */
 export const pickedIn =
   (prompts: ReadonlyArray<Prompt>, picks: Drafted) =>
@@ -44,7 +46,10 @@ export const pickedIn =
     return choice === "extras.subtitles" &&
       named !== undefined &&
       !same(named, []) &&
-      ![...switches].some((k) => of(k) !== undefined)
+      ![...switches].some((k) => {
+        const p = prompts[placeOf(prompts, k)];
+        return of(k) !== undefined || (p?._tag === "choice" && p.preselected === true);
+      })
       ? { value: true }
       : of(choice);
   };
@@ -97,38 +102,74 @@ export const savedChoices = (q: Question): Drafted =>
   });
 
 /**
- * A task's resolved choices under its open question's answer as it stands,
- * its saved answer where it has one, else its preselections, read by the
- * question's own terms (`acts`, `actsUnasked`), never a plan of the answer:
- * an asked choice holds its saved pick, as the person's; a choice the
- * question asks or its terms name acts as that answer says, so the core's
- * `inactive`, which it gives under the preselection, goes where the answer
- * makes it act, and Arroxy's own value that it doesn't make act leaves, as a plan leaves a choice that doesn't
- * act, while a value someone set stays theirs (`arroxys`). With no question
- * open, the task's own.
+ * A task's resolved choices under its open question's answer as it stands: its
+ * saved answer, else its preselections; with no question open, the task's own;
+ * undefined until the task is whole. It is read by the question's own terms
+ * (`acts`, `actsUnasked`), never by a plan of the answer.
+ *
+ * An asked choice holds its saved pick, as the person's. The core gives its
+ * `inactive` under the preselection, so a choice the answer makes act loses
+ * it. One the answer leaves no use for goes where its value is Arroxy's own
+ * (`arroxys`), as a plan leaves it out; a value someone set stays theirs, and
+ * the subtitles stay to say they are off, as in a plan. The same task gives
+ * the same object, so a paste of thousands reads each once.
  */
 export const resolvedNow = (t: Task): Task["resolved"] => {
+  const known = readNow.get(t);
+  if (known !== undefined) return known;
+  const now = readResolved(t);
+  readNow.set(t, now);
+  return now;
+};
+
+const readNow = new WeakMap<Task, Task["resolved"]>();
+
+const readResolved = (t: Task): Task["resolved"] => {
   const q = questionOf(t);
-  if (q === undefined) return t.resolved;
+  if (q === undefined || t.resolved === undefined) return t.resolved;
   const picks = savedChoices(q);
   const at = (k: string) => q.prompts.findIndex((p) => p._tag === "choice" && p.choice === k);
   type Row = {
     readonly value?: unknown;
     readonly source?: string;
     readonly inactive?: unknown;
-    readonly subtitles?: { readonly value?: unknown };
+    readonly subtitles?: {
+      readonly value?: unknown;
+      readonly where?: { readonly value?: unknown };
+    };
+  };
+  // Where subtitles that come go under the answer: each switch as picked, else as preselected,
+  // else as a layer sets it; files where neither is on, as the core puts languages named alone.
+  const goTo = () => {
+    const rowOf = (k: string) => (t.resolved as { readonly [k: string]: Row | undefined })[k];
+    const on = (k: string) => {
+      const p = q.prompts[at(k)];
+      const pick = picks[at(k)];
+      if (pick !== undefined) return pick.value === true;
+      return p?._tag === "choice"
+        ? p.preselected === true
+        : rowOf(k)?.value === true && !arroxys(rowOf(k));
+    };
+    // Subtitles that are all the download makes go nowhere else.
+    const p = q.prompts[at("kind")];
+    const kind =
+      picks[at("kind")]?.value ?? (p?._tag === "choice" ? p.preselected : rowOf("kind")?.value);
+    return kind === "subtitles" || kind === "transcript"
+      ? undefined
+      : (whereOf(on(whereRow), on(insideSwitch)) ?? "files");
   };
   // What the subtitles come to under the answer, in place of the core's word under the preselection.
-  const come = (row: Row, on: boolean): Row =>
-    row.subtitles === undefined
-      ? row
-      : {
-          ...row,
-          subtitles: {
-            ...row.subtitles,
-            value: on && !same(row.value, []) ? row.value : "off",
-          },
-        };
+  const come = (row: Row, on: boolean): Row => {
+    if (row.subtitles === undefined) return row;
+    const { where: was, ...subtitles } = row.subtitles;
+    if (!on || same(row.value, [])) return { ...row, subtitles: { ...subtitles, value: "off" } };
+    const to = goTo();
+    const where =
+      to === undefined || to === was?.value
+        ? was
+        : { value: to, layer: "task", source: "set", ...(was && { beneath: was }) };
+    return { ...row, subtitles: { ...subtitles, value: row.value, ...(where && { where }) } };
+  };
   const now = (k: string, r: Row): Row | undefined => {
     const i = at(k);
     // A saved pick is the person's answer, which Download writes to the task's own layer.
@@ -139,7 +180,8 @@ export const resolvedNow = (t: Task): Task["resolved"] => {
       const { inactive: _, ...acting } = row;
       return come(acting, true);
     }
-    return arroxys(row) ? undefined : come(row, false);
+    // The subtitles' row stays, as in a plan: it says they are off.
+    return arroxys(row) && row.subtitles === undefined ? undefined : come(row, false);
   };
   return Object.fromEntries(
     Object.entries(t.resolved).flatMap(([k, r]) => {

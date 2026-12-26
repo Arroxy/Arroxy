@@ -4,10 +4,10 @@
 // will see it, scaled down: pasted into the add bar, read, its row arriving
 // under Downloading, filling, and on finishing standing under Today.  The
 // window is drawn by its own parts (the sidebar, the add bar, the chips, the
-// rows, the empty list), fed a scripted, read-only state, so it changes
-// when they do: nothing is sent to the core but what the sidebar reads, no
-// key reaches it, and nothing is copied or added.  The browser, the link, the title and the sizes are the
-// demo's own.
+// rows), fed a scripted, read-only state, so it changes when they do: nothing
+// is sent to the core but what the sidebar reads, no key reaches it, and
+// nothing is copied or added.  The browser, the link, the title and the sizes
+// are the demo's own.
 //
 // One 10 s loop, stepped by a timer, only while this screen shows (DESIGN.md,
 // Motion); with the system's reduced motion the finished frame alone shows.
@@ -33,7 +33,6 @@ import { AddCard } from "@/screens/queue/AddCard";
 import { DownloadTile, RowTile } from "@/screens/queue/AddTiles";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
 import { DownloadsBar } from "@/screens/queue/DownloadsBar";
-import { NoDownloads } from "@/screens/queue/QueueScreen";
 import { ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
 import { type Action, type Task, useStore } from "@/store";
 import { everything } from "@/view/downloads";
@@ -86,28 +85,32 @@ const task = (video: Video, own: Own): Task =>
 const SIZE = 12_000_000;
 
 /**
- * The window the demonstration draws, in its own pixels, before it is
- * scaled to fit: a small window's width, so its parts lay out as they do
- * there, and a height cut so the screen's column holds it.
+ * The width of the window the demonstration draws, in its own pixels, before
+ * it is scaled to fit: a small window's, so its parts lay out as they do
+ * there, and wider where larger words widen the sidebar, so the chips beside
+ * it keep to one line in every language.  It is as high as its sidebar's
+ * entries and the gaps between them, which leaves room for the one download
+ * beside them and none to stand empty: what else Done says has to show below
+ * it in the window the app opens with.
  */
-const WINDOW = { width: 880, height: 560 };
+const widthOf = (sidebar: string) => Math.max(880, parseFloat(sidebar) * 16 + 660);
 
 /** What the queue offers of every download while it goes. */
 const PAUSE = { code: "pause_downloads" } as unknown as Action;
 
-/** The scale that fits `WINDOW` to the width of the element `ref` holds. */
-function useFit() {
+/** The scale that fits `width` to the width of the element `ref` holds. */
+function useFit(width: number) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fit = () => setScale(el.clientWidth / WINDOW.width);
+    const fit = () => setScale(el.clientWidth / width);
     fit();
     const watch = new ResizeObserver(fit);
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
+  }, [width]);
   return [ref, scale] as const;
 }
 
@@ -117,7 +120,9 @@ export function DoneDemo() {
   const x = useText();
   const s = useStore();
   const t = useScript();
-  const [fit, scale] = useFit();
+  const sidebar = sidebarWidth(s.prefs.textSize);
+  const width = widthOf(sidebar);
+  const [fit, scale] = useFit(width);
   const title = x.t("firstStart.demo.title");
   const video: Video = {
     name: title,
@@ -173,7 +178,7 @@ export function DoneDemo() {
     onSelect: none,
   });
   return (
-    <div className="flex w-full flex-col gap-3" aria-hidden inert>
+    <div className="flex w-full flex-col gap-5" aria-hidden inert>
       {/* The browser the link is copied from: its tab on the video's page and its address bar, left to right in every language, as an address reads. */}
       <div className="flex flex-col overflow-hidden rounded-xl border bg-muted/50" dir="ltr">
         <div className="flex items-end gap-2 px-3 pt-2">
@@ -203,24 +208,20 @@ export function DoneDemo() {
         </div>
       </div>
       {/* Arroxy's window, scaled to the column's width. */}
-      <div
-        ref={fit}
-        className="relative overflow-hidden rounded-xl border bg-background shadow-sm"
-        style={{ height: WINDOW.height * scale }}
-      >
-        <div style={{ width: WINDOW.width, height: WINDOW.height, zoom: scale }}>
+      <div ref={fit} className="overflow-hidden rounded-xl border bg-background shadow-sm">
+        <div style={{ width, zoom: scale }}>
           <NoCommands>
             <SidebarProvider
               noSheet
               open
-              className="h-full min-h-0"
-              style={{ "--sidebar-width": sidebarWidth(s.prefs.textSize) } as React.CSSProperties}
+              className="min-h-0"
+              style={{ "--sidebar-width": sidebar } as React.CSSProperties}
             >
               <Sidebar
                 side={x.dir === "rtl" ? "right" : "left"}
                 collapsible="none"
                 aria-label={x.t("app.name")}
-                className="border-e"
+                className="gap-3 border-e"
               >
                 <ScreensNav screen="queue" at={{}} go={none} needs={0} />
                 <SidebarFooter>
@@ -230,117 +231,110 @@ export function DoneDemo() {
                   </SidebarMenu>
                 </SidebarFooter>
               </Sidebar>
-              {/* A div where the app's frame has its main: this one is drawn inside first start's. */}
-              <div
-                data-slot="sidebar-inset"
-                className="relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-background"
-              >
-                <ScreenBar title={x.t("nav.queue")} />
-                <AddFrame
-                  field={
-                    <LinkField
-                      readOnly
-                      tabIndex={-1}
-                      rows={1}
-                      value={shown === "reading" || shown === "pasted" ? LINK : ""}
-                      placeholder={x.t("add.placeholder")}
-                      onChange={none}
-                    />
-                  }
-                  trailing={
-                    <>
-                      {pasting ? <KeysPill keys="Mod+V" /> : null}
-                      <PasteButton onClick={none} />
-                    </>
-                  }
-                >
-                  {shown === "reading" || shown === "pasted" ? (
-                    <AddCard
-                      t={shown === "pasted" ? lookedUp : undefined}
-                      link={LINK}
-                      kind={undefined}
-                      verdict={undefined}
-                      show={() => {}}
-                    />
-                  ) : null}
-                  <TilesRow
-                    tiles={
-                      <DownloadTile
-                        title={x.t("add.bar.download")}
-                        hint={downloadHint(x.t, activeProfileOf(s.profiles, s.prefs.activeProfile))}
-                        main
-                        disabled={shown !== "reading" && shown !== "pasted"}
-                        onClick={none}
-                        more={x.t("add.bar.more", { tile: x.t("add.bar.download") })}
-                        menu={() => null}
-                      />
-                    }
-                    profile={
-                      <QuickSettings
-                        card
-                        saving={false}
-                        values={{}}
+              {/* A div where the app's frame has its main: this one is drawn inside first start's.
+                  Out of the flow, so the steps, each of its own height, never move the window's foot. */}
+              <div data-slot="sidebar-inset" className="relative min-w-0 flex-1">
+                <div className="absolute inset-0 flex flex-col overflow-hidden bg-background">
+                  <ScreenBar title={x.t("nav.queue")} />
+                  <AddFrame
+                    field={
+                      <LinkField
+                        readOnly
+                        tabIndex={-1}
+                        rows={1}
+                        value={shown === "reading" || shown === "pasted" ? LINK : ""}
+                        placeholder={x.t("add.placeholder")}
                         onChange={none}
-                        resolved={undefined}
-                        folders={1}
-                        saves={[]}
-                        downloads={1}
-                        profile={{
-                          line: profileLine([], s.sites, s.allSignIns),
-                          enabled: false,
-                          onPick: none,
-                          onRemember: none,
-                          onForget: none,
-                          onSite: none,
-                        }}
-                        onAllChoices={none}
-                        onPicker={none}
                       />
                     }
-                  />
-                  <AddFoot>
-                    <RowTile
-                      icon={SlidersHorizontal}
-                      title={x.t("add.bar.chooseFirst")}
-                      hint={x.t("add.bar.chooseFirstHint")}
-                      disabled={shown !== "reading" && shown !== "pasted"}
+                    trailing={
+                      <>
+                        {pasting ? <KeysPill keys="Mod+V" /> : null}
+                        <PasteButton onClick={none} />
+                      </>
+                    }
+                  >
+                    {shown === "reading" || shown === "pasted" ? (
+                      <AddCard
+                        t={shown === "pasted" ? lookedUp : undefined}
+                        link={LINK}
+                        kind={undefined}
+                        verdict={undefined}
+                        show={() => {}}
+                      />
+                    ) : null}
+                    <TilesRow
+                      tiles={
+                        <DownloadTile
+                          title={x.t("add.bar.download")}
+                          hint={downloadHint(
+                            x.t,
+                            activeProfileOf(s.profiles, s.prefs.activeProfile),
+                          )}
+                          main
+                          disabled={shown !== "reading" && shown !== "pasted"}
+                          onClick={none}
+                          more={x.t("add.bar.more", { tile: x.t("add.bar.download") })}
+                          menu={() => null}
+                        />
+                      }
+                      profile={
+                        <QuickSettings
+                          card
+                          saving={false}
+                          values={{}}
+                          onChange={none}
+                          resolved={undefined}
+                          folders={1}
+                          saves={[]}
+                          downloads={1}
+                          profile={{
+                            line: profileLine([]),
+                            onPick: none,
+                            onBack: none,
+                            onKeep: none,
+                            onSite: none,
+                          }}
+                          onAllChoices={none}
+                          onPicker={none}
+                        />
+                      }
                     />
-                    <RowTile
-                      icon={ClipboardList}
-                      title={x.t("several.button")}
-                      hint={x.t("several.buttonHint")}
-                    />
-                  </AddFoot>
-                </AddFrame>
-                <DownloadsBar
-                  picked={everything}
-                  onPick={none}
-                  find=""
-                  onFind={none}
-                  counts={{
-                    all: rows.length,
-                    needsYou: 0,
-                    inProgress: over ? 0 : rows.length,
-                    finished: over ? 1 : 0,
-                    cancelled: 0,
-                  }}
-                  toCome={{ tasks: [], lists: [] }}
-                  sort="ended"
-                  onSort={none}
-                  sorts
-                  actions={[PAUSE]}
-                  run={none}
-                />
-                {rows.length > 0 ? (
-                  <TaskGrid list={list} label={x.t("queue.label")} />
-                ) : (
-                  <NoDownloads
+                    <AddFoot>
+                      <RowTile
+                        icon={SlidersHorizontal}
+                        title={x.t("add.bar.chooseFirst")}
+                        hint={x.t("add.bar.chooseFirstHint")}
+                        disabled={shown !== "reading" && shown !== "pasted"}
+                      />
+                      <RowTile
+                        icon={ClipboardList}
+                        title={x.t("several.button")}
+                        hint={x.t("several.buttonHint")}
+                      />
+                    </AddFoot>
+                  </AddFrame>
+                  <DownloadsBar
                     picked={everything}
-                    refused={false}
-                    pasted={shown === "reading" || shown === "pasted" ? 1 : 0}
-                    quiet={shown === "reading"}
+                    onPick={none}
+                    find=""
+                    onFind={none}
+                    counts={{
+                      all: rows.length,
+                      needsYou: 0,
+                      inProgress: over ? 0 : rows.length,
+                      finished: over ? 1 : 0,
+                      cancelled: 0,
+                    }}
+                    toCome={{ tasks: [], lists: [] }}
+                    sort="ended"
+                    onSort={none}
+                    sorts
+                    actions={[PAUSE]}
+                    run={none}
                   />
-                )}
+                  {rows.length > 0 ? <TaskGrid list={list} label={x.t("queue.label")} /> : null}
+                </div>
               </div>
             </SidebarProvider>
           </NoCommands>

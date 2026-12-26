@@ -83,9 +83,11 @@ export interface CommandPlace {
 
 /** How a folder joins the PATH a new terminal gets, after what is there. */
 export interface PathJoin {
-  // Whether it could: false for a shell whose startup file it can't edit.
+  // Whether it could: false for a shell whose startup file it can't edit, or
+  // a user's PATH Windows doesn't let it change.
   readonly add: (folder: string) => Promise<boolean>;
-  // Takes back only what `add` did.
+  // Takes back only what `add` did; what it can't change stays, an entry for
+  // a folder the command is no longer in.
   readonly remove: (folder: string) => Promise<void>;
   // At each start: puts back what `add` did where something took it away,
   // such as a dotfile manager rewriting the startup file.
@@ -823,7 +825,11 @@ export interface UserPath {
   readonly write: (value: string) => Promise<void>;
 }
 
-/** Joins a folder at the end of the user's PATH; every other entry stays as written. */
+/**
+ * Joins a folder at the end of the user's PATH; every other entry stays as
+ * written.  A read or a write that fails is logged and leaves the PATH as it
+ * is, as on a company's PC whose rules keep PowerShell from .NET.
+ */
 export const userPathJoin = (userPath: UserPath): PathJoin => {
   // Nothing else rewrites the user's PATH as a dotfile manager rewrites a
   // startup file, so a start puts nothing back.
@@ -838,22 +844,32 @@ export const userPathJoin = (userPath: UserPath): PathJoin => {
       .toLowerCase();
   return {
     add: async (folder) => {
-      const value = await userPath.read();
-      if (!value.split(";").some((e) => same(e, folder)))
-        await userPath.write(
-          value === "" || value.endsWith(";") ? value + folder : `${value};${folder}`,
-        );
-      return true;
+      try {
+        const value = await userPath.read();
+        if (!value.split(";").some((e) => same(e, folder)))
+          await userPath.write(
+            value === "" || value.endsWith(";") ? value + folder : `${value};${folder}`,
+          );
+        return true;
+      } catch (e) {
+        console.error("The user's PATH wasn't added to:", e);
+        return false;
+      }
     },
     remove: async (folder) => {
-      const value = await userPath.read();
-      if (value.split(";").some((e) => same(e, folder)))
-        await userPath.write(
-          value
-            .split(";")
-            .filter((e) => !same(e, folder))
-            .join(";"),
-        );
+      try {
+        const value = await userPath.read();
+        if (value.split(";").some((e) => same(e, folder)))
+          await userPath.write(
+            value
+              .split(";")
+              .filter((e) => !same(e, folder))
+              .join(";"),
+          );
+      } catch (e) {
+        // The folder stays on the PATH, with nothing of the app's in it.
+        console.error("The arroxy command's folder stays on the user's PATH:", e);
+      }
     },
     restore: async () => {},
   };

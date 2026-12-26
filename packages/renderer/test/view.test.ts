@@ -297,6 +297,25 @@ describe("a task's status line", () => {
       key: "status.pass.convert_picture",
     },
     {
+      what: "the picture's second conversion, for a smaller file",
+      t: () =>
+        task(
+          { _tag: "active" },
+          [
+            {
+              id: "s1",
+              kind: "pass",
+              op: "convert_picture",
+              state: "running",
+              outputs: [],
+              secondRun: true,
+            },
+          ],
+          true,
+        ),
+      key: "status.convertingAgain",
+    },
+    {
       what: "a made file whose folder's drive gives no answer",
       t: () =>
         task(
@@ -821,7 +840,7 @@ it("a step, a pass, a state and an output a newer core adds read in general word
     stepStateText(t, "done"),
     stepStateText(t, "throttled"),
     outputText(t, "subtitles", "French"),
-    outputText(t, "lyrics", ""),
+    outputText(t, "storyboard", ""),
     outputStateText(t, "delivered"),
     outputStateText(t, "uploaded"),
   ]).toEqual([

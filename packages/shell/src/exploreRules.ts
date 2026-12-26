@@ -15,11 +15,12 @@ import type { WriteReport } from "@arroxy/contract/calls";
 import type { Read } from "@arroxy/contract/codec";
 import { readProxyAddress } from "@arroxy/core/proxyAddress";
 import type { SignInRecord } from "@arroxy/contract/records";
-import type {
-  Bounds,
-  ExploreCookie,
-  ExploreCookieId,
-  ExploreProblem,
+import {
+  type Bounds,
+  type ExploreCookie,
+  type ExploreCookieId,
+  type ExploreProblem,
+  zoomOf,
 } from "@arroxy/client/explore";
 
 /** A cookie as Electron's session holds it. */
@@ -168,13 +169,9 @@ export const cookiesToTake = (
     }));
 };
 
-/** The sizes Explore shows its pages at, in percent. */
-export const zooms: ReadonlyArray<number> = [50, 67, 80, 90, 100, 110, 125, 150, 175, 200];
-
 /**
- * How old Arroxy's Explore was set up, as this one keeps it, the nearest of
- * its own `zooms` for a size it lacks: only what isn't in `kept`, since
- * whatever was set here is newer.
+ * How old Arroxy's Explore was set up, as this one keeps it: only what isn't
+ * in `kept`, since whatever was set here is newer.
  */
 export const settingsToTake = (
   old: OldExploreSettings,
@@ -187,13 +184,7 @@ export const settingsToTake = (
   const { adBlock, zoom, lastPage: url } = old;
   return {
     ...(adBlock === undefined || kept.adBlock !== undefined ? {} : { adBlock }),
-    ...(zoom === undefined || kept.pageZoom !== undefined
-      ? {}
-      : {
-          pageZoom: zooms.reduce((a, b) =>
-            Math.abs(b - zoom * 100) < Math.abs(a - zoom * 100) ? b : a,
-          ),
-        }),
+    ...(zoom === undefined || kept.pageZoom !== undefined ? {} : { pageZoom: zoomOf(zoom * 100) }),
     ...(url === undefined || kept.url !== undefined ? {} : { url }),
   };
 };
@@ -239,10 +230,13 @@ export const waitsForExplore = (record: Read<typeof SignInRecord>) =>
 
 /**
  * Whether a sign-in record shows the site signed in through Explore since
- * `since` (ms): what ends a sign-in Explore was opened for.
+ * `since` (ms): what ends a sign-in Explore was opened for.  Never by
+ * cookies a visit alone may leave, since the site's page leaves them before
+ * the person has signed in.
  */
 export const signedInHere = (record: Read<typeof SignInRecord>, since: number) =>
   record.state === "signed_in" &&
+  record.maybeVisit !== true &&
   record.source === "explore" &&
   record.changed !== undefined &&
   Date.parse(record.changed) >= since;

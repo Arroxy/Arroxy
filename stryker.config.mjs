@@ -2,8 +2,8 @@
 // small wrong edits to the pure logic below and lists each one no test
 // catches.  One file, which a change writing its tests may run:
 // `pnpm mutants --mutate packages/core/src/verbs.ts`.  The whole scope runs
-// once in each release pass, or for an open item about its findings, and off
-// the Mac when a CI runner can.  A rerun after a small change:
+// about once a month, on a CI runner (.forgejo/workflows/mutants.yml), or for
+// an open item about its findings.  A rerun after a small change:
 // `pnpm mutants --incremental`.  The report is `reports/mutants/index.html`;
 // the whole scope took 31 minutes on the Mac (2026-11-11).
 //

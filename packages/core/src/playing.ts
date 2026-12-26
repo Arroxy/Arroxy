@@ -10,8 +10,9 @@ import type { Playable } from "@arroxy/engine/downloader";
 import type { DownloaderError, Fetched, Offer, Pick } from "@arroxy/engine/values";
 import { Deferred, Effect } from "effect";
 import { dataFolderFiles as files } from "./files.ts";
+import { captionText } from "./media-outputs.ts";
 import type { StepRef } from "./model.ts";
-import { playPicks } from "./play-picks.ts";
+import { type Named, playPicks } from "./play-picks.ts";
 import type { Playback } from "./playback.ts";
 import type { FetchData, OwnEnded, SiteEnded, Started } from "./sites.ts";
 import type { Micros } from "./time.ts";
@@ -22,6 +23,7 @@ export interface PlaybackPaths {
   readonly media?: string;
   readonly duration: number; // ms; 0 for a live stream
   readonly live?: true; // a live stream, its manifest moving as it goes on
+  readonly pictures?: ReadonlyArray<Named>;
   readonly captions: ReadonlyArray<{
     readonly language: string;
     readonly label: string;
@@ -379,7 +381,7 @@ export const makePlaying = (deps: PlayingDeps) => {
         _tag: "opened",
         paths: {
           ...(chosen._tag === "ladder" || chosen._tag === "listed"
-            ? { manifest: opened.paths.manifest }
+            ? { manifest: opened.paths.manifest, pictures: chosen.pictures }
             : { media: `/play/${run.id}/media/0` }),
           duration: Math.round(duration * 1000),
           ...(t.offer.live === "live" ? { live: true as const } : {}),
@@ -460,10 +462,10 @@ export const captionFetcher =
         );
         const file = fetched.find((f) => f.parts.includes(pick.parts[0]!));
         if (file === undefined) return yield* Effect.fail(none);
-        const bytes = yield* Effect.mapError(
-          files.read(path.resolve(folder, file.path)),
+        const text = yield* Effect.mapError(
+          captionText(files, path.resolve(folder, file.path)),
           () => none,
         );
-        return bytes === undefined ? yield* Effect.fail(none) : bytes.toString("utf8");
+        return text === undefined || text === "too_large" ? yield* Effect.fail(none) : text;
       }).pipe(Effect.ensuring(Effect.ignore(files.remove(folder))));
     });

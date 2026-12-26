@@ -87,7 +87,7 @@
     "contact": "Hoe we je kunnen bereiken",
     "contactPlaceholder": "E-mail of handle (optioneel)",
     "diagnostics": "Diagnostische gegevens meesturen",
-    "sites": "Je laatste downloads: {sites}",
+    "sites": "Sites die in de diagnostische gegevens worden genoemd: {sites}",
     "anotherSite": "een andere site",
     "contains": "Wat een rapport bevat",
     "hideContains": "Rapportinhoud verbergen",
@@ -262,7 +262,7 @@
     "allowed": "Ik heb het toegestaan",
     "newLead": "Twee dingen die je vorige versie van Arroxy niet had:",
     "newLeadOne": "Eén ding dat je vorige versie van Arroxy niet had:",
-    "reportsWhat": "Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Het geeft ook door hoe je het gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), de instellingen die je hebt gewijzigd en of je verzoeken van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen. De rapporten laten zien welke sites niet meer werken, zodat ze sneller worden gerepareerd. Er wordt niets verstuurd totdat je antwoordt, en je kunt later antwoorden in Downloads.",
+    "reportsWhat": "Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload, de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen. De rapporten laten zien welke sites niet meer werken, zodat ze sneller worden gerepareerd. Er wordt niets verstuurd totdat je antwoordt, en je kunt later antwoorden in Downloads.",
     "fromEarlier": "Uit je vorige versie van Arroxy",
     "reportsWait": "De vraag over gebruiksrapporten wacht in Downloads.",
     "inSettings": "Alles wat je hebt gekozen, staat in Instellingen.",
@@ -271,7 +271,13 @@
       "by": "Honingraat Studio"
     },
     "hotkeyWay": "Of druk in een willekeurige app op {keys}",
-    "hotkeyWayHint": "Arroxy downloadt de link die je hebt gekopieerd, zonder het venster te openen."
+    "hotkeyWayHint": "Arroxy downloadt de link die je hebt gekopieerd, zonder het venster te openen.",
+    "terminalWay": "Arroxy werkt ook in een terminal",
+    "terminalWayHint": "De opdracht {arroxy} is toegevoegd aan je PATH: probeer {help} in een nieuwe terminal. Je kunt de opdracht verwijderen via Instellingen › Deze computer.",
+    "soundByItself": "Muziek en podcasts worden als audio gedownload.",
+    "useOne": "Altijd één profiel gebruiken",
+    "oneProfile": "Alle links krijgen dit profiel, ook muziek en podcasts.",
+    "byLink": "Muziek en podcasts als audio"
   },
   "goBack": {
     "title": "Terug naar je vorige versie van Arroxy",
@@ -310,6 +316,7 @@
     "resizeHint": "Sleep, of gebruik de pijltoetsen; dubbelklik om te herstellen"
   },
   "common": {
+    "close": "Sluiten",
     "asksFirst": "{label}…",
     "clear": "Wissen",
     "loading": "Laden",
@@ -324,6 +331,8 @@
   "update": {
     "label": "Update",
     "how": "Zo werk je Arroxy bij",
+    "brings": "Nieuw in {version}",
+    "changelog": "Volledig overzicht van wijzigingen",
     "item": {
       "offered": "Bijwerken naar {version}",
       "downloading": "Update loopt · {percent}",
@@ -339,9 +348,12 @@
   },
   "queue": {
     "label": "Downloads",
+    "transcript": "Transcript",
     "speed": "{speed}/s",
     "pausedBanner": "Downloads zijn gepauzeerd. Er start niets totdat je ze hervat.",
     "pausedBannerStay": "{count, plural, one {# is apart gepauzeerd en blijft gepauzeerd.} other {# zijn apart gepauzeerd en blijven gepauzeerd.}}",
+    "profileRemoved": "Je profiel {profile} is verwijderd, dus je profiel is nu {now}",
+    "profileHidden": "Je profiel {profile} is verborgen, dus je profiel is nu {now}",
     "find": "Zoeken",
     "findLabel": "Een download zoeken",
     "show": "Weergeven",
@@ -360,6 +372,7 @@
     },
     "empty": {
       "all": "Plak hierboven een link om die te downloaden.",
+      "explore": "Open een video op de pagina en klik op “Downloaden”, of klik met rechts op de link ervan.",
       "pasted": "Klik op Downloaden om de geplakte links te downloaden.",
       "find": "Geen downloads gevonden.",
       "needsYou": "Geen enkele download vereist je aandacht.",
@@ -373,8 +386,9 @@
     "deselect": "Deselecteren",
     "deselectHint": "Selectie wissen (Esc)",
     "moreActions": "Meer",
+    "dropExtras": "Overslaan",
     "reachMore": "{names} en nog {count, plural, one {# andere} other {# andere}}",
-    "leftOut": "{count, plural, one {# weggelaten: een andere actie om het bestand opnieuw te maken is nog niet afgerond} other {# weggelaten: andere acties om de bestanden opnieuw te maken zijn nog niet afgerond}}",
+    "leftOut": "{count, plural, one {# weggelaten: het bestand staat al gepland om opnieuw te worden gemaakt} other {# weggelaten: de bestanden staan al gepland om opnieuw te worden gemaakt}}",
     "showEntries": "Downloads in deze lijst tonen",
     "hideEntries": "Downloads in deze lijst verbergen",
     "selectOne": "{title} selecteren",
@@ -446,13 +460,20 @@
     "folder": "Map",
     "is": {
       "finished": "Voltooid",
-      "cancelled": "Geannuleerd"
+      "cancelled": "Geannuleerd",
+      "linkStopped": "Link werkt niet meer"
+    },
+    "told": {
+      "better_signed_in": "{what, select, quality {Beter na aanmelden} original {Beter na aanmelden} other {Meer na aanmelden}}",
+      "taken_as_served": "Zonder {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {document} files {bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+      "nothing_kept": "Alles weggefilterd",
+      "entries_wrong_kind": "{count, number} overgeslagen"
     }
   },
   "done": {
     "result": {
       "not_found": "Bestanden ontbreken",
-      "offline": "Schijf niet verbonden",
+      "offline": "Schijf niet aangesloten",
       "deleted": "Bestanden verwijderd"
     },
     "filterUnit": "{count, plural, one {item} other {items}}",
@@ -470,7 +491,13 @@
       "name": "Naam",
       "name_back": "Naam, van Z naar A",
       "added": "Toegevoegd, nieuwste eerst",
-      "added_oldest": "Toegevoegd, oudste eerst"
+      "added_oldest": "Toegevoegd, oudste eerst",
+      "site": "Site",
+      "site_back": "Site, van Z naar A",
+      "channel": "Kanaal",
+      "channel_back": "Kanaal, van Z naar A",
+      "best": "Beste kwaliteit eerst",
+      "worst": "Laagste kwaliteit eerst"
     },
     "today": "Vandaag",
     "yesterday": "Gisteren",
@@ -538,9 +565,8 @@
     "choicesLabel": "Keuzes voor de geplakte links",
     "download": "{count, plural, =0 {Downloaden} one {Downloaden} other {# downloaden}}{changes, plural, =0 {} one { + # wijziging} other { + # wijzigingen}}",
     "clearBox": "Vak leegmaken",
-    "lookingUp": "Links lezen…",
+    "lookingUp": "{count, plural, one {Link lezen…} other {# links lezen…}}",
     "repeat": "Hetzelfde als link {n}",
-    "alsoAs": "Ook geplakt als {link}",
     "notTaken": "Arroxy kan deze link niet downloaden",
     "listKind": "{kind, select, playlist {Afspeellijst} album {Album} mix {Mix} uploads {Kanaal} liked {Gelikete video's} watch_later {Later bekijken} channel {Kanaal} tab {Kanaal} search {Zoekresultaten} show {Show} feed {Feed} gallery {Galerij} post {Post} other {Lijst}}",
     "haveIt": "Heb je al",
@@ -583,8 +609,6 @@
     },
     "moreWays": "Meer manieren om toe te voegen",
     "pasteLabel": "Geplakte links",
-    "removeLink": "{link} verwijderen",
-    "removeHint": "{link} verwijderen: {status}",
     "differs": "Verschilt voor {links}: {value}.",
     "offersDiffer": "Deze links zouden verschillende wijzigingen opslaan, dus je kunt die wijzigingen niet als standaard opslaan. {groups}",
     "offersGroup": "{links, plural, one {# link} other {# links}}: {changes}.",
@@ -604,31 +628,21 @@
       "chipDownload": "deze download",
       "chipSites": "{count, plural, one {# site} other {# sites}}",
       "title": "{of, select, list {Profiel voor deze downloads} other {{count, plural, one {Profiel voor deze download} other {Profiel voor deze # downloads}}}}",
-      "scopeNoSite": "{of, select, list {Alleen deze downloads.} other {{count, plural, one {Alleen deze download.} other {Alleen deze # downloads.}}}}",
-      "scopeOne": "{of, select, list {Alleen deze downloads.} other {{count, plural, one {Alleen deze download.} other {Alleen deze # downloads.}}}} Vink Onthouden voor {site} aan om het voortaan voor elke link van {site} te gebruiken.",
-      "remember": "Onthouden voor {site}",
-      "remembered": "Onthouden voor {site}",
-      "rememberedShort": "onthouden",
-      "forget": "Vergeten",
-      "perSite": "Per site",
-      "keptCount": "{count, plural, one {# onthouden} other {# onthouden}}",
-      "perSiteTitle": "Profielen per site",
-      "perSiteScope": "Elke link krijgt het profiel van zijn eigen site. Kies hieronder één profiel om het te gebruiken voor {of, select, list {al deze downloads} other {{count, plural, one {deze download} other {alle # downloads}}}}, alleen deze keer.",
+      "forget": "Verwijderen",
+      "perSite": "Per link",
+      "perSiteTitle": "Profielen per link",
+      "perSiteScope": "Elke link krijgt zijn eigen profiel. Kies hieronder één profiel om het te gebruiken voor {of, select, list {al deze downloads} other {{count, plural, one {deze download} other {alle # downloads}}}}, alleen deze keer.",
       "siteMenu": "Profiel voor {site}: {profile}",
       "oneForAll": "{of, select, list {Eén profiel voor allemaal gebruiken} other {{count, plural, one {Hiervoor één profiel gebruiken} other {Eén profiel voor alle # gebruiken}}}}",
-      "whySite": "{profile} omdat {site} het onthoudt. Vink uit om het te vergeten.",
-      "whySiteMany": "{profile}: {count, plural, one {# site onthoudt het} other {alle # sites onthouden het}}. Vink uit om het voor alle sites te vergeten.",
-      "whyPerSite": "Elke link krijgt het profiel van zijn eigen site: {sites}.",
-      "siteGets": "{site}: {profile}",
-      "siteGetsYours": "{site}: {profile} (jouw profiel)",
-      "whyOnce": "Je profiel blijft {yours}.",
-      "whyOnceSite": "{site} houdt {kept}; vink het vakje aan om {profile} toe te wijzen.",
-      "whyOnceSiteKept": "{site} houdt {kept}.",
-      "embedSameProfile": "De pagina staat op {page}, dus {word, select, videos {de ingesloten video} tracks {het ingesloten nummer} posts {de ingesloten post} other {het ingesloten item}} van {host} krijgt hetzelfde profiel als de pagina."
+      "embedSameProfile": "De pagina staat op {page}, dus {word, select, videos {de ingesloten video} tracks {het ingesloten nummer} posts {de ingesloten post} other {het ingesloten item}} van {host} krijgt hetzelfde profiel als de pagina.",
+      "scopeOnly": "{of, select, list {Alleen deze downloads.} other {{count, plural, one {Alleen deze download.} other {Alleen deze # downloads.}}}}",
+      "scope": "{of, select, list {Alleen deze downloads.} other {{count, plural, one {Alleen deze download.} other {Alleen deze # downloads.}}}} Als je een profiel hebt gekozen, kun je het ook voor meer links gebruiken.",
+      "itsLine": "eigen regel"
     },
     "once": {
-      "title": "Eenmalige wijzigingen",
-      "scope": "· alleen deze download",
+      "title": "Voor deze keer",
+      "scope": "{of, select, each {Elk profiel blijft zoals het is.} other {Het profiel blijft zoals het is.}}",
+      "pin": "Zet een keuze vast in “Alle keuzes…” om die ook hier te hebben.",
       "back": "{name}: {back}",
       "reset": "Alles herstellen",
       "all": "Alle keuzes…"
@@ -656,6 +670,7 @@
       "anyNumber": "Elk aantal",
       "howManyLabel": "Hoeveel {word, select, tracks {nummers} posts {posts} items {items} other {video's}}",
       "chooseFirst": "Eerst kiezen…",
+      "openListHint": "Ga terug naar de lijst waar dit vandaan komt en kies daaruit. Er start nog niets.",
       "chooseFirstHint": "Kies wat je downloadt, met welke formaten en bestanden, voordat er iets start. Enter in het vak opent de keuzes ook.",
       "itsFormats": "Formaten van {word, select, tracks {dit nummer} posts {deze post} items {dit item} other {deze video}}",
       "itsFormatsHint": "Kwaliteit, audio en bestanden",
@@ -668,12 +683,13 @@
       "fileNoProfile": "Een bestand wordt ongewijzigd opgeslagen in {folder}. Het profiel “{profile}” wordt daarvoor niet gebruikt.",
       "fileRestarts": "Deze site kan een gestopte download niet hervatten, dus na een pauze begint de download weer van voren af aan.",
       "inDownloads": "Staat al in Downloads: ‘Opnieuw downloaden’ voegt nog een kopie toe",
+      "allHad": "Je hebt deze hele lijst al. Open “Eerst kiezen…” om er iets van opnieuw te downloaden.",
       "list": "Downloaden: {does}",
       "listFirstOf": "de eerste {kept, number} van {total, number} (alle {total, number} via ▾)",
       "listFirst": "de eerste {kept, number}",
       "listFirstSome": "de eerste {word, select, tracks {nummers} posts {posts} items {items} other {video's}}",
       "listUpTo": "maximaal de eerste {limit, number}",
-      "both": "{word, select, tracks {Dit nummer: alleen dit} posts {Deze post: alleen deze} items {Dit item: alleen dit} other {Deze video: alleen deze}} · {list}: {does}",
+      "both": "{list}: {does}",
       "unsaid": "Nog niet bekend of het een lijst is: {images, select, yes {‘Eén item’ neemt er één (de eerste van een galerij) · ‘Een galerij’ neemt} other {‘Eén video’ neemt er één (de eerste van een lijst) · ‘Een afspeellijst’ neemt}} {all, select, yes {alles} no {maximaal de eerste {limit, number}} other {de eerste}}",
       "unsaidList": "Het is een lijst: de eerste tegel neemt er één · de tweede {does}",
       "missing": "‘Downloaden’ laat het bij ‘Wacht op jou’ staan tot je kiest wat je ermee doet",
@@ -737,6 +753,8 @@
     "tick": "Aanvinken",
     "onlyItems": "Alleen video's",
     "onlyLists": "Alleen afspeellijsten",
+    "nothingNew": "Je hebt deze al, of ze staan in Downloads. Vink er een aan om die opnieuw te downloaden.",
+    "nothingNewChoose": "Je hebt deze al, of ze staan in Downloads. Vink er een aan onder “Kiezen…” om die opnieuw te downloaden.",
     "allButHad": "Alles behalve wat je al hebt",
     "onlySite": "Alleen {site}",
     "replaced": "{count, plural, one {De geplakte link en je selectie zijn vervangen} other {De # geplakte links en je selectie zijn vervangen}}",
@@ -795,12 +813,16 @@
     "failed": "Het keuzevenster is niet geopend: {reason}"
   },
   "toast": {
-    "inDownloads": "Niet gewijzigd: die video staat al in Downloads",
+    "inDownloads": "Niet gewijzigd: dit staat al in Downloads",
     "added": "{count, plural, one {# download toegevoegd} other {# downloads toegevoegd}}",
+    "lookUpFailed": "{count, plural, one {Kon de link niet opzoeken} other {Kon # links niet opzoeken}}",
+    "makingTranscript": "{count, plural, one {Transcript wordt gemaakt} other {# transcripten worden gemaakt}}",
     "copiedAdded": "Link toegevoegd vanaf het klembord",
     "answered": "Keuze opgeslagen",
     "entriesAdded": "{count, plural, one {# item toegevoegd} other {# items toegevoegd}}",
     "retrying": "{count, plural, one {# download wordt opnieuw geprobeerd} other {# downloads worden opnieuw geprobeerd}}",
+    "folderChanged": "{count, plural, one {# download wordt opgeslagen in {folder}} other {# downloads worden opgeslagen in {folder}}}",
+    "listFolderChanged": "Deze lijst wordt voortaan opgeslagen in {folder}. Downloads die al zijn gestart of een eigen map hebben, houden hun map.",
     "stayed": "{count, plural, one {# download is intussen gewijzigd en blijft daarom in de lijst} other {# downloads zijn intussen gewijzigd en blijven daarom in de lijst}}",
     "signedIn": "Aangemeld bij {site}",
     "profileSaved": "Profiel opgeslagen",
@@ -813,9 +835,13 @@
     "notSavedMany": "Niet opgeslagen voor {count, plural, one {# download} other {# downloads}}",
     "notOpened": "Niet geopend",
     "notTrashed": "Sommige bestanden staan er nog",
+    "someNotFound": "Sommige bestanden zijn niet gevonden",
     "noFiles": "Geen bestanden hier om naar de prullenbak te verplaatsen",
     "addUnknown": "Arroxy kon niet nagaan of deze links zijn toegevoegd. Controleer je downloads voordat je ze opnieuw toevoegt.",
-    "profileGone": "Het profiel dat je hebt gekozen, is verwijderd. Kies een ander profiel."
+    "profileGone": "Het profiel dat je hebt gekozen, is verwijderd. Kies een ander profiel.",
+    "remakeOffered": "Opgeslagen. Het bestand blijft zoals het is totdat je het opnieuw maakt.",
+    "remakeRefused": "Opgeslagen, maar het bestand kan niet worden gewijzigd",
+    "usesFile": "Gebruikt nu “{file}”{renamed, select, yes { in plaats van “{was}”} other {}}"
   },
   "problem": {
     "takes": "{problem} (verwacht {expected})"
@@ -830,6 +856,7 @@
       "sound": "Audio",
       "fileTypes": "Bestandstypen",
       "extras": "Extra's",
+      "sponsorBlock": "SponsorBlock en knippen",
       "library": "Bibliotheek",
       "torrents": "Torrents"
     },
@@ -851,9 +878,16 @@
       "cover": {
         "shape": "Spelers tonen een muziek- of podcasthoes vierkant; een videominiatuur is breed en zou dus met balken worden getoond."
       },
+      "embed": {
+        "showSubtitles": "De meeste spelers tonen dan vanzelf de eerste ondertitelingstaal. Staat dit uit, dan zet je de ondertiteling zelf aan in de speler."
+      },
+      "extras": {
+        "lyrics": "Zoekt elk nummer op bij lrclib.net, een gratis site met songteksten. Die krijgt de titel, de artiest en de duur van het nummer, en je IP-adres."
+      },
       "convert": {
         "quality": "Arroxy zet dit om naar de eigen instelling van elke encoder, zodat het op de videokaart en op de processor hetzelfde betekent.",
-        "speed": "Een lagere snelheid haalt meer uit de processor; de videokaart is hoe dan ook snel."
+        "speed": "Een lagere snelheid haalt meer uit de processor; de videokaart is hoe dan ook snel.",
+        "missing": "Als een site geen formaat heeft in de codec die je kiest, of alleen een hogere framerate dan je toestaat, converteert Arroxy het beeld na het downloaden. De videokaart is snel; de processor kan er langer over doen dan de video zelf duurt."
       }
     },
     "mixed": "Verschilt per link",
@@ -954,7 +988,7 @@
     "keptHide": "Verbergen",
     "appliesTo": "Werkt bij downloads van het type {kinds}",
     "alsoMore": "en nog {count}",
-    "asks": "{by, select, profile {Je profiel vraagt dit} defaults {Je standaardinstellingen vragen dit} other {Gevraagd voor deze download}}",
+    "asks": "{by, select, profile {Je profiel vraagt dit} defaults {Je standaardinstellingen vragen dit} both {Je profiel en standaardinstellingen vragen dit} other {Gevraagd voor deze download}}",
     "pinned": "Vastgezet",
     "pinsBack": "Terug naar de oorspronkelijke vastgezette keuzes",
     "pin": {
@@ -968,6 +1002,7 @@
     "backToSuggestion": "Terug naar het voorstel",
     "exactTracks": "De gekozen sporen",
     "videosOnly": "Video's, geen Shorts",
+    "whereSubtitlesGo": "Waar ondertiteling komt",
     "bySwitches": "Uit de keuzes in het gedeelte “Ondertiteling”",
     "tickInstead": "Nu: {value}. Vink iets aan om hier zelf te kiezen.",
     "pickLanguages": "Of vink talen aan:",
@@ -1014,21 +1049,54 @@
       "unchanged": "Er is niets gewijzigd.",
       "cannotContinue": "De site van die link kan een download niet hervatten",
       "orStartOver": "Er is niets gewijzigd. Plak een link van een andere site of begin opnieuw met die link: wat al is gedownload, wordt dan verwijderd en het hele bestand wordt opnieuw gedownload.",
+      "changed": "Het bestand achter deze link is gewijzigd",
+      "orStartOverChanged": "Plak een link naar het eerdere bestand of begin opnieuw: wat al is gedownload, wordt dan verwijderd en het nieuwe bestand wordt in zijn geheel gedownload.",
       "separately": "Apart downloaden",
       "from": "Van {page}"
     },
     "startedOver": {
       "title": "Weer van voren af aan begonnen",
-      "why": "{why, select, cannot_continue {Deze site kan een onderbroken download niet hervatten.} file_changed {Het bestand is op de site gewijzigd.} other {}} Je hoeft niets te doen."
+      "why": "{why, select, cannot_continue {Deze site kan een onderbroken download niet hervatten.} file_changed {Het bestand is op de site gewijzigd.} other {}} Je hoeft niets te doen.",
+      "drive": "Tijdens het opslaan is op de schijf een deel van het bestand verloren gegaan. Je hoeft niets te doen."
     },
     "tab": {
       "files": "Bestanden",
       "choices": "Keuzes",
-      "steps": "Stappen"
+      "steps": "Stappen",
+      "transcript": "Transcript"
+    },
+    "transcript": {
+      "source": {
+        "uploaded": "Uit de ondertiteling van de uploader",
+        "automatic": "Uit de automatische ondertiteling van de site"
+      },
+      "made": "gemaakt op {when}",
+      "find": "Zoeken in het transcript",
+      "copy": "Tekst kopiëren",
+      "copied": "Transcript gekopieerd",
+      "notCopied": "Kon het transcript niet kopiëren",
+      "show": "Transcriptbestand weergeven",
+      "noMatch": "Deze woorden komen niet voor in wat er wordt gezegd.",
+      "unchecked": "Deze download heeft geen transcript.",
+      "why": {
+        "no_captions": "De site heeft geen ondertiteling voor dit item.",
+        "no_spoken_captions": "De site heeft geen ondertiteling in de gesproken taal.",
+        "captions_not_sent": "De site heeft de ondertiteling niet verstuurd. Probeer het later opnieuw."
+      },
+      "sourceOther": "Uit een andere bron",
+      "unread": "Kon het transcript niet lezen.",
+      "empty": "Dit transcript bevat geen tekst."
     },
     "listFiles": "Elke video die je in de lijst laat staan, wordt een aparte download.",
     "noFiles": "Niets te tonen totdat de link is opgezocht.",
     "rightFile": "Niet het juiste bestand?",
+    "lyrics": {
+      "title": "Songtekst",
+      "from": "{state} · van {source}",
+      "showAll": "{count, plural, one {De hele regel tonen} other {Alle # regels tonen}}",
+      "showLess": "Minder tonen",
+      "gone": "Het songtekstbestand is er nu niet"
+    },
     "extra": "(extra)",
     "output": {
       "pending": "Nog niet gemaakt",
@@ -1040,7 +1108,6 @@
     "changeTitle": "Keuzes voor deze download",
     "profileStays": "Het profiel blijft zoals het is.",
     "profile": "Profiel",
-    "profileOwn": "Niet het profiel waarmee de download is toegevoegd",
     "own": "{reach, select, entries {Ingesteld voor deze lijst} other {Ingesteld voor deze download}}",
     "speedLimit": "Snelheidslimiet",
     "startTime": "Starttijd",
@@ -1054,7 +1121,7 @@
     "now": "Nu",
     "bytesOf": "{done} van {total}",
     "attempt": "Poging {n}, met {engine} · {signedIn, select, yes {aangemeld} other {niet aangemeld}} · {route, select, proxy {via je proxy} other {directe verbinding}}",
-    "convertItFoot": "“Converteren” maakt het bestand opnieuw op basis van het bestand dat je al hebt; er wordt niets opnieuw gedownload.",
+    "convertItFoot": "“Converteren” maakt het bestand opnieuw op basis van het bestand dat je al hebt, zonder iets te downloaden.",
     "took": {
       "seconds": "{s} s",
       "minutesSeconds": "{m} min {s} s",
@@ -1080,7 +1147,9 @@
       "triesIn": "Probeert het over {time} opnieuw"
     },
     "triedHeading": "Wat Arroxy heeft geprobeerd",
-    "tryWithoutSignIn": "Proberen zonder aanmelding"
+    "tryWithoutSignIn": "Proberen zonder aanmelding",
+    "trySameAccount": "Opnieuw proberen",
+    "remakeWaits": "Je laatste keuzes zijn nog niet in het bestand verwerkt."
   },
   "source": {
     "set": "Jouw keuze",
@@ -1090,9 +1159,11 @@
   "output": {
     "media": "De download",
     "subtitles": "Ondertiteling, {language}",
+    "allSubtitles": "Ondertiteling",
     "thumbnail": "Miniatuur",
     "description": "Beschrijving",
     "metadata": "Infobestand voor mediaservers",
+    "lyrics": "Songtekst",
     "transcript": "Transcript",
     "list_files": "De eigen bestanden van de lijst",
     "playlist": "Afspeellijstbestand",
@@ -1104,6 +1175,7 @@
     "screen": "Items van de lijst kiezen",
     "fetch": "Downloaden",
     "segments": "Segmenten van SponsorBlock ophalen",
+    "lyrics": "Songtekst opzoeken",
     "deliver": "Naar de map verplaatsen",
     "seed": "Delen met andere downloaders",
     "pass": {
@@ -1120,8 +1192,10 @@
     "output": {
       "subtitles": "Ondertitelingsbestanden schrijven",
       "thumbnail": "Miniatuur maken",
+      "transcript": "Transcript schrijven",
       "description": "Beschrijving schrijven",
       "metadata": "Infobestand voor mediaservers schrijven",
+      "lyrics": "Songtekst opslaan",
       "list_files": "De bestanden van de lijst zelf maken",
       "list_nfo": "Infobestand van de lijst schrijven",
       "list_image": "Afbeelding van de lijst maken"
@@ -1262,8 +1336,10 @@
     "retry": "{count, plural, one {# opnieuw proberen} other {# opnieuw proberen}}",
     "try_now": "{count, plural, one {# nu proberen} other {# nu proberen}}",
     "limit_speed": "{count, plural, one {Snelheid van # beperken…} other {Snelheid van # beperken…}}",
+    "change_folder": "{count, plural, one {Map van # wijzigen…} other {Map van # wijzigen…}}",
     "cancel": "{count, plural, one {# annuleren} other {# annuleren}}",
-    "remove": "{count, plural, one {# uit lijst verwijderen} other {# uit lijst verwijderen}}"
+    "remove": "{count, plural, one {# uit lijst verwijderen} other {# uit lijst verwijderen}}",
+    "rework": "{count, plural, one {# download opnieuw maken} other {# downloads opnieuw maken}}"
   },
   "size": {
     "known": "{count, plural, one {# download starten?} other {# downloads starten?}}",
@@ -1318,7 +1394,11 @@
       "more": "{count, plural, one {en nog #} other {en nog #}}"
     },
     "never": "Niet meer vragen",
-    "neverHint": "Je zet de vraag weer aan via Instellingen › Deze computer."
+    "neverHint": "Je zet de vraag weer aan via Instellingen › Deze computer.",
+    "rework": {
+      "title": "{count, plural, one {# download opnieuw maken?} other {# downloads opnieuw maken?}}",
+      "body": "De bestanden worden aangepast aan je laatste keuzes; de oude bestanden gaan naar de prullenbak."
+    }
   },
   "profiles": {
     "title": "Profielen",
@@ -1326,7 +1406,6 @@
     "newName": "Nieuw profiel",
     "none": "Nog geen profielen.",
     "active": "Gebruikt voor nieuwe downloads",
-    "isActive": "Gebruikt voor nieuwe downloads",
     "makeActive": "Gebruiken voor nieuwe downloads",
     "modified": "Bevat jouw wijzigingen aan het eigen profiel van Arroxy",
     "hidden": "Verborgen",
@@ -1364,6 +1443,7 @@
       "share": "H.264 en AAC in MP4, tot 720p. Dit profiel werkt in elke chat-app.",
       "audio": "De beste audio die de site levert, zonder beeld.",
       "subtitles": "Alleen de ondertiteling, zonder beeld of audio.",
+      "transcript": "Alleen de tekst van wat er wordt gezegd, uit de ondertiteling van de site, met de tijd van elke regel.",
       "everything": "Elk onderdeel van de link: video, audio, afbeeldingen en bestanden.",
       "images": "Alleen de afbeeldingen, in de grootste afmetingen die de site aanbiedt.",
       "documents": "Alleen de bestanden, zoals die van een boek of een post.",
@@ -1386,11 +1466,9 @@
       "moveDown": "Groep omlaag verplaatsen",
       "ungrouped": "Groep {name} opgeheven"
     },
-    "sites": "{count, plural, one {Onthouden voor # site: {sites}} other {Onthouden voor # sites: {sites}}}",
     "removeSitesTitleDelete": "{name} verwijderen?",
     "removeSitesTitleHide": "{name} verbergen?",
-    "removeSites": "{count, plural, one {Een site onthoudt het: {sites}. Die vergeet het en gebruikt jouw profiel, {yours}.} other {# sites onthouden het: {sites}. Ze vergeten het en gebruiken jouw profiel, {yours}.}} Downloads die al zijn toegevoegd, houden {name}. Met Ongedaan maken draai je dit terug.",
-    "yourProfileNext": "het profiel dat de plaats ervan inneemt",
+    "removeSites": "“Profielen voor links” gebruikt het voor {sites}, en {count, plural, one {die regel wordt} other {die regels worden}} uitgeschakeld. Downloads die al zijn toegevoegd, houden {name}. Met “Ongedaan maken” {count, plural, one {komt de regel} other {komen de regels}} terug.",
     "devices": "{count, plural, one {# apparaat gebruikt het voor nieuwe downloads} other {# apparaten gebruiken het voor nieuwe downloads}}",
     "versions": "Downloads die al zijn toegevoegd, behouden hun keuzes.",
     "action": {
@@ -1406,18 +1484,27 @@
     "title": "Instellingen",
     "sections": "Secties van Instellingen",
     "search": "Zoeken",
-    "findLabel": "Een instelling zoeken op naam of hint",
+    "findLabel": "Een instelling zoeken op naam, op een waarde of op een ander woord ervoor",
     "findNone": "Geen instelling komt overeen met “{find}”.",
     "found": "Gevonden instellingen",
     "section": {
       "appearance": "Weergave",
       "computer": "Deze computer",
-      "downloads": "Downloads",
       "library": "Bibliotheek",
-      "network": "Netwerk",
       "explore": "Verkennen",
+      "downloads": "Downloads",
+      "speed": "Snelheid",
+      "converting": "Converteren",
+      "network": "Netwerk",
+      "pinned": "Vastgezet",
+      "video": "Video en audio",
+      "subtitles": "Ondertiteling",
+      "lists": "Afspeellijsten en kanalen",
+      "extras": "Bestandstypen en extra's",
       "updates": "Updates en hulpprogramma's",
-      "about": "Over"
+      "logs": "Logboek",
+      "about": "Info en privacy",
+      "links": "Profielen voor links"
     },
     "themes": {
       "system": "Zoals het systeem",
@@ -1542,18 +1629,13 @@
     "cliAgentsUse": "Agent-apps die je via Agents hebt toegevoegd, starten Arroxy met deze opdracht. Als je die verwijdert, werken ze niet meer totdat je de opdracht opnieuw installeert.",
     "cliInstall": "Installeren",
     "cliInstallName": "De opdrachtregel installeren",
-    "newDownloads": "Nieuwe downloads",
     "downloadList": "Downloadlijst",
-    "profile": "Profiel",
-    "profileHint": "Wat nieuwe downloads op deze computer gebruiken.",
     "defaults": "Je standaardinstellingen",
     "fileFolder": "Map voor bestanden",
     "fileFolderHint": "Hier komen schijfkopieën, apps, archieven, documenten en andere bestanden. Een profiel voor video of muziek verandert dat niet.",
     "defaultsHint": "Wat elk profiel gebruikt voor de keuzes die het niet instelt.",
     "profileFolder": "{profile} slaat op in een eigen map: {folder}",
     "speed": "Snelheid",
-    "more": "Meer instellingen",
-    "fewer": "Minder instellingen",
     "advanced": "Geavanceerd",
     "connection": "Verbinding",
     "connectionHint": "Voor downloads, aanmeldingen en updates.",
@@ -1592,7 +1674,11 @@
     "toolChooseTitle": "Kies je eigen {tool}",
     "toolTrial": "Voordat je je eigen {tool} gebruikt",
     "toolUse": "Jouw {tool} gebruiken",
-    "diagnosticsHint": "Versies, deze computer, de hulpprogramma's, hun recente fouten en hoe je laatste downloads zijn verlopen, zonder titels, links of aanmeldingen.",
+    "diagnosticsHint": "Versies, deze computer, de hulpprogramma's, hun recente fouten, hoe je laatste downloads zijn verlopen en de laatste regels van het logboek van Arroxy, zonder titels, links of aanmeldingen.",
+    "logs": {
+      "hint": "Het logboek noemt sites, maar geen titels of links. Een feedbackrapport bevat de laatste regels ervan, tenzij je de diagnostische gegevens uitzet.",
+      "problems": "Alleen problemen"
+    },
     "other": "Overig",
     "movedFiles": "Verplaatste bestanden",
     "lookInHint": "Als een bestand dat Arroxy heeft gemaakt wordt verplaatst of hernoemd, zoekt Arroxy het in deze mappen en in de mappen waarin het downloadt. Als je ‘Bestand aanwijzen’ gebruikt voor een verplaatst bestand, wordt de bijbehorende map hier toegevoegd.",
@@ -1613,6 +1699,15 @@
     },
     "aboutOpen": "Openen",
     "runsOn": "Draait op Electron {electron}, Chromium {chrome} en Node {node}",
+    "downloadsPanel": {
+      "title": "Paneel Downloads",
+      "side": "Kant",
+      "right": "Rechts",
+      "left": "Links",
+      "position": "Positie",
+      "beside": "Naast de site",
+      "over": "Over de site"
+    },
     "gentleCustom": "Aangepast: {factor} keer trager",
     "desktopOnlyComputer": "Starten bij inloggen, het systeemvak, meldingen, de downloadsneltoets, gekopieerde links en de opdrachtregel horen bij de desktop-app.",
     "desktopOnlyExplore": "Verkennen is alleen beschikbaar in de desktop-app.",
@@ -1653,23 +1748,94 @@
       "all": "Alle vragen weer aanzetten",
       "always": "Vragen over het verwijderen van bestanden of het versturen van je links kun je niet uitzetten.",
       "allButton": "Alles weer aanzetten"
-    }
+    },
+    "heading": {
+      "app": "App",
+      "downloading": "Downloaden",
+      "defaults": "Je standaardinstellingen"
+    },
+    "part": {
+      "again": "Links die je opnieuw toevoegt",
+      "seeding": "Je standaardinstelling voor torrents",
+      "filters": "Alleen passende lijstitems",
+      "inside": "In het bestand",
+      "beside": "Naast het bestand"
+    },
+    "about": "Over Arroxy",
+    "otherFiles": "Bestanden die geen media zijn",
+    "elsewhere": "Zoek je de kwaliteitsinstellingen? Kijk bij",
+    "also": {
+      "theme": "donkere modus donker licht dark mode nacht dag",
+      "lightTheme": "thema skin stijl uiterlijk achtergrond",
+      "accent": "kleur accentkleur markering",
+      "contrast": "toegankelijkheid leesbaar leesbaarheid vaag",
+      "glass": "transparant transparantie doorzichtig doorschijnend vervagen blur effecten",
+      "font": "font letters inter",
+      "textSize": "lettergrootte letters font groter kleiner",
+      "zoom": "schaal schalen vergroten verkleinen groter kleiner",
+      "language": "vertaling nederlands engels language",
+      "closeToTray": "achtergrond minimaliseren afsluiten sluiten tray",
+      "notifications": "notificaties waarschuwingen berichten geluid pop-up",
+      "clipboardWatch": "klembord plakken kopiëren automatisch clipboard",
+      "hotkeyOn": "hotkey toetsenbord toetsen toetscombinatie shortcut globaal",
+      "cli": "terminal console shell powershell opdrachtprompt path",
+      "asks": "bevestigen bevestiging vragen waarschuwing",
+      "searchEngine": "zoeken web google",
+      "downloadsSide": "wachtrij lijst zijbalk zijkant links rechts plaats vastzetten",
+      "downloadsPosition": "overlay overlappen bedekken zwevend breedte smaller indeling layout",
+      "profile": "sjabloon template preset",
+      "fileFolder": "pad directory locatie opslaan waar folder",
+      "version": "update bijwerken upgrade release changelog",
+      "logs": "fouten problemen geschiedenis log logs debug",
+      "tools": "update bijwerken versie pad binary",
+      "goBack": "downgrade vorige oude versie verwijderen",
+      "reset": "fabrieksinstellingen wissen leegmaken herstellen opnieuw beginnen",
+      "encoders": "crf cq bitrate encoder",
+      "load_limit": "afspeellijst batch aantal",
+      "speed_limit": "bandbreedte beperken begrenzen langzamer mbps mbit",
+      "route": "vpn proxy socks http tor internet",
+      "gentle": "rate limit ban geblokkeerd blokkade captcha vertragen pauze",
+      "sign_in_mode": "login inloggen account cookies",
+      "sign_in_use": "login inloggen account cookies",
+      "cookies_file": "login inloggen account netscape",
+      "browser": "chrome firefox edge brave safari cookies login inloggen",
+      "connections": "threads segmenten parallel sneller",
+      "start_at_login": "opstarten autostart automatisch starten boot",
+      "app_menu_entry": "startmenu launcher pictogram icoon bureaublad",
+      "remove_done": "opruimen leegmaken automatisch geschiedenis klaar",
+      "related_videos": "aanbevelingen suggesties aanbevolen vergelijkbaar",
+      "usage_reports": "telemetrie analytics tracking statistieken privacy gegevens",
+      "incoming_port": "bittorrent poort port forwarding router firewall",
+      "encoder": "gpu nvidia amd intel nvenc quicksync hardwareversnelling sneller",
+      "slots": {
+        "network": "parallel gelijktijdig tegelijkertijd",
+        "probe": "parallel gelijktijdig tegelijkertijd",
+        "cpu": "cpu processor parallel gelijktijdig omzetten encoderen",
+        "gpu": "gpu parallel gelijktijdig omzetten encoderen",
+        "upload": "bittorrent seed seeden upload uploaden"
+      },
+      "library": {
+        "look_in": "kwijt vermist verplaatst hernoemd"
+      },
+      "site_key": {
+        "tumblr": "api sleutel key"
+      }
+    },
+    "pinnedHint": "Met de punaise naast een keuze blijft die op deze pagina staan, in “Voor deze keer” en bovenaan elk profiel en elke download.",
+    "pinnedNone": "Er is niets vastgezet."
   },
   "sites": {
-    "profileFor": "Profiel voor {site}",
-    "forgetFor": "Het profiel voor {site} vergeten",
-    "forgetAll": "{count, plural, one {Profiel van # site vergeten} other {Alle # vergeten}}",
-    "forgetAllTitle": "{count, plural, one {Profiel van # site vergeten?} other {Profielen van alle # sites vergeten?}}",
-    "forgetAllText": "{count, plural, one {{sites} vergeet zijn profiel, en de links van die site krijgen jouw profiel, {yours}.} other {{sites} vergeten hun profielen, en hun links krijgen jouw profiel, {yours}.}} Downloads die al zijn toegevoegd, houden hun eigen profiel. Met Ongedaan maken komen de profielen terug.",
-    "forgotToast": "{count, plural, one {{sites} is het profiel vergeten} other {# sites zijn hun profielen vergeten}}",
+    "forgetAll": "{count, plural, one {De regel voor # site verwijderen} other {Alle # verwijderen}}",
+    "forgetAllTitle": "{count, plural, one {De regel voor # site verwijderen?} other {De regels voor alle # sites verwijderen?}}",
+    "forgetAllText": "{count, plural, one {{sites} verliest de eigen regel, en de links van die site volgen de regels eronder.} other {{sites} verliezen hun regels, en hun links volgen de regels eronder.}} Downloads die al zijn toegevoegd, houden hun profiel. Met “Ongedaan maken” komen de regels terug.",
+    "forgotToast": "{count, plural, one {De regel voor {sites} is verwijderd} other {De regels voor # sites zijn verwijderd}}",
     "setFor": "Profiel aan een site toewijzen…",
     "setTitle": "Profiel aan een site toewijzen",
     "setHint": "Een link van de site, of de naam ervan, zoals instagram.com.",
     "setPlaceholder": "Een link of de naam van een site",
     "setProfile": "Profiel",
     "set": "Instellen",
-    "notASite": "Arroxy kent geen site met die naam of link.",
-    "default": "Standaard ({value})"
+    "notASite": "Arroxy kent geen site met die naam of link."
   },
   "signIns": {
     "title": "Sites",
@@ -1701,10 +1867,13 @@
     "another": "Aanmelden bij een andere site…",
     "desktopOnly": "Aanmelden bij een site doe je in Verkennen in de desktop-app.",
     "signedIn": "Aangemeld {when}, via {source}",
+    "maybeVisit": "Cookies via {source}",
     "expired": "{site} heeft Arroxy afgemeld. Meld je opnieuw aan.",
     "notSignedIn": "Niet aangemeld",
     "clearing": "Cookies van {site} verwijderen uit {sources}…",
     "signedOut": "Afgemeld bij {site}",
+    "cookiesRemoved": "Cookies van {site} verwijderd",
+    "removeCookies": "Cookies verwijderen",
     "useTitle": "Je aanmelding gebruiken",
     "use": {
       "needed": "Alleen als een site het vereist",
@@ -1757,6 +1926,14 @@
     "ownSource": "aanmelding via {source}"
   },
   "explore": {
+    "downloads": {
+      "show": "Downloads tonen",
+      "showWith": "Downloads tonen: {what}",
+      "running": "{count, plural, one {# download bezig} other {# downloads bezig}}",
+      "needYou": "{count, plural, one {# wacht op jou} other {# wachten op jou}}",
+      "hide": "Downloads verbergen",
+      "resize": "Grootte van het paneel Downloads wijzigen"
+    },
     "desktopOnly": "Verkennen, de browser om je aan te melden en dingen te vinden om te downloaden, maakt deel uit van de desktop-app.",
     "back": "Terug",
     "forward": "Vooruit",
@@ -1767,13 +1944,18 @@
     "siteDownloads": "{count, plural, one {# download} other {# downloads}}",
     "popular": "Populair",
     "address": "Adres of zoektermen",
+    "addressEmpty": "Zoek met {engine} of voer een webadres in",
     "adBlock": "Advertenties blokkeren",
     "adBlockOn": "Advertenties op pagina's worden geblokkeerd",
     "adBlockOff": "Advertenties worden niet geblokkeerd",
+    "adBlockStarts": "Lijst met te blokkeren advertenties wordt opgehaald",
+    "adBlockFails": "Advertenties kunnen nu niet worden geblokkeerd",
     "pageZoom": "Paginazoom: {zoom}",
     "zoomIn": "Inzoomen",
     "zoomOut": "Uitzoomen",
     "zoomReset": "Herstellen",
+    "zoomPercent": "Zoom in procenten",
+    "linkMenu": "Tip: klik op een pagina met rechts op de link van een video om die te downloaden zonder de video te openen.",
     "notTaken": "Arroxy kan niet downloaden van deze pagina",
     "openOne": "Open een van deze resultaten om het te downloaden, of klik op “Kiezen…” om een selectie te maken",
     "listHint": "{action} in plaats van deze video, met {profile}",
@@ -1783,6 +1965,7 @@
     "signingIn": "Meld je op deze pagina aan bij {site}. Arroxy merkt de aanmelding vanzelf op.",
     "confirming": "Bevestig op deze pagina bij {site} dat jij het bent. Arroxy merkt de wijziging vanzelf op.",
     "gettingAccess": "Zorg op deze pagina voor toegang bij {site}, met het account waarmee je daar bent aangemeld.",
+    "tryAgain": "De download opnieuw proberen",
     "backToSignIns": "Terug naar Sites",
     "spare": "Arroxy bewaart de accounts waarmee je je hier aanmeldt en downloadt daarmee. Gebruik een reserveaccount, niet je hoofdaccount.",
     "gotIt": "Begrepen",
@@ -1972,23 +2155,18 @@
     "label": "Profiel: {profile}. Profiel wisselen",
     "labelNone": "Profiel wisselen",
     "labelFrom": "Profiel: {profile}, {from}. Profiel wisselen",
-    "labelSaves": "Profiel: {profile}, slaat op in {folder}. Profiel wisselen",
-    "labelSavesMany": "Profiel: {profile}, slaat op in {count} mappen. Profiel wisselen",
-    "savesMany": "Slaat op in {count} mappen",
-    "savesTo": "Slaat op in",
     "modified": "Gewijzigd",
-    "savesToMany": "Slaat op in {count} mappen",
     "edit": "{profile} bewerken",
     "restDefaults": "Al het andere: je standaardinstellingen",
     "setsNothing": "Stelt niets in: alleen je standaardinstellingen",
     "editDefaults": "Je standaardinstellingen bewerken",
     "title": "Profiel wisselen",
-    "scope": "Dit profiel geldt voor nieuwe downloads op dit apparaat: hier, in Verkennen en via de sneltoets.",
     "scopeOne": "{count, plural, one {Alleen voor deze download.} other {Alleen voor deze # downloads.}}",
     "scopeSome": "Alleen voor deze downloads.",
     "manage": "Profielen beheren",
     "openInProfiles": "Openen in Profielen",
-    "new": "Nieuw profiel"
+    "new": "Nieuw profiel",
+    "savesMany": "Slaat op in {count} mappen"
   },
   "template": {
     "fields": "Velden die je in de naam kunt zetten",
@@ -2144,10 +2322,11 @@
       "atLeast": "minstens {size}"
     },
     "convert": {
-      "box": "Converteren naar {codec} als de site het niet heeft",
+      "box": "Converteren naar {makes, select, rate {{fps} fps} both {{codec} met {fps} fps} other {{codec}}} als de site het niet heeft",
       "best": "Er wordt niets geconverteerd.",
-      "off": "Heeft de site geen {codec}, dan wordt een bestand in een andere codec gedownload; er wordt niets geconverteerd.",
-      "on": "Elk bestand wordt opgeslagen in {codec}: heeft de site die codec niet, dan staat dat op de kaart en converteert Arroxy na het downloaden. Dat kost tijd en er gaat wat kwaliteit verloren."
+      "off": "{makes, select, rate {Heeft de site alleen een hogere framerate, dan houdt het bestand die; er wordt niets geconverteerd.} other {Heeft de site geen {codec}, dan wordt een bestand in een andere codec gedownload; er wordt niets geconverteerd.}}",
+      "on": "{makes, select, rate {Elk bestand wordt opgeslagen met maximaal {fps} fps: heeft de site alleen een hogere framerate, dan staat dat bij de keuze en converteert Arroxy na het downloaden. Dat kost tijd en er gaat wat kwaliteit verloren.} both {Elk bestand wordt opgeslagen in {codec} met maximaal {fps} fps: heeft de site dat niet, dan staat dat bij de keuze en converteert Arroxy na het downloaden. Dat kost tijd en er gaat wat kwaliteit verloren.} other {Elk bestand wordt opgeslagen in {codec}: heeft de site die codec niet, dan staat dat bij de keuze en converteert Arroxy na het downloaden. Dat kost tijd en er gaat wat kwaliteit verloren.}}",
+      "slow": "Hier converteert de processor, wat langer kan duren dan de video zelf."
     }
   },
   "codec": {
@@ -2168,7 +2347,7 @@
   },
   "chooser": {
     "paneOfList": "Kiezen uit {kind, select, playlist {de afspeellijst} album {het album} mix {de Mix} uploads {het kanaal} liked {de gelikete video's} watch_later {de lijst met video's om later te bekijken} channel {het kanaal} tab {het kanaal} search {de zoekresultaten} show {de show} feed {de feed} gallery {de galerij} post {de post} other {de afspeellijst}}",
-    "paneOfVideo": "Deze video downloaden",
+    "paneOfVideo": "Dit downloaden",
     "lookingUpList": "{kind, select, playlist {De afspeellijst} album {Het album} mix {De Mix} uploads {Het kanaal} liked {De gelikete video's} watch_later {De lijst met video's om later te bekijken} channel {Het kanaal} tab {Het kanaal} search {De zoekresultaten} show {De show} feed {De feed} gallery {De galerij} post {De post} other {De afspeellijst}} opzoeken…",
     "countingList": "Bezig met tellen van de {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}}",
     "facts": "{kind, select, playlist {Afspeellijst} album {Album} mix {Mix} uploads {Kanaal} liked {Gelikete video's} watch_later {Later bekijken} channel {Kanaal} tab {Kanaal} search {Zoekresultaten} show {Show} feed {Feed} gallery {Galerij} post {Post} other {Afspeellijst}}{tab, select, videos {, tabblad Video's} shorts {, tabblad Shorts} streams {, eerdere livestreams} podcasts {, tabblad Podcasts} releases {, tabblad Releases} playlists {, tabblad Afspeellijsten} other {}}{hasBy, select, yes {{tab, select, videos {, van {by}} shorts {, van {by}} streams {, van {by}} podcasts {, van {by}} releases {, van {by}} playlists {, van {by}} other { van {by}}}} other {}}{hasTotal, select, yes { · {total, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}}} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}}}}} other {}}",
@@ -2253,7 +2432,8 @@
     "readsProfile": "Deze downloads gebruiken {profile}, behalve voor de keuzes die je hier wijzigt of op deze download instelt.",
     "readsGone": "Deze downloads gebruiken een profiel dat inmiddels is verwijderd: geef ze een ander.",
     "pastedBy": "Link {n, number} downloadt dit",
-    "untickedByYou": "Door jou uitgevinkt"
+    "untickedByYou": "Door jou uitgevinkt",
+    "haveItIn": "Je hebt het in {folder}"
   },
   "coming": {
     "stage": {
@@ -2291,7 +2471,7 @@
       "name": "Bibliotheek",
       "heading": "Alles wat je hebt gedownload, op één plek",
       "body": "Blader door je downloads per soort, zoals muziek, series, films en podcasts, ook lang nadat ze uit de wachtrij zijn verdwenen.",
-      "point1": "Het merkt op wanneer je een bestand buiten Arroxy verplaatst of verwijdert",
+      "point1": "Net als Downloads merkt de bibliotheek het als je een bestand buiten Arroxy verplaatst of verwijdert",
       "point2": "Het werkt hetzelfde in de app, de CLI en je AI-agent"
     },
     "subscriptions": {
@@ -2305,7 +2485,7 @@
       "name": "Live",
       "heading": "Een livestream opnemen",
       "body": "Neem een livestream op vanaf nu of vanaf het begin, tot die afloopt of tot een tijdstip naar keuze.",
-      "point1": "Is een livestream nog niet begonnen, dan wacht Arroxy en laat je weten waarop het wacht",
+      "point1": "Is een livestream nog niet begonnen, dan wacht Arroxy, en de opname begint zodra de stream begint",
       "point2": "Het voltooide bestand wordt gemarkeerd als opname van een livestream"
     },
     "remoteAccess": {
@@ -2388,9 +2568,30 @@
     "themes": {
       "name": "Je eigen thema's",
       "heading": "Maak zelf een thema of voeg er een toe vanuit een bestand",
-      "body": "Kies de kleuren van je thema voor de lichte en de donkere weergave, of voeg een thema toe vanuit een bestand.",
+      "body": "Kies alle kleuren van een thema, niet alleen de accentkleur, voor de lichte en de donkere weergave, of voeg een thema toe vanuit een bestand.",
       "point1": "Een thema is één klein bestand, dat je makkelijk kunt delen",
       "point2": "Een thema kan niets van internet laden, en je zet het met één klik uit"
+    },
+    "subtitleEditor": {
+      "name": "Ondertiteleditor",
+      "heading": "Verbeter de ondertiteling van een download of vertaal die",
+      "body": "Je zou verkeerde woorden kunnen verbeteren, regels verschuiven die te vroeg of te laat verschijnen, en de ondertiteling in een andere taal vertalen. Er is nog niets besloten: jouw stem helpt.",
+      "point1": "De gedownloade ondertiteling zou bewaard blijven, zodat je ernaar terug zou kunnen",
+      "point2": "Voor het vertalen zou een AI-model op je computer worden gebruikt, of een online model met je eigen sleutel"
+    },
+    "videoDetails": {
+      "name": "Info over een video",
+      "heading": "Bewaar de beschrijving en reacties van een video zonder de video",
+      "body": "Je kunt de beschrijving van een video, of een infobestand met de titel en de datum, nu al naast een download opslaan. Met deze functie zou je die ook los kunnen opslaan, en de reacties op de video erbij. Er is nog niets besloten: jouw stem helpt.",
+      "point1": "De video zelf zou niet worden gedownload, dus het zou weinig ruimte innemen",
+      "point2": "Het lezen van de reacties op een populaire video zou even kunnen duren"
+    },
+    "editByAsking": {
+      "name": "Bewerken met woorden",
+      "heading": "Zeg in je eigen woorden wat er met een video moet gebeuren",
+      "body": "Je zou iets kunnen schrijven als “maak er een MP3 van, twee keer zo snel”, en Arroxy zou het doen, ook als je geen AI-agent hebt. Er is nog niets besloten: jouw stem helpt.",
+      "point1": "Arroxy zou laten zien wat het gaat doen voordat het dat doet",
+      "point2": "Het zou een AI-model op je computer gebruiken, of een online model met je eigen sleutel"
     },
     "telegram": {
       "heading": "Bedien Arroxy vanuit Telegram",
@@ -2401,7 +2602,7 @@
     "fileHosts": {
       "name": "Filehosters",
       "heading": "Download van sites waar mensen bestanden delen via een link",
-      "body": "Arroxy zou de bestanden downloaden die mensen op zulke sites delen, met je eigen betaalde account of zonder. Er is nog niets besloten: jouw stem helpt.",
+      "body": "Arroxy kan nu al een bestand opslaan als de link er rechtstreeks naartoe leidt, en van sommige van deze sites ook afbeeldingen en video's. Hiermee zou Arroxy elk bestand van de pagina's van deze sites kunnen opslaan, met of zonder betaald account. Er is nog niets besloten: jouw stem helpt.",
       "point1": "Zonder betaald account zouden de wachttijden en limieten van een site blijven gelden",
       "point2": "Deze sites veranderen vaak, dus sommige zouden af en toe niet werken"
     },
@@ -2453,7 +2654,7 @@
     "inPlaceNote": "Wijzigt dit bestand; het oude gaat naar de prullenbak.",
     "notNow": {
       "being_made": "Dit bestand wordt nog door een andere actie gewijzigd.",
-      "offline": "De schijf waarop dit bestand staat, is niet verbonden.",
+      "offline": "De schijf waarop dit bestand staat, is niet aangesloten.",
       "not_found": "Dit bestand staat niet meer waar het is opgeslagen.",
       "deleted": "Dit bestand is verwijderd.",
       "removed": "Deze download is verwijderd.",
@@ -2489,5 +2690,78 @@
   "askLanguage": {
     "ask": "De makers van Arroxy laten weten dat je het in het {language} wilt? Dit verstuurt de code van die taal, je Arroxy-versie, je systeem en de taal waarin je Arroxy gebruikt, en verder niets.",
     "asked": "Gevraagd"
+  },
+  "links": {
+    "open": "Profielen voor links…",
+    "line": {
+      "music": "Muziek",
+      "podcasts": "Podcasts",
+      "yours": "Al het andere",
+      "pictures": "Alleen afbeeldingen",
+      "sound": "Alleen audio"
+    },
+    "reach": {
+      "music": "Alle muziek",
+      "podcasts": "Alle podcasts",
+      "yours": "Alle andere links",
+      "pictures": "Links met alleen afbeeldingen",
+      "sound": "Links met alleen audio"
+    },
+    "siteLinks": "Links van {site}",
+    "hint": {
+      "music": "Zoals YouTube Music, SoundCloud en Bandcamp",
+      "podcasts": "Links die als podcast te herkennen zijn, zoals van Apple Podcasts en van podcasts op YouTube Music",
+      "pictures": "Zoals een foto, als het profiel voor video is",
+      "sound": "Zoals een MP3, als het profiel voor video is"
+    },
+    "intro": "Welk profiel een link krijgt: dat van de eerste regel hier die erbij past. Een profiel dat je voor een download kiest, gaat vóór alle regels.",
+    "introOne": "Alle links krijgen hetzelfde profiel, tenzij dat niets vindt om te downloaden. Je regels blijven bewaard voor als je ze weer wilt gebruiken.",
+    "how": "Hoe een link zijn profiel krijgt",
+    "byLink": "Op basis van de link",
+    "oneProfile": "Altijd één profiel",
+    "offTitle": "De automatische regels staan uit",
+    "offText": "{sites, select, yes {Je sites krijgen hun eigen profiel, en alle andere links krijgen {profile}.} other {Alle links krijgen {profile}.}} Bij een link met alleen afbeeldingen vraagt Arroxy je om een profiel. Zet de regels aan en Arroxy kiest zelf een profiel voor muziek, podcasts en afbeeldingen.",
+    "turnOn": "Aanzetten",
+    "sites": "Sites",
+    "noSites": "Nog geen. Geef een site een eigen profiel, hier of wanneer je ervan downloadt.",
+    "kinds": "Soorten links",
+    "rest": "Alle andere links",
+    "restHint": "Alle links die op dit apparaat worden toegevoegd en waarvoor hierboven geen regel staat",
+    "restHintUsual": "Alle links die op dit apparaat worden toegevoegd en waarvoor hierboven geen regel staat. Meestal kies je {profile}.",
+    "only": "Als dat profiel niets vindt om te downloaden",
+    "onlyHint": "Dan downloadt Arroxy het enige wat er is.",
+    "onlyAsks": "Dan vraagt Arroxy je welk profiel je wilt gebruiken.",
+    "files": "Bestanden zoals apps en PDF's worden ongewijzigd opgeslagen.",
+    "everyLink": "Alle links",
+    "askMe": "Vraag het mij",
+    "profileFor": "Profiel voor {line}",
+    "use": "De regel voor {line} gebruiken",
+    "remove": "De regel voor {line} verwijderen",
+    "lineOff": "Uit: deze links volgen de regels eronder",
+    "gone": "{profile} is verborgen of verwijderd. Kies een ander profiel.",
+    "backTo": "Terug naar {profile}",
+    "change": "Wijzigen",
+    "changeFor": "Profiel voor {line} wijzigen",
+    "profileOff": "{profile}, uit",
+    "useFor": "{profile} gebruiken voor:",
+    "thisDownload": "Deze download",
+    "onlyHere": "{profile}, alleen voor deze downloads",
+    "backToEach": "Terug naar het eigen profiel van elke link",
+    "whyEach": "Elke link krijgt zijn eigen profiel: {sites}",
+    "linkGets": "{site}: {profile}",
+    "profileCount": "{profile} voor {count, number}",
+    "kept": "{line} vanaf nu: {profile}",
+    "keptRest": "Al het andere vanaf nu: {profile}. Links met een eigen regel houden hun profiel.",
+    "keptEvery": "Alle links vanaf nu: {profile}",
+    "useForEvery": "Voor alle links gebruiken",
+    "usedFor": "Gebruikt voor: {lines}",
+    "usedForRest": "{others, plural, =0 {Gebruikt voor alle links} one {Gebruikt voor alles behalve {lines}} other {Gebruikt voor alles behalve {lines}}}",
+    "offerText": "Nieuw: Arroxy kan het profiel zelf kiezen, bijvoorbeeld {profile} voor een nummer.",
+    "offerSame": "Al het andere blijft zoals het is.",
+    "offerUsual": "Je kiest meestal {profile}, dus dat wordt je profiel voor al het andere.{sites, plural, =0 {} one { {site} houdt zijn eigen profiel.} other { Je sites houden hun eigen profiel.}}",
+    "offerSee": "De lijst bekijken",
+    "offerNo": "Nee, bedankt",
+    "offerDone": "Arroxy kiest het profiel nu op basis van de link.",
+    "offerDoneUsual": "Al het andere krijgt nu {profile} in plaats van {was}. Links met een eigen regel krijgen het profiel van die regel."
   }
 }

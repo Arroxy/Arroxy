@@ -65,6 +65,8 @@ export interface Presence {
   readonly device: (d: DeviceSeen) => void;
   // A task that needs a person, as the core's watch of them sends it.
   readonly needs: (t: NeedsSeen) => void;
+  // It needs one no more, for now.
+  readonly needsNoMore: (ref: unknown) => void;
   // The window closed to the tray: the first time ever on this profile, a
   // notification says Arroxy still runs and where its icon is; on macOS the
   // second time too, where the system's own question covered the first.
@@ -142,16 +144,25 @@ export const presence = (opts: {
   // Windows opens it on a right click only, and Linux as its desktop does.
   if (process.platform !== "darwin") tray?.on("click", opts.show);
   if (opts.balloons) tray?.on("balloon-click", opts.show);
+  const later = (ms: number, f: () => void) => {
+    const t = setTimeout(f, ms);
+    return () => clearTimeout(t);
+  };
   const toast = notifier({
     platform: process.platform,
     clicked: opts.show,
     make: (title, body) => new Notification({ title, body }),
+    after: later,
   });
   const notified = happened(opts.everNotified);
-  const notify = (title: string, body: string) => {
-    if (opts.balloons) return tray?.displayBalloon({ title, content: body });
-    if (!Notification.isSupported()) return;
-    toast.notify(title, body);
+  const notify = (title: string, body: string, unseen?: () => void) => {
+    // Windows shows no balloon whose text is empty.
+    if (opts.balloons)
+      return tray?.displayBalloon(
+        body === "" ? { title: "", content: title } : { title, content: body },
+      );
+    if (!Notification.isSupported()) return unseen?.();
+    toast.notify(title, body, unseen);
     notified.now();
   };
 
@@ -159,10 +170,7 @@ export const presence = (opts: {
   let blocker: number | undefined;
   const sleeper = makeSleeper({
     now: Date.now,
-    after: (ms, f) => {
-      const t = setTimeout(f, ms);
-      return () => clearTimeout(t);
-    },
+    after: later,
     awake: (on) => {
       if (on) blocker ??= powerSaveBlocker.start("prevent-app-suspension");
       else if (blocker !== undefined) {
@@ -175,11 +183,15 @@ export const presence = (opts: {
         promisify(execFile)(file, [...args], { windowsHide: true }),
       ),
     failed: (why) => notify(say("notice.notSlept"), why),
-    // The window shows the countdown itself, but for a video over all of it.
+    // The window shows the countdown itself, but for a video over all of it;
+    // it opens for it where the system may show no notification of Arroxy's,
+    // unless the countdown is over by then.
     soon: () => {
       const seen = BrowserWindow.getFocusedWindow();
       if (seen === null || !windows.has(seen) || seen.isFullScreen())
-        notify(say("notice.sleepSoon"), say("notice.sleepSoonBody"));
+        notify(say("notice.sleepSoon"), say("notice.sleepSoonBody"), () => {
+          if (queueSeen.sleepAt !== undefined) opts.show();
+        });
     },
     wentOff: () => notify(say("notice.sleepOff"), ""),
   });
@@ -413,6 +425,7 @@ export const presence = (opts: {
       render();
     },
     needs: (t) => needs.task(t),
+    needsNoMore: needs.left,
     closed,
     window: (w) => {
       windows.add(w);

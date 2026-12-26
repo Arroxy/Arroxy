@@ -29,7 +29,7 @@ import { DAEMON_EXIT, readLifecycle } from "@arroxy/contract/handshake";
 import { reaped } from "@arroxy/dev/reaper";
 import { discoveryPath } from "@arroxy/os/discovery";
 import { lockHeld } from "@arroxy/os/lock";
-import { startDaemon, whyNoSession } from "../src/daemon.ts";
+import { type DaemonProgram, startDaemon, whyNoSession } from "../src/daemon.ts";
 
 // A test that holds a window of the lock read open: while `read` is set, it
 // answers in place of the real read, everywhere in this file's process.
@@ -532,7 +532,30 @@ it.each([
   );
 });
 
-it("a translated start, as an x64 app's under Rosetta, is looked at after a minute of silence, where any other is after 10 seconds", async () => {
+// Bug: at a busy login a core said nothing for 10 seconds, so the app ended it
+// and told a person who had opened nothing that Arroxy couldn't start.
+it.each<{
+  readonly name: string;
+  readonly how: Partial<DaemonProgram>;
+  /** The seconds of silence, in the steps the start may wait them in. */
+  readonly seconds: ReadonlyArray<number>;
+}>([
+  {
+    name: "a translated start, as an x64 app's under Rosetta, is looked at after a minute of silence",
+    how: { translated: true },
+    seconds: [10, 50],
+  },
+  {
+    name: "a start nobody waits in front of, as a login's, is looked at after a minute of silence",
+    how: { unattended: async () => true },
+    seconds: [10, 50],
+  },
+  {
+    name: "a start a person asked for is looked at after 10 seconds of silence",
+    how: { unattended: async () => false },
+    seconds: [10],
+  },
+])("$name", async ({ how, seconds }) => {
   const f = folder();
   fs.mkdirSync(f.data, { recursive: true });
   // Another daemon holds the folder, so the look, once it comes, settles at
@@ -548,7 +571,7 @@ it("a translated start, as an x64 app's under Rosetta, is looked at after a minu
       if (fs.existsSync(pidFile)) resolve(Number(fs.readFileSync(pidFile, "utf8")));
     }),
   );
-  const program = { runtime: process.execPath, entry: script, home: f.home, translated: true };
+  const program = { runtime: process.execPath, entry: script, home: f.home, ...how };
   const looks = LOCK_LOOK_MS * LOCK_LOOKS;
   let pid: number | undefined;
   try {
@@ -559,13 +582,19 @@ it("a translated start, as an x64 app's under Rosetta, is looked at after a minu
         });
         pid = yield* Effect.promise(() => running);
         watcher.close();
-        yield* TestClock.adjust(`${10_000 + looks} millis`);
-        const early = fiber.pollUnsafe();
-        yield* TestClock.adjust("50 seconds");
+        const early: Array<unknown> = [];
+        for (const step of seconds) {
+          yield* TestClock.adjust(`${step * 1000 - 1} millis`);
+          early.push(fiber.pollUnsafe());
+          yield* TestClock.adjust("1 millis");
+          // What the start asks for then is answered before the clock goes on.
+          yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
+        }
+        yield* TestClock.adjust(`${looks} millis`);
         return { early, late: fiber.pollUnsafe() };
       }).pipe(Effect.provide(TestClock.layer())),
     );
-    expect(early).toBeUndefined();
+    expect(early).toEqual(seconds.map(() => undefined));
     expect(late).toEqual(Exit.succeed(Exit.succeed("other")));
   } finally {
     if (pid !== undefined) process.kill(pid, "SIGKILL");
@@ -670,21 +699,21 @@ it("the app's daemon leaves its lifecycle lines in its log, those it writes afte
 
 it.each([
   {
-    name: "a start moves a log past a mebibyte aside, as the previous log",
-    size: 1 << 20,
+    name: "a start moves a log past 64 KiB aside, as the previous log",
+    size: 1 << 16,
     held: false,
     moved: true,
   },
   { name: "a start keeps a smaller log and adds to it", size: 1000, held: false, moved: false },
   {
     name: "a start that finds the folder held keeps the running daemon's log, however large",
-    size: 1 << 20,
+    size: 1 << 16,
     held: true,
     moved: false,
   },
   {
     name: "a start that can't move the log aside adds to it",
-    size: 1 << 20,
+    size: 1 << 16,
     held: false,
     moved: false,
     blocked: true,

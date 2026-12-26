@@ -8,7 +8,7 @@
 // at the page the core names. Sign-in options are core settings for every
 // site, which Settings' search finds too.
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, CircleUser, MoreHorizontal, Plus, Settings2 } from "lucide-react";
+import { ChevronRight, CircleUser, MoreHorizontal, Plus, Settings2, Signpost } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -61,7 +61,8 @@ import { useEdit } from "@/view/edit";
 import { reportNotices } from "@/view/report";
 import { useGo } from "@/view/nav";
 import { ExploreData } from "./ExploreData";
-import { SiteProfileActions, SiteProfilePicker } from "./SiteProfiles";
+import { useShowLinks } from "@/view/links";
+import { SiteProfile } from "./SiteProfiles";
 
 /** A sign-in source in words: the window's, else the core's own English for one a newer core adds. */
 function useModeName(modes: ReadonlyArray<string> = []) {
@@ -150,6 +151,7 @@ function ModePicker({
  */
 export function SignInsScreen({ at, search }: { at?: string | undefined; search?: boolean }) {
   const s = useStore();
+  const showLinks = useShowLinks();
   const x = useText();
   const [options, setOptions] = useState(false);
   // The site a sign-in's Sign in on Sites names shows its row, set or not.
@@ -192,7 +194,7 @@ export function SignInsScreen({ at, search }: { at?: string | undefined; search?
     >
       <div ref={body} className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
         {/* Empty or not, Give a site a profile… stays one control in one place,
-            so focus stays on it when Forget all empties the list. */}
+            so focus stays on it when Remove all empties the list. */}
         <div className={cn("flex flex-col gap-4", empty && "items-center gap-3 py-16 text-center")}>
           {empty ? <Mascot pose="hi" className="h-24" /> : null}
           {empty ? <p className="text-sm font-medium">{x.t("signIns.empty")}</p> : null}
@@ -208,7 +210,10 @@ export function SignInsScreen({ at, search }: { at?: string | undefined; search?
           )}
           <div className={cn("flex flex-wrap gap-2", empty && "mt-1 justify-center")}>
             {empty ? <SignInToSite primary open={searching} onOpen={setSearching} /> : null}
-            <SiteProfileActions />
+            <Button variant="outline" size="sm" onClick={() => showLinks()}>
+              <Signpost aria-hidden />
+              {x.t("links.open")}
+            </Button>
           </div>
         </div>
         <ExploreData />
@@ -256,7 +261,7 @@ function SignInActions({
     const lines = reportNotices(report);
     if (lines.length)
       s.toast({
-        key: "signIns.signedOut",
+        key: r.maybeVisit ? "signIns.cookiesRemoved" : "signIns.signedOut",
         values: { site },
         lines: lines.map((n) => ({ ...n, kind: "notice" as const })),
       });
@@ -282,7 +287,9 @@ function SignInActions({
               void act(a).then((report) => a.code === "remove" && sayAfterSignOut(report));
             }}
           >
-            {x.t(`signIns.action.${a.code}`, { defaultValue: label(a) })}
+            {r.maybeVisit && a.code === "remove"
+              ? x.t("signIns.removeCookies")
+              : x.t(`signIns.action.${a.code}`, { defaultValue: label(a) })}
           </Button>
         ))}
     </>
@@ -444,7 +451,7 @@ function SignInRow({ r, shown }: { r: SignIn; shown: boolean }) {
   const state = !takes
     ? (r.hosts[0] ?? r.ref.site)
     : r.state === "signed_in"
-      ? x.t("signIns.signedIn", {
+      ? x.t(r.maybeVisit ? "signIns.maybeVisit" : "signIns.signedIn", {
           when: r.changed ? x.relative(r.changed) : "",
           source: modeName(r.source ?? "auto"),
         })
@@ -465,7 +472,7 @@ function SignInRow({ r, shown }: { r: SignIn; shown: boolean }) {
       <CircleUser
         className={cn(
           "size-5 shrink-0",
-          r.state === "signed_in"
+          r.state === "signed_in" && !r.maybeVisit
             ? "text-success"
             : r.state === "expired"
               ? "text-warning"
@@ -494,7 +501,7 @@ function SignInRow({ r, shown }: { r: SignIn; shown: boolean }) {
           </p>
         ) : null}
       </div>
-      <SiteProfilePicker site={r.ref.site} label={x.t("sites.profileFor", { site })} />
+      <SiteProfile site={r.ref.site} />
       {takes ? null : <span className="size-7 shrink-0" aria-hidden />}
       {takes ? (
         <Popover open={open} onOpenChange={setOpen}>
@@ -625,7 +632,10 @@ function UseRadios() {
   const r = s.settings.find((q) => q.ref.key === "sign_in_use");
   const value = useEverySite(s);
   const title = x.t("signIns.useTitle");
-  const found = useFound(title, x.t("signIns.use.risk"));
+  const found = useFound(title, {
+    hint: x.t("signIns.use.risk"),
+    also: x.t("settings.also.sign_in_use"),
+  });
   if (!r) return null;
   return (
     <div className="flex flex-col gap-3 py-2" data-found={title} {...found}>
