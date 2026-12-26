@@ -780,7 +780,8 @@ export function TaskGrid({
   // turns them back: they are measured again, and the row the person was at stays in view, the
   // one with focus, else the first that showed.
   const scrolled = v.scrollOffset ?? 0;
-  const top = v.getVirtualItems().find((it) => !heads.has(it.index) && it.end > scrolled)?.key;
+  // Noted as each view is drawn: while the next one is, the places are already by its heights.
+  const top = useRef<string>(undefined);
   // Every row drawn is measured anew.  The places are read in between: a height is kept only
   // where it differs from the one its row's place has, which `measure` leaves as it was.
   const measureAgain = (el: HTMLElement) => {
@@ -818,7 +819,7 @@ export function TaskGrid({
     if (scrolled === 0 && !el.contains(document.activeElement)) return;
     const focusedRow = document.activeElement && el.contains(document.activeElement);
     const at = items.indexOf(
-      (focusedRow ? rowKeyOf(document.activeElement!) : undefined) ?? String(top),
+      (focusedRow ? rowKeyOf(document.activeElement!) : undefined) ?? top.current ?? "",
     );
     if (at >= 0) v.scrollToIndex(at, { align: focusedRow ? "center" : "start" });
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs as the view or the order changes; the rest is read as it is then
@@ -832,6 +833,7 @@ export function TaskGrid({
     if (!el) return;
     const at = el.scrollTop;
     const first = v.getVirtualItems().find((it) => !heads.has(it.index) && it.end > at);
+    top.current = first && items[first.index];
     if (!guessAgain(el) || !first || at === 0) return;
     v.getTotalSize();
     const now = v.measurementsCache[first.index]?.start;
