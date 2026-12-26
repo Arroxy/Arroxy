@@ -891,6 +891,13 @@ type Stored<R extends LightFacts> = Omit<R, "listed" | "follow"> & {
 // How long every task's facts, read for a set (`everyTask`), stay after the
 // last read that used them, in ms: past the pauses of someone typing.
 const KEPT_FOR = 60_000;
+// The timer that empties `kept` `KEPT_FOR` after its last `refresh`, which
+// each use calls.  Made outside `makeTasks`, so that it holds `kept` alone,
+// not a whole core that may have ended.
+const letGoUnasked = (kept: Record<string, unknown>) =>
+  setTimeout(() => {
+    for (const k of Object.keys(kept)) kept[k] = undefined;
+  }, KEPT_FOR).unref();
 // How many waiting downloads a press on Pause or Resume, or a paste's edit,
 // brings in line before it tells of them.
 const TOLD_TOGETHER = 64;
@@ -3148,7 +3155,15 @@ export const makeTasks = (
     readonly under: Deferred.Deferred<EveryTask | undefined>;
     every?: EveryTask;
   }
-  let everyOf = new WeakMap<object, EveryRead>();
+  // What reads keep for the next ones, each emptied by `letGo`: `everyTask`'s,
+  // `tasksHere`'s, `keptPerData`'s and `finishedRowsHere`'s.
+  const keptReads: {
+    every?: WeakMap<object, EveryRead> | undefined;
+    selected?: WeakMap<object, Selected> | undefined;
+    adds?: WeakMap<object, AskedOfAdds> | undefined;
+    finished?: LastFinished | undefined;
+  } = {};
+  const letGo = letGoUnasked(keptReads);
   // The rows of `table`, a part at a time, in the order they lie in the file.
   const inParts = <R>(
     table: "tasks_adds" | "tasks_tasks",
@@ -3169,17 +3184,11 @@ export const makeTasks = (
         yield* Effect.yieldNow;
       }
     });
-  const letGo = setTimeout(() => {
-    everyOf = new WeakMap();
-    lastFinished = undefined;
-    selectedOf = new WeakMap();
-    askedOfAdds = new WeakMap();
-  }, KEPT_FOR).unref();
   const everyTask = (kept = false): Effect.Effect<EveryTask | undefined, unknown> =>
     Effect.gen(function* () {
       const data = yield* sameData;
       if (data === undefined) return undefined;
-      const had = everyOf.get(data);
+      const had = keptReads.every?.get(data);
       if (had?.every !== undefined) {
         letGo.refresh();
         return had.every;
@@ -3190,17 +3199,17 @@ export const makeTasks = (
       // off leaves a mark the next ones would wait on for good.
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.suspend(() => {
-          if (everyOf.has(data)) return restore(everyTask());
+          if (keptReads.every?.has(data)) return restore(everyTask());
           const mine: EveryRead = { under: Deferred.makeUnsafe() };
-          everyOf.set(data, mine);
+          (keptReads.every ??= new WeakMap()).set(data, mine);
           return restore(readEvery).pipe(
             Effect.onExit((exit) => {
               if (Exit.isSuccess(exit)) {
                 mine.every = exit.value;
                 // Let go of while it was read, it is kept from now on.
-                everyOf.set(data, mine);
+                (keptReads.every ??= new WeakMap()).set(data, mine);
                 letGo.refresh();
-              } else if (everyOf.get(data) === mine) everyOf.delete(data);
+              } else if (keptReads.every?.get(data) === mine) keptReads.every.delete(data);
               return Deferred.succeed(mine.under, mine.every);
             }),
           );
@@ -3356,7 +3365,6 @@ export const makeTasks = (
     readonly builtIn?: unknown;
     readonly kind: unknown;
   }
-  let askedOfAdds = new WeakMap<object, AskedOfAdds>();
   // `ask`'s answer about `key`, such as an add or a tool, kept in `kept` for every snapshot of the
   // same data.  Outside a snapshot it asks each time, since a write's own
   // transaction may have changed it.  `ask` reads the database alone, and
@@ -3369,10 +3377,10 @@ export const makeTasks = (
     Effect.gen(function* () {
       const data = yield* sameData;
       if (data === undefined) return yield* ask;
-      let asked = askedOfAdds.get(data);
+      let asked = keptReads.adds?.get(data);
       if (asked === undefined) {
         asked = { rows: new Map(), held: new Map(), failedBy: new Map(), profiles: new Map() };
-        askedOfAdds.set(data, asked);
+        (keptReads.adds ??= new WeakMap()).set(data, asked);
       }
       letGo.refresh();
       const answers = kept(asked);
@@ -14294,15 +14302,15 @@ export const makeTasks = (
       // One snapshot asks for the same set again: a first page for its actions,
       // a watch for its actions after their counts.  Kept for that snapshot
       // alone, since where a task stands may move in the next though its data
-      // stays, and by the data, as `everyOf`, so it goes when that does.
+      // stays, and by the data, as `everyTask`'s, so it goes when that does.
       const read = yield* startOf;
       const data = yield* sameData;
       const of = JSON.stringify(w);
-      const had = data === undefined ? undefined : selectedOf.get(data);
+      const had = data === undefined ? undefined : keptReads.selected?.get(data);
       if (had !== undefined && had.read === read && had.of === of) return had.got;
       const got = yield* readTasks(w);
       if (read !== undefined && data !== undefined) {
-        selectedOf.set(data, { read, of, got });
+        (keptReads.selected ??= new WeakMap()).set(data, { read, of, got });
         letGo.refresh();
       }
       return got;
@@ -14312,7 +14320,6 @@ export const makeTasks = (
     readonly of: string;
     readonly got: Effect.Success<ReturnType<typeof readTasks>>;
   }
-  let selectedOf = new WeakMap<object, Selected>();
   const readTasks = (w: Omit<TaskWhere, "finishedRow">) =>
     Effect.gen(function* () {
       const q = yield* queueRow;
@@ -14570,18 +14577,20 @@ export const makeTasks = (
       // A set's first page reads them again for its actions, in the same snapshot.
       const read = yield* startOf;
       const of = JSON.stringify(w);
-      if (read !== undefined && lastFinished?.read === read && lastFinished.of === of)
-        return lastFinished.rows;
+      const had = keptReads.finished;
+      if (read !== undefined && had?.read === read && had.of === of) return had.rows;
       const rows = yield* readFinishedRows(w);
       if (read !== undefined) {
-        lastFinished = { read, of, rows };
+        keptReads.finished = { read, of, rows };
         letGo.refresh();
       }
       return rows;
     });
-  let lastFinished:
-    | { readonly read: number; readonly of: string; readonly rows: ReadonlyArray<FinishedRow> }
-    | undefined;
+  interface LastFinished {
+    readonly read: number;
+    readonly of: string;
+    readonly rows: ReadonlyArray<FinishedRow>;
+  }
   const readFinishedRows = (w: TaskWhere) =>
     Effect.gen(function* () {
       const { finishedRow: _, ids, state, ...rest } = w;
