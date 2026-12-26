@@ -481,5 +481,31 @@
       },
       "why": "Signed in is not measured: no throwaway account."
     }
+  },
+  "facebook": {
+    "post": {
+      "anonymous": ["yt-dlp", "gallery-dl"],
+      "signed_in": ["yt-dlp", "gallery-dl"],
+      "measured": {
+        "date": "2026-12-26",
+        "tools": {
+          "yt-dlp": "2026.12.12",
+          "gallery-dl": "1.32.23"
+        }
+      },
+      "why": "Signed out, from a home line. yt-dlp reads a post's video where it finds it by the link's id, and nothing else; gallery-dl reads a post's pictures and a picture's link, through an adapter of Arroxy's that reads the post's own page first, since by itself it takes another post's pictures for a post of one picture. A picture's link was measured with gallery-dl 2026.10.31, whose code for it is the same. So the kind is `post`, which an Arroxy without that adapter never asks for: its Facebook links stay yt-dlp's alone. Signed in is not measured: no throwaway account."
+    },
+    "video": {
+      "anonymous": ["yt-dlp"],
+      "signed_in": ["yt-dlp"],
+      "measured": {
+        "date": "2026-12-26",
+        "tools": {
+          "yt-dlp": "2026.12.12",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "yt-dlp reads a reel and a video's own page; a post's video is handed to it by the video's number. gallery-dl gives one file and no reel; 1.32.23 takes a reel's link too, which is not measured. Signed in is not measured: no throwaway account."
+    }
   }
 }
