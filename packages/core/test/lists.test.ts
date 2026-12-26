@@ -5729,6 +5729,103 @@ it.effect(
     }),
 );
 
+// The disk that holds the database.  It fills up at the `n`th write from
+// `fullAt(n)` on, and refuses each write, as SQLite does then, until `room`.
+const theDisk = Effect.map(
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const disk = { left: Number.POSITIVE_INFINITY };
+      const { all, run } = StatementSync.prototype;
+      const taken = (sql: string) => {
+        if (!/^\s*(WITH\b.*)?\b(INSERT|UPDATE|DELETE)\b/is.test(sql)) return;
+        if (disk.left <= 1) disk.left = 0;
+        else return void disk.left--;
+        throw Object.assign(new Error("database or disk is full"), { errcode: 13 });
+      };
+      StatementSync.prototype.all = function (this: StatementSync, ...args) {
+        taken(this.sourceSQL);
+        return all.apply(this, args as Parameters<typeof all>);
+      };
+      StatementSync.prototype.run = function (this: StatementSync, ...args) {
+        taken(this.sourceSQL);
+        return run.apply(this, args as Parameters<typeof run>);
+      };
+      return { disk, all, run };
+    }),
+    ({ all, run }) => Effect.sync(() => void Object.assign(StatementSync.prototype, { all, run })),
+  ),
+  ({ disk }) => ({
+    fullAt: (n: number) => void (disk.left = n),
+    room: () => void (disk.left = Number.POSITIVE_INFINITY),
+    isFull: () => disk.left === 0,
+  }),
+);
+// Every row stored of downloads and the library, but how often a person
+// wrote to a task.
+const storedIn = (h: Effect.Success<typeof setup>) =>
+  Effect.gen(function* () {
+    const all: Record<string, unknown> = {};
+    for (const { name } of yield* h.sql<{ name: string }>`SELECT name FROM pragma_table_list
+      WHERE schema = 'main' AND type = 'table' AND (name GLOB 'tasks_*' OR name GLOB 'library_*')`)
+      all[name] = (yield* h.sql.unsafe<Obj>(`SELECT * FROM ${name}`)).map((r) => {
+        const { touched: _touched, ...row } = r;
+        return row;
+      });
+    return all;
+  });
+// A video's question and a list's, open, each with an answer, the list's to
+// add without starting, and what is stored of it once it is given.
+const answered = {
+  video: (h: Effect.Success<typeof setup>) =>
+    Effect.gen(function* () {
+      const { id, key } = yield* h.add(linkOf("v1"), { choices: { "quality.height": "ask" } });
+      yield* (yield* h.probeOf(id)).end(itemProbed("v1"));
+      const answer = answering(yield* openQuestion(h, id), {}, { "quality.height": 480 });
+      return { id, key, answer, takes: [] };
+    }),
+  list: (h: Effect.Success<typeof setup>) =>
+    Effect.gen(function* () {
+      const { id, key } = yield* h.add(linkOf("PL"), {
+        choices: { entries: "ask", "quality.height": "ask" },
+      });
+      const c = yield* h.probeOf(id);
+      const pl = header("PL", { total: 3 });
+      yield* walk(c, "PL", pl, [titled(1, 3)]);
+      yield* c.end(listed("PL", pl));
+      const pick = { keep: [{ from: 2, to: 2 }] };
+      const a = answering(yield* openQuestion(h, id), pick, { "quality.height": 480 });
+      const answer = { ...a, patch: { ...a.patch, want: "paused" as const } };
+      return { id, key, answer, takes: ["v2"] };
+    }),
+};
+it.effect(
+  "an answer whose write fails, at any of its writes, leaves nothing of it and its question open, and given again it is taken whole, the entries it ticked included",
+  () =>
+    Effect.gen(function* () {
+      const disk = yield* theDisk;
+      for (const of of [answered.video, answered.list]) {
+        const h = yield* setup;
+        const { id, key, answer, takes } = yield* of(h);
+        const before = yield* storedIn(h);
+        // Each try fails one write later, until the answer is stored, whatever
+        // then fails in what follows it.
+        let n = 1;
+        for (; ; n++) {
+          disk.fullAt(n);
+          yield* Effect.exit(send(h, answer));
+          disk.room();
+          const open = yield* h.sql`SELECT 1 FROM tasks_questions WHERE closed IS NULL`;
+          if (open.length === 0) break;
+          expect(yield* storedIn(h)).toEqual(before);
+        }
+        expect(n).toBeGreaterThan(4);
+        const r = (yield* h.record(id))!;
+        expect(r["state"]["question"]).toBeUndefined();
+        expect(r["resolved"]["quality.height"]).toMatchObject({ value: 480 });
+        expect(linksOf(yield* h.entryTasks(key, id))).toEqual(takes);
+      }
+    }),
+);
 // The add's Download judges what it adds by each task it covers: a task
 // paused by itself adds paused under an add going, and one given Start now
 // after its add's pause adds downloads that start.

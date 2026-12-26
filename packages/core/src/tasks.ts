@@ -13613,11 +13613,14 @@ export const makeTasks = (
   // it: Pause to each not paused already, Cancel to all, and a want lifting
   // its pause to those that copied that pause (`pausedOf`).
   // `pressed`: the stamp of the set's write it is part of (`wantOver`).
+  // `write` writes it on each of them, by default at once, under its lock.
   const writeWant = (
     id: string,
     want: TaskWant,
     session: Session,
     pressed?: Effect.Effect<Micros, unknown>,
+    write: (id: string, by: Stamped) => Effect.Effect<void, unknown> = (u, by) =>
+      u === id ? setWant(u, want, by) : locked(u)(setWant(u, want, by)),
   ) =>
     Effect.gen(function* () {
       const was = yield* taskRow(id);
@@ -13639,12 +13642,11 @@ export const makeTasks = (
         press,
         pressed !== undefined,
       );
-      if (!keeps) yield* setWant(id, want, by);
+      if (!keeps) yield* write(id, by);
       for (const u of under.filter(reaches)) {
         // Read again: the writes before it may have ended or changed it.
         const t = yield* taskRow(u.id);
-        if (t !== undefined && t.ended === null && reaches(t))
-          yield* locked(u.id)(setWant(u.id, want, by));
+        if (t !== undefined && t.ended === null && reaches(t)) yield* write(u.id, by);
       }
     });
   type Wanted = Pick<TaskRow, "id" | "epoch" | "rest_at" | "ended"> &
@@ -13716,6 +13718,10 @@ export const makeTasks = (
       return false;
     });
   const setWant = (id: string, want: TaskWant, by: Stamped) =>
+    Effect.flatMap(storeWant(id, want, by), (was) => wantStored(id, want, was));
+  // Its two halves, for a write that stores more beside it (`writeItem`'s
+  // answer): what is stored, answering the want there was, and what follows.
+  const storeWant = (id: string, want: TaskWant, by: Stamped) =>
     Effect.gen(function* () {
       const was = yield* wantRow(id);
       yield* sql`
@@ -13725,6 +13731,10 @@ export const makeTasks = (
       // Going, it no longer waits because it had failed (`addEarlier`).
       if (want === "go" || want === "now")
         yield* sql`DELETE FROM tasks_notices WHERE task = ${id} AND code = 'failed_before'`;
+      return was;
+    });
+  const wantStored = (id: string, want: TaskWant, was: WantRow | undefined) =>
+    Effect.gen(function* () {
       if (want === "cancelled") yield* cancel(id);
       else {
         const t = was?.want === "now" && want === "go" ? yield* taskRow(id) : undefined;
@@ -15207,6 +15217,8 @@ export const makeTasks = (
     stateOf(t) !== "done" &&
     (notMade.some((n) => n.why === "outcome") ||
       (keys.includes("loudness") && rewritesSound(loudness)));
+  // What a write of `write` changes on task `t`, and `store`, which writes
+  // it: run here unless `dry`, else the caller's to run.
   const writeTaskChoices = (
     t: TaskFacts,
     a: AddRow,
@@ -15240,6 +15252,7 @@ export const makeTasks = (
           own,
           notMade: [] as Array<NotMade>,
           readers: [],
+          store: Effect.void,
         };
       // A none written over layers that set nothing is stored, and leaves
       // what the choice resolves to as it was: no value.
@@ -15260,10 +15273,18 @@ export const makeTasks = (
             : { list: yield* listCtxOf(t, a, [...new Set([...keys, ...reading])], under.takes) },
         ),
       );
-      if (!dry) {
-        yield* writeLayer(layer === "add" ? { add: a.key } : { task: t.id }, after, w.saved);
-      }
-      return { applied: true, layer, keys, moved, own, notMade, readers: under?.keeps ?? [] };
+      const store = writeLayer(layer === "add" ? { add: a.key } : { task: t.id }, after, w.saved);
+      if (!dry) yield* store;
+      return {
+        applied: true,
+        layer,
+        keys,
+        moved,
+        own,
+        notMade,
+        readers: under?.keeps ?? [],
+        store,
+      };
     });
 
   // ---- Names after `begin` (ARCHITECTURE.md, Library, "Library owns every
@@ -15320,28 +15341,26 @@ export const makeTasks = (
       // Every level's names, which together make the path.
       if (Object.keys(keptOf(t)).some(namesPath) || (yield* namesFit(at.moved ?? t, a, at)))
         return "fits" as const;
-      if (!dry) {
-        const names: Array<readonly [string, Kept[string]]> = pathChoices(yield* planOf(t, a)).map(
-          ([k, c]) => [k, { value: c.value, source: c.source }] as const,
-        );
-        // No name typed before: an empty one keeps the pattern's.
-        if (
-          at.own?.add?.values?.["fileName"] !== undefined &&
-          !names.some(([k]) => k === "fileName")
-        )
-          names.push(["fileName", { value: { text: "" }, source: "automatic" }]);
-        if (names.length > 0) {
-          const steps = startedSteps(t);
-          yield* writeStarted(t.id, t.epoch, {
-            ...steps,
-            [KEPT]: {
-              ...keptOf(t),
-              ...Object.fromEntries(names),
-            },
-          });
-        }
-      }
+      if (!dry) yield* storeNames(t, a, at.own);
       return "kept" as const;
+    });
+  // What keeping them stores: the names the task has as it is read.
+  const storeNames = (t: TaskFacts, a: AddRow, own?: OwnLayers) =>
+    Effect.gen(function* () {
+      const names: Array<readonly [string, Kept[string]]> = pathChoices(yield* planOf(t, a)).map(
+        ([k, c]) => [k, { value: c.value, source: c.source }] as const,
+      );
+      // No name typed before: an empty one keeps the pattern's.
+      if (own?.add?.values?.["fileName"] !== undefined && !names.some(([k]) => k === "fileName"))
+        names.push(["fileName", { value: { text: "" }, source: "automatic" }]);
+      if (names.length === 0) return;
+      yield* writeStarted(t.id, t.epoch, {
+        ...startedSteps(t),
+        [KEPT]: {
+          ...keptOf(t),
+          ...Object.fromEntries(names),
+        },
+      });
     });
   const tooLong = (t: TaskFacts): Outcome => ({
     _tag: "skipped",
@@ -15455,9 +15474,10 @@ export const makeTasks = (
   // it set of what the walk reads is the walk's from now on, as if read when
   // it started, and a walk whose screen read live while its question asked
   // which entries takes every value as it stands now (`fixScreen`); its walk
-  // decides the page (lists.ts), and the probes the answer made needless
-  // stop.  `setsHowMany`: a how-many answer, whose count the choices carry;
-  // `asked`: what its question asked of the entries before the write.
+  // decides the page (lists.ts).  In the answer's transaction; what it
+  // answers is for `listAnswered`.  `setsHowMany`: a how-many answer, whose
+  // count the choices carry; `asked`: what its question asked of the entries
+  // before the write.
   const answerList = (
     id: string,
     keys: ReadonlyArray<string>,
@@ -15468,7 +15488,7 @@ export const makeTasks = (
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       const a = t === undefined ? undefined : yield* addRow(t.add_key);
-      if (t === undefined || a === undefined) return;
+      if (t === undefined || a === undefined) return undefined;
       const steps = startedSteps(t);
       if (Object.keys(steps).some((k) => walkReaders.has(k as Reader))) {
         const plan = yield* answeredPlan(t, a, keys);
@@ -15484,8 +15504,18 @@ export const makeTasks = (
           }
         yield* writeStarted(t.id, t.epoch, { ...steps, screen: read });
       }
-      const stop = yield* lists.answer(id, pick as ListPick, setsHowMany, asked);
+      return yield* lists.answer(id, pick as ListPick, setsHowMany, asked);
+    });
+  // Once a list's answer is stored: its entries' tasks are readied, its walk
+  // goes on, and the probes it made needless stop, however readying ends.
+  const listAnswered = (
+    id: string,
+    { added, stop }: Effect.Success<ReturnType<typeof lists.answer>>,
+  ) =>
+    Effect.gen(function* () {
+      const readied = yield* Effect.exit(lists.answered(id, added));
       for (const s of stop) if (runningStep(s)) yield* stopStep(s);
+      yield* readied;
     });
   // Task `t`'s plan once an answer that writes `keys` is written, its own
   // layers being `own` (as stored when not given): the screen's started
@@ -16287,8 +16317,25 @@ export const makeTasks = (
           const refiltered: Array<Obj> = [];
           // An answer to its walk's question (`walksList`).
           const answering = p.pick !== undefined && (yield* walksList(t, a));
+          // Beside an answer, what the edit stores and what follows that wait:
+          // the first for the answer's transaction, the second for its end, so
+          // no download starts on half an edit.
+          const answers = !dry && parts.get("pick") === "apply";
+          const toStore: Array<Effect.Effect<unknown, unknown>> = [];
+          const toFollow: Array<Effect.Effect<unknown, unknown>> = [];
+          let answered: OwnLayers | undefined;
           if (p.choices !== undefined && next("choices") === "apply") {
-            const c = yield* writeTaskChoices(t, a, splitChoices(p.choices).write, dry, !answering);
+            const c = yield* writeTaskChoices(
+              t,
+              a,
+              splitChoices(p.choices).write,
+              dry || answers,
+              !answering,
+            );
+            if (answers) {
+              answered = c.own;
+              toStore.push(c.store);
+            }
             // A list's answer sets what its walk asked, which it reads at
             // once: no filter edited, nothing left for a Retry.
             if (isListTask(t) && !answering && c.keys.some(refilters(t)))
@@ -16328,7 +16375,14 @@ export const makeTasks = (
               const now_ = (yield* taskRow(m.id)) ?? t;
               const pin = Math.max(now_.pin, yield* settings.currentPin);
               const moved = { ...now_, profile: profile.profile, profile_own: profile.own };
-              if ((yield* keepNames(now_, a, { pin, moved }, dry)) === "kept") kept = true;
+              const own = answered === undefined ? {} : { own: answered };
+              if ((yield* keepNames(now_, a, { pin, moved, ...own }, dry || answers)) === "kept") {
+                kept = true;
+                // Judged here, since that asks the folder's drive, which no
+                // transaction waits on; the names are those of the row by then.
+                if (answers)
+                  toStore.push(Effect.flatMap(taskRow(m.id), (row) => storeNames(row ?? now_, a)));
+              }
             });
           // Its own profile.
           if (p.profile !== undefined && next("profile") === "apply") {
@@ -16337,11 +16391,14 @@ export const makeTasks = (
               const reached = yield* followersOf(t);
               // Which profile a task reads moves its pin forward, as its add's does.
               const current = yield* settings.currentPin;
-              yield* sql`UPDATE tasks_tasks SET profile = ${p.profile}, profile_own = 1,
+              const store = sql`UPDATE tasks_tasks SET profile = ${p.profile}, profile_own = 1,
                 profile_site = 0, profile_line = NULL, pin = max(pin, ${current}),
                 revision = revision + 1
                 WHERE id = ${t.id}`;
-              yield* reachedBy(reached);
+              if (answers) {
+                toStore.push(store);
+                toFollow.push(reachedBy(reached));
+              } else yield* Effect.andThen(store, reachedBy(reached));
             }
             paths.push(["profile"]);
           }
@@ -16355,12 +16412,15 @@ export const makeTasks = (
               const reached = yield* followersOf(t);
               // Which profile a task reads moves its pin forward, as its add's does.
               const current = yield* settings.currentPin;
-              yield* sql`UPDATE tasks_tasks SET profile = ${to.profile}, profile_own = ${to.profile_own},
+              const store = sql`UPDATE tasks_tasks SET profile = ${to.profile}, profile_own = ${to.profile_own},
                 profile_site = ${to.profile_site}, profile_line = ${to.profile_line},
                 silent_clip = ${to.silent_clip}, pin = max(pin, ${current}),
                 revision = revision + 1
                 WHERE id = ${t.id}`;
-              yield* reachedBy(reached);
+              if (answers) {
+                toStore.push(store);
+                toFollow.push(reachedBy(reached));
+              } else yield* Effect.andThen(store, reachedBy(reached));
             }
             paths.push(["inheritProfile"]);
           }
@@ -16412,47 +16472,78 @@ export const makeTasks = (
           }
           // Every answer counts in the task's revision, one that changes no
           // choice too, so a Discard or another answer read before it is stale.
-          // A want beside an answer is written first, so the entries' tasks
-          // the answer adds copy it: Add without starting.
+          // It is stored in one transaction, with what the edit holds beside
+          // it, so a write that fails, as on a full disk, leaves none of it and
+          // its question open; steps stop and start only once it is stored.  A
+          // want beside it is stored first, so the entries' tasks the answer
+          // adds copy it: Add without starting.
           let wanted = false;
           if (p.pick !== undefined && next("pick") === "apply") {
             if (!dry) {
               // Only a want its own verdict lets through; a Cancel beside an
               // answer is written after it, as any want is.
               const w = parts.get("want");
-              if (
-                p.want !== undefined &&
-                p.want !== "cancelled" &&
-                (w === "apply" || w === "unchanged")
-              ) {
-                yield* writeWant(m.id, p.want, session, pressed);
-                wanted = true;
-              }
+              const want =
+                p.want !== "cancelled" && (w === "apply" || w === "unchanged") ? p.want : undefined;
+              wanted = want !== undefined;
               const keys = answerKeys;
               const undecided = yield* lookingUp(t.id);
-              const decided = yield* rounds.answer(t.id, t.epoch, yield* now, keys);
-              // An answer that decides the task is the one its add's
-              // Download waited for; after item or list alone the
-              // Download still covers what that answer asks next.
-              yield* sql`UPDATE tasks_tasks SET revision = revision + 1,
-                covered = ${decided ? null : t.covered},
-                unticked = ${decided ? null : t.unticked} WHERE id = ${t.id}`;
-              if (decided && t.unticked === 1) yield* toldPaste(t);
-              // Its Discard may remove the add, by the add's revision.
-              yield* sql`UPDATE tasks_adds SET revision = revision + 1 WHERE key = ${a.key}`;
               // Item or list alone leaves the walk's own question open.
               const walks = answering && !keepsWalk(keys, p.pick);
-              // The how many it answered, whose size it asked: the walk
-              // bounds the list no further while that is the how many in
-              // force (lists.ts, `planned`).
-              if (howMany !== undefined)
-                yield* sql`UPDATE tasks_adds SET facts = json_set(facts,
-                  '$.howManyAnswered.' || ${t.id}, json(${JSON.stringify(howMany)}))
-                  WHERE key = ${a.key}`;
-              if (walks)
-                yield* answerList(t.id, keys, p.pick, howMany !== undefined, tq?.list?.q.entries);
-              // A look-up's walk listed while it waited queued: it starts now.
-              if (undecided && walks) yield* markStarted(t);
+              const pick = p.pick;
+              const store = sql.withTransaction(
+                Effect.gen(function* () {
+                  for (const store of toStore) yield* store;
+                  // No lock is taken here: one who holds it may wait to write.
+                  if (want !== undefined)
+                    yield* writeWant(m.id, want, session, pressed, (u, by) =>
+                      Effect.map(
+                        storeWant(u, want, by),
+                        (was) => void toFollow.push(locked(u)(wantStored(u, want, was))),
+                      ),
+                    );
+                  const decided = yield* rounds.answer(t.id, t.epoch, yield* now, keys);
+                  // An answer that decides the task is the one its add's
+                  // Download waited for; after item or list alone the
+                  // Download still covers what that answer asks next.
+                  yield* sql`UPDATE tasks_tasks SET revision = revision + 1,
+                    covered = ${decided ? null : t.covered},
+                    unticked = ${decided ? null : t.unticked} WHERE id = ${t.id}`;
+                  if (decided && t.unticked === 1) yield* toldPaste(t);
+                  // Its Discard may remove the add, by the add's revision.
+                  yield* sql`UPDATE tasks_adds SET revision = revision + 1 WHERE key = ${a.key}`;
+                  // The how many it answered, whose size it asked: the walk
+                  // bounds the list no further while that is the how many in
+                  // force (lists.ts, `planned`).
+                  if (howMany !== undefined)
+                    yield* sql`UPDATE tasks_adds SET facts = json_set(facts,
+                      '$.howManyAnswered.' || ${t.id}, json(${JSON.stringify(howMany)}))
+                      WHERE key = ${a.key}`;
+                  if (!walks) return undefined;
+                  const out = yield* answerList(
+                    t.id,
+                    keys,
+                    pick,
+                    howMany !== undefined,
+                    tq?.list?.q.entries,
+                  );
+                  // A look-up's walk listed while it waited queued: it starts now.
+                  if (undecided) yield* markStarted(t);
+                  return out;
+                }),
+              );
+              // Each runs, however the others end.
+              const whole = Effect.gen(function* () {
+                const listAnswer = yield* store;
+                return { listAnswer, followed: yield* Effect.forEach(toFollow, Effect.exit) };
+              });
+              // A want is stored on the list's downloads without their locks,
+              // which would mark them changing, so this does.
+              const { listAnswer, followed } = yield* want === undefined
+                ? whole
+                : hub.changing({ type: "task" }, whole);
+              if (listAnswer !== undefined) yield* listAnswered(t.id, listAnswer);
+              for (const end of followed) yield* end;
               // Item or list alone can bring a probed link naming both into
               // the fold, which `switchOf` kept it out of while its add
               // offered the video alone: its probe ended, so the fold
