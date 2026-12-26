@@ -12274,7 +12274,6 @@ export const makeTasks = (
               : {}),
             speedLimit: {
               now: speedLimitNow(t.id),
-              fromNextStart: beginsAgain(t),
               told: events.publish({ type: "task", key: t.id }),
             },
           },
@@ -16219,18 +16218,6 @@ export const makeTasks = (
         if (!(yield* sites().intoTurn(step))) yield* sites().stop(step);
       }
     });
-  // Whether a file is known to begin again from nothing at its next start: its
-  // site can't continue it, or a person's own link's had to already.
-  const beginsAgain = (t: TaskFacts) => {
-    const s = linkStateOf(t);
-    return (
-      parse<Offer>(t.offer)?.file?.restarts === true ||
-      s.fresh !== undefined ||
-      s.odd === true ||
-      (s.overs ?? 0) > 0
-    );
-  };
-
   // The limit a task's downloads follow now, as an attempt's call asks for it.
   const speedLimitNow = (id: string) =>
     Effect.gen(function* () {
@@ -23643,7 +23630,7 @@ export const makeTasks = (
       const onAdd = yield* landsOnAdd(t, a);
       const ownLimit = onAdd ? a.speed_limit : t.speed_limit;
       const followed = speedLimitOf(t, a);
-      const limitedLater = sites().limitedLater(stepRef(t, "fetch"), followed?.limit);
+      const limitedLater = sites().limitedLater(stepRef(t, "fetch"));
       const lines = picked(t, a) ? yield* settings.linkLines(a.device ?? undefined) : undefined;
       const line = yield* lineOfTask(t, a, lines);
       const facts = factsOf(t, a, q, {
@@ -23817,7 +23804,7 @@ export const makeTasks = (
         ...(followed === undefined
           ? {}
           : { followsSpeedLimit: onAdd ? { limit: followed.limit, from: "own" } : followed }),
-        ...(limitedLater === undefined ? {} : { speedLimitLater: limitedLater }),
+        ...(limitedLater ? { speedLimitLater: "next_start" as const } : {}),
         ...(handedKeys(mine, profileOf(t, a), t.pin).length === 0
           ? {}
           : { handed: handedKeys(mine, profileOf(t, a), t.pin) }),

@@ -4088,8 +4088,8 @@
       "note": "Small caption under the Speed limit row of a download that has no limit of its own: it follows the one set on the playlist or channel it came from (list), or the one set for all the links added together with it."
     },
     "speedLimitLater": {
-      "text": "{why, select, begins_again {When this download next starts: a change now could start the file over} looked_up_again {When this download next starts: its link has to be looked up again} other {As soon as this site takes another request}}",
-      "note": "Small caption under the Speed limit row of a running download whose limit was just changed: when the change holds, since it doesn't yet. begins_again: the site can't continue a stopped file, or nothing says that it can, so following the change now could throw away what is downloaded. looked_up_again: the link's address is too old to ask with again. Its next start is after a pause or a lost connection. The last one is a wait of seconds to minutes, as Arroxy spaces its requests to a site."
+      "text": "When this download next starts: what downloads it can't change its speed while it runs",
+      "note": "Small caption under the Speed limit row of a running download whose limit was just changed: when the change holds, since it doesn't yet. Most downloads follow a new limit within seconds; this one's program, such as FFmpeg, can't. Its next start is after a pause or a lost connection."
     },
     "ownLater": {
       "text": "{reach, select, entries {Set for this list} other {Set for this download}} · {when}",
@@ -9600,8 +9600,8 @@
       "note": "Line under the speed limit pane's title: how many downloads the limit will be set on."
     },
     "caption": {
-      "text": "Each one downloads no faster than this, nor faster than its share of the Speed limit setting.",
-      "note": "Help under the speed limit field, in megabytes a second. 'Speed limit' is the name of the setting whose limit is divided among the downloads that run at once, a share each; use that setting's translation."
+      "text": "Each one downloads no faster than this, and all of them together stay within the Speed limit setting.",
+      "note": "Help under the speed limit field, in megabytes a second. 'Speed limit' is the name of the setting that limits all downloads at once; use that setting's translation."
     },
     "none": {
       "text": "No limit",

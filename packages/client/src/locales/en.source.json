@@ -6442,8 +6442,8 @@
       "note": "Label of the setting capping download speed. A number box with MB/s follows."
     },
     "speed_limitHint": {
-      "text": "Each download gets the limit divided by Downloads at once. Updates of Arroxy and its tools aren't limited.",
-      "note": "Explanation under the speed limit: each running download is capped at the limit divided by the 'Downloads at once' setting (keep that setting's name as translated there), so one download alone doesn't get the whole limit. Its tools are the programs Arroxy fetches and updates by itself, such as yt-dlp and FFmpeg."
+      "text": "For all downloads together: one alone can use all of it. Updates of Arroxy and its tools aren't limited.",
+      "note": "Explanation under the speed limit, which the running downloads share: when only one runs, it gets the whole limit. A new limit holds for running downloads within seconds. Its tools are the programs Arroxy fetches and updates by itself, such as yt-dlp and FFmpeg."
     },
     "route": {
       "text": "Connect",
@@ -6863,8 +6863,8 @@
         }
       },
       "speedLimitLater": {
-        "text": "{why, select, begins_again {the new speed limit holds when this download next starts: a change now could start the file over} looked_up_again {the new speed limit holds when this download next starts: its link has to be looked up again} other {the new speed limit holds as soon as this site takes another request}}",
-        "note": "Line of a running download's details on the command line, when its speed limit was changed or cleared but the change doesn't hold yet. begins_again: the site can't continue a stopped file, or nothing says that it can, so following the change now could throw away what is downloaded. looked_up_again: the link's address is too old to ask with again. Its next start is after a pause or a lost connection. The last one is a wait of seconds to minutes, as Arroxy spaces its requests to a site."
+        "text": "the new speed limit holds when this download next starts: what downloads it can't change its speed while it runs",
+        "note": "Line of a running download's details on the command line, when its speed limit was changed or cleared but the change doesn't hold yet. Most downloads follow a new limit within seconds; this one's program, such as FFmpeg, can't. Its next start is after a pause or a lost connection."
       },
       "speedLimitOfAdd": {
         "text": "speed limit: {limit}, set for everything added with it",

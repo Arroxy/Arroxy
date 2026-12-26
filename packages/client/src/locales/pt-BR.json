@@ -1965,7 +1965,6 @@
         "list_nfo": "Gravar o arquivo de informações da lista",
         "list_image": "Criar a imagem da lista"
       },
-      "speedLimitLater": "{why, select, begins_again {o novo limite de velocidade vale quando este download iniciar de novo: uma mudança agora poderia fazer o arquivo recomeçar do zero} looked_up_again {o novo limite de velocidade vale quando este download iniciar de novo: o link dele precisa ser consultado de novo} other {o novo limite de velocidade vale assim que este site aceitar outra solicitação}}",
       "speedLimitOfAdd": "limite de velocidade: {limit}, definido para tudo o que foi adicionado ao mesmo tempo",
       "speedLimitOfList": "limite de velocidade: {limit}, definido na lista deste download, que {command} mostra",
       "othersSet": "({count, plural, =1 {o perfil {profiles} define seu próprio valor} one {# perfis definem seus próprios valores: {profiles}} many {# de perfis definem seus próprios valores: {profiles}} other {# perfis definem seus próprios valores: {profiles}}})",

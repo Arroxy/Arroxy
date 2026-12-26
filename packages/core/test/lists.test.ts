@@ -438,7 +438,7 @@ const setup = Effect.gen(function* () {
       }),
     segments: () => Effect.succeed({ _tag: "started" } as const),
     speedLimitsChanged: () => Effect.void,
-    limitedLater: () => undefined,
+    limitedLater: () => false,
     running: (step: StepRef) => running.has(stepId(step)),
     runningTasks: () => [...running].map(taskOfStepId),
     stop: (step: StepRef) =>

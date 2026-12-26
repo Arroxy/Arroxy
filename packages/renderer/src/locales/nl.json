@@ -1111,7 +1111,6 @@
     "startNow": "Starttijd wissen: downloads starten nu",
     "startTimeOfAll": "Voor alle samen toegevoegde downloads",
     "speedLimitFrom": "{from, select, list {Ingesteld voor de bijbehorende lijst} other {Ingesteld voor alle samen toegevoegde downloads}}",
-    "speedLimitLater": "{why, select, begins_again {Vanaf de volgende start van de download: bij een wijziging nu kan het downloaden van het bestand opnieuw beginnen} looked_up_again {Vanaf de volgende start van de download: de link moet opnieuw worden opgezocht} other {Zodra deze site weer een verzoek accepteert}}",
     "ownLater": "{reach, select, entries {Ingesteld voor deze lijst} other {Ingesteld voor deze download}} · {when}",
     "changes": "{count, plural, one {# wijziging} other {# wijzigingen}}",
     "clear": "{choice} wissen",

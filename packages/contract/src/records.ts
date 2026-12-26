@@ -669,14 +669,11 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
       task: opt(TaskId),
     }),
   ),
-  // It downloads on at the limit before, and why: a change of the one it
-  // follows, or having none, doesn't hold yet.  Absent once it does, which
-  // is at once but for these.
+  // It downloads on at the limit it began with, and until when: a change of a
+  // speed limit holds within seconds, but for these.
   speedLimitLater: opt(
     enumOf("SpeedLimitLater", {
-      begins_again: "When it next starts: a new request now could start the file over",
-      looked_up_again: "When it next starts: its link must be looked up again first",
-      waits_turn: "As soon as its site takes another request",
+      next_start: "Until it next starts: what fetches it can't change its speed while it runs",
     }),
   ),
   // The `spec.choices` keys that Update or Make this your default handed to

@@ -1240,7 +1240,7 @@ export const fixture: Downloader = {
   claims: (link) => (targetOf(link) === undefined ? "no" : "yes"),
   routes: ["direct", "http_proxy"],
   tools: { probe: [], fetch: [] },
-  live: { rate: false, spacing: false },
+  live: { spacing: false },
   plays: true,
   seeds: false,
   filtersAtSite: ["position"],

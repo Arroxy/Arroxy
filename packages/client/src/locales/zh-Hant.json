@@ -1965,7 +1965,6 @@
         "list_nfo": "寫入清單的資訊檔",
         "list_image": "製作清單的圖片"
       },
-      "speedLimitLater": "{why, select, begins_again {新的速度限制將在此下載下次開始時生效：現在變更可能會使檔案從頭開始下載} looked_up_again {新的速度限制將在此下載下次開始時生效：需要重新查詢其連結} other {此網站接受下一個要求後，新的速度限制就會生效}}",
       "speedLimitOfAdd": "速度限制：{limit}，已為一起新增的所有下載設定",
       "speedLimitOfList": "速度限制：{limit}，已為所屬清單設定，可用 {command} 檢視該清單",
       "othersSet": "（{count, plural, =1 {預設集 {profiles} 有自己的設定} other {# 個預設集有自己的設定：{profiles}}}）",

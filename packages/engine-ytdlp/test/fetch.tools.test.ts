@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { NodeHttpClient } from "@effect/platform-node";
 import Undici from "@effect/platform-node/Undici";
-import { Deferred, Effect, Fiber, Layer, Stream } from "effect";
+import { Deferred, Effect, Fiber, Layer, Stream, SubscriptionRef } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import type { ProbeReport, Report } from "@arroxy/engine/downloader";
 import type { Range, Run, ToolRef } from "@arroxy/engine/values";
@@ -567,6 +567,58 @@ it.live(
         fetched: [{ parts: ["subtitle:en"] }, { parts: ["subtitle:de"] }],
       });
       expect(site.requests.slice(before)).toEqual([en, gone, de].map((p) => `GET ${p}`));
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
+);
+
+// Several connections at once, held to a rate the clip would take minutes at
+// and let go after some seconds: only a run that hears of its new share ends in
+// time.  A slow machine fetches less, never more, than the share allows.
+it.live(
+  "a download in several pieces at once keeps to one share, and follows it as it changes",
+  () =>
+    Effect.gen(function* () {
+      const inst = yield* ytdlp.open({
+        identity: { _tag: "anonymous" },
+        route: { _tag: "proxy", url: site.proxy },
+      });
+      const run = runOf();
+      const link = fixture.mediaLink("hls/clip.m3u8");
+      const probed = yield* inst.probe({ link, run, report: quiet });
+      if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
+      const { offer, data } = probed.probed;
+      const rate = 10_000;
+      const share = yield* SubscriptionRef.make<number | undefined>(rate);
+      let began: number | undefined;
+      let bytes = 0;
+      const most: Array<number> = [];
+      const fetched = yield* inst.fetch({
+        data,
+        picks: offer.formats.map((f) => ({ format: f.id, parts: f.carries })),
+        folder: tempFolder("share"),
+        run: {
+          ...run,
+          connections: 4,
+          rate: { get: SubscriptionRef.get(share), changes: SubscriptionRef.changes(share) },
+        },
+        ending: Effect.never,
+        report: {
+          ...quiet,
+          used: (u) =>
+            Effect.suspend(() => {
+              if (began === undefined) {
+                began = performance.now();
+                return Effect.void;
+              }
+              const seconds = (performance.now() - began) / 1000;
+              bytes += u.bytes;
+              if (SubscriptionRef.getUnsafe(share) !== undefined) most.push(bytes / (seconds + 2));
+              return u.waited && seconds > 4 ? SubscriptionRef.set(share, undefined) : Effect.void;
+            }),
+        },
+      });
+      expect(yield* SubscriptionRef.get(share)).toBeUndefined();
+      expect(Math.max(...most)).toBeLessThan(rate * 1.1);
+      expect(lengthOf(fetched[0]!.path)).toBeCloseTo(12, 0);
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
 );
 

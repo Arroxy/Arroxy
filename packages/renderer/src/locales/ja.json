@@ -1111,7 +1111,6 @@
     "startNow": "開始時刻をクリア：ダウンロードをすぐに開始",
     "startTimeOfAll": "一緒に追加されたすべてのダウンロードに適用",
     "speedLimitFrom": "{from, select, list {元のリストに設定} other {一緒に追加されたすべてのダウンロードに設定}}",
-    "speedLimitLater": "{why, select, begins_again {次回の開始時に適用：今変更すると、ファイルのダウンロードが最初からやり直しになる可能性があります} looked_up_again {次回の開始時に適用：リンクをもう一度解析する必要があります} other {このサイトが次のリクエストを受け付けしだい適用}}",
     "ownLater": "{reach, select, entries {このリストに設定} other {このダウンロードに設定}}・{when}",
     "changes": "{count, plural, other {#件の変更}}",
     "clear": "{choice}をクリア",

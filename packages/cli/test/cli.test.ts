@@ -9410,7 +9410,7 @@ it("setting show and setting list say a value in Settings' words, beside what --
   expect(listed.printed).toContain(
     [
       "speed_limit  Speed limit: 1 MB/s (1000000)",
-      "  Each download gets the limit divided by Downloads at once. Updates of Arroxy and its tools aren't limited.",
+      "  For all downloads together: one alone can use all of it. Updates of Arroxy and its tools aren't limited.",
       "gentle  Go easy on sites: Gently (balanced), what Arroxy ships",
       "  Longer waits between requests make a site less likely to block you.",
       "slots.network  Downloads at once: Automatic",

@@ -18,9 +18,9 @@ export type Json =
   | ReadonlyArray<Json>
   | { readonly [k: string]: Json };
 
-// A value a call reads, such as this step's share of the speed limit.  Sites
-// fixes it for the attempt, so `changes` never emits: a settings change
-// reaches the step's next attempt.
+// A value a call reads, such as this step's share of the speed limit, which
+// `changes` says as it changes; one Sites fixes for the attempt never does: a
+// settings change reaches the step's next attempt.
 export interface Live<A> {
   readonly get: Effect.Effect<A>;
   readonly changes: Stream.Stream<A>;
@@ -709,7 +709,7 @@ export interface Declared {
     readonly probe: ReadonlyArray<ToolName>;
     readonly fetch: ReadonlyArray<ToolName>;
   };
-  readonly live: { readonly rate: boolean; readonly spacing: boolean };
+  readonly live: { readonly spacing: boolean };
   readonly seeds: boolean;
   // Its calls may ask for their site's proof (`Run.siteProof`).
   readonly siteProofs?: true;

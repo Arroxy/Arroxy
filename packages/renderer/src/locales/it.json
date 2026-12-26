@@ -1111,7 +1111,6 @@
     "startNow": "Rimuovi l'ora di avvio: i download partono ora",
     "startTimeOfAll": "Per tutto ciò che è stato aggiunto insieme",
     "speedLimitFrom": "{from, select, list {Impostato per il suo elenco} other {Impostato per tutto ciò che è stato aggiunto insieme}}",
-    "speedLimitLater": "{why, select, begins_again {Al prossimo avvio di questo download: una modifica ora potrebbe far ricominciare il file da capo} looked_up_again {Al prossimo avvio di questo download: il suo link va analizzato di nuovo} other {Appena questo sito accetta un'altra richiesta}}",
     "ownLater": "{reach, select, entries {Impostato per questo elenco} other {Impostato per questo download}} · {when}",
     "changes": "{count, plural, one {# modifica} many {# di modifiche} other {# modifiche}}",
     "clear": "Rimuovi il tuo valore per {choice}",

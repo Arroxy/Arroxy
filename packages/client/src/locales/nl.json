@@ -1965,7 +1965,6 @@
         "list_nfo": "Infobestand van de lijst schrijven",
         "list_image": "Afbeelding van de lijst maken"
       },
-      "speedLimitLater": "{why, select, begins_again {de nieuwe snelheidslimiet geldt vanaf de volgende start van de download: bij een wijziging nu kan het downloaden van het bestand opnieuw beginnen} looked_up_again {de nieuwe snelheidslimiet geldt vanaf de volgende start van de download: de link moet opnieuw worden opgezocht} other {de nieuwe snelheidslimiet geldt zodra deze site weer een verzoek accepteert}}",
       "speedLimitOfAdd": "snelheidslimiet: {limit}, ingesteld voor alle samen toegevoegde downloads",
       "speedLimitOfList": "snelheidslimiet: {limit}, ingesteld voor de bijbehorende lijst, die je ziet met {command}",
       "othersSet": "({count, plural, one {profiel {profiles} stelt een eigen waarde in} other {# profielen stellen een eigen waarde in: {profiles}}})",

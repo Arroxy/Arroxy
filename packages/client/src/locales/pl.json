@@ -1965,7 +1965,6 @@
         "list_nfo": "Zapisz plik z informacjami o liście",
         "list_image": "Utwórz grafikę listy"
       },
-      "speedLimitLater": "{why, select, begins_again {nowy limit prędkości zadziała od następnego rozpoczęcia pobierania: zmiana teraz mogłaby rozpocząć pobieranie pliku od nowa} looked_up_again {nowy limit prędkości zadziała od następnego rozpoczęcia pobierania: link trzeba ponownie sprawdzić} other {nowy limit prędkości zadziała, gdy tylko ta witryna przyjmie kolejne żądanie}}",
       "speedLimitOfAdd": "limit prędkości: {limit}, ustawiony dla wszystkich pobierań dodanych jednocześnie",
       "speedLimitOfList": "limit prędkości: {limit}, ustawiony dla listy, z której pochodzi; pokazuje ją {command}",
       "othersSet": "({count, plural, one {profil {profiles} ustawia własną wartość} few {# profile ustawiają własną wartość: {profiles}} many {# profili ustawia własną wartość: {profiles}} other {# profilu ustawia własną wartość: {profiles}}})",

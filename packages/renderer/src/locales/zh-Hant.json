@@ -1111,7 +1111,6 @@
     "startNow": "清除開始時間：下載立即開始",
     "startTimeOfAll": "適用於一起新增的所有下載",
     "speedLimitFrom": "{from, select, list {已為所屬清單設定} other {已為一起新增的所有下載設定}}",
-    "speedLimitLater": "{why, select, begins_again {下次開始時生效：現在變更可能會使檔案從頭開始下載} looked_up_again {下次開始時生效：需要重新查詢其連結} other {此網站接受下一個要求後生效}}",
     "ownLater": "{reach, select, entries {已為此清單設定} other {已為此下載設定}} · {when}",
     "changes": "{count, plural, other {# 項變更}}",
     "clear": "清除「{choice}」",

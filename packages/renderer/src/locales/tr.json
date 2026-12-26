@@ -1111,7 +1111,6 @@
     "startNow": "Başlangıç saatini temizleyin: indirmeler hemen başlar",
     "startTimeOfAll": "Birlikte eklenen tüm indirmeler için",
     "speedLimitFrom": "{from, select, list {Listesi için ayarlandı} other {Birlikte eklenen tüm indirmeler için ayarlandı}}",
-    "speedLimitLater": "{why, select, begins_again {İndirme bir daha başladığında geçerli olur: şimdi değiştirmek dosyanın indirilmesini baştan başlatabilir} looked_up_again {İndirme bir daha başladığında geçerli olur: bağlantısının yeniden sorgulanması gerekiyor} other {Bu site bir istek daha kabul eder etmez geçerli olur}}",
     "ownLater": "{reach, select, entries {Bu liste için ayarlandı} other {Bu indirme için ayarlandı}} · {when}",
     "changes": "{count, plural, one {# değişiklik} other {# değişiklik}}",
     "clear": "{choice} seçeneğini temizle",

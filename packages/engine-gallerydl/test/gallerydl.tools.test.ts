@@ -15,7 +15,7 @@ import type { Readable } from "node:stream";
 import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
 import Undici from "@effect/platform-node/Undici";
 import { afterAll, beforeAll, expect, it } from "@effect/vitest";
-import { Effect, Layer, Sink, Stream } from "effect";
+import { Effect, Layer, Sink, Stream, SubscriptionRef } from "effect";
 import { HttpClient, HttpClientError } from "effect/http";
 import type { ProbeReport } from "@arroxy/engine/downloader";
 import { type Run, Spawner, type ToolRef } from "@arroxy/engine/values";
@@ -28,6 +28,8 @@ let gdlRef: ToolRef;
 let site: fixture.Site;
 const photo = fixture.contentOf("photo", 8192);
 const older = fixture.contentOf("older", 8192);
+// Minutes long at the rate the test of the speed limit holds it to.
+const large = fixture.contentOf("large", 1_000_000);
 // With `.part`, 255 bytes.
 const longest = `${"p".repeat(246)}.jpg`;
 
@@ -36,6 +38,7 @@ beforeAll(async () => {
   const media = tempFolder("media");
   fs.writeFileSync(path.join(media, "photo.jpg"), photo);
   fs.writeFileSync(path.join(media, longest), photo);
+  fs.writeFileSync(path.join(media, "large.jpg"), large);
   site = await fixture.start([], { media });
 });
 afterAll(() => site?.close());
@@ -197,6 +200,39 @@ it.effect.each([
       // The adapter's own requests name the end of what they ask for.
       const asked = site.requests.filter((r) => !/ bytes=\d+-\d+$/.test(r));
       expect(asked.at(-1)).toBe(`GET /media/${name}${range}`);
+    }),
+  ),
+);
+
+// Let go once gallery-dl says that its share holds it back: only one that hears
+// of its new share ends in time.
+it.live("a running download follows its share of the speed limit as it changes", () =>
+  via(
+    Effect.gen(function* () {
+      const inst = yield* gallerydl.open({
+        identity: { _tag: "anonymous" },
+        route: { _tag: "proxy", url: site.proxy },
+      });
+      const run = runOf();
+      const probed = yield* inst.probe({ link: fixture.mediaLink("large.jpg"), run, report });
+      if (probed._tag !== "probed") return expect.unreachable();
+      const share = yield* SubscriptionRef.make<number | undefined>(2_000);
+      const fetched = yield* inst.fetch({
+        data: probed.probed.data,
+        picks: [{ format: "1", parts: ["image:1"] }],
+        folder: tempFolder("work"),
+        run: {
+          ...run,
+          rate: { get: SubscriptionRef.get(share), changes: SubscriptionRef.changes(share) },
+        },
+        ending: Effect.never,
+        report: {
+          ...report,
+          used: ({ waited }) => (waited ? SubscriptionRef.set(share, undefined) : Effect.void),
+        },
+      });
+      expect(yield* SubscriptionRef.get(share)).toBeUndefined();
+      expect(new Uint8Array(fs.readFileSync(fetched[0]!.path))).toEqual(large);
     }),
   ),
 );

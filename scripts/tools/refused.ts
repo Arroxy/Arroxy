@@ -21,6 +21,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
 import { type Manifest, refuses } from "../../packages/manifest/src/manifest.ts";
+import { upstreamOf } from "./versions.ts";
 
 const here = import.meta.dirname;
 const file = path.join(here, "refused.json");
@@ -56,7 +57,7 @@ const copy = async () => {
   const pins = JSON.parse(fs.readFileSync(path.join(here, "pins.json"), "utf8")) as {
     readonly "yt-dlp": { readonly version: string };
   };
-  const version = pins["yt-dlp"].version;
+  const version = upstreamOf(pins["yt-dlp"].version);
   const source = `https://raw.githubusercontent.com/yt-dlp/yt-dlp/${version}/yt_dlp/extractor/unsupported.py`;
 
   const text =

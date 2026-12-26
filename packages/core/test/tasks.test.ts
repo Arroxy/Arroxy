@@ -772,7 +772,7 @@ const setup = Effect.gen(function* () {
     ) => fetch(end),
     speedLimitsChanged: (ids: ReadonlySet<string>) =>
       Effect.sync(() => void limitsTold.push(...ids)),
-    limitedLater: () => undefined,
+    limitedLater: () => false,
     running: (step: StepRef) => running.has(stepId(step)),
     runningTasks: () => [...running].map(taskOfStepId),
     runsPast: (step: StepRef) => running.has(stepId(step)) && past.has(stepId(step)),
@@ -25488,20 +25488,6 @@ it.effect(
       const add = yield* h.call("get", { ref: { _tag: "add", key: lone.key } });
       expect(add["spec"]["speedLimit"]).toBe(200_000);
       expect(yield* follows(lone.id)).toEqual({ limit: 200_000, from: "own" });
-      // A file its site can't continue isn't begun again for a new limit.
-      const file = fileOfName("manual.pdf")!;
-      const part = partOfFile(file);
-      let look = yield* Queue.take(h.probes);
-      while (look.step.task !== lone.id) look = yield* Queue.take(h.probes);
-      yield* h.probed(look, {
-        link: "https://fake.test/one",
-        file: { ...file, restarts: true },
-        catalog: { title: "manual.pdf" },
-        parts: [part],
-        formats: [{ id: "f", carries: [part.id], container: "pdf", size: 10 }],
-        outputs: ["media"],
-      });
-      expect((yield* Queue.take(h.fetches)).speedLimit!.fromNextStart).toBe(true);
     }),
 );
 

@@ -1150,7 +1150,7 @@
     "startNow": "Clear the start time: downloads start now",
     "startTimeOfAll": "For everything added with it",
     "speedLimitFrom": "{from, select, list {Set on its list} other {Set for everything added with it}}",
-    "speedLimitLater": "{why, select, begins_again {When this download next starts: a change now could start the file over} looked_up_again {When this download next starts: its link has to be looked up again} other {As soon as this site takes another request}}",
+    "speedLimitLater": "When this download next starts: what downloads it can't change its speed while it runs",
     "ownLater": "{reach, select, entries {Set for this list} other {Set for this download}} · {when}",
     "changes": "{count, plural, one {# change} other {# changes}}",
     "clear": "Clear {choice}",
@@ -2721,7 +2721,7 @@
     "label": "Limit speed",
     "close": "Close",
     "reach": "{count, plural, one {# download} other {# downloads}}",
-    "caption": "Each one downloads no faster than this, nor faster than its share of the Speed limit setting.",
+    "caption": "Each one downloads no faster than this, and all of them together stay within the Speed limit setting.",
     "none": "No limit",
     "apply": "Apply"
   },

@@ -436,10 +436,12 @@ export const buildsFor = (
  * A listed version of `tool` as a person reads it on `platform`.  The list
  * names one FFmpeg for every computer, though Macs run another project's
  * build: "9.1-7-gb19b76de55-jf8.1.3-2" is FFmpeg 9.1 on Windows and Linux and
- * 8.1.3 on a Mac, whatever else stands between (scripts/tools/pins.json).  Any
- * other tool's version, and a name of another shape, reads as it is.
+ * 8.1.3 on a Mac, whatever else stands between (scripts/tools/pins.json).
+ * yt-dlp's and gallery-dl's lose the `-2` of a changed build of Arroxy's own.
+ * Any other tool's version, and a name of another shape, reads as it is.
  */
 export const readVersion = (tool: string, version: string, platform: Platform): string => {
+  if (tool === "yt-dlp" || tool === "gallery-dl") return version.replace(/-\d+$/, "");
   if (tool !== "ffmpeg") return version;
   const mac = platform.startsWith("darwin-") ? /-jf(\d+(?:\.\d+)+)/.exec(version)?.[1] : undefined;
   return mac ?? /^\d+(?:\.\d+)+/.exec(version)?.[0] ?? version;

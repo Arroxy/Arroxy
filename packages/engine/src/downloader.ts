@@ -5,6 +5,7 @@
 // "Engines own no task's state").
 
 import { Effect, type FileSystem, type Scope, type Stream } from "effect";
+import type { Used } from "./share.ts";
 import { languageNow, languageTag, partId } from "./media.ts";
 import type {
   Coded,
@@ -44,10 +45,10 @@ export interface Progress {
 }
 export interface DownloaderReport extends Report {
   readonly strategy: (s: string) => Effect.Effect<void>; // such as yt-dlp's player client
-  // On a fetch: nothing says that its site can go on in the middle of a file
-  // this call is fetching, so one stopped now may begin again.  Absent where
+  // On a fetch: what its tool used of `Run.rate`, once a second while data
+  // comes, from a tool that follows it as it changes (share.ts).  Absent where
   // nobody asks.
-  readonly mayBeginAgain?: Effect.Effect<void>;
+  readonly used?: (u: Used) => Effect.Effect<void>;
   // On a fetch: the site answered the tool's own request for the rest of a
   // file with the whole of it, so what was kept is gone and the file is begun
   // again, unasked: `another`, since it changed there, or `cannot`, as

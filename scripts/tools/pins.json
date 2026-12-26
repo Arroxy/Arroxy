@@ -1,8 +1,8 @@
 {
   "yt-dlp": {
-    "version": "2026.12.12",
+    "version": "2026.12.12-2",
     "licence": "GPL-3.0-or-later",
-    "note": "Upstream's onedir zips; each SHA-256 is the asset's line in the release's SHA2-256SUMS. macOS's is one universal2 build for both arches. Each carries Arroxy's site-proof provider (packages/engine-ytdlp/plugin), added by the build, and certifi's certificate authorities, which the FFmpeg yt-dlp starts is given to trust the same sites.",
+    "note": "Upstream's onedir zips; each SHA-256 is the asset's line in the release's SHA2-256SUMS. macOS's is one universal2 build for both arches. Each carries Arroxy's site-proof provider (packages/engine-ytdlp/plugin) and the add-on that holds a download to its share of the speed limit (packages/engine/share), added by the build, and certifi's certificate authorities, which the FFmpeg yt-dlp starts is given to trust the same sites.",
     "platforms": {
       "darwin-arm64": {
         "assets": [
@@ -15,10 +15,12 @@
         "files": {
           "yt-dlp": "yt-dlp_macos",
           "site-proof": "plugins/arroxy/yt_dlp_plugins/extractor/arroxy_site_proof.py",
-          "ca-certificates": "_internal/certifi/cacert.pem"
+          "ca-certificates": "_internal/certifi/cacert.pem",
+          "share": "share/arroxy_share.py"
         },
         "add": {
-          "plugins/arroxy": "packages/engine-ytdlp/plugin"
+          "plugins/arroxy": "packages/engine-ytdlp/plugin",
+          "share": "packages/engine/share"
         }
       },
       "darwin-x64": {
@@ -32,10 +34,12 @@
         "files": {
           "yt-dlp": "yt-dlp_macos",
           "site-proof": "plugins/arroxy/yt_dlp_plugins/extractor/arroxy_site_proof.py",
-          "ca-certificates": "_internal/certifi/cacert.pem"
+          "ca-certificates": "_internal/certifi/cacert.pem",
+          "share": "share/arroxy_share.py"
         },
         "add": {
-          "plugins/arroxy": "packages/engine-ytdlp/plugin"
+          "plugins/arroxy": "packages/engine-ytdlp/plugin",
+          "share": "packages/engine/share"
         }
       },
       "win32-x64": {
@@ -49,10 +53,12 @@
         "files": {
           "yt-dlp": "yt-dlp.exe",
           "site-proof": "plugins/arroxy/yt_dlp_plugins/extractor/arroxy_site_proof.py",
-          "ca-certificates": "_internal/certifi/cacert.pem"
+          "ca-certificates": "_internal/certifi/cacert.pem",
+          "share": "share/arroxy_share.py"
         },
         "add": {
-          "plugins/arroxy": "packages/engine-ytdlp/plugin"
+          "plugins/arroxy": "packages/engine-ytdlp/plugin",
+          "share": "packages/engine/share"
         }
       },
       "linux-x64": {
@@ -66,10 +72,12 @@
         "files": {
           "yt-dlp": "yt-dlp_linux",
           "site-proof": "plugins/arroxy/yt_dlp_plugins/extractor/arroxy_site_proof.py",
-          "ca-certificates": "_internal/certifi/cacert.pem"
+          "ca-certificates": "_internal/certifi/cacert.pem",
+          "share": "share/arroxy_share.py"
         },
         "add": {
-          "plugins/arroxy": "packages/engine-ytdlp/plugin"
+          "plugins/arroxy": "packages/engine-ytdlp/plugin",
+          "share": "packages/engine/share"
         }
       },
       "linux-arm64": {
@@ -83,10 +91,12 @@
         "files": {
           "yt-dlp": "yt-dlp_linux_aarch64",
           "site-proof": "plugins/arroxy/yt_dlp_plugins/extractor/arroxy_site_proof.py",
-          "ca-certificates": "_internal/certifi/cacert.pem"
+          "ca-certificates": "_internal/certifi/cacert.pem",
+          "share": "share/arroxy_share.py"
         },
         "add": {
-          "plugins/arroxy": "packages/engine-ytdlp/plugin"
+          "plugins/arroxy": "packages/engine-ytdlp/plugin",
+          "share": "packages/engine/share"
         }
       }
     }
@@ -181,9 +191,9 @@
     }
   },
   "gallery-dl": {
-    "version": "1.32.23",
+    "version": "1.32.23-2",
     "licence": "GPL-2.0-only",
-    "note": "gallery-dl's newest stable, the wheel its author publishes, one file for every platform, fetched from PyPI: its SHA-256 is in the SHA256SUMS of the release on Codeberg, which the author's key 3E09 F590 8333 DD83 DBDC E737 5680 CA38 9D36 5A88 signs. Arroxy packs it itself, running nothing it fetches, into python-build-standalone's CPython 3.14.11 (its 20261215 install_only_stripped runtime; each SHA-256 is GitHub's asset digest), with the packages it needs: requests and its dependencies, PySocks for a SOCKS proxy route, and Brotli, since a site may answer in it, as in zstd, which CPython 3.14 reads itself. The engine runs it as `python -m gallery_dl`.",
+    "note": "gallery-dl's newest stable, the wheel its author publishes, one file for every platform, fetched from PyPI: its SHA-256 is in the SHA256SUMS of the release on Codeberg, which the author's key 3E09 F590 8333 DD83 DBDC E737 5680 CA38 9D36 5A88 signs. Arroxy packs it itself, running nothing it fetches, into python-build-standalone's CPython 3.14.11 (its 20261215 install_only_stripped runtime; each SHA-256 is GitHub's asset digest), with the packages it needs: requests and its dependencies, PySocks for a SOCKS proxy route, and Brotli, since a site may answer in it, as in zstd, which CPython 3.14 reads itself. The engine runs it as `python -m gallery_dl`. The build adds the add-on that holds a download to its share of the speed limit (packages/engine/share).",
     "platforms": {
       "darwin-arm64": {
         "assets": [
@@ -251,7 +261,11 @@
           "python/lib/python3.14/site-packages/pip-*.dist-info"
         ],
         "files": {
-          "python": "python/bin/python3.14"
+          "python": "python/bin/python3.14",
+          "share": "share/arroxy_share.py"
+        },
+        "add": {
+          "share": "packages/engine/share"
         }
       },
       "darwin-x64": {
@@ -320,7 +334,11 @@
           "python/lib/python3.14/site-packages/pip-*.dist-info"
         ],
         "files": {
-          "python": "python/bin/python3.14"
+          "python": "python/bin/python3.14",
+          "share": "share/arroxy_share.py"
+        },
+        "add": {
+          "share": "packages/engine/share"
         }
       },
       "win32-x64": {
@@ -389,7 +407,11 @@
           "python/Lib/site-packages/pip-*.dist-info"
         ],
         "files": {
-          "python": "python/python.exe"
+          "python": "python/python.exe",
+          "share": "share/arroxy_share.py"
+        },
+        "add": {
+          "share": "packages/engine/share"
         }
       },
       "linux-x64": {
@@ -458,7 +480,11 @@
           "python/lib/python3.14/site-packages/pip-*.dist-info"
         ],
         "files": {
-          "python": "python/bin/python3.14"
+          "python": "python/bin/python3.14",
+          "share": "share/arroxy_share.py"
+        },
+        "add": {
+          "share": "packages/engine/share"
         }
       },
       "linux-arm64": {
@@ -527,7 +553,11 @@
           "python/lib/python3.14/site-packages/pip-*.dist-info"
         ],
         "files": {
-          "python": "python/bin/python3.14"
+          "python": "python/bin/python3.14",
+          "share": "share/arroxy_share.py"
+        },
+        "add": {
+          "share": "packages/engine/share"
         }
       }
     }

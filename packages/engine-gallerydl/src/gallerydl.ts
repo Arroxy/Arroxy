@@ -60,6 +60,7 @@
 //   `wait` and `sleep`).  With `--retries 0` its own requests never wait
 //   out a 429.
 
+import * as path from "node:path";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
 import { Duration, Effect, FileSystem, type Scope, Stream } from "effect";
@@ -75,6 +76,7 @@ import {
 import { staleAtOfUrls } from "@arroxy/engine/expiry";
 import { continues } from "@arroxy/engine/sameFile";
 import { writeLinks, writePrivate } from "@arroxy/engine/privateFile";
+import { following, shareAddOn } from "@arroxy/engine/share";
 import { unresolvedIn } from "@arroxy/engine/unresolved";
 import { partId } from "@arroxy/engine/media";
 import {
@@ -2867,8 +2869,9 @@ const instance = (
       const rate = yield* run.rate.get;
       const paths: Array<string> = [];
       let started = 0;
+      const addOn = shareAddOn(tool);
       const ran = yield* runGalleryDl(
-        spawner,
+        following({ spawner, fs, run, used: report.used }),
         (extra) =>
           commandOf(
             tool,
@@ -2876,6 +2879,13 @@ const instance = (
             [
               ...extra,
               ...baseArgs(run, spacing, config),
+              // The folder comes beside its own sites, which `null` names.
+              ...(addOn === undefined
+                ? []
+                : [
+                    "-o",
+                    `extractor.module-sources=${JSON.stringify([path.join(addOn, "gallerydl"), null])}`,
+                  ]),
               // Its log alone says that it read its link (`unlinked`).
               "-v",
               ...(rate === undefined
@@ -2998,7 +3008,7 @@ export const gallerydl: Downloader = {
   claims: claimOf,
   routes: ["direct", "http_proxy", "socks_proxy"],
   tools: { probe: ["gallery-dl"], fetch: ["gallery-dl"] },
-  live: { rate: false, spacing: false },
+  live: { spacing: false },
   seeds: false,
   filtersAtSite: [],
   ownKeys: Object.keys(KEYS),

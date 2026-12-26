@@ -207,7 +207,8 @@ describe("the sites it refuses", () => {
       };
     };
     const pins = read("pins.json") as { readonly "yt-dlp": { readonly version: string } };
-    expect(copy["yt-dlp"].version).toBe(pins["yt-dlp"].version);
+    // Upstream's, without the `-2` of a changed build of Arroxy's own.
+    expect(copy["yt-dlp"].version).toBe(pins["yt-dlp"].version.replace(/-\d+$/, ""));
     // 2026.12.12: KnownDRMIE's 46 patterns and its tests' 53 links.
     expect([copy["yt-dlp"].patterns.length, copy["yt-dlp"].examples.length]).toEqual([46, 53]);
     const refused = refuses(copy["yt-dlp"].patterns);

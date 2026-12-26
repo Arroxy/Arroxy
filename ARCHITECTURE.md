@@ -591,18 +591,19 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Each attempt, a probe's or a fetch's, carries the spacing, which the downloader applies to its tool's own requests, and the download connections setting, capped by the site rules and at one signed in.
   One exception: gallery-dl spaces every TikTok request at most 4 s apart, a post's, a profile's walk's and a list's, signed in too, since it answers TikTok's challenge with a cookie that lives 5 s and asks for the page again only after the spacing, so a page read under a longer one comes back empty (`gallerydl.ts`, TikTok's spacing).
   Why: a gallery's listing is spaced like its downloads, adapters never read the site rules, and no setting or total can hammer one site or risk an account.
-- **A download speed limit is a setting the downloads share:** each one's share is fixed per attempt and passed to its downloader, which caps its tool's rate (`host.ts`, "A download's share of the speed limit").
-  Why: a settings change applies from each step's next attempt and never restarts a running fetch.
+- **A download speed limit is a setting the downloads share, and the core tells each running tool its share as it changes** (`shares.ts`; `docs/adr/0017-running-tools-told-their-share.md`).
+  Twice a second it shares the limit out anew: a download that uses less than an even part leaves the rest to the others, so one alone gets all of it, Start now's extra ones are within it, and a new limit holds within seconds, with no download started again.
+  A tool learns its share, and says what it used, through an add-on Arroxy's builds of yt-dlp and gallery-dl carry (`packages/engine/share`), which puts one budget for the whole process in the place of the tool's own rate.
+  Both places it takes are inner parts of those tools, which a new version may move, so a test with the real tools holds each version to it.
+  A download begins at the limit divided by the slots, or by the downloads that run where Start now made them more, passed as its tool's own rate, and gets another share only once its tool has said what it used.
+  One that never says so stays at what it began with and is counted as using that: a user's own tool that the add-on doesn't fit, and a stream yt-dlp hands to FFmpeg, whose speed nothing holds.
+  The others make room for such ones, but keep half their part by number, so none stands still: with more of them than slots, or one that began under a higher limit, the total passes the limit until they end.
   Host's own downloads, a tool's first setup, tool updates, models and Arroxy's own update, are outside it, as the setting's text says; Pause downloads is what holds them (see While the queue is paused).
   Why: a person limits what they download, and a low limit would bring a tool's security fix late and hold up a first download for minutes.
-- **A download follows a speed limit of its own beside that share, and goes at the lower of the two** (`host.ts`, `Lease.rate`): its task's, else the nearest list task's above it that has one, else its add's (`tasks.ts`, `speedLimitOf`).
+- **A download follows a speed limit of its own beside that share, and goes at the lower of the two:** its task's, else the nearest list task's above it that has one, else its add's (`tasks.ts`, `speedLimitOf`).
   It is a field of the task and the add, no choice: a profile describes the result, and a speed limit isn't part of it.
-  Changed while its download runs, it holds at once: the downloader's call is made again at the new rate and goes on from what is there, inside the same attempt, so the download keeps its slot, its place in the site's cap and its sign-in (`sites.ts`, `anotherRate`).
-  That call waits for its turn at the site as any other while the old one goes on, so a new limit on a playlist reaches its running downloads one after another.
-  Where the site can't continue the file, or doesn't say that it can as its transfer begins, or a program writes it that starts over at each run, as FFmpeg does (`mayBeginAgain`), or the download's address is too old to ask with again, the limit holds from its next start, and its record says so (`speedLimitLater`).
-  gallery-dl's sites aren't asked, so there the file it is on may begin again, as after a pause.
-  Why: no downloader changes its rate while it runs, and a stop and a start in line, a new look-up included, would lose the download its slot.
-  What a limited download leaves of its share goes to no other: shares are fixed per attempt.
+  A list's is for each download under it, not for their sum.
+  Changed while its download runs, it holds within seconds as well, but for a download that can't follow its share: there it holds from the next start, and the task's record says so (`speedLimitLater`).
 
 ## Failures
 

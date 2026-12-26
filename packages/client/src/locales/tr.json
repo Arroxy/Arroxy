@@ -1965,7 +1965,6 @@
         "list_nfo": "Listenin bilgi dosyasını yaz",
         "list_image": "Listenin görselini oluştur"
       },
-      "speedLimitLater": "{why, select, begins_again {yeni hız sınırı, indirme bir daha başladığında geçerli olur: şimdi değiştirmek dosyanın indirilmesini baştan başlatabilir} looked_up_again {yeni hız sınırı, indirme bir daha başladığında geçerli olur: bağlantısının yeniden sorgulanması gerekiyor} other {yeni hız sınırı, bu site bir istek daha kabul eder etmez geçerli olur}}",
       "speedLimitOfAdd": "hız sınırı: {limit}, birlikte eklenen tüm indirmeler için ayarlandı",
       "speedLimitOfList": "hız sınırı: {limit}, listesi için ayarlandı; listeyi {command} gösterir",
       "othersSet": "({count, plural, one {{profiles} profili kendi değerini belirler} other {# profil kendi değerini belirler: {profiles}}})",

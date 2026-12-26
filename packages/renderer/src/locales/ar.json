@@ -1111,7 +1111,6 @@
     "startNow": "مسح وقت البدء: تبدأ التنزيلات الآن",
     "startTimeOfAll": "لكل التنزيلات المُضافة معًا",
     "speedLimitFrom": "{from, select, list {مضبوط لقائمته} other {مضبوط لكل التنزيلات المُضافة معًا}}",
-    "speedLimitLater": "{why, select, begins_again {من البدء التالي للتنزيل: قد يؤدي التغيير الآن إلى بدء تنزيل الملف من جديد} looked_up_again {من البدء التالي للتنزيل: يجب الاستعلام عن رابطه مجددًا} other {بمجرد أن يقبل هذا الموقع طلبًا آخر}}",
     "ownLater": "{reach, select, entries {مضبوط لهذه القائمة} other {مضبوط لهذا التنزيل}} · {when}",
     "changes": "{count, plural, zero {# تغيير} one {تغيير واحد} two {تغييران} few {# تغييرات} many {# تغييرًا} other {# تغيير}}",
     "clear": "مسح {choice}",

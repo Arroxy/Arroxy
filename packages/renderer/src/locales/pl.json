@@ -1111,7 +1111,6 @@
     "startNow": "Wyczyść godzinę rozpoczęcia: pobieranie rozpocznie się teraz",
     "startTimeOfAll": "Dla wszystkich pobierań dodanych jednocześnie",
     "speedLimitFrom": "{from, select, list {Ustawione dla listy, z której pochodzi} other {Ustawione dla wszystkich pobierań dodanych jednocześnie}}",
-    "speedLimitLater": "{why, select, begins_again {Od następnego rozpoczęcia pobierania: zmiana teraz mogłaby rozpocząć pobieranie pliku od nowa} looked_up_again {Od następnego rozpoczęcia pobierania: link trzeba ponownie sprawdzić} other {Gdy tylko ta witryna przyjmie kolejne żądanie}}",
     "ownLater": "{reach, select, entries {Ustawione dla tej listy} other {Ustawione dla tego pobierania}} · {when}",
     "changes": "{count, plural, one {# zmiana} few {# zmiany} many {# zmian} other {# zmiany}}",
     "clear": "Wyczyść: {choice}",

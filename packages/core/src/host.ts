@@ -104,6 +104,7 @@ import { type FoundTool, makeFoundTools, type NoInstall, toolFolders } from "./f
 import { type InstallCommand, managerPlaces } from "./install-commands.ts";
 import type { Log } from "./log.ts";
 import { pathLimit } from "./names.ts";
+import { makeShares, type Share } from "./shares.ts";
 import { type Reap, reapLeftovers, refusedTool, SpawnScope, spawnerLayer } from "./spawner.ts";
 import { barOf, barredCode, type FolderBar, type OwnFolder, startsThings } from "./start-places.ts";
 import { type Micros, now, utcDay } from "./time.ts";
@@ -212,16 +213,14 @@ export interface HostSettings {
   readonly ownToolsSince?: { readonly [T in OwnToolName]?: Micros };
 }
 
-// A slot taken.  `rate`: what a step may fetch at under it, in bytes per
-// second, given the step's own speed limit: on a network lease the lower of
-// that and its share of the speed limit, which is fixed for the attempt;
-// none on any other lease, or with neither.
+// A slot taken.  `share`: the step's share of the speed limit, on a network
+// lease alone (shares.ts).
 export interface Lease {
   readonly release: Effect.Effect<void>;
   // Moves a lease taken past the slots into one that is free, true once it
   // holds a slot: what Back in line asks of a step Start now started.
   readonly intoSlot: Effect.Effect<boolean>;
-  readonly rate: (own?: number) => number | undefined;
+  readonly share?: Share;
 }
 
 // ---- Folders and volumes
@@ -364,7 +363,8 @@ const WRITING_MOST = 2 * 60 * 60 * 1_000_000;
 
 // The file of Arroxy's listed build each own tool runs with, when it has one:
 // an own yt-dlp borrows that build's site-proof provider and, with it, the
-// certificate authorities that build trusts (`ca-certificates`).
+// certificate authorities that build trusts (`ca-certificates`) and the add-on
+// that holds it to its share of the speed limit (`share`).
 const borrowed: { readonly [T in OwnToolName]?: string } = { "yt-dlp": "site-proof" };
 
 // Every filesystem call Host makes, or makes for the core's file service,
@@ -1429,15 +1429,10 @@ export const makeHost = (
       : Effect.succeed(homesRead),
   );
   const slots = (r: Resource) => Math.max(1, Math.floor(settings.slots?.[r] ?? unsetSlots(r)));
-  // A download's share of the speed limit: the limit divided by the
-  // network's slots, which its lease carries (`Lease`).  Probes take none,
-  // and Start now's extra downloads take the same share, so while they run
-  // the total can pass the limit by up to 3 shares.  Host's own downloads,
-  // of tools and Arroxy's updates, are outside it.
-  const share = () =>
-    settings.speedLimit === undefined
-      ? undefined
-      : Math.max(1, Math.floor(settings.speedLimit / slots("network")));
+  // The speed limit among the downloads, Start now's extra ones included.
+  // Probes take no share, and Host's own downloads, of tools and Arroxy's
+  // updates, are outside it.
+  const shares = makeShares(() => ({ limit: settings.speedLimit, slots: slots("network") }));
 
   // Whether each route answers, for Sites' attempts and Host's own
   // downloads alike.
@@ -2888,8 +2883,9 @@ export const makeHost = (
   // its drive doesn't answer or isn't mounted, naming the tool, whose fix
   // is Arroxy's own rather than another folder; failed `own_tool_missing`
   // while the file is gone or no longer runs, whose fix unsets the setting
-  // and retries.  An own yt-dlp borrows the site-proof provider, and the
-  // certificate authorities its FFmpeg verifies TLS with, of the
+  // and retries.  An own yt-dlp borrows the site-proof provider, the add-on
+  // that holds it to its share of the speed limit, and the certificate
+  // authorities its FFmpeg verifies TLS with, of the
   // newest listed yt-dlp ready on disk, looked at on each attempt (while
   // a newer version sets up, an older one's, `borrowable`), starting its
   // setup when none is set up or its files are gone and running without
@@ -2915,11 +2911,13 @@ export const makeHost = (
           failure: { code: "own_tool_missing", params: { tool, path: file } },
         } as const;
       let proof: string | undefined;
+      let share: string | undefined;
       let roots: string | undefined;
       const borrows = borrowed[tool];
       if (borrows !== undefined && tools !== undefined) {
         const lent = (yield* tools.borrowable(tool, at))?.files;
         proof = lent?.[borrows];
+        share = lent?.["share"];
         // Also the certificate authorities that build trusts, for the FFmpeg
         // the own yt-dlp starts.  Until that build is ready, or for a version
         // listed before it carried them, the OS's file stands in (below).
@@ -2941,6 +2939,7 @@ export const makeHost = (
       }
       const lent = {
         ...(proof === undefined ? {} : { "site-proof": proof }),
+        ...(share === undefined ? {} : { share }),
         ...(roots === undefined ? {} : { "ca-certificates": roots }),
       };
       return {
@@ -3057,7 +3056,7 @@ export const makeHost = (
       extra = 0,
       step?: StepRef,
     ): Effect.Effect<Lease | Hold> =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         const passes = pastable.has(resource);
         let isPast = passes && past[resource] < extra;
         // Unknown for a step's later attempt, which goes on in its turn.
@@ -3090,7 +3089,7 @@ export const makeHost = (
         used[resource]++;
         if (isPast) past[resource]++;
         else if (lane !== undefined) askedLast = asks;
-        const part = resource === "network" ? share() : undefined;
+        const share = resource === "network" ? yield* shares.join : undefined;
         let released = false;
         return {
           release: Effect.suspend(() => {
@@ -3098,7 +3097,7 @@ export const makeHost = (
             released = true;
             used[resource]--;
             if (isPast) past[resource]--;
-            return freed(resource);
+            return Effect.andThen(share?.leave ?? Effect.void, freed(resource));
           }),
           intoSlot: Effect.sync(() => {
             if (released) return false;
@@ -3108,19 +3107,14 @@ export const makeHost = (
             isPast = false;
             return true;
           }),
-          rate: (own) =>
-            resource !== "network"
-              ? undefined
-              : part === undefined || own === undefined
-                ? (part ?? own)
-                : Math.min(part, own),
+          ...(share === undefined ? {} : { share }),
         } satisfies Lease;
-      }),
+      }).pipe(Effect.uninterruptible),
 
     // Call at start and whenever one of these settings changes, with all of
     // them.  A resource whose slots rose emits its slot keys; one whose slots
     // fell lets its running steps finish while new ones wait.  A new speed
-    // limit applies from each step's next attempt.  Usage reports turned
+    // limit reaches the running downloads (shares.ts).  Usage reports turned
     // off drop the setup reports waiting to be sent.
     // An own tool set, changed or unset looks at its file and emits the
     // tool's key, so a step held or failed on it takes the new one.
@@ -3130,6 +3124,7 @@ export const makeHost = (
         const ownBefore = own();
         const answerBefore = settings.usageReports;
         settings = next;
+        yield* shares.moved;
         // An answer, or its change, takes the question's notice off, or
         // changes it, for every client.
         if (

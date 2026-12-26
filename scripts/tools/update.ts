@@ -70,7 +70,7 @@ import {
 } from "./publish.ts";
 import { type Carried, fetchCarried, KEY, readShipped } from "./shipped.ts";
 import type { Sources } from "./sources.ts";
-import { compareVersions, newestOf } from "./versions.ts";
+import { compareVersions, newestOf, upstreamOf } from "./versions.ts";
 import * as galleryDl from "./gallerydl.ts";
 import type { Release, UpstreamPin } from "./upstream.ts";
 import * as ytDlp from "./ytdlp.ts";
@@ -433,7 +433,7 @@ const cache = async (
     const [file, ...args] = UPDATED[tool]!.says;
     const says = execFileSync(path.join(dir, b.files[file]!), args, { encoding: "utf8" }).trim();
     fs.rmSync(dir, { recursive: true, force: true });
-    if (says !== version)
+    if (says !== upstreamOf(version))
       throw new Error(`the build listed as ${tool} ${version} says it is ${says}`);
   }
 };

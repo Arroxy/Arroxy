@@ -89,6 +89,14 @@ describe("what a look decides", () => {
     expect(isNew(listed, "yt-dlp", NEXT)).toBe(false);
   });
 
+  it("takes a changed build of a listed yt-dlp for newer than it, and for older than upstream's next", () => {
+    const changed = `${NEXT}-2`;
+    expect(target(list([NEXT]), "yt-dlp", NEXT, changed)).toBe(changed);
+    expect(isNew(list([NEXT]), "yt-dlp", changed)).toBe(true);
+    expect(target(list([changed]), "yt-dlp", "2027.01.02", changed)).toBe("2027.01.02");
+    expect(isNew(list([changed]), "yt-dlp", NEXT)).toBe(false);
+  });
+
   // Listed by its nightlies' dates until it was by its stables' numbers.
   it("takes gallery-dl's stable for newer than the nightly listed before it", () => {
     const l = list([], { tools: { "gallery-dl": { versions: [at("2026.10.31")] } } });

@@ -121,6 +121,7 @@ import {
   type Seen,
 } from "@arroxy/engine/sameFile";
 import { writeLinks, writePrivate } from "@arroxy/engine/privateFile";
+import { following, shareAddOn } from "@arroxy/engine/share";
 import { unresolvedIn, unresolvedWords } from "@arroxy/engine/unresolved";
 import { audioCodec, languageNow, languageTag, partId, videoCodec } from "@arroxy/engine/media";
 import {
@@ -2776,21 +2777,24 @@ const fetchArgs = (c: Call, infoFile: string, spacing: number | undefined) => [
 ];
 
 // The speed limit and connections a run passes, given whether it fetches in
-// pieces: yt-dlp holds each of a format's concurrent fragment downloads to
-// `--limit-rate` on its own (its downloader/fragment.py and common.py's
-// `slow_down`), so a run fetching in pieces splits its share among its
-// connections and together they keep to it, and one fetching each format as
-// a single file uses one connection and the whole share.  Two trade-offs:
-// a run's formats come one after another under the one limit, so where one
-// is fetched in pieces a single-file format beside it gets the split share;
-// and fewer pieces than connections, as at a download's end, run below the
-// share for that while.  A format yt-dlp hands to FFmpeg (`m3u8`, a live
-// stream) keeps to no limit at all.
+// pieces, and the add-on that holds all its connections together to its share
+// as that changes (`shareAddOn`).  For a yt-dlp with no add-on, or one it
+// doesn't fit, `--limit-rate` holds it to the share it began at: yt-dlp holds
+// each of a format's concurrent fragment downloads to that on its own (its
+// downloader/fragment.py and common.py's `slow_down`), so a run fetching in
+// pieces splits its share among its connections, and one fetching each format
+// as a single file uses one connection and the whole share.  Where one of its
+// formats is fetched in pieces, a single-file format beside it then gets the
+// split share, and fewer pieces than connections, as at a download's end, run
+// below the share for that while.  A format yt-dlp hands to FFmpeg (`m3u8`, a
+// live stream) keeps to no limit at all.
 const rateArgs = (c: Call, pieces: boolean, rate: number | undefined) => {
   const connections =
     c.run.connections === undefined ? undefined : Math.max(1, Math.floor(c.run.connections));
   const perConnection = rate === undefined ? undefined : rate / (pieces ? (connections ?? 1) : 1);
+  const addOn = shareAddOn(c.tools.ytdlp);
   return [
+    ...(addOn === undefined ? [] : ["--plugin-dirs", addOn]),
     ...(perConnection === undefined
       ? []
       : ["--limit-rate", String(Math.max(1, Math.floor(perConnection)))]),
@@ -3438,16 +3442,6 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         return f !== undefined && /^https?$/.test(protocolOf(f) ?? "");
       }),
     );
-    // One yt-dlp hands to FFmpeg or another program writes from its start at
-    // each run.
-    if (
-      objs(c.data, "formats").some((f) => {
-        const protocol = protocolOf(f) ?? "";
-        const handed = !OVER_HTTP.has(protocol) || (protocol === "m3u8" && !beyondFfmpeg(c.route));
-        return handed && ids.includes(str(f, "format_id") ?? "");
-      })
-    )
-      yield* c.report.mayBeginAgain ?? Effect.void;
     const notes = yield* notesIn(c.fs, c.folder);
     // Without them a good part would read as one that can't be gone on from.
     if (notes.unread !== undefined && !fresh)
@@ -3572,10 +3566,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         const from = asked(id);
         if (looking.has(id) || from === undefined || (had.get(id) ?? 0) > 0) return Effect.void;
         looking.add(id);
-        const mayBeginAgain = c.report.mayBeginAgain ?? Effect.void;
         return see(from).pipe(
-          Effect.tapError(() => mayBeginAgain),
-          Effect.tap((s) => (s.restarts === true || s.page === true ? mayBeginAgain : Effect.void)),
           Effect.flatMap(({ restarts: _restarts, ...s }) => {
             // It says nothing of the file yt-dlp was given.
             if (s.page === true) return Effect.void;
@@ -6240,7 +6231,8 @@ const instance = (
           engineError("bad_pick", notReadable, { params: { thumbnails: [...thumbnails] } }),
         );
       yield* writeRoute(route, run);
-      const c: Call = { spawner, fs, route, tools, data, folder, run, report };
+      const shared = following({ spawner, fs, run, used: report.used });
+      const c: Call = { spawner: shared, fs, route, tools, data, folder, run, report };
       // Which player clients served the formats to fetch.
       const clients = [...new Set(media.flatMap((p) => playerClientOf(data, p.format) ?? []))];
       if (clients.length > 0) yield* report.strategy(clients.join(", "));
@@ -6411,7 +6403,7 @@ export const ytdlp: Downloader = {
   tools: { probe: ["yt-dlp", "js-runtime"], fetch: ["yt-dlp", "js-runtime", "ffmpeg"] },
   siteProofs: true,
   plays: true,
-  live: { rate: false, spacing: false },
+  live: { spacing: false },
   seeds: false,
   filtersAtSite: ["position"],
   open: ({ route }) =>

@@ -1111,7 +1111,6 @@
     "startNow": "Effacer l'heure de démarrage : les téléchargements démarrent maintenant",
     "startTimeOfAll": "Pour tout ce qui a été ajouté en même temps",
     "speedLimitFrom": "{from, select, list {Définie pour sa liste} other {Définie pour tout ce qui a été ajouté en même temps}}",
-    "speedLimitLater": "{why, select, begins_again {Au prochain démarrage de ce téléchargement : un changement maintenant pourrait faire recommencer le fichier depuis le début} looked_up_again {Au prochain démarrage de ce téléchargement : son lien doit être analysé à nouveau} other {Dès que ce site acceptera une autre requête}}",
     "ownLater": "{reach, select, entries {Défini pour cette liste} other {Défini pour ce téléchargement}} · {when}",
     "changes": "{count, plural, one {# modification} many {# de modifications} other {# modifications}}",
     "clear": "Effacer votre valeur pour {choice}",

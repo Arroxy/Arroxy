@@ -1111,7 +1111,6 @@
     "startNow": "Startzeit entfernen: Downloads starten jetzt",
     "startTimeOfAll": "Für alle zusammen hinzugefügten Downloads",
     "speedLimitFrom": "{from, select, list {Für die zugehörige Liste festgelegt} other {Für alle zusammen hinzugefügten Downloads festgelegt}}",
-    "speedLimitLater": "{why, select, begins_again {Ab dem nächsten Start des Downloads: Bei einer sofortigen Änderung könnte der Download der Datei von vorn beginnen} looked_up_again {Ab dem nächsten Start des Downloads: Der Link muss erneut abgefragt werden} other {Sobald diese Website eine weitere Anfrage annimmt}}",
     "ownLater": "{reach, select, entries {Für diese Liste festgelegt} other {Für diesen Download festgelegt}} · {when}",
     "changes": "{count, plural, one {# Änderung} other {# Änderungen}}",
     "clear": "{choice} zurücksetzen",

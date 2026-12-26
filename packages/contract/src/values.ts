@@ -1266,9 +1266,8 @@ const LinkProfile = vstruct({ profile: ProfileKey, on: Schema.Boolean });
 // resource's slots, no speed limit, this computer's proxy.
 export const settingFields = {
   load_limit: Count, // entries a list's walk or question takes at a time
-  // Bytes per second for downloads together, each taking an equal share per
-  // network slot; link lookups and a download's thumbnail and subtitles
-  // don't count.
+  // Bytes per second for the running downloads together, one alone taking all
+  // of it; link lookups and a download's thumbnail and subtitles don't count.
   speed_limit: ByteRate,
   route: Route, // for every site and Host's own downloads
   gentle: Gentle,
