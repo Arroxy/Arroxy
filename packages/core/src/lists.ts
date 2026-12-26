@@ -1431,6 +1431,12 @@ export const placesOver = (
 export const offerSaid =
   "LEFT JOIN tasks_offers f INDEXED BY tasks_offers_light ON f.task = t.id AND f.epoch = t.epoch";
 
+/** What an answer to a list's question takes, as `answerSize` counts it. */
+export interface AnswerSize {
+  readonly size: Size;
+  readonly first?: true;
+}
+
 export const makeLists = (deps: ListsDeps) => {
   const { sql, library } = deps;
 
@@ -4213,8 +4219,14 @@ export const makeLists = (deps: ListsDeps) => {
   // the walk nor its entries read yet: `choices`, those it sets beside
   // `pick`, as the walk resolves them; `maker`, what an entry it gives a
   // profile would make, that profile read without them as once written.
-  const answerSize = (c: WalkContext, q: ListQuestion, pick: ListPick, draft?: AnswerDraft) =>
-    Effect.map(answerCount(c, q, pick, draft, false), (a) => a.size);
+  // `first`: what it takes is exactly the list's first entries, that many;
+  // absent too where only the walk's going on can tell, as past the page.
+  const answerSize = (
+    c: WalkContext,
+    q: ListQuestion,
+    pick: ListPick,
+    draft?: AnswerDraft,
+  ): Effect.Effect<AnswerSize, unknown> => answerCount(c, q, pick, draft, false);
   // The same count, and what the answer keeps under each profile it gives
   // entries (the contract's `Planned.screened`): each group's share
   // of it, and each shown entry it gives a profile judged under it, kept or
@@ -4232,7 +4244,7 @@ export const makeLists = (deps: ListsDeps) => {
     pick: ListPick,
     draft: AnswerDraft | undefined,
     screening: boolean,
-  ): Effect.Effect<{ readonly size: Size; readonly screened?: Screened }, unknown> =>
+  ): Effect.Effect<AnswerSize & { readonly screened?: Screened }, unknown> =>
     Effect.gen(function* () {
       const taken = pick;
       const o = yield* pickOutcomeOf(q, taken);
@@ -4322,6 +4334,7 @@ export const makeLists = (deps: ListsDeps) => {
       // had mark there, for the rows it keeps and, screening, every row.
       const read: Array<{
         readonly entry: string;
+        readonly position: number;
         readonly d: RowData;
         readonly given: string | undefined;
         readonly out: Why | undefined;
@@ -4332,11 +4345,12 @@ export const makeLists = (deps: ListsDeps) => {
         const given = o.profiles.get(r.entry);
         const profile = o.profiles.has(r.entry) ? given : taken.profile;
         const d = rowDataOf(r);
+        const at = { entry: r.entry, position: r.position };
         const pasted = overlap(d.row) !== undefined;
         // Named by no answer, one another link of the paste downloads
         // counts nowhere (`overlapsOf`).
         if (edited && pasted && !o.also.has(r.entry) && !o.again.has(r.entry)) {
-          read.push({ entry: r.entry, d, given, out: d.out, had: false, pasted });
+          read.push({ ...at, d, given, out: d.out, had: false, pasted });
           continue;
         }
         if (profile !== undefined && gone.has(profile)) continue;
@@ -4377,7 +4391,7 @@ export const makeLists = (deps: ListsDeps) => {
             });
           }
         }
-        read.push({ entry: r.entry, d, given, out, had, pasted });
+        read.push({ ...at, d, given, out, had, pasted });
       }
       const placing = read.map((x) => ({
         entry: x.entry,
@@ -4455,9 +4469,15 @@ export const makeLists = (deps: ListsDeps) => {
         counted.every((g) => g.known),
         counted.reduce((n, g) => n + g.skipped, 0),
       );
-      if (!screening) return { size };
+      // Every entry counted is a shown one, and none of theirs is past that many.
+      const first =
+        keeps.size > 0 &&
+        size.count === keeps.size &&
+        read.every((x) => !keeps.has(x.entry) || x.position <= keeps.size);
+      const answered = { size, ...(first ? { first } : {}) };
+      if (!screening) return answered;
       return {
-        size,
+        ...answered,
         screened: {
           byProfile: [
             restGone

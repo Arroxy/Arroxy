@@ -6367,8 +6367,8 @@ it.effect(
       });
       expect(figures["lists"]).toEqual(
         expect.arrayContaining([
-          { task: pl, takes: { count: 3, known: true }, of: 3 },
-          { task: pm, takes: { count: 2, known: true }, of: 2 },
+          { task: pl, takes: { count: 3, known: true }, of: 3, first: true },
+          { task: pm, takes: { count: 2, known: true }, of: 2, first: true },
         ]),
       );
       const write = (id: string, patch: TaskPatch) =>

@@ -5388,7 +5388,12 @@ export const makeTasks = (
   // holds and the prompts it asks (ARCHITECTURE.md, Questions; lists.ts).
   interface TaskQuestion {
     readonly asked: Asked;
-    readonly list?: { readonly q: ListQuestion; readonly prompts: ReadonlyArray<Prompt> };
+    readonly list?: {
+      readonly q: ListQuestion;
+      readonly prompts: ReadonlyArray<Prompt>;
+      // Its Accept, where counted, takes exactly its list's first entries.
+      readonly first?: true;
+    };
   }
   const questionOfTask = (
     t: TaskFacts,
@@ -5435,6 +5440,18 @@ export const makeTasks = (
       const saving = yield* savedFacts(t);
       // What the composed answer keeps: the preselection, or what was saved.
       const saved = savedAnswerOf(saving.saved, prompts);
+      // Counted only where the record shows it.
+      const takes =
+        !sized || q.pending
+          ? undefined
+          : saved === undefined
+            ? yield* lists.answerSize(c, q, {})
+            : yield* lists.answerSize(
+                c,
+                q,
+                foldMissing(q, (saved.pick ?? {}) as ListPick),
+                yield* answerDraft(t, saved.choices),
+              );
       return {
         asked: listQuestionOf({
           task: t.id,
@@ -5448,23 +5465,11 @@ export const makeTasks = (
           entriesOwn: c.asks.entriesOwn,
           ...(q.kindless === undefined ? {} : { kindless: true }),
           ...(addsPaused(t, a, false) ? { held: true } : {}),
-          // The composed answer's size, only where the record shows it.
-          ...(sized && !q.pending
-            ? {
-                size:
-                  saved === undefined
-                    ? yield* lists.answerSize(c, q, {})
-                    : yield* lists.answerSize(
-                        c,
-                        q,
-                        foldMissing(q, (saved.pick ?? {}) as ListPick),
-                        yield* answerDraft(t, saved.choices),
-                      ),
-              }
-            : {}),
+          // The composed answer's size.
+          ...(takes === undefined ? {} : { size: takes.size }),
           ...saving,
         }),
-        list: { q, prompts },
+        list: { q, prompts, ...(takes?.first ? { first: true as const } : {}) },
       };
     });
 
@@ -5584,7 +5589,9 @@ export const makeTasks = (
             cap:
               howMany ??
               budgetOf(resolve(l, undefined, knownOf(t, a)).choices, yield* loadLimit, false),
-            ...(under === undefined ? {} : { under }),
+            ...(under === undefined ? {} : { under: under.size }),
+            // Whether a list's Download takes exactly its first entries.
+            first: (under ?? tq?.list)?.first === true,
           };
         }),
       );
@@ -11848,14 +11855,19 @@ export const makeTasks = (
       const top = ts.filter((t) => t.input_index !== null);
       const quiet = top.filter((t) => t.quiet === 1);
       if (quiet.length === 0) return undefined;
-      const lists: Array<{ task: string; takes: Size; of?: number }> = [];
+      const lists: Array<{ task: string; takes: Size; of?: number; first?: true }> = [];
       const words = new Set<"video" | "track" | "other">();
       for (const c of covered) {
         const size = taskSize(c);
         const q = c.tq?.list?.q;
         if (q !== undefined) {
           const of = q.total ?? (q.more ? undefined : q.shown.length);
-          lists.push({ task: c.t.id, takes: size, ...(of === undefined ? {} : { of }) });
+          lists.push({
+            task: c.t.id,
+            takes: size,
+            ...(of === undefined ? {} : { of }),
+            ...(c.first && (size.count ?? 0) > 0 ? { first: true } : {}),
+          });
           const word =
             q.list === undefined
               ? undefined
@@ -15391,7 +15403,7 @@ export const makeTasks = (
         c === undefined
           ? { known: false, ask: true }
           : "pick" in w
-            ? yield* lists.answerSize(c, w.q, w.pick, yield* answerDraft(t, w.choices))
+            ? (yield* lists.answerSize(c, w.q, w.pick, yield* answerDraft(t, w.choices))).size
             : yield* lists.restSize(c, w.rest.entry);
       return size.ask === true && !sizeCovered(ok, size) ? size : undefined;
     });

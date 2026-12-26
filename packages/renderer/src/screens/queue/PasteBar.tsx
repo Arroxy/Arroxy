@@ -71,7 +71,7 @@ import { useText } from "@/i18n";
 import { type PlanWait, usePlanWait } from "@/view/plan";
 import { resolvedNow } from "@/view/question";
 import { beneathFrom } from "@/view/choices";
-import { titleOf } from "@/view/task";
+import { questionOf, titleOf } from "@/view/task";
 import { startedAny } from "@/view/started";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { TaskTitle } from "@/components/coded";
@@ -981,25 +981,25 @@ function Panel({
 
   // The words of the list, its tile and its how many.
   const theList = x.t("add.bar.theList", { kind: listKind ?? "playlist" });
-  // Whether what Download keeps is the list's first: with fewer than its limit, the profile or the
-  // person leaves some out.
-  const itsFirst = kept !== undefined && kept === limit;
-  const keptOf = (n: number | undefined) =>
-    total !== undefined && n !== undefined
-      ? n >= total
+  const listed = pasteFigures(paste)?.lists.find((l) => l.task === t?.ref.id);
+  // Until its first page is listed no one knows which entries Download keeps, so it is told as
+  // before the look-up answered, never as a count that turns into "the first" a moment later.
+  const listing = listed === undefined || (t !== undefined && questionOf(t)?.pending === true);
+  // Whether what Download keeps is the list's first, as the core says: else only its count is told.
+  const itsFirst = kept !== undefined && listed?.first === true;
+  const keptOf = (n: number | undefined) => {
+    if (n !== undefined && total !== undefined && n >= total) return undefined;
+    if (n === undefined || listing)
+      return limit === "all"
         ? undefined
-        : itsFirst
-          ? x.t("add.does.listFirstOf", { kept: n, total })
-          : x.t("pastePane.door", { all: "no", takes: n, of: total })
-      : n !== undefined && kept !== undefined
-        ? itsFirst
-          ? x.t("add.does.listFirst", { kept: n })
-          : x.number(n)
-        : limit === "all"
-          ? undefined
-          : limit === undefined
-            ? x.t("add.does.listFirstSome", { word })
-            : x.t("add.does.listUpTo", { limit });
+        : limit === undefined
+          ? x.t("add.does.listFirstSome", { word })
+          : x.t("add.does.listUpTo", { limit });
+    if (total === undefined) return itsFirst ? x.t("add.does.listFirst", { kept: n }) : x.number(n);
+    return itsFirst
+      ? x.t("add.does.listFirstOf", { kept: n, total })
+      : x.t("pastePane.door", { all: "no", takes: n, of: total });
+  };
   // Which part of the list Download takes; none when it takes the whole, which goes unsaid.
   const listClause = keptOf(kept);
   const pausedOf = (code: PausedCode, hint: string, howMany?: number) =>

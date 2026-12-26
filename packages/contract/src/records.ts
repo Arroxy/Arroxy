@@ -842,8 +842,12 @@ export const SubscriptionStatus = struct({
 // its Download starts, as that action's size says; `biggest`, the list that
 // gives the most of them; `word`, what they are, for "videos and tracks".
 // `lists`: per link that is a list, what Download takes of it (`takes`) of
-// how many it has (`of`, when known), for its row's "20 of 24" or "All 312".
-// `keeps`: how many of each list its Download keeps, its first, the same
+// how many it has (`of`, when known), for its row's "20 of 24" or "All 312";
+// `first`: those are exactly the list's first `takes.count` entries.  Absent,
+// they may be any of its entries, as where a filter leaves some out or the
+// person ticked others, or the core can't tell yet, so of `takes` a client
+// says only the counts, never "the first".
+// `keeps`: how many of each list its Download keeps at most, the same
 // for every link: the load limit unless a how many was set; absent when it
 // keeps every entry, or its links keep different numbers.
 export const PasteFigures = struct({
@@ -861,7 +865,7 @@ export const PasteFigures = struct({
     videos_and_tracks: "Videos and tracks",
     downloads: "Downloads of any other kind",
   }),
-  lists: arr(struct({ task: TaskId, takes: Size, of: opt(Tallied) })),
+  lists: arr(struct({ task: TaskId, takes: Size, of: opt(Tallied), first: opt(Yes) })),
   keeps: opt(Tallied),
 });
 
