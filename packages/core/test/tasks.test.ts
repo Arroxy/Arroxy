@@ -574,7 +574,13 @@ const setup = Effect.gen(function* () {
   // `next`: the next probe holds as it is offered.
   // `room`: the next probe waits in line until this key wakes, and `inLine`
   // is told once it does.
-  const probeHolds: { next?: Hold; room?: string; inLine?: Deferred.Deferred<void> } = {};
+  // `slow`: the next look-up's answer waits for it.
+  const probeHolds: {
+    next?: Hold;
+    room?: string;
+    inLine?: Deferred.Deferred<void>;
+    slow?: Effect.Effect<void>;
+  } = {};
   const track =
     <E>(step: StepRef, end: (e: E) => Effect.Effect<void>) =>
     (e: E) =>
@@ -604,7 +610,11 @@ const setup = Effect.gen(function* () {
       extra = 0,
     ) =>
       Effect.gen(function* () {
-        const { room } = probeHolds;
+        const { room, slow } = probeHolds;
+        if (slow !== undefined) {
+          delete probeHolds.slow;
+          yield* slow;
+        }
         if (room !== undefined) {
           delete probeHolds.room;
           if (probeHolds.inLine !== undefined)
@@ -14229,6 +14239,48 @@ it.effect(
       });
       expect(h.passes).toHaveLength(passed);
       expect(fs.existsSync(trashOf(h)) ? fs.readdirSync(trashOf(h)) : []).toEqual([]);
+    }),
+);
+
+// Bug: a wait sent right behind an edit that gave a download its sign-in
+// said that the download still needed one.
+it.effect(
+  "a wait sent right behind what lets a held download go waits for the download, not settled by the hold it had",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const key = "signin:fake.test";
+      h.probeHolds.next = {
+        code: "sign_in",
+        params: { site: "fake.test", why: "unknown", tried: [] },
+        since: 0,
+        keys: [key],
+        startNow: false,
+        tryNow: false,
+      };
+      const { id } = yield* h.add();
+      yield* h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "sign_in");
+      // Its look-up is offered again, and its answer takes a while.
+      const asked = yield* Deferred.make<void>();
+      const answers = yield* Deferred.make<void>();
+      h.probeHolds.slow = Effect.andThen(
+        Deferred.succeed(asked, undefined),
+        Deferred.await(answers),
+      );
+      yield* h.wake(key);
+      const waited = yield* Effect.forkChild(h.call("wait", { ref: { _tag: "task", id } }), {
+        startImmediately: true,
+      });
+      yield* Deferred.await(asked);
+      expect((yield* h.record(id))["state"]["wait"]["hold"]["code"]).toBe("sign_in");
+      expect(waited.pollUnsafe()).toBeUndefined();
+      yield* Deferred.succeed(answers, undefined);
+      yield* Queue.take(h.probes);
+      yield* h.write(id, { want: "cancelled" });
+      expect(yield* Fiber.join(waited)).toMatchObject({
+        settled: true,
+        groups: [{ key: { state: "cancelled" }, count: 1 }],
+      });
     }),
 );
 

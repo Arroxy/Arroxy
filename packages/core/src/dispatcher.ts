@@ -180,14 +180,31 @@ export const makeDispatcher = Effect.fn(function* (
   // already lifted: no later wake may come for it.
   const lastWake = new Map<string, number>();
   const wakes = yield* Queue.unbounded<string | undefined>();
-  // Who waits for each step's next answer (`offered`): told once it is
+  // Who waits for each step's next answer (`answered`): told once it is
   // held, started, ended or withdrawn.
   const waiting = new Map<string, Array<Deferred.Deferred<void>>>();
+  // Who waits for the wakes made so far (`caughtUp`): each is told once a
+  // pass that began after it asked is over.
+  let behind: Array<Deferred.Deferred<void>> = [];
   const settle = (id: string) =>
     Effect.suspend(() => {
       const ds = waiting.get(id) ?? [];
       waiting.delete(id);
       return Effect.forEach(ds, (d) => Deferred.succeed(d, undefined), { discard: true });
+    });
+  // Waits until step `id` is next held, started, ended or withdrawn.
+  const answered = (id: string) =>
+    Effect.gen(function* () {
+      const d = yield* Deferred.make<void>();
+      waiting.set(id, [...(waiting.get(id) ?? []), d]);
+      yield* Effect.ensuring(
+        Deferred.await(d),
+        Effect.sync(() => {
+          const rest = (waiting.get(id) ?? []).filter((x) => x !== d);
+          if (rest.length === 0) waiting.delete(id);
+          else waiting.set(id, rest);
+        }),
+      );
     });
   let seq = 0;
   let turns = 0;
@@ -675,11 +692,14 @@ export const makeDispatcher = Effect.fn(function* (
       Effect.gen(function* () {
         const first = yield* Queue.take(wakes);
         const rest = yield* Queue.clear(wakes);
+        const asked = behind;
+        behind = [];
         // A pass that dies is a bug; the next wake still runs one.
         yield* pass(new Set([first, ...rest])).pipe(
           Effect.catchCause((c) => Effect.logError("dispatcher pass failed", c)),
           Effect.ensuring(Effect.sync(() => (running = undefined))),
         );
+        yield* Effect.forEach(asked, (d) => Deferred.succeed(d, undefined), { discard: true });
       }),
     ),
   );
@@ -814,19 +834,23 @@ export const makeDispatcher = Effect.fn(function* (
         const ahead = e.lane === "turn" ? waitingIn.get(e.turn) : undefined;
         if (ahead !== undefined && !ahead.has(e) && [...ahead].some((w) => inOrder(e, w) > 0))
           return;
-        const d = yield* Deferred.make<void>();
-        waiting.set(id, [...(waiting.get(id) ?? []), d]);
-        yield* Deferred.await(d).pipe(
-          Effect.timeoutOption(within),
-          Effect.ensuring(
-            Effect.sync(() => {
-              const rest = (waiting.get(id) ?? []).filter((x) => x !== d);
-              if (rest.length === 0) waiting.delete(id);
-              else waiting.set(id, rest);
-            }),
-          ),
-        );
+        yield* Effect.timeoutOption(answered(id), within);
       }),
+    // Waits, at most `within`, until every wake made before the call has
+    // been acted on, and those of `steps` whose offer then answered wait
+    // have their answer: none of them shows a hold that is already gone.
+    caughtUp: (steps: ReadonlyArray<StepRef>, within: Duration.Input) =>
+      Effect.gen(function* () {
+        const d = yield* Deferred.make<void>();
+        behind.push(d);
+        yield* Queue.offer(wakes, undefined);
+        yield* Deferred.await(d);
+        yield* Effect.forEach(
+          steps.map(stepId).filter((id) => entries.get(id)?.waiting !== undefined),
+          answered,
+          { concurrency: "unbounded", discard: true },
+        );
+      }).pipe(Effect.timeoutOption(within), Effect.asVoid),
     lastHold: (step: StepRef) =>
       entries.has(stepId(step)) ? lastHolds.get(stepId(step)) : undefined,
     // The hold a ready step was offered again without, as by Try now, while

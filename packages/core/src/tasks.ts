@@ -20934,6 +20934,11 @@ export const makeTasks = (
   // A `wait` whose tasks were never more than this reads them all at each
   // change of one.
   const fewWaited = 20;
+  // How long a `wait` that covers held steps gives the dispatcher to act on
+  // what just lifted a hold before it reads them: a pass over a long queue
+  // or a look at a slow drive may take longer, and then it reads them as
+  // they stand.
+  const LIFTED_WITHIN = "2 seconds";
   // A task a `wait` goes on for, among the first of `ids` that haven't
   // ended.  Only a few are looked at: nearly always the first one goes on,
   // and where none of these does, `waitLook` reads them all anyway.  A list
@@ -23831,10 +23836,19 @@ export const makeTasks = (
               ? yield* look
               : undefined;
           });
+        // An edit that lets a held download go answers before its step is
+        // offered again, still showing the old hold, which would settle a
+        // wait sent right behind it: so the first look comes after that.
+        const lifted = Effect.gen(function* () {
+          const held = (yield* idsOf)
+            .flatMap((id) => dispatcher().readyOf(id))
+            .filter((s) => dispatcher().lastHold(s) !== undefined);
+          if (held.length > 0) yield* dispatcher().caughtUp(held, LIFTED_WITHIN);
+        });
         // Subscribed before the first look, so no change between them is missed.
         const changes = (yield* hub.since(hub.current())) ?? Stream.empty;
         const settled = Stream.concat(
-          Stream.make(undefined),
+          Stream.fromEffect(Effect.as(lifted, undefined)),
           changes.pipe(
             // Fallen behind the log, it looks again.
             Stream.filter((e) => isBehind(e) || e.change.type === "task"),
