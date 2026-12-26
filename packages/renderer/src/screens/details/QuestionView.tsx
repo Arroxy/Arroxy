@@ -650,6 +650,9 @@ export function QuestionView({
     ? saves.find((a) => a.code === "accept")?.size
     : undefined;
   const counted = added ?? (draftSize?.known ? draftSize.count : undefined);
+  // Whom a change of the choices reaches. With nothing ticked it names no count: the choices stay
+  // open and keep their changes, since another kind may be what brings the entries back.
+  const reaches = prompt ? counted || "list" : undefined;
   // What to make of a link that lacks the profile's kind, asked while its
   // choices are still being picked: the answer is sent at once, a paste's
   // too, starts nothing, and the question goes on with what the pick offers.
@@ -1331,11 +1334,11 @@ export function QuestionView({
                   named,
                   offers: saves,
                   onBack: undo,
-                  downloads: prompt ? (counted ?? "list") : undefined,
+                  downloads: reaches,
                 }
               : undefined
           }
-          downloads={prompt ? (counted ?? "list") : undefined}
+          downloads={reaches}
           repicked={repicked}
           onRepick={repick}
           overlay={fromPicks}

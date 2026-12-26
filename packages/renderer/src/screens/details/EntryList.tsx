@@ -655,7 +655,7 @@ export function EntryList({
         base={base}
         onBase={onBase}
         onBar={onBar === true}
-        downloads={count.total}
+        downloads={count.total || undefined}
         loading={listed === undefined}
       />
       <h3 className="sr-only">{x.t("question.entries", { entryWord: p.list.entryWord })}</h3>
@@ -1548,7 +1548,7 @@ function ProfileSection({
   onBase: (profile: string) => void;
   /** One for all's profile is the paste bar's, so the section offers none of its own. */
   onBar: boolean;
-  /** How many downloads the answer makes, when counted. */
+  /** How many downloads the answer makes, when counted and any. */
   downloads: number | undefined;
   /**
    * The list hasn't arrived: there are no rows to give a profile to, and a choice made now would
