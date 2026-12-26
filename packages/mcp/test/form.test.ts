@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { readForm, roundOf } from "../src/form.ts";
+import { pageWords } from "../src/pageWords.ts";
 
 const at = (...p: ReadonlyArray<string>) => ["batch", 0, "patch", ...p];
 
@@ -87,7 +88,7 @@ const entries = ["e1", "e2", "e3"].map((entry, i) => ({
 }));
 
 const first = () => {
-  const r = roundOf(question, entries, "My list", [], []);
+  const r = roundOf(question, entries, pageWords("My list", "a list"), [], []);
   if (!("form" in r)) throw new Error("no form");
   return r;
 };
@@ -101,7 +102,7 @@ describe("a question's form", () => {
           answer: { call: {}, slots: [{ at: at("x"), need: "answer", prompt: 0 }] },
         },
         [],
-        "it",
+        pageWords("it", "a list"),
         [],
         [],
       );
@@ -148,7 +149,7 @@ describe("a question's form", () => {
         answer: { call: {}, slots: [{ at: at("x"), need: "answer", prompt: 0 }] },
       },
       [],
-      "it",
+      pageWords("it", "a list"),
       [],
       [],
     );
@@ -165,7 +166,7 @@ describe("a question's form", () => {
         answer: { call: {}, slots: [{ at: at("x"), need: "answer", prompt: 0 }] },
       },
       [],
-      "it",
+      pageWords("it", "a list"),
       [],
       [],
     );
@@ -182,7 +183,7 @@ describe("a question's form", () => {
         answer: { call: {}, slots: [{ at: at("x"), need: "answer", prompt: 0 }] },
       },
       [],
-      "it",
+      pageWords("it", "a list"),
       [],
       [],
     );
@@ -232,7 +233,7 @@ describe("the form's answer", () => {
         answer: { ...question.answer, slots: [{ ...slots[2]!, prompt: 0 }] },
       },
       [],
-      "A clip",
+      pageWords("A clip", "a list"),
       [],
       [],
     );
@@ -261,7 +262,7 @@ describe("the form's answer", () => {
         ),
       },
       entries,
-      "it",
+      pageWords("it", "a list"),
       [],
       [],
     );
@@ -274,7 +275,7 @@ describe("the form's answer", () => {
         prompts: prompts.map((p) => (p._tag === "entries" ? { ...p, preselectsRestUpTo: 5 } : p)),
       },
       entries,
-      "it",
+      pageWords("it", "a list"),
       [],
       [],
     );
@@ -321,7 +322,7 @@ describe("the form's answer", () => {
         },
       },
       [],
-      "it",
+      pageWords("it", "a list"),
       [],
       [],
     );

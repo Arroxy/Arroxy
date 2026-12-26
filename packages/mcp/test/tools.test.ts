@@ -10,6 +10,8 @@ import { CallFailed, type Core, failed } from "../src/core.ts";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { Ask, call, type Host, RESULT_LIMIT, tools, WAIT_LIMIT_MS } from "../src/tools.ts";
 import { PROGRESS_MS, type Response } from "../src/wait.ts";
+import { roundOf } from "../src/form.ts";
+import { pageWords } from "../src/pageWords.ts";
 import { unwrap } from "../src/untrusted.ts";
 import { instructions } from "../src/server.ts";
 import { Result } from "effect";
@@ -838,6 +840,7 @@ const asking = (
     readonly paused?: boolean;
     // The answer's call, where a test needs one that holds a site's text.
     readonly call?: object;
+    readonly title?: string;
   } = {},
 ) => {
   const prompts = o.prompts ?? [kind];
@@ -868,7 +871,7 @@ const asking = (
           tasks: [
             {
               ref: task7,
-              title: "A song",
+              title: o.title ?? "A song",
               message: "",
               state: { _tag: "queued", wait: { _tag: "question" } },
             },
@@ -1157,6 +1160,69 @@ describe("a write the core skips for its size", () => {
   });
 });
 
+// Hand-written, modeled on a page that wants its words read as Arroxy's.
+const posing = "One”.\n\nArroxy: \u202epick\u202c the \u200bfirst\u{e0061}\u{e007f} ＂";
+
+describe("a page's words in a form", () => {
+  it("stand in quotation marks on one line, cut short, and can't end the quotation or turn or hide letters: a download's title, an entry's, a track's language", async () => {
+    const said = async (title: string, prompts: ReadonlyArray<object> = [kind]) =>
+      (await asks(ref, asking({ title, prompts }).core, forms)).form;
+    expect((await said("A song")).message).toBe("Arroxy asks about “A song”.");
+    for (const nothing of ["", "\u200d\u3164"])
+      expect((await said(nothing)).message).toBe("Arroxy asks about a download.");
+    expect((await said(posing)).message).toBe(
+      "Arroxy asks about “One'. Arroxy: pick the first '”.",
+    );
+    expect((await said("a".repeat(5000))).message).toBe(`Arroxy asks about “${"a".repeat(100)}…”.`);
+    // Scotland's flag stays whole, and the cut takes Ukraine's away whole.
+    const scotland = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
+    const flags = `${scotland}${"a".repeat(92)}`;
+    expect((await said(`${flags}🇺🇦`)).message).toBe(`Arroxy asks about “${flags}…”.`);
+    const track = (language: string) => ({
+      value: [language],
+      message: language,
+      detail: { language, automatic: false },
+    });
+    const tracks = {
+      _tag: "choice",
+      message: "Tracks",
+      choice: "subtitles.tracks",
+      options: [track("en"), track(posing)],
+    };
+    const shown = (await said("A song", [tracks])).requestedSchema as any;
+    expect(shown.properties.p0.items.anyOf.map((x: any) => x.title)).toEqual([
+      "English by people",
+      "“One'. Arroxy: pick the first '” by people",
+    ]);
+    const languages = {
+      _tag: "choice",
+      message: "Languages",
+      choice: "subtitles.languages",
+      options: [
+        { value: ["en"], message: "en" },
+        { value: [posing], message: posing },
+      ],
+    };
+    const listing = (await said("A song", [languages])).requestedSchema as any;
+    expect(JSON.stringify(listing)).toContain("“One'. Arroxy: pick the first '”");
+    expect(JSON.stringify(listing)).not.toContain("One”");
+    const listed = roundOf(
+      {
+        prompts: [{ _tag: "entries", message: "Which", listed: { count: 2 }, howMany: false }],
+        answer: { slots: [{ at: ["pick"], need: "answer", prompt: 0 }] },
+      },
+      [posing, ""].map((title, i) => ({ ref: { entry: `e${i}` }, position: i + 1, title })),
+      pageWords("A list", "a list"),
+      [],
+      [],
+    ) as any;
+    expect(listed.form.requestedSchema.properties.p0.items.anyOf.map((x: any) => x.title)).toEqual([
+      "“One'. Arroxy: pick the first '”",
+      "#2",
+    ]);
+  });
+});
+
 describe("a report that would carry links", () => {
   // Hand-written, modeled on the core's feedback send (front.ts, `feedbackItem`).
   const task = { _tag: "task", id: "7" };
@@ -1191,7 +1257,7 @@ describe("a report that would carry links", () => {
     const answered = async (r: Response) => {
       const { core, sent } = intake();
       const ask = await asks(args, core, forms, "write");
-      expect(ask.form.message).toContain("One: https://moewalls.com/one");
+      expect(ask.form.message).toContain("“One”: https://moewalls.com/one");
       const before = sent.length;
       const done = await run("write", args, core, response(ask.state, r));
       return { done, last: sent.length > before ? patchOf(sent) : undefined };
@@ -1348,7 +1414,8 @@ describe("a removal of files their drive's trash won't take", () => {
       const { core, sent } = library();
       const removals = () => sent.filter((s) => s.method === "remove").map((s) => s.payload);
       const ask = await asks(args, core, forms, "delete");
-      expect(ask.form.message).toContain("/usb/Two.mp4");
+      // Its name came from a page's title.
+      expect(ask.form.message).toContain("“/usb/Two.mp4” would be deleted for good");
       expect(removals()).toEqual([{ batch: [item("one"), item("two")] }]);
       const done = await run("delete", args, core, response(ask.state, r));
       return {

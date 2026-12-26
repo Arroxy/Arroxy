@@ -27,6 +27,7 @@ import {
   sizeWorded,
 } from "./form.ts";
 import { RESULT_LIMIT, WAIT_LIMIT_MS } from "./limits.ts";
+import { cleaned, type PageWords, pageWords } from "./pageWords.ts";
 import { answerOf, wrap } from "./untrusted.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -55,7 +56,11 @@ export class Ask {
   readonly form: { readonly message: string; readonly requestedSchema: Obj };
   readonly state: Obj;
   constructor(form: Ask["form"], state: Obj) {
-    this.form = form;
+    // Every form passes here, whoever made it (`pageWords.ts`).
+    this.form = {
+      ...form,
+      ...cleaned({ message: form.message, requestedSchema: form.requestedSchema }),
+    };
     this.state = state;
   }
 }
@@ -131,7 +136,7 @@ interface State {
   readonly task: Obj; // the task that asks
   readonly opened: unknown; // its question's, to tell it from a later one
   readonly of: Obj; // the tasks on a person
-  readonly title: string;
+  readonly title: PageWords;
   readonly answer: Obj; // the answer action as the form was built from it
   readonly discard?: Obj;
   readonly stage: "prompts" | "size";
@@ -276,7 +281,7 @@ export const waitRun = async (args: Obj, core: Core, host: Host): Promise<Obj | 
         ),
       )
     : [];
-  const title = String(asking["title"] ?? "") || "a download";
+  const title = pageWords(asking["title"], "a download");
   const round = roundOf(q, entries, title, [], []);
   if ("unfit" in round) return handed(fit, { task, outcome: "unfit", unfit: round.unfit }, record);
   if ("done" in round) return out;

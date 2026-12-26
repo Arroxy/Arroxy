@@ -5,6 +5,7 @@
 // to ask, with each title and link, and its word has to be taken.
 
 import type { Ask, Response } from "./wait.ts";
+import { oneLine, pageWords } from "./pageWords.ts";
 import { unwrap } from "./untrusted.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -66,7 +67,11 @@ export const linksForm = (links: ReadonlyArray<Obj>): readonly [form: Ask["form"
       message: [
         "Send these links to Arroxy's developers with the report? They help find what went wrong. A report is deleted from our server after 30 days.",
         // One never looked up is titled by its link, which is then said once.
-        ...shown.map((l) => (l.title === l.link ? l.link : `${l.title}: ${l.link}`)),
+        ...shown.map((l) =>
+          l.title === l.link
+            ? oneLine(l.link)
+            : `${pageWords(l.title, "A download")}: ${oneLine(l.link)}`,
+        ),
       ].join("\n"),
       requestedSchema: {
         type: "object",
