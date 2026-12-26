@@ -450,6 +450,7 @@ const setup = Effect.gen(function* () {
     progressOf: () => undefined,
     savingIn: () => Effect.succeed(false),
     savesIn: () => false,
+    goesOnFrom: () => [],
     sizeOf: () => undefined,
     forgetRun: () => undefined,
     attemptOf: () => undefined,

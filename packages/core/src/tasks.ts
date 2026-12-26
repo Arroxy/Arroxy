@@ -8948,8 +8948,11 @@ export const makeTasks = (
     });
   // What a task's work folder holds of its files, by their sizes, without the
   // notes beside them, which a look at a link rewrites; none when its drive is
-  // away or the system won't list it.
-  const keptBytes = (id: string) =>
+  // away or the system won't list it.  `of`: only those of its names.
+  const keptBytes = (
+    id: string,
+    of: (names: ReadonlyArray<string>) => ReadonlyArray<string> = (names) => names,
+  ) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(id);
       const at = wf === undefined ? undefined : yield* workAt(wf);
@@ -8957,7 +8960,7 @@ export const makeTasks = (
       const names = yield* Effect.orElseSucceed(files.readdir(at.path), () => undefined);
       if (names === undefined) return undefined;
       let sum = 0;
-      for (const n of names)
+      for (const n of of(names))
         if (isDownloaded(n))
           sum +=
             (yield* Effect.orElseSucceed(files.stat(path.join(at.path, n)), () => undefined))
@@ -11162,8 +11165,15 @@ export const makeTasks = (
           range === undefined
             ? w.remaining.reduce((sum, p) => sum + sizeOf(p.format), 0)
             : planSize(w.offer, w.remaining, [], range).bytes;
-        // A person's own file goes on from what is here of it, or takes its place.
-        const here = isMain && ownFile(t) ? ((yield* keptBytes(t.id)) ?? 0) : 0;
+        // A download goes on from what is here of it, or takes its place.
+        const goesOnFrom = (names: ReadonlyArray<string>) => {
+          const data = parse<FetchData>(t.fetch_data);
+          return data === undefined ? [] : sites().goesOnFrom(data, w.remaining, names);
+        };
+        const here =
+          !isMain || (step.kind !== "fetch" && !ownFile(t))
+            ? 0
+            : ((yield* keptBytes(t.id, ownFile(t) ? undefined : goesOnFrom)) ?? 0);
         const need =
           step.kind === "probe"
             ? 0

@@ -777,6 +777,9 @@ const setup = Effect.gen(function* () {
       }),
     progressOf: (step: StepRef) => progress.get(stepId(step)),
     savingIn: (folder: string) => Effect.sync(() => saving.has(folder)),
+    // As a downloader does, which names each file by its format.
+    goesOnFrom: (_d: FetchData, picks: ReadonlyArray<Pick>, names: ReadonlyArray<string>) =>
+      names.filter((n) => picks.some((p) => n.startsWith(`${p.format}.`))),
     savesIn: (name: string) => [...saving].some((folder) => path.basename(folder) === name),
     // As Sites does, the size a fetch's progress last gave, kept once it ends.
     sizeOf: (step: StepRef) => {
@@ -7785,6 +7788,35 @@ it.effect(
       yield* h.wake(savedKey(f.work));
       expect((yield* Queue.take(h.fetches)).work).toBe(f.work);
     }),
+);
+
+// Bug: what a paused download had counted as still to come, so on a nearly full
+// drive Resume offered another folder, which deleted it.
+it.effect("a paused download needs room only for what is missing of its files", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const { id } = yield* h.add();
+    yield* h.probe(separate);
+    const f = yield* Queue.take(h.fetches);
+    const picked = f.picks[0]!.format;
+    const huge = 2 ** 50;
+    yield* h.sql`UPDATE tasks_offers SET offer = json_set(offer, '$.formats[0].size', ${huge},
+      '$.formats[1].size', ${huge}) WHERE task = ${id}`;
+    const needWith = (files: { readonly [name: string]: string }) =>
+      Effect.gen(function* () {
+        for (const [n, text] of Object.entries(files)) fs.writeFileSync(path.join(f.work, n), text);
+        yield* h.write(id, { want: "paused" });
+        yield* h.write(id, { want: "go" });
+        const r = yield* h.until(
+          id,
+          (x) => x["state"]["wait"]?.["hold"]?.["code"] === "folder_full",
+        );
+        return Number(r["state"]["wait"]["hold"]["params"]["need"]);
+      });
+    const other = { "another.webm.part": "123456" };
+    const whole = yield* needWith(other);
+    expect(yield* needWith({ ...other, [`${picked}.mp4.part`]: "1234" })).toBe(whole - 4);
+  }),
 );
 
 // Bug: a cut that had filled its drive went on asking for the room it had

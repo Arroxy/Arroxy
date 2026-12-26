@@ -11630,6 +11630,16 @@ export const makeSites = Effect.fn(function* (deps: {
       engine: fetchData.downloader,
       identity: fetchData.identity,
     }),
+    // Those of `names`, the files in a work folder, that hold what a fetch of
+    // these picks from `fetchData` would go on from.
+    goesOnFrom: (
+      fetchData: FetchData,
+      picks: ReadonlyArray<Pick>,
+      names: ReadonlyArray<string>,
+    ): ReadonlyArray<string> =>
+      (readerOf(fetchData)?.leaves({ data: fetchData.data, picks, connections: 1 })(names) ?? [])
+        .filter((l) => l.state !== "note")
+        .map((l) => l.file),
     slotKey: slotKey("network"),
     // Whether the manifest in force refuses `link`: a site Arroxy doesn't
     // download from (see `refused`).
