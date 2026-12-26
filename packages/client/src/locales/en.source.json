@@ -327,7 +327,7 @@
       "note": "Notice on a list (playlist or channel) whose download stopped after keeping as many items as it was set to take; the rest can still be downloaded. {count} is how many were kept, not necessarily the list's first ones; {entryWord} picks the noun for the items (videos, tracks, posts, items)."
     },
     "list_not_walked": {
-      "text": "A list inside it wasn't walked",
+      "text": "A list inside it wasn't looked through",
       "note": "Notice that a list nested inside the pasted list or page was not opened, so its items are not included."
     },
     "sites_refused": {
@@ -1495,8 +1495,8 @@
       "note": "Button shown after only the first item of a list was downloaded; downloads the remaining items of that list."
     },
     "walk_again": {
-      "text": "Walk it again",
-      "note": "Button on a list that was not fully read; goes through the list again to find its entries. 'Walk' means step through the list's pages."
+      "text": "Look through it again",
+      "note": "Button on a list whose downloads have ended: Arroxy goes through the whole list on the site once more, to find its videos."
     },
     "take_kind": {
       "text": "{kind, select, as_served {Download everything} video {Download the video} audio {Download the audio only} picture {Download the video without sound} images {Download the images} documents {Download the documents} files {Download the file} subtitles {Download the subtitles only} transcript {Make a transcript} other {{kind}}}",
@@ -6392,8 +6392,8 @@
       "note": "Label of a setting: how many playlist videos the app looks up at a time when showing or walking a list."
     },
     "load_limitHint": {
-      "text": "How many of a playlist's videos a question shows, or a list's walk takes, at a time.",
-      "note": "Explanation under that setting: how many of a playlist's videos a question shows, or a list's walk takes, in one step."
+      "text": "How many of a playlist's videos Arroxy looks up in one go, and shows you at a time when it asks which to download.",
+      "note": "Explanation under the setting 'List items looked up at a time'. Arroxy reads a long playlist from its site in steps of this many videos, and shows as many at a time when it asks the person which ones to download."
     },
     "speed_limit": {
       "text": "Speed limit",

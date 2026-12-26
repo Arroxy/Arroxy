@@ -1363,7 +1363,7 @@ export const notices = {
     entry: Schema.optionalKey(EntryId),
   }), // action take_rest
   // A nested list its walk couldn't list, never the list task's failure.
-  list_not_walked: c("of_reason", "A list inside it wasn't walked", {
+  list_not_walked: c("of_reason", "A list inside it wasn't looked through", {
     entry: EntryId,
     reason: WalkReason,
   }), // action walk_again
@@ -2309,7 +2309,7 @@ export const actions = {
   // better_signed_in's fix for this download: made again, signed in once.
   get_it_signed_in: a("Get it signed in"),
   take_rest: a("Download the rest"),
-  walk_again: a("Walk it again"), // Retry on the ended list task
+  walk_again: a("Look through it again"), // Retry on the ended list task
   take_kind: worded(
     a("Download {kind}", {
       kind: Kind.strict.annotateKey({ description: "The kind to download it as" }),

@@ -29,7 +29,7 @@ export interface Want {
 }
 // A task's want, with `rest`, the stamp of the person's last ask to look up
 // or walk what it leads to since it last ended, if any: Download the rest; a
-// Retry that walks a list, as Walk it again and Download the list send; a
+// Retry that walks a list, as Look through it again and Download the list send; a
 // switch of item or list that looks its link up again, its item's probe
 // included; and a look-up's Download sent with a pause, as Add without
 // starting, over a look-up still running that no pause held.

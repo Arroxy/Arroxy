@@ -7296,7 +7296,7 @@ it.effect(
         _tag: "queued",
         wait: { _tag: "paused", by: "add" },
       });
-      // A Retry of the ended list, as Walk it again sends, lists through the
+      // A Retry of the ended list, as Look through it again sends, lists through the
       // pause too, the entries it adds still held.
       yield* h.write(id, { retry: true });
       const again = yield* h.probeOf(id, undefined, 3);

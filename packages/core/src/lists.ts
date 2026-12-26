@@ -66,7 +66,7 @@
 //    no list waits days on one entry's premiere, and the entry is probed
 //    once, its task asking the site nothing again.
 //  * A nested list that fails or is gone gives the list task a notice with
-//    Walk it again, never a failure; a page of the task's own list that
+//    Look through it again, never a failure; a page of the task's own list that
 //    fails fails the task (Tasks does that), unless it is past an open
 //    question's first page (below), and Retry goes on from where it
 //    stopped.

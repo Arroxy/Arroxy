@@ -86,7 +86,7 @@ export const WalkKey = Schema.Struct({
   task: TaskId.annotateKey({ description: "The list's task" }),
   epoch: Schema.Int.annotateKey({
     description:
-      "Which of its walks, 1 for its first and one more at each restart, such as a Retry",
+      "Which time the list was looked through: 1 for the first and one more at each restart, such as a Retry",
   }),
 }).annotate({
   identifier: "WalkKey",
@@ -510,7 +510,9 @@ export const EntryMany = tagged("entry", { where: EntryWhere });
 // The entries a walk's which-entries question lists, in listing order.
 export const ListedMany = tagged("listed", {
   where: annotate(
-    struct({ walk: WalkKey.annotateKey({ description: "The walk that listed them" }) }),
+    struct({
+      walk: WalkKey.annotateKey({ description: "The look through the list that found them" }),
+    }),
     { identifier: "ListedWhere" },
   ),
 });
@@ -694,7 +696,7 @@ export const AddGroupKey = enumOf("AddGroupKey", {
 export const EntryGroupKey = enumOf("EntryGroupKey", {
   list: by("list"),
   add: by("add"),
-  walk: by("walk or check"),
+  walk: by("look through a list, or check"),
   decision: by("decision"),
   reason: by("why it was turned away"),
   duplicate: by("whether its task ended as a duplicate"),

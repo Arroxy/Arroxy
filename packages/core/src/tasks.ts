@@ -19192,7 +19192,7 @@ export const makeTasks = (
               paths.push(["rework"]);
               notMade = [];
             } else {
-              // A Retry that walks a list, as Walk it again and Download the
+              // A Retry that walks a list, as Look through it again and Download the
               // list send, is the person's ask to list it, as Download the
               // rest is (`rest_at`): stamped first, so the restart readies its
               // walk through its add's pause.
@@ -20950,7 +20950,7 @@ export const makeTasks = (
           },
         ];
       }
-      // Walk it again: a Retry of the ended list task walks every kept list.
+      // Look through it again: a Retry of the ended list task walks every kept list.
       case "list_not_walked":
         return ended
           ? [

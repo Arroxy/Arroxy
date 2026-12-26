@@ -348,7 +348,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 - Playlists, channels (Videos, Shorts, Past live streams, Podcasts, Playlists), albums, mixes, liked videos, Watch later, search results, shows, feeds, galleries and posts.
 - A podcast's page on YouTube Music, or a channel's Podcasts tab, downloads each show into its own folder.
-- A list inside a list, such as a channel's playlists or an artist's albums, is walked through.
+- A list inside a list, such as a channel's playlists or an artist's albums, is looked through too.
 - Choose how many, which and in what order; or tick them yourself, and give some a different profile.
 - What you already have isn't downloaded again.
 - Long lists come in parts, with **List more** and **List all**; Arroxy asks before starting a very large number of downloads.

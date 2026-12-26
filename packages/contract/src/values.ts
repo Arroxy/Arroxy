@@ -1234,7 +1234,7 @@ export const choiceMessages = {
   "filter.position":
     "Keep entries whose position in the listing, as it stands now, lies in this range",
   "filter.tab":
-    "Walk only these kinds of nested list: a channel's tabs, playlists, releases or channels",
+    "Look through only these kinds of nested list: a channel's tabs, playlists, releases or channels",
   liveEnd: "When a live recording ends; End recording stops one early and leaves this as set",
   seedLimit:
     "When seeding stops: a ratio or a seeded time; Stop seeding stops early and leaves this as set",
@@ -1366,7 +1366,7 @@ const ownToolMessage = (tool: keyof typeof ownToolWords) =>
 export const usageReportsSend =
   "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value";
 export const settingKeyMessages = {
-  load_limit: "How many entries a list's walk or question takes at a time",
+  load_limit: "How many of a list's entries are looked up, or shown in its question, at a time",
   speed_limit: "The download speed limit, in bytes per second",
   route: "The route every site goes out on",
   gentle: "Go easy on sites: how much slower than the site rules requests go",

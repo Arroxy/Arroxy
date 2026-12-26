@@ -19,7 +19,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   add: "An add, or the add call",
   queue: "The queue and the core's own record",
   entry: "An entry of a list",
-  listed: "An entry a question lists, as its walk listed it",
+  listed: "An entry a question lists, as the look through its list that found it has it",
   item: "An item at a site",
   result: "A result in the library",
   passage: "A paragraph of a result's transcript",
