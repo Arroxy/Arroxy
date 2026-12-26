@@ -39,6 +39,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - What pauses a task is one rule in Tasks (`verbs.ts`, "One pause rule").
 - **A restart is a fresh attempt epoch that makes only what is missing by Library's state.**
   It starts from its own probe, answered from a fresh offer when Sites has one, so a Retry sees what the site offers now.
+  But a Retry whose main output's files all came whole delivers them, whatever the site offers now, while its choices still take them (`tasks.ts`, `keepingWhole`); Start over takes what the site has.
   When the site refuses that probe, or it waits for a sign-in, a task that has its main output's files goes on from the offer its last probe found, each extra still to fetch ending as a notice (`tasks.ts`, `goesOnWithout`); any other fails or waits as its probe did.
   An output whose file isn't found is missing and is made again with a notice; one on an offline folder is present, and a step that reads it meets the folder's hold.
   Start over, the `start_over` intent on any task holding files, stops the task and discards its files before that restart.
@@ -54,7 +55,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   An edit reports each change it didn't make with its code.
   Why: no edit claims a change Arroxy won't make, and every client shows the same reason.
 - **The folder is fixed at `begin` and recorded with the work folder, whose files also fix the fetch's choices.**
-  A restart keeps both while those files carry, keeping a file only when the new plan picks its format, and a folder edit's report says the change wasn't made for them, with Start over, which starts over in the edited folder.
+  A restart keeps both while those files carry, using a file only when the new plan picks its format and never deleting one before what replaces it is whole, except after a short output, whose files may be broken; and a folder edit's report says the change wasn't made for them, with Start over, which starts over in the edited folder.
   A restart delivers new outputs beside the result's present files, and uses an edited folder only when it makes the main output again.
   A full folder's hold offers Pick a folder while an edit can still move the task (`tasks.ts`, "What an edit of the folder takes").
   Why: the work folder, room check and folder hold stay on one drive, and a transcript added later sits next to its video, where media servers pair them.

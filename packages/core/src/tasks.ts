@@ -6377,7 +6377,7 @@ export const makeTasks = (
       if (t.want === "cancelled") return yield* cancel(id);
       if (isListTask(t)) return yield* advanceList(t);
       let w = probed(t) ? yield* workOf(t) : undefined;
-      if (w !== undefined && (yield* settleCarried(t, w))) {
+      while (w !== undefined && (yield* settleCarried(t, w))) {
         t = (yield* taskRow(id))!;
         w = yield* workOf(t);
       }
@@ -7876,17 +7876,22 @@ export const makeTasks = (
   // Files an earlier epoch's fetch finished carry into a restart only when
   // the new plan picks their format: within one epoch a complete file serves
   // its parts whatever a reprobe offers, but a restart makes what its plan
-  // picks.  With none left, nothing the files fixed stays fixed.  Settled
-  // before the epoch's own fetch begins, and only by a plan that picks: while
-  // a question holds that fetch, or where the plan makes nothing, they wait,
-  // since the answer or an edit may still take them.  Says whether any moved
-  // or went.
+  // picks.  One it doesn't pick stays in the work folder and goes with that,
+  // never before what replaces it is whole.  With none of use, what the fetch
+  // read is free again, but where a part was fetched, since a file says its
+  // format and not its times.  Settled before the epoch's own fetch
+  // begins, and only by a plan that picks: while a question holds that fetch
+  // they wait for the answer, which can take any the site offers, and where
+  // the plan makes nothing, for an edit.  Says whether that changed the plan.
   const settleCarried = (t: TaskFacts, w: Work) =>
     Effect.gen(function* () {
       if (t.epoch === 1 || w.rework !== undefined || w.list || "begin" in startedSteps(t))
         return false;
       if (makesNothing(w.plan)) return false;
-      if ((yield* askOf(t, w.a, w.plan))?.holds.includes(mainStepOf(w.plan)) === true) return false;
+      const before = yield* sql`
+        SELECT 1 FROM tasks_files WHERE task = ${t.id} AND epoch < ${t.epoch} LIMIT 1`;
+      if (before.length === 0) return false;
+      const asks = (yield* askOf(t, w.a, w.plan))?.holds.includes(mainStepOf(w.plan)) === true;
       // One that stayed on a drive that was away may be noted by a later epoch
       // too: the last one's word of it counts.
       yield* sql`DELETE FROM tasks_files AS f WHERE task = ${t.id} AND EXISTS (
@@ -7894,10 +7899,9 @@ export const makeTasks = (
           AND g.path = f.path AND g.epoch > f.epoch)`;
       const carried = yield* sql<{ path: string; format: string | null }>`
         SELECT path, format FROM tasks_files WHERE task = ${t.id} AND epoch < ${t.epoch}`;
-      if (carried.length === 0) return false;
       const offer = parse<Offer>(t.offer);
+      if (carried.length === 0 || (asks && offer?.file !== undefined)) return false;
       const picks = w.plan.picks ?? [];
-      const picked = new Set(picks.map((p) => p.format));
       // A link straight to one file has one format of one part, which another
       // downloader may have named otherwise, as an older core's did.
       const [pick, ...others] = picks;
@@ -7912,26 +7916,21 @@ export const makeTasks = (
           parts = ${JSON.stringify(pick.parts)} WHERE task = ${t.id} AND path = ${only!.path}`;
         return true;
       }
-      const wf = yield* workFolderOf(t.id);
-      const at = wf === undefined ? undefined : yield* workAt(wf);
-      let settled = false;
-      for (const c of carried)
-        if (c.format !== null && picked.has(c.format)) {
+      const takes = new Set(asks ? offer?.formats.map((f) => f.id) : picks.map((p) => p.format));
+      const useful = carried.filter((c) => c.format !== null && takes.has(c.format));
+      if (useful.length > 0) {
+        if (asks) return false;
+        for (const c of useful)
           yield* sql`UPDATE tasks_files SET epoch = ${t.epoch} WHERE task = ${t.id} AND path = ${c.path}`;
-          settled = true;
-        }
-        // On a drive that doesn't answer or isn't mounted, or while the
-        // system refuses, it and its record stay to be settled later.
-        else if (at?._tag === "mounted" && (yield* removed(path.join(at.path, c.path)))) {
-          yield* sql`DELETE FROM tasks_files WHERE task = ${t.id} AND path = ${c.path}`;
-          settled = true;
-        }
-      // An extra's step may be at work in the folder already.
-      if (!stepKeys.some((k) => runningStep(stepRef(t, k))) && !(yield* holdsFiles(t.id))) {
-        yield* dropWorkFolder(t.id);
-        yield* writeStarted(t.id, t.epoch, undefined);
+        return true;
       }
-      return settled;
+      const { fetch, ...rest } = startedSteps(t);
+      if (fetch === undefined || fetch["section.range"] !== undefined) return false;
+      const taken = yield* sql`SELECT 1 FROM tasks_files
+        WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = 'fetch' LIMIT 1`;
+      if (taken.length > 0) return false;
+      yield* writeStarted(t.id, t.epoch, rest);
+      return true;
     });
 
   // ---- Two inputs that turn out to lead to the same download: two of one
@@ -8136,6 +8135,68 @@ export const makeTasks = (
       }
     });
 
+  // A Retry whose files all came whole delivers them, whatever its look-up
+  // offers now: `offer`, just found, with the media of the last look-up's
+  // offer in place of its own, where only that one's plan is answered by
+  // them.  A kind chosen since plans otherwise and is followed; what the fetch
+  // read is as fixed as while its files carry (`startedSteps`), and Start over
+  // takes what the site has now.  So does the first look-up made signed in
+  // where the site gives an account more, which a person asks for to get that.
+  // Why: only their folder stood in the way, and the look-up may lack a
+  // format for a while, as when a site proof failed.
+  const keepingWhole = (
+    t: TaskFacts,
+    a: AddRow,
+    item: ItemKey,
+    offer: Offer,
+    identity: FetchData["identity"],
+  ) =>
+    Effect.gen(function* () {
+      if (t.epoch === 1) return undefined;
+      const [had] = yield* sql<{ offer: string; identity: string | null }>`
+        SELECT offer, fetch_data ->> '$.identity' AS identity FROM tasks_offers
+        WHERE task = ${t.id} AND epoch < ${t.epoch} AND list = 0`;
+      const here = new Set(
+        (yield* sql<{ format: string }>`SELECT format FROM tasks_files
+          WHERE task = ${t.id} AND epoch < ${t.epoch} AND step = 'fetch' AND complete = 1`).map(
+          (f) => f.format,
+        ),
+      );
+      // A link straight to a file has its own way (`settleCarried`).
+      const ruled = offer.list !== undefined || offer.file !== undefined;
+      const same = item.site === t.item_site && item.id === t.item_id;
+      if (had === undefined || here.size === 0 || ruled || !same) return undefined;
+      const from = JSON.parse(had.offer) as Offer;
+      const better = identity === "signed_in" && had.identity === "anonymous";
+      if (from.file !== undefined || (better && from.signedInGives !== undefined)) return undefined;
+      const answered = (p: Plan) =>
+        (p.picks ?? []).length > 0 && p.picks!.every((x) => here.has(x.format));
+      const plan = yield* planOf(t, a, offer);
+      if (answered(plan)) return { offer, plan };
+      const subtitles = new Set(
+        [...from.parts, ...offer.parts].flatMap((p) => (p.kind === "subtitle" ? [p.id] : [])),
+      );
+      const media = (f: Offer["formats"][number]) => !f.carries.every((c) => subtitles.has(c));
+      const { lost, streamedOnly: _, ...rest } = offer;
+      const kept: Offer = {
+        ...rest,
+        ...(lost?.includes("captions") === true ? { lost: ["captions"] as const } : {}),
+        parts: [
+          ...from.parts.filter((p) => !subtitles.has(p.id)),
+          ...offer.parts.filter((p) => subtitles.has(p.id)),
+        ],
+        formats: [...from.formats.filter(media), ...offer.formats.filter((f) => !media(f))],
+      };
+      const its = yield* planOf(t, a, kept);
+      // While the kind is asked, its answer may take any of them.
+      const asked =
+        its.prompts?.some((p) => p.key === "kind") === true &&
+        [...here].every((f) => from.formats.some((x) => x.id === f));
+      return mainStepOf(its) === "fetch" && (answered(its) || asked)
+        ? { offer: kept, plan: its }
+        : undefined;
+    });
+
   // `asked`: the link that had taken its own one's place as it was asked: an
   // answer that a new link overtook says nothing.
   const onProbeEnd = (step: StepRef, asked: string | undefined) =>
@@ -8156,13 +8217,16 @@ export const makeTasks = (
           // (ARCHITECTURE.md, Lists).
           const decision = yield* lists.decisionOf(t.id);
           const found = decision === undefined ? e.value.offer : asEntry(e.value.offer);
-          const offer = (yield* lists.isSelf(t.id)) ? itemOffer(found) : found;
-          const as = (yield* lined(t, a, offer)) ?? t;
-          const plan = yield* planOf(as, a, offer);
+          const served = (yield* lists.isSelf(t.id)) ? itemOffer(found) : found;
           // An entry's task knows its item by what its entry leads to (see docs/adr/0010-items-keyed-by-site-id.md),
           // a list it finds by its probe's key.
-          const entry = offer.list === undefined ? decision : undefined;
+          const entry = served.list === undefined ? decision : undefined;
           const item = entry?.leadsTo ?? e.value.item;
+          const kept = yield* keepingWhole(t, a, item, served, e.value.fetchData.identity);
+          const offer = kept?.offer ?? served;
+          // Files that are here keep the line they came by.
+          const as = kept === undefined ? ((yield* lined(t, a, offer)) ?? t) : t;
+          const plan = kept?.plan ?? (yield* planOf(as, a, offer));
           // A list's offer and its walk's start are written together, so a
           // crash between them leaves the probe to run again.
           const added: Array<Added> = [];

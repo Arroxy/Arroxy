@@ -7573,8 +7573,11 @@ it.effect("leaves no pass output behind a Retry that carries nothing", () =>
     const { id } = yield* h.add();
     yield* h.probe(combined("18", 360));
     h.gates.failDelivery = true;
-    yield* h.fetched(yield* Queue.take(h.fetches));
+    const first = yield* Queue.take(h.fetches);
+    yield* h.fetched(first);
     yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+    // What was downloaded is gone, so the Retry has nothing to go on with.
+    fs.rmSync(path.join(first.work, "18.part-file"));
     yield* h.defaults({ folder: path.join(h.dir, "B") });
     yield* h.write(id, { retry: true });
     yield* h.probe(combined("22", 720));
@@ -8928,6 +8931,76 @@ it.effect(
         ] as ReadonlyArray<Rec>;
         expect([what, result!["gone"]]).toEqual([what, lookUps.at(-1) === gone]);
       }
+    }),
+);
+
+// Bug: a Retry deleted the whole video and downloaded a smaller one.
+const smaller = [
+  { id: "v360", carries: ["picture"], height: 360, videoCodec: "h264", size: 10 },
+  { id: "a2", carries: ["sound"], audioCodec: "aac", size: 10 },
+] as const;
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["lists fewer qualities for now", video(smaller, { streamedOnly: true }), {}],
+  ["has its quality no more", video(smaller), {}],
+  ["has its quality no more, asked each choice", video(smaller), { "*": "ask" }],
+] as const)(
+  "a video that came whole is delivered by its Retry, with nothing downloaded and its quality not asked, though its site %s",
+  ([, now, choices]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      h.gates.failDelivery = true;
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      yield* h.write(id, { retry: true, choices });
+      yield* h.probe(now);
+      if ("*" in choices) {
+        const prompts = (yield* h.until(id, asking))["state"]["question"]["prompts"];
+        expect(prompts.map((p: Rec) => p["key"])).not.toContain("quality.height");
+        yield* h.write(id, { choices: { "*": null } });
+      }
+      const next = yield* Effect.raceFirst(
+        h.until(id, (r) => r["state"]["_tag"] === "done"),
+        Effect.as(Queue.take(h.fetches), "downloaded again"),
+      );
+      expect(next).toMatchObject({ state: { _tag: "done" } });
+    }),
+);
+
+it.effect(
+  "a whole video its Retry leaves for a sound of its own stays until that has come, and is delivered once a video is wanted again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      const offer = video([
+        { id: "v", carries: ["picture", "sound"], height: 1080, size: 10 },
+        { id: "a", carries: ["sound"], audioCodec: "opus", size: 10 },
+      ]);
+      yield* h.probe(offer);
+      const first = yield* Queue.take(h.fetches);
+      expect(first.picks.map((p) => p.format)).toEqual(["v"]);
+      h.gates.failDelivery = true;
+      yield* h.fetched(first);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      yield* h.write(id, { retry: true, choices: { kind: "audio" } });
+      yield* h.probe(offer);
+      const second = yield* Queue.take(h.fetches);
+      expect(second.picks.map((p) => p.format)).toEqual(["a"]);
+      yield* second.end({
+        _tag: "failed",
+        failure: { code: "engine_error", params: { engine: "fake", output: "x" } },
+      });
+      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      yield* h.write(id, { retry: true, choices: { kind: "video" } });
+      yield* h.probe(offer);
+      const next = yield* Effect.raceFirst(
+        h.until(id, (r) => r["state"]["_tag"] === "done"),
+        Effect.as(Queue.take(h.fetches), "downloaded again"),
+      );
+      expect(next).toMatchObject({ state: { _tag: "done" } });
     }),
 );
 
