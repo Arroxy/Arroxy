@@ -1,7 +1,10 @@
-// The folders a computer starts things from by itself: at sign-in, on a timer,
-// or as a shell opens. A site names the files Arroxy saves, so none is ever
-// saved in one (ARCHITECTURE.md, Choices, profiles and settings, "No download goes
-// where the computer starts things from").
+// The folders no download goes to: those a computer starts things from by
+// itself, at sign-in, on a timer or as a shell opens, and Arroxy's own. A site
+// names the files Arroxy saves, so none is ever saved in one (ARCHITECTURE.md,
+// Choices, profiles and settings, "No download goes where the computer starts
+// things from").
+
+import * as path from "node:path";
 
 // Each by its last folders, in lower case: at any depth, wherever the home or
 // the drive above them is.
@@ -39,6 +42,55 @@ const places: ReadonlyArray<ReadonlyArray<string>> = [
   ".profile.d",
   ".oh-my-zsh",
 ].map((p) => p.split("/"));
+
+/**
+ * Why no download goes to a folder: the computer starts things from it, or
+ * it is Arroxy's own: its data, with the tools it runs, or the app itself,
+ * which its next update replaces with all that lies there.
+ */
+export type FolderBar = "starts_things" | "arroxys_own";
+/** The failure a download, or a file added to one, ends with for each. */
+export const barredCode = {
+  starts_things: "folder_starts_things",
+  arroxys_own: "folder_arroxys_own",
+} as const satisfies { readonly [K in FolderBar]: string };
+/** One of Arroxy's own folders, with all in it, or `alone`, where a folder in it may be the user's. */
+export interface OwnFolder {
+  readonly at: string;
+  readonly alone?: true;
+}
+/**
+ * Arroxy's own folders, for `barred` (host.ts): the user's data folder
+ * whole, or in one someone named, where their downloads may lie too, its
+ * `tools`; and the folder of the app (`appFolder`).  Of a tar.gz's, only
+ * the folder itself and the one with its code are: any other in it takes
+ * downloads, as the user may have made it, and those the app ships there hold
+ * no code.  The app's isn't where one of the `usual` folders downloads go to lies in
+ * it, as where the app was unpacked right into Downloads.
+ */
+export const ownFolders = (o: {
+  readonly data: string;
+  readonly usersData: boolean;
+  readonly tools: string;
+  readonly app?: { readonly at: string; readonly code?: string } | undefined;
+  readonly usual: ReadonlyArray<string>;
+}): ReadonlyArray<OwnFolder> => {
+  const { app } = o;
+  const holds = (dir: string, p: string) => {
+    const rel = path.relative(dir, p);
+    return rel === "" || (rel.split(path.sep)[0] !== ".." && !path.isAbsolute(rel));
+  };
+  return [
+    { at: o.usersData ? o.data : o.tools },
+    ...(app?.code === undefined ? [] : [{ at: app.code }]),
+    ...(app === undefined || o.usual.some((u) => holds(app.at, u))
+      ? []
+      : [{ at: app.at, ...(app.code === undefined ? {} : { alone: true as const }) }]),
+  ];
+};
+/** Which of the two a folder's state is, if either. */
+export const barOf = (state: string): FolderBar | undefined =>
+  Object.hasOwn(barredCode, state) ? (state as FolderBar) : undefined;
 
 /**
  * Whether the absolute path `folder` is such a place or inside one, in any

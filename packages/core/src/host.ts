@@ -96,7 +96,7 @@ import { type InstallCommand, managerPlaces } from "./install-commands.ts";
 import type { Log } from "./log.ts";
 import { pathLimit } from "./names.ts";
 import { type Reap, reapLeftovers, refusedTool, SpawnScope, spawnerLayer } from "./spawner.ts";
-import { startsThings } from "./start-places.ts";
+import { barOf, barredCode, type FolderBar, type OwnFolder, startsThings } from "./start-places.ts";
 import { type Micros, now, utcDay } from "./time.ts";
 import { afterRead } from "./db.ts";
 import { APP_VERSION } from "@arroxy/contract/handshake";
@@ -288,9 +288,9 @@ export type FolderState =
       // `not_shared`: the Flatpak's sandbox doesn't share it
       // (`HostOptions.sandboxed`), and how to, where a person can.
       // `too_big`: its drive takes no file as large as the one asked for.
-      // `starts_things`: the computer starts things from it
-      // (start-places.ts); a folder for anything but downloads is never this.
-      readonly state: "never_seen" | "invalid" | "not_shared" | "too_big" | "starts_things";
+      // A `FolderBar`: no download goes there (start-places.ts); a folder for
+      // anything but downloads is never this.
+      readonly state: "never_seen" | "invalid" | "not_shared" | "too_big" | FolderBar;
       readonly share?: FolderShare;
     };
 
@@ -301,16 +301,17 @@ export type FolderState =
 export const folderFailure = (
   { path: at, state, share }: Extract<FolderState, { readonly _tag: "failed" }>,
   folder = at,
-) =>
-  state === "too_big"
+) => {
+  const bar = barOf(state);
+  if (bar !== undefined) return { code: barredCode[bar], params: { path: folder } };
+  return state === "too_big"
     ? { code: "file_too_big" as const, params: { path: folder } }
-    : state === "starts_things"
-      ? { code: "folder_starts_things" as const, params: { path: folder } }
-      : state !== "not_shared"
-        ? { code: "pick_folder" as const, params: { path: folder } }
-        : share === undefined
-          ? { code: "folder_never_shared" as const, params: { path: folder } }
-          : { code: "folder_not_shared" as const, params: { path: folder, ...share } };
+    : state !== "not_shared"
+      ? { code: "pick_folder" as const, params: { path: folder } }
+      : share === undefined
+        ? { code: "folder_never_shared" as const, params: { path: folder } }
+        : { code: "folder_not_shared" as const, params: { path: folder, ...share } };
+};
 
 // FAT32 and older FAT, as Linux's and macOS's mount tables name them, and the
 // largest file they hold.  Windows' table names no filesystem, and the Flatpak's
@@ -535,6 +536,8 @@ export interface HostOptions {
   readonly sandboxed?: boolean;
   // Asks the Flatpak's document portal; a test answers for it.
   readonly askPortal?: AskPortal;
+  // Arroxy's own folders, which no download goes to (`FolderBar`).
+  readonly own?: ReadonlyArray<OwnFolder>;
   // More folders where drives mount, beside the OS's own, as a test marks one.
   readonly mountParents?: ReadonlyArray<string>;
   // How `watchFolders` watches a folder's tree, Node's by default.
@@ -2298,16 +2301,42 @@ export const makeHost = (
       } satisfies FolderState;
     });
 
-  // Whether a folder, its links resolved, is one the computer starts things
-  // from (start-places.ts).  Reads only.
-  const startsIn = (folder: string) =>
-    Effect.map(locate(folder), ({ abs, real }) => startsThings(abs) || startsThings(real));
-  // `look` for a folder downloads go to: one the computer starts things from
-  // is none this machine can use for them.
+  // Why no download goes to a folder, as written, with its links resolved or,
+  // for one picked in the Flatpak, by its own path, if none does
+  // (start-places.ts).  Reads only.
+  const barred = (folder: string): Effect.Effect<FolderBar | undefined> =>
+    Effect.gen(function* () {
+      const { abs, real, here } = yield* locate(folder);
+      const paths = [abs, real];
+      if (options.sandboxed === true && isPicked(here)) {
+        // Its own path may still be asked for, as when it was picked just now.
+        yield* pickedOwn.reached(real, yield* mountTable());
+        paths.push(pickedOwn.ownPath(real));
+      }
+      if (paths.some(startsThings)) return "starts_things";
+      // macOS opens a name in any case, and in either form of its accents.
+      const fold = (p: string) => (platform === "darwin" ? p.normalize("NFC").toLowerCase() : p);
+      for (const { at, alone } of options.own ?? []) {
+        const own = yield* locate(at);
+        for (const dir of [own.abs, own.real].map(fold))
+          for (const p of paths.map(fold))
+            if (isUnder(p, dir, platform) && (alone !== true || isUnder(dir, p, platform)))
+              return "arroxys_own";
+      }
+      return undefined;
+    });
+  // `look` for a folder downloads go to, which a barred one isn't.  One picked in
+  // the Flatpak waits while the portal may still tell its own path.
   const downloadLook = (folder: string, at: Micros, need: number, largest: number) =>
-    Effect.flatMap(startsIn(folder), (starts) =>
-      starts ? Effect.succeed(failed(folder, "starts_things")) : look(folder, at, need, largest),
-    );
+    Effect.gen(function* () {
+      const bar = yield* barred(folder);
+      if (bar !== undefined) return failed(folder, bar);
+      if (options.sandboxed === true && pickedOwn.unsure()) {
+        const { real, here } = yield* locate(folder);
+        if (isPicked(here) && pickedOwn.ownPath(real) === real) return heldOffline(folder, at);
+      }
+      return yield* look(folder, at, need, largest);
+    });
 
   // Fails as the OS refuses a file in `root`.  Windows tells it no other way:
   // a write-protected drive reads as writable, and a drive's root may take
@@ -2912,7 +2941,12 @@ export const makeHost = (
     // One the computer starts things from fails too.
     folderState: (folder: string, at: Micros, need = 0, largest = 0): Effect.Effect<FolderState> =>
       downloadLook(folder, at, need, largest),
-    startsThings: startsIn,
+    // The same look at a folder a run writes in already, which may be one in
+    // Arroxy's own data: a download's was asked for by `folderState` before
+    // its run began, and is again before the next.
+    runFolderState: (folder: string, at: Micros, need: number): Effect.Effect<FolderState> =>
+      look(folder, at, need, 0),
+    barred,
 
     // The folders picked in the Flatpak, with their own paths on the computer
     // (`ownFolders`), as the queue's record lists them; none anywhere else.
@@ -3958,7 +3992,7 @@ const noSpawner = Layer.succeed(Spawner, {
 
 const failed = (
   folder: string,
-  state: "never_seen" | "invalid" | "too_big" | "starts_things" = "invalid",
+  state: "never_seen" | "invalid" | "too_big" | FolderBar = "invalid",
 ): FolderState => ({
   _tag: "failed",
   path: folder,

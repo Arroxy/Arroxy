@@ -675,6 +675,12 @@ export const failures = {
     "Your computer opens files in this folder by itself, so Arroxy saves nothing there. Pick another folder",
     { path: PathText },
   ),
+  // One of Arroxy's own, or inside one: its data and tools, or the app.
+  folder_arroxys_own: fl(
+    "folder",
+    "This folder is Arroxy's own, so no download goes there. Pick another folder",
+    { path: PathText },
+  ),
   // The download's file couldn't be written there: its drive went on
   // reporting errors for some minutes (`drive_error`), or lost the finished
   // file again and again, or the system refused the file, as on a read-only
@@ -3487,6 +3493,7 @@ export const folderStates = {
   invalid: c("folder", "A path this machine's OS can't hold"),
   not_shared: c("folder", "Arroxy's Flatpak can't reach it"),
   starts_things: c("folder", "Your computer opens files here by itself"),
+  arroxys_own: c("folder", "One of Arroxy's own folders"),
   too_big: c("folder", "The file is too big for its drive"),
 };
 

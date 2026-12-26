@@ -400,7 +400,7 @@ const setupWith = (
     });
     // Folders whose drive is away.
     const gone = new Set<string>();
-    const folderState: typeof base.folderState = (...args) => {
+    const runFolderState: typeof base.runFolderState = (...args) => {
       if (gone.has(args[0]))
         return Effect.succeed({
           _tag: "hold",
@@ -408,11 +408,11 @@ const setupWith = (
           hold: folderOffline(args[0], args[1]),
         });
       const p = asking.next;
-      if (p === undefined) return base.folderState(...args);
+      if (p === undefined) return base.runFolderState(...args);
       delete asking.next;
       return Effect.andThen(
         Effect.andThen(Deferred.succeed(p.entered, undefined), Deferred.await(p.go)),
-        base.folderState(...args),
+        base.runFolderState(...args),
       );
     };
     const calls = yield* Queue.unbounded<Call>();
@@ -506,7 +506,7 @@ const setupWith = (
       rules,
       host: {
         ...base,
-        folderState,
+        runFolderState,
         lease,
         refuses: (link: string) => refuses(refusing.patterns)(link),
         // The order the tools list in force gives (`orders`), which a test

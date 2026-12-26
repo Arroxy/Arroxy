@@ -243,6 +243,26 @@ export const appMenuUnsupported = (h: {
   return h.ownDataFolder ? undefined : "other_data_folder";
 };
 
+/**
+ * The folder the app itself lies in: the bundle on macOS, else the binary's
+ * folder, for the portable and the AppImage the one they unpack or mount to
+ * run, never where the file the user starts is kept.  None where no package
+ * holds the app.  The app's next update replaces it whole, but for a tar.gz's,
+ * which the user unpacked and may keep folders of their own in: `code` is the
+ * one in it that holds all the app's code.
+ */
+export const appFolder = (
+  install: Install,
+  platform: NodeJS.Platform = process.platform,
+  execPath: string = process.execPath,
+): { readonly at: string; readonly code?: string } | undefined => {
+  if (install.kind === "none") return undefined;
+  const p = platform === "win32" ? path.win32 : path.posix;
+  const at = p.dirname(execPath);
+  if (install.kind === "tarball") return { at, code: p.join(at, "resources") };
+  return { at: platform === "darwin" ? p.join(at, "..", "..") : at };
+};
+
 /** Which package this process's install is. */
 export const thisInstall = (): Install =>
   installKind({

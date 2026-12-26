@@ -304,6 +304,7 @@ const setup = Effect.gen(function* () {
   };
   const host = makeHost(wake, undefined, {
     home: path.join(dir, "home"),
+    own: [{ at: path.join(dir, "Arroxy Core") }],
     opener: {
       start: async (target) => {
         if (opener.noDisplay) throw new NoDisplay();
@@ -353,9 +354,9 @@ const setup = Effect.gen(function* () {
         ...host.files,
         exists: (p: string) => Effect.suspend(() => files.exists(p)),
       },
-      startsThings: (folder) =>
+      barred: (folder) =>
         Effect.suspend(() =>
-          under(starting, folder) ? Effect.succeed(true) : host.startsThings(folder),
+          under(starting, folder) ? Effect.succeed("starts_things") : host.barred(folder),
         ),
       trash: (file) =>
         drive.noTrash
@@ -13118,31 +13119,43 @@ it.effect("plans a draft per choice: invalid, not built, and an unknown key refu
 
 // Bug: the plan called it a path this computer can't hold.
 it.effect(
-  "a folder the computer starts things from is said to be one, by the plan before a download and by the download that fails there, with Pick a folder",
+  "a folder the computer starts things from, or Arroxy's own, is said to be one, by the plan before a download and by the download that fails there, with Pick a folder",
   () =>
     Effect.gen(function* () {
-      const h = yield* setup;
-      const folder = path.join(h.dir, "Library", "LaunchAgents");
-      const planned = yield* h.call("plan", {
-        of: {
-          _tag: "add",
-          inputs: [{ _tag: "link", url: "https://fake.test/one" }],
-          choices: { folder },
-        },
-      });
-      expect(planned["planned"][0]["folder"]["state"]).toMatchObject({
-        code: "starts_things",
-        message: "Your computer opens files here by itself",
-      });
-      const { id } = yield* h.add({ choices: { folder } });
-      yield* h.probe(rich());
-      const failed = yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
-      expect(failed["state"]["failure"]).toMatchObject({
-        code: "folder_starts_things",
-        params: { path: folder },
-        actions: [expect.objectContaining({ code: "pick_folder" })],
-      });
-      expect(fs.existsSync(folder)).toBe(false);
+      for (const [at, state, message, failure] of [
+        [
+          ["Library", "LaunchAgents"],
+          "starts_things",
+          "Your computer opens files here by itself",
+          "folder_starts_things",
+        ],
+        [
+          ["Arroxy Core", "tools"],
+          "arroxys_own",
+          "One of Arroxy's own folders",
+          "folder_arroxys_own",
+        ],
+      ] as const) {
+        const h = yield* setup;
+        const folder = path.join(h.dir, ...at);
+        const planned = yield* h.call("plan", {
+          of: {
+            _tag: "add",
+            inputs: [{ _tag: "link", url: "https://fake.test/one" }],
+            choices: { folder },
+          },
+        });
+        expect(planned["planned"][0]["folder"]["state"]).toMatchObject({ code: state, message });
+        const { id } = yield* h.add({ choices: { folder } });
+        yield* h.probe(rich());
+        const failed = yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+        expect(failed["state"]["failure"]).toMatchObject({
+          code: failure,
+          params: { path: folder },
+          actions: [expect.objectContaining({ code: "pick_folder" })],
+        });
+        expect(fs.existsSync(folder)).toBe(false);
+      }
     }),
 );
 

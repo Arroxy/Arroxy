@@ -50,10 +50,12 @@ import {
   type Upgrade,
 } from "../src/host.ts";
 import { plainNotes } from "../src/release-notes.ts";
+import { ownFolders } from "../src/start-places.ts";
 import { toolKey } from "../src/tools.ts";
 import type { UpdateCheck } from "../src/update.ts";
 import { openFresh } from "./fresh.ts";
 import { tempFolder } from "@arroxy/dev/temp";
+import { appFolder } from "@arroxy/os/installKind";
 
 const recorder = () => {
   const keys: Array<string> = [];
@@ -578,6 +580,60 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
         const at = yield* host.follow(own);
         expect(at).toBe(stick);
         expect(yield* host.folderState(at, 0)).toMatchObject({ _tag: "hold" });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "in the Flatpak, a picked folder takes no download where by its own path the computer starts things from it, or it is Arroxy's own, and waits until the portal has told that path",
+    () =>
+      Effect.gen(function* () {
+        const root = fs.realpathSync(tmp());
+        const portal = path.join(root, "doc");
+        const data = path.join(root, "data");
+        const own = {
+          a1: "/home/ann/.config/autostart",
+          b2: path.join(data, "tools"),
+          c3: "/home/ann/Films",
+        };
+        const picked = Object.entries(own).map(([id, at]) => {
+          const dir = path.join(portal, id, path.basename(at));
+          fs.mkdirSync(dir, { recursive: true });
+          fs.chmodSync(path.dirname(dir), 0o500);
+          return dir;
+        });
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            for (const id of fs.readdirSync(portal)) fs.chmodSync(path.join(portal, id), 0o700);
+          }),
+        );
+        let answers = false;
+        const host = makeHost(() => Effect.void, undefined, {
+          mounts: Effect.succeed([
+            { point: "/", type: "tmpfs", source: "tmpfs" },
+            { point: portal, type: "fuse.portal", source: "portal" },
+          ]),
+          sandboxed: true,
+          own: [{ at: data }],
+          askPortal: () =>
+            Effect.suspend(() =>
+              answers
+                ? Effect.succeed(
+                    `({${Object.entries(own)
+                      .map(([id, at]) => `'${id}': b'${at}'`)
+                      .join(", ")}},)`,
+                  )
+                : Effect.fail(new Error("Timeout was reached")),
+            ),
+        });
+        expect(yield* host.folderState(picked[0]!, 0)).toMatchObject({ _tag: "hold" });
+        answers = true;
+        yield* later;
+        const states: Array<string> = [];
+        for (const dir of picked) {
+          const s = yield* host.folderState(dir, 0);
+          states.push(s._tag === "failed" ? s.state : s._tag);
+        }
+        expect(states).toEqual(["starts_things", "arroxys_own", "ready"]);
       }).pipe(Effect.scoped),
   );
 
@@ -2574,6 +2630,71 @@ it.effect(
         expect(yield* host.ensureFolder(under(folder), 0), folder).toMatchObject({ _tag: "ready" });
     }),
 );
+
+it.effect(
+  "a folder of Arroxy's own, or one inside it, takes no download, by a link to it too, and is left as it was; the folder that holds it does, and so does one the user made in an unpacked app's folder",
+  () =>
+    Effect.gen(function* () {
+      const dir = tmp();
+      const own = path.join(dir, "Arroxy Core");
+      fs.mkdirSync(path.join(own, "tools"), { recursive: true });
+      fs.symlinkSync(own, path.join(dir, "link"), "junction");
+      const app = path.join(dir, "Arroxy-linux-x64");
+      fs.mkdirSync(app);
+      const host = makeHost(() => Effect.void, undefined, {
+        own: [{ at: own }, { at: app, alone: true }],
+      });
+      for (const folder of [
+        own,
+        path.join(own, "tools", "ffmpeg"),
+        path.join(dir, "link", "tools"),
+        app,
+        // One the disk opens as the same folder.
+        ...(process.platform === "linux" ? [] : [path.join(dir, "ARROXY CORE")]),
+      ]) {
+        const refused = { _tag: "failed", path: folder, state: "arroxys_own" };
+        expect(yield* host.folderState(folder, 0), folder).toMatchObject(refused);
+        expect(yield* host.ensureFolder(folder, 0), folder).toMatchObject(refused);
+      }
+      expect(fs.readdirSync(path.join(own, "tools"))).toEqual([]);
+      for (const folder of [dir, path.join(dir, "Arroxy Core 2"), path.join(app, "My videos")])
+        expect(yield* host.ensureFolder(folder, 0), folder).toMatchObject({ _tag: "ready" });
+    }),
+);
+
+// An app unpacked right into Downloads, as a tar.gz's or a zip's may be, and
+// a server's data folder that holds its downloads.
+it("the app's folder is not Arroxy's own where a folder downloads usually go to lies in it, and of a data folder someone named only its tools are", () => {
+  const at = (...p: ReadonlyArray<string>) => path.join(path.resolve("/home/ann"), ...p);
+  const own = (o: {
+    readonly app?: { readonly at: string; readonly code?: string };
+    readonly usersData?: boolean;
+  }) =>
+    ownFolders({
+      data: at("data"),
+      usersData: o.usersData ?? true,
+      tools: at("data", "tools"),
+      app: o.app,
+      usual: [at("Downloads"), at("Videos")],
+    });
+  const data = { at: at("data") };
+  const unpacked = (dir: string) => {
+    const file = path.join(dir, "arroxy");
+    return appFolder({ kind: "tarball", file }, process.platform, `${file}.bin`)!;
+  };
+  expect(own({ app: { at: at("Arroxy.app") } })).toEqual([data, { at: at("Arroxy.app") }]);
+  expect(own({ app: unpacked(at("Downloads", "arroxy")) })).toEqual([
+    data,
+    { at: at("Downloads", "arroxy", "resources") },
+    { at: at("Downloads", "arroxy"), alone: true },
+  ]);
+  expect(own({ app: unpacked(at("Downloads")) })).toEqual([
+    data,
+    { at: at("Downloads", "resources") },
+  ]);
+  expect(own({ app: { at: at() } })).toEqual([data]);
+  expect(own({ usersData: false })).toEqual([{ at: at("data", "tools") }]);
+});
 
 describe("mount looks", () => {
   // One turn of the event loop, so every answer already given lands.

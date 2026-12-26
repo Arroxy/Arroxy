@@ -134,6 +134,7 @@ import {
   joinRecorded,
   slotKey,
 } from "./host.ts";
+import { barOf } from "./start-places.ts";
 import { type Change, type Hub, isBehind, itemKeyOf, itemOfKey } from "./hub.ts";
 import { meant, randomId } from "./ids.ts";
 import {
@@ -10413,8 +10414,8 @@ export const makeTasks = (
   // quiet drive have kept it from being made.  Made only while it is still
   // the task's, under the lock sweeps take, so one its task just let go of
   // is never made again.  Where it is, as a step's `work`.  One with less than
-  // `need` bytes free holds its step too, and one the computer starts things
-  // from fails.
+  // `need` bytes free holds its step too, and one no download goes to
+  // (start-places.ts) fails.
   const workFolderGate = (w: WorkFolder, need = 0) =>
     Effect.gen(function* () {
       const at = yield* workAt(w);
@@ -10428,7 +10429,7 @@ export const makeTasks = (
           hold: folderOffline(path.dirname(at.path), yield* now),
         } as const;
       // Left by a version that saved downloads in such folders.
-      if (s._tag === "failed" && s.state === "starts_things")
+      if (s._tag === "failed" && barOf(s.state) !== undefined)
         return { _tag: "failed", failure: folderFailure(s, path.dirname(at.path)) } as const;
       const made = yield* workFolders.withPermits(1)(
         Effect.gen(function* () {
@@ -14973,6 +14974,7 @@ export const makeTasks = (
     "folder_not_shared",
     "folder_never_shared",
     "folder_starts_things",
+    "folder_arroxys_own",
     "drive_failed",
     "file_too_big",
     "path_too_long",
@@ -20568,6 +20570,7 @@ export const makeTasks = (
             return [verbAction("download_again", t)];
           // It would go to the same folder again.
           case "folder_starts_things":
+          case "folder_arroxys_own":
             return [];
           default:
             return [reworkAction(t)];
@@ -20605,13 +20608,14 @@ export const makeTasks = (
         const key = extraChoice[output];
         const reason = (params["reason"] as Obj | undefined)?.["code"];
         // Nothing makes an extra for a result the user deleted, or beside one
-        // in a folder the computer starts things from.  A site that
+        // in a folder no download goes to.  A site that
         // had no captions to make a transcript from is asked again by the
         // result's Make a transcript.
         if (
           key === undefined ||
           reason === "deleted" ||
           reason === "folder_starts_things" ||
+          reason === "folder_arroxys_own" ||
           reason === "no_captions" ||
           reason === "no_spoken_captions" ||
           // Its Retry would ask for the other item's.
@@ -21033,6 +21037,7 @@ export const makeTasks = (
     folder_not_shared: folderPick,
     folder_never_shared: folderPick,
     folder_starts_things: folderPick,
+    folder_arroxys_own: folderPick,
     drive_failed: folderPick,
     file_too_big: folderPick,
     no_downloader_on_route: none,
@@ -24825,9 +24830,14 @@ export const makeTasks = (
       );
       // A folder this machine can't use, or one its names can't fit, needs another.
       const usable =
-        !["invalid", "never_seen", "not_shared", "too_big", "starts_things"].includes(
-          folder.state.code,
-        ) && names.fits;
+        ![
+          "invalid",
+          "never_seen",
+          "not_shared",
+          "too_big",
+          "starts_things",
+          "arroxys_own",
+        ].includes(folder.state.code) && names.fits;
       return {
         ...(o.input === undefined ? {} : { input: o.input }),
         ...(o.task === undefined ? {} : { task: { _tag: "task", id: o.task } }),

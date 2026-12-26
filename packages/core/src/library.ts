@@ -64,6 +64,7 @@ import {
   type Marked,
   type TrashTakes,
 } from "./host.ts";
+import { barredCode, type FolderBar } from "./start-places.ts";
 import { type GroupLevel, groupLevelsOf, type LibraryType, libraryTypes } from "./shipped.ts";
 import { meant, randomId } from "./ids.ts";
 import type { Failed, Hold } from "./model.ts";
@@ -114,9 +115,9 @@ export interface LibraryHost {
   ) => Effect.Effect<FolderState>;
   // The same look, which makes nothing.
   readonly folderState: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
-  // Whether the computer starts things from a folder (start-places.ts), which
+  // Why no download goes to a folder (start-places.ts), if none does, which
   // the two calls above fail for: asked of the folders a name puts under one.
-  readonly startsThings: (folder: string) => Effect.Effect<boolean>;
+  readonly barred: (folder: string) => Effect.Effect<FolderBar | undefined>;
   // Where a folder choice is now: followed to its drive's new mount point,
   // otherwise itself.  Every other call takes a path as given.
   readonly follow: (folder: string) => Effect.Effect<string>;
@@ -194,7 +195,7 @@ export interface LibraryHost {
 
 // What `begin` looks at on the drives, which it records in its first pass
 // and answers from in its transaction.
-type Looks = Pick<LibraryHost, "ensureFolder" | "follow" | "volumeOf" | "mountOf" | "startsThings">;
+type Looks = Pick<LibraryHost, "ensureFolder" | "follow" | "volumeOf" | "mountOf" | "barred">;
 
 // The duplicates choice (ARCHITECTURE.md, Library, "Duplicates is a choice").
 export type Duplicates = "skip_present" | "skip_ever_had" | "again";
@@ -3508,9 +3509,9 @@ export const makeLibrary = (
             dir = joinRecorded(where, ...f.dirs);
             place = f.dirs;
           }
-          // A list whose folder would be one the computer starts things from
-          // has none: its files go to the folder chosen.
-          if (dir !== where && (yield* looks.startsThings(dir))) {
+          // A list whose folder would be one no download goes to has none: its
+          // files go to the folder chosen.
+          if (dir !== where && (yield* looks.barred(dir)) !== undefined) {
             dir = where;
             shown = [];
             place = undefined;
@@ -6550,8 +6551,8 @@ export const makeLibrary = (
   type BesideOr = Beside | { readonly _tag: "unready"; readonly reason: NotMade["reason"] };
 
   // Beside a result: each file takes the stem its media file has now.
-  // Beside a deleted one, or one in a folder the computer starts things
-  // from, nothing goes: its extras are not made.
+  // Beside a deleted one, or one in a folder no download goes to, nothing
+  // goes: its extras are not made.
   const besideResult = (result: string): Effect.Effect<BesideOr, unknown> =>
     Effect.gen(function* () {
       const r = (yield* sql<{
@@ -6571,10 +6572,11 @@ export const makeLibrary = (
       if (at._tag === "offline")
         return { _tag: "unready", reason: offlineReason(path.dirname(at.path)) } as const;
       const folder = path.dirname(at.path);
-      if (yield* host.startsThings(folder))
+      const bar = yield* host.barred(folder);
+      if (bar !== undefined)
         return {
           _tag: "unready",
-          reason: { code: "folder_starts_things", params: { path: folder } },
+          reason: { code: barredCode[bar], params: { path: folder } },
         } as const;
       const now_ = yield* stemNow(result, r.kind, at.path);
       const link = yield* itemLinkOf({ site: r.item_site, id: r.item_id });
@@ -7516,7 +7518,7 @@ export const makeLibrary = (
       volumeOf: via("volumeOf", live.volumeOf),
       mountOf: via("mountOf", live.mountOf),
       ensureFolder: via("ensureFolder", live.ensureFolder),
-      startsThings: via("startsThings", live.startsThings),
+      barred: via("barred", live.barred),
     };
   };
 
@@ -8629,11 +8631,11 @@ export const makeLibrary = (
                   stem: m.item_id.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, NAME_FLOOR),
                   shortened: true,
                 };
-          // Without the name's folders where they would lead to one the
-          // computer starts things from.
+          // Without the name's folders where they would lead to one no download
+          // goes to.
           const f =
             chosen.dirs.length > 0 &&
-            (yield* host.startsThings(path.join(m.folder, ...chosen.dirs)))
+            (yield* host.barred(path.join(m.folder, ...chosen.dirs))) !== undefined
               ? { ...chosen, dirs: [] }
               : chosen;
           const dir = path.join(m.folder, ...f.dirs);

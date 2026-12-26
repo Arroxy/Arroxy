@@ -59,6 +59,7 @@ import { oldDownloads } from "./old-downloads.ts";
 import { makeOldFiles } from "./old-files.ts";
 import { oldLook } from "./old-look.ts";
 import { goBackSteps } from "./go-back.ts";
+import { ownFolders } from "./start-places.ts";
 import type { NotesData } from "./release-notes.ts";
 import { makeLibrary } from "./library.ts";
 import { inRuns, lengthOf, LONGEST } from "./messages.ts";
@@ -68,6 +69,7 @@ import { captionFetcher, makePlaying, type Playing } from "./playing.ts";
 import { endpointFor, removeDiscovery, removeEndpoint, writeDiscovery } from "./process.ts";
 import { checkout, isUserDataFolder } from "@arroxy/os/dataFolder";
 import {
+  appFolder,
   appMenuUnsupported,
   type Install,
   loginUnsupported,
@@ -780,6 +782,13 @@ export const runDaemon = (
           sql,
           settings: yield* settings.host,
           sandboxed: install.kind === "flatpak",
+          own: ownFolders({
+            data: dataFolder,
+            usersData: isUserDataFolder(dataFolder),
+            tools: path.join(dataFolder, "tools"),
+            app: appFolder(install),
+            usual: Object.values(yield* homes(process.platform, install.kind === "flatpak")),
+          }),
           ...osMounts,
           // A dev or test core starts no program on the computer that runs it:
           // Open there is judged by the same rules and starts nothing.

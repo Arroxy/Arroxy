@@ -7986,7 +7986,7 @@ export const makeSites = Effect.fn(function* (deps: {
     otherwise: () => Effect.Effect<SiteEnded<never> | X>,
   ): Effect.Effect<SiteEnded<never> | X> =>
     Effect.flatMap(
-      host.folderState(folder, at, left),
+      host.runFolderState(folder, at, left),
       (state): Effect.Effect<SiteEnded<never> | X> => {
         if (state._tag === "hold")
           return Effect.succeed({ _tag: "hold", hold: state.hold } as const);

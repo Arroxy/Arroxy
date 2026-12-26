@@ -56,7 +56,7 @@ const harness = (opts: {
       {
         ensureFolder: unused,
         folderState: unused,
-        startsThings: unused,
+        barred: unused,
         follow: unused,
         mountsSeen: () => 0,
         untilMountsChange: unused,

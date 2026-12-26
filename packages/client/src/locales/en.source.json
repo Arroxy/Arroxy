@@ -1004,6 +1004,10 @@
       "text": "Your computer opens files in this folder by itself, so Arroxy saves nothing there. Pick another folder",
       "note": "Why a download failed: the folder picked is one the operating system runs or opens files from without being asked, such as Windows' Startup folder or a Mac's LaunchAgents. A downloaded file there would start by itself, so Arroxy never saves in one."
     },
+    "folder_arroxys_own": {
+      "text": "This folder is Arroxy's own, so no download goes there. Pick another folder",
+      "note": "Why a download failed: the folder picked is one Arroxy keeps its own files in, its data and tools or the installed app, or lies inside one. A download there could be run by Arroxy or be deleted by its next update."
+    },
     "drive_failed": {
       "text": "Arroxy couldn't save to {path}. Check the drive and retry, or pick another folder.",
       "note": "Why a download failed: the drive that holds the folder went on giving errors for some minutes, or the system refused the file there, as on a read-only drive. The person checks the drive and presses Retry, or picks another folder. {path} is the folder, such as /Volumes/Media/Downloads."
@@ -2933,6 +2937,10 @@
     "starts_things": {
       "text": "Your computer opens files here by itself",
       "note": "Status of a download folder in the plan of a download: it is one the operating system runs or opens files from without being asked, such as Windows' Startup folder, so Arroxy saves nothing there and asks for another."
+    },
+    "arroxys_own": {
+      "text": "One of Arroxy's own folders",
+      "note": "Status of a download folder in the plan of a download: it is one Arroxy keeps its own files in, its data and tools or the installed app, so no download goes there and the person is asked for another."
     },
     "too_big": {
       "text": "The file is too big for its drive",
