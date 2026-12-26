@@ -2557,6 +2557,7 @@ const choicesReachOf = (t: TaskFacts, takesItsList: boolean) =>
   isListTask(t) || (!probed(t) && takesItsList) ? "entries" : !probed(t) ? "unknown" : "task";
 
 const PROGRESS_EVERY = 200_000; // µs between a task's progress events
+const WALK_TOLD_EVERY = 5_000_000; // µs between two tellings that a list's look-ups go on
 const REMOVE_DONE_AFTER = 5_000_000; // µs from a task's done end to its removal
 // The most sets' reaches this start holds, and the keys they may hold in
 // all (`keepReach`).  Beside them, those a live watch last sent are
@@ -11247,6 +11248,24 @@ export const makeTasks = (
         tryNow: false,
       } satisfies Hold;
     });
+  // When each list was last told, or is to be, that its look-ups go on.
+  const walkTold = new Map<string, Micros>();
+  // A list's look-up begins while none of its others runs: told, or its
+  // record would read as in line until that one ends.  Every few seconds at
+  // most, since a long list looked up one by one begins thousands, and each
+  // telling has every open window read its record again; one that begins
+  // sooner is told once they are over.
+  const walkGoesOn = (id: string) =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      const next = Math.max(at, (walkTold.get(id) ?? -Infinity) + WALK_TOLD_EVERY);
+      // One is to be told already.
+      if (next > at + WALK_TOLD_EVERY) return;
+      walkTold.set(id, next);
+      const tell = hub.publish({ type: "task", key: id });
+      if (next === at) return yield* tell;
+      yield* forkFree(Effect.andThen(Effect.sleep(Duration.micros(BigInt(next - at))), tell));
+    });
   // What `offer` does under the lock, which a look does too (`lookAt`):
   // its reading of the task, with `folder` for its step's work folder,
   // whose answer other than `go` it answers.
@@ -11292,7 +11311,13 @@ export const makeTasks = (
         if (acting !== undefined) return yield* actionProbe(t, acting);
         if (step.on === undefined && listOffer(t) !== undefined && t.fetch_data === null)
           return yield* probeListAgain(t, step, extra, tryAt);
-        if (walking) return yield* lists.offer(step, extra, tryAt);
+        if (walking) {
+          const others = sites().runningTasks().includes(t.id);
+          const begun = yield* lists.offer(step, extra, tryAt);
+          if (begun._tag === "started" && !others && dispatcher().lastHold(step) === undefined)
+            yield* walkGoesOn(t.id);
+          return begun;
+        }
         if (probed(t)) {
           if (!asksLink(t)) return { _tag: "ended" } as const;
           const hold = yield* linkHold(t, tryAt);
@@ -15868,6 +15893,7 @@ export const makeTasks = (
       yield* sql`DELETE FROM tasks_tasks WHERE id = ${id}`;
       yield* sites().taskRemoved(id);
       lastProgress.delete(id);
+      walkTold.delete(id);
       olderKnown.delete(id);
       media().forget(id);
       // The add a removal of it is under way for goes with its last task,
