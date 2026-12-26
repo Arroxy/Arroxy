@@ -257,7 +257,39 @@ const watch = clipboardWatch({
   offer: (links) => tellRenderer(window, "arroxy:clipboard", links),
 });
 
+const hideWindow = () => {
+  window?.hide();
+  inDock(false);
+  // Not under Quit's question, whose answer may end the app.
+  if (!asking) shown?.closed();
+};
+// Whether the window is on its way out of full screen, and hides once it is out.
+let leaving = false;
+let hidesNext = false;
+// Hides the window to the tray, out of full screen first: a full-screen window
+// hidden on macOS leaves its own Space behind, black.
+const putAway = () => {
+  if (process.platform !== "darwin") return hideWindow();
+  if (!leaving && window?.isFullScreen() !== true) return hideWindow();
+  hidesNext = true;
+  if (leaving) return;
+  leaving = true;
+  const left = () => {
+    if (!leaving) return;
+    leaving = false;
+    clearTimeout(late);
+    window?.off("leave-full-screen", left);
+    if (hidesNext && !quitting) hideWindow();
+    hidesNext = false;
+  };
+  // macOS can refuse to leave, and Electron then says nothing.
+  const late = setTimeout(left, 3000);
+  window?.once("leave-full-screen", left);
+  window?.setFullScreen(false);
+};
+
 const show = () => {
+  hidesNext = false;
   // Closed for good while a Quit still runs, which an update's install can
   // hold for minutes.
   if (window?.isDestroyed() === true) return;
@@ -300,10 +332,7 @@ const show = () => {
         // A Quit begun while the desktop was asked ends the window itself.
         if (quitting) return;
         if (!tray || !closeToTray) return void quit();
-        window?.hide();
-        inDock(false);
-        // Not under Quit's question, whose answer may end the app.
-        if (!asking) shown?.closed();
+        putAway();
       });
     });
   }

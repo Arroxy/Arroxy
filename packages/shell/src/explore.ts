@@ -851,10 +851,16 @@ export const explore = (opts: {
       layOut();
       fill();
       opts.window()?.on("resize", fill);
+      if (process.platform === "darwin") opts.window()?.on("leave-full-screen", unfill);
     });
+    // On a Mac the window leaves full screen by itself, as when closed to the
+    // menu bar: the page, told nothing, would stay over the whole window.
+    const unfill = () =>
+      void wc.executeJavaScript("document.exitFullscreen()").catch(() => undefined);
     const leaveFullscreen = () => {
       fullscreen = false;
       opts.window()?.off("resize", fill);
+      opts.window()?.off("leave-full-screen", unfill);
     };
     wc.on("leave-html-full-screen", () => {
       leaveFullscreen();
