@@ -37,6 +37,7 @@ import {
   fill,
   type In,
   OwnJsonObject,
+  RefJsonObject,
   type LenientOf,
   literal,
   literalOf,
@@ -225,7 +226,7 @@ const encoder = {
   encoder: EncoderId.strict.annotateKey({ description: "The encoder, by FFmpeg's name for it" }),
 };
 // A count's ref, as `Tally.of` carries it: every count leads to its records.
-const counted = { count: Tallied, of: OwnJsonObject };
+const counted = { count: Tallied, of: RefJsonObject };
 // Why no format of an item can be fetched in part: `no_index`, a single
 // file with no fragments to find a time in; `unsupported`, a protocol or
 // downloader that fetches no part.
@@ -1482,7 +1483,7 @@ export const notices = {
       pick: "you picked it",
     }).strict,
     of: Schema.optionalKey(
-      OwnJsonObject.annotateKey({ description: "The result it belongs to, when another one's" }),
+      RefJsonObject.annotateKey({ description: "The result it belongs to, when another one's" }),
     ),
   }),
   // Beside `file_relocated` for a file the user picked that held neither
@@ -1830,7 +1831,7 @@ export const notices = {
   // or the defaults, which can't be removed, unsets it.
   unmanaged: c("config", "Owned by {owner} but no longer in its batch", {
     owner: OwnText,
-    of: OwnJsonObject,
+    of: RefJsonObject,
   }), // action remove or unset
   subscription_exists: c("choice", "Already subscribed to this list and kind", {
     key: OwnText,

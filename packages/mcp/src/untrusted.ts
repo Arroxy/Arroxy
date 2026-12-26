@@ -133,6 +133,8 @@ export const wrap = (value: unknown, node: Node): unknown => {
   }
   // A string or a free value a site wrote, wrapped whole.
   if (marked(n)) return { untrusted: value };
+  // A code's param that is a ref, whose ids may be a site's.
+  if (n["x-ref"] === true) return wrap(value, { $ref: "#/$defs/Ref" });
   if (Array.isArray(value)) {
     const prefix = (n["prefixItems"] as ReadonlyArray<Node> | undefined) ?? [];
     const items = n["items"] as Node | undefined;

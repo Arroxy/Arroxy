@@ -26,8 +26,9 @@
 //   one sent.
 // - either way, a method removed or its `stream` flag changed, and any
 //   other keyword the walk doesn't read, such as `not` or `minLength`, that
-//   changed at all; but text may become a site's (`x-site-text`), which only
-//   asks more care of a client, never stop being one's.
+//   changed at all; but text may become a site's (`x-site-text`), and a free
+//   value be said to be a ref (`x-ref`), which only asks more care of a
+//   client, never stop being so.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -215,7 +216,7 @@ export const breaks = (before: Json, after: Json): ReadonlyArray<string> => {
       if (
         !notes.has(k) &&
         !read.has(k) &&
-        !(k === "x-site-text" && b[k] === undefined) &&
+        !((k === "x-site-text" || k === "x-ref") && b[k] === undefined) &&
         JSON.stringify(b[k]) !== JSON.stringify(a[k])
       )
         broke(`${k} changed`);

@@ -8,7 +8,8 @@
 // else, which keeps a tool list built from it small.  Each choice carries
 // its description on its key, each enum value its own in `x-values`, and
 // each string that is a site's text, or made from it, marked `x-site-text`
-// (marks.ts).
+// (marks.ts).  A code's param that is a ref is served as an object marked
+// `x-ref`, to be read as `$defs/Ref`.
 
 import { Schema } from "effect";
 import { CONTRACT_VERSION, methods, Refusal } from "./calls.ts";
@@ -40,7 +41,7 @@ const Contract = Schema.Struct({
 export const contractJsonSchema = (): { readonly [k: string]: unknown } => {
   const doc = Schema.toJsonSchemaDocument(Contract, {
     onExcessProperty: "error",
-    includeAnnotationKey: (k) => k === "x-values" || k === "x-site-text",
+    includeAnnotationKey: (k) => k === "x-values" || k === "x-site-text" || k === "x-ref",
   });
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -77,7 +78,7 @@ export const codeInfos = () =>
       ...(kind === "action" ? servedOn(actionOn[code as keyof typeof actionOn]) : {}),
       message: entry.message,
       params: Schema.toJsonSchemaDocument(Schema.Struct(entry.params), {
-        includeAnnotationKey: (k) => k === "x-site-text",
+        includeAnnotationKey: (k) => k === "x-site-text" || k === "x-ref",
       }).schema,
     })),
   );

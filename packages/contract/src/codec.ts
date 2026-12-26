@@ -65,6 +65,10 @@ export const SiteJson = Schema.Json.annotate(siteText);
 export const OwnJson = Schema.Json.annotate(ownText);
 export const SiteJsonObject = Schema.Record(Schema.String, SiteJson);
 export const OwnJsonObject = Schema.Record(Schema.String, OwnJson);
+// A ref as a code's param holds it: codes.ts can't name `Ref`, since refs.ts is
+// built on it.  The served schema marks it `x-ref`, and a reader of the marks
+// reads the value by `Ref`'s own definition, where a site's ids are marked.
+export const RefJsonObject = OwnJsonObject.annotate({ "x-ref": true } as never);
 
 export type Fields = { readonly [k: string]: Field };
 export type SFields<F extends Fields> = { readonly [K in keyof F]: StrictOf<F[K]> };

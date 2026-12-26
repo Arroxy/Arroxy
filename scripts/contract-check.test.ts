@@ -186,7 +186,12 @@ it("breaks when a method goes or its stream flag changes, and on any change to a
   ]);
 });
 
-it("lets a text become a site's, and breaks when a site's is no longer marked so", () => {
+it("lets a text become a site's and a free value a ref, and breaks when either is no longer marked so", () => {
+  const ref = { type: "object", "x-ref": true };
+  expect(sends(obj({ of: { type: "object" } }), obj({ of: ref }))).toEqual([]);
+  expect(sends(obj({ of: ref }), obj({ of: { type: "object" } }))).toEqual([
+    "methods.get.answer.of: x-ref changed",
+  ]);
   const site = { ...str, "x-site-text": true };
   expect(sends(obj({ id: str }), obj({ id: site }))).toEqual([]);
   expect(sends(obj({ id: site }), obj({ id: str }))).toEqual([

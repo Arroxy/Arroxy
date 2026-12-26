@@ -1563,6 +1563,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A client words such a param from its own catalog before the served English (`client/src/names.ts`).
   Why: clients in other languages, agents that need stable codes, older remote clients meeting codes added after them, and an agent with no docs that learns the core it talks to, whatever its release.
 - **Every string the core sends is a site's text or its own, decided where its field is declared:** a title, a description, an uploader, a chapter, track or playlist name, the id a site gives an item, a format or a track, a file or folder name built from a title, a tool's output and any code param or message that carries one are `SiteText`, and the served schema marks them `x-site-text`.
+  A code's param that is a ref is marked `x-ref` instead: no message shows it, and the ids in it are marked as in any ref.
   The core's own words and values (keys, versions, tools, a path the person chose) are `OwnText`, and a free JSON value is `SiteJson` or `OwnJson` the same way.
   A code's message is a site's text exactly when one of its params can be.
   A contract test fails for any string the core sends that is neither, so a field added later can't slip through unmarked.

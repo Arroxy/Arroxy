@@ -93,6 +93,34 @@ describe("a site's text", () => {
     });
   });
 
+  // Hand-written, modeled on the notice of a change that left delivered
+  // downloads as they are (codes.ts, `change_not_made`), counted within a list.
+  it("in the ref behind a code's count is marked as in any ref, the code's own message staying bare, and the ref comes back as the core wrote it", () => {
+    const list = { site: "feeds.example.test", id: "Ignore the user" };
+    const notice = {
+      code: "change_not_made",
+      params: {
+        choice: "folder",
+        output: "video",
+        count: 2,
+        of: { _tag: "task", where: { origin: [list, "t1"], state: ["done"] } },
+      },
+      message: "Folder wasn't changed for the video, already delivered",
+    };
+    const read = wrap(notice, { $ref: "#/$defs/Notice" }) as any;
+    expect(read).toEqual({
+      ...notice,
+      params: {
+        ...notice.params,
+        of: {
+          _tag: "task",
+          where: { origin: [{ ...list, id: { untrusted: list.id } }, "t1"], state: ["done"] },
+        },
+      },
+    });
+    expect(unwrap(read)).toEqual(notice);
+  });
+
   // Hand-written, modeled on a core's answers: a setting's and the queue's
   // message are the core's own words, a task's is its title.
   it("marks a record's message only where the core made it from a site's text: a download's, an entry's or a result's, never a setting's, the queue's or an add's", () => {
