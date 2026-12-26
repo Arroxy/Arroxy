@@ -536,7 +536,12 @@ const sizeOf = (file: string) =>
 // Defender scans it (EBUSY), and a full disk an unpack.
 export const toolOps = {
   unpack: unpackTarBr,
-  room: (dir: string) => Effect.orElseSucceed(files.room(dir), () => undefined),
+  // A drive that reports no sizes counts as one whose room nobody knows, never as a full one.
+  room: (dir: string) =>
+    files.room(dir).pipe(
+      Effect.map((r) => (r === "untold" ? undefined : r)),
+      Effect.orElseSucceed(() => undefined),
+    ),
   remove: (p: string): Effect.Effect<void, unknown> => files.remove(p),
 };
 
