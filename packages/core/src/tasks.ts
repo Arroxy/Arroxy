@@ -3667,7 +3667,8 @@ export const makeTasks = (
 
   // Whether the task's work folder holds files: one a step recorded, from
   // any epoch, or a partial one a running or stopped step left in it.  One
-  // on a drive that is offline may hold any, so it counts as holding some.
+  // on a drive that is offline, or that the system won't list, may hold any,
+  // so it counts as holding some.
   const holdsFiles = (id: string) =>
     Effect.gen(function* () {
       const rows = yield* sql<{
@@ -3679,7 +3680,7 @@ export const makeTasks = (
       // A volume that isn't mounted may hold any.
       const at = yield* workAt(wf);
       if (at._tag === "offline") return true;
-      const names = yield* orOffline(files.readdir(at.path), undefined);
+      const names = yield* Effect.orElseSucceed(files.readdir(at.path), () => undefined);
       return names === undefined || names.some((n) => !isNote(n));
     });
   // Whether a work folder holds a file a downloader left with bytes in it.
@@ -8030,16 +8031,20 @@ export const makeTasks = (
       ) satisfies Hold;
     });
   // What a task's work folder holds of its files, by their sizes; none when
-  // its drive is away.
+  // its drive is away or the system won't list it.
   const keptBytes = (id: string) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(id);
       const at = wf === undefined ? undefined : yield* workAt(wf);
       if (at?._tag !== "mounted") return undefined;
+      const names = yield* Effect.orElseSucceed(files.readdir(at.path), () => undefined);
+      if (names === undefined) return undefined;
       let sum = 0;
-      for (const n of (yield* orOffline(files.readdir(at.path), undefined)) ?? [])
+      for (const n of names)
         if (!isNote(n))
-          sum += (yield* orOffline(files.stat(path.join(at.path, n)), undefined))?.size ?? 0;
+          sum +=
+            (yield* Effect.orElseSucceed(files.stat(path.join(at.path, n)), () => undefined))
+              ?.size ?? 0;
       return sum;
     });
   // What a second look-up of a file's link said (`Sites.lookAgain`), judged
