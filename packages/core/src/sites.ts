@@ -50,7 +50,7 @@ import {
   Duration,
   Effect,
   Exit,
-  type Fiber,
+  Fiber,
   FiberMap,
   type FileSystem,
   Latch,
@@ -2766,6 +2766,10 @@ const UNWRITTEN_WAIT: Micros = 60_000_000;
 // Event keys Sites' holds wake on.  A cooldown and a backoff are bound to
 // their route, so they also wake on the route setting changing.
 const pacingKey = (site: string) => `pacing:${site}`;
+// Named beside it by a signed-in step's hold; Sites never wakes it.  The queue
+// skips a step for another's hold on the same keys, and an account's wait says
+// nothing of a signed-out step's.
+const accountPacingKey = (site: string) => `pacing-account:${site}`;
 // Every hold a probe or fetch answers wakes on it too, so a step held at a
 // site a newer manifest refuses is offered again and meets its refusal.
 const REFUSALS_KEY = "refusals";
@@ -5328,6 +5332,40 @@ export const makeSites = Effect.fn(function* (deps: {
       : undefined;
   };
 
+  // When each site's pacing is woken next, on the monotonic clock.
+  const turnDue = new Map<string, { readonly due: Micros; wake?: Fiber.Fiber<void> }>();
+  // Wakes every step the site's pacing holds once `hold`'s time comes, whichever
+  // step got it.  One the cap holds has no time of its own, and a pass of the
+  // queue skips it for one that got a time, which may be paused or removed
+  // before that comes: only an end of the site's requests would wake it.  One
+  // wake waits for each site, the soonest: the steps offered then bring the next.
+  const wakeInTurn = (site: string, hold: Hold) =>
+    // Whole, so no time stays kept with nothing to wake it.
+    Effect.uninterruptible(
+      Effect.gen(function* () {
+        if (hold.code !== "pacing" || hold.until === undefined) return;
+        const wait = Math.max(0, Math.ceil(hold.until - (yield* now)));
+        const due = Number((yield* Clock.monotonicTimeNanos) / 1000n) + wait;
+        const next = turnDue.get(site);
+        // The two clocks are read a moment apart, so one time never reads as the
+        // same twice.
+        if (next !== undefined && next.due <= due + 100_000) return;
+        const own: { readonly due: Micros; wake?: Fiber.Fiber<void> } = { due };
+        turnDue.set(site, own);
+        if (next?.wake !== undefined) yield* Fiber.interrupt(next.wake);
+        own.wake = yield* Effect.forkDetach(
+          Effect.andThen(
+            Effect.sleep(Duration.micros(BigInt(wait))),
+            Effect.suspend(() => {
+              if (turnDue.get(site) !== own) return Effect.void;
+              turnDue.delete(site);
+              return onKey(pacingKey(site));
+            }),
+          ),
+        );
+      }),
+    );
+
   // Each site's account's last signed-in start, with the gap drawn for its
   // next; after a restart, the last start its table kept and the account's
   // shortest gap.
@@ -7888,7 +7926,14 @@ export const makeSites = Effect.fn(function* (deps: {
           return Effect.andThen(heard, forgetRetries(step));
         });
         yield* rebaseLimits(at);
-        const held = (hold: Hold) => Effect.as(release(id), { _tag: "hold", hold } as const);
+        const held = (hold: Hold) =>
+          Effect.as(Effect.andThen(release(id), wakeInTurn(site, hold)), {
+            _tag: "hold",
+            hold:
+              hold.code === "pacing" && credential !== undefined
+                ? { ...hold, keys: [...hold.keys, accountPacingKey(site)] }
+                : hold,
+          } as const);
         const gate = gateOf(a, id, at, tryAt);
         if (gate._tag === "hold") return yield* held(gate.hold);
         if ([...limits.values()].some((l) => l.trial === id)) trying = true;

@@ -1,0 +1,1 @@
+A download waiting for its turn at a site is no longer held up by one ahead of it that was paused, or that waits for its account's hourly limit.

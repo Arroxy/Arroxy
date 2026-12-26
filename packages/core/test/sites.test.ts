@@ -58,6 +58,7 @@ import {
 } from "effect";
 import { TestClock } from "effect/testing";
 import { openDatabase } from "../src/db.ts";
+import { makeDispatcher } from "../src/dispatcher.ts";
 import { shiftedClock } from "../src/clock.ts";
 import type { GiveUpAfter } from "../src/giving-up.ts";
 import { folderOffline, type Host, type HostSettings, makeHost } from "../src/host.ts";
@@ -2761,6 +2762,74 @@ it.effect(
       });
       expect((capped as { hold: Hold }).hold.until).toBeUndefined();
     }),
+);
+
+// Bug: the queue offers one of the steps a site's cap held once a request ends.
+// Where that one got the spacing's time, or its account's hour, and was then
+// paused, nothing woke the others.
+it.effect(
+  "a step a site's cap held is woken when the site's next request may start, whichever step was to make it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      yield* h.probe("r1", "https://example.org/r1");
+      const r1 = yield* h.call;
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("r2", "https://example.org/r2");
+      yield* h.call;
+      const capped = yield* h.probe("capped", "https://example.org/capped");
+      expect(capped).toMatchObject({ hold: { params: { cap: true } } });
+      yield* h.finish(r1, { ok: probed("https://example.org/r1") });
+      expect(yield* h.probe("first", "https://example.org/first")).toMatchObject({
+        hold: { params: { cap: false } },
+      });
+      const woken = yield* Effect.forkChild(Effect.timeoutOption(h.wakes(capped), "1 minute"), {
+        startImmediately: true,
+      });
+      yield* TestClock.adjust("1 minute");
+      expect(Option.isSome(yield* Fiber.join(woken))).toBe(true);
+    }),
+);
+
+// Bug: with an account's hour used up, each end of a request offered its
+// signed-in step first, and the signed-out ones the site's cap held were passed
+// over, as if they waited for the account too.
+it.effect("an account's full hour never keeps a signed-out step of its site waiting", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    h.set.gentle = "off";
+    yield* h.push("example.org", [{ name: "sid", value: "v", domain: ".example.org", path: "/" }]);
+    yield* h.sql`INSERT INTO sites_account_starts (site, at)
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
+      SELECT 'example.org', i FROM n`;
+    yield* TestClock.adjust("1 minute");
+    yield* h.probe("r1", "https://example.org/r1");
+    const r1 = yield* h.call;
+    yield* TestClock.adjust("1 minute");
+    yield* h.probe("r2", "https://example.org/r2");
+    yield* h.call;
+    yield* TestClock.adjust("1 minute");
+    const capped = yield* h.probe("capped", "https://example.org/capped");
+    const offers = yield* Queue.unbounded<string>();
+    const queue = yield* makeDispatcher(({ task }) =>
+      Effect.gen(function* () {
+        h.signInSettings.use = task === "in" ? "always" : "needed";
+        const r = yield* h.probe(task, `https://example.org/${task}`);
+        yield* Queue.offer(offers, `${task} ${r._tag}`);
+        return r;
+      }),
+    );
+    yield* queue.ready({ task: "in", kind: "probe", epoch: 1 }, { turn: "a", lane: "turn" });
+    yield* queue.ready({ task: "out", kind: "probe", epoch: 1 }, { turn: "b", lane: "turn" });
+    expect([yield* Queue.take(offers), yield* Queue.take(offers)]).toEqual(["in hold", "out hold"]);
+    yield* h.finish(r1, { ok: probed("https://example.org/r1") });
+    for (const key of (capped as { readonly hold: Hold }).hold.keys) yield* queue.wake(key);
+    expect([yield* Queue.take(offers), yield* Queue.take(offers)]).toEqual([
+      "in hold",
+      "out started",
+    ]);
+  }),
 );
 
 // ARCHITECTURE.md, Waits, "Start now jumps the queue": it runs beside the
