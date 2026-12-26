@@ -2379,6 +2379,24 @@ export const makeFront = (deps: {
       return { choices: kept, checked: checked as Checked };
     });
 
+  // Refuses a draft under a profile there is none of, as the add or the edit
+  // it drafts would skip it, naming those there are.  A hidden one plans.
+  const checkProfile = (key: unknown, at: Path) =>
+    Effect.gen(function* () {
+      if (typeof key !== "string" || (yield* settings.used(key, 0)) !== undefined) return;
+      return yield* refuse({
+        _tag: "invalid",
+        message: refusals.invalid.message,
+        problems: [
+          {
+            path: [...at, "profile"],
+            ...said("not_found"),
+            allowed: yield* settings.profileKeys(),
+          },
+        ],
+      });
+    });
+
   const plan = (p: Obj, session: Session) =>
     Effect.gen(function* () {
       const offer = p["offer"] as Obj | undefined;
@@ -2405,6 +2423,7 @@ export const makeFront = (deps: {
         ]);
         const drafted = draftNotBuilt(of, ["of"]);
         if (drafted !== undefined) return yield* refuse(drafted);
+        yield* checkProfile(of["profile"], ["of"]);
         req = {
           _tag: "add",
           draft: { ...draft, ...(c.choices === undefined ? {} : { choices: c.choices }) },
@@ -2431,6 +2450,8 @@ export const makeFront = (deps: {
             "patch",
             "choices",
           ]);
+          if (ref["_tag"] === "task" || ref["_tag"] === "add")
+            yield* checkProfile(patch["profile"], ["of", "batch", n, "patch"]);
           items.push({
             ref,
             patch: { ...patch, ...(c.choices === undefined ? {} : { choices: c.choices }) },

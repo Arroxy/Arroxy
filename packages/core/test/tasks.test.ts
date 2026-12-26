@@ -8540,6 +8540,40 @@ it.effect("a running pass that waits for its silent folder with the file it made
 
 // ---- Profiles from tasks and drafts, and `plan`.
 
+// Bug: such a plan came as if all were fine, under your defaults alone.
+it.effect(
+  "a plan of links, or of an edit, under a profile Arroxy doesn't have is refused with the ones it has, and one under a hidden profile, as a waiting paste may keep, is made",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const inputs = [{ _tag: "link", url: "https://fake.test/one" }];
+      const planOf = (profile: string, more: Obj = {}) =>
+        h.call("plan", { of: { _tag: "add", inputs, profile }, ...more });
+      const { id } = yield* h.add();
+      const add = (yield* h.record(id))["add"] as string;
+      const ofEdit = { ref: { _tag: "add", key: add }, patch: { profile: "nope" } };
+      for (const [plan, path] of [
+        [planOf("nope"), ["of", "profile"]],
+        [planOf("nope", { light: true }), ["of", "profile"]],
+        [
+          h.call("plan", { of: { _tag: "edit", batch: [ofEdit] } }),
+          ["of", "batch", 0, "patch", "profile"],
+        ],
+      ] as const)
+        expect(yield* Effect.flip(plan)).toMatchObject({
+          _tag: "invalid",
+          problems: [
+            { path, code: "not_found", allowed: expect.arrayContaining(["builtin.1080p"]) },
+          ],
+        });
+      yield* h.call("remove", { batch: [{ ref: { _tag: "profile", key: "builtin.480p" } }] });
+      expect((yield* planOf("builtin.480p"))["planned"][0]["profile"]).toMatchObject({
+        key: "builtin.480p",
+        state: "removed",
+      });
+    }),
+);
+
 it.effect(
   "saves a task's choices as a new profile, the folder left out unless ticked, and updates one from a draft",
   () =>
