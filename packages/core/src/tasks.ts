@@ -14872,7 +14872,14 @@ export const makeTasks = (
                   params,
                 )).map((r) => r.id),
               );
-        found = left === undefined ? every.rows : every.rows.filter((t) => left.has(t.id));
+        // A few, as those of one change, are looked up: a watch asks at each change of
+        // thousands, and going through all of them each time took longer than the rest.
+        found =
+          left === undefined
+            ? every.rows
+            : left.size * 16 < every.rows.length
+              ? asAdded([...left].flatMap((id) => every.byId.get(id) ?? []))
+              : every.rows.filter((t) => left.has(t.id));
       }
       const adds = every?.adds ?? (yield* addsOf(found.map((t) => t.add_key)));
       const newest = new Map<string, number>();

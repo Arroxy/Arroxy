@@ -1307,7 +1307,11 @@ export const makeFront = (deps: {
     (settingKeys as ReadonlyArray<string>).includes(k) &&
     !offParts.settings.has(k);
 
-  // The same for the core's whole life, so built once, when first read.
+  // The same for the core's whole life, so built once, when first read.  The
+  // contract itself, most of the work, is built only when a read reaches it: a
+  // window asks for the names alone before it asks for anything else.
+  let contract: ReturnType<typeof served> | undefined;
+  const contractServed = () => (contract ??= served(deps.off));
   let schema: Obj | undefined;
   const schemaRecord = () =>
     (schema ??= {
@@ -1317,7 +1321,15 @@ export const makeFront = (deps: {
       message: "The served contract",
       notices: [],
       actions: [],
-      ...served(deps.off),
+      get contract() {
+        return contractServed().contract;
+      },
+      get jsonSchema() {
+        return contractServed().jsonSchema;
+      },
+      get codes() {
+        return contractServed().codes;
+      },
       shipped: libraryTypes.map((t) => ({
         libraryType: t,
         choices: Object.fromEntries(
