@@ -10413,7 +10413,8 @@ export const makeTasks = (
   // quiet drive have kept it from being made.  Made only while it is still
   // the task's, under the lock sweeps take, so one its task just let go of
   // is never made again.  Where it is, as a step's `work`.  One with less than
-  // `need` bytes free holds its step too.
+  // `need` bytes free holds its step too, and one the computer starts things
+  // from fails.
   const workFolderGate = (w: WorkFolder, need = 0) =>
     Effect.gen(function* () {
       const at = yield* workAt(w);
@@ -10426,6 +10427,9 @@ export const makeTasks = (
           _tag: "hold",
           hold: folderOffline(path.dirname(at.path), yield* now),
         } as const;
+      // Left by a version that saved downloads in such folders.
+      if (s._tag === "failed" && s.state === "starts_things")
+        return { _tag: "failed", failure: folderFailure(s, path.dirname(at.path)) } as const;
       const made = yield* workFolders.withPermits(1)(
         Effect.gen(function* () {
           const owner = yield* sql<{ task: string | null }>`
@@ -10437,6 +10441,18 @@ export const makeTasks = (
       if (made) return { _tag: "go", work: at.path } as const;
       return { _tag: "hold", hold: folderOffline(path.dirname(at.path), yield* now) } as const;
     });
+  // Ends each file a task still makes beside its main output, or for its
+  // list itself, as not made because of `failure`, their folder's.
+  const extrasRefused = (t: TaskFacts, w: Work, failure: Obj) =>
+    Effect.gen(function* () {
+      const open = w.outputs.filter(
+        (x) => !isMainOutput(w.plan, x.o) && x.state !== "delivered" && x.state !== "not_made",
+      );
+      yield* sql.withTransaction(notMadeOutputs(t, w, open, failure, "none"));
+      yield* hub.publish({ type: "task", key: t.id });
+      yield* advanceU(t.id);
+      return { _tag: "ended" } as const;
+    });
   // A list task's `begin` for its own files (Library's `beginList`), at
   // its first own step: the folder the list keeps placed, and a work folder
   // made where the folder choice is now.  A hold is that step's, which its files wait
@@ -10445,7 +10461,10 @@ export const makeTasks = (
   const listGate = (t: TaskFacts, w: Work, need: number) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(t.id);
-      if (wf !== undefined) return yield* workFolderGate(wf, need);
+      if (wf !== undefined) {
+        const g = yield* workFolderGate(wf, need);
+        return g._tag === "failed" ? yield* extrasRefused(t, w, g.failure) : g;
+      }
       const target = listTarget(t, w);
       if (target === undefined) return { _tag: "ended" } as const;
       const begun = yield* library.beginList(target, yield* now);
@@ -10454,18 +10473,7 @@ export const makeTasks = (
         begun._tag === "failed"
           ? begun
           : yield* newWorkFolder(t.id, begun.where, target.folder, target.libraryType);
-      if (g._tag === "failed") {
-        yield* notMadeOutputs(
-          t,
-          w,
-          w.outputs.filter((x) => x.state !== "delivered" && x.state !== "not_made"),
-          g.failure,
-          "none",
-        );
-        yield* advanceU(t.id);
-        return { _tag: "ended" } as const;
-      }
-      return g;
+      return g._tag === "failed" ? yield* extrasRefused(t, w, g.failure) : g;
     });
 
   // `begin` before each step that makes the main output, so a resumed pass
@@ -10723,6 +10731,7 @@ export const makeTasks = (
             } else {
               const held = yield* workFolderGate(wf);
               if (held._tag === "hold") return held;
+              if (held._tag === "failed") unmade = held.failure;
             }
           }
         }
@@ -10790,6 +10799,10 @@ export const makeTasks = (
       if (wf !== undefined) {
         const g = yield* workFolderGate(wf);
         if (g._tag === "hold") return g;
+        if (g._tag === "failed") {
+          yield* end(t.id, "failed", g.failure);
+          return { _tag: "ended" } as const;
+        }
         folder = g.work;
       } else {
         const made = yield* newWorkFolder(t.id, begun.where, begun.folder, libraryType);
@@ -11195,8 +11208,10 @@ export const makeTasks = (
         return { _tag: "ended" } as const;
       }
       const wf = yield* workFolderOf(t.id);
-      if (wf !== undefined) return yield* workFolderGate(wf, need);
-      const made = yield* newWorkFolder(t.id, dir, dir, t.wf_type ?? t.library_type ?? "general");
+      const made =
+        wf !== undefined
+          ? yield* workFolderGate(wf, need)
+          : yield* newWorkFolder(t.id, dir, dir, t.wf_type ?? t.library_type ?? "general");
       if (made._tag !== "failed") return made;
       yield* end(t.id, "failed", made.failure);
       return { _tag: "ended" } as const;
@@ -11533,7 +11548,10 @@ export const makeTasks = (
         return yield* gate(t, w, step, Math.max(need, more));
       }
       const wf = yield* workFolderOf(t.id);
-      if (wf !== undefined) return yield* workFolderGate(wf, more);
+      if (wf !== undefined) {
+        const g = yield* workFolderGate(wf, more);
+        return g._tag === "failed" ? yield* extrasRefused(t, w, g.failure) : g;
+      }
       if (!w.mediaDelivered) return { _tag: "ended" } as const;
       return yield* extrasOfHad(t, w, step);
     });
@@ -20545,9 +20563,15 @@ export const makeTasks = (
       case "copy_had":
         return [verbAction("download_again", t)];
       case "rework_not_made":
-        return (params["reason"] as Obj | undefined)?.["code"] === "rework_refused"
-          ? [verbAction("download_again", t)]
-          : [reworkAction(t)];
+        switch ((params["reason"] as Obj | undefined)?.["code"]) {
+          case "rework_refused":
+            return [verbAction("download_again", t)];
+          // It would go to the same folder again.
+          case "folder_starts_things":
+            return [];
+          default:
+            return [reworkAction(t)];
+        }
       case "segments_missing":
         return [reworkAction(t)];
       case "subtitle_tracks_gone":
@@ -20580,12 +20604,14 @@ export const makeTasks = (
         const output = String(params["output"] ?? "");
         const key = extraChoice[output];
         const reason = (params["reason"] as Obj | undefined)?.["code"];
-        // Nothing makes an extra for a result the user deleted.  A site that
+        // Nothing makes an extra for a result the user deleted, or beside one
+        // in a folder the computer starts things from.  A site that
         // had no captions to make a transcript from is asked again by the
         // result's Make a transcript.
         if (
           key === undefined ||
           reason === "deleted" ||
+          reason === "folder_starts_things" ||
           reason === "no_captions" ||
           reason === "no_spoken_captions" ||
           // Its Retry would ask for the other item's.

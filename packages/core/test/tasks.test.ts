@@ -353,6 +353,10 @@ const setup = Effect.gen(function* () {
         ...host.files,
         exists: (p: string) => Effect.suspend(() => files.exists(p)),
       },
+      startsThings: (folder) =>
+        Effect.suspend(() =>
+          under(starting, folder) ? Effect.succeed(true) : host.startsThings(folder),
+        ),
       trash: (file) =>
         drive.noTrash
           ? Effect.succeed("no_trash")
@@ -1292,6 +1296,8 @@ const setup = Effect.gen(function* () {
   const inUse = new Set<string>();
   // Folders the user must pick again: each reads as one Host fails.
   const broken = new Set<string>();
+  // Folders a test says the computer starts things from.
+  const starting = new Set<string>();
   const under = (set: Set<string>, p: string) =>
     [...set].some((o) => p === o || p.startsWith(o + path.sep));
   // `next`: the next look at a folder under `under` waits, `entered` once
@@ -1313,20 +1319,22 @@ const setup = Effect.gen(function* () {
   const folderStateNow: typeof host.folderState = (folder, at, need, largest) =>
     broken.has(folder)
       ? Effect.succeed({ _tag: "failed", path: folder, state: "invalid" })
-      : volume.unplugged?.() === true || under(offline, folder) || under(quiet, folder)
-        ? Effect.succeed({
-            _tag: "hold",
-            state: "offline",
-            hold: {
-              code: "folder_offline",
-              params: { path: folder },
-              since: at,
-              keys: [mountsKey],
-              startNow: false,
-              tryNow: false,
-            },
-          })
-        : host.folderState(folder, at, need, largest);
+      : under(starting, folder)
+        ? Effect.succeed({ _tag: "failed", path: folder, state: "starts_things" })
+        : volume.unplugged?.() === true || under(offline, folder) || under(quiet, folder)
+          ? Effect.succeed({
+              _tag: "hold",
+              state: "offline",
+              hold: {
+                code: "folder_offline",
+                params: { path: folder },
+                since: at,
+                keys: [mountsKey],
+                startNow: false,
+                tryNow: false,
+              },
+            })
+          : host.folderState(folder, at, need, largest);
   // A path within a volume reads as the folders do: offline where they are.
   // Each fresh look that finds a volume mounted runs the next of
   // `afterFreshAt` once it has answered, as a drive that goes right after.
@@ -2088,6 +2096,7 @@ const setup = Effect.gen(function* () {
     inUse,
     slowFolder,
     broken,
+    starting,
     afterFreshAt,
     afterMade,
     beforeExists,
@@ -16101,6 +16110,41 @@ it.effect(
         settled: true,
         groups: [{ key: { state: "cancelled" }, count: 1 }],
       });
+    }),
+);
+
+// As one an earlier version saved in such a folder, before Arroxy refused it.
+it.effect(
+  "a finished video in a folder the computer starts things from gets no more files beside it: what was still coming is said not to be made, and why",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: { folder, "extras.subtitles": true, "embed.cover": false },
+      });
+      yield* h.probe(rich());
+      const f = yield* takeFetches(h, ["fetch", "subtitles"]);
+      yield* h.fetched(f["fetch"]!);
+      yield* h.until(id, (r) =>
+        (r["outputs"] as ReadonlyArray<Rec>).some(
+          (o) => o["output"] === "media" && o["state"] === "delivered",
+        ),
+      );
+      h.starting.add(folder);
+      yield* h.fetched(f["subtitles"]!);
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].mp4"]);
+      expect(done["notices"]).toContainEqual(
+        expect.objectContaining({
+          code: "extra_not_made",
+          params: expect.objectContaining({
+            output: "subtitles",
+            reason: { code: "folder_starts_things", params: { path: folder } },
+          }),
+          actions: [],
+        }),
+      );
     }),
 );
 

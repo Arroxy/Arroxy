@@ -1808,6 +1808,29 @@ it.effect.each([
     }),
 );
 
+// As one an earlier version saved there, or a delivery it had begun.
+it.effect(
+  "an extra of a result in a folder the computer starts things from is not made, with that reason, and nothing is written there",
+  () =>
+    Effect.gen(function* () {
+      const { library, making, deliver, folder, db } = yield* setup;
+      yield* library.begin(making("t1"), 1);
+      const d = yield* deliver("t1");
+      const starts = path.join(folder, "Library", "LaunchAgents");
+      fs.mkdirSync(starts, { recursive: true });
+      yield* db.sql`UPDATE library_results SET stem = replace(stem, 'One', 'Library/LaunchAgents/One')`;
+      const from = path.join(folder, ".arroxy-t1", "a.srt");
+      fs.mkdirSync(path.dirname(from), { recursive: true });
+      fs.writeFileSync(from, "en");
+      const extra = { output: "subtitles", parts: ["subtitle:en"], from, tag: "en" };
+      expect(yield* library.deliverBeside("t1", d.result, [extra])).toMatchObject({
+        files: [],
+        notMade: [{ from, reason: { code: "folder_starts_things", params: { path: starts } } }],
+      });
+      expect(fs.readdirSync(starts)).toEqual([]);
+    }),
+);
+
 // An extra delivered beside a result after a remade file took a numbered
 // name: later files pair with the media's name as it is now.
 // Bug: `deliverBeside` named them by the stem recorded at delivery.

@@ -6550,7 +6550,8 @@ export const makeLibrary = (
   type BesideOr = Beside | { readonly _tag: "unready"; readonly reason: NotMade["reason"] };
 
   // Beside a result: each file takes the stem its media file has now.
-  // Beside a deleted one nothing goes: its extras are not made.
+  // Beside a deleted one, or one in a folder the computer starts things
+  // from, nothing goes: its extras are not made.
   const besideResult = (result: string): Effect.Effect<BesideOr, unknown> =>
     Effect.gen(function* () {
       const r = (yield* sql<{
@@ -6569,6 +6570,12 @@ export const makeLibrary = (
       const at = yield* host.at(r.volume, r.stem, 0, true);
       if (at._tag === "offline")
         return { _tag: "unready", reason: offlineReason(path.dirname(at.path)) } as const;
+      const folder = path.dirname(at.path);
+      if (yield* host.startsThings(folder))
+        return {
+          _tag: "unready",
+          reason: { code: "folder_starts_things", params: { path: folder } },
+        } as const;
       const now_ = yield* stemNow(result, r.kind, at.path);
       const link = yield* itemLinkOf({ site: r.item_site, id: r.item_id });
       return {
