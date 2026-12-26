@@ -16,6 +16,7 @@ import {
 } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import type { DownloaderReport, ProbeReport, Progress } from "@arroxy/engine/downloader";
+import { writeLinks } from "@arroxy/engine/privateFile";
 import {
   type Command,
   type DownloaderClass,
@@ -48,6 +49,7 @@ import {
   xPostVideos,
   youtubeVideo,
 } from "./handwritten.ts";
+import { givenLinks } from "@arroxy/dev/givenLinks";
 import { tempFolder as temp } from "@arroxy/dev/temp";
 
 // ---- A spawner that plays back scripted output, never a process.
@@ -64,7 +66,9 @@ interface Script {
 }
 // Each run plays the next script, the last one again once they run out.
 const playback = (scripts: Script | ReadonlyArray<Script>) => {
+  // Each with the links it was given at its end; `raw`, its arguments as they stood.
   const commands: Array<Command> = [];
+  const raw: Array<ReadonlyArray<string>> = [];
   const stdin: Array<string> = [];
   const all = Array.isArray(scripts) ? scripts : [scripts as Script];
   const layer = Layer.merge(
@@ -73,7 +77,8 @@ const playback = (scripts: Script | ReadonlyArray<Script>) => {
       spawn: (c) =>
         Effect.sync(() => {
           const script = all[Math.min(commands.length, all.length - 1)]!;
-          commands.push(c);
+          raw.push(c.args);
+          commands.push({ ...c, args: givenLinks(c.args, "--batch-file") });
           script.started?.();
           for (const file of script.writes ?? []) nodeFs.writeFileSync(file, "");
           for (const [file, bytes] of script.sized ?? [])
@@ -91,7 +96,7 @@ const playback = (scripts: Script | ReadonlyArray<Script>) => {
         }),
     }),
   );
-  return { commands, stdin, layer };
+  return { commands, raw, stdin, layer };
 };
 
 const ytdlpRef: ToolRef = {
@@ -133,10 +138,11 @@ const siteAnswering = (
     }),
   );
 };
+const scratch = temp("ytdlp-scratch");
 const runOf = (rate?: number, connections?: number): Run => ({
   tools: { "yt-dlp": ytdlpRef, "js-runtime": jsRef, ffmpeg: ffmpegRef },
   cacheDir: "/data/cache/yt-dlp",
-  scratch: "/data/scratch/call-1",
+  scratch,
   http: siteAnswering(() => new Response(null, { status: 403 })),
   spacing: fixed<number | undefined>(undefined),
   rate: fixed<number | undefined>(rate),
@@ -182,7 +188,7 @@ const probeWith = (
     scratch?: string;
   } = {},
 ) => {
-  const { commands, stdin, layer } = playback(script);
+  const { commands, raw, stdin, layer } = playback(script);
   const base = runOf();
   const run: Run = {
     ...base,
@@ -216,7 +222,7 @@ const probeWith = (
         ...(opts.walk === undefined ? {} : { walk: opts.walk }),
       }),
     );
-    return { result, commands, stdin, requests: rec.requests };
+    return { result, commands, raw, stdin, requests: rec.requests };
   }).pipe(Effect.provide(layer));
 };
 const probed = (info: object, link?: string, http?: HttpClient.HttpClient) =>
@@ -497,6 +503,48 @@ describe("probe", () => {
           if (process.platform !== "win32")
             expect(nodeFs.statSync(flag(args, "--config-locations")[0]!).mode & 0o077).toBe(0);
         }
+      }),
+  );
+
+  it.effect(
+    "a search's words are one target for yt-dlp, whatever line break or # they hold, and a target it would take for an option or a comment is never written",
+    () =>
+      Effect.gen(function* () {
+        const words = ["scsearchall:two\r\nhttps://other.test/x", "scsearchall:song #1"];
+        const file = yield* writeLinks(yield* tempFolder, words);
+        expect(nodeFs.readFileSync(file, "utf8")).toBe(
+          "scsearchall:two https://other.test/x\nscsearchall:song#1\n",
+        );
+        const scratch = yield* tempFolder;
+        for (const odd of ["--exec=x", "\n -o", "# x", " "])
+          expect((yield* Effect.exit(writeLinks(scratch, [ytLink, odd])))._tag).toBe("Failure");
+        expect(nodeFs.readdirSync(scratch)).toEqual([]);
+      }),
+  );
+
+  // Other users of a computer can read a command line, and a link says what
+  // the person downloads and may carry a key its site gave them.
+  it.effect(
+    "a link reaches yt-dlp in a file of the run's that only its user may read, never on its command line, whole though it holds a space before a #; a file yt-dlp can't read, or finds empty, is tried again",
+    () =>
+      Effect.gen(function* () {
+        const { raw } = yield* probeWith(
+          { stdout: [JSON.stringify(youtubeVideo)] },
+          { link: `${ytLink}&key=s3cr et #part` },
+        );
+        expect(raw[0]!.join(" ")).not.toContain("youtube.com");
+        const file = flag(raw[0], "--batch-file")[0]!;
+        expect(nodeFs.readFileSync(file, "utf8")).toBe(`${ytLink}&key=s3cr%20et%20#part\n`);
+        if (process.platform !== "win32") expect(nodeFs.statSync(file).mode & 0o077).toBe(0);
+        // Captured: yt-dlp 2026.12.12, given a missing file and an empty one, 2026-12-26.
+        for (const line of [
+          "ERROR: batch file links-1.txt could not be read",
+          "yt-dlp_linux_aarch64: error: You must provide at least one URL.",
+        ])
+          expect(yield* probeError({ stderr: [line], exit: 1 })).toMatchObject({
+            code: "write",
+            class: { _tag: "backoff" },
+          });
       }),
   );
 

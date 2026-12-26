@@ -459,7 +459,8 @@ const runOf = (): Run => ({
     },
   },
   cacheDir: tempFolder("cache"),
-  scratch: tempFolder("scratch"),
+  // As under a user name in any script: a tool opens its links' file there.
+  scratch: tempFolder("Олена 写真"),
   // What a site that serves only yt-dlp answers the adapter's own requests.
   http: HttpClient.make((request) =>
     Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 403 }))),

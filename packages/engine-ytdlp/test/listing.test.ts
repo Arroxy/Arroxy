@@ -10,6 +10,8 @@ import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Layer, Sink, Stream } from "effect";
+import { givenLinks } from "@arroxy/dev/givenLinks";
+import { tempFolder } from "@arroxy/dev/temp";
 import type { HttpClient } from "effect/http";
 import type { ProbeReport } from "@arroxy/engine/downloader";
 import {
@@ -49,7 +51,7 @@ const playback = (scripts: ReadonlyArray<Script>) => {
       spawn: (c) =>
         Effect.sync(() => {
           const script = scripts[Math.min(commands.length, scripts.length - 1)]!;
-          commands.push(c);
+          commands.push({ ...c, args: givenLinks(c.args, "--batch-file") });
           return {
             stdin: Sink.drain,
             stdout: Stream.fromIterable(script.stdout ?? []),
@@ -81,7 +83,7 @@ const fixed = <A>(a: A) => ({ get: Effect.succeed(a), changes: Stream.empty });
 const run: Run = {
   tools: { "yt-dlp": tool("yt-dlp"), "js-runtime": tool("js-runtime") },
   cacheDir: path.join(data, "cache"),
-  scratch: path.join(data, "scratch"),
+  scratch: tempFolder("ytdlp-scratch"),
   http: {} as HttpClient.HttpClient,
   spacing: fixed<number | undefined>(undefined),
   rate: fixed<number | undefined>(undefined),

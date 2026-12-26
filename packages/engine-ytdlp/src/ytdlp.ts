@@ -73,7 +73,6 @@
 
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
-import { writeFile } from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 
@@ -121,6 +120,7 @@ import {
   see,
   type Seen,
 } from "@arroxy/engine/sameFile";
+import { writeLinks, writePrivate } from "@arroxy/engine/privateFile";
 import { unresolvedIn, unresolvedWords } from "@arroxy/engine/unresolved";
 import { audioCodec, languageNow, languageTag, partId, videoCodec } from "@arroxy/engine/media";
 import {
@@ -1020,9 +1020,10 @@ const wordsOf = (line: string): { readonly said?: string } => {
 // The extractor an ERROR line names, such as `kick:clip`; none reads as "".
 const extractorOf = (line: string) => /^ERROR:\s*\[([^\]]+)\]/.exec(line)?.[1] ?? "";
 export const classify = (stderr: ReadonlyArray<string>, probing = false): DownloaderError => {
-  // A run that couldn't read its proxy's file (`writeRoute`), as one held for a moment.
-  const unrouted = stderr.find((l) => l.trimEnd().endsWith(`no such option: ${ROUTE_READ}`));
-  if (unrouted !== undefined) return engineError("write", backoff, { raw: unrouted });
+  // A run that couldn't read its proxy's file or its links' (`writeRoute`,
+  // `linkArgs`), as one held for a moment, or found the links' empty.
+  const unread = stderr.find((l) => UNREAD.test(l.trimEnd()));
+  if (unread !== undefined) return engineError("write", backoff, { raw: unread });
   const errors = errorLines(stderr);
   const read = errors.map((l) => l.replace(FILE_ERROR, "$1<file>"));
   const warned = (r: RegExp) => stderr.some((l) => l.startsWith("WARNING:") && r.test(l));
@@ -1084,25 +1085,32 @@ const quoted = (v: string) => (/^[\w@%+=:,./-]+$/.test(v) ? v : `'${v.replace(/'
 // beside the route; the option the file defines last (`--alias`), which the
 // command line then needs, ends such a run before it asks for anything.
 const ROUTE_READ = "--arroxy-route";
+const UNREAD = new RegExp(
+  `no such option: ${ROUTE_READ}$|^ERROR: batch file .* could not be read$|error: You must provide at least one URL\\.$`,
+);
 const routeFile = (run: Run) => `${run.scratch}/route.conf`;
 // Written before the call's first run, and whole even where the call ends meanwhile.
 const writeRoute = (route: Route, run: Run) =>
   route._tag === "direct"
     ? Effect.void
-    : Effect.tryPromise({
-        try: () =>
-          writeFile(
-            routeFile(run),
-            [
-              "# coding: utf-8",
-              `--proxy ${quoted(route.url)}`,
-              `--alias ${ROUTE_READ} --no-update`,
-              "",
-            ].join("\n"),
-            { mode: 0o600 },
-          ),
-        catch: (e) => engineError("write", backoff, { raw: String(e) }),
-      }).pipe(Effect.uninterruptible);
+    : writePrivate(
+        routeFile(run),
+        [
+          "# coding: utf-8",
+          `--proxy ${quoted(route.url)}`,
+          `--alias ${ROUTE_READ} --no-update`,
+          "",
+        ].join("\n"),
+      ).pipe(Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })));
+
+// The arguments that give a run its `links`, in a file of the run's own: a
+// link says what the person downloads, and may carry a key its site gave them.
+// yt-dlp ends a run whose file it can't read, or finds empty.
+const linkArgs = (run: Run, links: ReadonlyArray<string>) =>
+  writeLinks(run.scratch, links).pipe(
+    Effect.map((file) => ["--batch-file", file]),
+    Effect.mapError((e) => engineError("write", backoff, { raw: String(e) })),
+  );
 
 interface Tools {
   readonly ytdlp: ToolRef;
@@ -2734,11 +2742,12 @@ const unwritten = (e: PlatformError.PlatformError) =>
     : engineError("write", backoff, { raw: String(e) });
 
 // Writes the info a run loads into the folder, as `info.json` or
-// `info.<name>.json`.
+// `info.<name>.json`, for its user alone: it holds the item's page, its files'
+// addresses and the cookies its site set, and the folder can lie where others read.
 const writeInfo = (c: Call, info: Obj, name?: string) => {
   const file = `${c.folder}/info${name === undefined ? "" : `.${name}`}.json`;
   return c.fs
-    .writeFileString(file, JSON.stringify(info))
+    .writeFileString(file, JSON.stringify(info), { mode: 0o600 })
     .pipe(Effect.as(file), Effect.mapError(unwritten));
 };
 
@@ -5202,8 +5211,7 @@ const channelPage = (l: Listing, root: string) =>
       "--playlist-items",
       "0",
       "-J",
-      "--",
-      root,
+      ...(yield* linkArgs(l.run, [root])),
     ];
     let dump: Obj = {};
     const ran = yield* runYtdlp(
@@ -5295,8 +5303,10 @@ const bareTracksResolved = <R extends { readonly entry: Entry }>(
       "--ignore-errors",
       "--ignore-no-formats-error",
       "-j",
-      "--",
-      ...bare.map((r) => r.entry.link),
+      ...(yield* linkArgs(
+        l.run,
+        bare.map((r) => r.entry.link),
+      )),
     ];
     const ran = yield* Effect.scoped(
       runYtdlp(
@@ -5374,8 +5384,7 @@ const listProbe = (l: Listing) =>
           "-j",
           "-O",
           LIST_PRINT,
-          "--",
-          target,
+          ...(yield* linkArgs(l.run, [target])),
         ];
         const batch: Array<{ readonly entry: Entry; readonly id: string }> = [];
         let further = false; // a row came, past the walk's cursor
@@ -5926,8 +5935,7 @@ const instance = (
             ...more,
             ...PROBING,
             "-J",
-            "--",
-            link,
+            ...(yield* linkArgs(run, [link])),
           ];
           let dump: string | undefined;
           const ran = yield* runYtdlp(
