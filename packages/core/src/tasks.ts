@@ -13169,10 +13169,12 @@ export const makeTasks = (
         ...(typeof keeps === "number" ? { keeps } : {}),
       };
     });
-  // Each other link of `t`'s paste is told, so a question of it, whose
-  // preselection the links' ticks and items move (lists.ts,
-  // `overlapsOf`), and its listed entries are read again: at once, or,
-  // inside `toldOnce`, every link once its writes are done.
+  // Each other link of `t`'s paste that lists anything is told, so a
+  // question of it, whose preselection the links' ticks and items move
+  // (lists.ts, `overlapsOf`), and its listed entries are read again: at
+  // once, or, inside `toldOnce`, every such link once its writes are done.
+  // A link to an item says nothing of the others: telling thousands of
+  // them of each tick, and of each look-up's end, had them all read again.
   const toldPaste = (t: TaskRow) =>
     Effect.gen(function* () {
       if (t.input_index === null || !(yield* isLookUpAdd(t.add_key))) return;
@@ -13183,7 +13185,8 @@ export const makeTasks = (
   const publishLinks = (add: string, except?: string) =>
     Effect.gen(function* () {
       const links = yield* sql<{ id: string }>`SELECT id FROM tasks_tasks
-        WHERE add_key = ${add} AND input_index IS NOT NULL AND id IS NOT ${except ?? null}`;
+        WHERE id IN (SELECT value FROM json_each(${JSON.stringify(yield* lists.walkersOf(add))}))
+          AND input_index IS NOT NULL AND id IS NOT ${except ?? null}`;
       yield* hub.publishAll(links.map((u) => ({ type: "task" as const, key: u.id })));
     });
   // Whether the add is a look-up's, a paste.

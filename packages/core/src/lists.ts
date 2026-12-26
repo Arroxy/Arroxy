@@ -5249,6 +5249,13 @@ export const makeLists = (deps: ListsDeps) => {
     decision: (add: string, entry: string) =>
       Effect.map(decisionDb(add, entry), (d) => (d === undefined ? undefined : decisionOfDb(d))),
 
+    // The add's tasks whose walk lists anything, in any epoch.
+    walkersOf: (add: string) =>
+      Effect.map(
+        sql<{ task: string }>`SELECT DISTINCT task FROM tasks_walked
+          WHERE add_key = ${add} AND row = 'list'`,
+        (rows): ReadonlyArray<string> => rows.map((r) => r.task),
+      ),
     // The tasks among `walks` whose walk has listed its own list in their
     // epoch: a listing of that epoch gave its header.  A list a Retry
     // carried counts once listed again, so a probe that finds an item

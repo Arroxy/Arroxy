@@ -5469,6 +5469,47 @@ it.effect(
     }),
 );
 
+// Bug: a tick, and the end of each look-up, had every other link of the paste read and sent
+// again: 5,000 records for one click.
+it.effect(
+  "unticking a video of a paste, or its look-up's end, has the paste's list read again, which takes the video itself once unticked, and none of the paste's other videos",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { key, ids } = yield* pasted(h, [linkOf("PL"), ...["v1", "x", "y"].map(linkOf)]);
+      const [list, v1, x, y] = ids as [string, string, string, string];
+      const c = yield* h.probeOf(list);
+      yield* walk(c, "PL", header("PL"), [titled(1, 3)]);
+      yield* c.end(listed("PL", header("PL")));
+      yield* openQuestion(h, list);
+      const taken = Effect.map(
+        h.tasks().addRecord(key),
+        (r) => ((r!["paste"] as Rec)["lists"] as ReadonlyArray<Rec>)[0]!["takes"]["count"],
+      );
+      const told = (at: number) =>
+        Effect.map(heardSince(h, at), (es) =>
+          [list, v1, x, y].filter((id) => es.includes(`task:${id}`)),
+        );
+      for (const [id, item] of [
+        [x, "x"],
+        [y, "y"],
+        [v1, "v1"],
+      ] as const) {
+        const at = h.hub.current();
+        yield* (yield* h.probeOf(id)).end(itemProbed(item));
+        yield* openQuestion(h, id);
+        // An edit waits for the link's look-up to have told all it tells.
+        yield* h.write(id, { ticked: true });
+        expect(yield* told(at)).toEqual([list, id]);
+      }
+      expect(yield* taken).toBe(2);
+      const at = h.hub.current();
+      yield* h.write(v1, { ticked: false });
+      expect(yield* told(at)).toEqual([list, v1]);
+      expect(yield* taken).toBe(3);
+    }),
+);
+
 // Bug: a video pasted with its podcast's playlist, taken alone, stayed typed
 // as podcasts, so it was saved as sound only, among them.
 it.effect(
