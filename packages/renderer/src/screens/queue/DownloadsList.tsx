@@ -10,7 +10,6 @@ import { useWidth } from "@/components/split";
 import { BulkBar, TaskGrid } from "@/components/task-list";
 import { Button } from "@/components/ui/button";
 import { useText } from "@/i18n";
-import { cn } from "@/lib/utils";
 import { type Action, useStore } from "@/store";
 import { keepSort, readSort } from "@/view/doneSort";
 import { finishedRows, narrows, type Picked, withSpan } from "@/view/downloads";
@@ -147,7 +146,7 @@ export function DownloadsList({
       data-column="list"
       data-table={table || undefined}
       // What a row has room for goes by the list's width, which open details take from.
-      className={cn("@container/list flex flex-1 flex-col", shows.any ? "min-h-24" : "min-h-fit")}
+      className="@container/list flex min-h-fit flex-1 flex-col"
     >
       <DownloadsBar
         picked={picked}

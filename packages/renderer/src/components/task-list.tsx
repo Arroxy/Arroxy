@@ -914,7 +914,10 @@ export function TaskGrid({
                 <MeasureCtx.Provider value={v.measureElement}>
                   <ListGrid
                     className={cn(
-                      "min-h-0 flex-1 pb-6",
+                      // A place as tall as what it holds counts one row of it, under the headings of a
+                      // table: `flex-1`, whose basis is a percentage, would count them all.
+                      "shrink grow basis-0 pb-6",
+                      table ? "min-h-24" : "min-h-14",
                       table
                         ? "scroll-pt-8 overflow-auto px-2 *:min-w-[var(--cols-min)]"
                         : cn(
