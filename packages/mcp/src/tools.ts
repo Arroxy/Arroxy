@@ -27,6 +27,7 @@ import { RESULT_LIMIT, WAIT_LIMIT_MS } from "./limits.ts";
 import { answerOf, unwrap, wrap, wrapPlanPayload } from "./untrusted.ts";
 import { answeredForGood, forGoodForm, noOwnForGood } from "./forGood.ts";
 import { resets, resetWith } from "./reset.ts";
+import { shortened } from "./shortened.ts";
 import { answeredLinks, linksAmongOthers, linksForm, linksSkip, noOwnYes } from "./links.ts";
 import { Ask, type Host, waitRun } from "./wait.ts";
 
@@ -319,6 +320,20 @@ const fittedPlan = (a: Obj, args: Obj): Obj => {
   };
 };
 
+// Measured with links of 40 and 100 characters: 30 and 20 fit, 60 and 40 read light.
+const NEVER_FITS =
+  "Nothing was planned: one result holds the plan of about 20 to 30 links, or of 40 to 60 with light: true, which reads only what each one is. Plan them in several calls.";
+// Whether a plan of these links passes the limit however little it says of
+// each: its link alone.  Known before the core plans thousands of them.
+const neverFits = (args: Obj): boolean => {
+  const inputs = (args["of"] as Obj | undefined)?.["inputs"];
+  return (
+    Array.isArray(inputs) &&
+    inputs.length > 1 &&
+    size({ planned: inputs.map((input) => ({ input: { input } })) }) > RESULT_LIMIT
+  );
+};
+
 const planRead = read(
   "plan",
   "plan",
@@ -329,7 +344,10 @@ const plan: Tool = {
   ...planRead,
   smaller:
     "plan fewer links, or an edit of fewer records or of one of an add's downloads, in one call. For links, light: true reads only what each one is.",
-  run: async (args, core, { signal }) => fittedPlan(await answer(core, "plan", args, signal), args),
+  run: async (args, core, { signal }) => {
+    if (neverFits(args)) throw new CallFailed({ ...tooBig(plan), message: NEVER_FITS });
+    return fittedPlan(await answer(core, "plan", args, signal), args);
+  },
 };
 
 const getRead = read(
@@ -640,6 +658,11 @@ export const tools: ReadonlyArray<Tool> = [describeTool, plan, add, get, find, w
 const RECORD_SMALLER =
   "ask for a narrower record, get the record by its ref, which leaves out its biggest parts, or read a part of it by a dotted path in get's or find's fields, such as state.question.prompts.";
 
+const tooBig = (tool: Tool) => ({
+  code: "too_big",
+  message: `This answer is over ${RESULT_LIMIT} characters, more than one result holds, and can't be made smaller: ${tool.smaller ?? RECORD_SMALLER}`,
+});
+
 const result = (value: Obj, isError: boolean): CallToolResult => ({
   content: [{ type: "text", text: JSON.stringify(value) }],
   structuredContent: value as { [k: string]: unknown },
@@ -681,21 +704,19 @@ export const call = async (
     const answered = await tool.run(given, core, host);
     if (answered instanceof Ask) return { result: answered, outdated: false };
     // A result nothing shrinks (a record with no ref, a projection over the limit) is said, never cut by a host.
-    // Only a read: an add or a write has taken effect, and its answer is the agent's only refs to it.
-    if (tool.annotations.readOnlyHint === true && JSON.stringify(answered).length > RESULT_LIMIT)
+    // Only a read: an add or a write has taken effect, and its answer is the
+    // agent's only refs to it, told short (shortened.ts).
+    if (tool.annotations.readOnlyHint !== true)
       return {
-        result: result(
-          {
-            code: "too_big",
-            message: `This answer is over ${RESULT_LIMIT} characters, more than one result holds, and can't be made smaller: ${tool.smaller ?? RECORD_SMALLER}`,
-          },
-          true,
-        ),
+        result: result(shortened(answered), false),
         outdated: false,
       };
-    return { result: result(answered, false), outdated: false };
+    return JSON.stringify(answered).length > RESULT_LIMIT
+      ? { result: result(tooBig(tool), true), outdated: false }
+      : { result: result(answered, false), outdated: false };
   } catch (e) {
-    if (e instanceof CallFailed) return { result: result(e.body, true), outdated: e.outdated };
+    if (e instanceof CallFailed)
+      return { result: result(shortened(e.body, true), true), outdated: e.outdated };
     if (e instanceof Bad)
       return { result: result({ code: "bad_input", message: e.message }, true), outdated: false };
     throw e;

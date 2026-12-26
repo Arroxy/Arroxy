@@ -173,6 +173,98 @@ describe("write and delete", () => {
     const wait = await run("wait", { ref: { _tag: "task", id: "t_nope" } }, refusing(none));
     expect(wait.result).toMatchObject({ isError: true, structuredContent: none });
   });
+
+  // Bug: a pause of 5,000 named each of them, and an add of 5,000 links already
+  // in Downloads gave each its skip, up to 850,000 characters for one answer.
+  // Reports modeled on the core's.
+  it("tell what a write of thousands did in one result: every count, some of each kind of what it lists, a refused one among thousands included, and never a part of a set or of an action's call", async () => {
+    const ids = Array.from({ length: 5_000 }, (_, i) => `t_${String(i).padStart(16, "0")}`);
+    const task = (id: string) => ({ _tag: "task", id });
+    const none = { count: 0, of: { _tag: "add", where: { ids: [] } } };
+    const undo = {
+      code: "undo",
+      message: "Undo",
+      call: { _tag: "edit", batch: ids.map((id) => ({ ref: task(id), patch: { want: "go" } })) },
+    };
+    const small = { code: "resume", message: "Resume", call: { _tag: "edit", batch: [] } };
+    const edit = { batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }] };
+    const told = async (report: unknown) => {
+      const r = (await run("write", { edit }, recording(() => report).core)).result;
+      expect(r.isError).toBeUndefined();
+      expect(JSON.stringify(r.structuredContent).length).toBeLessThanOrEqual(RESULT_LIMIT);
+      return r.structuredContent;
+    };
+
+    const set = { _tag: "task", where: { ids } };
+    const item = { ref: { _tag: "queue" }, outcome: "changed", changed: [["want"]] };
+    const row = (id: string, outcome = "changed") => ({
+      ref: task(id),
+      outcome,
+      changed: [],
+      skipped: [],
+      reach: { tasks: none, adds: none },
+      notices: [],
+    });
+    const beside = ids.slice(0, 3).map((id) => row(id));
+    const pause = {
+      ...item,
+      skipped: [],
+      reach: { tasks: { count: 5_000, of: set }, adds: none },
+      notices: [],
+      actions: [undo, small],
+    };
+    const paused = await told({ dryRun: false, results: [...beside, pause, pause], notices: [] });
+    const short = {
+      ...pause,
+      reach: { tasks: { count: 5_000 }, adds: none },
+      actions: [small],
+    };
+    expect(paused.results).toEqual([...beside, short, short]);
+    expect(paused.shortened.parts).toEqual(
+      expect.arrayContaining([
+        { part: "results.3.reach.tasks.of", held: 0, of: 5_000 },
+        { part: "results.3.actions", held: 1, of: 2, kinds: { undo: 1, resume: 1 } },
+      ]),
+    );
+
+    const results = ids.map((id, i) => row(id, i === 4_321 ? "refused" : "changed"));
+    const each = await told({ dryRun: false, results, notices: [] });
+    expect(each.results).toContainEqual(results[4_321]);
+    expect(each.shortened.parts).toEqual([
+      {
+        part: "results",
+        held: each.results.length,
+        of: 5_000,
+        kinds: { changed: 4_999, refused: 1 },
+      },
+    ]);
+  });
+
+  it("say of a refusal of thousands told short that the call is to be corrected and sent again, as they never say of one that took effect or of an add that found nothing to add", async () => {
+    const problems = Array.from({ length: 5_000 }, (_, i) => ({
+      path: ["batch", i],
+      code: "invalid",
+      message: "Not a value this core accepts",
+    }));
+    const refusing: Core = {
+      call: async () => {
+        throw new CallFailed({ _tag: "invalid", message: "Some values aren't ones", problems });
+      },
+      calledBy: () => {},
+      close: async () => {},
+    };
+    const refused = (await run("write", { edit: { batch: [] } }, refusing)).result;
+    expect(refused.isError).toBe(true);
+    expect(refused.structuredContent.shortened.message).toContain("then send the call again");
+    const done = (
+      await run("write", { edit: { batch: [] } }, recording(() => ({ notices: problems })).core)
+    ).result.structuredContent;
+    expect(done.shortened.message).toContain("don't send the call again");
+    const had = { outcome: "refused", tasks: [], skipped: problems, notices: [] };
+    const add = (await run("add", { key: "k", inputs: [] }, recording(() => had).core)).result
+      .structuredContent;
+    expect(add.shortened.message).toContain("the same call would add nothing again");
+  });
 });
 
 describe("the reads", () => {
@@ -651,6 +743,16 @@ describe("plan", () => {
       }
     },
   );
+
+  // Bug: the core planned thousands of links, for an answer that then never fit.
+  it("of more links than one result could name is refused before the core plans any", async () => {
+    const w = core();
+    const inputs = Array.from({ length: 5_000 }, (_, i) => link(i));
+    const r = await run("plan", { of: { _tag: "links", inputs }, light: true }, w.core);
+    expect(r.result.structuredContent.code).toBe("too_big");
+    expect(r.result.isError).toBe(true);
+    expect(w.sent).toEqual([]);
+  });
 });
 
 describe("a failed connection", () => {

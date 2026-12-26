@@ -1562,6 +1562,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   so an asking download whose question passes the limit keeps its state's tag and its question's prompts, and an agent reads a download's state, actions and files in one call;
   a part too big to read alone that no path splits (an array, a site's text) is named all the same, and its `get` answers `too_big`,
   a plan of several links gives each link an equal share of the result and leaves out an entry's biggest parts the same way, named together in its `omitted` with the one call that reads them, the same plan of that link alone,
+  a plan of more links than one result could name is refused before the core plans any,
+  an answer of `add`, `write` or `delete`, or a refusal, that passes it keeps some entries of each kind of its longest lists, and an action's call or a set named by its ids whole or not at all, `shortened` naming each part with how many there are, by kind, since a call that took effect can't be asked again and must not be sent again (`packages/mcp/src/shortened.ts`),
   a part is read by dotted paths in `get`'s or `find`'s `fields` (`state.question.prompts`; objects only, never an array's entries; the core answers each keyed by its path, and leaves out a part the record lacks), `get`'s reaching a field only `get` reads, such as a download's offer,
   a wait ends within 50 seconds, and the schema is read through `describe`, in parts, never whole.
   Why: agent hosts cap a tool's output and end a call after about a minute, and a cut record is a wrong one.
