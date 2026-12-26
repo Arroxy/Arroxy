@@ -1452,7 +1452,8 @@ describe("embedding subtitles", () => {
         ],
       },
     ];
-    const toMkv = made(decide(one({ container: { video: "mkv" }, embed: { subtitles: [] } }), mp4));
+    const delivered = { own: "unrecorded" as const, embed: { subtitles: [] } };
+    const toMkv = made(decide(one({ ...delivered, container: { video: "mkv" } }), mp4));
     expect(toMkv.make.container).toBe("mkv");
     expect(toMkv.make.inputs[0]?.streams.at(-1)).toEqual({
       index: 2,
@@ -1468,9 +1469,9 @@ describe("embedding subtitles", () => {
       },
     ];
     const toMp4 = one({
+      ...delivered,
       files: [{ path: "/w/clip.mkv", parts: ["picture", "sound"] }],
       container: { video: "mp4" },
-      embed: { subtitles: [] },
     });
     expect(made(decide(toMp4, mkv)).make.inputs[0]?.streams.at(-1)).toEqual({
       index: 2,

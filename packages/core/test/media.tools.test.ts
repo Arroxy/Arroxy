@@ -2473,6 +2473,70 @@ describe("Media with the real FFmpeg", () => {
     }),
   );
 
+  // Bug: players kept the subtitles inside a Matroska or WebM file hidden.
+  const shown = (file: string) =>
+    (probe(file)["streams"] as ReadonlyArray<Obj>)
+      .filter((x) => x["codec_type"] === "subtitle")
+      .map((x) => [x["tags"]?.["language"], x["disposition"]["default"] === 1]);
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.live.each
+  it.live.each([
+    ["mkv", "picture.mp4", "sound.m4a"],
+    ["webm", "vp9.webm", "sound.webm"],
+    ["mp4", "picture.mp4", "sound.m4a"],
+  ] as const)(
+    "a %s's first subtitles show as the video starts, one track or several, and the others wait to be picked",
+    ([video, picture, sound]) =>
+      Effect.gen(function* () {
+        const files = [
+          { path: s(picture), parts: ["picture"] },
+          { path: s(sound), parts: ["sound:en"] },
+        ];
+        const en = { path: s("subtitle.en.vtt"), language: "en", automatic: false };
+        const de = { path: s("subtitle.de.srt"), language: "de", automatic: false };
+        const one = yield* pass({ files, container: { video }, embed: { subtitles: [en] } });
+        expect(shown(one.path)).toEqual([["eng", true]]);
+        const two = yield* pass({
+          files,
+          container: { video },
+          embed: { subtitles: [en, de], cover: { path: s("thumbnail.webp") } },
+        });
+        expect(shown(two.path).map(([, on]) => on)).toEqual([true, false]);
+        // German put into the finished file: English, first in it, still shows.
+        const added = yield* pass({
+          own: "unrecorded",
+          files: [{ path: one.path, parts: ["picture", "sound:en"] }],
+          container: { video },
+          embed: { subtitles: [de] },
+        });
+        expect(shown(added.path).map(([, on]) => on)).toEqual([true, false]);
+      }),
+  );
+
+  it.live("a finished file remade for another reason shows the subtitles it showed, or none", () =>
+    Effect.gen(function* () {
+      const own = path.join(tempFolder("own"), "own.mkv");
+      const from = ["-i", s("clip.mp4"), "-i", s("subtitle.en.vtt"), "-i", s("subtitle.de.srt")];
+      for (const marks of [
+        [false, false],
+        [false, true],
+      ]) {
+        run([
+          ...from,
+          ..."-map 0 -map 1 -map 2 -c copy -c:s srt".split(" "),
+          ...marks.flatMap((on, n) => [`-disposition:s:${n}`, on ? "default" : "0"]),
+          own,
+        ]);
+        const out = yield* pass({
+          own: "unrecorded",
+          files: [{ path: own, parts: ["picture", "sound:en"] }],
+          container: { video: "mkv" },
+          embed: { subtitles: [], tags: { catalog } },
+        });
+        expect(shown(out.path).map(([, on]) => on)).toEqual(marks);
+      }
+    }),
+  );
+
   it.live("cuts a VP9 section exactly, re-encoding the whole stretch", () =>
     Effect.gen(function* () {
       const out = yield* pass({

@@ -216,7 +216,9 @@ export interface PassInput {
   // What is embedded, each on when present.  Subtitles embed only into a
   // video or a picture, and each that goes in replaces the input's own track
   // in its language; a cover with no path is the input's own.  Off, the
-  // input's own tracks, cover, chapters and tags are left out.
+  // input's own tracks, cover, chapters and tags are left out.  A player shows
+  // the first track as the video starts; a finished file whose tracks this
+  // pass doesn't change keeps the one it had, or none.
   readonly embed?: {
     readonly subtitles?: ReadonlyArray<SubtitleFile>;
     // The languages of the input's own tracks that are left out all the same,
@@ -1656,6 +1658,15 @@ export const decide = (
     return true;
   });
 
+  // Which track a player shows by itself, in the order the file holds them:
+  // the inputs' own, then those written into it.
+  const newlyChosen =
+    input.own === undefined || subInputs.length > 0 || (embed.without?.length ?? 0) > 0;
+  const playsAt = (n: number, had: boolean) =>
+    (newlyChosen ? n === 0 : had) ? { plays: true as const } : {};
+  const ownPlays = (o: (typeof ownTaken)[number]) =>
+    playsAt(ownTaken.indexOf(o), o.stream.plays === true);
+
   // ---- the cover: the thumbnail, or the input's own; none where the
   // container holds none
   const ownCover = input.files
@@ -1723,6 +1734,7 @@ export const decide = (
           ownTaken.some(
             (o) =>
               o.stream.index === s.index &&
+              ownPlays(o).plays === s.plays &&
               subtitleAs(container, o.stream.codec as SubtitleCodec | undefined) === undefined,
           )),
     );
@@ -1765,6 +1777,7 @@ export const decide = (
               index: o.stream.index,
               kind: "subtitle" as const,
               ...(codec === undefined ? {} : { codec }),
+              ...ownPlays(o),
             };
           }),
       ],
@@ -1816,7 +1829,13 @@ export const decide = (
         }),
     ),
     make: {
-      inputs: [...inputs, ...subInputs],
+      inputs: [
+        ...inputs,
+        ...subInputs.map((x, n) => ({
+          ...x,
+          streams: x.streams.map((s) => ({ ...s, ...playsAt(ownTaken.length + n, false) })),
+        })),
+      ],
       container,
       sound: convert
         ? {
@@ -3504,6 +3523,7 @@ export const makeMedia = Effect.fn(function* (
             kind: x.kind,
             ...(x.language === undefined ? {} : { language: x.language }),
             ...(x.title === undefined ? {} : { title: x.title }),
+            ...(x.kind === "subtitle" && x.plays === true ? { plays: true as const } : {}),
           });
           const quiet = { progress: () => Effect.void, notice: () => Effect.void };
           // Ogg holds its cover as a tag, which reads as a stream but can't be
@@ -3583,7 +3603,19 @@ export const makeMedia = Effect.fn(function* (
                   },
                 ];
               }),
-            ).pipe(Effect.map((x) => x.flat()));
+            ).pipe(
+              // A player shows each file's first, as it does the whole file's.
+              Effect.map((x) =>
+                x.flat().map((sub, n) =>
+                  n > 0
+                    ? sub
+                    : {
+                        ...sub,
+                        streams: sub.streams.map((s) => ({ ...s, plays: true as const })),
+                      },
+                ),
+              ),
+            );
             const inside = marks.flatMap((m) => {
               const from = Math.max(m.start, c.from) - c.from;
               const to = Math.min(m.end, end ?? m.end) - c.from;

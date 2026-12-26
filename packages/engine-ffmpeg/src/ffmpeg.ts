@@ -372,7 +372,10 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
         channels: kind === "sound" ? numberOf(s.channels) : undefined,
         language: kind === "cover" ? undefined : languageOf(s.tags?.language),
         title: kind === "subtitle" || kind === "sound" ? s.tags?.title : undefined,
-        plays: kind === "sound" && s.disposition?.default === 1 ? true : undefined,
+        plays:
+          (kind === "sound" || kind === "subtitle") && s.disposition?.default === 1
+            ? true
+            : undefined,
         aside:
           kind === "sound" &&
           [
@@ -1664,6 +1667,9 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
     for (const s of input.streams) {
       if (s.kind !== "subtitle") continue;
       if (s.codec !== undefined) args.push(`-c:s:${subtitle}`, subtitleEncoders[s.codec]);
+      // Said of each: a copy keeps its input's mark, and FFmpeg marks by itself
+      // the first of several only where no other mark is asked for.
+      args.push(`-disposition:s:${subtitle}`, s.plays === true ? "+default" : "-default");
       subtitle++;
     }
   if (cover !== undefined) args.push(`-disposition:v:${pictures}`, "attached_pic");

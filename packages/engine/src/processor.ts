@@ -45,9 +45,11 @@ export interface Stream {
   readonly channels?: number;
   readonly language?: string; // BCP 47; absent when the file says none or und
   readonly title?: string;
-  // A sound's marks: the one its file says to play first, and one that is no
-  // plain sound of the picture, as a commentary or a description of it.
+  // The sound or subtitles its file says to start with: a player shows no
+  // subtitles by itself where none are marked so.
   readonly plays?: true;
+  // A sound that is no plain one of the picture, as a commentary or a
+  // description of it.
   readonly aside?: true;
 }
 // What a file's own tags say of a song: its artist as the one line they
@@ -198,6 +200,9 @@ export interface Make {
       readonly title?: string;
       // A text subtitle stream written in this format; absent, copied.
       readonly codec?: "timed_text" | "vtt" | "srt";
+      // The subtitles a player shows as the output starts; those without it
+      // it only lists, but for an MP4 where none has it: that shows its first.
+      readonly plays?: true;
     }>;
   }>;
   readonly container: Container;
