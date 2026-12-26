@@ -14,6 +14,7 @@ import { migrations, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
 import { fileOps } from "../src/files.ts";
 import { linkProfiles } from "../src/migrations/link-profiles.ts";
 import { offersWords, wordsOfOffers } from "../src/migrations/offers-words.ts";
+import { pickedFolders } from "../src/migrations/picked-folders.ts";
 
 const folder = Effect.acquireRelease(
   Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-db-"))),
@@ -359,4 +360,90 @@ it("an offer damaged on its drive, or one that says no more than it must, neithe
     { task: "rotten", ...none, file: null },
     { task: "whole", link: said.link, ...said.catalog, file: 1 },
   ]);
+});
+
+// A folder on two volumes let a removal send another result's file of the same
+// name to the trash: each looked for the file's other owners on its own volume.
+it("an upgrade gives each folder picked in the Flatpak a volume of its own and takes every place in it along, and leaves a file picked alone and other drives as they were", () => {
+  const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
+  const run = (statements: ReadonlyArray<string>) => statements.forEach((s) => db.exec(s));
+  run(migrations.slice(0, migrations.indexOf(pickedFolders)).flat());
+  run([
+    `INSERT INTO host_volumes (key, mount, seen_at) VALUES ('v_1', '/', 5), ('v_4', '/run/flatpak/doc', 7)`,
+    `INSERT INTO library_results (id, item_site, item_id, kind, part_copy, library_type, made, volume, stem, root, root_volume)
+     VALUES ('r_1', 's', '1', 'video', 0, 'video', 1, 'v_4', 'a1/My Stick/Shows/One', 'a1/My Stick', 'v_4'),
+       ('r_2', 's', '2', 'video', 0, 'video', 1, 'v_4', 'b2/song', NULL, NULL),
+       ('r_3', 's', '3', 'video', 0, 'video', 1, 'v_1', 'a1/My Stick/One', NULL, NULL)`,
+    `INSERT INTO library_files (result, output, path, volume, size, hash, mtime)
+     VALUES ('r_1', 'media', 'a1/My Stick/Shows/One.mp4', 'v_4', 1, 'h', 1), ('r_1', 'thumbnail', 'c3/Else/One.jpg', 'v_4', 1, 'h', 1),
+       ('r_2', 'media', 'b2/song.mp3', 'v_4', 1, 'h', 1), ('r_3', 'media', 'a1/My Stick/One.mp4', 'v_1', 1, 'h', 1)`,
+    `INSERT INTO library_making_files (task, source, volume, dest, hash, size, placeholder, was)
+     VALUES ('t', 'a1/My Stick/.arroxy-t/x', 'v_4', 'a1/My Stick/Two.mp4', 'h', 1, 0, NULL)`,
+    `INSERT INTO library_files (result, output, path, volume, size, hash, mtime)
+     VALUES ('r_1', 'subtitles', '../../../flatpak/doc/a1/My Stick/One.srt', 'v_4', 1, 'h', 1)`,
+    `INSERT INTO library_delivering (task, epoch, request)
+     VALUES ('t', 1, '{"to":"result","work":{"volume":"v_4","within":"a1/My Stick/.arroxy-t"},"files":[]}'), ('u', 1, 'no JSON')`,
+    `INSERT INTO library_nearby (from_volume, from_within, to_volume, to_within, except_within)
+     VALUES ('v_4', 'a1/My Stick', 'v_4', 'c3/Else/Shows', 'a1/My Stick/One.mp4')`,
+    `INSERT INTO tasks_work_folders (volume, path, made_by, moving) VALUES ('v_4', 'a1/My Stick/.arroxy-t', 'x', NULL),
+       ('v_4', 'a1/My Stick/.arroxy-u', 'x', '{"folder":"/f","to":"a1/My Stick/Shows/.arroxy-u"}'),
+       ('v_4', 'a1/My Stick/.arroxy-w', 'x', '{"folder":"/f","to":"c3/Else/.arroxy-w"}'),
+       ('v_4', 'a1/My Stick/.arroxy-x', 'x', '{"folder":"/f"}')`,
+  ]);
+  run(pickedFolders);
+  const all = (q: string) =>
+    db
+      .prepare(q)
+      .all()
+      .map((r) => Object.values(r));
+  const on = new Map(all("SELECT key, mount FROM host_volumes") as Array<[string, string]>);
+  expect(on.size).toBe(4);
+  const place = ([key, at]: ReadonlyArray<unknown>) =>
+    at === null ? null : [on.get(key as string), at];
+  const stick = "/run/flatpak/doc/a1/My Stick";
+  expect(all("SELECT volume, path FROM library_files ORDER BY rowid").map(place)).toEqual([
+    [stick, "Shows/One.mp4"],
+    ["/run/flatpak/doc/c3/Else", "One.jpg"],
+    ["/run/flatpak/doc", "b2/song.mp3"],
+    ["/", "a1/My Stick/One.mp4"],
+    ["/run/flatpak/doc", "../../../flatpak/doc/a1/My Stick/One.srt"],
+  ]);
+  const work = "request ->> '$.work.volume', request ->> '$.work.within'";
+  expect(all(`SELECT ${work} FROM library_delivering WHERE task = 't'`).map(place)).toEqual([
+    [stick, ".arroxy-t"],
+  ]);
+  expect(
+    all(
+      "SELECT from_volume, except_within, to_volume, to_within, from_within FROM library_nearby",
+    ).flatMap((r) => [place(r), place(r.slice(2)), r[4]]),
+  ).toEqual([[stick, "One.mp4"], ["/run/flatpak/doc/c3/Else", "Shows"], ""]);
+  expect(all("SELECT volume, stem FROM library_results ORDER BY id").map(place)).toEqual([
+    [stick, "Shows/One"],
+    ["/run/flatpak/doc", "b2/song"],
+    ["/", "a1/My Stick/One"],
+  ]);
+  expect(all("SELECT root_volume, root FROM library_results ORDER BY id").map(place)).toEqual([
+    [stick, ""],
+    null,
+    null,
+  ]);
+  expect(all("SELECT volume, dest FROM library_making_files").map(place)).toEqual([
+    [stick, "Two.mp4"],
+  ]);
+  expect(all("SELECT source, was FROM library_making_files")).toEqual([[".arroxy-t/x", null]]);
+  const works = all("SELECT volume, path, moving FROM tasks_work_folders ORDER BY path");
+  expect(works.map(place)).toEqual(
+    [".arroxy-t", ".arroxy-u", ".arroxy-w", ".arroxy-x"].map((at) => [stick, at]),
+  );
+  // Of those a rename was under way for: within the folder it may be done,
+  // from one folder to another it never is.
+  expect(works.map((w) => JSON.parse((w[2] as string | null) ?? "null"))).toEqual([
+    null,
+    { folder: "/f", to: "Shows/.arroxy-u" },
+    { folder: "/f" },
+    { folder: "/f" },
+  ]);
+  expect(
+    all("SELECT volume, point FROM host_mount_points").map(([k, p]) => on.get(k as string) === p),
+  ).toEqual([true, true]);
 });

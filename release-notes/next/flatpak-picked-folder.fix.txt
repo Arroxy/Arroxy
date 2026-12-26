@@ -1,0 +1,1 @@
+In the Flatpak, files in a folder you picked no longer read as missing once their drive was away. If they stay offline with the drive back, pick the folder again, or point at the file on its download.

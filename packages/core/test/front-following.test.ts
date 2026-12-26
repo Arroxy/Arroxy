@@ -63,6 +63,7 @@ const harness = (opts: {
         volumeOf: unused,
         volumeNamed: unused,
         mountOf: unused,
+        forgotten: Effect.succeed([]),
         at: unused,
         present: unused,
         lowerNameLimit: unused,

@@ -126,6 +126,9 @@ export interface LibraryHost {
   // Where a volume is mounted now, undefined while it isn't; `fresh` reads
   // the OS's mount table again rather than a recent read of it.
   readonly mountOf: (volume: string, fresh?: boolean) => Effect.Effect<string | undefined>;
+  // The volumes that aren't mounted and that Host may not know again when they
+  // are, so only a person can say where what is on one is now (`Host.forgotten`).
+  readonly forgotten: Effect.Effect<ReadonlyArray<string>>;
   // The path `within` a volume where it is mounted now, or that path under
   // its last mount point, with its offline hold, while it isn't (`Host.at`).
   readonly at: (
@@ -4702,7 +4705,8 @@ export const makeLibrary = (
 
   // A recorded file as an act on it reads its row, and where it was: `at`,
   // under its volume's mount now, undefined while it isn't mounted;
-  // `shown`, as its result's record shows it.
+  // `shown`, as its result's record shows it; `forgot`, whether that volume is
+  // one Host may not know again (`forgotten`).
   interface Missing {
     readonly result: string;
     readonly output: string;
@@ -4718,6 +4722,7 @@ export const makeLibrary = (
     readonly changed: number;
     readonly relocated: number | null;
     readonly at: string | undefined;
+    readonly forgot?: true;
     readonly shown: string;
     readonly item_site: string;
     readonly item_id: string;
@@ -4735,6 +4740,7 @@ export const makeLibrary = (
         const [result, ...rest] = g.split("\0");
         return { result, path: rest.join("\0") };
       });
+      const forgotten = yield* host.forgotten;
       const rows = yield* sql<Omit<Missing, "at" | "shown">>`
         SELECT f.result, f.output, f.part, f.path, f.volume, f.size, f.hash, f.mtime,
           f.not_found, f.seen, f.file_id, f.changed, f.relocated, r.item_site, r.item_id
@@ -4763,7 +4769,12 @@ export const makeLibrary = (
         if (!mounts.has(r.volume)) mounts.set(r.volume, yield* host.mountOf(r.volume));
         const mount = mounts.get(r.volume);
         const at = mount === undefined ? undefined : path.join(mount, r.path);
-        out.push({ ...r, at, shown: at ?? (yield* host.at(r.volume, r.path, 0, false)).path });
+        out.push({
+          ...r,
+          at,
+          shown: at ?? (yield* host.at(r.volume, r.path, 0, false)).path,
+          ...(at === undefined && forgotten.includes(r.volume) ? { forgot: true } : {}),
+        });
       }
       return out;
     });
@@ -4951,20 +4962,25 @@ export const makeLibrary = (
   // says where it is now.
   const neverHere = (m: Missing) =>
     m.at === undefined && m.not_found === null && m.seen === null && neverRead(m);
+  // One that only a person's pick says where it is now: its drive never came
+  // back, or may not be known when it does.  No search of Arroxy's own looks for
+  // it, since that drive may only be out for a moment, and a copy of the
+  // person's elsewhere must not take its place.
+  const pickAlone = (m: Missing) => m.forgot === true || neverHere(m);
   // Whether a pick may say where `m` is.
-  const isLost = (m: Missing) => m.not_found !== null || neverHere(m);
+  const isLost = (m: Missing) => m.not_found !== null || pickAlone(m);
   // Where `m` is recorded: its place, or the one its drive's old name gives.
   const recordedAt = (m: Missing) => m.at ?? m.shown;
   // The folder a pick moved from `m`'s place, and to where, each from its
-  // volume's mount point: the file's own, or, for an old download's never
-  // seen here, the outermost whose path from there on is the same on both
+  // volume's mount point: the file's own, or, for one only a pick says of
+  // (`pickAlone`), the outermost whose path from there on is the same on both
   // drives, up to the drive itself, so one pick brings back all of a
   // renamed drive, or one whose old name another took.
   const movedBy = (m: Missing, to: Spotted) => {
     let [from, into] = [path.dirname(m.path), path.dirname(to.within)];
     const alike = (a: string, b: string) =>
       clashKey(path.basename(a)) === clashKey(path.basename(b));
-    if (m.seen === null && neverRead(m) && alike(m.path, to.within))
+    if ((m.forgot === true || (m.seen === null && neverRead(m))) && alike(m.path, to.within))
       while (from !== "." && into !== "." && alike(from, into))
         [from, into] = [path.dirname(from), path.dirname(into)];
     return { from, into };
@@ -5413,16 +5429,24 @@ export const makeLibrary = (
                 WHERE id = ${m.result} AND volume = ${m.volume}
                   AND stem = ${path.join(path.dirname(m.path), path.basename(m.path, path.extname(m.path)))}`;
             }
-            // What a result brought back leaves on the drive that never came
-            // back has lost its place (`lostPlace`), on the new one: it would
+            // What a result brought back leaves on the drive only a pick speaks
+            // for has lost its place (`lostPlace`), on the new one: it would
             // read offline for good, and Remove refuses such a result, but a
-            // file there now that isn't known to be it is the user's.
+            // file there now that isn't known to be it is the user's.  Where
+            // that drive may only be out for a moment, not before every media
+            // file has left it: the others stay offline there, with their extras.
             for (const { m, to } of landed)
-              if (isMedia(m) && neverHere(m)) {
+              if (isMedia(m) && pickAlone(m)) {
                 yield* sql`UPDATE library_files
-                SET volume = ${to.volume}, not_found = ${at}, seen = ${at}, file_id = NULL
-                WHERE result = ${m.result} AND volume = ${m.volume}
-                  AND seen IS NULL AND not_found IS NULL`;
+                  SET volume = ${to.volume}, not_found = ifnull(not_found, ${at}),
+                    seen = ifnull(seen, ${at}), file_id = NULL
+                  WHERE result = ${m.result} AND volume = ${m.volume}
+                    AND ${
+                      m.forgot === true
+                        ? sql`NOT EXISTS (SELECT 1 FROM library_files k WHERE k.result = ${m.result}
+                        AND k.volume = ${m.volume} AND k.output = 'media')`
+                        : sql`seen IS NULL AND not_found IS NULL`
+                    }`;
                 // The result's own place goes with it, whichever of its media
                 // files the pick was.
                 yield* sql`UPDATE library_results SET volume = ${to.volume},
@@ -5460,10 +5484,10 @@ export const makeLibrary = (
   // extras are to be found beside them, and the lists to write again.
   const besideDue = new Set<Relocation>();
   const listsDue = new Map<string, ItemKey>();
-  // The other files of the result `media` brings back from a drive that
-  // never came back (`neverHere`), each where it would be beside it, taken
-  // only at its own size, which with its name and place is all that is known
-  // of it, and never one that may be another result's (`anothers`); none in
+  // The other files of the result `media` brings back from a drive only a
+  // pick speaks for (`pickAlone`), each where it would be beside it, taken
+  // only at its own size and hash, or its size alone where its hash was never
+  // read, then never one that may be another result's (`anothers`); none in
   // `rs`.
   const companionsOf = (
     media: Relocation,
@@ -5474,7 +5498,7 @@ export const makeLibrary = (
     Effect.gen(function* () {
       const out: Array<Relocation> = [];
       for (const e of yield* rowsOf([media.m.result], { every: true })) {
-        if (!neverHere(e) || e.volume !== media.m.volume) continue;
+        if (!pickAlone(e) || e.volume !== media.m.volume) continue;
         if (rs.some((r) => r.m.result === e.result && r.m.path === e.path)) continue;
         const rel =
           (isMedia(e) ? undefined : besideAt(media, e)) ??
@@ -5485,7 +5509,9 @@ export const makeLibrary = (
           continue;
         const to = spottedAt(at, yield* host.volumeOf(at), st.success);
         if (to.volume !== media.to.volume || (yield* recorded)(to, e)) continue;
-        if (yield* anothers(e, to)) continue;
+        if (neverRead(e) && (yield* anothers(e, to))) continue;
+        if (!neverRead(e) && Option.getOrUndefined(yield* Effect.option(disk.hash(at))) !== e.hash)
+          continue;
         out.push({ m: e, to, by: "pick", changed: false, beside: media });
       }
       return out;
@@ -5503,7 +5529,7 @@ export const makeLibrary = (
       return then;
     });
   // Writes each relocation, then the extras found beside each media
-  // file's that landed (`writeBeside`); one from a drive that never came back
+  // file's that landed (`writeBeside`); one only a pick speaks for (`pickAlone`)
   // is written with the rest of its result's files (`companionsOf`).
   // Answers as `writeRelocations`.
   const writeWithBeside = (rs: ReadonlyArray<Relocation>) =>
@@ -5512,7 +5538,7 @@ export const makeLibrary = (
       // Read once a pass, and only by one that finds a file beside.
       const before = yield* Effect.cached(recordedNow);
       const along = yield* Effect.forEach(rs, (r) =>
-        isMedia(r.m) && neverHere(r.m) ? companionsOf(r, rs, before, anothers) : Effect.succeed([]),
+        isMedia(r.m) && pickAlone(r.m) ? companionsOf(r, rs, before, anothers) : Effect.succeed([]),
       );
       const first = yield* writeRelocations([...rs, ...along.flat()]);
       const then = yield* writeBeside(first.landed);
@@ -5787,15 +5813,16 @@ export const makeLibrary = (
     readonly to_within: string;
     readonly except_within: string;
   }
-  const holdsNeverHere = (volume: string) =>
-    Effect.map(
-      sql`SELECT 1 FROM library_files WHERE volume = ${volume} AND seen IS NULL
-        AND not_found IS NULL AND hash = '' LIMIT 1`,
-      (rows) => rows.length > 0,
-    );
+  const holdsPickAlone = (volume: string) =>
+    Effect.gen(function* () {
+      if ((yield* host.forgotten).includes(volume)) return true;
+      const rows = yield* sql`SELECT 1 FROM library_files WHERE volume = ${volume}
+        AND seen IS NULL AND not_found IS NULL AND hash = '' LIMIT 1`;
+      return rows.length > 0;
+    });
   // The recorded asks for the files nearby a pick whose volumes are mounted
-  // now, those on `volumes` only when given; from a drive that never came
-  // back, those whose new one is.
+  // now, those on `volumes` only when given; from a drive only a pick speaks
+  // for, those whose new one is.
   const nearbyAsks = (volumes?: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const asks: Array<SearchAsk> = [];
@@ -5809,7 +5836,7 @@ export const makeLibrary = (
         // The drive a pick brought back under another name stays away.
         const away = (yield* host.mountOf(row.from_volume)) === undefined;
         const mt = yield* host.mountOf(row.to_volume);
-        if (mt === undefined || (away && !(yield* holdsNeverHere(row.from_volume)))) continue;
+        if (mt === undefined || (away && !(yield* holdsPickAlone(row.from_volume)))) continue;
         const mf = (yield* host.at(row.from_volume, "", 0, false)).path;
         asks.push({
           _tag: "nearby",
@@ -6033,7 +6060,7 @@ export const makeLibrary = (
       const out: Array<Relocation> = [];
       for (const m of yield* rowsOf(results, { every: true, gone })) {
         const was = recordedAt(m);
-        if (!isMedia(m) || !isLost(m) || (m.at === undefined && !neverHere(m))) continue;
+        if (!isMedia(m) || !isLost(m) || (m.at === undefined && !pickAlone(m))) continue;
         if (m.volume !== except.volume || was === except.at || !isWithin(was, from)) continue;
         const at = path.join(to, path.relative(from, was));
         const st = yield* Effect.result(disk.stat(at));
@@ -6064,8 +6091,8 @@ export const makeLibrary = (
   // checked first.  Without `file`, a search now for its missing media
   // files, the names in every look-in folder read again, then, for one not
   // found so, every file.  With one, resolved as a folder choice is, the user's pick (`pickFor`) for its main missing
-  // media file, or, with none missing, for one whose drive never came back
-  // (`neverHere`), or one Arroxy relocated, so a wrong relocation is
+  // media file, or, with none missing, for one only a pick speaks for
+  // (`pickAlone`), or one Arroxy relocated, so a wrong relocation is
   // undone; but for the one of the result's files whose contents it holds,
   // such as another chapter; the pick's folder unless a look-in folder
   // holds it; and, once the pick is written, the files nearby, which the
@@ -6164,10 +6191,10 @@ export const makeLibrary = (
             of.find((f) => clashKey(path.basename(f.path)) === name) ?? of[0];
           let m =
             pickOf(decidingOf(missing)) ??
-            pickOf(decidingOf(media.filter(neverHere))) ??
+            pickOf(decidingOf(media.filter(pickAlone))) ??
             pickOf(decidingOf(media.filter((f) => f.relocated !== null)));
           if (m === undefined) return [];
-          if (m.at === undefined && !neverHere(m)) {
+          if (m.at === undefined && !pickAlone(m)) {
             not(m, "offline");
             return [];
           }
@@ -6192,13 +6219,12 @@ export const makeLibrary = (
           const held = media.filter((f) => f.hash === hash);
           if (held.length > 0) {
             const meant =
-              pickOf(held.filter((f) => f.not_found !== null || neverHere(f))) ??
-              pickOf(held.filter((f) => f.relocated !== null));
+              pickOf(held.filter(isLost)) ?? pickOf(held.filter((f) => f.relocated !== null));
             const q =
               meant === undefined
                 ? undefined
                 : yield* pickFor(meant, path.normalize(picked), recorded, hash);
-            if (meant !== undefined && meant.at === undefined && !neverHere(meant)) {
+            if (meant !== undefined && meant.at === undefined && !pickAlone(meant)) {
               not(meant, "offline");
               return [];
             }
@@ -9152,6 +9178,7 @@ export const makeLibrary = (
             ? undefined
             : (media?.arrived as { readonly duration?: number } | undefined)?.duration;
         const fileEnd = seconds ? Math.round(seconds * 1000) : Number.POSITIVE_INFINITY;
+        const forgotten = v.files.some((f) => f.state === "offline") ? yield* host.forgotten : [];
         return {
           _tag: "result",
           ref,
@@ -9161,8 +9188,8 @@ export const makeLibrary = (
           // Open while its file is where Arroxy put it (`mayOpen`); Find it, by a
           // search or a file the user points at, while a media file it
           // recorded isn't, and the pick alone once one was relocated, so
-          // a wrong relocation is undone, or while its drive never came
-          // back under its name (`neverHere`); and Remove until it is removed.
+          // a wrong relocation is undone, or while only a pick can say where
+          // it is (`pickAlone`); and Remove until it is removed.
           actions:
             v.state === "deleted"
               ? []
@@ -9184,9 +9211,10 @@ export const makeLibrary = (
                             f.output === "media" &&
                             (f.relocated !== undefined ||
                               (f.state === "offline" &&
-                                f.seen === undefined &&
-                                f.notFoundSince === undefined &&
-                                f.hash === "")),
+                                (forgotten.includes(f.volume) ||
+                                  (f.seen === undefined &&
+                                    f.notFoundSince === undefined &&
+                                    f.hash === "")))),
                         )
                       ? findIt(ref).slice(1)
                       : []),

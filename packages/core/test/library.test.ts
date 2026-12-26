@@ -35,6 +35,8 @@ import { openFresh } from "./fresh.ts";
 const usbVolumes = (usb: string) => {
   const state = {
     mounted: true,
+    // Host wouldn't know the volume again (`Host.forgotten`).
+    forgotten: false,
     at: usb,
     limit: undefined as number | undefined,
     // A link outside the volume to a folder on it.
@@ -108,6 +110,7 @@ const usbVolumes = (usb: string) => {
         if (fresh === true) afterFresh.shift()?.();
         return at;
       }),
+    forgotten: Effect.sync(() => (state.forgotten ? ["mount:usb"] : [])),
     // As Host's `at`: the path where the volume is mounted, else the hold of
     // its path under the last mount point.
     at: (key: string, within: string, since: number) =>
@@ -3088,6 +3091,52 @@ it.effect(
       fs.rmSync(own.files[0]!.path);
       expect(yield* s.library.locate(own.result, undefined, false)).toMatchObject({
         files: [{ _tag: "not_located", why: "folder_offline" }],
+      });
+    }),
+);
+
+// Bug: a folder picked in the Flatpak whose stick came back as another device
+// is another folder once it is picked again, and a desktop that tells no more
+// of it left what was saved there out of reach.  A search of Arroxy's own that
+// looked for it took a person's copy for it while the stick was only out, which
+// Remove would then trash.
+it.effect(
+  "files on a drive Host may not know again are never taken for a copy found elsewhere, and one pick brings back all that are in the folder as it is now",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const saved: Array<{ result: string; file: string }> = [];
+      for (const [task, title] of [
+        ["t1", "One"],
+        ["t2", "Two"],
+      ] as const) {
+        const item = { site: "fake", id: task, link: `https://fake.test/${task}` };
+        yield* s.library.begin(s.making(task, { item }), 1);
+        const d = yield* s.deliver(task, title, big(title));
+        saved.push({ result: d.result, file: path.relative(s.folder, d.files[0]!.path) });
+      }
+      const [one, two] = saved as [(typeof saved)[0], (typeof saved)[0]];
+      const copies = path.join(s.dir, "Copies");
+      fs.cpSync(s.folder, copies, { recursive: true });
+      s.usb.state.mounted = false;
+      s.usb.state.forgotten = true;
+      s.lookIn.folders = [copies];
+      yield* s.library.locate(one.result, undefined, false);
+      const offline = yield* s.library.resultRecord(one.result);
+      expect(offline).toMatchObject({ state: "offline" });
+      expect((offline!["actions"] as ReadonlyArray<Rec>).map((a) => a["code"])).toContain(
+        "pick_result_file",
+      );
+      const now = path.join(copies, one.file);
+      expect(yield* s.library.locate(one.result, now, false)).toMatchObject({
+        files: [
+          { _tag: "relocated", to: now, by: "hash" },
+          { _tag: "relocated", to: path.join(copies, two.file), by: "hash" },
+        ],
+      });
+      expect(yield* s.library.resultRecord(two.result)).toMatchObject({
+        state: "present",
+        files: [{ path: path.join(copies, two.file) }],
       });
     }),
 );

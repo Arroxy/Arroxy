@@ -122,6 +122,7 @@ import {
   shippedNotes,
   unreadNotes,
 } from "./release-notes.ts";
+import { isDocument, pickedId, pickedLook, unopened } from "./documents.ts";
 import { randomId } from "./ids.ts";
 import { releaseNotesPage, type UpdateCheck } from "./update.ts";
 import {
@@ -1734,7 +1735,11 @@ export const makeHost = (
   const past: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
   const platform = process.platform;
   const volumes = volumeStore(options.sql);
-  const readTable = options.mounts ?? readMounts(platform);
+  const osTable = options.mounts ?? readMounts(platform);
+  const readTable =
+    options.sandboxed === true
+      ? Effect.flatMap(osTable, pickedLook({ ...pathOps, noAnswer: NO_ANSWER_MS }))
+      : osTable;
   const mountParents = [...osMountParents, ...(options.mountParents ?? [])];
 
   // Each change Host sees: the mount table changed, or a volume that gave
@@ -2008,7 +2013,8 @@ export const makeHost = (
         id = yield* readId(m);
         if (id !== undefined) ids.set(k, { id, point: m.point });
       }
-      return id === undefined ? { point: m.point } : { point: m.point, id };
+      if (id === undefined) return { point: m.point };
+      return isDocument(m) ? { point: m.point, id, ofPlace: true } : { point: m.point, id };
     });
 
   // The volumes Host recorded that are mounted now, by mount point: the
@@ -2083,7 +2089,7 @@ export const makeHost = (
   // OS lists that mount; `hung` when its volume didn't answer.
   const locate = (p: string) =>
     Effect.gen(function* () {
-      const mounts = yield* mountTable();
+      let mounts = yield* mountTable();
       const abs = path.resolve(p);
       const found = yield* quietly(raw.resolve(abs));
       const { existing, real } = Option.isSome(found)
@@ -2091,7 +2097,13 @@ export const makeHost = (
         : { existing: undefined, real: abs };
       if (existing !== undefined && Option.isSome(found))
         reals.set(realKey(existing), found.value.resolved);
-      const here = mountAt(real, mounts, platform);
+      let here = mountAt(real, mounts, platform);
+      // The table may be from before the person picked this folder.
+      if (options.sandboxed === true && unopened(real, here)) {
+        yield* freshTable;
+        mounts = yield* mountTable();
+        here = mountAt(real, mounts, platform);
+      }
       return {
         abs,
         hung: Option.isNone(found),
@@ -2149,6 +2161,8 @@ export const makeHost = (
   // Whether the volume of a located folder isn't there.  It gave no answer.
   // Or the folder is under a point a volume was seen mounted at, which
   // nothing holds now: that volume is away, wherever `follow` says it is.
+  // Or it is in a picked folder that doesn't open (`unopened`), one never
+  // seen open included.
   // Or it is a drive's root that isn't there (Windows) while the OS lists
   // the drive or a volume was seen there.
   const goneAt = (l: {
@@ -2159,7 +2173,7 @@ export const makeHost = (
     readonly listed: boolean;
   }) =>
     Effect.gen(function* () {
-      if (l.hung) return true;
+      if (l.hung || (options.sandboxed === true && unopened(l.real, l.here))) return true;
       const points = yield* volumes.points;
       if (vacated(l.real, l.here, points.keys(), platform) !== undefined) return true;
       return l.existing === undefined && (l.listed || points.has(l.here.point));
@@ -2911,6 +2925,18 @@ export const makeHost = (
       });
       return { begin, silent: Effect.andThen(begin, say), over };
     },
+    // The recorded volumes that aren't mounted and may not be known again when
+    // they are: the folders picked in the Flatpak that don't open.  Picked again
+    // one is known only by the same path and drive (`pickedId`), so not once it
+    // was renamed or its stick got another name, and never where the portal
+    // tells no path.
+    forgotten: Effect.gen(function* () {
+      if (options.sandboxed !== true) return [];
+      const mounts = yield* mountTable();
+      return [...(yield* volumes.all).values()]
+        .filter((v) => unopened(v.mount, mountAt(v.mount, mounts, platform)))
+        .map((v) => v.key);
+    }),
 
     // Whether a volume Host recorded is mounted now.
     mounted: (key: string): Effect.Effect<boolean> =>
@@ -4332,8 +4358,9 @@ const shareKeyOf = (m: Mount): string | undefined => {
 
 // A local mount's filesystem ID as the OS keeps it, or undefined
 // where Host can't read one: macOS's VolumeUUID, Linux's UUID with the
-// folder of it mounted there unless that is its root, Windows' volume
-// serial, read through Host's guarded `files`.
+// folder of it mounted there unless that is its root, Windows' volume serial,
+// read through Host's guarded `files`; in the Flatpak, what a picked folder is
+// known by (documents.ts).
 const readFsId = (
   m: Mount,
   platform: NodeJS.Platform,
@@ -4344,6 +4371,7 @@ const readFsId = (
       Effect.orElseSucceed(toolOutput("/usr/sbin/diskutil", ["info", "-plist", m.point]), () => ""),
       (out) => /<key>VolumeUUID<\/key>\s*<string>([^<]+)<\/string>/.exec(out)?.[1],
     );
+  if (isDocument(m)) return pickedId(m, files);
   if (platform === "linux") return linuxFsId(m);
   if (platform === "win32")
     return Effect.map(
@@ -4505,9 +4533,12 @@ export interface Seen {
   readonly point: string;
   readonly share?: string;
   readonly id?: string;
+  // Only one folder ever opens at this point, as at a document of the Flatpak's
+  // portal, so the volume last mounted there is this one, whatever its ID.
+  readonly ofPlace?: boolean;
 }
 // A volume as Host keeps it: what it matches a mounted filesystem by.
-export interface VolumeRow extends Volume, Omit<Seen, "point"> {
+export interface VolumeRow extends Volume, Omit<Seen, "point" | "ofPlace"> {
   readonly seenAt: Micros;
 }
 // The `seenAt` of a volume a file names that Host never saw mounted.
@@ -4516,8 +4547,9 @@ const NEVER_SEEN = 0;
 // Which volume each mounted filesystem of one read of the table is:
 // a share's by its share, or else the one only named at its point
 // (`volumeNamed`), which takes its share; else the one with its filesystem ID last mounted
-// at its point, then the one with its ID seen most lately; else, by its
-// point, the one last mounted there with no share, which, having no ID
+// at its point, then, where only one folder opens (`ofPlace`), the one last
+// mounted there, which takes this ID, then the one with its ID seen most
+// lately; else, by its point, the one last mounted there with no share, which, having no ID
 // yet, takes this one's.  A volume is taken by at most one local mount of
 // the read, so of two disks with one ID (a clone) the one at the volume's
 // last point keeps it, and another disk at an old point never takes the
@@ -4540,7 +4572,7 @@ export const matchMounts = (
     if (r.share === undefined) taken.add(r.key);
     out.set(s.point, {
       key: r.key,
-      ...(s.id !== undefined && r.id === undefined ? { id: s.id } : {}),
+      ...(s.id !== undefined && (r.id === undefined || s.ofPlace === true) ? { id: s.id } : {}),
       ...(s.share !== undefined && r.share === undefined ? { share: s.share } : {}),
     });
   };
@@ -4559,6 +4591,12 @@ export const matchMounts = (
       take(
         s,
         all.find((r) => free(r) && r.id === s.id && r.mount === s.point),
+      );
+  for (const s of seen)
+    if (s.ofPlace === true)
+      take(
+        s,
+        all.find((r) => free(r) && r.mount === s.point),
       );
   for (const s of seen)
     if (s.id !== undefined)
@@ -4699,7 +4737,7 @@ const volumeStore = (sql?: SqlClient.SqlClient) => {
         for (const [point, m] of found) {
           keys.set(point, m.key);
           const v = s.rows.get(m.key)!;
-          if (v.mount !== point || m.id !== undefined || m.share !== undefined)
+          if (v.mount !== point || (m.id !== undefined && m.id !== v.id) || m.share !== undefined)
             put(s, {
               ...v,
               mount: point,

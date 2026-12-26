@@ -66,6 +66,7 @@ import { movedWork } from "./migrations/moved-work.ts";
 import { offers } from "./migrations/offers.ts";
 import { offersWords } from "./migrations/offers-words.ts";
 import { oldFiles } from "./migrations/old-files.ts";
+import { pickedFolders } from "./migrations/picked-folders.ts";
 import { removedShown } from "./migrations/removed-shown.ts";
 import { reportsWords } from "./migrations/reports-words.ts";
 import { second } from "./migrations/second.ts";
@@ -120,6 +121,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   removedShown,
   movedWork,
   offersWords,
+  pickedFolders,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

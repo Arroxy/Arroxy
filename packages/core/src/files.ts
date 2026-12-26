@@ -873,6 +873,15 @@ export const makeFiles = (
           return undefined;
         }
       }),
+    // The bytes the drive a folder is on holds in all, free or not; undefined
+    // where it doesn't say.  Unchecked.
+    driveSize: (dir: string): Effect.Effect<number | undefined, unknown> =>
+      on(dir, () =>
+        fs.promises.statfs(dir).then(
+          (s) => s.blocks * s.bsize || undefined,
+          () => undefined,
+        ),
+      ),
     // `resolvePath`, guarded on the path as given.  Unchecked.
     resolve: (abs: string) => on(abs, () => resolvePath(abs)),
     // `p` with its links resolved, as the OS spells it.

@@ -440,6 +440,69 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
     }),
   );
 
+  // Bug: once its stick had been away, a finished file in a folder picked in
+  // the Flatpak said "Files missing", though it lay whole on the stick.
+  // The documents as a real portal shows them (xdg-desktop-portal 1.21.1,
+  // 2026-12-25): empty while the drive is away and after it is back as another
+  // device, and a new one when the folder is picked again.
+  it.effect(
+    "in the Flatpak, a folder picked in the system's dialog is offline while it doesn't open, and is the same drive, with its files and the settings that name it, once it opens or is picked again",
+    () =>
+      Effect.gen(function* () {
+        const portal = path.join(tmp(), "doc");
+        const pick = (document: string) => {
+          const folder = path.join(portal, document, "Stick");
+          fs.mkdirSync(folder, { recursive: true });
+          fs.writeFileSync(path.join(folder, "song.mp3"), "song");
+          return folder;
+        };
+        let size = 64;
+        const drive = () =>
+          makeHost(() => Effect.void, undefined, {
+            mounts: Effect.succeed([
+              { point: "/", type: "tmpfs", source: "tmpfs" },
+              { point: portal, type: "fuse.portal", source: "portal" },
+            ]),
+            fsId: (m) =>
+              Effect.succeed(m.type === "document" ? `picked:${size}:/media/me/Stick` : undefined),
+            sandboxed: true,
+          });
+        const first = pick("a1");
+        const host = drive();
+        const key = readyKey(yield* host.folderState(first, 0));
+
+        // Its drive holds more now, as a pool's total does by itself.
+        fs.renameSync(path.dirname(first), `${path.dirname(first)}-away`);
+        yield* later;
+        yield* host.folderState(first, 0);
+        size = 90;
+        fs.renameSync(`${path.dirname(first)}-away`, path.dirname(first));
+        yield* later;
+        expect(readyKey(yield* host.folderState(first, 0))).toBe(key);
+
+        fs.rmSync(first, { recursive: true });
+        yield* later;
+        const older = drive();
+        for (const h of [host, older]) {
+          expect(yield* h.present(path.join(first, "song.mp3"))).toBe("offline");
+          expect(yield* h.folderState(first, 0)).toMatchObject({
+            _tag: "hold",
+            hold: { code: "folder_offline" },
+          });
+        }
+        expect(yield* host.mounted(key)).toBe(false);
+
+        // Picked again, and used before the table is due to be read again.
+        const again = pick("b2");
+        expect(readyKey(yield* host.folderState(again, 0))).toBe(key);
+        expect(yield* host.at(key, "song.mp3", 0)).toEqual({
+          _tag: "mounted",
+          path: path.join(again, "song.mp3"),
+        });
+        expect(yield* host.follow(path.join(first, "Music"))).toBe(path.join(again, "Music"));
+      }),
+  );
+
   // Bug: a folder on a network share or under an automounter was read with
   // synchronous calls, so a share that stopped answering hung the core.
   // Bug: only a path Host knew to be on a share was watched, so a drive
