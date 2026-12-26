@@ -34,7 +34,12 @@ const AccessAction = Schema.Literals(["get_access", "confirm_at_site"]);
 
 /** Explore's page, as the toolbar shows it. */
 export type ExploreState = {
-  /** "" until the page has opened somewhere. */
+  /**
+   * The page's address, and what Download takes; "" until it has opened
+   * somewhere.  One the person asked the window for, such as an address typed
+   * or Back, counts from the moment they ask, while the page before it still
+   * shows; a link on the page counts once it opens.
+   */
   readonly url: string;
   readonly canBack: boolean;
   readonly canForward: boolean;

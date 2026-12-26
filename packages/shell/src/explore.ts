@@ -256,6 +256,8 @@ export const explore = (opts: {
   let view: WebContentsView | undefined;
   let attached: BrowserWindow | undefined;
   let placed: Bounds | undefined;
+  // The address on its way that the person asked for, until its page opens or it ends in none.
+  let asked: string | undefined;
   let signingIn:
     | {
         readonly site: string;
@@ -282,7 +284,7 @@ export const explore = (opts: {
     const wc = view?.webContents;
     const problem = routeProblem ?? pageProblem ?? (adBlock ? adProblem : undefined);
     return {
-      url: wc?.getURL() || kept.url || "",
+      url: asked ?? (wc?.getURL() || kept.url || ""),
       canBack: wc?.navigationHistory.canGoBack() ?? false,
       canForward: wc?.navigationHistory.canGoForward() ?? false,
       loading: wc?.isLoading() ?? false,
@@ -725,6 +727,8 @@ export const explore = (opts: {
     guard(wc);
     layer.watch(wc);
     wc.on("did-start-navigation", (d) => {
+      // One that no frame began is the window's, or the person's own way back.
+      if (d.isMainFrame && !d.isSameDocument) asked = d.initiator ? undefined : d.url;
       if (d.isMainFrame && !d.isSameDocument && pageProblem !== undefined) {
         pageProblem = undefined;
         tell();
@@ -743,8 +747,13 @@ export const explore = (opts: {
       tell();
     });
     wc.on("did-start-loading", tell);
-    wc.on("did-stop-loading", tell);
+    wc.on("did-stop-loading", () => {
+      // One that opened no page, such as a file's.
+      asked = undefined;
+      tell();
+    });
     wc.on("did-navigate", () => {
+      asked = undefined;
       // Chromium keeps zoom per host: each host Explore reaches gets its zoom.
       wc.setZoomFactor(pageZoom / 100);
       // The page before it may have stopped as this one was on its way.
@@ -821,6 +830,8 @@ export const explore = (opts: {
   const load = (url: string, by?: "person") => {
     const first = opening === undefined;
     opening = { url, by };
+    asked = url;
+    tell();
     if (first)
       void Promise.all([routeReady, looking])
         .then(() => cleared)
@@ -869,6 +880,7 @@ export const explore = (opts: {
   const closePages = async () => {
     if (view !== undefined) attached?.contentView.removeChildView(view);
     view = undefined;
+    asked = undefined;
     signingIn = undefined;
     pageProblem = undefined;
     const closed = [...pages].map(

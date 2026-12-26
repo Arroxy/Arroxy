@@ -731,6 +731,71 @@ it("a download a page in Explore starts on a click becomes Arroxy's download of 
   await expect.poll(adds, slow).toContain("/own.zip");
 });
 
+// What Download takes. A page's own link doesn't count before it opens, since
+// the address would then name a page that isn't there over one that is.
+it("the address of Explore is the one the person asked for while the page before it still shows, and the page's again when that opens none; a link on the page counts once it opens", async () => {
+  const { scenario, app, page } = await open("held-step");
+  const held: Array<() => void> = [];
+  const later =
+    (answer: http.RequestListener): http.RequestListener =>
+    (req, res) =>
+      void held.push(() => answer(req, res));
+  const site = await siteOf(scenario, {
+    "/": html("one"),
+    "/slow": later(html("two")),
+    "/none": later((_req, res) => void res.writeHead(204).end()),
+  });
+  const url = async () => ((await explore(page, "state")) as { readonly url: string }).url;
+  // What the page's own address is, whatever the shell says.
+  const shown = async (at: string) => {
+    await expect
+      .poll(
+        () =>
+          app.evaluate(
+            ({ webContents }, u) =>
+              webContents
+                .getAllWebContents()
+                .filter((w) => w.getURL() === u)
+                .map((w) => w.executeJavaScript("location.href"))[0],
+            at,
+          ),
+        slow,
+      )
+      .toBe(at);
+  };
+  const answer = async () => {
+    await expect.poll(() => held.length, slow).toBe(1);
+    held.shift()!();
+  };
+  const go = (path: string) => explore(page, "do", { _tag: "go", url: `${site}${path}` });
+  await explore(page, "place", { _tag: "show", bounds, home: `${site}/` });
+  await shown(`${site}/`);
+
+  await go("/slow");
+  expect(await url()).toBe(`${site}/slow`);
+  await answer();
+  await shown(`${site}/slow`);
+
+  await go("/none");
+  expect(await url()).toBe(`${site}/none`);
+  await answer();
+  await expect.poll(url, slow).toBe(`${site}/slow`);
+
+  await app.evaluate(
+    ({ webContents }, u) =>
+      void webContents
+        .getAllWebContents()
+        .find((w) => w.getURL() === u)!
+        .executeJavaScript("location.href = '/slow?link'"),
+    `${site}/slow`,
+  );
+  await expect.poll(() => held.length, slow).toBe(1);
+  expect(await url()).toBe(`${site}/slow`);
+  await answer();
+  await shown(`${site}/slow?link`);
+  expect(await url()).toBe(`${site}/slow?link`);
+});
+
 // Modeled on "Sign in with …": the site opens its window a moment after the
 // click, and the window answers the page that opened it.
 it("a site's sign-in window opens in Explore after a click alone, one opened empty and sent to its page later too, answers its page, and is a window of Arroxy's own with the site in its title", async () => {
