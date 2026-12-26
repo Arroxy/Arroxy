@@ -3149,13 +3149,15 @@ export const makeTasks = (
   // two that hold different data each keep their own.  Each download's record
   // asks the same of its add, whose row holds every link it was given and
   // whose pause may hold every one of its downloads, so a paste of thousands
-  // read a record at a time would cost their square.
+  // read a record at a time would cost their square.  So is it with a tool's
+  // failures (`failedBy`), which each of them names in its own fixes.
   interface AskedOfAdds {
     readonly rows: Map<string, AddRow | undefined>;
     readonly held: Map<string, HeldByAdd>;
+    readonly failedBy: Map<string, ToolFailures>;
   }
   let askedOfAdds = new WeakMap<object, AskedOfAdds>();
-  // `ask`'s answer about add `key`, kept in `kept` for every snapshot of the
+  // `ask`'s answer about add or tool `key`, kept in `kept` for every snapshot of the
   // same data.  Outside a snapshot it asks each time, since a write's own
   // transaction may have changed it.  `ask` reads the database alone, and
   // `key` alone says what it asks.
@@ -3169,7 +3171,7 @@ export const makeTasks = (
       if (data === undefined) return yield* ask;
       let asked = askedOfAdds.get(data);
       if (asked === undefined) {
-        asked = { rows: new Map(), held: new Map() };
+        asked = { rows: new Map(), held: new Map(), failedBy: new Map() };
         askedOfAdds.set(data, asked);
       }
       letGo.refresh();
@@ -13424,8 +13426,8 @@ export const makeTasks = (
     )
       return undefined;
     return Effect.map(
-      toolFailedBy(first.about),
-      (set) => `${first.about}:${set.length}${set.some(remakes) ? "+remake" : ""}`,
+      failuresOf(first.about),
+      (set) => `${first.about}:${set.ids.size}${set.remakes ? "+remake" : ""}`,
     );
   };
   // A set named by one trouble (`where.trouble`), as a trouble's count on
@@ -18586,6 +18588,20 @@ export const makeTasks = (
         .pipe(Effect.orDie),
       (rows) => rows.filter((t) => aboutOf(parse(t.failure_params)).about === tool),
     );
+  // Their ids, and whether an action's remake is among them.
+  interface ToolFailures {
+    readonly ids: ReadonlySet<string>;
+    readonly remakes: boolean;
+  }
+  const failuresOf = (tool: string) =>
+    keptPerData(
+      (asked) => asked.failedBy,
+      tool,
+      Effect.map(toolFailedBy(tool), (held): ToolFailures => ({
+        ids: new Set(held.map((t) => t.id)),
+        remakes: held.some(remakes),
+      })),
+    );
   // Fix `a`'s set of a tool's failures, for a tool fix: the tasks it holds,
   // and the positions in `a`'s batch whose set holds an action's remake,
   // which its Retry runs again (`DeleteFacts`): its second, when the tool
@@ -18593,12 +18609,9 @@ export const makeTasks = (
   const toolSetOf = (a: Obj) =>
     Effect.gen(function* () {
       if (!toolFixes.has(String(a["code"])))
-        return { ids: new Set<string>(), remaking: new Set<number>() };
-      const held = yield* toolFailedBy(String((a["params"] as Obj | undefined)?.["tool"]));
-      return {
-        ids: new Set(held.map((t) => t.id)),
-        remaking: new Set(held.some(remakes) ? [toolSetAt] : []),
-      };
+        return { ids: new Set<string>() as ReadonlySet<string>, remaking: new Set<number>() };
+      const held = yield* failuresOf(String((a["params"] as Obj | undefined)?.["tool"]));
+      return { ids: held.ids, remaking: new Set(held.remakes ? [toolSetAt] : []) };
     });
   // Fix `a` sent as `call`: its marks (`deletesMarkOver`) and `count`,
   // how many tasks it reaches: `named`, the tasks its batch names apart
@@ -18607,7 +18620,8 @@ export const makeTasks = (
   // a remake again.
   const fixMarks = (a: Obj, call: Obj, named: Iterable<string>, remaking: Iterable<number>) =>
     Effect.map(toolSetOf(a), (set) => {
-      const count = new Set([...named, ...set.ids]).size;
+      const apart = new Set([...named].filter((id) => !set.ids.has(id)));
+      const count = set.ids.size + apart.size;
       return {
         count,
         marks: deletesMarkOver(call, count, {
