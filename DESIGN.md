@@ -961,6 +961,7 @@ What is itself a colour, such as an accent to pick, keeps its own.
 **Scrollbars and other native parts stay native**, in the theme's `color-scheme`: their shape and size are the system's.
 Only a scrollbar's colours are ours, and not on macOS, whose scrollbars float over the page: a `field` thumb, which is 3:1 on every theme's page, on no track of its own.
 Linux drew the track as a grey strip beside a dark page, and it would stand out more beside a coloured one.
+On glass, a scrollbar that lies on the light or the sky itself has a panel's ground for its track: over Aurora's dark water the thumb was as dark as the sea. One inside a pane has that pane's ground already.
 
 ## Motion
 

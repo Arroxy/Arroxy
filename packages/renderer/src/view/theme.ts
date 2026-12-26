@@ -76,7 +76,12 @@ export const rememberShown = (shown: Shown) => {
 };
 
 // A scrollbar takes the theme's colours; macOS's floats over the page and stays its own.
-const scrollbars = platform === "mac" ? "" : ":root{scrollbar-color:var(--field) transparent}";
+// On glass, one that lies on the light or the sky itself has a pane's ground for its track.
+const scrollbars =
+  platform === "mac"
+    ? ""
+    : ":root,:root[data-glass] [data-ground]{scrollbar-color:var(--field) transparent}" +
+      ':root[data-glass] [data-ground="window"]{scrollbar-color:var(--field) var(--glass-panel)}';
 
 const declared = (all: Readonly<Record<string, string>>) =>
   Object.entries(all)
