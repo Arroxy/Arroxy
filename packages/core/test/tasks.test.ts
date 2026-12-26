@@ -15236,6 +15236,60 @@ it.effect(
     }),
 );
 
+// Bug: a remake for one change lost what another had asked of the subtitles,
+// and a Retry after an edit of the defaults offered to remake a file for what
+// the person never chose for it.
+it.effect(
+  "making a finished file again leaves the subtitle languages it wasn't asked about on offer, and is never offered for a change of your defaults",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({
+        choices: {
+          folder: path.join(h.dir, "out"),
+          "subtitles.languages": ["en", "de"],
+          "embed.subtitles": true,
+          "embed.cover": false,
+        },
+      });
+      yield* h.probe(rich());
+      for (let i = 0; i < 2; i++) yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = (epoch: number) =>
+        h.until(id, (x) => x["state"]["_tag"] === "done" && x["epoch"] === epoch);
+      yield* done(1);
+      const offerOf = (r: Rec | undefined) =>
+        (r?.["actions"] as ReadonlyArray<Rec> | undefined)?.find((a) => a["code"] === "rework");
+      const offered = Effect.map(h.record(id), offerOf);
+      // The fake pass says nothing of the tracks a file holds, as a real one does.
+      const holdsBoth = h.sql`UPDATE library_results SET record = json_set(record, '$.embedded.subtitles',
+        json('[{"language":"en","automatic":false,"site":true},{"language":"de","automatic":false,"site":true}]'))`;
+      yield* holdsBoth;
+      // As a core before the offer recorded it.
+      yield* h.sql`UPDATE library_results SET record = json_remove(record, '$.made', '$.madeOwn')`;
+      yield* TestClock.adjust("1 minute");
+      yield* h.write(id, { choices: { "subtitles.languages": ["en"] } });
+      const said = yield* h.write(id, { choices: { "embed.tags": false } });
+      yield* send(h, offerOf(said as never)!);
+      yield* done(2);
+      yield* holdsBoth;
+      expect((yield* offered)!["call"]["batch"][0]["patch"]["choices"]).toEqual({
+        "subtitles.languages": ["en"],
+      });
+      yield* send(h, (yield* offered)!);
+      yield* done(3);
+      expect(yield* offered).toBeUndefined();
+
+      yield* TestClock.adjust("1 minute");
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "defaults" }, patch: { choices: { "embed.chapters": false } } }],
+      });
+      yield* h.write(id, { choices: { "extras.description": true }, retry: true });
+      yield* h.probe(rich());
+      yield* done(4);
+      expect(yield* offered).toBeUndefined();
+    }),
+);
+
 // A remake is a pass, which subtitles alone have none of.
 it.effect(
   "a finished subtitles-only download given another language offers no remake, which would never end",

@@ -437,6 +437,8 @@ export interface ResultRecord {
   // or last remade by its download, those set to nothing left out; absent in a
   // record from before they were kept, and in an action's copy.
   readonly made?: { readonly [choice: string]: unknown };
+  // Which of the choices a rework goes by were the download's own then.
+  readonly madeOwn?: ReadonlyArray<string>;
   // What the file's own tags said over its page's (Media's `Passed.own`);
   // absent in a record from before it was kept.
   readonly own?: SongTags;
@@ -10167,6 +10169,15 @@ export const makeLibrary = (
     // The words in `result`'s lyrics file as it is now, whoever changed it;
     // none for a result with no such file, or one that can't be read now.
     lyricsText: (result: string) => lyricsText(result),
+    // Keeps what a rework that left `result`'s file as it was made it by, as
+    // `replace` keeps it of one that remade it.
+    recordMade: (result: string, made: Pick<ResultRecord, "made" | "madeOwn">) =>
+      Effect.gen(function* () {
+        if (made.made === undefined) return;
+        yield* sql`UPDATE library_results SET record = json_set(record,
+          '$.made', json(${JSON.stringify(made.made)}),
+          '$.madeOwn', json(${JSON.stringify(made.madeOwn ?? [])})) WHERE id = ${result}`;
+      }),
     // Where that file is now.
     lyricsFile: (result: string) => lyricsFile(result),
     // Makes `lyrics` what `result` keeps of its look-up, none when they were
@@ -10659,6 +10670,7 @@ const StoredRecord = Schema.Struct({
     }),
   ),
   made: optional(Obj),
+  madeOwn: optional(Schema.Array(Str)),
   own: optional(
     Schema.Struct({
       title: optional(Str),

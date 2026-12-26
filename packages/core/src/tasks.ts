@@ -2066,8 +2066,13 @@ const setTo = (key: string, v: unknown) =>
   v == null || isNone(key, v) || (Array.isArray(v) && v.length === 0) ? undefined : v;
 // What a finished file was made with, of the choices a rework remakes it by
 // (Library's `ResultRecord`, `made`): as its run read them, never a value set
-// once their step had started.
-const fileMadeWith = (t: TaskRow, plan: Plan): Pick<ResultRecord, "made"> => {
+// once their step had started; and which of them the download's own choices
+// (`own`) give.
+const fileMadeWith = (
+  t: TaskRow,
+  plan: Plan,
+  own: ReadonlyArray<string>,
+): Pick<ResultRecord, "made" | "madeOwn"> => {
   const steps = startedSteps(t);
   const started: Obj = Object.assign({}, ...Object.values(steps));
   const made = Object.fromEntries(
@@ -2078,7 +2083,9 @@ const fileMadeWith = (t: TaskRow, plan: Plan): Pick<ResultRecord, "made"> => {
         : [];
     }),
   );
-  return nonEmpty(made) === undefined ? {} : { made };
+  return nonEmpty(made) === undefined
+    ? {}
+    : { made, madeOwn: own.filter((k) => reworked(k) || picksSubtitles(k)) };
 };
 // Whether a run's steps started to make a video with its subtitles inside.
 const embedsSubtitles = (steps: StartedSteps) =>
@@ -3800,6 +3807,16 @@ export const makeTasks = (
     Effect.gen(function* () {
       const at = (yield* landsOnAdd(t, a)) ? ("add" as const) : ("task" as const);
       return { at, layer: at === "add" ? addLayerOf(a) : yield* storedLayerOf(t.id, t) };
+    });
+  // The choices that layer decides: none left as suggested or saved to a profile.
+  const ownChoicesOf = (t: TaskRow) =>
+    Effect.gen(function* () {
+      const a = yield* addRow(t.add_key);
+      if (a === undefined) return [];
+      const { values, saved } = (yield* ownLayerOf(t, a)).layer;
+      return Object.entries(values ?? {}).flatMap(([k, v]) =>
+        decides(k, v) && saved?.[k] === undefined ? [k] : [],
+      );
     });
   // Whether the task's own layer makes it a copy (`markCopy`).
   const copyMarked = (t: TaskRow) => parse<Obj>(t.choices)?.["duplicates"] === "again";
@@ -12183,7 +12200,7 @@ export const makeTasks = (
                 },
               }
             : {}),
-          ...(w.source === undefined ? fileMadeWith(t, w.plan) : {}),
+          ...(w.source === undefined ? fileMadeWith(t, w.plan, yield* ownChoicesOf(t)) : {}),
         } as ResultRecord,
         w.plan.embed?.square,
       );
@@ -12370,13 +12387,28 @@ export const makeTasks = (
                 w.needs?.without ?? [],
               ),
             };
+      const made =
+        w.remake === undefined ? fileMadeWith(t, w.plan, yield* ownChoicesOf(t)) : undefined;
+      // Subtitles chosen earlier, which this remake wasn't asked for, may still
+      // have to be put in or taken out: the record keeps those the file was
+      // made with, or none from an older core that never said.
+      const madeNow =
+        made?.made === undefined || r.choseSubtitles !== undefined
+          ? made
+          : {
+              ...made,
+              made: Object.fromEntries([
+                ...Object.entries(made.made).filter(([k]) => !picksSubtitles(k)),
+                ...Object.entries(r.record.made ?? {}).filter(([k]) => picksSubtitles(k)),
+              ]),
+            };
       const record = withShape(
         {
           ...r.record,
           ...now_,
           ...(embedded === undefined ? {} : { embedded }),
           ...(held === undefined ? {} : { chapters: held }),
-          ...(w.remake === undefined ? fileMadeWith(t, w.plan) : {}),
+          ...madeNow,
           cut: {
             ...(before?.section === undefined ? {} : { section: before.section }),
             ...(before?.segments === undefined ? {} : { segments: before.segments }),
@@ -12396,7 +12428,11 @@ export const makeTasks = (
         return yield* runDelivery(
           t,
           step,
-          Effect.succeed<ReplaceAnswer>({ _tag: "replaced", path: r.path }),
+          // The file already was what its choices ask for, or can't become it.
+          Effect.as(library.recordMade(r.result, madeNow ?? {}), {
+            _tag: "replaced",
+            path: r.path,
+          } satisfies ReplaceAnswer as ReplaceAnswer),
           onReworkEnd(step),
         );
       const wf = yield* workFolderOf(t.id);
@@ -17188,8 +17224,10 @@ export const makeTasks = (
   // they ask for: they are judged by what they give now beside what the file
   // was made with (`fileMadeWith`; for one from an older core, what its last run
   // read), never by what it holds, which may lack for good what the site or
-  // its container couldn't give.  Only its own choices count: those of a list
-  // above it, or of an add of several, are for what comes next.
+  // its container couldn't give.  Only its own choices count, and those that
+  // were its own when the file was made and are since taken back: those of a
+  // list above it, of an add of several, of its profile or your defaults are
+  // for what comes next, though a Retry reads them as they are now.
   const remakeAsked = (t: TaskFacts, a: AddRow) =>
     Effect.gen(function* () {
       const one = oneInput(a) ? a : undefined;
@@ -17200,11 +17238,12 @@ export const makeTasks = (
       const own = yield* ownLayerOf(t, a);
       const { started: _started, startedSources: _sources, ...layers } = yield* layersOf(t, a);
       const plan = resolve(layers, parse<Offer>(t.offer), knownOf(t, a));
-      const made = (yield* library.recordOf(result))?.record.made;
+      const { made, madeOwn } = (yield* library.recordOf(result))?.record ?? {};
       const read = made ?? startedLayer(t) ?? {};
       const differs = (k: string) => {
         const c = plan.choices[k];
-        if (c?.layer === "list" || (c?.layer === "add" && own.at !== "add")) return false;
+        const mine = c?.layer === "task" || (c?.layer === "add" && own.at === "add");
+        if (!mine && madeOwn?.includes(k) !== true) return false;
         const v = setTo(k, c?.value);
         if (k in read) return !same(setTo(k, read[k]), v);
         // An older core's record doesn't name every choice it read.
@@ -18593,12 +18632,13 @@ export const makeTasks = (
               }
               const again = p.choices?.["duplicates"] === "again";
               const asked = moved.filter(madeByMedia);
+              const refused = partSkips.findIndex((x) => x.code === "rework_refused");
               // One that walks a list leaves its item's file, and one that
               // carries a part has that to give up first (Start over).
               const has =
                 !again &&
                 !walks &&
-                asked.length > 0 &&
+                (asked.length > 0 || refused >= 0) &&
                 !notMade.some((n) => n.why === "downloaded_part") &&
                 (yield* retryHas((yield* taskRow(m.id)) ?? t, a, drafted, dry));
               if (dry || (yield* restart(m.id, session, false, again, pressed))) {
@@ -18612,8 +18652,7 @@ export const makeTasks = (
                 ];
                 // One whose file can't be remade, as it is gone or was changed,
                 // is made anew by the Retry, so there is nothing to say of that.
-                const refused = partSkips.findIndex((x) => x.code === "rework_refused");
-                if (!has && refused >= 0 && asked.some(reworked)) {
+                if (!has && refused >= 0 && moved.some((k) => reworked(k) || aboutSubtitles(k))) {
                   partSkips.splice(refused, 1);
                   lostFile = undefined;
                 }
