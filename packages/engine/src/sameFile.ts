@@ -214,6 +214,7 @@ const ask = (
     );
     const chunks: Array<Uint8Array> = [];
     let got = 0;
+    let broke = false;
     yield* res.stream.pipe(
       Stream.takeUntil((c) => {
         chunks.push(c);
@@ -223,7 +224,11 @@ const ask = (
       Stream.runDrain,
       // What it said of the file came before the break.
       Effect.catch((e) =>
-        starting ? Effect.void : Effect.fail(new NoAnswer({ reason: String(e), reached: true })),
+        starting
+          ? Effect.sync(() => {
+              broke = true;
+            })
+          : Effect.fail(new NoAnswer({ reason: String(e), reached: true })),
       ),
     );
     if (ranged && got < wanted && !starting)
@@ -235,8 +240,11 @@ const ask = (
       at += c.length;
     }
     const read = bytes.subarray(0, wanted);
+    // Told to its end without a byte, where it gave no length.
+    const empty = starts && got === 0 && !broke && seen.size === undefined;
     return {
       ...served,
+      ...(empty ? { seen: { ...seen, empty } } : {}),
       ...(ranged ? { bytes: read } : {}),
       ...(starts || starting ? { start: read } : {}),
     };
@@ -255,10 +263,14 @@ export const see = (
 ): Effect.Effect<Seen & { readonly restarts?: true }, NotServed | NoAnswer> =>
   Effect.map(ask(a, 0, 0), (s) => ({ ...s.seen, ...restartsOf(s) }));
 
-/** Whether the site says the file has no bytes; a site that gives no answer doesn't. */
+/**
+ * Whether the site says the file has no bytes, by its length or, where it
+ * gives none, by an answer that ends before a first one; a site that gives no
+ * answer, or one that breaks off, doesn't.
+ */
 export const isEmpty = (a: Asked): Effect.Effect<boolean> =>
-  see(a).pipe(
-    Effect.map((s) => s.empty === true),
+  ask(a, 0, 0, "starting").pipe(
+    Effect.map((s) => s.seen.empty === true),
     Effect.catch((e) => Effect.succeed(e._tag === "NotServed" && e.empty === true)),
   );
 
