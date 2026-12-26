@@ -3359,8 +3359,8 @@ const heardSince = (h: Effect.Success<typeof setup>, at: number) =>
 
 // Item rows a listing shows whole, title and length included, which no
 // entry probe fills in.
-const titled = (from: number, to: number): ReadonlyArray<WalkRow> =>
-  items(from, to).map((r) => ({ ...r, title: r.leadsTo.id, duration: 60_000 }));
+const titled = (from: number, to: number, ids?: (n: number) => string): ReadonlyArray<WalkRow> =>
+  items(from, to, ids).map((r) => ({ ...r, title: r.leadsTo.id, duration: 60_000 }));
 // The task's question, once its record says it is open.
 const openQuestion = (h: Effect.Success<typeof setup>, id: string) =>
   Effect.map(
@@ -5826,6 +5826,66 @@ it.effect(
       }
     }),
 );
+it.effect(
+  "a paste's Download that the disk cuts short once it is taken is never said to have failed: once there is room, by itself or as Download is pressed again, the list downloads the entries that were ticked, once, and an unticked link goes",
+  () =>
+    Effect.gen(function* () {
+      const disk = yield* theDisk;
+      const h = yield* setup;
+      // Each try is cut a write later, once taken every third, until none is;
+      // every other one is pressed again.
+      for (let n = 1, taken = 0; ; n += taken === 0 ? 1 : 3) {
+        const list = `PL${n}`;
+        const { key, ids } = yield* pasted(h, [linkOf(list), linkOf(`other${n}`)]);
+        const [id, other] = ids as [string, string];
+        const c = yield* h.probeOf(id);
+        yield* walk(c, list, header(list), [titled(1, 3, (i) => `${list}-${i}`)]);
+        yield* c.end(listed(list, header(list)));
+        const q = yield* openQuestion(h, id);
+        const save = acting(q, "save_answer");
+        const pick = { keep: [(yield* listedOf(h, q))[1]!["id"]] };
+        yield* send(h, { ...save, patch: { savedAnswer: { ...save.patch.savedAnswer, pick } } });
+        yield* h.write(other, { ticked: false });
+        const press = Effect.map(
+          h.tasks().writeAdd(key, { accept: { sizeOk: true } }, undefined, h.session, false),
+          (r) => [r.outcome, r.skipped],
+        );
+        const state = Effect.map(h.record(id), (r) => r!["state"]);
+        disk.fullAt(n);
+        const out = yield* Effect.exit(press);
+        // Refused before it was taken, it changed nothing.
+        if (Exit.isFailure(out)) {
+          disk.room();
+          const still = (yield* state)["question"];
+          expect([still?.["pending"], still?.["savedAnswer"]?.["pick"]]).toEqual([undefined, pick]);
+          continue;
+        }
+        expect(out.value).toEqual(["changed", []]);
+        const cut = disk.isFull();
+        if (cut) {
+          taken++;
+          yield* TestClock.adjust("1 minute");
+          const { _tag, question } = yield* state;
+          expect([_tag === "failed", question?.["pending"] ?? true]).toEqual([false, true]);
+          disk.room();
+          if (n % 2 === 0) expect(yield* press).toEqual(["changed", []]);
+          else yield* TestClock.adjust("30 seconds");
+        }
+        // All the paste's other tasks, once the unticked link went: the entry.
+        yield* h.until(id, (x) =>
+          Effect.map(h.entryTasks(key, id), (o) => x["state"]["_tag"] === "done" && o.length === 1),
+        );
+        expect(linksOf(yield* h.entryTasks(key, id))).toEqual([`${list}-2`]);
+        expect(
+          yield* h.sql`SELECT 1 FROM tasks_questions WHERE task = ${id} AND answered = 1`,
+        ).toHaveLength(1);
+        if (cut) continue;
+        expect(taken).toBeGreaterThan(5);
+        break;
+      }
+    }),
+);
+
 // The add's Download judges what it adds by each task it covers: a task
 // paused by itself adds paused under an add going, and one given Start now
 // after its add's pause adds downloads that start.

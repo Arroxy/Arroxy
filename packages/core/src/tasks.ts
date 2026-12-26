@@ -89,7 +89,7 @@ import {
   turnedAway,
   waits as waitCodes,
 } from "@arroxy/contract/codes";
-import { mark, oldestView, sameData, type Snapshot, startOf } from "./db.ts";
+import { mark, oldestView, refusesWrites, sameData, type Snapshot, startOf } from "./db.ts";
 import { clearsWords, english, fixWords, said } from "./english.ts";
 import { choiceMessages, kindLines, onlyLines, settingFields } from "@arroxy/contract/values";
 import type { FixSource } from "./signins.ts";
@@ -2502,8 +2502,9 @@ const REMOVE_DONE_AFTER = 5_000_000; // µs from a task's done end to its remova
 // all (`keepReach`).  Beside them, those a live watch last sent are
 // pinned, counting against neither limit (`liveActions`).
 const KEEP_REACHES = 1_000;
-// How often a task whose end couldn't be written looks whether the database
-// takes a write again (`failOrWait`), and the longest it waits, in ms.
+// How often a task something couldn't be written of, such as its end or an
+// answer, looks whether the database takes a write again (`waitToWrite`),
+// and the longest it waits, in ms.
 const WRITE_AGAIN = 30_000;
 const WRITE_AGAIN_MOST = 3_600_000;
 const KEEP_KEYS = 200_000;
@@ -5623,7 +5624,19 @@ export const makeTasks = (
   // Accept of item or list alone leaves the mark, so the question that
   // opens next, in that write's advance or a later one, is accepted too;
   // the next answer decides the task and clears it, which ends the chain.
-  const runCovered = (id: string): Effect.Effect<Outcome | undefined, unknown> =>
+  // `waits`: cut short, as by a full disk, it runs again with the task's
+  // next advance, once the database takes a write; the mark stands.
+  const runCovered = (id: string): Effect.Effect<Outcome | "waits" | undefined, unknown> =>
+    Effect.suspend(() =>
+      waitsToWrite(id)
+        ? Effect.succeed("waits")
+        : orOnceWritable(
+            id,
+            sendCovered(id),
+            Effect.suspend(() => advanceU(id)),
+          ),
+    );
+  const sendCovered = (id: string): Effect.Effect<Outcome | undefined, unknown> =>
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       const mark = t === undefined ? undefined : parse<Covered>(t.covered);
@@ -6310,12 +6323,10 @@ export const makeTasks = (
         yield* hub.publish({ type: "task", key: id });
       // One the add's Download covered is answered as it opens; that
       // answer's write advanced it.
-      if (
-        asked?.pending === false &&
-        t.covered !== null &&
-        (yield* runCovered(id))?._tag === "changed"
-      )
-        return;
+      if (asked?.pending === false && t.covered !== null) {
+        const sent = yield* runCovered(id);
+        if (sent === "waits" || sent?._tag === "changed") return;
+      }
       const d = dispatcher();
       // What a running fetch is no longer for ends as a notice naming it
       // ("Ending early always applies"), whether the fetch goes on for another
@@ -6450,12 +6461,10 @@ export const makeTasks = (
         yield* hub.publish({ type: "task", key: t.id });
       // One the add's Download covered is answered as it opens; that
       // answer's write advanced it.
-      if (
-        asked?.pending === false &&
-        t.covered !== null &&
-        (yield* runCovered(t.id))?._tag === "changed"
-      )
-        return;
+      if (asked?.pending === false && t.covered !== null) {
+        const sent = yield* runCovered(t.id);
+        if (sent === "waits" || sent?._tag === "changed") return;
+      }
       if (walk.complete && (yield* stepEnds(t.id, t.epoch)).get("walk") === undefined) {
         // One transaction: a crash between them would give the notice twice.
         yield* sql.withTransaction(
@@ -7085,61 +7094,120 @@ export const makeTasks = (
   // full disk: once it does again, the task goes on from what it holds, so
   // the step whose end was lost runs again, and never before, which would
   // download the same file again and again.  `again` does what was lost
-  // instead, for a replace whose file is in place: made again, it would cut
-  // the remade file a second time; until then the replace counts as running.
-  // Should it fail again though the database writes, each next time waits
-  // twice as long.  Under the task's lock.
+  // instead.  Under the task's lock.
   const failOrWait = (
     task: string,
     cause: Cause.Cause<unknown>,
-    again?: Effect.Effect<unknown, unknown>,
+    again?: Again,
   ): Effect.Effect<void> =>
     failWith(task, cause).pipe(
       Effect.asVoid,
-      Effect.catchCause((c) => {
-        if (Cause.hasInterruptsOnly(c)) return Effect.interrupt;
-        const had = unwritten.get(task);
-        const next = again ?? (had?.waiting === true ? had.again : undefined);
-        if (next !== undefined) replacing.add(task);
-        const times = had === undefined ? 1 : had.waiting ? had.times : had.times + 1;
-        unwritten.set(task, { times, waiting: true, again: next });
-        if (had?.waiting === true) return Effect.void;
-        return Effect.andThen(
-          Effect.logWarning(`task ${task} waits for the database to take a write`, c),
-          forkFree(
-            Effect.andThen(
-              Effect.sleep(Math.min(WRITE_AGAIN * 2 ** (times - 1), WRITE_AGAIN_MOST)),
-              onceWritable(task),
-            ),
+      Effect.catchCause((c) =>
+        Cause.hasInterruptsOnly(c)
+          ? Effect.interrupt
+          : waitToWrite(task, c, again ?? waitsFor(task)),
+      ),
+    );
+  // What a task that waits for the database does once it takes a write.
+  interface Again {
+    readonly run: Effect.Effect<unknown, unknown>;
+    // A replace whose file is in place: made again, it would cut the remade
+    // file a second time; until then the replace counts as running.
+    readonly replaces?: true;
+  }
+  // The tasks something couldn't be written of since the core started: how
+  // often, whether one waits now, and what it does then, going on from what
+  // it holds when that isn't said.
+  const unwritten = new Map<
+    string,
+    { readonly times: number; readonly waiting: boolean; readonly again: Again | undefined }
+  >();
+  const waitsToWrite = (task: string) => unwritten.get(task)?.waiting === true;
+  const waitsFor = (task: string) => (waitsToWrite(task) ? unwritten.get(task)?.again : undefined);
+  // Has the task wait for the database to take a write.  Should it fail
+  // again though the database writes, each next time waits twice as long.
+  const waitToWrite = (
+    task: string,
+    cause: Cause.Cause<unknown>,
+    again: Again | undefined,
+  ): Effect.Effect<void> =>
+    Effect.suspend(() => {
+      const had = unwritten.get(task);
+      if (again?.replaces === true) replacing.add(task);
+      const times = had === undefined ? 1 : had.waiting ? had.times : had.times + 1;
+      unwritten.set(task, { times, waiting: true, again });
+      const after = Math.min(WRITE_AGAIN * 2 ** (times - 1), WRITE_AGAIN_MOST);
+      return Effect.andThen(
+        had?.waiting === true
+          ? Effect.void
+          : Effect.logWarning(`task ${task} waits for the database to take a write`, cause),
+        forkFree(onceWritable(task, after)),
+      );
+    });
+  // Has a task that waits go on, if the database takes a write now; fails,
+  // the task still waiting, if it doesn't.
+  const writeNow = (task: string): Effect.Effect<void, unknown> =>
+    locked(task)(
+      Effect.gen(function* () {
+        if (!waitsToWrite(task)) return;
+        yield* sql`UPDATE tasks_tasks SET want = want WHERE id = ${task}`;
+        const { times, again } = unwritten.get(task)!;
+        unwritten.set(task, { times, waiting: false, again: undefined });
+        yield* Effect.asVoid(again?.run ?? advanceU(task)).pipe(
+          Effect.catchCause((c) =>
+            // A disk with room for a small write alone: what a person
+            // pressed still stands, so it never ends the task as failed.
+            again !== undefined && again.replaces !== true && refusesWrites(c)
+              ? waitToWrite(task, c, { run: afterWaits(task, again.run) })
+              : failOrWait(task, c, again),
           ),
         );
       }),
     );
-  // The tasks whose end couldn't be written since the core started: how
-  // often, whether one waits now, and what it does then (`failOrWait`).
-  const unwritten = new Map<
-    string,
-    {
-      readonly times: number;
-      readonly waiting: boolean;
-      readonly again: Effect.Effect<unknown, unknown> | undefined;
-    }
-  >();
-  const onceWritable = (task: string): Effect.Effect<void> =>
-    locked(task)(
-      Effect.gen(function* () {
-        yield* sql`UPDATE tasks_tasks SET want = want WHERE id = ${task}`;
-        const w = unwritten.get(task);
-        unwritten.set(task, { times: w?.times ?? 1, waiting: false, again: undefined });
-        yield* Effect.asVoid(w?.again ?? advanceU(task)).pipe(
-          Effect.catchCause((c) => failOrWait(task, c, w?.again)),
-        );
-      }),
-    ).pipe(
+  // Tries `task` in `after` ms, and then every so often until the database
+  // takes a write.  One fiber sleeps for each task (`sleeping`), so a press
+  // that tries at once and fails adds none.
+  const sleeping = new Set<string>();
+  const onceWritable = (task: string, after: number): Effect.Effect<void> =>
+    Effect.suspend(() => {
+      if (sleeping.has(task)) return Effect.void;
+      sleeping.add(task);
+      return Effect.sleep(after).pipe(
+        Effect.ensuring(Effect.sync(() => void sleeping.delete(task))),
+        Effect.andThen(writeNow(task)),
+        Effect.catchCause((c) =>
+          Cause.hasInterruptsOnly(c) ? Effect.interrupt : onceWritable(task, WRITE_AGAIN),
+        ),
+      );
+    });
+  // `run`, after what the task waits to do already.
+  const afterWaits = (task: string, run: Effect.Effect<unknown, unknown>) => {
+    const before = waitsFor(task);
+    return before === undefined ? run : Effect.andThen(before.run, run);
+  };
+  // Runs `self`, the rest of what a person pressed once the press itself is
+  // stored.  Cut short, as by a full disk, it answers `waits`, so nobody is
+  // told that the press failed, and `later` runs once the database takes a
+  // write: `self` again, or what does the same by then.  A task that waited
+  // before and now fails for another reason than its drive fails here, since
+  // waiting won't mend that.  Under the task's lock, as `later` is.
+  const orOnceWritable = <A>(
+    task: string,
+    self: Effect.Effect<A, unknown>,
+    later: Effect.Effect<unknown, unknown> = self,
+  ): Effect.Effect<A | "waits", unknown> =>
+    self.pipe(
       Effect.catchCause((c) =>
-        Cause.hasInterruptsOnly(c)
-          ? Effect.interrupt
-          : Effect.andThen(Effect.sleep(WRITE_AGAIN), onceWritable(task)),
+        Cause.hasInterruptsOnly(c) || (unwritten.has(task) && !refusesWrites(c))
+          ? Effect.failCause(c)
+          : Effect.suspend(() =>
+              waitToWrite(task, c, { ...waitsFor(task), run: afterWaits(task, later) }),
+            ).pipe(
+              // Its record may show the press already, as a link that left its paste.
+              Effect.andThen(hub.publish({ type: "task", key: task })),
+              Effect.catchCause(() => Effect.void),
+              Effect.as("waits" as const),
+            ),
       ),
     );
   const failOnDefect =
@@ -11147,7 +11215,9 @@ export const makeTasks = (
         yield* reworkLanded(t, r);
         yield* removeLater(t.id);
       });
-      return land.pipe(Effect.catchCause((cause) => failOrWait(step.task, cause, land)));
+      return land.pipe(
+        Effect.catchCause((cause) => failOrWait(step.task, cause, { run: land, replaces: true })),
+      );
     });
   const reworkLanded = (t: TaskFacts, r: ReplaceAnswer) =>
     Effect.gen(function* () {
@@ -15508,15 +15578,24 @@ export const makeTasks = (
     });
   // Once a list's answer is stored: its entries' tasks are readied, its walk
   // goes on, and the probes it made needless stop, however readying ends.
+  // Readied later, once the database takes a write, an entry no longer waits
+  // for what its probe met.
   const listAnswered = (
     id: string,
     { added, stop }: Effect.Success<ReturnType<typeof lists.answer>>,
   ) =>
-    Effect.gen(function* () {
-      const readied = yield* Effect.exit(lists.answered(id, added));
-      for (const s of stop) if (runningStep(s)) yield* stopStep(s);
-      yield* readied;
-    });
+    orOnceWritable(
+      id,
+      Effect.gen(function* () {
+        const readied = yield* Effect.exit(lists.answered(id, added));
+        for (const s of stop) if (runningStep(s)) yield* stopStep(s);
+        yield* readied;
+      }),
+      lists.answered(
+        id,
+        added.map((a) => ({ id: a.id })),
+      ),
+    );
   // Task `t`'s plan once an answer that writes `keys` is written, its own
   // layers being `own` (as stored when not given): the screen's started
   // values of those keys give way to what the layers now say.
@@ -16397,7 +16476,7 @@ export const makeTasks = (
                 WHERE id = ${t.id}`;
               if (answers) {
                 toStore.push(store);
-                toFollow.push(reachedBy(reached));
+                toFollow.push(orOnceWritable(m.id, reachedBy(reached)));
               } else yield* Effect.andThen(store, reachedBy(reached));
             }
             paths.push(["profile"]);
@@ -16419,7 +16498,7 @@ export const makeTasks = (
                 WHERE id = ${t.id}`;
               if (answers) {
                 toStore.push(store);
-                toFollow.push(reachedBy(reached));
+                toFollow.push(orOnceWritable(m.id, reachedBy(reached)));
               } else yield* Effect.andThen(store, reachedBy(reached));
             }
             paths.push(["inheritProfile"]);
@@ -16478,6 +16557,7 @@ export const makeTasks = (
           // want beside it is stored first, so the entries' tasks the answer
           // adds copy it: Add without starting.
           let wanted = false;
+          let stored = false;
           if (p.pick !== undefined && next("pick") === "apply") {
             if (!dry) {
               // Only a want its own verdict lets through; a Cancel beside an
@@ -16499,7 +16579,10 @@ export const makeTasks = (
                     yield* writeWant(m.id, want, session, pressed, (u, by) =>
                       Effect.map(
                         storeWant(u, want, by),
-                        (was) => void toFollow.push(locked(u)(wantStored(u, want, was))),
+                        (was) =>
+                          void toFollow.push(
+                            locked(u)(orOnceWritable(u, wantStored(u, want, was))),
+                          ),
                       ),
                     );
                   const decided = yield* rounds.answer(t.id, t.epoch, yield* now, keys);
@@ -16542,6 +16625,7 @@ export const makeTasks = (
               const { listAnswer, followed } = yield* want === undefined
                 ? whole
                 : hub.changing({ type: "task" }, whole);
+              stored = true;
               if (listAnswer !== undefined) yield* listAnswered(t.id, listAnswer);
               for (const end of followed) yield* end;
               // Item or list alone can bring a probed link naming both into
@@ -16560,6 +16644,11 @@ export const makeTasks = (
             }
             paths.push(["pick"]);
           }
+          // Brings the task's steps in line with the edit.  After an answer,
+          // which is stored whole by now, a write that fails in this fails no
+          // edit.
+          const follows = (self: Effect.Effect<unknown, unknown>) =>
+            stored ? orOnceWritable(m.id, self) : self;
           // Download the rest stamps the list it asks, whose walk then lists
           // through its add's pause (`WalkStep.restAt`); with a Retry, the
           // Retry stamps the whole walk too.
@@ -16600,7 +16689,7 @@ export const makeTasks = (
               movedToCurrent ||
               paths.some(([k]) => k === "profile" || k === "inheritProfile"))
           )
-            yield* lookUpAgain(t, a, session);
+            yield* follows(lookUpAgain(t, a, session));
           // Before a restart, whose first call goes at it.
           if (p.speedLimit !== undefined && next("speedLimit") === "apply") {
             const written = dry ? undefined : yield* taskRow(m.id);
@@ -16683,8 +16772,7 @@ export const makeTasks = (
               p.profile !== undefined ||
               p.inheritProfile === true)
           ) {
-            yield* reofferU(m.id);
-            yield* roomUnder(m.id);
+            yield* follows(Effect.andThen(reofferU(m.id), roomUnder(m.id)));
           }
           if (overtaken !== undefined) {
             // Named as the check's refusal names it.
@@ -17626,8 +17714,24 @@ export const makeTasks = (
       // for that task (`taskSize`; ARCHITECTURE.md, Contract and handshake,
       // "A write that takes a list past").  An Accept refused now is that
       // task's skip, out of the write's reach.
-      if (p.accept !== undefined && coverable.length === 0)
-        skipped.push({ code: "no_question", ids: [], path: ["patch", "accept"] });
+      if (p.accept !== undefined) {
+        // Pressed again, one that waits for the database goes on now if it
+        // can: its answer is on its way or stored, so none is given twice, and
+        // one it leaves out is on its way out.
+        const waiting = ts.filter((t) => waitsToWrite(t.id));
+        for (const t of waiting) {
+          reach.add(t.id);
+          if (!dry)
+            yield* writeNow(t.id).pipe(
+              Effect.catchCause((c) =>
+                Cause.hasInterruptsOnly(c) ? Effect.failCause(c) : Effect.void,
+              ),
+            );
+        }
+        if (waiting.length > 0 && covered.length === 0) paths.push(["accept"]);
+        if (coverable.length === 0 && waiting.length === 0)
+          skipped.push({ code: "no_question", ids: [], path: ["patch", "accept"] });
+      }
       if (covered.length > 0) {
         const yes = p.accept?.sizeOk;
         const by = { device: session.device, client: session.client };
@@ -17656,19 +17760,9 @@ export const makeTasks = (
           }
           yield* sql`UPDATE tasks_tasks SET covered = ${JSON.stringify(mark)},
             revision = revision + 1 WHERE id = ${t.id}`;
-          // Cut short, as by a full disk, it takes the mark back, since nothing
-          // runs it again: the link is looked up as before, for another Download.
-          const o = yield* runCovered(t.id).pipe(
-            Effect.onError(() =>
-              sql`UPDATE tasks_tasks SET covered = NULL, revision = revision + 1
-                WHERE id = ${t.id} AND covered IS NOT NULL`.pipe(
-                Effect.andThen(hub.publish({ type: "task", key: t.id })),
-                Effect.ignore,
-              ),
-            ),
-          );
-          if (o === undefined) yield* reofferU(t.id);
-          if (o?._tag === "skipped")
+          const o = yield* runCovered(t.id).pipe(failOnDefect(t.id));
+          if (o === undefined) yield* orOnceWritable(t.id, reofferU(t.id)).pipe(failOnDefect(t.id));
+          if (o !== undefined && o !== "waits" && o._tag === "skipped")
             skipped.push({
               code: o.code,
               ids: [t.id],
@@ -17684,7 +17778,15 @@ export const makeTasks = (
           Effect.gen(function* () {
             for (const u of left) {
               reach.add(u.id);
-              if (!dry) yield* removeWithAdd(u, session);
+              if (dry) continue;
+              // Cut short, it goes later, if it is unticked still.
+              yield* orOnceWritable(
+                u.id,
+                removeWithAdd(u, session),
+                Effect.flatMap(taskRow(u.id), (now_) =>
+                  now_?.unticked === 1 ? removeWithAdd(now_, session) : Effect.void,
+                ),
+              );
             }
           }),
         );

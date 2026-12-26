@@ -43,7 +43,7 @@ import {
 import { Reactivity } from "effect/reactivity";
 import { SqlClient, type SqlError, Statement } from "effect/sql";
 import type { Connection } from "effect/sql/SqlConnection";
-import { isBusy, isFull } from "@arroxy/os/lock";
+import { isBusy, isFull, sqliteCode } from "@arroxy/os/lock";
 import { accountAnswers } from "./migrations/account-answers.ts";
 import { accountTries } from "./migrations/account-tries.ts";
 import { appearance } from "./migrations/appearance.ts";
@@ -233,6 +233,12 @@ const makeWait = (heldChanged: Effect.Effect<void>): Wait => {
       ),
   };
 };
+
+// Whether a write failed for its drive rather than for what it wrote: SQLite
+// answered that the database can't be written now, that the drive gave an
+// error, that it is full, or that the file can't be opened.
+export const refusesWrites = (cause: Cause.Cause<unknown>) =>
+  [8, 10, 13, 14].includes(sqliteCode(Cause.squash(cause)) ?? 0);
 
 // The database a module gets: the writer's client with its statements
 // waiting out a busy database, and its backup.
