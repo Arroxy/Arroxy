@@ -1676,6 +1676,10 @@
       "cancelled": {
         "text": "Cancelled",
         "note": "Status of one download in its table row: the person cancelled it. One download, so singular where the language tells it apart (the filter over the list says it of many)."
+      },
+      "linkStopped": {
+        "text": "Link stopped",
+        "note": "Status of one download in its table row, beside a button 'New link…': the address it was downloading from stopped working before it finished, so it waits for another. Short, as its cell is narrow; the row's hint says it in full: 'This link stopped working'."
       }
     }
   },

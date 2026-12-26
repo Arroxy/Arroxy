@@ -28,7 +28,7 @@ export const columnSizes: Readonly<
 > = {
   name: { size: 220, min: 160 },
   type: { size: 96, min: 64 },
-  status: { size: 164, min: 120 },
+  status: { size: 180, min: 120 },
   size: { size: 84, min: 64 },
   speed: { size: 92, min: 72 },
   left: { size: 92, min: 72 },

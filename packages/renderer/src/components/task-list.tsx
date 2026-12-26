@@ -2041,19 +2041,17 @@ function TaskRow({
     if (cancelled) return x.t("table.is.cancelled");
     // Its button and the hand say what it waits for.
     if (questionOf(t)) return null;
-    // So do those of a link that stopped, which leaves the room to how much is kept: that
-    // alone, as the whole phrase, cut in a narrow cell, would show "kept" or the file's size.
-    // With no amount known, the button says it alone, and without the button the phrase does.
-    if (takes && kept === undefined) return p.bulk ? undefined : null;
+    // A stopped link's why comes first, then how much is kept where there is room.
     if (takes)
       return (
-        <>
-          <span className="sr-only">{statusText(s, "relative")} </span>
-          <span title={waits}>
-            <span className="sr-only">{kept}</span>
-            <span aria-hidden>{x.bytes(here)}</span>
+        <span title={waits}>
+          <span className="sr-only">{waits}</span>
+          {/* One line high: an amount without room for the whole of it wraps out of sight. */}
+          <span aria-hidden className="flex h-lh flex-wrap gap-x-1 overflow-hidden">
+            <span className="truncate">{x.t("table.is.linkStopped")}</span>
+            {kept ? <span>· {x.bytes(here)}</span> : null}
           </span>
-        </>
+        </span>
       );
     if (s.ratio === undefined || !s.key.startsWith("status.fetching")) return undefined;
     const until = s.values?.["left"];
