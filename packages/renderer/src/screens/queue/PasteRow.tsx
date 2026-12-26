@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
 import { Hinted } from "@/components/hint";
 import { StatusBar, Thumb, ToneIcon, useStatusText } from "@/components/task-bits";
-import type { Action, Plan, Task } from "@/store";
+import { type Action, type Plan, type Task, useHeldNow } from "@/store";
 import { TaskTitle } from "@/components/coded";
 import { useText } from "@/i18n";
 import { hasTitle, questionOf, statusOf, titleOf } from "@/view/task";
@@ -147,7 +147,7 @@ export function PasteRow({
   const statusText = useStatusText();
   const says: Verdict | undefined =
     t.continues === undefined ? verdict : { _tag: "continues", task: t.continues };
-  const st = statusOf(t);
+  const st = statusOf(useHeldNow(t));
   const title = titleOf(t);
   const status = statusText(st);
   const statusId = useId();

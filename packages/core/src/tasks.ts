@@ -1001,12 +1001,10 @@ interface HeldByAdd {
   readonly ids: ReadonlyArray<string>;
   readonly stamped: ReadonlySet<string>;
 }
-// Inside `toldOnce`: the adds whose pause its writes moved a download into or
-// out of, the pastes whose links are told of another's change, and the lists
-// above what they changed.
+// Inside `toldOnce`: the pastes whose links are told of another's change, and
+// the lists above what its writes changed.
 interface ToTell {
   readonly pastes: Set<string>;
-  readonly adds: Set<string>;
   readonly lists: Set<string>;
 }
 const ToldOnce = Context.Reference<ToTell | undefined>("arroxy/tasks/ToldOnce", {
@@ -7391,8 +7389,6 @@ export const makeTasks = (
       // that waited for its replace included.
       const remade = before !== undefined && remakes(before) ? resultOf(before) : undefined;
       if (remade !== undefined) yield* hub.publish({ type: "result", key: remade });
-      // Ended, it is held by its add's pause no more.
-      yield* heldMoved(before, id);
       if (removing.has(id)) {
         if (remade !== undefined) yield* remakeHeldChanged(remade, id);
         return yield* removeLater(id);
@@ -8077,21 +8073,18 @@ export const makeTasks = (
     const holds = new Map(added.map((a) => [a.id, a.hold]));
     const ids = added.map((a) => a.id);
     return Effect.ensuring(
-      Effect.andThen(
-        readiedTogether(
-          ids,
-          (id) =>
-            Effect.flatMap(taskRow(id), (t) => {
-              const hold = holds.get(id);
-              return t === undefined
-                ? Effect.void
-                : hold !== undefined
-                  ? locked(id)(readyHeld(t, stepRef(t, "probe"), hold))
-                  : advance(id);
-            }),
-          Effect.map(taskRow(added[0]!.id), (t) => t?.add_key),
-        ),
-        heldAdded(ids),
+      readiedTogether(
+        ids,
+        (id) =>
+          Effect.flatMap(taskRow(id), (t) => {
+            const hold = holds.get(id);
+            return t === undefined
+              ? Effect.void
+              : hold !== undefined
+                ? locked(id)(readyHeld(t, stepRef(t, "probe"), hold))
+                : advance(id);
+          }),
+        Effect.map(taskRow(added[0]!.id), (t) => t?.add_key),
       ),
       Effect.flatMap(
         sql
@@ -13853,20 +13846,22 @@ export const makeTasks = (
       sql<WantRow>`SELECT add_key, want, want_at, ended FROM tasks_tasks WHERE id = ${id}`,
       (r) => r[0],
     );
-  // The ids of the downloads add `key`'s pause holds, as each shows it
-  // (`pauseShown`); `heldCount`, how many.
-  const heldIdsOf = (key: string) =>
+  // How many downloads add `key`'s pause holds, as each shows it
+  // (`pauseShown`): each one's record says it, right whenever it is read, and
+  // none is sent again because it moved (ARCHITECTURE.md, Contract and
+  // handshake).
+  const heldCount = (key: string) =>
     Effect.gen(function* () {
       const { ids, stamped } = yield* keptPerData((asked) => asked.held, key, heldByAdd(key));
-      if (stamped.size === 0) return ids;
+      if (stamped.size === 0) return ids.length;
       const a = (yield* addRow(key))!;
       const q = yield* queueRow;
-      const out: Array<string> = [];
+      let count = 0;
       for (const id of ids) {
         const t = stamped.has(id) ? yield* taskRow(id) : undefined;
-        if (t === undefined || (yield* pauseShown(t, a, q, true))("add") === "add") out.push(id);
+        if (t === undefined || (yield* pauseShown(t, a, q, true))("add") === "add") count++;
       }
-      return out;
+      return count;
     });
   const heldByAdd = (key: string) =>
     Effect.gen(function* () {
@@ -13877,66 +13872,21 @@ export const makeTasks = (
         WHERE add_key = ${key} AND ended IS NULL`).filter((r) => heldIn(r, a));
       return { ids: held.map((r) => r.id), stamped: yield* stampedOf(held) } satisfies HeldByAdd;
     });
-  const heldCount = (key: string) => Effect.map(heldIdsOf(key), (ids) => ids.length);
-  // Each download an add's pause holds counts them all (`heldCount`), so a
-  // write that moves task `id`, as `was` read before it, into that pause or
-  // out of it publishes them again: at once, or, inside `toldOnce`,
-  // once its writes are done.
-  const heldMoved = (was: WantRow | undefined, id: string) =>
-    Effect.gen(function* () {
-      if (was === undefined) return;
-      const [a] = yield* sql<Pick<AddRow, "key" | "want" | "want_at">>`
-        SELECT key, want, want_at FROM tasks_adds WHERE key = ${was.add_key}`;
-      if (a === undefined || heldIn(was, a) === heldIn(yield* wantRow(id), a)) return;
-      yield* heldChanged(a.key);
-    });
-  // Tasks just added, as a list's entries: each add whose pause holds any
-  // of them.
-  const heldAdded = (ids: ReadonlyArray<string>) =>
-    Effect.gen(function* () {
-      const rows = yield* sql<WantRow>`
-        SELECT add_key, want, want_at, ended FROM tasks_tasks
-        WHERE ended IS NULL AND id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
-      for (const add of new Set(rows.map((r) => r.add_key))) {
-        const a = yield* addRow(add);
-        if (a !== undefined && rows.some((r) => r.add_key === add && heldIn(r, a)))
-          yield* heldChanged(add);
-      }
-    });
-  const heldChanged = (add: string) =>
-    Effect.gen(function* () {
-      const later = yield* ToldOnce;
-      if (later !== undefined) later.adds.add(add);
-      else yield* publishHeld(add);
-    });
-  // The count is on their own records alone and moves nothing worked out
-  // from a task (its section, its size, what the lists above it or a hold on
-  // it show), so they are only logged: as any other change of a task, each
-  // would have its whole record read again, which counts them all.
-  const publishHeld = (add: string) =>
-    Effect.gen(function* () {
-      const held = (yield* heldIdsOf(add)).filter((id) => !readying.has(id));
-      yield* sql.afterCommit(events.publishAll(held.map((key) => ({ type: "task", key }))));
-    });
   // Runs a write of many tasks so that what sums them is told once, at its
-  // end, not once per task: each add whose pause it moves downloads into or
-  // out of publishes its held downloads, each paste it changed its links,
-  // and each list above a task it
-  // changed its own record, which costs the list's length to read.  Never
-  // inside a transaction: what is told after its commit would come too late.
+  // end, not once per task: each paste it changed publishes its links, and each
+  // list above a task it changed its own record, which costs the list's length
+  // to read.  Never inside a transaction: what is told after its commit would
+  // come too late.
   const toldOnce = <A, E, R>(write: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
       if ((yield* ToldOnce) !== undefined) return yield* write;
-      const later: ToTell = { adds: new Set(), pastes: new Set(), lists: new Set() };
+      const later: ToTell = { pastes: new Set(), lists: new Set() };
       // What it wrote before a failure is written all the same.
       return yield* Effect.provideService(write, ToldOnce, later).pipe(
         Effect.ensuring(
           Effect.orDie(
             Effect.andThen(
-              Effect.andThen(
-                Effect.forEach(later.adds, publishHeld, { discard: true }),
-                Effect.forEach(later.pastes, (add) => publishLinks(add), { discard: true }),
-              ),
+              Effect.forEach(later.pastes, (add) => publishLinks(add), { discard: true }),
               Effect.suspend(() => publishTasks([...later.lists])),
             ),
           ),
@@ -15280,7 +15230,6 @@ export const makeTasks = (
         { type: "task", key: id },
         ...(t === undefined ? [] : [{ type: "add" as const, key: t.add_key }]),
       ]);
-      yield* heldMoved(was, id);
     });
 
   // What is remembered of each of `tasks`, read before the write, that a
@@ -15328,7 +15277,7 @@ export const makeTasks = (
       type Row = LightFacts & { readonly writes?: number };
       const outcomes = new Map<string, Outcome>();
       const before = new Map<string, LightFacts>();
-      const { rows, adds } = yield* sql.withTransaction(
+      const rows = yield* sql.withTransaction(
         Effect.gen(function* () {
           const q = yield* queueRow;
           // Each task as it was read, then as this write leaves it.
@@ -15425,10 +15374,7 @@ export const makeTasks = (
           if (want === "go")
             yield* sql`DELETE FROM tasks_notices WHERE code = 'failed_before'
               AND task IN (SELECT value FROM json_each(${JSON.stringify(written.map((t) => t.id))}))`;
-          return {
-            rows: written,
-            adds: yield* addsOf(written.map((t) => t.add_key)),
-          };
+          return written;
         }),
       );
       const tell = Effect.gen(function* () {
@@ -15448,11 +15394,6 @@ export const makeTasks = (
           kept,
         )).log;
       });
-      const held = new Set<string>();
-      for (const t of rows) {
-        const a = adds.get(t.add_key);
-        if (a !== undefined && heldIn(before.get(t.id)!, a) !== heldIn(t, a)) held.add(a.key);
-      }
       const align = (id: string) =>
         Effect.gen(function* () {
           const t =
@@ -15470,7 +15411,7 @@ export const makeTasks = (
           if (named !== undefined && rows.some((t) => t.id === named))
             yield* locked(named)(align(named));
         }),
-        Effect.forEach(held, heldChanged, { discard: true }),
+        Effect.void,
       );
       return outcomes;
     }).pipe((write) => hub.changing({ type: "task" }, write));
@@ -16064,7 +16005,6 @@ export const makeTasks = (
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       if (t === undefined) return false;
-      const was = yield* wantRow(id);
       const at = yield* pressed;
       const pin = Math.max(t.pin, yield* settings.currentPin);
       if (fresh) {
@@ -16189,7 +16129,6 @@ export const makeTasks = (
         // A remake going again holds its result's remake actions (`remaking`).
         ...(remakes(t) ? [{ type: "result" as const, key: resultOf(t)! }] : []),
       ]);
-      yield* heldMoved(was, id);
       const left = t.end_state === "failed" ? [t] : [];
       if (remakes(t)) yield* remakeHeldChanged(resultOf(t)!, id, left);
       else yield* toolSetChanged(left);
@@ -16294,7 +16233,6 @@ export const makeTasks = (
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       if (t === undefined) return;
-      const was = yield* wantRow(id);
       if (env.playing !== undefined) yield* env.playing().endTask(id);
       yield* cancel(id);
       if ((yield* taskRow(id))?.ended === null) return void removing.add(id);
@@ -16358,7 +16296,6 @@ export const makeTasks = (
       const next = yield* lists.nextUnder(id);
       if (next.length > 0 && !(yield* lists.outermostOver([id])).has(id)) yield* tellLists(next);
       yield* hub.publish({ type: "add", key: t.add_key });
-      yield* heldMoved(was, id);
       if (t.end_state === "failed") yield* toolSetChanged([t]);
       // A link of a paste gone, its other links' questions are read again
       // (lists.ts, `overlapsOf`).

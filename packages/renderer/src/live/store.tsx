@@ -399,6 +399,25 @@ const tasksOf = (s: LiveState): ReadonlyArray<Task> => {
   ];
 };
 
+const resumeAdd = (t: Task | undefined) => t?.actions.find((a) => a.code === "resume_add");
+// How many downloads each add's pause holds, by the add, worked out once for
+// each change of the tasks.
+const heldCounts = (() => {
+  let of: ReadonlyArray<unknown> = [];
+  let counts: ReadonlyMap<string, number> = new Map();
+  return (s: LiveState) => {
+    const now = [s.sets["tasks"], s.sets["quiet"]];
+    if (now.some((w, i) => w !== of[i]) || of.length === 0) {
+      const next = new Map<string, number>();
+      for (const t of tasksOf(s))
+        if (resumeAdd(t) !== undefined) next.set(t.add, (next.get(t.add) ?? 0) + 1);
+      of = now;
+      counts = next;
+    }
+    return counts;
+  };
+})();
+
 // The window's connection: ready only once every base watch has its first
 // snapshot, so no screen shows a record missing, but for the quiet tasks
 // (`Store.tasksComing`); failed when the core refuses one, as a window
@@ -890,6 +909,29 @@ export function useRefSets(refs: ReadonlyArray<unknown>, only?: "actions") {
       ),
     [sets],
   );
+}
+
+/**
+ * `t`, held by its add's pause, with how many downloads that pause holds now
+ * on its add's Resume, which its status line reads too.  The core doesn't
+ * send a download again because others left or joined that pause
+ * (ARCHITECTURE.md, Contract and handshake), so the count its record carries
+ * is as old as the record; the window holds every download not over yet, and
+ * counts those whose own record offers that Resume.
+ */
+export function useHeldNow<T extends Task | undefined>(t: T): T {
+  const l = useCore();
+  const held = resumeAdd(t);
+  const add = held?.reach && t?.add;
+  const count = useSyncExternalStore(l.subscribe, () => {
+    const s = l.get();
+    return add === undefined || tasksComing(s) ? undefined : heldCounts(s).get(add);
+  });
+  return useMemo(() => {
+    if (!t || !held?.reach || count === undefined || count === held.reach.count) return t;
+    const now = { ...held, reach: { ...held.reach, count } };
+    return { ...t, actions: t.actions.map((a) => (a === held ? now : a)) };
+  }, [t, held, count]);
 }
 
 /** A set read a page at a time and kept current: what `usePaged` gives. */

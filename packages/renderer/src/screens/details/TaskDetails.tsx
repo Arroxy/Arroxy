@@ -36,7 +36,14 @@ import type { Task } from "@/store";
 import { linksOf, pasteLinkOf } from "@/view/paste";
 import { useAddFlow } from "@/screens/queue/addFlow";
 import { usePastePane } from "@/screens/queue/pastePane";
-import { type Action, useListName, useNamedTasks, useResultNow, useStore } from "@/store";
+import {
+  type Action,
+  useHeldNow,
+  useListName,
+  useNamedTasks,
+  useResultNow,
+  useStore,
+} from "@/store";
 import { useTaskDetail } from "@/view/detail";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -195,7 +202,7 @@ export function TaskDetails({
   /** Each new one opens the choices at its row. */
   atRow?: { readonly row?: ChoicesRow } | undefined;
 }) {
-  const t = useTaskDetail(watched);
+  const t = useHeldNow(useTaskDetail(watched));
   const x = useText();
   const { paste } = useAddFlow();
   const label = useActionText();

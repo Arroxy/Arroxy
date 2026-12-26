@@ -22224,7 +22224,7 @@ it.effect(
 // Bug: Start now on one of an add's three paused downloads left the other
 // two offering the add's Resume of 3.
 it.effect(
-  "a download its add's pause holds offers the add's Resume with how many downloads that pause holds, which each such download's watch hears change as another leaves the pause, joins it again, is cancelled, retried or removed, or leaves it in a write of a set",
+  "a download its add's pause holds offers the add's Resume with how many downloads that pause holds, right at each read as others leave the pause, join it again, are cancelled, retried or removed, or leave it in a write of a set; a watch of that set hears each new number, and the record of one that stayed isn't sent again for it",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -22242,40 +22242,42 @@ it.effect(
         (r["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "resume_add")?.["reach"]?.[
           "count"
         ];
-      const next = yield* h.watch({ of: { _tag: "task", id: three! } });
-      let last: Rec | undefined;
-      for (;;) {
-        const e = yield* next;
-        if (e["_tag"] === "record") last = e["record"];
-        if (e["_tag"] === "live") break;
-      }
-      expect(resumes(last!)).toBe(3);
-      // The count the watch next hears.
+      const reach = ((yield* h.record(three!))["actions"] as ReadonlyArray<Rec>).find(
+        (a) => a["code"] === "resume_add",
+      )!["reach"] as Rec;
+      expect(reach["count"]).toBe(3);
+      const next = yield* h.watch({ of: reach["of"] });
+      yield* eventsUntil(next, (e) => e["_tag"] === "live");
+      // The number the watch next hears, which a read of a download that stayed gives too.
       const heard = Effect.gen(function* () {
-        for (;;) {
-          const e = yield* next;
-          if (e["_tag"] === "record") return resumes(e["record"]);
-        }
+        const events = yield* eventsUntil(next, (e) => e["_tag"] === "actions");
+        const total = events.at(-1)!["total"] as number;
+        expect(resumes(yield* h.record(three!))).toBe(total);
+        const sent = events
+          .filter((e) => e["_tag"] === "record")
+          .map((e) => e["record"]["ref"]["id"]);
+        return { total, again: sent.includes(three) };
       });
+      const now = (total: number) => ({ total, again: false });
       const actionOn = (id: string, code: string) =>
         Effect.map(h.record(id), (r) =>
           (r["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === code)!,
         );
       yield* send(h, yield* actionOn(one!, "start_now"));
-      expect(yield* heard).toBe(2);
+      expect(yield* heard).toEqual(now(2));
       // Back in line, the add's pause holds it again.
       yield* h.write(one!, { want: "go" });
-      expect(yield* heard).toBe(3);
+      expect(yield* heard).toEqual(now(3));
       yield* send(h, yield* actionOn(two!, "cancel"));
-      expect(yield* heard).toBe(2);
+      expect(yield* heard).toEqual(now(2));
       yield* send(h, yield* actionOn(two!, "retry"));
-      expect(yield* heard).toBe(3);
+      expect(yield* heard).toEqual(now(3));
       yield* h.write(two!, { remove: true });
-      expect(yield* heard).toBe(2);
+      expect(yield* heard).toEqual(now(2));
       yield* h.call("edit", {
         batch: [{ ref: { _tag: "task", where: { ids: [one!] } }, patch: { want: "now" } }],
       });
-      expect(yield* heard).toBe(1);
+      expect(yield* heard).toEqual(now(1));
     }),
 );
 

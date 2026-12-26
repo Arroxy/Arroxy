@@ -69,6 +69,7 @@ import {
   useNamedTasks,
   useCountsOnce,
   useWhole,
+  useHeldNow,
   useSetActions,
   useRefSets,
   useStore,
@@ -1419,7 +1420,8 @@ function ListRow({
       a.code,
       (a.call as { batch?: ReadonlyArray<{ ref?: unknown }> }).batch?.[0]?.ref,
     ]);
-  const pasts = (goes ? [head] : kids).map(pastOf);
+  const first = useHeldNow(goes ? head : kids[0]);
+  const pasts = (goes ? [head] : kids).map((k, i) => pastOf(i === 0 ? first! : k));
   const past =
     pasts[0] !== undefined && pasts.every((a) => a !== undefined && refOf(a) === refOf(pasts[0]!))
       ? pasts[0]
@@ -1438,7 +1440,9 @@ function ListRow({
   const said = done.length > 0 ? done : kids;
   const { total = 0, done: allDone = 0 } = head?.downloads ?? {};
   const of = head?.going?.own ?? (total > allDone ? total : undefined);
-  const doing = whole ? listStatusOf(head, [...kids, ...whole]) : listRowStatusOf(head, said[0]!);
+  const doing = whole
+    ? listStatusOf(head, [...kids, ...whole])
+    : listRowStatusOf(head, !goes && said[0] === kids[0] ? first! : said[0]!);
   const button =
     past ??
     (whole
@@ -1880,7 +1884,7 @@ const quick = new Set([
 ]);
 
 function TaskRow({
-  t,
+  t: watched,
   from,
   on,
   nested,
@@ -1901,6 +1905,7 @@ function TaskRow({
   omitSite: boolean;
   onOpen: (id: string) => void;
 }) {
+  const t = useHeldNow(watched);
   const x = useText();
   const statusText = useStatusText();
   const label = useActionText();

@@ -1015,7 +1015,7 @@ it.effect(
 // Bug: entries a list added under its add's pause, and a download that
 // ended there, left the others that pause holds counting as before.
 it.effect(
-  "a download its add's pause holds hears the count change as an answer adds entries that pause holds, the first of them one that is gone, and as another it holds ends",
+  "a download its add's pause holds counts right at each read as an answer adds entries that pause holds, the first of them one that is gone, and as another it holds ends",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -1048,19 +1048,15 @@ it.effect(
       expect(yield* resumes(solo!.id)).toBe(2);
       // An answer given while the add is paused adds entries its pause
       // holds, but the gone one, which ends as it is added.
-      const answered = h.hub.current();
       yield* send(h, answering(q, { keep: [{ from: 1, to: 2 }] }));
       const entries = (yield* h.entryTasks(key, id)).filter((t) => t.id !== solo!.id);
       expect(entries.map((t) => t.link)).toEqual([linkOf("v1"), linkOf("v2")]);
-      expect(yield* heardSince(h, answered)).toContain(`task:${solo!.id}`);
       expect(yield* resumes(solo!.id)).toBe(3);
       // Solo's probe, under way before the pause, fails: it ends, held no
-      // more, and the entry the pause holds hears it.
+      // more, and the entry the pause holds counts one less.
       const p = yield* h.probeOf(solo!.id);
-      const ended = h.hub.current();
       yield* p.end({ _tag: "gone" });
       yield* h.until(solo!.id, (r) => r["state"]["_tag"] === "failed");
-      expect(yield* heardSince(h, ended)).toContain(`task:${entries[1]!.id}`);
       expect(yield* resumes(entries[1]!.id)).toBe(2);
     }),
 );

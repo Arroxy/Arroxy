@@ -18,7 +18,7 @@ import { CodedText, OneLine, TaskTitle } from "@/components/coded";
 import { StatusBar, Thumb, ToneIcon, usePicture, useStatusText } from "@/components/task-bits";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { type Action, type Plan, type Task, useStore } from "@/store";
+import { type Action, type Plan, type Task, useHeldNow, useStore } from "@/store";
 import { useAct, useActionText } from "@/view/action";
 import { useWaited } from "@/view/plan";
 import { profileNameOf } from "@/view/profile";
@@ -80,10 +80,11 @@ export function AddCard({
   goesOn?: Task | undefined;
   show: (task: string) => void;
 }) {
-  const t =
+  const t = useHeldNow(
     goesOn && (lookUp === undefined || lookUp.state._tag === "failed" || !hasTitle(lookUp))
       ? goesOn
-      : lookUp;
+      : lookUp,
+  );
   const x = useText();
   const s = useStore();
   const act = useAct();

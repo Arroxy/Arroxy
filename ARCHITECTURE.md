@@ -1490,6 +1490,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   a set that names its tasks or its adds (`ids`, `add`) holds every one it names, ended or not.
   A client that shows what finished, as Downloads and History do, pages it with `find` and watches the same set for what changes; a start counts every member of the set as held by the client, sent or not, so a task the client paged hears it leave.
   Records that never end, such as sign-ins, all match; with `groupBy` it sends changed counts.
+  A record isn't sent again because a number about its add moved, such as how many downloads its add's pause holds, which is right whenever the record is read:
+  one Cancel would send every other download of that add, so a client that goes on showing the number counts the downloads it holds whose own records offer that Resume, or asks for the set the action's `reach` names (`live/store.tsx`, `useHeldNow`).
   A resumed watch counts as held every record its client may hold (`hub.ts`, `resume`), so a record that left meanwhile always gets `left`, and one outside the set the client never held may get one too, which it ignores;
   for that, each owner marks its changes (`hub.ts`, `changing`):
   a task's lock marks it;
