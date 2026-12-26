@@ -268,6 +268,34 @@ const uploaderOf = (k: Obj): string | undefined => {
   }
   return str(k, "username") ?? str(k, "uploader") ?? str(k, "blog_name");
 };
+// The tabs of an X account that list other posts than its page does, by the
+// name X shows for each.
+const X_TABS: { readonly [subcategory: string]: string } = {
+  "with-replies": "Replies",
+  reposts: "Reposts",
+  highlights: "Highlights",
+  articles: "Articles",
+  likes: "Likes",
+};
+// The title of a list of such a tab, as "jo - Replies": by the tab's owner,
+// never by who wrote its first post, and with its tab, so a person sees which
+// of the account's posts it holds.  Nothing for any other list, Media among
+// them, which is what its page stands for.  By what 1.32.23 lists: `/tweets`
+// and `/all` are one list and `/posts` another, all three one extractor's; an
+// older version left the replies out of `/tweets`, and the posts in
+// `/with_replies`.
+const xTabTitle = (k: Obj, link: string): string | undefined => {
+  if (str(k, "category") !== "twitter") return undefined;
+  const subcategory = str(k, "subcategory") ?? "";
+  const tab =
+    subcategory === "tweets"
+      ? /^https?:\/\/[^/]+\/[^/?#]+\/posts(?!\w)/.test(link)
+        ? "Posts"
+        : "Posts and replies"
+      : X_TABS[subcategory];
+  const owner = isObj(k["user"]) ? str(k["user"], "name") : undefined;
+  return tab === undefined || owner === undefined ? undefined : `${owner} - ${tab}`;
+};
 const textOf = (k: Obj) =>
   str(k, "content") ?? str(k, "description") ?? str(k, "caption") ?? str(k, "text");
 
@@ -679,7 +707,9 @@ const BROKE =
 // extractors put around a site's words, and the link TikTok's starts with;
 // nothing for Python's `None`, a reply that gave no words.
 const wordsOf = (message: string) =>
-  message === "None" ? "" : message.replace(/^https?:\/\/\S+: /, "").replace(/^'(.*)'$/s, "$1");
+  message === "None"
+    ? ""
+    : message.replace(/^https?:\/\/\S+: /, "").replace(/^(['"])(.*)\1$/s, "$2");
 
 // The class of an error text of a request that got no answer: a name that
 // didn't resolve, as of a host that doesn't exist or with no network, no
@@ -1312,8 +1342,8 @@ const rangesAfter = (p: Passed, one = false): ReadonlyArray<string> => {
 // One `-j` run of `target` (its own options, then its link), past what
 // `from` says, handing each message to `onMessage` as gallery-dl prints
 // it, with how much of the listing came by then, itself included, an Imgur album's as one post (`albumHeaders`); it fails with
-// gallery-dl's error.  Its JSON lines never print an
-// extraction error (the header's facts), so a run that printed nothing runs
+// gallery-dl's error.  Before 1.32.23 its JSON lines never
+// print an extraction error (the header's facts), so a run that printed nothing runs
 // once more as one array, after the run's spacing and for one post only,
 // to say why: its error, if it has one, or else the error its extractor
 // logged and went on from, when Arroxy knows its words or gallery-dl says
@@ -1323,8 +1353,12 @@ const rangesAfter = (p: Passed, one = false): ReadonlyArray<string> => {
 // the empty answer trouble that may pass; else the answer was empty.  A
 // run of a list (`listing`) that ended on a refused request is asked the
 // same for the post after its last, since the refusal may have cut the list
-// short.  An error after the run printed something, with every request
-// answered, still goes unseen: the walk then ends there.
+// short.  From 1.32.23 on the JSON lines end with the error, so it is never
+// asked for again: a run that lost an answer after its first posts fails with
+// why, and never passes for one that listed all.  What was gone then is that
+// answer, not the list or the post, whose first messages came; a run that goes
+// on past earlier ones and finds a page gone says as little of the list, but
+// for the extractor's own word that the account or list is (`NotFoundError`).
 const runJsonRaw = <E>(
   spawner: Spawner["Service"],
   run: Run,
@@ -1348,6 +1382,7 @@ const runJsonRaw = <E>(
         run.scratch,
       );
     let failed: Message | undefined;
+    let gave = false;
     let found = false;
     let emptied = false;
     const once = (extra: ReadonlyArray<string>) =>
@@ -1364,6 +1399,7 @@ const runJsonRaw = <E>(
             const m = messageOf(line);
             if (m === undefined) return Effect.void;
             if (m.type !== -1) {
+              gave = true;
               if (m.type === 2) at = { ...at, posts: at.posts + 1 };
               else if (m.type === 6 && at.posts === 0) at = { ...at, links: at.links + 1 };
               const kept = album(m);
@@ -1375,7 +1411,7 @@ const runJsonRaw = <E>(
           false,
           requests,
         );
-        if (ran.held.length > 0 || ran.exit !== 0) return ran;
+        if (failed !== undefined || ran.held.length > 0 || ran.exit !== 0) return ran;
         if (ran.printed && !(ran.refused && listing())) return ran;
         // Past posts it printed, the log tells of each of them again.
         emptied = !ran.printed;
@@ -1407,10 +1443,16 @@ const runJsonRaw = <E>(
     // site's status, is the logged error's, else the refusal's it left out.
     const told = (e: DownloaderError) =>
       !isGeneric(e) ? e : !isGeneric(known) ? known : (ran.byApi ?? e);
-    if (failed !== undefined)
+    if (failed !== undefined) {
+      const error = str(failed.kwdict, "error") ?? "";
+      const message = str(failed.kwdict, "message") ?? "";
+      const e = told(classify(error, message));
       return yield* Effect.fail(
-        told(classify(str(failed.kwdict, "error") ?? "", str(failed.kwdict, "message") ?? "")),
+        e._tag === "gone" && (gave || (error === "HttpError" && from.posts + from.links > 0))
+          ? engineError("gallery_dl", unreadable, `${error}: ${message}`)
+          : e,
       );
+    }
     if (ran.exit !== 0) return yield* Effect.fail(told(classifyLog(ran.stderr, ran.exit)));
     const logged = emptied ? ran.stderr.findLast((l) => extractorError.test(l)) : undefined;
     if (logged !== undefined && !found) {
@@ -2149,6 +2191,8 @@ const LIST_SUBCATEGORIES = new Set([
   "photos",
   "reels",
   "reposts",
+  "with-replies",
+  "articles",
   "saved",
   "stories",
   "highlights",
@@ -2348,6 +2392,7 @@ const probeList = (
           (BY_TERM.has(str(k, "subcategory") ?? "") || redditListing(k)
             ? termOf(link)
             : undefined) ??
+          xTabTitle(k, link) ??
           uploaderOf(k) ??
           str(k, "manga") ??
           str(k, "title");

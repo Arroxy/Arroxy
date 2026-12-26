@@ -323,6 +323,12 @@ describe("errors", () => {
     ],
     ["AbortExtraction", "Failed to load API data (KeyError: 'data')", { class: unreadable }],
     ["AbortExtraction", "Account closed for terror offences", { class: answered }],
+    // Instagram's words, which 1.32.23 quotes so (instagram.py).
+    [
+      "AbortExtraction",
+      '"Please wait a few minutes before you try again."',
+      { class: answered, said: "Please wait a few minutes before you try again." },
+    ],
     // Bug: these sites' common answers read as a gallery-dl that needs an
     // update, or as a sign-in the site refused.  Hand-written from
     // `bluesky.py`, `tumblr.py`, `twitter.py` and `imgur.py` at the pinned
@@ -529,7 +535,8 @@ const walked = (
   run: Run = runOf(),
   // `walk: false`: probed without a walk; `own`: for that item alone;
   // `account`: a walk of what Sites' rules name an account's page;
-  // `stderr` and `exit`: what each run logs and exits with.
+  // `stderr` and `exit`: what each run logs and exits with; `kept` takes the
+  // rows and cursors as they come, which a walk that fails gives no other way.
   how: {
     readonly walk?: false;
     readonly own?: string;
@@ -537,6 +544,7 @@ const walked = (
     readonly stderr?: ReadonlyArray<string>;
     readonly exit?: number;
     readonly route?: Route;
+    readonly kept?: Array<readonly [rows: ReadonlyArray<Entry>, cursor: Json]>;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -575,6 +583,7 @@ const walked = (
         Effect.sync(() => {
           batches.push(es);
           cursors.push(c);
+          how.kept?.push([es, c]);
           return answer(batches.length);
         }),
     };
@@ -2276,6 +2285,34 @@ describe("a walk", () => {
     }),
   );
 
+  // `with_replies` listed an account's posts too until gallery-dl 1.32.23.
+  it.effect(
+    "names a list of one of an X account's tabs by the account and the tab, whoever wrote its first post, even one post long, and its page and Media by the account alone",
+    () =>
+      Effect.gen(function* () {
+        const ann = { id: 2, name: "ann", nick: "Ann" };
+        for (const [tab, subcategory, title] of [
+          ["/with_replies", "with-replies", "jo - Replies"],
+          ["/tweets", "tweets", "jo - Posts and replies"],
+          ["/posts", "tweets", "jo - Posts"],
+          ["/reposts", "reposts", "jo - Reposts"],
+          ["/highlights", "highlights", "jo - Highlights"],
+          ["/articles", "articles", "jo - Articles"],
+          ["/likes", "likes", "jo - Likes"],
+          ["/media", "media", "jo"],
+          ["", "timeline", "jo"],
+        ] as const) {
+          const author = title === "jo" ? jo : ann;
+          const one = tweets([3]).map((m) => [
+            ...m.slice(0, -1),
+            { ...(m.at(-1) as object), author, subcategory },
+          ]);
+          const w = yield* walked(`https://x.com/jo${tab}`, one);
+          expect([tab, w.headers[0]?.title]).toEqual([tab, title]);
+        }
+      }),
+  );
+
   it.effect(
     "reads a real signed-in Instagram profile as its posts, a reel as a video handed to yt-dlp by its code, and a carousel as a list of its files",
     () =>
@@ -2781,6 +2818,52 @@ describe("a walk", () => {
         expect(cut.asked[1]!.join(" ")).toContain("--post-range 4-4 --child-range 1-1");
         const whole = yield* walked(profile, run([]).out, undefined, undefined, undefined, refusal);
         expect(whole.batches.flat().map((e) => e.position)).toEqual([1, 2, 3]);
+      }),
+  );
+
+  // Hand-written from job.py's `DataJob.run` in 1.32.23, which prints the
+  // error that ended a run as its JSON lines' last.
+  it.effect(
+    "a list that loses an answer after its first posts fails with why, asking nothing again, keeps the posts before it and goes on after them; an answer gone there isn't the list gone, an account deleted since is",
+    () =>
+      Effect.gen(function* () {
+        const link = "https://x.com/jo";
+        for (const [error, message, expected] of [
+          ["KeyError", "'legacy'", { code: "gallery_dl", raw: "KeyError: 'legacy'" }],
+          ["HttpError", "'502 Bad Gateway' for 'https://x/'", { code: "unavailable" }],
+          ["HttpError", "'404 Not Found' for 'https://x/'", { code: "gallery_dl" }],
+        ] as const) {
+          const kept: Array<readonly [rows: ReadonlyArray<Entry>, cursor: Json]> = [];
+          let runs = 0;
+          const cut = () => (runs++, [...tweets([9, 8, 7]), [-1, { error, message }]]);
+          const failed = yield* Effect.flip(
+            walked(link, cut, undefined, undefined, undefined, {
+              kept,
+              // A refused request alone would have it ask for one post more.
+              stderr: [
+                '[urllib3.connectionpool][debug] https://x.com:443 "GET /i/api HTTP/1.1" 502 None',
+              ],
+            }),
+          );
+          expect(failed).toMatchObject(expected);
+          expect(runs).toBe(1);
+          // The third may lack a file, so it is read again.
+          expect(kept.flatMap(([rows]) => rows.map((e) => e.link))).toEqual([
+            "https://x.com/i/status/9",
+            "https://x.com/i/status/8",
+          ]);
+          const on = yield* walked(link, tweets([7, 6]), undefined, kept.at(-1)![1]);
+          expect(on.calls[0]!.join(" ")).toContain("--post-range 3-");
+          expect(on.batches.flat().map((e) => [e.position, e.link])).toEqual([
+            [3, "https://x.com/i/status/7"],
+            [4, "https://x.com/i/status/6"],
+          ]);
+        }
+        // An account deleted since is gone, whatever was listed of it before.
+        const gone = [[-1, { error: "NotFoundError", message: "Requested user not found" }]];
+        expect(yield* Effect.flip(walked(link, gone, undefined, after(2)))).toMatchObject({
+          _tag: "gone",
+        });
       }),
   );
 
