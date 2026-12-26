@@ -527,6 +527,11 @@ export type Gone = (p: string) => Effect.Effect<boolean>;
 // sees to for a drive that left; false at once when none is out.
 export type Answered = (p: string) => Effect.Effect<boolean>;
 
+// Whether a flush after a rename puts the whole of it on the drive a path is
+// on, for `syncNames` and `syncRenamed`, which flush no name where it
+// doesn't.  Host's reads the mount table (host.ts, `renamesWhole`).
+export type RenamesWhole = (p: string) => Effect.Effect<boolean>;
+
 // The folders that took a new folder, whose name no flush has put on its
 // drive yet (`syncNames`).  Shared by every service here: Host makes folders
 // through a raw one on a volume that can't leave.  Each with a mark of its
@@ -538,6 +543,7 @@ export const makeFiles = (
   platform: NodeJS.Platform = process.platform,
   gone?: Gone,
   answered: Answered = () => Effect.succeed(false),
+  renamesWhole: RenamesWhole = () => Effect.succeed(true),
 ) => {
   const on = <A>(
     p: string,
@@ -629,10 +635,16 @@ export const makeFiles = (
   // Flushes a file or folder under the name a rename just gave it, on Linux
   // alone: FAT keeps where a file's bytes are, and how many, beside its name,
   // and Linux writes that under a new name up to half a minute later.  Until
-  // then a stick pulled out holds the name with nothing behind it.  Fails as
-  // `syncFolder` does.
+  // then a stick pulled out holds the name with nothing behind it.  Not where
+  // the flush would write the new name alone (`renamesWhole`): a stick pulled
+  // out then holds the file's bytes under both names, and deleting either
+  // frees them for the next file written.  Fails as `syncFolder` does.
   const syncRenamed = (p: string): Effect.Effect<void, unknown> =>
-    platform !== "linux" ? Effect.void : Effect.asVoid(flushName(p));
+    platform !== "linux"
+      ? Effect.void
+      : Effect.flatMap(renamesWhole(p), (whole) =>
+          whole ? Effect.asVoid(flushName(p)) : Effect.void,
+        );
   // `syncFolder`, waiting its turn; a drive that left can answer as one that can't.
   const flushName = (p: string) =>
     flushes.withPermits(1)(
@@ -1209,27 +1221,24 @@ export const makeFiles = (
     // many of the files it holds, as one flush takes about as long as a small
     // file's own; the names of folders this process made on the way to them
     // are flushed with them.  Does nothing where a folder can't be flushed, as
-    // on Windows.  Fails where the drive does, and `Offline` where it left or
-    // gives no answer: the names may be lost, even where a later flush succeeds.
+    // on Windows, nor where the new names would be there alone (`syncRenamed`).
+    // Fails where the drive does, and `Offline` where it left or gives no
+    // answer: the names may be lost, even where a later flush succeeds.
     syncNames: (files: ReadonlyArray<string>): Effect.Effect<void, unknown> => {
       if (platform === "win32") return Effect.void;
-      const dirs = new Set(files.map((file) => path.dirname(file)));
-      for (const dir of tookFolders.keys())
-        if ([...dirs].some((d) => d.startsWith(path.join(dir, path.sep)))) dirs.add(dir);
-      return Effect.andThen(
-        Effect.forEach(files, syncRenamed, { discard: true }),
-        Effect.forEach(
-          dirs,
-          (dir) =>
-            Effect.suspend(() => {
-              const latest = tookFolders.get(dir);
-              return Effect.map(flushName(dir), () => {
-                if (tookFolders.get(dir) === latest) tookFolders.delete(dir);
-              });
-            }),
-          { discard: true },
-        ),
-      );
+      return Effect.gen(function* () {
+        const whole: Array<string> = [];
+        for (const file of files) if (yield* renamesWhole(file)) whole.push(file);
+        const dirs = new Set(whole.map((file) => path.dirname(file)));
+        for (const dir of tookFolders.keys())
+          if ([...dirs].some((d) => d.startsWith(path.join(dir, path.sep)))) dirs.add(dir);
+        yield* Effect.forEach(whole, syncRenamed, { discard: true });
+        for (const dir of dirs) {
+          const latest = tookFolders.get(dir);
+          yield* flushName(dir);
+          if (tookFolders.get(dir) === latest) tookFolders.delete(dir);
+        }
+      });
     },
     // `syncNames` for one rename whose folder's list of names can wait.
     syncRenamed,

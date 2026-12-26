@@ -31,6 +31,7 @@ import {
   makeHost,
   type Mount,
   pathOps,
+  parseMountInfo,
   parseMountOutput,
   parseWholeMounts,
   windowsMounts,
@@ -327,6 +328,61 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
         expect(keys).toEqual([mountsKey]);
       }).pipe(Effect.scoped),
   );
+
+  // Bug: on a FAT stick mounted by hand, a film pulled out as it got its name
+  // came back under two names with one place, and once one was deleted, the
+  // next file on the stick was written over it (seen on Ubuntu 26.04, kernel 7.0).
+  // The lines are hand-written, `/proc/self/mountinfo`'s form with the options
+  // `udisksctl mount` and `mount` gave a FAT32 stick there (2026-12-26).
+  describe.runIf(process.platform === "linux")("on Linux", () => {
+    const fat = "rw,fmask=0022,dmask=0022,codepage=437,iocharset=iso8859-1,shortname=mixed";
+    // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+    it.effect.each([
+      ["a FAT stick as a desktop mounts it", `vfat /dev/sdb1 ${fat},showexec,utf8,flush`, true],
+      ["a FAT stick mounted without `flush`", `vfat /dev/sdb1 ${fat},errors=remount-ro`, false],
+      ["the same behind a link", `vfat /dev/sdb1 ${fat}`, false, "link"],
+      ["a folder picked in the Flatpak", "fuse.portal portal rw,user_id=1000", false],
+      ["exFAT", "exfat /dev/sdb1 rw,iocharset=utf8,errors=remount-ro", true],
+      ["NTFS", "ntfs3 /dev/sdb1 rw,uid=1000,gid=1000,iocharset=utf8", true],
+      ["ext4", "ext4 /dev/sda2 rw,errors=remount-ro", true],
+      ["a share", "cifs //nas/films rw,vers=3.1.1,cache=strict", true],
+    ] as const)(
+      "a finished file's new name and its folder are flushed at once where that puts the whole rename on the drive, and not where the new name would be there alone: %s",
+      ([, mounted, flushed, by]) =>
+        Effect.gen(function* () {
+          const dir = tmp();
+          const drive = path.join(dir, "drive");
+          fs.mkdirSync(drive);
+          const folder = by === "link" ? path.join(dir, "link") : drive;
+          if (by === "link") fs.symlinkSync(drive, folder);
+          const host = makeHost(() => Effect.void, undefined, {
+            mounts: Effect.succeed(
+              parseMountInfo(
+                `25 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw\n` +
+                  `39 25 8:17 / ${drive} rw,nosuid,nodev,relatime shared:9 - ${mounted}\n`,
+              ),
+            ),
+            fsId: () => Effect.succeed(undefined),
+          });
+          // As the core does for each folder a download goes to.
+          yield* host.volumeOf(folder);
+          const names: Array<string> = [];
+          const real = fileOps.syncFolder;
+          fileOps.syncFolder = async (p) => {
+            names.push(path.basename(p));
+            return "flushed";
+          };
+          const [from, dest] = [path.join(folder, "One.part"), path.join(folder, "One.mp4")];
+          fs.writeFileSync(from, "film");
+          yield* host.files
+            .finish(from, dest)
+            .pipe(Effect.andThen(host.files.syncNames([dest])))
+            .pipe(Effect.ensuring(Effect.sync(() => void (fileOps.syncFolder = real))));
+          expect(fs.readFileSync(dest, "utf8")).toBe("film");
+          expect(names).toEqual(flushed ? ["One.mp4", "One.mp4", path.basename(folder)] : []);
+        }),
+    );
+  });
 
   // Bug: a download into a folder the Flatpak's sandbox doesn't share ended
   // as done, its file in the sandbox's memory, gone when Arroxy closed.

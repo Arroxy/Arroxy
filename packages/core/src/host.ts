@@ -246,12 +246,15 @@ export interface Lease {
 // filesystem that is mounted at `point`, where the OS says (Linux).
 // `instance`: the OS's number for this one mounting, where it has one
 // (Linux), which a disk mounted again in its place doesn't keep.
+// `flush`: mounted with FAT's option of that name (Linux), as desktops mount
+// a stick.
 export interface Mount {
   readonly point: string;
   readonly type: string;
   readonly source: string;
   readonly root?: string;
   readonly instance?: string;
+  readonly flush?: true;
 }
 
 // A volume as Host records it, under a key of its own (`v_<n>`),
@@ -2500,7 +2503,31 @@ export const makeHost = (
       const known = answered.get(located.here.point);
       return known !== undefined && (yield* recordedAt(located.here))?.key !== known;
     });
-  const { mkdirFirst, ...others } = makeFiles(guard, platform, goneAfter, answersAgain);
+  // Whether a flush after a rename puts the old name's end on its drive too
+  // (files.ts, `syncRenamed`).  Linux's FAT writes the new name alone,
+  // whichever folder is flushed, unless mounted with `flush`, when each change
+  // of names goes out at once; with nothing flushed it writes both together,
+  // half a minute later (measured on kernel 7.0, FAT32; exFAT writes both at
+  // any flush).  So not on FAT mounted without it, nor where the table
+  // doesn't say what the drive is, as for a folder picked in the Flatpak.  By
+  // the table and the folders resolved already, so a drive that gives no
+  // answer isn't asked.
+  const renamesWhole = (p: string): Effect.Effect<boolean> =>
+    platform !== "linux"
+      ? Effect.succeed(true)
+      : Effect.map(mountTable(), (mounts) => {
+          const here = mountAt(realOf(path.resolve(p)), mounts, platform);
+          return (
+            here.type !== "" && !isPicked(here) && (!FAT.has(here.type) || here.flush === true)
+          );
+        });
+  const { mkdirFirst, ...others } = makeFiles(
+    guard,
+    platform,
+    goneAfter,
+    answersAgain,
+    renamesWhole,
+  );
 
   // `mkdir`, the one every folder the core makes is made by (a tool's own
   // output folders, yt-dlp's `-o` and gallery-dl's `-D`, are not), checked
@@ -4452,6 +4479,7 @@ export const parseMountInfo = (text: string): ReadonlyArray<Mount> =>
         source: unescape(f[dash + 2]!),
         root: unescape(f[3]!),
         instance: f[0]!,
+        ...(f[dash + 3]?.split(",").includes("flush") === true ? { flush: true as const } : {}),
       },
     ];
   });
@@ -4833,7 +4861,8 @@ const sameMounts = (a: ReadonlyArray<Mount>, b: ReadonlyArray<Mount>) =>
       m.type === b[i]!.type &&
       m.source === b[i]!.source &&
       m.root === b[i]!.root &&
-      m.instance === b[i]!.instance,
+      m.instance === b[i]!.instance &&
+      m.flush === b[i]!.flush,
   );
 
 // What Host tells of a mounted filesystem: where it is mounted, and
