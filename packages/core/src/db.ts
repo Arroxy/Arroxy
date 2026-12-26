@@ -296,6 +296,28 @@ type Leased = Connection & {
   ) => Effect.Effect<SqliteClient.BackupMetadata, SqlError.SqlError>;
 };
 
+// Each statement as SQLite gets it, its bound values written `+?`, which mean
+// the same to it.  Why: SQLite 3.54.0 and 3.54.1 plan a statement again on
+// every run when it compares a bare `?` and also joins, sorts or limits, since
+// Node.js's driver clears the last run's values first (nodejs/node issue
+// 66800); reading one download's facts then takes ten times as long.  It can go
+// once the app's Electron and a server's Node.js carry SQLite 3.55 or later.
+// Three limits: a statement with bound values may not quote a `?` in its text;
+// a bound LIKE or GLOB pattern uses no index; and an index kept for one value,
+// as with `WHERE removing = 1`, is used only where the statement writes that
+// value out.
+const plain = Statement.makeCompilerSqlite();
+const compiler: Statement.Compiler = {
+  dialect: plain.dialect,
+  compile: (statement, withoutTransform) => {
+    const [text, values] = plain.compile(statement, withoutTransform);
+    return [values.length === 0 ? text : text.replaceAll("?", "+?"), values];
+  },
+  get withoutTransform() {
+    return this;
+  },
+};
+
 // The comment makes this text the lease's own, never another statement's.
 const BEGIN = "BEGIN IMMEDIATE /* begun by the lease */";
 
@@ -382,7 +404,7 @@ const waiting = (
       acquirer: shared.acquirer,
       borrower: shared.borrower,
       transactionAcquirer,
-      compiler: Statement.makeCompilerSqlite(),
+      compiler,
       spanAttributes: [["db.system.name", "sqlite"]],
       beginTransaction: BEGIN,
       releaseSavepoint: (name) => `RELEASE SAVEPOINT ${name}`,
