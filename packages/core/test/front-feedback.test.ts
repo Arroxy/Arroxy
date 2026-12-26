@@ -721,7 +721,7 @@ describe("a vote", () => {
       yield* send("renderer", "feedback", { message: "Works" });
       yield* send("mcp", "feedback", { message: "Works" });
       yield* send("renderer", "vote", { kind: "language", code: "pl" });
-      expect(senders).toEqual(["person", "agent", "none"]);
+      expect(senders).toEqual(["person", "agent", undefined]);
     }).pipe(Effect.scoped),
   );
 

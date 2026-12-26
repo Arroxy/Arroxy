@@ -3057,8 +3057,7 @@ export const makeFront = (deps: {
           },
           images,
           about,
-          // A vote goes as feedback, and is none.
-          ref["_tag"] === "vote" ? "none" : audienceOf(session),
+          ref["_tag"] === "vote" ? undefined : audienceOf(session),
         );
         if (sent._tag === "not_sent") {
           const params = { minutes: Math.ceil((sent.seconds ?? 0) / 60) };

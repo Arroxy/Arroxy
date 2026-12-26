@@ -2013,12 +2013,17 @@ describe("What's new", () => {
             yield* h.start;
             yield* tenth(h);
             expect(yield* askIds(h)).toEqual(["feedback_ask:10"]);
-            const sent = yield* h.feedback!.send({
-              message: "Works",
-              app: "1.0.0",
-              platform: { os: "linux", release: "6", arch: "x64" },
-              language: "en-US",
-            });
+            const sent = yield* h.feedback!.send(
+              {
+                message: "Works",
+                app: "1.0.0",
+                platform: { os: "linux", release: "6", arch: "x64" },
+                language: "en-US",
+              },
+              [],
+              undefined,
+              "person",
+            );
             expect(sent._tag).toBe("sent");
             expect(yield* askIds(h)).toEqual([]);
           }),
