@@ -407,9 +407,9 @@ export const Step = struct({
   // The hold the step is trying to get past now, from when it leaves that
   // hold to the end of its try, whatever it runs or waits on meanwhile, its
   // turn included: a page no downloader could read, or a site that turned
-  // Arroxy away.  Failed, the try brings it back.  Of a running pass, its
-  // folder's hold (`folder_offline`): its file is made and kept, and waits for
-  // a drive that gives no answer.
+  // Arroxy away.  Failed, the try brings it back.  Of a running fetch or pass, its
+  // folder's hold: its file is made and kept, and waits for a drive still
+  // writing it (`drive_writing`) or one that gives no answer (`folder_offline`).
   again: opt(Hold),
 });
 

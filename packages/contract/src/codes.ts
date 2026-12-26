@@ -407,6 +407,18 @@ export const holds = {
       path: PathText,
     },
   ),
+  // The drive of a download's folder hasn't said yet that it has a file it was
+  // given, as a slow USB stick takes minutes over gigabytes.  A share that died
+  // looks the same while the OS lists it, for two hours at most to the other
+  // downloads on it.
+  drive_writing: h(
+    "folder",
+    "arroxy",
+    "Waiting for the drive with {path} to finish writing. Keep it connected.",
+    {
+      path: PathText,
+    },
+  ),
   // `task`: the task whose result would make this one had.
   same_parts: ht("library", "Another task is making the same result", {
     task: OwnText,

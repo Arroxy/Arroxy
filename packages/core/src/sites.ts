@@ -5807,6 +5807,8 @@ export const makeSites = Effect.fn(function* (deps: {
   // `hold`: the one the try is to get past.
   type Trying = { readonly waiting: Waiting; readonly key: string };
   const trying = new Map<string, Trying & { readonly hold: Hold }>();
+  // What each step whose fetch is over waits for its folder's drive for, by step.
+  const driveWaits = new Map<string, Hold>();
   // Tells the others `id`'s attempt ended, and how.
   const tryEnded = (id: string, t: Trying, how: "through" | "same" | "other") =>
     Effect.gen(function* () {
@@ -11147,6 +11149,12 @@ export const makeSites = Effect.fn(function* (deps: {
                 return x === undefined ? Effect.fail(e) : Effect.succeed(x);
               }),
             );
+      // Its files are in the work folder; the one a person knows holds that.
+      const drive = host.driveWait(folder, path.dirname(folder), (hold) => {
+        if (hold === undefined) driveWaits.delete(stepId(step));
+        else driveWaits.set(stepId(step), hold);
+        return onProgress(step);
+      });
       const from = more.stale === true ? Effect.succeed(readerOf(fetchData)) : freshFor(fetchData);
       return Effect.flatMap(from, (downloader) =>
         downloader !== undefined
@@ -11158,48 +11166,50 @@ export const makeSites = Effect.fn(function* (deps: {
                   downloader,
                   "fetch",
                   (inst, run, r, _route, _identity, _credential, offSite) =>
-                    ownEnds(
-                      fetchInto(
-                        {
-                          files: host.files,
-                          folder,
-                          // Apart by what is fetched alone, so Start now or a
-                          // later turn finds the same note.
-                          name: step.kind,
-                          marks: path.join(dataFolder, "failed-writes"),
-                          leaves: downloader.leaves({
-                            data: fetchData.data,
-                            picks,
-                            connections: run.connections ?? 1,
-                          }),
-                          unsafe: (e, finished) => {
-                            lost = finished === true ? String(e) : undefined;
-                            return unsafe(e);
-                          },
-                          atSite: failedAtSite,
-                          fetched: offSite,
-                          wrote: (files) => files,
-                          cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
-                        },
-                        beganAgain((fresh) =>
-                          Effect.scoped(
-                            Effect.gen(function* () {
-                              const now_ =
-                                own?.fresh === true
-                                  ? yield* askedFirst(inst, run, r)
-                                  : { data: fetchData.data, fresh };
-                              begunAgain = now_.fresh;
-                              return yield* inst.fetch({
-                                data: now_.data,
-                                picks,
-                                folder,
-                                ...(more.range === undefined ? {} : { range: more.range }),
-                                ...(now_.fresh ? { fresh: true as const } : {}),
-                                run,
-                                ending: Effect.never,
-                                report: first(r),
-                              });
+                    Effect.ensuring(drive.over)(
+                      ownEnds(
+                        fetchInto(
+                          {
+                            files: host.files,
+                            folder,
+                            // Apart by what is fetched alone, so Start now or a
+                            // later turn finds the same note.
+                            name: step.kind,
+                            marks: path.join(dataFolder, "failed-writes"),
+                            leaves: downloader.leaves({
+                              data: fetchData.data,
+                              picks,
+                              connections: run.connections ?? 1,
                             }),
+                            unsafe: (e, finished) => {
+                              lost = finished === true ? String(e) : undefined;
+                              return unsafe(e);
+                            },
+                            atSite: failedAtSite,
+                            fetched: Effect.andThen(offSite, drive.begin),
+                            wrote: (files) => files,
+                            cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
+                          },
+                          beganAgain((fresh) =>
+                            Effect.scoped(
+                              Effect.gen(function* () {
+                                const now_ =
+                                  own?.fresh === true
+                                    ? yield* askedFirst(inst, run, r)
+                                    : { data: fetchData.data, fresh };
+                                begunAgain = now_.fresh;
+                                return yield* inst.fetch({
+                                  data: now_.data,
+                                  picks,
+                                  folder,
+                                  ...(more.range === undefined ? {} : { range: more.range }),
+                                  ...(now_.fresh ? { fresh: true as const } : {}),
+                                  run,
+                                  ending: Effect.never,
+                                  report: first(r),
+                                });
+                              }),
+                            ),
                           ),
                         ),
                       ),
@@ -11418,7 +11428,8 @@ export const makeSites = Effect.fn(function* (deps: {
     // The step's attempt, running or last ended since the daemon started.
     attemptOf: (step: StepRef) => attempts.get(stepId(step)),
     // The hold the step tries again to get past, while it does.
-    againOf: (step: StepRef) => trying.get(stepId(step))?.hold,
+    // Of one whose fetch is over, the wait for its drive to take the file.
+    againOf: (step: StepRef) => driveWaits.get(stepId(step)) ?? trying.get(stepId(step))?.hold,
     // Forgets what sites' accounts answered, and what they did for `task`.
     forgetAccounts: accountTries.forget,
     taskRemoved: accountTries.removed,

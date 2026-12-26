@@ -219,6 +219,7 @@
     "folder_offline": "The folder is offline",
     "folder_full": "No room in {path}",
     "drive_error": "The drive with {path} reported an error. Trying again soon.",
+    "drive_writing": "Waiting for the drive with {path} to finish writing. Keep it connected.",
     "same_parts": "Another task is making the same result",
     "earlier_delivery": "Waiting for its earlier files to finish moving",
     "replace_unfinished": "Waiting for another change to this file to finish",

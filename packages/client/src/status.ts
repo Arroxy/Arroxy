@@ -392,13 +392,14 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
       ? { tone: "waiting", key: "status.inLineAt", values: { position: w.position } }
       : { tone: "waiting", key: "status.inLine" };
   const run = t.steps.find((x) => x.state === "running");
-  // Its file is made and waits for the folder's drive to answer.
-  if (run?.again?.code === "folder_offline")
+  // Its file is made and waits for the folder's drive to have it, or to answer.
+  if (run?.again?.code === "drive_writing" || run?.again?.code === "folder_offline")
     return {
       tone: "waiting",
       key: "status.held",
       values: {},
       coded: { kind: "hold", ...run.again },
+      ...(ratio !== undefined ? { ratio } : {}),
     };
   if (run?.kind === "fetch") {
     const r = run.progress;

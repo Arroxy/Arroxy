@@ -27,6 +27,7 @@ import {
   Clock,
   Duration,
   Effect,
+  Fiber,
   Latch,
   Layer,
   Option,
@@ -319,6 +320,13 @@ const MOUNTS_SWEEP = 60 * 1_000_000;
 // long hash that keeps reading never runs out.  It bounds a drive that
 // stopped answering, which would otherwise hang the core.
 const NO_ANSWER_MS = 5_000;
+// How long a drive takes a finished file before its step says that it waits for
+// it, and how often that is looked at again (`driveWait`).
+const SLOW_WRITE = "10 seconds";
+const SAID_AGAIN = "5 seconds";
+// How long a drive that hasn't ended a flush counts as still writing for the
+// other downloads on it: more than 50 GB at 10 MB/s takes.
+const WRITING_MOST = 2 * 60 * 60 * 1_000_000;
 
 // The file of Arroxy's listed build each own tool runs with, when it has one:
 // an own yt-dlp borrows that build's site-proof provider and, with it, the
@@ -370,6 +378,15 @@ export const folderOffline = (folder: string, at: Micros, tool?: string): Hold =
   keys: tool === undefined ? [mountsKey] : [mountsKey, toolKey(tool)],
   startNow: false,
   tryNow: false,
+});
+
+// The hold of a step that waits for its folder's drive to write what Arroxy
+// gave it (`Host.driveIs`): looked at again as an offline one is, and let go of
+// as it answers.
+export const driveWriting = (folder: string, at: Micros): Hold => ({
+  ...folderOffline(folder, at),
+  code: "drive_writing",
+  params: { path: folder },
 });
 
 // `need`: the bytes the step needs free there.
@@ -1823,6 +1840,16 @@ export const makeHost = (
   // it answers, the journal settles.  A volume is the mounted filesystem a
   // call reaches, by its mount point.
   const stuck = new Map<string, number>();
+  // The flushes no volume has ended yet, given up on or not: of which path, on
+  // which volume, whether the OS listed that one, and since when.
+  const flushes = new Set<{
+    readonly file: string;
+    readonly key: string;
+    readonly listed: boolean;
+    readonly since: Micros;
+  }>();
+  const isListed = (key: string) =>
+    table?.mounts.some((m) => realKey(m.point) === realKey(key)) === true;
   // The real path of each folder `locate` resolved, so a call under a link
   // to another volume is keyed by the volume it reaches.  Every file call
   // asks, so it walks up from the path and never over the folders known,
@@ -1855,14 +1882,42 @@ export const makeHost = (
         return Effect.sync(() => void all.delete(done));
       });
     });
+  // Whether the OS no longer lists a drive it listed as a flush on it began.
+  const left = (f: { readonly key: string; readonly listed: boolean }) =>
+    f.listed && !isListed(f.key);
+  // What the drive a path is on does with calls, by the mount table read last:
+  // it `answers`, or it is `silent`, or `writing`: silent with a flush of ours it
+  // hasn't ended, which it may be for being slow alone.  After `WRITING_MOST`
+  // such a flush says nothing more, since its drive may be dead.
+  const driveIs = (p: string): Effect.Effect<"answers" | "writing" | "silent"> =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      const key = yield* pointOf(p);
+      if (!stuck.has(key)) return "answers";
+      return [...flushes].some((f) => f.key === key && !left(f) && at - f.since < WRITING_MOST)
+        ? "writing"
+        : "silent";
+    });
+  // The same for a step whose own files are in `folder`, by the table looked at again:
+  // `writing` from the start of a flush of one of them to its end, however long,
+  // or `away` once the OS no longer lists their drive.
+  const ownDriveIs = (folder: string) =>
+    Effect.gen(function* () {
+      yield* mountTable();
+      const own = [...flushes].filter((f) => isUnder(f.file, path.resolve(folder), platform));
+      if (own.some(left)) return "away" as const;
+      return own.length > 0 ? ("writing" as const) : yield* driveIs(folder);
+    });
   const guard: Guard = <A>(
     p: string,
     f: (alive: () => void) => Promise<A>,
-    within = NO_ANSWER_MS,
+    o?: { readonly within: number; readonly flush?: true },
   ) =>
     Effect.gen(function* () {
       const key = yield* pointOf(p);
       if (stuck.has(key)) return yield* Effect.fail(new Offline({ path: p }));
+      const within = o?.within ?? NO_ANSWER_MS;
+      const since = yield* now;
       return yield* Effect.callback<A, unknown>((resume) => {
         let over = false;
         // Heard from since the timer was set: a long read still answering.
@@ -1892,6 +1947,12 @@ export const makeHost = (
           });
         };
         const call = (async () => pathOps.call(() => f(() => void (heard = true))))();
+        if (o?.flush === true) {
+          const one = { file: path.resolve(p), key, listed: isListed(key), since };
+          flushes.add(one);
+          const ended = () => void flushes.delete(one);
+          void call.then(ended, ended);
+        }
         arm();
         call.then(
           (a) => {
@@ -2787,6 +2848,57 @@ export const makeHost = (
           }),
         );
       }),
+
+    driveIs,
+
+    // What a step with a finished file in `folder` waits on its drive for, told
+    // to `tell` as it changes, by a hold with no time, or none: `begin` after a
+    // while, `silent` at once, as a call got no answer.  `over`, which every end
+    // of the wait runs, tells none and stops.  `shown`: the folder the hold names.
+    driveWait: (
+      folder: string,
+      shown: string,
+      tell: (hold: Hold | undefined) => Effect.Effect<void>,
+    ) => {
+      let said: Hold | undefined;
+      let telling: Fiber.Fiber<void> | undefined;
+      const say = Effect.gen(function* () {
+        const is = yield* ownDriveIs(folder);
+        const code =
+          is === "answers" ? undefined : is === "writing" ? "drive_writing" : "folder_offline";
+        if (code === said?.code) return;
+        const at = said?.since ?? (yield* now);
+        const of = code === "drive_writing" ? driveWriting(shown, at) : folderOffline(shown, at);
+        const { until: _, ...hold } = of;
+        said = code === undefined ? undefined : hold;
+        yield* tell(said);
+      });
+      const begin = Effect.uninterruptible(
+        Effect.gen(function* () {
+          telling ??= yield* Effect.forkDetach(
+            Effect.interruptible(
+              Effect.andThen(
+                Effect.sleep(SLOW_WRITE),
+                Effect.forever(Effect.andThen(say, Effect.sleep(SAID_AGAIN))),
+              ),
+            ),
+          );
+        }),
+      );
+      const over = Effect.suspend(() => {
+        const stop = telling === undefined ? Effect.void : Fiber.interrupt(telling);
+        telling = undefined;
+        return Effect.andThen(
+          stop,
+          Effect.suspend(() => {
+            if (said === undefined) return Effect.void;
+            said = undefined;
+            return tell(undefined);
+          }),
+        );
+      });
+      return { begin, silent: Effect.andThen(begin, say), over };
+    },
 
     // Whether a volume Host recorded is mounted now.
     mounted: (key: string): Effect.Effect<boolean> =>

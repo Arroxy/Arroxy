@@ -712,6 +712,7 @@ export interface TasksEnv {
   // How far a hold has come where its owner shows any, as a tool being
   // set up does, read each time the task's view is built.
   readonly holdProgress?: (hold: Hold) => Progress | undefined;
+  readonly driveIs?: Host["driveIs"];
   // The tools found on the core's computer of each tool the user has
   // set no file of their own for, which a task that failed for want of one
   // offers.
@@ -730,6 +731,7 @@ export const machineEnv = (
     | "takeBack"
     | "files"
     | "holdProgress"
+    | "driveIs"
     | "foundUnset"
   >,
   snapshot: Snapshot,
@@ -745,6 +747,7 @@ export const machineEnv = (
     takeBack: host.takeBack,
     files: host.files,
     holdProgress: host.holdProgress,
+    driveIs: host.driveIs,
     found: host.foundUnset,
     snapshot,
   }));
@@ -5331,6 +5334,7 @@ export const makeTasks = (
     "pacing",
     "backoff",
     "drive_error",
+    "drive_writing",
     "processor_backoff",
     "tool_setup",
     "tool_retry",
@@ -6076,7 +6080,7 @@ export const makeTasks = (
     });
   // The wait a step is trying to get past (contract `Step.again`): from when
   // it leaves its hold, in line for its turn, and then as its try says; or the
-  // folder's, while a pass waits out a silent drive with the file it made.
+  // folder's, while a fetch or a pass waits for its drive to take its file.
   const againOf = (step: StepRef): Hold | undefined => {
     const past = dispatcher().pastHold(step);
     return (
@@ -13649,6 +13653,7 @@ export const makeTasks = (
     "allowance",
     "folder_full",
     "folder_offline",
+    "drive_writing",
     "no_connection",
     "no_answer",
     "pick_folder",
@@ -18835,6 +18840,8 @@ export const makeTasks = (
     looking_up: none,
     backoff: none,
     drive_error: none,
+    // One that never ends its writing, as a share that died may not.
+    drive_writing: (_p, t, c) => pickHeld(t, c),
     no_answer: showRoute,
     failing: none,
     site_failing: none,
@@ -19167,6 +19174,12 @@ export const makeTasks = (
       actions: on !== undefined ? (h.tryNow ? [] : on.actions) : holdFixes[h.code](h.params, t, c),
     };
   };
+
+  // Another folder would throw away the file a running step's drive is writing.
+  const againView = (h: Hold, t: TaskRow, c: HoldCtx) => ({
+    ...holdView(h, t, c),
+    ...(h.code === "drive_writing" ? { actions: [] } : {}),
+  });
 
   const editableView = (e: Editable) => ({
     ...e,
@@ -20147,7 +20160,7 @@ export const makeTasks = (
       }
       const restart =
         t.ended === null ? folderRestart(editabilityOf(stateOf(t), "folder", ctx)) : undefined;
-      // The plan's folder, not the hold's path, which may be the work folder.
+      // The plan's folder, not the hold's path, which may be another step's.
       // Where each site a sign-in fix below is about gets its sign-in,
       // looked at only for a task that has such a fix.
       const holds = refs.flatMap((ref) => [d.lastHold(ref), againOf(ref)]);
@@ -20280,7 +20293,7 @@ export const makeTasks = (
           ...(attempt === undefined ? {} : { attempt }),
           ...(tried.length === 0 ? {} : { tried }),
           ...(hold === undefined || running ? {} : { hold: holdView(hold, t, held) }),
-          ...(again === undefined ? {} : { again: holdView(again, t, held) }),
+          ...(again === undefined ? {} : { again: againView(again, t, held) }),
           ref,
           // A rework's steps all feed the media.
           main:
@@ -20347,7 +20360,7 @@ export const makeTasks = (
           ...(attempt === undefined ? {} : { attempt }),
           ...(tried.length === 0 ? {} : { tried }),
           ...(hold === undefined || running ? {} : { hold: holdView(hold, t, held) }),
-          ...(again === undefined ? {} : { again: holdView(again, t, held) }),
+          ...(again === undefined ? {} : { again: againView(again, t, held) }),
           ref: x.ref,
           main: true,
         };
@@ -21397,6 +21410,7 @@ export const makeTasks = (
     "backoff",
     "failing",
     "drive_error",
+    "drive_writing",
     "tool_setup",
     "tool_retry",
   ]);
@@ -24559,6 +24573,22 @@ export const makeTasks = (
         { discard: true },
       ),
     ),
+    // A hold as the Dispatcher keeps it: it names the folder a person knows,
+    // never the work folder in it, and one for an offline folder says so only of
+    // a drive that isn't still writing what Arroxy gave it, whoever found it silent.
+    worded: (h: Hold): Effect.Effect<Hold> =>
+      Effect.gen(function* () {
+        if (!("path" in h.params) || "tool" in h.params) return h;
+        const at = h.params.path;
+        const to = /^(.*?[\\/])\.arroxy-/.exec(at)?.[1];
+        const params =
+          to === undefined ? h.params : { ...h.params, path: path.dirname(path.join(to, "work")) };
+        const writes =
+          h.code === "folder_offline" &&
+          env.driveIs !== undefined &&
+          (yield* env.driveIs(at)) === "writing";
+        return { ...h, params, ...(writes ? { code: "drive_writing" } : {}) } as Hold;
+      }),
     // A step got a hold, or its hold lifted, which `record` records: its
     // record shows it, so the task is marked changing until that is logged,
     // and an extra's hold may let the pass, or the task's end, stop waiting

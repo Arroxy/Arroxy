@@ -804,6 +804,10 @@
       "text": "The drive with {path} reported an error. Trying again soon.",
       "note": "Queue status: the drive (disk, memory stick or network share) that holds the download folder gave an error while Arroxy saved to it, and Arroxy will try again by itself; the time of the next try may follow. {path} is the folder, such as /Volumes/Media/Downloads."
     },
+    "drive_writing": {
+      "text": "Waiting for the drive with {path} to finish writing. Keep it connected.",
+      "note": "Queue status: Arroxy gave the drive (a slow USB stick, a memory card or a network share) a finished file, and waits until the drive says it has all of it, which can take minutes. The second sentence asks the person not to unplug the drive meanwhile, since that would cut the file. {path} is the download folder, such as /Volumes/Media/Downloads."
+    },
     "same_parts": {
       "text": "Another task is making the same result",
       "note": "Queue status: another task is already producing the same result, so this one waits for it."

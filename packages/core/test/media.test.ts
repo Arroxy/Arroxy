@@ -664,7 +664,7 @@ it.effect(
   () =>
     onSilentDrive(({ p, made, answers }) =>
       Effect.gen(function* () {
-        expect(p.media.waitOf(p.step)?.code).toBe("folder_offline");
+        expect(p.media.waitOf(p.step)?.code).toBe("drive_writing");
         answers();
         expect(yield* Deferred.await(p.ended)).toMatchObject({ _tag: "done" });
         expect(made()).toBe(1);

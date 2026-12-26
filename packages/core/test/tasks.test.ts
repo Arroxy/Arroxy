@@ -1254,6 +1254,8 @@ const setup = Effect.gen(function* () {
   // `Offline`, as Host's guard answers.
   const offline = new Set<string>();
   const quiet = new Set<string>();
+  // The folders whose drive still has a file of ours to write.
+  const writing = new Set<string>();
   // Folders that read as ready and take nothing, as one on a write-protected
   // drive does on Windows, where Node says it isn't there.
   const closed = new Set<string>();
@@ -1512,6 +1514,7 @@ const setup = Effect.gen(function* () {
         itemDone: () => Effect.sync(() => void finishedCount.n++),
         itemFailed: (code) => Effect.sync(() => void failedCodes.push(code)),
         holdProgress: (hold) => holdProgress.get(hold.code),
+        driveIs: (p) => Effect.sync(() => (writing.has(p) ? "writing" : "answers")),
         found: () => foundTools,
         snapshot: db.snapshot,
       },
@@ -1530,6 +1533,7 @@ const setup = Effect.gen(function* () {
           ),
         ),
       t.held,
+      t.worded,
     );
     tasks = t;
     dispatcher = own;
@@ -2040,6 +2044,7 @@ const setup = Effect.gen(function* () {
     drive,
     offline,
     quiet,
+    writing,
     closed,
     inUse,
     slowFolder,
@@ -18119,6 +18124,16 @@ it.effect(
       ).toMatchObject({ code: "folder_offline", params: { path: folder } });
       expect(workFoldersIn(folder)).toEqual([]);
       expect(workFoldersIn(path.join(h.dir, "other"))).toEqual([]);
+      // Told apart from a drive still writing, which goes on by itself.
+      h.writing.add(folder);
+      yield* h.wake(mountsKey);
+      const writes = yield* h.until(second.id, (r) =>
+        (r["steps"] as ReadonlyArray<Rec>).some((s) => s["hold"]?.["code"] === "drive_writing"),
+      );
+      expect(
+        (writes["steps"] as ReadonlyArray<Rec>).find((s) => s["hold"] !== undefined)?.["hold"],
+      ).toMatchObject({ params: { path: folder } });
+      h.writing.delete(folder);
       h.quiet.delete(folder);
       yield* h.wake(mountsKey);
       const done = yield* h.until(second.id, (r) => r["state"]["_tag"] === "done");

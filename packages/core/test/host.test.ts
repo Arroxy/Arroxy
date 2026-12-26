@@ -543,7 +543,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
   // longer than 5 s to flush (18 s for 1 GB at 40 MB/s), and its drive was
   // offline until it was done, for every download on it.
   it.effect(
-    "a flush that takes a minute leaves its drive answering and so do the calls beside it; one that gives no answer for minutes, or whose drive leaves meanwhile, is offline",
+    "a flush that takes a minute leaves its drive answering and so do the calls beside it; one that gives no answer for minutes, or whose drive leaves meanwhile, is offline, and reads as still writing until then: for some hours at most to other files' steps, and to its own until the OS lists it no more",
     () =>
       Effect.gen(function* () {
         const t = machine();
@@ -575,12 +575,27 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
           timers.pass(10 * 60_000);
           expect(yield* Fiber.join(never)).toMatchObject({ failure: { _tag: "Offline" } });
           expect(yield* host.present(file)).toBe("offline");
+          const beside = path.join(drive, "other");
+          expect(yield* host.driveIs(beside)).toBe("writing");
+          // It may be dead by then.
+          yield* TestClock.adjust("3 hours");
+          expect(yield* host.driveIs(beside)).toBe("silent");
           flush.resolve("flushed");
           yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
           expect(yield* host.present(file)).toBe("present");
+          expect(yield* host.driveIs(file)).toBe("answers");
 
           const left = yield* flushing;
+          const told: Array<string | undefined> = [];
+          const wait = host.driveWait(drive, drive, (h) =>
+            Effect.sync(() => void told.push(h?.code)),
+          );
+          yield* wait.begin;
+          yield* TestClock.adjust("10 seconds");
           t.unplug(drive);
+          yield* TestClock.adjust("5 seconds");
+          expect(told).toEqual(["drive_writing", "folder_offline"]);
+          yield* wait.over;
           flush.reject(Object.assign(new Error("EIO: i/o error, fsync"), { code: "EIO" }));
           expect(yield* Fiber.join(left)).toMatchObject({ failure: { _tag: "Offline" } });
         } finally {

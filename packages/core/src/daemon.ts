@@ -894,7 +894,9 @@ export const runDaemon = (
           offersOf: (site) => Effect.suspend(() => signIns.offersOf(site)),
         },
       );
-      dispatcher = yield* makeDispatcher(tasks.offer, tasks.held).pipe(Scope.provide(core));
+      dispatcher = yield* makeDispatcher(tasks.offer, tasks.held, tasks.worded).pipe(
+        Scope.provide(core),
+      );
       const signIns = yield* makeSignIns({
         sql,
         hub,

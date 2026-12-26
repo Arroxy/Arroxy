@@ -481,11 +481,11 @@ export type WatchTree = typeof watchTree;
 
 // Runs a call on `p`, as Host guards it; the call may say it is still
 // answering, as a long read does, through `alive`.  `within`: how long it
-// may give no answer, in place of the guard's own limit.
+// may give no answer, in place of the guard's own limit; `flush`, that it is one.
 export type Guard = <A>(
   p: string,
   call: (alive: () => void) => Promise<A>,
-  within?: number,
+  o?: { readonly within: number; readonly flush?: true },
 ) => Effect.Effect<A, unknown>;
 const unguarded: Guard = (_p, f) => Effect.tryPromise({ try: () => f(() => {}), catch: (e) => e });
 
@@ -510,8 +510,11 @@ export const makeFiles = (
   gone?: Gone,
   answered: Answered = () => Effect.succeed(false),
 ) => {
-  const on = <A>(p: string, f: (alive: () => void) => A | Promise<A>, within?: number) =>
-    guard(p, async (alive) => f(alive), within);
+  const on = <A>(
+    p: string,
+    f: (alive: () => void) => A | Promise<A>,
+    o?: { readonly within: number; readonly flush?: true },
+  ) => guard(p, async (alive) => f(alive), o);
   // A call whose errors with these codes come back as values.
   const answering = <A, B>(
     p: string,
@@ -622,7 +625,12 @@ export const makeFiles = (
         [from],
         noEmptyAnswer,
         flushes
-          .withPermits(1)(on(from, () => (flush = Promise.resolve(fileOps.sync(from))), FLUSH_MS))
+          .withPermits(1)(
+            on(from, () => (flush = Promise.resolve(fileOps.sync(from))), {
+              within: FLUSH_MS,
+              flush: true,
+            }),
+          )
           .pipe(
             telling,
             Effect.catchIf(
@@ -793,7 +801,7 @@ export const makeFiles = (
                 throw e;
               },
             ),
-          within,
+          within === undefined ? undefined : { within },
         ),
       ),
     // A file's bytes, or its first `bytes` of them; undefined when nothing
@@ -1024,7 +1032,7 @@ export const makeFiles = (
               if (loss !== undefined) throw loss.error;
               return flushed;
             },
-            FLUSH_MS,
+            { within: FLUSH_MS, flush: true },
           ),
         ),
       ),
@@ -1047,7 +1055,7 @@ export const makeFiles = (
             [dir],
             // A drive that left can answer as one that can't.
             (flushed) => flushed === "unable",
-            on(dir, () => fileOps.syncFolder(dir), FLUSH_MS),
+            on(dir, () => fileOps.syncFolder(dir), { within: FLUSH_MS, flush: true }),
           ),
         );
       return Effect.forEach(

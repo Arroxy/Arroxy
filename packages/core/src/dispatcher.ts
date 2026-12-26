@@ -163,6 +163,8 @@ export const makeDispatcher = Effect.fn(function* (
   // `reply`: its owner's later answer, for a `wait` without a key.
   offer: (s: StepRef, found: unknown, reply: Reply) => Effect.Effect<Offered>,
   held: (s: StepRef, record: Effect.Effect<void>) => Effect.Effect<void> = (_, record) => record,
+  // A hold as it is kept and shown, its times and keys unchanged.
+  worded: (h: Hold) => Effect.Effect<Hold> = Effect.succeed,
 ) {
   const entries = new Map<string, Entry>();
   // The same by task, since each record of a task, of a list above it and of
@@ -730,8 +732,9 @@ export const makeDispatcher = Effect.fn(function* (
       }
     });
 
-  const hold = (e: Entry, h: Hold) =>
+  const hold = (e: Entry, answered: Hold) =>
     Effect.gen(function* () {
+      const h = yield* worded(answered);
       e.held = h;
       delete e.past;
       delete e.again;

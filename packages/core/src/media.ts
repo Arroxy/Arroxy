@@ -1988,8 +1988,8 @@ export const makeMedia = Effect.fn(function* (
           : Effect.fail<PassError>({ _tag: "file", error: new Offline({ path: folder }) }),
       ),
     );
-  // The folder hold of a step that waits out a silent drive with the file it
-  // made, by its key, until the drive answers.
+  // The folder hold of a step that waits with the file it made for a drive still
+  // writing it, or for a silent one, by its key, until the drive answers.
   const waits = new Map<string, Hold>();
   // The calls of `step`, whose folder is `folder`, once a tool has made a file
   // there: a drive that gives no answer, as one busy or asleep, is waited for,
@@ -1997,14 +1997,11 @@ export const makeMedia = Effect.fn(function* (
   // again.  A drive that left still holds it.
   const keeping = (step: StepRef, folder: string) => {
     const id = keyOf(step);
-    const silent = Effect.gen(function* () {
-      if (waits.has(id)) return;
-      // It goes on once the drive answers, never at a time.
-      const { until: _, ...hold } = folderOffline(folder, yield* now);
-      waits.set(id, hold);
-      yield* onProgress(step);
+    const { begin, silent, over } = host.driveWait(folder, path.dirname(folder), (hold) => {
+      if (hold === undefined) waits.delete(id);
+      else waits.set(id, hold);
+      return onProgress(step);
     });
-    const over = Effect.suspend(() => (waits.delete(id) ? onProgress(step) : Effect.void));
     const waited = <A>(at: string, call: Effect.Effect<A, unknown>): Effect.Effect<A, PassError> =>
       disk(
         call.pipe(
@@ -2017,7 +2014,7 @@ export const makeMedia = Effect.fn(function* (
       waited,
       onOneDrive: onOneDrive(folder, waited(folder, files.stat(folder))),
       rename: (from: string, to: string) =>
-        disk(Effect.ensuring(files.finish(from, to, silent), over)),
+        disk(Effect.ensuring(Effect.andThen(begin, files.finish(from, to, silent)), over)),
     };
   };
   // A picture file's bytes, none when it can't be read; fails only `Offline`.
