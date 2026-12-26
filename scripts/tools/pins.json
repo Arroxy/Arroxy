@@ -92,15 +92,15 @@
     }
   },
   "ffmpeg": {
-    "version": "9.0.2-39-g7adfbe40dc-jf8.1.3-2",
+    "version": "9.1-7-gb19b76de55-jf8.1.3-2",
     "licence": "GPL-3.0-or-later",
-    "note": "Windows and Linux: BtbN gpl-shared from the latest release branch (its programs find their libraries by RPATH $ORIGIN/../lib, so no environment), pinned to a month's last autobuild-YYYY-MM-DD-HH-MM tag, which BtbN keeps 2 years (other daily tags only 14), asset ffmpeg-n<X.Y>-<n>-g<hash>-<target>-gpl-shared-<X.Y>.(zip|tar.xz), its SHA-256 from the release's checksums.sha256; the version's first part is its git describe. macOS: the Jellyfin project's portable builds (jellyfin-ffmpeg 8.1.3-2, FFmpeg 8.1.x with Jellyfin's patches; the version's last part), one tar.xz of ffmpeg and ffprobe per architecture, from the release's assets, each SHA-256 as GitHub lists it for the asset. They replace Martin Riedl's static builds, whose libvpx has no high bit depth, so an exact cut of a 10-bit VP9 came out 8-bit; Jellyfin's libvpx is built with --enable-vp9-highbitdepth. Their FFmpeg 8.1 checks no certificate unless told to, and the option reaches only the first URL it opens, so each macOS archive also carries openssl-verify.cnf (scripts/tools/ffmpeg-openssl.cnf) and names it in its env as OPENSSL_CONF, which makes every connection check.",
+    "note": "Windows and Linux: BtbN gpl-shared from the latest release branch (its programs find their libraries by RPATH $ORIGIN/../lib, so no environment), pinned to a month's last autobuild-YYYY-MM-DD-HH-MM tag, which BtbN keeps 2 years (other daily tags only 14), asset ffmpeg-n<X.Y[.Z]>-<n>-g<hash>-<target>-gpl-shared-<X.Y>.(zip|tar.xz), its SHA-256 from the release's checksums.sha256; the version's first part is its git describe. macOS: the Jellyfin project's portable builds (jellyfin-ffmpeg 8.1.3-2, FFmpeg 8.1.x with Jellyfin's patches; the version's last part), one tar.xz of ffmpeg and ffprobe per architecture, from the release's assets, each SHA-256 as GitHub lists it for the asset. They replace Martin Riedl's static builds, whose libvpx has no high bit depth, so an exact cut of a 10-bit VP9 came out 8-bit; Jellyfin's libvpx is built with --enable-vp9-highbitdepth. Their FFmpeg 8.1 checks no certificate unless told to, and the option reaches only the first URL it opens, so each macOS archive also carries openssl-verify.cnf (scripts/tools/ffmpeg-openssl.cnf) and names it in its env as OPENSSL_CONF, which makes every connection check.",
     "platforms": {
       "win32-x64": {
         "assets": [
           {
-            "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-win64-gpl-shared-9.0.zip",
-            "sha256": "1d9823c35c7a7e2f54d1438cf61030d6efabe3278de01c191309d1e828bb74df"
+            "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-win64-gpl-shared-9.1.zip",
+            "sha256": "65b78c3dd8e2885e1ac98f8ff39ae04fde4d88e9373fe30f24b87a4644ff3df4"
           }
         ],
         "strip": 1,
@@ -113,8 +113,8 @@
       "linux-x64": {
         "assets": [
           {
-            "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-linux64-gpl-shared-9.0.tar.xz",
-            "sha256": "90a42a7d9689c031beacc3d03b139fd8243351d616988e8a74188df949fe5d08"
+            "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1.tar.xz",
+            "sha256": "85073619134aceab23f39b27e60fc7fed27a59e15b40ad12555b172bf4b595a5"
           }
         ],
         "strip": 1,
@@ -127,8 +127,8 @@
       "linux-arm64": {
         "assets": [
           {
-            "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-linuxarm64-gpl-shared-9.0.tar.xz",
-            "sha256": "d0a01c8a3c2e31f8613b42c2f7190869e2b87bb3044748702ec4fef71c0bd1b9"
+            "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-shared-9.1.tar.xz",
+            "sha256": "f7eafbd3f87f37ebf07e4185c1e69132476eb9f9640d36873f999307ad0be32a"
           }
         ],
         "strip": 1,

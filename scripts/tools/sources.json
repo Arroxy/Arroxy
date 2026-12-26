@@ -28,18 +28,18 @@
     ]
   },
   "ffmpeg": {
-    "version": "9.0.2-39-g7adfbe40dc-jf8.1.3-2",
-    "note": "Windows and Linux: BtbN/FFmpeg-Builds at autobuild-2026-10-31-12-59 (build.sh, variants/ and scripts.d/ are the recipe; it builds with --enable-gpl --enable-version3), FFmpeg's release/9.0 at 7adfbe40dc, and every dependency BtbN's scripts pin, a superset of what the gpl-shared builds link (`node scripts/tools/sources.ts btbn <checkout>` lists the ones pinned to a commit); by hand, the ones pinned to a tag or a Subversion revision, shaderc's third_party from its DEPS, opus's model from its autogen.sh and glib's proxy-libintl from its wrap file; of AMD's AMF, only the headers the build copies. macOS: jellyfin-ffmpeg at its v8.1.3-2 tag (builder/buildmac.sh, builder/variants/ and builder/scripts.d/ are the recipe, builder/images/macos/ the extra static libraries it builds first; it builds with --enable-gpl --enable-version3), which holds Jellyfin's FFmpeg with its patches, and the dependencies its scripts pin, a superset of what a macOS build links (its libxml2 and OpenCL are macOS's own; `node scripts/tools/sources.ts btbn <checkout>/builder --platforms darwin-arm64,darwin-x64` lists the ones pinned to a commit, here without what only Linux or Windows builds or its configure line turns off), each under the `jellyfin-` prefix; by hand, the ones pinned to a tag or a Subversion revision and the images' downloads. BtbN's superset carries fdk-aac's source, but Arroxy's gpl-shared builds don't link it: BtbN builds it only for its nonfree variants.",
+    "version": "9.1-7-gb19b76de55-jf8.1.3-2",
+    "note": "Windows and Linux: FFmpeg-Builds/FFmpeg-Builds (BtbN's) at autobuild-2026-11-30-12-45 (build.sh, variants/ and scripts.d/ are the recipe; it builds with --enable-gpl --enable-version3), FFmpeg's release/9.1 at b19b76de55, and every dependency BtbN's scripts pin, a superset of what the gpl-shared builds link (`node scripts/tools/sources.ts btbn <checkout>` lists the ones pinned to a commit); by hand, the ones pinned to a tag or a Subversion revision, shaderc's third_party from its DEPS, opus's model from its autogen.sh and glib's proxy-libintl from its wrap file; of AMD's AMF, only the headers the build copies. macOS: jellyfin-ffmpeg at its v8.1.3-2 tag (builder/buildmac.sh, builder/variants/ and builder/scripts.d/ are the recipe, builder/images/macos/ the extra static libraries it builds first; it builds with --enable-gpl --enable-version3), which holds Jellyfin's FFmpeg with its patches, and the dependencies its scripts pin, a superset of what a macOS build links (its libxml2 and OpenCL are macOS's own; `node scripts/tools/sources.ts btbn <checkout>/builder --platforms darwin-arm64,darwin-x64` lists the ones pinned to a commit, here without what only Linux or Windows builds or its configure line turns off), each under the `jellyfin-` prefix; by hand, the ones pinned to a tag or a Subversion revision and the images' downloads. BtbN's superset carries fdk-aac's and zvbi's source, but Arroxy's gpl-shared builds link neither: BtbN builds them only for its nonfree variants.",
     "items": [
       {
-        "git": "https://github.com/BtbN/FFmpeg-Builds.git",
-        "commit": "5031c6f1082414e53688d39e521849905071070d",
+        "git": "https://github.com/FFmpeg-Builds/FFmpeg-Builds.git",
+        "commit": "c749f2e6531ef8ff4b83c5babe7af739d5243aa6",
         "path": "FFmpeg-Builds",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/FFmpeg/FFmpeg.git",
-        "commit": "7adfbe40dcde598f93a6963d2f7b22cd75202ccc",
+        "commit": "b19b76de5528db185d0887a931957afbb16d3194",
         "path": "ffmpeg",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -51,7 +51,7 @@
       },
       {
         "git": "https://git.code.sf.net/p/mingw-w64/mingw-w64.git",
-        "commit": "7213d719fe344553aa24fef7cc7dedee4940d594",
+        "commit": "41eb042358a52011b35350392130dcdc94a8ead8",
         "path": "mingw",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -63,19 +63,19 @@
       },
       {
         "git": "https://git.savannah.gnu.org/git/libiconv.git",
-        "commit": "b5a1735e02bf43ee6e490fcf9395e8abc8d32432",
+        "commit": "baaba39736e3b498e1597bf0e5e899b1f753fb01",
         "path": "libiconv",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/coreutils/gnulib.git",
-        "commit": "5df606bbd0ef54a8f150c3303c870b9381a661f0",
+        "commit": "f9e4c24e9bf3f878a11505a8d06bec965f0fca02",
         "path": "libiconv-2",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/madler/zlib.git",
-        "commit": "9d314c341b2ce16e01ae44e27ec3dd2f32aa58fd",
+        "commit": "99623ef7097352da7993ba614161fd6a311e046e",
         "path": "zlib",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -87,13 +87,13 @@
       },
       {
         "git": "https://github.com/fribidi/fribidi.git",
-        "commit": "d2f3e1f4946e7cef9789e1c3ebdb4a60d4314c7f",
+        "commit": "15393e4937aa95bcf865d92143735746aeb654fa",
         "path": "fribidi",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/BtbN/gmplib.git",
-        "commit": "5c3e9a9d52b697cab7b7d26a53972a3bf922d59a",
+        "commit": "f9095918ead819c0a2340232891b5acac24b8085",
         "path": "gmp",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -105,55 +105,55 @@
       },
       {
         "git": "https://github.com/glennrp/libpng.git",
-        "commit": "0b0876829d77db0827a8cc2c4326f63be22b2aa1",
+        "commit": "5408ee7a2e56555cc4b0acc4051ae241fee38cf3",
         "path": "libpng",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/GNOME/libxml2.git",
-        "commit": "c79c9612fcc77b06b0d16f35fd363d938bdbbf5e",
+        "commit": "21c8223ac091b81d5914c52eb20b1b063e29cb92",
         "path": "libxml2",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/tukaani-project/xz.git",
-        "commit": "299eb5c3f597f107fd6019bf156885ac8bfaa5ea",
+        "commit": "f54febc540607b3bdee0a0e6793355df2a7e9f61",
         "path": "xz",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/google/brotli.git",
-        "commit": "2e2bcf17ae7115d84ef6588d9a3651cc987d73e7",
+        "commit": "3dce8720b74194027c7b4cf42dee5bd159786df5",
         "path": "brotli",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/freetype/freetype.git",
-        "commit": "4ba7c3d82ab8b3cc80b869337d2c2b1913c5e415",
+        "commit": "dbb00e529e69a2be629a9ef98498e4f9b188aab1",
         "path": "freetype",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/fontconfig/fontconfig.git",
-        "commit": "b25ffeabd15b76f86c0c6736f6df2f1b89858010",
+        "commit": "bb21be622280981392c0335fc22202fbba46d247",
         "path": "fontconfig",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/harfbuzz/harfbuzz.git",
-        "commit": "75d8ac5d2313842550174eaab0cbaf653c8f2f77",
+        "commit": "8f1a4e0634a35182e5dd04401edcf57acf5eb12e",
         "path": "harfbuzz",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/mm2/Little-CMS.git",
-        "commit": "1112313b3784ced9297d8c0ee076aba17499827a",
+        "commit": "ed288c301bd85eaabcb9e1ae0f73540c5f129e1e",
         "path": "lcms2",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/libffi/libffi.git",
-        "commit": "bc553867367246d140cd156f060bd0409f57f157",
+        "commit": "de7afe7aa9e8ab7ac36429428a7222caae1e7988",
         "path": "libffi",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -171,7 +171,7 @@
       },
       {
         "git": "https://github.com/adah1972/libunibreak.git",
-        "commit": "f8172fe771ef620112247cadfb876aecaa4f769e",
+        "commit": "ff24f284a567a006c183b3507b6c650d6ec68b94",
         "path": "libunibreak",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -189,37 +189,37 @@
       },
       {
         "git": "https://github.com/KhronosGroup/OpenCL-ICD-Loader.git",
-        "commit": "5192c84f8059e5f703e5452929b613f9487f6e4c",
+        "commit": "d0be526adb156de7f701024acc811182c984d4c5",
         "path": "opencl-2",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/PCRE2Project/pcre2.git",
-        "commit": "be940c4eaec0bc4117e06e8f14e56bf82089be6b",
+        "commit": "49d26bca00694ae940adde6d8bd056d8bfc168fa",
         "path": "pcre2",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/pixman/pixman.git",
-        "commit": "e7fd44140fe6edef507d54bdbc25c09543ffc936",
+        "commit": "b88b92e512a33a222e08352e87ff90a57d33c7b5",
         "path": "pixman",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/pulseaudio/pulseaudio.git",
-        "commit": "77d25a1e613095bdf87a1d13b65e7c330565077a",
+        "commit": "819f2c06ccdc105739e1c714de968f2af1d3e205",
         "path": "pulseaudio",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/Netflix/vmaf.git",
-        "commit": "f712fa7564fe49b12991d83920b83573af2ae063",
+        "commit": "cf677baaa039723876fff8c2677164f25102e684",
         "path": "vmaf",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/proto/xcbproto.git",
-        "commit": "cf7e2581b613802f2f8ec2a4b50a6a20aad4bf52",
+        "commit": "dea37a7033abfdef3376dc9ad5e8756e9fee959b",
         "path": "xcbproto",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -243,61 +243,61 @@
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libxcb.git",
-        "commit": "d4e07bab5729c7d7cc3d2b95568cd9a661a53c4f",
+        "commit": "aa7f3256060451ad65a38feeccf792f44181a4e0",
         "path": "libxcb",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libx11.git",
-        "commit": "b8d5a7046a98a244ee8ca3c9c07fd617c800dde2",
+        "commit": "bf893321132251b17b5224fa8830787b45aec4f6",
         "path": "libx11",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libxext.git",
-        "commit": "508f8adca2540ff8926ac8456cb1c553a8caae76",
+        "commit": "4770cdff013c036ba4f043b2c895d1b0bfeb0973",
         "path": "libxext",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libxfixes.git",
-        "commit": "55bb2d1d57d43e0595ce45393f26eb433d75a7cc",
+        "commit": "156e1e39c518f0443073e9c27071e4eceb02e3c0",
         "path": "libxfixes",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libxi.git",
-        "commit": "9ea632ab9dce9ad6630ef7db9d1850ea3d0a2419",
+        "commit": "9584453906a144fb8b4dbe92d9bf79219391f8e1",
         "path": "libxi",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libxinerama.git",
-        "commit": "d7162b962710bc724b41cabab4e7cea303c4b541",
+        "commit": "92d8f35d672537721dcd3a071d04306aa065c29b",
         "path": "libxinerama",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libxrender.git",
-        "commit": "f30d654658ebf17d41141ed3ec2abf607d8a512e",
+        "commit": "3aff9046bc91b31cc3dd6974876c29bc309a250a",
         "path": "libxrender",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libxscrnsaver.git",
-        "commit": "3f753e7a4050db083474444ae91cc17a849eaa4d",
+        "commit": "723953c9a8dba44bcb1866cf06a54be74fbb8089",
         "path": "libxscrnsaver",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libxxf86vm.git",
-        "commit": "c76fde6bffcc87e5dd98d8196bb01a299bdc3236",
+        "commit": "cf0c73fe2d5847eec3fb966487769f460c722cc4",
         "path": "libxxf86vm",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/glvnd/libglvnd.git",
-        "commit": "c046a760d845416e98ac4128757b2b356c47fdaa",
+        "commit": "8731041dbd78566bffafb5145aec8b8df8b5260e",
         "path": "libglvnd",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -309,7 +309,7 @@
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libxrandr.git",
-        "commit": "8a4ba1974bcf07057cf891128d86ae1ab5303574",
+        "commit": "cc7082d2af97458dbb6d7e4bbda7b8884030e05f",
         "path": "libxrandr",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -321,13 +321,13 @@
       },
       {
         "git": "https://github.com/Cyan4973/xxHash.git",
-        "commit": "61fd0fece2ebafc5bd9b573050e0c046c4e48d28",
+        "commit": "2ec67caeb18ec15ae60c0853174331089acddfc0",
         "path": "xxhash",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/facebook/zstd.git",
-        "commit": "49cf51799ea051457f57243527aa2058f999f005",
+        "commit": "de6359d7ea2949afa1407ed2fc2423777ebf1e23",
         "path": "zstd",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -339,19 +339,19 @@
       },
       {
         "git": "https://github.com/google/shaderc.git",
-        "commit": "2737994b552137a85545f956e303d620e6ff232c",
+        "commit": "05814952134d09f8b54ae925afe578fc341cf6c1",
         "path": "shaderc",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/KhronosGroup/SPIRV-Cross.git",
-        "commit": "300681bbcb8365a8d1eacdacdbdd0249bbf1d6b1",
+        "commit": "57e4efcc84112abcd426dc5ec248b5339bee04f2",
         "path": "spirv-cross",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/KhronosGroup/SPIRV-Headers.git",
-        "commit": "fbf86836a9b1966586faf7be7bb8a6440e156d62",
+        "commit": "5c6004e758e0c80185ef2cee93ae5c10fa342a5b",
         "path": "spirv-headers",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -364,13 +364,13 @@
       },
       {
         "git": "https://aomedia.googlesource.com/aom",
-        "commit": "9ace39e02a34992b83fc7f7f2bfbbd2e79348c74",
+        "commit": "aac27b8f291ed449fac576bcce0ad0ca189be851",
         "path": "aom",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/AviSynth/AviSynthPlus.git",
-        "commit": "523370a39933e2f9c208a5d74c1d35d43d177a76",
+        "commit": "5da089a5889a69ebacc25139c7718b4ab12f3cfb",
         "path": "avisynth",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -382,7 +382,7 @@
       },
       {
         "git": "https://code.videolan.org/videolan/dav1d.git",
-        "commit": "b8b2d726b4b78a2fb174cb45baff441b5969672c",
+        "commit": "6c7bee685677fd997a431302be4fea8ea4017606",
         "path": "dav1d",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -412,7 +412,7 @@
       },
       {
         "git": "https://github.com/mstorsjo/fdk-aac.git",
-        "commit": "c41c3c7516ea8d0d78a53b96b30bed3a29745cc6",
+        "commit": "ec82feb39662ac77e24ee9b324d5962e91bc79c5",
         "path": "fdk-aac",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -436,25 +436,25 @@
       },
       {
         "git": "https://github.com/dyne/frei0r.git",
-        "commit": "618dde79716fab4e428a05e6476325b9e6f5b063",
+        "commit": "f09dad3aeb8160244febac49589e47a1513549d4",
         "path": "frei0r",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/libgme/game-music-emu.git",
-        "commit": "f68963b1de0633149b05732113d3c3113c6f63a1",
+        "commit": "8238afd9503a59ffcec0e2685584d5ce819ad7c6",
         "path": "gme",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/ultravideo/kvazaar.git",
-        "commit": "1f11f9ae33ef0cbe48a7d335b7144af1ecfe8092",
+        "commit": "ec7562da7f5971f9fa3f984db358371e74bf3c7d",
         "path": "kvazaar",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/v-novaltd/LCEVCdec.git",
-        "commit": "741fb7c869cf61012f7dcebfcd9e56981198c78b",
+        "commit": "e295d8438ba554bc541fb269baa9cbd567b626a8",
         "path": "lcevcdec",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -466,107 +466,107 @@
       },
       {
         "git": "https://github.com/xqq/libaribcaption.git",
-        "commit": "37dde0f32652c32aa98bf92278944d1cfb2e7354",
+        "commit": "d59c9d6403645dd7e8098b02b887a6723b15259b",
         "path": "libaribcaption",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/libass/libass.git",
-        "commit": "f61db567e6593df3470e91594bcd4ad2d0473aff",
+        "commit": "21b5a54fceff49c126c201d4b51c6445287a5072",
         "path": "libass",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://code.videolan.org/videolan/libbluray.git",
-        "commit": "f33a738fd7bb8b5e1148b0a5424778db7342450b",
+        "commit": "4613535451af402c6d72665e8cd88be1b29c9158",
         "path": "libbluray",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/rockdaboot/libpsl.git",
-        "commit": "620d51d13351e8f3cb724471032246592c9bbd69",
+        "commit": "88331dae18f1824ab033f7e77880cf65814fc21a",
         "path": "libpsl",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/publicsuffix/list.git",
-        "commit": "8437e5262f13305f94087abe699b4fe2be1d1de8",
+        "commit": "ee4f2faaca9387a7cf3d433e68484b82c9542543",
         "path": "libpsl-2",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/nghttp2/nghttp2.git",
-        "commit": "3baf9561e09f7ac8b0dce6e84132ce3909309ef0",
+        "commit": "c785bf23f9d77966085ae1b32717f3e8c8d12090",
         "path": "nghttp2",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/ngtcp2/nghttp3.git",
-        "commit": "ac11a456eb9d76e55fd6c1626727111cd29d5459",
+        "commit": "e06a63ac6a0267149b480cd7fe04c8ea9a366d9e",
         "path": "nghttp3",
         "submodules": ["lib/sfparse"],
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/ngtcp2/ngtcp2.git",
-        "commit": "20da63db12a3e7fd2a3ae1a9f15be3cadd3f2695",
+        "commit": "9595a0dda7990b95cc2ff728d2524d7db0a8b7f3",
         "path": "ngtcp2",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/curl/curl.git",
-        "commit": "bc677a8f16a51e728136eff130509cfac57aad19",
+        "commit": "d999cc6c6bb1f73ca60593355e522f97240317ad",
         "path": "libcurl",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/libjxl/libjxl.git",
-        "commit": "e47d2a2b5bb418f2947ce07f36cb048861db3820",
+        "commit": "a14f4e0ff32c07cbd19eae144c850e8bbfee2261",
         "path": "libjxl",
         "submodules": ["third_party/highway"],
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/xiph/opus.git",
-        "commit": "a8b2545eec71e0f53ecead2d583e7b6baa42684d",
+        "commit": "f1afc4222aff7c5456d27581ec618ae64158fbe1",
         "path": "libopus",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://code.videolan.org/videolan/libplacebo.git",
-        "commit": "275f7dea27924cdd34ab2e6c20e448b6bc4fab65",
+        "commit": "e608e5b799b6515af2689fddbbed66ffae7b724c",
         "path": "libplacebo",
         "submodules": true,
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://code.videolan.org/rist/librist.git",
-        "commit": "47ad5513d1aa0adb692d78f635512e7fa123f06e",
+        "commit": "a911bee8904d88beb1ccd3349ff9a3de1cadc1a6",
         "path": "librist",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/GNOME/glib.git",
-        "commit": "50b938a3e8f5154a25b5af3dd8b9dd8b2ccba7c3",
+        "commit": "5cf924587ed152260d85c6ca8733546bcad5ee42",
         "path": "glib",
         "submodules": true,
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/cairo/cairo.git",
-        "commit": "74755964edef651691d5cd36ff140108298e4e6e",
+        "commit": "07adef44b00a9765e9bdb92c4e6f3772debc83c2",
         "path": "cairo",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/GNOME/pango.git",
-        "commit": "68e981d243d50e03f3df12fb400f31647ef570d2",
+        "commit": "6bd640fdbdfe4d751cc17e0fff25caa6a372d303",
         "path": "pango",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/GNOME/librsvg.git",
-        "commit": "0c074d0a25adefd65843067306f9bc1fb609f68f",
+        "commit": "a6ab2529560de5e17551a9ca3ed9e8a9b9bc9a2e",
         "path": "librsvg",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -846,8 +846,8 @@
           "smallvec 1.16.4 d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8",
           "stable_deref_trait 1.2.1 6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596",
           "static_assertions 1.1.0 a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f",
-          "string_cache 0.9.0 a18596f8c785a729f2819c0f6a7eae6ebeebdfffbfe4214ae6b087f690e31901",
           "string_cache 0.10.0 daf8762eb74d0e3b53126a15f88db5de3c8ee98cd3b5e3b58c1a9e21c6438873",
+          "string_cache 0.9.0 a18596f8c785a729f2819c0f6a7eae6ebeebdfffbfe4214ae6b087f690e31901",
           "string_cache_codegen 0.6.1 585635e46db231059f76c5849798146164652513eb9e8ab2685939dd90f29b69",
           "stringprep 0.1.5 7b4df3d392d81bd458a8a621b8bffbd2302a12ffe288a9d931670948749463b1",
           "strsim 0.11.1 7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f",
@@ -931,7 +931,7 @@
       },
       {
         "git": "https://gitlab.com/libssh/libssh-mirror.git",
-        "commit": "9de02f3d01ba16d06f46c0c4d27aa08d8deeecee",
+        "commit": "5138d46fd3b844d525b05938bf55a6d0d924c8d2",
         "path": "libssh",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -943,13 +943,13 @@
       },
       {
         "git": "https://chromium.googlesource.com/webm/libvpx",
-        "commit": "900b2a52b69e9d4ab72eb855c365da1100c50eb1",
+        "commit": "7e000a41a7727d5b9477dbbe5727431560d6a16c",
         "path": "libvpx",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://chromium.googlesource.com/webm/libwebp",
-        "commit": "1844042d1ca751e62e61df7617dba19c98588339",
+        "commit": "67b8354c37d21f36d6d5cdd027ca0bcf94d3243d",
         "path": "libwebp",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -997,19 +997,19 @@
       },
       {
         "git": "https://github.com/intel/libvpl.git",
-        "commit": "674d015bcb294bc39fa276e99a652ea045423e82",
+        "commit": "412c5cffe3022d5ebb8a955c3b30afe7bd2e3929",
         "path": "onevpl",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/kcat/openal-soft.git",
-        "commit": "4a52288b772d1722713675f71bb30f321e78fd80",
+        "commit": "0609c8df5848040a13d67d790ac65ed95fad265f",
         "path": "openal",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/AcademySoftwareFoundation/openapv.git",
-        "commit": "b4ff69856b4c3e8849df431ee3db54fd535f9bf3",
+        "commit": "3f0291391dbb1fbc27229b2543aad4ce778b0d72",
         "path": "openapv",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -1033,7 +1033,7 @@
       },
       {
         "git": "https://github.com/OpenMPT/openmpt.git",
-        "commit": "3ee3c8000b45886703816fd027369ab6ad6fc6cb",
+        "commit": "ad7ba02b3fd1212e65cca02c41476af4368491ce",
         "path": "openmpt",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -1324,14 +1324,14 @@
       },
       {
         "crates": [
-          "cc 1.10.0 86e055fa6e3e40ad6187ba25b6855eeb635d5271f8e0f0e1e9a5826b8d75bea0",
-          "find-msvc-tools 0.1.15 1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48",
+          "cc 1.12.0 95e45cf2980b2d467be49a9ed942c9179b701063a7ca3d037de7ee9bd67f8d66",
+          "find-msvc-tools 0.1.16 3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8",
           "shlex 2.0.1 f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
         ],
         "path": "rav1e-cc",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"],
         "note": "cc is a crate rav1e's build runs to compile its C and assembly, not code the builds hold.",
-        "bestMatch": "BtbN's rav1e script runs `cargo update cc` before it builds, which takes the newest cc 1.x crates.io has, with the newest versions of the crates that cc newly needs (find-msvc-tools, shlex 2), and records none of them. Every build of BtbN's after its base image changed on 2026-10-28 (commit 5031c6f) builds rav1e anew, and this release was made on 2026-10-31; cc 1.10.0 (published 2026-10-23), find-msvc-tools 0.1.15 (2026-10-19) and shlex 2.0.1 (2026-05-17) were the newest from before that change until after the release."
+        "bestMatch": "BtbN's rav1e script runs `cargo update cc` before it builds, which takes the newest cc 1.x crates.io has, with the newest versions of the crates that cc newly needs (find-msvc-tools, shlex 2), and records none of them. BtbN added its FFmpeg 9.1 builds on 2026-11-27 at 19:04 UTC (commit 36da811), so rav1e was built for them between then and this release, made on 2026-11-30; cc 1.12.0 and find-msvc-tools 0.1.16 (both published 2026-11-27 at 06:16 UTC) and shlex 2.0.1 (2026-05-17) were the newest from before that commit until 2026-12-04."
       },
       {
         "git": "https://github.com/breakfastquay/rubberband.git",
@@ -1341,7 +1341,7 @@
       },
       {
         "git": "https://github.com/libsdl-org/SDL.git",
-        "commit": "8acf7cfc0f88717e5c036f60f0314bfcafe39189",
+        "commit": "fe30456e94e89ef2cab50172121bffb7f7f50830",
         "path": "sdl",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -1359,13 +1359,13 @@
       },
       {
         "git": "https://github.com/Haivision/srt.git",
-        "commit": "9f2390232a8256ed4c72a5418c2b2777c49ad737",
+        "commit": "23af65f7dafb0f65b80312b859f80aeece557924",
         "path": "srt",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
-        "git": "https://gitlab.com/AOMediaCodec/SVT-AV1.git",
-        "commit": "f2c3fb78611d542b12b11c6d10d3744b31b754a0",
+        "git": "https://github.com/AOMediaCodec/SVT-AV1.git",
+        "commit": "5fdf6b2f373bd96256bb6b45f892077b1b4431d9",
         "path": "svtav1",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -1383,13 +1383,13 @@
       },
       {
         "git": "https://gitlab.freedesktop.org/xorg/lib/libpciaccess.git",
-        "commit": "38e6f15f839fba2c49982e7ad61cde681fd5d4d6",
+        "commit": "e33aa5fd28f63b9842e36c1a8a954577eec042e3",
         "path": "libpciaccess",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://gitlab.freedesktop.org/mesa/drm.git",
-        "commit": "b97cbde15c5c3abfe44d78e8f57139e50f612fec",
+        "commit": "33fab8cbca7f7581e955a675597d14412702edc4",
         "path": "libdrm",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -1407,13 +1407,13 @@
       },
       {
         "git": "https://github.com/fraunhoferhhi/vvenc.git",
-        "commit": "0e7508b811bbea3cd510956ddb3193f3a4c93684",
+        "commit": "7804c92e133983e5d81c88d0ae642201d73ee457",
         "path": "vvenc",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/ggml-org/whisper.cpp.git",
-        "commit": "231638a0717b7822784297e5980965ffcec05810",
+        "commit": "aba02defd6bb6ff5de63721c21e3456645c153e2",
         "path": "whisper",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -1425,7 +1425,7 @@
       },
       {
         "git": "https://github.com/Multicorewareinc/x265.git",
-        "commit": "5143a2a00ad0cc600831654a248b96ec7307eb4a",
+        "commit": "217c4f9b88a06513afb7ea44d55b832d6618f80c",
         "path": "x265",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -1457,20 +1457,20 @@
       },
       {
         "git": "https://github.com/KhronosGroup/Vulkan-Headers.git",
-        "commit": "73814d006638aa00bd553215b054f0f02e457e22",
+        "commit": "88487f687f3100ebe1d3559a8a34d971ee85b977",
         "path": "vulkan-headers",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/ARMmbed/mbedtls.git",
-        "commit": "ece41aa84d7879d7e55c59e955a5884b541f7f3b",
+        "commit": "eafb4a72592addfd5ba1326caad2f3e9adef49ad",
         "path": "mbedtls",
         "submodules": true,
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/vapoursynth/vapoursynth.git",
-        "commit": "dd11a9da6f8e2bb24ab4bb084d44bf01fb93612a",
+        "commit": "e0fadcc1c8977e99b11ce2e478996a867a939874",
         "path": "vapoursynth",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -1482,7 +1482,7 @@
       },
       {
         "git": "https://github.com/google/effcee.git",
-        "commit": "f8e8a164822d4f65e757bff66bc00e1567959aa0",
+        "commit": "66c954c82ab04686b3b3583adbdc7c06c891cc29",
         "path": "shaderc/third_party/effcee",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -1494,25 +1494,25 @@
       },
       {
         "git": "https://github.com/KhronosGroup/glslang.git",
-        "commit": "73b25650df6dc4545966674531e6b7cc8f5d2407",
+        "commit": "385445a87d21d7a5c7bee2f7bef8a87850f6bf28",
         "path": "shaderc/third_party/glslang",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/google/re2.git",
-        "commit": "972a15cedd008d846f1a39b2e88ce48d7f166cbd",
+        "commit": "2da0056814cf180480a19f5cf811e7e1c054bf6d",
         "path": "shaderc/third_party/re2",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/KhronosGroup/SPIRV-Headers.git",
-        "commit": "86f980c731e62ae4eaf383d320449d71687936bf",
+        "commit": "5c6004e758e0c80185ef2cee93ae5c10fa342a5b",
         "path": "shaderc/third_party/spirv-headers",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
         "git": "https://github.com/KhronosGroup/SPIRV-Tools.git",
-        "commit": "71f287f18ed78d496e724fbfb1c3feae3a2af75a",
+        "commit": "45d4e0402a9900af83e97fe8ed6786f4c33bf65c",
         "path": "shaderc/third_party/spirv-tools",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
@@ -1530,7 +1530,7 @@
       },
       {
         "svn": "https://svn.code.sf.net/p/lame/svn/trunk/lame",
-        "rev": "7113",
+        "rev": "7153",
         "path": "libmp3lame",
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
