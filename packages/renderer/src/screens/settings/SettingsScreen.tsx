@@ -1607,8 +1607,8 @@ function Control({
   name: string;
   disabled: boolean;
   set: (v: unknown) => void;
-  /** Sets a switch, over whatever the record holds by then; settles with why the core didn't. */
-  press: (on: boolean) => Promise<Unsaved | undefined>;
+  /** Saves the person's own choice, over whatever the record holds by then; settles with why the core didn't. */
+  press: (v: unknown) => Promise<Unsaved | undefined>;
   /** Asks for a file on the core's computer, titled `title`, starting at `at`, and sets it. */
   choose: (title: string, at: string | undefined) => void;
   /** The id of the line saying why the core didn't save the last change, while it shows. */
@@ -1690,7 +1690,14 @@ function Control({
     );
   if (k === "route")
     return (
-      <RouteControl value={value} computer={r.computer} name={name} disabled={disabled} set={set} />
+      <RouteControl
+        value={value}
+        revision={r.revision}
+        computer={r.computer}
+        name={name}
+        disabled={disabled}
+        press={press}
+      />
     );
   const placedHere = placed.has(k);
   if (typeof value === "boolean" || switches.has(k))
@@ -1780,35 +1787,45 @@ function Control({
   );
 }
 
+type Route = { readonly _tag: string; readonly url?: string };
+const thisComputer: Route = { _tag: "system" };
+
 // This computer's way out, directly, or through a proxy once its address is
 // typed: the choice of Proxy alone writes nothing, so no download is sent to
 // an empty address.  Following this computer, the core's `computer` says
 // how it goes out now.
 function RouteControl({
   value,
+  revision,
   computer,
   name,
   disabled,
-  set,
+  press,
 }: {
   value: unknown;
-  computer: { readonly _tag: string; readonly url?: string } | undefined;
+  revision: string | undefined;
+  computer: Route | undefined;
   name: string;
   disabled: boolean;
-  set: (v: unknown) => void;
+  press: (v: Route) => Promise<Unsaved | undefined>;
 }) {
   const x = useText();
-  const route = (value ?? { _tag: "system" }) as { _tag: string; url?: string };
-  const [picked, setPicked] = useState(route._tag);
-  useEffect(() => setPicked(route._tag), [route._tag, route.url]);
+  const held = (value ?? thisComputer) as Route;
+  // Leaving the address by a press on another way sends both, one right after the other.
+  const { shown: route, press: go } = usePress(held, revision, press);
+  // The route held as Proxy was picked: it shows picked until another is, or the route changes.
+  const [askedOn, setAskedOn] = useState<string>();
+  const on = `${held._tag} ${held.url}`;
+  if (askedOn !== undefined && askedOn !== on) setAskedOn(undefined);
+  const picked = askedOn === on ? "proxy" : route._tag;
   return (
     <span className="flex flex-wrap items-center gap-2">
       <ToggleGroup
         value={[picked]}
         onValueChange={(v) => {
           if (!v[0]) return;
-          setPicked(v[0]);
-          if (v[0] !== "proxy" && route._tag !== v[0]) set({ _tag: v[0] });
+          setAskedOn(v[0] === "proxy" ? on : undefined);
+          if (v[0] !== "proxy" && route._tag !== v[0]) void go({ _tag: v[0] });
         }}
         size="sm"
         variant="outline"
@@ -1827,11 +1844,11 @@ function RouteControl({
           dir="ltr"
           placeholder="socks5://host:1080"
           aria-label={x.t("settings.proxyAddress")}
-          shown={route.url ?? ""}
+          shown={held.url ?? ""}
           disabled={disabled}
           save={(typed) => {
             const url = typed.trim();
-            if (url && url !== route.url) set({ _tag: "proxy", url });
+            if (url && url !== route.url) void go({ _tag: "proxy", url });
           }}
         />
       ) : null}
