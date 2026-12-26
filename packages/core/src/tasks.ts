@@ -3267,15 +3267,18 @@ export const makeTasks = (
   // Retry still restarts the task.  Worked out from the inputs the add was
   // given, which never change, so removing a task never moves where
   // another's go.
+  // The last answer is kept by the inputs' text, not by the row: a write that
+  // goes through a paste of thousands reads the add's row afresh for each
+  // link, and would parse every link again each time.
   const oneInput = (a: AddRow) => {
-    let one = oneInputs.get(a);
-    if (one === undefined) {
-      one = (JSON.parse(a.inputs) as ReadonlyArray<unknown>).length === 1;
-      oneInputs.set(a, one);
-    }
-    return one;
+    if (a.inputs !== lastInputs.text)
+      lastInputs = {
+        text: a.inputs,
+        one: (JSON.parse(a.inputs) as ReadonlyArray<unknown>).length === 1,
+      };
+    return lastInputs.one;
   };
-  const oneInputs = new WeakMap<AddRow, boolean>();
+  let lastInputs = { text: "", one: false };
   // Where a task's own edits and answers land: its add's layer when the add
   // has one input and no list added the task, else its own (ARCHITECTURE.md,
   // Lists, "An entry's task").
