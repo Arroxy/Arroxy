@@ -22278,14 +22278,17 @@ export const makeTasks = (
   const fetchRuns = new Map<string, string>();
   const sizeOf = (t: TaskFacts) =>
     Effect.gen(function* () {
-      if (isListTask(t)) return { _tag: "out" } as const;
-      if (!probed(t)) return { _tag: "unknown" } as const;
+      if (isListTask(t)) return { _tag: "out", fetches: true } as Sized;
+      if (!probed(t)) return { _tag: "unknown" } as Sized;
       const w = yield* workOf(t);
       // A rework, or a main step other than a fetch, such as a subtitles
       // task's, has no size in bytes, which would hold the figure unknown
       // for its whole life: left out, as a list's walk is.
       if (w?.main === undefined || w.main.step !== "fetch" || !("picks" in w.main))
-        return { _tag: "out" } as const;
+        return {
+          _tag: "out",
+          ...(w?.mainDone === true || w?.rework !== undefined ? {} : { fetches: true as const }),
+        } as Sized;
       const bytes = (picks: ReadonlyArray<{ readonly format: string }>) => {
         let sum = 0;
         for (const p of picks) {
@@ -22325,7 +22328,7 @@ export const makeTasks = (
         mainDone: w.mainDone,
         needsPass: w.needsPass,
         mediaMade: w.mediaMade,
-      } as const;
+      } as Sized;
     });
   // What one read of the queue has worked out itself.  A task that changed
   // since the read's view was fixed has neither kept (`keeps`), so its count,
@@ -22345,7 +22348,7 @@ export const makeTasks = (
           ? cached.s
           : (found?.sizes.get(t.id) ??
             (yield* Effect.flatMap(taskRow(t.id), (whole) =>
-              whole === undefined ? Effect.succeed({ _tag: "out" } as const) : sizeOf(whole),
+              whole === undefined ? Effect.succeed({ _tag: "out" } as Sized) : sizeOf(whole),
             )));
       found?.sizes.set(t.id, s);
       // Kept only when this read's view holds the task's last change.
@@ -22406,6 +22409,7 @@ export const makeTasks = (
         total,
         done,
         ...(s.needsPass && !s.mediaMade ? { passLeft: true } : {}),
+        ...(s.mainDone ? { fetched: true } : {}),
         ...(estimate ? { estimate: true } : {}),
         ...(fetching && bytes?.rate !== undefined ? { rate: bytes.rate } : {}),
       } as Weighed;
@@ -22469,7 +22473,9 @@ export const makeTasks = (
           }
           const waitsLong =
             why !== undefined || (held?.of === "hold" && !passingHolds.has(held.code));
-          unended.set(t.id, waitsLong && w._tag === "unknown" ? { _tag: "unsized" } : w);
+          const waited: Weighed =
+            w._tag === "unknown" ? { _tag: "unsized" } : w._tag === "out" ? { _tag: "out" } : w;
+          unended.set(t.id, waitsLong ? waited : w);
         }
       if (endedDone.length > 0) for (const id of yield* endedDuplicates(endedDone)) dropped.add(id);
       // Only a task gone from the database, as this view holds it, and gone

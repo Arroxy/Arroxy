@@ -260,6 +260,11 @@ export const Progress = annotate(
     // `total`: the queue's figure while a merge or conversion is still to
     // run.  A bar shows it; absent, `done` over `total`.
     share: opt(Schema.Finite),
+    // The queue's figure alone: every download it counts is in, and what is
+    // left is work on the files, such as a merge, a conversion or the move
+    // into their folder.  A client says Finishing, also of an estimated
+    // `total`.
+    finishing: opt(Yes),
     // `total` is an estimate, such as a bitrate's over a part's length or a
     // download's approximate size, which moves as the work goes on; a client
     // shows it as one ("about 7 MB"), never as exact.

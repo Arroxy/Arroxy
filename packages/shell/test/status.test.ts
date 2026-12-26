@@ -55,10 +55,16 @@ it.each([
   },
   // Bug: while the last download converted, the tray said it downloaded at 99%.
   {
-    name: "finishing, not downloading, once the bytes are all in and only merges and conversions are left",
+    name: "finishing, not downloading, once the core says only merges and conversions are left",
     q: {
       sections: [{ key: { section: "downloading" }, count: 1 }],
-      progress: { done: 20, total: 20, share: 0.99 },
+      progress: {
+        done: 20,
+        total: 20,
+        share: 0.99,
+        estimate: true as const,
+        finishing: true as const,
+      },
       needsYou: 1,
     },
     is: { progress: 0.99, line: "1 finishing · 1 needs you", paused: false },
@@ -67,7 +73,7 @@ it.each([
     name: "still finishing while the merged file moves into its folder, which no share says",
     q: {
       sections: [{ key: { section: "downloading" }, count: 1 }],
-      progress: { done: 20, total: 20 },
+      progress: { done: 20, total: 20, finishing: true as const },
     },
     is: { progress: 1, line: "1 finishing", paused: false },
   },
@@ -93,7 +99,7 @@ it.each([
       sections: [{ key: { section: "downloading" }, count: 1 }],
       progress: { done: 120, total: 100 },
     },
-    is: { progress: 1, line: "1 finishing", paused: false },
+    is: { progress: 1, line: "1 downloading · 100%", paused: false },
   },
   {
     name: "the core's Downloading section, not every started task",

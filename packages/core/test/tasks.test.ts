@@ -20178,20 +20178,41 @@ it.effect("marks the queue's figure an estimate while a part's total is one", ()
 // left follow them: a merge reads the file's bytes again, but how long that
 // takes no one can say, so while one is left the share stops short of full.
 it.effect(
-  "the queue's figure follows the downloads' bytes, its share stopping at 99% while a pass is left and its time left the bytes left over the speed",
+  "the queue's figure follows the downloads' bytes, its share stopping at 99% while a pass is left, finishing only while nothing is left to download, and its time left the bytes left over the speed",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
       const folder = path.join(h.dir, "out");
       yield* addLink(h, "https://fake.test/one", folder);
-      yield* probeAs(h, "one", separate);
+      const estimate = true;
+      yield* probeAs(
+        h,
+        "one",
+        video([
+          { id: "v", carries: ["picture"], height: 1080, videoCodec: "h264", sizeApprox: 10 },
+          { id: "a", carries: ["sound"], audioCodec: "aac", sizeApprox: 10 },
+        ]),
+      );
       h.passWaits.next = true;
       yield* h.fetched(yield* Queue.take(h.fetches));
       const pass = yield* Queue.take(h.passRuns);
       // The fetch's 20 bytes are in, and its merge runs: not yet finished.
-      expect(yield* figure(h)).toEqual({ done: 20, total: 20, share: 0.99, unit: "bytes" });
+      const merging = { done: 20, total: 20, share: 0.99, unit: "bytes", estimate };
+      expect(yield* figure(h)).toEqual({ ...merging, finishing: true });
       h.progress.set(stepId(pass.step), { done: 30, total: 120, unit: "seconds" });
-      expect(yield* figure(h)).toEqual({ done: 20, total: 20, share: 0.99, unit: "bytes" });
+      expect(yield* figure(h)).toEqual({ ...merging, finishing: true });
+      // Subtitles alone, which have no size, are left to download until the
+      // site has them wait.
+      const subtitles = yield* h.add({
+        choices: { folder, kind: "subtitles", "subtitles.languages": ["en"] },
+        inputs: [{ _tag: "link", url: "https://fake.test/three" }],
+      });
+      yield* probeAs(h, "three", rich({ link: "https://fake.test/three" }));
+      const text = yield* Queue.take(h.fetches);
+      expect(yield* figure(h)).toEqual(merging);
+      yield* text.end({ _tag: "hold", hold: cooldown() });
+      yield* h.until(subtitles.id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "cooldown");
+      expect(yield* figure(h)).toEqual({ ...merging, finishing: true });
       // Another download, 5 of its 20 bytes in at 5 a second: 25 of 40
       // bytes, its 15 left in 3 seconds.
       yield* addLink(h, "https://fake.test/two", folder);
@@ -20203,6 +20224,7 @@ it.effect(
         total: 40,
         share: 25 / 40,
         unit: "bytes",
+        estimate,
         rate: 5,
         eta: "1970-01-01T00:00:03.000000Z",
       };

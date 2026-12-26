@@ -9,7 +9,6 @@ import { Schema } from "effect";
 import type { TaskSection } from "@arroxy/contract/base";
 import { type Names, namer, noNames } from "@arroxy/client/names";
 import { type Coded, skipText, text, waitText } from "@arroxy/client/text";
-import { isFinishing } from "@arroxy/client/status";
 import type { actions } from "@arroxy/contract/codes";
 import type { Read } from "@arroxy/contract/codec";
 import type { DeviceRecord } from "@arroxy/contract/records";
@@ -34,12 +33,13 @@ export interface QueueSeen {
   readonly waiting?: string;
   // Absent while idle; `done` and `total` absent while unknown; `estimate`
   // while the total is one; `share`, how far the work is, where that isn't
-  // `done` over `total`.
+  // `done` over `total`; `finishing` once nothing is left to download.
   readonly progress?: {
     readonly done?: number;
     readonly total?: number;
     readonly estimate?: true;
     readonly share?: number;
+    readonly finishing?: true;
   };
   readonly actions?: ReadonlyArray<Action>;
   // Sleep when done (sleepWhenDone.ts).
@@ -140,7 +140,7 @@ export const trayStatus = (q: QueueSeen): TrayStatus => {
   const sleep = q.actions?.find((a) => a.code === sleepOn || a.code === sleepOff);
   return {
     line:
-      !paused && downloading > 0 && isFinishing(p)
+      !paused && downloading > 0 && p?.finishing
         ? say("tray.lineFinishing", { count: downloading, need })
         : say("tray.line", {
             mode: paused ? "paused" : downloading === 0 ? "idle" : "busy",

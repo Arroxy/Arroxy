@@ -70,7 +70,6 @@ import { useAct, useActionText } from "@/view/action";
 import { PickProvider } from "@/view/pick";
 import { PinsProvider } from "@/view/pins";
 import { bytesText } from "@/view/task";
-import { isFinishing } from "@arroxy/client/status";
 import { SaidLines, ToastPlace, toastDuration } from "@/view/said";
 import { LAYER_PAD, ToastButtonRow } from "@/components/toast-parts";
 import { useLineText } from "@/view/refused";
@@ -208,9 +207,8 @@ function FirstStartWindow({ children }: { children: ReactNode }) {
  * runs.  Its words say what the queue does, as the core says it (`waiting`):
  * Paused while the queue is paused or all that is left is, by Pause
  * downloads or by its own button, the sizes alone while all that is left
- * waits and some of it on you, Finishing with their size alone once the
- * bytes it counts are all in and only the rest is left
- * (`isFinishing`), and Downloading otherwise; then the downloads' sizes,
+ * waits and some of it on you, Finishing with their size alone once
+ * nothing is left to download, and Downloading otherwise; then the downloads' sizes,
  * and how many it leaves out for theirs.  How long is left has a line of
  * its own, as the sidebar is too narrow for both.  Its bar says
  * how far the work is (`share`), which follows them.
@@ -225,7 +223,7 @@ function QueueFigure() {
       ? "paused"
       : s.queue.waiting === "you"
         ? undefined
-        : isFinishing(p)
+        : p.finishing
           ? "finishing"
           : "downloading";
   const known = p.done !== undefined && p.total !== undefined && p.total > 0;

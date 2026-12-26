@@ -636,28 +636,8 @@ export const downloadingCount = (q: Pick<Queue, "sections">) =>
   q.sections.find((g) => g.key.section === "downloading")?.count ?? 0;
 
 /**
- * Whether every byte the queue's figure counts is in, so what is left is work
- * on the files, such as a merge, a conversion or the move into their folder,
- * or something the figure counts no bytes of, such as subtitles.  The core
- * sends a figure only while a download is unended, and one of unknown size
- * that still runs leaves it without its total (contract `Progress`).  So a
- * client says they are finishing, not that they download the whole of their
- * size.  Never of an estimated total: a download that passes its estimate
- * raises the total to what it has, so the two are equal while its bytes still
- * come.
- */
-export const isFinishing = (
-  p: { readonly done?: number; readonly total?: number; readonly estimate?: true } | undefined,
-): boolean =>
-  p?.estimate !== true &&
-  p?.done !== undefined &&
-  p.total !== undefined &&
-  p.total > 0 &&
-  p.done >= p.total;
-
-/**
  * The queue in one line, as the tray's menu shows it: all paused, or how
- * many download, or finish once their bytes are all in (`isFinishing`), and
+ * many download, or finish once nothing is left to download, and
  * how many need the person, as the core counts them.
  * `fallback`: the core's message, for a queue this catalog can't word.
  */
@@ -672,7 +652,7 @@ export const queueLineText = (
     q.want === "paused" || q.waiting === "paused"
       ? t("code.status.queue.allPaused", { defaultValue: "" })
       : t(
-          count > 0 && isFinishing(q.progress)
+          count > 0 && q.progress?.finishing
             ? "code.status.queue.finishing"
             : "code.status.queue.downloading",
           { count, defaultValue: "" },
