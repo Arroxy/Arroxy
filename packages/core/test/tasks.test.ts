@@ -14013,16 +14013,56 @@ it.effect(
       yield* h.write(id, { choices: { "embed.subtitles": true }, ...rework });
       const on = yield* remade(7, ["subtitle:en", "subtitle:de"]);
       expect(on.embed?.subtitles?.map((x) => x.language)).toEqual(["en", "de"]);
+      // Their languages alone, as the window's Subtitles row writes them,
+      // offer the remake where it would change the file.
+      const offered = (languages: ReadonlyArray<string>) =>
+        Effect.map(h.write(id, { choices: { "subtitles.languages": languages } }), (w) =>
+          w.actions?.find((x) => x["code"] === "rework"),
+        );
+      expect(yield* offered(["en"])).toBeUndefined();
+      yield* send(h, (yield* offered([]))!);
+      const out = yield* remade(8, []);
+      expect(out.embed).toBeDefined();
+      expect(out.embed).not.toHaveProperty("subtitles");
+      yield* send(h, (yield* offered(["en"]))!);
+      const back = yield* remade(9, ["subtitle:en"]);
+      expect(back.embed?.subtitles?.map((x) => x.language)).toEqual(["en"]);
+      // Set to none without that remake, as a list's edit would, they stay
+      // through a later one for something else.
+      yield* offered([]);
+      yield* h.write(id, { choices: { "container.video": "mkv" }, ...rework });
+      const kept = yield* remade(10, []);
+      expect(kept.embed?.subtitles).toEqual([]);
+      yield* send(h, (yield* offered(["en"]))!);
+      yield* remade(11, ["subtitle:en"]);
       // On, in a language the site has none in, the file keeps its own.
       yield* h.write(id, {
-        choices: { "subtitles.languages": ["it"], "container.video": "mkv" },
+        choices: { "subtitles.languages": ["it"], "container.video": "mp4" },
         ...rework,
       });
-      const none = yield* remade(8, []);
+      const none = yield* remade(12, []);
       expect(none.embed?.subtitles).toEqual([]);
       expect((yield* h.write(id, rework)).skipped).toEqual([
         { code: "rework_refused", ids: [id], params: { why: "nothing" } },
       ]);
+    }),
+);
+
+// A remake is a pass, which subtitles alone have none of.
+it.effect(
+  "a finished subtitles-only download given another language offers no remake, which would never end",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({
+        choices: { kind: "subtitles", "subtitles.languages": ["en"], "container.video": "mp4" },
+      });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const saved = yield* h.write(id, { choices: { "subtitles.languages": ["en", "de"] } });
+      expect(saved.changed).toEqual([id]);
+      expect((saved.actions ?? []).map((a) => a["code"])).not.toContain("rework");
     }),
 );
 

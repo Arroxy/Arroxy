@@ -1857,12 +1857,13 @@ const checkedOnOpening: ReadonlySet<string | undefined> = new Set(["app", "disk_
 
 // The choices a finished file's subtitles follow, whose edit fetches those it lacks.
 const aboutSubtitles = (key: string) => key === "embed.subtitles" || key.startsWith("subtitles.");
-// Whether Embed subtitles is turned off, which takes them out of a finished
-// file.  A plan's `embed.subtitles` is false too where it is on and the site
-// offers no track to put in: the file then keeps what it has.  So it does
-// where the languages are set to none: that edit offers no remake, so the
-// subtitles would go unasked with a later one.
-const embedsNoSubtitles = (plan: Plan) =>
+// Whether a remake takes a finished file's subtitles out: Embed subtitles is
+// off, or the edit that asks for it set their languages to none (`none`).  A
+// plan's `embed.subtitles` is false too where the site offers no track to put
+// in: the file then keeps what it has.  So it does under a list or a profile
+// that names no languages for what comes next, whose edit offers no remake.
+const takesSubtitlesOut = (plan: Plan, none: boolean | undefined) =>
+  none === true ||
   (plan.choices["embed.subtitles"] ?? plan.inactive?.["embed.subtitles"]?.choice)?.value === false;
 
 // The stretches of the item a result's file holds, where it was cut: those
@@ -4399,6 +4400,8 @@ export const makeTasks = (
     // Whether the edit that sent it was about subtitles; absent in a target
     // stored before it was kept.
     readonly subtitles?: boolean;
+    // That edit set the subtitle languages to none.
+    readonly noSubtitles?: boolean;
     // The hash Library recorded for the media file when the target was
     // read: at an action's probe, or at the edit that sends a rework.  A
     // replace refuses the remade file once another replace has changed it
@@ -4445,6 +4448,7 @@ export const makeTasks = (
       sb !== undefined && !cutDone && (sb.mode === "cut" || rec.cut?.marked === undefined);
     const set = made === "audio" ? plan.container.audio : plan.container.video;
     const container = set !== undefined && set !== "auto" && set !== rec.container;
+    const dropped = takesSubtitlesOut(plan, r.noSubtitles) && (had?.subtitles.length ?? 0) > 0;
     const toggles =
       emb !== undefined &&
       ((emb.chapters && rec.cut?.marked === undefined && chaptersHeld(offer, rec).length > 0) !==
@@ -4452,7 +4456,7 @@ export const makeTasks = (
         emb.tags !== (had?.tags === true) ||
         (emb.cover && had?.cover === true && (emb.square === true) !== (had.square === true)) ||
         (!emb.cover && had?.cover === true) ||
-        (embedsNoSubtitles(plan) && (had?.subtitles.length ?? 0) > 0));
+        dropped);
     const unmark = sb === undefined && rec.cut?.marked !== undefined;
     // Convert's codec, where the delivered picture isn't in it, or its cap,
     // where that is above it.
@@ -4481,6 +4485,8 @@ export const makeTasks = (
       changes: subtitles || others,
       // The subtitle languages the choices ask for that the file lacks.
       lacks: lacks.map((x) => x.language),
+      // Whether the file's subtitles are what changes, or some of it.
+      ofSubtitles: subtitles || dropped,
       // A cut asked of a result already cut, and nothing else.
       cutAgain: sb?.mode === "cut" && cutDone,
     };
@@ -9365,7 +9371,8 @@ export const makeTasks = (
           : {
               embed: {
                 ...(emb.subtitles ||
-                ((rec?.embedded?.subtitles.length ?? 0) > 0 && !embedsNoSubtitles(w.plan))
+                ((rec?.embedded?.subtitles.length ?? 0) > 0 &&
+                  !takesSubtitlesOut(w.plan, w.rework?.noSubtitles))
                   ? { subtitles: emb.subtitles ? tracks : [] }
                   : {}),
                 ...(held === undefined ? {} : { held }),
@@ -15367,7 +15374,11 @@ export const makeTasks = (
       type Check =
         | { readonly verdict: "not_settable" | "not_ended" }
         | { readonly verdict: "rework_refused"; readonly why: string }
-        | { readonly verdict: "apply"; readonly target: ReworkOf };
+        | {
+            readonly verdict: "apply";
+            readonly target: ReworkOf;
+            readonly ofSubtitles: boolean;
+          };
       if (state !== "done")
         return {
           verdict: isEnded(state) ? ("not_settable" as const) : ("not_ended" as const),
@@ -15383,6 +15394,8 @@ export const makeTasks = (
       if (result == null || offer === undefined) return refused("not_found");
       const r = yield* library.reworkable(result, t.id);
       if (r._tag === "refused") return refused(r.why);
+      // Subtitles alone, images and documents have no pass to make them again.
+      if (!passes(r.kind)) return refused("nothing");
       const target: ReworkOf = {
         outputs: p.rework ?? ["media"],
         result,
@@ -15392,25 +15405,25 @@ export const makeTasks = (
         ...(r.codec === undefined ? {} : { codec: r.codec }),
         ...(r.frameRate === undefined ? {} : { frameRate: r.frameRate }),
         subtitles: Object.keys(p.choices ?? {}).some(aboutSubtitles),
+        noSubtitles:
+          same(p.choices?.["subtitles.languages"], []) && p.choices?.["subtitles.tracks"] == null,
         hash: r.hash,
       };
-      {
-        const c =
-          p.choices === undefined
-            ? undefined
-            : yield* writeTaskChoices(t, a, splitChoices(p.choices).write, true);
-        // What the done epoch's steps started with gives way: a rework
-        // makes the change the task's choices ask for now.
-        const {
-          started: _started,
-          startedSources: _sources,
-          ...layers
-        } = yield* layersOf(t, a, c === undefined ? {} : { own: c.own });
-        const plan = resolve(layers, offer, knownOf(t, a));
-        const needs = reworkNeeds(plan, offer, target);
-        if (!needs.changes) return refused(needs.cutAgain ? "cut" : "nothing");
-      }
-      return { verdict: "apply" as const, target } satisfies Check as Check;
+      const c =
+        p.choices === undefined
+          ? undefined
+          : yield* writeTaskChoices(t, a, splitChoices(p.choices).write, true);
+      // What the done epoch's steps started with gives way: a rework
+      // makes the change the task's choices ask for now.
+      const {
+        started: _started,
+        startedSources: _sources,
+        ...layers
+      } = yield* layersOf(t, a, c === undefined ? {} : { own: c.own });
+      const needs = reworkNeeds(resolve(layers, offer, knownOf(t, a)), offer, target);
+      if (!needs.changes) return refused(needs.cutAgain ? "cut" : "nothing");
+      const { ofSubtitles } = needs;
+      return { verdict: "apply" as const, target, ofSubtitles } satisfies Check as Check;
     });
   // `reworkCheck`, recording why it refused and the target it found for the
   // edit that runs under the task's lock; a plan, which holds none, calls
@@ -16274,14 +16287,17 @@ export const makeTasks = (
             rework =
               stateOf(t) === "done" &&
               p.rework === undefined &&
-              c.keys.some(reworked) &&
+              c.keys.some((k) => reworked(k) || aboutSubtitles(k)) &&
               (yield* ownsResult(t));
             // Where the change would remake nothing, such as a codec with
             // Convert off or an audio download's, it is fixed as delivered
             // rather than offered and then refused.
             if (rework) {
               const v = yield* reworkCheck({ choices: p.choices, rework: ["media"] }, t, a, "done");
-              if (v.verdict === "rework_refused" && v.why === "nothing") {
+              // Which subtitles come is about their files too, made at Retry:
+              // it offers a remake only where those in the video would change.
+              if (!c.keys.some(reworked)) rework = v.verdict === "apply" && v.ofSubtitles;
+              else if (v.verdict === "rework_refused" && v.why === "nothing") {
                 rework = false;
                 notMade = [
                   ...notMade,
