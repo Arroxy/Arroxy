@@ -8608,12 +8608,14 @@ export const makeTasks = (
   // first if `before`, whatever their own layers say: an answer writes a
   // task's own layer, and a task answered keeps its place over one that
   // isn't.  Only one add's: a paste is one add, since a new paste replaces
-  // the one still waiting (`clearPasteOf`).
+  // the one still waiting (`clearPasteOf`).  It reads those of `t`'s item
+  // alone, never the whole paste, since each link's look-up asks as it ends.
   const othersLeadingToSame = (t: TaskRow) =>
     Effect.gen(function* () {
       const own = yield* sql<TaskRow>`SELECT t.*, f.offer, f.fetch_data FROM tasks_tasks t
         JOIN tasks_offers f ON f.task = t.id AND f.epoch = t.epoch
-        WHERE t.add_key = ${t.add_key} AND t.id <> ${t.id} AND t.input_index IS NOT NULL`;
+        WHERE t.add_key = ${t.add_key} AND t.id <> ${t.id} AND t.input_index IS NOT NULL
+          AND t.item_site = ${t.item_site} AND t.item_id IS ${t.item_id}`;
       const others = own.map((u) => ({ u, before: t.input_index! < u.input_index! }));
       if ((yield* switchOf(t)) === "item") return [];
       const out: typeof others = [];
@@ -8713,8 +8715,8 @@ export const makeTasks = (
   // Makes the folds among `ts`, one add's tasks, that their probes found and
   // `foldRepeat`'s fiber has yet to make, for a write that decides them all
   // at once and holds their locks: deciding both of a pair commits both, and
-  // both would download.  Only tasks of one item are compared, since
-  // comparing a task reads its whole add.
+  // both would download.  Only tasks of one item are compared: no others lead
+  // to one download.
   const foldFound = (ts: ReadonlyArray<TaskRow>) =>
     Effect.gen(function* () {
       const by = new Map<string, Array<string>>();
