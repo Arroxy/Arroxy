@@ -2106,7 +2106,7 @@ it("lists an action the core holds unavailable with its reason, a remake's as th
 });
 
 it("sends an action marked confirm only with --yes when it can't ask", async () => {
-  const confirming = { ...task7, actions: [{ ...task7.actions[0], confirm: true }] };
+  const confirming = { ...task7, actions: [{ ...task7.actions[0], confirm: true, deletes: true }] };
   const answer = (method: string) => (method === "get" ? confirming : changed);
   const unconfirmed = await run(["task", "polish", "7", "--no-input"], answer);
   expect(unconfirmed.code).toBe(2);
@@ -2129,6 +2129,7 @@ it("sends an action marked confirm only with --yes when it can't ask", async () 
         reach: { count: 2, of: reach },
         call: { _tag: "edit", batch: [{ ref: reach, patch: { polish: true } }] },
         confirm: true,
+        deletes: true,
       },
     ],
   };
@@ -4212,7 +4213,7 @@ it("prints the notices a write's and an add's report carry, each with its action
   );
   expect(written.code).toBe(0);
   expect(written.printed).toContain(
-    "  notice: Arroxy runs your own yt-dlp, which it didn't test and doesn't update: a site's change may break downloads until you update it\n" +
+    "  notice: Arroxy won't update or test your own yt-dlp. Keeping it up to date and safe is up to you: an old one can break downloads.\n" +
       "    Use Arroxy's own yt-dlp: arroxy setting unset tools.yt-dlp\n",
   );
   expect(written.printed).toContain(
@@ -6015,6 +6016,84 @@ it.each([
     }
   },
 );
+
+it("a tool of the person's own is set from a terminal only once they have read what it costs and said yes, and by a script with --yes for the core's offer and with nothing for the setting", async () => {
+  // Hand-written, modeled on settings.ts, `useFoundToolAction` and `ownToolNotice`.
+  const file = "/opt/homebrew/bin/yt-dlp";
+  const ref = { _tag: "setting", key: "tools.yt-dlp" };
+  const batch = [{ ref, patch: { value: file } }];
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    message: "Downloading",
+    notices: [],
+    actions: [
+      {
+        code: "use_found_tool",
+        message: `Use your yt-dlp at ${file}`,
+        params: { tool: "yt-dlp", path: file },
+        call: { _tag: "edit", batch },
+        confirm: true,
+      },
+    ],
+    tools: [],
+  };
+  const setting = { _tag: "setting", ref, message: "m", notices: [], actions: [] };
+  const cost = "won't update or test your own yt-dlp";
+  const sent = async (args: ReadonlyArray<string>, typed?: string) => {
+    const r = await run(
+      args,
+      (m, p) =>
+        m === "get"
+          ? (p["ref"] as Obj)["_tag"] === "queue"
+            ? queue
+            : setting
+          : {
+              dryRun: p["dryRun"] === true,
+              notices: [],
+              results: [
+                refReport(ref, "changed", {
+                  notices: [
+                    {
+                      id: "own_tool:yt-dlp",
+                      code: "own_tool",
+                      params: { tool: "yt-dlp", path: file },
+                      message: "m",
+                      cause: "tool",
+                      at: "2026-12-26T00:00:00Z",
+                      actions: [],
+                    },
+                  ],
+                }),
+              ],
+            },
+      [],
+      typed === undefined ? undefined : [[`Use your yt-dlp at ${file}`, typed]],
+    );
+    return {
+      ...r,
+      writes: r.calls.filter((c) => c.method === "edit" && c.payload["dryRun"] !== true).length,
+    };
+  };
+  const offer = ["queue", "use-found-tool"];
+  const set = ["setting", "set", "tools.yt-dlp", file];
+  const unasked = await sent(offer);
+  expect([unasked.code, unasked.writes]).toEqual([2, 0]);
+  expect(unasked.printed).toContain(cost);
+  expect(unasked.printed).toContain("--yes");
+  expect((await sent([...offer, "--yes"])).writes).toBe(1);
+  const scripted = await sent(set);
+  expect([scripted.code, scripted.writes]).toEqual([0, 1]);
+  expect(scripted.printed).toContain(cost);
+  // A terminal stays one until the test ends, so the scripts come first.
+  for (const args of [offer, set]) {
+    const no = await sent(args, "n");
+    expect(no.writes).toBe(0);
+    expect(no.printed).toContain(cost);
+    expect(no.printed.indexOf(cost)).toBeLessThan(no.printed.indexOf("[y/N]"));
+    expect((await sent(args, "y")).writes).toBe(1);
+  }
+});
 
 it("looks for an action only where --from says it sits", async () => {
   // Hand-written: task7 with a notice whose fix has the code of its own action (records.ts).

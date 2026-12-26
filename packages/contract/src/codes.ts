@@ -1760,7 +1760,7 @@ export const notices = {
   // costs, told before the setting takes effect too (its write's report).
   own_tool: c(
     "tool",
-    "Arroxy runs your own {tool}, which it didn't test and doesn't update: a site's change may break downloads until you update it",
+    "Arroxy won't update or test your own {tool}. Keeping it up to date and safe is up to you: an old one can break downloads.",
     ownTool,
   ), // action reset_tool
   own_tool_missing: c("tool", ownToolMissing.message, ownToolMissing.params), // action reset_tool

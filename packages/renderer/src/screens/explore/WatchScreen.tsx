@@ -61,6 +61,7 @@ import { codeKey } from "@arroxy/client/text";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useAct, useActionText } from "@/view/action";
+import { useRunner } from "@/view/run";
 import { pasteActions, pasteOffers, usePasteOptions } from "@/view/paste";
 import { usePlanWait } from "@/view/plan";
 import { resolvedNow } from "@/view/question";
@@ -328,6 +329,7 @@ function PlayerArea({
 function Failure({ t, label: area }: { t: Task; label: string }) {
   const x = useText();
   const act = useAct();
+  const { run, dialog } = useRunner(() => {});
   const label = useActionText();
   if (t.state._tag !== "failed") return null;
   const failure = t.state.failure;
@@ -357,13 +359,14 @@ function Failure({ t, label: area }: { t: Task; label: string }) {
               key={a.code}
               size="sm"
               variant="outline"
-              onClick={() => void act(a, [], "failure")}
+              onClick={() => void (a.confirm ? run(a) : act(a, [], "failure"))}
             >
               {label(a)}
             </Button>
           ))}
         </div>
       ) : null}
+      {dialog}
     </div>
   );
 }

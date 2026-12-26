@@ -14567,7 +14567,7 @@ export const makeTasks = (
                       };
                     }),
                   };
-            const { deletes: _, confirm: __, unavailable: ___, ...offered } = a;
+            const { deletes, confirm, unavailable: _, ...offered } = a;
             // Its Retry runs again a remake the group holds, or one a set of
             // a tool's failures in its batch holds.
             const fix =
@@ -14594,6 +14594,8 @@ export const makeTasks = (
                 : { count: reached.length, of: setRef() };
             return {
               ...offered,
+              // A question about what the fix deletes is the set's own to ask.
+              ...(confirm !== undefined && deletes === undefined ? { confirm } : {}),
               ...fix?.marks,
               reach,
               // Nothing to reach, every task held by another remake of its
@@ -19962,6 +19964,7 @@ export const makeTasks = (
           { ref: { _tag: "setting", key: `tools.${f.tool}` }, patch: { value: f.path } },
           f.tool,
         ),
+        confirm: true,
       }));
   // A site's sign-in mode to Auto and the task's Retry, in one edit.
   // A failed task's retries it too; a waiting one goes on by itself once

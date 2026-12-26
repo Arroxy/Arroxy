@@ -671,7 +671,8 @@ export const firstStartActions = (q: "folder" | "login") =>
           { ref: settingRef("start_at_login"), patch: { value: code === "start_at_login" } },
         ]),
       }));
-// A tool's file found on the core's computer made the user's own:
+// A tool's file found on the core's computer made the user's own, which every
+// client asks about first (the contract's `confirm`):
 // the same edit as Choose file, so its write checks the file and its dry
 // run tells what it costs.
 const useFoundToolAction = (f: { tool: string; path: string; version?: string }) => ({
@@ -683,6 +684,7 @@ const useFoundToolAction = (f: { tool: string; path: string; version?: string })
   },
   message: english(actions.use_found_tool, { tool: f.tool, path: f.path }),
   call: editCall([{ ref: settingRef(`tools.${f.tool}`), patch: { value: f.path } }]),
+  confirm: true,
 });
 // A tool's install command, which no client sends to the core: the
 // desktop app opens a terminal that runs it, another client shows it.
@@ -694,8 +696,9 @@ const installToolAction = (i: { tool: string; manager: string; command: string }
     manager: i.manager,
   }),
 });
-// What a tool's own file costs, as a write that sets it reports.
-const ownToolNotice = (tool: string, file: string, at: Micros) => ({
+// What a tool's own file costs, as a write that sets it reports, and the
+// import's question that would bring one.
+export const ownToolNotice = (tool: string, file: string, at: Micros) => ({
   ...noticeOf("own_tool", { tool, path: file }, at),
   id: `own_tool:${tool}`,
   actions: [resetToolAction(tool)],

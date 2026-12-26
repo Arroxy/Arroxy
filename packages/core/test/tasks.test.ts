@@ -3707,6 +3707,7 @@ it.effect(
       expect(use).toMatchObject({
         message: `Use your yt-dlp at ${file}`,
         params: { tool: "yt-dlp", path: file, version: "2025.10.22" },
+        confirm: true,
       });
       const codesOf = (r: Rec) => (r["actions"] as ReadonlyArray<Rec>).map((a) => a["code"]);
       // A tool's fixes are on its notice alone.
@@ -3747,7 +3748,7 @@ it.effect(
 
 // A core that can't set up its own tool offers the one the user has.
 it.effect(
-  "a task that failed for want of a tool Arroxy has no build of offers each file of it found on the core's computer, told to a watcher once found and not when another tool is, as Use your tool and retry, which sets it and retries in one edit, to that computer alone",
+  "a task that failed for want of a tool Arroxy has no build of offers each file of it found on the core's computer, told to a watcher once found and not when another tool is, as Use your tool and retry, which every client asks about first and which sets it and retries in one edit, to that computer alone",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3789,13 +3790,37 @@ it.effect(
           code: "use_found_tool_and_retry",
           message: `Use your yt-dlp at ${file} and retry`,
           params: { tool: "yt-dlp", path: file, version: "2025.10.22" },
+          confirm: true,
         },
         {
           code: "use_found_tool_and_retry",
           message: `Use your yt-dlp at ${other} and retry`,
           params: { tool: "yt-dlp", path: other },
+          confirm: true,
         },
       ]);
+      // A set of such downloads asks as each of them does.
+      const set = yield* h.call("find", {
+        of: {
+          _tag: "task",
+          where: {
+            state: ["failed"],
+            trouble: [{ of: "failure", code: "no_tool_for_platform", about: "yt-dlp" }],
+          },
+        },
+      });
+      expect(
+        (set["actions"] as ReadonlyArray<Rec>).filter(
+          (a) => a["code"] === "use_found_tool_and_retry",
+        ),
+      ).toMatchObject([{ confirm: true }, { confirm: true }]);
+      const { _tag: method, ...payload } = told[0]!["call"] as Rec;
+      const dry = yield* h.call(method, { ...payload, dryRun: true });
+      expect(
+        (dry["results"] as ReadonlyArray<Rec>).flatMap((r) =>
+          (r["notices"] as ReadonlyArray<Rec>).map((n) => n["code"]),
+        ),
+      ).toEqual(["own_tool"]);
       let toldPhone: Rec | undefined;
       while (toldPhone === undefined) {
         const e = yield* onPhone;

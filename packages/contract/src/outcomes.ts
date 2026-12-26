@@ -168,7 +168,9 @@ export const ChoiceChange = annotate(
 // `confirm`: every client asks the person before it sends the call, since it
 // deletes and reaches more than one task, or a failed one with some of its
 // download kept, or deletes a person's own files for good
-// (`delete_for_good`); so it comes only on an action marked `deletes`.  `deletes`: the call deletes
+// (`delete_for_good`); or since it makes a person's own file run in place of
+// Arroxy's tool.  That one isn't marked `deletes`, and what to ask is the
+// notices its dry run reports.  `deletes`: the call deletes
 // something that can't come back, such as a download's unfinished files,
 // its record or a sign-in's cookies, so a client sets it apart from the
 // other actions and lists it last.  `changes`: what a profile action

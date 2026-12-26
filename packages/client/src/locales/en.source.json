@@ -727,8 +727,8 @@
       "note": "Notice that an update download failed. {version} is the version; {why} selects the reason: fetch failed, file corrupt, could not be saved."
     },
     "own_tool": {
-      "text": "Arroxy runs your own {tool}, which it didn't test and doesn't update: a site's change may break downloads until you update it",
-      "note": "Warning that the person's own copy of a helper tool is used, untested and not updated by Arroxy. {tool} is the tool's name, such as yt-dlp."
+      "text": "Arroxy won't update or test your own {tool}. Keeping it up to date and safe is up to you: an old one can break downloads.",
+      "note": "Warning shown before a person's own copy of a helper tool is used, and while it is: updates and safety are then up to the person, not to Arroxy. {tool} is the tool's name, such as yt-dlp."
     },
     "own_tool_missing": {
       "text": "Your own {tool} isn't at {path}",

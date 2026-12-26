@@ -198,7 +198,7 @@
     "feedback_sent_without_images": "Report sent without {count} of its screenshots: the feedback service didn't store them",
     "update_available": "Arroxy {version} is available; you have {current}",
     "update_not_downloaded": "Arroxy {version} didn't download: {why, select, fetch_failed {it couldn't be fetched} corrupt {the file didn't match the release} not_saved {it couldn't be saved on this computer} other {{why}}}",
-    "own_tool": "Arroxy runs your own {tool}, which it didn't test and doesn't update: a site's change may break downloads until you update it",
+    "own_tool": "Arroxy won't update or test your own {tool}. Keeping it up to date and safe is up to you: an old one can break downloads.",
     "own_tool_missing": "Your own {tool} isn't at {path}",
     "tool_unreachable": "{tool} can't be set up: Arroxy can't download it and keeps trying. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
     "subtitle_tracks_gone": "Some subtitle tracks you picked are gone at the site: {tracks}",

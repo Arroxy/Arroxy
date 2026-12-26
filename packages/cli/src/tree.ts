@@ -328,6 +328,24 @@ const send = (call: Obj) =>
     return (yield* core.call(String(_tag), payload)) as Obj;
   });
 
+// Prints the notices `call`'s dry run reports, and gives their codes: what the
+// person should know before it is sent.  Nothing with --json, whose reader gets
+// them on the write's report.
+const tellFirst = (call: Obj) =>
+  Effect.gen(function* () {
+    if (yield* Json) return [];
+    const report = yield* send({ ...call, dryRun: true });
+    const notices = [
+      ...((report["results"] as ReadonlyArray<Obj> | undefined) ?? []).flatMap(
+        (r) => (r["notices"] as ReadonlyArray<Obj> | undefined) ?? [],
+      ),
+      ...((report["notices"] as ReadonlyArray<Obj> | undefined) ?? []),
+    ];
+    const w = yield* Wording;
+    for (const line of notices.flatMap((n) => noticeLines(w, n))) yield* stdout(line);
+    return notices.map((n) => String(n["code"]));
+  });
+
 // An action with where it sits on its record: `from` as `--from` takes it,
 // absent for the record's own.
 interface Placed {
@@ -970,8 +988,13 @@ const run = (
       yield* emit("error", { code: "needs_app", action }, () => why);
       return yield* new Exit({ code: exitCodes.failed });
     }
-    if (action["confirm"] !== undefined && !(yield* confirmed(label(), o.yes)))
-      return yield* usageSay("tree.needsYes", () => ({ label: label() }));
+    if (action["confirm"] !== undefined) {
+      // One that deletes nothing says what it costs, as its dry run tells.
+      if (action["deletes"] === undefined && !o.yes)
+        yield* tellFirst(exact(action)["call"] as Obj).pipe(Effect.catchTag("Refused", refused));
+      if (!(yield* confirmed(label(), o.yes)))
+        return yield* usageSay("tree.needsYes", () => ({ label: label() }));
+    }
     // When its size asks (contract `Size`), a list's answer or Download
     // the rest needs the person's yes (contract `SizeOk`): the size it
     // showed, or `true` with `--yes`.
@@ -1773,12 +1796,25 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
         const patch = yield* patchOf(i, flags);
         if (Object.keys(patch).length === 0) return yield* usageSay("tree.nothingToSet");
         const revision = record["revision"];
-        yield* reportWrite(
-          yield* send({
-            _tag: "edit",
-            batch: [{ ref, patch, ...(revision === undefined ? {} : { revision }) }],
-          }),
-        );
+        const call = {
+          _tag: "edit",
+          batch: [{ ref, patch, ...(revision === undefined ? {} : { revision }) }],
+        };
+        // A tool's own file asks first, as the core's offer of one does; a
+        // script isn't asked, and reads the same words on the report.
+        const tool = /^tools\.(.+)$/.exec(String(ref["key"]))?.[1];
+        const file = patch["value"];
+        if (tool !== undefined && typeof file === "string" && (yield* canAsk)) {
+          const costs = yield* tellFirst(call);
+          const w = yield* Wording;
+          const use = w.code("action", {
+            code: "use_found_tool",
+            message: file,
+            params: { tool, path: file },
+          });
+          if (costs.includes("own_tool") && !(yield* confirmed(use, false))) return;
+        }
+        yield* reportWrite(yield* send(call));
         // A setting the app can't apply here says why after its change, as
         // `show` does; a script reads it on the record.
         const why = record["unsupported"];

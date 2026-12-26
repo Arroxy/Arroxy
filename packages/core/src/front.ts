@@ -99,6 +99,7 @@ import {
   everyDefaults,
   type Item as SettingsItem,
   notBuiltSettings,
+  ownToolNotice,
   resetToolAction,
   type Settings,
   settingKeys,
@@ -1925,7 +1926,17 @@ export const makeFront = (deps: {
       ref: { _tag: "import" },
       revision: createHash("sha256").update(JSON.stringify(q)).digest("hex").slice(0, 16),
       message: q.answered === true ? notices.old_data_came.message : actions.preview_import.message,
-      notices: [],
+      // The person's own tools it would bring, told where they pick what comes.
+      notices:
+        q.answered === true
+          ? []
+          : q.groups.flatMap((g) =>
+              g.changes.flatMap((c) =>
+                c.on === "setting" && c.key.startsWith("tools.") && typeof c.value === "string"
+                  ? [{ ...ownToolNotice(c.key.slice("tools.".length), c.value, 0), actions: [] }]
+                  : [],
+              ),
+            ),
       actions:
         q.answered === true
           ? []

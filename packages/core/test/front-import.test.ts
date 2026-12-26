@@ -226,6 +226,32 @@ describe("the import record", () => {
     }),
   );
 
+  it.effect("says before it is answered what each tool of the person's own would cost", () =>
+    Effect.gen(function* () {
+      const told = (more: Obj) =>
+        Effect.gen(function* () {
+          const h = yield* harness({
+            open: "asking",
+            question: {
+              ...question,
+              groups: [
+                {
+                  group: "tools",
+                  changes: [{ on: "setting", key: "tools.yt-dlp", value: "/opt/yt-dlp" }],
+                  left: [],
+                },
+              ],
+              ...more,
+            },
+          });
+          const r = yield* h.call("get", { ref: { _tag: "import" } });
+          return (r["notices"] as ReadonlyArray<Obj>).map((n) => [n["code"], n["params"]]);
+        });
+      expect(yield* told({})).toEqual([["own_tool", { tool: "yt-dlp", path: "/opt/yt-dlp" }]]);
+      expect(yield* told({ answered: true })).toEqual([]);
+    }),
+  );
+
   // The preview's language line and its Ask for the language read this, so
   // no client decides whether Arroxy has words for old Arroxy's language.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen

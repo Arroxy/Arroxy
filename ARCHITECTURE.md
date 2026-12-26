@@ -1680,7 +1680,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A session of that computer alone may set it, and only to a file that runs (an absolute path to a file, executable outside Windows, FFmpeg's `ffprobe` beside it), checked before the write's transaction opens, since a drive may take seconds to answer: the file runs with the user's rights, so a paired device never points the core at a program; the CLI on that computer may, as its user may.
   An AI agent over MCP may not, by a write or by its answer to the import's question: it is refused `this_device_only` with the command its person runs, the file never looked at, since a site's text can talk an agent into a write.
   One with a shell has its user's rights already.
-  While it is set, the core's record carries `own_tool`, saying Arroxy didn't test it, doesn't update it and a site's change may break downloads until the user updates it, with Use Arroxy's own; a write that sets it reports the same notice, so a dry run tells the cost before it takes effect.
+  While it is set, the core's record carries `own_tool`, saying Arroxy won't update or test it, so keeping it up to date and safe is up to the user, with Use Arroxy's own; a write that sets it reports the same notice, so a dry run tells the cost before it takes effect.
+  Every way to set one says it first: Settings and a terminal's `setting set` by that dry run, an offered copy because its action is marked `confirm`, and the import's question by the notice on its record.
   Engines run it with the same arguments as the listed one: an older file that lacks one fails as any engine error.
   Sites still refuses the manifest's sites before any engine.
   How Host looks at, runs and holds it is in `host.ts` ("A user's own tools").
