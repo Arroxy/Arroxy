@@ -5,6 +5,7 @@ import {
   statusOf,
   statusText,
   type Task,
+  troubleFixes,
   troubleStatus,
   type Words,
 } from "../src/status.ts";
@@ -429,6 +430,40 @@ it("a row for several downloads that wait for a sign-in names none of their reas
       "Waiting for a sign-in to example.com",
     );
   }
+});
+
+// Bug: forty dead links to files at one site read "Waiting for a sign-in", which
+// gets past none of them.
+it("a row for several downloads whose links a site refused says so and leads with Try now, but where others wait there for a sign-in too, it says that they wait for one", () => {
+  const t = translator("en", { en });
+  const x = {
+    t,
+    has: () => true,
+    code: ((kind, c) => text(t, kind, c)) as Words["code"],
+  } as unknown as Words;
+  // Hand-written, modeled on a held download's record (records.ts, TaskRecord).
+  const refused = {
+    state: {
+      _tag: "queued",
+      wait: {
+        _tag: "held",
+        hold: {
+          code: "sign_in",
+          message: "",
+          params: { site: "example.com", why: "link_refused" },
+          actions: [{ code: "new_link" }, { code: "sign_in" }],
+        },
+      },
+    },
+    steps: [],
+  } as unknown as Task;
+  const set = [{ code: "sign_in" }, { code: "try_now" }];
+  const row = (why?: string) => [
+    statusText(x, troubleStatus(refused, undefined, 40, why)),
+    troubleFixes(refused, set, why).map((a) => a.code),
+  ];
+  expect(row("link_refused")).toEqual(["example.com refused these links", ["try_now", "sign_in"]]);
+  expect(row()).toEqual(["Waiting for a sign-in to example.com", ["sign_in", "try_now"]]);
 });
 
 // Bug: a download the site's request cap held read "Spacing requests to

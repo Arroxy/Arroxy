@@ -484,15 +484,26 @@ const itemWhys: ReadonlySet<unknown> = new Set([
 ]);
 
 /**
+ * Whether a trouble whose tasks share `why` is their links' to files, which their
+ * site refused, so a sign-in to it is the smaller choice.
+ */
+const linksRefused = (why: string | undefined): boolean => why === "link_refused";
+
+/**
  * A trouble's line (GLOSSARY.md, trouble), as a row that stands for all
  * `count` of its tasks says it: where the catalog words the trouble for
  * many (`trouble.<code>`, as "One download is trying example.com; the
  * other 79 follow if it gets through"), those words, with `count`; else the
  * status of `one` of them, with `until`, when the soonest of the trouble's
  * holds lifts, for the time its own line names; and no progress, which is
- * each task's own.
+ * each task's own.  `why`: the reason they share, as the count carries it.
  */
-export const troubleStatus = (one: Task, until: string | undefined, count: number): Status => {
+export const troubleStatus = (
+  one: Task,
+  until: string | undefined,
+  count: number,
+  why?: string,
+): Status => {
   const { ratio: _, ...own } = statusOf(one);
   // How one task's Try now went is that task's, never its trouble's; so is
   // what the site said of its item, where the row stands for others too.
@@ -510,7 +521,8 @@ export const troubleStatus = (one: Task, until: string | undefined, count: numbe
     coded.key === "status.heldUntil" && until !== undefined
       ? { ...coded, values: { ...coded.values, until } }
       : coded;
-  const many = s.coded !== undefined && s.coded.code in en.trouble;
+  const code = linksRefused(why) ? "link_refused" : s.coded?.code;
+  const many = s.coded !== undefined && code !== undefined && code in en.trouble;
   if (many)
     return {
       ...s,
@@ -518,7 +530,7 @@ export const troubleStatus = (one: Task, until: string | undefined, count: numbe
       ...(s.coded!.code === "after_trial" ? { key: "status.held", values: {} } : {}),
       coded: {
         kind: "trouble",
-        code: s.coded!.code,
+        code,
         message: s.coded!.message,
         params: { ...(s.coded!.params as object | undefined), count },
       },
@@ -573,7 +585,8 @@ export const triesSameAccount = (hold: {
  * then the ways to try the same again, which lift it only once its cause
  * has gone: of a failed one, its first own action that deletes nothing
  * (Retry, or Check again for one removed at its site), and Try now,
- * which leads where `triesFirst` says so.
+ * which leads where `triesFirst` says so, or the reason they share (`why`) is
+ * that their links were refused.
  * What a row standing for the trouble leads with, in this order, whatever
  * order the set lists them in; the set's other actions, such as Pause,
  * are any selection's.
@@ -581,11 +594,14 @@ export const triesSameAccount = (hold: {
 export const troubleFixes = <A extends { readonly code: string }>(
   one: Task,
   actions: ReadonlyArray<A>,
+  why?: string,
 ): ReadonlyArray<A> => {
   const w = waitOf(one);
   const failed = one.state._tag === "failed";
   const leads = [
-    ...(w?._tag === "held" && triesFirst(w.hold) ? [{ code: "try_now" }] : []),
+    ...((w?._tag === "held" && triesFirst(w.hold)) || linksRefused(why)
+      ? [{ code: "try_now" }]
+      : []),
     ...(one.state._tag === "failed" ? one.state.failure.actions : []),
     ...(w?._tag === "held" ? w.hold.actions : []),
     ...(failed ? one.actions.filter((a) => !a.deletes).slice(0, 1) : []),

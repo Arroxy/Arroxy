@@ -2820,6 +2820,8 @@ export const ignored = {
   // A link of a site Arroxy knows that no downloader takes, which an add
   // skips rather than making a task that can only fail.
   not_taken: c("site", "No downloader Arroxy has takes this link"),
+  // A list, given as the new link of a download of one file.
+  names_list: c("choice", "That link leads to a list. Paste the link of one file or video."),
   // An action on a result whose choices change nothing of it.
   nothing_to_change: c(
     "choice",

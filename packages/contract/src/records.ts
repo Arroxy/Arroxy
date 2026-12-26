@@ -997,8 +997,8 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   // downloads it counts.
   waiting: opt(enumOf("QueueWaiting", { paused: "All paused", you: "Waiting for you" })),
   // Each section's held and failed tasks counted by trouble, keyed
-  // `{section, trouble}`, with when the soonest lifts and the ref that
-  // lists them, so hundreds held by one site's cooldown read as one line:
+  // `{section, trouble}`, with when the soonest lifts, the reason all of them
+  // share (`why`) and the ref that lists them, so hundreds held by one site's cooldown read as one line:
   // sections in `sections`' order, the larger count first within one.
   troubles: arr(Group),
   tools: arr(ToolRow),

@@ -922,6 +922,10 @@
       "text": "{count, plural, one {One download is trying {site}; the other one follows if it gets through} other {One download is trying {site}; the other # follow if it gets through}}",
       "note": "Queue status of one row that stands for many downloads held by a site's slow-down request after the person pressed Try now: one download goes ahead as a test, and these wait for its result. {site} is the website's name. {count} is how many downloads wait, not counting the one being tried. Plural by count."
     },
+    "link_refused": {
+      "text": "{count, plural, one {{site} refused this link} other {{site} refused these links}}",
+      "note": "Queue status of one row that stands for several downloads of files, each of whose links the site turned down, probably because they expired. 'one' has the same wording as such a download's own status. {site} is the website's name. {count} is how many, which the row shows elsewhere."
+    },
     "link_stopped": {
       "text": "{count, plural, one {A link stopped working} other {# links stopped working}}",
       "note": "Queue status of one row that stands for several downloads of files whose links lead to them no more, each of which needs a new link. {count} is how many."
@@ -2404,6 +2408,10 @@
     "not_taken": {
       "text": "No downloader Arroxy has takes this link",
       "note": "Message about a pasted link ignored because none of the app's downloaders accepts it."
+    },
+    "names_list": {
+      "text": "That link leads to a list. Paste the link of one file or video.",
+      "note": "Message about a new link given to a download of one file, which was turned down because it leads to a playlist or another list."
     },
     "nothing_to_change": {
       "text": "These choices leave the file as it is; pick other choices to change it",

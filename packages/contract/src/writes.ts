@@ -447,9 +447,10 @@ export const TaskW = writable(
     // once and the link is looked up next: the download goes on from what it
     // has, or is left as it was and holds `link_stopped`, whose `refused`
     // says why.  Where no look-up found the file yet, since its site refused
-    // the link (`link_refused`, `link_refused_signed_in`), the new one takes the old one's place, until
-    // one leads to the file, and must name one item, not a list.  Skipped as `ignored_input` for what is no link Arroxy
-    // downloads, as `ended` on a download that is done, and as `not_settable`
+    // the link (`link_refused`, `link_refused_signed_in`), the new one takes the
+    // old one's place, until one leads to the file.  Skipped as `ignored_input`
+    // for what is no link Arroxy downloads, and there for one that names a list
+    // too, as `ended` on a download that is done, and as `not_settable`
     // on any other or beside a Retry.
     newLink: SiteText,
     // Open: a done task's main file, or the transcript of one that only made

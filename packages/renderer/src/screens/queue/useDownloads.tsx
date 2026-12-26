@@ -265,6 +265,7 @@ export function useDownloads({
               key: `trouble:${refKey(c.key)}`,
               count: c.count,
               until: c.until,
+              why: c.why,
               tasks: here.filter((t) => inTrouble(t, c.key)),
               actions: followed[i]?.actions ?? [],
             },

@@ -250,6 +250,7 @@
   "trouble": {
     "failing": "{count, plural, =1 {Failed {times, plural, one {# time} other {# times}} in a row; trying {site} again} other {Downloads from {site} keep failing; trying again}}",
     "after_trial": "{count, plural, one {One download is trying {site}; the other one follows if it gets through} other {One download is trying {site}; the other # follow if it gets through}}",
+    "link_refused": "{count, plural, one {{site} refused this link} other {{site} refused these links}}",
     "link_stopped": "{count, plural, one {A link stopped working} other {# links stopped working}}"
   },
   "failure": {
@@ -646,6 +647,7 @@
     "local_unreachable": "The core can't reach this file",
     "site_refused": "Arroxy doesn't download from {site}",
     "not_taken": "No downloader Arroxy has takes this link",
+    "names_list": "That link leads to a list. Paste the link of one file or video.",
     "nothing_to_change": "These choices leave the file as it is; pick other choices to change it"
   },
   "reset": {

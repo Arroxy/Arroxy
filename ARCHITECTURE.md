@@ -494,6 +494,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   the set's other actions, whose counts change with things no event of the list tells, and whose facts cost a read of every download on each change.
 - **The core counts each section's held and failed tasks by trouble, the same hold or failure about the same site, tool, folder, route or resource** (`tasks.ts`, `Trouble`), on the queue's record (`troubles`), each with when the soonest of them lifts and the ref that lists them, as `find` filters and groups by it.
   A task paused, asking or waiting for its turn has none.
+  A count of downloads that wait for one sign-in also says why, where all of them wait for the same reason (`why`), so a row of links their site refused says that, not that they wait for a sign-in.
   Each task's record carries its own trouble (`trouble`), worked out on each read as the counts are, so a client folds a count's tasks by that key the moment a task's record changes; clients show these counts and keys and decide no grouping themselves.
   Why: 300 downloads one site's cooldown holds read as one line with one time, and a fix offered on that line reaches every task it names, on every surface alike.
   Folding by the set a count's ref lists instead was ruled out: that read answers after the task's own record does, so a download that joined or left a trouble showed on the wrong side of its row until it did.

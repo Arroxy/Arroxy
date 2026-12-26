@@ -1703,9 +1703,11 @@ function TroubleRow({
   const run = useRun();
   const one = trouble.tasks[0]!;
   // When it tries again goes beside the count, so the words keep still as it counts down.
-  const { status: s, until } = untilApart(troubleStatus(one, trouble.until, trouble.count));
+  const { status: s, until } = untilApart(
+    troubleStatus(one, trouble.until, trouble.count, trouble.why),
+  );
   const words = statusText(s);
-  const lead = troubleFixes(one, trouble.actions);
+  const lead = troubleFixes(one, trouble.actions, trouble.why);
   // The row says how many, so its buttons don't; its menu does, where the catalog words a set's.
   const menuText = (a: Action) => (x.has(`set.${a.code}`) ? label(a) : label(unreached(a)));
   const buttons = !p.bulk || whole;

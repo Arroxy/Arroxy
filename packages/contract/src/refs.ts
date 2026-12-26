@@ -70,7 +70,7 @@ import {
   OwnJson,
   SiteText,
 } from "./codec.ts";
-import { FailureCode, HoldCode, NoticeCode, TurnedAwayCode, WaitCode } from "./codes.ts";
+import { FailureCode, HoldCode, NoticeCode, SignInWhy, TurnedAwayCode, WaitCode } from "./codes.ts";
 import {
   CatalogIs,
   CatalogWhere,
@@ -790,6 +790,10 @@ export const Group = annotate(
     of: CoreRef,
     latest: opt(struct({ task: TaskId, ended: Instant })),
     until: opt(Instant),
+    // Of tasks that wait for one sign-in: why, where all of them say the same,
+    // so a client can word them all by it; `link_refused` for refused links
+    // with a sign-in at their site and without alike.
+    why: opt(SignInWhy),
     newest: opt(struct({ result: ResultId, item: ItemKey, made: Instant })),
   }),
   { identifier: "Group" },

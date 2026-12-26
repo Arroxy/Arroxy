@@ -1213,6 +1213,7 @@ const troubleWords = (groups: ReadonlyArray<Obj>, w: Wording, view?: SchemaView)
             const one = (json["records"] as ReadonlyArray<Obj> | undefined)?.[0];
             if (one === undefined) return undefined;
             const until = typeof g["until"] === "string" ? g["until"] : undefined;
+            const why = typeof g["why"] === "string" ? g["why"] : undefined;
             const of = g["of"] as Obj;
             const t = view?.types.find((x) => x.type === of["_tag"]);
             const all = placed(
@@ -1225,6 +1226,7 @@ const troubleWords = (groups: ReadonlyArray<Obj>, w: Wording, view?: SchemaView)
                 : troubleFixes(
                     one as Parameters<typeof troubleFixes>[0],
                     all.map((p) => p.action as { readonly code: string }),
+                    why,
                   ).map((a) =>
                     actionLine(
                       nounOf(t.type),
@@ -1236,7 +1238,7 @@ const troubleWords = (groups: ReadonlyArray<Obj>, w: Wording, view?: SchemaView)
                     ),
                   );
             return {
-              words: w.trouble(one, until, Number(g["count"])) ?? String(one["message"]),
+              words: w.trouble(one, until, Number(g["count"]), why) ?? String(one["message"]),
               fixes,
             };
           },

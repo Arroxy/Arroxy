@@ -1102,7 +1102,12 @@ export interface Trouble {
 export interface Troubled {
   readonly trouble: Trouble;
   readonly until?: string;
+  readonly why?: string; // a `sign_in` hold's
 }
+// The reason all of a trouble's tasks give so far (`Group.why`): `had` of the
+// `count` before `next`, none once two differ.
+const sharedWhy = (had: string | undefined, count: number, next: string | undefined) =>
+  count === 0 || had === next ? next : undefined;
 const troubleAbout = ["site", "tool", "path", "route", "resource", "engine"] as const;
 // A start time is what its hold is about, so adds with different times wait
 // under rows of their own.
@@ -1132,7 +1137,15 @@ export const troubleOf = (state: {
   return {
     trouble: { of: "hold", code: hold.code, ...holdAbout(hold) },
     ...(hold.until === undefined ? {} : { until: hold.until }),
+    ...(hold.code === "sign_in" ? whyOf(hold.params) : {}),
   };
+};
+// A refused link's is one reason, whether or not its site has a sign-in.
+const whyOf = (params: unknown) => {
+  const why = (params as { readonly why?: unknown } | undefined)?.why;
+  return typeof why !== "string"
+    ? {}
+    : { why: why === "link_refused_signed_in" ? "link_refused" : why };
 };
 // Whether a hold's fixes sign in to a site, so follow where its sign-in comes from.
 const offersSignIn = (h: Hold) =>
@@ -16526,11 +16539,10 @@ export const makeTasks = (
               _tag: "skipped",
               code: "ignored_input",
               params: {
-                // One that names a list, where only a file's will do, is none too.
                 reason:
                   k?._tag === "ignored"
                     ? { code: k.code, params: k.params }
-                    : { code: "not_media", params: {} },
+                    : { code: "names_list", params: {} },
               },
               path: ["newLink"],
             } as const;
@@ -21496,7 +21508,12 @@ export const makeTasks = (
       // Each section's tasks by trouble, with when the soonest lifts.
       const troubles = new Map<
         string,
-        { key: { section: TaskSection; trouble: Trouble }; count: number; until?: string }
+        {
+          key: { section: TaskSection; trouble: Trouble };
+          count: number;
+          until?: string;
+          why?: string | undefined;
+        }
       >();
       const idle = new Set<string>();
       for (const t of rows) {
@@ -21508,6 +21525,7 @@ export const makeTasks = (
         const key = { section: s, trouble: tr.trouble };
         const id = JSON.stringify(key);
         const g = troubles.get(id) ?? troubles.set(id, { key, count: 0 }).get(id)!;
+        g.why = sharedWhy(g.why, g.count, tr.why);
         g.count++;
         if (
           tr.until !== undefined &&
@@ -21558,6 +21576,7 @@ export const makeTasks = (
               where: { section: [g.key.section], trouble: [g.key.trouble] },
             },
             ...(g.until === undefined ? {} : { until: g.until }),
+            ...(g.why === undefined ? {} : { why: g.why }),
           })),
         running,
         ...(progress === undefined ? {} : { progress }),
@@ -24129,6 +24148,7 @@ export const makeTasks = (
             rows: Set<string>;
             of: { _tag: "task"; where: TaskWhere };
             latest?: { task: string; ended: number };
+            why?: string | undefined;
           }
         >();
         // The rows each finished task stands in, where the set is of rows.
@@ -24146,6 +24166,7 @@ export const makeTasks = (
         const pauses = keys.includes("trouble") ? yield* pausesOf(all.map((r) => r.t)) : undefined;
         rows: for (const { t, a, f } of all) {
           const key: Record<string, unknown> = {};
+          let why: string | undefined;
           for (const k of keys) {
             const site = k === "site" ? siteOfTask(t) : undefined;
             if (k === "site" && site === undefined) continue rows;
@@ -24153,9 +24174,10 @@ export const makeTasks = (
             if (k === "origin" && list === undefined) continue rows;
             if (k === "trouble") {
               // A task with none, as one in line for its turn, is in no group.
-              const tr = (yield* standingOf(t, pauses)).troubled?.trouble;
-              if (tr === undefined) continue rows;
-              key[k] = tr;
+              const troubled = (yield* standingOf(t, pauses)).troubled;
+              if (troubled === undefined) continue rows;
+              key[k] = troubled.trouble;
+              why = troubled.why;
               continue;
             }
             key[k] =
@@ -24184,12 +24206,13 @@ export const makeTasks = (
                 },
               })
               .get(id)!;
+          group.why = sharedWhy(group.why, group.rows.size, why);
           for (const row of standsIn.get(t.id) ?? [t.id]) group.rows.add(row);
           const ended = ends.get(t.id);
           if (ended !== undefined && (group.latest === undefined || ended > group.latest.ended))
             group.latest = { task: t.id, ended };
         }
-        return [...out.values()].map(({ latest, rows, key, of: { where } }) => {
+        return [...out.values()].map(({ latest, rows, key, of: { where }, why }) => {
           const { origin } = key;
           // A list above the ones `w` names holds more than was counted.
           const wider = w.origin !== undefined && !w.origin.includes(origin as string);
@@ -24200,14 +24223,15 @@ export const makeTasks = (
                 ? { ...where, origin: w.origin, ids: [...rows] }
                 : where,
           };
-          return latest === undefined
-            ? { key, count: rows.size, of }
-            : {
-                key,
-                count: rows.size,
-                of,
-                latest: { task: latest.task, ended: rfc3339(latest.ended as Micros) },
-              };
+          return {
+            key,
+            count: rows.size,
+            of,
+            ...(latest === undefined
+              ? {}
+              : { latest: { task: latest.task, ended: rfc3339(latest.ended as Micros) } }),
+            ...(why === undefined ? {} : { why }),
+          };
         });
       }),
     // A page of a set's tasks in the order `sort` names, after the place a

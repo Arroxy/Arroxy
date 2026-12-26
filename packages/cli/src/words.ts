@@ -82,9 +82,14 @@ export type Wording = {
   readonly status: (task: Obj) => string | undefined;
   /**
    * A trouble's line (`troubleStatus`) over `count` tasks, in the words of
-   * `one` of them, with when the soonest lifts.
+   * `one` of them, with when the soonest lifts and the reason they share.
    */
-  readonly trouble: (one: Obj, until: string | undefined, count: number) => string | undefined;
+  readonly trouble: (
+    one: Obj,
+    until: string | undefined,
+    count: number,
+    why: string | undefined,
+  ) => string | undefined;
   /**
    * The queue's one line as the window's tray says it, from its want and
    * counts; `fallback`, the core's message, for a record this catalog can't
@@ -263,8 +268,8 @@ export const wordingOf = (
         .join(" · ");
     },
     status: (task) => line(() => statusOf(task as Parameters<typeof statusOf>[0])),
-    trouble: (one, until, count) =>
-      line(() => troubleStatus(one as Parameters<typeof statusOf>[0], until, count)),
+    trouble: (one, until, count, why) =>
+      line(() => troubleStatus(one as Parameters<typeof statusOf>[0], until, count, why)),
     option: (choice, value, message) => choiceValueText(en, choice, value, message, language()),
     format: (detail, message) => {
       const container = fileTypeWords(

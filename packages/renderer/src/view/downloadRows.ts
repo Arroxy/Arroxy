@@ -60,7 +60,8 @@ export type WholeList = {
  * A trouble the core counts in a group (the queue's record's `troubles`),
  * shown as one row while 2 or more of its tasks show: the group's tasks
  * whose own record carries its trouble, in the group's order; its count;
- * when the soonest of its holds lifts; and the actions on its set, each
+ * when the soonest of its holds lifts; the reason they all give for a sign-in;
+ * and the actions on its set, each
  * reaching all of it, none until that set is read.
  */
 export type Trouble = {
@@ -68,6 +69,7 @@ export type Trouble = {
   readonly key: string;
   readonly count: number;
   readonly until?: string | undefined;
+  readonly why?: string | undefined;
   readonly tasks: ReadonlyArray<Task>;
   readonly actions: ReadonlyArray<Action>;
 };
