@@ -105,6 +105,7 @@ import {
   continues,
   isEmpty,
   look as lookAt,
+  type Looked,
   see,
   type Seen,
 } from "@arroxy/engine/sameFile";
@@ -2035,36 +2036,10 @@ const SAID = "arroxy_file";
 const askedFile = (info: Obj, link: string, run: Run): Effect.Effect<Obj> => {
   const format = barely(info);
   const from = format === undefined ? undefined : askedOf(run, format);
-  if (format === undefined || from === undefined) return Effect.succeed(info);
+  if (info[SAID] !== undefined || format === undefined || from === undefined)
+    return Effect.succeed(info);
   return lookAt(from).pipe(
-    Effect.map((l): Obj => {
-      const name = l.name === undefined ? undefined : nameInHeader(l.name);
-      const file = fileServed(
-        compact<Parameters<typeof fileServed>[0]>({
-          name,
-          type: l.type,
-          start: l.start,
-          links: [from.url, link],
-          media: isMedia,
-        }),
-      );
-      const ending = /\.([a-z0-9]+)$/i.exec(name ?? "")?.[1]?.toLowerCase();
-      const media = file === undefined && ending !== undefined && isMedia(ending);
-      return {
-        ...info,
-        formats: [
-          compact<{ [k: string]: Json }>({
-            ...format,
-            filesize: l.size,
-            ...(media ? { ext: ending } : {}),
-            ...(media && soundOnly.test(ending) ? { vcodec: "none" } : {}),
-          }),
-        ],
-        ...(file === undefined
-          ? {}
-          : { [SAID]: { ...file, ...(l.restarts === true ? { restarts: true } : {}) } }),
-      };
-    }),
+    Effect.map((l) => fileSaid(info, format, l, [from.url, link])),
     // Asked once more: a passing refusal would take the file for a video.
     Effect.retry({
       times: 1,
@@ -2075,6 +2050,98 @@ const askedFile = (info: Obj, link: string, run: Run): Effect.Effect<Obj> => {
       const file = fileOfLink(from.url) ?? fileOfLink(link);
       return file === undefined ? info : { ...info, [SAID]: { ...file } };
     }),
+  );
+};
+// The info with what its site's answer says of the file at its one format.
+const fileSaid = (info: Obj, format: Obj, l: Looked, links: ReadonlyArray<string>): Obj => {
+  const name = l.name === undefined ? undefined : nameInHeader(l.name);
+  const file = fileServed(
+    compact<Parameters<typeof fileServed>[0]>({
+      name,
+      type: l.type,
+      start: l.start,
+      links,
+      media: isMedia,
+    }),
+  );
+  const ending = /\.([a-z0-9]+)$/i.exec(name ?? "")?.[1]?.toLowerCase();
+  const media = file === undefined && ending !== undefined && isMedia(ending);
+  return {
+    ...info,
+    formats: [
+      compact<{ [k: string]: Json }>({
+        ...format,
+        filesize: l.size,
+        ...(media ? { ext: ending } : {}),
+        ...(media && soundOnly.test(ending) ? { vcodec: "none" } : {}),
+      }),
+    ],
+    ...(file === undefined
+      ? {}
+      : { [SAID]: { ...file, ...(l.restarts === true ? { restarts: true } : {}) } }),
+  };
+};
+
+// The most of a file's first bytes read to tell what it is: as many as `look` gives.
+const FIRST = 4096;
+// A file's first bytes as text, those of UTF-16 too where its mark says so: other files
+// hold NULs of their own, such as an MP4's first four bytes.
+const firstText = (bytes: Uint8Array) => {
+  const text = Buffer.from(bytes.subarray(0, FIRST)).toString("latin1");
+  return /^(?:\u00ff\u00fe|\u00fe\u00ff)/.test(text)
+    ? text.slice(2).replaceAll("\0", "")
+    : text.replace(/^\u00ef\u00bb\u00bf/, "");
+};
+// Whether a file that begins so is a web page: its first tag says so, whatever its XML
+// declaration and comments before it.  Of one its site gave no type (`typed`) and that doesn't
+// call itself XML, any tag a bare page begins with counts, by the WHATWG's list for telling a
+// page by its bytes (MIME Sniffing, "identifying a resource with an unknown MIME type") and a few
+// more, and so does a comment that doesn't end within the bytes, which hides that tag.  With a
+// type, such as a README's, those may begin a text.
+const isWebPage = (text: string, typed: boolean) =>
+  /^(?:\s|<!--(?:(?!-->).)*-->|<\?(?:(?!\?>).)*\?>)*<(?:!doctype\s+html|html)[\s>]/is.test(text) ||
+  (!typed &&
+    /^(?:\s|<!--(?:(?!-->).)*-->)*<(?:!--(?!.*?-->)|(?:head|script|iframe|h[1-6]|div|font|table|a|style|title|b|body|br|p|meta|link|center|form|pre|span|img|noscript)[\s/>])/is.test(
+      text,
+    ));
+// The field an info says in that its file begins as a page does, and is none: `typed` or
+// `untyped`, as its site gave it (`isWebPage`).
+const MARKUP = "arroxy_markup";
+// The info of a file that yt-dlp's generic extractor took for a page and could
+// read nothing from, as it does with any bytes that begin with `<` (`is_html`
+// in its utils, yt-dlp 2026.12.12): a Mac's link file, a track of places.  Its site
+// is asked once for its first bytes, and it is one only where the site sends it as a
+// file, by name, or the link names one, and neither its type nor those bytes are a
+// web page's, which is never saved as if it were the file.  A picture stays the next
+// downloader's.
+const fileNotPage = (link: string, run: Run): Effect.Effect<Obj | undefined> => {
+  const format: Obj = { format_id: "0", url: link, ext: "unknown_video" };
+  const from = askedOf(run, format);
+  if (from === undefined) return Effect.succeed(undefined);
+  return lookAt(from).pipe(
+    Effect.map((l) => {
+      const name = l.name === undefined ? undefined : nameInHeader(l.name);
+      if (name === undefined && fileOfLink(link) === undefined) return undefined;
+      if (/^\s*(?:text\/html|application\/xhtml\+xml|image\/)/i.test(l.type ?? ""))
+        return undefined;
+      const typed = !/^\s*(?:$|;|application\/octet-stream|binary\/)/i.test(l.type ?? "");
+      if (isWebPage(firstText(l.start), typed)) return undefined;
+      const info: Obj = {
+        id: name ?? link,
+        title: name ?? link,
+        direct: true,
+        formats: [format],
+        webpage_url: link,
+        extractor: "generic",
+        extractor_key: "Generic",
+        ext: "unknown_video",
+        _type: "video",
+        [MARKUP]: typed ? "typed" : "untyped",
+      };
+      const said = fileSaid(info, format, l, [link]);
+      return said[SAID] === undefined ? undefined : said;
+    }),
+    Effect.orElseSucceed(() => undefined),
   );
 };
 // Its offer, under the link asked for: the address that link leads to may be
@@ -3002,11 +3069,16 @@ const straight = (info: Obj) => info["direct"] === true;
 
 // Whether what came begins as a page does.  yt-dlp takes a link's bytes for a
 // file only where they don't, so of a link straight to a file it is no file,
-// but what the site says of a link that stopped working since.
-const cameAsPage = (fs: FileSystem.FileSystem, file: string) =>
+// but what the site says of a link that stopped working since.  A file that was
+// known to begin so (`fileNotPage`) is one still, unless a web page came.
+const cameAsPage = (fs: FileSystem.FileSystem, file: string, info: Obj) =>
   keptAs(fs, file).pipe(
-    Effect.flatMap((f) => f.read(0, Math.min(f.size, 1024))),
-    Effect.map((bytes) => /^\s*</.test(new TextDecoder().decode(bytes))),
+    Effect.flatMap((f) => f.read(0, Math.min(f.size, FIRST))),
+    Effect.map((bytes) => {
+      const text = firstText(bytes);
+      const markup = info[MARKUP];
+      return markup === undefined ? /^\s*</.test(text) : isWebPage(text, markup === "typed");
+    }),
     // Whoever takes the file next says so.
     Effect.orElseSucceed(() => false),
   );
@@ -3385,7 +3457,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         );
       if (straight(c.data))
         for (const id of ids)
-          if (yield* cameAsPage(c.fs, files.get(id)!)) {
+          if (yield* cameAsPage(c.fs, files.get(id)!, c.data)) {
             yield* drop(id);
             yield* notes.keep;
             return yield* Effect.fail(engineError("media_url_refused", reprobe));
@@ -5746,7 +5818,15 @@ const instance = (
       // A list's link gives the list's own fields alone: flat, so no entry
       // is probed, and with no entry requested, so none is listed.
       if (own === undefined) {
-        const info = yield* dumpOf(["--flat-playlist", "--playlist-items", "0"]);
+        const info = yield* dumpOf(["--flat-playlist", "--playlist-items", "0"]).pipe(
+          Effect.catchIf(
+            (e) => e._tag === "engine_error" && e.code === "unsupported_url",
+            (e) =>
+              Effect.flatMap(fileNotPage(link, run), (file) =>
+                file === undefined ? Effect.fail(e) : Effect.succeed(file),
+              ),
+          ),
+        );
         const probed = yield* probedOf(info, link, dump, route, run, watching === true, told);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
