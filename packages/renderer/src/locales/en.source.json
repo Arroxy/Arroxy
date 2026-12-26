@@ -2897,6 +2897,10 @@
       "text": "{count, plural, one {Added # download} other {Added # downloads}}",
       "note": "Brief pop-up confirming downloads were added to the queue. {count} is the number of downloads."
     },
+    "lookUpFailed": {
+      "text": "{count, plural, one {Couldn't look up the link} other {Couldn't look up # links}}",
+      "note": "Heading of a brief pop-up after a press on Download, when Arroxy could read none of the pasted links, so nothing downloads. Why, such as a missing tool, follows under it. {count} is the number of links."
+    },
     "makingTranscript": {
       "text": "{count, plural, one {Making a transcript} other {Making # transcripts}}",
       "note": "Brief pop-up after a press on Make a transcript, while Arroxy still works on it. {count} is the number of transcripts."

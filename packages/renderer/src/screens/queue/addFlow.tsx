@@ -42,7 +42,7 @@ import { usePasteTasks } from "@/view/pasteTasks";
 import { isSizeAsk, type Size, sizeSkipped } from "@/view/size";
 import { againFills, inDownloadsOf } from "@/view/again";
 import { showEverything } from "@/view/picked";
-import { startedAny } from "@/view/started";
+import { startedAny, takenForNothing } from "@/view/started";
 import { inputText, titleOf } from "@/view/task";
 import {
   refusedBy,
@@ -1424,6 +1424,22 @@ export function AddFlowProvider({
         (await s.getTask(target).then(linkStoppedOf, () => undefined)) !== undefined
       ) {
         s.toast({ key: "add.continuing" });
+        return { ended: true };
+      }
+      // Taken just as every look-up failed: Downloads has them as failed, and nothing started.
+      const failed = takenForNothing(reports.filter((_, i) => done.includes(sends[i]!)));
+      if (failed.length > 0) {
+        // The first few say why; Downloads shows each.
+        const why = (
+          await Promise.all(failed.slice(0, 3).map((id) => s.getTask(id).catch(() => undefined)))
+        ).flatMap((t) => (t?.state._tag === "failed" ? [t.state.failure] : []));
+        const lines = [...new Map(why.map((f) => [f.message, f])).values()].map((f) => ({
+          kind: "failure" as const,
+          code: f.code,
+          message: f.message,
+          params: f.params,
+        }));
+        s.toast({ key: "toast.lookUpFailed", values: { count: failed.length }, lines });
         return { ended: true };
       }
       s.toast({

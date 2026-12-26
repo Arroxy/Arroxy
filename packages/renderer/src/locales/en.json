@@ -800,6 +800,7 @@
   "toast": {
     "inDownloads": "Not changed: that video is already in Downloads",
     "added": "{count, plural, one {Added # download} other {Added # downloads}}",
+    "lookUpFailed": "{count, plural, one {Couldn't look up the link} other {Couldn't look up # links}}",
     "makingTranscript": "{count, plural, one {Making a transcript} other {Making # transcripts}}",
     "copiedAdded": "Link added from clipboard",
     "answered": "Choice saved",
