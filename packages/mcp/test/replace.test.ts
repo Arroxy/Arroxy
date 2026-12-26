@@ -204,7 +204,7 @@ it.each(Object.keys(eras))(
     send({
       id: 2,
       method: "tools/call",
-      params: { name: "find", arguments: { type: "task" }, ...meta },
+      params: { name: "find", arguments: { of: { _tag: "task", where: {} } }, ...meta },
     });
     const failed = (await until((m) => m["id"] === 2))["result"] as {
       readonly isError: boolean;
