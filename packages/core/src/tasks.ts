@@ -2002,7 +2002,11 @@ const ownEditability = (state: TaskState, key: string, ctx: Ctx): Editable | und
   if (ends?.code === "changes_now" || switches(key)) return { code: "changes_now" };
   const step = readerStep(key);
   if (step === undefined || !(step in ctx.steps)) return { code: "changes_now" };
-  return ctx.files && byFiles ? fixed("downloaded_part") : fixed("started");
+  // Its media delivered, what it holds are its extras', which starting over
+  // would drop for nothing.
+  return ctx.files && byFiles && ctx.delivered !== true
+    ? fixed("downloaded_part")
+    : fixed("started");
 };
 
 // A result as its task shows it (contract `MadeResult`), from Library's `newestOf`.
@@ -5169,9 +5173,14 @@ export const makeTasks = (
               : plan.made === "transcript"
                 ? own.filter((o) => o.required).every((o) => ownMade(o) !== undefined)
                 : (!needsPass || passRow !== undefined) && (!splitting || split !== undefined)));
-      const outputs = own.map((o) => {
+      const outputs = own.flatMap((o) => {
         const row = rowOf(o);
         const made = ownMade(o);
+        // Its media delivered, a subtitles-only task fetches no more of it: a
+        // track the plan came to want since is none of it, and nothing would
+        // end a wait for it.
+        if (o.output === "media" && mediaDelivered && row === undefined && made === undefined)
+          return [];
         const source = o.from[0] === undefined ? undefined : extraOf(o.from[0]);
         const state: "delivered" | "not_made" | "made" | "ready" | "waiting" | "blocked" =
           row?.state === "delivered"
@@ -5191,7 +5200,7 @@ export const makeTasks = (
                         (outputMakers[outputKeyOf(o)].afterDelivery !== true || mediaDelivered)
                       ? "ready"
                       : "waiting";
-        return { o, state, made };
+        return [{ o, state, made }];
       });
       return {
         a,
@@ -9657,9 +9666,14 @@ export const makeTasks = (
         const making = (begun.present && lacking.length > 0) || textAlone.length > 0;
         const left = begun.present ? [] : lacking.filter((x) => !textAlone.includes(x));
         // What `begin` read is as fixed as when it starts a fetch: the
-        // result it had is the task's media, and so is each extra it has.
+        // result it had is the task's media, and so is each extra it has.  So
+        // is what its main step and its pass read, which never run: nothing
+        // would make what a change of it asks for.
         const recordHad = Effect.gen(function* () {
           yield* recordStarted(t.id, "begin", w.plan);
+          const main = mainStepOf(w.plan);
+          for (const s of main === "fetch" ? [main, "pass"] : [main])
+            yield* recordStarted(t.id, s, w.plan);
           yield* sql`
             INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
             VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${begun.result}, ${at})`;

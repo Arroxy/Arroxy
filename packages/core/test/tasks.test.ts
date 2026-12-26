@@ -19346,6 +19346,40 @@ it.effect.each([
     }),
 );
 
+// Bug: a found download's own step never starts, so what it reads stayed open:
+// a language added then was one more track of its own that nothing fetched, and
+// the download never ended.
+it.effect(
+  "subtitles alone found already had, a question still open, take no other language, and the download ends done once answered",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const choices = { kind: "subtitles", "subtitles.languages": ["en"] };
+      const { id: one } = yield* h.add({ choices });
+      yield* h.probe(rich(), "fixture");
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(one, (r) => r["state"]["_tag"] === "done");
+      const { id } = yield* h.add({
+        again: undefined,
+        choices: { ...choices, "extras.description": "ask" },
+      });
+      yield* h.probe(rich(), "fixture");
+      yield* h.until(
+        id,
+        (r) => r["state"]["question"] !== undefined && r["outputs"][0]?.["state"] === "delivered",
+      );
+      const changed = yield* h.write(id, { choices: { "subtitles.languages": ["en", "de"] } });
+      const { question } = (yield* h.record(id))["state"];
+      const answered = yield* send(h, answerWith(question, { "extras.description": false }));
+      expect(answered["results"][0]).toMatchObject({ outcome: "changed" });
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(noticeCodes(done)).toEqual(["duplicate"]);
+      expect(changed.skipped).toEqual([
+        { code: "started", ids: [id], path: ["patch", "choices", "subtitles.languages"] },
+      ]);
+    }),
+);
+
 // The remade file is in place, so its pass must never run on it again.
 it.effect(
   "a SponsorBlock cut whose end couldn't be written ends done once it can, the file cut once",
