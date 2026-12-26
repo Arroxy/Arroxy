@@ -47,20 +47,20 @@ export const bareTextButtons = (page: Page): Promise<ReadonlyArray<string>> =>
     const filled = (s: CSSStyleDeclaration) =>
       !clear(s.backgroundColor) || s.backgroundImage !== "none";
     const drawnBox = (s: CSSStyleDeclaration) => bordered(s) || filled(s) || shadowed(s.boxShadow);
-    // One fill under several buttons: on a box that holds them alone and whose
-    // edges are theirs, so a card or a bar with room around its buttons isn't one.
+    // One fill under several buttons: on a box they all but cover, so a card or a bar with
+    // room around or between its buttons isn't one. A menu puts hidden parts of a pixel or
+    // less beside its button, which count for nothing.
     const sharesFill = (el: Element) => {
       const host = el.parentElement;
-      if (!host || host.children.length < 2 || !filled(getComputedStyle(host))) return false;
-      const parts = [...host.children];
-      if (!parts.every((p) => p.matches("button, [role=button]"))) return false;
-      const own = host.getBoundingClientRect();
-      const boxes = parts.map((p) => p.getBoundingClientRect());
+      if (!host || !filled(getComputedStyle(host))) return false;
+      const parts = [...host.children].flatMap((part) => {
+        const { width, height } = part.getBoundingClientRect();
+        return width > 1 && height > 1 ? [{ part, area: width * height }] : [];
+      });
       return (
-        Math.min(...boxes.map((b) => b.left)) - own.left < 2 &&
-        Math.min(...boxes.map((b) => b.top)) - own.top < 2 &&
-        own.right - Math.max(...boxes.map((b) => b.right)) < 2 &&
-        own.bottom - Math.max(...boxes.map((b) => b.bottom)) < 2
+        parts.length > 1 &&
+        parts.every((p) => p.part.matches("button, [role=button]")) &&
+        parts.reduce((sum, p) => sum + p.area, 0) >= 0.95 * host.clientWidth * host.clientHeight
       );
     };
     // Text nodes under `root` that are drawn: not in a box of a pixel or less (`sr-only`).
