@@ -734,17 +734,44 @@ describe.skipIf(process.platform === "win32")("a finished file's name", () => {
     "that a breaking drive may have lost never takes away a file that was there before",
     () =>
       Effect.gen(function* () {
-        const { library, folder, making, attempt, work } = yield* setup;
+        const { library, folder, making, restart, work } = yield* setup;
         fs.mkdirSync(folder, { recursive: true });
         fs.writeFileSync(path.join(folder, "One.mp4"), "fetched");
         yield* library.begin(making("t1"), 1);
-        const broke = flushing(folder, saying("EIO"), attempt("t1", "One", ""));
         fs.mkdirSync(path.dirname(work("t1")), { recursive: true });
         fs.writeFileSync(work("t1"), "fetched");
-        for (let tries = 0; tries < 2; tries++) {
-          expect(Exit.isSuccess(yield* Effect.exit(broke))).toBe(false);
+        const restarted = restart();
+        for (const core of [library, library, restarted, restarted]) {
+          const tried = core.deliver(
+            "t1",
+            [{ output: "media", parts: ["picture"], from: work("t1") }],
+            { engine: "fixture", identity: "anonymous", formats: [] },
+            2,
+            titleOnly("One"),
+            { container: "mp4" },
+          );
+          const broke = yield* Effect.exit(flushing(folder, saying("EIO"), tried));
+          expect(Exit.isSuccess(broke)).toBe(false);
           expect(filesIn(folder)).toEqual(["One.mp4"]);
         }
+      }),
+  );
+
+  it.effect(
+    "that a breaking drive may have lost never takes away a file put there since the last try",
+    () =>
+      Effect.gen(function* () {
+        const { library, folder, making, attempt, db } = yield* setup;
+        yield* library.begin(making("t1"), 1);
+        // As on Linux, where the drive fails the move back's flush too.
+        yield* db.sql`CREATE TEMP TRIGGER cut BEFORE DELETE ON library_making_files
+          BEGIN SELECT RAISE(ABORT, 'cut'); END`;
+        yield* Effect.exit(flushing(folder, saying("EIO"), attempt("t1")));
+        yield* db.sql`DROP TRIGGER cut`;
+        expect(filesIn(folder)).toEqual([]);
+        fs.writeFileSync(path.join(folder, "One.mp4"), "fetched");
+        yield* Effect.exit(flushing(folder, saying("EIO"), attempt("t1", "One", "")));
+        expect(filesIn(folder)).toEqual(["One.mp4"]);
       }),
   );
 

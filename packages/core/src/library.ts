@@ -2406,10 +2406,11 @@ export const makeLibrary = (
       return yield* Effect.fail(new Offline({ path: r.path }));
     });
 
-  // The members of each task's delivery found at their names already, by work
-  // file, while their rows stand.  Such a file may be the person's own, so it
-  // is never moved back (`takeBack`).
-  const adopted = new Map<string, Set<string>>();
+  // The members of each task's delivery that this run of the core moved out of
+  // the work folder itself, by work file, while their rows stand.  Only these
+  // are ever moved back (`takeBack`): a row says that a file is at its name,
+  // not whether it was there before, so any other may be the person's own.
+  const movedNow = new Map<string, Set<string>>();
 
   const markMoved = (task: string, f: Src) =>
     Effect.gen(function* () {
@@ -2423,7 +2424,7 @@ export const makeLibrary = (
     Effect.gen(function* () {
       const source = f.within;
       if (was === null) {
-        adopted.get(task)?.delete(source);
+        movedNow.get(task)?.delete(source);
         yield* sql`DELETE FROM library_making_files WHERE task = ${task} AND source = ${source}`;
         return;
       }
@@ -2710,7 +2711,7 @@ export const makeLibrary = (
         // Its own copy goes; a crash before that leaves a row its next try
         // settles the same way.
         for (const g of found) {
-          adopted.set(task, (adopted.get(task) ?? new Set()).add(g.f.within));
+          movedNow.get(task)?.delete(g.f.within);
           yield* disk.remove(g.at);
           g.at = destOf(stem, g.f);
           g.placed = true;
@@ -2763,6 +2764,9 @@ export const makeLibrary = (
         return yield* Effect.as(undo, "too_long" as const);
       const linked = yield* disk.link(g.at, r.dest);
       if (linked === "taken" || linked === "too_long") return yield* Effect.as(undo, linked);
+      // Before anything here can fail; one moved on from another name keeps
+      // what it was.
+      if (r.was === null) movedNow.set(task, (movedNow.get(task) ?? new Set()).add(g.f.within));
       if (linked === "linked") yield* disk.remove(g.at);
       else {
         // No hard links on this drive: hold the name with an empty file of
@@ -2787,10 +2791,10 @@ export const makeLibrary = (
   const unsureNames = new Set<string>();
   // Moves the members it placed back to their work files, to be named anew:
   // the drive may have lost the names they have, though a later flush of them
-  // succeeds (`syncNames`).  One found at its name (`adopted`) stays.
+  // succeeds (`syncNames`).  Any it can't tell it moved stays (`movedNow`).
   const takeBack = (task: string, group: ReadonlyArray<Member>) =>
     Effect.gen(function* () {
-      const back = group.filter((g) => g.placed && !adopted.get(task)?.has(g.f.within));
+      const back = group.filter((g) => g.placed && movedNow.get(task)?.has(g.f.within));
       // All of them first: once one can't go back, or a crash comes, each name
       // is trusted only as far as its file's hash says (`settleMove`).
       const sources = JSON.stringify(back.map((g) => g.f.within));
@@ -2798,6 +2802,8 @@ export const makeLibrary = (
         WHERE task = ${task} AND source IN (SELECT value FROM json_each(${sources}))`;
       for (const g of back) {
         yield* disk.rename(g.at, g.f.at);
+        // Whatever is at that name from here on isn't the file it moved.
+        movedNow.get(task)?.delete(g.f.within);
         yield* disk.syncRenamed(g.f.at);
         yield* sql`DELETE FROM library_making_files
           WHERE task = ${task} AND source = ${g.f.within}`;
@@ -2827,7 +2833,7 @@ export const makeLibrary = (
     Effect.gen(function* () {
       // A delivery Library has taken on settles its own moves.
       if ((yield* sql`SELECT 1 FROM library_delivering WHERE task = ${task}`).length > 0) return;
-      adopted.delete(task);
+      movedNow.delete(task);
       unsureNames.delete(task);
       const rows = yield* sql<{ volume: string; dest: string; placeholder: number; moved: number }>`
         SELECT volume, dest, placeholder, moved FROM library_making_files WHERE task = ${task}
@@ -7878,7 +7884,7 @@ export const makeLibrary = (
           Exit.isSuccess(exit) && ["offline", "missing"].includes((exit.value as Delivered)._tag);
         if (!goesOn) {
           driveErrors.delete(task);
-          adopted.delete(task);
+          movedNow.delete(task);
         }
         return exit;
       }
@@ -7892,7 +7898,7 @@ export const makeLibrary = (
       const wait = DRIVE_WAITS[met];
       if (wait === undefined) {
         driveErrors.delete(task);
-        adopted.delete(task);
+        movedNow.delete(task);
         const lost = unsureNames.has(task) ? yield* unsureWork(task, files) : [];
         unsureNames.delete(task);
         return Exit.succeed({ _tag: "drive_error", output, lost } as const);
