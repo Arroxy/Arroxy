@@ -779,8 +779,9 @@ const reads = new Set<Read>();
  * it, while every module's queries run there unchanged.  A write inside it
  * fails, a write transaction at once, unless it goes through `afterRead`;
  * and a fiber forked inside it would go on using its reader, so a read
- * never forks.  Inside a write transaction, or another snapshot, it runs as
- * part of that, and so sees what that transaction wrote.
+ * forks none that asks anything of the database.  Inside a write
+ * transaction, or another snapshot, it runs as part of that, and so sees
+ * what that transaction wrote.
  */
 export type Snapshot = <A, E, R>(
   read: Effect.Effect<A, E, R>,

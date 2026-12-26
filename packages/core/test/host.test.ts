@@ -1036,6 +1036,74 @@ describe.runIf(process.platform === "win32")("Windows drives", () => {
     }),
   );
 
+  // Bug: each record read asked a share with no drive letter whether it is there,
+  // so while the share gave no answer four of them held every read connection,
+  // and the details of a download on another drive took 5 s to open.
+  it.effect(
+    "while a share with no drive letter gives no answer, reads of records wait 0.3 s at most, those of its files say it is where it last was, and its volume is named to have them read again once that proves wrong",
+    () =>
+      Effect.gen(function* () {
+        const db = yield* openFresh(tmp());
+        if (db._tag !== "open") return yield* Effect.die(db.failure);
+        const { keys, onKey } = recorder();
+        const host = makeHost(onKey, undefined, {
+          sql: db.sql,
+          mounts: Effect.succeed([{ point: "C:\\", type: "local", source: "\\\\?\\Volume{c}\\" }]),
+        });
+        yield* Effect.forkScoped(host.watch);
+        const own = (yield* host.volumeOf("C:\\Windows")).key;
+        const read = (volume: string) => db.snapshot(host.mountOf(volume));
+        const timers = manualTimers();
+        const real = pathOps.call;
+        // Also after the time limit, which a read that waits on the share runs into.
+        onTestFinished(() => {
+          pathOps.call = real;
+          timers.restore();
+        });
+        const film = "\\\\nas.invalid\\films\\a.mkv";
+        const none = { existing: undefined, resolved: film, real: film };
+        pathOps.call = () => Promise.resolve(none as never);
+        const share = (yield* host.volumeNamed(film)).key;
+        // Its first answer comes late: away until then.
+        const slow = Promise.withResolvers<never>();
+        pathOps.call = () => slow.promise;
+        const early = yield* Effect.forkChild(read(share));
+        yield* timers.armed(1);
+        yield* TestClock.adjust("300 millis");
+        expect(yield* Fiber.join(early)).toBeUndefined();
+        slow.resolve(true as never);
+        yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
+        expect(host.misread()).toEqual([share]);
+        expect(yield* read(share)).toBe("\\\\nas.invalid\\films");
+        yield* TestClock.adjust("2 seconds");
+        keys.length = 0;
+        // Then it falls silent.
+        let calls = 0;
+        pathOps.call = () => {
+          calls++;
+          return new Promise(() => {});
+        };
+        // More of them than there are connections to read on.
+        const waiting = yield* Effect.forEach(Array.from({ length: 6 }), () =>
+          Effect.forkChild(read(share)),
+        );
+        yield* timers.armed(1);
+        const other = yield* Effect.forkChild(read(own));
+        yield* TestClock.adjust("300 millis");
+        expect(yield* Fiber.join(other)).toBe("C:\\");
+        for (const w of waiting) expect(yield* Fiber.join(w)).toBe("\\\\nas.invalid\\films");
+        expect(calls).toBe(1);
+        expect(keys).toEqual([]);
+        // Given up after 5 s.
+        timers.pass(5000);
+        yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
+        yield* TestClock.adjust("2 seconds");
+        expect(keys).toEqual([mountsKey]);
+        expect(host.misread()).toEqual([share]);
+        expect(yield* read(share)).toBeUndefined();
+      }).pipe(Effect.scoped),
+  );
+
   // The system drive can't leave: a file that isn't there reads missing with
   // no read of the mount table, as the root volume's does elsewhere.
   it.effect("a file call that finds nothing on the system drive starts no mount read", () =>

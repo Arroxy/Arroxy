@@ -25,8 +25,10 @@ import * as path from "node:path";
 import { createInterface } from "node:readline";
 import {
   Clock,
+  Deferred,
   Duration,
   Effect,
+  Exit,
   Fiber,
   Latch,
   Layer,
@@ -105,7 +107,7 @@ import { pathLimit } from "./names.ts";
 import { type Reap, reapLeftovers, refusedTool, SpawnScope, spawnerLayer } from "./spawner.ts";
 import { barOf, barredCode, type FolderBar, type OwnFolder, startsThings } from "./start-places.ts";
 import { type Micros, now, utcDay } from "./time.ts";
-import { afterRead } from "./db.ts";
+import { afterRead, viewOf } from "./db.ts";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { ImportDownloads, Imported as ImportedSchema, ImportSignIns } from "@arroxy/contract/codes";
 import { ImportRecord as ImportRecordSchema } from "@arroxy/contract/records";
@@ -350,6 +352,8 @@ const MOUNTS_SWEEP = 60 * 1_000_000;
 // long hash that keeps reading never runs out.  It bounds a drive that
 // stopped answering, which would otherwise hang the core.
 const NO_ANSWER_MS = 5_000;
+// How long the reads of records wait for a drive's answer (`inRead`).
+const READ_WAITS = 300_000;
 // How long a drive takes a finished file before its step says that it waits for
 // it, and how often that is looked at again (`driveWait`).
 const SLOW_WRITE = "10 seconds";
@@ -2290,9 +2294,89 @@ export const makeHost = (
       if (point === undefined) return undefined;
       // Windows lists a drive letter with nothing behind it too: a mapped
       // drive whose share doesn't answer, a card reader with no card.
-      const at = point;
-      const there = yield* quietly(raw.access(at));
-      return Option.isSome(there) && there.value ? at : undefined;
+      return (yield* rootThere(point, key)) ? point : undefined;
+    });
+  // Asks a drive what a record's read needs.  Records are read on a few
+  // connections (db.ts, `snapshot`), so reads waiting `NO_ANSWER_MS` on one
+  // silent drive would hold up every other record: those that ask the same
+  // (`name`) share one call and wait `READ_WAITS` from its start, then get
+  // none.  The call goes on, and `late` hears its answer once a read went
+  // without.  Anything but a read waits for its own call.
+  // `call` asks nothing of the database, whose connection it outlives.
+  const inRead = <A>(
+    name: string,
+    call: Effect.Effect<A>,
+    late: (answer: A) => void = () => {},
+  ): Effect.Effect<Option.Option<A>> =>
+    Effect.gen(function* () {
+      if ((yield* viewOf) === undefined) return Option.some(yield* call);
+      const at = yield* now;
+      const one = asked.get(name) ?? (yield* askNow(name, at, call, late));
+      const left = one.since + READ_WAITS - at;
+      const heard =
+        left > 0
+          ? yield* Effect.timeoutOption(
+              Deferred.await(one.answer as Deferred.Deferred<A>),
+              Duration.micros(BigInt(left)),
+            )
+          : Option.none<A>();
+      if (Option.isNone(heard)) one.without = true;
+      return heard;
+    });
+  const askNow = <A>(
+    name: string,
+    since: Micros,
+    call: Effect.Effect<A>,
+    late: (answer: A) => void,
+  ) =>
+    // Whole or not at all: an entry whose call never ran would stay for good.
+    Effect.uninterruptible(
+      Effect.suspend(() => {
+        const answer = Deferred.makeUnsafe<A>();
+        const one: Asked = { since, answer: answer as Deferred.Deferred<unknown>, without: false };
+        asked.set(name, one);
+        const over = (exit: Exit.Exit<A>) =>
+          Effect.sync(() => {
+            asked.delete(name);
+            if (one.without && Exit.isSuccess(exit)) late(exit.value);
+            Deferred.doneUnsafe(answer, exit);
+          });
+        return Effect.as(Effect.forkDetach(Effect.onExit(Effect.interruptible(call), over)), one);
+      }),
+    );
+  interface Asked {
+    readonly since: Micros;
+    readonly answer: Deferred.Deferred<unknown>;
+    // Whether a read went on without its answer.
+    without: boolean;
+  }
+  const asked = new Map<string, Asked>();
+  // Whether the root of the volume `key` is there, where the table doesn't list
+  // it, so only a call to it tells.  A read that gets no answer is told what
+  // `lastThere` has, away before any call.  Once a call finds otherwise, a read
+  // may have been told wrongly, so the records of the volume's files are to be
+  // read again (`misread`).
+  const lastThere = new Map<string, boolean>();
+  const misread = new Set<string>();
+  const rootThere = (root: string, key: string) =>
+    Effect.gen(function* () {
+      const heard = yield* inRead(
+        `there\0${root}`,
+        Effect.map(quietly(raw.access(root)), (found) => {
+          const there = Option.isSome(found) && found.value;
+          const last = lastThere.get(root);
+          if (last !== undefined && last !== there) misread.add(key);
+          lastThere.set(root, there);
+          return there;
+        }),
+        () => {
+          if (misread.has(key)) signal();
+        },
+      );
+      if (Option.isSome(heard)) return heard.value;
+      const last = lastThere.get(root) ?? false;
+      lastThere.set(root, last);
+      return last;
     });
 
   // Whether the volume of a located folder isn't there.  It gave no answer.
@@ -3112,8 +3196,11 @@ export const makeHost = (
     // than reaching the disk under it.  Reads only.
     follow: (folder: string): Effect.Effect<string> =>
       Effect.gen(function* () {
-        const { abs, hung, real, here, listed } = yield* locate(folder);
-        if (hung) return folder;
+        // Not part of the wait: a drive that moved is found by it.
+        yield* mountTable();
+        const located = yield* inRead(`follow\0${folder}`, locate(folder));
+        if (Option.isNone(located) || located.value.hung) return folder;
+        const { abs, real, here, listed } = located.value;
         const picked = yield* inPicked({ abs, real, here });
         if (picked !== undefined) return picked;
         const points = yield* volumes.points;
@@ -4073,6 +4160,14 @@ export const makeHost = (
     // Read it before looking at a volume, so a change that lands between
     // the look and the wait still ends the wait.
     mountsSeen: (): number => changes,
+    // The volumes a read of a record may have been told wrongly of, there or
+    // away, since this was last asked (`rootThere`).  Ask once a wait for a change
+    // ends (`untilMountsChange`): one a read went without an answer for is one.
+    misread: (): ReadonlyArray<string> => {
+      const all = [...misread];
+      misread.clear();
+      return all;
+    },
 
     // Waits until Host has seen more than `since` changes, looking at the mount
     // table every 2 s meanwhile (with `watch` running); at once when it has.

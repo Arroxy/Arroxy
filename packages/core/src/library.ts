@@ -157,6 +157,8 @@ export interface LibraryHost {
   // (a drive answering again, the mount table changing).
   readonly mountsSeen: () => number;
   readonly untilMountsChange: (since: number) => Effect.Effect<void>;
+  // The volumes a record's read was told wrongly of since last asked (`Host.misread`).
+  readonly misread: () => ReadonlyArray<string>;
   // Whether `p`, no link followed, lies on a network share, by the OS's
   // mount table alone, so it wakes no drive.
   readonly onShare: (p: string) => Effect.Effect<boolean>;
@@ -9491,9 +9493,11 @@ export const makeLibrary = (
           seen = host.mountsSeen();
           yield* Effect.gen(function* () {
             const now_ = yield* where;
-            // A volume first seen since the last look may have moved too.
+            // A volume first seen since the last look may have moved too, and
+            // one a record's read was told wrongly of has it read again.
+            const misread = host.misread();
             const moved = [...now_.keys()].filter(
-              (v) => !before.has(v) || before.get(v) !== now_.get(v),
+              (v) => !before.has(v) || before.get(v) !== now_.get(v) || misread.includes(v),
             );
             before = now_;
             yield* Effect.ignore(watchAgain(now_));
