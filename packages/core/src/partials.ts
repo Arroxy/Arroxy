@@ -50,11 +50,10 @@
 // Linux the tool goes on into its open file on the drive as it was, is told of
 // no error, and ends by giving its finished name to the shorter file on the
 // drive as it is now.  So a run whose work folder is on another mount than it
-// began on (`FileStat.dev`, which the OS gives no two mounts at once) has
-// failed at the drive, whatever its tool says, and the next fetch goes on from
-// the last length noted, or begins a file again that its tool may have
-// rewritten.  A file of the right length proves nothing there, as
-// its bytes may not have come with it.  A union of folders can give one number
+// began on (`mountingOf`) has failed at the drive, whatever its tool says, and
+// the next fetch goes on from the last length noted, or begins a file again that
+// its tool may have rewritten.  A file of the right length proves nothing there,
+// as its bytes may not have come with it.  A union of folders can give one number
 // for all its drives: there only a tool's own count tells (`Wrote`).
 //
 // Known limit: a download may finish with zeros in its file where a share's
@@ -87,6 +86,8 @@ import {
   type Flushed,
   isOffline,
   LostBytes,
+  type Mounting,
+  mountingOf,
   refusedByOs,
 } from "./files.ts";
 
@@ -299,7 +300,7 @@ const mend = (o: Folder, note: Note | undefined) =>
 // `mount`: the one the run began on, and `moved` once the folder is on another.
 interface Run {
   watch: boolean;
-  mount?: number | undefined;
+  mount?: Mounting;
   moved?: boolean;
   first: ReadonlySet<string>;
   flushing?: Fiber.Fiber<unknown, unknown>;
@@ -321,9 +322,9 @@ const answered = (run: Run, flushed: Flushed) => {
 
 // Whether the folder is on another mount than the run began on, which loses the
 // run.  One that gives no answer isn't another.
-const isMoved = (o: Folder, run: Run) =>
-  Effect.map(o.files.stat(o.folder), (st) => {
-    if (st === undefined || run.mount === undefined || st.dev === run.mount) return false;
+const isMoved = (run: Run) =>
+  Effect.map(run.mount?.another ?? Effect.succeed(false), (another) => {
+    if (!another) return false;
     run.moved = true;
     run.lost ??= { error: new Error("the drive left while a download wrote to it") };
     return true;
@@ -476,7 +477,7 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
   Effect.gen(function* () {
     if (when === "running" && run.lost !== undefined) return before;
     // Before a finished name is taken for a proof.
-    if (when === "failed" && ((yield* isMoved(o, run)) || run.lost !== undefined))
+    if (when === "failed" && ((yield* isMoved(run)) || run.lost !== undefined))
       yield* takeBack(o, before);
     const look = lookIn(o, run);
     // A flush of its own fiber: an OS may tell of lost bytes once, so its
@@ -616,7 +617,7 @@ const keep = (o: Folder, before: Note, when: "start" | "running" | "ended" | "fa
     // Only once the note is made: until then the pairs before these are what
     // the next save can prove.
     const learned = () => unproven.forEach((pair, file) => run.unproven.set(file, pair));
-    if ((when === "running" || when === "ended") && (yield* isMoved(o, run))) return before;
+    if ((when === "running" || when === "ended") && (yield* isMoved(run))) return before;
     if (when === "failed") {
       let cut = 0;
       // Once more when only the note's own flush told that the drive can't.
@@ -663,6 +664,7 @@ export const fetchInto = <A, E, R>(
         seen: new Set(),
         unproven: new Map(),
       };
+      const unwatch = Effect.suspend(() => run.mount?.end ?? Effect.void);
       const save = (when: "start" | "running" | "ended" | "failed") =>
         Effect.suspend(() =>
           Effect.map(keep(o, note, when, run), (n) => {
@@ -698,7 +700,7 @@ export const fetchInto = <A, E, R>(
               }
             }
             run.first = new Set(yield* o.files.readdir(o.folder));
-            run.mount = (yield* o.files.stat(o.folder))?.dev;
+            run.mount ??= yield* mountingOf(o.files, o.folder);
           }).pipe(Effect.retry({ while: isHeld, ...REFUSED })),
         ),
         (e) => o.unsafe(e),
@@ -766,7 +768,7 @@ export const fetchInto = <A, E, R>(
               Effect.ensuring(
                 Effect.suspend(() => {
                   settling.delete(place);
-                  return o.settled;
+                  return Effect.andThen(unwatch, o.settled);
                 }),
               ),
             ),
@@ -809,7 +811,7 @@ export const fetchInto = <A, E, R>(
           (e) => (mayBeGone(e) ? mark(o, run) : Effect.void),
         );
         yield* last(Effect.asVoid(Fiber.await(settled)));
-      } else yield* failed;
+      } else yield* Effect.ensuring(failed, unwatch);
       return yield* exit;
     }),
   );
