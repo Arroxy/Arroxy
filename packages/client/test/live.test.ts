@@ -384,6 +384,22 @@ it("a watch the core refuses says so on its set, and a call it refuses rejects w
   await expect(l.call("edit", { batch: [] })).rejects.toEqual(new CallRefused(refusal));
 });
 
+it("a call stopped while it waits is cancelled in its session, and rejects", async () => {
+  let cancelled = 0;
+  const a = fakeSession((method) =>
+    method === "plan"
+      ? Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(() => cancelled++)))
+      : Effect.succeed({}),
+  );
+  const l = start([{ _tag: "session", session: a.session }]);
+  await ready(l);
+  const stop = new AbortController();
+  const asked = l.call("plan", {}, stop.signal);
+  stop.abort();
+  await expect(asked).rejects.toBeInstanceOf(ConnectError);
+  expect(cancelled).toBe(1);
+});
+
 // A failure the core didn't map to a refusal reaches the caller as an error
 // that says why, not as a call cut off.
 it("a call that fails in the core rejects with the core's reason, which a person reads as the core's problem in their words, not as a call cut off", async () => {

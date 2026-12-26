@@ -4236,6 +4236,54 @@ it.effect(
       expect(reads).toBeLessThan(ids.length);
     }),
 );
+// A window that asked for the plan of a paste of thousands at each of its changes
+// ran the core out of memory within minutes: all of them were worked on at once.
+it.effect(
+  "of a session's plans of several links one is worked on at a time, and neither one link's plan, a light one nor another session's waits for them",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const planOf = (many: number) => ({
+        of: {
+          _tag: "links",
+          inputs: Array.from({ length: many }, (_, i) => ({
+            _tag: "link",
+            url: `https://fake.test/p${i}`,
+          })),
+        },
+      });
+      let reads = 0;
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() => {
+          const all = StatementSync.prototype.all;
+          StatementSync.prototype.all = function (this: StatementSync, ...args) {
+            reads++;
+            return all.apply(this, args as Parameters<typeof all>);
+          };
+          return all;
+        }),
+        () =>
+          Effect.gen(function* () {
+            yield* h.call("plan", planOf(40));
+            const one = reads;
+            reads = 0;
+            const long = yield* Effect.forEach(Array.from({ length: 6 }), () =>
+              Effect.forkChild(h.call("plan", planOf(40))),
+            );
+            yield* Fiber.join(long[0]!);
+            expect(reads).toBeLessThan(one * 2);
+            const waiting = Effect.sync(() => long.at(-1)!.pollUnsafe() === undefined);
+            yield* h.call("plan", planOf(1));
+            yield* h.call("plan", { ...planOf(40), light: true });
+            yield* h.callAs("cli", "plan", planOf(40));
+            expect(yield* waiting).toBe(true);
+            yield* Fiber.joinAll(long);
+          }),
+        (all) => Effect.sync(() => void (StatementSync.prototype.all = all)),
+      );
+    }),
+);
+
 // After a start with a paste of thousands left waiting, everyone who asked about
 // the queue waited half a minute, the window that opens among them.
 it.effect(

@@ -297,8 +297,12 @@ export interface Live {
   readonly follow: (name: string, of: object, as?: Paging | "actions" | "filling") => () => void;
   /** Reads a paged watch's next page, if it has one and isn't reading one. */
   readonly more: (name: string) => void;
-  /** A contract call; rejects `CallRefused` when the core refuses it, `CoreFailed` when it fails on its own bug, `ConnectError` with no session. */
-  readonly call: (method: string, payload: unknown) => Promise<unknown>;
+  /**
+   * A contract call; rejects `CallRefused` when the core refuses it, `CoreFailed` when it fails on
+   * its own bug, `ConnectError` with no session, or once `stop` is aborted, which ends the core's
+   * work on it too: for a read, such as a plan, since a write may be done by then.
+   */
+  readonly call: (method: string, payload: unknown, stop?: AbortSignal) => Promise<unknown>;
   readonly close: () => void;
 }
 
@@ -899,7 +903,7 @@ export const liveOn = (
       const f = follows.get(name);
       if (f !== undefined) readPage(name, f, false);
     },
-    call: async (method, payload) => {
+    call: async (method, payload, stop) => {
       const s = session;
       // With no session, why there is none, as the connection's state says.
       if (s === undefined)
@@ -907,7 +911,7 @@ export const liveOn = (
           code: noSession[state.connection._tag] ?? "unreachable",
           message: "Not connected to the core",
         });
-      const exit = await Effect.runPromiseExit(s.call(method, payload));
+      const exit = await Effect.runPromiseExit(s.call(method, payload), { signal: stop });
       if (Exit.isSuccess(exit)) return exit.value;
       const e = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
       if (e instanceof Refused) throw new CallRefused(e.refusal);

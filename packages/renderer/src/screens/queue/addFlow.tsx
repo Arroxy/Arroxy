@@ -139,6 +139,7 @@ type LookUp = {
   before: ReadonlySet<string>;
   went?: ReadonlySet<string>;
   giveBack?: () => void;
+  readonly stop: AbortController;
 };
 
 /**
@@ -672,12 +673,12 @@ export function AddFlowProvider({
     /** The links the person ticked themselves in Several links. */
     readonly turned: ReadonlySet<string>;
   };
-  // `live`: whether the look-up still stands, checked before its add goes out; one cleared by
-  // then sends none.
+  // `stop`: aborted once Clear ends the look-up, which stops what the core still works out for it;
+  // one cleared before its add goes out sends none.
   const send = async (
     links: ReadonlyArray<string>,
     ticked: ReadonlySet<string>,
-    live: () => boolean,
+    stop: AbortSignal,
     over: boolean,
     by: Picks,
   ): Promise<Sent> => {
@@ -689,20 +690,23 @@ export function AddFlowProvider({
     const inputs = links.map((url) => ({ _tag: "link" as const, url }));
     await by.options.lookUp(async (choices, own) => {
       const profile = own ?? by.profile;
-      const plan = await s.plan({
-        of: {
-          _tag: "add",
-          inputs,
-          choices,
-          ...(profile === undefined ? {} : { profile: profile as never }),
-        },
-        light: true,
-      } as PlanPayload);
+      const plan = await s.plan(
+        {
+          of: {
+            _tag: "add",
+            inputs,
+            choices,
+            ...(profile === undefined ? {} : { profile: profile as never }),
+          },
+          light: true,
+        } as PlanPayload,
+        stop,
+      );
       if (wantsSeveral(plan.inputs ?? [], ticked)) {
         out = { out: "several" };
         return undefined;
       }
-      if (!live()) return undefined;
+      if (stop.aborted) return undefined;
       const look = plan.actions?.find((a) => a.code === "look_up");
       // Set before sending: the watch may show the new paste before the add's answer comes. Each
       // send lets go only of what it set, which a newer one may have replaced.
@@ -795,6 +799,7 @@ export function AddFlowProvider({
       since: [],
       cleared: false,
       before: new Set(),
+      stop: new AbortController(),
       ...(asked === undefined ? {} : { giveBack: () => draftBack(asked, "") }),
     };
     onWay.current = on;
@@ -840,12 +845,10 @@ export function AddFlowProvider({
         setRead(one === undefined ? { on, count: all.length, before } : undefined);
         setLookingAt(inBox);
         if (asked === undefined) setBox(inBox ?? left);
-        const sent = await send(all, ticked, () => !on.cleared, over, by).catch(
-          (e: unknown): Sent => {
-            if (!on.cleared) s.toast(unsavedToast(unsavedBy(e)));
-            return { out: refusedBy(e) ? "none" : "unanswered" };
-          },
-        );
+        const sent = await send(all, ticked, on.stop.signal, over, by).catch((e: unknown): Sent => {
+          if (!on.cleared) s.toast(unsavedToast(unsavedBy(e)));
+          return { out: refusedBy(e) ? "none" : "unanswered" };
+        });
         const made = sent.out === "added" ? sent.add : undefined;
         if (on.cleared) {
           // Cleared meanwhile: the box stays as Clear left it, and the paste goes as it shows,
@@ -1257,6 +1260,7 @@ export function AddFlowProvider({
     if (on) {
       setRead(undefined);
       on.cleared = true;
+      on.stop.abort();
       on.paste = clearsPaste;
       on.went = new Set(showed);
       on.giveBack?.();

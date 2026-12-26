@@ -5960,6 +5960,35 @@ export const makeFront = (deps: {
       Stream.catch((e: unknown) => (isRefusal(e) ? Stream.fail(e) : Stream.die(e))),
     ) as Stream.Stream<unknown, { readonly [k: string]: unknown }>;
 
+  // Each session's turns for a plan that may take long, one at a time and the
+  // rest in the order asked: a client that asks for one of thousands of links
+  // again and again, with no wait for the answers, once ran the core out of
+  // memory.  A light plan, which answers in a fraction of the time, waits only
+  // for other light ones, and one of a single link or task for none.  A plan
+  // its client cancels gives its turn on at once.
+  const longPlans = new WeakMap<
+    Session,
+    { readonly light: Semaphore.Semaphore; readonly whole: Semaphore.Semaphore }
+  >();
+  const inTurn = <A, E, R>(p: Obj, session: Session, work: Effect.Effect<A, E, R>) => {
+    const of = p["of"] as {
+      readonly inputs?: ReadonlyArray<unknown>;
+      readonly batch?: ReadonlyArray<{ readonly ref: Obj }>;
+    };
+    // An edit of an add, or of a set, plans each of its tasks.
+    const many =
+      (of.inputs ?? of.batch ?? []).length > 1 ||
+      of.batch?.some(({ ref }) => ref["_tag"] === "add" || "where" in ref) === true;
+    if (!many) return work;
+    let turns = longPlans.get(session);
+    if (turns === undefined)
+      longPlans.set(
+        session,
+        (turns = { light: Semaphore.makeUnsafe(1), whole: Semaphore.makeUnsafe(1) }),
+      );
+    return turns[p["light"] === true ? "light" : "whole"].withPermits(1)(work);
+  };
+
   // One contract call: decoded strictly, answered in the method's strict
   // encoding, or refused.
   const answer = (method: string, json: unknown, session: Session) =>
@@ -5971,7 +6000,11 @@ export const makeFront = (deps: {
       if (off !== undefined) return yield* refuse(notBuilt(off, "an area this core turns off"));
       switch (method) {
         case "plan":
-          return yield* encode(PlanAnswer, yield* plan(p, session));
+          return yield* inTurn(
+            p,
+            session,
+            Effect.flatMap(plan(p, session), (a) => encode(PlanAnswer, a)),
+          );
         case "add":
           return yield* encode(
             AddReport,

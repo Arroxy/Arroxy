@@ -470,7 +470,8 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
   const explore = liveExplore();
   const device = deviceOf(s);
   const votes = records<VoteRead>(s, "votes")[0];
-  const call = (method: string, payload: unknown) => l.call(method, payload);
+  const call = (method: string, payload: unknown, stop?: AbortSignal) =>
+    l.call(method, payload, stop);
   const adding = (payload: unknown, quiet: boolean, shows?: ReadonlyArray<string>) => {
     const p = payload as AddPayload;
     const copied = p.inputs.filter((i) => i._tag === "link" && offered.delete(i.url));
@@ -727,7 +728,7 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       }
       return [...out];
     },
-    plan: async (p) => read(PlanAnswer, await call("plan", p)) as Plan,
+    plan: async (p, stop) => read(PlanAnswer, await call("plan", p, stop)) as Plan,
     edit: async (items, o) => {
       const r = reportOf(
         await call("edit", { batch: items, ...(o?.dryRun ? { dryRun: true } : {}) }),

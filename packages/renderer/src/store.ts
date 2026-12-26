@@ -495,8 +495,8 @@ export type Store = {
    * `play`); rejects when the call fails.
    */
   play: (task: string) => Promise<Played>;
-  /** `plan`: what the core says the links, draft or edit would make, asking no site. */
-  plan: (p: PlanPayload) => Promise<Plan>;
+  /** `plan`: what the core says the links, draft or edit would make, asking no site; `stop`, aborted, ends the core's work on it. */
+  plan: (p: PlanPayload, stop?: AbortSignal) => Promise<Plan>;
   /**
    * Sends `edit`: profiles, settings, the defaults and sign-ins change
    * through it. `dryRun`: reports what it would do and changes nothing.
