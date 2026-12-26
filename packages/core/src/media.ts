@@ -75,7 +75,7 @@ import {
   subtitleAs,
   subtitleFit,
 } from "./containers.ts";
-import { isFull, isOffline, Offline } from "./files.ts";
+import { type FileStat, isFull, isOffline, Offline } from "./files.ts";
 import {
   folderFailure,
   folderFull,
@@ -1946,6 +1946,19 @@ export const makeMedia = Effect.fn(function* (
   // A finished file's name, given once its drive has it: a drive slow to take
   // it is waited for, since the file made again would have as much to write.
   const rename = (from: string, to: string) => disk(files.finish(from, to));
+  // Asked before a file is made in `folder`: what it answers, run once the file
+  // is made, tells whether the folder, looked at by `stat`, is on the drive it
+  // was made on.  One pulled out and put back meanwhile holds a shorter file,
+  // which its tool was told no error of (partials.ts): the step is held as for a
+  // drive that left, and makes the file again.
+  const onOneDrive = (folder: string, stat: Effect.Effect<FileStat | undefined, PassError>) =>
+    Effect.map(stat, (began) =>
+      Effect.flatMap(stat, (is) =>
+        is === undefined || is.dev === began?.dev
+          ? Effect.void
+          : Effect.fail<PassError>({ _tag: "file", error: new Offline({ path: folder }) }),
+      ),
+    );
   // The folder hold of a step that waits out a silent drive with the file it
   // made, by its key, until the drive answers.
   const waits = new Map<string, Hold>();
@@ -1971,21 +1984,9 @@ export const makeMedia = Effect.fn(function* (
           Effect.ensuring(over),
         ),
       );
-    const mount = Effect.map(waited(folder, files.stat(folder)), (st) => st?.dev);
     return {
       waited,
-      // Asked before a tool makes a file: what it answers, run once the tool
-      // has ended, tells whether the folder is on the drive the tool wrote to.
-      // One pulled out and put back meanwhile holds a shorter file, which its
-      // tool was told no error of (partials.ts): the step is held as for a
-      // drive that left, and makes the file again.
-      onOneDrive: Effect.map(mount, (began) =>
-        Effect.flatMap(mount, (is) =>
-          is === undefined || is === began
-            ? Effect.void
-            : Effect.fail<PassError>({ _tag: "file", error: new Offline({ path: folder }) }),
-        ),
-      ),
+      onOneDrive: onOneDrive(folder, waited(folder, files.stat(folder))),
       rename: (from: string, to: string) =>
         disk(Effect.ensuring(files.finish(from, to, silent), over)),
     };
@@ -3278,8 +3279,16 @@ export const makeMedia = Effect.fn(function* (
             ? onEnd(failed(key))
             : onEnd(e);
         return yield* maker.run(input, {
-          start: (folder, work, passed) =>
-            start(step, keyOf(step), key, folder, work, ended, 1, passed),
+          start: (folder, work, passed) => {
+            // Asked after a failure too: the drive that is back may lack the file.
+            const whole = Effect.gen(function* () {
+              const stayed = yield* onOneDrive(folder, disk(files.stat(folder)));
+              const made = yield* Effect.tapError(work, () => stayed);
+              yield* stayed;
+              return made;
+            });
+            return start(step, keyOf(step), key, folder, whole, ended, 1, passed);
+          },
           toolFor: toolFor(tryAt, onEnd),
           processor,
           disk,

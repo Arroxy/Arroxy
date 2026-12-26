@@ -687,6 +687,7 @@ it.effect(
         return Object.assign(st, { dev: typeof st.dev === "bigint" ? mount : Number(mount) });
       }) as typeof real);
       let made = 0;
+      let pictures = 0;
       const pulled = (): Processor => ({
         ...breaking,
         open: () =>
@@ -698,6 +699,11 @@ it.effect(
                 fs.writeFileSync(make.output, `file ${made}`);
                 return {};
               }),
+            still: ({ still }) =>
+              Effect.sync(() => {
+                if (++pictures === 1) mount = 3n;
+                fs.writeFileSync(still.output, `picture ${pictures}`);
+              }),
           })),
       });
       yield* Effect.gen(function* () {
@@ -707,6 +713,20 @@ it.effect(
         const next = yield* passWith(pulled, () => ({}), p.work);
         expect(yield* Deferred.await(next.ended)).toMatchObject({ _tag: "done" });
         expect(fs.readFileSync(path.join(p.work, "media.mp4"), "utf8")).toBe("file 2");
+        // Nor is a file beside it, such as a thumbnail made a JPEG.
+        fs.writeFileSync(path.join(p.work, "thumbnail.webp"), "RIFF");
+        const thumbnail = Effect.gen(function* () {
+          const ended = yield* Deferred.make<Ended<Made>>();
+          yield* p.media.makeOutput(
+            { ...p.step, kind: "output", output: "thumbnail" },
+            { output: "thumbnail", path: path.join(p.work, "thumbnail.webp"), work: p.work },
+            (e) => Deferred.succeed(ended, e),
+          );
+          return yield* Deferred.await(ended);
+        });
+        expect(yield* thumbnail).toMatchObject({ hold: { code: "folder_offline" } });
+        expect(yield* thumbnail).toMatchObject({ _tag: "done" });
+        expect(fs.readFileSync(path.join(p.work, "thumbnail.jpg"), "utf8")).toBe("picture 2");
       }).pipe(Effect.ensuring(Effect.sync(() => stat.mockRestore())));
     }).pipe(Effect.scoped),
 );
