@@ -47,6 +47,7 @@ import { cn } from "@/lib/utils";
 import { useLineText } from "@/view/refused";
 import { usePrefReset } from "./device";
 import { Questions } from "./Questions";
+import { useTray } from "./tray";
 
 /** A notifications hint with the button that opens macOS's Notifications pane. */
 export function SystemSettingsHint({
@@ -75,16 +76,7 @@ export function SystemSettingsHint({
 export function ThisComputer({ shell, children }: { shell: Shell; children: ReactNode }) {
   const s = useStore();
   const x = useText();
-  // Undefined until the shell answers; a shell that can't tell has the icon.
-  const [tray, setTray] = useState<boolean>();
-  useEffect(() => {
-    let shown = true;
-    shell.tray().then(
-      (t) => shown && setTray(t),
-      () => shown && setTray(true),
-    );
-    return () => void (shown = false);
-  }, [shell]);
+  const tray = useTray(shell);
   const closeReset = usePrefReset("closeToTray");
   const notifyReset = usePrefReset("notifications");
   const clipboardReset = usePrefReset("clipboardWatch");

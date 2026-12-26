@@ -1580,9 +1580,9 @@ export const notices = {
     "This drive can't keep the mark that a file came from the internet, so {system} won't check it before it opens",
     { system: phrasesOf("MarkSystem", { windows: "Windows", macos: "macOS" }).strict },
   ),
-  // Delivered uncut: SponsorBlock had no segments for it yet, or couldn't
+  // Delivered whole: SponsorBlock had no segments for it yet, or couldn't
   // be reached within the wait it gets.
-  segments_missing: c("site", "Delivered uncut: no SponsorBlock segments", {
+  segments_missing: c("site", "No SponsorBlock segments, so nothing was cut or marked", {
     why: enumOf("SegmentsMissing", {
       none_yet: "SponsorBlock has no segments for it yet",
       unreachable: "SponsorBlock couldn't be reached",
@@ -3559,7 +3559,7 @@ export const inactive = {
   // A transcript asked for, which the item's captions can't make.
   no_captions: e("The site has no captions for this item"),
   no_spoken_captions: e("No captions in the language it's spoken in"),
-  no_chapters: e("The item has no chapters"),
+  no_chapters: e("The item has fewer than two chapters"),
   not_covered: e("SponsorBlock doesn't cover this site"),
   no_segment_types: e("Used only with a type of segment picked"),
   on_a_part: e("Not used for a part of the item"),

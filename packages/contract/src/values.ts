@@ -1184,7 +1184,7 @@ export const choiceMessages = {
     "Mark the first embedded subtitle track as default, so that most players show it by themselves; when off, no track is marked",
   "embed.chapters": "Embed the site's chapters in the media file",
   "embed.tags": "Embed tags in the media file",
-  "embed.cover": "Embed the cover in the media file",
+  "embed.cover": "Embed the cover in the media file; WebM and WAV hold none",
   "cover.shape": "The shape of the cover inside an audio file: as served, or square",
   loudness:
     "Even loudness: off, ReplayGain tags players read, or the sound adjusted where it is converted anyway",
@@ -1197,11 +1197,12 @@ export const choiceMessages = {
   "extras.description": "The description, as text",
   "extras.nfo": "An NFO file for media servers",
   "extras.lyrics":
-    "A song's lyrics, in a file beside it and in its tags: sends its title, artist and length to lrclib.net, so ask the person before turning it on",
+    "A song's lyrics, in a file beside it and in its tags; none for a part of one, one split into chapters or a podcast. Sends its title, artist and length to lrclib.net, so ask the person before turning it on",
   "extras.transcript": "A transcript: text of what's said, from the site's captions",
   "transcript.keep":
     "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for",
-  "extras.listFiles": "A list's own files, such as tvshow.nfo or an album's cover",
+  "extras.listFiles":
+    "A list's own files, such as tvshow.nfo or an album's cover; only the library types music, podcasts and shows have any",
   "extras.playlist": "A list's .m3u",
   "subtitles.tracks":
     "Exactly these subtitle tracks of one item, in place of the languages and sources; turns subtitles on as subtitles.languages does",

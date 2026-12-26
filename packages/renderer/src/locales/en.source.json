@@ -3187,8 +3187,40 @@
         "note": "Help text under the option “Play with subtitles on”, about the subtitles saved inside the video file. “The player” is the program the person watches the video in."
       },
       "extras.lyrics": {
-        "text": "Looks each song up at lrclib.net, a free lyrics site. It gets the song's title, artist and length, and your IP address.",
+        "text": "Looks each song up at lrclib.net, a free lyrics site. It gets the song's title, artist and length, and your IP address. None for podcasts, or for songs you trim or split into chapters.",
         "note": "Help text under the switch Lyrics, which saves a song's words with the song. “It” is the website lrclib.net (a name: keep it as is): the text says what that site learns, so nobody turns it on without knowing."
+      },
+      "quality.codec": {
+        "text": "H.264 plays on almost every device, but has no HDR, and takes AAC sound first. When a site has your Highest quality only in another codec, Arroxy downloads that one, unless it converts.",
+        "note": "Help text under the option Video codec. H.264, AAC and HDR are names of technologies: keep them. Highest quality is the name of the option for the picture's height: use its translation. “Unless it converts”: a switch further down has Arroxy convert the picture to the codec picked."
+      },
+      "order": {
+        "text": "With How many set, Reversed takes the list's first ones and downloads the last of them first.",
+        "note": "Help text under the option Order, whose values are As listed and Reversed. How many is the option for how many videos of a list to download. Use the translations of both names."
+      },
+      "filter.live": {
+        "text": "Live means on now or still to come. A past stream counts as a video.",
+        "note": "Help text under the list filter Live streams, whose values are Include, Leave out and Only live streams."
+      },
+      "filter.duration": {
+        "text": "Entries stay in when their site doesn't say.",
+        "note": "Help text under the list filters Length, Date and Views. An entry is one video or song of a playlist or channel. When the site doesn't give its length, date or views, the filter can't judge it, so it is downloaded."
+      },
+      "filter.date": {
+        "text": "Entries stay in when their site doesn't say.",
+        "note": "The same sentence as under Length."
+      },
+      "filter.views": {
+        "text": "Entries stay in when their site doesn't say.",
+        "note": "The same sentence as under Length."
+      },
+      "embed.cover": {
+        "text": "None for WebM and WAV files, which can't hold one.",
+        "note": "Help text under the switch Cover in the file, which puts the video's or song's cover picture inside the saved file. “One” is that cover. WebM and WAV are file types: keep the names."
+      },
+      "extras.listFiles": {
+        "text": "A cover or poster, and a show's info file. None for library types other than Music, Podcasts and Shows.",
+        "note": "Help text under the switch The list's own files, which saves files about a whole playlist, album or show in its folder. Music, Podcasts and Shows are three of the library types, the ways Arroxy sorts what it saves: use their translations."
       },
       "convert.quality": {
         "text": "Arroxy turns this into each encoder's own setting, so it means the same on the graphics card and on the processor.",
@@ -5565,6 +5597,10 @@
       "text": "Arroxy waits in the menu bar or notification area.",
       "note": "Explanatory line under the switch that opens Arroxy when the person logs in, shown whenever Arroxy can't promise the download shortcut from the start: the desktop can't give one, another app holds its keys, the person turned it off, the app couldn't tell how it stands, or the window is a browser's, which has no shortcut of its own. The app waits as an icon in the menu bar (Mac) or notification area (Windows, Linux) of the computer it runs on."
     },
+    "loginHintNoTray": {
+      "text": "This desktop has no notification area to wait in, so Arroxy opens its window.",
+      "note": "Explanatory line under the switch that opens Arroxy when the person logs in, on a Linux desktop that shows no icons of running apps. Elsewhere Arroxy waits there as an icon, with no window."
+    },
     "hotkeyChange": {
       "text": "Change",
       "note": "Button next to the current shortcut. Clicking it starts recording a new key combination."
@@ -6723,7 +6759,7 @@
         "note": "Option for when the app uses the person's sign-in: also when a website gives signed-in people a better file. Radio label."
       },
       "betterLine": {
-        "text": "And when a site gives signed-in people more, such as a higher quality or the original file.",
+        "text": "And when a site gives signed-in people more, such as a higher quality or the original file. Not for the videos of a playlist or channel.",
         "note": "Explanation under the option 'Also for a better file'."
       },
       "always": {
@@ -9432,8 +9468,8 @@
       "note": "Line under the speed limit pane's title: how many downloads the limit will be set on."
     },
     "caption": {
-      "text": "Each one downloads no faster than this, and all of them together stay within the Speed limit setting.",
-      "note": "Help under the speed limit field, in megabytes a second. 'Speed limit' is the name of the setting that limits all downloads at once; use that setting's translation."
+      "text": "Each one downloads no faster than this, nor faster than its share of the Speed limit setting.",
+      "note": "Help under the speed limit field, in megabytes a second. 'Speed limit' is the name of the setting whose limit is divided among the downloads that run at once, a share each; use that setting's translation."
     },
     "none": {
       "text": "No limit",

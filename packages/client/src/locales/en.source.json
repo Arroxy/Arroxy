@@ -443,8 +443,8 @@
       "note": "Quiet notice in a download's details for an app, a disk image or an archive saved on a drive, such as a USB stick, that can't store the 'downloaded from the internet' mark browsers put on files. The system then shows no safety warning when the file is first opened. The file itself is fine."
     },
     "segments_missing": {
-      "text": "Delivered uncut: no SponsorBlock segments",
-      "note": "Notice that SponsorBlock had no marked segments for this video, so it was saved without cutting anything."
+      "text": "No SponsorBlock segments, so nothing was cut or marked",
+      "note": "Notice that SponsorBlock had no marked segments for this video, or couldn't be reached, so the parts Arroxy was to cut out, or to mark as chapters, stay as they were."
     },
     "subtitles_missing": {
       "text": "No subtitles in {languages}",
@@ -2777,8 +2777,8 @@
       "note": "Note beside the audio bitrate setting explaining it does nothing because the audio file type picked keeps the sound as the site serves it, or has no bitrate, as FLAC and WAV."
     },
     "no_chapters": {
-      "text": "The video has no chapters",
-      "note": "Note beside a setting explaining it does nothing because the video being downloaded has no chapters (named sections)."
+      "text": "The video has fewer than two chapters",
+      "note": "Note beside a setting explaining it does nothing because the video being downloaded has no chapters (named sections), or only one, so there is nothing to split."
     },
     "not_covered": {
       "text": "SponsorBlock doesn't cover this site",
@@ -6490,7 +6490,7 @@
       "note": "Label of an on/off switch: finished downloads disappear from the Downloads list automatically."
     },
     "remove_doneHint": {
-      "text": "Removes a download from Downloads 5 seconds after it finishes. Its files stay.",
+      "text": "Removes a download from Downloads 5 seconds after it finishes. Its files stay. Not for a playlist's own row, or a download with something to tell you.",
       "note": "Explanation under that switch. Downloads is the name of the screen that lists them. A finished download leaves the list after 5 seconds; its files stay on disk."
     },
     "related_videos": {

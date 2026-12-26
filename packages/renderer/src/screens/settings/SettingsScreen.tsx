@@ -113,6 +113,7 @@ import { TopRow } from "@/view/topRow";
 import { usePrefReset, useRestorable } from "./device";
 import { Questions } from "./Questions";
 import { ThisComputer, useHotkeyReading } from "./ThisComputer";
+import { useTray } from "./tray";
 import { APP_LINKS } from "@arroxy/client/appLinks";
 import { codeKey, settingHintText } from "@arroxy/client/text";
 import { Appearance } from "./Appearance";
@@ -1546,6 +1547,7 @@ export function SettingRow({
  * It leaves the shortcut out in any other state, and in a window with no
  * shell, which can't hold one, but keeps its text while the shell hasn't
  * answered, and `off` while the shortcut is on, so it doesn't flick at start.
+ * Where the desktop has no tray to wait in, it says the window opens.
  */
 export function LoginRow({ shell, icon }: { shell: Shell | undefined; icon?: ReactNode }) {
   const x = useText();
@@ -1559,6 +1561,7 @@ export function LoginRow({ shell, icon }: { shell: Shell | undefined; icon?: Rea
 function ShellLoginRow({ shell, icon }: { shell: Shell; icon?: ReactNode }) {
   const x = useText();
   const { state: held, failed } = useHotkeyReading(shell);
+  const noTray = useTray(shell) === false;
   const { prefs } = useStore();
   // `off` while the preferences want the shortcut is the shell catching up
   // with them, as at start: the hint keeps what it says, so it doesn't flick.
@@ -1569,7 +1572,13 @@ function ShellLoginRow({ shell, icon }: { shell: Shell; icon?: ReactNode }) {
     <SettingRow
       k="start_at_login"
       icon={icon}
-      hint={notWorking ? x.t("settings.loginHintNoShortcut") : undefined}
+      hint={
+        noTray
+          ? x.t("settings.loginHintNoTray")
+          : notWorking
+            ? x.t("settings.loginHintNoShortcut")
+            : undefined
+      }
     />
   );
 }

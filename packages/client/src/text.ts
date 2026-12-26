@@ -896,20 +896,23 @@ export const importedText = (
  * The line Settings shows under a setting's name, which the CLI's `setting
  * show` and `setting list` print under it too: the catalog's hint, or while
  * the setting waits for the user's answer (`unset: "unanswered"`), the one
- * that says so; undefined for a setting the catalog gives no hint, and for
- * one this computer can't apply or someone else manages, which each client
+ * that says so; undefined for a setting the catalog gives no hint, for one
+ * whose hint says nothing of the value it has, and for one this computer can't apply or someone else manages, which each client
  * says in its own words instead.
  */
 export const settingHintText = (
   t: Translate,
   r: {
     readonly ref: { readonly key: string };
+    readonly spec?: { readonly value?: unknown } | undefined;
     readonly unset?: string;
     readonly unsupported?: string;
     readonly managedBy?: string;
   },
 ): string | undefined => {
   if (r.unsupported !== undefined || r.managedBy !== undefined) return undefined;
+  // Its hint says when a download stops being tried, which none is under Keep trying.
+  if (r.ref.key === "give_up_after" && r.spec?.value === "never") return undefined;
   const hint = (suffix: string) =>
     t(codeKey("setting", `${r.ref.key}${suffix}`), { defaultValue: "" }) || undefined;
   return (r.unset === "unanswered" ? hint("Unanswered") : undefined) ?? hint("Hint");
