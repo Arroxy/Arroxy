@@ -39,7 +39,11 @@ test.skipIf(process.platform === "win32")(
     // Away from this run's output, which a child left over would keep open.
     const program = 'sleep 100 >/dev/null 2>&1 & echo $! > "$0"; wait';
     expect(await runIn(slot, "sh", ["-c", program, said], "lint", 2_000)).toBe(STOPPED);
-    const child = Number(fs.readFileSync(said, "utf8"));
-    expect(() => process.kill(child, 0)).toThrow("ESRCH");
+    const child = fs.readFileSync(said, "utf8").trim();
+    expect(child).toMatch(/^\d+$/);
+    // Gone, or ended and still listed (`Z`): the first process of a CI job's container clears
+    // none away, and an ended one still answers a signal.
+    const left = spawnSync("ps", ["-o", "stat=", "-p", child], { encoding: "utf8" });
+    expect(left.stdout.trim()).toMatch(/^(?:Z.*)?$/);
   },
 );
