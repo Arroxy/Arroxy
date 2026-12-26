@@ -2737,25 +2737,42 @@ export const makeMedia = Effect.fn(function* (
     // gigabytes a pass then can't use: the refusal, once a pass met it and a
     // trial met it again, since one refusal alone may be a passing one.  A
     // download a person asked for (`asked`) after the last trial has FFmpeg
-    // tried again; any other takes the last trial's word.  A trial starts
-    // FFmpeg, so ask this away from an offer.
+    // tried again, once `TRIAL_GAP` has passed since that trial, until when it
+    // waits; any other takes the last trial's word.  A trial starts FFmpeg, so
+    // ask this away from an offer.
     refused: (asked: Micros) =>
       oneTrial(
-        Effect.gen(function* () {
+        Effect.gen(function* (): Effect.fn.Return<
+          | { readonly _tag: "failed"; readonly failure: Failed }
+          | { readonly _tag: "hold"; readonly hold: Hold }
+          | undefined
+        > {
           if (refusal === undefined) return undefined;
           const { tool, failure, seen } = refusal;
           // None is set up while a pass runs an older one than the newest.
           const next = yield* host.versionSetUp("ffmpeg");
           if (next !== undefined && next !== tool.version) return (refusal = undefined);
-          if (seen !== undefined && (asked <= seen || (yield* now) - seen < TRIAL_GAP))
-            return failure;
+          if (seen !== undefined && asked <= seen) return { _tag: "failed", failure };
+          if (seen !== undefined && (yield* now) - seen < TRIAL_GAP)
+            return {
+              _tag: "hold",
+              hold: {
+                code: "processor_backoff",
+                params: { tool: "ffmpeg" },
+                since: seen,
+                until: seen + TRIAL_GAP,
+                keys: [],
+                startNow: false,
+                tryNow: false,
+              },
+            };
           const still = yield* processing(tool, (inst, run) => inst.starts({ run })).pipe(
             Effect.timeoutOption("20 seconds"),
             Effect.map((r) => (Option.isNone(r) ? failure : undefined)),
             Effect.catch((e) => Effect.succeed(refusedTool(e))),
           );
           refusal = still === undefined ? undefined : { tool, failure: still, seen: yield* now };
-          return still;
+          return still === undefined ? undefined : { _tag: "failed", failure: still };
         }),
       ),
     cards,

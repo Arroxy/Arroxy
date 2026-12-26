@@ -1018,11 +1018,10 @@ const setup = Effect.gen(function* () {
   const converting = { cpu: 0 };
   const media = {
     refused: (asked: number) =>
-      Effect.sync((): Failed | undefined => {
+      Effect.sync(() => {
         fail.asked.push(asked);
-        return fail.refused
-          ? { code: "tool_refused", params: { tool: "ffmpeg", windows: true } }
-          : undefined;
+        const failure: Failed = { code: "tool_refused", params: { tool: "ffmpeg", windows: true } };
+        return fail.refused ? { _tag: "failed" as const, failure } : undefined;
       }),
     convertingOn: (on: "cpu" | "gpu") => (on === "cpu" ? converting.cpu : 0),
     toolHold: () => Effect.succeed(undefined),

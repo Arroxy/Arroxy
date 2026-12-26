@@ -11193,8 +11193,9 @@ export const makeTasks = (
               isMain && step.kind === "fetch" && w.needsPass
                 ? yield* media().refused(yield* askedAt(t))
                 : undefined;
+            if (refused?._tag === "hold") return refused;
             if (refused !== undefined) {
-              yield* end(t.id, "failed", refused);
+              yield* end(t.id, "failed", refused.failure);
               return { _tag: "ended" } as const;
             }
             const g = yield* workFolderFor(t, w, step, isMain);

@@ -543,7 +543,10 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const { media, pass, inspecting, ready } = yield* flaky(["refused", "refused", "refused"]);
-      const told = { code: "tool_refused", params: { tool: "ffmpeg" } };
+      const told = {
+        _tag: "failed",
+        failure: { code: "tool_refused", params: { tool: "ffmpeg" } },
+      };
       const asks = Effect.flatMap(Clock.currentTimeMillis, (ms) => media.refused(ms * 1000));
       expect(yield* asks).toBeUndefined();
       yield* (yield* pass("t1")).ended;
@@ -554,7 +557,11 @@ it.effect(
       const before = (yield* Clock.currentTimeMillis) * 1000;
       expect(yield* asks).toMatchObject(told);
       inspecting.refused = false;
-      yield* TestClock.adjust("1 minute");
+      // A Retry a moment later waits its turn, where it failed untried.
+      yield* TestClock.adjust("1 second");
+      const soon = yield* asks;
+      expect(soon).toMatchObject({ _tag: "hold", hold: { code: "processor_backoff" } });
+      yield* after(holdOf(soon as never));
       // Windows shows a message at each start, so nothing asked before starts it.
       expect(yield* media.refused(before)).toMatchObject(told);
       expect(yield* asks).toBeUndefined();
